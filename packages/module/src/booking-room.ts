@@ -18,14 +18,15 @@ export interface BookingRoom {
     tx: Transaction,
     ask: { departmentId: string; businessDay: string },
   ): Promise<{
-    periods: readonly { name: string; startsAt: Date; endsAt: Date }[];
-    zones: readonly {
-      id: string;
-      name: string;
-      tables: readonly { ids: readonly string[]; name: string; seats: number | null }[];
-    }[];
+    periods: readonly { name: string; startsAt: Date; endsAt: Date; zones: readonly RoomZone[] }[];
+    zones: readonly RoomZone[];
   }>;
 }
+type RoomZone = {
+  id: string;
+  name: string;
+  tables: readonly { ids: readonly string[]; name: string; seats: number | null }[];
+};
 export interface RoomLayoutRead {
   tables: readonly {
     id: string;

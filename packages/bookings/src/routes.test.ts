@@ -268,6 +268,53 @@ describe("Bookings API (routes, gates and request screens)", () => {
     }
   });
 
+  it("shows free tables and hours in Tables even before the first booking", async () => {
+    const { ctx, managerCookie, core } = await setupVenue();
+    const app = mountApp(ctx);
+    const [department] = await suite.db.select().from(departments);
+    const zones = [
+      { id: "roof", name: "Roof", tables: [{ ids: ["a", "b"], name: "Pair", seats: 4 }] },
+    ];
+    core.bookingRoom.day = async (_, { businessDay, departmentId }) => ({
+      zones: departmentId === department!.id ? zones : [],
+      periods: [
+        {
+          name: "Lunch",
+          zones,
+          startsAt: new Date(businessDay + "T12:00Z"),
+          endsAt: new Date(businessDay + "T15:00Z"),
+        },
+      ],
+    });
+    const url = "/management-api/bookings?date=2026-08-20&view=tables";
+    expect(await listOn(app, managerCookie, "2026-08-20")).toEqual([]);
+    const response = await send(app, "GET", url, managerCookie);
+    expect(await response.json()).toEqual({
+      bookings: [],
+      timeZone: expect.any(String),
+      rooms: [
+        {
+          id: department!.id,
+          name: department!.name,
+          zones,
+          periods: [
+            {
+              name: "Lunch",
+              zones,
+              startsAt: "2026-08-20T12:00:00.000Z",
+              endsAt: "2026-08-20T15:00:00.000Z",
+            },
+          ],
+        },
+      ],
+    });
+    const id = await createBooking(app, managerCookie);
+    expect(await (await send(app, "GET", url, managerCookie)).json()).toMatchObject({
+      bookings: [{ id, departmentId: department!.id }],
+      rooms: [{ zones }],
+    });
+  });
+
   it("lists arrivals with their department's service period, excluding the closing instant", async () => {
     const { ctx, managerCookie, core } = await setupVenue();
     const app = mountApp(ctx);
@@ -280,6 +327,7 @@ describe("Bookings API (routes, gates and request screens)", () => {
         periods: [
           {
             name: "Dinner",
+            zones: [],
             startsAt: new Date("2026-08-20T20:00:00Z"),
             endsAt: new Date("2026-08-20T22:00:00Z"),
           },

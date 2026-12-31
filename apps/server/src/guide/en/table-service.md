@@ -1313,6 +1313,10 @@ In **Bookings**, look under the service the guest arrives in or under **Other ti
 On a **Booked** reservation, **No table** means you still need to assign one. If a table is booked twice, the bookings
 overlap. **Seat** appears only on the booking’s business day.
 
+To see when each table is booked, choose **Tables** on a wide screen.
+If another service has bookings without a table, select that service to see them.
+Tap a booking to open its menu.
+
 To change a booking marked **Booked**, tap its row or choose **Edit…** from the row menu.
 To compare bookings
 side by side, open their Edit links in separate tabs. In **Edit booking**, choose **Cancel** to

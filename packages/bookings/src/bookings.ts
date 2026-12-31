@@ -5,7 +5,7 @@ export { bookingsWhere, heldTables };
 import { SAVE_STEPS, settleRoom } from "./settle-room.js";
 import { usualStayAt } from "./stay.js";
 import { createHash } from "node:crypto";
-import { and, asc, eq, exists, inArray, type InferSelectModel } from "drizzle-orm";
+import { and, asc, eq, exists, inArray, or, type InferSelectModel } from "drizzle-orm";
 import {
   billAdvances,
   billPayments,
@@ -315,23 +315,23 @@ export async function bookingsDiary(
   tx: Transaction,
   businessDay: string,
   core: Pick<CoreServices, "bookingRoom" | "bookingAdvances">,
+  tables: boolean,
 ) {
   const clock = await readVenueClock(tx);
   const rows = await listBookings(tx, { date: businessDay, clock }, core.bookingAdvances);
-  if (!rows.length) return [];
+  const booked = inArray(departments.id, [...new Set(rows.map((row) => row.departmentId))]);
   const names = await tx
     .select({ id: departments.id, name: departments.name })
     .from(departments)
-    .where(inArray(departments.id, [...new Set(rows.map((row) => row.departmentId))]));
-  const days = new Map<
-    string,
-    { name: string; periods: Awaited<ReturnType<CoreServices["bookingRoom"]["day"]>>["periods"] }
-  >();
+    .where(tables ? or(eq(departments.active, true), booked) : booked)
+    .orderBy(asc(departments.name));
+  type Day = Awaited<ReturnType<CoreServices["bookingRoom"]["day"]>>;
+  const days = new Map<string, Day & { id: string; name: string }>();
   for (const { id, name } of names) {
-    const { periods } = await core.bookingRoom.day(tx, { departmentId: id, businessDay });
-    days.set(id, { name, periods });
+    const day = await core.bookingRoom.day(tx, { departmentId: id, businessDay });
+    days.set(id, { id, name, ...day });
   }
-  return rows.map((row) => {
+  const arrivals = rows.map((row) => {
     const { name, periods } = days.get(row.departmentId)!;
     const at = Date.parse(row.arrivesAt);
     const period = periods.find((p) => p.startsAt.getTime() <= at && at < p.endsAt.getTime());
@@ -345,6 +345,7 @@ export async function bookingsDiary(
       },
     };
   });
+  return { bookings: arrivals, timeZone: clock.timeZone, rooms: [...days.values()] };
 }
 
 /** One booking as {@link listBookings} gives it. */

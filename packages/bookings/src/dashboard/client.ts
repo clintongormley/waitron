@@ -1,3 +1,5 @@
+import type { Period } from "./timeline-layout.js";
+import type { BookingRoom } from "@waitron/module";
 import type { BusinessDayBounds } from "@waitron/shared";
 import type { LiveData } from "@waitron/dashboard-kit";
 import type {
@@ -121,6 +123,17 @@ export type AddressLookup = NonNullable<WtInvoiceRecipientFields["lookupAddress"
 export type AddressLookupOperation = Parameters<AddressLookup>[0];
 export type AddressLookupReply = Awaited<ReturnType<AddressLookup>>;
 
+export interface TablesDay {
+  bookings: Booking[];
+  timeZone: string;
+  rooms: {
+    id: string;
+    name: string;
+    zones: Awaited<ReturnType<BookingRoom["day"]>>["zones"];
+    periods: (Period & { zones: Awaited<ReturnType<BookingRoom["day"]>>["zones"] })[];
+  }[];
+}
+
 export class BookingApi {
   readonly #request: DashboardRequest;
 
@@ -139,6 +152,17 @@ export class BookingApi {
   listBookings(date: string, calendar = false): Promise<Booking[]> {
     return this.#request<Booking[]>(
       `/management-api/bookings?date=${date}${calendar ? "&calendar=true" : ""}`,
+      "GET",
+      undefined,
+      {
+        passive: this.passive,
+      },
+    );
+  }
+
+  tablesDay(date: string): Promise<TablesDay> {
+    return this.#request<TablesDay>(
+      `/management-api/bookings?date=${date}&view=tables`,
       "GET",
       undefined,
       {

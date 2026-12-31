@@ -41,6 +41,17 @@ describe("BookingApi — bookings", () => {
     });
   });
 
+  it("requests the room plan with bookings for the selected Tables day", async () => {
+    const day = { bookings: [booking], timeZone: "Europe/Madrid", rooms: [] };
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(day));
+    expect(await api(fetchImpl as unknown as typeof fetch).tablesDay("2026-08-20")).toEqual(day);
+    expect(fetchImpl).toHaveBeenCalledWith("/management-api/bookings?date=2026-08-20&view=tables", {
+      method: "GET",
+      credentials: "include",
+      signal: expect.any(AbortSignal),
+    });
+  });
+
   it("createBooking POSTs the plain local date+time (NOT a UTC instant) and returns { id } (201)", async () => {
     const input = {
       bookingDate: "2026-08-20",

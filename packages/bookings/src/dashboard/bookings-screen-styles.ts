@@ -28,6 +28,9 @@ export const bookingsScreenStyles = css`
   .picker {
     flex: 0 1 var(--wt-date-field-max-width);
   }
+  .toolbar wt-segmented-control + .find-customer {
+    margin-inline-start: auto;
+  }
   .find-customer {
     flex: 1 1 calc(var(--wt-space-6) * 9);
     max-width: calc(var(--wt-space-6) * 13);

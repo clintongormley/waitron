@@ -1,8 +1,7 @@
 import type { Booking } from "./client.js";
 import { guestsText, t, tf } from "./strings.js";
 
-export function bookingDayGroups(ordered: Booking[]) {
-  const multiple = new Set(ordered.map((b) => b.departmentId)).size > 1;
+export function bookingDayGroups(ordered: Booking[], multiple: boolean) {
   const groups = new Map<string, { title: string; other: boolean; rows: Booking[] }>();
   for (const b of ordered) {
     const period = b.diary?.period ?? null;

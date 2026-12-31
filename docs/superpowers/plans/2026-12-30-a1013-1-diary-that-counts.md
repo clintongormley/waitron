@@ -596,6 +596,8 @@ files:
 
 ## 10 · By table
 
+Watcher, 31 December 2026, 06:08 — Completed, no-show and cancelled bookings appear only in the list.
+
 Picture 11. Wide screens only. **Files.** New `booking-timeline.ts` (`<wt-booking-timeline>`) and `timeline-layout.ts`, a function that turns bookings and tables into blocks; `bookings-screen.ts` for List and Tables, `bookings-address.ts` for keeping the choice in the address.
 
 **New piece:** the timeline. `week` and rota grids draw days or people, with drag and paint, and no row of tables. Take their time axis if it can be imported.

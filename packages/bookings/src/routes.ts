@@ -354,12 +354,15 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
         const date = requirePeriod(c.req.query("date"), "date");
-        const rows = await gated(sessionId, (tx) =>
-          c.req.query("calendar") === "true"
-            ? listBookings(tx, { date, calendar: true }, core.bookingAdvances)
-            : bookingsDiary(tx, date, core),
-        );
-        return c.json(rows);
+        if (c.req.query("calendar") === "true")
+          return c.json(
+            await gated(sessionId, (tx) =>
+              listBookings(tx, { date, calendar: true }, core.bookingAdvances),
+            ),
+          );
+        const tables = c.req.query("view") === "tables";
+        const day = await gated(sessionId, (tx) => bookingsDiary(tx, date, core, tables));
+        return c.json(tables ? day : day.bookings);
       }),
     );
 

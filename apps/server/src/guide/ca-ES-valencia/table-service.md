@@ -1360,6 +1360,10 @@ En **Reserves**, busca la reserva en el servici d’arribada o en **Altres hores
 Si l’estat és **Reservada**, **Sense taula** vol dir que encara n’has d’assignar una. Si una taula té dues reserves
 alhora, els horaris se solapen. **Fes-los seure** només apareix durant la jornada de la reserva.
 
+Per a vore a quines hores està reservada cada taula, tria **Taules** en una pantalla ampla.
+Si un altre servici té reserves sense taula, tria eixe servici per a vore-les.
+Toca una reserva per a obrir-ne el menú.
+
 Per a canviar una reserva marcada com a **Reservada**, toca la fila o tria **Edita…** en el menú de la fila.
 Per a comparar reserves de
 costat, obri els seus enllaços d’edició en pestanyes separades. En **Edita la reserva**, tria
