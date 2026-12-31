@@ -3,7 +3,7 @@ import { outgoingMail, readSettings, BUSINESS_DAY_SETTINGS } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { jsonFile, type ModulePersonalData, type PersonalDataFile } from "@waitron/module";
-import { centsToDecimal, timeZoneOffsetMinutes } from "@waitron/shared";
+import { timeZoneOffsetMinutes } from "@waitron/shared";
 import { asc, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { localWallClock } from "./projection.js";
@@ -35,11 +35,8 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
     const employmentRows = await tx
       .select({
         id: employments.id,
-        contractType: employments.contractType,
-        contractedMinutesPerWeek: employments.contractedMinutesPerWeek,
         startDate: employments.startDate,
         endDate: employments.endDate,
-        payRate: employments.payRate,
         createdAt: employments.createdAt,
       })
       .from(employments)
@@ -243,7 +240,6 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
               );
               return {
                 ...row,
-                payRate: centsToDecimal(row.payRate),
                 ...(terms.length > 0 && { terms }),
               };
             }),

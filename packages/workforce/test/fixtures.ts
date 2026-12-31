@@ -85,16 +85,13 @@ export async function seedPerson(db: Database, name = "Ana"): Promise<string> {
 
 export async function seedEmployment(
   db: Database | Transaction,
-  params: { personId: string; contractedMinutesPerWeek?: number },
+  params: { personId: string },
 ): Promise<string> {
   const [row] = await db
     .insert(employments)
     .values({
       personId: params.personId,
-      contractedMinutesPerWeek: params.contractedMinutesPerWeek ?? 2400,
-      contractType: "full_time",
       startDate: "2026-01-01",
-      payRate: 1500,
     })
     .returning({ id: employments.id });
   return row!.id;

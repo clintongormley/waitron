@@ -484,8 +484,8 @@ it("contracts and rules still name who recorded them, and a person's save count 
     const [contract] = await tx
       .insert(employments)
       .values({
-        ...{ personId: administrator, startDate: recorded.startsOn, payRate: 1500 },
-        ...{ contractedMinutesPerWeek: 2400, contractType: "full_time" },
+        personId: administrator,
+        startDate: recorded.startsOn,
       })
       .returning();
     const hours = { fullTime: true, minutesPerWeek: 2400 };

@@ -38,7 +38,7 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     created_at updated_at retired_at`),
   dining_tables: columns(`id label short_name zone_id created_at plan_table_id`),
   employments: columns(`
-    id person_id contracted_minutes_per_week contract_type start_date end_date pay_rate
+    id person_id start_date end_date
     created_at`),
   rule_profiles: columns(`id name name_folded revision created_at`),
   rule_profile_versions: columns(`id profile_id starts_on figures created_at`),

@@ -3953,6 +3953,10 @@ for (const locale of ["en", "es"] as const) {
         foreignKeys: [departmentKey(0)],
         rows: {},
       };
+      const employments = expected[phase].tables.employments!;
+      employments.columns = employments.columns.filter(
+        ({ name }) => !["contracted_minutes_per_week", "contract_type", "pay_rate"].includes(name),
+      );
       const createdBy = tipColumn("created_by_person_id", 0, 0);
       const countColumn = (name: string, dflt_value: string | null = null) => ({
         ...tipColumn(name, 0),

@@ -620,9 +620,6 @@ it("uses the employment that overlaps the period instead of a newer one", async 
   await suite.db.insert(api.employments).values({
     personId: worker,
     startDate: "2026-11-01",
-    contractedMinutesPerWeek: 3000,
-    contractType: "full_time",
-    payRate: 1500,
   });
   const { snapshot } = await close();
   expect(snapshot.summaries).toMatchObject([
@@ -644,9 +641,6 @@ it.each(["ends", "changes"])(
         .values({
           personId: worker,
           startDate: "2026-10-30",
-          contractedMinutesPerWeek: 300,
-          contractType: "full_time",
-          payRate: 1500,
         })
         .returning();
       await suite.db.insert(api.employmentTerms).values({

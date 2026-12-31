@@ -1391,10 +1391,7 @@ describe("workforce facts after venue corrections", () => {
     const personId = rows[0]!.id;
     await suite.db.insert(employments).values({
       personId,
-      contractedMinutesPerWeek: 2400,
-      contractType: "full_time",
       startDate: "2026-01-01",
-      payRate: 1500,
     });
     const versionId = await withTransaction(suite.db, (tx) =>
       backend.createRosterVersion(tx, { period: "2026-10-05" }),

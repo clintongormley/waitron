@@ -617,7 +617,6 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "drawer_opens_reason_ck",
   "drawer_entries_target_ck",
   "drawer_opens_target_ck",
-  "employments_contracted_minutes_ck",
   "employments_dates_ck",
   "rule_profiles_revision_ck",
   "employment_terms_minutes_ck",

@@ -484,7 +484,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 78,
+  version: 79,
   contentLanguages: null,
   holidayArea: null,
   bankAccount: null,
@@ -971,10 +971,7 @@ describe("configuration transfer database path", () => {
       await tx.insert(employments).values({
         id: "66666666-aaaa-aaaa-aaaa-666666666666",
         personId: "33333333-aaaa-aaaa-aaaa-333333333333",
-        contractedMinutesPerWeek: 2400,
-        contractType: "permanent",
         startDate: "2026-01-01",
-        payRate: 1250,
       });
       await tx.insert(availability).values({
         id: "77777777-aaaa-aaaa-aaaa-777777777777",
@@ -6615,7 +6612,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(78);
+  expect(exported.version).toBe(79);
   for (const row of [...exported.tables.departments!, ...exported.tables.floor_zones!])
     expect(row).not.toHaveProperty("order_device_ids");
   expect(exported.tables).not.toHaveProperty("table_service_statuses");

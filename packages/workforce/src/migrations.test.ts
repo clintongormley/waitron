@@ -131,26 +131,13 @@ describe("the D1a time & attendance tables", () => {
     expect(engineErrorMessage(error)).toMatch(/time_entries_event_offset_ck/);
   });
 
-  it("rejects a negative contracted_minutes_per_week", async () => {
-    const { personId } = await seedWorkforcePerson();
-    const error = await captureError(() =>
-      suite.db.execute(sql`
-        insert into employments (
-          id, created_at, person_id, contracted_minutes_per_week, contract_type, start_date, pay_rate
-        ) values (${rowIdentity()}, ${personId}, -1, 'full_time', '2026-01-01', 1500)`),
-    );
-    expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
-    expect(engineErrorMessage(error)).toMatch(/employments_contracted_minutes_ck/);
-  });
-
   it("rejects an employment whose end_date precedes its start_date", async () => {
     const { personId } = await seedWorkforcePerson();
     const error = await captureError(() =>
       suite.db.execute(sql`
         insert into employments (
-          id, created_at, person_id, contracted_minutes_per_week, contract_type,
-          start_date, end_date, pay_rate
-        ) values (${rowIdentity()}, ${personId}, 2400, 'full_time', '2026-06-01', '2026-01-01', 1500)`),
+          id, created_at, person_id, start_date, end_date
+        ) values (${rowIdentity()}, ${personId}, '2026-06-01', '2026-01-01')`),
     );
     expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
     expect(engineErrorMessage(error)).toMatch(/employments_dates_ck/);

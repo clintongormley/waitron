@@ -76,29 +76,20 @@ async function seedAll(db: Database) {
   await db.insert(employments).values([
     {
       personId: marta,
-      contractedMinutesPerWeek: 1200,
-      contractType: "part_time",
       startDate: "2025-03-01",
       endDate: null,
-      payRate: 1234,
       createdAt: "2025-02-20T09:15:00.000Z",
     },
     {
       personId: marta,
-      contractedMinutesPerWeek: 2400,
-      contractType: "fixed_term",
       startDate: "2024-01-15",
       endDate: "2025-02-28",
-      payRate: 1100,
       createdAt: "2025-04-01T08:00:00.000Z",
     },
     {
       personId: colleague,
-      contractedMinutesPerWeek: 1800,
-      contractType: "seasonal",
       startDate: "2023-06-01",
       endDate: null,
-      payRate: 1999,
       createdAt: "2023-05-25T07:30:00.000Z",
     },
   ]);
@@ -396,9 +387,7 @@ const rotaOf = (files: { name: string; text: string }[]) => {
 };
 
 const COLLEAGUE_VALUES = [
-  "seasonal",
   "2023-06-01",
-  "19.99",
   "2023-05-25T07:30:00.000Z",
   "Colleague moving house",
   "2025-11-11",
@@ -752,19 +741,13 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
       asFile({
         employments: [
           {
-            contractType: "fixed_term",
-            contractedMinutesPerWeek: 2400,
             startDate: "2024-01-15",
             endDate: "2025-02-28",
-            payRate: "11.00",
             createdAt: "2025-04-01T08:00:00.000Z",
           },
           {
-            contractType: "part_time",
-            contractedMinutesPerWeek: 1200,
             startDate: "2025-03-01",
             endDate: null,
-            payRate: "12.34",
             createdAt: "2025-02-20T09:15:00.000Z",
           },
         ],
@@ -1006,10 +989,7 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
     const nobody = await seedPerson(suite.db, "No Rota");
     await suite.db.insert(employments).values({
       personId: nobody,
-      contractedMinutesPerWeek: 600,
-      contractType: "part_time",
       startDate: "2026-09-01",
-      payRate: 1000,
     });
     const files = await download(nobody);
     expect(files.map((f) => f.name)).toEqual(["employment.json"]);

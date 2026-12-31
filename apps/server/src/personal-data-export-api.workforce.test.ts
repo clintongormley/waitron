@@ -99,7 +99,6 @@ const COLLEAGUE = {
   name: "Colleague Green",
   email: "colleague.ruiz@example.test",
   passkeyOfferedAt: "2026-03-13T13:13:13.000Z",
-  payRateCents: 1999,
   employmentCreatedAt: "2023-05-25T07:30:00.000Z",
   absenceNote: "Colleague moving house",
   shift: { startsAt: "2026-03-05T02:17:00Z", offsetMinutes: 60 },
@@ -142,7 +141,7 @@ const MANAGER = { name: "Lewis Manager", email: "luis.manager@example.test" };
 const MARTHA_VALUES: [file: string, value: string][] = [
   ["profile.json", MARTHA.email],
   ["sign-in.json", MARTHA.passkeyOfferedAt],
-  ["employment.json", '"payRate": "12.34"'],
+  ["employment.json", "2025-03-01"],
   ["employment.json", "2025-02-20T09:15:00.000Z"],
   ["absences.json", "Family wedding"],
   ["rota.json", "2026-02-14T04:41:00+01:00"],
@@ -174,7 +173,6 @@ const MARTHA_VALUES: [file: string, value: string][] = [
 const COLLEAGUE_VALUES = [
   COLLEAGUE.email,
   COLLEAGUE.passkeyOfferedAt,
-  (COLLEAGUE.payRateCents / 100).toFixed(2),
   COLLEAGUE.employmentCreatedAt,
   COLLEAGUE.absenceNote,
   localWallClock(COLLEAGUE.shift.startsAt, COLLEAGUE.shift.offsetMinutes),
@@ -255,18 +253,12 @@ beforeEach(async () => {
   await suite.db.insert(employments).values([
     {
       personId: marthaId,
-      contractedMinutesPerWeek: 1200,
-      contractType: "part_time",
       startDate: "2025-03-01",
-      payRate: 1234,
       createdAt: "2025-02-20T09:15:00.000Z",
     },
     {
       personId: colleagueId,
-      contractedMinutesPerWeek: 1800,
-      contractType: "seasonal",
       startDate: "2023-06-01",
-      payRate: COLLEAGUE.payRateCents,
       createdAt: COLLEAGUE.employmentCreatedAt,
     },
   ]);

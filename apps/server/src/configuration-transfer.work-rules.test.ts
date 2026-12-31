@@ -56,10 +56,7 @@ async function venueWithContracts() {
     .values(
       [ana!.id, by].map((personId) => ({
         personId,
-        contractedMinutesPerWeek: 2400,
-        contractType: "full_time",
         startDate: "2026-01-01",
-        payRate: 1500,
       })),
     )
     .returning();
