@@ -641,9 +641,8 @@ export class TableOrderSentDishes {
     const own = this.#sentLineMembers();
     const members = apart ? this.#sentServedApart(own, this.#sentTakeBack(own)) : own;
     const slice = members?.[0];
-    const sheet = this.#host.renderRoot
-      .querySelector("till-sent-orders")
-      ?.openMore(pending.info.lineId);
+    const panel = this.#host.renderRoot.querySelector("till-sent-orders");
+    const sheet = panel?.openMore(pending.info.lineId);
     if (apart) action = "comp";
     else if (started) action = "void";
     if (
@@ -677,8 +676,14 @@ export class TableOrderSentDishes {
       this.#host.requestUpdate();
       void detail.reading.finally(() => {
         if (dismiss) sheet.removeEventListener("wt-row-actions-toggle", dismiss);
-        pending.dishError = detail.dishError;
-        pending.reading = undefined;
+        Object.assign(pending, { dishError: detail.dishError, reading: undefined });
+        if (pending.dishError) {
+          const clear = () => {
+            pending.dishError = undefined;
+            this.#host.requestUpdate();
+          };
+          sheet.addEventListener("click", clear, { capture: true, once: true });
+        }
         this.#host.requestUpdate();
       });
     } else {
@@ -784,14 +789,12 @@ export class TableOrderSentDishes {
       choices: [
         ...sentChoices(
           recall?.busy === true && !recall.ask ? { ...recall.shown, change: "recall" } : offers,
-          (action) => {
-            pending.dishError = undefined;
-            return action === "unserve"
+          (action) =>
+            action === "unserve"
               ? this.#unserveFromSentLine(pending)
               : action === "change"
                 ? this.#change.change(pending, offers.change, offers)
-                : this.#actOnSentLine(pending, action);
-          },
+                : this.#actOnSentLine(pending, action),
           (action) => this.#askSentPart(pending, action),
         ),
         ...moveChoice,
