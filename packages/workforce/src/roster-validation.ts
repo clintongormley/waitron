@@ -320,10 +320,13 @@ export function validateRoster(
   const people = workdaysByPerson(shifts, data, weeks);
   return [
     ...shifts.flatMap((shift) => {
-      const limits = limitBreaches(shift, data.limits, clock);
-      return weeks.includes(weekStartOf(shift.businessDay))
-        ? limits
-        : limits.filter((b) => weeks.includes(weekStartOf(b.businessDay)));
+      const ownWeek = weeks.includes(weekStartOf(shift.businessDay));
+      return limitBreaches(
+        shift,
+        data.limits,
+        clock,
+        ownWeek ? undefined : (day) => weeks.includes(weekStartOf(day)),
+      );
     }),
     ...people.flatMap(checkRest),
     ...people.flatMap(checkDay),

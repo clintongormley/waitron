@@ -754,4 +754,11 @@ it("warns on Sunday's shift when it crosses into a forbidden Monday", () => {
   expect(warnings(["2026-01-12"])).toEqual(warnings([MON]));
   expect(warnings([MON, "2026-01-12"])).toEqual(warnings([MON]));
   expect(warnings(["2026-01-19"])).toEqual([]);
+  data.limits[0]!.weekdays = [0, 1];
+  expect(warnings(["2026-01-12"])).toMatchObject([{ kind: "limit", businessDay: "2026-01-12" }]);
+  expect(warnings([MON, "2026-01-12"])).toMatchObject([
+    { kind: "limit", businessDay: "2026-01-11" },
+  ]);
+  data.limits[0]!.weekdays = [0];
+  expect(warnings(["2026-01-12"])).toEqual([]);
 });

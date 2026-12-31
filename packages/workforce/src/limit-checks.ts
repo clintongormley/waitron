@@ -56,6 +56,7 @@ export function limitBreaches(
   shift: Shift,
   limits: readonly PersonLimit[],
   clock: BusinessDayClock,
+  includeDay?: (day: string) => boolean,
 ): LimitBreach[] {
   const { personId, shiftId } = shift;
   const personal = limits.filter((l) => l.personId === personId);
@@ -78,6 +79,7 @@ export function limitBreaches(
       (l) => (!l.fromDate || l.fromDate <= day) && (!l.untilDate || l.untilDate >= day),
     );
     function warn(entries: PersonLimit[], preference: boolean) {
+      if (includeDay && !includeDay(day)) return;
       const key = entries[0]!.kind;
       const group = key === "works_only" || key === "prefers" ? key : "limit:" + entries[0]!.id;
       if (warned.has(group)) return;
