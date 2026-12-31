@@ -255,7 +255,7 @@ it("keeps the diary when the pauses cannot be read, and reads them again", async
   const { el } = await open([], { listPauses });
   await expect
     .poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent)
-    .toContain("Online bookings could not be loaded.");
+    .toContain("The pause on online bookings could not be loaded.");
   expect(bookingRows(el).textContent).toContain("Morgan");
   await press("Try again");
   await expect.poll(() => strips(el)).toEqual([PAUSED]);
