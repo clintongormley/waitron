@@ -309,9 +309,10 @@ body {
 }
 .booking :is(.party-count, .booking-days, .book-times, .book-areas, .booking-calendar) {
   display: grid;
+  --book-time-min: calc(var(--wt-tap-min) + var(--wt-space-5));
   grid-template-columns: repeat(
     auto-fill,
-    minmax(max(calc(var(--wt-tap-min) + var(--wt-space-5)), (100% - var(--wt-space-5)) / 4), 1fr)
+    minmax(max(var(--book-time-min), (100% - var(--wt-space-5)) / 4), 1fr)
   );
   gap: var(--wt-space-2);
 }
@@ -462,10 +463,7 @@ body {
   .booking .book-times {
     grid-template-columns: repeat(
       auto-fill,
-      minmax(
-        max(calc(var(--wt-tap-min) + var(--wt-space-5)), (100% - 5 * var(--wt-space-2)) / 6),
-        1fr
-      )
+      minmax(max(var(--book-time-min), (100% - 5 * var(--wt-space-2)) / 6), 1fr)
     );
   }
 }

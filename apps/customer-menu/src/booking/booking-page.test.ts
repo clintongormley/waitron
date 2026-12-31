@@ -162,10 +162,12 @@ it.each(["on", "paused"])("offers the other area before free days (%s)", async (
   expect(root.querySelector('[href="tel:+34910000000"]')).toBeTruthy();
 });
 it("removes the previous party's times when there are no tables and keeps the size limit on a different day", async () => {
+  let checkedFebruary = false;
   const root = open({ front }, (url) => {
     if (url.pathname.includes("/place/")) return place;
     const n = url.searchParams.get("party");
     if (url.pathname.includes("/days/")) {
+      if (n === "6" && url.searchParams.get("from") === "2027-02-09") checkedFebruary = true;
       const state = n === "9" ? "too_many" : n === "6" ? "full" : "open";
       return { "2027-01-09": state, "2027-01-10": state };
     }
@@ -173,6 +175,10 @@ it("removes the previous party's times when there are no tables and keeps the si
   });
   await expect.poll(() => root.textContent).toContain("Dinner");
   const size = (n: number) => root.querySelectorAll<HTMLElement>("wt-choice-tile")[n - 1]!.click();
+  size(9);
+  press(root, "Sun 10");
+  expect.soft(root.querySelector(".book-times")).toBeNull();
+  press(root, "Today");
   size(9);
   await expect
     .poll(() => root.textContent)
@@ -187,6 +193,7 @@ it("removes the previous party's times when there are no tables and keeps the si
   expect(root.querySelector("wt-menu-row")).toBeNull();
   expect(root.textContent).toContain("There is no availability for 6 guests on Sun 10 Jan.");
   expect(root.textContent).toContain("Online booking is full.");
+  expect(checkedFebruary).toBe(true);
 });
 it("puts the month in place of times on a phone and beside them on desktop", async () => {
   await viewport(390, 844);
@@ -405,10 +412,11 @@ it("keeps the selected day marked when that day fills despite other free days", 
   );
 });
 it("keeps choices and shows an alert when reading new times fails", async () => {
+  let offline = true;
   const root = open({ front }, (url) => {
     if (url.pathname.includes("/place/")) return place;
     if (url.pathname.includes("/days/")) return { "2027-01-09": "open" };
-    if (url.searchParams.get("party") === "3") throw Error("offline");
+    if (offline && url.searchParams.get("party") === "3") throw Error("offline");
     return [time];
   });
   await expect.poll(() => root.textContent).toContain("Dinner");
@@ -419,6 +427,10 @@ it("keeps choices and shows an alert when reading new times fails", async () => 
   sample.style.color = "var(--wt-color-danger)";
   expect(getComputedStyle(alert).color).toBe(getComputedStyle(sample).color);
   expect(root.querySelector(".party-count")).toBeTruthy();
+  offline = false;
+  root.querySelector<HTMLElement>("wt-button")!.click();
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  expect(document.activeElement).toBe(root.querySelectorAll(".party-count wt-choice-tile")[2]);
 });
 
 it("shows the calendar and times without a scheduled release", async () => {
@@ -441,6 +453,12 @@ it("opens the month beside times on a wide screen and keeps it after a choice", 
   await expect.poll(() => root.textContent).toContain("Dinner");
   expect(root.textContent).toContain("January 2027");
   expect(root.querySelector("article")?.lang).toBe("en");
+  press(root, "›");
+  await expect.poll(() => root.textContent).toContain("February 2027");
+  press(root, "Terrace");
+  expect(root.textContent).toContain("February 2027");
+  press(root, "Today");
+  expect(root.textContent).toContain("January 2027");
   press(root, "10");
   await expect.poll(() => root.textContent).toContain("Dinner");
   expect(root.querySelector(".booking-calendar [selected]")?.getAttribute("label")).toContain("10");
@@ -569,6 +587,7 @@ it.each([390, 1280])("keeps times and retries a failed calendar turn at %i", asy
     expect.soft(retry.getBoundingClientRect().width).toBeGreaterThan(0);
     expect.soft(root.textContent).toContain("Dinner");
     expect.soft(document.activeElement === retry).toBe(true);
+    expect.soft(root.querySelector("[href^=tel]")?.checkVisibility()).toBe(true);
     retry.click();
   }
   await expect.poll(() => root.textContent).toContain("February 2027");
@@ -661,12 +680,7 @@ it("finds February when January starts with 31 full days", async () => {
     if (url.pathname.includes("/days/"))
       return url.searchParams.get("from") === "2027-02-01"
         ? { "2027-02-01": "open" }
-        : Object.fromEntries(
-            Array.from({ length: 31 }, (_, i) => [
-              "2027-01-" + String(i + 1).padStart(2, "0"),
-              "full",
-            ]),
-          );
+        : { "2027-01-01": "full", "2027-01-31": "full" };
     return [{ ...time, businessDay: "2027-02-01", date: "2027-02-01" }];
   });
   await expect.poll(() => root.querySelector(".booking-days")).toBeTruthy();
@@ -680,17 +694,9 @@ it("does not silently substitute indoors for Terrace", async () => {
       return url.searchParams.has("zone")
         ? { "2027-01-10": "closed" }
         : { "2027-01-09": "open", "2027-01-10": "open" };
-    return url.searchParams.get("day") === "2027-01-10"
-      ? [
-          {
-            ...time,
-            businessDay: "2027-01-10",
-            date: "2027-01-10",
-            zoneIds: ["room"],
-            period: "Inside only",
-          },
-        ]
-      : [time];
+    const date = "2027-01-10";
+    const inside = { ...time, businessDay: date, date, zoneIds: ["room"], period: "Inside only" };
+    return [url.searchParams.get("day") === date ? inside : time];
   });
   await expect.poll(() => root.textContent).toContain("Dinner");
   press(root, "Terrace");
@@ -727,13 +733,16 @@ it("keeps Call visible in a full calendar and refreshes the venue day", async ()
   expect(root.querySelector("[href^='tel:']")?.checkVisibility()).toBe(true);
 });
 it("uses the venue language for a booking address without a translation", () => {
-  const root = open({
-    front: {
-      ...front,
-      language: "fr",
-      defaultLanguage: "es",
-      menus: [{ address: "food", name: "Food" }],
-    },
-  });
+  const menus = [{ address: "food", name: "Food" }];
+  const root = open({ front: { ...front, language: "fr", defaultLanguage: "es", menus } });
   expect(root.querySelector("wt-menu-row")?.getAttribute("href")).toBe("/fr/reservar/sol");
+});
+
+it("keeps Call when dates fail on opening", async () => {
+  const root = open({ front }, (url) => {
+    if (url.pathname.includes("/place/")) return place;
+    throw Error("offline");
+  });
+  await expect.poll(() => root.querySelector("[role=alert]")).toBeTruthy();
+  expect(root.querySelector("[href^=tel]")?.checkVisibility()).toBe(true);
 });
