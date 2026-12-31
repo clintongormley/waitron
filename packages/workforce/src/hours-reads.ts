@@ -366,7 +366,7 @@ export async function readManagerHours(
     }
     const away = new Set<string>();
     for (const absence of leave.get(personId) ?? []) {
-      if (absence.status === "rejected") continue;
+      if (absence.status !== "requested" && absence.status !== "approved") continue;
       for (const day of hours.days) {
         if (day.date < absence.startsOn || day.date > absence.endsOn) continue;
         away.add(day.date);
