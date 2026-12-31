@@ -218,6 +218,8 @@ export function createCloudClientSignIn({
   ) {
     await authorize();
     const { registration, expiresAt } = reply;
+    const profile = state.attempt?.profile;
+    const legalBusinessName = profile?.length === 5 ? profile[4] : profile?.[3];
     await save({
       version: 2,
       signedIn: true,
@@ -243,6 +245,7 @@ export function createCloudClientSignIn({
         venueId: registration.venueId,
         organisationId: registration.organisationId,
         legalBusinessId: registration.legalBusinessId,
+        ...(legalBusinessName && { legalBusinessName }),
       },
     });
   }
