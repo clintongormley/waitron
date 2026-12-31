@@ -13,7 +13,8 @@ import { approvalsForPerson, writeAttendanceDayApproval } from "./day-approvals.
 import { groupByPerson, projectWorkSessions } from "./projection.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { entryDate } from "./record-period.js";
-import { recordRoot } from "./record-projection.js";
+import { readClosures } from "./pay-period-reads.js";
+import { breakPolicyForDate, recordRoot } from "./record-projection.js";
 import { readRecordedEntries } from "./record-reads.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
 import "./errors.js";
@@ -104,24 +105,11 @@ export async function readAttendanceManagerQueue(
   for (const [personId, own] of days) {
     const pending = [...own].filter(([, day]) => day.approval.status === "pending");
     if (pending.length === 0) continue;
-    const totals = new Map<string, { workedMinutes: number; breakMinutes: number }>();
-    if (totalsOptions) {
-      for (const session of projectWorkSessions(
-        entriesByPerson.get(personId)!,
-        totalsOptions.paidBreakPolicy,
-      )) {
-        const day = totals.get(session.workDate) ?? { workedMinutes: 0, breakMinutes: 0 };
-        day.workedMinutes += session.workedMinutes;
-        day.breakMinutes += session.breakMinutes;
-        totals.set(session.workDate, day);
-      }
-    }
     for (const [date, { approval, times }] of pending) {
       finishedDays.push({
         personId,
         date,
         digest: approval.digest,
-        ...totals.get(date),
         times: approvalTimes(times),
       });
     }
@@ -129,10 +117,26 @@ export async function readAttendanceManagerQueue(
   finishedDays.sort((a, b) => b.date.localeCompare(a.date) || a.personId.localeCompare(b.personId));
   const dates = [...items.map(requestDay), ...finishedDays.map((day) => day.date)].sort();
   if (dates.length) {
+    const period = { start: dates[0]!, end: nextDate(dates.at(-1)!) };
+    const policy = breakPolicyForDate(
+      await readClosures(tx, { period }),
+      totalsOptions?.paidBreakPolicy ?? null,
+    );
+    if (totalsOptions) {
+      for (const [personId, pending] of groupByPerson(finishedDays)) {
+        const byDate = new Map(pending.map((day) => [day.date, day]));
+        for (const session of projectWorkSessions(entriesByPerson.get(personId)!, policy)) {
+          const day = byDate.get(session.workDate);
+          if (!day) continue;
+          day.workedMinutes = (day.workedMinutes ?? 0) + session.workedMinutes;
+          day.breakMinutes = (day.breakMinutes ?? 0) + session.breakMinutes;
+        }
+      }
+    }
     const planned = new Map<string, RotaShift[]>();
     for (const { personId, shift } of await publishedShifts(
       tx,
-      { from: dates[0]!, to: nextDate(dates.at(-1)!) },
+      { from: period.start, to: period.end },
       null,
     )) {
       const { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes } = shift;
@@ -143,10 +147,7 @@ export async function readAttendanceManagerQueue(
       planned.set(key, shifts);
     }
     for (const [personId, requests] of groupByPerson(items)) {
-      const compare = comparisonsForPerson(
-        entriesByPerson.get(personId)!,
-        totalsOptions?.paidBreakPolicy ?? null,
-      );
+      const compare = comparisonsForPerson(entriesByPerson.get(personId)!, policy);
       for (const item of requests)
         item.comparison = compare(item, planned.get(personId + "/" + requestDay(item)) ?? []);
     }

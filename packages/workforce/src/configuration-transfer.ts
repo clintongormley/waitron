@@ -76,7 +76,10 @@ function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): vo
   for (const { id, person_id, start_date, end_date } of tables.employments ?? []) {
     if (typeof start_date !== "string" || !isCalendarDate(start_date))
       refuse("employments.start_date");
-    if (end_date !== null && (typeof end_date !== "string" || !isCalendarDate(end_date)))
+    if (
+      end_date !== null &&
+      (typeof end_date !== "string" || !isCalendarDate(end_date) || end_date < start_date)
+    )
       refuse("employments.end_date");
     contractStarts.set(id, start_date);
     const contracts = byPerson.get(person_id) ?? [];
@@ -100,8 +103,8 @@ function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): vo
     if (first === undefined || startsOn < first) firstTerms.set(contract, startsOn);
   }
   refuseRepeated("employment_terms", terms, ["employment_id", "starts_on"]);
-  for (const [contract, first] of firstTerms)
-    if (first !== contractStarts.get(contract)) refuse("employment_terms.starts_on");
+  for (const [contract, start] of contractStarts)
+    if (firstTerms.get(contract) !== start) refuse("employment_terms.starts_on");
 }
 
 export const WORKFORCE_CONFIGURATION_TRANSFER = {

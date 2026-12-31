@@ -148,7 +148,7 @@ export async function closePayPeriod(
   const lastDay = addDay(input.period.end, -1);
   const calendar = await readHolidays(tx, input.period.start, lastDay);
   const snapshot: PayPeriodClosure["snapshot"] = {
-    ...(calendar.coverage.some((year) => year.nationalRegional === "missing_year") && {
+    ...(calendar.coverage.some((year) => year.nationalRegional !== "complete") && {
       missingHolidayYear: true,
     }),
     sessions: record.sessions,
@@ -222,6 +222,27 @@ export async function closePayPeriod(
         leaveDays: leave.reduce((sum, line) => sum + line.days, 0),
       };
     });
+    // A profile change can alter deductions without starting a new weekly target.
+    // Keep any excess on the earliest dated rows that earned it.
+    for (let start = 0; start < totals.length;) {
+      const first = parts[start]!;
+      let end = start;
+      let balance = 0;
+      while (
+        end < parts.length &&
+        parts[end]!.employmentId === first.employmentId &&
+        parts[end]!.minutesPerWeek === first.minutesPerWeek
+      ) {
+        const row = totals[end++]!;
+        balance += row.workedMinutes - row.contractedMinutes;
+      }
+      let remaining = Math.max(0, balance);
+      for (const row of totals.slice(start, end)) {
+        row.extraMinutes = Math.min(row.extraMinutes, remaining);
+        remaining -= row.extraMinutes;
+      }
+      start = end;
+    }
     snapshot.summaries.push({
       personId,
       summary: null,

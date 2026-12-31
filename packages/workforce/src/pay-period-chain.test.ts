@@ -206,7 +206,7 @@ it("still verifies the January closing with a daily summary", () => {
   expect(api.verifyPayPeriodClosures([row])).toEqual({ ok: true });
 });
 
-it("verifies the contract part even when the month totals stay the same", () => {
+it("verifies each monthly total and each contract part field independently", () => {
   const row = rich();
   const part = {
     from: "2026-01-05",
@@ -227,12 +227,22 @@ it("verifies the contract part even when the month totals stay the same", () => 
   ];
   row.closureHash = computeClosureHash(row);
   expect(api.verifyPayPeriodClosures([row])).toEqual({ ok: true });
-  part.extraMinutes = 0;
-  expect(api.verifyPayPeriodClosures([row])).toEqual({
-    ok: false,
-    reason: "hash_mismatch",
-    sequenceNo: 1,
-  });
+  const net = row.snapshot.summaries[0]!.net!;
+  const { parts, ...totals } = net;
+  for (const [target, fields] of [
+    [net, totals],
+    [parts[0]!, part],
+  ] as const) {
+    for (const [key, value] of Object.entries(fields)) {
+      Object.assign(target, { [key]: typeof value === "string" ? "2026-01-09" : value + 1 });
+      expect(api.verifyPayPeriodClosures([row]), key).toEqual({
+        ok: false,
+        reason: "hash_mismatch",
+        sequenceNo: 1,
+      });
+      Object.assign(target, { [key]: value });
+    }
+  }
 });
 
 it("canonicalizes object and collection order without omitting optional entry fields", () => {

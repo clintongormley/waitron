@@ -128,7 +128,19 @@ it("imports a returning employee but refuses two contracts covering the same day
   };
   const returning = {
     ...bundle,
-    tables: { ...bundle.tables, employments: [...bundle.tables.employments!, previous] },
+    tables: {
+      ...bundle.tables,
+      employments: [...bundle.tables.employments!, previous],
+      employment_terms: [
+        ...bundle.tables.employment_terms!,
+        {
+          ...bundle.tables.employment_terms![0],
+          id: crypto.randomUUID(),
+          employment_id: previous.id,
+          starts_on: previous.start_date,
+        },
+      ],
+    },
   };
   expect(() => validateConfigurationBundle(returning, ALL_MODULES, bundle.modules)).toThrow(
     expect.objectContaining({
@@ -155,8 +167,6 @@ it("refuses a file whose profiles or terms the box could not have written, namin
       bundle.modules,
     );
   expect(() => check({})).not.toThrow();
-  // Contracts made before terms existed have none.
-  expect(() => check({ employment_terms: [] })).not.toThrow();
 
   /** The file with its table's first row changed; `again` adds a changed copy under another id. */
   const edit = (table: string, change: Record<string, unknown>, again = false) => {
@@ -190,6 +200,8 @@ it("refuses a file whose profiles or terms the box could not have written, namin
       "employment_terms.split.allowed",
     ],
     [edit("rule_profile_versions", {}, true), "rule_profile_versions.starts_on"],
+    [edit("employments", { end_date: "2025-01-01" }), "employments.end_date"],
+    [{ employment_terms: [] }, "employment_terms.starts_on"],
     [edit("employment_terms", {}, true), "employment_terms.starts_on"],
     [
       edit("employment_terms", { employment_id: crypto.randomUUID() }),

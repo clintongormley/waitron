@@ -105,7 +105,7 @@ function finishBreak(open: OpenShift, at: string) {
   open.breakStartedAt = undefined;
 }
 
-type BreakPolicy = PaidBreakPolicy | null | ((workDate: string) => PaidBreakPolicy | null);
+export type BreakPolicy = PaidBreakPolicy | null | ((workDate: string) => PaidBreakPolicy | null);
 
 function closeShift(personId: string, open: OpenShift, out: TimeEntryRecord, rule: BreakPolicy) {
   const workDate = localDate(open.start.eventAt, open.start.offsetMinutes);

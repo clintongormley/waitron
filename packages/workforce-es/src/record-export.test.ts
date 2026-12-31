@@ -839,13 +839,13 @@ it.each([
     locale: "en",
     daily: "Above daily target (minutes)",
     period: "Above period target (minutes)",
-    reference: "Above selected daily or period target (minutes)",
+    reference: "Above contract (minutes)",
   },
   {
     locale: "es",
     daily: "Sobre el objetivo diario (minutos)",
     period: "Sobre el objetivo del período (minutos)",
-    reference: "Sobre el objetivo diario o del período seleccionado (minutos)",
+    reference: "Por encima de lo contratado (minutos)",
   },
 ] as const)(
   "describes a part-time worker's excess without classifying it as overtime in $locale",

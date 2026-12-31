@@ -11,10 +11,9 @@ import {
   originalEntry,
   isClockEntry,
 } from "./effective-entries.js";
-import { projectWorkSessions, type TimeEntryRecord } from "./projection.js";
+import { type BreakPolicy, projectWorkSessions, type TimeEntryRecord } from "./projection.js";
 import { entryDate } from "./record-period.js";
 import type { ClockEntryKind } from "./record-types.js";
-import type { PaidBreakPolicy } from "./ruleset.js";
 
 export function approvalTimes(times: (TimeEntryRecord & { entryKind: ClockEntryKind })[]) {
   return times.map((time) => ({
@@ -45,7 +44,7 @@ function indexedDays(entries: TimeEntryRecord[]) {
   return { source, days };
 }
 
-export function comparisonsForPerson(entries: TimeEntryRecord[], policy: PaidBreakPolicy | null) {
+export function comparisonsForPerson(entries: TimeEntryRecord[], policy: BreakPolicy) {
   const current = indexedDays(entries);
   function root(id: string) {
     const { source } = current;

@@ -245,6 +245,7 @@ it("freezes the same boundary-crossing history as the full period read", async (
         },
       },
     ],
+    missingHolidayYear: true as const,
     markedAutomaticEntryIds: [edge],
   };
   const closure = await close();
@@ -762,6 +763,35 @@ async function work(firstDay: number, minutes: number[]) {
   });
 }
 
+it.each([false, true])(
+  "keeps the same weekly hours together (profile added mid-month: %s)",
+  async (change) => {
+    if (change) {
+      const [profile] = await suite.db
+        .insert(api.ruleProfiles)
+        .values({ name: "Winter", nameFolded: "winter" })
+        .returning();
+      await suite.db.insert(api.employmentTerms).values({
+        employmentId,
+        startsOn: "2026-01-15",
+        fullTime: true,
+        minutesPerWeek: 2400,
+        profileId: profile!.id,
+      });
+    }
+    await work(10, Array<number>(18).fill(480));
+    const { snapshot } = await close({ period: january });
+    const net = snapshot.summaries[0]!.net!;
+    expect(net).toMatchObject({ workedMinutes: 8640, contractedMinutes: 10629, extraMinutes: 0 });
+    expect(net.parts.map((part) => part.extraMinutes)).toEqual(change ? [0, 0] : [0]);
+  },
+);
+
+it("marks a closed month when the province has no calendar", async () => {
+  await run((tx) => saveVenueFields(tx, { province: "Madird" }, null));
+  expect((await close()).snapshot.missingHolidayYear).toBe(true);
+});
+
 it("keeps January's extra hours when shorter weeks after a terms change fall short", async () => {
   await suite.db.insert(api.employmentTerms).values({
     employmentId,
@@ -836,6 +866,13 @@ it("keeps worked minutes but owes no extra hours at zero hours a week", async ()
 it("counts approved leave once across New Year and deducts only the other public holiday", async () => {
   await run((tx) => saveVenueFields(tx, { province: "Madrid" }, null));
   await suite.db.insert(api.absences).values([
+    {
+      personId: other,
+      kind: "holiday",
+      status: "approved",
+      startsOn: "2026-01-15",
+      endsOn: "2026-01-17",
+    },
     {
       personId: worker,
       kind: "sick_leave",
