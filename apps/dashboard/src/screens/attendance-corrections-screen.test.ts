@@ -131,7 +131,7 @@ async function mount(
       if (options.booking && path.startsWith("/management-api/absences/trip/change")) {
         if (init.method === "POST") {
           const { lastDay } = JSON.parse(init.body as string);
-          if (lastDay) options.booking.endsOn = lastDay;
+          if (lastDay > "2026-10-16") options.booking.endsOn = lastDay;
           else delete options.booking;
           return new Response(null, { status: 204 });
         }
@@ -348,7 +348,19 @@ async function mount(
                 mostMinutes: null,
               },
             },
-          ],
+          ].flatMap((run) =>
+            options.booking?.endsOn.startsWith("2027")
+              ? [
+                  run,
+                  {
+                    ...run,
+                    employmentIds: ["next"],
+                    countFrom: "2027-01-01",
+                    holidays: { ...run.holidays, year: 2027 },
+                  },
+                ]
+              : [run],
+          ),
         });
       if (path.includes("/totals?")) return Response.json({ today: "2026-10-16", people: [] });
       if (path.includes("/hours?")) {
@@ -2204,11 +2216,19 @@ it("offers only holiday correction when a leaver has hours to make up", async ()
   expect(root.querySelector('[data-correct="time"]')).toBeNull();
 });
 
-function holidayLink(root: ParentNode) {
+function holidayLink(root: ParentNode, index = 0) {
   return [...root.querySelectorAll("wt-sum-lines")]
     .map((sum) => sum.shadowRoot?.querySelector<HTMLElement>('[aria-label^="Change holiday"]'))
-    .find(Boolean);
+    .filter(Boolean)[index];
 }
+
+it("opens the holiday in the second contract's year", async () => {
+  openWorkerTotals();
+  const { root } = await mount({ booking: { startsOn: "2026-12-30", endsOn: "2027-01-03" } });
+  await expect.poll(() => holidayLink(root, 1)).toBeTruthy();
+  holidayLink(root, 1)!.click();
+  await expect.poll(() => root.querySelector("wt-change-leave")?.cardYear).toBe(2027);
+});
 
 it("changes a booked holiday and returns to the refreshed person totals", async () => {
   openWorkerTotals();

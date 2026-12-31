@@ -1875,7 +1875,7 @@ export function hoursText(
     staffCatalogueText(locale, (tag) => regionalHoursText[tag]?.[key]) ??
     (locale.startsWith("es") ? hoursViewSpanish : hoursViewEnglish)[key];
   if (key === "hours.leave_outside" && locale.startsWith("es") && values?.dates)
-    return text.replace("{dates}", values.dates.replace(/–\u2060?/, " y el "));
+    return text.replace("{dates}", values.dates.replace(/\s*–\u2060?\s*/, " y el "));
   const month = values?.month ?? values?.months;
   if (locale.startsWith("ca") && month) {
     text = text.replace(/\bde (?=\{months?\})/, catalanPrefix("de", month));

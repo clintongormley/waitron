@@ -304,7 +304,10 @@ export class HoursTabs {
             dates: bookingDates(detail.startsOn, detail.lastDay ?? detail.endsOn, currentLocale()),
           },
         );
-        if (!detail.lastDay && this.#leaveOpener) {
+        if (
+          this.#leaveOpener &&
+          (!detail.lastDay || (this.#person && detail.lastDay <= this.#person.today))
+        ) {
           const close = this.host.shadowRoot?.querySelector<HTMLElement>(
             "[data-person-totals] wt-form-actions > [slot=cancel]",
           );
