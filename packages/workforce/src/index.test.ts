@@ -127,8 +127,6 @@ describe("the public surface", () => {
         "projectTimeRecord",
         "readLatestLiveEntry",
         "readTimeRecordWithDayStatuses",
-        "summarisePeriod",
-        "dailyContractedTargetMinutes",
         "localWallClock",
       ].sort(),
     );

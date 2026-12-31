@@ -20,11 +20,6 @@ const backend = new api.WorkforceBackend();
 const origin = jobOrigin("dashboard");
 const period = { start: "2026-10-01", end: "2026-11-01" };
 const clock = { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] };
-const ruleset = {
-  workingDaysPerWeek: 5,
-  overtimeModel: "daily-accrual" as const,
-  dailyTargetMinutes: null,
-};
 let employmentId: string, nodeId: string, worker: string, manager: string, other: string;
 beforeEach(async () => {
   await seedTaxpayer(suite.db);
@@ -269,9 +264,11 @@ it("retains actual time without an employment and uses a null summary", async ()
   const frozen = await close();
   expect(frozen.snapshot.sessions[0]!.workedMinutes).toBe(480);
   expect(frozen.snapshot.summaries).toContainEqual({ personId: other, summary: null, net: null });
-  await expect(
-    run((tx) => backend.workSummary(tx, { personId: other, period }, ruleset)),
-  ).rejects.toMatchObject({ code: "employment.not_found" });
+  expect(
+    (await run((tx) => backend.timeRecord(tx, { personId: other, period }))).sessions.map(
+      (row) => row.workedMinutes,
+    ),
+  ).toEqual([480]);
 });
 it("does not append another marker for an already confirmed automatic end", async () => {
   const entryId = await automatic();

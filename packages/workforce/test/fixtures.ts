@@ -1,3 +1,4 @@
+import { readTimeRecord } from "../src/record-reads.js";
 import { attendanceDays } from "../src/schema/attendance.js";
 import type { AttendanceDay } from "../src/attendance-types.js";
 import { readSettings, VENUE_SETTINGS } from "@waitron/db";
@@ -402,4 +403,13 @@ export async function seedAttendanceDay(
     .from(attendanceDays)
     .where(eq(attendanceDays.businessDay, day.businessDay));
   return row!.id;
+}
+
+export async function recordedMinutes(
+  tx: Transaction,
+  personId: string,
+  period: { start: string; end: string },
+) {
+  const record = await readTimeRecord(tx, { personId, period });
+  return record.sessions.reduce((total, session) => total + session.workedMinutes, 0);
 }

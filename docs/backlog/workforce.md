@@ -91,28 +91,6 @@ the labour advisor to confirm: a collective agreement can change each of them.
   menos». So annual holiday can be planned into quiet seasons, but not moved shift by shift the way
   time off for overtime can.
 
-### Overtime when a contract changes
-
-When a contract starts, ends or changes during the month, calculate overtime separately for each
-contract's part of the month, then add those amounts. Days without a contract contribute to worked
-hours only. The watcher recorded the owner's calculation decision on 25 November 2026 at 10:02
-and the owner's choice to deliver it “With the contracts screen (Recommended)” at 16:37.
-
-The January examples use period-net overtime, which compares worked and contracted minutes
-over each contract's part of the month.
-
-- Ana moves from 40 to 20 hours a week on 15 January. She works 5,100 minutes against 4,800
-  contracted minutes in the first part and 2,800 against 2,914 in the second. The month has 300
-  minutes of overtime.
-- Ana starts a 20-hour contract on 20 January. She works 600 minutes before it starts and
-  2,357 against 2,057 contracted minutes afterwards. The month has 2,957 worked minutes and
-  300 minutes of overtime.
-
-Reuse `summarisePeriod` for each contract span, including its last day. Use the latest applicable
-contract start, sum each overtime measure over the spans and show the separate calculations in
-the export.
-Check both January examples in `pay-period-closure.test.ts`.
-
 ## A588. A solver drafts the rota, as a paid Waitron Cloud feature (owner, 2026-10-22)
 
 Fills
@@ -317,8 +295,27 @@ deletion remain refused.
 ### Paid breaks and split warnings (A1406-2, owner 2026-11-08)
 
 The first venue sets paid break minutes in the workforce settings. The agreement row sets the split-shift warnings.
-Annual limits and their rota warning remain with A586. Changes to a policy after a saved closure
-remain with the future closure decision above.
+Annual limits and their rota warning remain with A586. A closed month keeps the break setting saved at closing
+([A2691, part 3](../superpowers/plans/2026-12-30-a2691-work-rules.md#3-the-monthly-summary-by-contract-part--full-review-the-frozen-record-migration)).
 
 The additive migration leaves existing agreement values in place; configure the new policy with
 the [first-venue recipe](../operations/first-venue-work-time.md).
+
+### Overtime when a contract changes
+
+When a contract starts, ends or changes during the month, calculate overtime separately for each
+contract's part of the month, then add those amounts. Days without a contract contribute to worked
+hours only. The watcher recorded the owner's calculation decision on 25 November 2026 at 10:02
+and the owner's choice to deliver it “With the contracts screen (Recommended)” at 16:37.
+
+The January examples use period-net overtime, which compares worked and contracted minutes
+over each contract's part of the month.
+
+- Ana moves from 40 to 20 hours a week on 15 January. She works 5,100 minutes against 4,800
+  contracted minutes in the first part and 2,800 against 2,914 in the second. The month has 300
+  minutes of overtime.
+- Ana starts a 20-hour contract on 20 January. She works 600 minutes before it starts and
+  2,357 against 2,057 contracted minutes afterwards. The month has 2,957 worked minutes and
+  300 minutes of overtime.
+
+Both January examples are in `packages/workforce/src/pay-period-closure.test.ts`.

@@ -729,7 +729,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 - **A586. Each person's contract terms, from ready-made rule sets that warn and never refuse
   (owner, 2026-10-22).** Waitron does not follow or enforce each country's or region's law.
-  After A585. Includes [overtime when a contract changes during the month](backlog/workforce.md#overtime-when-a-contract-changes).
+  After A585. See the [monthly overtime decision](backlog/workforce.md#overtime-when-a-contract-changes).
   [Detail](backlog/workforce.md#a586-each-persons-contract-terms).
 
 - **A587. Availability and personal preferences** (owner, 2026-10-22). After A586.

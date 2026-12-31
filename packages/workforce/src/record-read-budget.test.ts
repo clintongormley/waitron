@@ -9,7 +9,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 
 import { jobOrigin } from "@waitron/shared";
-import { seedEmployment, seedFixtureVenue, seedPerson } from "../test/fixtures.js";
+import { recordedMinutes, seedFixtureVenue, seedPerson } from "../test/fixtures.js";
 import { WorkforceBackend } from "./clocking.js";
 import { appendToChain, readChain } from "./chain.js";
 import { verifyChain } from "./chain-hash.js";
@@ -215,7 +215,6 @@ it("keeps a week's reads bounded on a year of clock history", async () => {
   const worker = await seedPerson(suite.db, "Year of shifts");
   const manager = await seedPerson(suite.db, "Year of shifts approver");
   await setBuiltInRoleForTest(suite.db, manager, "manager");
-  await seedEmployment(suite.db, { personId: worker });
   const period = { start: "2025-06-16", end: "2025-06-23" };
   await withTransaction(suite.db, async (tx) => {
     const day = new Date("2025-01-01T00:00:00Z");
@@ -246,17 +245,7 @@ it("keeps a week's reads bounded on a year of clock history", async () => {
   });
 
   const summary = await timeRows(() =>
-    withTransaction(suite.db, (tx) =>
-      backend.workSummary(
-        tx,
-        { personId: worker, period },
-        {
-          workingDaysPerWeek: 5,
-          overtimeModel: "daily-accrual",
-          dailyTargetMinutes: null,
-        },
-      ),
-    ),
+    withTransaction(suite.db, (tx) => recordedMinutes(tx, worker, period)),
   );
   const everyone = await timeRows(() =>
     withTransaction(suite.db, (tx) =>
@@ -283,7 +272,7 @@ it("keeps a week's reads bounded on a year of clock history", async () => {
     ),
   );
 
-  expect(summary.result.workedMinutes).toBe(3420);
+  expect(summary.result).toBe(3420);
   expect(
     projectWorkSessions(comparison.result)
       .filter(

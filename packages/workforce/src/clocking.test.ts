@@ -8,17 +8,9 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { WorkforceBackend, type ClockEventInput } from "./clocking.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
-import { seedEmployment, seedFixtureVenue, seedPerson } from "../test/fixtures.js";
+import { seedFixtureVenue, seedPerson } from "../test/fixtures.js";
 
 const backend = new WorkforceBackend();
-
-/** What a default `convenio_config` row resolves to; this package cannot import the -es resolver,
- * and `packages/workforce-es`'s `work-summary.test.ts` pins that it resolves to these. */
-const DEFAULT_RULESET = {
-  workingDaysPerWeek: 5,
-  overtimeModel: "daily-accrual",
-  dailyTargetMinutes: null,
-} as const;
 
 let nodeId: string;
 
@@ -154,152 +146,19 @@ describe("clock state machine", () => {
   });
 });
 
-describe("workSummary", () => {
-  async function nineHourDay(personId: string, date: string): Promise<void> {
+it("records each nine-hour shift without an employment", async () => {
+  const personId = await freshPerson("five shifts");
+  const dates = ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"];
+  for (const date of dates) {
     await run((tx) => backend.clockIn(tx, event(personId, `${date}T08:00:00Z`)));
     await run((tx) => backend.clockOut(tx, event(personId, `${date}T17:00:00Z`)));
   }
-
-  it("reports worked and both overtime figures against the employment's contracted week", async () => {
-    // Every day runs 60 over its 480 target, so the two models agree at 300.
-    const p = await freshPerson("summary-over");
-    await seedEmployment(suite.db, { personId: p, contractedMinutesPerWeek: 2400 });
-    for (const day of ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"]) {
-      await nineHourDay(p, day);
-    }
-    const summary = await run((tx) =>
-      backend.workSummary(
-        tx,
-        {
-          personId: p,
-          period: { start: "2026-01-05", end: "2026-01-12" },
-        },
-        DEFAULT_RULESET,
-      ),
-    );
-    expect(summary).toEqual({
-      workedMinutes: 2700,
-      contractedMinutes: 2400,
-      dailyAccrualOvertimeMinutes: 300,
-      periodNetOvertimeMinutes: 300,
-      overtimeMinutes: 300,
-      days: ["2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"].map(
-        (workDate) => ({
-          workDate,
-          workedMinutes: 540,
-          contractedTargetMinutes: 480,
-          overtimeMinutes: 60,
-        }),
-      ),
-    });
-  });
-
-  it("scales the period-net baseline to the period length while the daily model stays per-day", async () => {
-    // Two weeks make a 4800 period-net baseline, so one 9h day is no period-net overtime but is still
-    // 60 over its daily target.
-    const p = await freshPerson("summary-scaled");
-    await seedEmployment(suite.db, { personId: p, contractedMinutesPerWeek: 2400 });
-    await nineHourDay(p, "2026-01-05");
-    const summary = await run((tx) =>
-      backend.workSummary(
-        tx,
-        {
-          personId: p,
-          period: { start: "2026-01-05", end: "2026-01-19" },
-        },
-        DEFAULT_RULESET,
-      ),
-    );
-    expect(summary).toEqual({
-      workedMinutes: 540,
-      contractedMinutes: 4800,
-      dailyAccrualOvertimeMinutes: 60,
-      periodNetOvertimeMinutes: 0,
-      overtimeMinutes: 60,
-      days: [
-        {
-          workDate: "2026-01-05",
-          workedMinutes: 540,
-          contractedTargetMinutes: 480,
-          overtimeMinutes: 60,
-        },
-      ],
-    });
-  });
-
-  it("sizes the daily target from a supplied working_days_per_week, not the 5-day default", async () => {
-    // 2400 ÷ 6 = 400, so a 9h day is 140 over it, where 5 days would give 480 and 60.
-    const p = await freshPerson("summary-6day");
-    await seedEmployment(suite.db, { personId: p, contractedMinutesPerWeek: 2400 });
-    await nineHourDay(p, "2026-01-05");
-    const summary = await run((tx) =>
-      backend.workSummary(
-        tx,
-        { personId: p, period: { start: "2026-01-05", end: "2026-01-12" } },
-        { ...DEFAULT_RULESET, workingDaysPerWeek: 6 },
-      ),
-    );
-    expect(summary.days[0]?.contractedTargetMinutes).toBe(400);
-    expect(summary.dailyAccrualOvertimeMinutes).toBe(140);
-  });
-
-  it("uses an explicit dailyTargetMinutes override as the daily-accrual target, bypassing the weekly derivation", async () => {
-    // The override bypasses the weekly ÷ working-days derivation, which would give 480 and 60.
-    const p = await freshPerson("summary-daily-override");
-    await seedEmployment(suite.db, { personId: p, contractedMinutesPerWeek: 2400 });
-    await nineHourDay(p, "2026-01-05");
-    const summary = await run((tx) =>
-      backend.workSummary(
-        tx,
-        { personId: p, period: { start: "2026-01-05", end: "2026-01-12" } },
-        { ...DEFAULT_RULESET, dailyTargetMinutes: 400 },
-      ),
-    );
-    expect(summary.days[0]?.contractedTargetMinutes).toBe(400);
-    expect(summary.dailyAccrualOvertimeMinutes).toBe(140);
-  });
-
-  it("selects the headline overtime model from the options, changing only the headline", async () => {
-    // 60 daily-accrual but 0 period-net; flipping the model must move only the headline.
-    const p = await freshPerson("summary-model");
-    await seedEmployment(suite.db, { personId: p, contractedMinutesPerWeek: 2400 });
-    await run((tx) => backend.clockIn(tx, event(p, "2026-01-05T08:00:00Z"))); // 9h
-    await run((tx) => backend.clockOut(tx, event(p, "2026-01-05T17:00:00Z")));
-    await run((tx) => backend.clockIn(tx, event(p, "2026-01-06T09:00:00Z"))); // 7h
-    await run((tx) => backend.clockOut(tx, event(p, "2026-01-06T16:00:00Z")));
-    const query = { personId: p, period: { start: "2026-01-05", end: "2026-01-12" } };
-
-    const daily = await run((tx) =>
-      backend.workSummary(tx, query, { ...DEFAULT_RULESET, overtimeModel: "daily-accrual" }),
-    );
-    const period = await run((tx) =>
-      backend.workSummary(tx, query, { ...DEFAULT_RULESET, overtimeModel: "period-net" }),
-    );
-
-    expect(daily.overtimeMinutes).toBe(60);
-    expect(period.overtimeMinutes).toBe(0);
-    expect(period.dailyAccrualOvertimeMinutes).toBe(60);
-    expect(period.periodNetOvertimeMinutes).toBe(0);
-    expect(daily.dailyAccrualOvertimeMinutes).toBe(period.dailyAccrualOvertimeMinutes);
-    expect(daily.periodNetOvertimeMinutes).toBe(period.periodNetOvertimeMinutes);
-  });
-
-  it("throws employment.not_found when the person has no employment", async () => {
-    const p = await freshPerson("summary-no-employment");
-    const code = await codeOfRejection(() =>
-      run((tx) =>
-        backend.workSummary(
-          tx,
-          {
-            personId: p,
-            period: { start: "2026-01-05", end: "2026-01-12" },
-          },
-          DEFAULT_RULESET,
-        ),
-      ),
-    );
-    expect(code).toBe("employment.not_found");
-  });
+  const record = await run((tx) =>
+    backend.timeRecord(tx, { personId, period: { start: "2026-01-05", end: "2026-01-12" } }),
+  );
+  expect(record.sessions).toMatchObject(
+    dates.map((workDate) => ({ workDate, workedMinutes: 540 })),
+  );
 });
 
 it("uses paid breaks in Hours totals", async () => {
