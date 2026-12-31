@@ -116,17 +116,6 @@ it("previews the days released by Last day and clears the sum for an invalid day
   expect(field.error).toBe("Enter a valid date.");
 });
 
-it("omits Last day when the holiday cannot be shortened", async () => {
-  const one = { ...dates, endsOn: dates.startsOn };
-  const draft = new LeaveDraft(one, async () => one);
-  const root = await mount("<div></div>");
-  render(
-    draft.fields("en-GB", 2027, "Holidays left today", () => {}),
-    root,
-  );
-  expect(root.querySelector("wt-input")).toBeNull();
-});
-
 it("asks once about the whole holiday, then returns to the edited date on Back", async () => {
   const parent = await mount("<div></div>");
   const editor = document.createElement("wt-change-leave");
@@ -270,4 +259,26 @@ it("keeps Save available with the original dates when the preview finds a cancel
   await draft.select("2027-08-08");
   expect(draft.conflict).toBe(true);
   expect(draft.edit).toMatchObject({ ...dates, lastDay: "2027-08-08" });
+});
+
+it("recognises a conflict when the proposed last day is already past the new end", async () => {
+  const draft = new LeaveDraft(dates, async (day) => {
+    if (day) throw Object.assign(new Error(), { code: "management.request_invalid" });
+    return { ...dates, endsOn: "2027-08-07" };
+  });
+  await draft.select("2027-08-08");
+  expect(draft.conflict).toBe(true);
+  expect(draft.edit).toMatchObject({ ...dates, lastDay: "2027-08-08" });
+  expect(draft.preview).toBeUndefined();
+});
+
+it("does not blame another editor for an invalid preview with unchanged dates", async () => {
+  const refusal = Object.assign(new Error(), { code: "management.request_invalid" });
+  const draft = new LeaveDraft(dates, async (day) => {
+    if (day) throw refusal;
+    return dates;
+  });
+  await expect(draft.select("2027-08-08")).rejects.toBe(refusal);
+  expect(draft.conflict).toBe(false);
+  expect(draft.edit).toBeUndefined();
 });

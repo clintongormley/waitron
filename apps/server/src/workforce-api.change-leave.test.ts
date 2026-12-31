@@ -46,7 +46,9 @@ it("only rota managers can open approved holidays and preview the days released"
   expect(await (await get("?cancel=true")).json()).toMatchObject({
     preview: [{ year: 2026, before: 24, after: 30 }],
   });
-  expect((await get("?lastDay=2026-08-11")).status).toBe(400);
+  const pastEnd = await get("?lastDay=2026-08-11");
+  expect(pastEnd.status).toBe(400);
+  expect(await pastEnd.json()).toMatchObject({ error: { code: "management.request_invalid" } });
   expect((await get("?cancel=false")).status).toBe(400);
   expect(outsideManagement("GET", url(approved!.id))).toBe(true);
 });

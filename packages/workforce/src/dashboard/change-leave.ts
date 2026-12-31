@@ -92,7 +92,13 @@ export class LeaveDraft {
       if (this.invalid || lastDay === endsOn) return;
     }
     try {
-      const result = await this.read(lastDay);
+      const result = await this.read(lastDay).catch(async (error: unknown) => {
+        // A shorter booking can put a locally valid last day outside the saved range.
+        if (lastDay === null || codeOf(error) !== "management.request_invalid") throw error;
+        const latest = await this.read();
+        if (latest.startsOn === startsOn && latest.endsOn === endsOn) throw error;
+        return latest;
+      });
       selection.conflict = result.startsOn !== startsOn || result.endsOn !== endsOn;
       if (!selection.conflict) selection.preview = result.preview;
     } catch (error) {
