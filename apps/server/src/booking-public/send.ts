@@ -168,15 +168,17 @@ export function changeBooking(deps: GuestBookingDeps, key: string, value: unknow
     const body = object(value, "body");
     only(body, ["party", "zone", "date", "time"]);
     const ask = readAsk(body);
-    return withTransaction(deps.db, async (tx) => {
+    const { db, saves, offer, room, log } = deps;
+    const { id, changed, booking } = await withTransaction(db, async (tx) => {
       refuseUnlessServing(deps);
-      const { saves, offer, room } = deps;
       const now = deps.now();
       const id = await bookingOf(tx, deps, key, now);
-      const refusal = await saves.change(tx, id, ask, deps, offer, room, now).catch(refuseZone);
-      if (refusal) refuse(409, `booking.${refusal}`, {});
-      return readOne(tx, deps, id, now);
+      const saved = await saves.change(tx, id, ask, deps, offer, room, now).catch(refuseZone);
+      if (typeof saved === "string") refuse(409, `booking.${saved}`, {});
+      return { id, changed: saved.changed, booking: await readOne(tx, deps, id, now) };
     });
+    if (changed) await saves.arrange(db, room, id, log);
+    return booking;
   });
 }
 

@@ -139,7 +139,7 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
       booking.bookingDate === ask.date &&
       booking.bookingTime.slice(0, 5) === ask.time
     )
-      return null;
+      return { changed: false };
     if (!changeableUntil(booking, now, settings)) return "not_changeable";
     const offered = await offer(tx, room, { ...ask, departmentId, changing: id }, now);
     if (typeof offered === "string") return offered;
@@ -164,11 +164,12 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
         );
         if (!served || (ask.zoneId !== null && (await outsideArea(tx, id, ask.zoneId))))
           throw noTable;
-        return null;
+        return { changed: true };
       });
     // The room never moves a booking whose table staff chose or that is under two hours away, even
     // from too small a table or another area. Only then does Waitron choose afresh.
-    return (await save()) && save(null);
+    const saved = await save();
+    return saved === "full" ? save(null) : saved;
   },
 
   arrange: arrangeAfterClosure,

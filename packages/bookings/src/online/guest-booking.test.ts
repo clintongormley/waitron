@@ -227,7 +227,7 @@ describe("change", () => {
       const untilAt = new Date(nextDay + "T23:45Z");
       const offer = vi.fn(offers({ until: null, untilAt }));
       const to = { party: 2, zoneId: null, date: nextDay, time: "21:00" };
-      expect(await change(id, to, { offer })).toBeNull();
+      expect(await change(id, to, { offer })).toEqual({ changed: true });
       expect(offer.mock.calls).toEqual([
         [tx, room, { ...to, departmentId: ask.departmentId, changing: id }, now],
       ]);
@@ -251,11 +251,11 @@ describe("change", () => {
       expect(await change(id, { party: 3 }, { moment: at("17:00") })).toBe("not_changeable");
       expect((await getBooking(tx, id))?.partySize).toBe(4);
       const longer = { moment: at("16:59"), offer: offers({ untilAt: at("21:00") }) };
-      expect(await change(id, { party: 3 }, longer)).toBeNull();
+      expect(await change(id, { party: 3 }, longer)).toEqual({ changed: true });
       const changed = await getBooking(tx, id);
       expect(changed).toMatchObject({ partySize: 3, untilAt: at("21:00").toISOString() });
       const again = { moment: at("17:00"), offer: async () => "off" as const };
-      expect(await change(id, { party: 3 }, again)).toBeNull();
+      expect(await change(id, { party: 3 }, again)).toEqual({ changed: false });
       expect(await getBooking(tx, id)).toEqual(changed);
     }));
 
@@ -289,7 +289,7 @@ describe("change", () => {
       await addTable("14", 4);
       const other = idOf(await save());
       const before = [await getBooking(tx, id), await getBooking(tx, other)];
-      expect(await change(id, { time: "19:15" })).toBeNull();
+      expect(await change(id, { time: "19:15" })).toEqual({ changed: true });
       expect(await getBooking(tx, id)).toMatchObject({
         partySize: 4,
         bookingTime: "19:15:00",
@@ -317,7 +317,9 @@ describe("change", () => {
       const id = idOf(await save());
       const waiting = await book("19:30");
       const untilAt = new Date(nextDay + "T20:30Z");
-      expect(await change(id, { date: nextDay }, { offer: offers({ untilAt }) })).toBeNull();
+      expect(await change(id, { date: nextDay }, { offer: offers({ untilAt }) })).toEqual({
+        changed: true,
+      });
       expect((await getBooking(tx, waiting))?.tables).toEqual([{ id: tableId, name: "12" }]);
     }));
 
@@ -333,7 +335,9 @@ describe("change", () => {
       const id = idOf(await save(offers(), { party: 2 }));
       await set(id, { chosenBy });
       const to = asked === "terrace" ? { party: 2, zoneId: terrace } : { ...asked, zoneId: null };
-      expect(await change(id, to, { moment: at("18:00"), lastChangeMinutes: 30 })).toBeNull();
+      expect(await change(id, to, { moment: at("18:00"), lastChangeMinutes: 30 })).toEqual({
+        changed: true,
+      });
       expect(await getBooking(tx, id)).toMatchObject({ chosenBy: chosenAfter, tables: [{ name }] });
     }),
   );
@@ -350,7 +354,9 @@ describe("change", () => {
       units[0]!.zoneId = bar;
       await addTable("14", 4);
       const untilAt = new Date(nextDay + "T20:30Z");
-      expect(await change(id, { date: nextDay }, { offer: offers({ untilAt }) })).toBeNull();
+      expect(await change(id, { date: nextDay }, { offer: offers({ untilAt }) })).toEqual({
+        changed: true,
+      });
       expect(await getBooking(tx, id)).toMatchObject({
         departmentId: ask.departmentId,
         tables: [{ name: "14" }],

@@ -89,9 +89,9 @@ const nothingStored = async () => {
   expect(await stored()).toEqual([]);
   expect(await suite.db.select().from(serviceCommands)).toEqual([]);
 };
-/** Another guest's booking at the same hour, waiting for the only table. */
-const waiting = async () => {
-  const id = await withTransaction(suite.db, () => floor.book("19:00", "booked"));
+/** Another guest's booking, waiting for the only table. */
+const waiting = async (time = "19:00") => {
+  const id = await withTransaction(suite.db, () => floor.book(time, "booked"));
   await suite.db.update(bookings).set({ email: "ann@example.com" }).where(eq(bookings.id, id));
   return id;
 };
@@ -312,7 +312,10 @@ describe("a guest's key", () => {
       changeUntil: at("17:15").toISOString(),
     });
     expect(await readBooking(deps, key)).toEqual(changed);
-    expect(await changeBooking(deps, key, move({ zone: undefined }))).toEqual(changed);
+    const arrange = vi.fn(saves.arrange);
+    const again = { ...deps, saves: { ...saves, arrange } };
+    expect(await changeBooking(again, key, move({ zone: undefined }))).toEqual(changed);
+    expect(arrange).not.toHaveBeenCalled();
     expect(await others()).toEqual(before);
   });
 
@@ -344,6 +347,31 @@ describe("a guest's key", () => {
     vi.setSystemTime(at("17:00"));
     expect(await changeBooking(deps, key, move())).toEqual(refused(409, "booking.not_changeable"));
     expect(await stored()).toEqual(before);
+  });
+
+  it("gives the table a later time frees to a booking that waits", async () => {
+    const { key } = await placed();
+    const id = await idOf();
+    const other = await waiting("18:30");
+    const offer: GuestBookingDeps["offer"] = async (_tx, _room, { date, time }) => ({
+      date,
+      time,
+      businessDay: date,
+      until: "23:00",
+      untilAt: at("23:00"),
+      asks: null,
+    });
+    expect(await changeBooking({ ...deps, offer }, key, move({ time: "21:30" }))).toMatchObject({
+      time: "21:30",
+    });
+    const tables = await suite.db.select().from(bookingTables);
+    expect(new Map(tables.map((table) => [table.bookingId, table.tableId]))).toEqual(
+      new Map([
+        [id, floor.id],
+        [other, floor.id],
+      ]),
+    );
+    expect(deps.log).not.toHaveBeenCalled();
   });
 
   it("gives the freed table to a booking that waits, and answers a second cancel the same", async () => {
