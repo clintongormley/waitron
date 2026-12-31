@@ -1018,7 +1018,7 @@ it("gives dated pay to the person and a pay holder, and explains its absence in 
     });
     expect
       .soft(text(files["README.txt"]!))
-      .toContain("It also holds your pay from each date it changed.");
+      .toContain("It also holds any pay recorded for you from each date it changed.");
     expect(text(files["README.txt"]!)).not.toContain("This copy leaves out your pay.");
   }
   suite.db.run(
@@ -1031,7 +1031,7 @@ it("gives dated pay to the person and a pay holder, and explains its absence in 
   expect(readme).toContain(
     "the rule profile, any rules that differ for you and who recorded the terms. This copy leaves out your pay. The venue uses your contracted minutes to calculate extra hours",
   );
-  expect(readme).not.toContain("It also holds your pay");
+  expect(readme).not.toContain("It also holds any pay recorded for you");
   await withTransaction(suite.db, (tx) => setBuiltInRoleForTest(tx, marthaId, "manager"));
   const own = await download(staffPath, cookie);
   expect(text(own["employment.json"]!)).toEqual(text((await download())["employment.json"]!));

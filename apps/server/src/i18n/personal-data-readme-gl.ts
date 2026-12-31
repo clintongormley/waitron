@@ -2,7 +2,7 @@ import type { ReadmeWords } from "./personal-data-readme.js";
 
 export const galicianReadme: ReadmeWords = {
   title: "Os teus datos en {venue}",
-  employmentWithPay: "Tamén contén o teu salario desde cada data en que cambiou.",
+  employmentWithPay: "Se hai un salario rexistrado, tamén figura desde cada data en que cambiou.",
   employmentWithoutPay: "Esta copia non inclúe o teu salario.",
   prepared: "Preparado para {name} o {date}.",
   filesHeading: "Que contén cada ficheiro",

@@ -37,7 +37,8 @@ const KEPT_BY_NOTHING = "Res del servidor Waitron del local no esborra";
 const HOURS_WORKED = "Es guarda com el registre del local de les hores que vas treballar.";
 
 const catalanReadme: ReadmeWords = {
-  employmentWithPay: "També conté el teu salari des de cada data en què va canviar.",
+  employmentWithPay:
+    "Si hi ha un salari registrat, també hi consta des de cada data en què va canviar.",
   employmentWithoutPay: "Aquesta còpia no inclou el teu salari.",
   title: "Les teves dades a {venue}",
   prepared: "Preparat per a {name} el {date}.",
@@ -233,7 +234,7 @@ const ca = catalanReadme.files;
 
 export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   en: {
-    employmentWithPay: "It also holds your pay from each date it changed.",
+    employmentWithPay: "It also holds any pay recorded for you from each date it changed.",
     employmentWithoutPay: "This copy leaves out your pay.",
     title: "Your data held by {venue}",
     prepared: "Prepared for {name} on {date}.",
@@ -426,7 +427,8 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   "gl-ES": galicianReadme,
   es: {
     title: "Tus datos en {venue}",
-    employmentWithPay: "También contiene tu salario desde cada fecha en que cambió.",
+    employmentWithPay:
+      "Si hay un salario registrado, también figura desde cada fecha en que cambió.",
     employmentWithoutPay: "Esta copia no incluye tu salario.",
     prepared: "Preparado para {name} el {date}.",
     filesHeading: "Qué contiene cada archivo",
