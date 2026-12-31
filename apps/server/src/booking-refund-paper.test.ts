@@ -17,6 +17,7 @@ import {
   letTheTillPrintReceipts,
   refuseSalePrints,
   sentHow,
+  takeTheTillsPrinter,
 } from "./testing/receipt-printing-till.js";
 import { reopenedSettleSteps } from "./testing/reopened-settle-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
@@ -569,6 +570,32 @@ describe("Email on the reopened bill's own Close", () => {
       given: ["printed"],
       own: [EVA],
     });
+  });
+
+  it("sends a plain receipt's paper to the address too when the bill still owes money", async () => {
+    await takeTheTillsPrinter(venue());
+    const { billId, advanceSaleId } = await booked(TEN, "ticket");
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    await sendSide(billId);
+    expect((await balanceOf(venue(), billId)).json).toMatchObject({ outstanding: "6.00" });
+    await emailClose(billId);
+    const given = correctionOf(advanceSaleId);
+    const own = correctionOf(ownSale(billId));
+    expect([given.total, own.total]).toEqual([-400, 600]);
+    expect({ given: went(given.id), own: went(own.id) }).toEqual({ given: [EVA], own: [EVA] });
+  });
+
+  it("sends the booking's paper to the address when money is owed and the same customer waits under a corrected name", async () => {
+    const { billId, advanceSaleId } = await booked(TEN);
+    await chooseFullInvoice(venue(), billId);
+    await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
+    await wait(billId, HARBOUR, "corrected");
+    await sendSide(billId);
+    expect((await balanceOf(venue(), billId)).json).toMatchObject({ outstanding: "6.00" });
+    await emailClose(billId);
+    const given = correctionOf(advanceSaleId);
+    expect(given.total).toBe(-400);
+    expect(went(given.id)).toEqual([EVA]);
   });
 });
 

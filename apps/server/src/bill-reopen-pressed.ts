@@ -13,7 +13,9 @@ import {
   type InvoiceCorrectionDelivery,
   type Transaction,
 } from "@waitron/db";
-import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { compareDecimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { ZERO } from "./bill-allocation.js";
+import { readBillBalance } from "./bill-balance.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { readEmailNow } from "./corrective-delivery.js";
 import { readCloseDelivery } from "./party-bill-reopen.js";
@@ -56,7 +58,8 @@ export async function readEmailToOrWarn(
 /** The way staff pressed, for the correction of a payment's own receipt: only on a bill with that one
  * payment and no other customer waiting, whose own invoice names no other customer than the receipt,
  * since an address typed may otherwise be somebody else's, and an email only when this box can email
- * it now. */
+ * it now. With money still owed and nobody waiting, the address typed is for the receipt that asks for
+ * it, so a receipt that names a customer does not go there. */
 export async function pressedForOnlyPayer(
   tx: Transaction,
   deps: TillSaleDeps,
@@ -76,9 +79,16 @@ export async function pressedForOnlyPayer(
   const own = await customerNamedOn(tx, (await readOrderInvoice(tx, billId))!.id);
   const payer = await customerNamedOn(tx, brandSaleId(correcting.receiptId));
   if (own !== null && payer !== null && !sameCustomer(own, payer)) return undefined;
-  if (choice.email !== null && (await readEmailToOrWarn(tx, deps, billId, choice)) === null)
-    return undefined;
+  if (choice.email !== null) {
+    if (payer !== null && waiting === undefined && (await owesMoney(tx, billId))) return undefined;
+    if ((await readEmailToOrWarn(tx, deps, billId, choice)) === null) return undefined;
+  }
   return chosenDelivery(tx, cfg, choice);
+}
+
+export async function owesMoney(tx: Transaction, billId: string): Promise<boolean> {
+  const { outstanding } = await readBillBalance(tx, billId, { now: null });
+  return compareDecimal(outstanding, ZERO) > 0;
 }
 
 /** The customer the latest version of `saleId`, or of the full invoice made from it, names. */

@@ -3,9 +3,8 @@ import { readWaitingCustomers, withIssuanceTransaction } from "@waitron/core";
 import { withTransaction, type Transaction } from "@waitron/db";
 import { authorize, type PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
-import { AppError, compareDecimal, diskFullIn, isAppError } from "@waitron/shared";
-import { invalid, ZERO } from "./bill-allocation.js";
-import { readBillBalance } from "./bill-balance.js";
+import { AppError, diskFullIn, isAppError } from "@waitron/shared";
+import { invalid } from "./bill-allocation.js";
 import { asObject } from "./bill-payments-api.js";
 import { reopenBill } from "./bill-reopen.js";
 import {
@@ -17,6 +16,7 @@ import {
   refuseClosing,
   type ReopenCloseHow,
 } from "./bill-reopen-close.js";
+import { owesMoney } from "./bill-reopen-pressed.js";
 import { requireRevisionOf } from "./bill-reopen-state.js";
 import { readEmailNow } from "./corrective-delivery.js";
 import { assertMayReopenPrinted } from "./device-session.js";
@@ -194,10 +194,8 @@ export function mountBillReopenApi(
             );
             return answered();
           }
-          // With money still owed, the address typed is for the receipt that asks for it.
-          const way = email !== undefined && (await owesMoney(tx, id)) ? cfg : pressed;
           const { correctiveSaleId } = await filing(
-            closeReopenedBill(tx, deps, way, id, async (changed) => closing(changed), {
+            closeReopenedBill(tx, deps, pressed, id, async (changed) => closing(changed), {
               personId: session.personId,
             }),
           );
@@ -256,11 +254,6 @@ const NOT_FILING: ReadonlySet<string> = new Set([
 async function owesOffTable(tx: Transaction, id: string): Promise<boolean> {
   if (!(await readBillsOffTable(tx, [id])).get(id)?.paidAt) return false;
   return owesMoney(tx, id);
-}
-
-async function owesMoney(tx: Transaction, id: string): Promise<boolean> {
-  const { outstanding } = await readBillBalance(tx, id, { now: null });
-  return compareDecimal(outstanding, ZERO) > 0;
 }
 
 const CLOSE_HOW = {
