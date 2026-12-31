@@ -3579,6 +3579,48 @@ describe("design §8 test 22: the manager needs a confirmed outcome", () => {
       body,
     );
 
+  async function countedOnTill() {
+    const { billId, refundId, row } = await pendingRefund();
+    const at = (ms: number) => clockAtIso(new Date(Date.parse(row.sentAt!) + ms).toISOString());
+    const counted = await withProvider({ window: null, lookups: { kind: "none" } }, () =>
+      send(
+        venue.appAt(at(60000)),
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${billId}/refunds/${refundId}/count`,
+        { override: { personId: venue.adminId, pin: "1234" } },
+      ),
+    );
+    const countedAt = at(60000).now().instant.toISOString();
+    expect(counted.json).toMatchObject({ payments: [{ refunds: [{ countedAt }] }] });
+    return { refundId, at, countedAt };
+  }
+
+  it("lists a till count for one week from sending the refund", async () => {
+    const { refundId, at, countedAt } = await countedOnTill();
+    const managed = await pendingRefund();
+    expect(
+      (await attest(managed.refundId, { outcome: "failed", note: NOTE, pin: "1234" }, at(HOUR)))
+        .json,
+    ).toEqual({ outcome: "failed" });
+    const list = async (age: number) => {
+      const result = await send(
+        managerApp(at(age)),
+        managerCookie,
+        "GET",
+        "/management-api/payments/bill-refunds",
+      );
+      expect(result.status).toBe(200);
+      return result.json as unknown as unknown[];
+    };
+    const before = await list(168 * HOUR - 1);
+    expect(before).not.toContainEqual(expect.objectContaining({ refundId: managed.refundId }));
+    expect(before).toContainEqual(
+      expect.objectContaining({ refundId, countedBy: "Administrator", countedAt }),
+    );
+    expect(await list(168 * HOUR)).not.toContainEqual(expect.objectContaining({ refundId }));
+  });
+
   it("keeps the device a refund was asked on through the manager's resolve and attestation", async () => {
     const resolvedRefund = await pendingRefund();
     const attestedRefund = await pendingRefund();

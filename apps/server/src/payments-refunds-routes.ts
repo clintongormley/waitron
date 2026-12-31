@@ -5,6 +5,7 @@ import {
   billPayments,
   workingOrders,
   devices,
+  persons,
   sales,
   invoiceSeries,
 } from "@waitron/db";
@@ -17,7 +18,8 @@ import {
   readJsonBody,
 } from "@waitron/server-kit";
 import { centsToDecimal, AppError } from "@waitron/shared";
-import { eq, sql, and } from "drizzle-orm";
+import { countedSql, week } from "./counted-refunds.js";
+import { eq, sql, and, or, gt } from "drizzle-orm";
 import type { Hono } from "hono";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { paymentOrderLabelFields, withPaymentOrderLabels } from "./current-order-label.js";
@@ -66,16 +68,18 @@ export function mountPaymentsRefundRoutes(
     clockUnconfirmed: deps.clockUnconfirmed,
   };
 
-  // Card refunds of a bill that nothing is driving any more (bill payments design §6b).
   app.get("/management-api/payments/bill-refunds", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const rows = await gated(
         sessionId,
         async (tx) => {
+          const cutoff = new Date(deps.clock.now().instant.getTime() - week).toISOString();
           const rows = await tx
             .select({
               refundId: refundRows.id,
+              countedBy: persons.displayName,
+              countedAt: refundRows.failedAt,
               billPaymentId: billPayments.id,
               workingOrderId: billPayments.workingOrderId,
               orderNumber: workingOrders.orderNumber,
@@ -96,7 +100,13 @@ export function mountPaymentsRefundRoutes(
             .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
             .leftJoin(devices, eq(devices.id, refundRows.deviceId))
             .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
-            .where(eq(refundRows.state, "pending"))
+            .leftJoin(persons, eq(persons.id, refundRows.attestedBy))
+            .where(
+              or(
+                eq(refundRows.state, "pending"),
+                and(countedSql, eq(refundRows.counted, true), gt(refundRows.sentAt, cutoff)),
+              ),
+            )
             .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`);
           return withPaymentOrderLabels(tx, rows);
         },
@@ -105,8 +115,9 @@ export function mountPaymentsRefundRoutes(
       return c.json(
         rows
           .filter((row) => !tenderRefundIsLive(deps.db, row.refundId))
-          .map((row) => ({
+          .map(({ countedBy, countedAt, ...row }) => ({
             ...row,
+            ...(countedAt && { countedBy, countedAt }),
             appliedAmount: centsToDecimal(row.appliedAmount),
             tipAmount: centsToDecimal(row.tipAmount),
           })),
