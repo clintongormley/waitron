@@ -120,7 +120,7 @@ cambio tuyo. Una corrección del nombre del personal te lleva a su editor. Usa *
 para encontrar correcciones de elementos sin traducciones pendientes. Cuando Traducir todo termina,
 aunque sea a medias, la campana de avisos indica cuántos elementos te quedan por revisar.
 Un plato cuenta una sola vez aunque tenga sugerencias en tres idiomas. Al abrir el editor,
-el aviso sigue ahí hasta que revises el último elemento.
+el aviso sigue ahí.
 
 Elige **Eliminar** junto a un idioma en la ventana de idiomas para dejar de ofrecerlo. Sus nombres
 quedan guardados y podrás volver a usarlos si lo añades de nuevo. Para eliminar el idioma

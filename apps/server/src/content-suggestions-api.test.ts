@@ -370,7 +370,7 @@ it("lists all suggestions with the run, the service and Cloud's origin, without 
   }
 });
 
-it("a read off the primary leaves a finished run unopened", async () => {
+it("a spare lists the suggestions from a finished run", async () => {
   const f = await connected();
   try {
     await bread();

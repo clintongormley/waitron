@@ -114,7 +114,7 @@ el teu canvi. Si afecta el nom del personal, s’obri l’editor corresponent. A
 també trobaràs les correccions d’elements amb totes les traduccions. Quan s’atura **Traduïx-ho
 tot**, encara que siga a mig fer, la campana d’avisos indica quants elements et queden per revisar.
 Un plat compta una sola vegada encara que tinga suggeriments en tres idiomes. Quan obris
-l’editor, l’avís es manté fins que revises l’últim element.
+l’editor, l’avís es manté.
 
 Tria **Trau** al costat d’un idioma a la finestra Idiomes per deixar d’oferir-lo. Els noms es
 conserven per quan el tornes a afegir. Per traure l’idioma principal, tria’n primer un altre

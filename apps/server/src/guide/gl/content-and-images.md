@@ -116,7 +116,7 @@ editaches. Se é un nome para o persoal, ábrese o editor dese elemento. Usa **T
 atopar correccións de elementos que xa teñen todas as traducións. Cando **Traduce todo** remata
 ou se detén a medio camiño, a campá de alertas indica cantos elementos che quedan por revisar.
 Un prato conta unha soa vez aínda que teña suxestións en tres idiomas. Cando abres o editor,
-o aviso mantense ata que revises o último elemento.
+o aviso mantense.
 
 Para deixar de ofrecer un idioma, preme **Retira** ao seu carón na xanela de idiomas. Os nomes
 quedan gardados para cando volvas engadilo. Para retirar o idioma principal, escolle primeiro

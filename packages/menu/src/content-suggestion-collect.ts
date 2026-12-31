@@ -72,10 +72,14 @@ export function isLiveTarget(entry: ResolvedTranslationTarget): entry is LiveTar
 }
 
 export function staffTypoGone(
-  row: Pick<typeof contentSuggestions.$inferSelect, "fixField" | "fixWrong">,
+  row: Pick<typeof contentSuggestions.$inferSelect, "fixField" | "fixWrong" | "fixRight">,
   name: string,
 ): boolean {
-  return row.fixField === "internal" && !name.includes(row.fixWrong!);
+  if (row.fixField !== "internal") return false;
+  const wrong = row.fixWrong!;
+  const right = row.fixRight!;
+  const remaining = right.includes(wrong) ? name.replaceAll(right, " ") : name;
+  return !remaining.includes(wrong);
 }
 
 export function blankName(text: string | null | undefined): boolean {
@@ -489,6 +493,7 @@ export async function pruneSuggestions(
       expected: contentSuggestions.expected,
       fixField: contentSuggestions.fixField,
       fixWrong: contentSuggestions.fixWrong,
+      fixRight: contentSuggestions.fixRight,
     })
     .from(contentSuggestions);
   const notes = rows.filter((row) => row.text === null);

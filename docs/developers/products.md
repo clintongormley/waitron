@@ -505,11 +505,11 @@ invalidates those suggestions.
 Suggestions saved without a record of the staff name are requested again on the next run.
 A venue's own units receive suggestions for their names; abbreviations remain manual. Use fix rechecks
 the saved cell before staging a language-name correction; staff-name corrections link to the
-ordinary editor. When the staff name no longer contains the reported typo, the note disappears
+ordinary editor. When the staff name no longer contains the reported typo outside the corrected spelling, the note disappears
 and the next Translate all removes it from storage. All names makes corrections visible on otherwise complete rows. Before starting
 a run, the box refuses more than 20 enabled main content languages. The page and editor
 read suggestions through `GET /management-api/content-suggestions`. Opening the editor leaves
-the notice in the bell until no items remain to review. After a run stops, the first suggestion
+the notice in the bell. Changing a source name can make its suggestions stale and remove them from the count. After a run stops, the first suggestion
 page and the ready notice count each item once across languages. This includes current spelling
 corrections to entered customer names and suggestions from earlier runs. Staff notes and corrections
 to inherited names do not count. The first page also reports counts by language. The raw run
