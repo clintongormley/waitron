@@ -48,7 +48,7 @@ it("leaves room for every language of the next item and stops on a refused part"
 it("counts bytes of the actual request including multibyte names and saved baselines", async () => {
   const edits = names(100).map((edit) => ({
     ...edit,
-    text: "é".repeat(1200),
+    text: "£".repeat(1200),
     expected: "x".repeat(500),
   }));
   const sizes: number[] = [];
