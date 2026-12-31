@@ -162,6 +162,16 @@ async function mountShell(
     },
   };
 }
+it.each([true, undefined] as const)(
+  "passes guest booking availability (%s) to modules",
+  async (enabled) => {
+    const me = enabled ? { ...identity(), guestBooking: true as const } : identity();
+    await mountShell("/test-evidence", undefined, { getMe: async () => me });
+    await vi.waitFor(() => expect(contexts.length).toBeGreaterThan(0));
+    expect(contexts.at(-1)!.guestBooking).toBe(enabled);
+  },
+);
+
 async function mount(path = "/test-evidence") {
   const shell = await mountShell(path);
   await vi.waitFor(() =>

@@ -1392,7 +1392,7 @@ export class DashboardApp extends LitElement {
       );
     else this.#pausedQueries.release("getMe");
     this.stoppedModules = me.stoppedModules ?? [];
-    this.#activate(me.modules);
+    this.#activate(me.modules, me.guestBooking);
     this.#applyRequestedScreen(this.#url.read("dashboard"));
     this.#writeCurrentUrl(true);
     this.#loadContentLanguages();
@@ -1723,7 +1723,7 @@ export class DashboardApp extends LitElement {
     this.#beneathProfile = null;
   }
 
-  #activate(enabled: readonly string[]): void {
+  #activate(enabled: readonly string[], guestBooking?: true): void {
     this.#moduleContexts.clear();
     const previousUsage = this.#menuPeriodUsage;
     this.#tableCodes = undefined;
@@ -1783,6 +1783,7 @@ export class DashboardApp extends LitElement {
       }
       registerCatalogue(c.strings);
       const ctx = {
+        guestBooking,
         request: this.request,
         permissionContinuation: this.#permissionContinuation,
         liveData: this.api.liveData,
