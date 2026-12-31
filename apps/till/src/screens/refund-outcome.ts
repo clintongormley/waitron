@@ -305,7 +305,7 @@ export function keepPayers(next: BillBalance, prior: BillBalance | null): BillBa
   return { ...next, timeZone: next.timeZone ?? prior?.timeZone, payments };
 }
 
-export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
+export function refundParts(open: BillRefunding, purpose: "approval" | "send", ownDrawer = false) {
   const request = open.asked!;
   const offers = open.live?.balance.refundDestinations?.overpaid;
   if (request.outside) {
@@ -324,8 +324,8 @@ export function refundParts(open: BillRefunding, purpose: "approval" | "send") {
     request.appliedAmount,
     split ? "as-offered" : "cash-first",
   );
-  // The box divides one request in offer order. Approval still covers every share.
-  const whole = split && purpose === "send";
+  // The box divides one request in this order. Approval still covers every share.
+  const whole = purpose === "send" && (split || (ownDrawer && parts.length > 1));
   return (whole ? parts.slice(0, 1) : parts).map(({ payment, amount }) => {
     // The retry key includes the field order of the dialog's request.
     const share = whole

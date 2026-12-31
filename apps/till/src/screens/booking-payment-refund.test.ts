@@ -149,7 +149,7 @@ async function openRefund(
       });
       // The box answers a split press with its first payment's own share.
       const made = request.split
-        ? outside!.map((each) => share(each.paymentId, each.amount))
+        ? (request.outside ? outside! : shares).map((each) => share(each.paymentId, each.amount))
         : [share(paymentId, request.appliedAmount)];
       refunds.push(...made);
       return { refund: made[0]!, balance: balance() };
@@ -362,6 +362,70 @@ it("takes a smaller amount from a guest's card payment before the booking's", as
     ["guest-card", "2.00", true],
     ["booking", "1.00", undefined],
   ]);
+});
+
+describe("on a till's own drawer", () => {
+  const shares = [
+    { paymentId: "booking", amount: "8.00" },
+    { paymentId: "guest", amount: "2.00" },
+  ];
+
+  it("gives the guests' and the booking's money back in one request, the guests' first", async () => {
+    const { el, api, refundBillPayment, sent } = await openRefund([booked(), guestCash], shares, {
+      drawer: { drawerPrinterId: "bar" },
+      permissions: ["payment.take"],
+    });
+    await pressRefund(el);
+    const approval = () => el.shadowRoot!.querySelector("till-supervisor-override-dialog");
+    await expect.poll(approval).not.toBeNull();
+    expect(sent()).toEqual([]);
+    expect(vi.mocked(api.listApprovers).mock.calls.map(([right]) => right)).toEqual([
+      "sale.refund",
+    ]);
+    await chooseApprover(approval()!, "m-1");
+    await typeApproverPin(approval()!, "1234");
+    approval()!.shadowRoot!.querySelector<HTMLElement>(".authorize")!.click();
+    await expect.poll(() => sheet(el)).toBeNull();
+    expect(sent()).toEqual([["guest", "10.00", undefined]]);
+    const request = refundBillPayment.mock.calls[0]![2];
+    expect(request).toMatchObject({ split: true, override: { personId: "m-1", pin: "1234" } });
+    expect(request).not.toHaveProperty("drawer");
+    await expectRefundRows(el, [
+      ["Refunded in cash", "−€8.00"],
+      ["Refunded in cash", "−€2.00"],
+    ]);
+  });
+
+  it("sends an amount that one payment covers as an ordinary refund", async () => {
+    const { el, refundBillPayment, sent } = await openRefund([booked(), guestCash], shares, {
+      drawer: { drawerPrinterId: "bar" },
+    });
+    const amount = sheet(el)!
+      .shadowRoot!.querySelector('[name="amount"]')!
+      .shadowRoot!.querySelector("input")!;
+    amount.value = "2";
+    amount.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await flush(el);
+    await pressRefund(el);
+    await expect.poll(sent).toEqual([["guest", "2.00", undefined]]);
+    expect(refundBillPayment.mock.calls[0]![2]).not.toHaveProperty("split");
+  });
+
+  it("sends one request for each payment on a device with no drawer", async () => {
+    const other = { ...guestCash, id: "other", applied: "3.00" };
+    const { el, refundBillPayment, sent } = await openRefund(
+      [guestCash, other],
+      [shares[1]!, { paymentId: "other", amount: "3.00" }],
+      { drawer: { drawerPrinterId: null } },
+    );
+    await pressRefund(el);
+    await expect.poll(sent).toEqual([
+      ["guest", "2.00", undefined],
+      ["other", "3.00", undefined],
+    ]);
+    for (const [, , request] of refundBillPayment.mock.calls)
+      expect(request).not.toHaveProperty("split");
+  });
 });
 
 it("asks for a PIN with Give cash refunds before any of it goes back", async () => {

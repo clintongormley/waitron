@@ -1,16 +1,11 @@
 import { html, type TemplateResult } from "lit";
-import {
-  addDecimal,
-  centsToDecimal,
-  decimal,
-  formatMoney,
-  stringToCents,
-  type Decimal,
-} from "@waitron/shared";
+import { addDecimal, decimal, formatMoney, payoutParts, type Decimal } from "@waitron/shared";
 import { dotParts } from "../dot-parts.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 import type { PAYMENT_METHODS } from "./history.js";
 import { refundMaximum, type RefundOffer } from "./way-lines.js";
+
+export { payoutParts };
 
 interface Payer {
   method: keyof typeof PAYMENT_METHODS;
@@ -20,30 +15,6 @@ interface Payer {
 interface Paid extends Payer {
   id: string;
   uncountedCash?: true;
-}
-
-/** Cash, then a guest's cards, then a booking's payments: the guests' own money goes back first. */
-const PAYOUT_ORDER = { cash: 0, card: 1, booking_advance: 2 };
-
-export function payoutParts<P extends Paid>(
-  payments: readonly P[],
-  offer: RefundOffer,
-  amount: string = offer.maximum,
-  order: "cash-first" | "as-offered" = "cash-first",
-) {
-  const shares = offer.shares ?? [{ paymentId: offer.paymentId!, amount: offer.maximum }];
-  let left = stringToCents(amount);
-  const parts = shares.map((share) => ({
-    payment: payments.find((p) => p.id === share.paymentId)!,
-    amount: share.amount,
-  }));
-  if (order === "cash-first")
-    parts.sort((a, b) => PAYOUT_ORDER[a.payment.method] - PAYOUT_ORDER[b.payment.method]);
-  return parts.flatMap(({ payment, amount }) => {
-    const cents = Math.min(left, stringToCents(amount));
-    left -= cents;
-    return cents ? [{ payment, amount: centsToDecimal(cents) }] : [];
-  });
 }
 
 const payerOf = ({ method, payer }: Payer, words: ReturnType<typeof billMoneyWords>) =>
@@ -104,7 +75,7 @@ export function whoseMoney(
 }
 
 /** Whether all the cash given back is money no drawer or float counted. The box takes the
- * payments of one request in the order offered. */
+ * payments of a request naming a drawer in the order offered. */
 export const uncountedCash = (
   payments: readonly Paid[],
   cash: RefundOffer,
