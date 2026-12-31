@@ -124,7 +124,9 @@ export function storedNameBaseline(
   try {
     const source = JSON.parse(expected) as NameSource;
     if (!sameNameSource(source, entry, settings)) return null;
-    const { staffName, sourceLanguage, ...baseline } = source;
+    const baseline: Partial<NameSource> = source;
+    delete baseline.staffName;
+    delete baseline.sourceLanguage;
     return JSON.stringify(baseline);
   } catch {
     return null;
