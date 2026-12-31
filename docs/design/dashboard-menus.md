@@ -37,7 +37,22 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   A product, variant or option that is switched off says **Sold out** («Agotado»), the till's word, in its tag, in the counts and in **Mark sold out**; **Mark available** and the **Available** column and filter keep their names. Unavailable stays for device profiles and card readers. Not an owner decision: the watcher, 27 Dec 2026 09:55 (A2504, #7500).
 - **Old allergens on a live menu, in Edit product:** `mockups/2026-12-31-old-allergens-line/pictures/`
   `01` to `03`, the amber strip, and `04`, the question it opens, with `design.md` in the folder above
-  them. Spec: `2026-12-31-a2739-simpler-live-menu-design.md` §1. Approved 31 Dec 2026. Not built yet.
+  them. Spec: `2026-12-31-a2739-simpler-live-menu-design.md` §1. Approved 31 Dec 2026.
+  One `wt-banner tone="warning"` under the window's title, 16 px above the first card, shows while any
+  live menu has allergens or diets of the product, or of one of its variants, that differ from what is
+  saved. One menu: "The live menu [menu] still shows the old allergens and diets." («La carta publicada
+  [menu] aún muestra los alérgenos y las dietas anteriores.») Two: "The live menus [menu] and [menu]
+  still show the old allergens and diets." («Las cartas publicadas [menu] y [menu] aún muestran los
+  alérgenos y las dietas anteriores.») Three or more: "4 live menus still show the old allergens and
+  diets." («4 cartas publicadas aún muestran los alérgenos y las dietas anteriores.»)
+  The outlined **Update now** («Actualizar ahora») reads the menus again, then opens "Update the live
+  menus now?". Under the live menus' names the question says "Nothing else on them changes." («No cambia
+  nada más en ellas.»), also after a save. Not now or a failed update leaves the strip; a successful one
+  removes it. If no live menu differs any more, the strip goes and no question opens. If the menus
+  cannot be read, the strip stays and the reason has a red line of its own above Save. While allergens
+  or diets are unsaved, the strip stays and Update now is switched off. There is no strip on a new
+  product, in a variant's own window, or when only a scheduled version differs. Patch live menu has no
+  allergens or diets.
 - **Extras and Options:** `mockups/2026-11-28-extras-options/modifiers-look-*`. Spec:
   `2026-11-28-extras-and-options-pages.md` §3. Approved 28 Nov. Set aside:
   `modifiers-look-page-options-phone.png`; on a phone, "Dashboard lists on a phone" ([dashboard.md](dashboard.md)) and #5859's
