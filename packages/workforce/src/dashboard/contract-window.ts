@@ -17,7 +17,6 @@ import {
   FormFeedback,
   parseDecimalInput,
   saveActionState,
-  settingsCardStyles,
   submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
@@ -26,7 +25,13 @@ import {
 import type { ContractDraft } from "../contracts.js";
 import { inForce, nextAfter } from "../dated-changes.js";
 import { hoursText } from "../hours-ui/strings.js";
-import { changeDateWindow, changeDetails, changeLabel, changesCard } from "./changes-card.js";
+import {
+  changesCardStyles,
+  changeDateWindow,
+  changeDetails,
+  changeLabel,
+  changesCard,
+} from "./changes-card.js";
 import { contractFor, datedContract, withTerms, type Terms } from "./contract-window-dates.js";
 import { contractText as t } from "./i18n/strings/contract-window.js";
 import { contractsText as shared } from "./i18n/strings/contracts.js";
@@ -123,23 +128,10 @@ function normalized(d: Draft) {
 export class ContractWindow extends LitElement {
   static override styles = [
     baseStyles,
-    settingsCardStyles,
+    changesCardStyles,
     css`
       wt-modal.long {
         --wt-dialog-surface: var(--wt-color-bg);
-      }
-      wt-menu-row {
-        --wt-menu-row-padding-start: 0;
-        --wt-menu-row-padding-end: 0;
-        --wt-menu-row-label-size: var(--wt-font-size-md);
-      }
-      wt-menu-row::part(label) {
-        font-weight: var(--wt-font-weight-bold);
-      }
-      h3 {
-        margin: 0 0 var(--wt-space-4);
-        font-size: var(--wt-font-size-md);
-        font-weight: var(--wt-font-weight-bold);
       }
       [data-add] {
         justify-self: start;
@@ -483,8 +475,8 @@ export class ContractWindow extends LitElement {
         }}
       ></wt-input>`;
     return html`<wt-card raised
-      ><h3>${t("contract")}</h3>
-      <div class="fields">
+      ><div class="fields">
+        <h3 class="rule-heading">${t("contract")}</h3>
         ${correction && input.starts === undefined ? nothing : html`<div class="two">${date("starts")}${date("ends")}</div>`}
         <div class="two">
           <wt-segmented-control
@@ -696,9 +688,7 @@ export class ContractWindow extends LitElement {
         this.day !== undefined && active
           ? changeDateWindow({
               day: this.day,
-              saveLabel: this.addAfterChange
-                ? t("done")
-                : hoursText(currentLocale(), "attendance.save"),
+              ...(this.addAfterChange ? { saveLabel: t("done") } : {}),
               min: active.startDate,
               max: active.endDate,
               details: changeDetails(active.terms, this.day, today, (row) => this.details(row)),
