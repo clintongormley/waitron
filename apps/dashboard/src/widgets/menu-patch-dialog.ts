@@ -98,7 +98,7 @@ const changeKey = (change: MenuPatchChange) => `${targetKey(change.target)}/${ch
 /** The target key of a `changeKey`; field names hold no "/". */
 const targetOf = (key: string) => key.slice(0, key.lastIndexOf("/"));
 
-/** @fires wt-menu-patched - `detail` is the `MenuPatchResult`, after a patch is put live. */
+/** @fires wt-menu-patched - `detail` includes a notice when corrections were left out. */
 @customElement("dashboard-menu-patch-dialog")
 export class MenuPatchDialog extends LitElement {
   static override styles = [
@@ -375,8 +375,23 @@ export class MenuPatchDialog extends LitElement {
       return;
     }
     this.#scope?.commit(submitted);
+    const { skipped } = outcome.result;
+    let notice;
+    if (skipped.length) {
+      const items = itemNames(this.live!.document);
+      const keys = new Set(skipped.map((index) => targetKey(sent[index]!.target)));
+      const names = conjunctionList([...keys].map((key) => items.get(key)!));
+      notice = fill(
+        skipped.length === sent.length ? "menu_patch.all_skipped" : "menu_patch.some_skipped",
+        { names },
+      );
+    }
     this.dispatchEvent(
-      new CustomEvent("wt-menu-patched", { detail: outcome.result, bubbles: true, composed: true }),
+      new CustomEvent("wt-menu-patched", {
+        detail: { ...outcome.result, notice },
+        bubbles: true,
+        composed: true,
+      }),
     );
     this.renderRoot.querySelector("wt-modal")!.closeAfter("saved");
     this.#close();
@@ -775,6 +790,6 @@ declare global {
     "dashboard-menu-patch-dialog": MenuPatchDialog;
   }
   interface HTMLElementEventMap {
-    "wt-menu-patched": CustomEvent<MenuPatchResult>;
+    "wt-menu-patched": CustomEvent<MenuPatchResult & { notice?: string }>;
   }
 }

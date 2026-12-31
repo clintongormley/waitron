@@ -1215,6 +1215,30 @@ it("says a queued version, named by its date, will not carry the changes", async
   );
 });
 
+it.each([
+  [[1], "Corrections left out for Salad."],
+  [[0, 1], "No corrections applied. We left out Soup and Salad."],
+] as const)(
+  "names the omitted items from the opening menu for indexes %j",
+  async (skipped, words) => {
+    const el = await mount(
+      stubApi({ patchLiveMenu: vi.fn().mockResolvedValue({ ...patched, skipped }) }),
+    );
+    let notice;
+    el.addEventListener("wt-menu-patched", (event) => {
+      notice = event.detail.notice;
+    });
+    await pick(el, "Soup");
+    await type(el, "wt-price-input", "price", "4");
+    await pick(el, "Salad");
+    await type(el, "wt-input", "kitchen-name", "SALAD");
+    await press(el, "review");
+    await press(el, "put-live");
+    expect(notice).toBe(words);
+    expect(el.open).toBe(false);
+  },
+);
+
 it("puts only the changes live, then says so and closes", async () => {
   const api = stubApi();
   const el = await mount(api);

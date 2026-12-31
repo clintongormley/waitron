@@ -3,6 +3,7 @@ import { pressLinkOnSpace } from "@waitron/ui";
 import { foldForSearch, type MenuDocument, type TextSearch } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import type { DashboardApi, MenuPatchTarget } from "../api/client.js";
 import { guideHref } from "../help-guide.js";
 import { t } from "../i18n/t.js";
@@ -140,20 +141,21 @@ export function renderPatchAction(menuId: string, open: () => void): TemplateRes
 export function renderPatchDialog(
   api: DashboardApi,
   menu: { id: string; name: string } | null,
-  on: { closed(id: string): void; patched(): void },
+  notice: string | undefined,
+  on: { closed(id: string): void; patched(notice?: string): void },
 ): TemplateResult {
-  return html`<dashboard-menu-patch-dialog
-    .api=${api}
-    menuId=${menu?.id ?? ""}
-    menuName=${menu?.name ?? ""}
-    .open=${menu !== null}
-    @wt-close=${(event: Event) => {
-      event.stopPropagation();
-      if (menu !== null && !(event.currentTarget as MenuPatchDialog).open) on.closed(menu.id);
-    }}
-    @wt-menu-patched=${(event: Event) => {
-      event.stopPropagation();
-      on.patched();
-    }}
-  ></dashboard-menu-patch-dialog>`;
+  return html`${notice ? html`<div class="header"><wt-notice duration="0">${notice}</wt-notice></div>` : nothing}<dashboard-menu-patch-dialog
+      .api=${api}
+      menuId=${menu?.id ?? ""}
+      menuName=${menu?.name ?? ""}
+      .open=${menu !== null}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        if (menu !== null && !(event.currentTarget as MenuPatchDialog).open) on.closed(menu.id);
+      }}
+      @wt-menu-patched=${(event: HTMLElementEventMap["wt-menu-patched"]) => {
+        event.stopPropagation();
+        on.patched(event.detail?.notice);
+      }}
+    ></dashboard-menu-patch-dialog>`;
 }

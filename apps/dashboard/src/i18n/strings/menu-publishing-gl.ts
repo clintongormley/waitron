@@ -50,6 +50,8 @@ export const galicianMenuPublishing = {
   "menu_publications.move_intro":
     "A versión {number} de {menu} publicarase o día e á hora que escollas, segundo o reloxo do local ({zone}).",
   "menu_publications.move_action": "Cambia a hora",
+  "menu_patch.some_skipped": "Omitíronse correccións de {names}.",
+  "menu_patch.all_skipped": "Non se aplicou ningunha corrección. Omitiuse o seguinte: {names}.",
   "menu_patch.heading": "Corrixe a versión {number} de {menu}",
   "menu_patch.search_placeholder": "Busca pratos, extras e seccións",
   "menu_patch.tree": "Elementos da carta publicada",

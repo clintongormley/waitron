@@ -9308,6 +9308,23 @@ describe("patching the live menu", () => {
     dialog(el).dispatchEvent(new CustomEvent("wt-menu-patched", { bubbles: true, composed: true }));
   }
 
+  it("shows omitted corrections on the list after Patch closes until the next opening", async () => {
+    const el = await mount(api());
+    await openPatch(el);
+    const notice = "Corrections left out for Salad.";
+    emit(dialog(el), "wt-menu-patched", { notice });
+    await dialog(el).shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+    await expect.poll(() => dialog(el).open).toBe(false);
+    await expect
+      .poll(() => q(el, "wt-notice")?.textContent?.trim(), { timeout: 1500 })
+      .toBe(notice);
+    expect(q(el, "wt-notice")!.getBoundingClientRect().bottom).toBeLessThan(
+      table(el).getBoundingClientRect().top,
+    );
+    await openPatch(el);
+    expect(q(el, "wt-notice")).toBeNull();
+  });
+
   it("offers Patch for live rows only and opens the chosen menu", async () => {
     const first = deferred<Record<string, MenuStatus>>();
     const client = api({

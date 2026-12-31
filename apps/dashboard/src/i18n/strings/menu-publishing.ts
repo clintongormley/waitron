@@ -53,6 +53,8 @@ export const catalanMenuPublishing = {
     "La versió {number} de {menu} es publicarà el dia i a l’hora que triïs, segons el rellotge del local ({zone}).",
   "menu_publications.move_action": "Canvia l’hora",
 
+  "menu_patch.some_skipped": "S’han omès correccions de {names}.",
+  "menu_patch.all_skipped": "No s’ha aplicat cap correcció. S’ha omès el següent: {names}.",
   "menu_patch.heading": "Corregeix la versió {number} de {menu}",
   "menu_patch.search_placeholder": "Cerca plats, extres i seccions",
   "menu_patch.tree": "Elements de la carta publicada",
@@ -125,6 +127,8 @@ export const valencianMenuPublishing = {
   "menu_publications.move_intro":
     "La versió {number} de {menu} es publicarà el dia i a l’hora que tries, segons el rellotge del local ({zone}).",
 
+  "menu_patch.some_skipped": "S’han omés correccions de {names}.",
+  "menu_patch.all_skipped": "No s’ha aplicat cap correcció. S’ha omés el següent: {names}.",
   "menu_patch.heading": "Corregix la versió {number} de {menu}",
   "menu_patch.search_placeholder": "Busca plats, extres i seccions",
   "menu_patch.no_matches": "Cap element coincidix amb la busca.",

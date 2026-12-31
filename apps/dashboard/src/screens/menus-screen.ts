@@ -513,6 +513,7 @@ export class MenusScreen extends LitElement {
   @state() private publishing: ReadonlySet<string> = new Set();
   @state() private copyingMenu: MenuSummary | null = null;
   @state() private publishResult: PublishResult | null = null;
+  @state() private patchNotice?: string;
   @state() private patching: { id: string; name: string } | null = null;
   @state() private scheduleAvailable = false;
   readonly #publicationHeading: MenuPublicationHeading = {
@@ -1321,6 +1322,7 @@ export class MenusScreen extends LitElement {
       const judged = !this.loading && !this.loadError && this.contentLanguages !== null;
       const patch = this.#patch.restore(judged ? this.menus : null);
       if (patch) {
+        if (patch.menu) this.patchNotice = undefined;
         this.patching = patch.menu;
         this.unavailableMenu = patch.refusal;
       }
@@ -2130,6 +2132,16 @@ export class MenusScreen extends LitElement {
         <h1>${t("menus.title")}</h1>
         ${loaded && (this.#rows.length || this.statusFiltered) ? this.#renderAddMenu() : nothing}
       </div>
+      ${renderPatchDialog(this.api, this.patching, this.patchNotice, {
+        closed: (id) => {
+          this.patching = null;
+          this.#patch.close(id);
+        },
+        patched: (message) => {
+          this.patchNotice = message;
+          if (this.menuId === null) void this.#watchListStatuses();
+        },
+      })}
       <div class="list">
         ${!readError && checks ? firstReadNotice(checks.unreachable ? "unreachable" : { failed: checks.message }, readStateCopy(currentLocale()), retry, true) : nothing}
         <wt-data-table
@@ -2177,15 +2189,6 @@ export class MenusScreen extends LitElement {
       </div>
       ${readingStatuses || readError || checks || this.#cellRead.view !== "waiting" ? nothing : firstReadNotice(this.#cellRead.view, readStateCopy(currentLocale()), undefined, true)}
       ${this.#renderMenuForm()}
-      ${renderPatchDialog(this.api, this.patching, {
-        closed: (id) => {
-          this.patching = null;
-          this.#patch.close(id);
-        },
-        patched: () => {
-          if (this.menuId === null) void this.#watchListStatuses();
-        },
-      })}
       <dashboard-menu-copy-dialog
         .open=${this.copyingMenu !== null}
         .menu=${this.copyingMenu}

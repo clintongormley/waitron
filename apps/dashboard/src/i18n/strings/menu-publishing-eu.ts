@@ -51,6 +51,8 @@ export const basqueMenuPublishing = {
   "menu_publications.move_intro":
     "{menu}: {number}. bertsioa zuk aukeratutako egunean eta orduan argitaratuko da, lokaleko erlojuaren arabera ({zone}).",
   "menu_publications.move_action": "Aldatu ordua",
+  "menu_patch.some_skipped": "Zuzenketa batzuk kanpoan geratu dira: {names}.",
+  "menu_patch.all_skipped": "Ez da zuzenketarik aplikatu. Kanpoan geratu dira: {names}.",
   "menu_patch.heading": "{menu}: zuzendu {number}. bertsioa",
   "menu_patch.search_placeholder": "Bilatu platerak, gehigarriak eta atalak",
   "menu_patch.tree": "Argitaratutako kartako elementuak",

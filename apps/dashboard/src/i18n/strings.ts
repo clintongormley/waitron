@@ -5074,6 +5074,8 @@ export const en = {
   "menu_publications.time_column": "Goes live",
   "menu_publications.state_column": "Status",
   "menu_publications.actions": "Actions",
+  "menu_patch.some_skipped": "Corrections left out for {names}.",
+  "menu_patch.all_skipped": "No corrections applied. We left out {names}.",
   "menu_patch.heading": "Patch version {number} of {menu}",
   "menu_patch.search_placeholder": "Search dishes, extras and sections",
   "menu_patch.tree": "Items in the live menu",
@@ -10894,6 +10896,9 @@ export const es: Record<StringKey, string> = {
   "menu_publications.time_column": "Se publica",
   "menu_publications.state_column": "Estado",
   "menu_publications.actions": "Acciones",
+  "menu_patch.some_skipped": "Se han omitido correcciones de {names}.",
+  "menu_patch.all_skipped":
+    "No se ha aplicado ninguna corrección. Se ha omitido lo siguiente: {names}.",
   "menu_patch.heading": "Corregir la versión {number} de {menu}",
   "menu_patch.search_placeholder": "Busca platos, extras y secciones",
   "menu_patch.tree": "Elementos de la carta publicada",
