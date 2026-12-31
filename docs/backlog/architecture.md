@@ -564,7 +564,7 @@ also qualifies the historical operation-description references in this section.
   The server alert, device, kitchen, station and till suites in A2188 use English table, dish, device and customer samples.
   They keep Veri*Factu names, fiscal error codes, the fake AEAT's Spanish refusal text, the
   kitchen ticket's and printed invoice's Spanish wording, accented sort, wrap and character-table
-  samples, unit names given per language, workforce-es's `convenioConfig` table, es-ES locales,
+  samples, unit names given per language, es-ES locales,
   Spanish street addresses, the seeded default station "Cocina" and the Spanish names their shared
   venues create.
   A2220 checks individual server tests for Find a Bill, first fiscal document download,
@@ -606,8 +606,7 @@ The detail also lists private staff, dish and record names still to check. The s
 The 25 November table audit found 174 tables. The schema had 144 of the 145 names in the
 [design](../superpowers/specs/2026-11-02-rationalisation/README.md#4-the-one-picture), 24 later feature
 tables and six kept by recorded decisions. A1325 retired `daily_closes` when Sales began reading
-the day figures from recorded transactions. No removal was missed. `convenio_config` stays until
-[A586](workforce.md#a586-each-persons-contract-terms). [A1325 PR](https://github.com/clintongormley/waitron/pull/4026)
+the day figures from recorded transactions. No removal was missed. [A2691](../superpowers/plans/2026-12-30-a2691-work-rules.md) retired `convenio_config` on 31 December 2026. [A1325 PR](https://github.com/clintongormley/waitron/pull/4026)
 
 - Run A1306 in a window when the lanes are paused. [History rewrite](ci.md#a1306-rewrite-git-history-to-drop-the-development-artifacts)
 - Before go-live, connect a till to a physical box and cut power to the box. Record whether the till
@@ -812,9 +811,7 @@ the go-live deletion; future design commands are not current operating instructi
 
 **What slice 1 left (#490 and the preparation tasks):**
 
-- **Declined, with reasons:** writing `moneyNum` in `packages/workforce-es/src/convenio.ts` as
-  `cents / 100` — it would put a second copy of the money scale outside `packages/shared/src/cents.ts`
-  and the files `packages/shared/src/conventions.test.ts` checks (P5, #531); and one constant for the
+- **Declined, with reasons:** one constant for the
   `10000` literals — four sit in check constraints, where only `sql.raw(String(n))` renders the
   number, and a constant that works only through `sql.raw` is a trap for the next tidy-up (P6,
   #529).

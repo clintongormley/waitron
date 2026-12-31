@@ -9,23 +9,18 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "typecheck": "node ../../scripts/typecheck.mjs --noEmit",
-    "lint": "eslint .",
-    "db:generate": "pnpm --filter @waitron/server migration-baseline rebuild --set workforce-es"
+    "lint": "eslint ."
   },
   "dependencies": {
     "@waitron/db": "workspace:*",
     "@waitron/identity": "workspace:*",
-    "@waitron/module": "workspace:*",
     "@waitron/shared": "workspace:*",
-    "@waitron/store": "workspace:*",
-    "@waitron/sync-enrolment": "workspace:*",
     "@waitron/workforce": "workspace:*",
     "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
-    "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.0",
     "vitest": "^5.1.2"
   }

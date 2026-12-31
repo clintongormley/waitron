@@ -88,10 +88,6 @@ export const SERVER_NZ_KEEPS = {
     reason: "AEAT invoice number field in a filing refusal",
     findings: 2,
   },
-  "apps/server/src/workforce-api.test.ts": {
-    reason: "workforce-es agreement table",
-    findings: 4,
-  },
   "apps/server/src/working-order.pay-and-dispatch.test.ts": {
     reason: "Spanish tax QR caption on the sale and its replay",
     findings: 2,
@@ -145,7 +141,7 @@ export const SERVER_NZ_KEEPS = {
   "apps/server/src/transactional-series.test.ts": { reason: VERIFACTU_NAMES, findings: 7 },
   "apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts": {
     reason: "Madrid demo translations, workforce and Veri*Factu schema names",
-    findings: 56,
+    findings: 54,
   },
   "apps/server/src/bill-payments-api.test.ts": {
     reason: "Veri*Factu invoice type, Spanish refund lines and accented length inputs",

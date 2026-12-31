@@ -135,14 +135,7 @@ import {
   VENUE_SERVICE_PROVISIONING,
   VENUE_SERVICE_ROUTES,
 } from "@waitron/venue-service";
-import {
-  WORKFORCE_ES_BACKUP_VERIFICATION,
-  WORKFORCE_ES_CLASSIFICATION,
-  WORKFORCE_ES_CHANGE_SOURCES,
-  WORKFORCE_ES_CONFIGURATION_TRANSFER,
-  WORKFORCE_ES_RECORD_EXPORT,
-  WORKFORCE_ES_VOCABULARY,
-} from "@waitron/workforce-es";
+import { WORKFORCE_ES_RECORD_EXPORT, WORKFORCE_ES_VOCABULARY } from "@waitron/workforce-es";
 
 type TransferValidate = NonNullable<
   Extract<ModuleConfigurationTransfer, { kind: "tables" }>["validate"]
@@ -297,16 +290,24 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     version: "0.0.0",
     tier: "toggleable",
     requires: { core: "*" },
-    migrations: {
-      name: "workforce-es",
-      table: "__drizzle_migrations_workforce_es",
-      from: "../workforce-es/drizzle",
+    tablesIn: "core",
+    configurationTransfer: { kind: "none" },
+    backup: {
+      verification: {
+        version: 1,
+        publicEvidenceDigest: null,
+        data: { kind: "database_only", tables: [], immutableTables: [], checks: ["data"] },
+        secrets: [],
+        entries: [],
+        effects: [],
+        zeroSchema: "absent_tables_and_entries",
+        targetOnly: "empty_after_migration",
+        async verifyRestoredData() {
+          return { status: "passed", checks: [{ code: "data", status: "passed" }] };
+        },
+      },
     },
     vocabulary: WORKFORCE_ES_VOCABULARY,
-    backup: { verification: WORKFORCE_ES_BACKUP_VERIFICATION },
-    classification: WORKFORCE_ES_CLASSIFICATION,
-    changes: WORKFORCE_ES_CHANGE_SOURCES,
-    configurationTransfer: WORKFORCE_ES_CONFIGURATION_TRANSFER,
     timeRecordExport: WORKFORCE_ES_RECORD_EXPORT,
   },
   {

@@ -113,7 +113,7 @@ const FIXTURE: ReadonlySet<string> = new Set([
  */
 const ANCHORS: Record<string, readonly string[]> = {
   "fiscal-verifactu": ["huella", "registro", "facturacion"],
-  "workforce-es": ["convenio", "jornada", "trabajador"],
+  "workforce-es": ["trabajo", "jornada", "trabajador"],
 };
 
 describe("configuration", () => {
@@ -168,7 +168,7 @@ describe("configuration", () => {
   it.each([
     ["packages/fiscal-verifactu/src/huella.ts", "packages/fiscal/src/chain.ts"],
     ["packages/country-es/src/holidays.ts", "packages/country-gb/src/holidays.ts"],
-    ["packages/workforce-es/src/convenio.ts", "packages/workforce/src/shifts.ts"],
+    ["packages/workforce-es/src/registro-jornada.ts", "packages/workforce/src/shifts.ts"],
     ["packages/reporting/src/dr303-layout.ts", "packages/reporting-extra/src/form.ts"],
     ["packages/shared/src/i18n/nutrition-names.ts", "apps/till/src/i18n-helpers.ts"],
     ["packages/recovery-pack/src/i18n/pack-words.ts", "apps/till/src/i18n.ts"],
@@ -249,8 +249,6 @@ describe("configuration", () => {
   });
 
   it("derives the vocabulary owners from the descriptors, in ALL_MODULES order", () => {
-    // The vacuous-pass anchor for the derivation itself: each descriptor `name` paired with the
-    // package its `migrations.from` resolves to.
     expect(OWNERS.map((o) => [o.module, o.packageDir])).toEqual([
       ["workforce-es", "workforce-es"],
       ["fiscal-verifactu", "fiscal-verifactu"],
@@ -261,7 +259,7 @@ describe("configuration", () => {
     // A module's terms are legitimate inside its own package by definition.
     for (const owner of OWNERS) {
       const own = TRACKED.filter((p) => p.startsWith(`packages/${owner.packageDir}/`));
-      expect(own.length, owner.module).toBeGreaterThan(0);
+      expect(own, owner.module).toContain(`packages/${owner.packageDir}/package.json`);
       expect(
         own.filter((p) => SCANNED.has(p)),
         owner.module,
@@ -422,7 +420,6 @@ describe("kept files", () => {
       "apps/server/src/attendance-export-api.test.ts",
       "apps/server/src/attendance-export-pdf.test.ts",
       "apps/server/src/attendance-export-xlsx.test.ts",
-      "apps/server/src/attendance-rota.test.ts",
       "apps/server/src/awaiting-fiscal-cert.test.ts",
       "apps/server/src/backup-archive-file.test.ts",
       "apps/server/src/backup-verification.authority.test.ts",
@@ -632,7 +629,6 @@ describe("kept files", () => {
       "apps/server/src/venue-details.test.ts",
       "apps/server/src/venue-settings-api.test.ts",
       "apps/server/src/waiting-page.test.ts",
-      "apps/server/src/workforce-api.test.ts",
       "apps/server/src/working-order.pay-and-dispatch.test.ts",
       "apps/server/src/zone-bill-payment-boundaries.test.ts",
       "apps/server/src/zone-core-capabilities.test.ts",

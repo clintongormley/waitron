@@ -62,7 +62,7 @@ export const SERVER_AM_KEEPS = {
   "apps/server/src/configuration-transfer.test.ts": {
     reason:
       "Spain workforce settings, Veri*Factu columns, official holiday names and an accented product key kept through export and import",
-    findings: 22,
+    findings: 10,
   },
   "apps/server/src/conflict-issuance.test.ts": {
     reason: "Veri*Factu record columns and conflict code",

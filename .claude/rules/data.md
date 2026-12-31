@@ -454,8 +454,8 @@ are relative to this file.
 - **A module that can be switched off or swapped keeps a migration set of its own; any other adds
   its tables to core's set, and the commit says which.** Stated exceptions: workforce and staffing, permanent
   since A1002, with staffing's remaining tables in workforce's set, and `node`, whose set is applied
-  to `node.db`. Append-only
-  classification travels with the set. Guard: the eight-sets cases in
+  to `node.db`. The switchable `workforce-es` export owns no tables and uses core's journal when switched on.
+  Append-only classification travels with the set. Guard: the seven-sets cases in
   `packages/composition/src/composition.test.ts`, weaker than the rule.
 - **Declare every foreign key and unique index in the TypeScript schema.** If impossible, say at the
   column what it cost and where the refusal moved. Guard: `scripts/schema-constraints.test.ts`,

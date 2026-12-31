@@ -4,7 +4,7 @@ import { packageDirOf, type WaitronModule } from "./module.js";
 export interface VocabularyOwner {
   /** The descriptor's name — the SLOT a swappable module fills, which need not equal its package. */
   readonly module: string;
-  /** `packages/<packageDir>`, derived from `migrations.from` (`packageDirOf`). */
+  /** A module without its own migrations must have the same name as its package folder. */
   readonly packageDir: string;
   readonly terms: readonly string[];
 }
@@ -20,7 +20,7 @@ export function vocabularyOwners(modules: readonly WaitronModule[]): VocabularyO
     if (module.vocabulary === undefined) continue;
     owners.push({
       module: module.name,
-      packageDir: packageDirOf(module),
+      packageDir: module.migrations === undefined ? module.name : packageDirOf(module),
       terms: module.vocabulary,
     });
   }

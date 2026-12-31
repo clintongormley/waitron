@@ -22,6 +22,9 @@ deli in `docs/compliance/action-plan.md` is the business in that snapshot is our
 two memory notes that mention it. The action plan keeps the deli's legal name out of the repository,
 so this document does too.
 
+**31 December 2026.** A2691 removed the agreement row from configuration files. See the
+[current first venue note](../../operations/first-venue-work-time.md).
+
 **2026-11-08, A1406-1:** the rest and break-warning thresholds can travel as explicit
 [configuration row values](../../operations/first-venue-work-time.md). The PDF export now describes
 target excess without classifying it as overtime. Paid continuous breaks, yearly limits and

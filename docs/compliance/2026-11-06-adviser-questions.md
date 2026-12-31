@@ -582,6 +582,9 @@ These cost nothing, and the gestoría the venue already pays can answer most of 
 
 ## Problems found in Waitron
 
+**31 December 2026.** A2691 retired the venue-wide agreement table. The
+[first venue note](../operations/first-venue-work-time.md) now explains where the rules belong.
+
 **2026-11-08:** the findings below record the 6 November reading. A1406-1 supplies the
 [first venue's configuration procedure](../operations/first-venue-work-time.md) and neutral PDF
 headings. Paid continuous breaks, yearly limits and split shifts remain A1406-2. See the

@@ -33,16 +33,16 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
 }));
 
 const CLOUD_KEY = "synthetic-cloud-grant-key";
-const WORKFORCE_ES = manifestSets().find((set) => set.name === "workforce-es")!;
+const WORKFORCE = manifestSets().find((set) => set.name === "workforce")!;
 
 const scratch = mkdtempSync(join(tmpdir(), "older-checker-"));
-/** Today's migrations with one more in the workforce-es module. */
+/** Today's migrations with one more in the workforce module. */
 const laterRoot = migrationsRootWith(join(scratch, "later"), {
-  [WORKFORCE_ES.name]: [{ tag: "9999_later_step", sql: "CREATE TABLE `later_step` (`id` text);" }],
+  [WORKFORCE.name]: [{ tag: "9999_later_step", sql: "CREATE TABLE `later_step` (`id` text);" }],
 });
-/** Today's migrations with other bytes in the workforce-es module's first one. */
+/** Today's migrations with other bytes in the workforce module's first one. */
 const changedRoot = migrationsRootWith(join(scratch, "changed"), {});
-appendFileSync(join(changedRoot, WORKFORCE_ES.name, "0000_baseline.sql"), "\n");
+appendFileSync(join(changedRoot, WORKFORCE.name, "0000_baseline.sql"), "\n");
 afterAll(() => rm(scratch, { recursive: true, force: true }));
 afterEach(() => vi.restoreAllMocks());
 
@@ -56,7 +56,7 @@ const boxDescription = (migrationsRoot: string | null) =>
     runtime: { release: "box", revision: "d".repeat(40), fingerprint: "e".repeat(64) },
   });
 const moduleNumber = (target: BackupVerificationTarget) =>
-  target.modules.find((module) => module.name === WORKFORCE_ES.name)!.schema;
+  target.modules.find((module) => module.name === WORKFORCE.name)!.schema;
 
 /** A Cloud copy of the fixture's venue that the fixture's own real checker passed. */
 async function checkedCopy({ create }: typeof today) {
@@ -245,7 +245,7 @@ it("places a checked Live archive on a blank box with no configured environment"
 
 it.each([
   ["from another release with the same migrations", null, 0],
-  ["one workforce-es migration behind", laterRoot, 1],
+  ["one workforce migration behind", laterRoot, 1],
 ])(
   "restores a copy passed by a checker %s",
   async (_label, root, ahead) => {
@@ -266,7 +266,7 @@ it.each([
         (select count(*) from sqlite_schema where name = 'later_step') as later from taxpayer`,
       );
       expect(rows).toEqual([{ legal_name: "Fixture restaurant", records: 4, later: ahead }]);
-      expect(await appliedSchemaVersion(store, WORKFORCE_ES)).toBe(moduleNumber(box));
+      expect(await appliedSchemaVersion(store, WORKFORCE)).toBe(moduleNumber(box));
     } finally {
       await store.close();
     }
@@ -284,7 +284,7 @@ it("refuses a copy whose migration was changed, at the choice under the same num
   await higher.choose();
   await expect(higher.stage()).rejects.toMatchObject({
     code: "provisioning.database_ahead",
-    params: { set: "workforce-es" },
+    params: { set: "workforce" },
   });
   await expect(readFile(higher.record)).rejects.toMatchObject({ code: "ENOENT" });
 }, 120_000);

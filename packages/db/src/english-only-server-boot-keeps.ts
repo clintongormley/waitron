@@ -22,8 +22,8 @@ export const SERVER_BOOT_KEEPS = {
     findings: 14,
   },
   "apps/server/src/boot.setup-routes.test.ts": {
-    reason: "queries Veri*Factu installation and Spanish workforce agreement tables",
-    findings: 5,
+    reason: "queries Veri*Factu installation columns",
+    findings: 4,
   },
   "apps/server/src/boot.test.ts": {
     reason:

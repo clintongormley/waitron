@@ -3456,7 +3456,7 @@ function dashboardPeopleCodeText(locale: "en" | "gl-ES" | "eu-ES"): Strings {
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([code]) =>
-        /^(person|role|roster|shift|swap|absence|attendance|correction|convenio)\./.test(code),
+        /^(person|role|roster|shift|swap|absence|attendance|correction)\./.test(code),
       ),
     ),
     locale,

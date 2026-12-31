@@ -452,7 +452,6 @@ const DROPPED_COLUMNS: MadridColumnDrops = {
   shift_templates: ["location_id"],
   shifts: ["location_id"],
   staff_roles: ["location_id"],
-  convenio_config: ["location_id"],
 };
 
 /** Tables added after the capture; the seed writes no row to them. */
@@ -578,15 +577,6 @@ const REBUILT_COLUMN_ORDER: Record<string, readonly (readonly string[])[]> = {
   bookings: [["tab_id", "table_label"]],
   bill_payments: [["state", "remaining_after"]],
   card_readers: [["created_at", "prints_own_slip_automatically"]],
-  convenio_config: [
-    [
-      "created_at",
-      "split_min_segment_minutes",
-      "split_max_segment_minutes",
-      "split_min_gap_minutes",
-      "continuous_paid_break_minutes",
-    ],
-  ],
   departments: [
     ["created_at", "needs_clearing", "late_send_needs_manager", "release_reminder_minutes"],
   ],
@@ -2320,16 +2310,6 @@ for (const locale of ["en", "es"] as const) {
         table.columns.push(column);
         for (const row of Object.values(table.rows)) row[column.name] = value;
       }
-      for (const name of [
-        "split_min_segment_minutes",
-        "split_max_segment_minutes",
-        "split_min_gap_minutes",
-        "continuous_paid_break_minutes",
-      ]) {
-        const table = expected[phase].tables.convenio_config!;
-        table.columns.push({ name, type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 });
-        for (const row of Object.values(table.rows)) row[name] = null;
-      }
       for (const [name, column] of [
         ["floor_plan_tables", "part_of_table_id"],
         ["floor_reset_tables", "part_of_reset_table_id"],
@@ -2955,8 +2935,8 @@ for (const locale of ["en", "es"] as const) {
       delete phases[phase]!.department_floor_plan_sets;
       delete phases[phase]!.zone_service_policies;
       delete phases[phase]!.zone_sale_policies;
-      expected[phase].tables.convenio_config!.columns.find((column) => column.name === "id")!.type =
-        "INTEGER";
+      delete expected[phase].tables.convenio_config;
+      delete phases[phase]!.convenio_config;
       if (phase !== "before") {
         const reasons = expected[phase].tables.adjustment_reasons!.rows;
         for (const row of Object.values(reasons)) {

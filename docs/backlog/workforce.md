@@ -52,15 +52,10 @@ Keep saved periods and snapshots intact. The
 - for someone who starts in Waitron partway through a year: when they started work, the hours
   worked so far this year and the holiday days taken, so the hours still due can be counted.
 
-**Two kinds of rule (owner, 2026-10-22).** The terms above are the same for staff anywhere, so
-they are generic workforce data. Other rules depend on the country, such as Spain's 10% of the
-year's hours that may be moved (below): those come with the country pack, as ready-made rule sets
-the person's contract takes, holding limits such as the most hours a week and a day, rest between
-shifts, weekly rest, breaks and the yearly overtime cap. The Rota reads each person's contract and
-rule profile (`packages/workforce/src/work-rules.ts`) and checks the longest week and day, rest
-between shifts and split shifts, not weekly rest, breaks, nights or the yearly cap. The automatic
-monthly closing still reads the one `convenio_config` row, for its overtime figures. To ask the owner when that work starts: whether
-the owner can change a ready-made set or only pick one, and which sets ship first.
+**Rule profiles (owner, 2026-12-30).** You enter the rules that apply at your venue and choose
+a profile for each contract. You can change the profile as the agreement changes.
+The [Contracts design](../superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md)
+records which limits you can change for one person.
 
 A586 also owns the yearly-hours ceiling and rota warning, and distinguishing overtime from complementary hours.
 
@@ -177,12 +172,12 @@ The implementation and remaining log-retention work are in the
 A future cadence editor refuses a change after the first closed period until the owner approves
 a transition rule. Leave this work in the backlog until that editor is built.
 
-### Labour rules are ready-made sets chosen per person, and they warn, never refuse (owner, 2026-10-22)
+### Owners maintain rule profiles and warnings never block a shift
 
-Waitron does not keep up with or enforce the labour law of every country or region. Terms that
-are the same for staff anywhere are generic; rules that depend on the country come with the
-country pack as ready-made rule sets, and the owner chooses one for each person's contract. A
-broken rule or an unmet preference triggers a warning. Neither stops a shift being planned or a rota
+On 30 December 2026 the owner replaced the choice of ready-made agreements with
+“we need to provide the basic rules that the owner can use to define their own profiles, and they can keep them up to date instead”.
+The decision of 22 October still applies. A broken rule or an unmet preference triggers a warning.
+Neither stops a shift being planned or a rota
 being published: "some labour laws are unworkable and it would be impossible to run a business
 while obeying all of the laws."
 
@@ -295,9 +290,6 @@ deletion remain refused.
 The first venue sets paid break minutes in the workforce settings. A person’s rule profile, or their own difference from it, sets their split-shift warnings.
 Annual limits and their rota warning remain with A586. A closed month keeps the break setting saved at closing
 ([A2691, part 3](../superpowers/plans/2026-12-30-a2691-work-rules.md#3-the-monthly-summary-by-contract-part--full-review-the-frozen-record-migration)).
-
-The [first-venue recipe](../operations/first-venue-work-time.md) still sets the paid break. The
-agreement figures it writes give no rota warning.
 
 ### Overtime when a contract changes
 

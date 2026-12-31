@@ -1,3 +1,5 @@
+> **2026-12-31, A2691:** The agreement table `convenio_config` was retired. Its row below links to the earlier classification.
+
 > 2026-11-13, A1308 fk7: `station_printers` is replaced by `kitchen_stations.printer_ids`;
 > its remaining UPDATE restriction no longer applies. This audit records the earlier tables.
 
@@ -117,7 +119,7 @@ changing enforcement, keeping each legitimate mutation path.
 | `menus`             | `DELETE`             | [packages/db/src/classification.ts](../../packages/db/src/classification.ts)                             |
 | `change_log`             | `UPDATE`             | [packages/db/src/classification.ts](../../packages/db/src/classification.ts)                             |
 | `content_languages`      | `DELETE`             | [packages/db/src/classification.ts](../../packages/db/src/classification.ts)                             |
-| `convenio_config`        | `DELETE`             | [packages/workforce-es/src/classification.ts](../../packages/workforce-es/src/classification.ts)         |
+| `convenio_config`        | `DELETE`             | [packages/workforce-es/src/classification.ts](https://github.com/clintongormley/waitron/blob/1c55b8138a7052a6d42d690f3f3f9813024f4f2e/packages/workforce-es/src/classification.ts)         |
 | `daily_close_chain`      | `DELETE`             | [packages/db/src/classification.ts](../../packages/db/src/classification.ts)                             |
 | `departments`            | `DELETE`             | [packages/db/src/classification.ts](../../packages/db/src/classification.ts)                             |
 | `devices`                | `DELETE`             | [packages/db/src/classification.ts](../../packages/db/src/classification.ts)                             |

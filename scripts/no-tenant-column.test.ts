@@ -77,12 +77,11 @@ function nonTestSources(): string[] {
 
 describe("no tenant column", () => {
   it("scans a non-empty tree — an empty selection would pass every check below", () => {
-    // An absence assertion over nothing passes. Lower bounds, not counts.
     expect(nonTestSources().length).toBeGreaterThan(500);
-    expect(sets.length).toBeGreaterThan(5);
-    expect(sets.flatMap((set) => migrationSqlFiles(repoRoot, set)).length).toBeGreaterThanOrEqual(
-      7,
-    );
+    expect(sets.length).toBeGreaterThanOrEqual(7);
+    expect(sets.filter((set) => migrationSqlFiles(repoRoot, set).length === 0)).toEqual([
+      join("packages", "fiscal-none", "drizzle"),
+    ]);
   });
 
   it("declares no tenant column in any migration set's head schema", () => {

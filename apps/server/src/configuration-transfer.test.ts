@@ -143,7 +143,6 @@ import { deviceProfileAdmissionRoles, persons, startManagementSession } from "@w
 import { recordSale } from "@waitron/core";
 import { units, MENU_SETTINGS, saveMenuDefaultColor } from "@waitron/menu";
 import { employments, employmentTerms, personLimits, shiftTemplates } from "@waitron/workforce";
-import { convenioConfig, resolveWorkTimeRuleset } from "@waitron/workforce-es";
 import {
   adjustmentReasons,
   createAdjustmentReason,
@@ -484,7 +483,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 82,
+  version: 83,
   contentLanguages: null,
   holidayArea: null,
   bankAccount: null,
@@ -667,47 +666,20 @@ describe("configuration transfer database path", () => {
     });
   });
 
-  it("imports the first venue's explicit agreement limits with the other rule defaults", async () => {
-    const source = await applyVenue(planVenue(venue("B13579246"), ALL_MODULES), {
-      db: suite.db,
-      modules: ALL_MODULES,
-    });
-    const versions = await schemaVersionsByModule(
-      { venue: suite.db, node: suite.node },
-      ALL_MODULES,
-    );
-    const transferred = await buildConfigurationBundle(
-      suite.db,
-      source,
-      ALL_MODULES,
-      new Date("2026-11-08T08:00:00Z"),
-      versions,
-    );
-    transferred.tables.convenio_config = [
-      {
-        id: 1,
-        created_at: "2026-11-08T08:00:00.000Z",
-        weekly_rest_minutes: 2880,
-        break_threshold_minutes: 300,
-        min_break_minutes: 20,
-      },
-    ];
-    await applyVenue(planVenue(venue("B24681357"), ALL_MODULES), {
-      db: targetSuite.db,
-      modules: ALL_MODULES,
-      beforeCommit: (tx) => importConfigurationTables(tx, transferred, ALL_MODULES, versions),
-    });
-    const [row] = await targetSuite.db.select().from(convenioConfig);
-    expect(row!.id).toBe(1);
-    expect(await resolveWorkTimeRuleset(targetSuite.db)).toMatchObject({
-      weeklyRestMinutes: 2880,
-      breakThresholdMinutes: 300,
-      minBreakMinutes: 20,
-      breaksCountAsWorked: false,
-      maxWeeklyMinutes: 2400,
-      workingDaysPerWeek: 5,
-    });
-  });
+  it.each([79, 80, 81, 82])(
+    "refuses a format %i file carrying the retired agreement table as outdated",
+    (version) => {
+      const older = {
+        ...bundle,
+        version,
+        tables: { ...bundle.tables, convenio_config: [{ id: 1 }] },
+      };
+      const file = encodeConfigurationBundle(older as ConfigurationBundle, "a strong passphrase");
+      expect(() => decodeConfigurationBundle(file, "a strong passphrase")).toThrowError(
+        expect.objectContaining({ code: "setup.configuration_outdated" }),
+      );
+    },
+  );
 
   it("rolls the new venue back when an imported row is invalid", async () => {
     const targetRequest = venue("B11111111");
@@ -994,12 +966,6 @@ describe("configuration transfer database path", () => {
         startsMinute: 1020,
         endsMinute: 120,
       });
-      await tx.insert(convenioConfig).values({
-        id: 1,
-        weeklyRestMinutes: 2880,
-        breakThresholdMinutes: 300,
-        minBreakMinutes: 20,
-      });
       await seedWorkingOrder(tx, {
         id: "aaaaaaaa-bbbb-bbbb-bbbb-aaaaaaaaaaaa",
         source: "dashboard",
@@ -1169,7 +1135,6 @@ describe("configuration transfer database path", () => {
       employments: number;
       person_limits: number;
       shift_templates: number;
-      convenio_config: number;
       target_orders: number;
       target_payments: number;
       target_bookings: number;
@@ -1187,7 +1152,6 @@ describe("configuration transfer database path", () => {
         (select count(*) from employments) as employments,
         (select count(*) from person_limits) as person_limits,
         (select count(*) from shift_templates) as shift_templates,
-        (select count(*) from convenio_config) as convenio_config,
         (select count(*) from working_orders ) as target_orders,
         (select count(*) from payments) as target_payments,
         (select count(*) from bookings) as target_bookings
@@ -1204,17 +1168,9 @@ describe("configuration transfer database path", () => {
       employments: 1,
       person_limits: 1,
       shift_templates: 1,
-      convenio_config: 1,
       target_orders: 0,
       target_payments: 0,
       target_bookings: 0,
-    });
-
-    expect(await resolveWorkTimeRuleset(targetSuite.db)).toMatchObject({
-      weeklyRestMinutes: 2880,
-      breakThresholdMinutes: 300,
-      minBreakMinutes: 20,
-      breaksCountAsWorked: false,
     });
 
     const printerSettings = await targetSuite.db.execute<{
@@ -6617,7 +6573,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(82);
+  expect(exported.version).toBe(83);
   for (const row of [...exported.tables.departments!, ...exported.tables.floor_zones!])
     expect(row).not.toHaveProperty("order_device_ids");
   expect(exported.tables).not.toHaveProperty("table_service_statuses");
@@ -9319,63 +9275,6 @@ describe("A773 pass display policy", () => {
     });
   });
 });
-
-it.each([true, false])(
-  "imports a current-version paid-break policy, configured=%s",
-  async (configured) => {
-    const source = await applyVenue(planVenue(venue("B12345678"), ALL_MODULES), {
-      db: suite.db,
-      modules: ALL_MODULES,
-    });
-    await suite.db.insert(convenioConfig).values({
-      breakThresholdMinutes: 300,
-      splitMinSegmentMinutes: 180,
-      splitMaxSegmentMinutes: 300,
-      splitMinGapMinutes: 90,
-      continuousPaidBreakMinutes: 20,
-    });
-    const versions = await schemaVersionsByModule(
-      { venue: suite.db, node: suite.node },
-      ALL_MODULES,
-    );
-    const prepared = await buildConfigurationBundle(
-      suite.db,
-      source,
-      ALL_MODULES,
-      new Date("2026-01-01T00:00:00Z"),
-      versions,
-    );
-    const corrupt = structuredClone(prepared);
-    corrupt.tables.convenio_config![0]!.continuous_paid_break_minutes = 0;
-    expect(() => validateConfigurationBundle(corrupt, ALL_MODULES, versions)).toThrowError(
-      expect.objectContaining({
-        code: "setup.request_invalid",
-        params: { field: "convenio_config.continuous_paid_break_minutes" },
-      }),
-    );
-    if (!configured)
-      for (const name of [
-        "split_min_segment_minutes",
-        "split_max_segment_minutes",
-        "split_min_gap_minutes",
-        "continuous_paid_break_minutes",
-      ])
-        delete prepared.tables.convenio_config![0]![name];
-    await applyVenue(planVenue(venue("B87654323"), ALL_MODULES), {
-      db: targetSuite.db,
-      modules: ALL_MODULES,
-      beforeCommit: (tx) => importConfigurationTables(tx, prepared, ALL_MODULES, versions),
-    });
-    const [row] = await targetSuite.db.select().from(convenioConfig);
-    expect(row).toMatchObject({
-      splitMinSegmentMinutes: configured ? 180 : null,
-      splitMaxSegmentMinutes: configured ? 300 : null,
-      splitMinGapMinutes: configured ? 90 : null,
-      continuousPaidBreakMinutes: configured ? 20 : null,
-      breaksCountAsWorked: false,
-    });
-  },
-);
 
 it.each(["report.view", "access_test.unknown", "system.box_admin"])(
   "imports access-role memberships and validates declared permissions (%s)",

@@ -704,7 +704,6 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 **Contracts and rota rules** (owner approved the [design](superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md) and its drawings, 30 December 2026). In this order; the first plan has the table of what each one needs. They replace A586 and SP16 below, which A2697 deletes.
 
-- **[A2691. The tables, one lookup, the break and the monthly summary](superpowers/plans/2026-12-30-a2691-work-rules.md).** Contracts and rule profiles in the database; the Rota's checks read them.
 - **[A2692. The Contracts page and the Rota's two layouts](superpowers/plans/2026-12-30-a2692-contracts-page.md).** Give each person a contract and rules, and say whose rule a shift breaks.
 - **[A2694. Notice of the rota](superpowers/plans/2026-12-30-a2694-rota-checks.md).**
 - **[A2695. Pay, the right to see it, and what the rota costs](superpowers/plans/2026-12-30-a2695-pay-and-cost.md).**
@@ -726,8 +725,8 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 - **Pay-period cadence changes need a rule after closure.**
   [Detail](backlog/workforce.md#pay-period-changes-after-closure).
 
-- **A586. Each person's contract terms, from ready-made rule sets that warn and never refuse
-  (owner, 2026-10-22).** Waitron does not follow or enforce each country's or region's law.
+- **A586. Each person's contract terms and the rule profiles you maintain
+  (owner, 2026-12-30).** Waitron does not follow or enforce each country's or region's law.
   After A585. See the [monthly overtime decision](backlog/workforce.md#overtime-when-a-contract-changes).
   [Detail](backlog/workforce.md#a586-each-persons-contract-terms).
 
@@ -1132,9 +1131,8 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
 
 The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1795--keeping-it-one-of-each) to the watcher.
 
-- **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
-  tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
-  The audit found no missed removals. A1323 and A586 own the two conditional removals.
+- **A1308 closeout.** The November audit counted 174 tables and found no missed removals.
+  A1325 retired `daily_closes` and A2691 retired `convenio_config`. A1323 owns the remaining conditional removal.
   The remaining checks cover a physical power cut and staff download timings on a physical box
   and with cold storage. The A1306 history rewrite needs its own window.
   [Detail](backlog/architecture.md#a1308-rationalise-the-tables-background-jobs-environment-variables-and-files)

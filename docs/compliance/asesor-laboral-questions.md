@@ -77,8 +77,9 @@ with the advisor before building to any specific field or date; the text can sti
 
 ### L2. Which provincial convenio de hostelería applies — and its overtime treatment?
 
-> **2026-12-31 (A2691 part 4a):** the Rota's checks read each person's contract and rule profile, not
-> `convenio_config`. The monthly closing still reads that row until A2691 part 4b.
+> **2026-12-31 (A2691 part 4b).** The question below predates the removal of
+> `convenio_config`. The [Contracts design](../superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md)
+> gives the owner responsibility for maintaining rule profiles for the venue.
 
 **Why it matters.** Every numeric working-time rule is convenio-sourced and loaded into
 `convenio_config` per centro, never hardcoded: max hours, rest, *plus de nocturnidad*, *plus de turno

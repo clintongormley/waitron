@@ -1478,7 +1478,7 @@ rule's raw-insert bullet above, taken 2026-09-22 on `node:sqlite`, Node v26.7.0.
 1. A QUOTED literal with a fractional part: `"21.50"` into an `integer` column is stored as the REAL
    21.5.
 2. An UNQUOTED numeric literal: `25.00` into an `integer` column stores 25 — a hundredfold wrong,
-   nothing red. Found in `packages/workforce-es/src/convenio.test.ts`, where the test PASSED before
+   nothing red. In the retired labour rules test this passed before
    the conversion because the reader was unconverted too and the two errors cancelled. CLAUDE.md
    §1's "a measurement taken where both answers look alike", with a green suite attached.
 3. A value whose text is already a whole number is accepted silently in either form and means a

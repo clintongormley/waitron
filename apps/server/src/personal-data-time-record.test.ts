@@ -31,7 +31,6 @@ import {
   WorkforceBackend,
   timeEntries,
 } from "@waitron/workforce";
-import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { mountAttendanceExportApi } from "./attendance-export-api.js";
 import { TIME_RECORD_FILES, timeRecordPersonalData } from "./personal-data-time-record.js";
@@ -39,13 +38,7 @@ import { TIME_RECORD_FILES, timeRecordPersonalData } from "./personal-data-time-
 registerModulePermissions(WORKFORCE_PERMISSIONS);
 
 const suite = useVenueDb({
-  migrations: [
-    CORE_MIGRATIONS,
-    WORKFORCE_MIGRATIONS,
-    WORKFORCE_ES_MIGRATIONS,
-    PAYMENTS_MIGRATIONS,
-    BOOKINGS_MIGRATIONS,
-  ],
+  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS, PAYMENTS_MIGRATIONS, BOOKINGS_MIGRATIONS],
 });
 /** The venue's date is 2026-03-10; Martha's last entry is on 2026-03-20, after it. */
 const AT = new Date("2026-03-10T12:00:00Z");

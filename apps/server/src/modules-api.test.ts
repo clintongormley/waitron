@@ -7,12 +7,11 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { ALL_MODULES, CARD_PROVIDERS } from "@waitron/composition";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { WORKFORCE_ES_MIGRATIONS } from "@waitron/workforce-es";
 import { PAYMENTS_MIGRATIONS, PAYMENTS_SETTINGS } from "@waitron/payments";
 import { mountModulesApi } from "./modules-api.js";
 
 const suite = useVenueDb({
-  migrations: [CORE_MIGRATIONS, BOOKINGS_MIGRATIONS, PAYMENTS_MIGRATIONS, WORKFORCE_ES_MIGRATIONS],
+  migrations: [CORE_MIGRATIONS, BOOKINGS_MIGRATIONS, PAYMENTS_MIGRATIONS],
 });
 import { BOOKINGS_MIGRATIONS } from "@waitron/bookings";
 import { MODULES_SETTINGS } from "./modules.js";
@@ -173,8 +172,8 @@ it.each([null, "true", 1])("refuses enabled=%s without saving", async (enabled) 
 it.each([
   ["bookings", "__drizzle_migrations_bookings"],
   ["payments", "__drizzle_migrations_payments"],
-  ["workforce-es", "__drizzle_migrations_workforce_es"],
-])("requires %s's own prepared journal without changing data on refusal", async (id, table) => {
+  ["workforce-es", "__drizzle_migrations_db"],
+])("requires %s's prepared journal without changing data on refusal", async (id, table) => {
   const rows = suite.db.all<{ rowid: number; hash: string }>(
     sql`select rowid, hash from ${sql.identifier(table)}`,
   );

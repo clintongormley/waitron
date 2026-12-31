@@ -35,7 +35,7 @@ const prepare = (
   }
 ).prepareTimeRecordExport;
 const suite = useVenueDb({
-  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS, api.WORKFORCE_ES_MIGRATIONS],
+  migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS],
 });
 const backend = new WorkforceBackend();
 afterEach(() => vi.useRealTimers());
@@ -557,7 +557,7 @@ it.each([true, false])(
 );
 
 it("keeps the full frozen period and empty and populated summary values", async () => {
-  const { seedEmployment } = await import("../test/fixtures.js");
+  const { seedEmployment } = await import("@waitron/workforce/test/fixtures.js");
   const employmentId = await seedEmployment(suite.db, { personId: worker });
   await suite.db.insert(employmentTerms).values([
     { employmentId, startsOn: period.start, fullTime: false, minutesPerWeek: 420 },
@@ -954,7 +954,7 @@ it.each([
       },
     ];
     const february = { start: before.period.end, end: "2026-03-01" };
-    const { seedEmployment } = await import("../test/fixtures.js");
+    const { seedEmployment } = await import("@waitron/workforce/test/fixtures.js");
     const employmentId = await seedEmployment(suite.db, { personId: worker });
     await suite.db
       .insert(employmentTerms)

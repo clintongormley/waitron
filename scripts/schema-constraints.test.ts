@@ -627,8 +627,6 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "content_suggestions_kind_ck",
   "content_suggestions_name_ck",
   "content_suggestions_text_language_ck",
-  "convenio_config_working_days_ck",
-  "convenio_config_singleton_ck",
   "custom_themes_in_use_ck",
   "custom_themes_logo_ck",
   "menu_periods_name_ck",

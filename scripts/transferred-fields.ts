@@ -12,13 +12,6 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   booking_profiles: columns(`
     id department_id name colour arrivals largest_party zones accept`),
   categories: columns(`id name created_at updated_at parent_id color`),
-  convenio_config: columns(`
-    id working_days_per_week overtime_model reference_period_days compensation_window_days
-    daily_target_minutes max_weekly_minutes min_inter_shift_rest_minutes
-    max_ordinary_daily_minutes break_threshold_minutes min_break_minutes weekly_rest_minutes
-    annual_overtime_cap_hours night_window_start_minute night_window_end_minute
-    night_premium_pct split_shift_premium breaks_count_as_worked split_min_segment_minutes
-    split_max_segment_minutes split_min_gap_minutes continuous_paid_break_minutes created_at`),
   custom_themes: columns(`
     id name name_key in_use theme logo_light_image logo_dark_image updated_at`),
   customer_menu_styles: columns(`

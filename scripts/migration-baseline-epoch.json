@@ -20,12 +20,6 @@
       "sha256": "f5bc090b1ec793b53a9c391a1f67a73532b0151e7202e644b8ceb43e0c1fa247"
     },
     {
-      "name": "workforce-es",
-      "tag": "0000_baseline",
-      "when": 1794272454165,
-      "sha256": "79b57f48ecc671e52d8c11b61c16b48b6d3ed6b492af9923e36fa928f3955d3c"
-    },
-    {
       "name": "payments",
       "tag": "0000_baseline",
       "when": 1797971262199,

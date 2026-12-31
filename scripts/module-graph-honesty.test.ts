@@ -412,7 +412,7 @@ describe("the tree's module graph is honest", () => {
     for (const name of ["core", "payments", "workforce", "bookings"]) {
       expect(modules).toContain(name);
     }
-    expect(modules.length).toBeGreaterThanOrEqual(8);
+    expect(modules.length).toBeGreaterThanOrEqual(7);
     expect(foundEdgeDetails.has("workforce→core via FK reference on persons")).toBe(true);
 
     const core = discovered.find((pkg) => pkg.moduleName === "core");

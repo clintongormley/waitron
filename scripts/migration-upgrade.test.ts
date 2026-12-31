@@ -658,13 +658,12 @@ function oneStep(later: readonly string[]): WalkSet[] {
 }
 
 describe("the squash epoch", () => {
-  it("is committed, names the seven populated sets and still matches what ships", () => {
+  it("is committed, names the six populated sets and still matches what ships", () => {
     expect(epoch.version).toBe(1);
     expect(epoch.entries.map((entry) => entry.name)).toEqual([
       "core",
       "node",
       "workforce",
-      "workforce-es",
       "payments",
       "bookings",
       "fiscal-verifactu",

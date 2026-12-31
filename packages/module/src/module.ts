@@ -1384,7 +1384,7 @@ export interface WaitronModule {
   /** Boot admits settings.<module> for every document listed here. */
   readonly settings?: readonly SettingsDocument<object>[];
   readonly cards?: unknown;
-  /** The domain terms this module OWNS — allowed in its own package (`packageDirOf`), forbidden in
+  /** The domain terms this module OWNS — allowed in its own package, forbidden in
    * every generic package. Tokens, not words: lowercase ASCII, unaccented, singular and plural
    * separately, nothing stemmed. Read only by the root english-only suite. Omit the seat rather than
    * declare `[]`. */

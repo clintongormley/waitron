@@ -126,7 +126,7 @@ describe("every table is classified exactly once", () => {
       expect(allCreatedTables.has(t)).toBe(true);
 
     expect(allCreatedTables.size).toBeGreaterThanOrEqual(77);
-    expect(discovered.length).toBeGreaterThanOrEqual(8);
+    expect(discovered.length).toBeGreaterThanOrEqual(7);
   });
 
   // Drizzle's per-set bookkeeping table is created at runtime by the migrator, never by a `.sql`

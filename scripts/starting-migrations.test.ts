@@ -46,7 +46,7 @@ function config(root: string, set: RebuildSet, outDir: string, schema?: string) 
 
 describe("starting migrations", () => {
   it("every set holds one starting migration and nothing else", () => {
-    expect(sets).toHaveLength(8);
+    expect(sets).toHaveLength(7);
     for (const set of sets)
       expect(
         folderProblems(
