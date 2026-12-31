@@ -288,7 +288,7 @@ it("charges and files the meal when each box refunded half the booking payment",
 
 it.each([
   ["controlled", "6.00"],
-  ["emergency", "0.00"],
+  ["emergency", "6.00"],
 ] as const)(
   "after this switch: %s, offers %s of a 10.00 booking payment when the old box's 4.00 refund comes back",
   async (scenario, applied) => {

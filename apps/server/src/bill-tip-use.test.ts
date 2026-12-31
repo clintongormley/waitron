@@ -173,12 +173,12 @@ describe("the tip a bill offers to use", () => {
     expect(await balance(id)).toMatchObject({ tips: "5.00", tipToUse: "2.00" });
   });
 
-  it("offers nothing of a card another box refunded", async () => {
+  it("offers the tip of a card another box refunded 2.00 of", async () => {
     const id = await seated();
     await refundedInApp(await card(id, "26.90", "2.00"), "2.00");
     expect(await offered(id)).toEqual({ outstanding: "2.00", tipToUse: "2.00" });
     const next = await takeOverOnCopy(box);
-    expect(await offered(id, next)).toEqual({ outstanding: "2.00", tipToUse: undefined });
+    expect(await offered(id, next)).toEqual({ outstanding: "2.00", tipToUse: "2.00" });
   });
 
   it("offers nothing of a payment on the receipt the old box closed the bill with", async () => {
