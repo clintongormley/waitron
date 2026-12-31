@@ -1,3 +1,5 @@
+import { departmentPanel } from "./dashboard-app-department-panel.js";
+import "./dashboard-app-booking-share.js";
 import { ApprovalCount } from "./approval-count.js";
 import * as safeMode from "./dashboard-app-safe-mode.js";
 import {
@@ -1391,7 +1393,7 @@ export class DashboardApp extends LitElement {
       );
     else this.#pausedQueries.release("getMe");
     this.stoppedModules = me.stoppedModules ?? [];
-    this.#activate(me.modules);
+    this.#activate(me.modules, me.guestBooking);
     this.#applyRequestedScreen(this.#url.read("dashboard"));
     this.#writeCurrentUrl(true);
     this.#loadContentLanguages();
@@ -1722,7 +1724,7 @@ export class DashboardApp extends LitElement {
     this.#beneathProfile = null;
   }
 
-  #activate(enabled: readonly string[]): void {
+  #activate(enabled: readonly string[], guestBooking?: true): void {
     this.#moduleContexts.clear();
     const previousUsage = this.#menuPeriodUsage;
     this.#tableCodes = undefined;
@@ -1782,6 +1784,7 @@ export class DashboardApp extends LitElement {
       }
       registerCatalogue(c.strings);
       const ctx = {
+        guestBooking,
         request: this.request,
         permissionContinuation: this.#permissionContinuation,
         liveData: this.api.liveData,
@@ -1833,21 +1836,15 @@ export class DashboardApp extends LitElement {
     this.#searchDestinations();
   }
 
-  #renderPanel = (panel: string, subject: { id: string; name: string }) => {
-    if (panel === "department-phone" && this.#tableCodes)
-      return html`<dashboard-table-codes-page
-        .provider=${this.#tableCodes}
-        .departmentId=${subject.id}
-        .permissionContinuation=${this.#permissionContinuation}
-      ></dashboard-table-codes-page>`;
-    return panel === "department-receipt" && this.#sessionPermissions.includes("venue.configure")
-      ? html`<dashboard-department-receipt-editor
-          .api=${this.api}
-          .venueCountry=${this.#venueCountry}
-          .subject=${subject}
-        ></dashboard-department-receipt-editor>`
-      : null;
-  };
+  #renderPanel = (panel: string, subject: { id: string; name: string }) =>
+    departmentPanel(panel, subject, {
+      api: this.api,
+      venueCountry: this.#venueCountry,
+      configure: this.#sessionPermissions.includes("venue.configure"),
+      tableCodes: this.#tableCodes,
+      continuation: this.#permissionContinuation,
+      bookings: this.#moduleContexts.get("bookings"),
+    });
 
   /** Gathered before any module's screens are created, because each module gets its own `ctx`. */
   #calendarViews(enabled: readonly string[]): CalendarViewEntry[] {
@@ -3133,6 +3130,7 @@ export class DashboardApp extends LitElement {
           (c) => c.searchDestinations ?? [],
         ),
       ],
+      guestBooking: !!this.#moduleContexts.get("bookings")?.guestBooking,
       calendarViews: this.#calendarViews(this.#enabledModules),
       settingsTabs: VENUE_SETTINGS_TABS.filter((tab) => tabs.has(tab)).map((id) => ({
         id,

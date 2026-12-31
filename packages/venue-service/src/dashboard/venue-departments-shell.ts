@@ -44,6 +44,7 @@ type View =
   | "service"
   | "tables"
   | "phone"
+  | "online-booking"
   | "transfers"
   | "periods"
   | "floor-plans"
@@ -62,6 +63,7 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
         view === "collection" ||
         view === "service" ||
         view === "tables" ||
+        view === "online-booking" ||
         view === "phone" ||
         view === "transfers" ||
         view === "receipt"
@@ -233,6 +235,7 @@ export class VenueDepartmentsShell extends LitElement {
   #offer?: {
     receiptEditor: DepartmentEditorPanel;
     phoneEditor: DepartmentEditorPanel;
+    bookingEditor: DepartmentEditorPanel;
     tabs: DepartmentTab[];
   };
   #offerFor(department?: { id: string; name: string }) {
@@ -244,7 +247,9 @@ export class VenueDepartmentsShell extends LitElement {
     const phoneEditor = this.model.phoneByDepartment?.[department.id]
       ? this.renderPanel?.("department-phone", department)
       : null;
+    const bookingEditor = this.renderPanel?.("department-online-booking", department);
     return {
+      bookingEditor,
       receiptEditor,
       phoneEditor,
       tabs: offeredDepartmentTabs(
@@ -252,6 +257,7 @@ export class VenueDepartmentsShell extends LitElement {
         department.id,
         offersReceiptEditor(receiptEditor),
         phoneEditor != null,
+        bookingEditor != null,
       ),
     };
   }
@@ -508,6 +514,7 @@ export class VenueDepartmentsShell extends LitElement {
       view === "floor-plans" ||
       view === "periods" ||
       view === "tables" ||
+      view === "online-booking" ||
       view === "phone" ||
       view === "transfers"
         ? view
@@ -739,6 +746,7 @@ export class VenueDepartmentsShell extends LitElement {
               .refreshing=${this.busy}
               .tab=${tabOf(this.view) ?? "details"}
               .receiptEditor=${this.#offer?.receiptEditor}
+              .bookingEditor=${this.#offer?.bookingEditor}
               .phoneEditor=${this.#offer?.phoneEditor}
               @department-tab-change=${this.#tabChange}
               @closed=${this.#editorClosed}

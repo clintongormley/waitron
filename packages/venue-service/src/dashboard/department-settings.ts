@@ -3,7 +3,12 @@ import { guard } from "lit/directives/guard.js";
 import { counterZones, tablePayments } from "./department-service-zones.js";
 import { marginInput, sameMargin } from "./department-margin.js";
 import "./floor-plans-screen.js";
-import { fieldTab, offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
+import {
+  departmentFields,
+  fieldTab,
+  offeredDepartmentTabs,
+  type DepartmentTab,
+} from "./department-tabs.js";
 import "./periods-list.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
@@ -52,7 +57,7 @@ import type {
   VenueServiceView,
 } from "./client.js";
 import { t } from "./strings.js";
-export { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
+export { departmentFields, offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
 export type DepartmentEditorPanel = ReturnType<DashboardPanelRenderer> | undefined;
 export const offersReceiptEditor = (editor: DepartmentEditorPanel) => editor != null;
 interface ReceiptEditor {
@@ -76,30 +81,6 @@ export function diningTab(tabs: DepartmentTab[]) {
 }
 const tabFor = (field: Field, tabs: DepartmentTab[]): DepartmentTab =>
   field === "dining" ? diningTab(tabs) : fieldTab[field];
-export const departmentFields = (
-  [
-    ["name", "venue.name"],
-    ["tradingName", "venue.trading_name"],
-    ["estimatedMargin", "venue.estimated_margin"],
-    ["operationDescription", "venue.operation_description"],
-    ["paidWhen", "venue.counter_paid_when"],
-    ["collectionNumber", "venue.print_collection_ticket"],
-    ["dining", "venue.dining"],
-    ["diningStartsAs", "venue.dining_starts_as"],
-    ["lateSendNeedsManager", "venue.late_send_needs_manager"],
-    ["noOrderWarnMinutes", "venue.no_order_warn"],
-    ["quietWarnMinutes", "venue.quiet_warn"],
-    ["needsClearing", "venue.needs_clearing"],
-    ["destinationDepartmentIds", "venue.transfer_destinations"],
-    ["receivingProfileId", "venue.receiving_profile"],
-  ] as const satisfies readonly (readonly [Field, Parameters<typeof t>[0]])[]
-).map(([name, labelKey]) => ({
-  name,
-  labelKey,
-  tab: fieldTab[name],
-  requiresDescription: name === "operationDescription",
-  requiresTakeawayVat: name === "dining" || name === "diningStartsAs",
-}));
 @customElement("department-settings")
 export class DepartmentSettings extends LitElement {
   static override styles = [
@@ -212,6 +193,7 @@ export class DepartmentSettings extends LitElement {
   @property() departmentId = "";
   @property({ type: Boolean }) refreshing = false;
   @property() tab: DepartmentTab = "details";
+  @property({ attribute: false }) bookingEditor: DepartmentEditorPanel;
   @property({ attribute: false }) phoneEditor: DepartmentEditorPanel;
   @property({ attribute: false }) receiptEditor: DepartmentEditorPanel;
   @property({ attribute: false }) externalActions = false;
@@ -288,6 +270,7 @@ export class DepartmentSettings extends LitElement {
       this.departmentId,
       offersReceiptEditor(this.receiptEditor),
       this.phoneEditor != null,
+      this.bookingEditor != null,
     );
   }
   private get receiptPanel() {
@@ -296,18 +279,22 @@ export class DepartmentSettings extends LitElement {
   private get receipt(): ReceiptEditor | undefined {
     return (this.receiptPanel?.firstElementChild ?? undefined) as ReceiptEditor | undefined;
   }
-  private get collectionPanel() {
+  private panel(tab: "collection" | "online-booking") {
     return this.shadowRoot?.querySelector<HTMLElement & { renderFooter?: () => unknown }>(
-      "dashboard-collection-dialog",
+      tab === "collection" ? "dashboard-collection-dialog" : '[slot="online-booking"] > *',
     );
   }
   get periods() {
     return this.shadowRoot?.querySelector("periods-list");
   }
   private get scopes() {
-    return [this.scope?.id, this.receipt?.leaveScope, this.periods, this.collectionPanel].filter(
-      (id): id is object => !!id,
-    );
+    return [
+      this.scope?.id,
+      this.receipt?.leaveScope,
+      this.periods,
+      this.panel("collection"),
+      this.panel("online-booking"),
+    ].filter((id): id is object => !!id);
   }
   private get pending() {
     return this.busy || this.refreshing || !!this.receipt?.saving;
@@ -810,14 +797,17 @@ export class DepartmentSettings extends LitElement {
       await this.leave.request({ scopes: this.scopes, reason: this.cancelReason, proceed });
     } else proceed();
   }
-  private pendingTabEdits(includeCollection = true) {
+  private pendingTabEdits(except?: DepartmentTab) {
+    const collection = this.panel("collection"),
+      booking = this.panel("online-booking");
     return (
       !!(this.periods && this.leave?.isDirty([this.periods])) ||
-      !!(includeCollection && this.collectionPanel && this.leave?.isDirty([this.collectionPanel]))
+      !!(except !== "collection" && collection && this.leave?.isDirty([collection])) ||
+      !!(except !== "online-booking" && booking && this.leave?.isDirty([booking]))
     );
   }
   private get cancelReason(): LeaveReason {
-    return this.pendingTabEdits(this.tab !== "collection") ? "navigation" : "cancel";
+    return this.pendingTabEdits(this.tab) ? "navigation" : "cancel";
   }
   get hasUnsavedChanges() {
     return !!this.scope?.isDirty() || this.pendingTabEdits();
@@ -839,7 +829,8 @@ export class DepartmentSettings extends LitElement {
   }
   renderFooter(slot?: "footer"): unknown {
     if (!this.department?.active || !this.draft) return nothing;
-    if (this.tab === "collection") return this.collectionPanel?.renderFooter?.() ?? nothing;
+    if (this.tab === "collection" || this.tab === "online-booking")
+      return this.panel(this.tab)?.renderFooter?.() ?? nothing;
     if (this.tab === "periods" || this.tab === "floor-plans") return nothing;
     if (this.tab === "receipt") return this.receipt?.renderFooter?.(slot) ?? nothing;
     const state = saveActionState(this.scope);
@@ -1070,7 +1061,7 @@ export class DepartmentSettings extends LitElement {
         ${
           this.api &&
           offered.includes("collection") &&
-          (this.tab === "collection" || this.collectionPanel)
+          (this.tab === "collection" || this.panel("collection"))
             ? guard(
                 [this.api, this.departmentId],
                 () =>
@@ -1082,6 +1073,12 @@ export class DepartmentSettings extends LitElement {
                     .provider=${this.api!.collectionFor(this.departmentId)}
                   ></dashboard-collection-dialog>`,
               )
+            : nothing
+        }
+        ${
+          offered.includes("online-booking") &&
+          (this.tab === "online-booking" || this.panel("online-booking"))
+            ? html`<div class="panel" slot="online-booking">${this.bookingEditor}</div>`
             : nothing
         }
         <div class="panel" slot="tables" @keydown=${this.submitOnEnter}>

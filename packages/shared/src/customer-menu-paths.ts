@@ -19,6 +19,10 @@ function rootPath(
   return address === undefined ? root : root + "/" + encodeURIComponent(address);
 }
 
+export function customerBookingPath(defaultLanguage: string) {
+  return rootPath({ en: "book", es: "reservar", ca: "reservar", gl: "reservar" }, defaultLanguage);
+}
+
 export function customerOrderPath(defaultLanguage: string, language?: string, address?: string) {
   return rootPath(orderWords, defaultLanguage, language, address);
 }

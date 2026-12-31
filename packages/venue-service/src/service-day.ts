@@ -2,7 +2,7 @@ import type { BusinessDayClock } from "@waitron/shared";
 import { civilDateOf, venueMomentAt } from "@waitron/reporting";
 import { AppError, isUuid } from "@waitron/shared";
 import { addDays, weekdayOf } from "./hours-rules.js";
-import { localTimeOccurrences, offsetMinutes } from "./hours-occurrences.js";
+import { localTimeOccurrences } from "./hours-occurrences.js";
 import { invalidTimetable } from "./menu-timetable-rules.js";
 import { serviceDayContext } from "./service-day-context.js";
 import { clockMinutes, minuteOfServiceDay, rangeSpan, type ServiceRange } from "./service-range.js";
@@ -126,35 +126,7 @@ export function serviceMomentAt(at: Date, clock: BusinessDayClock): ServiceMomen
   };
 }
 
-/**
- * The instant the venue's clock reads `minute` of `businessDay`, the minute counted as
- * {@link serviceMomentAt} counts it. A minute a backward clock change repeats is the occurrence on
- * the same side of the change as `at`, since {@link serviceMomentAt} counts the repeated hour's
- * minutes again; a minute a forward change skips gives the change's instant.
- */
-export function serviceMinuteInstant(
-  timeZone: string,
-  businessDay: string,
-  cutover: string,
-  minute: number,
-  at: Date,
-): Date {
-  const offset = offsetMinutes(at.getTime(), timeZone);
-  for (let wall = clockMinutes(cutover) + minute; ; wall++) {
-    const ofDay = ((wall % 1440) + 1440) % 1440;
-    const time = `${String(Math.floor(ofDay / 60)).padStart(2, "0")}:${String(ofDay % 60).padStart(2, "0")}`;
-    const occurrences = localTimeOccurrences(
-      addDays(businessDay, Math.floor(wall / 1440)),
-      time,
-      timeZone,
-    );
-    if (occurrences.length > 0)
-      return (
-        occurrences.find((instant) => offsetMinutes(instant.getTime(), timeZone) === offset) ??
-        occurrences[0]!
-      );
-  }
-}
+export { serviceMinuteInstant } from "./hours-occurrences.js";
 
 export function calendarDateOfTime(businessDay: string, time: string, cutover: string): string {
   return time < cutover ? addDays(businessDay, 1) : businessDay;

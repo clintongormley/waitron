@@ -1755,3 +1755,24 @@ it.each(["/staff", "/staff/contract/cy"])(
     expect(root.activeElement).toBe(root.querySelector("[data-test=add]"));
   },
 );
+
+it("offers booking settings only while the box offers online booking", async () => {
+  const { el, session } = await mount({ modules: ["venue-service", "bookings"] });
+  await search(el, "when new dates open");
+  const opens = () => result(el, "venue-service:department:opens");
+  expect(opens()).toBeNull();
+  Object.assign(session, { guestBooking: true });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await vi.waitFor(() => expect(opens()?.textContent).toContain("Online booking"));
+  await search(el, "customers can book online");
+  expect(result(el, "venue-service:department:enable")).not.toBeNull();
+  await search(el, "booking profiles");
+  expect(result(el, "venue-service:department:profiles")).not.toBeNull();
+  await search(el, "day of the month");
+  expect(result(el, "venue-service:department:month_day")).not.toBeNull();
+  await search(el, "last moment to book");
+  expect(result(el, "venue-service:department:book_until")).not.toBeNull();
+  session.modules = ["venue-service"];
+  document.dispatchEvent(new Event("visibilitychange"));
+  await vi.waitFor(() => expect(result(el, "venue-service:department:book_until")).toBeNull());
+});

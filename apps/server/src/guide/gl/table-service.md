@@ -472,6 +472,13 @@ Se **Cancela a reserva** está en gris, a reserva ten un pagamento pendente de u
 control, en **Reservas**, onde un responsable tamén pode decidir que facer cos cartos
 ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
 
+## Configurar as reservas en liña {#online-booking}
+
+Polo de agora as reservas en liña están desactivadas. Cando estean dispoñibles, abre **Departamentos**
+no panel de control e escolle un departamento con mesas. Ao activar **Reservas en liña** e gardar,
+Waitron pídeche o teléfono do departamento se falta en **Tíckets**. Escolle cando se abren as datas e ata cando se pode reservar ou cambiar unha reserva
+antes da chegada. Se desactivas as reservas en liña, mantéñense as que xa se fixeron.
+
 ## Escoller un documento e unha impresora {#invoice-printer}
 
 Abre unha venda en **Contas** para ver o tícket tal e como sae en papel de

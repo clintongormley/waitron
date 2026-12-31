@@ -33,8 +33,34 @@ export const departmentSettingFields = [
   } as const,
 ];
 
+const searchableFields = [
+  ...departmentSettingFields,
+  ...[
+    "enable",
+    "profiles",
+    "opens",
+    "days",
+    "weeks",
+    "months",
+    "month_day",
+    "page",
+    "message",
+    "limits",
+    "book_until",
+    "change_until",
+    "hold_table",
+  ].map((name) => ({
+    name,
+    labelKey: "booking." + name,
+    tab: "online-booking" as const,
+    requiresDescription: false,
+    requiresTakeawayVat: false,
+  })),
+];
+
 export const departmentSettingSearchDestinations: readonly DashboardSettingSearchDestination[] =
-  departmentSettingFields.map((field) => ({
+  searchableFields.map((field) => ({
+    requiresGuestBooking: field.tab === "online-booking",
     kind: "setting",
     id: `venue-service:department:${field.name}`,
     screen: "venue-operations",
@@ -46,7 +72,10 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
         (row) =>
           row.active &&
           (!field.requiresTakeawayVat || model.takeawayVat) &&
-          (field.name === "dining" || offeredDepartmentTabs(model, row.id).includes(field.tab)),
+          (field.name === "dining" ||
+            offeredDepartmentTabs(model, row.id, false, false, ctx.guestBooking).includes(
+              field.tab,
+            )),
       );
       const first = departments[0];
       if (!first) return [];

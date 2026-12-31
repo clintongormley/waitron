@@ -447,6 +447,13 @@ Si **Cancelar reserva** está en gris, la reserva tiene un pago pendiente de usa
 en **Reservas**, donde un encargado también puede decidir qué hacer con el dinero
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
 
+## Configurar las reservas en línea {#online-booking}
+
+Por ahora las reservas en línea están desactivadas. Cuando estén disponibles, abre **Departamentos**
+en el panel y elige un departamento con mesas. Al activar **Reservas en línea** y guardar,
+Waitron te pide el teléfono del departamento si falta en **Recibos**. Elige cuándo se abren las fechas y hasta cuándo se puede reservar o cambiar
+una reserva antes de la llegada. Si desactivas las reservas en línea, se mantienen las ya hechas.
+
 ## Elegir un documento y una impresora {#invoice-printer}
 
 Abre una venta en **Cuentas** para revisar su ticket con el formato de papel de 80 mm.

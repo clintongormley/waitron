@@ -10,6 +10,7 @@ import { BookingApi, type AddressLookup } from "./client.js";
 import { BOOKINGS_STRINGS } from "./strings.js";
 import { customerBookingsView } from "./customer-bookings-view.js";
 import "./bookings-screen.js";
+import "./online/online-booking-tab.js";
 
 registerModulePermissions(BOOKINGS_PERMISSIONS);
 
@@ -54,3 +55,5 @@ export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
     },
   },
 };
+
+export { bookingProfilePath } from "./online/booking-profile-path.js";

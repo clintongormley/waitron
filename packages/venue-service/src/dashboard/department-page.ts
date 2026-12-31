@@ -50,6 +50,7 @@ export class DepartmentPage extends LitElement {
   @property() departmentId = "";
   @property({ type: Boolean }) refreshing = false;
   @property() tab: DepartmentTab = "details";
+  @property({ attribute: false }) bookingEditor: DepartmentEditorPanel;
   @property({ attribute: false }) phoneEditor: DepartmentEditorPanel;
   @property({ attribute: false }) receiptEditor: DepartmentEditorPanel;
   @state() private dismissed = false;
@@ -135,6 +136,7 @@ export class DepartmentPage extends LitElement {
             .refreshing=${this.refreshing}
             .tab=${this.tab}
             .receiptEditor=${this.receiptEditor}
+            .bookingEditor=${this.bookingEditor}
             .phoneEditor=${this.phoneEditor}
             @saved=${this.saved}
             @department-receipt-saved=${this.saved}

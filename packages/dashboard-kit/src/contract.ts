@@ -73,6 +73,7 @@ export function signInInPlace(
 
 /** What a contributed screen is handed at construction. */
 export interface DashboardModuleContext {
+  guestBooking?: true;
   taxWindow?(): Promise<TaxWindow>;
   request: DashboardRequest;
   liveData?: LiveData;
@@ -174,6 +175,7 @@ export interface DashboardSettingCandidate {
 }
 
 export interface DashboardSettingSearchDestination {
+  requiresGuestBooking?: boolean;
   kind: "setting";
   id: string;
   screen: string;

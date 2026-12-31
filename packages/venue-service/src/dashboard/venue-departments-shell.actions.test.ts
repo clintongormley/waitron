@@ -1,3 +1,4 @@
+import { html } from "lit";
 import { collection } from "./collection.js";
 import { zonesModel } from "../testing/department-zones-fixture.js";
 import {
@@ -56,6 +57,7 @@ async function mount(
   model = view(),
   write?: Promise<unknown>,
   read?: Promise<unknown>,
+  renderPanel?: import("@waitron/dashboard-kit").DashboardPanelRenderer,
 ) {
   history.replaceState(null, "", path);
   const shell = document.createElement("venue-departments-shell");
@@ -86,6 +88,7 @@ async function mount(
       return Promise.resolve(departmentHoursModel());
     return (request as DashboardRequest)(...args);
   }) as DashboardRequest);
+  shell.renderPanel = renderPanel;
   shell.model = model;
   hosts.push(shell);
   document.body.append(shell);
@@ -612,6 +615,38 @@ it("places focus on the department heading after Try again succeeds", async () =
   await expect.poll(() => shell.readFailure).toBeNull();
   const root = shell.shadowRoot!.querySelector("department-page")!.shadowRoot!;
   await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
+});
+
+const bookingUrl = "/venue-operations/department/d1/view/online-booking";
+const bookingPanel = (key: string, department: { id: string }) =>
+  key === "department-online-booking"
+    ? html`<section .renderFooter=${() => "Booking actions"}>${department.id}</section>`
+    : null;
+
+it("opens the linked table department’s booking panel with its own footer", async () => {
+  const model = view();
+  model.zones[0]!.serviceMode = "table_tab";
+  const { shell } = await mount(bookingUrl, model, undefined, undefined, bookingPanel);
+  const form = await departmentForm(shell);
+  expect(form.tab).toBe("online-booking");
+  expect(form.shadowRoot!.querySelector('[slot="online-booking"]')?.textContent?.trim()).toBe("d1");
+  expect(form.renderFooter()).toBe("Booking actions");
+  expect(location.pathname).toBe(bookingUrl);
+});
+
+it.each(["no panel", "no tables"])("closes a booking link with %s", async (missing) => {
+  const model = view();
+  if (missing === "no panel") model.zones[0]!.serviceMode = "table_tab";
+  const { shell } = await mount(
+    bookingUrl,
+    model,
+    undefined,
+    undefined,
+    missing === "no panel" ? undefined : bookingPanel,
+  );
+  const form = await departmentForm(shell);
+  expect(form.offeredTabs).not.toContain("online-booking");
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
 });
 
 it("opens Online collection after Counter service for the department in the link", async ({

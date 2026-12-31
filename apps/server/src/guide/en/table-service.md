@@ -429,6 +429,14 @@ If **Cancel booking** is grey, a payment is waiting on the booking. Cancel it on
 **Bookings**, where a manager can also deal with the money
 ([Record a booking's payment](modules.md#booking-payment-record)).
 
+## Set up online booking {#online-booking}
+
+Online booking is off for now. When it’s available, open **Departments** on the dashboard and choose
+a department with tables. When you switch on **Online booking** and save,
+Waitron asks for the department’s phone number if it’s missing from **Receipts**.
+Choose when dates open and how close to arrival guests can book or change a booking.
+Switching off online booking leaves existing bookings in place.
+
 ## Choose a document and printer {#invoice-printer}
 
 Open a sale in **Bills** to check its receipt in the 80 mm paper layout. The receipt uses
