@@ -207,3 +207,21 @@ it("offers Delete until the box reports the seasons or dates using the profile",
   expect(closed).toBe(true);
   expect(deletes).toBe(1);
 });
+
+it("does not double the full stop after an abbreviated month", async () => {
+  setLocale("ca-ES");
+  const { profileDeleteDialog } = await import("./profile-delete-dialog.js");
+  await show(
+    profileDeleteDialog(
+      { id: "busy", name: "Busy" },
+      false,
+      {
+        code: "booking_profile.painted",
+        params: { name: "Busy", seasons: [], dates: ["2026-12-24"] },
+      },
+      () => {},
+      () => {},
+    ),
+  );
+  expect(host.textContent?.trim()).toMatch(/24.*[^.][.]$/);
+});

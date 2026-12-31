@@ -22,7 +22,7 @@ function paintedMessage({ name, seasons, dates }: Painted) {
         ),
       }),
     );
-  return tf("booking.painted", { name, where: conjunctionList(places, locale) });
+  return tf("booking.painted", { name, where: conjunctionList(places, locale).replace(/\.$/, "") });
 }
 
 export function profileDeleteDialog(
