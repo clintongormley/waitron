@@ -42,6 +42,7 @@ export interface RunTotals {
   year: YearHours;
   /** The year under way or, for a run that ended or is still to come, its last or first. */
   holidays: RunHolidays;
+  holidayCorrectionDays: Record<number, number>;
 }
 /**
  * worked + rota - contract + public holidays + leave - before - excluded work and shifts = difference.
@@ -85,7 +86,7 @@ export interface PersonHoursTotals extends Omit<PersonTotals, "runs"> {
   canOpenContract: boolean;
   displayName: string;
   tips?: number;
-  runs: (Omit<RunTotals, "owed" | "payroll"> & {
+  runs: (Omit<RunTotals, "owed" | "payroll" | "holidayCorrectionDays"> & {
     owed: Omit<HoursOwed, "extraByMonth" | "givenByPayroll" | "paid">;
   })[];
 }
