@@ -1,6 +1,14 @@
 import type { Database } from "@waitron/db";
 import { jsonFile, type PersonalDataPart, type WaitronModule } from "@waitron/module";
-import { absences, attendanceAnswers, rosterVersions, shiftSwaps } from "@waitron/workforce";
+import {
+  absences,
+  attendanceAnswers,
+  employments,
+  employmentTerms,
+  rosterVersions,
+  ruleProfileVersions,
+  shiftSwaps,
+} from "@waitron/workforce";
 import { and, eq, isNotNull, ne } from "drizzle-orm";
 import { byTime, readHistory } from "./personal-data-service-actions.js";
 
@@ -63,12 +71,35 @@ async function workforceDecisions(db: Database, personId: string) {
       )
       .all(),
   );
+  const contractTerms = await readHistory(db, employmentTerms, (range) =>
+    db
+      .select({ id: employmentTerms.id, at: employmentTerms.createdAt })
+      .from(employmentTerms)
+      .innerJoin(employments, eq(employments.id, employmentTerms.employmentId))
+      .where(
+        and(
+          range,
+          eq(employmentTerms.createdByPersonId, personId),
+          ne(employments.personId, personId),
+        ),
+      )
+      .all(),
+  );
+  const profileVersions = await readHistory(db, ruleProfileVersions, (range) =>
+    db
+      .select({ id: ruleProfileVersions.id, at: ruleProfileVersions.createdAt })
+      .from(ruleProfileVersions)
+      .where(and(range, eq(ruleProfileVersions.createdByPersonId, personId)))
+      .all(),
+  );
 
   return {
     absences: absenceDecisions.sort(byTime),
     swaps: swaps.sort(byTime),
     rotas: rotas.sort(byTime),
     attendance: attendance.sort(byTime),
+    contractTerms: contractTerms.sort(byTime),
+    ruleProfileVersions: profileVersions.sort(byTime),
   };
 }
 

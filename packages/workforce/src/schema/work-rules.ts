@@ -6,6 +6,7 @@ import { persons } from "@waitron/identity";
 import type { RuleDifferences } from "../work-rules.js";
 import { employments } from "./employments.js";
 
+/** On terms and profile versions, this and `created_at` say who last changed the values, and when. */
 const createdByPersonId = () =>
   id("created_by_person_id").references(() => persons.id, { onDelete: "restrict" });
 const createdAt = () => tsString("created_at").notNull().$defaultFn(nowIso);

@@ -2841,9 +2841,12 @@ which gives the later floor design precedence over the original immediate-table 
 In a server route, read through `deps.db` when the request writes nothing. Use
 `withTransaction` for writes. Public content languages, signed-in Box status, the staff roster
 and the management access-role list can answer while another request writes. Box status and the
-remote staff roster check the session without extending it. These four reads leave pending
-`change_log` rows for the next `withTransaction` in the serving process. Read routes that still
-call `withTransaction` still take the write lock and drain those rows.
+remote staff roster check the session without extending it. The contracts list, one person's
+contracts and the rule profiles also answer while another request writes, but only when the page
+refreshes by itself (`withManagementRead`); opened by a person, they extend the session and take
+the write lock. Reads that answer this way leave pending `change_log` rows for the next
+`withTransaction` in the serving process. Read routes that still call `withTransaction` still take
+the write lock and drain those rows.
 
 For the menu poll and a party’s bills, `withSessionRead` takes the session, zone checks and
 the figures for the response from one `withReadTransaction`. Its first query fixes the view.

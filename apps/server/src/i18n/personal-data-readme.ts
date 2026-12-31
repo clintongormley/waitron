@@ -69,7 +69,7 @@ const catalanReadme: ReadmeWords = {
         "les dates d’inici i de fi dels teus contractes, i les seves condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i qui va registrar les condicions.",
       use: "El local fa servir els teus minuts contractats per calcular les hores addicionals.",
       sentTo: [`${CONFIG_EXPORT} els teus contractes, també després que te’n vagis.`],
-      kept: [`${KEPT_BY_NOTHING} un contracte.`],
+      kept: ["Un contracte només es pot esborrar si la data d’inici encara no ha arribat."],
     },
     "rota.json": {
       holds:
@@ -151,7 +151,7 @@ const catalanReadme: ReadmeWords = {
     },
     "workforce-decisions.json": {
       holds:
-        "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer.",
+        "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer. De les condicions de contracte que vas registrar per a altres persones, i de les xifres de perfils de regles que vas registrar, dona les referències dels registres i les dates i hores.",
       use: "Serveix per justificar les decisions sobre el personal del local.",
     },
     "handover-activations.json": {
@@ -260,7 +260,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         sentTo: [
           "A manager or admin can download a configuration export that holds your employment contracts, including after you leave.",
         ],
-        kept: ["Nothing in the box deletes an employment contract."],
+        kept: ["An employment contract can be removed only while its start date is still to come."],
       },
       "rota.json": {
         holds:
@@ -344,7 +344,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "workforce-decisions.json": {
         holds:
-          "the absence, swap and attendance decisions you made about other staff, with record references, outcomes and decision times. It also lists the rota periods you published and when.",
+          "the absence, swap and attendance decisions you made about other staff, with record references, outcomes and decision times. It also lists the rota periods you published and when. For contract terms you recorded for other staff, and rule profile figures you recorded, it gives the record references and times.",
         use: "Used to account for workforce decisions at the venue.",
       },
       "handover-activations.json": {
@@ -450,7 +450,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         sentTo: [
           "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos, también después de que te vayas.",
         ],
-        kept: ["Nada en el servidor Waitron del local borra un contrato."],
+        kept: ["Un contrato solo se puede borrar si su fecha de inicio aún no ha llegado."],
       },
       "rota.json": {
         holds:
@@ -538,7 +538,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "workforce-decisions.json": {
         holds:
-          "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste.",
+          "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste. De las condiciones de contrato que registraste para otras personas, y de las cifras de perfiles de reglas que registraste, da las referencias de los registros y las fechas y horas.",
         use: "Sirve para dar cuenta de las decisiones sobre el personal del local.",
       },
       "handover-activations.json": {

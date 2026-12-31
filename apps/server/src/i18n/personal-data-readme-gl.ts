@@ -36,7 +36,9 @@ export const galicianReadme: ReadmeWords = {
       sentTo: [
         "Un responsable ou administrador pode descargar unha exportación da configuración cos teus contratos de traballo, mesmo despois de que deixes de traballar no local.",
       ],
-      kept: ["O servidor non elimina os contratos de traballo."],
+      kept: [
+        "Só se pode eliminar un contrato de traballo se a súa data de inicio aínda non chegou.",
+      ],
     },
     "rota.json": {
       holds:
@@ -124,7 +126,7 @@ export const galicianReadme: ReadmeWords = {
     },
     "workforce-decisions.json": {
       holds:
-        "as decisións que tomaches sobre ausencias, cambios de quenda e asistencia doutras persoas do persoal, coas referencias dos rexistros, os resultados e as horas das decisións. Tamén figuran os períodos do cadro de quendas que publicaches e cando o fixeches.",
+        "as decisións que tomaches sobre ausencias, cambios de quenda e asistencia doutras persoas do persoal, coas referencias dos rexistros, os resultados e as horas das decisións. Tamén figuran os períodos do cadro de quendas que publicaches e cando o fixeches. Das condicións de contrato que rexistraches para outras persoas, e das cifras de perfís de regras que rexistraches, dá as referencias dos rexistros e as datas e horas.",
       use: "O local usa estes datos para dar conta das decisións sobre o persoal.",
     },
     "handover-activations.json": {

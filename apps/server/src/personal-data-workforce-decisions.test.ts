@@ -1,22 +1,39 @@
+import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { withTransaction } from "@waitron/db";
-import { seedPerson } from "@waitron/db/testing/seed.js";
+import { seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { startManagementSession } from "@waitron/identity";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { preparePersonalData } from "@waitron/module";
-import { absences, rosterVersions, shiftSwaps, shifts } from "@waitron/workforce";
+import { type ModuleRouteContext, personalDataParts, preparePersonalData } from "@waitron/module";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import {
+  absences,
+  employments,
+  employmentTerms,
+  rosterVersions,
+  ruleProfiles,
+  ruleProfileVersions,
+  shiftSwaps,
+  shifts,
+  WORKFORCE_ROUTES,
+} from "@waitron/workforce";
 import { sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { Hono } from "hono";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { ALL_MODULES } from "./modules.js";
 import { personalDataServerParts } from "./personal-data-export-api.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const AT = "2026-11-21T19:00:00.000Z";
 const FILE = "workforce-decisions.json";
 
-function prepareWorkforceDecisions(personId: string) {
-  const parts = personalDataServerParts(ALL_MODULES, suite.db).filter(({ part }) =>
-    part.files.includes(FILE),
-  );
+function prepareWorkforceDecisions(personId: string, file = FILE) {
+  const parts = [
+    ...personalDataParts(ALL_MODULES),
+    ...personalDataServerParts(ALL_MODULES, suite.db),
+  ].filter(({ part }) => part.files.includes(file));
   return suite.db.withWriteLock(() =>
     preparePersonalData(suite.db, parts, {
       personId,
@@ -141,6 +158,179 @@ it("exports only decisions made for other staff after the initial write turn", a
       { id: "second-rota", periodStart: "2026-11-23", periodEnd: "2026-11-29", at: AT },
     ],
     attendance: [{ id: "answer", action: "approve", at: AT }],
+    contractTerms: [],
+    ruleProfileVersions: [],
   });
   await expect((await prepareWorkforceDecisions("dina"))()).resolves.toEqual([]);
+});
+
+it("lists the contract terms a manager recorded for others and their rule profile versions", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    for (const id of ["ana", "bea", "clara", "dina"]) await seedPerson(tx, { id, displayName: id });
+    const contract = {
+      startDate: "2026-01-01",
+    };
+    await tx.insert(employments).values([
+      { ...contract, id: "ana-contract", personId: "ana" },
+      { ...contract, id: "bea-contract", personId: "bea" },
+      { ...contract, id: "dina-contract", personId: "dina" },
+    ]);
+    await tx.insert(ruleProfiles).values({ id: "floor", name: "Floor", nameFolded: "floor" });
+    const recorded = { createdByPersonId: "ana", createdAt: AT };
+    const earlier = "2026-11-20T19:00:00.000Z";
+    const version = { ...recorded, profileId: "floor", figures: NEUTRAL_WORK_RULES.profileStart };
+    await tx.insert(ruleProfileVersions).values([
+      { ...version, id: "second-version", startsOn: "2026-12-01" },
+      { ...version, id: "first-version", startsOn: "2026-11-01", createdAt: earlier },
+      { ...version, id: "other-version", startsOn: "2027-01-01", createdByPersonId: "clara" },
+    ]);
+    const terms = { ...recorded, fullTime: true, minutesPerWeek: 2400, profileId: "floor" };
+    await tx.insert(employmentTerms).values([
+      { ...terms, id: "second-terms", employmentId: "bea-contract", startsOn: "2026-12-01" },
+      {
+        ...terms,
+        id: "first-terms",
+        employmentId: "bea-contract",
+        startsOn: "2026-01-01",
+        createdAt: earlier,
+      },
+      { ...terms, id: "own-terms", employmentId: "ana-contract", startsOn: "2026-01-01" },
+      {
+        ...terms,
+        id: "other-terms",
+        employmentId: "bea-contract",
+        startsOn: "2027-01-01",
+        createdByPersonId: "clara",
+      },
+      {
+        ...terms,
+        id: "dina-own-terms",
+        employmentId: "dina-contract",
+        startsOn: "2026-01-01",
+        createdByPersonId: "dina",
+      },
+    ]);
+  });
+
+  const files = await (await prepareWorkforceDecisions("ana"))();
+  expect(files.map((file) => file.name)).toEqual([FILE]);
+  expect(JSON.parse(files[0]!.content as string)).toEqual({
+    absences: [],
+    swaps: [],
+    rotas: [],
+    attendance: [],
+    contractTerms: [
+      { id: "first-terms", at: "2026-11-20T19:00:00.000Z" },
+      { id: "second-terms", at: AT },
+    ],
+    ruleProfileVersions: [
+      { id: "first-version", at: "2026-11-20T19:00:00.000Z" },
+      { id: "second-version", at: AT },
+    ],
+  });
+  await expect((await prepareWorkforceDecisions("dina"))()).resolves.toEqual([]);
+});
+
+it("names whoever last changed contract terms or a profile's figures, in both people's copies", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => void vi.useRealTimers());
+  vi.setSystemTime(new Date(AT));
+  const app = new Hono();
+  WORKFORCE_ROUTES.mount(
+    app,
+    { db: suite.db, cfg: {}, core: {} as ModuleRouteContext["core"] },
+    () => {},
+  );
+  await seedVenue(suite.db);
+  const manager = async (displayName: string) => {
+    const pinHash = fixturePinHash("1234");
+    const [person] = await seedPersons(suite.db, { displayName, pinHash, role: "manager" });
+    const personId = person!.id;
+    const { token } = await withTransaction(suite.db, (tx) =>
+      startManagementSession(tx, { method: "password", personId }),
+    );
+    const headers = { cookie: `${MANAGEMENT_COOKIE}=${token}`, "content-type": "application/json" };
+    return {
+      personId,
+      async send<T>(method: string, path: string, body?: unknown): Promise<T> {
+        const response = await app.request(`/management-api/${path}`, {
+          method,
+          headers,
+          body: JSON.stringify(body),
+        });
+        expect(response.status).toBeLessThan(300);
+        return (await response.json()) as T;
+      },
+    };
+  };
+  const [ana, bob] = [await manager("Ana"), await manager("Bob")];
+  const carol = await seedPerson(suite.db, { displayName: "Carol" });
+  const copy = async (personId: string, file: string) => {
+    const files = await (await prepareWorkforceDecisions(personId, file))();
+    const found = files.find(({ name }) => name === file);
+    return found && JSON.parse(found.content as string);
+  };
+  interface Contract {
+    terms: { id: string; minutesPerWeek: number }[];
+  }
+  interface Profile {
+    id: string;
+    name: string;
+    versions: { id: string; figures: { maxDayMinutes: number | null } }[];
+  }
+
+  const terms = {
+    id: null,
+    fullTime: false,
+    minutesPerWeek: 2265,
+    profileId: null,
+    differences: {},
+  };
+  const draft = {
+    id: null,
+    startDate: "2026-01-01",
+    endDate: null,
+    terms: [
+      { ...terms, startsOn: "2026-01-01" },
+      { ...terms, startsOn: "2026-03-01" },
+    ],
+  };
+  await ana.send("PUT", `contracts/${carol}`, { revision: 0, contracts: [draft] });
+  await ana.send("POST", "rule-profiles", {
+    name: "Floor",
+    figures: NEUTRAL_WORK_RULES.profileStart,
+  });
+
+  const later = "2026-11-21T19:05:00.000Z";
+  vi.setSystemTime(new Date(later));
+  const { contracts } = await bob.send<{ contracts: Contract[] }>("GET", `contracts/${carol}`);
+  const [first, second] = contracts[0]!.terms;
+  await bob.send("PUT", `contracts/${carol}`, {
+    revision: 1,
+    contracts: [{ ...contracts[0], terms: [first, { ...second, minutesPerWeek: 999 }] }],
+  });
+  const { profiles } = await bob.send<{ profiles: Profile[] }>("GET", "rule-profiles");
+  const { id: profileId, name, versions } = profiles[0]!;
+  const version = versions[0]!;
+  await bob.send("PUT", `rule-profiles/${profileId}`, {
+    revision: 1,
+    name,
+    versions: [{ ...version, figures: { ...version.figures, maxDayMinutes: 401 } }],
+  });
+
+  expect((await copy(carol, "employment.json")).employments[0].terms).toMatchObject([
+    { minutesPerWeek: 2265, createdBy: "Ana", createdAt: AT },
+    { minutesPerWeek: 999, createdBy: "Bob", createdAt: later },
+  ]);
+  const nothingElse = { absences: [], swaps: [], rotas: [], attendance: [] };
+  expect(await copy(ana.personId, FILE)).toEqual({
+    ...nothingElse,
+    contractTerms: [{ id: first!.id, at: AT }],
+    ruleProfileVersions: [],
+  });
+  expect(await copy(bob.personId, FILE)).toEqual({
+    ...nothingElse,
+    contractTerms: [{ id: second!.id, at: later }],
+    ruleProfileVersions: [{ id: version.id, at: later }],
+  });
 });

@@ -4,6 +4,8 @@ import { createInstrumentedFetch, maskPath } from "./instrument-fetch.js";
 
 describe("maskPath", () => {
   it.each([
+    ["/management-api/contracts", "/management-api/contracts"],
+    ["/management-api/contracts/private", "/management-api/contracts/:id"],
     ["/management-api/rule-profiles", "/management-api/rule-profiles"],
     ["/management-api/rule-profiles/venue-rules", "/management-api/rule-profiles/venue-rules"],
     ["/management-api/rule-profiles/private", "/management-api/rule-profiles/:id"],

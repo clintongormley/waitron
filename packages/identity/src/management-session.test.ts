@@ -5,7 +5,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
-import { personRoles, roles } from "@waitron/db";
+import { personRoles, persons, roles } from "@waitron/db";
 import {
   IDLE_TIMEOUT_MS,
   checkManagementSession,
@@ -15,6 +15,7 @@ import {
   startManagementSession,
   withOutsideDashboard,
   withInspectorAdmitted,
+  withManagementRead,
   withPassiveManagementRead,
 } from "./management-session.js";
 import { authorizeManager } from "./manager-login.js";
@@ -111,6 +112,23 @@ describe("management session lifecycle", () => {
       Date.parse(before.expiresAt) + 9 * 60_000,
     );
   });
+
+  it("gives an automatic read a view that cannot write, and an ordinary one a write turn", async () => {
+    const personId = await seedPerson(suite.db, "manager");
+    const rename = (displayName: string) => () =>
+      withManagementRead(suite.db, async (tx) => {
+        await tx.update(persons).set({ displayName }).where(eq(persons.id, personId));
+      });
+    const name = async () =>
+      (await suite.db.select().from(persons).where(eq(persons.id, personId)))[0]!.displayName;
+    await rename("Ordinary")();
+    expect(await name()).toBe("Ordinary");
+    expect(await captureError(() => withPassiveManagementRead(rename("Passive")))).toMatchObject({
+      message: "attempt to write a readonly database",
+    });
+    expect(await name()).toBe("Ordinary");
+  });
+
   it("an ordinary read stores the new last-seen time on the session's own row", async () => {
     const personId = await seedPerson(suite.db, "manager");
     const session = await run((tx) => startManagementSession(tx, { method: "password", personId }));
