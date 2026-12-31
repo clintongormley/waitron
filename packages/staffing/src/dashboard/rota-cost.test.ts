@@ -1,3 +1,4 @@
+import { applyTokens } from "@waitron/ui";
 import { STAFFING_STRINGS } from "./strings.js";
 import { beforeEach, afterEach, expect, it, onTestFinished } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -35,8 +36,11 @@ it("shows only planned hours for someone without a contract or a cost read", asy
   panel.person = { plannedMinutes: 375, contractedMinutes: null };
   document.body.append(panel);
   await panel.updateComplete;
-  expect(panel.shadowRoot?.textContent?.trim().replace(/\s+/g, " ")).toBe("Hours 6 h 15 min");
-  expect(panel.shadowRoot?.querySelector("wt-sum-lines")).toBeNull();
+  const lists = panel.shadowRoot!.querySelectorAll("wt-sum-lines");
+  expect(lists).toHaveLength(1);
+  expect(lists[0]!.label).toBe("Hours");
+  expect(lists[0]!.lines).toEqual([{ label: "Hours", value: "6 h 15 min" }]);
+  expect(lists[0]!.total).toBe("");
 });
 
 it("shows Ana's contracted hours and all six amounts from her weekly cost", async () => {
@@ -45,10 +49,10 @@ it("shows Ana's contracted hours and all six amounts from her weekly cost", asyn
   panel.cost = ana;
   document.body.append(panel);
   await panel.updateComplete;
-  expect(panel.shadowRoot?.textContent?.trim().replace(/\s+/g, " ") ?? "").toContain(
-    "Planned / contract 34 h / 30 h",
-  );
-  const sum = panel.shadowRoot!.querySelector("wt-sum-lines")!;
+  const hours = panel.shadowRoot!.querySelector("wt-sum-lines")!;
+  expect(hours.label).toBe("Hours");
+  expect(hours.lines).toEqual([{ label: "Planned / contract", value: "34 h / 30 h" }]);
+  const sum = panel.shadowRoot!.querySelectorAll("wt-sum-lines")[1]!;
   await sum.updateComplete;
   expect(
     Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (node) => node.textContent!.trim()),
@@ -103,7 +107,7 @@ it("uses the Spanish catalogue and local number formatting for the same six line
   panel.cost = ana;
   document.body.append(panel);
   await panel.updateComplete;
-  const sum = panel.shadowRoot!.querySelector("wt-sum-lines")!;
+  const sum = panel.shadowRoot!.querySelectorAll("wt-sum-lines")[1]!;
   await sum.updateComplete;
   const words = STAFFING_STRINGS.es;
   expect(
@@ -161,13 +165,13 @@ it.each([true, false])(
     expect(content.person?.plannedMinutes).toBe(
       grid.week.people.find((p) => p.personId === "ana")!.plannedMinutes,
     );
-    expect(content.shadowRoot!.querySelector("wt-sum-lines")?.total).toBe(
+    expect(content.shadowRoot!.querySelectorAll("wt-sum-lines")[1]?.total).toBe(
       pay ? "€711.85" : undefined,
     );
     grid.canSeePay = false;
     await grid.updateComplete;
 
-    expect(content.shadowRoot!.querySelector("wt-sum-lines")).toBeNull();
+    expect(content.shadowRoot!.querySelectorAll("wt-sum-lines")).toHaveLength(1);
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
   },
@@ -203,6 +207,7 @@ it("opens the whole week's breakdown from the person's figure and returns focus 
   grid.week = rotaWeek();
   grid.canManage = true;
   grid.canSeePay = true;
+  applyTokens(grid);
   grid.peopleCosts = { ana: { ...ana, leftOut: [{ personId: "ana", reason: "no_pay" }] } };
   document.body.append(grid);
   onTestFinished(() => grid.remove());
@@ -215,7 +220,8 @@ it("opens the whole week's breakdown from the person's figure and returns focus 
   const popup = grid.shadowRoot!.querySelector("rota-popup")!;
   await expect.poll(() => popup.shown).toBe(true);
   const detail = popup.querySelector("rota-cost")!.shadowRoot!;
-  expect(detail.querySelector("wt-sum-lines")?.total).toBe("€711.85");
+  expect(detail.querySelectorAll("wt-sum-lines")[1]?.total).toBe("€711.85");
+  expect(getComputedStyle(detail.querySelector("li")!).fontSize).toBe("12px");
   expect(detail.querySelector("li")?.textContent?.trim()).toBe("No pay");
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => grid.shadowRoot!.activeElement).toBe(figure);
@@ -267,3 +273,28 @@ it("omits a person's zero figure and sum while explaining the missing contract",
   );
   expect(panel.shadowRoot!.querySelector("wt-sum-lines")).toBeNull();
 });
+
+it.each(["es", "gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
+  "uses singular labels for one extra hour in %s",
+  async (locale) => {
+    setLocale(locale);
+    panel.cost = {
+      totalCents: 3000,
+      leftOut: [],
+      lines: [
+        { kind: "extra_paid", minutes: 60, hourCents: null, cents: 1000 },
+        { kind: "extra_paid", minutes: 60, hourCents: 1000, cents: 1000 },
+        { kind: "extra_time_off", minutes: 60, cents: 1000 },
+      ],
+    };
+    document.body.append(panel);
+    await panel.updateComplete;
+    const words = STAFFING_STRINGS[locale === "ca-ES-valencia" ? "ca-ES" : locale];
+    const lines = panel.shadowRoot!.querySelector("wt-sum-lines")!.lines;
+    expect(lines.map((line) => line.label)).toEqual([
+      words["staffing.cost.paid_one"].replace("{time}", "1 h"),
+      words["staffing.cost.extra_one"].replace("{time}", "1 h").replace("{price}", lines[1]!.value),
+      words["staffing.cost.off_one"].replace("{time}", "1 h"),
+    ]);
+  },
+);

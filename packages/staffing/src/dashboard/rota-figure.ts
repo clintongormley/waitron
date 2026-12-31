@@ -24,9 +24,6 @@ export const costFigureStyles = css`
     text-decoration: underline dotted;
     text-underline-offset: var(--wt-space-1);
   }
-  :host([grid]) .cost {
-    margin-inline: auto;
-  }
   :host([grid]) .cost,
   .cost.grid {
     display: block;

@@ -673,7 +673,10 @@ it.each([1280, 390])("reads and reveals weekly pay only while permitted at %i", 
   await userEvent.click(menu()!.shadowRoot!.querySelector('[part="trigger"]')!);
   await userEvent.click(menu()!.firstElementChild!);
   const total = () =>
-    grid()?.querySelector("rota-cost")?.shadowRoot?.querySelector("wt-sum-lines")?.total;
+    grid()
+      ?.querySelector("rota-cost")
+      ?.shadowRoot?.querySelector("wt-sum-lines[total]")
+      ?.getAttribute("total");
   await expect.poll(total).toBe("€123.45");
   screen.permissions = managers;
   await expect.poll(() => menu()?.firstElementChild?.textContent?.trim()).toBe("Hours this week…");
@@ -730,6 +733,9 @@ it.each([1280, 390])(
     }
     await expect.poll(() => daily()?.querySelector("button")?.textContent?.trim()).toBe("€65.00");
     if (width === 1280) {
+      expect
+        .soft(daily()!.querySelector("button")!.getBoundingClientRect().left)
+        .toBeCloseTo(daily()!.host.getBoundingClientRect().left, 0);
       for (const figure of [daily()!.querySelector("button")!, grid()!.querySelector(".cost")!]) {
         const style = getComputedStyle(figure);
         expect.soft(style.fontSize).toBe("12px");

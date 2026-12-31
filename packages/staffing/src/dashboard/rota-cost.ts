@@ -13,17 +13,20 @@ function label(line: Cost["lines"][number]): string {
   const time = "minutes" in line ? formatDayLength(line.minutes) : "";
   switch (line.kind) {
     case "normal":
+      return line.hourCents === null
+        ? tf("staffing.cost.work", { time })
+        : tf("staffing.cost.normal", { time, price: money(line.hourCents) });
     case "extra_paid":
-      if (line.hourCents === null)
-        return tf(line.kind === "normal" ? "staffing.cost.work" : "staffing.cost.paid", { time });
-      return tf(line.kind === "normal" ? "staffing.cost.normal" : "staffing.cost.extra", {
-        time,
-        price: money(line.hourCents),
-      });
+      return line.hourCents === null
+        ? tf(line.minutes === 60 ? "staffing.cost.paid_one" : "staffing.cost.paid", { time })
+        : tf(line.minutes === 60 ? "staffing.cost.extra_one" : "staffing.cost.extra", {
+            time,
+            price: money(line.hourCents),
+          });
     case "holidays":
       return t("staffing.cost.holidays");
     case "extra_time_off":
-      return tf("staffing.cost.off", { time });
+      return tf(line.minutes === 60 ? "staffing.cost.off_one" : "staffing.cost.off", { time });
     case "night":
     case "public_holiday":
     case "social_security": {
@@ -55,16 +58,12 @@ export class RotaCost extends LitElement {
       }
       ul {
         list-style: none;
+        font-size: var(--wt-font-size-sm);
         padding: 0;
         margin: var(--wt-space-3) 0 0;
         color: var(--wt-color-text-muted);
       }
-      .hours {
-        display: flex;
-        justify-content: space-between;
-        gap: var(--wt-space-2);
-      }
-      .hours + wt-sum-lines {
+      wt-sum-lines + wt-sum-lines {
         margin-block-start: var(--wt-space-3);
         padding-block-start: var(--wt-space-3);
         border-block-start: 1px solid var(--wt-color-border);
@@ -80,12 +79,13 @@ export class RotaCost extends LitElement {
 
   private hours() {
     if (!this.person) return nothing;
-    return html`<div class="hours">
-      <span
-        >${t(this.person.contractedMinutes === null ? "staffing.cost.hours" : "staffing.cost.planned")}</span
-      >
-      <span>${hours(this.person)}</span>
-    </div>`;
+    const label = t(
+      this.person.contractedMinutes === null ? "staffing.cost.hours" : "staffing.cost.planned",
+    );
+    return html`<wt-sum-lines
+      label=${t("staffing.cost.hours")}
+      .lines=${[{ label, value: hours(this.person) }]}
+    ></wt-sum-lines>`;
   }
 
   override render() {

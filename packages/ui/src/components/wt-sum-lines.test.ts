@@ -155,3 +155,8 @@ test("redraws when its lines and total change", async () => {
   await el.updateComplete;
   expect(read(el)).toEqual(["dt: Hourly wage", "dd: €13.00", "dt: Total", "dd: €13.00"]);
 });
+
+test("shows hours without an empty total row", async () => {
+  const el = await sumLines({ lines: [{ label: "Planned / contract", value: "34 / 30 h" }] });
+  expect(read(el)).toEqual(["dt: Planned / contract", "dd: 34 / 30 h"]);
+});
