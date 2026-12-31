@@ -146,6 +146,23 @@ it("follows a pause ended on another screen, and online booking turned off, with
   await onHeading(el);
 });
 
+it.each(["strip", "menu"])(
+  "never hands one department's Resume in the %s, or the keyboard on it, to the next",
+  async (place) => {
+    const { el, answer, setPause } = await open([restaurant(true), terrace(true)]);
+    await expect.poll(() => strips(el)).toHaveLength(2);
+    if (place === "menu") await openMenu();
+    const name = place === "menu" ? `Restaurant · ${RESUME}` : RESUME;
+    const resume = page.getByRole("button", { name, exact: true }).first();
+    (resume.element() as HTMLElement).focus();
+    answer([terrace(true)], "settings.online_booking");
+    await expect.poll(() => strips(el)).toEqual([PAUSED]);
+    await userEvent.keyboard("{Enter}");
+    expect(setPause).not.toHaveBeenCalled();
+    await onHeading(el);
+  },
+);
+
 it("leaves the keyboard where it is when a strip it is not on goes", async () => {
   const { el, answer } = await open([restaurant(true)]);
   await expect.poll(() => strips(el)).toEqual([PAUSED]);
@@ -228,6 +245,23 @@ it("reads the pauses again at once when the answer to a press is lost", async ()
   await expect.poll(() => strips(el)).toEqual([]);
   expect(listPauses).toHaveBeenCalledTimes(2);
   expect(page.getByRole("alert").elements()).toHaveLength(1);
+});
+
+it("keeps what a newer read showed when a press is answered late", async () => {
+  const { setPause, answers } = held();
+  const listPauses = vi.fn(async () => [restaurant()]);
+  const { el, answer } = await open([], { setPause, listPauses });
+  await openMenu();
+  await press(PAUSE);
+  await expect.poll(() => answers.length).toBe(1);
+  answer([]);
+  await expect.poll(() => listPauses.mock.results.length).toBe(2);
+  await listPauses.mock.results[1]!.value;
+  listPauses.mockRejectedValue({ code: "internal" });
+  answers[0]!.resolve({ enabled: true, paused: true });
+  await expect.poll(() => listPauses.mock.results.length).toBe(3);
+  await expect.poll(() => sending(el).menu).toBe(false);
+  expect(strips(el)).toEqual([]);
 });
 
 it("says why a press was refused, over the list, until the next press", async () => {

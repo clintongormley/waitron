@@ -4,6 +4,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { html, nothing, type LitElement, type ReactiveController } from "lit";
+import { repeat } from "lit/directives/repeat.js";
 import type { BookingApi, OnlineBookingPause } from "./client.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { t } from "./strings.js";
@@ -49,7 +50,7 @@ export class BookingPause implements ReactiveController {
   }
 
   #focused(): boolean {
-    return !!this.host.shadowRoot?.activeElement?.matches("[data-online-pause]");
+    return !!this.host.shadowRoot?.activeElement?.closest("[data-online-pause]");
   }
 
   get failure(): { error: unknown } | undefined {
@@ -96,20 +97,23 @@ export class BookingPause implements ReactiveController {
   async #set({ departmentId, paused }: OnlineBookingPause, from: "menu" | "strip"): Promise<void> {
     if (this.#sending) return;
     this.#sending = { departmentId, from };
+    const shown = this.#departments;
     this.host.requestUpdate();
     this.clearRefusal();
     this.page.starting();
     try {
       const answer = await this.page.api().setPause(departmentId, !paused);
-      this.#show(
-        this.#departments.flatMap((d) =>
-          d.departmentId !== departmentId
-            ? [d]
-            : answer.enabled
-              ? [{ ...d, paused: answer.paused }]
-              : [],
-        ),
-      );
+      // A read since the press may already show a later change.
+      if (this.#departments === shown)
+        this.#show(
+          shown.flatMap((d) =>
+            d.departmentId !== departmentId
+              ? [d]
+              : answer.enabled
+                ? [{ ...d, paused: answer.paused }]
+                : [],
+          ),
+        );
     } catch (error) {
       this.#refused = codeOf(error);
     } finally {
@@ -141,7 +145,9 @@ export class BookingPause implements ReactiveController {
           ? html`<wt-spinner slot="trigger" size="lg" decorative></wt-spinner>`
           : nothing
       }
-      ${this.#departments.map(
+      ${repeat(
+        this.#departments,
+        (d) => d.departmentId,
         (d) =>
           html`<wt-button
             .loading=${this.#isSending("menu", d)}
@@ -153,19 +159,20 @@ export class BookingPause implements ReactiveController {
   }
 
   strips() {
-    return this.#departments.map((d) =>
-      d.paused
-        ? html`<wt-banner
-            class="paused"
-            data-online-pause
-            tone="warning"
-            action-variant="secondary"
-            action-label=${t("booking.resume")}
-            .actionLoading=${this.#isSending("strip", d)}
-            @wt-banner-action=${() => void this.#set(d, "strip")}
-            ><span slot="message">${this.#named(d, t("booking.paused"))}</span></wt-banner
-          >`
-        : nothing,
+    return repeat(
+      this.#departments.filter((d) => d.paused),
+      (d) => d.departmentId,
+      (d) =>
+        html`<wt-banner
+          class="paused"
+          data-online-pause
+          tone="warning"
+          action-variant="secondary"
+          action-label=${t("booking.resume")}
+          .actionLoading=${this.#isSending("strip", d)}
+          @wt-banner-action=${() => void this.#set(d, "strip")}
+          ><span slot="message">${this.#named(d, t("booking.paused"))}</span></wt-banner
+        >`,
     );
   }
 }

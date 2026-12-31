@@ -152,10 +152,11 @@ describe("email and language", () => {
 describe("allergies", () => {
   it("shows the buttons once switched on, and gives the chosen ones in the usual order", async () => {
     const { root, changes, press, last, on, pressed } = await draw();
-    expect(on()).toBe(false);
+    const required = () => root.querySelector("wt-switch")!.required;
+    expect([on(), required()]).toEqual([false, false]);
     expect(root.querySelector("[data-code]")).toBeNull();
     await press("switch");
-    expect(on()).toBe(true);
+    expect([on(), required()]).toEqual([true, true]);
     expect(root.querySelectorAll("[data-code]").length).toBe(ALLERGEN_CODES.length);
     expect(changes).toEqual([{ ...BLANK, noneChosen: true }]);
     await press("nuts");

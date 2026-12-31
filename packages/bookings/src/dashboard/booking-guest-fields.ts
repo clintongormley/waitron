@@ -207,6 +207,7 @@ export class BookingGuestFields extends LitElement {
         ?data-refused=${this.#asked && !!this.errors.allergens}
         label=${t("booking.allergies")}
         .checked=${this.#asked}
+        ?required=${this.#asked}
         ?disabled=${this.disabled}
         @wt-change=${(e: CustomEvent<{ checked: boolean }>) => this.#onSwitch(e)}
       ></wt-switch>
