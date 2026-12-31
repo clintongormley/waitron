@@ -294,6 +294,12 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   row is one button at least 44 px tall, also with no booking hours or on a closed day; while days
   are being selected it keeps that height but is not a button. The "Now" line stays. On a phone the
   seasons' row and the key's place follow "Calendar on a phone", not `06-calendar-390`.
+- **A special day that comes back every year, in the three Calendar editors:** each date is shown
+  on its real occurrence nearest the day pressed, never before its first year, and in the order of
+  the dates shown. Saving keeps the original dates, and with Every year off Opening hours shows
+  those saved dates. A long title wraps only between dates, and no date is split. On a wide screen
+  the editor switch never breaks a word: at 1280 the title stands beside it and Staffing's
+  department field goes below it; at 1080 the title has its own line above them.
 - **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
   `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
 - **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`;
