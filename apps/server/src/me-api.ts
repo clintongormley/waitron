@@ -67,6 +67,7 @@ export interface MeApiDeps {
   onboardingIntent?: OnboardingIntent;
   safeModeFailure?: { parts: string[]; stopped: boolean };
   paused?: (tx: Transaction) => Promise<string[]>;
+  guestBooking?: true;
   simulatedCardPayments?: boolean;
   changePosition?: () => string;
   /** The enabled module names, `core` included. */
@@ -412,6 +413,7 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
               stoppedModules: paused.filter((p) => p === "payments" || p === "bookings"),
             }
           : {}),
+        ...(deps.guestBooking === true && { guestBooking: true }),
         simulatedCardPayments: deps.simulatedCardPayments === true,
         permissions: [...authority.permissions],
         modules: deps.modules,

@@ -110,6 +110,7 @@ async function withServer(
   env: Record<string, string>,
   body: (started: Started) => Promise<void>,
   beforeStart?: (venue: Venue) => Promise<void>,
+  options: Pick<StartServerSeams, "guestBooking"> = {},
 ): Promise<void> {
   served.listeners = [];
   const venue = await setupVenue(suite.db);
@@ -117,6 +118,7 @@ async function withServer(
   const restart = vi.fn<() => void>();
   let seen: Hono | undefined;
   const seams: StartServerSeams = {
+    ...options,
     boxHostRequests: host,
     restart,
     requestFromBox: () => false,
@@ -212,6 +214,23 @@ describe("the card-provider notice in the running server", () => {
           providerRef: "rdr_1",
         });
       },
+    );
+  });
+
+  it.each([false, true])("only advertises online booking when enabled (%s)", async (enabled) => {
+    await withServer(
+      {},
+      async ({ venue }) => {
+        const response = await fetch(url("/management-api/session/me"), {
+          headers: { cookie: venue.managerCookie },
+        });
+        expect(response.status).toBe(200);
+        const me = await response.json();
+        if (enabled) expect(me).toHaveProperty("guestBooking", true);
+        else expect(me).not.toHaveProperty("guestBooking");
+      },
+      undefined,
+      enabled ? { guestBooking: true } : {},
     );
   });
 
