@@ -363,6 +363,7 @@ export class OrderDetailDialog extends LitElement {
         return;
       }
       if ("refund" in request) this.#unanswered.delete(request.id);
+      if (code.startsWith("connection.")) this.api.liveData.invalidate([{ type: "refunds" }]);
       if (code === "drawer.assignment_changed" && this.card) {
         this.#submissionId = undefined;
         this.card = { ...this.card, drawer: "", unavailable: true };

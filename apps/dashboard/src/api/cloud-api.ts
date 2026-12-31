@@ -1,8 +1,4 @@
-import {
-  BOX_WORK_LIMIT_MS,
-  type DashboardRequest,
-  type RequestOptions,
-} from "@waitron/dashboard-kit";
+import type { DashboardRequest } from "@waitron/dashboard-kit";
 import type { ReportDialogCloud } from "@waitron/ui/src/components/wt-report-dialog.js";
 import { OrdersApi } from "./orders-api.js";
 
@@ -189,14 +185,6 @@ export class CloudApi extends OrdersApi {
   constructor(request: DashboardRequest) {
     super(request);
     this.#request = request;
-  }
-  protected boxWork<T>(
-    path: string,
-    method: string,
-    body?: unknown,
-    options?: RequestOptions,
-  ): Promise<T> {
-    return this.#request<T>(path, method, body, { ...options, timeLimitMs: BOX_WORK_LIMIT_MS });
   }
   saveProblemReport(
     file: { reportId: string; text: string; description: string },

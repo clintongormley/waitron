@@ -672,7 +672,7 @@ describe("the time limit on a request", () => {
     expect(out.settled).toEqual({ error: { code: "connection.timed_out" } });
   });
 
-  it('puts no limit on a file download (as: "blob")', async () => {
+  it('puts no limit on a GET file download (as: "blob")', async () => {
     const fetchImpl = hangingFetch();
     const out = track(
       createRequest({ fetchImpl })("/management-api/reports/modelo-303", "GET", undefined, {
@@ -685,7 +685,7 @@ describe("the time limit on a request", () => {
     expect(fetchImpl.mock.calls[0]![1]).not.toHaveProperty("signal");
   });
 
-  it('puts no limit on a file download that keeps its name (as: "file")', async () => {
+  it('puts no limit on a GET file download that keeps its name (as: "file")', async () => {
     const fetchImpl = hangingFetch();
     const out = track(
       createRequest({ fetchImpl })("/management-api/me/personal-data/export", "GET", undefined, {

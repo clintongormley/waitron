@@ -6,6 +6,7 @@ import { formatRecentMinute } from "@waitron/shared";
 import { LiveData } from "@waitron/dashboard-kit";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget, type Theme } from "./test-helpers.js";
 
+import { codeMessage } from "../i18n/codes.js";
 import { allergenLabel } from "../i18n/domain.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
@@ -1769,9 +1770,10 @@ it.each([
   "stop",
   "changed",
   "confirmed",
+  "no answer",
 ])("keeps the displayed excess once with payment.take: %s", async (mode) => {
   setLocale("en");
-  const direct = mode === "allowed" || mode === "own part" || mode === "advance";
+  const direct = ["allowed", "own part", "advance", "no answer"].includes(mode);
   const balance = {
     ...paidOrder().balance,
     ...(mode === "own part" && {
@@ -1796,6 +1798,7 @@ it.each([
     if (mode === "confirmed")
       throw { code: "bill.refund_confirmed", params: { provider: "sumup", money: "8.50" } };
     if (mode === "changed") throw Object.assign(new Error(), { code: "bill.overpaid_changed" });
+    if (mode === "no answer") throw { code: "connection.timed_out" };
     return settled;
   });
   const api = {
@@ -1880,6 +1883,9 @@ it.each([
   if (mode === "remount") ({ el } = await open());
   await expect.poll(() => el.shadowRoot!.querySelector("[data-pay-tip-total]")).not.toBeNull();
   expect(button()).toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(
+    mode === "no answer" ? codeMessage("connection.timed_out") : "",
+  );
   expect(keepOrderOverpayment).toHaveBeenCalledExactlyOnceWith(
     "bill-1",
     expect.any(String),
@@ -1891,14 +1897,17 @@ it.each([
     );
 });
 
-const refundSources = ["dashboard", "till", "failed", "sign-in", "reopened"];
+const refundSources = ["dashboard", "till", "failed", "sign-in", "reopened", "unanswered"];
 it.each(refundSources)("checks a pending %s refund", async (source) => {
   const dashboard = source !== "till";
   const outcome = source === "failed" ? "failed" : "completed";
   const signIn = vi.fn();
   let tillCompleted = false;
   setLocale("en");
-  const resolveOrderRefund = vi.fn(async () => ({ outcome }));
+  const resolveOrderRefund = vi.fn(async () => {
+    if (source === "unanswered") throw { code: "connection.failed" };
+    return { outcome };
+  });
   const api = {
     liveData: new LiveData(),
     getOrder: async () => ({
@@ -1967,7 +1976,11 @@ it.each(refundSources)("checks a pending %s refund", async (source) => {
   else expect(resolveOrderRefund).not.toHaveBeenCalled();
   expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
   expect(root.querySelector("wt-form-actions")?.error).toBe(
-    outcome === "failed" ? "The refund failed. No money was refunded by this attempt." : "",
+    source === "unanswered"
+      ? codeMessage("connection.failed")
+      : outcome === "failed"
+        ? "The refund failed. No money was refunded by this attempt."
+        : "",
   );
 });
 

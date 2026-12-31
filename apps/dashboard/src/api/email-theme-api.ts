@@ -1,5 +1,9 @@
 import type { ContentLanguages } from "@waitron/shared";
-import { BOX_WORK_LIMIT_MS, type DashboardRequest } from "@waitron/dashboard-kit";
+import {
+  BOX_WORK_LIMIT_MS,
+  type DashboardRequest,
+  type RequestOptions,
+} from "@waitron/dashboard-kit";
 import type { ThemeChoices, ThemeWarning } from "@waitron/ui-core/theme";
 import { TranslationsApi } from "./translations-api.js";
 
@@ -157,6 +161,14 @@ export class EmailThemeApi extends TranslationsApi {
     super(request);
     this.#request = request;
   }
+  protected boxWork<T>(
+    path: string,
+    method: string,
+    body?: unknown,
+    options?: RequestOptions,
+  ): Promise<T> {
+    return this.#request<T>(path, method, body, { ...options, timeLimitMs: BOX_WORK_LIMIT_MS });
+  }
   getEmailInbox(): Promise<EmailInbox> {
     return this.#request<EmailInbox>("/management-api/email", "GET");
   }
@@ -164,22 +176,12 @@ export class EmailThemeApi extends TranslationsApi {
     return this.#request("/management-api/email/failures", "GET");
   }
   resumePaidMail(pauseId: string): Promise<{ status: "resumed" | "changed" }> {
-    return this.#request(
-      "/management-api/email/failures/resume",
-      "POST",
-      { pauseId },
-      { timeLimitMs: BOX_WORK_LIMIT_MS },
-    );
+    return this.boxWork("/management-api/email/failures/resume", "POST", { pauseId });
   }
   retryEmailFailure(id: string, recipient: string): Promise<EmailRetryResult> {
-    return this.#request(
-      `/management-api/email/failures/${encodeURIComponent(id)}/retry`,
-      "POST",
-      {
-        recipient,
-      },
-      { timeLimitMs: BOX_WORK_LIMIT_MS },
-    );
+    return this.boxWork(`/management-api/email/failures/${encodeURIComponent(id)}/retry`, "POST", {
+      recipient,
+    });
   }
   getEmailSettings(): Promise<EmailSettingsView> {
     return this.#request<EmailSettingsView>("/management-api/email/settings", "GET");
@@ -200,14 +202,10 @@ export class EmailThemeApi extends TranslationsApi {
     return this.#request("/management-api/email/settings", "PUT", body);
   }
   removeEmailSettings(): Promise<{ removed: true }> {
-    return this.#request("/management-api/email/settings", "DELETE", undefined, {
-      timeLimitMs: BOX_WORK_LIMIT_MS,
-    });
+    return this.boxWork("/management-api/email/settings", "DELETE");
   }
   testEmailSettings(body: EmailSettingsDraft): Promise<EmailSettingsTestResult> {
-    return this.#request("/management-api/email/settings/test", "POST", body, {
-      timeLimitMs: BOX_WORK_LIMIT_MS,
-    });
+    return this.boxWork("/management-api/email/settings/test", "POST", body);
   }
   getTestEmail(id: string): Promise<TestEmail> {
     return this.#request<TestEmail>(

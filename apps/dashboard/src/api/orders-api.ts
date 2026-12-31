@@ -327,7 +327,7 @@ export interface OrderDeliveries {
   history: OrderDeliveryAttempt[];
 }
 
-/** Above two calls in turn to a card provider, of 20 seconds each. */
+/** Above two SumUp calls in turn of 20 seconds each. A Stripe check can take longer; the box carries on with it. */
 export const CARD_PROVIDER_LIMIT_MS = 50_000;
 
 export class OrdersApi extends ReportingApi {

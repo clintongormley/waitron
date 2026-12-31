@@ -123,13 +123,10 @@ export function createRequest(
       reportError(code);
       return { code };
     };
+    const carriesFile = options?.as !== undefined || body instanceof FormData;
     const deadline =
       options?.timeLimitMs ??
-      (options?.as === undefined && !(body instanceof FormData)
-        ? READ_TIME_LIMIT_MS
-        : method === "GET"
-          ? undefined
-          : BOX_WORK_LIMIT_MS);
+      (!carriesFile ? READ_TIME_LIMIT_MS : method === "GET" ? undefined : BOX_WORK_LIMIT_MS);
     const limit =
       deadline !== undefined || options?.signal !== undefined ? new AbortController() : undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;

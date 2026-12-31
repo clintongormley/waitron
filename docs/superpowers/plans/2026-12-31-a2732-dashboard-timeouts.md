@@ -51,12 +51,12 @@ No approved frame draws this page's waiting or refused states; the written rules
 **Pull request 1.**
 
 **1a. The long limits, while sends still have no default.** *Red:* in `client.test.ts`, one `it.each` over the table: still waiting 1 s before its limit, failed at it as `connection.timed_out`. Same for the Stripe and SumUp clients; `markPackUsed` returns false at 120 s.
-*Change:* two constants in `request.ts`, exported from `index.ts`; `replacement-pack.ts:48` gains `signal: AbortSignal.timeout(...)` and keeps every other option; `recovery-pack.ts:119`; `apps/dashboard/src/api/{backup,cloud,servers,payments,orders,email-theme}-api.ts` and the export calls; the Stripe and SumUp `client.ts`. In Backup and Cloud, one private helper passes the limit.
+*Change:* two constants in `request.ts`, exported from `index.ts`; `replacement-pack.ts:48` gains `signal: AbortSignal.timeout(...)` and keeps every other option; `recovery-pack.ts:119`; `apps/dashboard/src/api/{backup,cloud,servers,payments,orders,email-theme}-api.ts` and the export calls; the Stripe and SumUp `client.ts`. One shared method, `boxWork`, passes the two-minute limit.
 
 **1b. The default.** *Red:* in `request.test.ts`, replace "puts no limit on a write" with: a POST, PUT, PATCH and DELETE whose fetch never answers each fail at 30 s as `{ code: "connection.timed_out" }`, called once; the same for a body that stalls; a file-returning POST and a `FormData` POST wait 120 s; GET downloads still have no limit.
 *Change:* the rule at `request.ts:118–121` and its comment at 26–34; correct the comment at `apps/server/src/stream-api.ts:115–117`, which says sends have no limit. The assertions below stay as written: one shared test helper (`packages/dashboard-kit/src/testing/ignore-send-signal.ts`, the watcher's suggestion of 31 Dec) accepts the added signal on a send and still compares every other key.
 
-**2. Two screens that know only `connection.failed`.** *Red:* an upload failing with `connection.timed_out` offers Retry with the same words as `connection.failed`; a handover start that times out shows only `servers.handover_reconnect`. *Change:* `packages/media/src/dashboard/image-upload-results.ts:46,49` and `apps/dashboard/src/screens/servers-screen.ts:847` use `isUnreachableReadError`. An upload is matched by content, so Retry adds no second image. No other screen that tests for `connection.failed` on a send misses the second code (every use of both codes was read; `diagnostics-screen.ts:722` is a read).
+**2. Two screens that know only `connection.failed`.** *Red:* an upload failing with `connection.timed_out` offers Retry with the same words as `connection.failed`; a handover start that times out shows only `servers.handover_reconnect`. *Change:* `packages/media/src/dashboard/image-upload-results.ts:46,49` and `apps/dashboard/src/screens/servers-screen.ts:847` use `isUnreachableReadError`. An upload is matched by content, so Retry adds no second image. The order window's Keep as tip and Check again also read the balance again after a lost reply. No other screen that tests for `connection.failed` on a send misses the second code (every use of both codes was read; `diagnostics-screen.ts:722` is a read).
 
 **Pull request 2.**
 
@@ -70,7 +70,7 @@ No approved frame draws this page's waiting or refused states; the written rules
 
 **Assertions the helper covers** (measured: default switched on in a throwaway copy, request tests run, 101 tests failed): `apps/dashboard/src/api/client.test.ts` 75, `attendance.test.ts` 1, `own-attendance.test.ts` 1, `email-settings.test.ts` 1; `apps/dashboard/src/public-module-page.test.ts` 1; `packages/dashboard-kit/src/request.test.ts` 3 (one is the test task 1 replaces); client tests in `adjustments` 5, `bookings` 9, `venue-service` 5. No failures in the staffing, workforce, media, SumUp, fiscal and setup request tests run.
 
-**Assertions that gain the longer limit as a last argument** (18, every existing value unchanged): Stripe's `stripe-add-reader.test.ts` and `stripe-connect-form.test.ts`, SumUp's `sumup-add-reader.test.ts` and `sumup-connect-form.test.ts`.
+**Assertions that gain the longer limit as a last argument** (14, every existing value unchanged): Stripe's `stripe-add-reader.test.ts` and `stripe-connect-form.test.ts`, SumUp's `sumup-add-reader.test.ts` and `sumup-connect-form.test.ts`.
 
 **File sizes** (`scripts/product-file-size.test.ts`; 1,000 unless a cap is given): `payments-screen.ts` 2,663 of 2,750; `servers-screen.ts` 1,444 of 1,500; `servers-api.ts` 635; `orders-api.ts` 475; `backup-api.ts` 448; `payments-api.ts` 420; `cloud-api.ts` 337; `stream-api.ts` 332; `email-theme-api.ts` 229; `request.ts` 210; `image-upload-results.ts` 188; `recovery-pack.ts` 153; SumUp client 102; `replacement-pack.ts` 59; Stripe client 45. No cap rises.
 
@@ -96,7 +96,7 @@ files:
 - packages/dashboard-kit/src/replacement-pack*.ts
 - packages/dashboard-kit/src/recovery-pack*.ts
 - packages/dashboard-kit/src/index.ts
-- packages/dashboard-kit/src/testing/ignore-send-signal.ts
+- packages/dashboard-kit/src/testing/ignore-send-signal*.ts
 - packages/payments-stripe/src/dashboard/client*.ts
 - packages/payments-stripe/src/dashboard/stripe-*.test.ts
 - packages/payments-sumup/src/dashboard/client*.ts
@@ -109,6 +109,8 @@ files:
 - apps/dashboard/src/api/*.ts
 - apps/dashboard/src/public-module-page.test.ts
 - apps/dashboard/src/screens/servers-screen*.ts
+- apps/dashboard/src/widgets/order-detail-dialog*.ts
+- docs/backlog/self-service-refusals.md
 - apps/server/src/stream-api.ts
 
 ## Pull request 2: Check card payments
