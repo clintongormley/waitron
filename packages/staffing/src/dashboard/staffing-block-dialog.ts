@@ -1,7 +1,16 @@
 import { html } from "lit";
-import { areaKey, blockFitsDay, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
+import { shiftWorkFields } from "./shift-work-fields.js";
+import {
+  workLengths,
+  minuteOfServiceDay,
+  areaKey,
+  blockFitsDay,
+  roleWorksIn,
+  type AreaRef,
+  type StaffingBlock,
+} from "../slots.js";
 import { STEP_TIME } from "../block-model.js";
-import type { StaffRole } from "../staffing-types.js";
+import type { StaffRole, StaffingGuideRange } from "../staffing-types.js";
 import { hoursActions, hoursFields } from "@waitron/venue-service/painter";
 import { areaPicker, headcountField } from "./painter-parts.js";
 import { t } from "./strings.js";
@@ -17,6 +26,7 @@ export function blockFields(
   update: () => void,
   cutover: string,
   submit: (remove: boolean) => void,
+  guides: readonly StaffingGuideRange[] = [],
 ) {
   const adding = mode === "add";
   const startError = STEP_TIME.test(draft.startsAt) ? "" : t("staffing.shift.invalid_startsAt");
@@ -32,7 +42,15 @@ export function blockFields(
   const current = areas.find(({ area }) => areaKey(area) === draft.area)!;
   const eligible = roles.filter((r) => roleWorksIn(r.worksIn, current.area));
   const selected = eligible.find((r) => r.id === draft.staffRoleId);
-  const disabled = Boolean(mode === "unchanged" || startError || endError || !selected);
+  const tooLong =
+    (draft.setupMinutes ?? 0) + (draft.cleanupMinutes ?? 0) >
+    minuteOfServiceDay(draft.endsAt, draft.startsAt);
+  const inherited = {
+    setupMinutes: workLengths({ ...draft, setupMinutes: undefined }, cutover, guides).setupMinutes,
+    cleanupMinutes: workLengths({ ...draft, cleanupMinutes: undefined }, cutover, guides)
+      .cleanupMinutes,
+  };
+  const disabled = Boolean(tooLong || mode === "unchanged" || startError || endError || !selected);
   const label = t("staffing.painter.new_staff_role") + "…";
   const changeTime = (edge: "startsAt" | "endsAt", value: string) => {
     draft[edge] = value;
@@ -74,6 +92,16 @@ export function blockFields(
         },
       })}
       ${hoursFields(draft, cutover, endError, changeTime, { quartersOnly: true, startError })}
+      ${shiftWorkFields(
+        draft,
+        false,
+        (patch) => {
+          Object.assign(draft, patch);
+          update();
+        },
+        inherited,
+        tooLong,
+      )}
     </div>
     ${hoursActions(adding, disabled, (remove) => {
       if (remove || !disabled) submit(remove);

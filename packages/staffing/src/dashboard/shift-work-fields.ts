@@ -1,13 +1,24 @@
-import { html } from "lit";
+import { format } from "@waitron/venue-service/dashboard/hours-view";
+import { css, html } from "lit";
 import { formatDayLength } from "@waitron/shared";
 import { currentLocale } from "@waitron/dashboard-kit";
 import type { ShiftWork } from "../slots.js";
 import { t, tf } from "./strings.js";
 
+export const shiftWorkStyles = css`
+  .work-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wt-space-2);
+  }
+`;
+
 export function shiftWorkFields(
   work: ShiftWork,
   disabled: boolean,
   change: (patch: ShiftWork) => void,
+  inherited?: { setupMinutes: number; cleanupMinutes: number },
+  tooLong = false,
 ) {
   return (["setup", "cleanup"] as const).map((part) => {
     const length = `${part}Minutes` as const;
@@ -19,17 +30,20 @@ export function shiftWorkFields(
         ? tf(`staffing.work.${part}_length`, { time: formatDayLength(index * 15, currentLocale()) })
         : t("staffing.work.none"),
     }));
+    const fallback = inherited && options[inherited[length] / 15]?.label;
     return html`<div class="work-row">
       <wt-combobox
         preserve-order
         name=${length}
         label=${t(`staffing.work.${part}`)}
-        .value=${String(work[length] ?? 0)}
-        .options=${options}
+        .value=${String(work[length] ?? (inherited ? "" : 0))}
+        .options=${fallback ? [{ value: "", label: format("inherit.value", { value: fallback }), valueLabel: fallback, inherited: true }, ...options] : options}
+        inherited-suffix=${format("period.inherited")}
+        .error=${tooLong ? t("staffing.work.too_long") : ""}
         ?disabled=${disabled}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
-          change({ [length]: Number(event.detail.value) });
+          change({ [length]: event.detail.value === "" ? undefined : Number(event.detail.value) });
         }}
       ></wt-combobox>
       <wt-input

@@ -39,10 +39,11 @@ import {
 } from "@waitron/venue-service/painter";
 import { RetryFocus, painterViewSwitch } from "@waitron/venue-service/dashboard/painter-parts";
 import { areaKey, roleWorksIn, type AreaRef, type StaffingBlock } from "../slots.js";
-import type { StaffRole } from "../staffing-types.js";
+import type { StaffRole, StaffingGuideRange } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
 import { areaPicker, columnErrorsKeeper, guidesKeeper, staffRoleDialog } from "./painter-parts.js";
 import { t, tf } from "./strings.js";
+import { shiftWorkStyles } from "./shift-work-fields.js";
 import { blockFields } from "./staffing-block-dialog.js";
 import type { StaffingColumn } from "./staffing-grid.js";
 import {
@@ -66,7 +67,11 @@ interface Refused {
 }
 
 export abstract class StaffingPainterBase<
-  R extends { cutover: string; areas: { area: AreaRef; name: string }[] },
+  R extends {
+    guides: Record<string, Record<string, StaffingGuideRange[]>>;
+    cutover: string;
+    areas: { area: AreaRef; name: string }[];
+  },
   D extends Map<string, Map<string, StaffingBlock[] | null>>,
   E,
 > extends LitElement {
@@ -75,6 +80,7 @@ export abstract class StaffingPainterBase<
     emptyReadMessageStyles,
     paintPopupStyles,
     addHoursStyles,
+    shiftWorkStyles,
     css`
       .block-fields {
         display: grid;
@@ -685,6 +691,7 @@ export abstract class StaffingPainterBase<
               update,
               edit.column.cutover ?? this.read!.cutover,
               (remove) => void this.applyBlock(remove),
+              this.read!.guides[edit.draft.area]?.[edit.column.key],
             )}
           </wt-modal>`
         : nothing

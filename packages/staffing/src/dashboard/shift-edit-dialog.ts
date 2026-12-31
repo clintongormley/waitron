@@ -29,7 +29,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 
-import { shiftWorkFields } from "./shift-work-fields.js";
+import { shiftWorkFields, shiftWorkStyles } from "./shift-work-fields.js";
 
 type Draft = ShiftWork & {
   personId: string;
@@ -52,12 +52,8 @@ const empty = (): Draft => ({ personId: "", area: "", staffRoleId: "", startsAt:
 export class ShiftEditDialog extends LitElement {
   static override styles = [
     baseStyles,
+    shiftWorkStyles,
     css`
-      .work-row {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--wt-space-2);
-      }
       .form {
         display: grid;
         gap: var(--wt-space-4);

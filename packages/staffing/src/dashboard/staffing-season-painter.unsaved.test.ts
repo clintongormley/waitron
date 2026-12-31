@@ -372,3 +372,51 @@ it("shows Spanish role search, count and actions with space between Delete and S
   await role.updateComplete;
   expect(role.shadowRoot!.textContent).toContain(es["staffing.role.no_results"]);
 });
+
+it("saves a note alone, overrides cleanup with None and restores the lunch closing time", async () => {
+  const painter = await mount();
+  const field = (name: string) =>
+    editor(painter).querySelector<HTMLElementTagNameMap["wt-combobox"]>(`[name=${name}]`)!;
+  const change = async (name: string, value: string) => {
+    field(name).dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    await settle(painter);
+  };
+  const save = async () => {
+    editor(painter).querySelector<HTMLElement>('[data-test="apply-hours"]')!.click();
+    await settle(painter);
+    return grid(painter).days.get("2");
+  };
+  await openEditor(painter);
+  expect(field("cleanupMinutes")?.options[0]).toMatchObject({
+    inherited: true,
+    value: "",
+    valueLabel: "Last 30 min",
+  });
+  await change("cleanupNote", "Wash pans");
+  const noted = { ...headChef, cleanupNote: "Wash pans" };
+  expect(await save()).toEqual([noted]);
+
+  await openEditor(painter);
+  await change("cleanupMinutes", "0");
+  expect(await save()).toEqual([{ ...noted, cleanupMinutes: 0 }]);
+
+  await openEditor(painter);
+  expect(field("cleanupMinutes").value).toBe("0");
+  await change("cleanupMinutes", "");
+  expect(await save()).toEqual([noted]);
+});
+
+it("keeps a block open when the two lengths together exceed its hours", async () => {
+  const painter = await mount();
+  await openEditor(painter);
+  for (const name of ["setupMinutes", "cleanupMinutes"]) {
+    const field = editor(painter).querySelector(`[name=${name}]`);
+    expect(field).toBeTruthy();
+    field!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "240" } }));
+    await settle(painter);
+  }
+  expect(
+    editor(painter).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="apply-hours"]')!
+      .disabled,
+  ).toBe(true);
+});
