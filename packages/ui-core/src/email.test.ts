@@ -1,6 +1,13 @@
 import { expect, it } from "vitest";
 import { WAITRON_DEFAULTS } from "./theme/waitron.js";
-import { certificateReminderEmail, dailyReportEmail, renderEmail, renderNotice } from "./email.js";
+import {
+  accountEmail,
+  certificateReminderEmail,
+  dailyReportEmail,
+  invoiceEmail,
+  renderEmail,
+  renderNotice,
+} from "./email.js";
 
 const facts = {
   language: "en-GB",
@@ -261,4 +268,75 @@ it("keeps waiting page links and internal helpers out of the email entry point",
   const api = await import("./email.js");
   for (const key of ["REPLACED_PAGE_WORDS", "backupEmailWords", "ATTENDANCE_EMAIL_WORDS"])
     expect(api).not.toHaveProperty(key);
+});
+
+it.each([
+  ["https://example.org/a", true],
+  ["http://waitron.local/a", true],
+  ["javascript:open('https://example.org')", false],
+])("makes %s a link only when it is safe to open", (url, linked) => {
+  const { html } = renderEmail(WAITRON_DEFAULTS, { ...facts, action: { label: "View", url } });
+  expect(html.includes("<a ")).toBe(linked);
+  expect(html).toContain("View");
+});
+
+it("keeps a quote in an address inside the link", () => {
+  const action = { label: "View", url: 'https://example.org/?q="tapas"' };
+  expect(renderEmail(WAITRON_DEFAULTS, { ...facts, action }).html).toContain(
+    'href="https://example.org/?q=&quot;tapas&quot;"',
+  );
+});
+
+const account = (
+  purpose: "invitation" | "email_change",
+  logo?: { width: number; height: number },
+) =>
+  accountEmail(
+    WAITRON_DEFAULTS,
+    {
+      purpose,
+      locale: "en-GB",
+      displayName: "Sam",
+      actionUrl: "https://box.test/account",
+      code: "012345",
+      codeExpiresAt: "2026-10-12T12:00:00Z",
+      roles: [{ builtInKey: "staff", name: null }],
+    },
+    { sender: "Bistro", timeZone: "UTC", logo },
+  );
+
+it("shows the roles of an invitation and the button of an email change in HTML", () => {
+  const invitation = account("invitation").html;
+  expect(invitation).toMatch(/Hello Sam<\/h3><p [^>]*>Your roles: Staff\.<\/p>/);
+  expect(invitation).not.toContain('class="action" href');
+  const change = account("email_change").html;
+  expect(change).toMatch(
+    /class="action" href="https:\/\/box.test\/account"[^>]*>Open Account settings<\/a>/,
+  );
+});
+
+it("shows the venue's logo in account, report and invoice emails that have one", () => {
+  const none = { count: 0, total: "0.00" };
+  const render = (logo?: { width: number; height: number }) => [
+    account("invitation", logo),
+    dailyReportEmail(WAITRON_DEFAULTS, {
+      sender: "Bistro",
+      locale: "en-GB",
+      businessDay: "2026-10-12",
+      totals: { billsClosed: none, received: "0", deferredPayments: "0", gross: "0", tips: "0" },
+      salesUrl: "https://box.test/sales",
+      logo,
+    }),
+    invoiceEmail(WAITRON_DEFAULTS, {
+      sender: "Bistro",
+      locale: "en-GB",
+      invoiceNumber: "FF/1",
+      invoiceType: "F1",
+      total: "19.69",
+      logo,
+    }),
+  ];
+  for (const { html } of render({ width: 96, height: 48 }))
+    expect(html).toContain('src="cid:logo@waitron" alt="" width="96" height="48"');
+  for (const { html } of render()) expect(html).not.toContain("<img");
 });

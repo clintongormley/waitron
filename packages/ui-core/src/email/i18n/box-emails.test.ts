@@ -249,3 +249,30 @@ it("explains a backup shortfall when both amounts round to 2 GB", () => {
     expect(message(1_000_000_000)).toMatch(/2.*1/);
   }
 });
+
+it.each([
+  [{ count: 1, date: "2026-10-12" }, "oldest backup (12 Oct 2026)."],
+  [{ count: 3, date: "2026-10-12" }, "3 oldest backups (12 Oct 2026)."],
+  [
+    { count: 3, date: "2026-09-05", lastDate: "2026-10-12", severalDays: true },
+    "3 oldest backups (5 Sep 2026 to 12 Oct 2026).",
+  ],
+])("says which backups were deleted for %j", (params, deleted) => {
+  expect(boxEmailMessage("backup.archives_deleted", "en", "Bistro", params).text).toBe(
+    "Low disk space: the box deleted its " + deleted,
+  );
+});
+
+it("says how far the clock moved when the direction is unknown", () => {
+  const params = { person: "Ana", source: "admin", stepMs: 300_000 };
+  expect(boxEmailMessage("clock.corrected", "en", "Bar", params).text).toContain(
+    "from Ana's device: moved 5 minutes, from",
+  );
+});
+
+it("keeps the Spanish article before a date on the 11th", () => {
+  const params = { changedAt: "2026-10-11T12:00:00Z", changedAtOffset: 120 };
+  expect(boxEmailMessage("venue.bank_account_changed", "es", "Bar", params).text).toContain(
+    "pago aplazado el 11/10/2026 14:00.",
+  );
+});
