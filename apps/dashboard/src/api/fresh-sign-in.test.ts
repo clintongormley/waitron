@@ -200,3 +200,19 @@ it.each([
   await expect(gate.wrap(request)(path, "POST")).rejects.toBe(refusal);
   expect(prompt).toHaveBeenCalledWith(expect.any(AbortSignal), { allowRecoveryCode: allowed });
 });
+
+it("sends an uploaded file again after the sign-in, unchanged by later edits to the form", async () => {
+  const sent: [string, FormDataEntryValue][][] = [];
+  const request = async (_path: string, _method: string, body?: unknown) => {
+    sent.push([...(body as FormData)]);
+    if (sent.length === 1) throw refusal;
+    return "saved";
+  };
+  const gate = createFreshSignInGate({ sessionGeneration: () => 0, prompt: async () => true });
+  const form = new FormData();
+  form.append("name", "Logo");
+  const saved = gate.wrap(request as DashboardRequest)("/logo", "POST", form);
+  form.append("name", "Later");
+  expect(await saved).toBe("saved");
+  expect(sent).toEqual([[["name", "Logo"]], [["name", "Logo"]]]);
+});

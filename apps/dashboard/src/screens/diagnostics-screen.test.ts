@@ -1127,6 +1127,41 @@ describe("saved till reports", () => {
     },
   );
 
+  it("explains a link to a report no longer saved", async () => {
+    visit("/diagnostics/report/gone");
+    const api = stubApi({ getSavedReports: async () => [report] });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await expect
+      .poll(() => q(el, '[slot="row-refusal"]')?.querySelector("wt-banner")?.message)
+      .toContain(t("problem_report.missing"));
+    await expect.poll(() => location.pathname).toBe("/diagnostics");
+  });
+
+  it("says why a report was not deleted or downloaded, and keeps it", async () => {
+    visit("/diagnostics/report/r1");
+    const api = stubApi({
+      getSavedReports: async () => [report],
+      getSavedReport: async () => ({ text: "saved" }),
+      deleteSavedReport: vi.fn().mockRejectedValue({ code: "connection.failed" }),
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    const press = (name: string) => page.getByRole("button", { name, exact: true }).click();
+    await press(t("action.delete_dialog"));
+    await press(t("action.delete"));
+    await expect
+      .element(page.getByRole("dialog").getByText(codeMessage("connection.failed")).last())
+      .toBeVisible();
+    await press(t("action.cancel"));
+    const file = vi.spyOn(URL, "createObjectURL").mockImplementation(() => {
+      throw new Error("full");
+    });
+    onTestFinished(() => file.mockRestore());
+    await press(t("problem_report.download"));
+    const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
+    await expect.poll(() => actions.error).toBe(t("problem_report.download_failed"));
+    expect(location.pathname).toBe("/diagnostics/report/r1");
+  });
+
   it("opens a fresh address, keeps the file on Cancel and removes only the confirmed report", async () => {
     visit("/diagnostics/report/r1");
     const remove = vi.fn().mockResolvedValue(undefined);

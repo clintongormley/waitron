@@ -6,6 +6,7 @@ import {
   changePlacement,
   checkDraft,
   deleteTable,
+  tableProblem,
   draftFromPlan,
   followName,
   freeTables,
@@ -1080,4 +1081,13 @@ it("tracks a different type even when both seat four and saves only the type", (
     key: "m1",
     problem: "table_type_required",
   });
+});
+
+it.each([
+  ["no name", { label: " " }, "label_missing"],
+  ["a new short name holding +", { shortName: "1+2" }, "short_name_plus"],
+  ["no table type", { typeId: undefined }, "table_type_required"],
+] as const)("keeps the mark on a chosen table with %s", (_, change, problem) => {
+  const d = patchTable(draftFromPlan(shortNamePlan()), "b", change);
+  expect(tableProblem(d, "b")).toEqual({ key: "b", problem });
 });

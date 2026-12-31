@@ -663,3 +663,55 @@ it("moves just the first date and starts a change of people or method today", as
   expect(date()?.value).toBe("2026-12-26");
   await expect.element(save).toBeEnabled();
 });
+
+async function mountSharing(names: string[], saveTipSharing: unknown) {
+  const view = { today: "2026-12-26", people: [{ id: "p", displayName: "Ana" }] };
+  const choice = { method: "hours", personIds: ["p"], from: "2026-12-01" };
+  const departments = names.map((name) => ({ id: name, name, choice }));
+  await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
+    api: {
+      getPaymentSettings: async () => initial,
+      tipSharing: vi
+        .fn()
+        .mockResolvedValueOnce({ ...view, departments })
+        .mockRejectedValue({ code: "connection.failed" }),
+      saveTipSharing,
+    } as unknown as DashboardApi,
+  });
+  if (names.length > 1) await page.getByRole("button", { name: /Deli/ }).click();
+  await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
+  await page.getByRole("button", { name: "Save" }).last().click();
+}
+
+it("keeps a department's window and choice after a refusal, and says when the list cannot be read again", async () => {
+  const saveTipSharing = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.unavailable" })
+    .mockRejectedValue({ code: "settings.out_of_date" });
+  await mountSharing(["Cafe", "Deli"], saveTipSharing);
+  const says = (code: string) =>
+    expect.element(page.getByRole("dialog").getByText(codeMessage(code))).toBeVisible();
+  await says("server.unavailable");
+  await page.getByRole("button", { name: "Save" }).last().click();
+  await says("connection.failed");
+  await expect
+    .element(page.getByRole("radio", { name: "Each waiter keeps their own" }))
+    .toBeChecked();
+});
+
+it("says the only department's sharing was not read again after a newer change", async () => {
+  await mountSharing(["Deli"], vi.fn().mockRejectedValue({ code: "settings.out_of_date" }));
+  await expect.element(page.getByText(codeMessage("connection.failed"))).toBeVisible();
+});
+
+it("says the tips settings were not read again after a newer change, and keeps the edit", async () => {
+  await mount(
+    vi.fn().mockRejectedValue({ code: "settings.out_of_date" }),
+    vi.fn().mockResolvedValueOnce(initial).mockRejectedValue({ code: "connection.failed" }),
+  );
+  await page.getByRole("switch").click();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect.element(page.getByText(codeMessage("connection.failed"))).toBeVisible();
+  await expect.element(page.getByRole("switch")).toBeChecked();
+});

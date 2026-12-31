@@ -3450,3 +3450,44 @@ describe("Preparation tax ID", () => {
     },
   );
 });
+
+it("sends each action exactly what the person chose, for the item they chose", async () => {
+  const fetchImpl = vi.fn().mockImplementation(async () => ({
+    ...jsonResponse({ body: { state: "done" } }),
+    blob: async () => new Blob(),
+  }));
+  const api = new DashboardApi("", fetchImpl);
+  const { signal } = new AbortController();
+  await api.terminalRefund("order/1", "12.50");
+  await api.moveStuckPrintJobs("bar", "kitchen", ["j1", "j2"]);
+  await api.retryEmailFailure("mail/1", "ana@example.com");
+  await api.resumePaidMail("pause-1");
+  await api.setBoxUpgradePermission({ version: "1.2.3", allow: false });
+  await api.clockConfirm({ challengeId: "c1", asShown: true });
+  await api.setEquipmentNotNeeded("readers", true);
+  await api.checkBackup("secret key", signal);
+  await api.startHandover({ operationId: "op/1", destinationNodeId: "spare" });
+  expect(await api.handoverStatus("op/1")).toEqual({ state: "done" });
+  await api.downloadDailyReport("2026-12-30");
+  await api.getTaxOfficeInvoicePreview("sale/1", signal);
+  await api.getUnitExtraUsage("kg");
+  await api.getContentSuggestions({ after: "a" }, true);
+  const stuck = { sourcePrinterId: "bar", targetPrinterId: "kitchen", jobIds: ["j1", "j2"] };
+  const reports = "/management-api/reports/daily-close";
+  expect(callsOf(fetchImpl)).toEqual([
+    ["/management-api/orders/order%2F1/terminal-refund", "POST", { amount: "12.50" }],
+    ["/management-api/print-jobs/move-stuck", "POST", stuck],
+    ["/management-api/email/failures/mail%2F1/retry", "POST", { recipient: "ana@example.com" }],
+    ["/management-api/email/failures/resume", "POST", { pauseId: "pause-1" }],
+    ["/api/box/upgrade-permission", "POST", { version: "1.2.3", allow: false }],
+    ["/api/box/clock-confirm", "POST", { challengeId: "c1", asShown: true }],
+    ["/api/box/equipment", "POST", { kind: "readers", notNeeded: true }],
+    ["/api/backup/check", "POST", { masterKey: "secret key" }],
+    ["/management-api/handover", "POST", { operationId: "op/1", destinationNodeId: "spare" }],
+    ["/api/node/handover/op%2F1", "GET", undefined],
+    [`${reports}?businessDay=2026-12-30&download=true`, "GET", undefined],
+    ["/management-api/tax-office/invoices/sale%2F1/preview", "GET", undefined],
+    ["/management-api/units/kg/extra-usage", "GET", undefined],
+    ["/management-api/content-suggestions?after=a&preview=1", "GET", undefined],
+  ]);
+});
