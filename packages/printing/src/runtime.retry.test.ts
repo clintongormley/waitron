@@ -1,8 +1,17 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, printAgents, withTransaction } from "@waitron/db";
+import {
+  billReopenings,
+  CORE_MIGRATIONS,
+  invoiceSeries,
+  printAgents,
+  sales,
+  unpaidDepartures,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedVenue } from "@waitron/db/testing/seed.js";
+import { seedNode, seedPerson, seedVenue, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { endMovedPrintJob, enqueuePrintJob, resendPrintJob } from "./outbox.js";
 import { endDeletedPrinterJobs } from "./printer-delete-jobs.js";
 import { createPrinter } from "./printers.js";
@@ -275,5 +284,82 @@ it.each(["done", "failed", "lost"])(
       status: result === "done" ? "done" : "failed",
       next_attempt_at: null,
     });
+  },
+);
+
+/** A printed bill left unpaid, with a kitchen ticket still to print; answers the ticket and what
+ * reopens the bill for a person. */
+async function leftUnpaidWithTicket() {
+  return withTransaction(suite.db, async (tx) => {
+    const personId = await seedPerson(tx);
+    const nodeId = await seedNode(tx);
+    const bill = await seedWorkingOrder(tx, { nodeId, status: "placed" });
+    const [series] = await tx
+      .insert(invoiceSeries)
+      .values({ nodeId, code: "A" })
+      .returning({ id: invoiceSeries.id });
+    const [sale] = await tx
+      .insert(sales)
+      .values({
+        source: "dashboard",
+        nodeId,
+        seriesId: series!.id,
+        invoiceNumber: 1,
+        issuedAt: new Date().toISOString(),
+        issuedOffsetMinutes: 60,
+        total: 3000,
+        vatBreakdown: [],
+        locale: "es",
+        invoiceLocales: ["es"],
+        fiscalBackend: "verifactu",
+        fiscalState: "recorded",
+        workingOrderId: bill.id,
+      })
+      .returning({ id: sales.id });
+    await tx.insert(unpaidDepartures).values({
+      workingOrderId: bill.id,
+      saleId: sale!.id,
+      amount: 3000,
+      reopenings: 0,
+      reason: "Left",
+      source: "dashboard",
+      recordedBy: personId,
+      authorizedBy: personId,
+    });
+    const { jobId } = await enqueuePrintJob(tx, printerId, new Uint8Array([1]), null, {
+      reprintDocument: {
+        builder: "kitchen_ticket",
+        input: { orderNumbers: [bill.orderNumber] },
+      },
+    });
+    const reopen = () =>
+      withTransaction(suite.db, async (later) => {
+        await later.insert(billReopenings).values({
+          workingOrderId: bill.id,
+          reopenedAt: new Date().toISOString(),
+          reopenedBy: personId,
+          statusBefore: "placed",
+          reopenedVersionId: sale!.id,
+        });
+        await later
+          .update(workingOrders)
+          .set({ status: "open" })
+          .where(eq(workingOrders.id, bill.id));
+      });
+    return { jobId, reopen };
+  });
+}
+
+it.each([
+  ["ends", "left unpaid", false, "failed"],
+  ["keeps", "left unpaid and then reopened by a person", true, "queued"],
+] as const)(
+  "%s the kitchen paper of a bill %s at the day's end",
+  async (_, __, reopened, expected) => {
+    const { jobId, reopen } = await leftUnpaidWithTicket();
+    if (reopened) await reopen();
+    vi.advanceTimersByTime(1);
+    await withTransaction(suite.db, async (tx) => endKitchenPaperBefore(tx, new Date()));
+    expect(state(jobId)).toMatchObject({ status: expected });
   },
 );

@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import { claimRows, nowIso, type Transaction } from "@waitron/db";
+import { claimRows, nowIso, standingDeparture, type Transaction } from "@waitron/db";
 import {
   isPrintSendFailureCode,
   printSendFailureCode,
@@ -133,6 +133,7 @@ export function endKitchenPaperBefore(tx: Transaction, dayStart: Date) {
       and coalesce((
         select min((w.status in ('settled', 'abandoned') or exists (
           select 1 from unpaid_departures d where d.working_order_id = w.id
+            and ${standingDeparture(sql`d`)}
         )) and coalesce(w.trusted_opened_at, print_jobs.created_at) < ${dayStart.toISOString()})
         from working_orders w where w.id in (
           select working_order_id from kitchen_print_jobs
