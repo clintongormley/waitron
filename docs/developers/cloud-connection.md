@@ -60,10 +60,11 @@ the job tries each minute. You can keep selling. If the request is missing or a 
 conflicts, the job checks status only. The card says the connection wasn’t completed.
 **Start again** asks for a fresh tunnel key and then starts a request for browser approval.
 
-If the plan belongs to another business or the account has no active owner,
-**Open Waitron Cloud** opens your account. If Waitron Cloud cannot store your
-backups, the card offers only **Try again**. In all three cases, **Try again**
-checks the same request immediately. The job retries each minute.
+If the business has a pending transfer offer, the plan belongs to another
+business or the account has no active owner, **Open Waitron Cloud** opens your
+account. If Waitron Cloud cannot store your backups, the card offers only
+**Try again**. In each case, **Try again** checks the same request immediately.
+The job retries each minute.
 
 After ten minutes and at least three failures, the bell opens **Cloud services**.
 A successful pass clears the alert.

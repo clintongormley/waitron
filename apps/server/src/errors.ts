@@ -143,7 +143,6 @@ declare module "@waitron/shared" {
         | "billing_business_change"
         | "permission_denied"
         | "backup_settings_missing";
-      /** The Cloud account's public address, for the two reasons that are settled there. */
       accountUrl?: string;
     };
     "cloud.registration_conflict": Record<string, never>;
