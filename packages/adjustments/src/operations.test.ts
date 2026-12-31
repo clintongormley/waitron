@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, withTransaction, type Database, type Transaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  translationSources,
+  withTransaction,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { decimal } from "@waitron/shared";
@@ -492,6 +498,25 @@ describe("adjustment reason operations", () => {
       ),
     );
     expect(updated.names).toEqual({ es: "Complaint (es)" });
+  });
+
+  it("keeps the old names beside a translation left as it was, until the reason is deleted", async () => {
+    const names = { en: "Complaint", es: "Complaint (es)" };
+    const reason = await inTx((tx) => createAdjustmentReason(tx, complaint({ names })));
+    await inTx((tx) =>
+      updateAdjustmentReason(tx, reason.id, complaint({ names: { ...names, es: "Changed (es)" } })),
+    );
+    expect(await db.select().from(translationSources)).toEqual([
+      {
+        kind: "adjustment_reason",
+        itemId: reason.id,
+        field: "name",
+        language: "en",
+        madeFrom: names,
+      },
+    ]);
+    await inTx((tx) => deleteAdjustmentReason(tx, reason.id));
+    expect(await db.select().from(translationSources)).toEqual([]);
   });
 
   it("reads one reason by its id, and refuses an id that names none", async () => {

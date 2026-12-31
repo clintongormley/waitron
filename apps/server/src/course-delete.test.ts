@@ -11,7 +11,9 @@ import {
   orderDraftLines,
   workingOrderLines,
   ticketItems,
+  translationSources,
 } from "@waitron/db";
+import { writeContentLanguages } from "@waitron/menu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { deleteCourse, readCourseDeleteImpact } from "./course-delete.js";
@@ -26,6 +28,25 @@ import {
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
 describe("permanent course deletion", () => {
+  it("clears the old names a changed course kept beside its other language", async () => {
+    const v = await setupPartyVenue(suite.db);
+    const names = { es: "ES starters", en: "EN starters" };
+    const { id } = await inTx(v, async (tx) => {
+      await writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "en"] });
+      const course = await createCourse(tx, { name: "STAFF starters" });
+      await updateCourse(tx, course.id, { customerNames: names });
+      return course;
+    });
+    await inTx(v, (tx) => updateCourse(tx, id, { customerNames: { ...names, es: "ES changed" } }));
+    const stored = () =>
+      v.db.select().from(translationSources).where(eq(translationSources.itemId, id));
+    expect(await stored()).toEqual([
+      { kind: "course", itemId: id, field: "name", language: "en", madeFrom: names },
+    ]);
+    await inTx(v, (tx) => deleteCourse(tx, id));
+    expect(await stored()).toEqual([]);
+  });
+
   it("deleting a course clears and counts its set-menu line choices", async () => {
     const v = await setupPartyVenue(suite.db);
     const { id: starter } = await inTx(v, (tx) => createCourse(tx, { name: "Starters" }));

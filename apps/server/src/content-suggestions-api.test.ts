@@ -379,7 +379,6 @@ it("lists all suggestions with the run, the service and Cloud's origin, without 
         isPrimary: () => true,
       }),
     );
-    expect((await jobRows())[0]!.openedAt).toBeNull();
     expect(await read(http)).toEqual({
       config: { defaultLanguage: "es", languages: ["es", "en"] },
       required: [],
@@ -405,7 +404,6 @@ it("lists all suggestions with the run, the service and Cloud's origin, without 
         },
       ],
     });
-    expect((await jobRows())[0]!.openedAt).toBeNull();
   } finally {
     await f.close();
   }
@@ -429,8 +427,6 @@ it("a spare lists the suggestions from a finished run", async () => {
       run: { state: "done" },
       suggestions: [{ text: "EN STAFF Bread" }],
     });
-    const [job] = await jobRows();
-    expect(job!.openedAt).toBeNull();
   } finally {
     await f.close();
   }

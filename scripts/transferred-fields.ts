@@ -153,7 +153,7 @@ export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
   "the venue's environment and its boxes": columns(`deployment node_membership nodes`),
   "work waiting to be done, or a record of it": columns(`
     content_suggestion_jobs content_suggestions kitchen_print_job_lines kitchen_print_jobs
-    outgoing_mail print_jobs`),
+    outgoing_mail print_jobs translation_sources`),
   "written by setup from the file's own venue fields": columns(`day_cutover_changes taxpayer`),
   "its documents are listed one by one in SETTINGS": columns(`settings`),
 };

@@ -1,7 +1,13 @@
 import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { CORE_MIGRATIONS, withTransaction, mediaBlobs, mediaImages } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  withTransaction,
+  mediaBlobs,
+  mediaImages,
+  translationSources,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedTaxpayer,
@@ -9,6 +15,7 @@ import {
   seedBusinessDay,
   seedDepartmentReceipt,
 } from "@waitron/db/testing/seed.js";
+import { writeContentLanguages } from "@waitron/menu";
 import { departments } from "@waitron/venue-service";
 import type { ReceiptLogoRasters } from "@waitron/shared";
 import { DEFAULT_FRAMING } from "./framing.js";
@@ -77,6 +84,34 @@ it("projects default framing and revisions in detail and both list paths without
     framing: DEFAULT_FRAMING,
     originalFilename: "dish.webp",
   });
+});
+
+it("keeps the old names beside a translation left as it was, until the photo is deleted", async () => {
+  await seedTaxpayer(suite.db);
+  await seedVenueSettings(suite.db);
+  await withTransaction(suite.db, (tx) =>
+    writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "es"] }),
+  );
+  const { image } = await upload();
+  const save = async (names: Record<string, string>) =>
+    withTransaction(suite.db, async (tx) =>
+      saveImage(
+        tx,
+        image.id,
+        { names, framing, expectedRevision: (await readImage(tx, image.id)).revision },
+        null,
+        undefined,
+        "en",
+      ),
+    );
+  const names = { en: "Original", es: "ES original" };
+  await save(names);
+  await save({ ...names, en: "Changed" });
+  expect(await suite.db.select().from(translationSources)).toEqual([
+    { kind: "image", itemId: image.id, field: "name", language: "es", madeFrom: names },
+  ]);
+  await withTransaction(suite.db, (tx) => deleteImage(tx, image.id, null));
+  expect(await suite.db.select().from(translationSources)).toEqual([]);
 });
 
 it("keeps the alias and original bytes while replacement and framing advance together", async () => {

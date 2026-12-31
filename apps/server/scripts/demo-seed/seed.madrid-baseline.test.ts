@@ -412,6 +412,7 @@ const PERIOD_CHANGES: Record<"en" | "es", MadridPeriodChange> = {
 };
 
 const DROPPED_COLUMNS: MadridColumnDrops = {
+  content_suggestion_jobs: ["opened_at"],
   account_actions: ["token_hash"],
   invoice_series: ["next_number"],
   webauthn_credentials: ["name"],
@@ -1477,11 +1478,13 @@ for (const locale of ["en", "es"] as const) {
         expected[phase].tables[name] = structuredClone(added!);
         phases[phase]![name] = 0;
       }
-      // The rows themselves are checked in seed-floor.test.ts.
+      // The booking rows themselves are checked in seed-floor.test.ts.
       for (const [name, rows] of [
         ["booking_profiles", 2],
         ["booking_paint_days", 24],
         ["booking_paint_blocks", 44],
+        // The demo rewords two starter reasons in Spanish and leaves their English.
+        ["translation_sources", 2],
       ] as const) {
         const table = canonical[phase].tables[name]!;
         const seeded = phase === "seeded" ? rows : 0;

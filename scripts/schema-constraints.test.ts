@@ -628,6 +628,8 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "content_suggestions_kind_ck",
   "content_suggestions_name_ck",
   "content_suggestions_text_language_ck",
+  "translation_sources_field_ck",
+  "translation_sources_kind_ck",
   "custom_themes_in_use_ck",
   "custom_themes_logo_ck",
   "menu_periods_name_ck",

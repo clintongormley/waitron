@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, foreignKey, index, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, foreignKey, index, primaryKey, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {
   count,
   enumCheck,
@@ -14,7 +14,7 @@ import {
   table,
   tsString,
 } from "../columns.js";
-import { TRANSLATION_GAP_KINDS } from "@waitron/shared";
+import { TRANSLATION_GAP_KINDS, type TranslationGapKind } from "@waitron/shared";
 
 export const SUGGESTION_JOB_STATES = [
   "submitting",
@@ -35,7 +35,27 @@ export const SUGGESTION_FAILURES = [
   "limit",
 ] as const;
 
+/**
+ * One kind per table holding the names, since a menu's kind sits on another table than its text:
+ * `product` also covers variants, and `section` also covers menus and set menus.
+ */
+export const TRANSLATION_SOURCE_KINDS = [
+  "product",
+  "option_list",
+  "option_label",
+  "extra_list",
+  "section",
+  "included_menu",
+  "unit",
+  "course",
+  "image",
+  "adjustment_reason",
+] as const satisfies readonly TranslationGapKind[];
+export const TRANSLATION_SOURCE_FIELDS = ["name", "abbreviation"] as const;
+
 const kind = enumType(TRANSLATION_GAP_KINDS);
+const sourceKind = enumType(TRANSLATION_SOURCE_KINDS);
+const sourceField = enumType(TRANSLATION_SOURCE_FIELDS);
 const jobState = enumType(SUGGESTION_JOB_STATES);
 const refusal = enumType(SUGGESTION_REFUSALS);
 const failure = enumType(SUGGESTION_FAILURES);
@@ -65,7 +85,6 @@ export const contentSuggestionJobs = table(
     released: flag("released").notNull().default(false),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
     finishedAt: tsString("finished_at"),
-    openedAt: tsString("opened_at"),
     collectCursor: count("collect_cursor"),
     // Refs this job sent that a stored page answered or listed as failed, each at most once.
     collectedRefs: labelList("collected_refs").notNull().default([]),
@@ -128,5 +147,27 @@ export const contentSuggestions = table(
   ],
 );
 
+/**
+ * Written only by the `*_translation_sources_*` triggers in `packages/db/triggers/core.sql`: a row
+ * holds the names one translation was last right beside. No row means nothing has changed.
+ */
+export const translationSources = table(
+  "translation_sources",
+  {
+    kind: sourceKind("kind").notNull(),
+    // A row of the table `kind` names, so no foreign key can hold it.
+    itemId: id("item_id").notNull(),
+    field: sourceField("field").notNull(),
+    language: label("language").notNull(),
+    madeFrom: json<Record<string, string>>("made_from").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.kind, t.itemId, t.field, t.language] }),
+    check("translation_sources_kind_ck", enumCheck(t.kind)),
+    check("translation_sources_field_ck", enumCheck(t.field)),
+  ],
+);
+
 export type SuggestionJobRow = typeof contentSuggestionJobs.$inferSelect;
+export type TranslationSourceRow = typeof translationSources.$inferSelect;
 export type SuggestionRow = typeof contentSuggestions.$inferSelect;
