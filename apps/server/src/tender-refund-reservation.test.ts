@@ -955,7 +955,7 @@ describe("a refund the old box recorded before an emergency switch", () => {
   it.each([
     ["allows what is left beside a completed one, its box's records missing", false, false],
     ["allows what is left beside a completed one, those records back", true, false],
-    ["allows it while only some are back, showing another payment", false, true],
+    ["blocks it while only some are back, showing another payment", false, true],
     ["blocks it once all are back, showing another payment", true, true],
   ])("%s", async (_name, whole, differs) => {
     const target = await paid("card");
@@ -969,7 +969,7 @@ describe("a refund the old box recorded before an emergency switch", () => {
         .values({ operationId, saleId, differenceKey: "payment", oldBox: [], newBox: [] });
     if (whole) await finish();
     const result = reserve(saleId, request(target.tenderId, { appliedAmount: "7.00" }));
-    if (whole && differs)
+    if (differs)
       await expect(result).rejects.toMatchObject({ code: "tender.refunded_on_another_box" });
     else await expect(result).resolves.toMatchObject({ refund: { appliedAmount: 700 } });
   });

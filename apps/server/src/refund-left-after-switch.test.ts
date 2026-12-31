@@ -3,8 +3,8 @@ import { expect, it } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { money, print, reopen, takeOff } from "./testing/bill-steps.js";
-import { send } from "./testing/bill-venue.js";
+import { money, print, reopen, steps, takeOff, type Step } from "./testing/bill-steps.js";
+import { refundAsManager, send } from "./testing/bill-venue.js";
 import { bookedParty } from "./testing/booked-party.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import {
@@ -132,5 +132,58 @@ it.each(WAYS)(
     expect(await money(box, billId)).toBe("open 15.00, 0.00 owed, 0.00 over");
     await print(box, billId);
     expect(await agencyHolds(box)).toBe("15.00");
+  },
+);
+
+const pay =
+  (amount: string, how: object = {}): Step =>
+  async (box, billId) =>
+    on(box).ok(await on(box).advances.cash(billId, amount, how));
+/** Gives `amount`, and `tip`, of the bill's first payment back, whatever the bill then owes. */
+async function giveBack(box: AdvanceVenue, billId: string, amount: string, tip: object = {}) {
+  const [payment] = (await on(box).onAdvance.balance(billId)).payments;
+  const how = { ...OUTSIDE, outsideNote: "Cash", ...tip };
+  return refundAsManager(box.venue, billId, payment!.id, amount, how);
+}
+const refunded =
+  (amount: string): Step =>
+  async (box, billId) =>
+    on(box).ok(await giveBack(box, billId, amount));
+const tipped = pay("30.00", {
+  ...{ method: "card", entry: "reader", tendered: undefined },
+  ...{ tip: "3.00", addedTip: "3.00" },
+});
+const refundedFirst = steps(pay("29.00"), refunded("4.00"), pay("5.00"));
+/** Paid so, but the card company then refuses to give 20.00 back. */
+const refusedOnce = steps(tipped, async (box, billId) => {
+  box.venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+  const [payment] = (await on(box).onAdvance.balance(billId)).payments;
+  const { json } = await refundAsManager(box.venue, billId, payment!.id, "20.00");
+  expect(json.refund).toMatchObject({ state: "failed" });
+});
+
+// A 30.00 bill. Its wine comes off here, and the 10.00 over is kept here as a tip.
+it.each<[string, Step, Step, string, boolean]>([
+  ["33.00 with a 3.00 tip, less 20.00", refusedOnce, refunded("20.00"), "13.00", true],
+  ["33.00 with a 3.00 tip, less 22.00", tipped, refunded("22.00"), "13.00", false],
+  ["29.00, less 4.00 before the close and 17.00", refundedFirst, refunded("17.00"), "10.00", false],
+])(
+  "gives a tip kept here back only while the old box left it in the payment: %s",
+  async (_, paid, there, tip, left) => {
+    const old = await provisionOldBox(main.db);
+    const billId = await on(old).advances.seated("Salad bowl", "Wine");
+    await paid(old, billId);
+    const box = await takeOverOnCopy(old);
+    await there(old, billId);
+    await steps(reopen, takeOff("Wine"))(box, billId);
+    const { overpaid } = await on(box).onAdvance.balance(billId);
+    const path = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+    const ask = { submissionId: randomUUID(), overpaid };
+    on(box).ok(await send(box.venue.app, box.venue.cookie, "POST", path, ask));
+    await print(box, billId);
+    await returnedTo(box, old);
+    const answer = await giveBack(box, billId, "0.00", { tip });
+    if (left) on(box).ok(answer);
+    else expect(answer).toMatchObject({ json: { code: "tender.refunded_on_another_box" } });
   },
 );
