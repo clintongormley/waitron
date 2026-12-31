@@ -122,6 +122,8 @@ export class CounterPaidBill {
   }
 
   acceptRefundBalance(balance: BillBalance) {
+    this.app.placement.counterBillBalance.acceptRefundBalance(balance);
+    this.app.sentBalance.acceptRefundBalance(balance);
     this.#balance.acceptRefundBalance(balance);
   }
 

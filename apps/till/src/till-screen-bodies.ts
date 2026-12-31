@@ -37,16 +37,14 @@ export class TillScreenBodies {
     this.reopenedBill = new ReopenedBillNavigation(options);
   }
   #refundChecks(counter = false) {
-    const { app, bill, placement } = this.options;
+    const { app, bill } = this.options;
     return {
       api: app.api,
       permissions: bill.permissions,
       capabilities: bill.capabilities,
       refresh: (balance: import("./api/payments-api.js").BillBalance) => {
         if (!counter) return this.options.tableReads().loadBillBalance();
-        placement.counterBillBalance.acceptRefundBalance(balance);
-        this.options.sentBalance.acceptRefundBalance(balance);
-        this.counterPaidBill.acceptRefundBalance(balance);
+        this.options.acceptCounterRefund(balance);
       },
     };
   }

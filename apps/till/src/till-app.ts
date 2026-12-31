@@ -5769,6 +5769,8 @@ export class TillApp extends TillStartup {
       saidInDialog: this.#saidInDialog.bind(this),
       serverOrigin: this.#serverOrigin.bind(this),
       setFloorAllZones: () => this.#setFloorAllZones,
+      acceptCounterRefund: (balance: BillBalance) =>
+        this.#bodies.counterPaidBill.acceptRefundBalance(balance),
       sentBalance: this.#sentBalance,
       shownCounterBill: this.#shownCounterBill.bind(this),
       signInRead: () => this.signInRead,

@@ -393,13 +393,15 @@ export class TillPayViews {
                     api: this.options.app.api,
                     permissions: this.options.bill.permissions,
                     capabilities: this.options.bill.capabilities,
-                    refresh: (balance) =>
-                      results.showBillPayingBalance(
+                    refresh: (balance) => {
+                      if (open.surface === "counter") this.options.acceptCounterRefund(balance);
+                      return results.showBillPayingBalance(
                         open.id,
                         open.billId,
                         balance,
                         results.nextTick(),
-                      ),
+                      );
+                    },
                   },
                   true,
                 )

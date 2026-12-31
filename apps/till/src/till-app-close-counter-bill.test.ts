@@ -2481,3 +2481,60 @@ describe("a changed half-price order says no sum until the box gives it", () => 
     await expect.poll(() => [check()?.heading, check()?.action]).toEqual(["Pay", "Pay"]);
   });
 });
+
+it("updates the Counter order when View payments confirms a SumUp refund", async () => {
+  const refund = {
+    id: "refund-1",
+    paymentId: paidByCard.id,
+    submissionId: "sub-1",
+    appliedAmount: "2.00",
+    tipAmount: "0.00",
+    reason: "",
+    createdAt: "2020-01-01T10:00:00Z",
+    sentAt: "2020-01-01T10:00:00Z",
+    provider: "sumup",
+    state: "pending",
+    completedAt: null,
+    lastLookupAnswer: "none",
+  } as const;
+  const payment = { ...paidByCard, entry: "reader", applied: "11.00" } as const;
+  const { el } = await openCounter({
+    sent: false,
+    price: "9.00",
+    balance: {
+      received: "11.00",
+      outstanding: "-2.00",
+      overpaid: "2.00",
+      payments: [{ ...payment, refunds: [refund] }],
+    },
+    api: {
+      listWorkingOrders: vi.fn().mockResolvedValue([{ ...paidRow, outstanding: "-2.00" }]),
+      checkBillRefund: async () =>
+        balanceOf({
+          workingOrderId: ID,
+          status: "open",
+          revision: 4,
+          total: "9.00",
+          received: "9.00",
+          outstanding: "0.00",
+          payments: [
+            {
+              ...payment,
+              refunds: [{ ...refund, state: "completed", completedAt: "2020-01-01T10:03:00Z" }],
+            },
+          ],
+        }),
+    },
+  });
+  const waiting = () => counter(el).shadowRoot!.querySelector("till-refund-waiting");
+  await expect.poll(waiting).toBeTruthy();
+  pastEarlyPress();
+  viewPayments(el)!.click();
+  const actions = () => dialog(el)?.shadowRoot?.querySelector("till-refund-waiting")?.shadowRoot;
+  await expect.poll(() => actions()?.textContent).toContain("Check again");
+  actions()!.querySelector<HTMLElement>(".ask-actions wt-button")!.click();
+  await expect.poll(() => dialog(el)?.shadowRoot?.textContent).toContain("Refunded");
+  await flush(el);
+  expect(waiting()).toBeNull();
+  expect(words(el)).toEqual(["Print receipt", "Email receipt"]);
+});
