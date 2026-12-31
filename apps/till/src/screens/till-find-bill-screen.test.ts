@@ -3705,6 +3705,7 @@ const tipActionCases = [
   "waiting",
   "balance",
   "pending",
+  "pending SumUp",
   "pending refused",
   "pending offline",
   "cash only",
@@ -3761,6 +3762,11 @@ it.each(tipActionCases)(
             ? [
                 {
                   id: "waiting",
+                  ...(mode === "pending SumUp" && {
+                    provider: "sumup",
+                    sentAt: keptAt,
+                    lastLookupAnswer: null,
+                  }),
                   state: "pending",
                   by: "Pat",
                   createdAt: "2026-12-01T21:45:00Z",
@@ -3783,7 +3789,7 @@ it.each(tipActionCases)(
             return json({ error: { code: "server.waiting_sales" } }, 503);
           }
           waiting = true;
-          return json({ refund: { state: "pending" }, balance: balance() });
+          return json({ refund: { id: "waiting", state: "pending" }, balance: balance() });
         }
         if (pathname.endsWith("/payments")) return json(balance());
         if (readFailed) return json({}, 500);
@@ -3848,7 +3854,11 @@ it.each(tipActionCases)(
       await userEvent.click(actions()[0]!);
       await vi.waitFor(() => expect(words(sheet())).toContain("€1.00 still waiting"));
       expect(words(sheet())).not.toContain("Nothing was refunded");
-      expect(words(sheet())).toContain("€1.00 is waiting for the card company's answer.");
+      const result = () => words(sheet()?.querySelector("[data-outcome]"));
+      if (mode === "pending SumUp") {
+        expect(result()).toContain("Refund waiting for SumUp");
+        expect(result()).not.toContain("card company");
+      } else expect(result()).toContain("€1.00 is waiting for the card company's answer.");
       expect([...sheet()!.querySelectorAll("wt-menu-row")].at(-1)?.label).toBe(
         "Refund of €1.00 to card 4242",
       );
@@ -3865,10 +3875,11 @@ it.each(tipActionCases)(
         .filter(([url]) => String(url).endsWith("/refunds"))
         .map(([, init]) => init?.body);
       expect(bodies[1]).toEqual(bodies[0]);
-      if (mode === "pending refused") {
+      if (mode === "pending refused" || mode === "pending SumUp") {
         await vi.waitFor(() =>
           expect(words(sheet())).toContain("No box is taking sales right now."),
         );
+        if (mode === "pending SumUp") expect(result()).toContain("Refund waiting for SumUp");
         expect(words(sheet())).toContain("€1.00 still waiting");
         expect(words(sheet())).not.toContain("Nothing was refunded");
       }
