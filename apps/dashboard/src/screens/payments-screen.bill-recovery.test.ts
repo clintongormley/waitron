@@ -1923,13 +1923,17 @@ describe("a failed read of one of the lists on Check card payments", () => {
   describe.each(RECORDS)(
     "after a lost reply to $send",
     ({ read, row, shown, press, send, gone, heading }) => {
-      const lose = async (after: "listed" | "gone" | "unread") => {
+      const filled = async (code: string) => {
         const api = listsApi({});
-        const record = vi.fn().mockRejectedValue({ code: "connection.timed_out" });
+        const record = vi.fn().mockRejectedValue({ code });
         Object.assign(api, { [send]: record });
         const el = await mount(api);
         const window = await openRecord(el, read, press);
         await window.fill();
+        return { api, record, el, window };
+      };
+      const lose = async (after: "listed" | "gone" | "unread") => {
+        const { api, record, el, window } = await filled("connection.timed_out");
         const reread = hold(api, read);
         if (after === "gone") (api[read] as Mock).mockResolvedValue([]);
         window.record().click();
@@ -1981,11 +1985,7 @@ describe("a failed read of one of the lists on Check card payments", () => {
       });
 
       it("floats the refusal under its list's heading while the list is drawn", async () => {
-        const api = listsApi({});
-        Object.assign(api, { [send]: vi.fn().mockRejectedValue({ code: gone }) });
-        const el = await mount(api);
-        const window = await openRecord(el, read, press);
-        await window.fill();
+        const { el, window } = await filled(gone);
         window.record().click();
         await vi.waitFor(() => expect(refusalBox(el)).not.toBeNull());
         expect(aboveBox(el)).toBe(heading);
@@ -2196,6 +2196,31 @@ describe("a failed read of one of the lists on Check card payments", () => {
     partialRefund: { paymentId: "part", captured: "12.50", refunded: "4.00", remaining: "8.50" },
   };
 
+  /** The page with a refused check's floating box on it; the list then answers with `rows`. */
+  async function refused(
+    rows: readonly object[] = [PAYMENT, PARTIAL],
+    { read, row, press }: (typeof LISTS)[0 | 1 | 2] = LISTS[0],
+    check:
+      | "resolveStuckBillPayment"
+      | "resolveStuckBillRefund"
+      | "resolveStuckTenderRefund" = "resolveStuckBillPayment",
+    code = "bill.payment_not_stuck",
+  ): Promise<PaymentsScreen> {
+    const api = listsApi({});
+    vi.mocked(api[check]).mockRejectedValue({ code });
+    (api.listStuckBillPayments as Mock).mockResolvedValue([PAYMENT, PARTIAL]);
+    (api[read] as Mock).mockResolvedValue(rows).mockResolvedValueOnce([row]);
+    if (rows.length === 0 && read === LISTS[0].read)
+      for (const other of ACTIONABLE.slice(1)) (api[other.read] as Mock).mockResolvedValue([]);
+    const el = await mount(api);
+    q(el, press)!.click();
+    await flush(el);
+    q(el, "[data-test=confirm-bill-check]")!.click();
+    await vi.waitFor(() => expect(refusalBox(el)).not.toBeNull());
+    await flush(el);
+    return el;
+  }
+
   it.each([
     [LISTS[1], "resolveStuckBillRefund", "connection.timed_out", "close"],
     [LISTS[1], "resolveStuckBillRefund", "bill.refund_outcome_unconfirmed", LISTS[0].press],
@@ -2209,61 +2234,28 @@ describe("a failed read of one of the lists on Check card payments", () => {
     ],
   ] as const)(
     "keeps a refund's row (%o, %s) after %s until %s clears the refusal",
-    async ({ read, row, heading, shown, press }, check, code, clear) => {
-      const api = listsApi({});
-      Object.assign(api, {
-        [check]: vi.fn().mockRejectedValue({ code }),
-        listStuckBillPayments: vi.fn().mockResolvedValue([PAYMENT, PARTIAL]),
-        [read]: vi.fn().mockResolvedValue([]).mockResolvedValueOnce([row]),
-      });
-      const el = await mount(api);
-      q(el, press)!.click();
-      await flush(el);
-      q(el, "[data-test=confirm-bill-check]")!.click();
-      await sent(api, read, 2);
-      await flush(el);
-      expect(q(el, shown)).not.toBeNull();
-      expect(aboveBox(el)).toBe(heading);
+    async (list, check, code, clear) => {
+      const el = await refused([], list, check, code);
+      expect(q(el, list.shown)).not.toBeNull();
+      expect(aboveBox(el)).toBe(list.heading);
       expect(q(el, "[data-test=no-bill-refunds]")).toBeNull();
 
       if (clear === "close")
         await userEvent.click(refusalBox(el)!.shadowRoot!.querySelector("wt-icon-button")!);
       else q(el, clear)!.click();
       await flush(el);
-      expect(api[read]).toHaveBeenCalledTimes(3);
+      expect(el.api[list.read]).toHaveBeenCalledTimes(3);
       expect(refusalBox(el)).toBeNull();
-      expect(q(el, shown)).toBeNull();
+      expect(q(el, list.shown)).toBeNull();
     },
   );
 
   it("lets a refund's row go when its check is refused for good", async () => {
-    const api = listsApi({});
-    vi.mocked(api.resolveStuckBillRefund).mockRejectedValue({ code: "bill.refund_not_found" });
-    const el = await mount(api);
-    vi.mocked(api.listStuckBillRefunds).mockResolvedValue([]);
-    q(el, LISTS[1].press)!.click();
-    await flush(el);
-    q(el, "[data-test=confirm-bill-check]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=no-bill-refunds]")).not.toBeNull());
+    const el = await refused([], LISTS[1], "resolveStuckBillRefund", "bill.refund_not_found");
+    expect(q(el, "[data-test=no-bill-refunds]")).not.toBeNull();
     expect(q(el, LISTS[1].shown)).toBeNull();
     expect(aboveBox(el)).toBe("Refunds");
   });
-
-  /** The page with a refused check's floating box on it. */
-  async function refused(rows: object[] = [PAYMENT, PARTIAL]): Promise<PaymentsScreen> {
-    const api = listsApi({});
-    vi.mocked(api.resolveStuckBillPayment).mockRejectedValue({ code: "bill.payment_not_stuck" });
-    (api.listStuckBillPayments as Mock).mockResolvedValueOnce([PAYMENT]).mockResolvedValue(rows);
-    if (rows.length === 0)
-      for (const { read } of ACTIONABLE.slice(1)) (api[read] as Mock).mockResolvedValue([]);
-    const el = await mount(api);
-    q(el, LISTS[0].press)!.click();
-    await flush(el);
-    q(el, "[data-test=confirm-bill-check]")!.click();
-    await vi.waitFor(() => expect(refusalBox(el)).not.toBeNull());
-    await flush(el);
-    return el;
-  }
 
   it.each([
     ["the section's heading", [PAYMENT], "#bill-recovery-heading"],
