@@ -289,7 +289,7 @@ body {
 }
 .booking wt-menu-row {
   --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
-  margin-block: var(--wt-space-1);
+  margin-block: 0 var(--wt-space-2);
 }
 .booking wt-menu-row::part(trailing) {
   flex-shrink: 0;
@@ -334,8 +334,25 @@ body {
 }
 .booking
   :is(.booking-days, .book-times, .book-areas, .booking-calendar)
-  wt-choice-tile::part(button) {
+  wt-choice-tile:not(.sitting)::part(button) {
   padding-inline: var(--wt-space-1);
+}
+.booking :is(.booking-days, .booking-calendar, .book-areas) wt-choice-tile::part(label) {
+  font-size: var(--wt-font-size-md);
+}
+.booking .paused-call {
+  margin-top: var(--wt-space-3);
+}
+.booking .party-limit,
+.booking .book-loading {
+  display: block;
+  margin-top: var(--wt-space-6);
+}
+.booking .book-loading {
+  position: relative;
+}
+.booking .book-loading .book-times {
+  margin-top: var(--wt-space-3);
 }
 .booking wt-choice-tile::part(label) {
   overflow-wrap: anywhere;
@@ -366,7 +383,6 @@ body {
 }
 .booking :is(.booking-month, .booking-calendar) button {
   min-height: var(--wt-tap-min);
-  min-width: 0;
 }
 .booking button:disabled {
   font-weight: 400;
@@ -378,13 +394,16 @@ body {
 .booking .booking-month button:disabled {
   border-color: var(--wt-color-border);
 }
+.booking-month {
+  flex-wrap: wrap;
+}
 .booking-month,
 .booking footer {
   display: flex;
   gap: var(--wt-space-2);
   align-items: center;
 }
-.booking-month button {
+.booking .booking-month button {
   padding-inline: var(--wt-space-3);
   min-inline-size: var(--wt-tap-min);
 }
@@ -395,6 +414,7 @@ body {
   grid-column: 1/-1;
 }
 .booking small {
+  text-align: center;
   color: var(--wt-color-text-muted);
   display: block;
   font-size: var(--wt-font-size-sm);

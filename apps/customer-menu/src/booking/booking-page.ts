@@ -1,5 +1,7 @@
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
-import { watchFirstRead } from "@waitron/ui/src/first-read.js";
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { watchFirstRead, type FirstReadStage } from "@waitron/ui/src/first-read.js";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import {
   addDay,
@@ -58,14 +60,23 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
   let failed = false,
     busy = false,
     tooMany = false;
-  let revision = 0,
-    pending = false;
+  const wide = matchMedia("(min-width: 840px)");
+  wide.onchange = () => {
+    if (!main.isConnected) {
+      wide.onchange = null;
+      return;
+    }
+    month = undefined;
+    draw();
+  };
+  let revision = 0;
+  let pending: FirstReadStage | undefined;
   async function load(refreshDays = true, areaOnly = false) {
     const version = ++revision;
-    pending = false;
-    const stop = watchFirstRead(() => {
+    pending = undefined;
+    const stop = watchFirstRead((stage) => {
       if (version === revision) {
-        pending = true;
+        pending = stage;
         draw();
       }
     });
@@ -169,7 +180,16 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
             >${t.tryAgain}</wt-button
           >`
       : pending
-        ? html`<wt-placeholder style="height: 2rem; width: 70%"></wt-placeholder>`
+        ? html`<style>
+              ${firstReadNoticeStyles.cssText}
+            </style>
+            <div class="book-loading">
+              <wt-placeholder style="height: 1.5rem; width: 40%"></wt-placeholder>
+              <div class="book-times">
+                ${Array.from({ length: wide.matches ? 6 : 4 }, () => html`<wt-placeholder style="height: 3.5rem"></wt-placeholder>`)}
+              </div>
+              ${pending === "waiting" ? firstReadNotice(pending, readStateCopy(language)) : nothing}
+            </div>`
         : nothing;
   }
   function choices() {
@@ -181,8 +201,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
         </footer>`
       : nothing;
     if (place.state === "off") return html`${t.bookOff}${call}`;
-    const calendar =
-      month ?? (matchMedia("(min-width: 840px)").matches ? day.slice(0, 7) : undefined);
+    const calendar = month ?? (wide.matches ? day.slice(0, 7) : undefined);
     const guests = party === 1 ? t.guestOne! : t.guestCount!.replace("{n}", String(party));
     const area = areas.find((a) => a.id === zone);
     const unavailable = (party > place.largestParty ? t.tooMany : area ? t.areaFull : t.dayLimit)!
@@ -197,9 +216,9 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
         label=${label}
         value=${
           items
-            .slice(0, 3)
+            .slice(0, 2)
             .map((i) => i.time)
-            .join(", ") + (items.length > 3 ? "…" : "")
+            .join(", ") + (items.length > 2 ? "…" : "")
         }
         chevron
         @click=${() => pick(items[0]!.businessDay, id)}
@@ -235,11 +254,21 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                 month = m;
                 draw();
               },
-              choose: (d) => pick(d, zone),
+              choose: (d) => {
+                const returning = month && !wide.matches;
+                pick(d, zone);
+                if (returning)
+                  queueMicrotask(() =>
+                    main
+                      .querySelector(".booking-days [selected]")
+                      ?.shadowRoot?.querySelector("button")
+                      ?.focus(),
+                  );
+              },
             })}
           </div>
           ${calendar ? html`<p>${release()}</p>` : nothing}
-          ${place.state === "paused" ? html`${t.bookPaused}${!tooMany && options.length ? call : nothing}` : nothing}
+          ${place.state === "paused" ? html`${t.bookPaused}${!tooMany && options.length && place.venue.phone ? html`<div class="paused-call">${callRestaurant(place.venue.phone, t.callRestaurant!, "secondary")}</div>` : nothing}` : nothing}
         </section>
         <section class=${month ? "month-open" : ""}>
           ${
@@ -254,7 +283,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
             busy || failed
               ? notice()
               : tooMany
-                ? html`<span role="status">${unavailable}</span>${call}`
+                ? html`<span class="party-limit" role="status">${unavailable}</span>${call}`
                 : html`
                     ${
                       !days.length || !options.length
@@ -277,6 +306,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                                   check-position="hidden"
                                   ?centered=${!i.sitting}
                                   label=${i.time}
+                                  hint=${i.sitting ? end(i) : ""}
                                   class=${i.sitting ? "sitting" : ""}
                                   ?selected=${selected === i}
                                   @click=${() => {
@@ -284,7 +314,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                                     draw();
                                   }}
                                 >
-                                  ${i.date !== day ? html`<small slot="detail">${date(i.date)}</small>` : nothing}${i.sitting ? html`<small slot="detail">${end(i)}</small>` : nothing}
+                                  ${i.date !== day ? html`<small slot="detail">${date(i.date)}</small>` : nothing}
                                 </wt-choice-tile>`,
                             )}
                           </div>`,
