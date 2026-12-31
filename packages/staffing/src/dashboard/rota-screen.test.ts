@@ -42,6 +42,20 @@ async function mount(
   vi.setSystemTime(new Date(now));
   const request = vi.fn(async (pathname: string) => {
     const url = new URL(pathname, location.origin);
+    if (url.pathname.endsWith("/absences/january/change"))
+      return {
+        ...holiday,
+        preview: [
+          {
+            year: 2026,
+            from: "2026-01-03",
+            through: holiday.endsOn,
+            days: 2,
+            before: 20,
+            after: 22,
+          },
+        ],
+      };
     if (url.pathname.endsWith("/absences/sick/change")) return sick;
     if (url.pathname.endsWith("/opening-hours"))
       return {
@@ -936,6 +950,7 @@ const sick = {
   startsOn: "2026-11-29",
   endsOn: "2026-12-03",
 } as const;
+const holiday = { ...sick, kind: "holiday", startsOn: "2026-01-01", endsOn: "2026-01-04" } as const;
 const leaveUrl = "/rota/view/week/week/2026-11-30/by/person/leave/sick";
 
 it("reopens sick leave by address and saves the shorter booking from the phone", async () => {
@@ -948,11 +963,13 @@ it("reopens sick leave by address and saves the shorter booking from the phone",
   });
   const root = () => screen.shadowRoot!.querySelector("wt-change-leave")?.shadowRoot;
   await expect.poll(() => root()?.querySelector("wt-modal")?.heading).toBe("Change sick leave");
+  expect.soft(request.mock.calls.some(([url]) => url.includes("/absences/"))).toBe(false);
   const input = root()!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
   input.value = "2026-11-30";
   input.dispatchEvent(new Event("input", { bubbles: true }));
   await expect.poll(() => root()?.querySelector("wt-sum-lines")?.lines[0]?.value).toBe("3 days");
   root()!.querySelector<HTMLElement>("[data-save]")!.click();
+  expect.soft(screen.blocksNavigation()).toBe(true);
   await expect.poll(() => location.pathname).toBe(leaveUrl.split("/leave/")[0]);
   await expect
     .poll(() => screen.shadowRoot!.querySelector("wt-toast:popover-open")?.getAttribute("popover"))
@@ -978,4 +995,35 @@ it("never loads a leave address with venue access alone", async () => {
   await expect.poll(() => month(screen)).toBeTruthy();
   expect(request.mock.calls.some(([url]) => url.includes("/absences/"))).toBe(false);
   expect(screen.shadowRoot!.querySelector("wt-change-leave")).toBeNull();
+});
+
+it("opens from the person menu and shows January's balance in a December week", async () => {
+  await page.viewport(1280, 800);
+  const { screen } = await mount(
+    "/rota/view/week/week/2025-12-29/area/everyone/by/person",
+    managers,
+    (date) => {
+      const r = rotaWeek(date);
+      r.absences.push({ ...holiday, id: "january" });
+      return r;
+    },
+  );
+  const link = () =>
+    week(screen)
+      ?.shadowRoot?.querySelector("rota-by-person")
+      ?.shadowRoot?.querySelector<HTMLElement>('a[href*="/leave/january"]');
+  await expect.poll(link).toBeTruthy();
+  const menu = link()!.closest("wt-row-actions")!;
+  const trigger = menu.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!;
+  trigger.click();
+  link()!.click();
+  const root = () => screen.shadowRoot!.querySelector("wt-change-leave")?.shadowRoot;
+  await expect.poll(() => root()?.querySelector("wt-input")).toBeTruthy();
+  const input = root()!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+  input.value = "2026-01-02";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await expect.poll(() => root()?.querySelector("wt-sum-lines")).toBeTruthy();
+  expect.soft(root()!.querySelector("wt-sum-lines")!.total).toBe("22 days");
+  root()!.querySelector<HTMLElement>("[data-save]")!.click();
+  await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
 });

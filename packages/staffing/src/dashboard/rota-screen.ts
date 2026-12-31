@@ -7,7 +7,6 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 import { keyed } from "lit/directives/keyed.js";
 import { hoursText, bookingDates } from "@waitron/workforce/hours-strings";
 import {
-  codeOf,
   currentLocale,
   t as translate,
   codeMessage,
@@ -83,6 +82,7 @@ export class RotaScreen extends LitElement {
   @property({ attribute: false }) editHistory = new DialogEntryHistory(this.url, "shift");
 
   blocksNavigation() {
+    if (this.renderRoot.querySelector("wt-change-leave")?.submitting) return true;
     return this.renderRoot.querySelector<RotaView>("staffing-rota")?.blocksNavigation() ?? false;
   }
 
@@ -142,21 +142,36 @@ export class RotaScreen extends LitElement {
 
   private async syncLeave() {
     const id = this.view === "week" && !this.url.read("shift") ? this.url.read("leave") : null;
-    if (!id) {
+    if (!id || !this.canWeek) {
+      const person = this.leave?.booking?.personId;
       this.leave = undefined;
+      if (person) void this.restorePerson(person);
       return;
     }
     if (this.leave?.id === id) return;
-    const pending = (this.leave = { id });
+    const week = this.renderRoot.querySelector<RotaView>("staffing-rota")?.loadedWeek;
+    if (week?.week !== this.shownWeek) return;
+    this.leave = { id };
     this.refusal = "";
-    try {
-      const booking = await this.api.readLeave(id);
-      if (this.leave === pending) this.leave = { id, booking };
-    } catch (error) {
-      if (this.leave !== pending) return;
-      this.refusal = codeMessage(codeOf(error));
+    const absence = week.absences.find((a) => a.id === id);
+    const person = week.people.find((p) => p.personId === absence?.personId);
+    if (absence && person) {
+      this.leave = { id, booking: { ...absence, displayName: person.name } };
+    } else {
+      this.refusal = codeMessage("absence.not_found");
       await this.closeLeave(id);
     }
+  }
+
+  private async restorePerson(person: string) {
+    await this.updateComplete;
+    const grid = this.renderRoot
+      .querySelector("staffing-rota")
+      ?.shadowRoot?.querySelector("rota-day,rota-by-person");
+    const trigger = grid?.shadowRoot
+      ?.querySelector(`[data-person="${CSS.escape(person)}"] wt-row-actions`)
+      ?.shadowRoot?.querySelector<HTMLElement>('[part="trigger"]');
+    (trigger ?? this.renderRoot.querySelector("h1"))?.focus();
   }
 
   private leaveEditor() {
@@ -169,7 +184,7 @@ export class RotaScreen extends LitElement {
       html`<wt-change-leave
         .booking=${booking}
         .locale=${locale}
-        .cardYear=${Number(this.shownWeek.slice(0, 4))}
+        .cardYear=${Number(this.todayDate.slice(0, 4))}
         .todayLabel=${translate("hours.holidays_today")}
         .read=${(day?: string | null) => this.api.readLeave(id, day)}
         .save=${(edit: Edit) => this.api.changeLeave(id, edit)}
@@ -458,6 +473,7 @@ export class RotaScreen extends LitElement {
                 void this.url.write({ area }, true);
                 this.requestUpdate();
               }}
+              @week-read=${() => this.requestUpdate()}
               @open-leave=${async ({ detail }: CustomEvent<string>) => {
                 await this.leaveHistory.writeStep(
                   detail,

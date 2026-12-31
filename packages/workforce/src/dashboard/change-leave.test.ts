@@ -234,8 +234,10 @@ it("keeps a refused edit until Reload and closes if the booking has since gone",
   await expect.poll(() => footer.error).toContain("Someone changed these dates");
   expect(input.value).toBe("2027-08-08");
   expect(save.disabled).toBe(false);
+  footer.querySelector<HTMLElement>("[data-reload]")!.focus();
   footer.querySelector<HTMLElement>("[data-reload]")!.click();
   await expect.poll(() => input.value).toBe("2027-08-09");
+  expect(root.querySelector("wt-modal")!.shadowRoot!.activeElement?.localName).toBe("h2");
   expect(save.disabled).toBe(true);
   expect(footer.error).toBe("");
   expect(root.querySelector("wt-sum-lines")).toBeNull();
@@ -411,4 +413,18 @@ it.each([
     [["No longer on leave: 1 – 10 Aug 2027", "10 days"]],
     "",
   ]);
+});
+
+it("names the leave dates when a sick leave read fails", async () => {
+  const { root, input } = await openEditor({
+    booking: { ...dates, kind: "sick_leave", displayName: "Ana" },
+    read: async () => {
+      throw new Error();
+    },
+  });
+  input.value = "2027-08-09";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await expect
+    .poll(() => root.querySelector('[role="alert"]')?.textContent?.trim())
+    .toBe("The leave dates could not be loaded.");
 });

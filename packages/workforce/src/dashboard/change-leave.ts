@@ -48,7 +48,15 @@ export class LeaveDraft {
     const dates = bookingDates(startsOn, endsOn, locale);
     const failure =
       this.shortening.failure &&
-      readFailure(this.shortening.failure.error, hoursText(locale, "hours.leave_load_failed"));
+      readFailure(
+        this.shortening.failure.error,
+        hoursText(
+          locale,
+          this.dates.kind && this.dates.kind !== "holiday"
+            ? "hours.leave_dates_failed"
+            : "hours.leave_load_failed",
+        ),
+      );
     const error =
       !this.attempted || !this.invalid
         ? ""
@@ -231,6 +239,10 @@ export class ChangeLeave extends LitElement {
     }
   };
 
+  get submitting() {
+    return this.busy === "save";
+  }
+
   private async reload() {
     this.busy = "reload";
     this.error = "";
@@ -241,6 +253,9 @@ export class ChangeLeave extends LitElement {
       this.scope?.commit(current.endsOn);
       this.asking = false;
       this.conflict = false;
+      this.busy = false;
+      await this.updateComplete;
+      this.renderRoot.querySelector("wt-modal")!.focusHeading();
     } catch (error) {
       if (codeOf(error) !== "absence.not_found") {
         this.error = codeMessage(codeOf(error), this.locale);
