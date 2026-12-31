@@ -60,7 +60,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   says only how many there are, "15 products" or "1 product"; with none, the list says "No products
   are sold in this unit." This replaces `units-list` for those five rows, and the sentence under the
   title in `units-products`. Drawings `units` and `units-phone`, approved by the owner, 24 Dec 2026
-  13:57: "this is good" (desk `done/20261224-1351-a-a2364-units-page.md`).
+  13:57: "this is good" (desk `20261224-1351-a-a2364-units-page.md`).
 - **Departments:** `mockups/2026-12-27-department-page/` `pictures-round-7`. Approved 27 Dec 2026
   ("yes, proceed"). It replaces all of `mockups/2026-11-29-departments-and-zones/`. There is no zone
   window and no page of periods or floor plans for the whole venue: a zone is changed on its

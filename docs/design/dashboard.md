@@ -35,7 +35,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   after the last request, and "Enter it in the Password field." is gone (owner, 28 Dec 2026 19:17).
 - **Dashboard lists on a phone:** `mockups/2026-12-07-phone-rows/` right halves of
   `staff-`, `products-`, `printers-` and `floor-plans-today-vs-rows.png`, with Devices `m7`. Spec:
-  none; the owner's answer in `desk/done/20261207-1148-p-a1906-phone-rows.md`. Approved 7 Dec.
+  none. Approved 7 Dec.
 - **Venue settings and its tabs:** `mockups/2026-11-29-venue-settings-tabs/` `1-business`,
   `2-venue`, `3-languages`, `4-phone-business`; Tips card `mockups/2026-12-04-a1854-card-readers/r14.png`;
   the Payments card's suggested tips `mockups/2026-12-13-tip-rates/` S1–S3 (spec
@@ -103,7 +103,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   the page says what the press ends, then "This can't be undone." in bold on its own line. There is no
   second window, and an ordinary connection shows neither line. Chosen by the owner, 23 Dec 2026
   12:05, "Keep 30 days, words only (Recommended)" (desk
-  `done/20261223-0930-b-a2305-1-practice-to-live.md`). Set aside: `1b`, and the words about deleted
+  `20261223-0930-b-a2305-1-practice-to-live.md`). Set aside: `1b`, and the words about deleted
   backups in `1`; the final words are the watcher's (A2305, #6939).
 - **Cloud services, the business and the venue:** connecting a venue, reconnecting a restored box and
   Recover a Cloud owner account show "Business" («Negocio») with the legal name, then "Venue"
@@ -143,7 +143,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   single table with search results, and you can click each row to see the details"; 14:03: "we may
   want to search for their orders or bookings or other stuff like that". The look: owner, 24 Dec
   2026 17:37, "Yes, build it (Recommended)" (desk
-  `done/20261224-1716-a-a2374-1-find-a-customer.md`). Built in #7216. For administrators, ⋮ beside
+  `20261224-1716-a-a2374-1-find-a-customer.md`). Built in #7216. For administrators, ⋮ beside
   the title holds Copy a customer's data…, which shows the ticks and the selection bar with Download
   ZIP, up to 500 visits at once. Emailed receipts go in as PDFs: owner, 24 Dec 2026 14:03, "yes,
   with receipts". When the copy leaves out a detail that is not known to be the customer's, a plain
@@ -155,7 +155,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **System > Email, "Guest emails":** `~/waitron-campaign-h/receipts/a2358/drawings-4/` `ready-3`,
   `ready-blank`, `ready-error`, `ready-long`, `ready-es`, `scroll`; the emails are `ready-guest`,
   `ready-default-guest` and `receipt-guest`. Owner, 25 Dec 2026 11:13, "Yes, but make each email
-  collapsible." (desk `done/20261224-2302-h-a2358-email-words.md`); as built, 26 Dec 2026 10:35
+  collapsible." (desk `20261224-2302-h-a2358-email-words.md`); as built, 26 Dec 2026 10:35
   (#7247). A card of its own straight after the Mail server card, as wide as it. It shows when the
   venue has its own mail server saved, or on a development box, and never in Demo. It stays hidden
   where email goes through Waitron Cloud, until Cloud carries the words; words already saved are
