@@ -17,6 +17,7 @@ export const attendanceCorrectionsStyles = css`
     gap: var(--wt-space-4);
     grid-template-columns: minmax(0, 1fr);
   }
+  .screen:has(> wt-tabs),
   .screen[data-totals] {
     max-inline-size: none;
   }
