@@ -252,6 +252,11 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
     zoneId: ["emptied", "zones keep their ids"],
     ...all("moves", "a choice", "preparationMinutes intervalMinutes limit"),
   },
+  online_booking: all(
+    "emptied",
+    "a department left behind takes its entry with it",
+    "enabled address opens lastBookingMinutes lastChangeMinutes lateMinutes message",
+  ),
   collection_pause: all("stays", "a pause is working state", "paused until"),
   menu: {
     ...all("moves", "a choice", "defaultTakeawayVatRate defaultColor"),

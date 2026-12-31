@@ -123,6 +123,7 @@ export {
 } from "./business-day-schedule.js";
 
 export { serviceDayContext } from "./service-day-context.js";
+export { serviceMinuteInstant } from "./service-day.js";
 export { serviceMomentAt } from "./service-day.js";
 
 export {
@@ -166,6 +167,13 @@ export { VENUE_SERVICE_BACKUP_VERIFICATION } from "./backup-verification.js";
 export { collectionDepartments } from "./collection-management.js";
 export { readCollectionTimes } from "./collection-times.js";
 
-export { COLLECTION_SETTINGS, COLLECTION_PAUSE, collectionPause } from "./collection-settings.js";
+export {
+  byDepartment,
+  COLLECTION_SETTINGS,
+  COLLECTION_PAUSE,
+  collectionPause,
+} from "./collection-settings.js";
+export { fillAddresses, fillImportedAddresses } from "./department-addresses.js";
+export { isRecord } from "./request-keys.js";
 export { VENUE_SERVICE_HANDOVER } from "./collection-return.js";
 export { seedTableTypes } from "./provisioning-table-types.js";

@@ -24,7 +24,8 @@ const defaultCollection = (): CollectionSettings => ({
   limit: 6,
 });
 
-function byDepartment<T extends object>(parse: (value: unknown) => SettingsParse<T>) {
+/** Reads a document that holds one entry for each department id. */
+export function byDepartment<T extends object>(parse: (value: unknown) => SettingsParse<T>) {
   return (value: unknown): SettingsParse<Record<string, T>> => {
     if (!isRecord(value)) return { ok: false, field: "doc" };
     const doc: Record<string, T> = {};
