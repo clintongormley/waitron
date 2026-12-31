@@ -90,6 +90,7 @@ afterEach(() => {
 
 const {
   backOutFiled,
+  correctivesAgainst,
   caption,
   readTicket,
   giveBack,
@@ -321,6 +322,53 @@ describe("Take off a booking's payment", () => {
     const invoice = filedInvoiceXml(venue.db, advanceSaleId);
     expect(invoice).toBeTruthy();
     expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    const sent = await sendMinimumSpend(billId);
+    await expectClosedByButton(venue, venue.cookie, billId, sent);
+    const receipt = (await restOf(billId))!;
+    expect(filedRecord(receipt.id).total).toBe("0.00");
+    const lines = venue.db.select().from(saleLines).where(eq(saleLines.saleId, receipt.id)).all();
+    expect(lines).toContainEqual(
+      expect.objectContaining({ name: "Minimum spend as agreed", lineGross: 2000 }),
+    );
+    expect(lines.filter((line) => line.advanceRole === "deduction")).toMatchObject([
+      { deductsSaleId: advanceSaleId, lineGross: -10000 },
+    ]);
+    expect(filedInvoiceXml(venue.db, advanceSaleId)).toEqual(invoice);
+  });
+
+  it("keeps the €100 advance intact when staff reopen, discount and send a €20 minimum spend", async () => {
+    const { billId, advanceSaleId } = await bookedPartyAt(
+      { venue, offerFor: venue.offerFor },
+      "Group menu",
+      { amount: "100.00", dishes: ["Octopus", "Octopus", "Octopus", "Octopus", "Octopus"] },
+    );
+    const invoice = filedInvoiceXml(venue.db, advanceSaleId);
+    expect(invoice).toBeTruthy();
+    await expectClosedByButton(venue, venue.cookie, billId, await takeOff(billId, advanceSaleId));
+    const original = (await restOf(billId))!;
+    expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    const discounted = await steps.discountDish(billId, "Octopus", "20.00");
+    expect(discounted.status, JSON.stringify(discounted.json)).toBe(200);
+    await sendMinimumSpend(billId);
+    const closed = await pressClose(venue, venue.cookie, billId);
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    expect(await statusOf(billId)).toBe("settled");
+    expect(filedInvoiceXml(venue.db, advanceSaleId)).toEqual(invoice);
+    const [correction] = await correctivesAgainst(original.id);
+    const lines = printed(await readTicket(correction!.id));
+    expect(lines).toContain("Minimum spend as agreed 20,00");
+    const deduction = await caption(advanceSaleId);
+    const first = printed(await readTicket(original.id));
+    expect(first.filter((line) => line.includes(deduction))).toEqual([`${deduction} -100,00`]);
+    expect(lines.join(" ")).not.toContain(deduction);
+    expect(await backOutFiled(original.id, [advanceSaleId])).toEqual({
+      table: [{ kind: "R5 I", total: "0.00", names: [await numberOf(original.id)] }],
+      advances: [[]],
+    });
+    expect(keptAndDeclared(billId)).toEqual({ kept: 10000, declared: 10000 });
+  });
+
+  async function sendMinimumSpend(billId: string) {
     const balance = () => getBillBalance(venue, billId, { now: new Date() });
     expect(await balance()).toMatchObject({ total: "80.00", overpaid: "20.00" });
     const partyId = venue.db.select().from(workingOrders).where(eq(workingOrders.id, billId)).get()!
@@ -359,16 +407,8 @@ describe("Take off a booking's payment", () => {
       outstanding: "0.00",
       overpaid: "0.00",
     });
-    await expectClosedByButton(venue, venue.cookie, billId, sent);
-    const receipt = (await restOf(billId))!;
-    expect(filedRecord(receipt.id).total).toBe("0.00");
-    const lines = venue.db.select().from(saleLines).where(eq(saleLines.saleId, receipt.id)).all();
-    expect(lines).toContainEqual(expect.objectContaining({ name, lineGross: 2000 }));
-    expect(lines.filter((line) => line.advanceRole === "deduction")).toMatchObject([
-      { deductsSaleId: advanceSaleId, lineGross: -10000 },
-    ]);
-    expect(filedInvoiceXml(venue.db, advanceSaleId)).toEqual(invoice);
-  });
+    return sent;
+  }
 
   it("E3: an exact booking payment leaves the €0.00 receipt for staff to issue", async () => {
     const { billId, advanceSaleId } = await bookedParty("Group menu");

@@ -1,3 +1,7 @@
+import { getBillBalance } from "./bill-balance.js";
+import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
+import { serveLine } from "./testing/serve-line.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { parseDraftLines } from "./order-drafts.js";
 import { deleteStation } from "./station-delete.js";
 import { readPartyAllergyView } from "./party-allergy.js";
@@ -930,6 +934,66 @@ describe("custom items at a table", () => {
     expect((await (await add("Flowers", "5.00"))()).status).toBe(200);
     const view = await inTx(venue, (tx) => readPartyAllergyView(tx, partyId));
     expect(view.dishes).toMatchObject([{ name: TORTE }, { name: "Flowers", allergens: null }]);
+  });
+
+  it("sends two cakes with their note to the chosen station and only cancels before service", async () => {
+    const { partyId, billId, url, add } = await basket();
+    const [bar] = await venue.db
+      .insert(kitchenStations)
+      .values({ name: "Bar " + randomUUID() })
+      .returning();
+    const saved = (await (await add("Cake", "8.00", bar!.id))()).json.draft as DraftAnswer;
+    const edit = await anna("PUT", url, {
+      billId,
+      draftId: saved.id,
+      revision: saved.revision,
+      lines: saved.lines.map(({ id, menuItemId, quantity }) =>
+        menuItemId === ""
+          ? { id, menuItemId, quantity: "2", note: "Candles", makeAt: bar!.id }
+          : { id, menuItemId, quantity },
+      ),
+    });
+    expect(edit.status, JSON.stringify(edit.json)).toBe(200);
+    const sent = await anna(
+      "POST",
+      url + "/" + saved.id + "/submit",
+      await submitBody(partyId, edit.json.draft as DraftAnswer),
+    );
+    expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+    const cakes = venue.db
+      .select({
+        lineNo: workingOrderLines.lineNo,
+        name: workingOrderLines.name,
+        note: ticketItems.note,
+        quantity: ticketItems.quantity,
+      })
+      .from(ticketItems)
+      .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
+      .where(eq(ticketItems.stationId, bar!.id))
+      .orderBy(workingOrderLines.lineNo)
+      .all();
+    expect(cakes).toMatchObject([
+      { name: "Cake", note: "Candles", quantity: 1000 },
+      { name: "Cake", note: "Candles", quantity: 1000 },
+    ]);
+    const total = async () =>
+      Number((await getBillBalance(venue, billId, { now: new Date() })).total);
+    const before = await total();
+    const discounted = await settledBillSteps(() => venue).discountDish(billId, "Cake", "1.00");
+    expect(discounted.status, JSON.stringify(discounted.json)).toBe(200);
+    expect(await total()).toBe(before - 1);
+    const reasonId = await inTx(venue, cancelReasonId);
+    const cancel = (line: number) =>
+      cancelItemHttp(venue.db, venue.app, venue.cookie, billId, line, "1", {
+        reasonId,
+        approver: { personId: venue.adminId, pin: "1234" },
+      });
+    expect(await cancel(cakes[1]!.lineNo)).toMatchObject({ status: 200 });
+    expect(await total()).toBe(before - 9);
+    await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, cakes[0]!.lineNo));
+    expect(await cancel(cakes[0]!.lineNo)).toMatchObject({
+      json: { code: "ticket.already_served" },
+    });
   });
 
   it("names a custom item at a closed station and skips one sent nowhere", async () => {
