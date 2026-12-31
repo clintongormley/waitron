@@ -56,7 +56,7 @@ export interface ReturnedOriginals {
 }
 
 function refundStaffIds(refund: ReturnRow) {
-  return [refund.requested_by, refund.authorized_by, refund.attested_by];
+  return [refund.requested_by, refund.authorized_by, refund.attested_by, refund.reviewed_by];
 }
 
 function staffIds(sales: ReturnRow[], voids: ReturnRow[], refunds: ReturnRow[]) {
@@ -547,12 +547,22 @@ async function storeBatch(
               if (first) {
                 for (const id of refundStaffIds(first))
                   await restoreStaff(paymentTx, returned.staff, id, now.toISOString());
-                await insertRow(paymentTx, "refunds", first);
+                await insertRow(paymentTx, "refunds", {
+                  ...first,
+                  reviewed_by: null,
+                  reviewed_at: null,
+                  review_note: null,
+                });
               } else {
                 disputedRefunds.push([refund]);
                 refund.late_refund_of = null;
               }
-            } else if (first?.provider_refund_ref)
+            }
+            if (first?.reviewed_by) {
+              await restoreStaff(paymentTx, returned.staff, first.reviewed_by, now.toISOString());
+              found.restoreReview(paymentTx, first);
+            }
+            if (first?.provider_refund_ref)
               paymentTx.run(sql`update refunds set provider_refund_ref=${first.provider_refund_ref}, provider_status='pending'
                 where id=${first.id} and state='failed' and provider_refund_ref is null and attested_by is not null`);
           }

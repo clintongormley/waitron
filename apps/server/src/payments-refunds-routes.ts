@@ -2,6 +2,7 @@ import "./errors.js";
 import {
   type Transaction,
   refunds as refundRows,
+  tenders,
   billPayments,
   workingOrders,
   devices,
@@ -74,10 +75,17 @@ export function mountPaymentsRefundRoutes(
       const rows = await gated(
         sessionId,
         async (tx) => {
+          const correctionOpen = sql<number>`${refundRows.counted} = 1 and exists (
+            select 1 from invoice_correction_refunds leg
+            join invoice_corrections c on c.id = leg.invoice_correction_id
+            where leg.tender_refund_id = ${refundRows.id} and c.state = 'open'
+              and exists (select 1 from refunds late where late.late_refund_of = ${refundRows.id}
+                and late.state = 'completed'))`;
           const cutoff = new Date(deps.clock.now().instant.getTime() - week).toISOString();
           const rows = await tx
             .select({
               refundId: refundRows.id,
+              correctionOpen,
               countedBy: persons.displayName,
               countedAt: refundRows.failedAt,
               billPaymentId: billPayments.id,
@@ -93,10 +101,25 @@ export function mountPaymentsRefundRoutes(
               requestedAt: refundRows.createdAt,
               sentAt: refundRows.sentAt,
               sendCount: refundRows.sendCount,
-              provider: payments.provider,
+              provider: sql<string | null>`coalesce(${payments.provider}, ${refundRows.provider})`,
             })
             .from(refundRows)
-            .innerJoin(billPayments, eq(billPayments.id, refundRows.billPaymentId))
+            .leftJoin(
+              tenders,
+              and(
+                eq(tenders.id, refundRows.tenderId),
+                eq(refundRows.counted, true),
+                eq(refundRows.method, "card"),
+                eq(refundRows.manual, false),
+              ),
+            )
+            .innerJoin(
+              billPayments,
+              eq(
+                billPayments.id,
+                sql`coalesce(${refundRows.billPaymentId}, ${tenders.billPaymentId})`,
+              ),
+            )
             .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
             .leftJoin(devices, eq(devices.id, refundRows.deviceId))
             .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
@@ -104,6 +127,7 @@ export function mountPaymentsRefundRoutes(
             .where(
               or(
                 eq(refundRows.state, "pending"),
+                correctionOpen,
                 and(
                   countedSql,
                   eq(refundRows.counted, true),
@@ -120,7 +144,8 @@ export function mountPaymentsRefundRoutes(
       return c.json(
         rows
           .filter((row) => !tenderRefundIsLive(deps.db, row.refundId))
-          .map(({ countedBy, countedAt, ...row }) => ({
+          .map(({ countedBy, countedAt, correctionOpen, ...row }) => ({
+            ...(correctionOpen ? { correctionOpen: true } : {}),
             ...row,
             ...(countedAt && { countedBy, countedAt }),
             appliedAmount: centsToDecimal(row.appliedAmount),

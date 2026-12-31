@@ -1,5 +1,5 @@
 import { fileLate, waitingLate } from "./late-deposit-refund.js";
-import { awaitingNumber, countedOpen, countedSql, week } from "./counted-refunds.js";
+import { awaitingNumber, countedOpen, countedLookup, countedSql, week } from "./counted-refunds.js";
 import { and, eq, or, sql } from "drizzle-orm";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { refunds, withTransaction } from "@waitron/db";
@@ -36,6 +36,10 @@ export async function recoverTenderRefunds(
       and(
         or(
           countedSql,
+          and(
+            countedLookup,
+            sql`exists (select 1 from refunds l where l.late_refund_of = ${refunds.id} and l.attested_by is not null)`,
+          ),
           sql`${refunds.state} = 'completed' and ${refunds.reviewedBy} is not null
           and coalesce(${refunds.providerStatus},'pending') = 'pending'`,
         ),
@@ -71,8 +75,7 @@ export async function recoverTenderRefunds(
     return { pending: summary!.pending, nextDueAt: new Date(now.getTime() + RECHECK_MS) };
   }
   const errors: unknown[] = [];
-  for (const row of await deps.db.select().from(refunds).where(waitingLate))
-    await fileLate(deps, row).catch((error: unknown) => void errors.push(error));
+  const late = await deps.db.select().from(refunds).where(waitingLate);
   const batch = await deps.db
     .select({ id: refunds.id })
     .from(refunds)
@@ -158,6 +161,8 @@ export async function recoverTenderRefunds(
       });
     }
   }
+  for (const row of late)
+    await fileLate(deps, row).catch((error: unknown) => void errors.push(error));
   errors.push(...(await sweep(true)));
   if (errors.length > 0) throw new AggregateError(errors, FAILED);
   const [summary] = await deps.db

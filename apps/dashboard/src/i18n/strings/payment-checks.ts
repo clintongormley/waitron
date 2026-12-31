@@ -153,6 +153,8 @@ export const catalanPaymentChecks = {
   "payments.bill.state_missing": "Cap registre del proveïdor",
   "payments.bill.refund_reason": "Motiu",
   "payments.bill.sent_at": "Enviat al proveïdor",
+  "payments.bill.correction_open":
+    "Devolució confirmada. La rectificació del tiquet continua oberta.",
   "payments.bill.not_sent": "Sense enviar",
   "payments.bill.send_count": "Intents d’enviament",
   "payments.bill.payment_attempting": "El lector encara processa aquest pagament.",

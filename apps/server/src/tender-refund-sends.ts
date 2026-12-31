@@ -1,6 +1,7 @@
 import { fileLate, LateRefundInsertFailed, storeLateDepositRefund } from "./late-deposit-refund.js";
 import {
   addProviderNumber,
+  excludedRefs,
   awaitingNumber,
   canReview,
   completedTipAmounts,
@@ -8,7 +9,7 @@ import {
   shareEqual,
   alertLateRefund,
 } from "./counted-refunds.js";
-import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import { IssuanceRefusedError, type TrustedReading } from "@waitron/fiscal";
 import { clockUnusableAt } from "./clock-unusable.js";
@@ -31,7 +32,6 @@ import {
   type RefundOutcome,
   type RefundRefusalReason,
 } from "@waitron/payments";
-import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { AppError, centsToDecimal, decimalToCents, isAppError, jobOrigin } from "@waitron/shared";
 import {
   closeRefundWarning,
@@ -229,9 +229,18 @@ async function readTenderRefund(tx: Transaction, id: string): Promise<RefundRow>
   return refund;
 }
 
-async function readBillRefund(tx: Transaction, id: string): Promise<RefundRow> {
+async function readBillRefund(tx: Transaction, id: string, review = false): Promise<RefundRow> {
   const [refund] = await tx.select().from(refunds).where(eq(refunds.id, id));
-  if (refund === undefined || refund.billPaymentId === null)
+  if (
+    refund === undefined ||
+    (refund.billPaymentId === null &&
+      !(
+        review &&
+        refund.counted &&
+        refund.tenderId &&
+        tx.select().from(tenders).where(eq(tenders.id, refund.tenderId)).get()?.billPaymentId
+      ))
+  )
     throw new AppError("bill.refund_not_found", { refundId: id });
   return refund;
 }
@@ -273,32 +282,6 @@ export async function capture(tx: Transaction, refund: RefundRow) {
   return row!;
 }
 const amount = (row: RefundRow) => centsToDecimal(row.appliedAmount + row.tipAmount);
-async function excludedRefs(tx: Transaction, refund: RefundRow): Promise<string[]> {
-  const payment = await capture(tx, refund);
-  const others = await tx
-    .select({ ref: refunds.providerRefundRef })
-    .from(refunds)
-    .where(
-      and(
-        eq(refunds.provider, refund.provider!),
-        eq(refunds.providerPaymentRef, refund.providerPaymentRef!),
-        ne(refunds.id, refund.id),
-        isNotNull(refunds.providerRefundRef),
-      ),
-    );
-  const recorded = await tx
-    .select({ ref: paymentRefunds.providerRefundRef })
-    .from(paymentRefunds)
-    .where(
-      and(eq(paymentRefunds.paymentId, payment.id), isNotNull(paymentRefunds.providerRefundRef)),
-    );
-  return [
-    ...new Set([
-      ...others.map((row) => row.ref!),
-      ...recorded.map((row) => row.ref!).filter((ref) => ref !== refund.providerRefundRef),
-    ]),
-  ];
-}
 async function recordOutcome(
   deps: TenderRefundDeps,
   id: string,
@@ -369,6 +352,20 @@ async function recordOutcomeIn(
   if (outcome !== "pending" && (await clockStopsRefund(tx, deps, evidence, reading))) return refund;
   const now = reading.instant.toISOString();
   if (numberOnly) return addProviderNumber(tx, id, providerRef!);
+  if (
+    late &&
+    providerRef &&
+    tx.get(sql`select 1 from refunds where late_refund_of = ${id} and attested_by is not null`)
+  ) {
+    if (outcome === "failed")
+      await raiseConflict(tx, refund, providerRef, reading.instant, raisedBy);
+    return tx
+      .update(refunds)
+      .set({ providerRefundRef: providerRef, providerStatus: outcome, nextRetryAt: null })
+      .where(eq(refunds.id, id))
+      .returning()
+      .get()!;
+  }
   const update = tx
     .update(refunds)
     .set({
@@ -396,8 +393,8 @@ async function recordOutcomeIn(
     .where(eq(refunds.id, id))
     .returning();
   const arrived =
-    late && providerRef && outcome === "completed"
-      ? await storeLateDepositRefund(tx, refund, providerRef!, now)
+    late && outcome === "completed"
+      ? await storeLateDepositRefund(tx, refund, providerRef, now, review)
       : undefined;
   const [saved] = arrived ?? (await update);
   if (attestation && "counted" in attestation) await closeRefundWarning(tx, id, reading.instant);
@@ -587,8 +584,11 @@ export async function attestBillCardRefundIn(
   attestation: Attestation,
 ) {
   await requireEconomicWrite(tx, deps.cfg, deps.admission);
-  const refund = await readBillRefund(tx, refundId);
-  if (!canResolve(deps.db, refund, false, deps.clock.now().instant))
+  const refund = await readBillRefund(tx, refundId, true);
+  if (
+    !canResolve(deps.db, refund, false, deps.clock.now().instant) ||
+    tx.get(sql`select 1 from refunds where late_refund_of = ${refundId}`)
+  )
     throw new AppError("bill.refund_not_stuck", { refundId });
   return attestRefundIn(tx, deps, refund, outcome, attestation);
 }

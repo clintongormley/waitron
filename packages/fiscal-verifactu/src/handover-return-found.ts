@@ -104,7 +104,15 @@ export function normalized(table: string, row: ReturnRow, pendingRefund = false)
       sent_at: null,
       send_count: null,
       refs_before_send: null,
-      ...(row.late_refund_of ? { created_at: null, provider_refund_ref: null } : {}),
+      ...(row.late_refund_of
+        ? {
+            created_at: null,
+            provider_refund_ref: null,
+            provider_status: null,
+            attested_by: null,
+            attestation_note: null,
+          }
+        : {}),
     };
   if (table === "sales") return { ...row, working_order_id: null, paper: null, lines: null };
   if (table === "tenders") return { ...row, bill_payment_id: null };
@@ -119,4 +127,15 @@ export function normalized(table: string, row: ReturnRow, pendingRefund = false)
         : row.state!,
     };
   return row;
+}
+
+// The original must pass through the same count and review states on a copy taken mid-refund.
+export function restoreReview(tx: Transaction, first: ReturnRow) {
+  tx.run(sql`update refunds set state='failed', failed_at=${first.failed_at}, counted=1,
+    attested_by=${first.attested_by}, sent_at=${first.sent_at}, send_count=${first.send_count}
+    where id=${first.id} and state='pending' and sale_id=${first.sale_id}
+      and tender_id=${first.tender_id} and fingerprint=${first.fingerprint}`);
+  tx.run(sql`update refunds set reviewed_by=${first.reviewed_by}, reviewed_at=${first.reviewed_at},
+    review_note=${first.review_note} where id=${first.id} and state='failed' and counted=1
+    and reviewed_by is null and coalesce(provider_status,'pending')='pending'`);
 }

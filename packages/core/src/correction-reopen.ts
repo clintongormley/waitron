@@ -112,6 +112,8 @@ export async function authorizeAdvanceRefund(
       authorizedBy: refunds.authorizedBy,
       amount: refunds.appliedAmount,
       lateRefundOf: refunds.lateRefundOf,
+      tender: refunds.tenderId,
+      manager: refunds.attestedBy,
       sale: refunds.saleId,
       method: refunds.method,
       providerStatus: refunds.providerStatus,
@@ -157,8 +159,12 @@ export async function authorizeAdvanceRefund(
       standing.length !== 1 ||
       kept.length ||
       late.method !== "card" ||
-      late.providerStatus !== "completed" ||
-      !(late.ref ?? original.providerRefundRef) ||
+      original.saleId !== late.sale ||
+      original.tenderId !== late.tender ||
+      !(
+        (late.providerStatus === "completed" && (late.ref ?? original.providerRefundRef)) ||
+        (late.manager && original.counted && original.state === "failed")
+      ) ||
       late.sale !== request.originalSaleId ||
       covered !== request.gross ||
       request.authorizedBy !== late.authorizedBy

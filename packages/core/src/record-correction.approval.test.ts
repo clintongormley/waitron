@@ -602,6 +602,12 @@ async function refundToward(
       tenderId: paid.tenderId,
       submissionId: crypto.randomUUID(),
       fingerprint: "first",
+      ...(late === "manager" && {
+        counted: true,
+        attestedBy: requesterId,
+        sentAt: AT,
+        sendCount: 1,
+      }),
       reason: "Overpaid",
       appliedAmount: late === "amount" ? appliedAmount - 1 : appliedAmount,
       authorizedBy: late === "approver" ? approverId : requesterId,
@@ -638,8 +644,13 @@ async function refundToward(
         ...card,
         lateRefundOf: original,
         ...(late === "sale" && { saleId: otherSaleId }),
-        providerRefundRef: late === "reference" ? null : "returned",
-        providerStatus: late === "unconfirmed" ? null : ("completed" as const),
+        ...(late === "manager" || late === "uncounted"
+          ? { attestedBy: approverId, attestationNote: "Checked" }
+          : {}),
+        providerRefundRef: ["manager", "uncounted", "reference"].includes(late) ? null : "returned",
+        providerStatus: ["manager", "uncounted", "unconfirmed"].includes(late)
+          ? null
+          : ("completed" as const),
       }),
       ...(late === "cash" && { method: "cash" as const, provider: null, providerPaymentRef: null }),
     })
@@ -796,6 +807,8 @@ it.each([
   ["confirmed", false],
   ["confirmed", true],
   ["unconfirmed", false],
+  ["manager", false],
+  ["uncounted", false],
 ] as const)(
   "limits the %s late refund to the remaining receipt, other bill %s",
   async (late, otherBill) => {
@@ -823,7 +836,7 @@ it.each([
     await expect(check("-58.96")).rejects.toMatchObject(refused);
     await expect(check("-58.95", other.billPaymentId)).rejects.toMatchObject(refused);
     await expect(check("-58.95", paid.billPaymentId, otherSaleId)).rejects.toMatchObject(refused);
-    if (late === "unconfirmed") {
+    if (late === "unconfirmed" || late === "uncounted") {
       await expect(check("-58.95")).rejects.toMatchObject(refused);
       return;
     }

@@ -4430,6 +4430,7 @@ export const en = {
   "payments.bill.state_missing": "No provider record",
   "payments.bill.refund_reason": "Reason",
   "payments.bill.sent_at": "Sent to provider",
+  "payments.bill.correction_open": "Refund confirmed. The receipt correction is still open.",
   "payments.bill.not_sent": "Not sent",
   "payments.bill.send_count": "Send attempts",
   "payments.bill.payment_attempting": "The reader is still processing this payment.",
@@ -10231,6 +10232,8 @@ export const es: Record<StringKey, string> = {
   "payments.bill.state_missing": "Sin registro del proveedor",
   "payments.bill.refund_reason": "Motivo",
   "payments.bill.sent_at": "Enviado al proveedor",
+  "payments.bill.correction_open":
+    "Devolución confirmada. La rectificación del ticket sigue abierta.",
   "payments.bill.not_sent": "No enviado",
   "payments.bill.send_count": "Intentos de envío",
   "payments.bill.payment_attempting": "El lector sigue procesando este pago.",

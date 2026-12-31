@@ -642,7 +642,10 @@ BEGIN
           OR (new.state = 'failed' AND new.provider_status IS old.provider_status
              AND new.provider_refund_ref IS old.provider_refund_ref)
           OR (((new.provider_status IS new.state AND new.state IN ('failed', 'completed'))
-               OR (new.state = 'failed' AND new.provider_status IS 'pending'))
+               OR (new.state = 'failed' AND new.provider_status IS 'pending')
+               OR (new.state = 'failed' AND new.provider_status IS 'completed' AND old.counted = 1
+                   AND EXISTS (SELECT 1 FROM refunds l WHERE l.late_refund_of = old.id
+                     AND l.state = 'completed' AND l.attested_by IS NOT NULL)))
              AND coalesce(length(trim(new.provider_refund_ref)), 0) > 0)))
       OR (old.state = 'pending'
         AND (old.sent_at IS NULL OR new.sent_at IS old.sent_at)

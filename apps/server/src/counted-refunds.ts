@@ -1,13 +1,14 @@
+import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { billStaffNames } from "./kept-tip-shares.js";
 import type { RefundLookup } from "@waitron/payments";
 import { raiseRefundFound, refundAmountOf } from "./bill-refund-alerts.js";
-import { and, eq, sql, type SQL } from "drizzle-orm";
+import { and, eq, ne, isNotNull, sql, type SQL } from "drizzle-orm";
 import { billPayments, refunds, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { closedAndOwing } from "./pay-again.js";
 import { readBillBalance } from "./bill-balance.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
-import { checkCountedRefund } from "./tender-refund-sends.js";
+import { capture, checkCountedRefund } from "./tender-refund-sends.js";
 
 export const week = 7 * 86400000;
 export const countedOpen = (r: typeof refunds.$inferSelect) =>
@@ -76,8 +77,9 @@ export const arrivedLate = (
   counted: { id: string; state: string },
 ) => counted.state === "failed" && rows.some((row) => row.lateRefundOf === counted.id);
 
-export const countedSql = sql`${refunds.state} = 'failed' and ${refunds.attestedBy} is not null
-  and ${refunds.sentAt} is not null and coalesce(${refunds.providerStatus},'pending') = 'pending'
+export const countedLookup = sql`${refunds.state} = 'failed' and ${refunds.attestedBy} is not null
+  and ${refunds.sentAt} is not null and coalesce(${refunds.providerStatus},'pending') = 'pending'`;
+export const countedSql = sql`${countedLookup}
   and not exists (select 1 from refunds arrived where arrived.sale_id = ${refunds.saleId}
     and arrived.late_refund_of = ${refunds.id})`;
 
@@ -172,11 +174,16 @@ export async function shareEqual(
       refunds.sentAt,
       sql`${refunds}.rowid`,
     );
+  const confirmed = new Set(
+    rows.filter((r) => r.lateRefundOf && r.attestedBy).map((r) => r.lateRefundOf),
+  );
   const equal = rows.filter(
     (r) =>
       r.sentAt &&
       !r.providerRefundRef &&
-      (r.state === "pending" || awaitingNumber(r) || (countedOpen(r) && !arrivedLate(rows, r))) &&
+      (r.state === "pending" ||
+        awaitingNumber(r) ||
+        (countedOpen(r) && (confirmed.has(r.id) || !arrivedLate(rows, r)))) &&
       r.tipAmount + r.appliedAmount === row.tipAmount + row.appliedAmount,
   );
   if (!equal.some((r) => countedOpen(r) || awaitingNumber(r))) return answer;
@@ -206,6 +213,7 @@ export async function shareEqual(
     if (i >= 0 && o.appliedAmount + o.tipAmount === row.appliedAmount + row.tipAmount)
       free.splice(i, 1);
   }
+  equal.sort((a, b) => Number(confirmed.has(b.id)) - Number(confirmed.has(a.id)));
   for (const r of equal) {
     const i = free.findIndex((m) => !r.refsBeforeSend?.includes(m.providerRefundRef));
     const selected = i < 0 ? undefined : free.splice(i, 1)[0];
@@ -275,4 +283,31 @@ export async function alertLateRefund(tx: Transaction, row: Row, now: Date, prov
         countedBy ? { countedBy } : undefined,
       );
     }
+}
+
+export async function excludedRefs(tx: Transaction, refund: Row): Promise<string[]> {
+  const payment = await capture(tx, refund);
+  const others = await tx
+    .select({ ref: refunds.providerRefundRef })
+    .from(refunds)
+    .where(
+      and(
+        eq(refunds.provider, refund.provider!),
+        eq(refunds.providerPaymentRef, refund.providerPaymentRef!),
+        ne(refunds.id, refund.id),
+        isNotNull(refunds.providerRefundRef),
+      ),
+    );
+  const recorded = await tx
+    .select({ ref: paymentRefunds.providerRefundRef })
+    .from(paymentRefunds)
+    .where(
+      and(eq(paymentRefunds.paymentId, payment.id), isNotNull(paymentRefunds.providerRefundRef)),
+    );
+  return [
+    ...new Set([
+      ...others.map((row) => row.ref!),
+      ...recorded.map((row) => row.ref!).filter((ref) => ref !== refund.providerRefundRef),
+    ]),
+  ];
 }

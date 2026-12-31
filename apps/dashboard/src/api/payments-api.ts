@@ -155,6 +155,7 @@ export type HeldOutcome = "refunded_at_provider" | "put_on_bill";
 export interface StuckBillRefundRow {
   countedBy?: string;
   countedAt?: string;
+  correctionOpen?: boolean;
   refundId: string;
   billPaymentId: string;
   workingOrderId: string;

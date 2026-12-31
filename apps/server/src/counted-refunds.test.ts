@@ -14,7 +14,7 @@ import { answerNotPaid, takeOverOnCopy, comesBack } from "./testing/taken-over-b
 import { stampDeployment } from "@waitron/db";
 import * as returns from "@waitron/fiscal-verifactu/src/handover-return.js";
 import { readPaymentsSince } from "./old-box-data-since.js";
-import { clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { clockAtIso, managementPayments } from "./testing/later-sale-date-fixture.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { takeOver } from "./testing/taken-over.js";
 import { partSubmissionId } from "./give-back-press.js";
@@ -504,7 +504,27 @@ it("counts a refund recorded outside Waitron just once when SumUp lists it", asy
   expect(alerts()).toEqual([]);
 });
 
-async function receiptRefund() {
+async function countOnTill(id: string) {
+  const v = at.venue;
+  const first = v.db.select().from(refunds).get()!;
+  const when = new Date(Date.parse(first.sentAt!) + 60000).toISOString();
+  const answer = await send(
+    v.appAt(clockAtIso(when)),
+    v.cookie,
+    "POST",
+    `/api/working-orders/${id}/refunds/${first.id}/count`,
+    { override: { personId: v.adminId, pin: "1234" } },
+  );
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  expect(v.db.select().from(refunds).get()).toMatchObject({
+    counted: true,
+    failedAt: when,
+    attestedBy: v.adminId,
+  });
+  return first;
+}
+
+async function receiptRefund(tillCount = false) {
   const v = at.venue;
   const on = dayCloseReopenedSteps(() => at).advances;
   const { tabId } = await seatedWith(v, "Octopus", "Croquettes");
@@ -514,7 +534,7 @@ async function receiptRefund() {
   const s = provider();
   const body = () => on.pressBody(sale, "10.00", tenderId);
   expect((await on.press(sale, await body())).status).toBe(200);
-  const first = await s.count();
+  const first = tillCount ? await countOnTill(tabId) : await s.count();
   const correction = (await on.correctionsOf(sale))[0]!.id;
   const override = { personId: v.adminId, pin: "1234" };
   const discard = async () => {
@@ -547,6 +567,23 @@ async function receiptRefund() {
     });
   return { ...s, sale, tabId, on, body, discard, card, show, correction };
 }
+
+it("reviews a counted refund on an ordinary payment with a receipt", async () => {
+  const s = await receiptRefund(true);
+  const row = at.venue.db.select().from(refunds).get()!;
+  const manager = await managementPayments(at.venue, row.failedAt!);
+  const list = await manager("/management-api/payments/bill-refunds", undefined, "GET");
+  expect(list.json).toMatchObject([
+    { refundId: row.id, workingOrderId: s.tabId, appliedAmount: "10.00" },
+  ]);
+  expect(await reviewCounted("completed")).toMatchObject({
+    status: 200,
+    json: { outcome: "completed" },
+  });
+  expect(at.venue.db.select().from(refunds).all()).toMatchObject([
+    { state: "completed", reviewedBy: at.venue.adminId },
+  ]);
+});
 
 it("names the manager who recorded the receipt refund in Orders", async () => {
   const s = await receiptRefund();
@@ -1338,6 +1375,7 @@ async function lateAdvance(
   kind: "single" | "split" | "whole" | "empty" | "six" = "single",
   beforeSend?: () => Promise<void>,
   beforeCount?: () => Promise<void>,
+  tillCount = false,
 ) {
   const on = dayCloseReopenedSteps(() => at);
   const whole = kind === "whole";
@@ -1351,7 +1389,7 @@ async function lateAdvance(
   const s = provider();
   await on.onAdvance.refundAdvance(id, sale, amount);
   await beforeCount?.();
-  const first = await s.count();
+  const first = tillCount ? await countOnTill(id) : await s.count();
   const show = () =>
     s.events.push({
       id: "late",
@@ -1382,6 +1420,218 @@ async function lateAdvance(
       .map((row) => row.total);
   return { ...s, cash, show, balance, sale, id, print, totals };
 }
+
+it("lists a counted reader deposit once with the person and time from the till", async () => {
+  const s = await lateAdvance("single", undefined, undefined, true);
+  const row = at.venue.db.select().from(refunds).get()!;
+  const manager = await managementPayments(at.venue, row.failedAt!);
+  const list = await manager("/management-api/payments/bill-refunds", undefined, "GET");
+  expect(list.status).toBe(200);
+  expect(list.json).toMatchObject([
+    {
+      refundId: row.id,
+      workingOrderId: s.id,
+      appliedAmount: "5.00",
+      countedBy: "Administrator",
+      countedAt: row.failedAt,
+      provider: row.provider,
+    },
+  ]);
+});
+
+async function reviewCounted(outcome: "completed" | "failed") {
+  const v = at.venue;
+  const row = v.db.select().from(refunds).get()!;
+  const manager = await managementPayments(
+    v,
+    new Date(Date.parse(row.sentAt!) + 90000).toISOString(),
+  );
+  return manager(`/management-api/payments/bill-refunds/${row.id}/attest`, {
+    outcome,
+    pin: "1234",
+    note: "Checked with SumUp",
+  });
+}
+
+it.each(["failed", "completed"] as const)(
+  "reviews a counted reader deposit as %s and counts a later confirmation once",
+  async (outcome) => {
+    const s = await lateAdvance("single", undefined, undefined, true);
+    const v = at.venue;
+    const rows = () =>
+      v.db
+        .select()
+        .from(refunds)
+        .orderBy(sql`rowid`)
+        .all();
+    expect(await reviewCounted(outcome)).toMatchObject({ status: 200, json: { outcome } });
+    expect(rows()[0]).toMatchObject({
+      state: "failed",
+      reviewedBy: v.adminId,
+      reviewNote: "Checked with SumUp",
+    });
+    if (outcome === "completed") {
+      expect(rows()[1]).toMatchObject({
+        state: "completed",
+        lateRefundOf: rows()[0]!.id,
+        attestedBy: v.adminId,
+        attestationNote: "Checked with SumUp",
+        providerStatus: null,
+      });
+    } else expect(rows()).toHaveLength(1);
+    expect((await reviewCounted(outcome)).status).toBe(409);
+    await s.recover();
+    expect(s.totals()).toEqual(outcome === "completed" ? [1000, -500] : [1000]);
+    s.show();
+    await s.recover(240000);
+    await s.recover(360000);
+    expect(rows()).toHaveLength(2);
+    expect(rows().filter((r) => r.providerRefundRef === "late")).toHaveLength(1);
+    expect(s.totals()).toEqual([1000, -500]);
+    expect((await s.balance()).overpaid).toBe("0.00");
+  },
+);
+
+it.each([true, false])(
+  "records a failed answer once for a counted reader deposit, already filed %s",
+  async (filed) => {
+    const s = await lateAdvance("single", undefined, undefined, true);
+    expect((await reviewCounted("completed")).status).toBe(200);
+    if (filed) await s.recover();
+    s.show();
+    s.events[0]!.status = "FAILED";
+    await s.recover(240000);
+    await s.recover(360000);
+    expect(at.venue.db.select().from(refunds).get()).toMatchObject({
+      providerStatus: "failed",
+      providerRefundRef: "late",
+    });
+    expect(
+      at.venue.db.all(
+        sql`select code from incidents where code = 'payment.tender_refund_outcome_conflict'`,
+      ),
+    ).toHaveLength(1);
+    expect(s.totals()).toEqual(filed ? [1000, -500] : [1000]);
+  },
+);
+
+it.each(["outside", "provider first", "manager first", "cash"])(
+  "checks an equal return on a counted reader deposit: %s",
+  async (order) => {
+    const s = await lateAdvance("single", undefined, undefined, true);
+    const v = at.venue;
+    const first = v.db.select().from(refunds).get()!;
+    const when = (age: number) => new Date(Date.parse(first.sentAt!) + age).toISOString();
+    const payment = (await s.balance()).payments.find((p) => p.saleId === s.sale)!;
+    const reply = await refundAsManager(
+      { ...v, app: v.appAt(clockAtIso(when(70000))) },
+      s.id,
+      payment.id,
+      "5.00",
+      {
+        overpaid: true,
+        ...(order === "outside" && { outside: true, outsideNote: "SumUp app" }),
+        ...(order === "cash" && { cashInstead: true }),
+      },
+    );
+    expect(reply.status, JSON.stringify(reply.json)).toBe(200);
+    if (order !== "cash") {
+      s.show();
+      s.events[0]!.timestamp = when(75000);
+    }
+    if (order === "provider first") await s.recover(85000);
+    expect(await reviewCounted("completed")).toMatchObject({
+      status: 200,
+      json: { outcome: "completed" },
+    });
+    await s.recover(150000);
+    await s.recover(280000);
+    if (order === "manager first") {
+      expect(
+        v.db.select().from(refunds).where(eq(refunds.id, first.id)).get()?.providerRefundRef,
+      ).toBe("late");
+      expect(s.totals()).toEqual([1000]);
+      expect(v.db.select().from(refunds).where(eq(refunds.state, "pending")).all()).toHaveLength(1);
+    } else {
+      expect(s.totals()).toEqual(order === "cash" ? [1000, -500, -500] : [1000, -500]);
+      expect(alerts()).toContain("bill.refund_found");
+      if (order === "cash") return;
+    }
+    s.events.push({ ...s.events[0]!, id: "another", timestamp: when(290000) });
+    await s.recover(400000);
+    await s.recover(540000);
+    expect(s.totals()).toEqual([1000, -500, -500]);
+  },
+);
+
+it.each(["before", "waiting", "counted", "both"])(
+  "brings a counted reader deposit back once, copy %s",
+  async (when) => {
+    await stampDeployment(at.venue.db, "preproduction");
+    let copy: AdvanceVenue | undefined;
+    const s = await lateAdvance(
+      "single",
+      async () => {
+        if (when === "before") copy = await takeOverOnCopy(at);
+      },
+      async () => {
+        if (when === "waiting") copy = await takeOverOnCopy(at);
+      },
+      true,
+    );
+    const old = at;
+    const spare = copy ?? (await takeOverOnCopy(at));
+    expect((await reviewCounted("completed")).status).toBe(200);
+    at = spare;
+    const next = provider();
+    s.show();
+    next.events.push(...s.events);
+    if (when === "both") await next.recover(240000);
+    const now = new Date(old.venue.clock.now().instant.getTime() + 900000);
+    await comesBack(old, spare, now);
+    await comesBack(old, spare, now);
+    await next.recover(500000);
+    await next.recover(700000);
+    if (when === "waiting") {
+      const v = spare.venue;
+      const manager = await managementPayments(v, now.toISOString());
+      const list = await manager("/management-api/payments/bill-refunds", undefined, "GET");
+      expect(list.status).toBe(200);
+      expect(list.json).toMatchObject([
+        { workingOrderId: s.id, appliedAmount: "5.00", correctionOpen: true },
+      ]);
+      expect((await reviewCounted("completed")).status).toBe(409);
+      const open = (await dayCloseReopenedSteps(() => at).advances.correctionsOf(s.sale)).find(
+        (row) => row.state === "open",
+      )!;
+      await answerNotPaid(spare, s.id);
+      const closed = await send(
+        v.app,
+        v.cookie,
+        "POST",
+        `/api/invoice-corrections/${open.id}/close`,
+        {
+          override: { personId: v.adminId, pin: "1234" },
+        },
+      );
+      expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+      await next.recover(1200000);
+      expect(s.totals()).toEqual([1000, -500]);
+      await s.print();
+      expect(
+        v.db.select().from(workingOrders).where(eq(workingOrders.id, s.id)).get()!.status,
+      ).toBe("settled");
+      expect(
+        (await manager("/management-api/payments/bill-refunds", undefined, "GET")).json,
+      ).toEqual([]);
+    }
+    expect(s.totals()).toEqual(when === "waiting" ? [1000, -500, 0] : [1000, -500]);
+    expect(
+      at.venue.db.select().from(refunds).where(eq(refunds.state, "completed")).all(),
+    ).toHaveLength(1);
+    expect(await s.balance()).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
+  },
+);
 
 it("alerts when a numbered pending advance refund succeeds after cash", async () => {
   const s = await lateAdvance();

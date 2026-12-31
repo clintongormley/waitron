@@ -152,6 +152,7 @@ export const galicianPaymentChecks = {
   "payments.bill.state_missing": "Sen rexistro do provedor",
   "payments.bill.refund_reason": "Motivo",
   "payments.bill.sent_at": "Enviouse ao provedor",
+  "payments.bill.correction_open": "Devolución confirmada. A rectificación do tícket segue aberta.",
   "payments.bill.not_sent": "Non se enviou",
   "payments.bill.send_count": "Intentos de envío",
   "payments.bill.payment_attempting": "O lector aínda está a procesar este pagamento.",

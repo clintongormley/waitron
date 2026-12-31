@@ -172,7 +172,7 @@ export const refunds = table(
     check(
       "refunds_review_ck",
       sql`(${t.reviewedBy} is null and ${t.reviewedAt} is null and ${t.reviewNote} is null) or
-        (${t.counted} = 1 and ${t.billPaymentId} is not null and ${t.reviewedBy} is not null
+        (${t.counted} = 1 and (${t.billPaymentId} is not null or (${t.method} = 'card' and ${t.manual} = 0)) and ${t.reviewedBy} is not null
          and ${t.reviewedAt} is not null and coalesce(length(trim(${t.reviewNote})),0) > 0)`,
     ),
     check(

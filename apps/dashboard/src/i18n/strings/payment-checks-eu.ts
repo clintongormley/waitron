@@ -155,6 +155,8 @@ export const basquePaymentChecks = {
   "payments.bill.state_started": "Hasita",
   "payments.bill.state_missing": "Ez dago hornitzailearen erregistrorik",
   "payments.bill.sent_at": "Hornitzaileari bidalita",
+  "payments.bill.correction_open":
+    "Itzulketa baieztatuta. Tiketaren zuzenketa irekita dago oraindik.",
   "payments.bill.not_sent": "Bidali gabe",
   "payments.bill.send_count": "Bidaltzeko saiakerak",
   "payments.bill.payment_attempting": "Irakurgailua ordainketa hau prozesatzen ari da oraindik.",

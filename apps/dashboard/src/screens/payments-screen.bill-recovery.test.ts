@@ -600,6 +600,21 @@ describe("bill payment recovery on the Payments screen", () => {
     );
   });
 
+  it("shows a confirmed refund awaiting correction without a second decision", async () => {
+    const row = {
+      ...REFUND,
+      countedBy: "Jo",
+      countedAt: new Date().toISOString(),
+      correctionOpen: true,
+    };
+    const el = await mount(stubApi({ listStuckBillRefunds: vi.fn().mockResolvedValue([row]) }));
+    const item = q(el, "[data-test=bill-refund-br-1]")!;
+    expect(item.textContent).toContain("Refund confirmed. The receipt correction is still open.");
+    expect(item.textContent).toContain("Order 13");
+    expect(q(el, "[data-test=check-bill-refund-br-1]")).toBeNull();
+    expect(q(el, "[data-test=attest-bill-refund-br-1]")).toBeNull();
+  });
+
   it("shows who counted a refund and when, with only the confirmed outcome action", async () => {
     const countedAt = new Date();
     countedAt.setHours(21, 18, 0, 0);

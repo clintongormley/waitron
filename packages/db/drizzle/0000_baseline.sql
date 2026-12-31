@@ -2190,7 +2190,7 @@ CREATE TABLE `refunds` (
          or "refunds"."reviewed_by" is not null) and "refunds"."failed_at" is not null))
        = ("refunds"."failed_at" is not null)),
 	CONSTRAINT "refunds_review_ck" CHECK(("refunds"."reviewed_by" is null and "refunds"."reviewed_at" is null and "refunds"."review_note" is null) or
-        ("refunds"."counted" = 1 and "refunds"."bill_payment_id" is not null and "refunds"."reviewed_by" is not null
+        ("refunds"."counted" = 1 and ("refunds"."bill_payment_id" is not null or ("refunds"."method" = 'card' and "refunds"."manual" = 0)) and "refunds"."reviewed_by" is not null
          and "refunds"."reviewed_at" is not null and coalesce(length(trim("refunds"."review_note")),0) > 0)),
 	CONSTRAINT "refunds_counted_ck" CHECK("refunds"."counted" = 0 or ("refunds"."counted" = 1 and "refunds"."attested_by" is not null and "refunds"."failed_at" is not null and "refunds"."sent_at" is not null)),
 	CONSTRAINT "refunds_lookup_answer_ck" CHECK("refunds"."last_lookup_answer" in ('none', 'pending', 'ambiguous', 'unreachable')),
@@ -4084,7 +4084,10 @@ BEGIN
           OR (new.state = 'failed' AND new.provider_status IS old.provider_status
              AND new.provider_refund_ref IS old.provider_refund_ref)
           OR (((new.provider_status IS new.state AND new.state IN ('failed', 'completed'))
-               OR (new.state = 'failed' AND new.provider_status IS 'pending'))
+               OR (new.state = 'failed' AND new.provider_status IS 'pending')
+               OR (new.state = 'failed' AND new.provider_status IS 'completed' AND old.counted = 1
+                   AND EXISTS (SELECT 1 FROM refunds l WHERE l.late_refund_of = old.id
+                     AND l.state = 'completed' AND l.attested_by IS NOT NULL)))
              AND coalesce(length(trim(new.provider_refund_ref)), 0) > 0)))
       OR (old.state = 'pending'
         AND (old.sent_at IS NULL OR new.sent_at IS old.sent_at)

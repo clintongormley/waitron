@@ -1450,6 +1450,7 @@ export class PaymentsScreen extends LitElement {
       </li>`;
     const id = target.kind === "payment" ? target.row.billPaymentId : target.row.refundId;
     const kind = target.kind === "payment" ? "bill-payment" : "bill-refund";
+    const correctionOpen = target.kind === "refund" && target.row.correctionOpen;
     const count =
       target.kind === "refund" && target.row.countedBy && target.row.countedAt
         ? refundCount(target.row.countedBy, target.row.countedAt, currentLocale())
@@ -1496,9 +1497,10 @@ export class PaymentsScreen extends LitElement {
           </dd>
         </dl>
         ${count ? html`<p>${count}</p>` : nothing}
+        ${correctionOpen ? html`<p>${t("payments.bill.correction_open")}</p>` : nothing}
       </div>
       ${
-        count
+        count || correctionOpen
           ? nothing
           : html`<wt-button
               variant="secondary"
@@ -1509,14 +1511,18 @@ export class PaymentsScreen extends LitElement {
               >${t("payments.bill.check")}</wt-button
             >`
       }
-      <wt-button
-        variant="secondary"
-        data-test=${`attest-${kind}-${id}`}
-        aria-label=${`${t("payments.bill.attest")}: ${this.#billOrder(target.row)}`}
-        ?disabled=${this.billBusy}
-        @click=${() => this.#openBillAction(target, "attest")}
-        >${t("payments.bill.attest")}</wt-button
-      >
+      ${
+        correctionOpen
+          ? nothing
+          : html`<wt-button
+              variant="secondary"
+              data-test=${`attest-${kind}-${id}`}
+              aria-label=${`${t("payments.bill.attest")}: ${this.#billOrder(target.row)}`}
+              ?disabled=${this.billBusy}
+              @click=${() => this.#openBillAction(target, "attest")}
+              >${t("payments.bill.attest")}</wt-button
+            >`
+      }
     </li>`;
   }
 

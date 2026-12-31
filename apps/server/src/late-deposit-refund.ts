@@ -3,7 +3,8 @@ import { advanceOwnGroups } from "./advance-own-groups.js";
 import { raiseRefundFound } from "./bill-refund-alerts.js";
 import { fileAfterRefund } from "./invoice-correction-alerts.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { sql } from "drizzle-orm";
+import { attestationColumns, type Attestation } from "./payment-attestation.js";
+import { eq, sql } from "drizzle-orm";
 import { correctivesOf, refunds, withTransaction, type Transaction } from "@waitron/db";
 import { AppError, centsToDecimal, saleId, compareDecimal } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
@@ -33,8 +34,9 @@ export class LateRefundInsertFailed extends Error {
 export async function storeLateDepositRefund(
   tx: Transaction,
   row: typeof refunds.$inferSelect,
-  providerRefundRef: string,
+  providerRefundRef: string | null,
   completedAt: string,
+  review?: Attestation,
 ) {
   const { saleId: sale, requestedBy } = row;
   const ended = await correctionOfLeg(tx, row.id);
@@ -55,6 +57,11 @@ export async function storeLateDepositRefund(
   if ((await advanceOwnGroups(tx, [sale])).get(sale)!.gross === "0.00") return;
   // Both boxes can hear of the same return after a switch.
   const id = partSubmissionId(`late:${row.id}`, 1);
+  if (review)
+    await tx
+      .update(refunds)
+      .set({ reviewedBy: review.attestedBy, reviewNote: review.note, reviewedAt: completedAt })
+      .where(eq(refunds.id, row.id));
   return tx
     .insert(refunds)
     .values({
@@ -75,7 +82,8 @@ export async function storeLateDepositRefund(
       provider: row.provider,
       providerPaymentRef: row.providerPaymentRef,
       state: "completed",
-      providerStatus: "completed",
+      ...attestationColumns(review),
+      providerStatus: review ? null : "completed",
       providerRefundRef: row.providerRefundRef === providerRefundRef ? null : providerRefundRef,
       createdAt: row.failedAt!,
       completedAt,
@@ -111,6 +119,21 @@ async function fileCorrection(deps: TenderRefundDeps, row: typeof refunds.$infer
   const id = await withTransaction(deps.db, async (tx) => {
     await requireEconomicWrite(tx, deps.cfg, deps.admission);
     if (await correctionOfLeg(tx, row.id)) return;
+    if (row.attestedBy) {
+      const first = tx.select().from(refunds).where(eq(refunds.id, row.lateRefundOf!)).get()!;
+      if (first.providerStatus === "failed") return;
+      if (
+        !first.providerRefundRef &&
+        tx.get(sql`select 1 from refunds
+        where tender_id = ${row.tenderId} and id <> ${row.id} and state = 'completed'
+          and method in ('card','outside_waitron') and created_at >= ${first.sentAt}
+          and applied_amount + tip_amount = ${row.appliedAmount}`)
+      ) {
+        const bill = await billOfAdvance(tx, row.saleId!);
+        if (bill) await raiseRefundFound(tx, row, bill.workingOrderId, deps.clock.now().instant);
+        return;
+      }
+    }
     if (await openCorrectionOf(tx, row.saleId!)) return;
     if ((await advancesTakenOff(tx, [row.saleId!])).has(row.saleId!)) {
       const advance = await billOfAdvance(tx, row.saleId!);

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5c208e69-81c6-4b1b-8a48-463817ab59da",
+  "id": "e1166338-e8ed-4193-8019-bfd8acd43ba4",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -14340,7 +14340,7 @@
         },
         "refunds_review_ck": {
           "name": "refunds_review_ck",
-          "value": "(\"refunds\".\"reviewed_by\" is null and \"refunds\".\"reviewed_at\" is null and \"refunds\".\"review_note\" is null) or\n        (\"refunds\".\"counted\" = 1 and \"refunds\".\"bill_payment_id\" is not null and \"refunds\".\"reviewed_by\" is not null\n         and \"refunds\".\"reviewed_at\" is not null and coalesce(length(trim(\"refunds\".\"review_note\")),0) > 0)"
+          "value": "(\"refunds\".\"reviewed_by\" is null and \"refunds\".\"reviewed_at\" is null and \"refunds\".\"review_note\" is null) or\n        (\"refunds\".\"counted\" = 1 and (\"refunds\".\"bill_payment_id\" is not null or (\"refunds\".\"method\" = 'card' and \"refunds\".\"manual\" = 0)) and \"refunds\".\"reviewed_by\" is not null\n         and \"refunds\".\"reviewed_at\" is not null and coalesce(length(trim(\"refunds\".\"review_note\")),0) > 0)"
         },
         "refunds_counted_ck": {
           "name": "refunds_counted_ck",

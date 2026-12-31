@@ -664,7 +664,7 @@ the first request. If both go through, the guest gets the money twice.
 
 In **Orders** on the Dashboard, open the order to see who counted the refund as not refunded and when. For one week after you send the request, look for the warning **It may still go through.**
 
-If the payment had no receipt or invoice when you refunded it and SumUp confirms the outcome during that week, open **Check card payments** and choose **Record confirmed outcome** beside the refund.
+If SumUp confirms the outcome during that week, open **Check card payments** and choose **Record confirmed outcome** beside the refund.
 
 If the card provider cannot refund the payment yet, this attempt refunded no money.
 You can close the window and start a new refund later.
