@@ -27,6 +27,7 @@
     "@waitron/store": "workspace:*",
     "@waitron/sync-enrolment": "workspace:*",
     "@waitron/ui": "workspace:*",
+    "@waitron/venue-service": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.5",
     "lit": "^3.2.0"
