@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { departments, diningTables, floorZones, withTransaction } from "@waitron/db";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -187,6 +187,17 @@ it.each([
     { bookingId, partySize: undefined },
   ])
     expect((await answer(more)).past).toBe(past);
+});
+
+it("does not say an arrival in the current minute has passed", async () => {
+  const instant = new Date(Math.floor(Date.now() / 60_000) * 60_000);
+  core.bookingRoom.arrival = async (_tx, { date }) => ({ instant, businessDay: date });
+  vi.useFakeTimers({ toFake: ["Date"], now: instant.getTime() + 39_000 });
+  try {
+    expect((await answer({})).past).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("names joined tables in the order a save gives them", async () => {

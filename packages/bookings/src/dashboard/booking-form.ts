@@ -28,7 +28,7 @@ import {
   formatBusinessDate,
   readFailure,
 } from "@waitron/dashboard-kit";
-import { createLabelComparator, isValidGuestCount, MAX_GUEST_COUNT } from "@waitron/shared";
+import { addDay, createLabelComparator, isValidGuestCount, MAX_GUEST_COUNT } from "@waitron/shared";
 import { roomNotice, roomNoticeStyles } from "./booking-room-notice.js";
 import {
   choiceZone,
@@ -699,7 +699,12 @@ export class BookingForm extends LitElement {
     const timeError = (field: TimeField) =>
       refusedTime === field ? t("booking.time_skipped") : "";
     const problem = this.answer?.problem;
-    const day = this.answer?.evening ?? this.date;
+    const told = this.lost ? null : this.answer;
+    const evening = this.answer?.evening;
+    const isOn = (day: string, dayStart = "") =>
+      !told && !evening && this.time && this.time < dayStart
+        ? addDay(day, 1) === this.date
+        : day === (evening ?? this.date);
     const fields = new Set(Object.keys(errors));
     if (tableError !== undefined) fields.add("tableId");
     return html`${keyed(
@@ -827,9 +832,10 @@ export class BookingForm extends LitElement {
             noResultsLabel=${t("booking.combobox_no_results")}
             .options=${tableOptions(
               this.tables.filter(
-                ({ id, onlyOn = day, department }) =>
+                ({ id, onlyOn, dayStart, department }) =>
                   (departments.size < 2 || department?.id === this.departmentId) &&
-                  (onlyOn === day ||
+                  (!onlyOn ||
+                    isOn(onlyOn, dayStart) ||
                     this.choice.includes(id) ||
                     this.#others.some((other) => other.id === id)),
               ),
@@ -841,7 +847,7 @@ export class BookingForm extends LitElement {
               this.answer?.closedTables ?? [],
             )}
             .values=${this.choice}
-            .selectedValuesLabel=${chosenInstead(this.choice, this.answer?.tables ?? [])}
+            .selectedValuesLabel=${chosenInstead(this.choice, told?.tables ?? [])}
             .error=${tableError ?? ""}
             @wt-change=${(e: CustomEvent<{ values: string[] }>) => this.#onTableChange(e, opening)}
           ></wt-combobox>

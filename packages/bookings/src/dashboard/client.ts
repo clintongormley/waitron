@@ -185,6 +185,8 @@ export interface DashboardTable {
   createdAt: string;
   /** Deleted from the floor plan: it can be booked for this business day only. */
   onlyOn?: string;
+  /** The local time `onlyOn` starts. */
+  dayStart?: string;
   /** A party sits at it now. */
   inUse?: true;
 }

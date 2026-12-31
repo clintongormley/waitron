@@ -2,12 +2,13 @@
 // its codes.
 import "./errors.js";
 import { and, eq, isNotNull, or, sql } from "drizzle-orm";
-import { compareNamedLabels, AppError } from "@waitron/shared";
+import { compareNamedLabels, cutoverForBusinessDay, AppError } from "@waitron/shared";
 import {
   departments,
   tableInService,
   diningTables,
   floorZones,
+  readVenueClock,
   refusalOn,
   UNIQUE_VIOLATION,
 } from "@waitron/db";
@@ -28,6 +29,8 @@ export interface DiningTable {
   createdAt: string;
   /** The one business day a table deleted from its zone's plan can still be booked for. */
   onlyOn?: string;
+  /** The local time `onlyOn` starts. */
+  dayStart?: string;
 }
 
 export function tableOnlyOn(tableId: SQLWrapper): SQL<string | null> {
@@ -72,7 +75,11 @@ export async function listTables(
       ),
     )
     .orderBy(diningTables.label);
-  return rows.map(({ onlyOn, ...table }) => ({ ...table, ...(onlyOn !== null && { onlyOn }) }));
+  const clock = rows.some(({ onlyOn }) => onlyOn !== null) ? await readVenueClock(tx) : null;
+  return rows.map(({ onlyOn, ...table }) => ({
+    ...table,
+    ...(onlyOn !== null && { onlyOn, dayStart: cutoverForBusinessDay(clock!, onlyOn) }),
+  }));
 }
 
 export interface FloorZone {

@@ -78,7 +78,7 @@ const arrivalNotes = (
   now: Date,
 ) => ({
   evening: stay.businessDay === bookingDate ? null : stay.businessDay,
-  past: new Date(stay.arrivesAt) < now,
+  past: Date.parse(stay.arrivesAt) < Math.floor(now.getTime() / 60_000) * 60_000,
 });
 
 async function tablesClosedAt(tx: Transaction, core: Core, departmentId: string, at: string) {

@@ -745,6 +745,31 @@ it("offers a deleted table by the evening the booking belongs to", async () => {
 });
 
 it.each([
+  ["2027-01-10", "00:30", ["", "t-9"]],
+  ["2027-01-09", "00:30", [""]],
+  ["2027-01-09", "05:00", ["", "t-9"]],
+])(
+  "offers a deleted table by its business day at %s %s without an answer",
+  async (date, time, values) => {
+    const preview = vi.fn<Preview>().mockRejectedValue(new Error("offline"));
+    const tables = [{ ...place(9, "dining", ""), onlyOn: "2027-01-09", dayStart: "05:00" }];
+    const el = await add(preview, { tables, defaultDate: date });
+    await set(el, "booking-time", time);
+    await expect.poll(() => el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeTruthy();
+    expect(table(el).options.map(({ value }) => value)).toEqual(values);
+  },
+);
+
+it("no longer names the table Waitron gave once the answer for another date is lost", async () => {
+  const preview = answers({ ...CHOSEN, tables: named(7) });
+  const el = await mount(preview, { booking: { ...BOOKING, chosenBy: "person" } });
+  await expect.poll(() => closed(el)).toBe("Waitron chooses: Table 7");
+  preview.mockRejectedValue(new Error("offline"));
+  await set(el, "booking-date", "2027-01-11");
+  await expect.poll(() => closed(el)).toBe("Table 5, Table 6");
+});
+
+it.each([
   ["another", named(7), "Waitron chooses: Table 7"],
   ["one of them", named(6), "Table 5, Table 6"],
   ["none", [], "Table 5, Table 6"],

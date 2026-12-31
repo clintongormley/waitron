@@ -138,6 +138,8 @@ describe("a table deleted from the plan while it still stands", () => {
       expect(row(planless)).toBeDefined();
       expect(row(planless)).not.toHaveProperty("onlyOn");
     }
+    const listed = await withTransaction(db, (tx) => listTables(tx, now));
+    expect(listed.find(({ id }) => id === deleted)).toMatchObject({ dayStart: "06:00" });
   });
 });
 
