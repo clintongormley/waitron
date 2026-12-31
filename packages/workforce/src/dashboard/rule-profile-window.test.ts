@@ -390,6 +390,7 @@ it.each(["light", "dark"] as const)("labels dated corrections distinctly in %s",
   const { root } = await show(theme, undefined, kitchen);
   const modal = await openChange(root, 0);
   expect.soft(modal.heading).toBe("Edit profile");
+  expect.soft(getComputedStyle(modal.querySelector("h3")!).fontSize).toBe("14px");
   expect.soft(modal.description).toBe("From 1 Jan 2027");
   expect
     .soft([...root.querySelectorAll("wt-menu-row")].map((r) => r.divider))

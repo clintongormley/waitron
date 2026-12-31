@@ -83,14 +83,14 @@ export class RuleProfileWindow extends LitElement {
     css`
       h3,
       wt-menu-row::part(label) {
-        font-size: var(--wt-font-size-sm);
+        font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
         margin: 0;
       }
       wt-menu-row {
         --wt-menu-row-padding-start: 0;
         --wt-menu-row-padding-end: 0;
-        --wt-menu-row-label-size: var(--wt-font-size-sm);
+        --wt-menu-row-label-size: var(--wt-font-size-md);
       }
       wt-modal[size="standard"] {
         --wt-dialog-surface: var(--wt-color-bg);
