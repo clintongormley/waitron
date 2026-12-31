@@ -155,6 +155,17 @@ export class BookingPainter extends LitElement {
     super.disconnectedCallback();
   }
 
+  protected override update(changed: PropertyValues<this>) {
+    const active = this.shadowRoot?.activeElement;
+    const step = active?.getAttribute("data-test");
+    super.update(changed);
+    if (!this.phone.matches || active?.isConnected) return;
+    if (step === "next-season" || step === "previous-season") {
+      const button = this.shadowRoot?.querySelector(`[data-test="${step}"]`);
+      queueMicrotask(() => button?.shadowRoot?.querySelector("button")?.focus());
+    }
+  }
+
   protected override willUpdate(properties: PropertyValues<this>) {
     if (properties.has("load") && this.load) void this.refresh();
     const previous = properties.get("model") as Model | undefined;

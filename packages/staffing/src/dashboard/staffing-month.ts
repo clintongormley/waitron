@@ -586,6 +586,7 @@ export class StaffingMonthView extends LitElement {
           ...(this.params.area ? { area: this.params.area } : {}),
           painter,
           [painter]: id,
+          ...(painter === "special-day" ? { date: day.date } : {}),
         },
         (view, params) => act(() => this.open(view, params))(),
         label,

@@ -109,6 +109,7 @@ export abstract class StaffingPainterBase<
   @property() area = "";
   /** The month, YYYY-MM, kept when closing. */
   @property() month = "";
+  @property() date = "";
   @property({ type: Boolean }) readOnly = false;
   /** Moves to another editor or back to the view underneath. */
   @property({ attribute: false }) open!: CalendarViewHost["open"];
@@ -137,7 +138,11 @@ export abstract class StaffingPainterBase<
   @property({ attribute: false }) painters: readonly DashboardCalendarPainter[] = [];
 
   protected viewSwitch(kind: "season" | "special-day", id: string, area?: AreaRef) {
-    const params = { [kind]: id, ...(area?.kind === "department" ? { department: area.id } : {}) };
+    const params = {
+      [kind]: id,
+      ...(this.date ? { date: this.date } : {}),
+      ...(area?.kind === "department" ? { department: area.id } : {}),
+    };
     return painterViewSwitch(
       [
         {
@@ -430,7 +435,7 @@ export abstract class StaffingPainterBase<
   protected inherited?(area: string, key: string): StaffingBlock[];
 
   protected readonly phone = watchPainterPhone(this, true);
-  @state() private selectedDay?: string;
+  @state() protected selectedDay?: string;
 
   protected abstract columns(read: R): readonly StaffingColumn[];
   private readonly actions = staffingActions(

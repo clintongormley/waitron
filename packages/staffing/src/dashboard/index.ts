@@ -35,12 +35,13 @@ export const STAFFING_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
       order: 10,
       labelKey: "staffing.view.tab",
       readPermission: "venue.view",
-      path: ({ kind, id, month, departmentId }) =>
+      path: ({ kind, id, month, departmentId, date }) =>
         rotaPath("month", {
           month,
           ...(departmentId ? { area: `department:${departmentId}` } : {}),
           painter: kind,
           [kind]: id,
+          ...(date ? { date } : {}),
         }),
     },
   ],

@@ -379,18 +379,21 @@ export async function saveSeasonStaffing(
 export async function readSpecialDayStaffing(
   tx: Transaction,
   specialDayId: string,
+  pressed?: string,
 ): Promise<SpecialDayStaffing> {
-  const found = await readSpecialDayPlan(tx, specialDayId);
+  const found = await readSpecialDayPlan(tx, specialDayId, pressed);
   if (found === null) throw new AppError("special_day.not_found", { specialDayId });
   const { name: specialDayName, plan } = found;
   const areas = await listStaffingAreas(tx);
   const clock = await readVenueClock(tx);
   const cutover = clock.dayCutover;
-  const dates = found.dates.map(({ dateId, storedDate }) => ({
-    dateId,
-    date: storedDate,
-    cutover: cutoverForBusinessDay(clock, storedDate),
-  }));
+  const dates = found.dates
+    .map(({ dateId, date, storedDate }) => ({
+      dateId,
+      date,
+      cutover: cutoverForBusinessDay(clock, storedDate),
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
   const starts = new Map(dates.map(({ dateId, cutover }) => [dateDayKey(dateId), cutover]));
   const seasonIds = [...new Set(dates.flatMap(({ date }) => plan.seasonIdOn.get(date) ?? []))];
   const paint = await readPaint(

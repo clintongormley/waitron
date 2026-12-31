@@ -110,6 +110,22 @@ export class PainterFrame extends LitElement {
         align-items: center;
         gap: var(--wt-space-2) var(--wt-space-3);
       }
+      @container (width >= 1120px) {
+        .band[data-special] + .bar {
+          grid-template-columns: auto minmax(0, max-content) minmax(min-content, 1fr) auto auto;
+        }
+        .band[data-special] + .bar .picker ::slotted(wt-segmented-control) {
+          min-inline-size: max-content;
+        }
+      }
+      @container (720px <= width < 1120px) {
+        .band[data-special] + .bar {
+          grid-template-columns: auto minmax(0, 1fr) auto auto;
+          grid-template-areas:
+            "title title title title"
+            "close picker link actions";
+        }
+      }
       @container (width < 720px) {
         .bar {
           grid-template-columns: auto minmax(0, 1fr) auto;

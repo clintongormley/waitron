@@ -235,6 +235,7 @@ export class RotaScreen extends LitElement {
             })
           : specialDayPainterPath({
               specialDayId: params["special-day"] ?? null,
+              occurrence: params.date,
               departmentId: params.department,
               month: this.shownMonth,
             });
@@ -247,6 +248,7 @@ export class RotaScreen extends LitElement {
         painter.path({
           kind,
           id: params[kind],
+          date: params.date,
           month: this.shownMonth,
           departmentId: params.department,
         }),
@@ -429,6 +431,7 @@ export class RotaScreen extends LitElement {
                     ? html`<staffing-special-day-painter
                         .api=${this.api}
                         .specialDayId=${special}
+                        .date=${this.url.read("date") ?? ""}
                         .area=${area ?? ""}
                         .month=${month}
                         .painters=${this.painters}

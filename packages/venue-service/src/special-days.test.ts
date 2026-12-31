@@ -1285,3 +1285,35 @@ describe("listSpecialDays", () => {
     });
   });
 });
+
+it("projects the whole yearly run from either side of New Year without moving saved dates", async () => {
+  await venue();
+  const original = dates(["2030-12-24", "2031-01-02", "2031-01-06", "2031-12-26"]);
+  const saved = await save(null, { name: "Winter", repeatsYearly: true, dates: original });
+  for (const pressed of ["2031-12-24", "2031-12-26", "2032-01-06"]) {
+    const detail = await scoped((tx) => readSpecialDay(tx, saved.id, pressed));
+    expect(detail.shownDates).toEqual({
+      "2031-12-26": "2031-12-26",
+      "2030-12-24": "2031-12-24",
+      "2031-01-02": "2032-01-02",
+      "2031-01-06": "2032-01-06",
+    });
+    expect(detail.dates).toEqual(saved.dates);
+  }
+});
+
+it("shows the nearest real leap day without going before the first year", async () => {
+  await venue();
+  const saved = await save(null, {
+    name: "Winter",
+    repeatsYearly: true,
+    dates: dates(["2030-02-28", "2032-02-29"]),
+  });
+  for (const [pressed, expected] of [
+    ["2030-02-28", "2032-02-29"],
+    ["2035-02-28", "2036-02-29"],
+  ] as const) {
+    const detail = await scoped((tx) => readSpecialDay(tx, saved.id, pressed));
+    expect.soft(detail.shownDates?.["2032-02-29"]).toBe(expected);
+  }
+});

@@ -102,29 +102,28 @@ export async function readDayPlan(
   };
 }
 
-/** A special day's name, its dates, and the plan of its stored dates, each date standing for this
- *  special day alone, whatever another repeating one would put there; null when the venue has
- *  no such special day. */
+/** The pressed occurrence sets the season and weekday. Paint stays keyed by the stored date id. */
 export async function readSpecialDayPlan(
   tx: Transaction,
   specialDayId: string,
-): Promise<{ name: string; dates: SpecialDayOccurrence[]; plan: DayPlan } | null> {
-  const found = await specialDayOccurrences(tx, specialDayId);
+  pressed?: LocalDate,
+) {
+  const found = await specialDayOccurrences(tx, specialDayId, pressed);
   if (found === null) return null;
-  const dates = found.occurrences;
+  const dates = found.occurrences.map((d) => ({
+    ...d,
+    date: found.shownDates?.[d.storedDate] ?? d.storedDate,
+  }));
   return { name: found.name, dates, plan: storedSpecialPlan(dates, await readSeasons(tx)) };
 }
 
 function storedSpecialPlan(
-  dates: readonly SpecialDayOccurrence[],
+  dates: readonly (SpecialDayOccurrence & { date?: LocalDate })[],
   seasons: readonly Season[],
 ): DayPlan {
-  return {
-    seasonIdOn: new Map(
-      dates.map((d) => [d.storedDate, seasonOn(seasons, d.storedDate)?.id ?? null]),
-    ),
-    special: new Map(dates.map((d) => [d.storedDate, d])),
-  };
+  const special = new Map(dates.map((d) => [d.date ?? d.storedDate, d]));
+  const seasonIdOn = new Map([...special.keys()].map((d) => [d, seasonOn(seasons, d)?.id ?? null]));
+  return { seasonIdOn, special };
 }
 
 export async function readStoredSpecialDayPlan(tx: Transaction): Promise<DayPlan> {

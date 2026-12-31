@@ -13,6 +13,7 @@ export const openingHoursPathFields = {
   paint: "paint",
   "special-day": "special-day",
   date: "date",
+  occurrence: "occurrence",
   to: "to",
   dates: "dates",
   year: "year",
@@ -50,6 +51,7 @@ export function seasonPainterPath(address: {
 export function specialDayPainterPath(address: {
   specialDayId: string | null;
   departmentId?: string;
+  occurrence?: string;
   date?: string | null;
   /** A new day's last date; left out when it is `date`. */
   to?: string | null;
@@ -59,6 +61,7 @@ export function specialDayPainterPath(address: {
   return path([
     ["view", "special-day"],
     ["special-day", address.specialDayId],
+    ["occurrence", address.occurrence],
     ["department", address.departmentId],
     ["date", address.dates ? null : address.date],
     ["to", address.dates || address.to === address.date ? null : address.to],

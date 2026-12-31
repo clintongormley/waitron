@@ -118,11 +118,12 @@ export function specialDayApi(writes: Write[] = [], answers: SpecialDayAnswers =
           if (answers.failingList) throw { code: "server.internal" };
           return structuredClone(answers.list ?? Object.values(answers.days ?? {}).map(summaryOf));
         }
-        const day = /\/special-days\/([^/?]+)$/.exec(url);
+        const day = /\/special-days\/([^/?]+)$/.exec(url.split("?")[0]!);
         if (day) {
           const found = answers.days?.[decodeURIComponent(day[1]!)];
           if (!found) throw { code: "special_day.not_found" };
           const detail = structuredClone(found);
+          if (!url.includes("?date=")) delete detail.shownDates;
           await answers.dayAfter?.();
           return detail;
         }

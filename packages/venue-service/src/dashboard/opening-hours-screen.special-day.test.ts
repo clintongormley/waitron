@@ -138,7 +138,7 @@ function request(recorded: Recorded): DashboardRequest {
       return model;
     }
     if (path.endsWith("/special-days")) return Object.values(days).map(summaryOf);
-    const day = /\/special-days\/([^/?]+)$/.exec(path);
+    const day = /\/special-days\/([^/?]+)(?:\?date=202[67]-12-14)?$/.exec(path);
     if (day) {
       const found = days[decodeURIComponent(day[1]!)];
       if (day[1] === "denied") throw { code: "authorization.not_permitted" };
@@ -233,7 +233,7 @@ const drawnView = (el: Screen) =>
 describe("the special-day painter's address", () => {
   it("opens the third editor on the same special day and keeps the original return link", async () => {
     const { el } = await mount(
-      "/opening-hours/view/special-day/special-day/sd1/month/2026-11?back=/periods",
+      "/opening-hours/view/special-day/special-day/sd1/occurrence/2027-12-14/month/2026-11?back=/periods",
       true,
       [],
       [],
@@ -245,8 +245,8 @@ describe("the special-day painter's address", () => {
             id,
             labelKey: id,
             readPermission: "venue.view",
-            path: ({ kind, id: day, month, departmentId }) =>
-              `/opening-hours/view/${id}/month/${month}/${kind}/${day}/department/${departmentId}`,
+            path: ({ kind, id: day, month, departmentId, date }) =>
+              `/opening-hours/view/${id}/month/${month}/${kind}/${day}/department/${departmentId}/date/${date}`,
           })),
         },
         views: [
@@ -261,7 +261,7 @@ describe("the special-day painter's address", () => {
                 render: () =>
                   html`<button
                     data-test="online"
-                    @click=${() => host.open("special-day", { "special-day": "sd1", department: "d2" }, { replace: true })}
+                    @click=${() => host.open("special-day", { "special-day": "sd1", department: "d2", date: "2027-12-14" }, { replace: true })}
                   >
                     Opening hours
                   </button>`,
@@ -292,11 +292,12 @@ describe("the special-day painter's address", () => {
     await expect
       .poll(() => location.pathname + location.search)
       .toBe(
-        "/opening-hours/view/online/month/2026-11/special-day/sd1/department/d2?back=%2Fperiods",
+        "/opening-hours/view/online/month/2026-11/special-day/sd1/department/d2/date/2027-12-14?back=%2Fperiods",
       );
     await expect.poll(() => el.shadowRoot!.querySelector('[data-test="online"]')).toBeTruthy();
     el.shadowRoot!.querySelector<HTMLElement>('[data-test="online"]')!.click();
     const returned = await shownPainter(el);
+    expect.soft(returned.occurrence).toBe("2027-12-14");
     expect.soft(returned.departmentId).toBe("d2");
     expect(location.pathname).toContain("/department/d2");
   });
@@ -745,7 +746,7 @@ describe("Select days", () => {
     expect(tick(el, "year", "2026-12-14")?.closest("label")?.title).toBe("Christmas dinners");
     await userEvent.click(action(el, "open-selection")!);
     const painter = await shownPainter(el);
-    expect(location.pathname).toContain("/special-day/special-day/sd1");
+    expect(location.pathname).toContain("/special-day/special-day/sd1/occurrence/2026-12-14");
     painter.shadowRoot!.querySelector("wt-input[name=name]")!.dispatchEvent(
       new CustomEvent("wt-change", {
         detail: { value: "Staff dinner" },
@@ -1086,7 +1087,9 @@ describe("a run picked on the Month", () => {
     button.scrollIntoView({ block: "center" });
     await userEvent.dblClick(button);
     const painter = await shownPainter(el);
-    expect(location.pathname).toBe("/opening-hours/view/special-day/special-day/company");
+    expect(location.pathname).toBe(
+      "/opening-hours/view/special-day/special-day/company/occurrence/2026-12-14",
+    );
     expect(painter.specialDayId).toBe("company");
     await expect.poll(() => el.shadowRoot!.querySelector("calendar-day-box")).toBeNull();
     expect(writes).toEqual([]);
@@ -1451,7 +1454,7 @@ describe("links into the special-day painter", () => {
     await userEvent.click(dateButton(await shownMonth(el), "2026-12-14"));
     const link = () =>
       el.shadowRoot!.querySelector("[data-test=special-edit]")?.shadowRoot?.querySelector("a");
-    await expect.poll(() => link()?.pathname).toBe(editor + "company");
+    await expect.poll(() => link()?.pathname).toBe(editor + "company/occurrence/2026-12-14");
     const anchor = link()!;
     const origin = location.pathname;
     expect(origin).toContain("/department/bar/");
@@ -1489,7 +1492,7 @@ describe("links into the special-day painter", () => {
     await userEvent.click(anchor);
     expect(nameOf(await shownPainter(el))).toBe("Company dinners");
     expect(location.href).toBe(anchor.href);
-    expect(pushed()).toEqual([editor + "company"]);
+    expect(pushed()).toEqual([editor + "company/occurrence/2026-12-14"]);
     history.back();
     await expect.poll(() => painterOf(el)).toBeNull();
     expect(location.pathname).toBe(origin);
@@ -1519,8 +1522,10 @@ describe("links into the special-day painter", () => {
     await yearBox(el, "2026-12-14", "special-edit");
     await expect
       .poll(() => location.pathname)
-      .toBe("/opening-hours/view/special-day/special-day/sd1");
-    expect(pushed()).toEqual(["/opening-hours/view/special-day/special-day/sd1"]);
+      .toBe("/opening-hours/view/special-day/special-day/sd1/occurrence/2026-12-14");
+    expect(pushed()).toEqual([
+      "/opening-hours/view/special-day/special-day/sd1/occurrence/2026-12-14",
+    ]);
     const painter = await shownPainter(el);
     expect(nameOf(painter)).toBe("Christmas dinners");
     expect(el.shadowRoot!.querySelector("opening-hours-year")!.year).toBe(2026);
@@ -1552,7 +1557,7 @@ describe("links into the special-day painter", () => {
     await monthBox(el, "2026-12-14", "special-edit");
     await expect
       .poll(() => location.pathname)
-      .toBe("/opening-hours/view/special-day/special-day/company");
+      .toBe("/opening-hours/view/special-day/special-day/company/occurrence/2026-12-14");
     await cancel(await shownPainter(el));
     await expect
       .poll(() => location.pathname)

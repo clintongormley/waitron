@@ -567,7 +567,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
         const id = requireUuidParam(c.req.param("id"), "SpecialDayId");
-        return c.json(await viewed(sessionId, (tx) => readSpecialDay(tx, id)));
+        return c.json(await viewed(sessionId, (tx) => readSpecialDay(tx, id, c.req.query("date"))));
       }),
     );
 

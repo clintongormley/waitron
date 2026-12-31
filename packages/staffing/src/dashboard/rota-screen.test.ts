@@ -896,3 +896,30 @@ it.each([
     await expect.poll(note).toBe(`${subject}.`);
   },
 );
+
+it("reads the pressed occurrence in Staffing and passes it to Opening hours", async () => {
+  const address = STAFFING_DASHBOARD.calendarPainter![0]!.path({
+    kind: "special-day",
+    id: "sd-eve",
+    month: "2027-12",
+    date: "2027-12-24",
+  });
+  const { request, screen } = await mount(address);
+  await page.getByRole("radio", { name: "Opening hours", exact: true }).click();
+  expect
+    .soft(request.mock.calls.map(([url]) => url))
+    .toContain("/management-api/staffing/special-days/sd-eve?date=2027-12-24");
+  expect(location.pathname).toContain("/occurrence/2027-12-24");
+  screen.remove();
+  await mount(address, managers, rotaWeek, "en", [
+    {
+      id: "online",
+      order: 20,
+      labelKey: "Online booking",
+      readPermission: "venue.view",
+      path: ({ date }) => "/opening-hours/view/online/date/" + date,
+    },
+  ]);
+  await page.getByRole("radio", { name: "Online booking" }).click({ timeout: 2000 });
+  expect(location.pathname).toContain("/date/2027-12-24");
+});
