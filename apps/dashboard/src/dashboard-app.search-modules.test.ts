@@ -577,6 +577,11 @@ it.each(["light", "dark"] as const)(
 it.each(["sidebar", "Back", "Back within Calendar", "loss of edit rights"])(
   "whether the real shell protects the Calendar season draft on %s",
   async (way) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(new Date("2026-10-20T08:00:00Z"));
     const { el } = await mount({ path: "/periods" });
     await clickCalendar(el);
     await expect.poll(() => calendarChips(el)?.seasons.map(({ name }) => name)).toEqual(["Spring"]);
