@@ -125,7 +125,7 @@ export async function seedWork(
     const personId = staff[index]!;
     const days = new Map<string, number>();
     for (let day = first; day < addDay(draft, 7); day = addDay(day, 1)) {
-      if (leave.get(personId)?.includes(day)) continue;
+      if (day === today || leave.get(personId)?.includes(day)) continue;
       if (person.contract && day.slice(0, 7) === today.slice(0, 7) && holidays.includes(day))
         continue;
       const weekday = weekdayOf(day);

@@ -759,7 +759,7 @@ for (const locale of ["en", "es"] as const) {
       roster_versions: 12,
       rule_profile_versions: 2,
       rule_profiles: 2,
-      shifts: 277,
+      shifts: 272,
       staffing_blocks: 1,
       staffing_days: 1,
       time_entries: 900,
@@ -780,8 +780,8 @@ for (const locale of ["en", "es"] as const) {
     }
     expect(createHash("sha256").update(stable(normalizedWork)).digest("hex")).toBe(
       {
-        en: "a11ef42a95c1d29d2db7d372388b265c537dded73cffba4c01931c652d5d6378",
-        es: "0bccb8384beadb9962c03c25410a77eafee836f6d1eb319e3d24e279a3045232",
+        en: "2eb15727484c3bb867b05ffda0dac3db1ce59371077ca4773cec48a31316b0b3",
+        es: "93b141898ac30156d9b1027e8d4145ded1337a6ace92233a4c84c540380a3e02",
       }[locale],
     );
     const photoSizes = new Map<string, { width: number; height: number }>();
