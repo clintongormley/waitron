@@ -151,10 +151,9 @@ const panel = (theme: "light" | "dark") => `
           .map(
             (language) => `
           <section style="min-height:calc(2 * var(--wt-tap-min) + var(--wt-space-2)); display:grid; align-content:start; gap:var(--wt-space-2)">
-            <strong>${language}</strong>
-            <wt-input label="Menu name" value="Soup" suggestion="Suggested">
-              <wt-icon-button slot="end" icon="undo" label="Undo suggestion"
-                style="--wt-color-surface:transparent; --wt-color-border:transparent"></wt-icon-button>
+            <h3 tabindex="-1" style="margin:0; font:inherit; font-weight:bold; outline:none">${language}</h3>
+            <wt-input label="Customer-facing name" value="Soup" suggestion="Suggested">
+              <wt-icon-button slot="end" icon="undo" label="Undo suggestion"></wt-icon-button>
             </wt-input>
           </section>`,
           )
@@ -567,10 +566,10 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
   applyTokens(el);
   const suggestions = el.querySelector(".demo-suggestions")!;
   suggestions.querySelector("wt-form-actions")!.jumpTargets = [
-    ...suggestions.querySelectorAll<HTMLElement>("section > strong"),
+    ...suggestions.querySelectorAll<HTMLElement>("section > h3"),
   ];
   for (const field of suggestions.querySelectorAll("wt-input")) {
-    field.addEventListener("input", () => (field.suggestion = ""));
+    field.addEventListener("wt-change", () => (field.suggestion = ""));
     field.querySelector("wt-icon-button")!.addEventListener("click", (event) => {
       field.value = "";
       field.suggestion = "";

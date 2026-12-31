@@ -1193,7 +1193,6 @@ What each element sends, and what its code does not show at a glance:
   Set `--wt-count-line-height` and `--wt-count-min-width` on the badge to fit a compact space. Both default to `--wt-space-5`.
   The Dashboard menu draws it 18 px tall, or 14 px on a folded section’s icon.
   On phone menu tiles, the till sets a 20 px line height on the `badge` part to clear the dish name.
-- `wt-banner` — Only a suggestion strip takes a second button in `slot="secondary"`. Handle its click directly. The main action keeps its usual event or link.
 - `wt-banner`: the host takes `role="status"` unless given a role. With `action-label` and `action-href`, the action is a native link. Its click bubbles without firing `wt-banner-action`. On the strip, `tone="warning"`
   shows a warning triangle and semibold 15 px text on the warning tint. The icon slot can replace
   the triangle. On the same strip, `tone="neutral"`
@@ -1223,6 +1222,7 @@ What each element sends, and what its code does not show at a glance:
   and below. In a browser without `anchor-scope`, `parts` centres both.
   `--wt-floating-refusal-font-size` sets the words' size, by default `--wt-font-size-md`.
   Handle `wt-close` — `{}` — to clear the message.
+  Only a suggestion strip takes a second button in `slot="secondary"`. Handle its click directly. The main action keeps its usual event or link.
 - `ListRefusalActions`: give it the list's selector and a callback that clears the action
   message. The fifth argument to `render` sets the tone and defaults to `error`.
   Add its styles to the host and render the message at the list boundary,
@@ -1295,11 +1295,11 @@ What each element sends, and what its code does not show at a glance:
   hash, base64 data and loaded face. Your editor decides whether the result still belongs to the draft.
 - `wt-file-input`: with `trigger`, pass the same disabled state to the slotted button. The caller
   uploads the files. `wt-change` — `{ files }`.
-- `wt-input` — A nonempty `suggestion` adds its text to the native input’s accessible description and applies the suggestion fill and line. The caller owns the value and the Undo button.
 - `wt-input`: a `password` field that names no `autocomplete` gets `new-password`, a `search` field
   `off`. Set `spellcheck`, `autocorrect` and `autocapitalize` off on a field holding a code, key, tax
   number or printer address. `active` draws the focused look without focus, for the field a keypad
   types into. `wt-change` — `{ value }`.
+  A nonempty `suggestion` adds its text to the native input’s accessible description and applies the suggestion fill and line. The caller owns the value and the Undo button.
 - `wt-textarea`: Enter inserts a newline; `submitOnEnter` acts only on single-line inputs.
 - `wt-price-input`: `unit` is also the unit button's accessible name, so supply one. `disabled` locks
   the amount and the unit button; `readonly` holds just the amount. An empty `locale` draws no euro
@@ -1368,7 +1368,6 @@ What each element sends, and what its code does not show at a glance:
   uses the published component, so keep the export until that consumer and the pages listed in
   `docs/backlog/dashboard.md` are gone.
 - On Backups, pair [`turnOffActions`](../../apps/dashboard/src/screens/backup-turn-off.ts) with `turnOffStyles`. Pass `armed`, `disabled` and the current `label`. Handle both presses in `press` and clear the confirmation in `cancel`. The row returns focus to Turn off after Cancel.
-- `wt-form-actions` — Set `jumpTargets` to a new array of heading elements in one scroll area when you change items or languages. Each heading’s text becomes its link text in the single button above the actions. Pass an empty array to remove it.
 - `wt-form-actions`: the primary buttons line up with the bottom row when the Cancel group wraps. Its message is the red line above its buttons, drawn by
   `formMessage(message)`: the warning sign (20 px), then the words in bold 16 px
   `--wt-color-danger`, wrapping beside it, 16 px above and 12 px below. In the row, the 16 px
@@ -1386,6 +1385,7 @@ What each element sends, and what its code does not show at a glance:
   to 52 px and 16 px; left unset, the buttons keep their usual size. A screen's own rule on one of
   those buttons still wins. The main group fills the room the Cancel group leaves, so a button
   in it can push itself to the row's left with an auto inline-end margin (`choicesBesideClose`, from `@waitron/ui` or `@waitron/ui-core`). `wt-form-error` — `{ message }`.
+  Set `jumpTargets` to a new array of headings with `tabindex="-1"` in one scroll area when you change items or languages. Each heading’s text becomes part of the text in the single button above the actions. Pass an empty array to remove it.
 - `wt-help-tooltip`: the guide link needs both `guide-href` and `guide-label`. See "Help mode".
   With a guide link and no text, the box holds the link alone and the button has no description.
   `wt-guide-open` — `{ href }`, cancelable, so an app can show the guide its own way.

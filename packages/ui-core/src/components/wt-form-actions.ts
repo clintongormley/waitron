@@ -524,7 +524,11 @@ export class WtFormActions extends LitElement {
             ? html`<button
                 type="button"
                 class="jump"
-                @click=${() => this.unseen[0]!.scrollIntoView({ block: "start" })}
+                @click=${() => {
+                  const first = this.unseen[0]!;
+                  first.scrollIntoView({ block: "start" });
+                  first.focus({ preventScroll: true });
+                }}
               >
                 <wt-icon name="chevron-down" size="sm"></wt-icon
                 >${this.unseen.map((target) => target.textContent.trim()).join(", ")}

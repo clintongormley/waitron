@@ -116,6 +116,12 @@ export class WtInput extends LitElement {
         visibility: hidden;
       }
 
+      .end::slotted(wt-icon-button) {
+        --wt-icon-tooltip-end: 1;
+        --wt-color-surface: transparent;
+        --wt-color-border: transparent;
+      }
+
       .end svg {
         width: var(--wt-font-size-lg);
         height: var(--wt-font-size-lg);

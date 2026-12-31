@@ -109,6 +109,11 @@ export class WtBanner extends LitElement {
         padding: var(--wt-space-3) var(--wt-space-4);
       }
 
+      :host([tone="suggestion"]) .content {
+        flex: 1 1 0;
+        min-width: min-content;
+      }
+
       .decisions {
         display: flex;
         flex-wrap: wrap;

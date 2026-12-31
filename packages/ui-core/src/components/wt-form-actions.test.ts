@@ -1411,6 +1411,7 @@ test("the phone footer lists only headings below the window and jumps to the fir
   const actions = box.querySelector("wt-form-actions")!;
   const root = box.querySelector("div")!;
   const headings = [...root.querySelectorAll("section")];
+  for (const heading of headings) heading.tabIndex = -1;
   actions.jumpTargets = headings;
   const jump = () => actions.shadowRoot!.querySelector("button");
   await vi.waitFor(() => expect(jump()?.textContent?.trim()).toBe("English, French"));
@@ -1420,6 +1421,7 @@ test("the phone footer lists only headings below the window and jumps to the fir
   await userEvent.click(jump()!);
   await vi.waitFor(() => expect(jump()).toBeNull());
   expect(root.scrollTop).toBe(240);
+  expect(document.activeElement).toBe(headings[2]);
   root.scrollTop = 0;
   await vi.waitFor(() => expect(jump()?.textContent?.trim()).toBe("English, French"));
   actions.jumpTargets = [];
