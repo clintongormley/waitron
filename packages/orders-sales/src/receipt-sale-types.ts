@@ -17,7 +17,7 @@ export interface OutsideCardDetails {
 export type BillTenderLine = (
   | {
       method: "cash";
-      fromTip?: true;
+      tipAdvance?: string;
       amount: string;
       tip: string;
       tendered: string;

@@ -391,7 +391,11 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
   if (payments !== undefined && payments.length > 0) {
     for (const payment of payments) {
       if (payment.method === "cash") {
-        if (payment.fromTip) row(label.fromTip, formatMoney(payment.amount, locale));
+        if (payment.tipAdvance)
+          row(
+            label.fromTip.replace("{number}", payment.tipAdvance),
+            formatMoney(payment.amount, locale),
+          );
         else row(label.cash, formatMoney(payment.tendered, locale));
         if (payment.change !== "0.00") row(label.change, formatMoney(payment.change, locale));
       } else {
@@ -411,7 +415,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
         );
       }
     }
-  } else if (t.method === "cash") {
+  } else if (t.method === "cash" && owed !== facts.total) {
     row(label.cash, formatMoney(addDecimal(facts.total, decimal(t.change)), locale));
     if (t.change !== "0.00") row(label.change, formatMoney(t.change, locale));
   } else if (t.method === "other") {

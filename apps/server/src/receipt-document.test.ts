@@ -48,6 +48,31 @@ describe("format-neutral invoice content", () => {
     },
   );
 
+  it("shows a fully outstanding bill without inventing a cash payment on a reprint", () => {
+    const input = {
+      ...FULL_INVOICE_FIXTURE,
+      invoiceLocale: "en-GB",
+      duplicate: true,
+      result: {
+        ...FULL_INVOICE_FIXTURE.result,
+        total: "5.00",
+        owed: "5.00",
+        payments: undefined,
+        tender: { method: "cash" as const, change: "0.00" },
+      },
+    };
+    const texts = [
+      printedLines(formatReceipt(input)).join(" "),
+      layoutA4Invoice(input)
+        .flatMap(({ elements }) => elements.flatMap((e) => (e.kind === "text" ? [e.text] : [])))
+        .join(" "),
+    ];
+    for (const text of texts) {
+      expect.soft(text).not.toContain("Cash");
+      expect.soft(text.replace(/\s+/g, " ")).toContain(receiptLabelsFor("en-GB").owed + " €5.00");
+    }
+  });
+
   it.each(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
     "names the part paid from a tip on the ticket and A4 invoice in %s",
     (invoiceLocale) => {
@@ -59,7 +84,7 @@ describe("format-neutral invoice content", () => {
           payments: [
             {
               method: "cash" as const,
-              fromTip: true as const,
+              tipAdvance: "A/17",
               amount: "5.00",
               tendered: "5.00",
               tip: "0.00",
@@ -79,7 +104,10 @@ describe("format-neutral invoice content", () => {
         expect
           .soft(text.replace(/\s+/g, " "))
           .toContain(
-            `${labels.fromTip} ${formatMoney("5.00", invoiceLocale)}`.replace(/\s+/g, " "),
+            `${labels.fromTip.replace("{number}", "A/17")} ${formatMoney("5.00", invoiceLocale)}`.replace(
+              /\s+/g,
+              " ",
+            ),
           );
       }
     },

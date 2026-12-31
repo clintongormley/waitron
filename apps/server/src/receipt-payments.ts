@@ -158,9 +158,11 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
     const fromBooking = tx.all<{
       print: string;
       tip: number;
-    }>(sql`select r.fingerprint as print, r.tip_amount as tip from refunds r
+      receipt: string;
+    }>(sql`select r.fingerprint as print, r.tip_amount as tip, i.code || '/' || s.invoice_number as receipt from refunds r
+      join sales s on s.id = r.sale_id join invoice_series i on i.id = s.series_id
       join bill_advances a on a.advance_sale_id = r.sale_id join bill_payments b on b.id = a.bill_payment_id
-      where b.method = 'booking_advance' and b.working_order_id in (select value from json_each(${JSON.stringify(bills)}))`);
+      where b.method = 'booking_advance' and b.working_order_id in (select value from json_each(${JSON.stringify(bills)})) order by r.rowid`);
     const bookingShare = (row: BillTenderRow) =>
       fromBooking.reduce((sum, { print, tip }) => (print === row.fingerprint ? sum + tip : sum), 0);
     const made = rows.filter(
@@ -170,19 +172,23 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
     // from this bill’s original payment lines, and refunds use that share first.
     for (const { row, given } of held) {
       if (!isTipUsed(row)) continue;
-      const used = bookingShare(row);
-      const returned = given.reduce((sum, r) => sum + r.appliedAmount + r.tipAmount, 0);
-      if (used <= returned) continue;
-      const amount = centsToDecimal(used - returned);
-      bookingTips.push({
-        method: "cash",
-        fromTip: true,
-        amount,
-        tendered: amount,
-        change: "0.00",
-        tip: "0.00",
-        refunds: [],
-      });
+      let returned = given.reduce((sum, r) => sum + r.appliedAmount + r.tipAmount, 0);
+      for (const { print, tip, receipt } of fromBooking) {
+        if (print !== row.fingerprint) continue;
+        const left = tip - returned;
+        returned = Math.max(0, -left);
+        if (left <= 0) continue;
+        const amount = centsToDecimal(left);
+        bookingTips.push({
+          method: "cash",
+          tipAdvance: receipt,
+          amount,
+          tendered: amount,
+          change: "0.00",
+          tip: "0.00",
+          refunds: [],
+        });
+      }
     }
     // A closed bill that neither the used tip nor its cards paid prints as if no tip was used.
     const onTender = ({ row }: HeldPayment) => row.tenderId !== undefined;

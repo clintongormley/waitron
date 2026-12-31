@@ -431,8 +431,8 @@ cuts the work into pull requests. Every point below is the owner's unless marked
     copied bill staff have not answered for.
   - A tip that was paid in cash shows a line "cash 0.00, tips −€2.00" on the day it is used.
   - Paid offers no payment slip for a tip. The guest’s receipt lists a tip from a booking
-    payment as “From the tip” and keeps a card tip in the original card amount (watcher,
-    31 December 2026, 14:16).
+    payment by its receipt number (“Tip from advance payment A/1”) and keeps a card tip in the
+    original card amount (watcher, 31 December 2026, 14:29).
   - The day report looks back one payment, oldest first, so it counts tips from booking payments as cash and
     a €1 card tip used, kept again and then used or returned can leave +€1 in card tips and −€1 in
     cash tips, with €1 missing from cash given back for cards if returned in cash (watcher, 2026-12-31).

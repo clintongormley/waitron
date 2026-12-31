@@ -32,7 +32,7 @@ import { addDish } from "./testing/added-dish.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { printed, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, refundAsManager, send } from "./testing/bill-venue.js";
-import { bookedParty, venueToday } from "./testing/booked-party.js";
+import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { filedOf, pressClose } from "./testing/exactly-paid-fixture.js";
@@ -236,12 +236,13 @@ describe("a tip kept from a booking payment, on one box", () => {
   });
 
   it("shows the booking payment without a cash payment or refund when its tip covers the dish", async () => {
-    const { box, billId } = await reopened();
+    const { box, advanceSaleId, billId } = await reopened();
     await add(box, billId, "Small plate");
     await payTip(box, billId, "5.00");
     const { restId, readTicket } = on(box).advances;
+    const tipAdvance = await on(box).advances.numberOf(advanceSaleId);
     expect((await readTicket(await restId(billId))).payments).toMatchObject([
-      { fromTip: true, amount: "5.00", refunds: [] },
+      { tipAdvance, amount: "5.00", refunds: [] },
     ]);
     const from = venueToday();
     const data = await inTx(box.venue, async (tx) => {
@@ -264,7 +265,7 @@ describe("a tip kept from a booking payment, on one box", () => {
   });
 
   it("is used in part, the rest staying a tip", async () => {
-    const { box, billId, look } = await reopened();
+    const { box, advanceSaleId, billId, look } = await reopened();
     await add(box, billId, "Small plate");
     await payTip(box, billId, "2.00");
     expect(await look()).toMatchObject({ asked: "3.00", tips: "3.00", tipToUse: "3.00" });
@@ -291,10 +292,14 @@ describe("a tip kept from a booking payment, on one box", () => {
       report: ["13.00", "3.00"],
     });
     const { restId, readTicket } = on(box).advances;
+    const tipAdvance = await on(box).advances.numberOf(advanceSaleId);
     const ticket = await readTicket(await restId(billId));
     const labels = receiptLabelsFor(ticket.locale);
     expect(printed(ticket)).toEqual(
-      expect.arrayContaining([`${labels.cash} 3,00 €`, `${labels.fromTip} 2,00 €`]),
+      expect.arrayContaining([
+        `${labels.cash} 3,00 €`,
+        `${labels.fromTip.replace("{number}", tipAdvance)} 2,00 €`,
+      ]),
     );
   });
 
@@ -323,22 +328,51 @@ describe("a tip kept from a booking payment, on one box", () => {
     });
   });
 
+  it("names both advances when one tip payment draws from two", async () => {
+    const box = await provisionOldBox(main.db);
+    const opts = { amount: "7.50", invoice: "ticket" } as const;
+    const { billId, bookingId, tableId, advanceSaleId } = await bookedParty(box, "Set dinner", {
+      ...opts,
+      dishes: ["Small plate"],
+      dining: "takeaway",
+    });
+    const second = await issueBookingPayment(box, { bookingId, tableId, day: venueToday() }, opts);
+    for (const id of [advanceSaleId, second])
+      await post(box, `/api/working-orders/${billId}/booking-payments`, { advanceSaleId: id });
+    await post(box, `/api/working-orders/${billId}/overpaid/keep-as-tip`, { overpaid: "10.00" });
+    await add(box, billId, "Small plate");
+    await add(box, billId, "Small plate");
+    const { payments } = await balance(box, billId);
+    await payTip(box, billId, "10.00");
+    const { restId, readTicket } = on(box).advances;
+    const ticket = await readTicket(await restId(billId));
+    expect(ticket.payments?.map((p) => p.amount).sort()).toEqual(["2.50", "7.50"]);
+    for (const payment of payments)
+      expect(ticket.payments).toContainEqual(
+        expect.objectContaining({
+          tipAdvance: await on(box).advances.numberOf(payment.saleId!),
+          amount: payment.tipLeft,
+        }),
+      );
+  });
+
   it("closes Mia's booking with the tip without reopening", async () => {
     try {
       vi.setSystemTime(new Date("2027-03-31T21:30:00Z"));
       const box = await provisionOldBox(main.db);
-      const { billId, takeOffAndKeep } = await booked(box);
+      const { advanceSaleId, billId, takeOffAndKeep } = await booked(box);
       await takeOffAndKeep(box);
       await add(box, billId, "Small plate");
       vi.setSystemTime(new Date("2027-03-31T22:10:00Z"));
       const { invoice } = await payTip(box, billId, "5.00");
       const { restId, readTicket } = on(box).advances;
+      const tipAdvance = await on(box).advances.numberOf(advanceSaleId);
       const again = await readTicket(await restId(billId));
       const labels = receiptLabelsFor(again.locale);
       for (const ticket of [invoice as typeof again, again]) {
-        expect(ticket.payments).toMatchObject([{ fromTip: true, amount: ticket.total }]);
+        expect(ticket.payments).toMatchObject([{ tipAdvance, amount: ticket.total }]);
         const lines = printed(ticket, ticket === again);
-        expect(lines).toContain(`${labels.fromTip} 5,00 €`);
+        expect(lines).toContain(`${labels.fromTip.replace("{number}", tipAdvance)} 5,00 €`);
         expect(lines.join(" ")).not.toContain(labels.cash);
       }
       expect(filedOf(box.venue, billId).at(-1)).toMatchObject({

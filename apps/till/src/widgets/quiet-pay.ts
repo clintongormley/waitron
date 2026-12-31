@@ -303,7 +303,8 @@ const quietPanelStyles = css`
       grid-template-columns: 92px 80px;
     }
     .quiet-pay-footer wt-foot-button-bar:has(.pay-tip-actions) .pay-links wt-button {
-      --wt-button-padding-inline: 0px;
+      --wt-action-padding: var(--wt-space-1) 0;
+      --wt-tap-min: var(--wt-foot-action-height);
       text-wrap: balance;
     }
   }

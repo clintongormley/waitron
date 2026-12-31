@@ -2,7 +2,7 @@ import { afterEach, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
 import { balanceOf } from "../../test/bill-pay-app.js";
 import { setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, usePhoneFont } from "./test-helpers.js";
 import { holdPressClock, pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import "./bill-pay-dialog.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -113,6 +113,7 @@ it("returns to Pay when a fresh balance has no tip left", async () => {
 });
 
 it("fits Tip and both links in one row on a sideways phone in Basque", async () => {
+  await usePhoneFont();
   await page.viewport(640, 360);
   onTestFinished(() => page.viewport(1280, 900));
   const { el, root } = await pay({
