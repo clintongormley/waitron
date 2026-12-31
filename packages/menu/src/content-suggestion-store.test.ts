@@ -314,6 +314,18 @@ it("keeps a placeholder and an internal spelling fix on the item's own row, and 
   expect(await app(readSuggestionRun)).toMatchObject({ waiting: 3 });
 });
 
+it("drops a correction that only adds a trailing space", async () => {
+  const { bread } = await seedSuggestionVenue(suite.db, { ca: "Bread" });
+  const job = await runningJob(suite.db);
+  await store(
+    job.id,
+    done([
+      result(ref(bread), {}, { corrections: [{ field: "ca", wrong: "Bread", right: "Bread " }] }),
+    ]),
+  );
+  expect(await app(suggestionRows)).toEqual([]);
+});
+
 it("drops a fix to a missing or unentered language, a fix that changes nothing, and a second fix for one row", async () => {
   const venue = await seedSuggestionVenue(suite.db, { ca: "CLIENT-CA Bread" });
   await app(async (tx) =>

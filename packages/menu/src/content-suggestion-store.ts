@@ -95,7 +95,7 @@ function validFix(fix: Fix, missing: readonly string[], languages: readonly stri
     (fix.field === "internal" || (languages.includes(fix.field) && !missing.includes(fix.field))) &&
     fix.wrong.trim() !== "" &&
     fix.right.trim() !== "" &&
-    fix.wrong !== fix.right
+    fix.wrong !== fix.right.trim()
   );
 }
 

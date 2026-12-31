@@ -513,8 +513,8 @@ them. Translate all asks again for missing names when you change a dish’s staf
 or a nonblank main name used for the suggestion. When you save the exact spelling correction
 offered for that main name in Translations, you keep the other languages’ waiting suggestions,
 including those for folders that inherit the name.
-If a translation based on the old spelling arrives after the correction, the next run asks for it again.
 The next run compares their source with the corrected spelling.
+If a translation based on the old spelling arrives after the correction, the next run asks for it again.
 Changing the main language alone leaves the suggestions current. The comparison still uses
 the original language. If its name was blank when sent, neither filling it nor later editing it
 invalidates those suggestions.
