@@ -48,6 +48,71 @@ describe("format-neutral invoice content", () => {
     },
   );
 
+  it("shows a fully outstanding bill without inventing a cash payment on a reprint", () => {
+    const input = {
+      ...FULL_INVOICE_FIXTURE,
+      invoiceLocale: "en-GB",
+      duplicate: true,
+      result: {
+        ...FULL_INVOICE_FIXTURE.result,
+        total: "5.00",
+        owed: "5.00",
+        payments: undefined,
+        tender: { method: "cash" as const, change: "0.00" },
+      },
+    };
+    const texts = [
+      printedLines(formatReceipt(input)).join(" "),
+      layoutA4Invoice(input)
+        .flatMap(({ elements }) => elements.flatMap((e) => (e.kind === "text" ? [e.text] : [])))
+        .join(" "),
+    ];
+    for (const text of texts) {
+      expect.soft(text).not.toContain("Cash");
+      expect.soft(text.replace(/\s+/g, " ")).toContain(receiptLabelsFor("en-GB").owed + " €5.00");
+    }
+  });
+
+  it.each(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "names the part paid from a tip on the ticket and A4 invoice in %s",
+    (invoiceLocale) => {
+      const input = {
+        ...FULL_INVOICE_FIXTURE,
+        invoiceLocale,
+        result: {
+          ...FULL_INVOICE_FIXTURE.result,
+          payments: [
+            {
+              method: "cash" as const,
+              tipAdvance: "A/17",
+              amount: "5.00",
+              tendered: "5.00",
+              tip: "0.00",
+              change: "0.00",
+              refunds: [],
+            },
+          ],
+        },
+      };
+      const labels = receiptLabelsFor(invoiceLocale);
+      const ticket = printedLines(formatReceipt(input)).join(" ");
+      const page = layoutA4Invoice(input)
+        .flatMap(({ elements }) => elements.flatMap((e) => (e.kind === "text" ? [e.text] : [])))
+        .join(" ");
+      for (const text of [ticket, page]) {
+        expect.soft(text).not.toContain(labels.cash);
+        expect
+          .soft(text.replace(/\s+/g, " "))
+          .toContain(
+            `${labels.fromTip.replace("{number}", "A/17")} ${formatMoney("5.00", invoiceLocale)}`.replace(
+              /\s+/g,
+              " ",
+            ),
+          );
+      }
+    },
+  );
+
   it.each(["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
     "prints cash with no change line when the change is nothing, in %s",
     (locale) => {

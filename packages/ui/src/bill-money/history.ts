@@ -25,6 +25,7 @@ export const PAYMENT_METHODS = {
 
 interface HistoryRefund extends RefundDecision {
   superseded?: boolean;
+  forBill?: true;
   drawer?: { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   dashboard?: true;
   reason?: string;
@@ -43,6 +44,8 @@ interface HistoryRefund extends RefundDecision {
 export interface HistoryPayment extends BillMoneyPayment {
   state: "pending" | "received" | "declined" | "failed";
   method: keyof typeof PAYMENT_METHODS;
+  fromTip?: true;
+  submissionId?: string;
   entry?: string | null;
   by?: string;
   cardLast4?: string;
@@ -72,7 +75,7 @@ export function historyAttribution(
 }
 
 export function paymentHistory<P extends DisplayPayment>(
-  balance: Pick<BillMoneyBalance, "keeps"> & { payments: readonly P[] },
+  balance: Pick<BillMoneyBalance, "keeps" | "tipsUsed"> & { payments: readonly P[] },
   locale: string,
   timeZone?: string,
   host?: {
@@ -115,6 +118,7 @@ export function paymentHistory<P extends DisplayPayment>(
     </wt-menu-row>`;
   }
   for (const [index, payment] of balance.payments.entries()) {
+    if (payment.fromTip) continue;
     const at = payment.receivedAt ?? payment.createdAt;
     if (payment.state !== "received" && !host?.payment) continue;
     const label = payment.cardLast4
@@ -153,6 +157,22 @@ export function paymentHistory<P extends DisplayPayment>(
       row: host?.payment ? host.payment(payment, index + 1, summary) : summary,
     });
   }
+  for (const use of balance.tipsUsed ?? []) {
+    const summary = entry(
+      use.at,
+      use.by,
+      "check",
+      fill(t("find_page.tip_used"), { amount: money(use.amount) }),
+    );
+    const index = balance.payments.findIndex((p) => p.fromTip && p.submissionId === use.id);
+    const row =
+      host?.payment && index >= 0
+        ? host.payment(balance.payments[index], index + 1, summary)
+        : host?.payment
+          ? html`<li>${summary}</li>`
+          : summary;
+    events.push({ at: use.at, row });
+  }
   for (const keep of balance.keeps ?? []) {
     const summary = entry(
       keep.at,
@@ -165,6 +185,7 @@ export function paymentHistory<P extends DisplayPayment>(
   for (const payment of balance.payments) {
     for (const refund of payment.refunds ?? []) {
       if (refund.superseded) continue;
+      if (refund.forBill) continue;
       const amount = money(moneyPlus(refund.appliedAmount, refund.tipAmount));
       const cash = (refund.method ?? payment.method) === "cash";
       const kept =

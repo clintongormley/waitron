@@ -11,6 +11,8 @@ import {
   balanceOf,
   cardPaymentOf,
   cash,
+  payWithTip,
+  tipPayment,
   choosePayMethod,
   choosePayWay,
   dialog,
@@ -196,6 +198,33 @@ async function openPay(el: TillApp) {
   await flush(el);
   return dialog(el)!;
 }
+
+it.each([true, false])(
+  "takes Tip from Pay on a receipt in Bills, Cash and Card enabled %s",
+  async (enabled) => {
+    const tip = tipPayment(owing, "4.20", "24.70");
+    const { el } = await openReceipt(undefined, {
+      balance: tip.balance,
+      ...tip.api,
+      capabilities: enabled ? undefined : ["print-receipt"],
+    });
+    expect(payButton(el)).not.toBeNull();
+    await openPay(el);
+    await payWithTip(el);
+    expect(tip.api.useTip.mock.calls.map(([id]) => id)).toEqual(["wo-52"]);
+    expect(partPaid(el)?.next).toContain("€24.70");
+  },
+);
+
+it("requires payment permission for Tip even when the box offers it", async () => {
+  const tip = tipPayment(owing, "4.20", "24.70");
+  const { el } = await openReceipt(undefined, {
+    balance: tip.balance,
+    ...tip.api,
+    permissions: ["sale.refund"],
+  });
+  expect(payButton(el)).toBeNull();
+});
 
 const received = (payment: ReturnType<typeof paymentOf>) => () => ({
   outcome: "received",

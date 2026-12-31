@@ -247,11 +247,11 @@ export function remainingDishes(
           ${entry.dishes.map(row)}`,
     )}
     ${deductions?.payments?.map(
-      ({ method, applied, waiting }) =>
+      ({ method, applied, waiting, fromTip }) =>
         html` <wt-dish-pick-row
           .displayOnly=${true}
           class="items-paid-deduction"
-          .label=${t(method === null ? "bill_discount.on_dish" : PAYMENT_METHODS[method])}
+          .label=${t(method === null ? "bill_discount.on_dish" : fromTip ? "bill_pay.tip" : PAYMENT_METHODS[method])}
           .description=${waiting ? t("bill_pay.state_pending") : ""}
           .amount=${money(negateDecimal(decimal(applied)))}
         ></wt-dish-pick-row>`,

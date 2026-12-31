@@ -1,5 +1,5 @@
 import { normaliseInvoiceTaxId } from "@waitron/country-packs";
-import type { Transaction } from "@waitron/db";
+import { isTipUsed, type Transaction } from "@waitron/db";
 import { holds } from "@waitron/identity";
 import type { CustomerBooking } from "@waitron/module";
 import {
@@ -83,7 +83,7 @@ async function emailedPayments(tx: Transaction, orderIds: readonly string[]) {
   return rows.map((row) => ({
     ...row,
     refunded: (refunds.get(row.id) ?? [])
-      .filter(({ state }) => state === "completed")
+      .filter((refund) => refund.state === "completed" && !isTipUsed(refund))
       .reduce((sum, { appliedAmount, tipAmount }) => sum + appliedAmount + tipAmount, 0),
   }));
 }

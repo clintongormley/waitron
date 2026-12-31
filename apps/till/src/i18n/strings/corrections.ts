@@ -476,6 +476,7 @@ export const catalanCorrections = {
 export const valencianCorrections = {
   "give_back.correct_receipt": "Corregix el tiquet",
   "give_back.correct_invoice": "Corregix la factura",
+  "use_tip.unconfirmed": billMoneyWords("ca-ES-valencia")["use_tip.unconfirmed"],
   "give_back.reopened_tip": "El compte continua obert. No s’ha emés la correcció.",
   "give_back.reopened_bill": "El compte continua obert. No s’ha emés el document de devolució.",
   "bill_pay.balance": billMoneyWords("ca-ES-valencia")["bill_pay.balance"],

@@ -2335,6 +2335,10 @@ Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **
 Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de totes dues maneres.
 Ho pots fer encara que el local hagi desactivat les propines en cobrar.
 
+Per pagar amb la propina, tria **Propina** a **Cobra**. Hi veuràs el màxim que pots fer servir.
+Si en vols fer servir menys, escriu l’import. Comprova l’import del botó abans de prémer-lo.
+Si pagues tot el compte, es tanca. Si no, tria **Cobra la resta**.
+
 **Un tiquet o una factura propis.** Quan un client paga una part d’un compte que encara no té factura,
 Cobra comença a **Pagament parcial**. Si el client vol un document propi, tria l’opció del
 costat. Diu **Factura separada** si el pagament té les dades de la factura completa, i **Tiquet

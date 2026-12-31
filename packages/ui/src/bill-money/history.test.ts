@@ -391,3 +391,58 @@ it.each([true, false])("shows a late card refund once, cash replacement %s", (ca
   };
   expect(paidOnBill({ ...sums, payments })).toBe(cash ? "8.00" : "10.50");
 });
+
+it("matches each tip use to its payment for Refund and keeps later cash refunds visible", () => {
+  const internal = { ...refund, forBill: true as const, appliedAmount: "0.00" };
+  const cash = {
+    ...card,
+    id: "cash-payment",
+    method: "cash" as const,
+    cardLast4: undefined,
+    fromTip: true as const,
+    submissionId: "use",
+    tip: "0.00",
+    keptTip: "0.00",
+    applied: "1.00",
+    refunds: [{ ...refund, appliedAmount: "0.25", tipAmount: "0.00" }],
+  };
+  const balance = {
+    payments: [
+      { ...card, id: "first", refunds: [internal, { ...internal, id: "again" }] },
+      { ...card, id: "second", cardLast4: "5678", refunds: [internal] },
+      { ...cash, id: "other", submissionId: "again", applied: "0.50", refunds: [] },
+      cash,
+    ],
+    tipsUsed: [
+      { id: "use", at: keeps[0].at, by: "Alex", amount: "1.00" },
+      { id: "again", at: "2025-01-02T11:30:00Z", by: "Sam", amount: "0.50" },
+    ],
+  };
+  expect(ui.refundLines(balance.payments, "en-GB", "UTC")).toEqual([
+    expect.stringContaining("€0.25"),
+  ]);
+  const list = rows(
+    ui.paymentHistory(balance, "en-GB", "UTC", {
+      payment: (payment, _, row) => html`<li data-id=${payment.id}>${row}</li>`,
+      refund: (_, __, row) => row,
+    }),
+  );
+  expect(list.map((row) => [row.label, row.value])).toEqual([
+    ["Card ending 1234", "€13.00"],
+    ["Card ending 5678", "€13.00"],
+    ["€1.00 of the tip used for the bill", ""],
+    ["€0.50 of the tip used for the bill", ""],
+    ["Refunded in cash", "−€0.25"],
+  ]);
+  expect(list[0].description).toContain("Includes €1.00 tip");
+  expect(list[2].description).toContain("11:00 · by Alex");
+  expect(list[2].closest("li")?.dataset.id).toBe("cash-payment");
+  expect(list[3].closest("li")?.dataset.id).toBe("other");
+  const refundOnly = rows(
+    ui.paymentHistory(balance, "en-GB", "UTC", { refund: (_, __, row) => row }),
+  );
+  expect(refundOnly.map((row) => row.label)).toEqual(list.map((row) => row.label));
+  expect(rows(ui.paymentHistory(balance, "en-GB", "UTC")).map((row) => row.label)).toEqual(
+    list.map((row) => row.label),
+  );
+});

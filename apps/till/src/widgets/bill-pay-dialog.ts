@@ -425,7 +425,7 @@ export class TillBillPayDialog extends LitElement {
       this.#demoReader.cancel();
       return false;
     }
-    const step = this.scanning === "qr" ? "qr" : this.guest.step;
+    const step = this.#payEntry.tip.step ?? (this.scanning === "qr" ? "qr" : this.guest.step);
     if (reason === "escape" && step) {
       this.#backFromChild(step);
       return false;
@@ -669,8 +669,7 @@ export class TillBillPayDialog extends LitElement {
       this.balance !== null &&
       billBefore !== this.balance.workingOrderId
     ) {
-      // Another bill's dishes carry other ids and numbers, so a choice from the bill left is not
-      // carried across, and nothing chosen there is marked missing here.
+      // Dish ids and numbers belong to one bill.
       this.picks = new Map();
       this.itemsReview = false;
       this.ownReceipt = this.amountStep === null ? null : false;
@@ -800,7 +799,6 @@ export class TillBillPayDialog extends LitElement {
     this.#shareLost();
   }
 
-  // Keep the count if the waiter is editing it.
   #shareLost(): void {
     const onSharePay = this.#onSharePay;
     if ((this.nextOffered || this.splitShown !== null || onSharePay) && this.#dropLoweredCount()) {
@@ -820,8 +818,7 @@ export class TillBillPayDialog extends LitElement {
     if (taken !== null) {
       if (this.payHistory || this.#beforeManual) this.#retireTender();
       this.itemsReview = false;
-      this.payHistory?.retirePayChild("items", "pay");
-      this.payHistory?.retirePayChild("amount", "pay");
+      this.#payEntry.retireChoices();
       this.amountStep = null;
     }
     this.#afterTaken = null;
@@ -965,6 +962,7 @@ export class TillBillPayDialog extends LitElement {
     const opening =
       this.#opening ||
       panel !== null ||
+      (this.busy && this.asked?.useTip && !this.confirmationLocked) ||
       (this.busy && (this.#charge.cashPressed || (this.#beforeManual && !this.confirmationLocked)));
     const view = opening
       ? undefined
@@ -1307,6 +1305,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   leavePayChild(phase: PayChild): void {
+    if (phase === "use-tip") return this.#payEntry.tip.leave();
     if (phase === "guest-tip" || phase === "guest-custom")
       return void (this.guest = {
         ...this.guest,
@@ -1440,6 +1439,7 @@ export class TillBillPayDialog extends LitElement {
     this.nextOffered = false;
     this.quietEntry = false;
     this.#afterTaken = "next";
+    this.requestUpdate();
     if (split) this.#openSplit();
     else this.#askGuest();
     if (!split) void this.#focusButton("wt-top-bar");

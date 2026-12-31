@@ -5,6 +5,7 @@ import {
   billPayments,
   billReopenings,
   CORE_MIGRATIONS,
+  tipUsedPrint,
   withTransaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -553,3 +554,113 @@ it.each(["cash", "card"] as const)(
     });
   },
 );
+
+describe("computeCashUp — a tip used to pay the bill", () => {
+  const fingerprint = tipUsedPrint();
+
+  it.each(["bill", "receipt"])("shows no cash for a tip refunded on the %s", async (on) => {
+    const { orderId } = await seedOpenOrder(suite.db, venue, 1);
+    const ref = { workingOrderId: orderId, deviceId: venue.deviceId };
+    const paid = { method: "card", applied: "26.90", tip: "2.00", at: DAY1 } as const;
+    const billPaymentId = await seedBillPayment(suite.db, ref, { ...paid, state: "received" });
+    const back = { applied: "0.00", tip: "2.00", payout: "cash", state: "completed" } as const;
+    if (on === "bill")
+      await seedBillRefund(
+        suite.db,
+        { billPaymentId, deviceId: venue.deviceId, nodeId: venue.nodeId },
+        { ...back, at: DAY2, fingerprint },
+      );
+    else {
+      const sale = { ...paid, invoiceNumber: 1, billPaymentId };
+      const receipt = await seedRefundableSale(suite.db, venue, sale);
+      const when = { createdAt: DAY2, at: DAY2 };
+      await seedTenderRefund(suite.db, receipt, { ...back, ...when, fingerprint });
+    }
+    const used = { method: "cash", applied: "2.00", state: "received", at: DAY2 } as const;
+    await seedBillPayment(suite.db, ref, { ...used, fingerprint });
+    expect(await run()).toEqual({
+      byOrigin: [
+        {
+          source: "device",
+          deviceId: venue.deviceId,
+          byMethod: [{ method: "card", amount: "0.00", tip: "-2.00" }],
+          cashTakings: "0.00",
+        },
+      ],
+      tenderTotal: "0.00",
+      tipTotal: "-2.00",
+    });
+  });
+
+  it("takes mixed tip sources oldest first when keeping and paying out the rest", async () => {
+    const { orderId } = await seedOpenOrder(suite.db, venue, 1);
+    const ref = { workingOrderId: orderId, deviceId: venue.deviceId };
+    const back = { deviceId: venue.deviceId, nodeId: venue.nodeId };
+    for (const method of ["card", "cash"] as const) {
+      const billPaymentId = await seedBillPayment(suite.db, ref, {
+        method,
+        applied: "5.00",
+        tip: "1.00",
+        state: "received",
+        at: DAY1,
+      });
+      await seedBillRefund(
+        suite.db,
+        { ...back, billPaymentId },
+        { applied: "0.00", tip: "1.00", payout: "cash", state: "completed", at: DAY1, fingerprint },
+      );
+    }
+    const billPaymentId = await seedBillPayment(suite.db, ref, {
+      method: "cash",
+      applied: "1.50",
+      tip: "0.50",
+      state: "received",
+      at: DAY1,
+      fingerprint,
+    });
+    const [payment] = await suite.db.select().from(billPayments);
+    await suite.db
+      .insert(billKeptTips)
+      .values({ billPaymentId, keptBy: payment!.requestedBy!, keptAt: DAY2, amount: 50 });
+    await seedBillRefund(
+      suite.db,
+      { ...back, billPaymentId },
+      { applied: "1.50", state: "completed", at: new Date(Date.parse(DAY2) + 1000).toISOString() },
+    );
+    const report = await run();
+    expect(report).toMatchObject({
+      tenderTotal: "-1.50",
+      tipTotal: "0.50",
+      cashGivenBackForCardPayments: "0.50",
+    });
+    expect(report.byOrigin[0]!.byMethod).toEqual(
+      expect.arrayContaining([
+        { method: "cash", amount: "-1.50", tip: "0.00" },
+        { method: "card", amount: "0.00", tip: "0.50" },
+      ]),
+    );
+  });
+
+  it("counts a tip kept afterwards on its payment, and real cash given back from it", async () => {
+    const { orderId } = await seedOpenOrder(suite.db, venue, 1);
+    const billPaymentId = await seedBillPayment(
+      suite.db,
+      { workingOrderId: orderId, deviceId: venue.deviceId },
+      { method: "cash", applied: "1.50", tip: "0.50", state: "received", at: DAY1, fingerprint },
+    );
+    const [payment] = await suite.db.select().from(billPayments);
+    await suite.db
+      .insert(billKeptTips)
+      .values({ billPaymentId, keptBy: payment!.requestedBy!, keptAt: DAY2, amount: 50 });
+    await seedBillRefund(
+      suite.db,
+      { billPaymentId, deviceId: venue.deviceId, nodeId: venue.nodeId },
+      { applied: "1.50", state: "completed", at: DAY2 },
+    );
+    expect((await run({ businessDay: "2026-08-04" })).byOrigin).toEqual([]);
+    expect(await run()).toMatchObject({
+      byOrigin: [{ byMethod: [{ method: "cash", amount: "-1.50", tip: "0.50" }] }],
+      tipTotal: "0.50",
+    });
+  });
+});

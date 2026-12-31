@@ -15,7 +15,14 @@ export interface OutsideCardDetails {
  * refund lowers.
  */
 export type BillTenderLine = (
-  | { method: "cash"; amount: string; tip: string; tendered: string; change: string }
+  | {
+      method: "cash";
+      tipAdvance?: string;
+      amount: string;
+      tip: string;
+      tendered: string;
+      change: string;
+    }
   | ({
       method: "card";
       amount: string;

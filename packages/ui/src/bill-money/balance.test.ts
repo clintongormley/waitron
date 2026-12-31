@@ -273,3 +273,25 @@ it("still deducts a separately shown refund and lists the other pending and comp
   expect(root.querySelector("[data-pay-refund-total] dd")?.textContent).toBe("−\u2060€2.00");
   expect(root.querySelector("[data-pay-overpaid] dd")?.textContent).toBe("€13.00");
 });
+
+it.each([false, true])(
+  "keeps a tip refund in progress separate from the meal excess (cancelled %s)",
+  (cancelled) => {
+    const root = show({
+      ...bill,
+      total: "5.00",
+      received: "10.00",
+      tips: "2.00",
+      overpaid: "5.00",
+      outstanding: "-5.00",
+      cancelled,
+      payments: [
+        { ...payment, refunds: [{ state: "pending", appliedAmount: "0.00", tipAmount: "2.00" }] },
+      ],
+    });
+    expect(root.querySelector("[data-pay-refunding] dd")?.textContent).toContain("€2.00");
+    expect(root.querySelector("[data-pay-overpaid] dd")?.textContent).toBe(
+      cancelled ? "€10.00" : "€5.00",
+    );
+  },
+);

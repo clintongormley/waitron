@@ -1,5 +1,6 @@
 import { holdReason } from "../i18n/a4-holds.js";
-import type { OrderDeliveryAttempt } from "../api/orders-api.js";
+import type { StringKey } from "../i18n/strings.js";
+import type { OrderDeliveries, OrderDeliveryAttempt } from "../api/orders-api.js";
 import { fill, t } from "../i18n/t.js";
 
 export function deliveryWords(
@@ -64,4 +65,13 @@ export function attemptLine(
       fill("orders.detail.delivery_email_address", { address: attempt.invoiceRecipientEmail }),
     );
   return parts.join(" · ");
+}
+
+export function emailLabel(status: OrderDeliveries): StringKey {
+  // Not from the resend offer, which the server withholds after `mail.address_refused`.
+  const ended = status.current?.status === "failed" || status.current?.status === "unknown";
+  if (!status.originalCompleted && status.current?.medium === "email" && ended) {
+    return "orders.email_other";
+  }
+  return status.actions.email?.designation === "duplicate" ? "orders.email_copy" : "orders.email";
 }

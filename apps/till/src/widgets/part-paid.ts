@@ -45,8 +45,9 @@ export function partPaidOn(
 ): BillPaymentView | undefined {
   if (!pay.quiet || !pay.showsTaken) return undefined;
   const share = pay.foundBill && !sharesLeft ? recoveredShare(pay.balance, pay.taken) : undefined;
-  if (share || takenWay !== "contribution") return share;
-  return paidContribution(pay.balance, pay.taken);
+  if (share) return share;
+  const part = paidContribution(pay.balance, pay.taken);
+  return takenWay === "contribution" || part?.fromTip ? part : undefined;
 }
 
 export function partPaidScreen(paid: PartPaid): TemplateResult | null {
@@ -61,11 +62,13 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
     .heading=${paymentStatusText(currentLocale(), true)}
     .subtitle=${fill(t("split_equally.subtitle_left"), { bill: paid.billName, amount })}
     .sentence=${
-      payment.reader !== undefined
-        ? takenOnReaderText(money(payment.amount), payment.reader)
-        : fill(t(payment.method === "card" ? "paid.by_card" : "paid.in_cash"), {
-            amount: money(payment.amount),
-          })
+      paid.payment.fromTip
+        ? fill(t("paid.from_tip"), { amount: money(payment.amount) })
+        : payment.reader !== undefined
+          ? takenOnReaderText(money(payment.amount), payment.reader)
+          : fill(t(payment.method === "card" ? "paid.by_card" : "paid.in_cash"), {
+              amount: money(payment.amount),
+            })
     }
     .receiptLine=${
       paid.emailLine ??
@@ -126,7 +129,9 @@ function deduction(payment: BillPaymentView): TemplateResult | typeof nothing {
   const applied = pending ? payment.applied : leftOf(payment).applied;
   if (compareDecimal(decimal(applied), decimal("0")) <= 0) return nothing;
   const way = t(payment.kind === "share" ? "bill_pay.way_share" : "bill_pay.way_contribution");
-  const method = t(PAYMENT_METHODS[payment.method]).toLocaleLowerCase(currentLocale());
+  const method = t(
+    payment.fromTip ? "bill_pay.tip" : PAYMENT_METHODS[payment.method],
+  ).toLocaleLowerCase(currentLocale());
   const label = fill(t(pending ? "paid.deduction_pending" : "paid.deduction"), { way, method });
   return html`<div class="part-paid-deduction">
     <dt>${label}</dt>

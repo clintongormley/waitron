@@ -161,7 +161,10 @@ interface PayableBill {
   owed?: number;
 }
 
-async function requirePayableBill(tx: Transaction, workingOrderId: string): Promise<PayableBill> {
+export async function requirePayableBill(
+  tx: Transaction,
+  workingOrderId: string,
+): Promise<PayableBill> {
   const [row] = await tx
     .select({
       status: workingOrders.status,
@@ -821,7 +824,7 @@ export async function beginBillPayment(
   return { payment, figures, reading };
 }
 
-async function captureBillPaymentAttendance(
+export async function captureBillPaymentAttendance(
   tx: Transaction,
   payment: PaymentRow,
   attendance: AttendanceRecorder | undefined,
@@ -888,7 +891,6 @@ export function diskFullBeforePayment(
   return deps.disk !== undefined && deps.disk.since() !== null && deps.disk.full();
 }
 
-/** What {@link takeBillPaymentIn} may be told besides the request. */
 export interface TakeBillPaymentOptions {
   /** The full-disk refusal {@link takeBillPayment} reads before it opens its transaction. */
   preRead?: boolean;

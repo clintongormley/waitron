@@ -143,7 +143,7 @@ function parseAsk(body: Record<string, unknown>): BillPaymentAsk {
   return ask;
 }
 
-function receiptChoice(body: Record<string, unknown>) {
+export function receiptChoice(body: Record<string, unknown>) {
   if (body.noReceiptRequest === undefined) return {};
   if (typeof body.noReceiptRequest !== "boolean") throw invalid("noReceiptRequest");
   return { noReceiptRequest: body.noReceiptRequest };

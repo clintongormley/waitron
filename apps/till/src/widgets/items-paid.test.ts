@@ -528,10 +528,13 @@ it("lists an earlier refund once as Discount on the reopened bill", async () => 
   vi.spyOn(api, "getBillBalance").mockResolvedValue(
     balanceOf({
       total: "35.40",
-      received: "28.90",
+      received: "30.90",
       alreadyRefunded: "25.90",
-      outstanding: "6.50",
-      payments: [paymentOf({ applied: "4.00", left: "3.00", tipLeft: "0.00", givenBack: "0.00" })],
+      outstanding: "4.50",
+      payments: [
+        paymentOf({ applied: "4.00", left: "3.00", tipLeft: "0.00", givenBack: "0.00" }),
+        paymentOf({ id: "used", fromTip: true, applied: "2.00", tendered: null, change: null }),
+      ],
     }),
   );
   vi.spyOn(api, "getTabLines").mockResolvedValue({
@@ -552,6 +555,7 @@ it("lists an earlier refund once as Discount on the reopened bill", async () => 
     [...host.querySelectorAll("wt-dish-pick-row")].map((row) => [row.label, row.amount]).slice(1),
   ).toEqual([
     ["Cash", money("-3.00")],
+    ["Tip", money("-2.00")],
     ["Discount", money("-25.90")],
   ]);
 });

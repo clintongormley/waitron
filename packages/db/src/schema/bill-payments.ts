@@ -189,3 +189,16 @@ export function receivedBeforeTip(payment: PaymentParts | SQL) {
     ? payment.applied + payment.held
     : sql<number>`(${payment}.applied + ${payment}.held)`;
 }
+
+const TIP_USED = "tip-used:";
+
+/** A new fingerprint for one use of a tip to pay its bill, stored on the refunds that take it off the
+ * tip and on the payment that puts it on the bill. No money moved for any of them. */
+export const tipUsedPrint = () => `${TIP_USED}${crypto.randomUUID()}`;
+
+/** Whether a refund or a bill payment carries a {@link tipUsedPrint}. */
+export const isTipUsed = (row: { fingerprint: string }) => row.fingerprint.startsWith(TIP_USED);
+
+/** {@link isTipUsed} in SQL. */
+export const tipUsedSql = (row: SQL): SQL<boolean> =>
+  sql<boolean>`(${row}.fingerprint glob ${`${TIP_USED}*`})`;

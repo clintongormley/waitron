@@ -1048,3 +1048,22 @@ describe("POST /api/working-orders/:id/overpaid/keep-as-tip needs payment.take",
     expect((await billState(billId)).payments).toMatchObject([{ applied: 1000, tip: 500 }]);
   });
 });
+
+describe("POST /api/working-orders/:id/use-tip needs payment.take", () => {
+  it("refuses and leaves the bill's payments as they were", async () => {
+    const { tabId } = await seatedWith(venue, "Croquettes");
+    const before = await billState(tabId);
+    gate.deny = true;
+
+    expectRefused(
+      await send(venue.app, venue.cookie, "POST", `/api/working-orders/${tabId}/use-tip`, {
+        submissionId: randomUUID(),
+        amount: "2.00",
+        outstanding: "10.00",
+      }),
+    );
+
+    expectAsked();
+    expect(await billState(tabId)).toEqual(before);
+  });
+});

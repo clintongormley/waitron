@@ -192,7 +192,15 @@ export async function reserveTenderRefund(
     mayLeaveOwing = false,
     reopenedAdvance = false,
     backedOutExcess = false,
-  }: { mayLeaveOwing?: boolean; reopenedAdvance?: boolean; backedOutExcess?: boolean } = {},
+    tipUsedPrint,
+  }: {
+    mayLeaveOwing?: boolean;
+    reopenedAdvance?: boolean;
+    backedOutExcess?: boolean;
+    /** A tip used to pay its bill, stored with this in place of the refund's own {@link refundPrint};
+     * the caller answers a repeat. It pays no money out, so another box's refund does not stop it. */
+    tipUsedPrint?: string;
+  } = {},
 ): Promise<{
   refund: typeof refunds.$inferSelect;
   replayed: boolean;
@@ -255,6 +263,7 @@ export async function reserveTenderRefund(
   }
   const notToCard = request.cashInstead || request.outside;
   if (
+    tipUsedPrint === undefined &&
     emergencyRefundTenders(tx, [saleId]).has(tenderId) &&
     (notToCard || !(await canRetryCollection(tx, tenderId)))
   )
@@ -296,7 +305,9 @@ export async function reserveTenderRefund(
 
   const funds =
     correctionLink && !fiscal.collectionCancellation ? correctionFunds : readRefundableTenders;
-  const refundable = (await funds(tx, saleId)).find((row) => row.tenderId === tenderId);
+  const refundable = (await funds(tx, saleId, { tipUsed: tipUsedPrint !== undefined })).find(
+    (row) => row.tenderId === tenderId,
+  );
   if (refundable === undefined) throw new AppError("tender.refund_unavailable", { tenderId });
   if (refundable.pendingRefundId !== null)
     throw new AppError("tender.refund_in_progress", { tenderId });
@@ -397,7 +408,7 @@ export async function reserveTenderRefund(
       ? { billPaymentId: refundable.billPaymentId }
       : { saleId, tenderId }),
     submissionId,
-    fingerprint: print,
+    fingerprint: tipUsedPrint ?? print,
     appliedAmount,
     tipAmount,
     reason: correction?.reason ?? reason,

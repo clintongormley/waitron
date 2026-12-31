@@ -2,6 +2,7 @@ import { navigationGuardFor, type WtDialog } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
+  balanceOf,
   billOf,
   cash,
   choosePayMethod,
@@ -240,6 +241,24 @@ describe("till-app: a window over Pay", () => {
       expect(pushedPaths(push)).toEqual([`${pay.pathname}/window/1`]);
       expect(go.mock.calls).toEqual([[-1]]);
       expect(replace).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["browser", "screen"])(
+    "%s Back from Tip restores the card tip and focuses Tip",
+    async (back) => {
+      const bill = balanceOf({ tips: "5.00", tipAvailable: "5.00", tipToUse: "5.00" });
+      const { el, pay } = await tablePay({ getBillBalance: async () => bill });
+      await type(el, "cardTip", "1.25");
+      const button = "[data-quiet-pay-use-tip]";
+      await press(el, button);
+      await settledAt(pay.index + 1, at(pay, "use-tip"));
+      expect(inDialog(el, "wt-price-input")).toHaveProperty("value", "5.00");
+      if (back === "browser") await pressBack(el);
+      else inDialog(el, "wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+      await settledAt(pay.index, pay.pathname);
+      expect(inDialog(el, '[name="cardTip"]')).toHaveProperty("value", "1.25");
+      await expect.poll(() => dialog(el)!.shadowRoot!.activeElement).toBe(inDialog(el, button));
     },
   );
 

@@ -23,7 +23,7 @@ import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { and, eq } from "drizzle-orm";
 import { billAdvances, refunds, billPayments, withTransaction } from "@waitron/db";
-import type { Transaction } from "@waitron/db";
+import { isTipUsed, type Transaction } from "@waitron/db";
 import { refuseAdvanceRefund } from "./advance-taken-off.js";
 import { readOutstandingSaleForOrder } from "./till-sale.js";
 import { authorize, type PinAttempts, type SecretCheck } from "@waitron/identity";
@@ -331,7 +331,7 @@ async function readRefundSubject(
           payment.method === "cash" && !req.outside ? "cash" : "card",
           provided?.provider === MANUAL_PROVIDER,
           payment.receivedAt !== null && (await receivedOnEarlierDay(tx, payment.receivedAt, at)),
-          decimalToCents(decimal(req.tipAmount)) > 0,
+          decimalToCents(decimal(req.tipAmount)) > 0 || isTipUsed(payment),
         )[cashInstead || req.outside || payment.method !== "card" ? "inCash" : "toCard"];
   return { found, provided, print, earlier, permission, advanceCorrectionId };
 }

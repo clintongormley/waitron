@@ -1,4 +1,5 @@
 import { burgerLine } from "../test/sent-row-fixtures.js";
+
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { applyTokens } from "@waitron/ui";
 import { allZones, chooseRoom, navigate } from "../test/floor-navigation.js";
@@ -7,6 +8,8 @@ import { html } from "lit";
 import { bill as menuBill } from "../test/set-menu-widgets.js";
 import {
   balanceOf,
+  tipPayment,
+  payWithTip,
   paymentOf,
   completedBillRefund,
   openCollectionPay,
@@ -109,7 +112,11 @@ describe("A737 Find a bill page", () => {
     actions: { email: null, print: null, receiptInstead: null, retryOriginal: { medium: "email" } },
     history: [refusedEmail],
   } satisfies InvoiceDeliveryStatus;
-  async function open(overrides: Record<string, unknown> = {}, basket = true) {
+  async function open(
+    overrides: Record<string, unknown> = {},
+    basket = true,
+    permissions: string[] = [],
+  ) {
     const { el } = await mountApp({
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
       listInvoiceCorrections: vi.fn().mockResolvedValue({ corrections: [], waitingRefunds: [] }),
@@ -119,7 +126,7 @@ describe("A737 Find a bill page", () => {
         .mockResolvedValue({ ...listPage([transactionRow()]), dates: resolvedDates }),
       ...overrides,
     });
-    const counter = await toCounter(el, basket);
+    const counter = await toCounter(el, basket, permissions);
     if (basket) emit(shell(el)!, "find-bill");
     else await navigate(el, "Bills");
     await flush(el);
@@ -1044,6 +1051,46 @@ describe("A737 Find a bill page", () => {
           .poll(() => marked[0]!.getBoundingClientRect().bottom)
           .toBeLessThanOrEqual(innerHeight);
       }
+    },
+  );
+
+  it.each([false, true])(
+    "opens a long receipt with Still to pay above the foot (tip %s)",
+    async (tip) => {
+      await pageAt(390, 667);
+      onTestFinished(resetPage);
+      const { el, view } = await open(
+        {
+          getTransactionReceipt: vi.fn().mockResolvedValue({
+            ...saleResult,
+            receiptPreview: Array.from({ length: 60 }, () => ({
+              kind: "text",
+              text: "Dish",
+              indent: 0,
+            })),
+          }),
+          ...completedBillRefund({
+            status: "settled",
+            total: "1.00",
+            outstanding: "1.00",
+            ...(tip ? { tips: "1.00", tipToUse: "1.00" } : {}),
+          }),
+        },
+        true,
+        ["payment.take"],
+      );
+      emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: "wo-4" }) });
+      await expect
+        .poll(() => ticket(el)?.shadowRoot?.querySelector("[data-pay-outstanding]"))
+        .toBeTruthy();
+      const root = ticket(el)!.shadowRoot!;
+      const owed = root.querySelector("[data-pay-outstanding]")!;
+      const foot = root.querySelector("wt-foot-button-bar")!;
+      await expect
+        .poll(() => owed.getBoundingClientRect().bottom - foot.getBoundingClientRect().top)
+        .toBeLessThanOrEqual(-11);
+      expect(root.querySelector("[data-use-tip]")).toBeNull();
+      expect(owed.getBoundingClientRect().top).toBeGreaterThan(0);
     },
   );
 
@@ -2059,10 +2106,10 @@ describe("A737 Find a bill page", () => {
     expect(pageOf(el)).toBeNull();
     expect(counter.store.lines[0]!.quantity).toBe("3");
   });
-  it("a partly paid counter bill enters bill payments without using whole-order collection", async () => {
+  async function openPartialCounter(withTip: boolean) {
     const collectOrder = vi.fn(),
       recordSale = vi.fn();
-    const getBillBalance = vi.fn().mockResolvedValue({
+    const bill = balanceOf({
       workingOrderId: "bill-1",
       status: "open",
       total: "25.10",
@@ -2072,35 +2119,53 @@ describe("A737 Find a bill page", () => {
       tips: "0.00",
       payments: [],
     });
-    const { el, counter, view } = await open({
-      getFindBill: vi.fn().mockResolvedValue(billRow()),
-      retrieveWorkingOrder: vi.fn().mockResolvedValue({
-        zoneId: null,
-        kitchenNote: {
-          scope: { workingOrderId: "bill-1" },
-          note: null,
-          revision: 0,
-          ownerRevision: 3,
-        },
-        id: "bill-1",
-        orderNumber: 42,
-        label: "Partial",
-        revision: 3,
-        discounts: [],
-        lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
-      }),
-      getBillBalance,
-      collectOrder,
-      recordSale,
-    });
+    const tip = tipPayment(bill, "7.00", "18.10");
+    const getBillBalance = vi.fn().mockResolvedValue(withTip ? tip.balance : bill);
+    const { el, counter, view } = await open(
+      {
+        ...(withTip && tip.api),
+        getFindBill: vi.fn().mockResolvedValue(billRow()),
+        retrieveWorkingOrder: vi.fn().mockResolvedValue({
+          zoneId: null,
+          kitchenNote: {
+            scope: { workingOrderId: "bill-1" },
+            note: null,
+            revision: 0,
+            ownerRevision: 3,
+          },
+          id: "bill-1",
+          orderNumber: 42,
+          label: "Partial",
+          revision: 3,
+          discounts: [],
+          lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+        }),
+        getBillBalance,
+        collectOrder,
+        recordSale,
+      },
+      true,
+      withTip ? ["payment.take"] : [],
+    );
     emit(view, "find-bill-open", { row: billRow() });
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull(),
     );
     expect(counter.store.id).toBe("bill-1");
     expect(getBillBalance).toHaveBeenCalledWith("bill-1");
+    return { el, tip, collectOrder, recordSale };
+  }
+
+  it("a partly paid counter bill enters bill payments without using whole-order collection", async () => {
+    const { collectOrder, recordSale } = await openPartialCounter(false);
     expect(collectOrder).not.toHaveBeenCalled();
     expect(recordSale).not.toHaveBeenCalled();
+  });
+
+  it("takes Tip on a partly paid Counter bill opened from Bills", async () => {
+    const { el, tip } = await openPartialCounter(true);
+    await payWithTip(el);
+    expect(tip.api.useTip).toHaveBeenCalledOnce();
   });
 
   it("a historical F1 linked to an order keeps that order's original delivery controls", async () => {

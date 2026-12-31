@@ -100,6 +100,7 @@ async function refundsListedOnReissue(
       appliedAmount: refunds.appliedAmount,
       tipAmount: refunds.tipAmount,
       keptTipAmount: refunds.keptTipAmount,
+      fingerprint: refunds.fingerprint,
     })
     .from(invoiceCorrections)
     .innerJoin(

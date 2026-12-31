@@ -759,7 +759,7 @@ export class BillPayCharge {
 
   confirmStep(asked: PayRequest, preview: AllocationPreview): SheetView {
     const cash = asked.pay.method === "cash" ? asked.pay : null;
-    const ownReceiptAsked = this.ownReceiptAsked(preview);
+    const ownReceiptAsked = !asked.useTip && this.ownReceiptAsked(preview);
     const onReader = asked.card?.entry === "reader";
     const reader = this.pay.handheld && onReader ? this.#readyReader() : null;
     const waitsForCard =
@@ -780,7 +780,10 @@ export class BillPayCharge {
       equipment: this.pay.cashUnanswered ? nothing : this.opts.equipmentRow(onReader),
       receipt: ownReceiptAsked ? this.ownReceiptChoice(preview.applied, null) : nothing,
       recovery: recoveryLink(this.opts.shownRefusal()),
-      bottom: this.opts.messages().confirmation(onReader && this.opts.chosenWay() === "items"),
+      bottom:
+        asked.useTip && this.opts.shownRefusal()?.code === "network"
+          ? t("use_tip.unconfirmed")
+          : this.opts.messages().confirmation(onReader && this.opts.chosenWay() === "items"),
       readerName: reader?.name,
       collecting: this.pay.busy && waitsForCard && !readerStopPending(this.pay.readerStop),
       showTip: this.pay.tipsEnabled && cash === null,

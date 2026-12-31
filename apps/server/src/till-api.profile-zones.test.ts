@@ -267,6 +267,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/working-orders/:id/payments/:paymentId/refunds| order                  | refuses POST .../payments/:paymentId/refunds         |
  * | POST /api/working-orders/:id/item-payments, /preview    | order                  | refuses POST .../item-payments, /preview             |
  * | POST /api/working-orders/:id/overpaid/keep-as-tip       | order                  | refuses POST .../overpaid/keep-as-tip                |
+ * | POST /api/working-orders/:id/use-tip                    | order                  | refuses POST .../use-tip                             |
  * | POST /api/working-orders/:id/booking-payments           | order                  | refuses POST .../booking-payments                    |
  * | POST /api/working-orders/:id/close-deferred          | order, inside the write | refuses POST .../close-deferred                  |
  * | GET  /api/working-orders/:id/deferred-closure           | order                  | refuses GET .../deferred-closure                     |
@@ -1642,6 +1643,13 @@ const ROUTES: readonly Row[] = [
     "POST",
     (x) => `/api/working-orders/${x.deliOrder}/overpaid/keep-as-tip`,
     () => ({ submissionId: randomUUID(), overpaid: "5.00", tip: "5.00" }),
+    deliOrderZone,
+  ],
+  [
+    "POST /api/working-orders/:id/use-tip",
+    "POST",
+    (x) => `/api/working-orders/${x.deliOrder}/use-tip`,
+    () => ({ submissionId: randomUUID(), amount: "2.00", outstanding: "2.00" }),
     deliOrderZone,
   ],
   [

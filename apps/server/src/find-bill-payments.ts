@@ -1,6 +1,6 @@
 import { orderAtPlace } from "./find-bill-places.js";
 import { sql, type SQL } from "drizzle-orm";
-import { receivedBeforeTip, type Transaction } from "@waitron/db";
+import { receivedBeforeTip, tipUsedSql, type Transaction } from "@waitron/db";
 import { rawCentsToDecimal } from "@waitron/shared";
 import { tableNames } from "./receipt-order.js";
 import { deductedBySql } from "./closed-bill-money.js";
@@ -86,7 +86,8 @@ export async function paymentRows(
     left join bill_advances a on a.bill_payment_id=b.id
     left join sales candidate on candidate.id=coalesce(t.sale_id,a.advance_sale_id,
       (select id from sales where working_order_id=b.working_order_id))
-    where ${ids ? sql`b.id in ${ids} and` : sql.empty()} b.method <> 'booking_advance' and ${inZones?.(sql`b.working_order_id`) ?? sql`1`}
+    where ${ids ? sql`b.id in ${ids} and` : sql.empty()} b.method <> 'booking_advance'
+      and not ${tipUsedSql(sql`b`)} and ${inZones?.(sql`b.working_order_id`) ?? sql`1`}
       and case when candidate.id is null then ${query.departmentId || query.zoneId ? orderAtPlace(sql`b.working_order_id`, query) : sql`1`}
         else ${eligibleSale(query, inZones, sql`b.working_order_id`)} end
     union all

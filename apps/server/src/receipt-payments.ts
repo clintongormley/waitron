@@ -7,8 +7,10 @@ import {
   billPayments,
   billReopenings,
   invoiceCorrectionRefunds,
+  isTipUsed,
   refunds as refundRows,
   sales,
+  standingDocumentId,
   tenders,
   type Transaction,
 } from "@waitron/db";
@@ -27,7 +29,7 @@ import { completedRefundsOf, netOfRefunds, owedOf } from "./bill-payment-money.j
 import { cardOf, type StoredCard } from "./card-details.js";
 import { outsideCardDetails } from "./outside-card.js";
 import { readIssuedSales } from "./sale-due.js";
-import { closedBillMoney, usedByPayment } from "./closed-bill-money.js";
+import { closedBillMoney, refundsOfPayments, usedByPayment } from "./closed-bill-money.js";
 import { paidNoAdvance } from "./bill-advances.js";
 
 export type { BillTenderLine, BillTenderRefund } from "@waitron/orders-sales/receipt-sale-types.js";
@@ -37,6 +39,7 @@ const capturedCards = alias(payments, "captured_card");
 const BILL_TENDER_COLUMNS = {
   billPaymentId: billPayments.id,
   workingOrderId: billPayments.workingOrderId,
+  fingerprint: billPayments.fingerprint,
   method: billPayments.method,
   applied: billPayments.applied,
   held: billPayments.held,
@@ -62,11 +65,15 @@ const CAPTURED_CARD_JOIN = and(
 );
 
 interface BillTenderRow extends StoredCard {
+  billPaymentId: string;
+  workingOrderId: string;
+  fingerprint: string;
   method: string;
   amount: number;
   tip: number;
   applied: number;
   held: number;
+  tenderId?: string;
   paymentTip: number;
   tendered: number | null;
   reference: string | null;
@@ -76,8 +83,15 @@ interface BillTenderRow extends StoredCard {
 
 type GivenRefund = Pick<
   Awaited<ReturnType<typeof completedRefundsOf>>[number],
-  "method" | "appliedAmount" | "tipAmount" | "keptTipAmount"
+  "method" | "appliedAmount" | "tipAmount" | "keptTipAmount" | "fingerprint"
 >;
+
+/** A payment's row, its amount and tip less its refunds, and those refunds. */
+interface HeldPayment {
+  row: BillTenderRow;
+  given: GivenRefund[];
+  explains?: boolean;
+}
 
 /** A completed refund after settlement, in cents. */
 export interface TenderRefund extends GivenRefund {
@@ -88,11 +102,13 @@ export interface TenderRefund extends GivenRefund {
 function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): BillTenderLine {
   const amount = centsToDecimal(row.amount);
   const tip = centsToDecimal(row.tip);
-  const given = refunds.map((refund) => ({
-    method: refund.method,
-    amount: centsToDecimal(refund.appliedAmount),
-    tip: centsToDecimal(refund.tipAmount),
-  }));
+  const given = refunds
+    .filter((refund) => !isTipUsed(refund))
+    .map((refund) => ({
+      method: refund.method,
+      amount: centsToDecimal(refund.appliedAmount),
+      tip: centsToDecimal(refund.tipAmount),
+    }));
   if (row.method === "cash") {
     return {
       method: "cash",
@@ -122,6 +138,112 @@ const outsideCorrection = (tx: Transaction) =>
       .where(eq(invoiceCorrectionRefunds.tenderRefundId, refundRows.id)),
   );
 
+/** The lines of `held`, and of the bill's other payments where a tip was used, that hold money. A
+ * payment from a booking tip has its own line. Other tips stay on the original payments,
+ * with any refund on the first of those, whose amount can then go below zero. */
+async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<BillTenderLine[]> {
+  const rows = [...held];
+  const bookingTips: BillTenderLine[] = [];
+  const bills = held
+    .filter(({ row, given }) => [row, ...given].some(isTipUsed))
+    .map(({ row }) => row.workingOrderId);
+  if (bills.length > 0) {
+    const all = (await readReceivedPayments(tx, bills)).held;
+    const seen = new Set(held.map(({ row }) => row.billPaymentId));
+    const ids = all.map(({ row }) => row.billPaymentId);
+    // A payment given back whole before the bill closed is on none of the receipt's tenders.
+    rows.push(...all.filter(({ row }) => !seen.has(row.billPaymentId)));
+    const tips = (await refundsOfPayments(tx, ids)).filter(isTipUsed);
+    const from = tips.map((tip) => rows.find(({ row }) => row.billPaymentId === tip.paymentId)!);
+    // A payment whose tip's refund is missing prints as it is stored.
+    const fromBooking = tx.all<{
+      print: string;
+      tip: number;
+      receipt: string;
+    }>(sql`select r.fingerprint as print, r.tip_amount as tip, i.code || '/' || s.invoice_number as receipt from refunds r
+      join sales s on s.id = coalesce(${standingDocumentId(sql`r.sale_id`, "invoice")}, r.sale_id)
+      join invoice_series i on i.id = s.series_id
+      join bill_advances a on a.advance_sale_id = r.sale_id join bill_payments b on b.id = a.bill_payment_id
+      where b.method = 'booking_advance' and b.working_order_id in (select value from json_each(${JSON.stringify(bills)})) order by r.rowid`);
+    const bookingShare = (row: BillTenderRow) =>
+      fromBooking.reduce((sum, { print, tip }) => (print === row.fingerprint ? sum + tip : sum), 0);
+    const made = rows.filter(
+      ({ row }) => tips.some((tip) => tip.fingerprint === row.fingerprint) || bookingShare(row) > 0,
+    );
+    // A booking has its own receipt. Only its share of a tip payment is missing
+    // from this bill’s original payment lines, and refunds use that share first.
+    for (const { row, given } of held) {
+      if (!isTipUsed(row)) continue;
+      let returned = given.reduce((sum, r) => sum + r.appliedAmount + r.tipAmount, 0);
+      for (const { print, tip, receipt } of fromBooking) {
+        if (print !== row.fingerprint) continue;
+        const left = tip - returned;
+        returned = Math.max(0, -left);
+        if (left <= 0) continue;
+        const amount = centsToDecimal(left);
+        bookingTips.push({
+          method: "cash",
+          tipAdvance: receipt,
+          amount,
+          tendered: amount,
+          change: "0.00",
+          tip: "0.00",
+          refunds: [],
+        });
+      }
+    }
+    // A closed bill that neither the used tip nor its cards paid prints as if no tip was used.
+    const onTender = ({ row }: HeldPayment) => row.tenderId !== undefined;
+    const source = from.find(({ row }) => !isTipUsed(row));
+    // A booking's tip is on the booking's own receipt, so none of this bill's payments held it.
+    if (source === undefined) {
+      for (const { row } of made) row.amount = 0;
+    } else if ([...from, ...made].some(onTender) || !held.some(onTender)) {
+      for (const { row, given } of rows) {
+        for (const refund of given.filter(isTipUsed)) row.amount += refund.tipAmount;
+      }
+      for (const { row, given } of made) {
+        if (row.held > 0) {
+          const returned = given.reduce((sum, r) => sum + r.appliedAmount + r.tipAmount, 0);
+          let unspent = receivedBeforeTip(row) + row.paymentTip - row.amount - returned;
+          for (const [index, payment] of from.entries()) {
+            if (unspent <= 0) break;
+            const part = tips[index]!;
+            if (part.fingerprint !== row.fingerprint || isTipUsed(payment.row)) continue;
+            const heldBack = Math.min(unspent, part.tipAmount, Math.max(0, payment.row.amount));
+            payment.row.amount -= heldBack;
+            unspent -= heldBack;
+          }
+          if (unspent > 0) {
+            source.row.amount -= unspent;
+            source.explains = true;
+          }
+        }
+        source.row.tip += row.tip;
+        row.amount = 0;
+        // The booking share already accounts for its refunds.
+        let booked = bookingShare(row);
+        for (const refund of given.filter((one) => !isTipUsed(one))) {
+          const whole = refund.appliedAmount + refund.tipAmount;
+          const appliedAmount = Math.max(0, whole - booked);
+          booked = Math.max(0, booked - whole);
+          if (appliedAmount === 0) continue;
+          source.given.push({ ...refund, appliedAmount, tipAmount: 0 });
+          source.row.amount -= appliedAmount;
+          // Money given back whole before the bill closed is listed only where the card would
+          // otherwise go below nothing.
+          source.explains ||= !!(row.tenderId ?? source.row.tenderId) || source.row.amount < 0;
+        }
+      }
+    }
+  }
+  return rows
+    .flatMap(({ row, given, explains }) =>
+      row.amount > 0 || explains ? [billTenderLineOf(row, given)] : [],
+    )
+    .concat(bookingTips);
+}
+
 /** The completed refunds of the sales `ids`' tenders that no correction names, oldest first, the
  * refunds `keptCentsSql` takes off a sale's tenders for no correction. A correction's refund is
  * listed only where a caller passes it as `settledRefunds`. */
@@ -136,6 +258,7 @@ async function uncorrectedTenderRefunds(
       appliedAmount: refundRows.appliedAmount,
       tipAmount: refundRows.tipAmount,
       keptTipAmount: refundRows.keptTipAmount,
+      fingerprint: refundRows.fingerprint,
     })
     .from(refundRows)
     .where(
@@ -169,11 +292,17 @@ export async function refundsListedAgain(
  * meal money, last kept first. A returned kept tip comes off the part still printed as tip first,
  * and only that part is listed. */
 export async function readBillTenderLines(
+  ...args: Parameters<typeof readTenderPayments>
+): Promise<BillTenderLine[]> {
+  return linesOf(args[0], await readTenderPayments(...args));
+}
+
+async function readTenderPayments(
   tx: Transaction,
   saleIds: SaleId | readonly SaleId[],
   givenBack: readonly TenderRefund[] = [],
   printed?: { id: string; due: number },
-): Promise<BillTenderLine[]> {
+): Promise<HeldPayment[]> {
   const ids = typeof saleIds === "string" ? [saleIds] : saleIds;
   const rows = await tx
     .select({
@@ -236,7 +365,7 @@ export async function readBillTenderLines(
       payment.shown += keep.amount - hidden;
     }
   }
-  return held.flatMap(({ row, meal, given, hidden, shown }) => {
+  return held.map(({ row, meal, given, hidden, shown }) => {
     const left = given.flatMap((refund) => {
       const off = hidden && Math.max(0, refund.keptTipAmount - shown);
       shown = Math.max(0, shown - refund.keptTipAmount);
@@ -245,20 +374,20 @@ export async function readBillTenderLines(
     });
     const tip = left.reduce((sum, refund) => sum - refund.tipAmount, row.paymentTip - hidden);
     const amount = meal + hidden + tip;
-    return amount > 0 ? [billTenderLineOf({ ...row, amount, tip }, left)] : [];
+    return { row: { ...row, amount, tip }, given: left };
   });
 }
 
-/** The bill's received payments, first reported first, net of the refunds listed on this document (one given back whole is
- * left off), and what each received payment has kept of its applied money; with `untendered`, only
- * those no tender names, which a settled sale's tenders do not hold. A payment that paid an
+/** The received payments of these bills, first reported first, net of the refunds listed on this document,
+ * and what each has kept of its applied money. With `untendered`,
+ * only those no tender names, which a settled sale's tenders do not hold. A payment that paid an
  * advance is left out: its money is on its own ticket, and the amount due has it taken off. */
 async function readReceivedPayments(
   tx: Transaction,
-  workingOrderId: string,
-  untendered: boolean,
+  bills: readonly string[],
+  untendered = false,
   settledRefunds: readonly TenderRefund[] = [],
-): Promise<{ lines: BillTenderLine[]; keptApplied: Decimal[] }> {
+): Promise<{ held: HeldPayment[]; keptApplied: Decimal[] }> {
   const rows = await tx
     .select(BILL_TENDER_COLUMNS)
     .from(billPayments)
@@ -266,7 +395,7 @@ async function readReceivedPayments(
     .leftJoin(capturedCards, CAPTURED_CARD_JOIN)
     .where(
       and(
-        eq(billPayments.workingOrderId, workingOrderId),
+        inArray(billPayments.workingOrderId, [...bills]),
         eq(billPayments.state, "received"),
         paidNoAdvance,
         untendered
@@ -297,9 +426,9 @@ async function readReceivedPayments(
     ),
   }));
   return {
-    lines: nets.flatMap(({ row, net }) => {
+    held: nets.map(({ row, net }) => {
       const amount = (row.held > 0 ? (used.get(row.billPaymentId) ?? 0) : net.applied) + net.tip;
-      return amount > 0 ? [billTenderLineOf({ ...row, amount, tip: net.tip }, net.own)] : [];
+      return { row: { ...row, amount, tip: net.tip }, given: net.own };
     }),
     keptApplied: nets.map(({ net }) => centsToDecimal(net.applied)),
   };
@@ -350,22 +479,23 @@ export async function readReceiptPayments(
   } = {},
 ): Promise<{ payments?: BillTenderLine[]; owed?: string }> {
   if (justSettled) return listed(await readBillTenderLines(tx, saleId, settledRefunds));
-  const tenderLines = async (due = 0) =>
-    readBillTenderLines(tx, saleId, await refundsListedAgain(tx, [saleId], settledRefunds), {
+  const tendered = async (due = 0) =>
+    readTenderPayments(tx, saleId, await refundsListedAgain(tx, [saleId], settledRefunds), {
       id: printed.id,
       due,
     });
-  if (workingOrderId === null) return listed(await tenderLines(printed.total));
+  if (workingOrderId === null) return listed(await linesOf(tx, await tendered(printed.total)));
   if (settled) {
     const owed = (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed ?? 0;
-    const { lines } = await readReceivedPayments(tx, workingOrderId, true, settledRefunds);
-    const due = printed.total - mealOf(lines) - Math.max(0, owed);
+    const { held } = await readReceivedPayments(tx, [workingOrderId], true, settledRefunds);
+    const meal = held.reduce((sum, { row }) => sum + row.amount - row.tip, 0);
+    const due = printed.total - meal - Math.max(0, owed);
     return {
-      ...listed([...(await tenderLines(due)), ...lines]),
+      ...listed(await linesOf(tx, [...(await tendered(due)), ...held])),
       ...owing(centsToDecimal(owed)),
     };
   }
   const { amountDue } = (await readIssuedSales(tx, [workingOrderId])).get(workingOrderId)!;
-  const { lines, keptApplied } = await readReceivedPayments(tx, workingOrderId, false);
-  return { ...listed(lines), ...owing(owedOf(amountDue, keptApplied)) };
+  const { held, keptApplied } = await readReceivedPayments(tx, [workingOrderId]);
+  return { ...listed(await linesOf(tx, held)), ...owing(owedOf(amountDue, keptApplied)) };
 }

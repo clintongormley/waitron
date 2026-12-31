@@ -1,5 +1,6 @@
 import { eq, inArray, max, sql } from "drizzle-orm";
-import type { PaymentRow } from "./bill-payment-rows.js";
+import { readPaymentRows, type PaymentRow } from "./bill-payment-rows.js";
+import { refundsOfPayments } from "./closed-bill-money.js";
 import {
   issueClockIn,
   readIssueZone,
@@ -7,7 +8,7 @@ import {
   type IssueScope,
   type TrustedClock,
 } from "@waitron/fiscal";
-import { workingOrderLines, type Transaction } from "@waitron/db";
+import { isTipUsed, workingOrderLines, type Transaction } from "@waitron/db";
 import type { GrossLines } from "@waitron/menu";
 import { payments } from "@waitron/payments";
 import { civilDateOf } from "@waitron/reporting";
@@ -83,14 +84,20 @@ export function earlier(a: string | undefined, b: string | undefined): string | 
 }
 
 /** The latest moment among `received` that dates a payment: a card's {@link cardSaleMoment}, and
- * a cash payment's, or a card's with no settled card row, when its own row was written; undefined
- * for none, which files the issue date alone. The caller passes only payments that still hold
+ * a cash payment's, or a card's with no settled card row, when its own row was written; that of the
+ * payment its tip came from for one made with a tip, which took no money; undefined for none, which
+ * files the issue date alone. The caller passes only payments that still hold
  * money: one given back in full paid for nothing, so its later acceptance would move the sale off
  * the day it happened. */
 export async function latestAcceptance(
   tx: Transaction,
   received: readonly PaymentRow[],
 ): Promise<string | undefined> {
+  const fromTips = received.filter(isTipUsed);
+  if (fromTips.length > 0) {
+    const taken = received.filter((row) => !isTipUsed(row));
+    return latestAcceptance(tx, [...taken, ...(await tipSources(tx, fromTips))]);
+  }
   const cards = await tx
     .select({
       billPaymentId: payments.billPaymentId,
@@ -132,4 +139,17 @@ export async function bookedMealEnd(
     .where(eq(workingOrderLines.workingOrderId, orderId));
   if (paidAt === undefined || dishes!.unsent > 0) return undefined;
   return dishes!.sentAt !== null && dishes!.sentAt > paidAt ? dishes!.sentAt : paidAt;
+}
+
+/** The payments of the same bill whose tips paid for `fromTips`. */
+async function tipSources(tx: Transaction, fromTips: readonly PaymentRow[]): Promise<PaymentRow[]> {
+  const prints = new Set(fromTips.map((row) => row.fingerprint));
+  const bills = fromTips.map((row) => row.workingOrderId);
+  const { rows } = await readPaymentRows(tx, bills, true);
+  const refunds = await refundsOfPayments(
+    tx,
+    rows.map((row) => row.id),
+  );
+  const used = refunds.filter((refund) => prints.has(refund.fingerprint));
+  return rows.filter((row) => used.some((refund) => refund.paymentId === row.id));
 }

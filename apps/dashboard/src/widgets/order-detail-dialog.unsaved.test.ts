@@ -1377,3 +1377,34 @@ it("follows a cash opening without a push and keeps the recorded refund when the
     vi.useRealTimers();
   }
 });
+
+it("protects a typed use of the tip on Escape and drops it on Cancel", async () => {
+  const { createLeaveCoordinator } = await import("@waitron/ui-core/unsaved-changes");
+  const coordinator = createLeaveCoordinator(async () => "keep", window);
+  const answer = (event: Event) =>
+    (event as CustomEvent<{ accept(value: typeof coordinator): void }>).detail.accept(coordinator);
+  document.body.addEventListener("wt-leave-coordinator", answer);
+  try {
+    const tag = "dashboard-order-use-tip";
+    const { el } = await mountWidget<HTMLElementTagNameMap[typeof tag]>(tag, {
+      limit: "2.00",
+      outstanding: "3.00",
+    });
+    const root = el.shadowRoot!;
+    expect(root).toBeTruthy();
+    expect(coordinator.isDirty()).toBe(false);
+    const field = root.querySelector("wt-price-input")!;
+    field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1.00" } }));
+    await el.updateComplete;
+    expect(coordinator.isDirty()).toBe(true);
+    const dialog = root.querySelector("wt-dialog")!;
+    expect(await dialog.requestClose("escape")).toBe(false);
+    expect(field.value).toBe("1.00");
+    root.querySelector<HTMLElement>('wt-button[slot="cancel"]')!.click();
+    await expect.poll(() => dialog.open).toBe(false);
+    expect(coordinator.isDirty()).toBe(false);
+  } finally {
+    document.body.removeEventListener("wt-leave-coordinator", answer);
+    coordinator.dispose();
+  }
+});

@@ -279,7 +279,6 @@ export class FoundBillOpening {
     const api = this.host.api();
     const read = ++this.#tenderRefundRead;
     const bill = this.#receiptBill();
-    const pay = collection.payAgainFrom(this.host, this);
     const current = () =>
       this.host.isConnected() &&
       this.host.historicalReceipt === receipt &&
@@ -318,7 +317,7 @@ export class FoundBillOpening {
           true,
         ),
       paymentId,
-      pay,
+      (balance) => collection.payAgainFrom(this.host, this, balance),
     );
     this.reopen.read(receipt, bill);
     await refreshTenders(afterRefund);
@@ -735,6 +734,7 @@ export class FoundBillOpening {
                     billId: row.workingOrderId,
                     visit: session,
                     unpaidPark: unpaid,
+                    offerTipOnOpen: !unpaid && h.permissions().includes("payment.take"),
                   },
                 );
             }

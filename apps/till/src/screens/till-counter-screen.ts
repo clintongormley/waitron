@@ -112,7 +112,6 @@ export class TillCounterScreen extends LitElement {
       coversAbove: true,
     });
   }
-
   readonly #paidOrder = new CounterPaidOrder(this);
   readonly #band: KeyboardBand;
   readonly #refusals: RefusalFoot;
@@ -247,7 +246,6 @@ export class TillCounterScreen extends LitElement {
       !this.orderInFlight &&
       !store.sending &&
       !store.editsLocked,
-    // Counter dishes have no courses. The bin is the only drop target.
     layout: () => [],
     groups: () => "",
     heldGroup: () => false,

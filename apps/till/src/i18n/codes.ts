@@ -1468,14 +1468,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES": "El compte s’ha corregit a zero.",
     "gl-ES": "Corrixiuse esta conta e o seu total quedou en cero.",
   },
-  "bill.changed": {
-    "eu-ES": "Beste norbaitek kontu hau aldatu du.",
-    en: en["close_without_paying.changed"],
-    es: es["close_without_paying.changed"],
-    "ca-ES": "Una altra persona ha canviat aquest compte.",
-    "ca-ES-valencia": "Una altra persona ha canviat este compte.",
-    "gl-ES": "Outra persoa cambiou esta conta.",
-  },
   "bill.changed_since_last_close": {
     "eu-ES": "Kontu hau aldatu egin da itxi zenetik",
     en: "This bill has changed since it was closed",

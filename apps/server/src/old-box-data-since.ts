@@ -1,4 +1,4 @@
-import { asc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, not, or, sql } from "drizzle-orm";
 import { alias, type SQLiteColumn } from "drizzle-orm/sqlite-core";
 import {
   receivedBeforeTip,
@@ -10,6 +10,7 @@ import {
   refunds,
   sales,
   tableExists,
+  tipUsedSql,
   workingOrderLines,
   workingOrders,
   type Database,
@@ -261,7 +262,7 @@ const latest = (...times: (string | null)[]): string | null =>
  * Part payments, refunds, card payments and their refunds (when the payments module's tables
  * exist) and cash drawer entries recorded from the rule's start, with each earlier part payment,
  * refund or card payment whose outcome or state changed from then; oldest first by the time that
- * listed it. Reads only.
+ * listed it. A tip used for a bill moved no money, so its two rows are left out. Reads only.
  */
 export async function readPaymentsSince(db: Database, rule: SinceRule): Promise<PaymentRow[]> {
   const from = rule.kind === "all" ? null : new Date(rule.fromMs).toISOString();
@@ -284,7 +285,12 @@ export async function readPaymentsSince(db: Database, rule: SinceRule): Promise<
     .from(billPayments)
     .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
     .leftJoin(persons, eq(persons.id, billPayments.requestedBy))
-    .where(since(billPayments.createdAt, billPayments.receivedAt, billPayments.failedAt));
+    .where(
+      and(
+        not(tipUsedSql(sql`${billPayments}`)),
+        since(billPayments.createdAt, billPayments.receivedAt, billPayments.failedAt),
+      ),
+    );
   const withCards = await tableExists(db, "payments");
   const cards = withCards
     ? await db
@@ -350,7 +356,12 @@ export async function readPaymentsSince(db: Database, rule: SinceRule): Promise<
       ),
     )
     .leftJoin(persons, eq(persons.id, refunds.requestedBy))
-    .where(since(refunds.createdAt, refunds.sentAt, refunds.completedAt, refunds.failedAt));
+    .where(
+      and(
+        not(tipUsedSql(sql`${refunds}`)),
+        since(refunds.createdAt, refunds.sentAt, refunds.completedAt, refunds.failedAt),
+      ),
+    );
   const cardRefunds = withCards
     ? await db
         .select({

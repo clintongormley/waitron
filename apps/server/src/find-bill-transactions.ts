@@ -7,6 +7,7 @@ import {
   overpaidRelation,
   tableNames,
 } from "./overpaid-bills.js";
+import { paidWithTips, tipSourcesSql } from "./closed-bill-money.js";
 import { billStaffNames, keptTipShares } from "./kept-tip-shares.js";
 import { sql, type SQL } from "drizzle-orm";
 import {
@@ -15,6 +16,8 @@ import {
   correctivesOf,
   firstOfRepeatsSql,
   readVenueClock,
+  isTipUsed,
+  tipUsedSql,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -167,9 +170,10 @@ function givenThroughTicket(refund: SQL): SQL {
     where icr.tender_refund_id = ${refund}.id)`;
 }
 
-const receivedMethods = sql`select distinct bp.working_order_id, bp.method, pay.card_last4 as last4
-    from bill_payments bp left join payments pay on bp.method = 'card'
-      and pay.bill_payment_id = bp.id and pay.state in ('captured','refunded','partially_refunded')
+const receivedMethods = sql`select distinct bp.working_order_id, coalesce(src.method, bp.method) as method, pay.card_last4 as last4
+    from bill_payments bp left join bill_payments src on src.id in ${tipSourcesSql(sql`bp.id`)}
+    left join payments pay on coalesce(src.method, bp.method) = 'card'
+      and pay.bill_payment_id = coalesce(src.id, bp.id) and pay.state in ('captured','refunded','partially_refunded')
     where bp.state = 'received'`;
 
 export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL {
@@ -358,7 +362,7 @@ export function findTransactionsRelation(
     select r.*, ${refundedSale} as invoice_id, (select p.card_last4 from payments p
       where p.provider = r.provider and p.payment_ref = r.provider_payment_ref) as last4
     from refunds r left join bill_payments bp on bp.id = r.bill_payment_id
-    where r.state = 'completed' and ${refunds}
+    where r.state = 'completed' and not ${tipUsedSql(sql`r`)} and ${refunds}
   ), transactions as (
     select ${pick(0)} from invoices i where i.listed
     union all
@@ -603,12 +607,14 @@ async function tipHistory(tx: Transaction, ids: string[]) {
       pending: centsToDecimal(share.pending),
       keptAt: share.keptAt,
       keptBy: names.get(share.keptBy)!,
-      refunds: share.reversals.map(({ refund, amount }) => ({
-        amount: centsToDecimal(amount),
-        method: refund.method,
-        ...(refund.requestedBy !== null && { by: names.get(refund.requestedBy)! }),
-        at: refund.completedAt!,
-      })),
+      refunds: share.reversals
+        .filter(({ refund }) => !isTipUsed(refund))
+        .map(({ refund, amount }) => ({
+          amount: centsToDecimal(amount),
+          method: refund.method,
+          ...(refund.requestedBy !== null && { by: names.get(refund.requestedBy)! }),
+          at: refund.completedAt!,
+        })),
     });
     history.set(share.id, entries);
   }
@@ -866,6 +872,7 @@ export async function readMixedTransactions<
   const total = limitPayments ? kept.length : counted[0]!.total;
   const page = keys.filter((key) => key.kind !== "live");
   const listed = idSet(page.map(({ id }) => id));
+  const fromTips = paidWithTips(tx, idSet(page.map(({ saleId }) => saleId)));
   const { rows: built } = await tx.execute<RawTransaction>(sql`${
     overpaid
       ? relation
@@ -885,6 +892,7 @@ export async function readMixedTransactions<
   const rows = page.map(({ id, kind, amountMatch }) => ({
     ...byKey.get(`${kind}:${id}`)!,
     amount_match: amountMatch,
+    ...(fromTips.has(`${kind}:${id}`) && { methods: fromTips.get(`${kind}:${id}`)! }),
   }));
   const history = await tipHistory(
     tx,

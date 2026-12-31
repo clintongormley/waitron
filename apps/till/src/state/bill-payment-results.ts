@@ -761,7 +761,7 @@ export class BillPaymentResults {
       const ticket = await api.getFiledTicket(billId);
       if (current())
         await this.showPaidTicket(open, ticket, payment, {
-          slipPaymentId: entry?.readerMakesSlip ? undefined : payment.id,
+          slipPaymentId: payment.fromTip || entry?.readerMakesSlip ? undefined : payment.id,
           reader: entry?.readerName,
         });
     } catch {
@@ -788,11 +788,12 @@ export class BillPaymentResults {
     );
   }
 
-  async onBillPayConfirm(event: Event, onReceipt: NonNullable<PendingBillPayment["onReceipt"]>) {
+  async onBillPayConfirm(
+    confirmation: BillPayConfirmDetail,
+    onReceipt: NonNullable<PendingBillPayment["onReceipt"]>,
+  ) {
     let open = this.app.billPaying!;
     if (open.busy) return;
-    const confirmation: BillPayConfirmDetail =
-      (event as CustomEvent<BillPayConfirmDetail | null>).detail ?? {};
     const { quote } = confirmation;
     if (quote !== undefined) {
       if (

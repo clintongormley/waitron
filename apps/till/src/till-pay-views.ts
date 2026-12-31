@@ -22,7 +22,11 @@ import {
 } from "./state/table-pay-quote.js";
 import { itemsBarredReason, withoutItemsInvoice } from "./state/pay-for-items.js";
 import { readInvoiceDeliveryOptions } from "./screens/invoice-details-view.js";
-import type { TillBillPayDialog, PayRequest } from "./widgets/bill-pay-dialog.js";
+import type {
+  TillBillPayDialog,
+  PayRequest,
+  BillPayConfirmDetail,
+} from "./widgets/bill-pay-dialog.js";
 import type { PresentedPayDetail } from "./widgets/presented-pay-dialog.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
@@ -472,6 +476,26 @@ export class TillPayViews {
           void this.options.equipmentFlow().onPayEquipmentPick(event.detail)}
         @pay-equipment-sticker=${(event: CustomEvent<EquipmentCode>) => void this.options.payPrinter().sticker(event.detail)}
         @pay-equipment-nfc=${() => this.options.equipmentFlow().askNfc()}
+        @bill-pay-use-tip=${async (event: CustomEvent<string>) => {
+          if (!open.balance || open.busy) return;
+          const receipt = this.#receipt(open, event);
+          const amount = event.detail;
+          const language = this.options.receiptLanguage().payLanguage(open);
+          // Preview an exact contribution. Only the tip route may collect it.
+          const asked: PayRequest = {
+            choice: { kind: "contribution", amount },
+            pay: { method: "cash", tendered: amount },
+            useTip: {
+              amount,
+              outstanding: open.balance.outstanding,
+              ...(language && { receiptLanguage: language }),
+            },
+          };
+          await this.options.paymentChecks().onBillPayPreview(asked);
+          const checked = this.options.bill.billPayingNow(open.id);
+          if (checked?.asked === asked && checked.preview)
+            await results.onBillPayConfirm({}, receipt);
+        }}
         @bill-pay-preview=${(event: CustomEvent<PayRequest>) => void this.options.paymentChecks().onBillPayPreview(event.detail)}
         @bill-pay-quote=${(event: CustomEvent<TablePayQuoteRequest>) => void this.options.paymentChecks().onBillPayQuote(event.detail)}
         @bill-pay-quote-stale=${() => (this.options.paymentChecks().quoteRead = undefined)}
@@ -480,14 +504,14 @@ export class TillPayViews {
         .readerPaymentInFlight=${send?.dialogId === open.id && send.shown.asked.card?.entry === "reader"}
         .readerStopRefusal=${stop?.refusal ?? null}
         @bill-pay-stop=${() => void results.onBillPayStop()}
-        @bill-pay-confirm=${(event: Event) =>
+        @bill-pay-confirm=${(event: CustomEvent<BillPayConfirmDetail | null>) =>
           (!overCollection ||
             this.options.opening().observation?.api === this.options.app.api ||
             (this.options.billPaying?.id === open.id &&
               this.options.found.collectionBill()?.workingOrderId === open.billId &&
               this.options.paymentChecks().billPayLocked(open) &&
               !this.options.paymentChecks().billPaymentSending(open.billId))) &&
-          void results.onBillPayConfirm(event, this.#receipt(open, event))}
+          void results.onBillPayConfirm(event.detail ?? {}, this.#receipt(open, event))}
         @bill-pay-reader-missing=${() => this.options.paymentChecks().onBillPayReaderMissing(open)}
         @bill-pay-edit=${() => this.options.paymentChecks().onBillPayEdit()}
         @bill-pay-deferred=${(event: Event) => this.options.deferredClose().openFromBillPay(this.#receipt(open, event, true))}

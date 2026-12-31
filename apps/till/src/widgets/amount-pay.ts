@@ -1,3 +1,4 @@
+import { refundAmount, refundAmountInvalid } from "./refund-payout.js";
 import { amountRemainder } from "@waitron/ui/src/bill-money/balance.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
@@ -5,6 +6,7 @@ import { formMessage, formMessageStyles, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { padInputFor } from "../state/pad-keys.js";
 import { typedMoney } from "../state/bill-payment.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { ownInvoiceAt, separateDocumentLabel, type OwnReceiptView } from "./pay-own-invoice.js";
@@ -104,10 +106,13 @@ interface AmountPaySource extends OwnReceiptView {
   billName: string;
   ownReceiptOffered: boolean;
   confirmationLocked: boolean;
+  boxOffline: boolean;
 }
 
 interface AmountPay {
   value: string;
+  tipLimit?: string;
+  padValue?: string;
   ownReceipt: boolean | null;
   decline: string;
   notices: TemplateResult;
@@ -138,17 +143,25 @@ export function amountPay(
     outstanding === undefined
       ? null
       : subtractDecimal(decimal(outstanding), amount ?? decimal("0"));
+  const tip = screen.tipLimit !== undefined;
+  const validTip = !tip || !!refundAmount(screen.value, screen.tipLimit!);
   const payable =
+    validTip &&
     amount !== null &&
     compareDecimal(amount, decimal("0")) > 0 &&
     outstanding !== undefined &&
     compareDecimal(decimal(outstanding), decimal("0")) > 0;
   const error = feedback.error(
-    amount !== null && compareDecimal(amount, decimal("0")) > 0 ? "" : amountError(screen.value),
+    !validTip && screen.value.trim()
+      ? refundAmountInvalid(screen.tipLimit!)
+      : amount !== null && compareDecimal(amount, decimal("0")) > 0
+        ? ""
+        : amountError(screen.value),
   );
   const disabled = source.busy || source.confirmationLocked;
   const blocked =
     disabled ||
+    (tip && source.boxOffline) ||
     outstanding === undefined ||
     compareDecimal(decimal(outstanding), decimal("0")) <= 0 ||
     !!error;
@@ -157,15 +170,16 @@ export function amountPay(
     if (!payable) return feedback.refuse(source.shadowRoot!);
     screen.review();
   };
-  const title = t("bill_pay.way_contribution");
-  const question = t("bill_pay.amount_question");
+  const title = t(tip ? "bill_pay.tip" : "bill_pay.way_contribution");
+  const question = t(tip ? "use_tip.amount" : "bill_pay.amount_question");
   const applied = amount ?? "0";
-  const receipt = offersOwnReceipt(source, applied);
+  const receipt = !tip && offersOwnReceipt(source, applied);
   const ownInvoice = receipt ? ownInvoiceAt(source, applied) : null;
   const entry = amountEntry({
     name: "amount",
     label: question,
     value: screen.value,
+    padValue: screen.padValue,
     error,
     placeholder: "0.00",
     compact: true,
@@ -173,6 +187,15 @@ export function amountPay(
     disabled,
     change: (event) => screen.type(event.detail.value),
     keydown: (event) => {
+      if (
+        tip &&
+        screen.padValue === "" &&
+        screen.value &&
+        padInputFor(event, "decimal")?.kind === "key"
+      ) {
+        const input = event.composedPath()[0];
+        if (input instanceof HTMLInputElement) input.select();
+      }
       const root = (event.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
       submitOnEnter(event, root.querySelector("[data-amount-continue]"));
     },
@@ -202,32 +225,38 @@ export function amountPay(
             style=${reserved ? `min-block-size:${reserved}` : nothing}
           >
             ${screen.notices} ${formMessage(screen.decline)} ${entry.label} ${entry.field}
-            ${amountRemainder(t("bill_pay.amount_remainder"), remainder, money)}
-            <div class="amount-pay-receipt" data-amount-receipt>
-              ${
-                receipt
-                  ? html`<wt-segmented-control
-                      name="ownReceipt"
-                      equal-width
-                      hide-label
-                      .label=${t("bill_pay.receipt_for_amount")}
-                      .options=${[
-                        { value: "part", label: t("bill_pay.amount_part_payment") },
-                        {
-                          value: "separate",
-                          label: separateDocumentLabel(source.savedInvoice, ownInvoice),
-                        },
-                      ]}
-                      .value=${screen.ownReceipt === true ? "separate" : "part"}
-                      .disabled=${disabled}
-                      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                        event.stopPropagation();
-                        screen.receipt(event.detail.value === "separate");
-                      }}
-                    ></wt-segmented-control>`
-                  : nothing
-              }
+            <div style=${tip && error ? "visibility:hidden" : "display:contents"}>
+              ${amountRemainder(t("bill_pay.amount_remainder"), remainder, money)}
             </div>
+            ${
+              tip
+                ? nothing
+                : html`<div class="amount-pay-receipt" data-amount-receipt>
+                    ${
+                      receipt
+                        ? html`<wt-segmented-control
+                            name="ownReceipt"
+                            equal-width
+                            hide-label
+                            .label=${t("bill_pay.receipt_for_amount")}
+                            .options=${[
+                              { value: "part", label: t("bill_pay.amount_part_payment") },
+                              {
+                                value: "separate",
+                                label: separateDocumentLabel(source.savedInvoice, ownInvoice),
+                              },
+                            ]}
+                            .value=${screen.ownReceipt === true ? "separate" : "part"}
+                            .disabled=${disabled}
+                            @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                              event.stopPropagation();
+                              screen.receipt(event.detail.value === "separate");
+                            }}
+                          ></wt-segmented-control>`
+                        : nothing
+                    }
+                  </div>`
+            }
           </div>
           ${entry.pad}
         </div>
@@ -238,9 +267,10 @@ export function amountPay(
         >${screen.feedback}<wt-button
           data-amount-continue
           variant="primary"
+          .loading=${tip && source.busy}
           .disabled=${blocked}
           @click=${review}
-          >${payable ? fill(t("bill_pay.amount_pay"), { amount: money(amount) }) : t("action.pay")}</wt-button
+          >${payable ? fill(t(tip ? "use_tip.submit" : "bill_pay.amount_pay"), { amount: money(amount) }) : t(tip ? "use_tip.title" : "action.pay")}</wt-button
         ></wt-foot-button-bar
       >
     </div>

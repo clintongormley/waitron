@@ -98,6 +98,7 @@ export const RECEIPT_LABEL_KEYS = [
   "iban",
   "bankName",
   "tip",
+  "fromTip",
   "charged",
   "refund",
   "givenBackInCash",

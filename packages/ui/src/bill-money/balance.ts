@@ -38,6 +38,8 @@ export interface BillMoneyBalance {
   alreadyRefunded?: string;
   cancelled?: boolean;
   payments: readonly BillMoneyPayment[];
+  tipToUse?: string;
+  tipsUsed?: readonly { id: string; at: string; by: string; amount: string }[];
   keeps?: readonly { at: string; by: string; amount: string }[];
 }
 
@@ -252,4 +254,10 @@ export function amountRemainder(
       >${remainder === null ? "–" : money(compareDecimal(remainder, decimal("0")) > 0 ? remainder : "0")}</strong
     >
   </div>`;
+}
+
+export interface TipUseRequest {
+  submissionId: string;
+  amount: string;
+  outstanding: string;
 }

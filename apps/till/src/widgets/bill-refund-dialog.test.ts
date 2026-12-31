@@ -150,6 +150,18 @@ it("shows the refund amount field in Galician", async () => {
   expect(field(el, "amount")?.label).toBe(galicianCorrections["bill_refund.amount"]);
 });
 
+it("names a tip payment in the refund summary and picker", async () => {
+  const payment = paymentOf({ fromTip: true });
+  const el = await mount({ payment });
+  expect.soft(root(el).querySelector("[data-refund-payment] dd")?.textContent).toBe("Tip");
+  el.overpaid = { excess: "1.00", bill: "Bill 1", payments: [payment] };
+  await el.updateComplete;
+  expect(
+    root(el).querySelector<HTMLElementTagNameMap["wt-answer-row"]>("[data-refund-payment-choice]")
+      ?.label,
+  ).toBe("Tip");
+});
+
 it("resets the overpaid refund when changing payments, and only returns the amount entered", async () => {
   const first = paymentOf({
     id: "first",

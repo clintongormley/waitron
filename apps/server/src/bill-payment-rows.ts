@@ -1,7 +1,14 @@
 import type { BillPaymentAsk } from "./bill-payment-types.js";
 import type { InvoiceChoiceColumns } from "./working-order-invoice.js";
 import type { SettleSaleTender } from "@waitron/core";
-import { billPayments, refunds as refundRows, type Transaction, billAdvances } from "@waitron/db";
+import {
+  drawerEntries,
+  billPayments,
+  refunds as refundRows,
+  type Transaction,
+  billAdvances,
+  isTipUsed,
+} from "@waitron/db";
 import { findPaymentsByBillPayments, associatePaymentWithSale } from "@waitron/payments";
 import {
   type Decimal,
@@ -623,7 +630,7 @@ export async function heldBillPayments(tx: Transaction, workingOrderId: string) 
   // Rows come in creation order (createdAt, then rowid), so of two received in the same
   // millisecond the later-created one wins.
   const completing = rows
-    .filter((row) => row.state === "received" && !advanced.has(row.id))
+    .filter((row) => row.state === "received" && !advanced.has(row.id) && !isTipUsed(row))
     .reduce<PaymentRow | undefined>(
       (latest, row) =>
         latest === undefined || row.receivedAt! >= latest.receivedAt! ? row : latest,
@@ -638,4 +645,20 @@ export async function heldBillPayments(tx: Transaction, workingOrderId: string) 
     completing,
     waitsForClose: () => bookingLast || returnedOrKept(tx, workingOrderId, since),
   };
+}
+
+export async function uncountedCash(
+  tx: Transaction,
+  rows: readonly PaymentRow[],
+): Promise<Set<string>> {
+  const ids = rows
+    .filter((row) => row.method === "cash" && !row.waiterFloatId && !isTipUsed(row))
+    .map((row) => row.id);
+  if (ids.length === 0) return new Set();
+  const counted = await tx
+    .select({ id: drawerEntries.billPaymentId })
+    .from(drawerEntries)
+    .where(inArray(drawerEntries.billPaymentId, ids));
+  const held = new Set(counted.map(({ id }) => id));
+  return new Set(ids.filter((id) => !held.has(id)));
 }

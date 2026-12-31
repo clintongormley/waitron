@@ -2,9 +2,9 @@ import { isUnansweredCopy } from "./copied-bill-mark.js";
 import { arrivedLate } from "./counted-refunds.js";
 import {
   receivedBeforeTip,
+  isTipUsed,
   type Transaction,
   billPayments,
-  drawerEntries,
   workingOrders,
   saleReissues,
   readVenueClock,
@@ -28,7 +28,7 @@ import {
   addDecimal,
   compareDecimal,
 } from "@waitron/shared";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
 import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
@@ -36,10 +36,14 @@ import { keptTipShares } from "./kept-tip-shares.js";
 import { billCardRefundRemaining } from "./tender-refund-balance.js";
 import { hasStoredLines } from "./stored-order-lines.js";
 import { CANCELLED } from "./cancelled-bill.js";
+import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
+import { correctionOpenRefusal, openCorrectionOf } from "./invoice-correction-legs.js";
+import { tendersOfPayments } from "./bill-payment-tenders.js";
 import {
   type PaymentRow,
   type RefundRow,
   type PaymentMoney,
+  uncountedCash,
   readPaymentRows,
   advancesPaidBy,
   moneyOf,
@@ -107,12 +111,16 @@ export interface BillRefundView {
   createdAt: string;
   completedAt: string | null;
   returned?: string;
+  /** The tip went to the bill, back to nobody. */
+  forBill?: true;
 }
 
 export interface BillPaymentView extends OutsideCardDetails {
   by?: string;
   /** Cash received into no drawer and no waiter's float, so no count holds it. */
   uncountedCash?: true;
+  /** A tip already on the bill, used to pay it: no cash came in. */
+  fromTip?: true;
   /** A booking's payment: its current document's customer, else the booking's contact, which only a
    * balance read with {@link WaitingSeats.customers} names. */
   payer?: string;
@@ -200,6 +208,11 @@ export interface BillBalance {
   keepAsTip?: Decimal;
   /** The net tips of the received payments. */
   tips: Decimal;
+  /** The most of the tip that may pay what the bill owes; absent when none may. */
+  tipToUse?: Decimal;
+  tipAvailable?: Decimal;
+  /** Each time the tip was used to pay the bill, by its request id, however many tips it took. */
+  tipsUsed?: { id: string; at: string; by: string; amount: Decimal }[];
   refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
   payments: BillPaymentView[];
   /** On an open bill, or a sent Counter order with no receipt: the open bill its chosen items moved
@@ -218,6 +231,9 @@ interface RefundDestination {
   available: boolean;
   reason: { code: string } | null;
 }
+
+/** Orders a tip used for the bill after the money guests paid, which goes back first. */
+const tipUsedLast = (a: PaymentRow, b: PaymentRow) => Number(isTipUsed(a)) - Number(isTipUsed(b));
 
 export function excessShares(
   received: PaymentMoney[],
@@ -243,11 +259,12 @@ export function excessShares(
   // A discount after reopening can go back with the money held at day close.
   const whole =
     available.find(({ row, cents }) => booked.has(row.id) && cents >= left) ??
-    available.find(({ cents }) => cents >= left);
+    available.find(({ row, cents }) => cents >= left && !isTipUsed(row));
   if (whole) return [{ row: whole.row, cents: left }];
 
   const moves: { row: PaymentRow; cents: number }[] = [];
-  for (const { row, cents: amount } of available.sort((a, b) => b.cents - a.cents)) {
+  available.sort((a, b) => tipUsedLast(a.row, b.row) || b.cents - a.cents);
+  for (const { row, cents: amount } of available) {
     if (left === 0) break;
     const cents = Math.min(left, amount);
     if (cents <= 0) continue;
@@ -428,6 +445,7 @@ export function toRefundView(
     state: refund.state,
     createdAt: refund.createdAt,
     completedAt: refund.completedAt,
+    ...(isTipUsed(refund) && { forBill: true as const }),
   };
 }
 function toView(
@@ -472,6 +490,7 @@ function toView(
   return {
     ...(recorder !== null && { by: choices.names.get(recorder)! }),
     ...(choices.uncounted && { uncountedCash: true as const }),
+    ...(isTipUsed(payment) && { fromTip: true as const }),
     ...(choices.payer !== undefined && { payer: choices.payer }),
     ...(choices.kept && { keptTip: centsToDecimal(choices.kept) }),
     ...(payment.state === "pending" &&
@@ -523,7 +542,12 @@ function toView(
     receivedOnEarlierDay !== undefined
       ? {
           refundNeeds: {
-            ...refundNeedsOf(payment.method, manual !== undefined, receivedOnEarlierDay),
+            ...refundNeedsOf(
+              payment.method,
+              manual !== undefined,
+              receivedOnEarlierDay,
+              isTipUsed(payment),
+            ),
             ...(payment.method === "cash" && compareDecimal(refundable.tip, ZERO) > 0
               ? { tipInCash: refundNeedsOf("cash", false, receivedOnEarlierDay, true).inCash }
               : {}),
@@ -564,6 +588,52 @@ function toView(
     }),
   };
 }
+const wasRefunded = ({ refunds }: BillPaymentView) =>
+  refunds.some((refund) => refund.state === "completed");
+
+/** The tip of the payment that may pay what the bill owes. A booking's payment keeps its own after
+ * another box gave the payment back: using it pays no money out. A deposit's belongs to its receipt. */
+export function usableTip({ method, hasTicket, tipLeft, refundable }: BillPaymentView): Decimal {
+  if (method === "booking_advance") return tipLeft ?? ZERO;
+  return hasTicket ? ZERO : refundable.tip;
+}
+
+/** The payments whose {@link usableTip} may pay what their bill owes, the first to use first: those
+ * refunded, then the oldest. Not one on an old box's receipt (`returned`), whose tip belongs to that
+ * receipt. Nor one whose card its provider shows returned in full. */
+export function usableTips(
+  payments: readonly BillPaymentView[],
+  returned: ReadonlySet<string>,
+): BillPaymentView[] {
+  return payments
+    .filter(
+      (payment) =>
+        !returned.has(payment.id) &&
+        !payment.refunds.some((refund) => refund.returned) &&
+        compareDecimal(usableTip(payment), ZERO) > 0,
+    )
+    .sort((a, b) => Number(wasRefunded(b)) - Number(wasRefunded(a)));
+}
+
+/** Why `tips` may not pay what the bill owes now, or null. */
+export async function tipUseRefusal(
+  tx: Transaction,
+  { workingOrderId, payments }: BillBalance,
+  tips: readonly BillPaymentView[],
+): Promise<AppError | null> {
+  if (payments.some(({ refunds }) => refunds.some((refund) => refund.state === "pending")))
+    return new AppError("bill.refund_in_progress", { workingOrderId });
+  if (payments.some((payment) => payment.state === "pending"))
+    return new AppError("order.payment_in_flight", { workingOrderId });
+  // A kept tip may leave a booking's receipt while its correction is open (`reserveTenderRefund`).
+  const ids = tips.filter(({ method }) => method !== "booking_advance").map(({ id }) => id);
+  for (const { saleId } of await tendersOfPayments(tx, ids)) {
+    const open = await openCorrectionOf(tx, saleId);
+    if (open !== undefined) return correctionOpenRefusal(saleId, open);
+  }
+  return unansweredCopiedBillRefusal(tx, [workingOrderId]);
+}
+
 /** What is left to refund of a received payment: for an advance, what is left of it less the
  * completed refunds that no filed correction takes off and the kept tips whose correction is open;
  * for any other, its amount and tip less every refund of it that has not failed. */
@@ -790,7 +860,13 @@ export async function readBillBalance(
     issued === undefined && (order.status === "open" || order.status === "placed"),
     excesses,
   );
-  return {
+  const tipsUsed = rows.filter(isTipUsed).map((row) => ({
+    id: row.submissionId,
+    at: row.receivedAt!,
+    by: names.get(row.requestedBy!)!,
+    amount: centsToDecimal(row.tendered!),
+  }));
+  const bill: BillBalance = {
     ...(destinations ? { refundDestinations: destinations } : {}),
     ...(captureWarning === undefined ? {} : { captureWarning }),
     ...(beingPaidOn === undefined ? {} : { beingPaidOn }),
@@ -820,6 +896,7 @@ export async function readBillBalance(
     ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),
     ...(keeps.size && { keeps: [...keeps.values()] }),
+    ...(tipsUsed.length > 0 && { tipsUsed }),
     payments: held.map((payment) =>
       toView(
         payment.row,
@@ -849,6 +926,19 @@ export async function readBillBalance(
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
+  if (
+    order.status === "settled" ||
+    (!dashboard && (order.status === "open" || order.status === "placed"))
+  ) {
+    const tips = usableTips(bill.payments, returned);
+    const usable = money(sumDecimals(tips.map(usableTip)));
+    const tipToUse = compareDecimal(usable, bill.outstanding) < 0 ? usable : bill.outstanding;
+    if (compareDecimal(tipToUse, ZERO) > 0 && !(await tipUseRefusal(tx, bill, tips))) {
+      bill.tipToUse = tipToUse;
+      if (!dashboard) bill.tipAvailable = usable;
+    }
+  }
+  return bill;
 }
 
 /** What the bill's own payments hold over its total. */
@@ -861,19 +951,6 @@ export function ownOverpaid(balance: Pick<BillBalance, "overpaid" | "overpaidInA
 export function refundableOverpaid(balance: BillBalance): Decimal {
   const offer = balance.overpaidInAdvances && balance.refundDestinations?.overpaid[0];
   return offer ? offer.maximum : ownOverpaid(balance);
-}
-
-async function uncountedCash(tx: Transaction, rows: readonly PaymentRow[]): Promise<Set<string>> {
-  const ids = rows
-    .filter((row) => row.method === "cash" && !row.waiterFloatId)
-    .map((row) => row.id);
-  if (ids.length === 0) return new Set();
-  const counted = await tx
-    .select({ id: drawerEntries.billPaymentId })
-    .from(drawerEntries)
-    .where(inArray(drawerEntries.billPaymentId, ids));
-  const held = new Set(counted.map(({ id }) => id));
-  return new Set(ids.filter((id) => !held.has(id)));
 }
 
 async function itemsBeingPaidOn(

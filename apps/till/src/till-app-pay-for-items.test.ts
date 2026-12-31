@@ -1,3 +1,4 @@
+import { coffee } from "../test/till-app-fixture.js";
 import { chooseCounterDining } from "../test/bill-pay-app.js";
 import { sentCurrent, sentDish, sentGroup } from "../test/sent-row-fixtures.js";
 import { heldMenu } from "./till-app-discounts.test-helpers.js";
@@ -48,6 +49,8 @@ import {
   SECOND_READER,
   stubApi,
   takenOf,
+  tipPayment,
+  payWithTip,
   tableOrder,
   tarta,
   text,
@@ -58,7 +61,7 @@ import {
   OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
-import { deferred } from "../test/clock-app.js";
+import { deferred, holdNext } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { daily } from "../test/set-menu-widgets.js";
 import {
@@ -270,6 +273,272 @@ beforeEach(() => {
 afterEach(cleanupWidgets);
 
 describe("till-app: Pay for items on a bill of their own", () => {
+  async function openTip(el: TillApp) {
+    await openTable(el);
+    await openDialog(el, "rest");
+    await press(el, "[data-quiet-pay-use-tip]");
+  }
+
+  it("refuses Tip if a dish is added after opening Pay on a till without Cash", async () => {
+    const useTip = vi.fn();
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt"] }),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          tips: "5.00",
+          tipAvailable: "5.00",
+          tipToUse: "5.00",
+        }),
+      ),
+      useTip,
+    });
+    const order = await openTable(el);
+    await openDialog(el, "rest");
+    await press(el, "[data-quiet-pay-use-tip]");
+    order.draftStore!.addProduct(coffee, "1");
+    await flush(el);
+    pastEarlyPress();
+    await press(el, "[data-amount-continue]");
+    expect(formError(el)).toBe("This bill cannot be paid while it has unsent dishes.");
+    expect(useTip).not.toHaveBeenCalled();
+  });
+
+  it("Mia pays the last five euros from the tip on a till without Cash and gets one receipt", async () => {
+    const deposit = paymentOf({
+      method: "booking_advance",
+      applied: "5.00",
+      tip: "5.00",
+      keptTip: "5.00",
+      tendered: null,
+      change: null,
+    });
+    const tip = tipPayment(
+      balanceOf({
+        total: "10.00",
+        received: "5.00",
+        outstanding: "5.00",
+        payments: [deposit],
+        keeps: [{ by: "Mia", at: deposit.createdAt, amount: "5.00" }],
+      }),
+      "10.00",
+      "0.00",
+      "5.00",
+    );
+    const { useTip } = tip.api;
+    const { el } = await mountApp({
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
+      }),
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt"] }),
+      ...tip.api,
+    });
+    await openTable(el);
+    await openDialog(el, "rest");
+    await payWithTip(el);
+    expect(api.previewBillPayment).toHaveBeenCalledBefore(useTip);
+    expect(useTip.mock.calls.map(([, request]) => request)).toEqual([
+      expect.objectContaining({ amount: "5.00", shownInvoice: null, expectedEdit: wo4Edit }),
+    ]);
+    const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+    const paid = ticket.shadowRoot!.querySelector("till-paid-screen")!;
+    expect(paid.sentence).toBe("€10.00");
+    expect(paid.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
+    emit(paid, "paid-next");
+    await flush(el);
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", OWED_PRINT);
+  });
+
+  it("Leo uses two euros from the tip and sees three left on the bill", async () => {
+    const bill = balanceOf({
+      total: "120.00",
+      received: "115.00",
+      outstanding: "5.00",
+      tips: "3.00",
+      tipAvailable: "3.00",
+      tipToUse: "3.00",
+      payments: [cardPaymentOf({ applied: "115.00", tip: "3.00" })],
+    });
+    const useTip = vi.fn(async (_id: string, request: { submissionId: string }) => {
+      const payment = paymentOf({
+        id: "tip",
+        submissionId: request.submissionId,
+        fromTip: true,
+        applied: "2.00",
+        tendered: null,
+        change: null,
+      });
+      return takenOf(payment, {
+        ...bill,
+        received: "117.00",
+        outstanding: "3.00",
+        tips: "1.00",
+        tipAvailable: "1.00",
+        tipToUse: "1.00",
+        tipsUsed: [{ id: request.submissionId, at: payment.createdAt, by: "Alex", amount: "2.00" }],
+        payments: [...bill.payments, payment],
+      });
+    });
+    const { el } = await mountApp({
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
+      }),
+      getBillBalance: vi.fn().mockResolvedValue(bill),
+      previewBillPayment: vi.fn<TillApi["previewBillPayment"]>(async (_, ask) =>
+        cash(ask.amount ?? (useTip.mock.calls.length ? "3.00" : "5.00"), "0.00"),
+      ),
+      useTip,
+    });
+    await openTip(el);
+    emit(inDialog(el, "till-numeric-pad")!, "wt-change", { value: "2" });
+    await flush(el);
+    pastEarlyPress();
+    await press(el, "[data-amount-continue]");
+    expect(useTip).toHaveBeenCalledExactlyOnceWith(
+      "wo-4",
+      {
+        amount: "2.00",
+        outstanding: "5.00",
+        expectedEdit: wo4Edit,
+        shownInvoice: null,
+        submissionId: expect.any(String),
+      },
+      { signal: expect.any(AbortSignal) },
+    );
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
+    const paid = dialog(el)!.shadowRoot!.querySelector("till-paid-screen")!;
+    expect(paid.sentence).toBe("€2.00 from the tip");
+    expect(paid.next).toContain("€3.00");
+    expect(paid.querySelectorAll(".part-paid-deduction dt")[1]?.textContent).toBe("An amount, tip");
+    expect(paid.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
+    emit(paid, "paid-next");
+    await expect
+      .poll(() => inDialog(el, "[data-quiet-pay-use-tip]")?.textContent)
+      .toContain("€1.00 available");
+    await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("3.00"));
+  });
+
+  it("a lost tip reply locks other methods and checks the same amount and id again", async () => {
+    const bill = balanceOf({
+      outstanding: "5.00",
+      received: "115.00",
+      tips: "2.00",
+      tipAvailable: "2.00",
+      tipToUse: "2.00",
+    });
+    let lost = true;
+    const useTip = vi.fn<TillApi["useTip"]>(async (_, request) => {
+      if (lost) throw new TypeError("Failed to fetch");
+      const payment = paymentOf({
+        fromTip: true,
+        submissionId: request.submissionId,
+        applied: "2.00",
+        tendered: null,
+        change: null,
+      });
+      return takenOf(payment, {
+        ...bill,
+        outstanding: "3.00",
+        received: "117.00",
+        tips: "0.00",
+        tipAvailable: undefined,
+        tipToUse: undefined,
+        payments: [payment],
+      });
+    });
+    const { el } = await mountApp({
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        roles: [roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
+      }),
+      getBillBalance: vi.fn().mockResolvedValue(bill),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
+      useTip,
+    });
+    const reply = holdNext(useTip);
+    await openTip(el);
+    pastEarlyPress();
+    await press(el, "[data-amount-continue]");
+    await reply.asked;
+    try {
+      await flush(el);
+      expect(
+        dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+          "[data-amount-continue]",
+        )?.loading,
+      ).toBe(true);
+      expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+    } finally {
+      reply.release();
+    }
+    await expect
+      .poll(() => inDialog(el, "[data-pay-confirm]")?.textContent?.trim(), { timeout: 10000 })
+      .toBe(t("bill_pay.recheck"));
+    expect(formError(el)).toBe(t("use_tip.unconfirmed"));
+    expect(
+      inDialog(
+        el,
+        "[data-quiet-pay-cash], [data-quiet-pay-card], [data-amount-receipt], [data-pay-change]",
+      ),
+    ).toBeNull();
+    const attempts = useTip.mock.calls.length;
+    expect(attempts).toBeGreaterThan(0);
+    lost = false;
+    pastEarlyPress();
+    await press(el, "[data-pay-confirm]");
+    await expect.poll(() => useTip.mock.calls.length).toBe(attempts + 1);
+    expect(useTip.mock.calls.map((call) => call[1])).toEqual(
+      Array(attempts + 1).fill(useTip.mock.calls[0]![1]),
+    );
+    expect(api.takeBillPayment).not.toHaveBeenCalled();
+    await expect.poll(() => inDialog(el, "[data-part-paid]")).toBeTruthy();
+    const paid = dialog(el)!.shadowRoot!.querySelector("till-paid-screen")!;
+    expect(paid.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
+  });
+
+  it.each([
+    [true, false],
+    [false, false],
+    [true, true],
+  ] as const)(
+    "shows a tip refusal above the buttons, returning to Pay only if exhausted (%s), after lost reply (%s)",
+    async (exhausted, retry) => {
+      const bill = balanceOf({
+        outstanding: "5.00",
+        received: "115.00",
+        tips: "2.00",
+        tipAvailable: "2.00",
+        tipToUse: "2.00",
+      });
+      let lost = retry;
+      let refused = false;
+      const { el } = await mountApp({
+        getBillBalance: async () =>
+          refused && exhausted
+            ? { ...bill, tips: "0.00", tipToUse: undefined, tipAvailable: undefined }
+            : bill,
+        previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
+        useTip: async () => {
+          if (lost) throw new TypeError("Failed to fetch");
+          refused = true;
+          throw { code: "bill.changed", status: 409 };
+        },
+      });
+      await openTip(el);
+      pastEarlyPress();
+      await press(el, "[data-amount-continue]");
+      if (retry) {
+        await expect.poll(() => formError(el), { timeout: 10000 }).toBe(t("use_tip.unconfirmed"));
+        lost = false;
+        pastEarlyPress();
+        await press(el, "[data-pay-confirm]");
+      }
+      await expect
+        .poll(() => inDialog(el, "wt-form-actions")?.error)
+        .toBe(codeMessage("bill.changed"));
+      expect(!!inDialog(el, "[data-amount-continue]")).toBe(!exhausted);
+      expect(!!inDialog(el, "[data-quiet-pay-cash]")).toBe(exhausted);
+    },
+  );
+
   it("Back from dish review and Items keeps the table bill and the staged picks", async () => {
     const { el } = await mountApp({
       smallScreen: true,

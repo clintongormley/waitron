@@ -1057,6 +1057,13 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (source)",
     actions: [],
     basis:
+      "Tip uses money already received. The last payment can issue the chosen document without opening the drawer (bill-tip-use.test.ts).",
+    routes: ["POST /api/working-orders/:id/use-tip"],
+  },
+  {
+    proof: "matching request (source)",
+    actions: [],
+    basis:
       "transaction-receipt-api.test.ts: orderless handover records completion without printing; request proof is checked before its transaction.",
     routes: ["POST /api/transactions/:saleId/receipt-print/handover"],
   },

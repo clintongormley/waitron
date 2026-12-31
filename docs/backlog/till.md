@@ -418,6 +418,42 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 
 ## Decisions and deliberate limits
 
+<a id="a2604-using-the-tip"></a>
+
+- **Using the tip to pay a bill (A2604, 29 December 2026).**
+  - Staff choose **Tip** in **Pay** and can reduce the suggested amount. A last payment closes
+    the bill. Using the tip moves no money.
+  - On an open bill the till can offer Tip even before a refund or reopening. A deposit's own tip is
+    never offered; what Keep as tip took from a booking's payment is, also after another box gave that
+    payment back, since using it pays no money out. There is no undo.
+  - It is neither offered nor taken while a card payment or refund is under way, while a
+    correction of the bill's own receipt is open (a deposit's correction does not stop it), or on a
+    copied bill staff have not answered for.
+  - A tip that was paid in cash shows a line "cash 0.00, tips −€2.00" on the day it is used.
+  - Paid offers no payment slip for a tip. The guest’s receipt lists a tip from a booking
+    payment by its receipt number (“Tip from advance payment A/1”) and keeps a card tip in the
+    original card amount (watcher, 31 December 2026, 14:29).
+  - The day report looks back one payment, oldest first, so it counts tips from booking payments as cash and
+    a €1 card tip used, kept again and then used or returned can leave +€1 in card tips and −€1 in
+    cash tips, with €1 missing from cash given back for cards if returned in cash (watcher, 2026-12-31).
+  - "Bills closed" counts a bill closed after its tip was used at the moment of that use, not of
+    Close.
+  - A cancelled online order whose money went back in the card company's app can show an offer that the
+    press refuses. The order page sends no tip today.
+  - A person's own data copy, the customer search by amount and the difference list of a copied bill
+    show it as cash.
+  - Bills' payments and the managers' alert about an old box's money show the card as it was charged,
+    tip included.
+  - Notes given back from it are listed whole under one card, on the receipt, the guest's phone and the
+    Dashboard's order, also when several cards' tips were used, unless all of it went back before the
+    bill closed.
+  - After an emergency switch, a card that the old box recorded a refund of, or whose tip it used, before
+    the last copy can give nothing more back on the new box for a closed bill, so its tip is not
+    offered there.
+  - A tip the old box used after the last copy on a bill it then closed counts on the new box as cash:
+    card 24.90 and cash 2.00 in place of card 26.90. The total and the tips are right if the card was
+    also taken after the copy; if it was in the copy, both are too high by the tip used.
+
 - **A small ordinary refund paid on both boxes (A2576, watcher, 28 December 2026).** If a guest paid
   10.00, the bill was corrected to 9.00 and both boxes refund the 1.00 around an emergency switch, no
   alert says so, because 2.00 is less than the payment. Once the old box's records are back, the bill

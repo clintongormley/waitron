@@ -352,6 +352,9 @@ are relative to this file.
   (`@waitron/db`), which leaves a replacement out and takes in its refunds, and does the same
   for a receipt's full invoice, and leaves out the credit of a full invoice Change customer reissued: the original carries the sale.** Guard: `scripts/corrective-sums.test.ts`, weaker than its name.
   [Limits](../../docs/developers/conventions-data.md#a-sales-correctives-are-summed-through-correctivesof).
+- **A reader of `bill_payments` or `refunds` that lists money by method leaves out, or explains, the
+  rows `tipUsedSql` marks**: a tip used to pay its bill is stored as cash, and no money moved. Nothing
+  guards it. [Backlog](../../docs/backlog/till.md#a2604-using-the-tip).
 - **Quantity columns hold whole thousandths and rates whole basis points, never money scale.**
   Use `packages/shared/src/scales.ts` converters for bounds; raw total readers bound exact-number
   capacity, and rate CHECKs use 10000. Guard: `packages/db/src/testing/schema-conformance.ts`,

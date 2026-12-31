@@ -505,7 +505,9 @@ function paymentLines(facts: ReceiptFacts): Line[] {
     }));
     if (payment.method === "cash") {
       paid.push([
-        `${labels.cash} ${money(payment.tendered)}`,
+        payment.tipAdvance
+          ? `${labels.fromTip.replace("{number}", payment.tipAdvance)} ${money(payment.amount)}`
+          : `${labels.cash} ${money(payment.tendered)}`,
         ...amountPart(labels.change, payment.change),
         ...amountPart(labels.tip, payment.tip),
       ]);
@@ -544,7 +546,7 @@ function paymentLines(facts: ReceiptFacts): Line[] {
       },
     ];
   }
-  if (payments.length === 0 && tender.method === "cash") {
+  if (payments.length === 0 && tender.method === "cash" && owed !== total) {
     paid.push([
       `${labels.cash} ${money(addDecimal(total, decimal(tender.change)))}`,
       ...amountPart(labels.change, tender.change),

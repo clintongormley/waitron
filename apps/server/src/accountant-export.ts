@@ -30,6 +30,7 @@ import {
   saleReissues,
   sales,
   saleVoids,
+  tipUsedSql,
   type Transaction,
 } from "@waitron/db";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
@@ -792,6 +793,7 @@ export function refundsWithoutCorrectiveQuery(tx: Transaction, window: (column: 
     .where(
       and(
         eq(refunds.state, "completed"),
+        not(tipUsedSql(sql`${refunds}`)),
         window(sql`${refunds.completedAt}`),
         notExists(
           tx

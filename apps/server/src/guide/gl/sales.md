@@ -12,6 +12,10 @@ En **Orixe do efectivo**, comproba de que caixón vas sacar os cartos. O caixón
 
 Se deixaches o importe pagado de máis como propina por erro, abre a conta en **Pedidos** e escolle **Devolve** debaixo dos pagamentos.
 
+Se queda algo por pagar nunha conta pechada, podes cubrir todo o importe ou unha parte coa propina.
+Abre a conta en **Pedidos** e escolle **Usar a propina** debaixo dos pagamentos. Comproba o importe,
+escribe un menor se cómpre e confirma. Non lle volvas cobrar ao cliente o importe que usaches.
+
 Ao contar o caixón, lembra que **Efectivo** xa desconta as **Devolucións en efectivo de pagamentos con tarxeta**. Se as restas outra vez, contarás de menos.
 
 Para saber de quen era un pedido, ábreo en **Pedidos**: os detalles indican quen recolle un pedido en liña e, se tes o permiso **Xestiona reservas**, quen reservou a mesa.

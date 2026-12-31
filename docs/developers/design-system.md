@@ -866,9 +866,11 @@ and its line, so do not use it for rows without a total. Use `detail` for a note
 For a row action, pass a Lit template in `action` with a link-style `wt-button` whose spoken name
 identifies the row.
 
-Use the till’s [`amountPay()`](../../apps/till/src/widgets/amount-pay.ts) for **An amount** in
+Use the till’s [`amountPay()`](../../apps/till/src/widgets/amount-pay.ts) for **An amount** and **Tip** in
 Table and Counter Pay. Include `amountPayStyles`. Pass the current balance, entered amount and
-payer’s receipt choice. The keypad matches the field’s width when it sits below it, and the
+payer’s receipt choice. For **Tip**, pass the most staff can use as `tipLimit` and set `ownReceipt`
+to `null`. Set `padValue` to an empty string until the first key replaces the suggested amount.
+The keypad matches the field’s width when it sits below it, and the
 notice about a reader taking less than requested is centred above the amount question. Keep
 the **Pay** review and Back actions in the caller. Use `partPaidScreen()` for the **Paid** screen
 that follows a part payment. It gives the Back label room to fit, with wrapping on narrow panels.
@@ -878,7 +880,7 @@ Pass `history: { payments, timeZone }` to [`refundChoices`](../../packages/ui/sr
 Use [`paymentHistory(balance, locale, timeZone)`](../../packages/ui/src/bill-money/history.ts)
 for a read-only list in the venue’s time zone. On the Dashboard, pass a fourth argument with the row renderers and `paymentNote(payment)` to show the booking reference under its payment. Omit this function on guest pages. To add controls only to refunds, pass a fourth argument with just the `refund` renderer. Payments and kept tips keep their default rows. Use `refundNote(refund, keptTipOnly)` for the refund’s reason and note. Its second argument is true when the entire refund comes from a kept tip. Return an empty string to omit the note. For a custom status, return an object with `note` and optional `message`, `counted` and `at` fields. On the till and Dashboard, return [`refundOutcome(refund, locale, timeZone, note)`](../../packages/ui/src/bill-money/refund-outcome.ts) for the status and note. For the count alone on Check card payments, use `refundCount(name, at, locale)` with the time of the count. On a read-only bill, include `refundLookupNote(refund, locale, timeZone)` before the reason to show the last SumUp check after the first minute. Use `staffBillBalance(balance, locale)` for the totals with each pending SumUp refund on its own line. Use `message` for the status of an incomplete refund and set `counted` for an amber warning when staff counted it as not refunded. Use `at` to show and sort by the time staff requested the refund, even if the answer came later. If a manager recorded a refund, put their name and recording time in `note`. If they recorded that the refund was not made, include both in `message`. When the bill also holds somebody else’s payment, the list itself starts a booking payment’s refund with “Booking payment · Acme SL”. On a page guests see, pass `false` as the fifth argument to leave that out. On the dashboard, include the drawer name in the note. To set the note with or without row renderers, pass a function with the same arguments as the sixth argument, which replaces `refundNote`. Leave it out on a guest’s page. When a completed refund has `drawer.opening` set to `failed`, the row shows “Drawer didn’t open” above the note and keeps the refunded amount. Put the list and totals inside `<section class="payments">` and include `billHistoryStyles` in the component’s styles.
 The amount column shows money received and subtracts completed refunds.
-Keeping a tip moves money already received, so its amount appears only in the label.
+Keeping a tip or using it to pay the bill moves money already received, so its amount appears only in the label. Pass `tipsUsed` with the payments. Each use takes the place of the matching `fromTip` payment and its source refunds marked `forBill`. The payment renderer receives the payment whose `submissionId` matches the use’s `id`, so you can keep its Refund button.
 
 Use [`billTotalPair(label, value, locale)`](../../packages/ui/src/bill-money/balance.ts) inside a definition list for a label and an amount. Pass `null` to show a dash. A decimal string such as `"0.00"` shows the amount in the chosen language.
 
@@ -2866,7 +2868,7 @@ including any pending quote. Pass a short quote as `short` and a field refusal f
 request as `error`. `CashPayHost` supplies the feedback, root and local shortfall for screens
 that calculate change themselves.
 
-Use [`amountField`](../../packages/ui/src/bill-money/amount-field.ts) for a refund with the device keyboard. Pass `name`, `label`, `locale`, `value` and a `change` handler. Render its `field` and read the decimal string from `event.detail.value`. The till wrapper sets `keypad: true` and calls `setEditing` as focus moves to and from the keypad.
+Use [`amountField`](../../packages/ui/src/bill-money/amount-field.ts) for a refund or tip amount with the device keyboard. Pass `name`, `label`, `locale`, `value` and a `change` handler. Render its `field` and read the decimal string from `event.detail.value`. The till wrapper sets `keypad: true` and calls `setEditing` as focus moves to and from the keypad.
 
 Use [`terminalStep`](../../packages/ui/src/bill-money/terminal-step.ts) with the formatted total, locale and Back label. Render its `body`, `footer.main` and `footer.others`. Track the switch with `confirm`. On Record, set `attempted` and send only if `confirmed` is true. Set `sending` during the request. The till supplies its early press guard and any PIN hint. Include `refundStepStyles` for the step layout and amount. Pressing Record without confirmation focuses the switch and turns its label red. Wrap the refund’s `wt-form-actions` in `refundFooter()` so a refusal shows below the money left to refund.
 
@@ -4152,7 +4154,7 @@ for all dishes. Pass its ID as `currentId` to mark the selected row.
 For a reason that needs a note, it draws the same `noteField` as `fewWordsStep`.
 Pass the note, busy state, error, input callback and optional placeholder.
 
-Put `ignoreEarlyPress()` on a newly shown button, as in Pay and refunds, or on the element around
+Put [`ignoreEarlyPress()`](../../packages/ui/src/ignore-early-press.ts) on a newly shown button, as in Pay and refunds, or on the element around
 newly shown actions, as in `goStep` and Finish table’s footer. It ignores clicks from a pointer,
 Enter or Space press begun in the first 500 ms after the element appears. It also cancels the
 repeats of a held Enter, however long it is held. A click without a preceding press still counts.

@@ -8,7 +8,7 @@ import type {
 } from "@waitron/shared";
 import type { StaffMember } from "./device-session-api.js";
 import type { InvoiceIdentity } from "./floor-api.js";
-import type { BillEditState } from "./order-types.js";
+import type { BillEditExpected, BillEditState } from "./order-types.js";
 import type {
   CloseWithoutPayingRequest,
   CloseWithoutPayingResult,
@@ -16,8 +16,8 @@ import type {
 } from "./close-without-paying-types.js";
 import type { StoredInvoice } from "../state/held-invoice.js";
 import type { InvoiceEvidence } from "./invoice-evidence.js";
-import type { ItemsInvoice } from "./item-payment-types.js";
 import type {
+  ItemsInvoice,
   ItemPaymentAsk,
   ItemPaymentBill,
   ItemPaymentPreview,
@@ -25,7 +25,6 @@ import type {
   ItemPaymentResult,
 } from "./item-payment-types.js";
 import { KitchenApi } from "./kitchen-api.js";
-import type { BillEditExpected } from "./order-types.js";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 
 /** One VAT band on a ticket: a rate and its taxable base + tax, as decimal strings. */
@@ -54,7 +53,6 @@ export interface AdjustmentReason {
   id: string;
   name: string;
   kind: "void" | "comp";
-  /** The actions the reason may be used for. */
   actions: AdjustmentAction[];
   noteRequired: boolean;
   maxPercentBp: number | null;
@@ -74,7 +72,6 @@ export type AdjustmentApproval =
  * taken only whole. */
 export interface AdjustmentAsk {
   expectedEdit: BillEditExpected | null;
-  /** The bill's revision as the till last read it. */
   expectedRevision: number;
   lineId: string | null;
   /** Every portion line of a row the till shows as one, or that row's lines of one extra product
@@ -84,10 +81,8 @@ export interface AdjustmentAsk {
   action: AdjustmentAction;
   quantity?: string;
   percentBp?: number;
-  /** A money string, such as "2.50". */
   amount?: string;
   note: string | null;
-  /** The pending discount this one replaces. */
   replacesDiscountId?: string;
 }
 /** An adjustment to apply: made once per person's confirmation, and sent again unchanged only when
@@ -102,7 +97,6 @@ export interface AdjustmentCommand extends AdjustmentAsk {
 export interface AdjustmentPreview {
   reduction: string;
   nominalValue: string;
-  /** Whose PIN it needs, or null when the operator may apply it alone. */
   needsApproval: AdjustmentApproval | null;
   /** The bill's total now and once applied: a set menu worked out again can make the change
    * differ from `reduction`. */
@@ -406,6 +400,7 @@ export interface BillRefundView {
   provider?: string;
   lastLookupAt?: string;
   lastLookupAnswer?: "none" | "pending" | "ambiguous" | "unreachable" | null;
+  forBill?: true;
   by?: string;
   keptTipAmount?: string;
   /** How it went back, where that is not how the payment was made. */
@@ -425,6 +420,7 @@ export interface BillRefundView {
 }
 
 export interface BillPaymentView extends OutsideCardDetails {
+  fromTip?: true;
   by?: string;
   keptTip?: string;
   canChoose?: true;
@@ -523,6 +519,9 @@ export interface BillBalance {
   split?: GuestSplit;
   alreadyRefunded?: string;
   timeZone?: string;
+  tipAvailable?: string;
+  tipToUse?: string;
+  tipsUsed?: { id: string; at: string; by: string; amount: string }[];
   keeps?: { by: string; at: string; amount: string }[];
   refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
   captureWarning?: CaptureWarning;
@@ -870,6 +869,19 @@ export class PaymentsApi extends KitchenApi {
       `/api/working-orders/${billId}/guest-split`,
       "POST",
       { submissionId, people, paid },
+      options.signal,
+    );
+  }
+  useTip(
+    billId: string,
+    request: import("@waitron/ui").TipUseRequest &
+      Pick<BillPaymentRequest, "expectedEdit" | "shownInvoice" | "receiptLanguage">,
+    options: ReadOptions = {},
+  ): Promise<BillPaymentResult> {
+    return this.#request(
+      `/api/working-orders/${billId}/use-tip`,
+      "POST",
+      this.paymentBody(request),
       options.signal,
     );
   }
