@@ -301,11 +301,11 @@ development Live setup is claimed. A Prepare save connects that account only whe
 `prepareCloudSignIn`. After the restart, `GET /setup-api/cloud/result` tells setup's last page
 whether a Demo or Prepare box connected.
 
-When setup finishes or the box asks again after a lost reply, Cloud can match a Prepare
-venue to an existing business. The box accepts a change of business and organisation
+The box can accept a match to an existing business when Prepare setup finishes, after a
+lost reply or when you sign in again from **Cloud services**. The box accepts a change of business and organisation
 together. The venue and installation must stay the same. In Demo all four must match.
-If a transfer offer blocks the connection, retrying from **Cloud services** shows the
-reason. The last setup page shows only whether the box connected.
+If a transfer offer blocks the connection, pressing **Sign in to Waitron Cloud**
+to retry a waiting connection shows the reason. The last setup page shows only whether the box connected.
 
 An installed Prepare box with no Cloud connection makes a key when someone chooses **Sign in to
 Waitron Cloud**. If its database already names a Cloud venue but its connection file is gone, it

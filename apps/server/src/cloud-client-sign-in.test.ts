@@ -17,8 +17,7 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
   const provisionalBusiness = { organisationId: randomUUID(), legalBusinessId: randomUUID() };
   let joinExisting = false;
   let loseComplete = false;
-  let refuseComplete = false;
-  let pending = false;
+  let refusal: "transfer_pending" | "unavailable" | undefined;
   let loseRedeem = false;
   let expiredRequest: unknown;
   let wrongLogin = false;
@@ -74,14 +73,9 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
         return;
       }
     } else if (action === "complete") {
-      if (pending) {
-        res.writeHead(409);
-        res.end(JSON.stringify({ error: "transfer_pending" }));
-        return;
-      }
-      if (refuseComplete) {
-        res.writeHead(503);
-        res.end("{}");
+      if (refusal) {
+        res.writeHead(refusal === "transfer_pending" ? 409 : 503);
+        res.end(refusal === "transfer_pending" ? JSON.stringify({ error: refusal }) : "{}");
         return;
       }
       registered = true;
@@ -159,11 +153,8 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
     loseComplete: () => {
       loseComplete = true;
     },
-    transferPending: (value: boolean) => {
-      pending = value;
-    },
-    refuseComplete: () => {
-      refuseComplete = true;
+    refuseComplete: (reason?: typeof refusal) => {
+      refusal = reason;
     },
     nameAccount: (value: unknown) => {
       accountEmail = value;
@@ -686,30 +677,39 @@ it.each([
   },
 );
 
-it("names a pending offer on Dashboard retry and connects the saved setup after it ends", async () => {
-  const f = await installedSignInFixture(true, true);
-  try {
-    f.joinExistingBusiness();
-    f.transferPending(true);
-    const binding = { ...f.binding, kind: "setup" as const };
-    await signIn(f, f.client(), binding);
-    await f.client().publishSetupSignIn(binding, f.nodeId);
-    const box = f.restartAsPublished("prepare");
-    await expect(box.refresh()).rejects.toMatchObject({ reason: "transfer_pending" });
-    await expect(box.startSignIn(f.binding, f.authorize)).rejects.toMatchObject({
-      code: "cloud.binding_conflict",
-      params: { reason: "transfer_pending" },
-    });
-    f.transferPending(false);
-    await expect(box.startSignIn(f.binding, f.authorize)).resolves.toEqual({});
-    expect((await box.status()).registration).toMatchObject({
-      venueId: f.venueId,
-      legalBusinessId: f.legalBusinessId,
-    });
-  } finally {
-    await f.close();
-  }
-});
+it.each([false, true])(
+  "names a pending offer on Dashboard retry and connects after it ends (expired setup: %s)",
+  async (expired) => {
+    const f = await installedSignInFixture(true, true);
+    try {
+      f.joinExistingBusiness();
+      f.refuseComplete("transfer_pending");
+      const binding = { ...f.binding, kind: "setup" as const };
+      await signIn(f, f.client(), binding);
+      await f.client().publishSetupSignIn(binding, f.nodeId);
+      const box = f.restartAsPublished("prepare");
+      await expect(box.refresh()).rejects.toMatchObject({ reason: "transfer_pending" });
+      if (expired) {
+        f.expire();
+        await expect(signIn(f, box, f.binding)).rejects.toMatchObject({
+          reason: "transfer_pending",
+        });
+      }
+      await expect(box.startSignIn(f.binding, f.authorize)).rejects.toMatchObject({
+        code: "cloud.binding_conflict",
+        params: { reason: "transfer_pending" },
+      });
+      f.refuseComplete();
+      await expect(box.startSignIn(f.binding, f.authorize)).resolves.toEqual({});
+      expect((await box.status()).registration).toMatchObject({
+        venueId: f.venueId,
+        legalBusinessId: f.legalBusinessId,
+      });
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 it.each([false, true])(
   "saves the matching business and group after setup (lost reply: %s)",
@@ -789,7 +789,7 @@ it("keeps an expired Demo on its saved sign-in when Cloud has no completed regis
     );
     await setup.publishSetupSignIn(binding, f.nodeId);
     const dashboard = f.restartAsPublished("demo");
-    f.refuseComplete();
+    f.refuseComplete("unavailable");
     await expect(dashboard.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
     vi.setSystemTime(Date.now() + 600_001);
 
