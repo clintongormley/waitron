@@ -1049,6 +1049,7 @@ async function bootServer(
 
   const setupRoutes = (app: Hono, ring: ReturnType<typeof loadKeyRing>) =>
     mountSetupRoutes({
+      emergencyRestore: config.node ? async () => silentPeer(await checkAtStart()) : undefined,
       app,
       config,
       store,
@@ -1357,10 +1358,10 @@ async function bootServer(
       log,
       lookup: seams.boxLookup,
     });
+  const checkAtStart = seams.peerCheck ?? (() => checkPeers(false));
   if (stop && initialAxes.mode === "mirror") return restrictedStart();
   if (initialAxes.mode !== "mirror") {
     if (!stop) await repairAtStart({ db, node: store.node, nodeId: config.node.nodeId });
-    const checkAtStart = seams.peerCheck ?? (() => checkPeers(false));
     const watchReplacement = () => {
       return watchSilentPeer(
         restrictedStart(),

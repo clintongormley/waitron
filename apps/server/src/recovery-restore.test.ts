@@ -109,13 +109,14 @@ async function fixture(
     locale = "en-GB",
     secure = true,
     target: Hono = app,
+    accept = "*/*",
   ) => {
     const socket = secure ? new TLSSocket(new Socket()) : new Socket();
     try {
       return await target.request(
         `https://box.test${path}`,
         {
-          headers: { Origin: "https://box.test", "Accept-Language": locale },
+          headers: { Origin: "https://box.test", "Accept-Language": locale, Accept: accept },
           ...(body === undefined ? {} : { method: "POST", body: new URLSearchParams(body) }),
         },
         { incoming: { socket } },
@@ -490,6 +491,43 @@ it("refuses to discard with a wrong password and keeps the database and request"
   expect(html).not.toContain("Some fields are not valid.");
   expect(await readFile(join(f.venueDir, "venue.db"), "utf8")).toBe("destination database");
   expect(await readFile(join(f.stateDir, "flows/restore/record.json"))).toEqual(record);
+});
+
+it("keeps the start identifier when Try again restarts an emergency restore", async () => {
+  const f = await fixture("placing", undefined, "storage.disk_full", true);
+  const stop = f.app.startRetry();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.route("https://box.test/**", async (route) => {
+      const request = route.request();
+      const response = await f.request(
+        new URL(request.url()).pathname,
+        request.method() === "POST" ? (request.postData() ?? "") : undefined,
+        "en-GB",
+        true,
+        f.app,
+        request.headers().accept,
+      );
+      await route.fulfill({
+        status: response.status,
+        headers: Object.fromEntries(response.headers),
+        body: await response.text(),
+      });
+    });
+    await page.goto("https://box.test/");
+    const mark = page.locator('meta[name="waitron-start"]');
+    const before = await mark.getAttribute("content");
+    expect(before).toBeTruthy();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await page.waitForURL("**/recovery-api/retry*");
+    await vi.waitFor(() => expect(f.onRetry).toHaveBeenCalledWith("pressed"));
+    expect(await mark.count()).toBe(1);
+    expect(await mark.getAttribute("content")).toBe(before);
+  } finally {
+    stop();
+    await browser.close();
+  }
 });
 
 it("shows a destructive restore discard in red with an outlined Stop", async () => {

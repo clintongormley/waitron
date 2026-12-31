@@ -62,6 +62,7 @@ import type { Logger } from "./logger.js";
 import "./errors.js";
 
 export function mountSetupRoutes({
+  emergencyRestore,
   app,
   config,
   store,
@@ -87,6 +88,7 @@ export function mountSetupRoutes({
   setSetupClock,
   assertStartsWith,
 }: {
+  emergencyRestore?: (() => Promise<boolean>) | undefined;
   app: Hono;
   config: ServerConfig;
   store: VenueDatabase;
@@ -319,7 +321,7 @@ export function mountSetupRoutes({
         stageStreamRestore({
           ...input,
           ...recoveryRoots,
-          emergencyRestore: config.node !== undefined,
+          ...(emergencyRestore && { emergencyRestore }),
           stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
           migrationsRoot: config.migrationsRoot,
           modules: availableModules,

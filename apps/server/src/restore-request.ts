@@ -266,9 +266,8 @@ export interface StreamRestoreRequest<E extends RestoreTarget = DeploymentEnviro
 export type RestoreRequest<E extends RestoreTarget = DeploymentEnvironment> =
   ArchiveRequest<E> | StreamRestoreRequest<E>;
 
-/** What staging's checks read from the copy being restored. */
 export interface StagingChecks {
-  emergencyRestore?: boolean;
+  emergencyRestore?: () => Promise<boolean>;
   openedRecovery?: OpenedArchiveRecovery;
   diskRoot?: Buffer | void;
   adminVerifiers: readonly string[];
@@ -364,6 +363,8 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
       await snapshot.bindEnvironment(checked.environment);
     }
     if (request.kind === "archive-file") request.signal?.throwIfAborted();
+    if (checked?.emergencyRestore && !(await checked.emergencyRestore()))
+      throw new AppError("setup.not_ready", {});
     await publishRestoreFlow(
       stateDir,
       {
@@ -444,7 +445,7 @@ export async function stageStreamRestore(
       venueDir?: string;
       /** The tax id the owner confirmed; null until they have seen one. */
       venueConfirmed: string | null;
-      emergencyRestore?: boolean;
+      emergencyRestore?: () => Promise<boolean>;
       reviewed?: { stream: PreparedStream; requestId: string; sourceId: string };
       selectedSourceId?: string;
       recoveryOperation?: RecoveryOperationInput;
@@ -495,7 +496,7 @@ export async function stageStreamRestore(
           // Keep the pending attachment through retry, but grant no right to discard a stopped box's restore.
           if (deps.emergencyRestore) {
             checks.adminVerifiers = [];
-            checks.emergencyRestore = true;
+            checks.emergencyRestore = deps.emergencyRestore;
           }
           return { ...checks, diskRoot, environment: validated.manifest.environment };
         } finally {

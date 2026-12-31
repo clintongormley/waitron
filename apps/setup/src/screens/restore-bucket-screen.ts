@@ -362,11 +362,11 @@ export class SetupRestoreBucketScreen extends LitElement {
     this.#edited(field);
   }
 
-  #saved(field: BucketLocationField) {
+  #saved(field: BucketLocationField, bucket = this.bucket) {
     return (
       field === "secretAccessKey" &&
       this.savedBucket !== undefined &&
-      sameBucket(this.bucket, { ...this.savedBucket, secretAccessKey: "" })
+      sameBucket(bucket, { ...this.savedBucket, secretAccessKey: "" })
     );
   }
 
@@ -622,6 +622,7 @@ export class SetupRestoreBucketScreen extends LitElement {
         .api=${this.api}
         .boxAddress=${this.boxAddress}
         .bucket=${this.reviewBucket}
+        .savedSecret=${this.#saved("secretAccessKey", this.reviewBucket)}
         .storageLocation=${this.results?.selected?.kind === "file" ? this.bucket : undefined}
         .retained=${this.request?.storage?.retained}
         .selectionId=${this.results?.selected?.kind === "file" ? JSON.stringify([this.results.selected.prefix, this.results.selected.key]) : undefined}

@@ -235,17 +235,22 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
       byOperation,
     });
     const silent = (reason: SilentWhy): PeerAnswer => ({ ...of("S"), why: reason });
-    // Read from the signed status itself, whatever its chart: stopping is the safe side.
+    const verdict = verdicts.get(index);
+    const chart = status?.heldMembership ?? reply?.refusalChart;
+    const retaken =
+      held?.signerNodeId === nodeId &&
+      verdict?.accepted === false &&
+      verdict.reason === "not_newer" &&
+      status?.heldMembership != null &&
+      status.heldMembership.body.term < held.body.term;
     if (
       status !== null &&
       operationFences(status.openOperation, nodeId) &&
-      !(deps.watching && status.openOperation?.state === "emergency_declared")
+      !((deps.watching || retaken) && status.openOperation?.state === "emergency_declared")
     )
       return status.openOperation?.scenario === "controlled"
         ? { ...of("F", true), plannedOperationId: status.openOperation.operationId }
         : of("F", true);
-    const verdict = verdicts.get(index);
-    const chart = status?.heldMembership ?? reply?.refusalChart;
     if (verdict !== undefined && chart != null && decides(verdict, chart) && fences(chart)) {
       if (standingOf(chart, nodeId) !== "evicted") return of("F");
       return {

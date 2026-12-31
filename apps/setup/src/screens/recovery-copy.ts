@@ -63,6 +63,7 @@ export class SetupRecoveryCopy extends LitElement {
   file?: BackupFileChoice;
   @property({ attribute: false }) masterKey = "";
   @property({ attribute: false }) bucket?: RecoveryBucket;
+  @property({ type: Boolean }) savedSecret = false;
   @property({ attribute: false }) cloudPointId?: string;
   @property({ attribute: false }) newerCloudCopyAt?: string;
   @property({ attribute: false }) selectionId?: string;
@@ -390,7 +391,7 @@ export class SetupRecoveryCopy extends LitElement {
             this.bucket.bucket,
             this.bucket.region,
             this.bucket.accessKeyId,
-            this.bucket.secretAccessKey,
+            ...(this.savedSecret ? [] : [this.bucket.secretAccessKey]),
           ].every((value) => value.trim() !== "")
       : this.cloudPointId !== undefined
         ? this.cloudPointId !== "" && this.masterKey !== ""

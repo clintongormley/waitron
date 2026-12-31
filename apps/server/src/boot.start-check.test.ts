@@ -908,7 +908,7 @@ describe("the start check on a real start", () => {
         });
         expect(response.status).toBe(200);
         expect(await readHandoverRestriction(suite.node, booted.nodeId)).toBeNull();
-        expect((await readNodeMembership(suite.db))?.body.term).toBe(2);
+        expect((await readNodeMembership(suite.db))?.body.term).toBe(101);
       }
     },
     60_000,

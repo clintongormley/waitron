@@ -345,6 +345,7 @@ export function recoveryApp(given: RecoveryDeps) {
   app.use(async (c, next) => {
     const { method, path } = c.req;
     if (
+      !(enabled && method === "POST" && path === "/recovery-api/retry") &&
       path !== "/recovery-api/report-sent" &&
       path !== "/box-screen" &&
       path !== "/recovery-api/status" &&
@@ -352,11 +353,7 @@ export function recoveryApp(given: RecoveryDeps) {
       emergency &&
       (await emergency)
     ) {
-      if (
-        (enabled && method === "POST" && path === "/recovery-api/retry") ||
-        (method === "GET" && path === "/recovery-api/report")
-      )
-        return next();
+      if (method === "GET" && path === "/recovery-api/report") return next();
       if (method !== "GET" || path !== "/") return c.body(null, 409);
       c.header("Cache-Control", "no-store");
       c.header("Vary", "Accept-Language");

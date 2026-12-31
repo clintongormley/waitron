@@ -72,6 +72,9 @@ import {
   type WaitingPageSection,
 } from "./waiting-page.js";
 
+// Leave room for the disconnected replacement to finish switching or remove this box.
+const TAKEOVER_TERM_STEP = 100;
+
 /**
  * What a carry-on finds once any re-ask in flight has settled. A peer's answer wins over the
  * person's statement (Ruling R16): a live replacement rules out taking over.
@@ -574,6 +577,7 @@ export function mountCarryOn(
             { db: deps.db, node: deps.node, ring: deps.credentialKeyRing },
             {
               heldDocument: held,
+              minTerm: held.body.term + TAKEOVER_TERM_STEP,
               signerNodeId: deps.nodeId,
               verifyHeld: "stored-keys",
               nodes: held.body.nodes.map((row) =>

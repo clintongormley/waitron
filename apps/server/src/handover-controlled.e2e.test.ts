@@ -305,7 +305,7 @@ vi.mock("@waitron/payments-stripe", async (importOriginal) => {
 const { beforeServerStarts, startServer } = serverFixture();
 
 const migrations = migrationOptionsFor(manifestSets(), null);
-const emergencyFiles = useVenueDb({ migrations, resetPerTest: false, timeoutMs: 120_000 });
+
 const m1Files = useVenueDb({ migrations, resetPerTest: false, timeoutMs: 120_000 });
 
 const KEY_ENV = {
@@ -600,8 +600,8 @@ function applyWithFirstSetup(stateDir: string): typeof applyVenue {
 /**
  * M1 ready to sell and M2 its mirror, neither started. The chart, M1's row for M2 and M2's endorsement are in M2's seed because the copy carries them.
  */
-async function twoBoxes(scratch: string, emergency = false): Promise<Boxes> {
-  const files = emergency ? emergencyFiles : m1Files;
+async function twoBoxes(scratch: string, files = m1Files): Promise<Boxes> {
+  const emergency = files !== m1Files;
   const ring: KeyRing = loadKeyRing(KEY_ENV);
   const migrationsRoot = join(scratch, "migrations");
   for (const [index, set] of manifestSets().entries()) {
@@ -2679,7 +2679,16 @@ async function closeBoxes(boxes: Boxes | undefined, scratch: string | undefined)
   if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
 }
 
-it("the old main can take over again after the emergency replacement returns and falls silent", async () => {
+describe("emergency takeover", () => {
+  const files = useVenueDb({ migrations, timeoutMs: 120_000 });
+  it.each(["declared", "completed"])(
+    "the old main can take over again after a %s emergency switch",
+    (phase) => retake(phase, files),
+    160000,
+  );
+});
+
+async function retake(phase: string, files: typeof m1Files) {
   runEnded = false;
   // Each venue starts at the same invoice number. Only the two boxes of one venue share AEAT.
   outside.fake = null;
@@ -2692,7 +2701,7 @@ it("the old main can take over again after the emergency replacement returns and
   const scratch = await mkdtemp(join(tmpdir(), "waitron-retake-"));
   let boxes: Boxes | undefined;
   try {
-    boxes = await twoBoxes(scratch, true);
+    boxes = await twoBoxes(scratch, files);
     const { m1, m2 } = boxes;
     const restart = async (box: Box) => {
       await within(box.restartAsked.wait, 55000, box.name + " restart");
@@ -2734,6 +2743,25 @@ it("the old main can take over again after the emergency replacement returns and
       reason: "The main box is switched off",
       locale: "en",
     });
+    if (phase === "declared") {
+      offlinePort = undefined;
+      await start(m1);
+      expect((await nodeProbe(m1)).acceptingSales).toBe(false);
+      await m1.server?.close();
+      await m2.server?.close();
+      offlinePort = m2.port;
+      await start(m1);
+      await takeOver();
+      await sale(boxes);
+      offlinePort = undefined;
+      await start(m2);
+      await m1.server?.close();
+      await start(m1);
+      expect((await nodeProbe(m2)).acceptingSales).toBe(false);
+      expect((await nodeProbe(m1)).acceptingSales).toBe(true);
+      await sale(boxes);
+      return;
+    }
     await switchOn(boxes);
     await restart(m2);
     await m2.server?.close();
@@ -2756,7 +2784,7 @@ it("the old main can take over again after the emergency replacement returns and
     offlinePort = m2.port;
     await restart(m1);
     await takeOver();
-    expect(chartOf(m1).body.term).toBe(replacement.body.term + 1);
+    expect(chartOf(m1).body.term).toBe(replacement.body.term + 100);
     await ask(m1, "/api/node/membership", { body: { document: replacement } });
     await sale(boxes);
     await m1.server?.close();
@@ -2768,4 +2796,4 @@ it("the old main can take over again after the emergency replacement returns and
     kill.mockRestore();
     await closeBoxes(boxes, scratch);
   }
-}, 160000);
+}
