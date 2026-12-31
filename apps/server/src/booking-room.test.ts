@@ -16,6 +16,7 @@ import {
   installChangeFeed,
   parties,
   partyTables,
+  subscribeToChanges,
   diningTables,
   tableTypes,
   workingOrders,
@@ -876,6 +877,34 @@ it("combines released and rearranged bookings, then clears the warning when none
     await job.onStop!();
     await runner.stopJobs();
   }
+});
+
+it("warns about a guest's request that lost its table, until the request is declined", async () => {
+  const { venue, departmentId, id } = await plannedRoom();
+  const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now, BOOKINGS_CUSTOMERS);
+  const { refreshBookingWarning } = await import("./booking-room-alert.js");
+  const request = await inTx(venue, async (tx) => {
+    const slot = await bookingSlot(tx, "2026-10-11", "19:00", bookingRoom);
+    const guest = { contactName: "Lee", partySize: 2, chosenBy: "waitron" } as const;
+    const asked = { source: "online", status: "requested", createdBy: null } as const;
+    return seedBooking(tx, { ...slot, ...guest, ...asked, departmentId, tableId: id("A") });
+  });
+  const released: string[] = [];
+  onTestFinished(
+    subscribeToChanges(({ resources }) => {
+      for (const r of resources) if (r.type === "bookings.released") released.push(r.id!);
+    }),
+  );
+  await inTx(venue, (tx) => BOOKINGS_TABLE_REMOVAL.release(tx, id("A"), "A"));
+  expect(released).toEqual([request]);
+  const warnings = async () => {
+    await inTx(venue, (tx) => refreshBookingWarning(tx, new Set(released), now));
+    return (await suite.db.select().from(incidents)).filter((r) => r.acknowledgedAt === null);
+  };
+  const params = { count: 1, businessDay: "2026-10-11", bookingIds: [request] };
+  expect(await warnings()).toMatchObject([{ code: "booking.no_table", params }]);
+  await suite.db.update(bookings).set({ status: "declined" }).where(eq(bookings.id, request));
+  expect(await warnings()).toEqual([]);
 });
 
 it("never chooses a table deleted from the plan, though it still stands today", async () => {

@@ -1,7 +1,7 @@
 import { markIncidentHandled, recordIncident } from "@waitron/core";
 import { AppError, businessDayAt, jobOrigin } from "@waitron/shared";
 import { and, eq, gte, inArray, isNull, isNotNull, notExists } from "drizzle-orm";
-import { bookings, bookingTables } from "@waitron/bookings";
+import { HOLDS_TABLES, bookings, bookingTables } from "@waitron/bookings";
 import { incidents, readVenueClock, type Transaction } from "@waitron/db";
 
 declare module "@waitron/shared" {
@@ -25,7 +25,7 @@ export async function refreshBookingWarning(tx: Transaction, losses: Set<string>
     .where(
       and(
         inArray(bookings.id, ids),
-        eq(bookings.status, "booked"),
+        inArray(bookings.status, HOLDS_TABLES),
         gte(bookings.businessDay, today),
         notExists(
           tx

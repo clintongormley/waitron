@@ -231,6 +231,25 @@ it("keeps a request's table from a new party", async () => {
   });
 });
 
+it("reports a request's lost table when the room no longer has the table", async () => {
+  const released: unknown[] = [];
+  onTestFinished(
+    subscribeToChanges(({ resources }) => {
+      for (const r of resources) if (r.type === "bookings.released") released.push(r.id);
+    }),
+  );
+  const request = await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, id, units } = await oneTable(tx);
+    const asks = await book("20:00", "requested");
+    await tx.insert(bookingTables).values({ bookingId: asks, tableId: id, position: 0 });
+    units.length = 0;
+    await settleRoom(tx, room, ask);
+    expect((await getBooking(tx, asks))?.tables).toEqual([]);
+    return asks;
+  });
+  expect(released).toEqual([request]);
+});
+
 it.each([
   ["19:59", "waitron", "12", "booked"],
   ["20:00", "waitron", "14", "booked"],
