@@ -45,7 +45,7 @@ import {
   CERTIFICATE_CARD,
   SENDING_RUN_MS,
   aeatNetwork,
-  expectOnlyTheCertificateCheck,
+  expectOnlyTheSampleInvoice,
   firstCertificate,
   sendingRun,
   standInForAeat,
@@ -134,18 +134,35 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
     vi.unstubAllGlobals();
   });
 
-  /** Asks `box`'s certificate card as its administrator; with a `body`, installs a certificate. */
-  async function certificateCard(box: TestBox, body?: object): Promise<Record<string, unknown>> {
+  /** Asks `box`, as its administrator. */
+  async function manage(
+    box: TestBox,
+    path: string,
+    sent?: { method: string; body: object },
+  ): Promise<Record<string, unknown>> {
     const url = `https://127.0.0.1:${box.port}`;
     const via = await pairs.viaNow(box.dirs);
-    const answer = await fetch(`${url}${CERTIFICATE_CARD}`, {
+    const answer = await fetch(`${url}${path}`, {
       ...via,
       headers: await managementHeaders(url, box.origin, via),
-      ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+      ...(sent === undefined ? {} : { method: sent.method, body: JSON.stringify(sent.body) }),
     });
     const text = await answer.text();
     expect(answer.status, text).toBe(200);
     return JSON.parse(text) as Record<string, unknown>;
+  }
+
+  /** Checks a first certificate on `box` and saves it, as the dashboard's window does. */
+  async function installCertificate(box: TestBox): Promise<void> {
+    const certificate = firstCertificate(VENUE.taxId);
+    const { pfxBase64, passphrase } = certificate;
+    const taxpayer = { legalName: VENUE.legalName, taxId: VENUE.taxId };
+    const check = { method: "POST", body: { ...taxpayer, pfxBase64, passphrase } };
+    expect(await manage(box, `${CERTIFICATE_CARD}/check`, check)).toMatchObject({
+      reason: "valid",
+    });
+    const body = { ...taxpayer, expected: taxpayer, certificate };
+    await manage(box, "/management-api/venue-details/tax-details", { method: "PUT", body });
   }
 
   /** Rings up one sale on `box` and answers the receipt its till shows, as JSON, and the printed one. */
@@ -344,9 +361,15 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
 
       let checkedAt: unknown;
       if (mode === "prepare") {
-        const installed = await certificateCard(boxM, firstCertificate(VENUE.taxId));
-        expect(installed).toMatchObject({ outcome: "installed" });
-        checkedAt = (installed.details as Record<string, unknown>).checkedAt;
+        await installCertificate(boxM);
+        // The check's sample invoice is sent by the module's own `drain`: the only call so far.
+        expect(drain.mock.calls).toEqual([
+          [expect.objectContaining({ setupSample: expect.anything() }), expect.any(Date)],
+        ]);
+        drain.mockClear();
+        const { installed } = await manage(boxM, CERTIFICATE_CARD);
+        expect(installed).toMatchObject({ source: "dashboard", checkedAt: expect.any(String) });
+        checkedAt = (installed as Record<string, unknown>).checkedAt;
       }
 
       const headers = await checkReport(boxM, 2);
@@ -413,10 +436,10 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
 
       await sendingRun(boxS.server!, before);
       expect(drain).not.toHaveBeenCalled();
-      const card = await certificateCard(boxS);
+      const card = await manage(boxS, CERTIFICATE_CARD);
       if (mode === "prepare") {
         expect(card).toMatchObject({ filing: true, practice: true, installed: { checkedAt } });
-        expectOnlyTheCertificateCheck();
+        expectOnlyTheSampleInvoice();
       } else {
         expect(card).toMatchObject({ filing: false });
         expect(aeatNetwork.asked).toEqual([]);

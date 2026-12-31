@@ -11,10 +11,25 @@ import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { steadyNow } from "@waitron/shared";
 import { sql } from "drizzle-orm";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { makeAuthority, type Candidate } from "../test/certificate-fixtures.js";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import {
+  makeAuthority,
+  SIN_DATOS_BODY,
+  startAnsweringServer,
+  type Candidate,
+} from "../test/certificate-fixtures.js";
 import { seedTaxpayerNodeSif, TAXPAYER_A } from "../test/fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
+import {
+  MAC_ACCENTED_CANDIDATE,
+  OPENSSL_AUTHORITY,
+  OPENSSL_SIGNED_FINGERPRINT,
+  RC2_ACCENTED_CANDIDATE,
+  RC2_SIGNED_CANDIDATE,
+} from "../test/openssl-certificates.js";
+import { mtlsFetch } from "./aeat-transport.js";
+import { checkCertificate } from "./certificate-check-file.js";
+import { openCertificateFile } from "./certificate-file.js";
 import { openCertificate } from "./certificate-open.js";
 import { latestInstall } from "./certificate-record.js";
 import { prepareCertificateSave } from "./certificate-save.js";
@@ -242,5 +257,89 @@ describe("prepareCertificateSave", () => {
       code: "fiscal.certificate_request_invalid",
       params: { field: "expectedRevision" },
     });
+  });
+});
+
+describe("a file checked and then saved", () => {
+  const taxpayer = { personId: "ana", legalName: "Waitron SL", taxId: "89890001K" };
+
+  async function checking(ca: Parameters<typeof startAnsweringServer>[0]) {
+    const server = await startAnsweringServer(ca, { status: 200, body: SIN_DATOS_BODY });
+    onTestFinished(() => server.close());
+    const endpointFor = vi.fn(() => server.origin);
+    const check = (body: object) =>
+      checkCertificate(
+        {
+          ...deps(),
+          environment: "preproduction",
+          signal: new AbortController().signal,
+          authorize: async () => taxpayer,
+          transport: { endpointFor, fetchFor: (material) => mtlsFetch(material, ca.caPem) },
+        },
+        body,
+        NOW,
+      );
+    return { server, endpointFor, check };
+  }
+  const VALID = { reason: "valid", nameBound: true };
+
+  it.each([
+    ["an RC2 file", RC2_SIGNED_CANDIDATE],
+    ["an RC2 file under a passphrase outside ASCII", RC2_ACCENTED_CANDIDATE],
+    ["a macOS export under a passphrase outside ASCII", MAC_ACCENTED_CANDIDATE],
+  ])("stores %s rewritten, and later sends and reads open it", async (_label, old) => {
+    const { server, check } = await checking(OPENSSL_AUTHORITY);
+    const { pfxBase64, passphrase } = old;
+
+    await expect(check({ pfxBase64, passphrase })).resolves.toEqual(VALID);
+    expect(server.sawClientCn()).toBe("RC2 SIGNED TEST");
+    await save(await prepare({ pfxBase64, passphrase, expectedRevision: null }, {}, taxpayer));
+
+    const vault = await tryGetCredential(suite.db, ring, ref);
+    expect(vault).toMatchObject({ passphrase, certKind: "representante" });
+    expect(vault!.pfxBase64).not.toBe(pfxBase64);
+    const stored = Buffer.from(vault!.pfxBase64!, "base64");
+    expect(openCertificateFile(stored, passphrase)).toMatchObject({
+      ok: true,
+      details: { fingerprint: OPENSSL_SIGNED_FINGERPRINT },
+    });
+    expect(await installed()).toMatchObject({
+      fingerprint: OPENSSL_SIGNED_FINGERPRINT,
+      taxId: "89890001K",
+    });
+
+    const later = mtlsFetch(
+      { pfx: stored, passphrase, certKind: "sello" },
+      OPENSSL_AUTHORITY.caPem,
+    );
+    try {
+      expect((await later.fetch(server.origin, { method: "POST", body: "" })).status).toBe(200);
+    } finally {
+      await later.close();
+    }
+    expect(server.requests()).toBe(2);
+
+    await expect(check({ pfxBase64, passphrase })).resolves.toEqual({ reason: "same" });
+    expect(server.requests()).toBe(2);
+  });
+
+  it.each([
+    ["sello", "representante", authority.issue({ policies: ["0.4.0.194112.1.1"] })],
+    ["representante", "sello", authority.issue()],
+  ])("takes the type %s from the file though the request says %s", async (kind, said, which) => {
+    const { endpointFor, check } = await checking(authority);
+    const { expectedRevision, ...sent } = { ...bodyOf(which), certKind: said };
+
+    await expect(check(sent)).resolves.toEqual(VALID);
+    await save(await prepare({ ...sent, expectedRevision }, {}, taxpayer));
+
+    expect(endpointFor.mock.calls).toEqual([[kind]]);
+    const { pfxBase64, passphrase } = sent;
+    expect(await tryGetCredential(suite.db, ring, ref)).toEqual({
+      pfxBase64,
+      passphrase,
+      certKind: kind,
+    });
+    expect(await installed()).toMatchObject({ fingerprint: which.fingerprint, kind });
   });
 });

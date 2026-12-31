@@ -7,6 +7,7 @@ import { expect, vi } from "vitest";
 import type { StartedServer } from "../boot.js";
 
 const TEST_SERVICE = "https://prewww10.aeat.es/wlpl/TIKE-CONT/ws/SistemaFacturacion/VerifactuSOAP";
+const SUBMISSION = "RegFactuSistemaFacturacion";
 const DAY_MS = 86_400_000;
 export const CERTIFICATE_CARD = "/management-api/fiscal-certificate";
 
@@ -51,10 +52,17 @@ export function standInForAeat(): FakeAeat {
 export function expectOnlyTheCertificateCheck(): void {
   expect(aeatNetwork.asked).toEqual([{ address: TEST_SERVICE, body: expect.any(String) }]);
   expect(aeatNetwork.asked[0]!.body).toContain("ConsultaFactuSistemaFacturacion");
-  expect(aeatNetwork.asked[0]!.body).not.toContain("RegFactuSistemaFacturacion");
+  expect(aeatNetwork.asked[0]!.body).not.toContain(SUBMISSION);
 }
 
-/** What the card posts to install a first certificate, issued to `taxId`, or to a person when null. */
+/** A check in Preparation asks with a sample invoice, whose own series begins with T. */
+export function expectOnlyTheSampleInvoice(): void {
+  expect(aeatNetwork.asked).toEqual([{ address: TEST_SERVICE, body: expect.any(String) }]);
+  expect(aeatNetwork.asked[0]!.body).toContain(SUBMISSION);
+  expect(aeatNetwork.asked[0]!.body).toMatch(/>T[0-9a-f]{12}-[^<]+</i);
+}
+
+/** What a save sends to install a first certificate, issued to `taxId`, or to a person when null. */
 export function firstCertificate(taxId: string | null) {
   const file = makeAuthority().issue({
     ...(taxId === null

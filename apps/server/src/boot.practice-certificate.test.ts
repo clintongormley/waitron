@@ -16,7 +16,7 @@ import { loadBoxEnv } from "./box-env.js";
 import {
   CERTIFICATE_CARD as CARD,
   aeatNetwork as network,
-  expectOnlyTheCertificateCheck,
+  expectOnlyTheSampleInvoice,
   firstCertificate,
   sendingRun,
   standInForAeat,
@@ -36,6 +36,9 @@ vi.mock("@hono/node-server", async () =>
   (await import("./testing/ephemeral-listener.js")).ephemeralHttpMock(),
 );
 
+vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
+  readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
+}));
 vi.mock("undici", async (original) =>
   (await import("./testing/aeat-stand-in.js")).undiciWithoutNetwork(original),
 );
@@ -110,15 +113,39 @@ function serving(
   );
 }
 
-async function ask(path: string, cookie: string, body?: unknown) {
+async function ask(path: string, cookie: string, body?: unknown, method = "POST") {
   const response = await fetch(`http://127.0.0.1:${httpPort()}${path}`, {
     headers: { cookie, "content-type": "application/json" },
-    ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { method, body: JSON.stringify(body) }),
   });
   return { status: response.status, json: (await response.json()) as Record<string, unknown> };
 }
 
-const install = () => ask(CARD, manager, firstCertificate("61000002T"));
+const taxpayer = { legalName: "Cards SL", taxId: "61000002T" };
+
+function check(certificate = firstCertificate(taxpayer.taxId)) {
+  const { pfxBase64, passphrase } = certificate;
+  return ask(`${CARD}/check`, manager, { ...taxpayer, pfxBase64, passphrase });
+}
+
+/** Checks a first certificate and saves it, as the dashboard's window does. */
+async function install() {
+  const certificate = firstCertificate(taxpayer.taxId);
+  expect((await check(certificate)).json).toMatchObject({ reason: "valid" });
+  const body = { ...taxpayer, expected: taxpayer, certificate };
+  const saved = await ask("/management-api/venue-details/tax-details", manager, body, "PUT");
+  expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+  const { installed } = (await ask(CARD, manager)).json;
+  expect(installed).toMatchObject({ source: "dashboard", taxId: taxpayer.taxId });
+}
+
+/** The check's sample invoice is sent by the module's own `drain`: the only call so far. */
+function expectOnlyTheSamplesDrain(): void {
+  expect(drain.mock.calls).toEqual([
+    [expect.objectContaining({ setupSample: expect.anything() }), expect.any(Date)],
+  ]);
+  drain.mockClear();
+}
 
 /** Sells once the sending job has run, then waits until it has run again. */
 async function sellAndLetSendingRun(server: StartedServer): Promise<void> {
@@ -156,14 +183,15 @@ describe("a practice sale is never sent to AEAT", () => {
     expect(submissions()).toEqual(NEVER_TRIED);
   }, 90_000);
 
-  it("from a main box whose certificate was installed through the card", async () => {
+  it("from a main box whose certificate was checked and saved", async () => {
     await serving({ set: PREPARATION }, async (server) => {
       expect((await ask(CARD, manager)).json).toMatchObject({ filing: true, practice: true });
-      expect((await install()).json).toMatchObject({ outcome: "installed" });
+      await install();
+      expectOnlyTheSamplesDrain();
       await sellAndLetSendingRun(server);
       expect(drain).not.toHaveBeenCalled();
     });
-    expectOnlyTheCertificateCheck();
+    expectOnlyTheSampleInvoice();
     expect(submissions()).toEqual(NEVER_TRIED);
   }, 90_000);
 
@@ -176,9 +204,10 @@ describe("a practice sale is never sent to AEAT", () => {
       await stampDeployment(suite.db, "preproduction", "prepare");
       if (saved) {
         await serving({ set: PREPARATION }, async () => {
-          expect((await install()).json).toMatchObject({ outcome: "installed" });
+          await install();
         });
-        expectOnlyTheCertificateCheck();
+        expectOnlyTheSamplesDrain();
+        expectOnlyTheSampleInvoice();
         network.asked = [];
       }
       await serving({ set: SUBMISSIONS, spare: true }, async (server) => {
@@ -199,7 +228,7 @@ describe("a practice sale is never sent to AEAT", () => {
       const card = (await ask(CARD, manager)).json;
       expect(card).toMatchObject({ filing: true });
       expect(card).not.toHaveProperty("practice");
-      expect((await install()).json).toMatchObject({ outcome: "installed" });
+      await install();
       await sellAndLetSendingRun(server);
       expect(drain).toHaveBeenCalled();
       await vi.waitFor(() => expect(aeat.stored()).toHaveLength(1), { timeout: 20_000 });
@@ -215,7 +244,7 @@ it("refuses a certificate on a Demo box, one with no mode, and a Preparation box
     const card = (await ask(CARD, manager)).json;
     expect(card).toMatchObject({ filing: false });
     expect(card).not.toHaveProperty("practice");
-    expect((await install()).json).toEqual({
+    expect((await check()).json).toEqual({
       error: { code: "fiscal.certificate_not_used", params: {} },
     });
   };
@@ -234,7 +263,7 @@ it("refuses a certificate on a Demo box, one with no mode, and a Preparation box
 
 it("a Valid answer on a box that files leaves the refusal that filing recorded", async () => {
   await serving({ set: SUBMISSIONS }, async () => {
-    expect((await install()).json).toMatchObject({ outcome: "installed" });
+    await install();
     const at = new Date("2026-12-28T09:00:00.000Z");
     await withTransaction(suite.db, async (tx) => {
       const held = (await latestInstall(tx, venue.cfg.nodeId))!;

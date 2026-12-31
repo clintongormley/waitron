@@ -9,7 +9,7 @@ import { seedTaxpayerNodeSif, TAXPAYER_A } from "../test/fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { RC2_SIGNED_CANDIDATE, RC4_CANDIDATE } from "../test/openssl-certificates.js";
 import { mtlsFetch } from "./aeat-transport.js";
-import { installCertificate } from "./certificate-install.js";
+import { checkCertificate } from "./certificate-check-file.js";
 import { openCertificate } from "./certificate-open.js";
 import { readCertificateFile, type ReadFileDeps } from "./certificate-read.js";
 import { sealAeatSecret } from "./provisioning-secret.js";
@@ -59,7 +59,8 @@ function read(file: File, over: Partial<ReadFileDeps> = {}, body: unknown = body
 
 const saveName = (name: string) => suite.db.run(sql`update taxpayer set legal_name = ${name}`);
 const writes = () => suite.db.all(sql`select total_changes() as n`);
-const company = { kind: "company", legalName: "WAITRON SL", taxId: "89890001K" };
+const TAXPAYER_NIF = "89890001K";
+const company = { kind: "company", legalName: "WAITRON SL", taxId: TAXPAYER_NIF };
 
 describe("readCertificateFile", () => {
   it("reading asks AEAT nothing and writes nothing", async () => {
@@ -75,16 +76,22 @@ describe("readCertificateFile", () => {
     expect(writes()).toEqual(before);
     expect(mtlsFetch).not.toHaveBeenCalled();
 
-    // The same file through Install does ask, so the line above would see a question.
-    await installCertificate(
+    // Checking the same file does ask, so the line above would see a question.
+    await checkCertificate(
       {
         db: suite.db,
         ring,
         nodeId: TAXPAYER_A.nodeId,
         environment: "preproduction",
-        authorize: async () => ({ personId: "p-1" }),
+        signal: new AbortController().signal,
+        authorize: async () => ({
+          personId: "p-1",
+          legalName: "Waitron SL",
+          taxId: TAXPAYER_NIF,
+        }),
+        clock: () => NOW,
       },
-      { ...bodyOf(good), expectedRevision: null },
+      bodyOf(good),
       NOW,
     );
     expect(mtlsFetch).toHaveBeenCalledTimes(1);
@@ -151,7 +158,7 @@ describe("readCertificateFile", () => {
     await expect(read(authority.issue())).resolves.toMatchObject({ installed: false });
   });
 
-  it("reads a file in the old encryption Install can rewrite", async () => {
+  it("reads a file in the old encryption a save can rewrite", async () => {
     const { pfxBase64, passphrase } = RC2_SIGNED_CANDIDATE;
     const answer = await read({ pfx: Buffer.from(pfxBase64, "base64"), passphrase });
     expect(answer).toMatchObject({ outcome: "read" });
@@ -215,6 +222,15 @@ describe("readCertificateFile", () => {
     ["no_private_key", () => authority.issue({ withKey: false })],
   ])("answers %s on the file", async (reason, file) => {
     await expect(read(file())).resolves.toEqual({ outcome: "refused", reason, field: "file" });
+  });
+
+  it("does not refuse a file of exactly the size limit as too_large", async () => {
+    const file = { pfx: randomBytes(100 * 1024), passphrase: "cert-pass-9" };
+    await expect(read(file)).resolves.toEqual({
+      outcome: "refused",
+      reason: "unreadable",
+      field: "file",
+    });
   });
 
   it("answers unavailable alone when the file cannot be opened just now", async () => {

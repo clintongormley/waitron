@@ -711,6 +711,46 @@ describe("POST /management-api/fiscal-certificate/read", () => {
     expect(lines).toEqual([]);
   });
 
+  it("an unexpected failure is 500 under the fiscal_certificate.failed tag", async () => {
+    const venue = await setupVenue();
+    const seat = reading(() => Promise.reject(new Error(`boom ${PASSPHRASE}`)));
+    const logs: unknown[][] = [];
+    const app = mount(seat, { log: (...args) => void logs.push(args) });
+    const response = await app.request(readPath, request(venue.manager.cookie));
+    expect(response.status).toBe(500);
+    expect(logs.map((line) => line[1])).toContain("fiscal_certificate.failed");
+    const logged = logs.map((line) =>
+      JSON.stringify(line, (_key, value: unknown) =>
+        value instanceof Error ? `${value.message} ${value.stack ?? ""}` : value,
+      ),
+    );
+    expect([await response.text(), ...logged].join("\n")).not.toContain(PASSPHRASE);
+  });
+
+  it("no response or log line carries the passphrase or the file", async () => {
+    const venue = await setupVenue();
+    const logs: unknown[][] = [];
+    const log: Logger = (...args) => void logs.push(args);
+    const texts: string[] = [];
+    const opens: (() => Promise<void>)[] = [
+      async () => {},
+      () =>
+        Promise.reject(new AppError("fiscal.certificate_request_invalid", { field: "passphrase" })),
+      () => Promise.reject(new Error("unexpected")),
+    ];
+    for (const open of opens) {
+      const app = mount(reading(open), { log });
+      texts.push(await (await app.request(readPath, request(venue.manager.cookie))).text());
+    }
+    const big = JSON.stringify({ pfxBase64: FILE.repeat(4000), passphrase: PASSPHRASE });
+    const app = mount(reading(), { log });
+    texts.push(await (await app.request(readPath, request(venue.manager.cookie, big))).text());
+    expect(logs.length).toBeGreaterThan(0);
+    const everything = [...texts, ...logs.map((line) => JSON.stringify(line))].join("\n");
+    expect(everything).not.toContain(PASSPHRASE);
+    expect(everything).not.toContain(FILE);
+  });
+
   it("works from outside the venue", () => {
     expect(outsideManagement("POST", readPath)).toBe(true);
   });
