@@ -23,7 +23,9 @@ The owner read four suggestions on the logic map page and answered here:
   screen can't send / Save section names exactly as the draft has them"**.
 
 The fourth suggestion, deleting the older one-change-at-a-time menu requests in
-`apps/server/src/menu-sections-routes.ts`, was not in that answer. It is not part of this work.
+`apps/server/src/menu-sections-routes.ts`, was not in that answer. The owner approved it later the same
+day: asked "shall I also queue deleting the twelve old menu actions that no screen uses?", **"y"**. It is
+A2735, a pull request of its own after A2734; see the last section.
 
 ## 1. Send the menu as a tree
 
@@ -103,3 +105,45 @@ For each check removed, first confirm the screen cannot send it by reading `menu
 number of decisions before and after there; the estimate is about 29 fewer.
 
 There is nothing to draw: the screen does not change.
+
+## A2735: delete the menu requests no screen uses
+
+A separate pull request, after A2734 lands. The menu editor design (section 4) says the requests its Save
+replaced "are removed once nothing calls them". The plan that retired the price requests left these out.
+
+**These twelve go** from `apps/server/src/menu-sections-routes.ts`, all under `/management-api`:
+
+- `POST /sections/:id/sections`
+- `GET`, `PATCH` and `DELETE /sections/:id`
+- `GET` and `POST /sections/:id/members`
+- `POST /sections/:id/members/move-in`
+- `POST /section-members/remove`
+- `POST /sections/delete`
+- `PUT /sections/:id/members/:memberId/position`
+- `PUT /sections/:id/members/:memberId/folder`
+- `POST /sections/:id/members/:memberId/replace`
+
+**These two stay:** `POST /sections/:id/members/products` (Products, Add to menus) and
+`DELETE /sections/:id/members/:memberId` (removing a dish from a set menu).
+
+With them go:
+
+- their methods in `apps/dashboard/src/api/menu-api.ts`, including `placeSetMenu`, which nothing calls;
+- their entries in `apps/server/src/cloud-remote-management.ts`, `packages/diagnostics/src/path-patterns.ts`
+  and `docs/developers/product-categories.md`;
+- the functions only they use: `listMembers`, `updateSection`, `deleteSection`, `deleteSections`,
+  `moveMembersInto`, `moveMember`, `replaceMember`, `setIncludeFolder`, and the request readers left
+  without a caller.
+
+Product code still needs `createSectionIn` (demo data), `addMember` (new products, demo data),
+`readSection` (inside `createSectionIn`), `addProducts`, `removeMember` and `removeMembers` (deleting a
+menu).
+
+Several test files set up menus with the functions that go. They use Save, or a small helper in
+`packages/menu/test/`. Product code is not kept for tests. A rule that only an old request's test covered,
+and that Save still has, gets a Save test before the old one is deleted.
+
+How this was checked on 31 December: a text search of the dashboard, till, setup and customer menu apps,
+the packages' screens and the Waitron Cloud repository found no caller, by name or by address. Repeat it
+before deleting. By the logic map's count it removes about 62 decisions and 20 refusals. No screen
+changes.

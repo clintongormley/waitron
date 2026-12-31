@@ -371,6 +371,9 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
   screen can never trigger, and let the open draft's names win.
   [Design](superpowers/specs/2026-12-31-a2734-simpler-menu-save-design.md)
 
+- **A2735. Delete the twelve menu requests no screen uses (owner, 2026-12-31).** After A2734.
+  [Design](superpowers/specs/2026-12-31-a2734-simpler-menu-save-design.md#a2735-delete-the-menu-requests-no-screen-uses)
+
 - **Loose ends left by A322 (#1372, an included menu can show its sections directly).** Folder photos
   and shortcut placement remain open.
   [Detail](backlog/menu.md#an-included-menu-can-show-its-sections-directly-a322-1372-left-open)
