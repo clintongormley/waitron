@@ -35,11 +35,15 @@ import { type TemplateResult, html, nothing } from "lit";
 import type { BillBalance, BillPaymentView } from "./api/payments-api.js";
 import type { PayEquipmentPick, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { TillApp } from "./till-app.js";
+import type { CounterPaidBill } from "./screens/counter-paid-bill.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
 import { changeSplit } from "./state/change-split.js";
 import { failedCard, counterFailedCard } from "./state/counter-owed.js";
 export class TillPayViews {
-  constructor(private readonly options: TillApp["viewOptions"]) {}
+  constructor(
+    private readonly options: TillApp["viewOptions"],
+    private readonly counterPaidBill: () => CounterPaidBill,
+  ) {}
   paymentSlip(
     orderId: string | undefined,
     paymentId: string | undefined,
@@ -394,7 +398,8 @@ export class TillPayViews {
                     permissions: this.options.bill.permissions,
                     capabilities: this.options.bill.capabilities,
                     refresh: (balance) => {
-                      if (open.surface === "counter") this.options.acceptCounterRefund(balance);
+                      if (open.surface === "counter")
+                        this.counterPaidBill().acceptRefundBalance(balance);
                       return results.showBillPayingBalance(
                         open.id,
                         open.billId,

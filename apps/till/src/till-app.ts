@@ -5774,8 +5774,6 @@ export class TillApp extends TillStartup {
       saidInDialog: this.#saidInDialog.bind(this),
       serverOrigin: this.#serverOrigin.bind(this),
       setFloorAllZones: () => this.#setFloorAllZones,
-      acceptCounterRefund: (balance: BillBalance) =>
-        this.#bodies.counterPaidBill.acceptRefundBalance(balance),
       sentBalance: this.#sentBalance,
       shownCounterBill: this.#shownCounterBill.bind(this),
       signInRead: () => this.signInRead,
@@ -5939,7 +5937,7 @@ export class TillApp extends TillStartup {
       tipsEnabled: () => this.tipsEnabled,
     };
   }
-  readonly #payViews = new TillPayViews(this.viewOptions);
+  readonly #payViews = new TillPayViews(this.viewOptions, () => this.#bodies.counterPaidBill);
   readonly #bodies = new TillScreenBodies(this.viewOptions, this.#payViews);
   #canChooseKitchenDevice(): boolean {
     return this.deviceMode && (this.devTab || this.devDevices !== undefined);

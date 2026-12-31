@@ -45,7 +45,7 @@ export class TillScreenBodies {
       capabilities: bill.capabilities,
       refresh: (balance: import("./api/payments-api.js").BillBalance) => {
         if (!counter) return this.options.tableReads().loadBillBalance();
-        this.options.acceptCounterRefund(balance);
+        this.counterPaidBill.acceptRefundBalance(balance);
       },
     }));
   }
