@@ -368,7 +368,9 @@ to eat. The till and station show each item's own list.
 When you save a change to a product's allergens or diet labels, Waitron asks about any live or
 scheduled menus that still show earlier values. Choose **Update now** to correct the live menus and
 the scheduled versions you tick.
-If you wait, open the product again. While a live menu still shows the old values, choose **Update now** at the top to review the menus again.
+If you wait, open the product again. For a variant, open its main product.
+While a live menu still shows the old values, choose **Update now** at the top to review the menus again.
+**Update now** is unavailable while you have unsaved changes to allergens or diets.
 
 In the Products list, **Not reviewed**, **None** and **Declared** distinguish a dish you have not
 checked from one you have checked. A variant shows the status of the allergens it uses.

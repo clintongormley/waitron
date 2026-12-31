@@ -363,7 +363,9 @@ Cando gardas cambios nos alérxenos ou na dieta, Waitron pregunta polas cartas p
 programadas que aínda amosan os valores anteriores. Escolle **Actualiza agora** para corrixir
 as cartas en uso e as versións programadas que marques. Abre **Revisa e publica** para ver se
 quedan cambios pendentes nunha carta publicada.
-Se o deixas para máis tarde, volve abrir o produto. Mentres unha carta publicada amose os valores anteriores, preme **Actualiza agora** na parte superior para revisar as cartas.
+Se o deixas para máis tarde, volve abrir o produto. Se é unha variante, abre o seu produto principal.
+Mentres unha carta publicada amose os valores anteriores, preme **Actualiza agora** na parte superior para revisar as cartas.
+**Actualiza agora** non está dispoñible mentres teñas cambios sen gardar nos alérxenos ou nas dietas.
 
 Na lista de produtos, **Sen revisar** indica que aínda non se comprobaron os alérxenos.
 **Ningún** indica que se comprobou que o prato non contén ningún dos 14.

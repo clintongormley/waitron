@@ -368,7 +368,9 @@ menjar. El punt de venda i l’estació mostren la llista pròpia de cada elemen
 Quan desas un canvi als al·lèrgens o a les etiquetes dietètiques d’un producte, Waitron et pregunta per les cartes publicades o
 programades que encara mostren els valors anteriors. Tria **Actualitza ara** per corregir les cartes publicades i
 les versions programades que marquis.
-Si ho deixes per a més tard, torna a obrir el producte. Mentre una carta publicada mostri els valors anteriors, prem **Actualitza ara** a la part superior per revisar les cartes.
+Si ho deixes per a més tard, torna a obrir el producte. Si és una variant, obre el producte principal.
+Mentre una carta publicada mostri els valors anteriors, prem **Actualitza ara** a la part superior per revisar les cartes.
+**Actualitza ara** no està disponible mentre tinguis canvis sense desar als al·lèrgens o a les dietes.
 
 A la llista de Productes, **Sense revisar**, **Cap** i **Declarat** distingeixen un plat que no has
 comprovat d’un que sí. Una variant mostra l’estat dels al·lèrgens que fa servir.

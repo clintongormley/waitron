@@ -393,7 +393,9 @@ Cuando guardas un cambio en los alérgenos o las etiquetas dietéticas de un pro
 pregunta si quieres corregir las cartas publicadas o programadas que aún muestran los valores
 anteriores. Pulsa **Actualizar ahora** para corregir las cartas publicadas y las versiones programadas
 que marques.
-Si lo dejas para más tarde, vuelve a abrir el producto. Mientras una carta publicada muestre los valores anteriores, pulsa **Actualizar ahora** en la parte superior para revisar las cartas.
+Si lo dejas para más tarde, vuelve a abrir el producto. Si es una variante, abre su producto principal.
+Mientras una carta publicada muestre los valores anteriores, pulsa **Actualizar ahora** en la parte superior para revisar las cartas.
+**Actualizar ahora** no está disponible mientras tengas cambios sin guardar en los alérgenos o las dietas.
 
 En la lista de Productos, **Sin revisar**, **Ninguno** y **Declarado** distinguen un plato que no has
 comprobado de uno que sí. Una variante muestra el estado de los alérgenos que usa.

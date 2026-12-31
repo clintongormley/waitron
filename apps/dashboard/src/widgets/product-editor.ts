@@ -426,7 +426,6 @@ export class ProductEditor extends LitElement {
   @state() private imageOpen = false;
   @state() private unitPickerOpen = false;
   #unitOpener: "price" | "heading" = "price";
-  /** The attached row, and which of its controls, that asked for the list editor now open. */
   #relatedOpener: { key: string; via: "row" | "menu" } | null = null;
   @state() private unitUsage: ExtraOfferUsage[] = [];
   @state() private unitUsageUnavailable: false | "failed" | "unreachable" = false;
@@ -678,8 +677,9 @@ export class ProductEditor extends LitElement {
     const rows = this.variantRows(local);
     const shown = this.shownFields();
     const fieldKeys = Object.keys(errors).filter((key) => shown.has(key));
-    const messages = [this.feedback.message(errors, shown), this.declarations?.error];
-    return { errors, fieldKeys, rows, bottom: messages.filter(Boolean).join(" ") };
+    const message = this.feedback.message(errors, shown);
+    const refresh = this.declarations?.error;
+    return { errors, fieldKeys, rows, bottom: refresh ? [message, refresh] : message };
   }
   /**
    * The reported problems that belong to a variant ROW, against the variant OBJECT rather than its

@@ -2153,6 +2153,23 @@ describe("menu-screen", () => {
       expect(update().element().matches(":focus")).toBe(true);
     });
 
+    it("shows failed Save and menu read messages on separate lines", async () => {
+      const { el, api, read } = await open();
+      vi.mocked(api.updateProductEditor).mockRejectedValueOnce({ code: "connection.failed" });
+      emit(editor(el), "wt-submit", { value });
+      await flush(el);
+      const lines = () =>
+        Array.from(page.getByRole("alert").elements(), (line) => line.textContent!.trim());
+      expect(lines()).toEqual([codeMessage("connection.failed")]);
+      read.mockRejectedValueOnce({ code: "menu.reset_required" });
+      await update().click();
+      await flush(el);
+      expect(lines()).toEqual([
+        codeMessage("connection.failed"),
+        codeMessage("menu.reset_required"),
+      ]);
+    });
+
     it("keeps the count on a failed read and removes it when only a schedule differs", async () => {
       const { read, root } = await open([lunch, dinner, { ...lunch, menuId: "tea", name: "Tea" }]);
       expect(root.querySelector("wt-banner")?.textContent?.trim()).toBe(
