@@ -1,7 +1,7 @@
 import { render } from "lit";
 import { beforeEach, expect, it } from "vitest";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { balanceFigures, holidayFigures, totalsPhoneRow } from "./hours-totals.js";
+import { balanceFigures, holidayFigures, totalsColumns, totalsPhoneRow } from "./hours-totals.js";
 
 beforeEach(() => {
   const locale = currentLocale();
@@ -157,4 +157,50 @@ it("keeps the worked time for someone without a contract", () => {
   });
   expect(text(row.end)).toBe("No contract");
   expect(text(row.detail)).toBe("154 h worked");
+});
+
+it("distinguishes the rota forecast from worked time and keeps payroll details optional", () => {
+  const row = {
+    ...person,
+    tips: 10120,
+    publicHolidayWorkedMinutes: 155,
+    balance: { ...balance, payrollExtraMinutes: 91, payrollHolidayDays: 2 },
+  };
+  const columns = totalsColumns("2026-12-20", "2026-12", true);
+  const values = (hidden: boolean) =>
+    columns
+      .filter((c) => (c.choosable === "hidden") === hidden)
+      .map((c) => [c.label, text(c.cell(row, { ancestorOnly: false }))]);
+  expect(values(false)).toEqual([
+    ["Name", "Diego Molina"],
+    ["Worked", "136 h 20 min"],
+    ["Contract", "140 h"],
+    ["Difference at month end, with the rota", "+12 h 20 min"],
+    ["Difference in 2026", "+9 h"],
+    ["Time off owed today", "—"],
+    ["Holidays left today", "5 days by 31 Dec 2026"],
+    ["Tips", "€101.20"],
+  ]);
+  expect(values(true)).toEqual([
+    ["Extra hours on payroll", "1 h 31 min"],
+    ["Holiday days on payroll", "2"],
+    ["Hours on public holidays", "2 h 35 min"],
+  ]);
+});
+
+it("shows work without inventing a contract, a difference or tips for a past month", () => {
+  const row = { ...person, contractMinutes: 0, differenceMinutes: null, balance: null };
+  const columns = totalsColumns("2026-12-20", "2026-11", false).filter(
+    (c) => c.choosable !== "hidden",
+  );
+  expect(columns.map((c) => c.label)).toContain("Difference");
+  expect(columns.map((c) => text(c.cell(row, { ancestorOnly: false })))).toEqual([
+    "Diego Molina",
+    "136 h 20 min",
+    "No contract",
+    "—",
+    "—",
+    "—",
+    "—",
+  ]);
 });

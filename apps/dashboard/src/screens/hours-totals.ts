@@ -1,6 +1,9 @@
+import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import type { HoursTotals } from "@waitron/dashboard-modules";
 import {
   addDay,
+  centsToDecimal,
+  formatMoney,
   formatAbsoluteDate,
   formatDayAndMonth,
   formatDayLength,
@@ -94,6 +97,9 @@ function signedHours(minutes: number) {
   return (minutes > 0 ? "+" : "") + formatDayLength(minutes, currentLocale());
 }
 
+const noContract = () =>
+  html`<span style="color: var(--wt-color-text-muted)">${t("hours.no_contract")}</span>`;
+
 export function totalsPhoneRow(
   today: string,
   month: string,
@@ -109,11 +115,67 @@ export function totalsPhoneRow(
   const alert = balance ? balanceFigures(today, month, balance).phone : nothing;
   return {
     title: name,
-    end:
-      differenceMinutes === null
-        ? html`<span style="color: var(--wt-color-text-muted)">${t("hours.no_contract")}</span>`
-        : signedHours(differenceMinutes),
+    end: differenceMinutes === null ? noContract() : signedHours(differenceMinutes),
     detail: html`${phoneRowJoined([work, rota], ", ")}
     ${alert === nothing ? nothing : html`<span style="display:block;color:var(--wt-color-warning)">${alert}</span>`}`,
   };
+}
+
+type Person = HoursTotals["people"][number];
+
+export function totalsColumns(
+  today: string,
+  month: string,
+  showTips: boolean,
+): DataTableColumn<Person>[] {
+  const locale = currentLocale();
+  const length = (minutes: number) => formatDayLength(minutes, locale);
+  const difference =
+    month === today.slice(0, 7) ? t("hours.forecast") : t("hours.total_difference");
+  const year = fill("hours.year_difference", { year: month.slice(0, 4) });
+  const figures = new Map<Person, ReturnType<typeof balanceFigures>>();
+  function balance(row: Person) {
+    if (!row.balance) return;
+    if (!figures.has(row)) figures.set(row, balanceFigures(today, month, row.balance));
+    return figures.get(row);
+  }
+  const columns: DataTableColumn<Person>[] = [
+    { key: "name", label: t("person.name"), cell: (r) => r.name, searchValue: (r) => r.name },
+  ];
+  function amount(
+    key: string,
+    label: string,
+    cell: DataTableColumn<Person>["cell"],
+    choosable: "shown" | "hidden" = "shown",
+  ) {
+    columns.push({ key, label, cell, numeric: true, choosable });
+  }
+  amount("worked", t("hours.worked_column"), (r) => length(r.workedMinutes));
+  amount("contract", t("hours.contract_column"), (r) =>
+    r.differenceMinutes === null ? noContract() : length(r.contractMinutes),
+  );
+  amount("difference", difference, (r) =>
+    r.differenceMinutes === null ? "—" : signedHours(r.differenceMinutes),
+  );
+  amount("year", year, (r) => balance(r)?.year ?? "—");
+  amount("owed", t("hours.off_today"), (r) => balance(r)?.timeOff ?? "—");
+  amount("holidays", t("hours.holidays_today"), (r) => balance(r)?.holidays ?? "—");
+  if (showTips)
+    amount("tips", t("overview.tips"), (r) =>
+      r.tips === undefined ? "—" : formatMoney(String(centsToDecimal(r.tips)), locale),
+    );
+  amount(
+    "extra",
+    t("hours.payroll_extra"),
+    (r) => (r.balance ? length(r.balance.payrollExtraMinutes) : "—"),
+    "hidden",
+  );
+  amount(
+    "days",
+    t("hours.payroll_days"),
+    (r) => (r.balance ? numberFormat(locale, {}).format(r.balance.payrollHolidayDays) : "—"),
+    "hidden",
+  );
+  amount("public", t("hours.public_hours"), (r) => length(r.publicHolidayWorkedMinutes), "hidden");
+  return columns;
 }
