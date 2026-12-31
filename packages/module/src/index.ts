@@ -1,3 +1,12 @@
+export type {
+  BookingGuestSaves,
+  BookingRefusal,
+  CheckOffer,
+  GuestBooking,
+  GuestDetails,
+  GuestTimeAsk,
+  OfferedBookingTime,
+} from "./booking-guests.js";
 export type { BookingRoom, RoomLayoutRead } from "./booking-room.js";
 export type {
   FloorAnnotator,

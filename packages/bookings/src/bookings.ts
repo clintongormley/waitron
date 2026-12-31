@@ -62,7 +62,15 @@ export interface CreateBookingInput extends BookingEnd {
   contactPhone?: string;
   notes?: string;
   tableId?: string;
-  createdBy: string;
+  /** Null only with `online`. */
+  createdBy: string | null;
+  /** What only a guest's own booking stores. */
+  online?: Required<
+    Pick<
+      typeof bookings.$inferInsert,
+      "status" | "untilAt" | "openEnded" | "email" | "allergens" | "language"
+    >
+  >;
 }
 
 /** A field left `undefined` is untouched; `null` clears a nullable one. */
@@ -274,6 +282,7 @@ export async function createBooking(
   input: CreateBookingInput,
   checkLayout: CoreServices["bookingTableOffLayout"] | undefined,
   room: CoreServices["bookingRoom"],
+  now = new Date(),
 ): Promise<{ id: string }> {
   const { time, stay, ids, departmentId, chosenBy } = await planNewBooking(
     tx,
@@ -295,13 +304,14 @@ export async function createBooking(
       contactPhone: input.contactPhone ?? null,
       notes: input.notes ?? null,
       createdBy: input.createdBy,
+      ...(input.online && { ...input.online, source: "online" }),
     })
     .returning({ id: bookings.id });
   await insertTables(tx, row!.id, ids);
   await settleRoom(tx, room, {
     departmentId,
     businessDay: stay.businessDay,
-    now: new Date(),
+    now,
     wanted: row!.id,
     steps: SAVE_STEPS,
   });
@@ -676,8 +686,8 @@ export async function updateBooking(
 export async function advanceStatus(
   tx: Transaction,
   id: string,
-  from: readonly ("booked" | "seated" | "completed" | "no_show" | "cancelled")[],
-  to: "seated" | "completed" | "no_show" | "cancelled",
+  from: readonly Booking["status"][],
+  to: "seated" | "completed" | "no_show" | "cancelled" | "withdrawn",
 ): Promise<void> {
   const updated = await tx
     .update(bookings)
