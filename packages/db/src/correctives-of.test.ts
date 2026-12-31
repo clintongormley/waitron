@@ -61,6 +61,7 @@ async function seller() {
       counterpartyCountryCode?: string;
       workingOrderId?: string;
       nodeId?: string;
+      vatBreakdown?: { rate: string; base: string; tax: string }[];
     } = {},
   ): Promise<string> => {
     next += 1;
@@ -567,7 +568,7 @@ describe("advancesStillTakenOff", () => {
     expect(takenOff(receipt)).toBe(0);
   });
 
-  it("is 0 once a corrective that changed the total has no lines, not one that changed no money", async () => {
+  it("is 0 once a corrective that changed the total has no lines, not one made here that changed no money", async () => {
     const sell = await seller();
     const advance = await sell(300);
     const receipt = await sell(1000);
@@ -580,15 +581,24 @@ describe("advancesStillTakenOff", () => {
     expect(takenOff(receipt, customerOnly)).toBe(-300);
   });
 
-  it("is 0 once a corrective at 0.00 that came back from another box has no lines", async () => {
+  it("is 0 once a corrective at 0.00 that came back from another box has no lines, not one that only changed the customer", async () => {
     const sell = await seller();
     const advance = await sell(1800);
     const receipt = await sell(0);
     await addLines(receipt, [1800], [-1800, advance]);
-    const rowId = await sell(0, { correctsSaleId: receipt });
+    const customerOnly = await sell(0, { correctsSaleId: receipt, vatBreakdown: [] });
+    const giveBack = await sell(0, {
+      correctsSaleId: receipt,
+      vatBreakdown: [{ rate: "10.00", base: "0.00", tax: "0.00" }],
+    });
+    const comeBack = (rowId: string) =>
+      suite.db.insert(returnedRows).values({ rowId, returnedAt: "2026-11-17T09:00:00.000Z" });
     expect(takenOff(receipt)).toBe(-1800);
 
-    await suite.db.insert(returnedRows).values({ rowId, returnedAt: "2026-11-17T09:00:00.000Z" });
+    await comeBack(customerOnly);
+    expect(takenOff(receipt)).toBe(-1800);
+
+    await comeBack(giveBack);
     expect(takenOff(receipt)).toBe(0);
   });
 

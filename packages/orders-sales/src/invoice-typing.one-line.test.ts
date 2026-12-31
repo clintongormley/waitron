@@ -347,7 +347,7 @@ it("prints one line on a returned correction to zero when a correction it counts
     await addLines(ticket, [300], [-300, advance]);
     const rest = await correct(ticket, -1000);
     expect((await oneLineOf(tx, rest)).corrects).toBe("service");
-    // One that changed no money says nothing about the advance.
+    // One made here that changed no money says nothing about the advance.
     const other = await bill(0);
     await addLines(other, [300], [-300, advance]);
     const customerOnly = await correct(other, 0);
