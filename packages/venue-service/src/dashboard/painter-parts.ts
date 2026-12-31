@@ -76,6 +76,9 @@ export const painterGridStyles = css`
   paint-grid {
     container-type: size;
     --paint-grid-fill: ${paintGridFill(1)};
+    &[opening-hours-behind]:has(> [slot^="column-head-"]) {
+      --paint-grid-fill: ${paintGridFill(2)};
+    }
     @media (width >= 720px) {
       /* Keep the full ruler visible with the keyboard hint above it. */
       --paint-grid-min-row: var(--wt-space-1);

@@ -233,7 +233,7 @@ test("Calendar opens the requested department week, then shades the special date
   expect(editor()!.model.underlay.get("sat")).toEqual([]);
   await page.viewport(390, 844);
   await expect.poll(() => special.querySelector("painter-day-strip")?.days.length).toBe(2);
-  expect.soft(special.querySelector(".day-choices strong")?.textContent).toContain("Fair");
+  expect.soft(special.querySelector(".day-choices h3")?.textContent).toBe("Fair");
   expect
     .soft(
       special.querySelector<HTMLElementTagNameMap["wt-combobox"]>(".day-help + wt-combobox")?.value,
@@ -250,6 +250,8 @@ test("Calendar opens the requested department week, then shades the special date
   render(handle.render(true), root);
   const retry = () => editor()?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(() => !!retry()).toBe(true);
+  const notice = editor()!.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  expect(notice.getBoundingClientRect().height).toBeLessThan(window.innerHeight / 2);
   expect(retry()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
   expect(currentFrame()).toBe(frame);
   refuse = false;
@@ -260,6 +262,6 @@ test("Calendar opens the requested department week, then shades the special date
   render(handle.render(true), root);
   await expect
     .poll(() => editor()?.shadowRoot?.querySelector('[role="alert"]')?.textContent?.trim())
-    .toBe("Request unsuccessful, please try again.");
+    .toBe("Online booking hours could not be loaded.");
   expect(editor()?.shadowRoot?.querySelector("paint-grid")).toBeNull();
 });

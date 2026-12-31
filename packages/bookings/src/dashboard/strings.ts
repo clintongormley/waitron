@@ -546,8 +546,8 @@ const gl: Record<keyof typeof en, string> = {
   "booking.paint.none": "Sen reservas",
   "booking.paint.profile": "Perfil",
   "booking.paint.online": "Reservas en liña",
-  "booking.paint.follows": "Segue a temporada",
-  "booking.paint.add": "Engadir perfil",
+  "booking.paint.follows": "Segue a tempada",
+  "booking.paint.add": "Engade un perfil",
   "booking.paint.help": "Os clientes poden reservar para chegar durante estas horas.",
   "booking.paint.special":
     "Se cambias unha data especial, substitúes o horario da temporada só para esa data.",

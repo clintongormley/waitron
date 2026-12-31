@@ -157,9 +157,16 @@ test("on a phone a single date can clear inherited hours, add hours or follow ag
     editor.remove();
     await page.viewport(1280, 900);
   });
+  applyTokens(editor);
+  const lunch = { periodId: "lunch", startsAt: "12:00", endsAt: "16:00" };
+  const dinner = { periodId: "dinner", startsAt: "19:00", endsAt: "23:00" };
+  editor.model = { ...editor.model, underlay: new Map([["first", [lunch, dinner]]]) };
   await page.viewport(360, 800);
   const root = editor.shadowRoot!;
   await vi.waitFor(() => expect(root.querySelector("painter-day-list")).toBeTruthy());
+  const label = document.createRange();
+  label.selectNodeContents(root.querySelector('[data-test="add-hours"]')!);
+  expect.soft(label.getClientRects().length).toBe(1);
   const list = root.querySelector("painter-day-list")!;
   expect(root.querySelector("paint-grid")).toBeNull();
   expect(root.querySelector("painter-day-strip")).toBeNull();

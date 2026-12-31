@@ -59,6 +59,25 @@ export const phoneStyles = css`
     margin-block-end: var(--wt-space-2);
     gap: var(--wt-space-1);
   }
+  .staffing-hours {
+    margin-inline-end: auto;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
+  .staffing-hours h3 {
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-lg);
+  }
+  .day-choices .staffing-hours h3 {
+    font-size: var(--wt-font-size-md);
+    margin-block-start: var(--wt-space-1);
+  }
+  .staffing-hours span {
+    white-space: nowrap;
+  }
+  .staffing-hours + wt-button {
+    flex-shrink: 0;
+  }
   .phone-week h3 {
     margin: 0;
     margin-inline-end: auto;

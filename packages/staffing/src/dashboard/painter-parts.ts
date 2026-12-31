@@ -91,19 +91,6 @@ export const painterStyles = css`
   .day-choices wt-combobox[name="area"] {
     inline-size: 100%;
   }
-  .staffing-hours {
-    margin-inline-end: auto;
-    font-size: var(--wt-font-size-sm);
-    color: var(--wt-color-text-muted);
-  }
-  .staffing-hours h3 {
-    color: var(--wt-color-text);
-    font-size: var(--wt-font-size-lg);
-  }
-  .day-choices .staffing-hours h3 {
-    font-size: var(--wt-font-size-md);
-    margin-block-start: var(--wt-space-1);
-  }
   staffing-grid {
     container-type: size;
     --paint-grid-fill: ${paintGridFill(1)};

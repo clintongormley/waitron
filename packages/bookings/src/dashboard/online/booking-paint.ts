@@ -113,7 +113,7 @@ export function bookingGrid(
       return profile && blockDetail(paint, cutover, profile.arrivals, day);
     }}
     @paint-change=${({ detail }: CustomEvent<PaintChange>) => options.edit(detail.key, detail.day)}
-    >${[...options.following].map((key) => html`<span slot=${"column-head-" + key}>${t("booking.paint.follows")}</span>`)}</paint-grid
+    >${[...options.following].map((key) => html`<span style="color:var(--wt-color-text-muted)" slot=${"column-head-" + key}>${t("booking.paint.follows")}</span>`)}</paint-grid
   >`;
 }
 

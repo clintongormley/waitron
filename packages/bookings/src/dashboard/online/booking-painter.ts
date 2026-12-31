@@ -99,7 +99,8 @@ export class BookingPainter extends LitElement {
       const model = await load();
       if (load === this.load) this.model = model;
     } catch (error) {
-      if (load === this.load) this.failed = readFailure(error);
+      if (load === this.load)
+        this.failed = readFailure(error, format("calendar.booking_load_error"));
     } finally {
       if (load === this.load) this.pending = false;
     }
@@ -284,6 +285,10 @@ export class BookingPainter extends LitElement {
     });
     const day = week.find((d) => d.key === this.selected) ?? week[0]!;
     const picker = this.model.pickers?.(this.busy, true);
+    const special = html`<div class="staffing-hours">
+      <h3>${this.model.heading}</h3>
+      ${dates}
+    </div>`;
     const hours = joinPlacedRanges(
       (this.model.underlay.get(day.key) ?? []).map((b) => {
         const [start, end] = stepSpan(
@@ -292,12 +297,10 @@ export class BookingPainter extends LitElement {
         );
         return { ...b, start, end };
       }),
-    )
-      .map((b) => formatTimeRange(b.startsAt, b.endsAt))
-      .join(" · ");
+    ).map((b, i) => html`${i ? " · " : ""}<span>${formatTimeRange(b.startsAt, b.endsAt)}</span>`);
     return html`<div class="phone-week">
       <div class="day-choices">
-        ${dates ? html`<strong>${this.model.heading} · ${dates}</strong>` : picker}
+        ${dates ? special : picker}
         <div class="day-help">
           ${
             week.length > 1
@@ -315,9 +318,9 @@ export class BookingPainter extends LitElement {
       </div>
       <div>
         <div class="day-heading">
-          <div style="margin-inline-end:auto">
+          <div class="staffing-hours">
             <h3>${day.title}</h3>
-            ${hours ? html`${format("special.open")} ${hours}` : format("hours.closed")}
+            ${hours.length ? html`${format("special.open")} ${hours}` : format("hours.closed")}
           </div>
           ${day.add ? html`<wt-button variant="secondary" data-test="add-hours" @click=${day.add}>${format("paint.add_hours")}</wt-button>` : nothing}
           ${
@@ -380,12 +383,14 @@ export class BookingPainter extends LitElement {
       >
         ${
           this.failed
-            ? firstReadNotice(
-                this.failed.unreachable ? "unreachable" : { failed: this.failed.message },
-                readStateCopy(currentLocale()),
-                () => this.refresh(),
-                true,
-              )
+            ? html`<div slot="row">
+                ${firstReadNotice(
+                  this.failed.unreachable ? "unreachable" : { failed: this.failed.message },
+                  readStateCopy(currentLocale()),
+                  () => this.refresh(),
+                  true,
+                )}
+              </div>`
             : this.pending
               ? this.reading.render()
               : html`
