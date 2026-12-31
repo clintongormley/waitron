@@ -75,7 +75,7 @@ export const DASHBOARD_WIDGET_KEEPS = {
   },
   "apps/dashboard/src/widgets/menu-patch-dialog.test.ts": {
     reason: "checks translated labels and accented names in search or sorting",
-    findings: 8,
+    findings: 4,
   },
   "apps/dashboard/src/widgets/menu-patch-review.test.ts": {
     reason: DASHBOARD_WORDING,
