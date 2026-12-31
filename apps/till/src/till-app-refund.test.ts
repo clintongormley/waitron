@@ -137,7 +137,7 @@ describe("A737 post-invoice refund integration", () => {
     await expect.poll(() => view.equipment).toMatchObject(equipment);
   });
   describe("Give money back", () => {
-    it.each(["confirmed", "counted"])(
+    it.each(["confirmed", "counted", "receipt counted", "receipt unrelated"])(
       "checks the waiting SumUp bill refund from Refund and refreshes the choices when %s",
       async (decision) => {
         const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00", destinations: [] };
@@ -167,7 +167,8 @@ describe("A737 post-invoice refund integration", () => {
             }),
           ],
         });
-        const counted = decision === "counted";
+        const counted = decision.endsWith("counted");
+        const receipt = decision.startsWith("receipt");
         const result = {
           ...balance,
           payments: balance.payments.map((p) => ({
@@ -184,22 +185,36 @@ describe("A737 post-invoice refund integration", () => {
         const checkBillRefund = vi.fn().mockResolvedValueOnce(balance).mockResolvedValue(result);
         const { el } = await open(
           giving({
+            ...(receipt && {
+              getTransactionReceipt: vi.fn().mockResolvedValue({
+                ...saleResult,
+                invoiceType: "F2",
+                workingOrderId: "wo-4",
+                total: "25.10",
+              }),
+            }),
             getBillBalance: vi.fn().mockResolvedValue(balance),
             checkBillRefund,
             countBillRefund,
             readGiveBack: vi.fn(async () =>
-              checkBillRefund.mock.calls.length > 1
-                ? { ...VIEW, extraPaid: "0.00" }
-                : {
+              receipt
+                ? {
                     ...VIEW,
-                    billExtra: {
-                      ...bill,
-                      pending: !countBillRefund.mock.calls.length,
-                      destinations: countBillRefund.mock.calls.length
-                        ? [{ method: "cash", maximum: "5.00", available: true, reason: null }]
-                        : [],
+                    ways: [{ ...CARD, pending: !countBillRefund.mock.calls.length }],
+                    refundIds: [decision === "receipt unrelated" ? "other" : "r1"],
+                  }
+                : checkBillRefund.mock.calls.length > 1
+                  ? { ...VIEW, extraPaid: "0.00" }
+                  : {
+                      ...VIEW,
+                      billExtra: {
+                        ...bill,
+                        pending: !countBillRefund.mock.calls.length,
+                        destinations: countBillRefund.mock.calls.length
+                          ? [{ method: "cash", maximum: "5.00", available: true, reason: null }]
+                          : [],
+                      },
                     },
-                  },
             ),
           }),
           "F2",
@@ -211,6 +226,11 @@ describe("A737 post-invoice refund integration", () => {
         setLocale("en");
         const root = (await openGiveBack(el)).shadowRoot!;
         const actions = () => root.querySelector("till-refund-waiting")?.shadowRoot;
+        if (decision === "receipt unrelated") {
+          await expect.poll(() => root.querySelector("[data-check-pending]")).toBeTruthy();
+          expect(actions()).toBeUndefined();
+          return;
+        }
         await expect.poll(() => actions()?.textContent).toContain(t("refund_waiting.count"));
         expect(root.textContent).toContain(t("refund_waiting.row").replace("{provider}", "SumUp"));
         expect.soft(root.textContent).toContain("−\u2060€5.00");
@@ -238,7 +258,8 @@ describe("A737 post-invoice refund integration", () => {
         );
         if (counted) {
           expect(root.textContent).toContain(t("refund_waiting.risk"));
-          expect(root.querySelector("[data-choice=extra]")?.hasAttribute("disabled")).toBe(false);
+          if (!receipt)
+            expect(root.querySelector("[data-choice=extra]")?.hasAttribute("disabled")).toBe(false);
           expect(countBillRefund).toHaveBeenCalledExactlyOnceWith("wo-4", "r1", undefined, {
             signal: expect.any(AbortSignal),
           });

@@ -108,8 +108,9 @@ function tippedExtra(view: GiveBackView) {
 }
 
 export type WaitingBill = (
-  id: string,
+  id: string | undefined,
   refresh: (result: TemplateResult | null) => Promise<unknown>,
+  refundIds?: string[],
 ) => Promise<TemplateResult | undefined>;
 
 /** What the refund is for. Check again, while a card refund waits, is pinned with any refusal. */
@@ -156,8 +157,9 @@ export function refundChoices(
   );
   const status = options.pending || billStatus?.said;
   const payers = payerAmounts(billStatus?.repaid ?? [], currentLocale());
+  const pendingWays = view.ways.filter((way) => way.pending).length;
   const checkAgain =
-    (view.billExtra?.pending && !options.waiting) || view.ways.some((way) => way.pending)
+    pendingWays + Number(!!view.billExtra?.pending) > Number(!!options.waiting)
       ? options.check
       : null;
   const reason = bill?.destinations.find((offer) => offer.reason)?.reason;
@@ -555,6 +557,8 @@ export function refundMessage(
   result: TemplateResult | null | undefined,
 ) {
   if (view.billExtra?.pending) return waiting?.(view.billExtra.workingOrderId, refresh);
+  if (view.ways.some((way) => way.pending) && view.refundIds.length)
+    return waiting?.(undefined, refresh, view.refundIds);
   if (!result) return undefined;
   return html`<div
     role="status"

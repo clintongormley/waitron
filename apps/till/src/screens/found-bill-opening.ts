@@ -278,8 +278,7 @@ export class FoundBillOpening {
     const session = this.host.operatorSession();
     const api = this.host.api();
     const read = ++this.#tenderRefundRead;
-    const result = this.host.result();
-    const bill = receipt.workingOrderId ?? result?.workingOrderId ?? result?.billId;
+    const bill = this.#receiptBill();
     const pay = collection.payAgainFrom(this.host, this);
     const current = () =>
       this.host.isConnected() &&
@@ -395,6 +394,13 @@ export class FoundBillOpening {
     };
   }
 
+  #receiptBill() {
+    const receipt = this.host.historicalReceipt;
+    const result = this.host.result();
+    if (receipt?.kind === "invoice")
+      return receipt.workingOrderId ?? result?.workingOrderId ?? result?.billId;
+  }
+
   renderGiveBack(refund: (id: string, excess: string) => void, note?: ReceiptRefundStatus) {
     const open = this.host.givingBack;
     if (!open) return nothing;
@@ -402,16 +408,21 @@ export class FoundBillOpening {
     return html`<till-give-back-dialog
       .collectionNumber=${open.cancelCollectionId && receipt ? orderLabelFor(receipt.orderNumber) : ""}
       .waitingBill=${async (
-        id: string,
+        bill: string | undefined,
         refresh: (result: TemplateResult | null) => Promise<unknown>,
+        refundIds?: string[],
       ) => {
+        const id = bill ?? this.#receiptBill();
+        if (!id) return;
         const api = this.host.api();
         const balance = await withinLimit(
           (signal) => api.getBillBalance(id, { signal }),
           TABLE_REQUEST_LIMIT_MS,
         ).catch(() => undefined);
         if (!balance || balance.workingOrderId !== id || this.host.givingBack !== open) return;
-        const waiting = balance.payments.flatMap((p) => p.refunds.filter(waitingForSumUp));
+        const waiting = balance.payments.flatMap((p) =>
+          p.refunds.filter((r) => waitingForSumUp(r) && (!refundIds || refundIds.includes(r.id))),
+        );
         if (!waiting.length) return;
         return html`${waiting.map(
           (r) =>
