@@ -1612,6 +1612,7 @@ it.each([
   ["first", false],
   ["second", false],
   ["already filed", true],
+  ["provider first", true],
 ] as const)(
   "holds the unnumbered overlapping deposit refund when the %s has a number, printed %s",
   async (numbered, printed) => {
@@ -1632,8 +1633,10 @@ it.each([
         pin: "1234",
         note: "Checked with SumUp",
       });
-    if (numbered !== "second") expect((await confirm(first.id)).status).toBe(200);
-    expect((await confirm(second.id)).status).toBe(200);
+    if (numbered !== "provider first") {
+      if (numbered !== "second") expect((await confirm(first.id)).status).toBe(200);
+      expect((await confirm(second.id)).status).toBe(200);
+    }
     if (numbered === "already filed") {
       await s.recover(180000);
       expect(s.totals()).toEqual([1000, -500]);
@@ -1642,10 +1645,11 @@ it.each([
     s.events[0]!.timestamp = when(75000);
     await s.recover(240000);
     if (numbered === "second") expect((await confirm(first.id)).status).toBe(200);
+    if (numbered === "provider first") expect((await confirm(second.id)).status).toBe(200);
     await s.recover(400000);
-    expect(v.db.select().from(refunds).where(eq(refunds.providerRefundRef, "late")).get()?.id).toBe(
-      numbered === "first" ? first.id : second.id,
-    );
+    const firstFound = numbered === "first" || numbered === "provider first";
+    const found = v.db.select().from(refunds).where(eq(refunds.providerRefundRef, "late")).get()!;
+    expect(found.lateRefundOf ?? found.id).toBe(firstFound ? first.id : second.id);
     expect(s.totals()).toEqual([1000, -500]);
     expect(alerts()).toContain("bill.refund_found");
     if (printed) await s.print();
@@ -1654,12 +1658,15 @@ it.each([
     await s.recover(800000);
     expect(
       v.db.select().from(refunds).where(eq(refunds.providerRefundRef, "another")).get()?.id,
-    ).toBe(numbered === "first" ? second.id : first.id);
+    ).toBe(firstFound ? second.id : first.id);
     if (!printed) {
       await s.print();
       await takeContribution(v, s.id, "5.00");
     }
-    if (printed) expect(alerts()).toContain("bill.refund_found");
+    if (printed)
+      expect(
+        v.db.get(sql`select acknowledged_at from incidents where code = 'bill.refund_found'`),
+      ).toEqual({ acknowledged_at: null });
     expect(s.totals()).toEqual(printed ? [1000, -500, 0] : [1000, -500, -500, 500]);
     expect(v.db.select().from(workingOrders).where(eq(workingOrders.id, s.id)).get()!.status).toBe(
       "settled",

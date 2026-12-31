@@ -127,8 +127,9 @@ async function fileCorrection(deps: TenderRefundDeps, row: typeof refunds.$infer
         where tender_id = ${row.tenderId} and id <> ${row.id} and state = 'completed'
           and method in ('card','outside_waitron')
           and (created_at >= ${first.sentAt} or (completed_at >= ${first.sentAt}
-            and exists (select 1 from refunds original where original.id = refunds.late_refund_of
-              and original.provider_refund_ref is not null)))
+            and (provider_refund_ref is not null or exists (
+              select 1 from refunds original where original.id = refunds.late_refund_of
+                and original.provider_refund_ref is not null))))
           and applied_amount + tip_amount = ${row.appliedAmount}`)
       ) {
         const bill = await billOfAdvance(tx, row.saleId!);
