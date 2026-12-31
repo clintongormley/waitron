@@ -152,7 +152,7 @@ export type HolidayBalance = {
   contract?: { startsOn: string; ending: string | null };
 } & (
   | { left: number; allowance?: number; carried?: { year: number; days: number }[] }
-  | { unknown: number; countFrom: string }
+  | { unknown: number; countFrom: string; left?: number }
 );
 
 export interface PendingAbsence {

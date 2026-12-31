@@ -130,7 +130,12 @@ it("shows the holiday result for each year, including excess and unknown balance
       {
         ...absence,
         id: "unknown",
-        holidayBalances: [{ year: 2026, unknown: 2026, countFrom: "2026-11-01" }],
+        startsOn: "2026-12-30",
+        endsOn: "2027-01-03",
+        holidayBalances: [
+          { year: 2026, unknown: 2026, countFrom: "2026-11-01" },
+          { year: 2027, left: 27, unknown: 2026, countFrom: "2026-11-01" },
+        ],
       },
     ]),
   });
@@ -140,6 +145,11 @@ it("shows the holiday result for each year, including excess and unknown balance
   expect(text("ab1")).toContain("2026 · 3 days of holiday would be left");
   expect(text("ab1")).toContain("2027 · 30 days of holiday would be left");
   expect(text("excess")).toContain("1 day more than the 33 for 2026, 3 of them from 2025");
+  expect(text("unknown")).toContain("2027 · 27 days of holiday would be left");
+  expect(text("unknown")!.indexOf("2027 · 27")).toBeLessThan(
+    text("unknown")!.indexOf("Days left of 2026"),
+  );
+  expect(text("unknown")?.match(/Days left of 2026/g)).toHaveLength(1);
   expect(text("unknown")?.replace(/\s+/g, " ")).toContain(
     "Days left of 2026 not known: holiday taken before 1 Nov 2026 not entered",
   );

@@ -173,7 +173,7 @@ export function runYear(
 
 export type HolidayBalance = { contract?: Pick<CountedRun, "startsOn" | "ending"> } & (
   | { year: number; left: number; allowance?: number; carried?: { year: number; days: number }[] }
-  | { year: number; unknown: number; countFrom: string }
+  | { year: number; unknown: number; countFrom: string; left?: number }
 );
 
 export function holidayBalances(
@@ -194,8 +194,14 @@ export function holidayBalances(
     for (let year = yearOf(start); year <= yearOf(end); year++) {
       const { result, brought } = holidaysOf(year);
       const { left, unknown, forYear, corrected } = result;
-      if (unknown !== null) balances.push({ year, unknown, countFrom: run.countFrom });
-      else if (left >= 0) balances.push({ year, left });
+      if (unknown !== null) {
+        balances.push({
+          year,
+          unknown,
+          countFrom: run.countFrom,
+          ...(unknown < year && left >= 0 ? { left } : {}),
+        });
+      } else if (left >= 0) balances.push({ year, left });
       else {
         const carried = brought.flatMap(({ year, days }) =>
           days !== null && days > 0 ? [{ year, days }] : [],
