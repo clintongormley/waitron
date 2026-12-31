@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
+import type { AllergenCode } from "@waitron/shared";
 import { currentContentLanguages, EMPTY_REQUIRED, setContentLanguages } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -181,6 +182,49 @@ it("marks a wrong email and a missing language on Save, goes to the first, and s
   expect(save.disabled).toBe(false);
   await submit();
   expect(sent).toHaveBeenCalledOnce();
+});
+
+it.each<[AllergenCode[] | null]>([[null], [[]]])(
+  "asks for an allergen while Allergies is on, and has nothing to save once it is off again (%j)",
+  async (allergens) => {
+    const { fields, save, sent, askAllergies, press, submit } = await open(booking({ allergens }));
+    await askAllergies();
+    expect(save.disabled).toBe(false);
+    await submit();
+    expect(sent).not.toHaveBeenCalled();
+    expect(fields.errors.allergens).toBe(EMPTY_REQUIRED);
+    expect(save.disabled).toBe(true);
+    await expect.poll(deepActiveElement).toBe(fields.shadowRoot!.querySelector("fieldset"));
+    await press("milk");
+    expect(save.disabled).toBe(false);
+    await press("milk");
+    expect(save.disabled).toBe(true);
+    await askAllergies();
+    expect([fields.value.allergens, save.disabled]).toEqual([allergens, true]);
+  },
+);
+
+it("adds a booking with nothing said of allergies once the switch is off again", async () => {
+  const { sent, fill, askAllergies, submit } = await open(null);
+  await fill();
+  await askAllergies();
+  await submit();
+  expect(sent).not.toHaveBeenCalled();
+  await askAllergies();
+  await submit();
+  expect(sent.mock.lastCall![0]).toMatchObject({ allergens: null });
+  expect(sent.mock.lastCall![0]).not.toHaveProperty("noneChosen");
+});
+
+it("takes a booking's allergies away when they are switched off, not when the last is unpressed", async () => {
+  const { sent, askAllergies, press, submit } = await open(guest());
+  await press("nuts");
+  await press("milk");
+  await submit();
+  expect(sent).not.toHaveBeenCalled();
+  await askAllergies();
+  await submit();
+  expect(sent.mock.lastCall![0]).toMatchObject({ allergens: null });
 });
 
 it("cannot be changed while the booking is being saved", async () => {

@@ -129,6 +129,11 @@ describe("email and language", () => {
     [{}, {}],
     [{ email: " " }, {}],
     [{ language: "es" }, {}],
+    [{ noneChosen: true }, { allergens: EMPTY_REQUIRED }],
+    [
+      { email: "ines@example.com", noneChosen: true },
+      { language: EMPTY_REQUIRED, allergens: EMPTY_REQUIRED },
+    ],
     [{ email: " ines@example.com ", language: "es" }, {}],
     [{ email: "ines@example.com" }, { language: EMPTY_REQUIRED }],
     [
@@ -152,7 +157,7 @@ describe("allergies", () => {
     await press("switch");
     expect(on()).toBe(true);
     expect(root.querySelectorAll("[data-code]").length).toBe(ALLERGEN_CODES.length);
-    expect(changes).toEqual([]);
+    expect(changes).toEqual([{ ...BLANK, noneChosen: true }]);
     await press("nuts");
     await press("gluten");
     expect(last()).toEqual(["gluten", "nuts"]);
@@ -171,7 +176,7 @@ describe("allergies", () => {
     await press("switch");
     await press("switch");
     expect(on()).toBe(false);
-    expect(changes).toEqual([]);
+    expect(changes.at(-1)).toEqual({ ...BLANK, allergens });
     await press("switch");
     await press("milk");
     await press("milk");
@@ -223,6 +228,22 @@ describe("refusals", () => {
       await expect.element(page.elementLocator(drawn).getByText("Refused.")).toBeVisible();
     },
   );
+});
+
+it("turns the name red and takes the focus to the buttons, with no sentence, when none is chosen", async () => {
+  const { el, root } = await draw({ noneChosen: true }, { errors: { allergens: EMPTY_REQUIRED } });
+  const name = root.querySelector("wt-switch")!.shadowRoot!.querySelector("label")!;
+  const red = getComputedStyle(name).color;
+  const group = root.querySelector("fieldset")!;
+  expect(await focusFirstInvalid(el.parentElement!)).toBe(group);
+  expect(group.ariaInvalid).toBe("true");
+  expect(root.querySelector(".error")).toBeNull();
+  el.errors = { allergens: "Refused." };
+  await el.updateComplete;
+  expect(red).toBe(getComputedStyle(root.querySelector(".error")!).color);
+  el.errors = {};
+  await el.updateComplete;
+  expect(getComputedStyle(name).color).not.toBe(red);
 });
 
 it("can be turned off as a whole", async () => {

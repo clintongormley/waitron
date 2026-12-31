@@ -28,6 +28,13 @@ describe.each(["light", "dark"] as const)("a booking's guest fields (%s)", (them
       },
     ],
     [
+      "with no allergen chosen",
+      {
+        value: { email: "", language: "", allergens: null, noneChosen: true },
+        errors: { allergens: EMPTY_REQUIRED },
+      },
+    ],
+    [
       "turned off",
       { value: { email: "ines@example.com", language: "en", allergens: ["milk"] }, disabled: true },
     ],

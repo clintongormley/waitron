@@ -1,5 +1,5 @@
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import {
   ALLERGEN_CODES,
@@ -28,17 +28,19 @@ export interface GuestFieldsValue {
   language: string;
   /** null: nobody was asked. []: the guest answered none. */
   allergens: AllergenCode[] | null;
+  /** Allergies is switched on and no allergen is chosen yet. */
+  noneChosen?: true;
 }
 
-export type GuestFieldErrors = Partial<Record<keyof GuestFieldsValue, string>>;
+export type GuestFieldErrors = Partial<Record<"email" | "language" | "allergens", string>>;
 
 /** What the window's own check finds wrong, by field. */
-export function guestFieldErrors({ email, language }: GuestFieldsValue): GuestFieldErrors {
-  const address = email.trim();
-  if (address === "") return {};
+export function guestFieldErrors(value: GuestFieldsValue): GuestFieldErrors {
+  const address = value.email.trim();
   return {
-    ...(isValidEmail(address) ? {} : { email: t("payment.email_invalid") }),
-    ...(language === "" ? { language: EMPTY_REQUIRED } : {}),
+    ...(address && !isValidEmail(address) && { email: t("payment.email_invalid") }),
+    ...(address && value.language === "" && { language: EMPTY_REQUIRED }),
+    ...(value.noneChosen && { allergens: EMPTY_REQUIRED }),
   };
 }
 
@@ -68,6 +70,9 @@ export class BookingGuestFields extends LitElement {
       .allergen-fieldset {
         margin-block-end: var(--wt-space-4);
       }
+      wt-switch[data-refused]::part(label) {
+        color: var(--wt-color-danger);
+      }
     `,
   ];
 
@@ -78,8 +83,6 @@ export class BookingGuestFields extends LitElement {
   };
   @property({ attribute: false }) errors: GuestFieldErrors = {};
   @property({ type: Boolean, reflect: true }) disabled = false;
-
-  @state() private asked = false;
 
   readonly #grid = new GuestAllergenGrid(this, currentLocale);
   /** The allergies last given or told of, to tell the window's answer from a new value. */
@@ -96,8 +99,11 @@ export class BookingGuestFields extends LitElement {
     const { allergens } = this.value;
     if (!changed.has("value") || sameAllergens(allergens, this.#known)) return;
     this.#known = allergens;
-    this.asked = !!allergens?.length;
     this.#none = allergens?.length === 0 ? [] : null;
+  }
+
+  get #asked(): boolean {
+    return !!this.value.noneChosen || !!this.value.allergens?.length;
   }
 
   #change(change: Partial<GuestFieldsValue>): void {
@@ -115,15 +121,21 @@ export class BookingGuestFields extends LitElement {
 
   #onSwitch(event: CustomEvent<{ checked: boolean }>): void {
     event.stopPropagation();
-    this.asked = event.detail.checked;
-    if (!this.asked && this.value.allergens?.length) this.#change({ allergens: this.#none });
+    this.#choose([], event.detail.checked);
   }
 
   #toggle(code: AllergenCode, pressed: boolean): void {
     const chosen = ALLERGEN_CODES.filter((each) =>
       each === code ? pressed : this.value.allergens?.includes(each),
     );
-    this.#change({ allergens: chosen.length ? chosen : this.#none });
+    this.#choose(chosen, true);
+  }
+
+  #choose(chosen: AllergenCode[], asked: boolean): void {
+    this.#change({
+      allergens: chosen.length ? chosen : this.#none,
+      noneChosen: asked && chosen.length === 0 ? true : undefined,
+    });
   }
 
   #languages() {
@@ -138,6 +150,7 @@ export class BookingGuestFields extends LitElement {
   #allergenButtons() {
     const chosen = Object.fromEntries((this.value.allergens ?? []).map((code) => [code, {}]));
     const refused = this.errors.allergens;
+    const message = refused === EMPTY_REQUIRED ? undefined : refused;
     return html`${this.#grid.measure()}
       <fieldset
         class="allergen-fieldset"
@@ -145,14 +158,14 @@ export class BookingGuestFields extends LitElement {
         aria-label=${t("booking.allergies")}
         ?disabled=${this.disabled}
         aria-invalid=${refused ? "true" : "false"}
-        aria-describedby=${refused ? "allergens-error" : nothing}
+        aria-describedby=${message ? "allergens-error" : nothing}
       >
         <div class="allergen-grid" ?data-single-column=${this.#grid.columns === 1}>
           ${this.#grid.choices({ allergens: chosen }, 0, false, (code, pressed) =>
             this.#toggle(code, pressed),
           )}
         </div>
-        ${refused ? html`<p class="error" id="allergens-error">${refused}</p>` : nothing}
+        ${message ? html`<p class="error" id="allergens-error">${message}</p>` : nothing}
       </fieldset>`;
   }
 
@@ -190,12 +203,13 @@ export class BookingGuestFields extends LitElement {
       </div>
       <wt-switch
         name="allergies"
+        ?data-refused=${this.#asked && !!this.errors.allergens}
         label=${t("booking.allergies")}
-        .checked=${this.asked}
+        .checked=${this.#asked}
         ?disabled=${this.disabled}
         @wt-change=${(e: CustomEvent<{ checked: boolean }>) => this.#onSwitch(e)}
       ></wt-switch>
-      ${this.asked ? this.#allergenButtons() : nothing}
+      ${this.#asked ? this.#allergenButtons() : nothing}
     `;
   }
 }
