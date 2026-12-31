@@ -24,7 +24,7 @@ import {
   approveAttendanceDay,
   readAttendanceDay,
   closePayPeriod,
-  employments,
+  employmentTerms,
   type TimeRecord,
 } from "@waitron/workforce";
 import * as api from "./index.js";
@@ -499,7 +499,11 @@ it("adds frozen totals without changing the live working-time export", async () 
 
 it("keeps the full frozen period and empty and populated summary values", async () => {
   const { seedEmployment } = await import("../test/fixtures.js");
-  await seedEmployment(suite.db, { personId: worker, contractedMinutesPerWeek: 1200 });
+  const employmentId = await seedEmployment(suite.db, { personId: worker });
+  await suite.db.insert(employmentTerms).values([
+    { employmentId, startsOn: period.start, fullTime: false, minutesPerWeek: 420 },
+    { employmentId, startsOn: "2026-01-07", fullTime: false, minutesPerWeek: 1200 },
+  ]);
   const automaticId = await day(true);
   await day(false, other);
   await run((tx) => backend.clockIn(tx, event("2026-01-07T09:00:00Z")));
@@ -521,22 +525,34 @@ it("keeps the full frozen period and empty and populated summary values", async 
   expect(cells(exported, "frozen-summaries").find((r) => r.personId === worker)).toMatchObject({
     summaryAvailable: "Yes",
     workedMinutes: 960,
-    contractedMinutes: 5314,
-    dailyAccrualOvertimeMinutes: 480,
-    periodNetOvertimeMinutes: 0,
-    overtimeMinutes: 480,
+    contractedMinutes: 4646,
+    dailyAccrualOvertimeMinutes: "",
+    periodNetOvertimeMinutes: "",
+    overtimeMinutes: 120,
   });
+  expect(cells(exported, "frozen-summaries").filter((r) => r.personId === worker)).toMatchObject([
+    { periodStart: "", periodEnd: "", workedMinutes: 960 },
+    {
+      periodStart: "2026-01-01",
+      periodEnd: "2026-01-06",
+      workedMinutes: 480,
+      contractedMinutes: 360,
+      overtimeMinutes: 120,
+    },
+    {
+      periodStart: "2026-01-07",
+      periodEnd: "2026-01-31",
+      workedMinutes: 480,
+      contractedMinutes: 4286,
+      overtimeMinutes: 0,
+    },
+  ]);
   expect(cells(exported, "frozen-summaries").find((r) => r.personId === other)).toMatchObject({
     summaryAvailable: "No",
     workedMinutes: "",
     contractedMinutes: "",
   });
-  expect(cells(exported, "frozen-days").find((r) => r.personId === worker)).toMatchObject({
-    date: "2026-01-05",
-    workedMinutes: 480,
-    contractedTargetMinutes: 240,
-    overtimeMinutes: 240,
-  });
+  expect(cells(exported, "frozen-days")).toEqual([]);
   expect(cells(exported, "automatic-marks")).toHaveLength(1);
   expect(cells(exported, "automatic-marks")[0]!.entryId).toBe(automaticId);
   expect(cells(exported, "frozen-history").find((r) => r.entryId === automaticId)).toMatchObject({
@@ -840,17 +856,57 @@ it.each([
 ] as const)(
   "describes a part-time worker's excess without classifying it as overtime in $locale",
   async ({ locale, daily, period, reference }) => {
-    await suite.db.insert(employments).values({
-      personId: worker,
-      contractedMinutesPerWeek: 1200,
-      contractType: "part_time",
-      startDate: "2026-01-01",
-      payRate: 1500,
-    });
     await day();
     await close();
     const before = (await read()).closures[0]!;
-    const exported = await doc({ personId: worker, locale });
+    const record = await read();
+    record.closures[0]!.snapshot.summaries = [
+      {
+        personId: worker,
+        summary: {
+          workedMinutes: 480,
+          contractedMinutes: 5314,
+          dailyAccrualOvertimeMinutes: 240,
+          periodNetOvertimeMinutes: 0,
+          overtimeMinutes: 240,
+          days: [
+            {
+              workDate: "2026-01-05",
+              workedMinutes: 480,
+              contractedTargetMinutes: 240,
+              overtimeMinutes: 240,
+            },
+          ],
+        },
+      },
+    ];
+    const february = { start: before.period.end, end: "2026-03-01" };
+    const { seedEmployment } = await import("../test/fixtures.js");
+    const employmentId = await seedEmployment(suite.db, { personId: worker });
+    await suite.db
+      .insert(employmentTerms)
+      .values({ employmentId, startsOn: february.start, fullTime: false, minutesPerWeek: 1200 });
+    await close(february, "2026-03-01T06:00:00Z");
+    const next = await run((tx) => backend.timeRecord(tx, { period: february, personId: worker }));
+    record.closures.push(...next.closures);
+    const { formatTimeRecordExport } = await import("./record-export.js");
+    const exported = formatTimeRecordExport(
+      record,
+      input({
+        personId: worker,
+        locale,
+        period: { start: before.period.start, end: february.end },
+      }),
+      new Map([[worker, "María Worker"]]),
+      "Deli",
+      [],
+    );
+    expect(cells(exported, "frozen-summaries")[2]).toMatchObject({
+      periodStart: february.start,
+      periodEnd: "2026-02-28",
+      contractedMinutes: 4800,
+      overtimeMinutes: 0,
+    });
     const summary = exported.sections.find((s) => s.key === "frozen-summaries")!;
     expect(summary.columns.find((c) => c.key === "dailyAccrualOvertimeMinutes")!.label).toBe(daily);
     expect(summary.columns.find((c) => c.key === "periodNetOvertimeMinutes")!.label).toBe(period);

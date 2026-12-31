@@ -63,6 +63,8 @@ const SUMMARY_KEYS = [
   "personId",
   "personName",
   "summaryAvailable",
+  "periodStart",
+  "periodEnd",
   "workedMinutes",
   "contractedMinutes",
   "dailyAccrualOvertimeMinutes",
@@ -262,18 +264,31 @@ export function formatTimeRecordExport(
       })),
     );
     for (const item of closure.snapshot.summaries) {
-      const s = item.summary;
-      summaries.push({
+      const { summary: s, net } = item;
+      const total = net ?? s;
+      const row = {
         closureId: closure.closureId,
         personId: item.personId,
         personName: name(item.personId),
-        summaryAvailable: s !== null,
-        workedMinutes: s?.workedMinutes ?? null,
-        contractedMinutes: s?.contractedMinutes ?? null,
+        summaryAvailable: total !== null,
+        periodStart: null,
+        periodEnd: null,
+        workedMinutes: total?.workedMinutes ?? null,
+        contractedMinutes: total?.contractedMinutes ?? null,
         dailyAccrualOvertimeMinutes: s?.dailyAccrualOvertimeMinutes ?? null,
         periodNetOvertimeMinutes: s?.periodNetOvertimeMinutes ?? null,
-        overtimeMinutes: s?.overtimeMinutes ?? null,
-      });
+        overtimeMinutes: net?.extraMinutes ?? s?.overtimeMinutes ?? null,
+      };
+      summaries.push(row);
+      for (const part of net?.parts ?? [])
+        summaries.push({
+          ...row,
+          periodStart: part.from,
+          periodEnd: addDay(part.before, -1),
+          workedMinutes: part.workedMinutes,
+          contractedMinutes: part.contractedMinutes,
+          overtimeMinutes: part.extraMinutes,
+        });
       for (const d of s?.days ?? [])
         days.push({
           closureId: closure.closureId,
