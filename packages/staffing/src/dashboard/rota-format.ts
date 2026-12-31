@@ -16,11 +16,21 @@ export function minuteTime(minute: number, cutover: string): string {
   const n = (minute + Number(cutover.slice(0, 2)) * 60 + Number(cutover.slice(3))) % 1440;
   return `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 }
-export function hours(person: RotaWeek["people"][number]): string {
+export function hours(
+  person: Pick<RotaWeek["people"][number], "plannedMinutes" | "contractedMinutes">,
+  compact = false,
+): string {
   const { plannedMinutes, contractedMinutes } = person;
   if (contractedMinutes === null) return formatDayLength(plannedMinutes);
   return tf("staffing.rota.hours", {
-    planned: formatDayLength(plannedMinutes),
+    planned:
+      compact &&
+      plannedMinutes > 0 &&
+      plannedMinutes % 60 === 0 &&
+      contractedMinutes > 0 &&
+      contractedMinutes % 60 === 0
+        ? String(plannedMinutes / 60)
+        : formatDayLength(plannedMinutes),
     contract: formatDayLength(contractedMinutes),
   });
 }
