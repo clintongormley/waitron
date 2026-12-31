@@ -47,11 +47,11 @@ owner's words and the pull request beside it, so the entry stands without the fi
 
 ## Time of day
 
-- **Owner decision:** 1 Dec 2026, "24-hour everywhere" on the till; 2 Dec 2026, "always the 24-hour clock" left unchanged by the owner (round 3, same spec); confirmed 7 Dec 2026 (A1907, desk file as under Month title).
+- **Owner decision:** 1 Dec 2026, "24-hour everywhere" on the till; 2 Dec 2026, "always the 24-hour clock" left unchanged by the owner (round 3, same spec); confirmed 7 Dec 2026 (A1907).
 
 ## Relative day
 
-- **Owner decision:** 2 Dec 2026, round 3, decision 1; confirmed 7 Dec 2026 (A1907, same desk file as Month title).
+- **Owner decision:** 2 Dec 2026, round 3, decision 1; confirmed 7 Dec 2026 (A1907).
 
 ## Business day (the venue's trading day)
 
@@ -247,7 +247,7 @@ The following decisions use the pattern's topic names. The December placements t
 
 ## Expand and collapse
 
-- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5; the exception, 9 Dec 2026 (desk 20261209-1731-p-a1984-expand-mark, option 1).
+- **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5; the exception, 9 Dec 2026 (desk `20261209-1731-p-a1984-expand-mark.md`, option 1).
 
 ## A code or temporary password from an email
 
@@ -325,7 +325,7 @@ The following decisions use the pattern's topic names. The December placements t
 - Floor, wide, and the till's bar: `ai` again 6 Dec; opening look 7 Dec.
 - Floor ☰ menu: Approved 10 Dec ("Build it as drawn").
 - Order screen, phone and wide (one-line top, Done, what needs doing, the new order, the foot, the Send check): Approved 9 Dec (the spec's status line: the five boards and the owner's "ok" after board 5); the same at every width, 9 Dec, the owner's words "things should be consistent between the two layouts. it shouldn't be like using two different UIs" (spec §10, which `b6` draws).
-- Menu sheet and period dropdown: veil 30 Nov (desk `approvals/a1624-till-menu-owner-words.md`).
+- Menu sheet and period dropdown: veil 30 Nov (desk `a1624-till-menu-owner-words.md`).
 - Taking dishes off a bill: Approved 8 Dec 20:47 and 20:48, "A: one sheet (Recommended)" and "Yes, add Remove (Recommended)";
 - Close without paying (the ⋮ menu's last row): built in #5992 (landed 16 Dec 2026). Approved 9 Dec 18:47, "y" (`~/waitron-campaign-shared/watcher-inbox.md`, "FROM close-bill-design 2026-12-09 18:48").
 - Table and bill menus, the bill switcher, Move dishes: (#5794, approved 12 Dec)
@@ -616,11 +616,11 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 - Card readers: and `r14`'s test-account switch (#5756).
 - Printers, print queue, Add a printer, printer window, calibration, print agents: Approved 1 Dec (`~/waitron-campaign-e/questions.md`); `p1`'s columns again 5 Dec;
 - Printers, print queue, Add a printer, printer window, calibration, print agents: replaces `p3`'s table (#5726, 10 Dec).
-- Venue settings and its tabs: Approved 29 Nov (desk `approvals/a1666-venue-settings-owner-words.md`); Tips 4 Dec.
-- Appearance: Approved 29 Nov (desk `approvals/a1671-appearance-owner-words.md`); colours 2 Dec.
-- Prep stations and Routes: Approved 29 Nov (desk `approvals/a1668-prep-stations-owner-words.md`).
+- Venue settings and its tabs: Approved 29 Nov (desk `a1666-venue-settings-owner-words.md`); Tips 4 Dec.
+- Appearance: Approved 29 Nov (desk `a1671-appearance-owner-words.md`); colours 2 Dec.
+- Prep stations and Routes: Approved 29 Nov (desk `a1668-prep-stations-owner-words.md`).
 - Prep stations and Routes: §1 answer 12, "Remove it (Recommended)")
-- Calendar: Approved 29 Nov (desk `approvals/a1625-calendar-owner-words.md`).
+- Calendar: Approved 29 Nov (desk `a1625-calendar-owner-words.md`).
 - Calendar on a phone (A2671, #7948 and #7969): the drawings, owner, 30 Dec 2026, "lgtm" (`~/waitron-campaign-d/queue.md`). Not owner decisions: the hours Add hours and Add closed hours open on, and the striped row for a zone's closure outside its department's hours, the watcher, 30 Dec 2026 15:52, 16:02 and 16:10; the case where the day already has those hours, lane P; Delete special day's label on two lines, lane D, after a CI run in a wider font pushed Save onto a second row (the drawing shows one line in Spanish at 360 px).
 - Calendar on a phone, Staffing (A2671, #7982): the area field, its label and moving a block come from the owner (30 Dec 2026, 14:34); no frame shows them. Not owner decisions: listing every area in Add, starting on the first period or the hour pressed, "No staffing" and "Closed" (the watcher, 30 Dec 2026, 18:30); the ten minutes of a 06:10 day start, which stay as they were (the watcher, 30 Dec 2026, 21:24); the thin handles on short blocks (lane D's answer to lane P's reads). "every year" in `12b` is not built.
 - Calendar on a phone, the Month and Week header (A2671, #7981; that Year and Month open at the top: A2670, #7928): the drawings, owner, 30 Dec 2026, "lgtm" (`~/waitron-campaign-d/queue.md`). Not owner decisions: the fade at the row's edges, which the drawings do not show, taken by lane P from the other sliding rows; and Year keeping its wrapped seasons, because `design.md` lists Year as not changed.
@@ -664,7 +664,7 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 
 ## Guest, box and form pages
 
-- Form fields: Approved 29 Nov (desk `approvals/a1675-field-look-owner-words.md`).
+- Form fields: Approved 29 Nov (desk `a1675-field-look-owner-words.md`).
 - A box that does not know whether it is still the main box (A2644, #7946): that taking over is refused, and that a replaced box stops: owner, 30 Dec 2026, "Yes, both rules (Recommended)". The title and sentence of the live page, and "take over": owner, 30 Dec 2026 13:17. The page with no answer from the spare: owner, 30 Dec 2026 13:47, "Yes, "the spare box", and build it (Recommended)". The last sale, the fold and the single sentence about the unused box: the watcher, 30 Dec 2026 11:57. "The other box answered": the watcher, 30 Dec 2026 15:25, 15:32 and 16:03; drawn after the owner's yes. The other words and the page: lane P's drawing (`~/waitron-campaign-p/designs/a2644/`).
 - The old main box takes over again, or recovers from backup, after an emergency switch (A2684, #8033): not owner decisions. The watcher: Back keeps both choices, and a failed restore shows its reason, 30 Dec 2026, 23:12; the stopped box's sentence, the steps to another box and the saved location, 23:38; recovery when the backup reports the switch first, 23:43; a declared emergency counts, and the steps stay when another version is needed, 31 Dec 2026, 00:00. The headings, the failed restore's titles and "The other box answered" with its red line: lane P's reads.
 - Waitron Cloud, the shorter words on Remote access, Venues, Venue details, connecting and removing a venue (D815, Cloud #1892): owner, 30 Dec 2026 11:35, "Yes, both (Recommended)" (`20261230-0616-b-d815-cloud-words.md`). They were told, not asked, that "Charges for this venue continue." shows only for a venue that is paid for or will be when its trial ends. Exactly when the trial's sentence shows: lane B, not an owner decision.

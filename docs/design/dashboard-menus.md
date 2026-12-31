@@ -105,7 +105,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   (removed 11 Dec, `2026-12-11-a2008-kitchen-boards-design.md` §1 answer 12).
 - **Floor plans:** `mockups/2026-11-29-floor-plans/` `f1`–`f6`. Spec:
   `2026-11-29-floor-plans-design.md` §3. Approved 29 Nov (desk
-  `approvals/a1670-floor-plans-owner-words.md`, which leaves one narrowed rule unconfirmed). The
+  `a1670-floor-plans-owner-words.md`, which leaves one narrowed rule unconfirmed). The
   tables list's Made of column names a joined table's parts by their saved names in number order
   ("Bar 2, Bar 10"). After Save, the editor shows its booking warnings as one amber box under its
   title, one line per booking with a warning icon, worded as in the Seat window («La reserva de
