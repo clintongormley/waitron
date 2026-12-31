@@ -78,6 +78,7 @@ export function collectSearchDestinations(input: {
   for (const item of coreDestinations)
     if (pages.has(item.screen)) add(item.id, item.screen, input.label(item.labelKey), item.path);
   for (const { view } of input.calendarViews) {
+    if (view.painterOnly) continue;
     const path = `/opening-hours/view/${encodePathSegment(view.id)}`;
     if (!view.sidebar)
       add(`calendar:${view.id}`, "opening-hours", input.label(view.labelKey), path);

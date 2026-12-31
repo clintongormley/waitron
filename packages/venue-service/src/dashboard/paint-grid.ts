@@ -45,6 +45,7 @@ export interface PaintPeriod {
 export interface PaintChange {
   key: string;
   day: Paint[];
+  clear?: boolean;
 }
 
 const DAY = 1440;
@@ -167,6 +168,18 @@ export class PaintGrid extends LitElement {
         background: var(--period-fill);
         opacity: var(--wt-opacity-disabled);
       }
+      :host([opening-hours-behind]) .all-closed.behind {
+        text-align: end;
+        color: var(--wt-color-text-muted);
+        border: 0;
+        background: transparent;
+      }
+      :host([opening-hours-behind]) .underlay:not([data-index])::before {
+        opacity: calc(var(--wt-opacity-disabled) / 4);
+      }
+      :host([opening-hours-behind]) .underlay:not([data-index]) > span {
+        background: transparent;
+      }
       .preview {
         border: 2px dashed var(--wt-color-text);
         background: var(--wt-color-surface);
@@ -189,6 +202,15 @@ export class PaintGrid extends LitElement {
   @property({ attribute: false }) periods: readonly PaintPeriod[] = [];
   /** The paint chip: a period id, `null` for Closed, `undefined` for nothing chosen. */
   @property({ attribute: false }) chosen: string | null | undefined = undefined;
+  @property({ attribute: false }) following: ReadonlySet<string> = new Set();
+  @property({ attribute: false }) restoreSeason?: (key: string) => void;
+  @property() emptyLabel?: string;
+  @property({ attribute: false }) blockDetail?: (
+    paint: Paint,
+    cutover: string,
+    day: readonly Paint[],
+  ) => string;
+  @property({ type: Boolean }) quartersOnly = false;
   @property() cutover = "06:00";
   @property({ attribute: false }) copyRefusal?: (
     paint: readonly Paint[],
@@ -239,6 +261,7 @@ export class PaintGrid extends LitElement {
     if (this.#stroke.start(event, key, anchor, held)) this.#resizing = block;
   }
   readonly #stroke = new ColumnStroke(this, {
+    includeChangeover: () => !this.quartersOnly,
     cutover: (key) => this.#cutover(key),
     opensHours: () => !!this.changeHours,
     canStart: (key) => !this.readOnly && this.chosen !== undefined && !this.closedAllDay.has(key),
@@ -336,10 +359,10 @@ export class PaintGrid extends LitElement {
     if (selected === null) return -1;
     return this.#day(selected.key).findIndex(({ startsAt }) => startsAt === selected.startsAt);
   }
-  #emit(key: string, day: Paint[]): void {
+  #emit(key: string, day: Paint[], clear = false): void {
     this.dispatchEvent(
       new CustomEvent<PaintChange>("paint-change", {
-        detail: { key, day },
+        detail: clear ? { key, day, clear } : { key, day },
         bubbles: true,
         composed: true,
       }),
@@ -347,7 +370,7 @@ export class PaintGrid extends LitElement {
   }
   #name(periodId: string | null): string {
     return periodId === null
-      ? t("hours.closed")
+      ? (this.emptyLabel ?? t("hours.closed"))
       : (this.periods.find(({ id }) => id === periodId)?.name ?? "");
   }
   #colour(periodId: string | null): CalendarColour | undefined {
@@ -474,7 +497,7 @@ export class PaintGrid extends LitElement {
     if (!block) return;
     const cutover = this.#cutover(key);
     const [start, end] = stepSpan(block, cutover);
-    const steps = quarterSteps(cutover);
+    const steps = quarterSteps(cutover, this.quartersOnly);
     const next = later
       ? steps.find((step) => step > end)
       : steps.reverse().find((step) => step < end);
@@ -559,6 +582,7 @@ export class PaintGrid extends LitElement {
 
   #clear(key: string): void {
     if (this.#day(key).length > 0) this.#emit(key, []);
+    else if (this.following.has(key)) this.#emit(key, [], true);
   }
 
   #position(start: number, end: number) {
@@ -567,17 +591,22 @@ export class PaintGrid extends LitElement {
   #block(column: PaintColumn, paint: Paint, index: number, cutover: string) {
     const [start, end] = stepSpan(paint, cutover);
     const name = this.#name(paint.periodId);
+    const hours = formatTimeRange(paint.startsAt, paint.endsAt);
+    const detail = this.blockDetail?.(paint, cutover, this.#day(column.key)) ?? hours;
+    const inherited = this.following.has(column.key) || index >= this.#day(column.key).length;
+    const content = inherited
+      ? html`<span>↳ <b>${name}</b> <span class="when">${detail}</span></span>`
+      : html`<span>${name}</span> ${detail}`;
     if (this.readOnly)
       return html`<div
-        class=${paint.periodId === null ? "block closed" : "block"}
+        class=${inherited ? "block underlay" : paint.periodId === null ? "block closed" : "block"}
         data-index=${index}
         data-starts=${paint.startsAt}
         data-colour=${this.#colour(paint.periodId) ?? nothing}
         style=${this.#position(start, end)}
       >
-        <span>${name}</span> ${formatTimeRange(paint.startsAt, paint.endsAt)}
+        ${content}
       </div>`;
-    const inherited = index >= this.#day(column.key).length;
     const expanded = this.selected?.key === column.key && this.selected.startsAt === paint.startsAt;
     return html`<button
       type="button"
@@ -586,7 +615,7 @@ export class PaintGrid extends LitElement {
       data-starts=${paint.startsAt}
       data-colour=${this.#colour(paint.periodId) ?? nothing}
       tabindex="-1"
-      aria-label=${`${name} ${formatTimeRange(paint.startsAt, paint.endsAt)}, ${column.label}`}
+      aria-label=${`${name} ${hours}${detail && detail !== hours ? `, ${detail}` : ""}, ${column.label}`}
       ?data-resizable=${!!this.changeHours}
       aria-haspopup="dialog"
       aria-controls=${this.changeHours ? nothing : "block-menu"}
@@ -596,7 +625,7 @@ export class PaintGrid extends LitElement {
         void this.#select(column.key, paint, event.currentTarget as HTMLElement)}
       @keydown=${(event: KeyboardEvent) => this.#onGridKeydown(event, column, paint.startsAt)}
     >
-      ${inherited ? html`<span>↳ <b>${name}</b> <span class="when">${formatTimeRange(paint.startsAt, paint.endsAt)}</span></span>` : html`<span>${name}</span> ${formatTimeRange(paint.startsAt, paint.endsAt)}`}
+      ${content}
       ${this.changeHours ? html`<span data-edge="start"></span><span data-edge="end"></span>` : nothing}
     </button>`;
   }
@@ -718,14 +747,26 @@ export class PaintGrid extends LitElement {
                   this.readOnly
                     ? nothing
                     : html`<slot name=${`column-menu-${column.key}`}
-                        >${columnMenu(column.label, {
-                          copy:
-                            this.columns.length > 1
-                              ? () => void this.#chooser.open(column.key)
-                              : undefined,
-                          followSeason: this.followSeason,
-                          clear: () => this.#clear(column.key),
-                        })}</slot
+                        >${columnMenu(
+                          column.label,
+                          {
+                            copy:
+                              this.columns.length > 1
+                                ? () => void this.#chooser.open(column.key)
+                                : undefined,
+                            followSeason: this.followSeason,
+                            clear: () => this.#clear(column.key),
+                          },
+                          this.restoreSeason
+                            ? [
+                                {
+                                  icon: "menu-follow-season",
+                                  label: t("paint.follow_season"),
+                                  select: () => this.restoreSeason?.(column.key),
+                                },
+                              ]
+                            : [],
+                        )}</slot
                       >`
                 }<slot name=${`column-head-${column.key}`}></slot>
               </div>`,
@@ -738,7 +779,7 @@ export class PaintGrid extends LitElement {
             const body = html`<div
               class="day"
               role="group"
-              aria-label=${column.label}
+              aria-label=${!shut && !day.length && this.emptyLabel ? `${column.label}, ${this.emptyLabel}` : column.label}
               aria-describedby=${ifDefined(
                 this.columnErrors.has(column.key) ? `column-error-${column.key}` : undefined,
               )}
@@ -767,7 +808,7 @@ export class PaintGrid extends LitElement {
               ${
                 !shut && this.closedBehind.has(column.key)
                   ? html`<div class="all-closed behind">${this.closedBehind.get(column.key)}</div>`
-                  : shut || (this.closedErases && day.length === 0)
+                  : shut || (this.closedErases && !this.emptyLabel && day.length === 0)
                     ? html`<div class="all-closed">${t("paint.closed_all_day")}</div>`
                     : nothing
               }

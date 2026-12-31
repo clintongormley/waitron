@@ -4875,7 +4875,11 @@ describe("dashboard-app", () => {
       create: () => ({ render: () => html`` }),
       calendarViews: views,
     });
-    async function mountWith(modules: unknown[], permissions: string[]): Promise<DashboardApp> {
+    async function mountWith(
+      modules: unknown[],
+      permissions: string[],
+      guestBooking?: true,
+    ): Promise<DashboardApp> {
       const list = DASHBOARD_MODULES as unknown as unknown[];
       const original = [...list];
       list.length = 0;
@@ -4886,6 +4890,7 @@ describe("dashboard-app", () => {
             getMe: vi.fn().mockResolvedValue({
               ...meResponse,
               permissions,
+              guestBooking,
               modules: ["bookings", "staffing"],
             }),
             listStaff: vi.fn().mockResolvedValue([]),
@@ -4899,6 +4904,37 @@ describe("dashboard-app", () => {
         list.push(...original);
       }
     }
+
+    it.each([undefined, true] as const)(
+      "keeps readable painters in order and gates both online entries with guestBooking=%s",
+      async (guestBooking) => {
+        const seen: unknown[] = [];
+        const staffing = { id: "staffing", order: 10, readPermission: "staffing.read" };
+        const online = view("online", 20, { readPermission: "online.read" });
+        const hidden = { id: "hidden", order: 5, readPermission: "other.read" };
+        await mountWith(
+          [
+            {
+              ...hostModule(seen),
+              calendarPainter: [online, hidden],
+              calendarViews: [online],
+              create: (ctx: { calendarPainter?: unknown; calendarViews?: unknown }) => {
+                seen.push(ctx.calendarPainter, ctx.calendarViews);
+                return { render: () => html`` };
+              },
+            },
+            { ...viewModule([]), calendarPainter: [staffing] },
+          ],
+          ["staffing.read", "online.read"],
+          guestBooking,
+        );
+        expect(seen).toEqual(
+          guestBooking
+            ? [[staffing, online], [{ view: online, canWrite: false }]]
+            : [[staffing], []],
+        );
+      },
+    );
 
     it("hands every module, including one activated before the view's own, the views the person may read, in order", async () => {
       const seen: unknown[] = [];

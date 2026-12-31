@@ -1,7 +1,11 @@
 // Rota connects addresses, permissions and navigation to Week, Month and the editors.
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import {
+  setLocale,
+  type DashboardRequest,
+  type DashboardCalendarPainter,
+} from "@waitron/dashboard-kit";
 import { render } from "lit";
 import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
 import { staffingMonth } from "../testing/staffing-month-fixture.js";
@@ -23,7 +27,13 @@ afterEach(() => {
   setLocale("en");
 });
 
-async function mount(path: string, permissions = managers, weekRead = rotaWeek, locale = "en") {
+async function mount(
+  path: string,
+  permissions = managers,
+  weekRead = rotaWeek,
+  locale = "en",
+  calendarPainter?: readonly DashboardCalendarPainter[],
+) {
   setLocale(locale);
   history.replaceState(null, "", path);
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -53,6 +63,7 @@ async function mount(path: string, permissions = managers, weekRead = rotaWeek, 
   const handle = STAFFING_DASHBOARD.moreScreens!.find(({ screen }) => screen.id === "rota")!.create(
     {
       request: request as DashboardRequest,
+      calendarPainter,
       permissionContinuation: dashboardPermissions(permissions),
     },
   );
@@ -208,7 +219,7 @@ it.each(["season", "special-day"] as const)(
   "shows a linked %s painter beside Month, with the same month and area",
   async (kind) => {
     const id = kind === "season" ? "winter" : "sd-eve";
-    const address = STAFFING_DASHBOARD.calendarPainter!.path({
+    const address = STAFFING_DASHBOARD.calendarPainter![0]!.path({
       kind,
       id,
       month: "2026-12",
@@ -246,9 +257,34 @@ it.each(["season", "special-day"] as const)(
   },
 );
 
+it("keeps the original month and department when switching from Staffing to booking hours", async () => {
+  await mount(
+    "/rota/view/month/month/2026-12/area/department%3Adep-bar/painter/season/season/winter?back=/periods",
+    managers,
+    rotaWeek,
+    "en",
+    [
+      ...STAFFING_DASHBOARD.calendarPainter!,
+      {
+        id: "online",
+        order: 20,
+        labelKey: "Online booking",
+        readPermission: "venue.view",
+        path: ({ kind, id, departmentId, month }) =>
+          `/opening-hours/view/online/${kind}/${id}/department/${departmentId}/month/${month}`,
+      },
+    ],
+  );
+  await page.getByRole("radio", { name: "Online booking" }).click({ timeout: 2000 });
+  expect(location.pathname).toBe(
+    "/opening-hours/view/online/season/winter/department/dep-bar/month/2026-12",
+  );
+  expect(new URL(location.href).searchParams.get("back")).toBe("/periods");
+});
+
 it("returns to the original Calendar month when closing a linked staffing season", async () => {
   const back = "/opening-hours/view/month/month/2026-12";
-  const address = STAFFING_DASHBOARD.calendarPainter!.path({
+  const address = STAFFING_DASHBOARD.calendarPainter![0]!.path({
     kind: "season",
     id: "winter",
     month: "2026-12",

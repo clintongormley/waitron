@@ -23,7 +23,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
-import { layerPaint, layerZonePaint, stepSpan } from "../day-paint.js";
+import { layerPaint, layerZonePaint } from "../day-paint.js";
 import { holidayDateName, holidayDateNames } from "../holiday-naming.js";
 import type { CalendarColour, HolidayFact, LocalDate } from "../hours-types.js";
 import { isLocalDate, rangeDates } from "../hours-rules.js";
@@ -42,6 +42,8 @@ import {
   columnLabel,
   venueClosures,
   dateChooser,
+  paintCrossesStart,
+  copyDayRefusal,
   departmentTick,
   phoneDates,
   phoneHours,
@@ -251,11 +253,6 @@ function seasonSignature(model: Model): string {
     ]),
   ]);
 }
-const paintCrossesStart = (paint: readonly Paint[], cutover: string) =>
-  paint.some((block) => {
-    const [start, end] = stepSpan(block, cutover);
-    return start >= end;
-  });
 @customElement("special-day-painter")
 export class SpecialDayPainter extends LitElement {
   static override styles = [
@@ -1288,10 +1285,7 @@ export class SpecialDayPainter extends LitElement {
   }
 
   private readonly copyRefusal = (paint: readonly Paint[], destination: PaintColumn) => {
-    const cutover = destination.cutover ?? this.model.dayCutover;
-    return paintCrossesStart(paint, cutover)
-      ? format("paint.copy_crosses_start", { date: destination.label })
-      : undefined;
+    return copyDayRefusal(paint, destination, this.model.dayCutover);
   };
 
   private copyOwner = "";

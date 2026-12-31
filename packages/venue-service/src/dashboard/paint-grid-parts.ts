@@ -157,7 +157,7 @@ export class OverflowFade implements ReactiveController {
 }
 
 export interface ColumnStrokeOptions {
-  includeChangeover?: boolean;
+  includeChangeover?: () => boolean;
   opensHours?: () => boolean;
   cutover: (key: string) => string;
   /** Whether a primary-button press on this column begins a stroke. */
@@ -237,7 +237,7 @@ export class ColumnStroke implements ReactiveController {
       clientY - box.top,
       box.height / ROWS,
       this.#options.cutover(key),
-      this.#options.includeChangeover,
+      this.#options.includeChangeover?.(),
     );
   }
 

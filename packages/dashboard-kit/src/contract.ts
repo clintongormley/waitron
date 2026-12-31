@@ -82,7 +82,7 @@ export interface DashboardModuleContext {
   /** The enabled modules' Calendar views the person may read, ordered by `order`, each with whether
    * the person holds its `requiresPermission`. */
   calendarViews?: readonly CalendarViewEntry[];
-  calendarPainter?: DashboardCalendarPainter;
+  calendarPainter?: readonly DashboardCalendarPainter[];
   invoicePreviewHref?(issueDay: string, saleId: string): string | undefined;
 }
 
@@ -93,6 +93,8 @@ export type DashboardPanelRenderer = (
 
 /** An alternate view of the same week or special day in a contributed editor. */
 export interface DashboardCalendarPainter {
+  order: number;
+  id: string;
   labelKey: string;
   readPermission: string;
   path(target: {
@@ -132,6 +134,14 @@ export interface DashboardFurtherScreen {
 
 /** What the Calendar hands a module's view. */
 export interface CalendarViewHost {
+  /** Keep the same editor and draft while changing department. */
+  pickDepartment(department: string): void;
+  closePainter(): void;
+  otherPainter(
+    kind: "season" | "special-day",
+    id: string,
+    departmentId?: string,
+  ): readonly { id: string; label: string; open?: () => void }[] | undefined;
   /** The month the Calendar is showing, YYYY-MM. */
   month: string;
   /** The venue business date, YYYY-MM-DD. Empty while opening hours load. */
@@ -188,6 +198,8 @@ export interface DashboardSettingSearchDestination {
 
 /** A view a module adds to the Calendar (the Opening hours screen) beside Opening hours. */
 export interface DashboardCalendarView {
+  /** Opened for a saved season or special day, outside the Calendar tabs and search. */
+  painterOnly?: boolean;
   searchDestinations?: readonly {
     id: string;
     labelKey: string;
@@ -545,7 +557,7 @@ interface DashboardContributionBase {
   settingsPanels?: readonly DashboardSettingsPanel[];
   goLiveCertificate?: { create(ctx: DashboardModuleContext): GoLiveCertificate };
   calendarViews?: readonly DashboardCalendarView[];
-  calendarPainter?: DashboardCalendarPainter;
+  calendarPainter?: readonly DashboardCalendarPainter[];
   collection?: {
     available: boolean;
     readPermission: string;

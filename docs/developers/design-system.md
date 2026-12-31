@@ -3072,6 +3072,26 @@ follows it too (A762 plan, Decision 10). Nothing guards it across screens. A sec
 directly before that line, or let the row take the full width while it has a message. The sign-in screens put their own way in outside `wt-form-actions`; see
 "Dashboard authentication".
 
+Use `painterSeasonChip(seasons, seasonId, busy, step)` from `@waitron/venue-service/dashboard/painter-parts`.
+Include `seasonStepperStyles` and `seasonTintStyles`. The previous button calls `step(-1)` and the next calls `step(1)`.
+For a department choice, use `painterZonePicker` with `painterZonePickerStyles` and `watchPainterZoneStrips(this)`.
+Omit `zoneDays` and set `zoneId` to `undefined` to show only departments. The selection then stays on the current department until you update the model.
+
+Import `HoursEdit` and `addHoursStyles` from `@waitron/venue-service/painter`. Give the window the parent draft’s scope id and the day’s cutover time.
+In `render`, pass the callback to add a period as the fifth argument. For a fixed list of profiles, pass `{ label, empty }` there instead. The empty choice removes booking hours. Dispose of the window’s scope when you close it.
+
+Use `painterViewSwitch(views, side, busy)` from `@waitron/venue-service/dashboard/painter-parts`.
+Give each choice an `id`, a translated `label` and an `open` callback for switching editors.
+Pass the current editor’s id as `side` and omit its callback. Set `busy` while saving.
+Route each switch through the same unsaved changes check you use when leaving the editor.
+
+If the editor opens on a saved season or special day, set `painterOnly: true` on its Calendar view
+to keep it out of the heading and search. Register its path in `calendarPainter` with the same id.
+Use `host.otherPainter(kind, id, departmentId)` for the switch choices. Supply the Opening hours
+callback with `host.open` and pass `host.closePainter` to the frame’s `painter-close` event.
+Use `host.pickDepartment(id)` only when your editor keeps the draft for all departments.
+It replaces the department in the address without asking you to discard edits.
+
 Import `watchPainterPhone` and `phoneStyles` from `@waitron/venue-service/painter`.
 Use `watchPainterPhone(this, true).matches` to choose the day list below 720 px wide or 480 px high.
 Create the watcher once per editor. Put `.day-choices` and the selected day's list inside
@@ -3107,6 +3127,10 @@ when the person can change that row. It turns the whole row into a button with a
 If Save identifies a day or row, set `invalid` on that day or row to mark it in red.
 
 Pass the stored block’s `startsAt` on an editable row so the season editor can return focus to it.
+Use `phoneArea` for the department picker. Omit `days` to leave zones out. For a phone editor with one layer of hours, import `phoneDay` and `stripWeekday` from `@waitron/venue-service/painter`. Pass the day, its periods, the heading and `false` for a department. The eighth argument names gaps and empty days. Pass `true` after it for booking hours so Add hours looks for space between whole quarter hours. Use **No bookings** for booking profiles because the department may still be open. Use `stripWeekday` for the short weekday label.
+
+Use `dateChooser` from the same package for a phone list with one column per date. Supply the columns, current days, a refusal callback and an action to apply each copy. Use `copyDayRefusal` with the source hours, destination column and default day start to refuse hours that cross the destination’s day start.
+
 For **Copy to…**, import `CopyChooser` from `@waitron/venue-service/painter`. Set `modal: true`
 for the phone list and include `paintPopupStyles` from the same package in the editor’s styles
 to space the checkboxes. Leave `modal` unset to open the choices beside the day menu in the grid.
@@ -3117,7 +3141,9 @@ only when it has another column. If you call `columnMenu` directly, omit `copy` 
 
 For the shared resize handles, put `data-resizable` on the block button and give its two edge spans `data-edge="start"` and `data-edge="end"`. Each edge takes at most a quarter of the block so you can still press the middle of a short block.
 
-On wide screens, pass `changeHours` to `paint-grid` to open your hours window. You get the day key and start time. The third argument holds proposed new hours and the fourth holds an existing block. Only one is set. With `followSeason`, the existing block can be the part of a season period still visible after changes. Clicking empty space picks the quarter you clicked. Enter starts at the business day boundary. With this callback, a touch drag paints only after a hold.
+When an empty day can still be open, set `emptyLabel` on `paint-grid`. It names the eraser and tells screen readers what an empty day means while keeping the opening hours visible. Pass `blockDetail(paint, cutover, day)` to show sittings in place of hours. Use the other blocks in `day` to decide which block owns a sitting on a shared boundary. Set `opening-hours-behind` for a faint background. Pass `closedBehind` with each closed column’s key and label to show the label at the top right. Return an empty string for a short block. The button keeps its hours in its accessible name. Pass the keys of dates that still take all their blocks from the season in `following` to mark those blocks with ↳. Pass `restoreSeason` to offer **Follow the season** alongside **Clear**. The callback receives the date key. When you clear an empty date that follows its season, the `paint-change` detail includes `clear: true` so you can distinguish that choice from an eraser stroke over empty hours.
+
+On wide screens, pass `changeHours` to `paint-grid` to open your hours window. You get the day key and start time. The third argument holds proposed new hours and the fourth holds an existing block. Only one is set. With `followSeason`, the existing block can be the part of a season period still visible after changes. Clicking empty space picks the quarter you clicked. Enter starts at the business day boundary by default. For booking hours, set the grid’s `quartersOnly` property and pass `true` as the last argument to `HoursEdit`. If the day starts at 05:07, Enter and Add hours on an empty day offer 05:15 to 05:30. You can drag or resize up to 05:00 the next morning. With this callback, a touch drag paints only after a hold.
 
 In `painter-frame`, set `phoneList` while showing the day list to keep the actions in the footer. Put Delete in the `actions` slot to group it with Cancel on the left and keep Save on the right. In read-only mode the footer offers Close. Set `dirty` when the draft changes. Set `invalid` after a failed check to keep Save disabled until the fields are valid. Pass a failed Save in `refusal` and information such as dropped edits in `notice`.
 For a failed read, put `firstReadNotice` in the header’s `hint` slot, as in `special-day-painter`. The frame draws the refusal with `formMessage` under the

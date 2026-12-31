@@ -49,6 +49,7 @@ export function seasonPainterPath(address: {
 /** The Opening hours address of the special-day painter; an empty part is left out. */
 export function specialDayPainterPath(address: {
   specialDayId: string | null;
+  departmentId?: string;
   date?: string | null;
   /** A new day's last date; left out when it is `date`. */
   to?: string | null;
@@ -58,6 +59,7 @@ export function specialDayPainterPath(address: {
   return path([
     ["view", "special-day"],
     ["special-day", address.specialDayId],
+    ["department", address.departmentId],
     ["date", address.dates ? null : address.date],
     ["to", address.dates || address.to === address.date ? null : address.to],
     ["dates", address.dates?.join(",")],

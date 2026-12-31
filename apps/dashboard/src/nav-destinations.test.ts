@@ -76,6 +76,17 @@ describe("collectSearchDestinations", () => {
     value.calendarViews = [
       {
         view: {
+          id: "online",
+          labelKey: "online",
+          order: 30,
+          requiresPermission: "venue.configure",
+          painterOnly: true,
+          create: () => ({ render: () => undefined as never }),
+        },
+        canWrite: true,
+      },
+      {
+        view: {
           id: "rota",
           labelKey: "rota",
           order: 20,

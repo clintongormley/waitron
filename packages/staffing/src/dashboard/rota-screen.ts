@@ -3,7 +3,7 @@ import { staffingLink } from "./staffing-link.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
-import { codeMessage } from "@waitron/dashboard-kit";
+import { codeMessage, type DashboardCalendarPainter } from "@waitron/dashboard-kit";
 import {
   DialogEntryHistory,
   ListRefusalActions,
@@ -57,6 +57,7 @@ export class RotaScreen extends LitElement {
 
   @property({ attribute: false }) api!: StaffingApi;
   @property({ attribute: false }) hours!: OpeningHoursApi;
+  @property({ attribute: false }) painters: readonly DashboardCalendarPainter[] = [];
   @property({ attribute: false }) permissions: readonly string[] = [];
   @state() private today?: string;
   @state() private currentSeason?: string;
@@ -237,6 +238,21 @@ export class RotaScreen extends LitElement {
               month: this.shownMonth,
             });
       this.write(keepPainterOrigin(new URL(path, current), origin), true);
+    } else if (this.canMonth) {
+      const painter = this.painters.find((p) => p.id === view);
+      const kind = params.season ? "season" : "special-day";
+      if (!painter || !params[kind]) return;
+      const destination = new URL(
+        painter.path({
+          kind,
+          id: params[kind],
+          month: this.shownMonth,
+          departmentId: params.department,
+        }),
+        current,
+      );
+      if (destination.origin === current.origin)
+        this.write(keepPainterOrigin(destination, origin), true);
     }
   };
 
@@ -402,6 +418,7 @@ export class RotaScreen extends LitElement {
                       .seasonId=${season}
                       .area=${area ?? ""}
                       .month=${month}
+                      .painters=${this.painters}
                       .missing=${missing}
                       .readOnly=${!this.canWeek}
                       .open=${this.open}
@@ -412,6 +429,7 @@ export class RotaScreen extends LitElement {
                         .specialDayId=${special}
                         .area=${area ?? ""}
                         .month=${month}
+                        .painters=${this.painters}
                         .missing=${missing}
                         .readOnly=${!this.canWeek}
                         .open=${this.open}

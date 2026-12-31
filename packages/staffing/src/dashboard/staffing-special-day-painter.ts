@@ -264,9 +264,7 @@ export class StaffingSpecialDayPainter extends StaffingPainterBase<
     const chosen = this.chosenRole(roles);
     const paintable = !!read?.areas.length && !!read.dates.length;
     const phone = this.phone.matches;
-    const view = this.viewSwitch(() =>
-      this.open("special-day", { "special-day": this.specialDayId }, { replace: true }),
-    );
+    const view = this.viewSwitch("special-day", this.specialDayId, shownArea?.area);
     return html`<painter-frame
         phoneFooter
         .phoneList=${phone}

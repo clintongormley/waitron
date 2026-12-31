@@ -231,6 +231,76 @@ const drawnView = (el: Screen) =>
       : undefined;
 
 describe("the special-day painter's address", () => {
+  it("opens the third editor on the same special day and keeps the original return link", async () => {
+    const { el } = await mount(
+      "/opening-hours/view/special-day/special-day/sd1/month/2026-11?back=/periods",
+      true,
+      [],
+      [],
+      {
+        ctx: {
+          request: request({ writes: [], months: [], failing: [] }),
+          calendarPainter: ["staffing", "online"].map((id, order) => ({
+            order,
+            id,
+            labelKey: id,
+            readPermission: "venue.view",
+            path: ({ kind, id: day, month, departmentId }) =>
+              `/opening-hours/view/${id}/month/${month}/${kind}/${day}/department/${departmentId}`,
+          })),
+        },
+        views: [
+          {
+            canWrite: false,
+            view: {
+              id: "online",
+              order: 10,
+              labelKey: "online",
+              requiresPermission: "venue.configure",
+              create: (_, host) => ({
+                render: () =>
+                  html`<button
+                    data-test="online"
+                    @click=${() => host.open("special-day", { "special-day": "sd1", department: "d2" }, { replace: true })}
+                  >
+                    Opening hours
+                  </button>`,
+              }),
+            },
+          },
+        ],
+      },
+    );
+    const painter = await shownPainter(el);
+    painter.model = {
+      ...painter.model,
+      departments: painter.model.departments.map((d) => ({ ...d, active: true })),
+    };
+    await painter.updateComplete;
+    painter
+      .shadowRoot!.querySelector('[name="department"]')!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "d2" } }));
+    await painter.updateComplete;
+    expect(painter.departmentId).toBe("d2");
+    const picker = painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      'wt-segmented-control[name="calendarView"]',
+    )!;
+    await picker.updateComplete;
+    const buttons = picker.shadowRoot!.querySelectorAll<HTMLButtonElement>("button");
+    expect([...buttons].map((button) => button.value)).toEqual(["hours", "staffing", "online"]);
+    await userEvent.click(buttons[2]!);
+    await expect
+      .poll(() => location.pathname + location.search)
+      .toBe(
+        "/opening-hours/view/online/month/2026-11/special-day/sd1/department/d2?back=%2Fperiods",
+      );
+    await expect.poll(() => el.shadowRoot!.querySelector('[data-test="online"]')).toBeTruthy();
+    el.shadowRoot!.querySelector<HTMLElement>('[data-test="online"]')!.click();
+    const returned = await shownPainter(el);
+    expect.soft(returned.departmentId).toBe("d2");
+    expect(location.pathname).toContain("/department/d2");
+  });
+
   it.each([true, false])(
     "switches a saved special day to Staffing and keeps its return address (linked %s)",
     async (linked) => {
@@ -239,12 +309,16 @@ describe("the special-day painter's address", () => {
       const { el } = await mount(address, true, [], [], {
         ctx: {
           request: request({ writes: [], months: [], failing: [] }),
-          calendarPainter: {
-            labelKey: "staffing",
-            readPermission: "venue.view",
-            path: ({ kind, id, month }) =>
-              `/opening-hours/view/staffing/month/${month}/painter/${kind}/${kind}/${id}`,
-          },
+          calendarPainter: [
+            {
+              id: "staffing",
+              order: 10,
+              labelKey: "staffing",
+              readPermission: "venue.view",
+              path: ({ kind, id, month }) =>
+                `/opening-hours/view/staffing/month/${month}/painter/${kind}/${kind}/${id}`,
+            },
+          ],
         },
         views: [
           {

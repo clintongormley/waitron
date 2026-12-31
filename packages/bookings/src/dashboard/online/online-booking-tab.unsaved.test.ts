@@ -1,3 +1,4 @@
+import { painterOrigin } from "@waitron/venue-service/dashboard/opening-hours-paths";
 import { render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -210,4 +211,23 @@ it("waits for the person to leave a number before explaining its range", async (
   field.dispatchEvent(new FocusEvent("focusout"));
   await tab.updateComplete;
   expect(field.error).toContain("5 to 120");
+});
+
+it("links to this department’s current week and each unpainted season", async () => {
+  const { root } = await mount();
+  const link = [...root.querySelectorAll(".profiles wt-button")].find(
+    (el) => el.textContent?.trim() === "Paint booking hours",
+  );
+  expect.soft(link?.getAttribute("icon")).toBe("calendar");
+  const week = new URL(link!.getAttribute("href")!, location.href);
+  expect.soft(week.pathname).toBe("/opening-hours/view/online/department/d");
+  const warning = root.querySelector("wt-banner");
+  expect.soft(warning?.actionVariant).toBe("secondary");
+  expect.soft(warning?.actionLabel).toBe("Paint Winter");
+  const season = new URL(warning!.actionHref!, location.href);
+  expect(season.pathname).toBe("/opening-hours/view/online/season/s/department/d");
+  for (const url of [week, season])
+    expect
+      .soft(painterOrigin(url)?.pathname)
+      .toBe("/venue-operations/department/d/view/online-booking");
 });

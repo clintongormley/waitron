@@ -1,0 +1,307 @@
+import { applyTokens, NavigationGuard } from "@waitron/ui";
+import { page } from "vitest/browser";
+import { render } from "lit";
+import { expect, test, vi } from "vitest";
+import { createRequest } from "@waitron/dashboard-kit";
+import { BOOKINGS_DASHBOARD } from "../index.js";
+
+const slot = { periodId: "lunch", startsAt: "12:00", endsAt: "16:00" };
+const block = { profileId: "quiet", startsAt: "13:00", endsAt: "15:00" };
+const date = "2027-01-08";
+const saturday = "2027-01-09";
+const replies = new Map<string, unknown>([
+  [
+    "venue-service/opening-hours",
+    {
+      dayCutover: "05:00",
+      seasons: [
+        { id: "winter", name: "Winter", startsOn: "01-01", colour: "blue" },
+        { id: "spring", name: "Spring", startsOn: "03-01", colour: "green" },
+      ],
+      departments: [
+        {
+          active: true,
+          id: "hall",
+          name: "Hall",
+          zones: [{ id: "front", name: "Front" }],
+          periods: [{ id: "lunch", name: "Lunch", colour: "blue" }],
+          seasonWeeks: [{ seasonId: "winter", week: [{ weekday: 1, slots: [slot] }] }],
+        },
+        { active: true, id: "bar", name: "Bar" },
+        { active: false, id: "old", name: "Old" },
+      ],
+    },
+  ],
+  [
+    "bookings/departments/hall/profiles",
+    { profiles: [{ id: "quiet", name: "Quiet", colour: "green", arrivals: { kind: "any" } }] },
+  ],
+  [
+    "bookings/departments/hall/paint/seasons/winter",
+    {
+      days: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        blocks: weekday === 1 ? [block] : [],
+      })),
+    },
+  ],
+  [
+    "bookings/departments/hall/paint/special-days/fair",
+    {
+      days: [
+        { dateId: "fri", date, blocks: null, seasonBlocks: [block] },
+        { dateId: "sat", date: saturday, blocks: null, seasonBlocks: [] },
+      ],
+    },
+  ],
+  [
+    "venue-service/special-days/fair",
+    {
+      name: "Fair",
+      dates: [
+        { date, closedAllDay: false },
+        { date: saturday, closedAllDay: true },
+      ],
+      paint: [
+        {
+          departmentId: "hall",
+          date,
+          ranges: [{ periodId: null, startsAt: "15:00", endsAt: "16:00" }],
+        },
+      ],
+    },
+  ],
+  [
+    "venue-service/opening-hours/season-days?dates=" + date + "%2C" + saturday,
+    {
+      days: [
+        {
+          date: saturday,
+          dayCutover: "06:00",
+          departments: [{ departmentId: "hall", ranges: [slot] }],
+        },
+        { date, dayCutover: "06:00", departments: [{ departmentId: "hall", ranges: [slot] }] },
+      ],
+    },
+  ],
+]);
+
+test("Calendar opens the requested department week, then shades the special date with its early closing", async ({
+  onTestFinished,
+}) => {
+  await page.viewport(1280, 900);
+  const painter = BOOKINGS_DASHBOARD.calendarPainter?.[0];
+  expect(
+    painter?.path({ kind: "season", id: "winter", departmentId: "hall", month: "2027-01" }),
+  ).toBe("/opening-hours/view/online/season/winter/department/hall/month/2027-01");
+  const view = BOOKINGS_DASHBOARD.calendarViews!.find((v) => v.id === painter!.id)!;
+  expect(view).toMatchObject({
+    painterOnly: true,
+    readPermission: "venue.view",
+    requiresPermission: "venue.configure",
+  });
+  let refuse = false;
+  const request = createRequest({
+    fetchImpl: async (url) =>
+      refuse
+        ? Response.json({}, { status: 500 })
+        : Response.json(replies.get(String(url).replace("/management-api/", ""))),
+  });
+  const host = {
+    params: { season: "winter", department: "hall" } as Record<string, string>,
+    month: "2027-01",
+    canWrite: false,
+    open: vi.fn(),
+    closePainter: vi.fn(),
+    pickDepartment: vi.fn(),
+    otherPainter: () => [
+      { id: "hours", label: "Opening hours" },
+      { id: "online", label: "Online booking" },
+    ],
+  };
+  const handle = view.create({ request, calendarPainter: [painter!] }, host);
+  const root = document.createElement("div");
+  applyTokens(root);
+  document.body.append(root);
+  onTestFinished(() => root.remove());
+  const editor = () => root.querySelector("booking-painter");
+  render(handle.render(true), root);
+  await Promise.resolve();
+  const currentFrame = () => editor()?.shadowRoot?.querySelector("painter-frame");
+  expect.soft(currentFrame()?.open).toBe(true);
+  await expect.poll(() => editor()?.model?.heading).toBe("Winter");
+  expect(editor()!.readOnly).toBe(true);
+  host.canWrite = true;
+  render(handle.render(true), root);
+  await expect.poll(() => editor()?.readOnly).toBe(false);
+  const help = editor()!.shadowRoot!.querySelector("wt-help-tooltip")?.textContent;
+  expect.soft(help).toContain("Guests can book to arrive during these hours.");
+  expect.soft(help).not.toContain("special date");
+  expect.soft(help).toContain("repeat each week of the season except on special days");
+  const keep = vi.fn(async () => "kept" as const);
+  const guard = new NavigationGuard(window, { isDirty: () => true, request: keep });
+  const write = vi.spyOn(guard, "write");
+  try {
+    editor()!.shadowRoot!.querySelector<HTMLElement>('[data-test="add-profile"]')?.click();
+    expect(write).toHaveBeenCalledWith("/venue-operations/department/hall/view/online-booking/new");
+    expect(await write.mock.results[0]!.value).toBe("kept");
+    expect(keep).toHaveBeenCalledOnce();
+  } finally {
+    guard.dispose();
+  }
+  host.canWrite = false;
+  render(handle.render(true), root);
+  await expect.poll(() => editor()?.readOnly).toBe(true);
+  expect(editor()!.model.columns.map((c) => c.key)).toEqual(["1", "2", "3", "4", "5", "6", "0"]);
+  expect(editor()!.model.underlay.get("1")).toEqual([slot]);
+  expect(
+    editor()!
+      .shadowRoot!.querySelector("paint-grid")!
+      .shadowRoot!.querySelector(".block:not(.underlay)")!.textContent,
+  ).toContain("Quiet");
+  const rootOfEditor = editor()!.shadowRoot!;
+  const frame = rootOfEditor.querySelector("painter-frame")!;
+  expect.soft(frame.heading).toBe("Winter: standard week");
+  expect.soft(frame.band).toBe("blue");
+  expect
+    .soft(rootOfEditor.querySelector('[slot="picker"]')?.getAttribute("name"))
+    .toBe("calendarView");
+  const grid = rootOfEditor.querySelector("paint-grid")!;
+  expect
+    .soft(getComputedStyle(grid.shadowRoot!.querySelector(".block")!).position)
+    .toBe("absolute");
+  expect.soft(getComputedStyle(grid).containerType).toBe("size");
+  expect
+    .soft(getComputedStyle(grid.shadowRoot!.querySelector(".underlay")!, "::before").opacity)
+    .toBe("0.125");
+  const department =
+    rootOfEditor.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      '[name="department"]',
+    );
+  expect(department?.options.map((o) => o.value)).toEqual(["hall", "bar"]);
+  expect(rootOfEditor.querySelector(".zone-choice")).toBeNull();
+  department!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  expect(host.pickDepartment).toHaveBeenCalledWith("bar");
+  host.pickDepartment.mockClear();
+  rootOfEditor.querySelector<HTMLElement>('[data-test="next-season"]')?.click();
+  expect(host.open).toHaveBeenLastCalledWith(
+    "online",
+    { season: "spring", department: "hall" },
+    { replace: true },
+  );
+  const control = editor()!.shadowRoot!.querySelector<
+    HTMLElementTagNameMap["wt-segmented-control"]
+  >('wt-segmented-control[name="calendarView"]');
+  expect(control?.value).toBe("online");
+  control!.value = "hours";
+  control!.dispatchEvent(new CustomEvent("wt-change"));
+  expect(host.open).toHaveBeenCalledWith(
+    "season",
+    { season: "winter", department: "hall" },
+    { replace: true },
+  );
+  await page.viewport(390, 844);
+  await expect.poll(() => rootOfEditor.querySelector("painter-day-strip")?.days.length).toBe(7);
+  expect(rootOfEditor.querySelector("painter-day-list")!.rows).toMatchObject([
+    { name: "Quiet", open: undefined },
+  ]);
+  expect(rootOfEditor.querySelector(".day-heading wt-button")).toBeNull();
+  expect
+    .soft(rootOfEditor.querySelector("wt-combobox")?.options.map((o) => o.value))
+    .toEqual(["hall", "bar"]);
+  expect
+    .soft(rootOfEditor.querySelector(".day-heading")!.textContent)
+    .toContain("Open 12:00–16:00");
+  await page.viewport(1280, 900);
+  host.canWrite = true;
+  host.params = { "special-day": "fair" };
+  render(handle.render(true), root);
+  await expect.poll(() => editor()?.model?.heading).toBe("Fair");
+  expect(editor()!.shadowRoot!.querySelector('[data-test="next-season"]')).toBeNull();
+  editor()!
+    .shadowRoot!.querySelector('[name="department"]')
+    ?.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  expect(host.pickDepartment).toHaveBeenCalledWith("bar");
+  host.pickDepartment.mockClear();
+  expect(editor()!.model.columns).toMatchObject([{ key: "fri", cutover: "06:00" }, { key: "sat" }]);
+  expect(editor()!.model.underlay.get("fri")).toEqual([{ ...slot, endsAt: "15:00" }]);
+  expect(editor()!.shadowRoot!.querySelector("paint-grid")!.following.has("fri")).toBe(true);
+  const special = editor()!.shadowRoot!;
+  expect.soft(special.querySelector("painter-frame")!.band).toBe("special");
+  expect.soft(special.querySelector("painter-frame")!.heading).toContain("Fair: special day, 8");
+  expect
+    .soft(special.querySelector('[slot="column-head-sat"]')?.textContent)
+    .toContain("Follows the season");
+  expect(editor()!.model.underlay.get("sat")).toEqual([]);
+  await page.viewport(390, 844);
+  await expect.poll(() => special.querySelector("painter-day-strip")?.days.length).toBe(2);
+  expect.soft(special.querySelector(".day-choices h3")?.textContent).toBe("Fair");
+  expect
+    .soft(
+      special.querySelector<HTMLElementTagNameMap["wt-combobox"]>(".day-help + wt-combobox")?.value,
+    )
+    .toBe("hall");
+  special
+    .querySelector("painter-day-strip")!
+    .dispatchEvent(new CustomEvent("day-pick", { detail: "sat" }));
+  await editor()!.updateComplete;
+  expect.soft(special.querySelector(".day-heading")!.textContent).toContain("Closed");
+  await page.viewport(1280, 900);
+  await expect.poll(() => !!special.querySelector("paint-grid")).toBe(true);
+  special
+    .querySelector("paint-grid")!
+    .dispatchEvent(new CustomEvent("paint-change", { detail: { key: "fri", day: [] } }));
+  await editor()!.updateComplete;
+  expect(frame.dirty).toBe(true);
+  refuse = true;
+  host.params = { "special-day": "fair", department: "bar" };
+  render(handle.render(true), root);
+  const retry = () => editor()?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(() => !!retry()).toBe(true);
+  const notice = editor()!.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  expect(notice.getBoundingClientRect().height).toBeLessThan(window.innerHeight / 2);
+  expect(retry()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
+  expect(currentFrame()).toBe(frame);
+  expect
+    .soft(
+      special.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>('[name="department"]')
+        ?.value,
+    )
+    .toBe("bar");
+  await page.viewport(390, 844);
+  await expect.poll(() => special.querySelector("wt-combobox")?.value).toBe("bar");
+  await page.viewport(1280, 900);
+  await expect
+    .poll(() => !!special.querySelector('wt-segmented-control[name="department"]'))
+    .toBe(true);
+  special
+    .querySelector('[name="department"]')
+    ?.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "hall" } }));
+  expect.soft(host.pickDepartment).toHaveBeenCalledWith("hall");
+  host.params = { season: "winter", department: "hall" };
+  render(handle.render(true), root);
+  await editor()!.updateComplete;
+  await expect.poll(() => !!retry()).toBe(true);
+  refuse = false;
+  retry()!.click();
+  await expect.poll(() => editor()?.model?.heading).toBe("Winter");
+  expect(currentFrame()).toBe(frame);
+  refuse = true;
+  host.params = { season: "spring", department: "hall" };
+  render(handle.render(true), root);
+  await expect.poll(() => !!retry()).toBe(true);
+  host.open.mockClear();
+  special.querySelector<HTMLElement>('[data-test="next-season"]')!.click();
+  expect(host.open).toHaveBeenCalledWith(
+    "online",
+    { season: "winter", department: "hall" },
+    { replace: true },
+  );
+  refuse = false;
+  host.params = { season: "winter", department: "removed" };
+  render(handle.render(true), root);
+  await expect
+    .poll(() => editor()?.shadowRoot?.querySelector('[role="alert"]')?.textContent?.trim())
+    .toBe("Online booking hours could not be loaded.");
+  expect(editor()?.shadowRoot?.querySelector("paint-grid")).toBeNull();
+});

@@ -20,13 +20,12 @@ import {
   withoutPeriods,
   type Paint,
 } from "../paint-model.js";
-import { seasonLastDay } from "../season-rules.js";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import { CopyChooser, paintPopupStyles } from "./paint-grid-parts.js";
 import { HoursEdit } from "./paint-hours-dialog.js";
 import { addHoursStyles } from "./paint-grid-add-hours.js";
 import type { PaintChange, PaintColumn } from "./paint-grid.js";
-import { format, formatMonthDay } from "./hours-view.js";
+import { format } from "./hours-view.js";
 import { chosenSeasonId, seasonWeek } from "./season-choice.js";
 import { seasonTints, seasonTintStyles } from "./season-tint.js";
 import { weekdayLabel } from "./season-week-view.js";
@@ -41,9 +40,9 @@ import {
   watchPainterZoneStrips,
 } from "./painter-zone-picker.js";
 import {
-  seasonStepper,
+  painterSeasonChip,
   seasonStepperStyles,
-  paintGridFill,
+  painterGridStyles,
   painterViewSwitch,
   type PainterAlternate,
 } from "./painter-parts.js";
@@ -157,6 +156,7 @@ export class SeasonPainter extends LitElement {
     painterZonePickerStyles,
     seasonStepperStyles,
     phoneStyles,
+    painterGridStyles,
     paintPopupStyles,
     addHoursStyles,
     css`
@@ -170,14 +170,6 @@ export class SeasonPainter extends LitElement {
         background: var(--wt-color-field-fill);
         color: var(--wt-color-primary-text);
         font-weight: var(--wt-font-weight-bold);
-      }
-      paint-grid {
-        container-type: size;
-        --paint-grid-fill: ${paintGridFill(1)};
-        @media (width >= 720px) {
-          /* Keep the full ruler visible with the keyboard hint above it. */
-          --paint-grid-min-row: var(--wt-space-1);
-        }
       }
     `,
   ];
@@ -678,22 +670,12 @@ export class SeasonPainter extends LitElement {
   }
 
   private seasonChip() {
-    const seasons = this.model.seasons;
-    const season = seasons.find(({ id }) => id === this.seasonId);
-    if (!season) return nothing;
-    const single = seasons.length < 2;
-    return seasonStepper({
-      label: format("season.chip", {
-        name: season.name,
-        from: formatMonthDay(season.startsOn),
-        to: formatMonthDay(seasonLastDay(seasons, season.startsOn)),
-      }),
-      tint: seasonTints(seasons).get(season.id) ?? "",
-      previousLabel: t("painter.previous_season"),
-      nextLabel: t("painter.next_season"),
-      disabled: single || this.saving,
-      step: (by) => void this.step(by),
-    });
+    return painterSeasonChip(
+      this.model.seasons,
+      this.seasonId,
+      this.saving,
+      (by) => void this.step(by),
+    );
   }
   private readonly chooser = new CopyChooser(this, {
     modal: true,

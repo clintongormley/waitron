@@ -678,7 +678,10 @@ describe("the department and zone picker", () => {
       const old = [window.innerWidth, window.innerHeight];
       try {
         const { painter } = await mount();
-        painter.otherView = { label: "Staffing", open: () => {} };
+        painter.otherView = [
+          { id: "hours", label: "Opening hours" },
+          { id: "staffing", label: "Staffing", open: () => {} },
+        ];
         await page.viewport(390, height);
         await expect.poll(() => painter.shadowRoot!.querySelector("painter-day-list")).toBeTruthy();
         await pick(painter, "zone:z2");

@@ -3,7 +3,7 @@ import { currentLocale } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { clockAt, stepSpan } from "../day-paint.js";
-import type { Paint } from "../paint-model.js";
+import { stepMinuteAt, type Paint } from "../paint-model.js";
 import type { PaintColumn, PaintGrid } from "./paint-grid.js";
 import { popupSurfaceStyles } from "@waitron/ui";
 import { showAnchoredPopup } from "@waitron/ui/src/popup-helpers.js";
@@ -13,12 +13,12 @@ const DAY = 1440;
 const QUARTER = 15;
 const CLOSED_BRUSH = "";
 
-export function quarterSteps(cutover: string): number[] {
-  const offset = Number(cutover.slice(3)) % QUARTER;
+export function quarterSteps(cutover: string, quartersOnly = false): number[] {
+  const first = stepMinuteAt(0, QUARTER, cutover, false);
   const steps = [0];
-  for (let step = QUARTER - offset; step < DAY; step += QUARTER) steps.push(step);
+  for (let step = first || QUARTER; step < DAY; step += QUARTER) steps.push(step);
   steps.push(DAY);
-  return steps;
+  return quartersOnly && first ? steps.slice(1, -1) : steps;
 }
 
 export const addHoursStyles = css`
@@ -218,9 +218,7 @@ export function hoursFields(
   change: (edge: "startsAt" | "endsAt", value: string) => void,
   { quartersOnly = false, startError = "" } = {},
 ) {
-  const choices = quarterSteps(cutover)
-    .map((step) => clockAt(step, cutover))
-    .filter((time) => !quartersOnly || Number(time.slice(3)) % QUARTER === 0);
+  const choices = quarterSteps(cutover, quartersOnly).map((step) => clockAt(step, cutover));
   const options = (times: string[]) => times.map((time) => ({ value: time, label: time }));
   const timeField = (edge: "startsAt" | "endsAt", times: string[]) =>
     html`<wt-combobox

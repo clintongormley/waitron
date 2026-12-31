@@ -1,3 +1,4 @@
+import type { PaintPeriod } from "./paint-grid.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { addDays } from "../hours-rules.js";
@@ -58,6 +59,25 @@ export const phoneStyles = css`
     margin-block-end: var(--wt-space-2);
     gap: var(--wt-space-1);
   }
+  .staffing-hours {
+    margin-inline-end: auto;
+    font-size: var(--wt-font-size-sm);
+    color: var(--wt-color-text-muted);
+  }
+  .staffing-hours h3 {
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-lg);
+  }
+  .day-choices .staffing-hours h3 {
+    font-size: var(--wt-font-size-md);
+    margin-block-start: var(--wt-space-1);
+  }
+  .staffing-hours span {
+    white-space: nowrap;
+  }
+  .staffing-hours + wt-button {
+    flex-shrink: 0;
+  }
   .phone-week h3 {
     margin: 0;
     margin-inline-end: auto;
@@ -73,12 +93,14 @@ export const phoneStyles = css`
 type Edit = (startsAt: string, endsAt?: string) => void;
 export function phoneDay(
   day: ZoneDay,
-  department: Department,
+  department: { periods: readonly PaintPeriod[] },
   title: string,
   zone: boolean,
   other: ZoneDay["ranges"][number] | undefined,
   refusedRow?: number,
   edit?: Edit,
+  empty = t("hours.closed"),
+  quartersOnly = false,
 ) {
   const bounds = {
     dayCutover: day.dayCutover,
@@ -94,17 +116,18 @@ export function phoneDay(
   const hours = [...ranges, ...closed, ...outside].sort((a, b) => a.start - b.start);
   const rows: PainterDayRow[] = [];
   const blocks = [];
-  const shut = t("hours.closed");
+  const shut = empty;
   for (const [index, hour] of hours.entries()) {
     const previous = hours[index - 1];
     if (previous && previous.end < hour.start) {
-      rows.push(
-        closedGap(
+      rows.push({
+        ...closedGap(
           previous.endsAt,
           hour.startsAt,
           !zone && edit ? () => edit(previous.endsAt, hour.startsAt) : undefined,
         ),
-      );
+        name: empty,
+      });
     }
     const times = formatTimeRange(hour.startsAt, hour.endsAt);
     const period = department.periods.find(({ id }) => "periodId" in hour && id === hour.periodId);
@@ -147,16 +170,19 @@ export function phoneDay(
             !samePaint(day.ranges, paintStretch(day.ranges, other, day.dayCutover, true))
           )
             return edit(other.startsAt, other.endsAt);
-          let start = last?.end ?? 0;
-          if (start === 1440) {
-            start = 0;
+          const steps = quarterSteps(day.dayCutover, quartersOnly);
+          const first = steps[0]!;
+          const limit = steps.at(-1)!;
+          let start = last?.end ?? first;
+          if (start === limit) {
+            start = first;
             for (const range of ranges) {
               if (range.start > start) break;
               start = range.end;
             }
-            if (start === 1440) start = 0;
+            if (start === limit) start = first;
           }
-          const end = quarterSteps(day.dayCutover).find((step) => step > start)!;
+          const end = steps.find((step) => step > start)!;
           edit(clockAt(start, day.dayCutover), clockAt(end, day.dayCutover));
         }
       : undefined;
@@ -178,21 +204,23 @@ interface PhoneArea {
   disabled?: boolean;
 }
 
-export function phoneArea(options: PhoneArea) {
+export function phoneArea(options: Omit<PhoneArea, "days"> & { days?: PhoneArea["days"] }) {
   const { department, zoneId, days } = options;
   const areas = options.departments
     .filter((d) => d.active)
     .flatMap((d) => [
       { value: d.id, label: d.name },
-      ...d.zones.map((zone) => {
-        const caption = zoneCaption(days(d, zone.id), d.name);
-        return {
-          value: `zone:${zone.id}`,
-          label: zone.name,
-          depth: 1,
-          ...(caption.differs ? { description: caption.text } : {}),
-        };
-      }),
+      ...(days
+        ? d.zones.map((zone) => {
+            const caption = zoneCaption(days(d, zone.id), d.name);
+            return {
+              value: `zone:${zone.id}`,
+              label: zone.name,
+              depth: 1,
+              ...(caption.differs ? { description: caption.text } : {}),
+            };
+          })
+        : []),
     ]);
   return html`<wt-combobox
     data-test="owner-picker"
@@ -210,6 +238,9 @@ export function phoneArea(options: PhoneArea) {
     }}
   ></wt-combobox>`;
 }
+
+export const stripWeekday = (weekday: number) =>
+  formatWeekday(addDays(A_SUNDAY, weekday), currentLocale(), "narrow");
 
 export function phoneWeek(
   options: PhoneArea & {
@@ -232,7 +263,7 @@ export function phoneWeek(
     return {
       invalid,
       key: String(weekday),
-      label: formatWeekday(addDays(A_SUNDAY, weekday), currentLocale(), "narrow"),
+      label: stripWeekday(weekday),
       ...phoneDay(
         day,
         department,

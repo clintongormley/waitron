@@ -91,6 +91,7 @@ const NO_STATIONS: readonly PrepStation[] = [];
 /** What a painter address names, as written; `painterTarget` resolves it against the model. */
 type PainterAddress = { seasonId: string; departmentId: string; zoneId: string; paint?: string };
 type SpecialAddress = {
+  departmentId?: string;
   specialDayId: string | null;
   date: LocalDate | null;
   to?: LocalDate | null;
@@ -142,10 +143,8 @@ export class OpeningHoursScreen extends LitElement {
   @property({ attribute: false }) api!: OpeningHoursApi;
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) calendar?: CalendarViews;
-  /** Set while the address names one of `calendar`'s views. */
   @state() private moduleView?: ModuleAddress;
   private contentKey = "";
-  /** Each view's handle, created the first time it is shown and kept for this screen's life. */
   private readonly viewHandles = new Map<string, DashboardScreenHandle>();
   @state() private model?: OpeningHoursModel;
   @state() private departmentId = "";
@@ -163,7 +162,6 @@ export class OpeningHoursScreen extends LitElement {
   private readonly monthWatch = new MonthWatch();
   private readonly now = new CalendarNow(this);
   private readonly selection = new CalendarSelectMode(this);
-  /** The address's station, or "" for none. */
   @state() private stationId = "";
   @state() private show: CalendarShow = "";
   /** The venue's active stations, in Show's order; undefined until the list first answers. */
@@ -190,7 +188,6 @@ export class OpeningHoursScreen extends LitElement {
   /** The open request the box was last shown for: once that box is hidden, a content change
    *  while its close is on the way must not show it again. */
   private dayBoxPlaced?: CalendarDayOpen;
-  /** What a box button does once the box has closed. */
   private afterDayBox?: () => unknown;
   @state() private readError: ReturnType<typeof readFailure> | null = null;
   readonly #firstRead = new FirstListRead(this, () => !this.model && !this.readError, {
@@ -211,12 +208,9 @@ export class OpeningHoursScreen extends LitElement {
   @state() private painter?: PainterAddress;
   /** Set while the address is the special-day painter's, over the view underneath as above. */
   @state() private special?: SpecialAddress;
-  /** The public holidays the view that opened the special-day painter sent with its date. */
   private sentHolidays?: { date: LocalDate; holidays: readonly HolidayFact[] };
-  /** The month read for a new special day's date when no other read covers it. */
   @state() private holidayRead?: { month: string; holidays: readonly HolidayFact[] };
   private readonly holidayWatch = new MonthWatch();
-  /** The address of the view the painter opened over, or none on a direct load. */
   private baseHref?: string;
   /** The history entry this screen pushed the painter into over `base`: only from that entry
    *  does closing go back, because only there is the entry below known to be the base view. */
@@ -307,6 +301,7 @@ export class OpeningHoursScreen extends LitElement {
             : [];
       this.painter = undefined;
       this.special = {
+        departmentId: named.departmentId || undefined,
         specialDayId,
         date: dates !== undefined ? (dates[0] ?? null) : isLocalDate(date) ? date : null,
         dates,
@@ -413,7 +408,11 @@ export class OpeningHoursScreen extends LitElement {
       );
     if (view === "special-day" && params["special-day"])
       return this.writeAddress(
-        this.specialUrl({ specialDayId: params["special-day"], date: null }),
+        this.specialUrl({
+          specialDayId: params["special-day"],
+          departmentId: params.department,
+          date: null,
+        }),
         replace,
       );
     if (!this.calendarView(view)) return;
@@ -459,7 +458,15 @@ export class OpeningHoursScreen extends LitElement {
     get canWrite() {
       return this.screen.calendarView(this.id)?.canWrite ?? false;
     }
-    /** A field, so a view may hand `host.open` on alone. */
+    readonly pickDepartment = (department: string) => {
+      if (!this.screen.isConnected || this.screen.moduleView?.id !== this.id) return;
+      this.screen.replaceAddress(
+        this.screen.calendarUrl(calendarViewPath(this.id, { ...this.params, department })),
+      );
+    };
+    readonly closePainter = () => this.screen.closePainter();
+    readonly otherPainter: CalendarViewHost["otherPainter"] = (kind, id, departmentId) =>
+      this.screen.otherPainter(kind, id, departmentId);
     readonly open: CalendarViewHost["open"] = (view, params, options) =>
       this.screen.openCalendarView(view, params, options?.replace);
   };
@@ -472,7 +479,7 @@ export class OpeningHoursScreen extends LitElement {
     return handle;
   }
   private calendarHeading() {
-    const views = this.calendar?.views ?? [];
+    const views = this.calendar?.views.filter(({ view }) => !view.painterOnly) ?? [];
     const heading = html`<h1>${t("nav.calendar")}</h1>`;
     const chosen = this.moduleView?.id ?? "hours";
     return html`<div class="title">
@@ -1015,7 +1022,6 @@ export class OpeningHoursScreen extends LitElement {
     history.replaceState(history.state, "", url);
     this.followUrl();
   }
-  /** The month behind a switched painter belongs to its history entry. */
   private painterMonth(view: "season" | "special-day") {
     if (this.moduleView) return this.moduleMonth();
     return this.url.read("view") === view ? parseCalendarMonth(this.url.read("month")) : null;
@@ -1056,17 +1062,10 @@ export class OpeningHoursScreen extends LitElement {
   private overlaid() {
     return this.painter !== undefined || this.special !== undefined;
   }
-  private specialUrl({ specialDayId, date, to, dates }: SpecialAddress) {
-    const url = new URL(navigationGuardFor(window)?.href ?? location.href);
-    url.pathname = specialDayPainterPath({
-      specialDayId,
-      date,
-      to,
-      dates,
-      month: this.painterMonth("special-day"),
-    });
-    url.searchParams.delete("station");
-    return url;
+  private specialUrl(address: SpecialAddress) {
+    return this.calendarUrl(
+      specialDayPainterPath({ ...address, month: this.painterMonth("special-day") }),
+    );
   }
   private async openSpecialPainter(address: SpecialAddress, holidays: readonly HolidayFact[] = []) {
     if (!this.isConnected || this.readOnly || this.overlaid()) return;
@@ -1151,25 +1150,30 @@ export class OpeningHoursScreen extends LitElement {
       this.replaceAddress(new URL(this.baseHref ?? hoursPath(), location.href));
   }
   private otherPainter(kind: "season" | "special-day", id: string, departmentId?: string) {
-    const alternate = this.calendar?.ctx.calendarPainter;
-    if (!alternate || !id) return;
-    return {
-      label: tKit(alternate.labelKey),
-      open: () => {
-        const path = alternate.path({
-          kind,
-          id,
-          departmentId,
-          month: this.painterMonth(kind) ?? this.moduleMonth(),
-        });
-        const current = new URL(navigationGuardFor(window)?.href ?? location.href);
-        const base = current.searchParams.has("back")
-          ? current
-          : new URL(this.baseHref ?? hoursPath(), current);
-        const destination = keepPainterOrigin(new URL(path, current), base);
-        if (destination.origin === current.origin) void this.writeAddress(destination, true);
-      },
-    };
+    const painters = this.calendar?.ctx.calendarPainter;
+    if (!painters?.length || !id) return;
+    return [
+      { id: "hours", label: t("opening.title") },
+      ...painters.map((alternate) => ({
+        id: alternate.id,
+        label: tKit(alternate.labelKey),
+        open: () => {
+          const special = this.shadowRoot?.querySelector("special-day-painter");
+          const path = alternate.path({
+            kind,
+            id,
+            departmentId: special?.departmentId || departmentId,
+            month: this.painterMonth(kind) ?? this.moduleMonth(),
+          });
+          const current = new URL(navigationGuardFor(window)?.href ?? location.href);
+          const base = current.searchParams.has("back")
+            ? current
+            : new URL(this.baseHref ?? hoursPath(), current);
+          const destination = keepPainterOrigin(new URL(path, current), base);
+          if (destination.origin === current.origin) void this.writeAddress(destination, true);
+        },
+      })),
+    ];
   }
   /** The painter is given what the address names, not what that resolves to, so that when a
    *  refresh removes it the painter sees it go and tells (ruling R11). */
@@ -1219,7 +1223,8 @@ export class OpeningHoursScreen extends LitElement {
       .api=${this.api}
       .model=${this.model}
       .specialDayId=${specialDayId}
-      .otherView=${this.otherPainter("special-day", specialDayId ?? "")}
+      .departmentId=${address.departmentId ?? ""}
+      .otherView=${this.otherPainter("special-day", specialDayId ?? "", address.departmentId)}
       .date=${specialDayId === null ? date : null}
       .lastDate=${specialDayId === null ? (address.to ?? null) : null}
       .initialDates=${specialDayId === null ? (address.dates ?? null) : null}

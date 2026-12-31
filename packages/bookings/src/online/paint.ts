@@ -17,11 +17,8 @@ import { bookingPaintBlocks, bookingPaintDays } from "../schema/booking-paint.js
 import { listProfiles, storeStandardProfile } from "./profiles.js";
 import "../errors.js";
 
-export interface BookingBlock {
-  profileId: string;
-  startsAt: string;
-  endsAt: string;
-}
+import type { BookingBlock, SeasonPaintDay, SpecialPaintDay } from "./paint-types.js";
+export type { BookingBlock } from "./paint-types.js";
 
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
 const seasonDay = (seasonId: string, weekday: number) => `${seasonId}:${weekday}`;
@@ -138,7 +135,7 @@ export async function readSeasonPaint(
   departmentId: string,
   seasonId: string,
   at: Date,
-) {
+): Promise<{ days: SeasonPaintDay[] }> {
   const cutover = await seasonCutover(tx, seasonId, at);
   const painted = await readPaint(tx, departmentId);
   return {
@@ -168,7 +165,7 @@ export async function readSpecialDayPaint(
   tx: Transaction,
   departmentId: string,
   specialDayId: string,
-) {
+): Promise<{ days: SpecialPaintDay[] }> {
   const dates = await specialDay(tx, specialDayId);
   const painted = await readPaint(tx, departmentId);
   return {

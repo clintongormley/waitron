@@ -7,7 +7,7 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import type { BookingProfile } from "../../online/profile.js";
 import { t, tf } from "../strings.js";
-import { bookingProfilePath } from "./booking-profile-path.js";
+import { bookingPaintPath, bookingProfilePath } from "./booking-profile-path.js";
 
 export function profileList(
   profiles: readonly Pick<BookingProfile, "id" | "name" | "colour" | "arrivals">[],
@@ -57,6 +57,9 @@ export function profileList(
               @click=${follow()}
               href=${bookingProfilePath(departmentId)}
               >${t("booking.add_profile")}</wt-button
+            >
+            <wt-button variant="secondary" icon="calendar" href=${bookingPaintPath(departmentId)}
+              >${t("booking.paint.hours")}</wt-button
             >
           </div>`
     }

@@ -1740,10 +1740,12 @@ export class DashboardApp extends LitElement {
     this.#navGroups.clear();
     this.#calendarNav.clear();
     this.#activePanels = [];
-    const calendarViews = this.#calendarViews(enabled);
+    const calendarViews = this.#calendarViews(guestBooking);
     const calendarPainter = DASHBOARD_MODULES.filter((module) => enabled.includes(module.module))
-      .map((module) => module.calendarPainter)
-      .find((painter) => painter && this.#sessionPermissions.includes(painter.readPermission));
+      .flatMap((module) => module.calendarPainter ?? [])
+      .filter((painter) => painter.id !== "online" || guestBooking)
+      .filter((painter) => this.#sessionPermissions.includes(painter.readPermission))
+      .sort((a, b) => a.order - b.order);
     this.#coreSearchContext = {
       request: this.request,
       liveData: this.api.liveData,
@@ -1846,17 +1848,16 @@ export class DashboardApp extends LitElement {
       bookings: this.#moduleContexts.get("bookings"),
     });
 
-  /** Gathered before any module's screens are created, because each module gets its own `ctx`. */
-  #calendarViews(enabled: readonly string[]): CalendarViewEntry[] {
+  #calendarViews(guestBooking?: true): CalendarViewEntry[] {
     const ids = new Set<string>(CALENDAR_OWN_VIEW_IDS);
     const views: DashboardCalendarView[] = [];
     for (const c of DASHBOARD_MODULES) {
-      if (!enabled.includes(c.module)) continue;
+      if (!this.#enabledModules.includes(c.module)) continue;
       for (const view of c.calendarViews ?? []) {
         if (ids.has(view.id))
           throw new Error(`dashboard module "${c.module}" repeats calendar view id "${view.id}"`);
         ids.add(view.id);
-        views.push(view);
+        if (view.id !== "online" || guestBooking) views.push(view);
       }
     }
     return views
@@ -3132,7 +3133,7 @@ export class DashboardApp extends LitElement {
         ),
       ],
       guestBooking: !!this.#moduleContexts.get("bookings")?.guestBooking,
-      calendarViews: this.#calendarViews(this.#enabledModules),
+      calendarViews: this.#calendarViews(this.#moduleContexts.get("bookings")?.guestBooking),
       settingsTabs: VENUE_SETTINGS_TABS.filter((tab) => tabs.has(tab)).map((id) => ({
         id,
         label: t(TAB_LABELS[id]),

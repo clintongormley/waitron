@@ -487,6 +487,7 @@ export class OnlineBookingTab extends LitElement {
         now,
         clock,
         !!painted.length,
+        this.readOnly ? undefined : this.departmentId,
       )}
       ${opensCard(doc.opens, now, clock, disabled, (opens, opening) => this.edit({ opens }, { opening }), opening, this.feedback, this.view.doc.opens)}
       ${timeLimitsCard(doc, disabled, (name, value) => this.edit({ [name]: Number(value) }, { limits: { ...limits, [name]: value } }), limits, this.feedback, this.view.doc.lastChangeMinutes)}

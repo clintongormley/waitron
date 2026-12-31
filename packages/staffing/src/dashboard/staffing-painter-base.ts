@@ -18,6 +18,8 @@ import {
   readFailure,
   currentLocale,
   type CalendarViewHost,
+  type DashboardCalendarPainter,
+  t as tKit,
 } from "@waitron/dashboard-kit";
 import {
   submitOnEnter,
@@ -132,9 +134,27 @@ export abstract class StaffingPainterBase<
     </wt-help-tooltip>`;
   }
 
-  protected viewSwitch(openHours: () => void) {
+  @property({ attribute: false }) painters: readonly DashboardCalendarPainter[] = [];
+
+  protected viewSwitch(kind: "season" | "special-day", id: string, area?: AreaRef) {
+    const params = { [kind]: id, ...(area?.kind === "department" ? { department: area.id } : {}) };
     return painterViewSwitch(
-      { label: t("staffing.view.tab"), open: openHours },
+      [
+        {
+          id: "hours",
+          label: format("opening.title"),
+          open: () =>
+            this.open(kind, kind === "season" ? params : { "special-day": id }, { replace: true }),
+        },
+        { id: "staffing", label: t("staffing.view.tab") },
+        ...this.painters
+          .filter((p) => p.id !== "staffing")
+          .map((p) => ({
+            id: p.id,
+            label: tKit(p.labelKey),
+            open: () => this.open(p.id, params, { replace: true }),
+          })),
+      ],
       "staffing",
       this.saving,
     );
