@@ -7,6 +7,8 @@ import {
   formatElapsedAgo,
   formatInvalidFieldsMessage,
   formatMoney,
+  calendarDateKey,
+  formatRecentMinute,
   staffCatalogueText,
   type RegionalStaffText,
 } from "@waitron/shared";
@@ -146,6 +148,13 @@ export function carriedText(
     /\{(item|device|person)\}/g,
     (_whole, key: string) => values[key]!,
   );
+}
+
+export function recentTime(at: string, timeZone?: string): string {
+  const now = new Date();
+  return calendarDateKey(at, timeZone) === calendarDateKey(now, timeZone)
+    ? clockTime(Date.parse(at), timeZone)
+    : formatRecentMinute(at, currentLocale(), { now, timeZone });
 }
 
 export function clockTime(at: Date | number, timeZone?: string): string {

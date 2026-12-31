@@ -3072,11 +3072,14 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
   });
 
   it.each([
-    ["none", "SumUp still does not show the refund.", "Last checked 21:16."],
-    ["unreachable", "SumUp cannot be reached.", "Last tried 21:16."],
+    ["none", "SumUp does not show the refund yet.", "Last checked Yesterday 21:16."],
+    ["unreachable", "SumUp cannot be reached.", "Last tried Yesterday 21:16."],
   ] as const)(
     "shows the last SumUp lookup in View payments (%s)",
     async (lastLookupAnswer, reply, when) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      onTestFinished(() => void vi.useRealTimers());
+      vi.setSystemTime(new Date("2026-10-01T10:00:00Z"));
       const refund = {
         ...refundOf("8.00", "pending"),
         tipAmount: "0.50",
@@ -3094,6 +3097,12 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
         }),
       });
       const row = root(el).querySelector("[data-payment-refunded] wt-menu-row")!;
+      const totals = root(el).querySelector("[data-pay-balance]")!;
+      expect(text(totals.querySelector("[data-waiting-refund] dt"))).toBe(
+        "Refund waiting for SumUp",
+      );
+      expect(totals.querySelector("[data-waiting-refund] dd")?.textContent).toBe("−\u2060€8.50");
+      expect(totals.querySelector("[data-pay-refunding]")).toBeNull();
       expect(text(row)).toBe("Waiting for SumUp");
       expect(text(row.shadowRoot)).toContain(reply);
       expect(text(row.shadowRoot)).toContain(when);
@@ -3102,6 +3111,9 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
   );
 
   it("distinguishes a count from a manager's record and keeps the original refund time", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(new Date("2026-09-30T20:00:00Z"));
     const sent = {
       ...refundOf("8.00", "failed"),
       tipAmount: "0.50",
@@ -3138,12 +3150,42 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect(text(count!)).toBe("Counted as not refunded by Sam · 21:18");
     expect(count!.label).toContain(money("8.50"));
     expect(text(count!.shadowRoot)).toContain("It may still go through.");
-    expect(text(no!.shadowRoot)).toContain("Recorded by Jo · 21:30");
-    expect(text(no!)).toContain("Did not go through");
+    expect(text(no!)).toBe("Not refunded, recorded by Jo · 21:30");
+    expect(text(no!.shadowRoot)).not.toContain("Recorded by Jo");
     expect(yes!.value).toBe("−" + money("8.50"));
     expect(text(yes!.shadowRoot)).toContain("Recorded by Jo · 21:30");
     expect(text(yes!.shadowRoot)).toContain("21:14 · by Alex");
   });
+
+  it.each([
+    ["2026-10-01T10:00:00Z", true],
+    ["2026-10-07T19:14:00Z", false],
+  ] as const)(
+    "dates an earlier count and limits its warning to one week at %s",
+    async (now, warns) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      onTestFinished(() => void vi.useRealTimers());
+      vi.setSystemTime(new Date(now));
+      const sentAt = "2026-09-30T19:14:00Z";
+      const refund = {
+        ...refundOf("8.00", "failed"),
+        provider: "sumup",
+        createdAt: sentAt,
+        sentAt,
+        countedBy: "Sam",
+        countedAt: "2026-09-30T19:18:00Z",
+      };
+      const el = await mount({
+        balance: balanceOf({
+          timeZone: "Europe/Madrid",
+          payments: [{ ...cardPaid, refunds: [refund] }],
+        }),
+      });
+      const row = root(el).querySelector("[data-payment-refunded] wt-menu-row")!;
+      expect(text(row.shadowRoot).includes("It may still go through.")).toBe(warns);
+      if (warns) expect(text(row)).toContain("Yesterday 21:18");
+    },
+  );
 
   it("names SumUp on sent refunds but never attributes an unsent failure to it", async () => {
     const sent = {

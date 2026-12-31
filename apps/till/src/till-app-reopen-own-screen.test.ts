@@ -1302,6 +1302,33 @@ describe("SumUp refund on the reopened bill", () => {
     expect(line()).toBeUndefined();
   });
 
+  it("keeps a quick confirmation off the bill when no waiting message appeared", async () => {
+    const { el } = await waiting("2026-10-17T09:59:50Z");
+    const screen = own(el)!;
+    const balance = screen.bill!.balance;
+    const payment = balance.payments[0]!;
+    expect(inOwn(el, "[data-waiting-refund]")).not.toBeNull();
+    screen.bill = {
+      ...screen.bill!,
+      balance: {
+        ...balance,
+        overpaid: "0.00",
+        outstanding: "0.00",
+        payments: [
+          {
+            ...payment,
+            refunds: [
+              { ...payment.refunds[0]!, state: "completed", completedAt: "2026-10-17T10:00:00Z" },
+            ],
+          },
+        ],
+      },
+    };
+    await screen.updateComplete;
+    expect(inOwn(el, "[data-waiting-refund]")).toBeNull();
+    expect(inOwn(el, "[data-refund-outcome]")).toBeNull();
+  });
+
   it("shows only the waiting amount before the minute", async () => {
     const { el } = await waiting("2026-10-17T09:59:01Z");
     const totals = inOwn(el, "[data-bill-totals]")!;
@@ -1323,14 +1350,21 @@ describe("SumUp refund on the reopened bill", () => {
     const actions = () =>
       list()?.querySelector("[data-payment-refunded] till-refund-waiting")?.shadowRoot;
     await expect.poll(() => actions()?.textContent).toContain("Count as not refunded");
+    expect(list()!.querySelector("[data-waiting-refund] dd")?.textContent).toBe("−\u2060€8.50");
     expect(list()!.querySelectorAll("[data-pay-refunding], [data-payment-refunded]")).toHaveLength(
       1,
+    );
+    expect(actions()!.querySelector("[role=status]")?.textContent).toContain(
+      "SumUp does not show the refund yet.",
     );
     actions()!.querySelector<HTMLElement>(".ask-actions wt-button")!.click();
     await expect
       .poll(() => api.checkBillRefund!.mock.calls)
       .toEqual([[ID, refund.id, { signal: expect.any(AbortSignal) }]]);
     await flush(el);
+    expect(actions()!.querySelector("[role=status]")?.textContent).toContain(
+      "SumUp still does not show the refund.",
+    );
     actions()!.querySelector<HTMLElement>(".ask-actions wt-button:last-child")!.click();
     await expect
       .poll(() => actions()?.textContent)
@@ -1340,6 +1374,8 @@ describe("SumUp refund on the reopened bill", () => {
     expect(api.countBillRefund).toHaveBeenCalledExactlyOnceWith(ID, refund.id, undefined, {
       signal: expect.any(AbortSignal),
     });
+    await flush(el);
+    expect(list()?.activeElement?.getAttribute("data-refund-state")).toBe("counted");
     expect(actions()).toBeUndefined();
   });
 

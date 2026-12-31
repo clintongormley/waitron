@@ -156,7 +156,6 @@ export function paymentHistory<P extends DisplayPayment>(
     for (const refund of payment.refunds ?? []) {
       if (refund.superseded) continue;
       const amount = money(moneyPlus(refund.appliedAmount, refund.tipAmount));
-      const at = refund.completedAt ?? refund.createdAt;
       const cash = (refund.method ?? payment.method) === "cash";
       const kept =
         refund.keptTipAmount &&
@@ -175,6 +174,7 @@ export function paymentHistory<P extends DisplayPayment>(
       const waiting = refund.state === "pending";
       const detail = refundNote?.(refund, Boolean(kept));
       const info = typeof detail === "object" ? detail : undefined;
+      const at = info?.at ?? refund.completedAt ?? refund.createdAt;
       const note = [
         namesPayers && bookingPayment(balance.payments, payment, locale),
         typeof detail === "object" ? detail.note : detail,
@@ -183,7 +183,7 @@ export function paymentHistory<P extends DisplayPayment>(
         .join("\n");
       const summary = completed
         ? entry(
-            info?.at ?? at,
+            at,
             refund.by,
             "undo",
             destination,
@@ -193,7 +193,7 @@ export function paymentHistory<P extends DisplayPayment>(
             t("bill_pay.drawer_failed"),
           )
         : entry(
-            info?.at ?? at,
+            at,
             refund.by,
             waiting ? "clock" : "undo",
             fill(
@@ -297,6 +297,9 @@ export const billHistoryStyles = css`
   :is(.payments, [data-tip]) .balance dt {
     font-size: inherit;
     color: var(--wt-color-text-muted);
+  }
+  .balance [data-waiting-refund] dt {
+    color: var(--wt-color-warning);
   }
   :is(.payments, [data-tip]) .balance [data-last] {
     margin-block-start: var(--wt-space-1);

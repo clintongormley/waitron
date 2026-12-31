@@ -80,6 +80,7 @@ export function refundRows(
   balance: BillMoneyBalance,
   locale: string,
   shownSeparately?: readonly BillMoneyRefund[],
+  separateLabel?: string,
 ) {
   const words = billMoneyWords(locale);
   const completed = refundedOnBill(balance, "completed");
@@ -96,6 +97,16 @@ export function refundRows(
       ? html`<div data-pay-refunding>
           ${billTotalPair(words["bill_pay.refunding"], "-" + pending, locale)}
         </div>`
+      : nothing
+  }
+  ${
+    separateLabel
+      ? shownSeparately?.map(
+          (r) =>
+            html`<div data-waiting-refund>
+              ${billTotalPair(separateLabel, "-" + moneyPlus(r.appliedAmount, r.tipAmount), locale)}
+            </div>`,
+        )
       : nothing
   }`;
 }
@@ -196,6 +207,7 @@ export function billPayBalance(
   locale: string,
   overpaidLabel?: string,
   shownSeparately?: readonly BillMoneyRefund[],
+  separateLabel?: string,
 ): TemplateResult {
   const words = billMoneyWords(locale);
   if (balance === null)
@@ -207,7 +219,7 @@ export function billPayBalance(
     <div data-pay-received>
       ${billTotalPair(words["bill_pay.paid"], receivedOnBill(balance), locale)}
     </div>
-    ${refundRows(balance, locale, shownSeparately)}
+    ${refundRows(balance, locale, shownSeparately, separateLabel)}
     ${
       reservedOf(balance) === null
         ? nothing

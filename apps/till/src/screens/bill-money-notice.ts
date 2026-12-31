@@ -12,12 +12,14 @@ import {
 } from "@waitron/shared";
 import type { BillBalance, BillPaymentView, BillRefundView } from "../api/payments-api.js";
 import "../widgets/refund-waiting.js";
+import type { TillRefundWaiting } from "../widgets/refund-waiting.js";
 import type { TillApi } from "../api/client.js";
 import type { OverrideConfirmDetail } from "../widgets/supervisor-override-dialog.js";
 import { withinLimit } from "../state/write-answer.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readRefundAuthorizers } from "./refund-outcome.js";
-import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import { refundAvailableAt, refundMayStillArrive } from "../widgets/refund-lookup.js";
+import { recentTime, currentLocale, fill, t } from "../i18n/t.js";
 import { cancelledRefundAmount, moneyPlus } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf, refundableOverpaid } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -28,6 +30,7 @@ import {
   countedPaid,
   tipRow,
   waitingForSumUp,
+  waitingLabel,
 } from "../widgets/bill-payments-list.js";
 import { billTotalPair } from "../widgets/bill-total-pair.js";
 import { refundOutcomeLine } from "../widgets/payment-taken.js";
@@ -89,7 +92,7 @@ export function refundActions(
   }
   return html`<till-refund-waiting
     .inHistory=${inHistory}
-    .availableAt=${r.lastLookupAt && Date.parse(r.lastLookupAt) >= Date.parse(r.sentAt!) + 60000 ? 0 : Date.parse(r.sentAt!) + 60000}
+    .availableAt=${refundAvailableAt(r)}
     .mayKeep=${checks.permissions.includes("payment.take") && keepable !== null && compareDecimal(decimal(keepable), moneyPlus(r.appliedAmount, r.tipAmount)) === 0}
     .refund=${r}
     .timeZone=${balance.timeZone}
@@ -161,7 +164,6 @@ export function overpaidChoiceReason(
 
 // Only the screen that showed the wait announces its result. A balance refresh is not a new action.
 class WaitingResult extends AsyncDirective {
-  private waiting = new Set<string>();
   private result?: string;
   private root?: Node;
 
@@ -174,29 +176,32 @@ class WaitingResult extends AsyncDirective {
   protected override disconnected() {
     this.root?.removeEventListener("click", this.clear, true);
     this.result = undefined;
-    this.waiting.clear();
   }
 
   override update(part: ChildPart, args: Parameters<WaitingResult["render"]>) {
     this.root = part.parentNode.getRootNode();
-    return this.render(...args);
+    const totals = part.parentNode as Element;
+    const shown = [...totals.querySelectorAll<TillRefundWaiting>("till-refund-waiting")]
+      .filter((widget) => widget.shadowRoot?.querySelector("[role=status]"))
+      .map((widget) => widget.refund.id);
+    return this.render(args[0], args[1], args[2], shown);
   }
 
   render(
     refunds: BillRefundView[],
     waiting: BillRefundView[],
     fallback: ReturnType<typeof refundOutcomeLine>,
+    shown: string[] = [],
   ) {
     const settled = refunds.find(
       (r) =>
-        this.waiting.has(r.id) &&
+        shown.includes(r.id) &&
         r.state !== "pending" &&
         !r.countedBy &&
         !r.recordedBy &&
         !r.returned &&
         !r.superseded,
     );
-    this.waiting = new Set(waiting.map((r) => r.id));
     if (waiting.length) {
       this.result = undefined;
       return nothing;
@@ -267,8 +272,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       !r.superseded &&
       r.countedBy &&
       r.countedAt &&
-      r.sentAt &&
-      Date.now() - Date.parse(r.sentAt) < 7 * 86400000 &&
+      refundMayStillArrive(r) &&
       (shownExcess ||
         (!refunds.some(
           (other) =>
@@ -285,18 +289,8 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}
       ${alreadyRefundedRow(balance)} ${tipRow(balance)}
       ${paid ? html`<div data-bill-received>${billTotalPair(t("bill_pay.paid"), received)}</div>` : nothing}
-      ${refundRows(balance, currentLocale(), waiting)}
+      ${refundRows(balance, currentLocale(), waiting, waitingLabel())}
       ${pending ? html`<div>${billTotalPair(t(countedPaid(balance) ? "bill_pay.counted_pending" : "bill_pay.reserved"), balance.reserved)}</div>` : nothing}
-      ${
-        waiting.length
-          ? waiting.map(
-              (r) =>
-                html`<div data-waiting-refund>
-                  ${billTotalPair(fill(t("refund_waiting.row"), { provider: "SumUp" }), "-" + moneyPlus(r.appliedAmount, r.tipAmount))}
-                </div>`,
-            )
-          : nothing
-      }
       ${
         !waiting.length && shownExcess !== null
           ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), shownExcess)}</div>`
@@ -306,7 +300,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       }
     </dl>
     ${waitingResult(refunds, waiting, outcome)}
-    ${counted.map((r) => html`<div data-counted-refund>${fill(t("refund_waiting.counted"), { amount: formatMoney(moneyPlus(r.appliedAmount, r.tipAmount), currentLocale()), name: r.countedBy!, time: clockTime(Date.parse(r.countedAt!), balance.timeZone) })}<br />${t("refund_waiting.risk")}</div>`)}
+    ${counted.map((r) => html`<div data-counted-refund>${fill(t("refund_waiting.counted"), { amount: formatMoney(moneyPlus(r.appliedAmount, r.tipAmount), currentLocale()), name: r.countedBy!, time: recentTime(r.countedAt!, balance.timeZone) })}<br />${t("refund_waiting.risk")}</div>`)}
     ${
       waiting.length && checks
         ? waiting.map((r) => refundActions(balance, r, checks))
@@ -451,6 +445,11 @@ export const billMoneyNoticeStyles = css`
   .bill-order-totals p {
     color: var(--wt-color-text-muted);
     margin: 0 0 var(--wt-space-2);
+  }
+
+  .bill-order-totals [data-refund-outcome] {
+    color: var(--wt-color-text);
+    margin-block-start: var(--wt-space-2);
   }
 
   .bill-order-totals .bill-money-actions {

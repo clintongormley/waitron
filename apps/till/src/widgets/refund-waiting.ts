@@ -138,14 +138,19 @@ export class TillRefundWaiting extends LitElement {
         this.step = "approval";
         return;
       }
+      const parent = this.parentElement;
+      const root = this.getRootNode() as ShadowRoot;
       if (action === "check") {
         await this.check(id);
         this.checked = id === this.refund.id;
       } else {
-        const totals = this.parentElement;
         await this.count(id, proof);
-        totals?.querySelector<HTMLElement>("[data-view-payments]")?.focus();
+        if (!this.inHistory) parent?.querySelector<HTMLElement>("[data-view-payments]")?.focus();
         this.step = null;
+      }
+      if (this.inHistory && !this.isConnected) {
+        const row = root.querySelector<HTMLElement>(`[data-refund-id="${CSS.escape(id)}"]`);
+        (row?.querySelector<HTMLElement>("[data-refund-state]") ?? row)?.focus();
       }
     } catch (error) {
       if (id !== this.refund.id) return;
@@ -178,7 +183,8 @@ export class TillRefundWaiting extends LitElement {
     return html`<div class=${this.inHistory ? "history" : "tone"} role="status">
         ${
           this.inHistory
-            ? nothing
+            ? html`<div>${title}</div>
+                <div>${when}</div>`
             : html`
                 <div class="tone-title">${title}</div>
                 <div class="tone-body">

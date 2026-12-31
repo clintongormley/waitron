@@ -61,6 +61,20 @@ it("orders the receipt, tip and completed refund by their effective times withou
   }
 });
 
+it("orders a refund shown at request time before a tip kept while it waited", () => {
+  const list = rows(
+    ui.paymentHistory({ payments: [card], keeps }, "en-GB", "UTC", undefined, true, () => ({
+      note: "",
+      at: start,
+    })),
+  );
+  expect(list.map((row) => row.label)).toEqual([
+    "Card ending 1234",
+    "Refunded to card 1234",
+    "€2.00 kept as tip",
+  ]);
+});
+
 it.each([
   ["cash", undefined, "Refunded in cash", "Tip refunded in cash", "Refund of €2.50 in cash"],
   [
