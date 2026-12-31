@@ -449,7 +449,9 @@ async function expectGuestBoot(
       };
       expect(view.mock.calls[0]?.[2]?.payment).toMatchObject(payment);
       expect(dashboard.mock.calls[0]?.[1]).toMatchObject(payment);
-      expect(view.mock.calls[0]).toHaveLength(4);
+      expect(view.mock.calls[0]).toHaveLength(5);
+      expect(view.mock.calls[0]?.[4]).toBeUndefined();
+      expect((await read("/_book/api/place/room")).status).toBe(404);
       expect(view.mock.calls[0]?.[2]?.payment).toMatchObject({
         backend: expect.anything(),
         clock: expect.anything(),
