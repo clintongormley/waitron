@@ -19,6 +19,7 @@
     "db:generate": "pnpm --filter @waitron/server migration-baseline rebuild --set bookings"
   },
   "dependencies": {
+    "@waitron/country-packs": "workspace:*",
     "@waitron/dashboard-kit": "workspace:*",
     "@waitron/db": "workspace:*",
     "@waitron/identity": "workspace:*",

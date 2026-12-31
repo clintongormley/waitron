@@ -1,9 +1,15 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { departments, readSettings, withTransaction, type Transaction } from "@waitron/db";
+import {
+  departments,
+  readSettings,
+  saveSettings,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
-import { createDepartment } from "@waitron/venue-service";
+import { createDepartment, updateDepartment } from "@waitron/venue-service";
 import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
 import {
   ONLINE_BOOKING_SETTINGS,
@@ -150,7 +156,7 @@ describe("a department's settings", () => {
       expect(addresses.sort()).toEqual(["red-door", "red-door-2"]);
     }));
 
-  it("keep their address when a save leaves it out", () =>
+  it("keep their address when the department is renamed, and refuse one in a save", () =>
     scoped(async (tx) => {
       const { personId, first, second } = await twoDepartments(tx);
       const doc = { ...STANDARD, enabled: true };
@@ -160,37 +166,42 @@ describe("a department's settings", () => {
           expectedRevision,
           personId,
         });
-      await save(first, { address: "front-room" }, 0);
+      await save(first, {}, 0);
       await save(second, {}, 1);
+      const { address } = (await readOnlineBookingSettings(tx, first)).doc;
+      expect(address).toMatch(/^red-door/);
+      await updateDepartment(tx, first, { name: "Front Room" });
       const saved = await save(first, { lateMinutes: 30 }, 2);
-      expect(saved.doc).toEqual({ ...doc, address: "front-room", lateMinutes: 30 });
+      expect(saved.doc).toEqual({ ...doc, address, lateMinutes: 30 });
+      for (const typed of [address, "front-room"])
+        await expect(save(first, { address: typed }, 3)).rejects.toMatchObject({
+          code: "settings.invalid",
+          params: { module: "online_booking", field: "address" },
+        });
+      expect(await readOnlineBookingSettings(tx, first)).toEqual(saved);
     }));
 
   it("lose a closed department's entry at the next save, which frees its address", () =>
     scoped(async (tx) => {
       const { personId, first, second } = await twoDepartments(tx);
       const doc = { ...STANDARD, enabled: true };
-      const save = (change: object, expectedRevision: number) =>
-        saveOnlineBookingSettings(tx, second, {
-          doc: { ...doc, ...change },
-          expectedRevision,
-          personId,
-        });
-      await saveOnlineBookingSettings(tx, first, {
-        doc: { ...doc, address: "door" },
+      const save = (id: string, expectedRevision: number) =>
+        saveOnlineBookingSettings(tx, id, { doc, expectedRevision, personId });
+      await saveSettings(tx, ONLINE_BOOKING_SETTINGS, {
+        doc: { [first]: { ...doc, address: "red-door" } },
         expectedRevision: 0,
         personId,
       });
       await tx.update(departments).set({ active: false }).where(eq(departments.id, first));
       const missing = { code: "department.not_found", params: { departmentId: first } };
       await expect(readOnlineBookingSettings(tx, first)).rejects.toMatchObject(missing);
-      await expect(
-        saveOnlineBookingSettings(tx, first, { doc, expectedRevision: 1, personId }),
-      ).rejects.toMatchObject(missing);
-      expect((await save({}, 1)).doc.address).toBeUndefined();
-      expect((await save({ address: "door" }, 2)).doc.address).toBe("door");
+      await expect(save(first, 1)).rejects.toMatchObject(missing);
+      expect((await save(second, 1)).doc.address).toBeUndefined();
+      const third = (await createDepartment(tx, { name: "Terrace" })).id;
+      await save(third, 2);
       expect((await readSettings(tx, ONLINE_BOOKING_SETTINGS)).doc).toEqual({
-        [second]: { ...doc, address: "door" },
+        [second]: { ...doc, address: "red-door" },
+        [third]: { ...doc, address: "terrace" },
       });
     }));
 });

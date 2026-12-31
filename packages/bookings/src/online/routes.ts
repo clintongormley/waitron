@@ -1,3 +1,4 @@
+import "../errors.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { withTransaction, type Transaction } from "@waitron/db";
@@ -12,6 +13,8 @@ import {
 } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { onlyKeys } from "@waitron/venue-service";
+import { parseBookingProfile } from "./profile.js";
+import { createProfile, deleteProfile, listProfiles, saveProfile } from "./profiles.js";
 import {
   readOnlineBookingSettings,
   saveOnlineBookingSettings,
@@ -25,6 +28,8 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "authorization.not_permitted": 403,
   "department.not_found": 404,
   "settings.out_of_date": 409,
+  "booking_profile.not_found": 404,
+  "booking_profile.name_taken": 409,
 };
 
 const run = createErrorBoundary(STATUS, "booking.failed");
@@ -32,6 +37,7 @@ const runRead = createErrorBoundary({ ...STATUS, "settings.invalid": 500 }, "boo
 
 const DEPARTMENT = "/management-api/bookings/departments/:departmentId";
 const SETTINGS = `${DEPARTMENT}/settings`;
+const PROFILES = `${DEPARTMENT}/profiles`;
 
 export function mountOnlineBooking(app: Hono, { db }: ModuleRouteContext, log: Logger): void {
   const gated = <T>(
@@ -72,6 +78,51 @@ export function mountOnlineBooking(app: Hono, { db }: ModuleRouteContext, log: L
           saveOnlineBookingSettings(tx, departmentId, { ...change, personId }),
         ),
       );
+    }),
+  );
+
+  app.get(PROFILES, (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const departmentId = requireUuidParam(c.req.param("departmentId"), "DepartmentId");
+      const profiles = await gated(sessionId, "venue.view", (tx) => listProfiles(tx, departmentId));
+      return c.json({ profiles });
+    }),
+  );
+
+  app.post(PROFILES, (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const departmentId = requireUuidParam(c.req.param("departmentId"), "DepartmentId");
+      const input = parseBookingProfile(await readJsonBody<unknown>(c));
+      const created = await gated(sessionId, "venue.configure", (tx) =>
+        createProfile(tx, departmentId, input),
+      );
+      return c.json(created, 201);
+    }),
+  );
+
+  app.put(`${PROFILES}/:profileId`, (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const departmentId = requireUuidParam(c.req.param("departmentId"), "DepartmentId");
+      const profileId = requireUuidParam(c.req.param("profileId"), "BookingProfileId");
+      const input = parseBookingProfile(await readJsonBody<unknown>(c));
+      return c.json(
+        await gated(sessionId, "venue.configure", (tx) =>
+          saveProfile(tx, departmentId, profileId, input),
+        ),
+      );
+    }),
+  );
+
+  app.delete(`${PROFILES}/:profileId`, (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const departmentId = requireUuidParam(c.req.param("departmentId"), "DepartmentId");
+      const profileId = requireUuidParam(c.req.param("profileId"), "BookingProfileId");
+      await gated(sessionId, "venue.configure", (tx) => deleteProfile(tx, departmentId, profileId));
+      return c.body(null, 204);
     }),
   );
 }

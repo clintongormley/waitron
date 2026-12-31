@@ -502,6 +502,7 @@ const ADDED_TABLES = [
   "reopening_take_offs",
   "booking_advances",
   "booking_tables",
+  "booking_profiles",
   "password_reset_attempts",
   "advance_outcomes",
   "advance_places",

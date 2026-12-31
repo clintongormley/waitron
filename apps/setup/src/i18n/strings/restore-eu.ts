@@ -154,6 +154,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "config_preview.module.workforce-es": "Espainiako lan-araudia",
   "config_preview.module.adjustments": "Ezeztapenak eta deskontuak",
   "config_preview.module.staffing": "Langileen plangintza",
+  "config_preview.module.bookings": "Erreserbak",
   "config_preview.reconnect.core": "Inprimagailuak",
   "config_preview.choice_heading": "Norena da jatetxe hau?",
   "config_preview.not_copied": "Salmentak eta zerga-erregistroak ez dira kopiatzen.",

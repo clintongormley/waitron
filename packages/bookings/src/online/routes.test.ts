@@ -7,8 +7,10 @@ import { hashPin, startManagementSession } from "@waitron/identity";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { BOOKINGS_ROUTES } from "../routes.js";
+import { bookingProfiles } from "../schema/booking-profiles.js";
 import { fakeCore } from "../testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
+import { STANDARD_PROFILE, type BookingProfile } from "./profile.js";
 
 const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS, timeoutMs: 60_000 });
 
@@ -140,11 +142,71 @@ describe("the online booking settings routes", () => {
       "settings.invalid",
       { module: "online_booking", field: "lateMinutes" },
     ],
+    [
+      { doc: { ...doc, address: "room" }, expectedRevision: 0 },
+      "settings.invalid",
+      { module: "online_booking", field: "address" },
+    ],
   ])("refuse the body %j", async (body, code, params = {}) => {
     expect(await send("PUT", settings(room), body)).toMatchObject({
       status: 400,
       body: { error: { code, params } },
     });
     expect(await send("GET", settings(room))).toMatchObject({ body: { revision: 0 } });
+  });
+});
+
+const path = (departmentId: string, profileId?: string) =>
+  `/management-api/bookings/departments/${departmentId}/profiles${profileId === undefined ? "" : `/${profileId}`}`;
+
+const busy = { ...STANDARD_PROFILE, name: "Busy" };
+
+describe("the booking profile routes", () => {
+  it("list, create, save and delete a department's profiles", async () => {
+    const created = await send("POST", path(room), busy);
+    expect(created).toMatchObject({ status: 201, body: { ...busy, departmentId: room } });
+    const { id, colour } = created.body as BookingProfile;
+
+    const edit = { ...busy, largestParty: 8, accept: { kind: "always" } };
+    const saved = { ...edit, id, colour, departmentId: room };
+    expect(await send("PUT", path(room, id), edit)).toEqual({ status: 200, body: saved });
+    expect(await send("GET", path(room))).toMatchObject({
+      status: 200,
+      body: { profiles: [saved, { name: "Standard", id: room }] },
+    });
+
+    expect(await send("DELETE", path(room, room))).toEqual({ status: 204, body: null });
+    expect(await send("GET", path(room))).toEqual({ status: 200, body: { profiles: [saved] } });
+  });
+
+  it("refuse a person without the permission", async () => {
+    const denied = refused(403, "authorization.not_permitted");
+    expect(await send("GET", path(room), undefined, staff)).toMatchObject(denied);
+    await withTransaction(suite.db, (tx) =>
+      removeBuiltInPermissionForTest(tx, "manager", "venue.configure"),
+    );
+    expect(await send("GET", path(room))).toMatchObject({ status: 200 });
+    expect(await send("POST", path(room), busy)).toMatchObject(denied);
+    expect(await send("PUT", path(room, room), busy)).toMatchObject(denied);
+    expect(await send("DELETE", path(room, room))).toMatchObject(denied);
+    expect(await suite.db.select().from(bookingProfiles)).toEqual([]);
+  });
+
+  it("refuse another department's profile", async () => {
+    const { id } = (await send("POST", path(bar), busy)).body as BookingProfile;
+    const missing = refused(404, "booking_profile.not_found");
+    expect(await send("PUT", path(room, id), busy)).toMatchObject(missing);
+    expect(await send("DELETE", path(room, id))).toMatchObject(missing);
+  });
+
+  it("refuse a malformed body and a taken name, storing nothing", async () => {
+    expect(await send("POST", path(room), "{")).toMatchObject({ status: 400 });
+    expect(await send("POST", path(room), [])).toMatchObject(
+      refused(400, "booking_profile.invalid"),
+    );
+    expect(await send("POST", path(room), { ...busy, name: "Standard" })).toMatchObject(
+      refused(409, "booking_profile.name_taken"),
+    );
+    expect(await suite.db.select().from(bookingProfiles)).toEqual([]);
   });
 });

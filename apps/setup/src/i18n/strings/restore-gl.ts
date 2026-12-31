@@ -148,6 +148,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "config_preview.module.workforce-es": "Normativa laboral española",
   "config_preview.module.adjustments": "Cancelacións e descontos",
   "config_preview.module.staffing": "Planificación de persoal",
+  "config_preview.module.bookings": "Reservas",
   "config_preview.reconnect.core": "Impresoras",
   "config_preview.choice_heading": "De quen é este restaurante?",
   "config_preview.not_copied": "Non se copian as vendas nin os rexistros fiscais.",

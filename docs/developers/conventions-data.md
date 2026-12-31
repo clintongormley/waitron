@@ -204,7 +204,8 @@ English in its code and translated at setup from a translation file in the writi
 profiles (`packages/provisioning/src/starter-content.ts`), and for the default seasons,
 the counter zone, starter courses and the starter menu period
 (`packages/venue-service/src/starter-content.ts`); and for the units and the first
-menu (`packages/menu/src/starter-content.ts`), A918.
+menu (`packages/menu/src/starter-content.ts`), A918; and for the standard booking profile
+(`packages/bookings/src/starter-content.ts`).
 A language map, such as a reason's names, gets the venue's starting content languages (the area's
 default content language, the languages the area requires every venue to keep, then English) that
 the file carries, plus English. The built-in units (Kilogram, Gram, Milligram, Litre and Millilitre)

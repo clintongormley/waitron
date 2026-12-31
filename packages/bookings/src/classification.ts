@@ -11,6 +11,7 @@ export const BOOKINGS_CLASSIFICATION: readonly ClassifiedTable[] = [
   classify("bookings", "state", STATE),
   classify("booking_tables", "state", STATE),
   appendOnly("booking_advances", "ledger", LEDGER),
+  classify("booking_profiles", "state", STATE),
 ];
 import type { ChangeSource } from "@waitron/shared";
 
@@ -26,4 +27,5 @@ export const BOOKINGS_CHANGE_SOURCES: readonly ChangeSource[] = [
     related: [{ type: "dining_tables", column: "table_id" }],
   },
   { table: "booking_advances", type: "booking_advances" },
+  { table: "booking_profiles", type: "booking_profiles" },
 ];

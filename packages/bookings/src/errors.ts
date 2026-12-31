@@ -17,5 +17,9 @@ declare module "@waitron/shared" {
     /** A table cannot be removed while a booking from the venue's today on is booked at it; `date`
      *  (`YYYY-MM-DD`) and `time` (`HH:MM`) are the earliest such booking's. */
     "table.booked": { tableId: string; date?: string; time?: string; moveBookingId?: string };
+    "booking_profile.not_found": { profileId: string };
+    "booking_profile.name_taken": { name: string };
+    /** `field` is the profile's field, or `body`. */
+    "booking_profile.invalid": { field: string };
   }
 }

@@ -54,4 +54,23 @@ CREATE TABLE `booking_advances` (
 --> statement-breakpoint
 CREATE INDEX `booking_advances_booking_idx` ON `booking_advances` (`booking_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `booking_advances_advance_sale_key` ON `booking_advances` (`advance_sale_id`);--> statement-breakpoint
-CREATE UNIQUE INDEX `booking_advances_submission_key` ON `booking_advances` (`submission_id`);
+CREATE UNIQUE INDEX `booking_advances_submission_key` ON `booking_advances` (`submission_id`);--> statement-breakpoint
+CREATE TABLE `booking_profiles` (
+	`id` text PRIMARY KEY NOT NULL,
+	`department_id` text NOT NULL,
+	`name` text NOT NULL,
+	`colour` text NOT NULL,
+	`arrivals` text NOT NULL,
+	`largest_party` integer,
+	`zones` text,
+	`accept` text NOT NULL,
+	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
+	CONSTRAINT "booking_profiles_name_ck" CHECK(trim("booking_profiles"."name") <> ''),
+	CONSTRAINT "booking_profiles_colour_ck" CHECK("booking_profiles"."colour" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')),
+	CONSTRAINT "booking_profiles_arrivals_ck" CHECK(json_valid("booking_profiles"."arrivals") and json_type("booking_profiles"."arrivals") = 'object'),
+	CONSTRAINT "booking_profiles_largest_party_ck" CHECK("booking_profiles"."largest_party" between 1 and 20),
+	CONSTRAINT "booking_profiles_zones_ck" CHECK(json_valid("booking_profiles"."zones") and json_type("booking_profiles"."zones") = 'array'),
+	CONSTRAINT "booking_profiles_accept_ck" CHECK(json_valid("booking_profiles"."accept") and json_type("booking_profiles"."accept") = 'object')
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `booking_profiles_department_name_key` ON `booking_profiles` (`department_id`,`name`);

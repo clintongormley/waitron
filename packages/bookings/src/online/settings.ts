@@ -15,6 +15,7 @@ import {
   listDepartments,
   parseAddress,
 } from "@waitron/venue-service";
+import { whole, wrongField, type Checks } from "./checks.js";
 import type { Opens } from "./opens.js";
 
 /** One department's settings. The minutes are before arrival, and `lateMinutes` after it. */
@@ -39,10 +40,7 @@ const standard = (): OnlineBookingSettings => ({
   message: {},
 });
 
-type Checks = Readonly<Record<string, (value: unknown) => boolean>>;
 const any = () => true;
-const whole = (min: number, max: number) => (value: unknown) =>
-  Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 const time = (value: unknown) =>
   typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
 
@@ -61,14 +59,6 @@ const FIELDS: Checks = {
   lateMinutes: whole(5, 120),
   message: any,
 };
-
-/** The first field that fails its check, or that has none. */
-function wrongField(value: object, checks: Checks): string | undefined {
-  const fields: Record<string, unknown> = { ...value };
-  return Object.keys({ ...checks, ...fields }).find(
-    (field) => !Object.hasOwn(checks, field) || !checks[field]!(fields[field]),
-  );
-}
 
 export const ONLINE_BOOKING_SETTINGS = defineSettingsDocument<
   Record<string, OnlineBookingSettings>
@@ -103,7 +93,7 @@ export async function readOnlineBookingSettings(tx: Transaction, departmentId: s
 export async function saveOnlineBookingSettings(
   tx: Transaction,
   departmentId: string,
-  change: SettingsChange<OnlineBookingSettings>,
+  change: SettingsChange<Omit<OnlineBookingSettings, "address">>,
 ) {
   await assertDepartment(tx, departmentId);
   const { doc } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
@@ -112,8 +102,10 @@ export async function saveOnlineBookingSettings(
   const kept = Object.fromEntries(Object.entries(doc).filter(([id]) => open.has(id)));
   // A new address would break the links and QR codes already published.
   const address = doc[departmentId]?.address;
-  const next = address ? { address, ...change.doc } : change.doc;
-  const parsed = ONLINE_BOOKING_SETTINGS.parse({ ...kept, [departmentId]: next });
+  const next = address ? { ...change.doc, address } : change.doc;
+  const parsed = Object.hasOwn({ ...change.doc }, "address")
+    ? { ok: false as const, field: "address" }
+    : ONLINE_BOOKING_SETTINGS.parse({ ...kept, [departmentId]: next });
   if (!parsed.ok)
     throw new AppError("settings.invalid", {
       module: ONLINE_BOOKING_SETTINGS.module,

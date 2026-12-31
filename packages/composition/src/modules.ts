@@ -58,6 +58,7 @@ import {
 } from "@waitron/fiscal-verifactu";
 import {
   BOOKINGS_CLASSIFICATION,
+  BOOKINGS_CONFIGURATION_TRANSFER,
   BOOKINGS_CUSTOMERS,
   BOOKINGS_BACKUP_VERIFICATION,
   BOOKINGS_CHANGE_SOURCES,
@@ -415,7 +416,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     tableRemoval: BOOKINGS_TABLE_REMOVAL,
     personalData: BOOKINGS_PERSONAL_DATA,
     searchSource: BOOKINGS_SEARCH_SOURCE,
-    configurationTransfer: { kind: "none" },
+    configurationTransfer: BOOKINGS_CONFIGURATION_TRANSFER,
   },
   {
     name: "adjustments",
