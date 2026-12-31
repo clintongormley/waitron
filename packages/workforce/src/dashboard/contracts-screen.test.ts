@@ -1,0 +1,146 @@
+import { expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
+import { applyTokens } from "@waitron/ui";
+import { createRequest, currentLocale, LiveData, setLocale } from "@waitron/dashboard-kit";
+import { NEUTRAL_WORK_RULES } from "@waitron/country";
+import "./index.js";
+
+const today = "2026-12-30";
+const person = { personId: "ana", name: "Ana" };
+function mount(address = "/contracts") {
+  const previous = location.href,
+    locale = currentLocale();
+  const el = document.createElement("dashboard-contracts-screen");
+  onTestFinished(() => {
+    el.remove();
+    history.replaceState(null, "", previous);
+    setLocale(locale);
+  });
+  setLocale("en");
+  history.replaceState(null, "", address);
+  const liveData = new LiveData();
+  const fetchImpl = vi.fn<typeof fetch>(async (url) => {
+    switch (String(url)) {
+      case "/management-api/contracts":
+        return Response.json({ today, people: [{ ...person, contracts: [] }], profiles: [] });
+      case "/management-api/contracts/ana":
+        return Response.json({ today, person, revision: 1, contracts: [], profiles: [] });
+      case "/management-api/rule-profiles":
+        return Response.json({
+          today,
+          profiles: [
+            {
+              id: "floor",
+              name: "Floor",
+              revision: 1,
+              uses: [],
+              versions: [{ id: "one", startsOn: today, figures: NEUTRAL_WORK_RULES.profileStart }],
+            },
+          ],
+          start: NEUTRAL_WORK_RULES.profileStart,
+          venue: { revision: 1, break: NEUTRAL_WORK_RULES.breakRule },
+        });
+      default:
+        throw new Error(String(url));
+    }
+  });
+  Object.assign(el, { request: createRequest({ fetchImpl }), liveData });
+  applyTokens(el);
+  return {
+    el,
+    liveData,
+    fetchImpl,
+    show() {
+      document.body.append(el);
+    },
+  };
+}
+
+it("refreshes the visible list after a person changes and releases it on leaving", async () => {
+  const { el, show, liveData, fetchImpl } = mount();
+  show();
+  await expect.element(page.getByText("Ana", { exact: true }).first()).toBeVisible();
+  expect(new Headers(fetchImpl.mock.calls[0]![1]?.headers).get("x-waitron-live")).toBe("1");
+  fetchImpl.mockResolvedValueOnce(
+    Response.json({ today, profiles: [], people: [{ ...person, name: "Anna", contracts: [] }] }),
+  );
+  liveData.invalidate([{ type: "persons" }]);
+  await expect.element(page.getByText("Anna", { exact: true }).first()).toBeVisible();
+  el.remove();
+  expect(liveData.interests).toEqual([]);
+});
+
+it("retries a failed first read and keeps the list if the box goes away", async () => {
+  const { show, liveData, fetchImpl } = mount();
+  fetchImpl.mockResolvedValueOnce(
+    Response.json({ error: { code: "server.internal" } }, { status: 500 }),
+  );
+  show();
+  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.element(page.getByText("Ana", { exact: true }).first()).toBeVisible();
+  fetchImpl.mockRejectedValueOnce(new TypeError("offline"));
+  liveData.invalidate([{ type: "employments" }]);
+  await expect.element(page.getByText("Can't reach the box.")).toBeVisible();
+  await expect.element(page.getByText("Ana", { exact: true }).first()).toBeVisible();
+});
+
+it("opens the profiles address directly and gives each tab its own address", async () => {
+  const { show } = mount("/contracts/view/profiles");
+  show();
+  await expect.element(page.getByText("For the whole venue")).toBeVisible();
+  await page.getByRole("tab", { name: "Contracts" }).click();
+  expect(location.pathname).toBe("/contracts");
+  await expect.element(page.getByText("Ana", { exact: true }).first()).toBeVisible();
+  await page.getByRole("tab", { name: "Rule profiles" }).click();
+  expect(location.pathname).toBe("/contracts/view/profiles");
+});
+
+it("opens Ana's contract from a fresh address and Close leaves the list", async () => {
+  const { show, el } = mount("/contracts/person/ana");
+  show();
+  await expect.element(page.getByText("Contract for Ana")).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await vi.waitFor(() => expect(location.pathname).toBe("/contracts"));
+  expect(el.shadowRoot!.querySelector("wt-contract-window")).toBeNull();
+  await expect.element(page.getByText("Ana", { exact: true }).first()).toBeVisible();
+});
+
+it("opens a linked rule profile and returns to profiles on Cancel", async () => {
+  const { show } = mount("/contracts/view/profiles/profile/floor");
+  show();
+  await expect.element(page.getByText("Edit profile"), { timeout: 1500 }).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await vi.waitFor(() => expect(location.pathname).toBe("/contracts/view/profiles"));
+  await expect.element(page.getByText("Floor", { exact: true }).first()).toBeVisible();
+});
+
+it("offers Add profile and venue break editing only in Rule profiles", async () => {
+  const { show, el } = mount("/contracts/view/profiles");
+  show();
+  await expect
+    .element(page.getByRole("button", { name: "Add profile" }), { timeout: 1500 })
+    .toBeVisible();
+  await page.getByRole("button", { name: "Add profile" }).click();
+  expect(el.shadowRoot!.querySelector("wt-rule-profile-window")).toBeTruthy();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  expect(el.shadowRoot!.querySelector("wt-venue-rules-window")).toBeTruthy();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("tab", { name: "Contracts" }).click();
+  expect(el.shadowRoot!.querySelector('[slot="actions"]')).toBeNull();
+});
+
+it("closes a missing person's address with a notice on the list", async () => {
+  const { show, fetchImpl } = mount("/contracts/person/gone");
+  fetchImpl.mockImplementation(async (url) =>
+    String(url).endsWith("/gone")
+      ? Response.json({ error: { code: "person.not_found" } }, { status: 404 })
+      : Response.json({ today, people: [], profiles: [] }),
+  );
+  show();
+  await expect
+    .element(page.getByText("This contract could not be opened."), { timeout: 1500 })
+    .toBeVisible();
+  expect(location.pathname).toBe("/contracts");
+});

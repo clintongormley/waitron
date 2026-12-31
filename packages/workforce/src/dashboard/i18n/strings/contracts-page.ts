@@ -1,5 +1,13 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 const words = {
+  unavailable: {
+    en: "This contract could not be opened.",
+    es: "No se ha podido abrir este contrato.",
+    "ca-ES": "No s’ha pogut obrir aquest contracte.",
+    "ca-ES-valencia": "No s’ha pogut obrir este contracte.",
+    "gl-ES": "Non se puido abrir este contrato.",
+    "eu-ES": "Ezin izan da kontratu hau ireki.",
+  },
   rule: { en: "Rule", es: "Regla", "ca-ES": "Regla", "gl-ES": "Regra", "eu-ES": "Araua" },
   add: {
     en: "Add rule",
