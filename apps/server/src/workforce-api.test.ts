@@ -116,6 +116,7 @@ const figuresOf = (figures: Partial<RuleFigures>): RuleFigures => ({
 });
 async function clearRules(): Promise<void> {
   await suite.db.delete(workforce.personLimits);
+  await suite.db.delete(workforce.beforeWaitron);
   await suite.db.delete(employmentTerms);
   await suite.db.delete(employments);
   await suite.db.delete(ruleProfileVersions);
