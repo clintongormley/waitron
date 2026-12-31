@@ -128,8 +128,8 @@ it("a mouse hold and release open the fired dish sheet with its actions", async 
   const panel = panelOf(el);
   await panel.updateComplete;
   await userEvent.click(sentRowButton(panel, "l-croq", "fired"), { delay: 600 });
-  await expect.poll(() => sheetOf(el)?.querySelector("[data-sent-line-void]")).not.toBeNull();
-  expect(sheetIsOpen(el)).toBe(true);
+  await expect.poll(() => sheetIsOpen(el)).toBe(true);
+  await expect.poll(() => sheetOf(el).querySelector("[data-sent-line-void]")).not.toBeNull();
   expect(sheetOf(el).querySelector("wt-dish-facts")).toBeVisible();
   expect(sheetOf(el).querySelector("[data-sent-serve=one]")).toBeVisible();
 });
