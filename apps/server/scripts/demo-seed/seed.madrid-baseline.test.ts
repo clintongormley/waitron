@@ -751,7 +751,7 @@ for (const locale of ["en", "es"] as const) {
     };
     const workRows = {
       absences: 1,
-      attendance_days: 68,
+      attendance_days: 67,
       contract_revisions: 4,
       employment_terms: 4,
       employments: 4,
@@ -759,11 +759,11 @@ for (const locale of ["en", "es"] as const) {
       roster_versions: 12,
       rule_profile_versions: 2,
       rule_profiles: 2,
-      shifts: 279,
+      shifts: 277,
       staffing_blocks: 1,
       staffing_days: 1,
-      time_entries: 910,
-      tip_assignments: 238,
+      time_entries: 900,
+      tip_assignments: 236,
     };
     // Entry hashes include generated ids. Verify them before comparing the rows by name.
     expect(verifyChain(await readChain(suite.db, { nodeId: venue.nodeId }))).toEqual({ ok: true });
@@ -780,8 +780,8 @@ for (const locale of ["en", "es"] as const) {
     }
     expect(createHash("sha256").update(stable(normalizedWork)).digest("hex")).toBe(
       {
-        en: "05138f6554c7e37dfcbd5d2f83f337686472844b5e8459eae6b136a32985e562",
-        es: "e6dd10d5ec1bbd1c549d3eb64858ea290b6705d5b816fb9465f9057ae568247a",
+        en: "a11ef42a95c1d29d2db7d372388b265c537dded73cffba4c01931c652d5d6378",
+        es: "0bccb8384beadb9962c03c25410a77eafee836f6d1eb319e3d24e279a3045232",
       }[locale],
     );
     const photoSizes = new Map<string, { width: number; height: number }>();

@@ -120,6 +120,7 @@ export interface DemoWork {
       profile: number;
       fullTime: boolean;
       balance: number;
+      differences?: Partial<import("./work-rules.js").RuleFigures>;
       pay: {
         unit: "month" | "hour";
         amountCents: number;

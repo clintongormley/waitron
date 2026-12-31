@@ -2,8 +2,13 @@ import { afterEach, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readVenueClock, withTransaction } from "@waitron/db";
+import { addDay, jobOrigin } from "@waitron/shared";
 import { readRotaWeek } from "@waitron/staffing";
 import {
+  closePayPeriod,
+  readHoursTotals,
+  recordPayrollMonth,
+  rulesOn,
   readContractPay,
   readAttendanceManagerQueue,
   validateRoster,
@@ -140,17 +145,43 @@ for (const [today, start, draft] of [
       expect(verifyChain(chain)).toEqual({ ok: true });
       expect(chain.every((e) => e.eventAt < today)).toBe(true);
       expect(new Set(chain.map((e) => e.personId))).toEqual(new Set(ids));
+
+      const end = today.slice(0, 7) + "-01";
+      const previous = addDay(end, -1).slice(0, 7);
+      const figures = ids.slice(0, 4).map((id) => rulesOn(data, id, start)?.figures);
+      expect
+        .soft(figures.map((f) => f?.extraHours.kind))
+        .toEqual(["either", "either", "paid", "time_off"]);
+      expect.soft(figures[3]?.night.extraBasisPoints).toBe(2500);
+      const totals = await withTransaction(suite.db, async (tx) => {
+        const clock = await readVenueClock(tx);
+        const middle = previous + "-01";
+        for (const period of [
+          { start, end: middle },
+          { start: middle, end },
+        ]) {
+          await closePayPeriod(tx, {
+            period,
+            clock,
+            nodeId: venue.nodeId,
+            now: new Date().toISOString(),
+            origin: jobOrigin("dashboard"),
+            paidBreakPolicy: null,
+            afterClose: recordPayrollMonth,
+          });
+        }
+        return readHoursTotals(tx, { month: previous, now: new Date(), policy: null });
+      });
+      const staff = ids.map((id) => totals.find((p) => p.personId === id)!);
+      expect.soft(staff.map((p) => p.month.differenceMinutes)).toEqual([-360, 210, 240, 300, null]);
+      expect.soft(staff[0]!.runs[0]!.owed.makeUp).toMatchObject([{ minutes: 360 }]);
+      expect.soft(staff[1]!.runs[0]!.owed.question).toMatchObject({ minutes: 210 });
+      expect.soft(staff[2]!.month.payrollMinutes).toBe(240);
+      expect.soft(staff[3]!.runs[0]!.owed).toMatchObject({ totalMinutes: 300, question: null });
     },
     30000,
   );
 }
-it.todo(
-  "A2695 part 3 — Floor offers a choice, Kitchen gives time off and a night premium, one person is paid",
-);
-it.todo(
-  "A2696 part 2b — close the previous month and check the four balances through Hours totals",
-);
-
 it("borrowing a menu does not borrow its country's work data", async () => {
   const venue = await demo("2027-03-15", "GB");
   expect((await readWorkRules(suite.db)).contracts).toEqual([]);

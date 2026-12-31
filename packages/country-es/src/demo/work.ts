@@ -42,6 +42,7 @@ export const DEMO_WORK: DemoWork = {
         profile: 0,
         fullTime: false,
         balance: 240,
+        differences: { extraHours: { ...extraHours, kind: "paid" } },
         pay: { unit: "hour", amountCents: 1200, extraHourCents: 1500 },
         limit: { kind: "cannot", weekdays: [2] },
       },

@@ -90,7 +90,7 @@ export async function seedWork(
                 profileId: profiles[contract.profile],
                 fullTime: contract.fullTime,
                 minutesPerWeek: minutes * weekdays.length,
-                differences: {},
+                differences: contract.differences ?? {},
                 pay: contract.pay,
               },
             ],
@@ -138,9 +138,13 @@ export async function seedWork(
         [previous, month],
       ] as const) {
         const publicHolidays = holidays.filter((day) => day >= start && day < end);
-        const parts = contractParts(data, personId, { start, end });
-        const target = contractHours({ parts, country, publicHolidays, leave: [] }).minutes;
         const dates = [...days.keys()].filter((day) => day >= start && day < end);
+        // Hours starts counting at each person’s first clock-in when contracts start together.
+        const parts = contractParts(data, personId, {
+          start: start === first ? dates[0]! : start,
+          end,
+        });
+        const target = contractHours({ parts, country, publicHolidays, leave: [] }).minutes;
         let remaining =
           target +
           (start === previous ? person.contract.balance : 0) -
