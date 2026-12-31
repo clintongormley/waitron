@@ -13,33 +13,30 @@
 
 - Keep `content-languages-screen.ts` and `content-suggestions-bar.ts` for Translate all, `content-translations-window.ts` for rows and fields, and `content-translations-dialog.ts` for the modal, filters, notices, actions and `submitOnEnter`.
 
-## One pull request · Lane J, queue A2733
+## One translation pull request · Lane J, A2733
 
-Watch each fault fail in Vitest first, then fix and rerun its file. Use local fakes only.
+The owner asked for the three fixes on 31 December (watcher inbox, translations session 17:05, “yes (queue in the watcher) and yes”). Claude reviewed the draft. Watch each fault fail in Vitest first, fix it and rerun its file with local fakes only.
 
-- [ ] **Box address.** Mount the shared check in `content-translations-api.test.ts` and `content-suggestions-api.test.ts`. With a manager cookie and the configured name fixed, match URL and Origin at `https://waitron.local` and `https://192.168.10.135`. Verify PUT saves and POST queues once. From another untrusted port on each, expect 403 `management.origin_refused`, no write or job. Remove both extra checks and unused wiring. Keep permission, remote and proxy tests.
-- [ ] **Watcher decision.** A696’s startup-zone spec (commit `929c1e70e0`, lines 133–137) and `cloud-connection.md:326` specify the configured address. With clearance, also accept the request’s own address via `sentFromThisOrigin` for `venue-zone-repair.ts` read/confirm and `cloud-services-screen.ts` connection, replacement, reporting, access and owner recovery controls. Keep explicit Origin on POST, `Sec-Fetch-Site: same-origin` on repair GET without Origin and remote restrictions. Keep sign-in start/return tied to the callback address and tab (`cloud-origin.ts:30–46`, `cloud-sign-in-callback.ts:24–31`). Repeat both address pairs in sibling API tests. Foreign pages trigger neither restart nor Cloud calls.
-- [ ] **Save and Enter.** In `content-translations-dialog.drafts.test.ts` assert both send exactly the typed Catalan edit and listed Catalan suggestion. Exclude filtered, off-page, French and read-only main suggestions. Select suggestions by displayed editable cell keys in every view. Keep typed edits and accepted fixes across pages, limited to the active language unless showing all languages. Use that selection for Save availability, validation and submission. Retry identically. Keep unsent personal edits. Hidden suggestions alone neither enable Save nor prevent closing.
-- [ ] **Rename.** In `content-suggestion-store.list.test.ts` rename staff and main text separately. Check stale status, reduced ready count and the next job’s missing names. Add effective main text to `suggestionSource`. Store staff and main names in generated suggestions’ `expected`. Check both on arrival, listing and pruning before collection. Missing evidence counts as stale. Preserve save tokens and spelling fixes. In `content-suggestion-evidence.test.ts` cover late replies, unchanged suggestions skipped and typed names preserved.
+- [ ] **Box address.** Mount the shared check in `content-translations-api.test.ts` and `content-suggestions-api.test.ts`. With a manager cookie and the configured name fixed, match URL and Origin at `https://waitron.local` and `https://192.168.10.135`. Verify PUT saves and POST queues once. From another untrusted port on each expect 403 `management.origin_refused`, no write or job. Remove both extra checks and unused wiring. Update the exact-origin assertions (translations lines 1239, 1382, 1459 and suggestions 229, 584). A tool omitting both headers passes the page check. Exercise the configured proxy and remote staff paths and preserve permission checks.
+- [ ] **Save and Enter.** Open `content-translations-dialog.drafts.test.ts` cases with `languageView: true` and Show every language off. Both actions send exactly the typed Catalan edit and listed Catalan suggestion. Select personal edits and accepted fixes across pages in that language, plus suggestions in displayed editable cells only. Exclude filtered, off-page, French and read-only main suggestions. Use this selection for the edited count, Save availability, validation and submission. Retry identically. Keep unsent personal edits. Hidden suggestions alone neither enable Save nor prevent closing. Preserve all-language batches (lines 1614 and 1665).
+- [ ] **Rename.** In `content-suggestion-store.list.test.ts` rename staff and main text separately. Check stale status, reduced ready count and the next job’s missing names. Keep line 493’s language-list and requirements checks. Apply the new source comparison only to generated names. Compare the sent staff name and any previously nonblank effective main name on arrival, listing and pruning before collection. Carry main text separately from the comparison used for corrections. Store staff name alongside the existing baseline in the suggestion’s private `expected`, unpack before strict parsing and reuse `effectiveDefaultText`. Keep public save tokens unchanged. Missing source evidence makes generated names stale and may cost another run. In `content-suggestion-evidence.test.ts` cover late replies, unchanged spelling fixes, typed names preserved and first filling a blank main name leaving sibling suggestions current.
 
-Update A1371 and developer notes. Run focused suites and lane guards, then two Claude branch reads and a fresh read of fixes.
+Update the A1371 decision and developer notes. Run focused suites and lane guards, then two Claude branch reads and a fresh read of fixes.
+
+**Separate watcher decision before changes.** Time-zone repair (A696 startup-zone spec at `929c1e70e0:133–137`) and Cloud writes (`cloud-connection.md:326`) expressly require the configured address. Both have Dashboard callers. Keep them out of this PR. Ask whether to accept the box’s own address separately, preserving repair GET’s browser evidence, remote restrictions and Cloud sign-in’s fixed callback.
 
 Land-check:
-product: 75-165
-tests: 150-325
+product: 65-150
+tests: 140-300
 files:
 - apps/server/src/boot.ts
-- apps/server/src/own-page.ts
 - apps/server/src/menu-api*.ts
 - apps/server/src/content-translations-api*.ts
 - apps/server/src/content-suggestions-api*.ts
-- apps/server/src/venue-zone-repair-api*.ts
-- apps/server/src/cloud-api*.ts
 - apps/dashboard/src/widgets/content-translations-*.ts
 - packages/menu/src/content-suggestion-*.ts
 - packages/menu/test/suggestion-fixture.ts
 - docs/backlog/box.md
-- docs/developers/cloud-connection.md
 - docs/developers/conventions-data.md
 - docs/developers/products.md
 - docs/superpowers/plans/2026-12-31-a2733-translations.md
