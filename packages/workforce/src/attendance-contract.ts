@@ -21,6 +21,7 @@ export interface HoursTotals {
     nightWorkedMinutes: number;
     publicHolidayWorkedMinutes: number;
     rotaMinutes: number;
+    hasContract: boolean;
     contractMinutes: number;
     differenceMinutes: number | null;
     tips?: number;

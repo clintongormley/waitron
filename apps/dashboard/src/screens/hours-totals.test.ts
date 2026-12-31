@@ -132,6 +132,7 @@ const person = {
   rotaMinutes: 960,
   nightWorkedMinutes: 0,
   publicHolidayWorkedMinutes: 0,
+  hasContract: true,
   contractMinutes: 8400,
   differenceMinutes: 740,
   balance: { ...balance, holidays: { ...december, left: 0 } },
@@ -159,6 +160,7 @@ it("shows today's warning under last month's work without a rota forecast", () =
 it("keeps the worked time for someone without a contract", () => {
   const row = totalsPhoneRow("2026-12-20", "2026-12", {
     ...person,
+    hasContract: false,
     workedMinutes: 9240,
     rotaMinutes: 0,
     differenceMinutes: null,
@@ -200,7 +202,13 @@ it("distinguishes the rota forecast from worked time and keeps payroll details o
 });
 
 it("shows work without inventing a contract, a difference or tips for a past month", () => {
-  const row = { ...person, contractMinutes: 0, differenceMinutes: null, balance: null };
+  const row = {
+    ...person,
+    hasContract: false,
+    contractMinutes: 0,
+    differenceMinutes: null,
+    balance: null,
+  };
   const columns = totalsColumns("2026-12-20", "2026-11", false).filter(
     (c) => c.choosable !== "hidden",
   );
@@ -216,21 +224,26 @@ it("shows work without inventing a contract, a difference or tips for a past mon
   ]);
 });
 
-it("opens the matching person after a name search and hides withheld tips", async ({
-  onTestFinished,
-}) => {
+it("shows a zero-hour contract without inventing a difference", () => {
+  const row = { ...person, contractMinutes: 0, differenceMinutes: null };
+  const columns = totalsColumns("2026-12-20", "2026-12", false);
+  expect(columns.slice(2, 4).map((c) => text(c.cell(row, { ancestorOnly: false })))).toEqual([
+    "0 min",
+    "—",
+  ]);
+  expect(text(totalsPhoneRow("2026-12-20", "2026-12", row).end)).toBe("—");
+});
+
+it("lists people by name, filters by name and hides withheld tips", async ({ onTestFinished }) => {
   const host = document.createElement("div");
   applyTokens(host);
   host.style.width = "948px";
   document.body.append(host);
   onTestFinished(() => host.remove());
-  const opened: string[] = [];
+
   const other = { ...person, name: "Alex Green", personId: "q" };
   const show = async (people: (typeof person & { tips?: number })[]) => {
-    render(
-      totalsTable({ today: "2026-12-20", people }, "2026-12", (id) => opened.push(id)),
-      host,
-    );
+    render(totalsTable({ today: "2026-12-20", people }, "2026-12"), host);
     const table = host.querySelector("wt-data-table")!;
     expect(table).not.toBeNull();
     await table.updateComplete;
@@ -240,14 +253,14 @@ it("opens the matching person after a name search and hides withheld tips", asyn
   const root = table.shadowRoot!;
   expect(root.querySelector("thead")!.textContent).not.toContain("Tips");
   expect(root.querySelectorAll("tbody tr[data-row-key]")).toHaveLength(2);
+  expect(root.querySelector("tbody tr[data-row-key]")?.textContent).toContain("Alex Green");
   const search = tableSearchInput(root);
   search.value = "green";
   search.dispatchEvent(new Event("input"));
   await table.updateComplete;
   const rows = root.querySelectorAll("tbody tr[data-row-key]");
   expect(rows).toHaveLength(1);
-  rows[0]!.querySelector<HTMLElement>(".row-activate")!.click();
-  expect(opened).toEqual(["q"]);
+  expect(rows[0]!.textContent).toContain("Alex Green");
   await show([{ ...other, tips: 0 }]);
   expect(root.querySelector("thead")!.textContent).toContain("Tips");
   expect(root.querySelector("tbody")!.textContent).toContain("€0.00");
@@ -263,7 +276,7 @@ it("opens the matching person after a name search and hides withheld tips", asyn
   expect(root.querySelector("tbody")!.textContent).not.toContain("€0.00");
 });
 
-it("passes the selected person, month and opener to the person window without filtering Days", async ({
+it("keeps the selected month and shows plain rows without a person window", async ({
   onTestFinished,
 }) => {
   const { createRequest } = await import("@waitron/dashboard-kit");
@@ -278,17 +291,9 @@ it("passes the selected person, month and opener to the person window without fi
   screen.request = createRequest({
     fetchImpl: async () => Response.json({ today: "2026-12-20", people: [person] }),
   });
-  const opened: unknown[] = [];
-  screen.addEventListener("hours-open-totals", (event) =>
-    opened.push((event as CustomEvent).detail),
-  );
   document.body.append(screen);
-  const row = () =>
-    screen.shadowRoot
-      ?.querySelector("wt-data-table")
-      ?.shadowRoot?.querySelector<HTMLElement>(".row-activate");
-  await expect.poll(row).toBeTruthy();
-  row()!.click();
-  expect(opened).toEqual([{ personId: "p", month: "2026-12", opener: expect.any(HTMLElement) }]);
+  const root = () => screen.shadowRoot?.querySelector("wt-data-table")?.shadowRoot;
+  await expect.poll(() => root()?.querySelector("tbody")?.textContent).toContain("Diego Molina");
+  expect(root()?.querySelector(".row-activate")).toBeNull();
   expect(location.pathname).toBe("/hours/tab/totals/month/2026-12");
 });

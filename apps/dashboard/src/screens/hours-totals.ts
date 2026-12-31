@@ -120,7 +120,11 @@ export function totalsPhoneRow(
   const alert = balance ? balanceFigures(today, month, balance).phone : nothing;
   return {
     title: name,
-    end: differenceMinutes === null ? noContract() : signedHours(differenceMinutes),
+    end: !person.hasContract
+      ? noContract()
+      : differenceMinutes === null
+        ? "—"
+        : signedHours(differenceMinutes),
     detail: html`${phoneRowJoined([work, rota], ", ")}
     ${alert === nothing ? nothing : html`<span style="display:block;color:var(--wt-color-warning)">${alert}</span>`}`,
   };
@@ -157,7 +161,7 @@ export function totalsColumns(
   }
   amount("worked", t("hours.worked_column"), (r) => length(r.workedMinutes));
   amount("contract", t("hours.contract_column"), (r) =>
-    r.differenceMinutes === null ? noContract() : length(r.contractMinutes),
+    r.hasContract ? length(r.contractMinutes) : noContract(),
   );
   amount("difference", difference, (r) =>
     r.differenceMinutes === null ? "—" : signedHours(r.differenceMinutes).replaceAll(" ", "\u00a0"),
@@ -186,11 +190,7 @@ export function totalsColumns(
   return columns;
 }
 
-export function totalsTable(
-  { today, people }: HoursTotals,
-  month: string,
-  open: (personId: string, opener: HTMLElement) => void,
-) {
+export function totalsTable({ today, people }: HoursTotals, month: string) {
   return html`<wt-data-table
     aria-label=${t("hours.totals")}
     wrap-to-fit
@@ -209,7 +209,7 @@ export function totalsTable(
     alwaysShownColumnLabel=${t("table.column_always_shown")}
     lastShownColumnLabel=${t("table.column_last_shown")}
     columnPositionLabel=${t("table.column_position")}
-    .rows=${people}
+    .rows=${[...people].sort((a, b) => a.name.localeCompare(b.name, currentLocale()))}
     .columns=${totalsColumns(
       today,
       month,
@@ -217,7 +217,5 @@ export function totalsTable(
     )}
     .phoneRow=${(person: Person) => totalsPhoneRow(today, month, person)}
     .rowKey=${(person: Person) => person.personId}
-    .rowClick=${(person: Person, opener: HTMLElement) => open(person.personId, opener)}
-    .rowClickLabel=${(person: Person) => person.name}
   ></wt-data-table>`;
 }

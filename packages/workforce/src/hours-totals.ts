@@ -84,6 +84,7 @@ export interface PersonMonth {
   withoutHoursMinutes: number;
 }
 export interface PersonTotals {
+  hasContract: boolean;
   personId: string;
   month: PersonMonth;
   /** The running one first, then those that ended, the latest first, then those still to come. */
@@ -655,8 +656,13 @@ export async function readHoursTotals(
   const people = withoutLeave.map((row): PersonTotals => {
     const person = { ...row, leave: leave.get(row.personId) ?? [] };
     const runs = person.runs.map((run) => runTotals(venue, person, run, month));
+    const hasContract = runs.some(
+      ({ totals: { startsOn, ending } }) =>
+        startsOn < asked.end && (ending === null || ending >= asked.start),
+    );
     const counted = runs.map((run) => run.month);
     return {
+      hasContract,
       personId: person.personId,
       month: personMonth(venue, person, month, counted),
       runs: runs.map(({ totals }) => totals),
@@ -666,10 +672,7 @@ export async function readHoursTotals(
   const givenTo = new Set(
     choices.given.flatMap((row) => (monthOf(row.month) === month ? row.employmentId : [])),
   );
-  return people.filter(({ month: { workedMinutes }, runs }) => {
-    const hasContract = runs.some(
-      ({ startsOn, ending }) => startsOn < asked.end && (ending === null || ending >= asked.start),
-    );
+  return people.filter(({ hasContract, month: { workedMinutes }, runs }) => {
     if (hasContract || workedMinutes > 0) return true;
     if (closedAt.has(month))
       return runs.some(({ employmentIds }) => employmentIds.some((id) => givenTo.has(id)));

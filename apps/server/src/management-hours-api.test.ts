@@ -28,6 +28,7 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import {
   WorkforceBackend,
   employments,
+  employmentTerms,
   payrollAdditions,
   rosterVersions,
   readAttendanceInbox,
@@ -730,7 +731,13 @@ it.each(["workforce.correct", "schedule.manage"])(
     expect(JSON.parse(body)).toMatchObject({
       today: "2026-10-31",
       people: [
-        { personId: venue.personId, name: "Anna", workedMinutes: 480, differenceMinutes: null },
+        {
+          personId: venue.personId,
+          name: "Anna",
+          workedMinutes: 480,
+          hasContract: false,
+          differenceMinutes: null,
+        },
       ],
     });
   },
@@ -745,6 +752,33 @@ it("refuses an invalid month or a second month", async () => {
   for (const suffix of ["3", "&month=2026-02"]) {
     expect((await ask(totals + suffix, undefined, ownerCookie)).status).toBe(400);
   }
+});
+
+it("deducts public holidays and each kind of approved leave from the contract hours shown", async () => {
+  const personId = venue.personId;
+  const employmentId = await seedEmployment(suite.db, { personId });
+  await suite.db.insert(employmentTerms).values({
+    employmentId,
+    startsOn: "2026-01-01",
+    fullTime: false,
+    minutesPerWeek: 1680,
+  });
+  for (const [kind, day] of [
+    ["holiday", "2026-01-12"],
+    ["sick_leave", "2026-01-13"],
+  ] as const) {
+    await insertAbsence(suite.db, {
+      personId,
+      kind,
+      startsOn: day,
+      endsOn: day,
+      status: "approved",
+    });
+  }
+  const response = await ask(totals, undefined, ownerCookie);
+  expect(await response.json()).toMatchObject({
+    people: [{ personId, workedMinutes: 480, contractMinutes: 5720, differenceMinutes: -5240 }],
+  });
 });
 
 it("returns the selected month's payroll and public holiday columns", async () => {
@@ -767,6 +801,7 @@ it("returns the selected month's payroll and public holiday columns", async () =
     people: [
       {
         personId: venue.personId,
+        hasContract: true,
         nightWorkedMinutes: 0,
         publicHolidayWorkedMinutes: 0,
         balance: { payrollHolidayDays: 2, payrollExtraMinutes: 90 },

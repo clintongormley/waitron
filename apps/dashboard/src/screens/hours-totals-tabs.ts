@@ -122,14 +122,6 @@ export class HoursTabs {
         })}
       </div>
       ${failure ? dashboardReadNotice(failure.error, () => this.#read(), t("attendance.corrections_load_failed")) : nothing}
-      ${
-        this.#data
-          ? totalsTable(this.#data, month, (personId, opener) => {
-              this.host.dispatchEvent(
-                new CustomEvent("hours-open-totals", { detail: { personId, month, opener } }),
-              );
-            })
-          : this.#loading.render("loading", !failure)
-      }`;
+      ${this.#data ? totalsTable(this.#data, month) : this.#loading.render("loading", !failure)}`;
   }
 }
