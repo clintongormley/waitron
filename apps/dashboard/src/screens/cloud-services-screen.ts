@@ -583,6 +583,11 @@ export class CloudServicesScreen extends LitElement {
     try {
       const result = sessionStorage.getItem("waitron-cloud-sign-in-result");
       sessionStorage.removeItem("waitron-cloud-sign-in-result");
+      if (result?.startsWith("transfer_pending:")) {
+        this.error = "cloud.binding_conflict";
+        const accountUrl = result.slice("transfer_pending:".length);
+        this.actionFailure = { params: { reason: "transfer_pending", accountUrl } };
+      }
       if (result === "retry" || result === "cancelled") this.signInResult = result;
     } catch {
       // The connection status is still available when the browser blocks tab storage.
@@ -1093,6 +1098,14 @@ export class CloudServicesScreen extends LitElement {
       const pending = replacement || s.replacementPending;
       const restored = pending || s.replacementEligible || replacementError;
       const approval = pending && !approved ? s.replacementApproval : null;
+      const params = paramsOf(this.actionFailure) as
+        { reason?: string; accountUrl?: string } | undefined;
+      const url =
+        this.error === "cloud.binding_conflict" && params?.reason === "transfer_pending"
+          ? params.accountUrl
+          : undefined;
+      const open =
+        url && /^https?:\/\//.test(url) ? pairing.openCloudButton(url, "secondary") : nothing;
       const label = t(s.sameTabSignIn ? "cloud.sign_in" : "cloud.connect");
       const connect =
         s.isPrimary && !approved
@@ -1156,7 +1169,7 @@ export class CloudServicesScreen extends LitElement {
               ? html`<div class="actions reconnection-actions">${action()}${connect}</div>`
               : nothing
             : html`<div class="act">
-                <div class="buttons">${connect} ${pairing.cloudSignup(s)}</div>
+                <div class="buttons">${connect} ${open} ${pairing.cloudSignup(s)}</div>
               </div>`
         }
       `;

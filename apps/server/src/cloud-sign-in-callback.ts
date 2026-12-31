@@ -36,6 +36,11 @@ function callbackScript(setup: boolean) {
       if (response.ok) outcome = "${setup ? "signed-in" : ""}";
       else if (error === "access_denied") outcome = "cancelled";
       else if (${setup} && error === "expired") outcome = "expired";
+      else if (!${setup} && response.status === 409) {
+        const refusal = (await response.json().catch(() => null))?.error;
+        if (refusal?.code === "cloud.binding_conflict" && refusal.params?.reason === "transfer_pending")
+          outcome = "transfer_pending:" + refusal.params.accountUrl;
+      }
     }
   } finally {
     try {

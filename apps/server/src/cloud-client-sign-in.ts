@@ -277,7 +277,11 @@ export function createCloudClientSignIn({
         error.code === "cloud.binding_conflict" &&
         error.reason === "transfer_pending"
       )
-        throw new AppError(error.code, { reason: error.reason }, { reason: error.reason });
+        throw new AppError(
+          error.code,
+          { reason: error.reason, accountUrl: options.origin + "/account" },
+          { reason: error.reason },
+        );
       throw error;
     });
     if (reply.state !== "complete") throw new AppError("cloud.unavailable", {});

@@ -266,15 +266,28 @@ function refusedCloudSignIn(code: string, params: object, status: number) {
   );
 }
 
-it("names the pending transfer when signing in after setup", async () => {
-  const api = refusedCloudSignIn("cloud.binding_conflict", { reason: "transfer_pending" }, 409);
-  const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", { api });
-  await flush(el);
-  click(el, "connect");
-  await expect
-    .poll(() => cloudError(el)?.textContent?.trim())
-    .toBe("This business has a pending transfer offer.");
-});
+it.each([false, true])(
+  "names the pending transfer when signing in after setup, returning %s",
+  async (returning) => {
+    const accountUrl = "https://cloud.example.test/account";
+    if (returning)
+      sessionStorage.setItem("waitron-cloud-sign-in-result", "transfer_pending:" + accountUrl);
+    const api = refusedCloudSignIn(
+      "cloud.binding_conflict",
+      { reason: "transfer_pending", accountUrl },
+      409,
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await flush(el);
+    if (!returning) click(el, "connect");
+    await expect
+      .poll(() => cloudError(el)?.textContent?.trim())
+      .toBe("This business has a pending transfer offer.");
+    expect(el.shadowRoot!.querySelector("#cloud-account")?.getAttribute("href")).toBe(accountUrl);
+  },
+);
 
 it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   "links to the box's own address when Cloud sign-in is refused at this one (%s)",

@@ -697,7 +697,7 @@ it.each([false, true])(
       }
       await expect(box.startSignIn(f.binding, f.authorize)).rejects.toMatchObject({
         code: "cloud.binding_conflict",
-        params: { reason: "transfer_pending" },
+        params: { reason: "transfer_pending", accountUrl: f.options.origin + "/account" },
       });
       f.refuseComplete();
       await expect(box.startSignIn(f.binding, f.authorize)).resolves.toEqual({});
