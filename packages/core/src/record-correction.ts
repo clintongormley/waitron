@@ -1,8 +1,9 @@
 import { saleLineRows } from "./sale-line-rows.js";
 // Side-effect only: registers this package's error codes (./errors.ts).
 import "./errors.js";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
+  advanceUsedElsewhereSql,
   allocateInvoiceNumber,
   billAdvances,
   billPayments,
@@ -500,8 +501,6 @@ export async function recordApprovedCorrection(
     "reopeningId" in input.authz &&
     standsAt + totalCents === 0;
   for (const line of lines) {
-    // A partial correction closing a reopened bill otherwise stops taking an advance off only once
-    // that advance stands at nothing.
     const dropped =
       partial !== undefined &&
       "reopeningId" in input.authz &&
@@ -521,13 +520,18 @@ export async function recordApprovedCorrection(
       storedFigures(sale),
     );
     if (dropped) {
-      if (toNothing || compareDecimal(standing.total, ZERO) === 0) continue;
+      if (
+        toNothing ||
+        compareDecimal(standing.total, ZERO) === 0 ||
+        ownAdvances.get(line.deductsSaleId)?.spentElsewhere
+      )
+        continue;
       throw new AppError("sale.correction_breakdown_invalid", {});
     }
     const [group] = standing.vatBreakdown;
     const gross = -stringToCents(line.lineGross!);
     const stands = decimalToCents(standing.total);
-    const holds = Math.min(stands, ownAdvances.get(line.deductsSaleId) ?? stands);
+    const holds = Math.min(stands, ownAdvances.get(line.deductsSaleId)?.limit ?? stands);
     // Part of a receipt has no filed split of its own.
     const base = gross === stands ? group!.base : baseOf(gross, line.vatRate);
     if (
@@ -696,11 +700,16 @@ export async function recordApprovedCorrection(
 async function advancesOfReopened(
   tx: Transaction,
   authz: CorrectionAuthz,
-): Promise<Map<string, number | null>> {
+): Promise<Map<string, { limit: number | null; spentElsewhere: boolean }>> {
   if (!("reopeningId" in authz)) return new Map();
   const rows = await tx
     .select({
       id: billAdvances.advanceSaleId,
+      other: advanceUsedElsewhereSql(
+        sql`${billAdvances.advanceSaleId}`,
+        sql`${billPayments.workingOrderId}`,
+        "returned",
+      ),
       method: billPayments.method,
       applied: billPayments.applied,
     })
@@ -709,7 +718,13 @@ async function advancesOfReopened(
     .innerJoin(billReopenings, eq(billReopenings.workingOrderId, billPayments.workingOrderId))
     .where(eq(billReopenings.id, authz.reopeningId));
   return new Map(
-    rows.map(({ id, method, applied }) => [id, method === "booking_advance" ? applied : null]),
+    rows.map(({ id, method, applied, other }) => [
+      id,
+      {
+        limit: method === "booking_advance" ? applied : null,
+        spentElsewhere: method === "booking_advance" && other !== null,
+      },
+    ]),
   );
 }
 

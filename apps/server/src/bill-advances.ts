@@ -1,7 +1,7 @@
 import { hasInvoice } from "./sent-order-open.js";
 import { refundableOf } from "./bill-balance.js";
 import { advancesTakenOff, readPaymentRows } from "./bill-payment-rows.js";
-import { refundsOfPayments } from "./closed-bill-money.js";
+import { deductedHereSql, refundsOfPayments, spentOnReopeningSql } from "./closed-bill-money.js";
 import { reopenedMoneyAt, waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { deliverCustomerReceipt, type CustomerPaymentConfig } from "./bill-payment-customer.js";
@@ -17,7 +17,6 @@ import {
   invoiceCorrections,
   invoiceSeries,
   standingDocumentId,
-  standingDeduction,
   returnedRows,
   sales,
   refunds,
@@ -263,8 +262,8 @@ export interface AdvancePaymentMoney {
    * shows and Refund opens; the money stays on `saleId`. */
   fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
-  /** A receipt that still deducts the advance keeps its payment, even if the old box
-   * refunded it. Otherwise a booking refund from that box reduces a zeroed advance's payment. */
+  /** A booking refund from the old box reduces a zeroed advance's payment only once the
+   * receipt stops deducting it. On reopening, money spent on another bill pays nothing here. */
   left: Decimal;
   /** Still part of the issued advance until the correction is filed. */
   waitingTip?: Decimal;
@@ -298,9 +297,10 @@ export async function readBillAdvances(
       workingOrderId: billPayments.workingOrderId,
       billPaymentId: billAdvances.billPaymentId,
       applied: billPayments.applied,
-      deducted: sql<number>`exists (select 1 from sales own
-        where own.working_order_id = ${billPayments.workingOrderId}
-          and ${standingDeduction(sql`own.id`, sql`${sales.id}`)} < 0)`,
+      spentElsewhere: sql<number>`case when ${billPayments.method} = 'booking_advance'
+        then ${spentOnReopeningSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`)}
+        else 0 end`,
+      deducted: deductedHereSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`),
       kept: keptOfPaymentSql,
       waitingTip: sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k
         join invoice_corrections c on c.id = k.invoice_correction_id
@@ -377,7 +377,10 @@ export async function readBillAdvances(
     .groupBy(refunds.saleId);
 
   for (const advance of advances) {
-    const { groups, gross } = keptCredit(advance, own.get(advance.saleId)!);
+    const { groups, gross } = keptCredit(
+      advance.spentElsewhere ? { ...advance, applied: 0, kept: 0 } : advance,
+      own.get(advance.saleId)!,
+    );
     // Once the advance's receipt is made a full invoice, the payer holds that invoice: it names
     // the ticket, while the money stays keyed on the receipt.
     const paper =
@@ -414,10 +417,10 @@ export async function readBillAdvances(
         total: centsToDecimal(paper.total),
         vatBreakdown: paper.vatBreakdown,
       },
-      // A backed-out advance stands at zero, yet what is left on its payment pays the invoice that
-      // took it off.
-      left:
-        compareDecimal(gross, ZERO) === 0
+      // A backed-out advance can still pay the invoice that took it off, even at zero credit.
+      left: advance.spentElsewhere
+        ? ZERO
+        : compareDecimal(gross, ZERO) === 0
           ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - returnedBack))
           : gross,
       tipGivenBack: givenBack?.tips ?? 0,

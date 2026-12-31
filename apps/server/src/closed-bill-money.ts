@@ -4,6 +4,8 @@ import {
   receivedBeforeTip,
   workingOrders,
   billPayments,
+  advanceUsedElsewhereSql,
+  standingDeduction,
   correctivesOf,
   invoiceCorrections,
   refunds as refundRows,
@@ -268,15 +270,28 @@ const closedReopening = (c: SQL, back: SQL) =>
   sql`(${back}.sale_id is not null
     or exists (select 1 from bill_reopenings br where br.corrective_sale_id = ${c}.id))`;
 
+export const deductedHereSql = (advance: SQL, bill: SQL) =>
+  sql<number>`exists (select 1 from sales own where own.working_order_id = ${bill}
+    and ${standingDeduction(sql`own.id`, advance)} < 0)`;
+
+// Late records cannot change a settled bill while its own receipt still deducts the payment.
+export const spentOnReopeningSql = (advance: SQL, bill: SQL) =>
+  sql<number>`case when exists (select 1 from bill_reopenings br
+    where br.working_order_id = ${bill} and (br.closed_at is null or not ${deductedHereSql(advance, bill)}))
+    then ${advanceUsedElsewhereSql(advance, bill, "returned")} is not null else 0 end`;
+
 /** What the advance `av`, paid by `ap`, is for in cents over what the settled bill's sale `sale` and
  * the corrections its reopenings filed take off for it; a deduction reversed outside a reopening
  * still counts, as in {@link owedCentsSql}. A booking's payment counts for no more than the bill took
- * of it. `less` is what the advance no longer holds although its receipts still say it does. */
+ * of it, subject to `spentOnReopeningSql`. `less` is what the
+ * advance no longer holds although its receipts still say it does. */
 function overBillSql(sale: SQL, less: SQL): SQL {
   return sql`max(0, min(
           av.total + coalesce((select sum(ac.total) from sales ac
             where ${correctivesOf(sql`ac`, sql`av.id`)}), 0) - ${less},
-          case when ap.method = 'booking_advance' then ap.applied else av.total end)
+          case when ap.method <> 'booking_advance' then av.total
+            when ${spentOnReopeningSql(sql`av.id`, sql`ap.working_order_id`)} then 0
+            else ap.applied end)
         + coalesce((select sum(dl.line_gross) from sale_lines dl
           cross join sales dc on dc.id = dl.sale_id
           left join returned_sale_bills db on db.sale_id = dc.id
