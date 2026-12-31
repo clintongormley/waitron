@@ -66,11 +66,6 @@ export async function answer<T>(work: () => Promise<T>): Promise<T | CollectionR
   }
 }
 
-export function submissionIdOf(value: unknown): string {
-  if (typeof value !== "string" || !isUuid(value) || /[A-F]/.test(value)) invalid("submissionId");
-  return value;
-}
-
 /** A guest's text trimmed; empty for what is no text. */
 export const trimmed = (text: unknown) => (typeof text === "string" ? text.trim() : "");
 
@@ -92,7 +87,11 @@ function parse(value: unknown, sending: boolean) {
     invalid("departmentId");
   const basket = guestBasket(rest);
   const needed = (given: unknown) => sending || given !== undefined;
-  if (needed(submissionId)) submissionIdOf(submissionId);
+  if (
+    needed(submissionId) &&
+    (typeof submissionId !== "string" || !isUuid(submissionId) || /[A-F]/.test(submissionId))
+  )
+    invalid("submissionId");
   const wantedAt = typeof at === "string" ? at.replace(/(:\d\d)Z$/, "$1.000Z") : at;
   if (wantedAt !== null && !isIsoTime(wantedAt)) invalid("at");
   const guest = { name: guestName(name), email: trimmed(email) };

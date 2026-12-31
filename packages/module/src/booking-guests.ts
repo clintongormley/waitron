@@ -49,9 +49,14 @@ export interface OfferedBookingTime extends BookingAsk {
   untilAt: Date;
 }
 
-export type BookingRefusal =
-  "full" | "too_many" | "too_late" | "not_open" | "off" | "paused" | "asks_staff";
+export type BookingRefusal = "full" | "too_many" | "too_late" | "not_open" | "off" | "paused";
 
+/** Staff would have to accept it, which the guest has not agreed to. */
+export interface AsksStaff {
+  asksStaff: BookingAsk;
+}
+
+/** An offer that staff must accept comes with its `asks`, also for a booking being changed. */
 export type CheckOffer = (
   tx: Transaction,
   room: BookingRoom,
@@ -87,14 +92,15 @@ export interface BookingGuestSaves {
     id: string,
     now: Date,
   ): Promise<{ freed: boolean } | "not_cancellable" | "payment_in_progress">;
-  /** A refusal leaves nothing stored, also when the caller's transaction goes on. */
+  /** A refusal leaves nothing stored, also when the caller's transaction goes on. Only a `kind` of
+   * "request" is stored as a request, and it is booked at once where nobody has to accept it. */
   book(
     tx: Transaction,
-    ask: Omit<GuestTimeAsk, "changing"> & { guest: GuestDetails },
+    ask: Omit<GuestTimeAsk, "changing"> & { kind: "booking" | "request"; guest: GuestDetails },
     offer: CheckOffer,
     room: BookingRoom,
     now: Date,
-  ): Promise<{ id: string } | BookingRefusal>;
+  ): Promise<{ id: string } | AsksStaff | BookingRefusal>;
   /** Saves the booking as asked, in one transaction with the rooms of its old and new day; one
    * already as asked stays as it is. After `changed`, the caller runs {@link arrange} once this has
    * committed. A refusal leaves the booking and its tables as they were. */
@@ -106,7 +112,7 @@ export interface BookingGuestSaves {
     offer: CheckOffer,
     room: BookingRoom,
     now: Date,
-  ): Promise<{ changed: boolean } | BookingRefusal | "not_changeable">;
+  ): Promise<{ changed: boolean } | AsksStaff | BookingRefusal | "not_changeable">;
   /** Puts the room of the booking's day in order, in a transaction of its own. A failure is logged,
    * never thrown. */
   arrange(db: Database, room: BookingRoom, id: string, log: Logger): Promise<void>;

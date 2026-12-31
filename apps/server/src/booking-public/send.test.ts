@@ -5,10 +5,11 @@ import { serviceCommands, withTransaction } from "@waitron/db";
 import { seedVenue, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type { GuestBooking } from "@waitron/module";
+import type { BookingAsk, GuestBooking, OfferedBookingTime } from "@waitron/module";
 import { ALLERGEN_CODES } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { runServiceCommand } from "../parties.js";
 import { createBookingKey } from "./key.js";
 import {
   bookingShape,
@@ -66,6 +67,7 @@ afterEach(() => {
 
 const request = (over: Record<string, unknown> = {}) => ({
   submissionId: randomUUID() as string,
+  kind: "booking",
   address: "sol",
   party: 4,
   zone: floor.zoneId,
@@ -81,6 +83,10 @@ const request = (over: Record<string, unknown> = {}) => ({
 });
 const send = (body: unknown, over: Partial<GuestBookingDeps> = {}) =>
   placeBooking({ ...deps, ...over }, body);
+/** The offer of a time that staff must accept. */
+const asking =
+  (asks: BookingAsk): GuestBookingDeps["offer"] =>
+  async (...args) => ({ ...((await deps.offer(...args)) as OfferedBookingTime), ...asks });
 async function placed(body: unknown = request()) {
   const reply = await send(body);
   if ("error" in reply) throw new Error(JSON.stringify(reply));
@@ -145,7 +151,20 @@ describe("a guest's booking", () => {
   });
 
   it.each<[string, unknown[]]>([
-    ["submissionId", [undefined, "x", "5B0E6C1E-6D0A-4F6E-9F0C-2F4A5B8F3C11"]],
+    [
+      "submissionId",
+      [
+        undefined,
+        "x",
+        "5B0E6C1E-6D0A-4F6E-9F0C-2F4A5B8F3C11",
+        "5b0e6c1e-6d0a-1f6e-9f0c-2f4a5b8f3c11",
+        "5b0e6c1e-6d0a-7f6e-9f0c-2f4a5b8f3c11",
+        "5b0e6c1e-6d0a-4f6e-cf0c-2f4a5b8f3c11",
+        "00000000-0000-0000-0000-000000000000",
+        "5b0e6c1e-6d0a-4f6e-9f0c-2f4a5b8f3c11\n",
+      ],
+    ],
+    ["kind", [undefined, null, "table", "Booking", 1]],
     ["address", [undefined, 1]],
     ["party", [undefined, 0, 1000, 2.5, "4"]],
     ["zone", ["terrace", 1, randomUUID()]],
@@ -218,21 +237,62 @@ describe("a guest's booking", () => {
     expect(await placed(body)).toEqual(first);
   });
 
-  it("has its shape checked without the database", async () => {
-    expect(await bookingShape(request())).toBeUndefined();
-    expect(await bookingShape(request({ party: 0 }))).toEqual(badField("party"));
+  it("has its submissionId alone checked without the database, as it could be a repeat", async () => {
+    expect(await bookingShape(request({ party: 0 }))).toBeUndefined();
+    expect(await bookingShape(request({ submissionId: "x" }))).toEqual(badField("submissionId"));
+    expect(await bookingShape(null)).toEqual(badField("body"));
   });
 
   it("is made once, with the same key, however often it is sent", async () => {
     const body = request();
     const first = await placed(body);
     expect(await placed(body)).toEqual(first);
-    expect(await send({ ...body, party: 2 })).toEqual(
-      refused(409, "submission.id_reused", { submissionId: body.submissionId }),
-    );
     await cancelBooking(deps, first.key, {});
     expect(await placed(body)).toMatchObject({ key: first.key, booking: { status: "cancelled" } });
     expect(await stored()).toHaveLength(1);
+  });
+
+  it.each<[string, (body: Record<string, unknown>) => Record<string, unknown>]>([
+    ["another party", (body) => ({ ...body, party: 2 })],
+    ["the other kind", (body) => ({ ...body, kind: "request" })],
+    ["an address with no bookings", (body) => ({ ...body, address: "luna" })],
+    ["a wrong and an unknown field", (body) => ({ ...body, phone: 1, extra: true })],
+    ["nothing else", ({ submissionId }) => ({ submissionId })],
+  ])("is answered again, and not made again, when its id comes with %s", async (_, repeat) => {
+    const body = request();
+    const first = await placed(body);
+    const before = await stored();
+    expect(await placed(repeat(body))).toEqual(first);
+    expect(await stored()).toEqual(before);
+    expect(await send(repeat({ ...body, submissionId: "x" }))).toEqual(badField("submissionId"));
+  });
+
+  it("answers only for its own exact id, and never for a guest's order", async () => {
+    const { key } = await placed();
+    const body = request();
+    await withTransaction(suite.db, (tx) =>
+      runServiceCommand(tx, { kind: "guest" }, body.submissionId, "guest.send", {}, async () => ({
+        bookingId: "an order",
+      })),
+    );
+    expect((await placed({ ...body, zone: undefined, time: "21:30" })).key).not.toBe(key);
+    expect(await stored()).toHaveLength(2);
+  });
+
+  it("becomes a request only when the guest sends one, with the same id", async () => {
+    const asks = { asks: "partySize", asksLimit: 3 } as const;
+    const offer = asking(asks);
+    const body = request();
+    expect(await send(body, { offer })).toEqual(refused(409, "booking.asks_staff", asks));
+    await nothingStored();
+    const asked = await send({ ...body, kind: "request" }, { offer });
+    expect(asked).toMatchObject({ booking: { status: "requested" } });
+    expect(await send(body, { offer })).toEqual(asked);
+    expect(await stored()).toMatchObject([asks]);
+  });
+
+  it("is booked when a request needs nobody's approval", async () => {
+    expect((await placed(request({ kind: "request" }))).booking.status).toBe("booked");
   });
 
   it("is made once when it is sent twice at the same moment", async () => {
@@ -380,8 +440,9 @@ describe("a guest's key", () => {
   it("is told why its booking stays as it was", async () => {
     const { key } = await placed();
     const before = await stored();
-    expect(await changeBooking({ ...deps, offer: async () => "asks_staff" }, key, move())).toEqual(
-      refused(409, "booking.asks_staff"),
+    const asks = { asks: "notice", asksLimit: 24 } as const;
+    expect(await changeBooking({ ...deps, offer: asking(asks) }, key, move())).toEqual(
+      refused(409, "booking.asks_staff", asks),
     );
     vi.setSystemTime(at("17:00"));
     expect(await changeBooking(deps, key, move())).toEqual(refused(409, "booking.not_changeable"));

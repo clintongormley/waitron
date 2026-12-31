@@ -1,5 +1,6 @@
 export type {
   BookingGuestSaves,
+  AsksStaff,
   BookingRefusal,
   CheckOffer,
   GuestBooking,

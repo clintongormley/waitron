@@ -1,6 +1,7 @@
 import type { KeyRing } from "@waitron/credentials";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
 import type {
+  AsksStaff,
   BookingAdvanceServices,
   BookingGuestSaves,
   BookingRoom,
@@ -19,7 +20,7 @@ import {
   type AllergenCode,
 } from "@waitron/shared";
 
-import { answer, guestName, refuse, submissionIdOf, trimmed } from "../collection-send.js";
+import { answer, guestName, refuse, trimmed } from "../collection-send.js";
 import { readGuestLanguage } from "../guest-line-names.js";
 import { only } from "../guest-order.js";
 import { invalid, nullOrUuid, object } from "../menu-request-fields.js";
@@ -62,12 +63,26 @@ function readAsk({ party, zone, date, time }: Record<string, unknown>) {
   return { party, zoneId, date, time };
 }
 
+/** Random, not only an id: whoever sends it again is given the booking's key. */
+const RANDOM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+function submissionOf(value: unknown): string {
+  const { submissionId } = object(value, "body");
+  if (typeof submissionId !== "string" || !RANDOM_ID.test(submissionId)) invalid("submissionId");
+  return submissionId;
+}
+
+const kindOf = (kind: unknown): "booking" | "request" =>
+  kind === "booking" || kind === "request" ? kind : invalid("kind");
+
 function parse(value: unknown) {
-  const body = object(value, "body");
-  const { address, party, zone, date, time, language, allergens, note, ...rest } = body;
-  const { submissionId, name, phone, email, ...unknown } = rest;
-  only(unknown, []);
-  const id = submissionIdOf(submissionId);
+  const { address, party, zone, date, time, language, allergens, note, ...rest } = object(
+    value,
+    "body",
+  );
+  const { kind, name, phone, email, ...unknown } = rest;
+  only(unknown, ["submissionId"]);
+  const wanted = kindOf(kind);
   if (typeof address !== "string") invalid("address");
   const ask = readAsk({ party, zone, date, time });
   const guest = {
@@ -82,16 +97,11 @@ function parse(value: unknown) {
   if (guest.email.length > 320 || !isValidEmail(guest.email)) invalid("email");
   if (typeof (note ?? "") !== "string" || [...(guest.note ?? "")].length > 500) invalid("note");
   if (typeof language !== "string") invalid("language");
-  return {
-    body,
-    submissionId: id,
-    address,
-    ask: { ...ask, guest: { ...guest, language } },
-  };
+  return { address, ask: { ...ask, kind: wanted, guest: { ...guest, language } } };
 }
 
-/** The refusal of a malformed body, so that one never takes a work place. */
-export const bookingShape = (value: unknown) => answer(async () => void parse(value));
+/** The refusal of a body that can be no repeat, so that one never takes a work place. */
+export const bookingShape = (value: unknown) => answer(async () => void submissionOf(value));
 
 function refuseUnlessServing({ serving }: GuestBookingDeps) {
   // The box can step down while this waits for the write lock.
@@ -116,19 +126,27 @@ function refuseZone(error: unknown): never {
   throw error;
 }
 
+function refuseUnsaved<T extends object>(saved: T | AsksStaff | string): asserts saved is T {
+  if (typeof saved === "string") refuse(409, `booking.${saved}`, {});
+  if ("asksStaff" in saved) refuse(409, "booking.asks_staff", saved.asksStaff);
+}
+
 export function placeBooking(deps: GuestBookingDeps, value: unknown) {
   return answer(async () => {
-    const { body, submissionId, address, ask } = parse(value);
+    const submissionId = submissionOf(value);
     return withTransaction(deps.db, async (tx) => {
       refuseUnlessServing(deps);
       const now = deps.now();
       const { bookingId } = await runServiceCommand(
         tx,
         { kind: "guest" },
-        submissionId,
+        // An order sent from a menu keeps its bare id in the same scope.
+        `booking:${submissionId}`,
         "guest.booking",
-        body,
+        // Not the body: a repeat is answered whatever else it holds, so it is read only once new.
+        {},
         async () => {
+          const { address, ask } = parse(value);
           const { languages } = await readGuestLanguage(tx, undefined);
           if (!languages.languages.includes(ask.guest.language)) invalid("language");
           // Refused, not dropped: the guest must know that the venue has not been told.
@@ -140,7 +158,7 @@ export function placeBooking(deps: GuestBookingDeps, value: unknown) {
             .book(tx, { ...ask, departmentId }, deps.offer, deps.room, now)
             .catch(refuseZone);
           // Thrown, because whatever this returns is kept as the answer to a repeat.
-          if (typeof saved === "string") refuse(409, `booking.${saved}`, {});
+          refuseUnsaved(saved);
           return { bookingId: saved.id };
         },
       );
@@ -180,7 +198,7 @@ export function changeBooking(deps: GuestBookingDeps, key: string, value: unknow
       const saved = await saves
         .change(tx, id, ask, { lastChangeMinutes }, offer, room, now)
         .catch(refuseZone);
-      if (typeof saved === "string") refuse(409, `booking.${saved}`, {});
+      refuseUnsaved(saved);
       return { id, changed: saved.changed, booking: await readOne(tx, deps, id, now) };
     });
     if (changed) await saves.arrange(db, room, id, log);

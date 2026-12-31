@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { departments, diningTables, withTransaction, type Transaction } from "@waitron/db";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import type { BookingRefusal, CheckOffer, GuestTimeAsk, OfferedBookingTime } from "@waitron/module";
+import type { CheckOffer, GuestTimeAsk, OfferedBookingTime } from "@waitron/module";
 import { decimal } from "@waitron/shared";
 import { eq } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -51,8 +51,10 @@ async function venue(tx: Transaction) {
     time: "19:00",
     guest,
   };
-  const save = (offer: CheckOffer = offers(), over: Partial<GuestTimeAsk> = {}) =>
-    saves.book(tx, { ...ask, ...over }, offer, fixture.room, now);
+  const save = (
+    offer: CheckOffer = offers(),
+    over: Partial<GuestTimeAsk & { kind: "booking" | "request" }> = {},
+  ) => saves.book(tx, { ...ask, kind: "booking", ...over }, offer, fixture.room, now);
   const set = (id: string, values: Partial<typeof bookings.$inferInsert>) =>
     tx.update(bookings).set(values).where(eq(bookings.id, id));
   const status = async (id: string) => (await getBooking(tx, id))?.status;
@@ -75,20 +77,21 @@ async function venue(tx: Transaction) {
 const inVenue = (run: (v: Awaited<ReturnType<typeof venue>>, tx: Transaction) => Promise<void>) =>
   withTransaction(suite.db, async (tx) => run(await venue(tx), tx));
 
-function idOf(saved: { id: string } | BookingRefusal): string {
-  if (typeof saved === "string") throw new Error(saved);
+function idOf(saved: Awaited<ReturnType<typeof saves.book>>): string {
+  if (typeof saved === "string" || !("id" in saved)) throw new Error(JSON.stringify(saved));
   return saved.id;
 }
 
 describe("book", () => {
   it.each([
-    [null, null, "booked"],
-    ["partySize", 3, "requested"],
-    ["notice", 24, "requested"],
-    ["always", null, "requested"],
-  ] as const)("stores what the guest gave when staff are asked for %s", (asks, asksLimit, status) =>
+    ["booking", null, null, "booked"],
+    ["request", null, null, "booked"],
+    ["request", "partySize", 3, "requested"],
+    ["request", "notice", 24, "requested"],
+    ["request", "always", null, "requested"],
+  ] as const)("stores a %s when staff are asked for %s", (kind, asks, asksLimit, status) =>
     inVenue(async ({ save, id: tableId, zoneId, ask }, tx) => {
-      const id = idOf(await save(offers({ asks, asksLimit })));
+      const id = idOf(await save(offers({ asks, asksLimit }), { kind }));
       expect(await getBooking(tx, id)).toMatchObject({
         status,
         asks,
@@ -115,6 +118,16 @@ describe("book", () => {
         language: guest.language,
         tables: [{ id: tableId }],
       });
+    }),
+  );
+
+  it.each([
+    ["partySize", 3],
+    ["always", null],
+  ] as const)("stores no booking that staff must accept for %s", (asks, asksLimit) =>
+    inVenue(async ({ save }, tx) => {
+      expect(await save(offers({ asks, asksLimit }))).toEqual({ asksStaff: { asks, asksLimit } });
+      expect(await tx.select().from(bookings)).toEqual([]);
     }),
   );
 
@@ -296,14 +309,17 @@ describe("change", () => {
     }),
   );
 
-  it.each<[BookingRefusal, CheckOffer]>([
+  it.each<[unknown, CheckOffer]>([
     ["paused", async () => "paused"],
-    ["asks_staff", offers({ asks: "partySize", asksLimit: 3 })],
-  ])("leaves the booking as it was when the offer answers %s", (refusal, offer) =>
+    [
+      { asksStaff: { asks: "partySize", asksLimit: 3 } },
+      offers({ asks: "partySize", asksLimit: 3 }),
+    ],
+  ])("leaves the booking as it was when the offer answers %j", (refusal, offer) =>
     inVenue(async ({ save, change }, tx) => {
       const id = idOf(await save());
       const before = await getBooking(tx, id);
-      expect(await change(id, { party: 3 }, { offer })).toBe(refusal);
+      expect(await change(id, { party: 3 }, { offer })).toEqual(refusal);
       expect(await getBooking(tx, id)).toEqual(before);
     }),
   );

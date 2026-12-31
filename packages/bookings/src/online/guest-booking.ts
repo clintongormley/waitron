@@ -1,5 +1,5 @@
 import { diningTables, floorZones, withRecoverableWrite, type Transaction } from "@waitron/db";
-import type { BookingGuestSaves } from "@waitron/module";
+import type { BookingGuestSaves, OfferedBookingTime } from "@waitron/module";
 import { AppError, hasCode } from "@waitron/shared";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import "../errors.js";
@@ -29,6 +29,8 @@ function changeableUntil(
   const until = new Date(Date.parse(arrivesAt) - lastChangeMinutes * 60_000);
   return status === "booked" && now < until ? until.toISOString() : null;
 }
+
+const asksStaff = ({ asks, asksLimit }: OfferedBookingTime) => ({ asksStaff: { asks, asksLimit } });
 
 const noTable = new Error("no table for the guest's booking");
 
@@ -99,9 +101,10 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
     return { freed: booking.tables.some((table) => table.id !== null) };
   },
 
-  async book(tx, { guest, ...ask }, offer, room, now) {
+  async book(tx, { guest, kind, ...ask }, offer, room, now) {
     const offered = await offer(tx, room, ask, now);
     if (typeof offered === "string") return offered;
+    if (kind === "booking" && offered.asks !== null) return asksStaff(offered);
     return savedOrFull(tx, async () => {
       const saved = await createBooking(
         tx,
@@ -150,7 +153,7 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
     if (!changeableUntil(booking, now, settings)) return "not_changeable";
     const offered = await offer(tx, room, { ...ask, departmentId, changing: id }, now);
     if (typeof offered === "string") return offered;
-    if (offered.asks !== null) return "asks_staff";
+    if (offered.asks !== null) return asksStaff(offered);
     const save = (tables?: null) =>
       savedOrFull(tx, async () => {
         const served = await updateBooking(
