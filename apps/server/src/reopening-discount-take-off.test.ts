@@ -1,3 +1,4 @@
+import { unservedWithoutStation } from "./testing/kept-cancelled-dish.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -89,6 +90,7 @@ async function paidAndReopened(
   const takenOff = async () => (await reopening()).bill.takenOff ?? [];
   await pay(paid);
   await reopen();
+  unservedWithoutStation(venue, tabId);
   return {
     ...fixture,
     held,

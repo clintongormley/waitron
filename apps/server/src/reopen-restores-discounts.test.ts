@@ -319,7 +319,10 @@ it.each([
 ] as const)(
   "keeps %s off the Water when the Soup the Daily also lists is cancelled on a printed unpaid bill",
   async (bill, left) => {
-    const { cancel, spec, tabId, total } = await reopened(0, bill, null, { starterOnly: true });
+    const { cancel, spec, tabId, total } = await reopened(0, bill, null, {
+      starterOnly: true,
+      onlyServed: "Water",
+    });
     const rows = await specRows(spec, tabId);
     await cancel(rows.find((row) => row.productId === spec.productIds.Soup)!.lineNo);
     expect(await total()).toBe(left);

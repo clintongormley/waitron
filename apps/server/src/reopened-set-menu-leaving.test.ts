@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
@@ -1173,6 +1174,7 @@ describe("a dish taken off a reopened bill at 0.00 beside a Daily", () => {
       .select()
       .from(workingOrderLines)
       .where(eq(workingOrderLines.id, await specLineId(spec, bill.tabId, "Water")));
+    seedUnserved(venue, bill.tabId, water!.lineNo);
     await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, bill.tabId, water!.lineNo));
     expect(await inTx(venue, (tx) => storedOrderTotal(tx, bill.tabId))).toBe("19.00");
     return bill;

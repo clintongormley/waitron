@@ -42,7 +42,7 @@ import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { seedReturnedCardSale, seedReturnedSale } from "./testing/returned-sale.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
-import { fireAll, serveLine } from "./testing/serve-line.js";
+import { fireAll, serveLine, unserveLine } from "./testing/serve-line.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
@@ -549,12 +549,15 @@ describe("closeBillsSoldOnOldBox", () => {
     });
 
     it.each([false, true])(
-      "a dish sent here after the switch and cancelled again (served first: %s), sold on the old box for the same total",
+      "a dish sent here after the switch and cancelled again (serving mark undone: %s), sold on the old box for the same total",
       async (served) => {
         const billId = await copiedBill();
         const sent = await sendDish(billId, (await bill(billId)).partyId!);
         expect(sent.status, JSON.stringify(sent.json)).toBe(200);
-        if (served) await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 2));
+        if (served) {
+          await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 2));
+          await inTx(venue, (tx) => unserveLine(tx, venue.cfg, billId, 2));
+        }
         const reasonId = await inTx(venue, cancelReasonId);
         const cancelled = await cancelItemHttp(
           venue.db,

@@ -1,3 +1,5 @@
+import { unservedWithoutStation } from "./testing/kept-cancelled-dish.js";
+import { serveLine } from "./testing/serve-line.js";
 import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { Hono } from "hono";
 import { and, eq, sql } from "drizzle-orm";
@@ -266,10 +268,14 @@ const revisionOf = async (billId: string) =>
       .where(eq(workingOrders.id, billId))
   )[0]!.revision;
 
-async function askCancel(bill: Pick<Bill, "id">, lineId: string, quantity?: string) {
+async function askCancel(
+  bill: Pick<Bill, "id"> & { noStation?: boolean },
+  lineId: string,
+  quantity?: string,
+) {
   const { lineNo } = await rowOf(bill.id, lineId);
   return cancelItemHttp(spec.venue.db, app, cookie, bill.id, lineNo, quantity, {
-    preparationStarted: true,
+    preparationStarted: !bill.noStation,
     reasonId,
   });
 }
@@ -920,25 +926,13 @@ describe("× on a paid bill reopened", () => {
     expect(await cancel(bill, bill.sirloin)).toBe("7.00");
   });
 
-  /** A bill whose Soup was cancelled before it was paid and reopened, 14.00, with its Sirloin and
-   * Tonic served: only a served dish goes back. */
+  /** The Sirloin and Tonic have no kitchen tickets, so they can be put back. */
   async function reopenedWithoutSoup() {
     const bill = await sentBill("table");
     expect(await cancel(bill, bill.dailySoup)).toBe("14.00");
-    const { partyId } = bill.seated!;
-    const command = await commandFor(spec.venue, partyId);
-    const lines = [bill.sirloin, bill.tonic];
-    await inTx(spec.venue, (tx) =>
-      markServed(
-        tx,
-        spec.venue.cfg,
-        partyId,
-        lines.map((lineId) => ({ lineId, quantity: "1" })),
-        { ...command, submissionId: crypto.randomUUID() },
-      ),
-    );
     await payAndReopen(bill);
-    return bill;
+    unservedWithoutStation(spec.venue, bill.id);
+    return { ...bill, noStation: true };
   }
   const setMenusOf = async (billId: string) =>
     (await specRows(spec, billId))
@@ -1132,6 +1126,23 @@ it("takes only their own price off a reopened bill for two drinks cancelled one 
   expect(await cancel(bill, bill.tonic)).toBe("14.00");
   expect(await cancel(bill, second)).toBe("12.00");
   expect((await recorded(bill.id)).slice(-2)).toEqual([200, 200]);
+});
+
+it("keeps the served drink when reopening splits a discounted row", async () => {
+  const bill = await sentBill("table");
+  const drinks = [bill.tonic, await orderDrink(bill)];
+  for (const lineId of drinks) await give(bill.id, { workingOrderId: null, lineId });
+  await payAll(bill);
+  const { venue } = spec;
+  const { lineNo } = await rowOf(bill.id, bill.tonic);
+  await inTx(venue, (tx) => serveLine(tx, venue.cfg, bill.id, lineNo));
+  const { path, body } = await cancelItemsRequest(venue.db, bill.id, [bill.dailySoup, drinks], {
+    preparationStarted: true,
+    reasonId,
+  });
+  await press("POST", path, body);
+  expect((await rowOf(bill.id, bill.tonic)).lineTotal).toBe(200);
+  expect((await rowOf(bill.id, drinks[1]!)).lineTotal).toBe(0);
 });
 
 it("records each drink's own price when the discounts of a paid bill break up their row", async () => {

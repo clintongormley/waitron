@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { billlessSale } from "./testing/order-venue.js";
@@ -1056,6 +1057,7 @@ describe("issueBillAtClose", () => {
     const printed = await printReopened(venue, tabId);
     expect(printed.status, JSON.stringify(printed.json)).toBe(200);
     expect((await payInCash(later, "34.00")).status).toBe(200);
+    seedUnserved(venue, later, 2);
     await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, later, 2));
     expect(collectedAt(venue, later)).toBeNull();
     expect(await close(later)).toMatchObject({ kind: "issued" });

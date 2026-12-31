@@ -485,13 +485,12 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     expect(await consent(t, dish(t, "Water"))).toMatchObject({ comesBackWith: [] });
   });
 
-  it("offers the water with a row's last portion when the other was served and cancelled before payment", async () => {
+  it("offers the water with a row's last portion when the other was cancelled and charged before payment", async () => {
     const t = await ticket(
       [{ name: "Salad", quantity: "2" }, { name: "Water" }],
       "takeaway",
       async (open) => {
         const first = dish(open, "Salad", 0);
-        await serve(open, first);
         const kept = await cancel(open, first, { keep: true, preparationStarted: true });
         expect(kept.status, JSON.stringify(kept.json)).toBe(200);
       },

@@ -624,16 +624,18 @@ describe("the extras rows a whole comp lowers with their dish (B11f)", () => {
   it("keeps a served dish's extra on the bill", async () => {
     const { billId, extras } = await pizzaWithOlives();
     await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 1));
-    await refusedWith(
-      billId,
-      {
-        lineId: extras[0]!,
-        action: "cancel",
-        reasonId: venue.reasonId.houseVoid,
-        operatorId: venue.supervisorId,
-      },
-      "ticket.already_served",
+    await refusedWith(billId, { lineId: extras[0]!, action: "cancel" }, "ticket.already_served");
+  });
+
+  it("keeps the olives on a partly served line of two pizzas", async () => {
+    const { billId } = await bill([{ name: "Pizza", quantity: "2", olives: 1 }], {
+      shape: "grouped",
+    });
+    venue.db.run(
+      sql`update working_order_lines set served_quantity = 1000 where working_order_id = ${billId}`,
     );
+    const extra = await todayLine(venue, billId, 2);
+    await refusedWith(billId, { ...extra, action: "cancel" }, "ticket.already_served");
   });
 
   it("lowers the dish's extras row with it on a whole comp", async () => {
@@ -1419,6 +1421,14 @@ describe("a cancel's approval (A758 D12, D13)", () => {
       await refusedWith(billId, ask, "ticket.already_served");
     },
   );
+
+  it("refuses a whole row of served burgers", async () => {
+    const { billId } = await bill([{ name: "Burger", quantity: "2" }]);
+    for (const n of [1, 2]) await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, n));
+    const row = await todayLine(venue, billId, 1);
+    expect(row.lineIds).toHaveLength(2);
+    await refusedWith(billId, { ...row, action: "cancel" }, "ticket.already_served");
+  });
 
   it("a Comp reason cannot cancel", async () => {
     const { billId } = await bill([{ name: "Burger" }], { release: "hold" });

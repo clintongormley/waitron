@@ -171,7 +171,7 @@ it.each([
   async (discount, paid, left) => {
     const { venue, app, cookie, tabId, rows, spec } = await reopenedDaily(dbOf.db, 0, 0, paid, {
       dish: discount,
-      ...(discount ? { onlyServed: "Water" as const } : {}),
+      onlyServed: "Water",
     });
     const steak = rows.find((r) => r.productId === spec.productIds.Sirloin)!;
     const saved = await cancelItemHttp(venue.db, app, cookie, tabId, steak.lineNo, undefined, {
@@ -188,6 +188,7 @@ it.each([true, false])(
   async (inside) => {
     const { venue, tabId, rows, post, spec } = await reopenedDaily(dbOf.db, 1000, 0, "28.10", {
       bread: true,
+      onlyServed: "Water",
     });
     const soup = rows.find(
       (r) => r.productId === spec.productIds.Soup && (r.setMenuRole !== null) === inside,
