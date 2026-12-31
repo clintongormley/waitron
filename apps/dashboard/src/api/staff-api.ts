@@ -337,8 +337,11 @@ export class StaffApi extends AccountApi {
   listPendingSwaps(): Promise<PendingSwap[]> {
     return this.#request<PendingSwap[]>("/management-api/swaps", "GET");
   }
-  decideSwap(swapId: string, decision: "approved" | "rejected"): Promise<void> {
-    return this.#request<void>(`/management-api/swaps/${swapId}/decide`, "POST", { decision });
+  decideSwap(swapId: string, decision: "approved" | "rejected", reason?: string): Promise<void> {
+    return this.#request<void>(`/management-api/swaps/${swapId}/decide`, "POST", {
+      decision,
+      reason,
+    });
   }
   listPendingAbsences(): Promise<PendingAbsence[]> {
     return this.#request<PendingAbsence[]>("/management-api/absences", "GET");
@@ -347,9 +350,11 @@ export class StaffApi extends AccountApi {
     absenceId: string,
     decision: "approved" | "rejected",
     preview?: PendingAbsence["preview"],
+    reason?: string,
   ): Promise<void> {
     return this.#request<void>(`/management-api/absences/${absenceId}/decide`, "POST", {
       ...(preview && { preview }),
+      reason,
       decision,
     });
   }

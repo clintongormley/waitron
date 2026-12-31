@@ -107,6 +107,22 @@ export const basqueHours = {
   "approvals.approve": "Onartu",
   "approvals.decline": "Baztertu…",
   "approvals.decline_request": "{name}: eskaera baztertu?",
+  "approvals.reason": "{name}: ikusiko duen arrazoia (aukerakoa)",
+  "approvals.swap_reason": "{a} eta {b}: ikusiko duten arrazoia (aukerakoa)",
+  "approvals.swap_gone": "Txanda-truke hau jada ez dago erabilgarri: {swap}, {day}.",
+  "approvals.hours_changed": "Eskaera hau aldatu da: {name}, {day}.",
+  "approvals.hours_already_approved":
+    "{manager} arduradunak onartu ditu jada orduak: {name}, {day}.",
+  "approvals.hours_already_declined":
+    "{manager} arduradunak baztertu ditu jada orduak: {name}, {day}.",
+  "approvals.swap_already_approved":
+    "{manager} arduradunak onartu du jada txanda-truke hau: {swap}.",
+  "approvals.swap_already_declined":
+    "{manager} arduradunak baztertu du jada txanda-truke hau: {swap}.",
+  "approvals.absence_already_approved":
+    "{manager} arduradunak onartu ditu jada lanetik kanpoko egunak: {name}, {days}.",
+  "approvals.absence_already_declined":
+    "{manager} arduradunak baztertu ditu jada lanetik kanpoko egunak: {name}, {days}.",
   "approvals.decline_swap": "Txanda-truke hau baztertu?",
   "approvals.confirm_decline": "Baztertu eskaera",
   "approvals.hours_approved": "Orduak onartuta: {name}, {day}.",

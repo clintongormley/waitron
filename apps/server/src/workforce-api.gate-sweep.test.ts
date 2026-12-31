@@ -229,6 +229,29 @@ describe("Workforce API — the schedule.manage gates, the decider columns", () 
     }>(sql`select status, decided_by_person_id from absences where id = ${absA}`);
     expect(decidedAbs.rows[0]!.status).toBe("rejected");
     expect(decidedAbs.rows[0]!.decided_by_person_id).toBe(a.personId);
+
+    const second = await withTransaction(suite.db, async (tx) => {
+      const [manager] = await seedPersons(tx, {
+        displayName: "Second Manager",
+        pinHash: fixturePinHash("4321"),
+        role: "manager",
+      });
+      return startManagementSession(tx, { method: "password", personId: manager!.id });
+    });
+    for (const [kind, id, code, decision] of [
+      ["swaps", swapA, "swap.not_decidable", "approved"],
+      ["absences", absA, "absence.not_found", "rejected"],
+    ] as const) {
+      const url = `/management-api/${kind}/${id}/decide`;
+      const body = { decision: "approved" };
+      const refused = await send(appA, "POST", url, a.staffCookie, body);
+      expect(refused.status).toBe(403);
+      expect(await refused.text()).not.toContain("The Manager");
+      const again = await send(appA, "POST", url, `${MANAGEMENT_COOKIE}=${second.token}`, body);
+      expect.soft(await again.json()).toMatchObject({
+        error: { code, params: { displayName: "The Manager", decision } },
+      });
+    }
   });
 
   it("refuses the swap + absence routes to a staff-role session — 403", async () => {

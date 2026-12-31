@@ -75,7 +75,7 @@ const catalanReadme: ReadmeWords = {
     },
     "rota.json": {
       holds:
-        "els teus torns (les seves hores i l’estat de l’horari en què és cadascun), la disponibilitat registrada per a tu i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir.",
+        "els teus torns (les seves hores i l’estat de l’horari en què és cadascun), la disponibilitat registrada per a tu i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
       use: "Serveix per planificar els torns.",
       sentTo: [`${CONFIG_EXPORT} la teva disponibilitat, també després que te’n vagis.`],
       kept: [
@@ -84,7 +84,7 @@ const catalanReadme: ReadmeWords = {
     },
     "absences.json": {
       holds:
-        "les teves absències: el tipus (vacances, baixa per malaltia, un altre permís o sense sou), les dates, si es va aprovar, qui la va decidir i qualsevol nota.",
+        "les teves absències: el tipus (vacances, baixa per malaltia, un altre permís o sense sou), les dates, si es va aprovar, qui la va decidir i qualsevol nota. Si es va rebutjar la sol·licitud, també hi consta el motiu si es va indicar.",
       use: "Serveix per planificar els torns tenint en compte les teves absències.",
       kept: [`${KEPT_BY_NOTHING} una absència.`],
     },
@@ -266,7 +266,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "your shifts (their times and the state of the rota each is on), the availability recorded for you, and the shift swaps you asked for or were offered, with the other person's name and who decided them.",
+          "your shifts (their times and the state of the rota each is on), the availability recorded for you, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave.",
         use: "Used to plan the rota.",
         sentTo: [
           "A manager or admin can download a configuration export that holds your availability, including after you leave.",
@@ -277,7 +277,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "absences.json": {
         holds:
-          "your absences: the kind (holiday, sick leave, other leave or unpaid), the dates, whether it was approved, who decided it and any note.",
+          "your absences: the kind (holiday, sick leave, other leave or unpaid), the dates, whether it was approved, who decided it and any note. If a manager declined your request, you also get any reason they gave.",
         use: "Used to plan the rota around your time off.",
         kept: ["Nothing in the box deletes an absence."],
       },
@@ -456,7 +456,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "tus turnos (sus horas y el estado del cuadrante en que está cada uno), la disponibilidad registrada para ti y los cambios de turno que pediste o te ofrecieron, con el nombre de la otra persona y de quien los decidió.",
+          "tus turnos (sus horas y el estado del cuadrante en que está cada uno), la disponibilidad registrada para ti y los cambios de turno que pediste o te ofrecieron, con el nombre de la otra persona y de quien los decidió. Si se rechazó un cambio, también se incluye el motivo si se indicó.",
         use: "Sirve para planificar el cuadrante.",
         sentTo: [
           "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tu disponibilidad, también después de que te vayas.",
@@ -467,7 +467,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "absences.json": {
         holds:
-          "tus ausencias: el tipo (vacaciones, baja por enfermedad, otro permiso o sin sueldo), las fechas, si se aprobó, quién la decidió y cualquier nota.",
+          "tus ausencias: el tipo (vacaciones, baja por enfermedad, otro permiso o sin sueldo), las fechas, si se aprobó, quién la decidió y cualquier nota. Si se rechazó la solicitud, también se incluye el motivo si se indicó.",
         use: "Sirve para planificar el cuadrante teniendo en cuenta tus ausencias.",
         kept: ["Nada en el servidor Waitron del local borra una ausencia."],
       },
@@ -651,7 +651,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "els teus torns (les seues hores i l’estat de l’horari en què és cada un), la disponibilitat registrada per a tu i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir.",
+          "els teus torns (les seues hores i l’estat de l’horari en què és cada un), la disponibilitat registrada per a tu i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
         use: "Servix per a planificar els torns.",
         sentTo: [`${CONFIG_EXPORT} la teua disponibilitat, també després que te’n vages.`],
         kept: [
@@ -661,7 +661,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       "absences.json": {
         ...ca["absences.json"]!,
         holds:
-          "les teues absències: el tipus (vacances, baixa per malaltia, un altre permís o sense sou), les dates, si es va aprovar, qui la va decidir i qualsevol nota.",
+          "les teues absències: el tipus (vacances, baixa per malaltia, un altre permís o sense sou), les dates, si es va aprovar, qui la va decidir i qualsevol nota. Si es va rebutjar la sol·licitud, també hi consta el motiu si es va indicar.",
         use: "Servix per a planificar els torns tenint en compte les teues absències.",
       },
       "attendance.json": {

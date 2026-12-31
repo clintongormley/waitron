@@ -13,10 +13,15 @@ import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { formatDateRange } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
-import { approvalHeading, approvalStyles, hoursText } from "@waitron/dashboard-modules/hours-ui";
+import {
+  approvalHeading,
+  approvalStyles,
+  firstName,
+  hoursText,
+} from "@waitron/dashboard-modules/hours-ui";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { codeMessage, codeOf } from "../i18n/codes.js";
+import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { absenceKindName } from "../i18n/domain.js";
 import type { DashboardApi } from "../api/client.js";
 import type { PendingAbsence, PendingSwap } from "../api/staff-api.js";
@@ -154,9 +159,12 @@ export class ApprovalsScreen extends LitElement {
   @state() private absences: PendingAbsence[] | null = null;
   /** Why a decision was refused; a failed read is held by the queries. */
   @state() private errorKey: string | null = null;
+  @state() private warning = "";
+  #goneSwap?: PendingSwap;
   #refusedQueue?: QueueRead;
   readonly #listRefusals = new ListRefusalActions(this, ".queues", () => {
     this.errorKey = null;
+    this.warning = "";
   });
   readonly #cards = new ApprovalCards();
   @property({ type: Boolean }) hoursLoading = false;
@@ -188,6 +196,7 @@ export class ApprovalsScreen extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.errorKey = null;
+    this.warning = "";
     void this.#read(QUEUE_READS);
   }
 
@@ -208,34 +217,137 @@ export class ApprovalsScreen extends LitElement {
     else this.message = message;
   }
 
-  async #decideSwap(s: PendingSwap, decision: "approved" | "rejected"): Promise<void> {
+  #firstDecision(
+    error: unknown,
+    item: PendingSwap | PendingAbsence,
+    attempted: "approved" | "rejected",
+  ) {
+    const swap = "requester" in item;
+    if (codeOf(error) !== (swap ? "swap.not_decidable" : "absence.not_found")) return false;
+    const { displayName: manager, decision } = (paramsOf(error) ?? {}) as {
+      displayName?: unknown;
+      decision?: unknown;
+    };
+    if (
+      typeof manager !== "string" ||
+      !manager ||
+      (decision !== "approved" && decision !== "rejected")
+    )
+      return false;
+    const message = swap
+      ? fill(
+          decision === "approved"
+            ? "approvals.swap_already_approved"
+            : "approvals.swap_already_declined",
+          {
+            manager,
+            swap: fill("approvals.instead", { a: item.offeredTo, b: item.requester }),
+          },
+        )
+      : fill(
+          decision === "approved"
+            ? "approvals.absence_already_approved"
+            : "approvals.absence_already_declined",
+          {
+            manager,
+            name: item.displayName,
+            days: formatDateRange(item.startsOn, item.endsOn, currentLocale()),
+          },
+        );
+    this.#decline.resolved();
+    if (swap) this.swaps = this.swaps!.filter((s) => s.id !== item.id);
+    else this.absences = this.absences!.filter((a) => a.id !== item.id);
+    if (decision === attempted) this.#announce(message);
+    else {
+      this.warning = message;
+      void this.updateComplete.then(() => {
+        const heading =
+          this.renderRoot.querySelector<HTMLElement>(swap ? "#swaps-h" : "#absences-h") ??
+          (this.embedded ? this.parentElement?.shadowRoot : this.shadowRoot)?.querySelector("h1");
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus();
+        }
+      });
+    }
+    return true;
+  }
+
+  get pageWarning() {
+    return (this.#refusedQueue === "listPendingSwaps" ? this.swaps : this.absences)?.length
+      ? ""
+      : this.warning;
+  }
+
+  dismissWarning() {
+    this.warning = "";
+  }
+
+  #queueMessage(queue: QueueRead) {
+    if (this.#refusedQueue !== queue) return nothing;
+    const gone = this.errorKey === "swap.not_found" && this.#goneSwap;
+    const refusal = gone
+      ? fill("approvals.swap_gone", {
+          swap: fill("approvals.instead", { a: gone.offeredTo, b: gone.requester }),
+          day: formatScheduledShift(gone.fromShift, currentLocale()).date,
+        })
+      : this.errorKey && codeMessage(this.errorKey);
+    return this.#listRefusals.render(
+      this.warning || refusal,
+      t("action.close"),
+      undefined,
+      true,
+      this.warning ? "warning" : "error",
+    );
+  }
+
+  async #decideSwap(
+    s: PendingSwap,
+    decision: "approved" | "rejected",
+    reason?: string,
+  ): Promise<void> {
     if (this.busy) return;
     this.#announce("");
     this.deciding = { decision, id: "swap-" + s.id };
     this.errorKey = null;
+    this.warning = "";
     try {
-      await this.api.decideSwap(s.id, decision);
+      if (reason) await this.api.decideSwap(s.id, decision, reason);
+      else await this.api.decideSwap(s.id, decision);
       this.#announce(
         fill(decision === "approved" ? "approvals.swap_approved" : "approvals.swap_declined", {
           swap: fill("approvals.instead", { a: s.offeredTo, b: s.requester }),
         }),
       );
+      this.#decline.resolved();
       await this.#readQueuesAgain();
     } catch (error) {
       this.#refusedQueue = "listPendingSwaps";
-      this.errorKey = codeOf(error);
+      if (this.#firstDecision(error, s, decision)) return;
+      const code = codeOf(error);
+      if (code === "swap.not_found") {
+        this.#goneSwap = s;
+        this.swaps = this.swaps!.filter((row) => row.id !== s.id);
+      } else if (this.#decline.refuse(codeMessage(code))) return;
+      this.errorKey = code;
     } finally {
       this.deciding = undefined;
     }
   }
 
-  async #decideAbsence(a: PendingAbsence, decision: "approved" | "rejected"): Promise<void> {
+  async #decideAbsence(
+    a: PendingAbsence,
+    decision: "approved" | "rejected",
+    reason?: string,
+  ): Promise<void> {
     if (this.busy) return;
     this.#announce("");
     this.deciding = { decision, id: "absence-" + a.id };
     this.errorKey = null;
+    this.warning = "";
     try {
       if (decision === "approved") await this.api.decideAbsence(a.id, decision, a.preview);
+      else if (reason) await this.api.decideAbsence(a.id, decision, undefined, reason);
       else await this.api.decideAbsence(a.id, decision);
       this.#announce(
         fill(
@@ -243,10 +355,14 @@ export class ApprovalsScreen extends LitElement {
           { name: a.displayName, days: formatDateRange(a.startsOn, a.endsOn, currentLocale()) },
         ),
       );
+      this.#decline.resolved();
       await this.#readQueuesAgain();
     } catch (error) {
       this.#refusedQueue = "listPendingAbsences";
-      this.errorKey = codeOf(error);
+      if (this.#firstDecision(error, a, decision)) return;
+      const code = codeOf(error);
+      if (code !== "absence.not_found" && this.#decline.refuse(codeMessage(code))) return;
+      this.errorKey = code;
       if (this.errorKey === "absence.shifts_changed") await this.#read(["listPendingAbsences"]);
     } finally {
       this.deciding = undefined;
@@ -321,6 +437,7 @@ export class ApprovalsScreen extends LitElement {
       }
       ${this.#decline.render()}
       ${this.embedded ? nothing : html`<h1 tabindex="-1">${t("approvals.title")}</h1>`}
+      ${this.embedded ? nothing : this.#listRefusals.render(this.pageWarning, t("action.close"), undefined, true, "warning")}
       ${
         this.#waiting
           ? this.hoursLoading
@@ -338,7 +455,8 @@ export class ApprovalsScreen extends LitElement {
     label: string,
     heading: string,
     description: string,
-    decide: (decision: "approved" | "rejected") => Promise<void>,
+    reasonLabel: string,
+    decide: (decision: "approved" | "rejected", reason?: string) => Promise<void>,
   ) {
     return html`<div class="actions">
       <wt-button
@@ -355,7 +473,10 @@ export class ApprovalsScreen extends LitElement {
         aria-label=${t("approvals.decline").replace(/…$/, "") + ": " + label}
         .loading=${this.deciding?.id === id && this.deciding.decision === "rejected"}
         @click=${() => {
-          if (!this.busy) this.#decline.ask(heading, description, () => void decide("rejected"));
+          if (!this.busy)
+            this.#decline.ask(id, heading, description, reasonLabel, (reason) =>
+              decide("rejected", reason),
+            );
         }}
         >${t("approvals.decline")}</wt-button
       >
@@ -391,7 +512,11 @@ export class ApprovalsScreen extends LitElement {
                   " · " +
                   declineTime(first.date, first.timeRange) +
                   (back ? "\n" + returning + " · " + declineTime(back.date, back.timeRange) : ""),
-                (decision) => this.#decideSwap(s, decision),
+                fill("approvals.swap_reason", {
+                  a: firstName(s.requester),
+                  b: firstName(s.offeredTo),
+                }),
+                (decision, reason) => this.#decideSwap(s, decision, reason),
               )
         }
       </article>
@@ -410,7 +535,7 @@ export class ApprovalsScreen extends LitElement {
         <p>${kind}</p>
         ${a.note ? html`<p class="quote">${hoursText(currentLocale(), "hours.quoted_reason", { reason: a.note })}</p>` : nothing}
         ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
-        ${this.#actions("absence-" + a.id, [a.displayName, kind, range].join(", "), fill("approvals.decline_request", { name: a.displayName }), kind + " · " + range, (decision) => this.#decideAbsence(a, decision))}
+        ${this.#actions("absence-" + a.id, [a.displayName, kind, range].join(", "), fill("approvals.decline_request", { name: a.displayName }), kind + " · " + range, fill("approvals.reason", { name: firstName(a.displayName) }), (decision, reason) => this.#decideAbsence(a, decision, reason))}
       </article>
     </li>`;
   }
@@ -443,8 +568,7 @@ export class ApprovalsScreen extends LitElement {
           (this.errorKey && this.#refusedQueue === "listPendingSwaps")
             ? html`<section class="queue" aria-labelledby="swaps-h">
                 ${approvalHeading("swaps-h", t("approvals.swaps_title"), swaps.filter((swap) => !swap.paused).length)}
-                ${swapsPanel}
-                ${this.#listRefusals.render(this.#refusedQueue === "listPendingSwaps" && this.errorKey ? codeMessage(this.errorKey) : null, t("action.close"))}
+                ${swapsPanel} ${this.#queueMessage("listPendingSwaps")}
                 ${
                   swaps.length === 0
                     ? nothing
@@ -465,8 +589,7 @@ export class ApprovalsScreen extends LitElement {
           (this.errorKey && this.#refusedQueue === "listPendingAbsences")
             ? html`<section class="queue" aria-labelledby="absences-h">
                 ${approvalHeading("absences-h", t("approvals.absences_title"), absences.length)}
-                ${absencesPanel}
-                ${this.#listRefusals.render(this.#refusedQueue === "listPendingAbsences" && this.errorKey ? codeMessage(this.errorKey) : null, t("action.close"))}
+                ${absencesPanel} ${this.#queueMessage("listPendingAbsences")}
                 ${
                   absences.length === 0
                     ? nothing

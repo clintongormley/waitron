@@ -299,7 +299,7 @@ dades contractuals, els torns i els permisos de cadascú.
 - Finalitat — gestionar contractes, planificar torns i registrar permisos.
 - Persones — personal actual i anterior.
 - Dades — tipus de contracte, hores setmanals, dates d’inici i fi, retribució, torns,
-  disponibilitat, intercanvis de torn i absències amb el tipus i una nota opcional. Una baixa per
+  disponibilitat, intercanvis de torn i absències amb el tipus i una nota opcional. Si un responsable indica per què rebutja un canvi de torn o una absència, Waitron també en guarda el motiu. Una baixa per
   malaltia pot ser una dada de salut. Consulta amb l’assessor com tractar-la.
 - Destinataris — _amb qui compartixes les dades, com ara la gestoria laboral_.
 - Conservació — _acorda-la amb l’assessor_.

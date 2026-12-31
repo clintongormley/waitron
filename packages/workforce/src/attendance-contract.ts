@@ -82,6 +82,8 @@ export function canKeepHours({ times }: ApprovalHours): boolean {
 }
 
 export interface CorrectionItem {
+  decidedBy?: string;
+  decidedTimes?: ApprovalHours["times"];
   comparison?: {
     clocked: ApprovalHours;
     requested: ApprovalHours;

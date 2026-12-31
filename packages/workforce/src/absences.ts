@@ -1,6 +1,6 @@
 import { shiftLocalDate } from "./shift-local-date.js";
 import { isDeepStrictEqual } from "node:util";
-import { withdrawOpenSwaps, type ShiftTiming } from "./shift-swaps.js";
+import { scheduleDecision, withdrawOpenSwaps, type ShiftTiming } from "./shift-swaps.js";
 import { sql } from "drizzle-orm";
 import { newId, nowIso, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -103,6 +103,7 @@ export async function setAbsenceStatus(
   if (rows.length === 0) {
     throw new AppError("absence.not_found", {
       absenceId: input.absenceId,
+      ...(await scheduleDecision(tx, "absences", input.absenceId)),
     });
   }
   if (input.status === "rejected") return;

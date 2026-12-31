@@ -160,7 +160,7 @@ export class AttendanceCommands<
     });
   }
 
-  async send(command: C, retry = false): Promise<void> {
+  async send(command: C, retry = false): Promise<void | string> {
     if (
       !this.host.isConnected ||
       this.screen.active?.() === false ||
@@ -192,6 +192,7 @@ export class AttendanceCommands<
         if (params?.field === "reason" && this.screen.editorOpen())
           this.reasonRefusal = t("attendance.check_reason");
         else this.actionError = codeMessage(code);
+        return code;
       }
     } finally {
       if (generation === this.screen.generation()) this.busy = false;

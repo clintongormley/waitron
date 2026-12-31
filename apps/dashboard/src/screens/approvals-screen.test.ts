@@ -1,4 +1,5 @@
 import { useLocale } from "../testing/locale-setup.js";
+import { MOVED_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -350,6 +351,39 @@ describe("approvals-screen", () => {
     expect(el.shadowRoot!.querySelector("wt-toast")?.open).toBe(false);
   });
 
+  it.each(["swap", "absence"] as const)(
+    "names the readers and sends the %s decline reason",
+    async (kind) => {
+      const api = stubApi();
+      const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+      await flush(el);
+      const isSwap = kind === "swap";
+      find(el, isSwap ? "[data-test=reject-swap-sw1]" : "[data-test=reject-absence-ab1]")!.click();
+      await flush(el);
+      const field = el.shadowRoot!.querySelector("wt-textarea");
+      expect(field?.label).toBe(
+        isSwap
+          ? fill("approvals.swap_reason", { a: "Ana", b: "Ben" })
+          : fill("approvals.reason", { name: "Ana" }),
+      );
+      await userEvent.fill(
+        page.elementLocator(field!.shadowRoot!.querySelector("textarea")!),
+        " No cover ",
+      );
+      find(el, "[data-confirm-decline]")!.click();
+      await flush(el);
+      if (isSwap)
+        expect(api.decideSwap).toHaveBeenCalledExactlyOnceWith("sw1", "rejected", "No cover");
+      else
+        expect(api.decideAbsence).toHaveBeenCalledExactlyOnceWith(
+          "ab1",
+          "rejected",
+          undefined,
+          "No cover",
+        );
+    },
+  );
+
   it("rejects an absence → calls decideAbsence with 'rejected'", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
@@ -367,6 +401,94 @@ describe("approvals-screen", () => {
     expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe(
       fill("approvals.absence_declined", { name: "Ana Ruiz", days: "2–4 mar 2026" }),
     );
+  });
+
+  it("removes a withdrawn swap and identifies it in the refusal", async () => {
+    const api = stubApi({
+      decideSwap: vi.fn().mockRejectedValue({ code: "swap.not_found" }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=reject-swap-sw1]")!);
+    await userEvent.click(find(el, "[data-confirm-decline]")!);
+    await flush(el);
+    expect(find(el, "wt-modal")).toBeNull();
+    expect(find(el, "[data-test=swap-sw1]")).toBeNull();
+    expect(errorText(el)).toBe(
+      fill("approvals.swap_gone", {
+        swap: fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" }),
+        day: "lun 7 dic",
+      }),
+    );
+  });
+
+  it("keeps focus off Approve when a live update removes the open swap", async () => {
+    const liveData = new LiveData();
+    const api = stubApi({
+      liveData,
+      decideSwap: vi.fn().mockRejectedValue({
+        code: "swap.not_decidable",
+        params: { displayName: "Jo Lee", decision: "rejected" },
+      }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=reject-swap-sw1]")!);
+    vi.mocked(api.listPendingSwaps).mockResolvedValue([]);
+    liveData.refresh();
+    await expect.poll(() => find(el, "#swaps-h")).toBeNull();
+    await userEvent.click(find(el, "[data-confirm-decline]")!);
+    await flush(el);
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "[data-test=absence-ab1] h3"));
+  });
+
+  it("names the first manager on matching approval and moves to the next name", async () => {
+    const api = stubApi({
+      decideSwap: vi.fn().mockRejectedValue({
+        code: "swap.not_decidable",
+        params: { displayName: "Jo Lee", decision: "approved" },
+      }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=approve-swap-sw1]")!);
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe(
+      fill("approvals.swap_already_approved", {
+        manager: "Jo Lee",
+        swap: fill("approvals.instead", { a: "Ben Carter", b: "Ana Ruiz" }),
+      }),
+    );
+    expect(find(el, "#swaps-h")).toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "[data-test=absence-ab1] h3")!);
+  });
+
+  it("keeps the opposite decision by the title after the last absence goes", async () => {
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockResolvedValue([]),
+      decideAbsence: vi.fn().mockRejectedValue({
+        code: "absence.not_found",
+        params: { displayName: "Jo Lee", decision: "rejected" },
+      }),
+    });
+    const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+    await flush(el);
+    await userEvent.click(find(el, "[data-test=approve-absence-ab1]")!);
+    await flush(el);
+    expect(find(el, "#absences-h")).toBeNull();
+    const banner = el.shadowRoot!.querySelector("wt-banner")!;
+    expect(banner.tone).toBe("warning");
+    expect(banner.message).toBe(
+      fill("approvals.absence_already_declined", {
+        manager: "Jo Lee",
+        name: "Ana Ruiz",
+        days: "2–4 mar 2026",
+      }),
+    );
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "h1"));
+    banner.dispatchEvent(new CustomEvent("wt-close"));
+    await flush(el);
+    expect(find(el, "wt-banner")).toBeNull();
   });
 
   it("files at most one decide when a button is double-clicked (single-flight)", async () => {
@@ -518,8 +640,41 @@ describe("approvals-screen — remaining decisions", () => {
     expect(api.decideSwap).not.toHaveBeenCalled();
   });
 
+  it.each(["swap", "absence"] as const)(
+    "keeps a failed %s decline open for retry",
+    async (kind) => {
+      const api = stubApi();
+      const send = kind === "swap" ? api.decideSwap : api.decideAbsence;
+      vi.mocked(send).mockRejectedValueOnce({ code: "connection.failed" });
+      const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
+      await flush(el);
+      await userEvent.click(
+        find(
+          el,
+          kind === "swap" ? "[data-test=reject-swap-sw1]" : "[data-test=reject-absence-ab1]",
+        )!,
+      );
+      const field = el.shadowRoot!.querySelector("wt-textarea")!;
+      await userEvent.fill(
+        page.elementLocator(field.shadowRoot!.querySelector("textarea")!),
+        "No cover",
+      );
+      await userEvent.click(find(el, "[data-confirm-decline]")!);
+      const actions = () =>
+        el.shadowRoot!.querySelector("wt-modal[open]")?.querySelector("wt-form-actions");
+      await expect.poll(() => actions()?.error).toBe(codeMessage("connection.failed"));
+      expect(el.shadowRoot!.querySelector("wt-textarea")?.value).toBe("No cover");
+      await userEvent.click(find(el, "[data-confirm-decline]")!);
+      await expect.poll(() => find(el, "wt-modal")).toBeNull();
+      expect(vi.mocked(send).mock.calls[1]?.at(-1)).toBe("No cover");
+    },
+  );
+
   it("rejects a swap → calls decideSwap with 'rejected' and reloads the queues", async () => {
-    const api = stubApi();
+    const reload = deferred<never[]>();
+    const api = stubApi({
+      listPendingSwaps: vi.fn().mockResolvedValueOnce([swap]).mockReturnValue(reload.promise),
+    });
     const { el } = await mountWidget<ApprovalsScreen>("dashboard-approvals-screen", { api });
     await flush(el);
     const opener = find(el, "[data-test=reject-swap-sw1]")!;
@@ -538,6 +693,13 @@ describe("approvals-screen — remaining decisions", () => {
     await flush(el);
     expect(api.decideSwap).toHaveBeenCalledExactlyOnceWith("sw1", "rejected");
     expect(api.listPendingSwaps).toHaveBeenCalledTimes(2);
+    expect.soft(find(el, "wt-modal[open]")).toBeNull();
+    reload.resolve([]);
+    await flush(el);
+    await new Promise((resolve) => setTimeout(resolve, MOVED_PRESS_GUARD_MS + 100));
+    await userEvent.keyboard("{Enter}");
+    expect(api.decideAbsence).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.activeElement).toBe(find(el, "[data-test=absence-ab1] h3"));
   });
 
   it("shows each affected shift, sends those hours and refreshes a refused approval", async () => {

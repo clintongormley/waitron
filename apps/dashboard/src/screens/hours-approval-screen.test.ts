@@ -269,11 +269,18 @@ it.each(["approve", "decline"] as const)(
         "Wed 14 Oct · 18:30",
       );
       expect(m.commands).toHaveLength(0);
+      const field = m.root.querySelector("wt-textarea");
+      expect(field?.label).toBe("Reason Ana will see (optional)");
+      await userEvent.fill(
+        page.elementLocator(field!.shadowRoot!.querySelector("textarea")!),
+        "No cover",
+      );
       await press(m.root, "Decline request");
     }
     await expect.poll(() => m.commands.length).toBe(1);
     expect(m.commands[0]).toEqual({
       action,
+      ...(action === "decline" && { reason: "No cover" }),
       itemId: "request-1",
       expectedRevision: "revision-1",
       commandId: expect.any(String),
@@ -282,6 +289,7 @@ it.each(["approve", "decline"] as const)(
       true,
     );
     await expect.poll(() => m.view.textContent).not.toContain("Closed the shop late");
+    if (action === "decline") expect(m.root.activeElement).toBe(title);
     const toast = m.root.querySelector("wt-toast");
     expect(toast?.open).toBe(true);
     expect(toast?.duration).toBe(8000);
@@ -352,7 +360,7 @@ it.each([
   const m = await mount();
   m.data.day = { ...m.data.day, revision: "changed", items: [{ ...item, ...patch }] };
   await press(m.view, "Approve");
-  await expect.poll(() => rowMessage(m)).toContain("The attendance record changed.");
+  await expect.poll(() => rowMessage(m)).toBe("This request has changed: Ana Worker, Wed 14 Oct.");
   expect(m.commands).toEqual([]);
 });
 
@@ -953,8 +961,8 @@ it("a refusal survives a later successful passive read", async () => {
 });
 
 it.each([
-  ["attendance.state_changed", "The attendance record changed."],
-  ["correction.not_pending", "This request has changed."],
+  ["attendance.state_changed", "This request has changed: Ana Worker, Wed 14 Oct."],
+  ["correction.not_pending", "This request has changed: Ana Worker, Wed 14 Oct."],
   ["correction.not_permitted", "You cannot authorise this change."],
   ["correction.invalid", "These times cannot be applied to the current attendance record."],
 ])("explains the refused %s action", async (code, message) => {
@@ -963,6 +971,34 @@ it.each([
   await press(m.view, "Approve");
   await expect.poll(() => rowMessage(m)).toBe(message);
   expect(m.view.textContent).toContain(item.reason);
+});
+
+it("keeps the hours decline reason beside a refusal until the retry succeeds", async () => {
+  const m = await mount();
+  m.refuse("correction.not_permitted");
+  await press(m.view, "Decline…");
+  const field = m.root.querySelector("wt-textarea")!;
+  await userEvent.fill(
+    page.elementLocator(field.shadowRoot!.querySelector("textarea")!),
+    "No cover",
+  );
+  m.failDay("correction.not_permitted");
+  await press(m.root, "Decline request");
+  await expect
+    .poll(() => m.root.querySelector("wt-form-actions")?.error)
+    .toBe("You cannot authorise this change.");
+  expect(m.commands).toHaveLength(0);
+  expect(field.value).toBe("No cover");
+  m.failDay(false);
+  await press(m.root, "Decline request");
+  await expect
+    .poll(() => m.root.querySelector("wt-modal[open]")?.querySelector("wt-form-actions")?.error)
+    .toBe("You cannot authorise this change.");
+  expect(m.root.querySelector("wt-textarea")?.value).toBe("No cover");
+  m.refuse(null);
+  await press(m.root, "Decline request");
+  await expect.poll(() => m.root.querySelector("wt-modal")).toBeNull();
+  expect(m.commands[1]).toMatchObject({ action: "decline", reason: "No cover" });
 });
 
 it.each(["lost", "invalid-json", "after-commit-error"])(
@@ -1025,8 +1061,24 @@ it("the correction window's own keyboard Retry read clears the list refusal too 
   await expect.poll(() => frame.shadowRoot!.activeElement).toBe(heading);
 });
 
-it("a known absent receipt offers an explicit retry of only the original command", async () => {
+it("names the first manager when a decline retry finds an approval", async () => {
   const m = await mount();
+  m.refuse("lost");
+  m.receipt(null);
+  await press(m.view, "Decline…");
+  await press(m.root, "Decline request");
+  await expect.poll(() => button(m.view, "Retry response")?.disabled).toBe(false);
+  m.data.items = [{ ...item, status: "approved", decidedBy: "Marta Ruiz" }];
+  m.data.day.items = m.data.items;
+  m.refuse("attendance.state_changed");
+  await press(m.view, "Retry response");
+  await expect.poll(() => rowMessage(m)).toContain("Marta Ruiz already approved");
+  expect(m.commands[1]).toEqual(m.commands[0]);
+  expect(m.view.querySelector("article")).toBeNull();
+});
+
+it("a known absent receipt offers an explicit retry of only the original command", async () => {
+  const m = await mount({ items: [item, { ...item, id: "second" }] });
   m.refuse("lost");
   m.receipt(null);
   await press(m.view, "Approve");
@@ -1046,6 +1098,8 @@ it("a known absent receipt offers an explicit retry of only the original command
   await expect.poll(() => m.commands.length).toBe(2);
   expect(m.commands[1]).toEqual(original);
   await expect.poll(() => button(m.view, "Retry response")).toBeUndefined();
+  await expect.poll(() => m.view.querySelectorAll("article").length).toBe(1);
+  expect(m.view.activeElement).toBe(m.view.querySelector("article h3"));
 });
 
 it("a receipt naming another command remains uncertain and never unlocks another write", async () => {
@@ -1297,11 +1351,24 @@ it("Take the worker's time sends nothing when the worker's time changed since th
     revision: "worker-moved",
     items: [{ ...dispute, workerVersion: { changes: [moved] } }],
   };
+  const empty = { times: [], minutes: [] };
+  const worker = {
+    times: [
+      { kind: "in", at: "2026-10-14T08:00:00Z", offsetMinutes: 120, automatic: false },
+      { kind: "out", at: moved.at, offsetMinutes: 120, automatic: false },
+    ] satisfies NonNullable<CorrectionItem["decidedTimes"]>,
+    minutes: [420],
+  };
+  m.data.items = [
+    { ...m.data.day.items[0]!, comparison: { clocked: empty, requested: empty, worker, rota: [] } },
+  ];
   const queueReads = () => m.reads.filter((read) => read.path.endsWith("/queue")).length;
   const before = queueReads();
   await press(m.view, "Take Ana’s hours, 10:00–18:30");
-  await expect.poll(() => rowMessage(m)).toContain("The attendance record changed.");
+  await expect.poll(() => rowMessage(m)).toBe("This request has changed: Ana Worker, Wed 14 Oct.");
   await expect.poll(queueReads).toBeGreaterThan(before);
+  await expect.poll(() => m.view.textContent).toContain("17:00");
+  expect(button(m.view, "Take Ana’s hours, 10:00–17:00")).toBeTruthy();
   expect(m.commands).toEqual([]);
 });
 
@@ -1549,4 +1616,87 @@ it("Propose opens a disagreement with the department from the new day read", asy
   );
   const editor = await openEditor(m, "Propose other hours to Ana…");
   expect(editor.shadowRoot!.querySelector("wt-combobox")?.values).toEqual(["bar"]);
+});
+
+it("shows the first approval instead of sending a second one", async () => {
+  const m = await mount();
+  m.data.items = [{ ...item, status: "approved", decidedBy: "Marta Ruiz" }];
+  m.data.day.items = m.data.items;
+  await press(m.view, "Approve");
+  await expect
+    .poll(() => m.root.querySelector("wt-toast")?.message)
+    .toBe("Marta Ruiz already approved Ana Worker’s hours for Wed 14 Oct.");
+  expect(m.commands).toHaveLength(0);
+  expect(m.view.querySelector("article")).toBeNull();
+});
+
+it("shows who declined during the write and focuses the remaining Hours heading", async () => {
+  const second = { ...item, id: "second" };
+  const m = await mount({ items: [item, second] });
+  m.refuse("attendance.state_changed");
+  const first = deferred<unknown>();
+  m.hold("/day?", first.promise);
+  await press(m.view, "Approve");
+  await expect.poll(() => m.reads.some((r) => r.path.includes("/day?"))).toBe(true);
+  m.hold("/unused", first.promise);
+  m.data.items = [{ ...item, status: "declined", decidedBy: "Marta Ruiz" }, second];
+  m.data.day.items = m.data.items;
+  first.resolve(day);
+  await expect.poll(() => rowMessage(m)).toContain("Marta Ruiz already declined Ana Worker");
+  expect(m.queue.querySelector("wt-banner")?.tone).toBe("warning");
+  await expect.poll(() => m.view.activeElement?.id).toBe("asked");
+  expect(m.view.querySelectorAll("article")).toHaveLength(1);
+});
+
+const dispute: CorrectionItem = {
+  ...item,
+  direction: "manager_proposal",
+  status: "disputed",
+  requestedByPersonId: "manager",
+  comparison,
+  workerVersion: { changes: item.changes },
+};
+it.each(["Keep as clocked, 10:00–18:00", "Take Ana’s hours, 10:00–18:30"])(
+  "reports an earlier Keep as clocked after %s",
+  async (label) => {
+    const m = await mount({ items: [dispute] });
+    m.data.items = [{ ...dispute, status: "kept", decidedBy: "Marta Ruiz" }];
+    m.data.day.items = m.data.items;
+    await press(m.view, label);
+    const text = () =>
+      label.startsWith("Keep") ? m.root.querySelector("wt-toast")?.message : rowMessage(m);
+    await expect.poll(text).toContain("Hours kept as clocked by Marta Ruiz.");
+  },
+);
+
+it.each([true, false])("compares the disputed times including breaks (match %s)", async (match) => {
+  const times = [
+    { kind: "in", at: "2026-10-14T08:00:00Z", offsetMinutes: 120, automatic: false },
+    { kind: "break_start", at: "2026-10-14T11:00:00Z", offsetMinutes: 120, automatic: false },
+    { kind: "break_end", at: "2026-10-14T11:30:00Z", offsetMinutes: 120, automatic: false },
+    { kind: "out", at: "2026-10-14T16:30:00Z", offsetMinutes: 120, automatic: false },
+  ] satisfies NonNullable<CorrectionItem["decidedTimes"]>;
+  const hours = { times, minutes: [480] };
+  const withBreak = { ...dispute, comparison: { ...comparison, worker: hours } };
+  const m = await mount({ items: [withBreak] });
+  m.data.items = [
+    {
+      ...withBreak,
+      status: "settled",
+      decidedBy: "Marta Ruiz",
+      decidedTimes: match
+        ? times
+        : times.map((time) =>
+            time.kind === "break_end" ? { ...time, at: "2026-10-14T11:45:00Z" } : time,
+          ),
+    },
+  ];
+  m.data.day.items = m.data.items;
+  await press(m.view, "Take Ana’s hours, 10:00–18:30");
+  if (match)
+    await expect.poll(() => m.root.querySelector("wt-toast")?.message).toContain("Marta Ruiz");
+  else {
+    await expect.poll(() => rowMessage(m)).toContain("Marta Ruiz");
+    await expect.poll(() => m.root.activeElement?.localName).toBe("h1");
+  }
 });

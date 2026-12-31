@@ -1,5 +1,5 @@
-import { comparisonsForPerson, requestDay } from "./attendance-comparison.js";
-import { dayApprovalsForPerson } from "./day-approvals.js";
+import { approvalTimes, comparisonsForPerson, requestDay } from "./attendance-comparison.js";
+import { approvalsForPerson } from "./day-approvals.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { and, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { readVenue, type Transaction } from "@waitron/db";
@@ -189,8 +189,9 @@ export async function readAttendanceDay(
   const { timeZone } = await readVenue(tx);
   const entries = await readRecordedEntries(tx, { personId: scope.personId });
   const commands = await tx
-    .select()
+    .select({ ...getTableColumns(attendanceAnswers), decidedBy: persons.displayName })
     .from(attendanceAnswers)
+    .innerJoin(persons, eq(persons.id, attendanceAnswers.authorizedByPersonId))
     .where(eq(attendanceAnswers.personId, scope.personId));
   const record = await readTimeRecord(
     tx,
@@ -200,7 +201,8 @@ export async function readAttendanceDay(
     },
     policy,
   );
-  const approval = dayApprovalsForPerson(record.entries.map(({ entry }) => entry)).get(scope.date);
+  const finished = approvalsForPerson(record.entries.map(({ entry }) => entry)).get(scope.date);
+  const approval = finished?.approval;
   record.entries = record.entries.filter(({ entry }) => entry.entryKind !== "day_approval");
   const shown = new Set(record.entries.map((e) => e.entry.entryId));
   const clockOutPreviewEntries = openShiftEntriesAfterDay(entries, scope.date, shown);
@@ -222,6 +224,16 @@ export async function readAttendanceDay(
     for (const item of items) {
       const manager = names.find(({ id }) => id === item.keptByPersonId);
       if (manager) item.keptByName = manager.name;
+    }
+  }
+  if (scope.manager) {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    for (const { input, decidedBy } of commands) {
+      if (input.action !== "approve" && input.action !== "decline") continue;
+      const item = byId.get(input.itemId);
+      if (!item) continue;
+      item.decidedBy = decidedBy;
+      if (item.status === "settled") item.decidedTimes = approvalTimes(finished?.times ?? []);
     }
   }
   const rotaShifts = (

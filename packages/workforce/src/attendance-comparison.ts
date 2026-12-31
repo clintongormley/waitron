@@ -13,7 +13,17 @@ import {
 } from "./effective-entries.js";
 import { projectWorkSessions, type TimeEntryRecord } from "./projection.js";
 import { entryDate } from "./record-period.js";
+import type { ClockEntryKind } from "./record-types.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
+
+export function approvalTimes(times: (TimeEntryRecord & { entryKind: ClockEntryKind })[]) {
+  return times.map((time) => ({
+    kind: time.entryKind,
+    at: time.eventAt,
+    offsetMinutes: time.offsetMinutes,
+    automatic: time.extension?.authorKind === "automatic",
+  }));
+}
 
 export function requestDay(item: CorrectionItem) {
   const first = item.changes[0]!;

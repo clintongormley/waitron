@@ -40,7 +40,7 @@ export const galicianReadme: ReadmeWords = {
     },
     "rota.json": {
       holds:
-        "as túas quendas (horarios e estado do cadro de quendas de cada unha), a dispoñibilidade rexistrada para ti e os cambios de quenda que pediches ou che ofreceron, co nome da outra persoa e quen decidiu sobre o cambio.",
+        "as túas quendas (horarios e estado do cadro de quendas de cada unha), a dispoñibilidade rexistrada para ti e os cambios de quenda que pediches ou che ofreceron, co nome da outra persoa e quen decidiu sobre o cambio. Se se rexeitou un cambio, tamén figura o motivo se se indicou.",
       use: "O local usa estes datos para planificar o cadro de quendas.",
       sentTo: [
         "Un responsable ou administrador pode descargar unha exportación da configuración coa túa dispoñibilidade, mesmo despois de que deixes de traballar no local.",
@@ -51,7 +51,7 @@ export const galicianReadme: ReadmeWords = {
     },
     "absences.json": {
       holds:
-        "as túas ausencias, o tipo (vacacións, baixa por enfermidade, outro permiso ou ausencia sen soldo), as datas, se se aprobaron, quen o decidiu e as notas que haxa.",
+        "as túas ausencias, o tipo (vacacións, baixa por enfermidade, outro permiso ou ausencia sen soldo), as datas, se se aprobaron, quen o decidiu e as notas que haxa. Se se rexeitou a solicitude, tamén figura o motivo se se indicou.",
       use: "O local ten en conta as túas ausencias ao planificar o cadro de quendas.",
       kept: ["O servidor non elimina as ausencias."],
     },

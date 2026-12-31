@@ -9,6 +9,7 @@ import { rosterVersions } from "./schema/roster-versions.js";
 import { shiftSwaps, type ShiftSwapStatus } from "./schema/shift-swaps.js";
 import { shifts } from "./schema/shifts.js";
 // Registers this package's error codes, so `new AppError(...)` below type-checks.
+import type { ScheduleDecision } from "./errors.js";
 import "./errors.js";
 
 export interface RequestSwapInput {
@@ -129,6 +130,18 @@ async function assertSwappable(
   await assertRecipients(tx, row.swap);
 }
 
+export async function scheduleDecision(
+  tx: Transaction,
+  table: "shift_swaps" | "absences",
+  id: string,
+): Promise<ScheduleDecision | undefined> {
+  const { rows } = await tx.execute<ScheduleDecision>(sql`
+    select p.display_name as displayName, r.status as decision
+    from ${sql.identifier(table)} r join persons p on p.id = r.decided_by_person_id
+    where r.id = ${id} and r.status in ('approved', 'rejected')`);
+  return rows[0];
+}
+
 export interface DecideSwapInput {
   swapId: string;
   decision: "approved" | "rejected";
@@ -144,7 +157,10 @@ export async function decideSwap(tx: Transaction, input: DecideSwapInput): Promi
     throw new AppError("swap.not_found", { swapId: input.swapId });
   }
   if (row.swap.status !== "accepted") {
-    throw new AppError("swap.not_decidable", { swapId: input.swapId });
+    throw new AppError("swap.not_decidable", {
+      swapId: input.swapId,
+      ...(await scheduleDecision(tx, "shift_swaps", input.swapId)),
+    });
   }
   if (input.decision === "approved") await assertSwappable(tx, row);
   else if (swapIsPaused(row)) {
