@@ -520,7 +520,7 @@ it("keeps the start identifier when Try again restarts an emergency restore", as
     const before = await mark.getAttribute("content");
     expect(before).toBeTruthy();
     await page.getByRole("button", { name: "Try again" }).click();
-    await page.waitForURL("**/recovery-api/retry*");
+    await page.getByRole("heading", { name: "The box is restarting" }).waitFor();
     await vi.waitFor(() => expect(f.onRetry).toHaveBeenCalledWith("pressed"));
     expect(await mark.count()).toBe(1);
     expect(await mark.getAttribute("content")).toBe(before);
