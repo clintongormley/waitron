@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { seedFinishedDrawer } from "./testing/drawer-history-fixture.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -1084,16 +1085,14 @@ describe("venue detail consumer reads", () => {
     await suite.db.insert(bookings).values([
       {
         tableId: table!.id,
-        bookingDate: "2026-10-03",
-        bookingTime: "01:00:00",
+        ...(await bookingSlot(suite.db, "2026-10-03", "01:00:00")),
         partySize: 2,
         contactName: "Saturday guest",
         createdBy: creator,
       },
       {
         tableId: table!.id,
-        bookingDate: "2026-10-02",
-        bookingTime: "23:45:00",
+        ...(await bookingSlot(suite.db, "2026-10-02", "23:45:00")),
         partySize: 2,
         contactName: "Friday guest",
         createdBy: creator,

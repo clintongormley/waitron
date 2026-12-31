@@ -1,4 +1,4 @@
-import type { RegionalStaffText } from "@waitron/shared";
+import { skippedTimeText, type RegionalStaffText } from "@waitron/shared";
 import { bookingPaymentWords } from "@waitron/ui/src/i18n/booking-payment-strings.js";
 import {
   currentLocale,
@@ -36,6 +36,7 @@ const en = {
   "booking.contact_name": "Name",
   "booking.contact_phone": "Phone",
   "booking.notes": "Notes",
+  "booking.department": "Department",
   "booking.table": "Table",
   "booking.table_none": "No table",
   "booking.table_off_layout": "{table} isn't on {layout}'s floor plan.",
@@ -50,6 +51,7 @@ const en = {
   "booking.cancel_booking": "Cancel booking",
   "booking.date_required": "Enter a valid date.",
   "booking.time_required": "Enter a valid time.",
+  "booking.time_skipped": skippedTimeText.en,
   "payment.record": "Record a payment",
   "payment.record_action": "Record payment",
   "payment.amount": "Amount",
@@ -167,6 +169,7 @@ const es: Record<keyof typeof en, string> = {
   "booking.contact_name": "Nombre",
   "booking.contact_phone": "Teléfono",
   "booking.notes": "Notas",
+  "booking.department": "Departamento",
   "booking.table": "Mesa",
   "booking.table_none": "Sin mesa",
   "booking.table_off_layout": "{table} no está en el plano de {layout}.",
@@ -181,6 +184,7 @@ const es: Record<keyof typeof en, string> = {
   "booking.cancel_booking": "Cancelar reserva",
   "booking.date_required": "Introduce una fecha válida.",
   "booking.time_required": "Introduce una hora válida.",
+  "booking.time_skipped": skippedTimeText.es,
   "payment.record": "Registrar un pago",
   "payment.record_action": "Registrar pago",
   "payment.amount": "Importe",
@@ -298,6 +302,7 @@ const gl: Record<keyof typeof en, string> = {
   "booking.contact_name": "Nome",
   "booking.contact_phone": "Teléfono",
   "booking.notes": "Notas",
+  "booking.department": "Departamento",
   "booking.table": "Mesa",
   "booking.table_none": "Sen mesa",
   "booking.table_off_layout": "{table} non figura no plano de {layout}.",
@@ -312,6 +317,7 @@ const gl: Record<keyof typeof en, string> = {
   "booking.cancel_booking": "Cancela a reserva",
   "booking.date_required": "Introduce unha data válida.",
   "booking.time_required": "Introduce unha hora válida.",
+  "booking.time_skipped": skippedTimeText.gl,
   "payment.record": "Rexistra un pagamento",
   "payment.record_action": "Rexistra o pagamento",
   "payment.amount": "Importe",
@@ -429,6 +435,7 @@ const eu: Record<keyof typeof en, string> = {
   "booking.contact_name": "Izena",
   "booking.contact_phone": "Telefonoa",
   "booking.notes": "Oharrak",
+  "booking.department": "Saila",
   "booking.table": "Mahaia",
   "booking.table_none": "Mahairik gabe",
   "booking.table_off_layout": "{table} ez dago «{layout}» planoan.",
@@ -443,6 +450,7 @@ const eu: Record<keyof typeof en, string> = {
   "booking.cancel_booking": "Utzi erreserba bertan behera",
   "booking.date_required": "Idatzi baliozko data bat.",
   "booking.time_required": "Idatzi baliozko ordu bat.",
+  "booking.time_skipped": skippedTimeText.eu,
   "payment.record": "Erregistratu ordainketa bat",
   "payment.record_action": "Erregistratu ordainketa",
   "payment.amount": "Zenbatekoa",
@@ -562,6 +570,7 @@ const ca = {
   "booking.contact_name": "Nom",
   "booking.contact_phone": "Telèfon",
   "booking.notes": "Notes",
+  "booking.department": "Departament",
   "booking.table": "Taula",
   "booking.table_none": "Sense taula",
   "booking.table_off_layout": "La taula {table} no és al plànol «{layout}».",
@@ -576,6 +585,7 @@ const ca = {
   "booking.cancel_booking": "Cancel·la la reserva",
   "booking.date_required": "Introdueix una data vàlida.",
   "booking.time_required": "Introdueix una hora vàlida.",
+  "booking.time_skipped": skippedTimeText.ca,
   "payment.record": "Registra un pagament",
   "payment.record_action": "Registra el pagament",
   "payment.amount": "Import",
@@ -670,6 +680,7 @@ const ca = {
 
 const valencia = {
   "booking.time_required": "Introduïx una hora vàlida.",
+  "booking.time_skipped": skippedTimeText.valencian,
   "booking.date_required": "Introduïx una data vàlida.",
   "booking.find_customer": "Busca un client",
   "booking.add": "Afig una reserva",
@@ -755,6 +766,14 @@ export const BOOKINGS_CODE_MESSAGES: Record<
     "ca-ES": "Aquest pagament ja s’ha fet servir, retingut o retornat.",
     "ca-ES-valencia": "Este pagament ja s’ha fet servir, retingut o retornat.",
     "gl-ES": "Este pagamento xa foi usado, retido ou devolto.",
+  },
+  "booking.department_required": {
+    "eu-ES": "Erreserbak sail bat behar du.",
+    en: "The booking needs a department.",
+    es: "La reserva necesita un departamento.",
+    "ca-ES": "La reserva necessita un departament.",
+    "ca-ES-valencia": "La reserva necessita un departament.",
+    "gl-ES": "A reserva precisa un departamento.",
   },
   "booking.table_required": {
     "eu-ES": "Ez dago mahairik erreserba honetako mahaikideak esertzeko.",

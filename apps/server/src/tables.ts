@@ -3,7 +3,14 @@
 import "./errors.js";
 import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import { compareNamedLabels, AppError } from "@waitron/shared";
-import { tableInService, diningTables, floorZones, refusalOn, UNIQUE_VIOLATION } from "@waitron/db";
+import {
+  departments,
+  tableInService,
+  diningTables,
+  floorZones,
+  refusalOn,
+  UNIQUE_VIOLATION,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 
 /** `createdAt` is an ISO string. */
@@ -11,6 +18,7 @@ export interface DiningTable {
   id: string;
   label: string;
   zoneId: string;
+  department: { id: string; name: string };
   planTableId: string | null;
   createdAt: string;
 }
@@ -23,6 +31,7 @@ export async function listTables(
   return tx
     .select({
       id: diningTables.id,
+      department: { id: departments.id, name: departments.name },
       label: diningTables.label,
       zoneId: sql<string>`${diningTables.zoneId}`,
       planTableId: diningTables.planTableId,
@@ -30,6 +39,7 @@ export async function listTables(
     })
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(
       and(
         eq(floorZones.active, true),

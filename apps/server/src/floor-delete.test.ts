@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { settings } from "@waitron/db";
 import { seedPerson, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { mergeOf as mergeColumns } from "@waitron/db";
@@ -329,8 +330,7 @@ describe("floor hierarchy deletion", () => {
       tx.insert(bookings).values({
         id: booking,
         tableId: table,
-        bookingDate: "2026-01-01",
-        bookingTime: "19:00:00",
+        ...(await bookingSlot(tx, "2026-01-01", "19:00:00")),
         partySize: 2,
         contactName: "Ada",
         createdBy: await seedPerson(tx, { displayName: randomUUID() }),
@@ -383,8 +383,7 @@ describe("floor hierarchy deletion", () => {
       tx.insert(bookings).values({
         id: booking,
         tableId: own.noToday.id,
-        bookingDate: "2026-01-01",
-        bookingTime: "19:00:00",
+        ...(await bookingSlot(tx, "2026-01-01", "19:00:00")),
         partySize: 2,
         contactName: "Old guest",
         createdBy: await seedPerson(tx, { displayName: randomUUID() }),
@@ -484,8 +483,7 @@ describe("floor hierarchy deletion", () => {
       tx.insert(bookings).values({
         id: bookingId,
         tableId: own.live[1]!.id,
-        bookingDate: "2026-01-01",
-        bookingTime: "19:00:00",
+        ...(await bookingSlot(tx, "2026-01-01", "19:00:00")),
         partySize: 2,
         contactName: "Rollback guest",
         createdBy: await seedPerson(tx, { displayName: randomUUID() }),

@@ -1,3 +1,4 @@
+import { bookingSlot } from "./testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
@@ -19,6 +20,7 @@ import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import "./errors.js";
 
 const RECORDER = "cccccccc-0000-4000-8000-000000000004";
+const { bookingRoom } = fakeCore({ nodeId: randomUUID() });
 const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS, timeoutMs: 60_000 });
 const inTx = <T>(fn: (tx: Transaction) => Promise<T>) => withTransaction(suite.db, fn);
 
@@ -31,8 +33,11 @@ async function book(values: Partial<typeof bookings.$inferInsert> = {}): Promise
   const [booking] = await suite.db
     .insert(bookings)
     .values({
-      bookingDate: "2026-12-14",
-      bookingTime: "21:00:00",
+      ...(await bookingSlot(
+        suite.db,
+        values.bookingDate ?? "2026-12-14",
+        values.bookingTime ?? "21:00:00",
+      )),
       partySize: 4,
       contactName: "Marta Ruiz",
       contactPhone: "612 345 678",
@@ -165,21 +170,27 @@ it("changes only the fields given, asking whether the table is out on that day",
     .returning({ id: diningTables.id });
   const id = await book({ notes: "Window" });
   const before = await stored(id);
-  await inTx((tx) => BOOKINGS_CUSTOMERS.change(tx, id, { partySize: 6 }, async () => undefined));
+  await inTx((tx) =>
+    BOOKINGS_CUSTOMERS.change(tx, id, { partySize: 6 }, async () => undefined, bookingRoom),
+  );
   expect(await stored(id)).toEqual({ ...before, partySize: 6 });
 
   const change = { tableId: table!.id, bookingTime: "20:30" };
-  const refused = inTx((tx) => BOOKINGS_CUSTOMERS.change(tx, id, change, async () => "Winter"));
+  const refused = inTx((tx) =>
+    BOOKINGS_CUSTOMERS.change(tx, id, change, async () => "Winter", bookingRoom),
+  );
   await expect(refused).rejects.toMatchObject({
     code: "booking.table_off_layout",
     params: { field: "tableId", layoutName: "Winter" },
   });
-  await inTx((tx) => BOOKINGS_CUSTOMERS.change(tx, id, change, async () => undefined));
+  await inTx((tx) => BOOKINGS_CUSTOMERS.change(tx, id, change, async () => undefined, bookingRoom));
   expect(await stored(id)).toEqual({
     ...before,
     partySize: 6,
     tableId: table!.id,
     bookingTime: "20:30:00",
+    arrivesAt: "2026-12-14T20:30:00.000Z",
+    untilAt: "2026-12-14T22:30:00.000Z",
   });
 });
 
@@ -187,7 +198,7 @@ it("refuses to change a booking whose guests have sat down", async () => {
   const id = await book({ status: "seated", tabId: await seatedOrder() });
   const before = await stored(id);
   const change = inTx((tx) =>
-    BOOKINGS_CUSTOMERS.change(tx, id, { partySize: 6 }, async () => undefined),
+    BOOKINGS_CUSTOMERS.change(tx, id, { partySize: 6 }, async () => undefined, bookingRoom),
   );
   await expect(change).rejects.toMatchObject({
     code: "booking.invalid_transition",

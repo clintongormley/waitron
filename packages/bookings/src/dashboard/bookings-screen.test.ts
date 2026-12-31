@@ -100,6 +100,32 @@ describe("bookings-screen", () => {
     expect(api.listBookings).toHaveBeenCalledWith(today());
   });
 
+  it("keeps a booking after midnight last and opens it on the evening's list", async () => {
+    startAt("/bookings");
+    const night = {
+      ...booking(),
+      id: "night",
+      bookingDate: "2026-08-21",
+      bookingTime: "00:15:00",
+      businessDay: "2026-08-20",
+    };
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi({
+        listBookings: async (day) => (day === night.bookingDate ? [] : [night, ...BOOKINGS]),
+      }),
+    });
+    await flush(el);
+    const times = [...el.shadowRoot!.querySelectorAll("[data-test=row-time]")];
+    expect.soft(times.map((t) => t.textContent!.trim())).toEqual(["13:30", "20:00", "00:15"]);
+    expect(el.shadowRoot!.querySelector("[data-test=edit-night]")!.getAttribute("href")).toBe(
+      "/bookings/date/2026-08-20/booking/night",
+    );
+    await click(el, "edit-night");
+    await flush(el);
+    expect(location.pathname).toBe("/bookings/date/2026-08-20/booking/night");
+    expect(form(el).booking?.bookingDate).toBe("2026-08-21");
+  });
+
   it("renders the day list ordered by time, each row as time · name · party · table · status", async () => {
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
       api: stubApi(),
@@ -170,12 +196,15 @@ describe("bookings-screen", () => {
   it("links the booked guest's phone row and Edit menu to the same editor", async () => {
     startAt("/bookings");
     const api = stubApi({
-      listBookings: vi
-        .fn()
-        .mockResolvedValue([
-          BOOKINGS[0],
-          booking({ id: "bk-seated", status: "seated", contactName: "Already seated" }),
-        ]),
+      listBookings: vi.fn().mockResolvedValue([
+        {
+          ...BOOKINGS[0]!,
+          bookingDate: "2026-08-21",
+          businessDay: "2026-08-20",
+          bookingTime: "00:15:00",
+        },
+        booking({ id: "bk-seated", status: "seated", contactName: "Already seated" }),
+      ]),
     });
     const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     host.style.inlineSize = "390px";
@@ -590,6 +619,7 @@ describe("bookings-screen", () => {
   });
 
   it("shows another party on the same table in the edit window", async () => {
+    const liveData = new LiveData();
     const listBookings = vi
       .fn()
       .mockResolvedValue([
@@ -597,7 +627,7 @@ describe("bookings-screen", () => {
         booking({ id: "bk-ron", tableId: "t-2", contactName: "Ron" }),
       ]);
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
-      api: stubApi({ listBookings }),
+      api: Object.assign(stubApi({ listBookings }), { liveData }),
     });
     await flush(el);
     await click(el, "edit-bk-early");
@@ -606,7 +636,11 @@ describe("bookings-screen", () => {
         "20:00 Ron",
       ),
     );
-    expect(listBookings).toHaveBeenCalledTimes(1);
+    expect(listBookings.mock.calls).toEqual([[today()], ["2026-08-20", true]]);
+    listBookings.mockResolvedValue([...BOOKINGS]);
+    liveData.refresh();
+    await expect.poll(() => form(el).shadowRoot!.querySelector("[part=also-booked]")).toBeNull();
+    expect(form(el).open).toBe(true);
   });
 
   it("opens the form pre-filled to edit a booking, then updates", async () => {
@@ -620,7 +654,11 @@ describe("bookings-screen", () => {
     await flush(el);
     expect(api.updateBooking).toHaveBeenCalledWith("bk-early", { partySize: 6 });
     expect(form(el).open).toBe(false);
-    expect(api.listBookings).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(api.listBookings).mock.calls).toEqual([
+      [today()],
+      ["2026-08-20", true],
+      [today()],
+    ]);
   });
 
   it("seats a booking that already has a table without prompting", async () => {
@@ -655,11 +693,16 @@ describe("bookings-screen", () => {
     const tables: DashboardTable[] = ["t-10", "t-2", "t-1"].map((id) => ({
       id,
       label: `Table ${id.slice(2)}`,
+      department: { id: "room", name: "Room" },
       zoneId: "z1",
       planTableId: null,
       createdAt: "2026-01-01",
     }));
-    const api = stubApi({ listTables: vi.fn().mockResolvedValue(tables) });
+    tables.push({ ...tables[0]!, id: "bar", label: "Bar", department: { id: "bar", name: "Bar" } });
+    const api = stubApi({
+      listTables: vi.fn().mockResolvedValue(tables),
+      listBookings: vi.fn().mockResolvedValue([{ ...BOOKINGS[0]!, departmentId: "room" }]),
+    });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
     await click(el, "seat-bk-late");
@@ -830,6 +873,29 @@ describe("bookings-screen", () => {
     await click(el, "seat-bk-early");
     await flush(el);
     expect(actionWarning(el)?.message).toContain(codeMessage("tab.already_open", "es-ES"));
+  });
+
+  it("marks the skipped time on a refused booking", async () => {
+    setLocale("en");
+    const api = stubApi({
+      createBooking: vi
+        .fn()
+        .mockRejectedValue({ code: "booking.invalid", params: { field: "bookingTime" } }),
+    });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    await click(el, "add-booking");
+    const time =
+      form(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        'wt-input[type="time"]',
+      )!;
+    emitFromChild(time, "wt-change", { value: "02:30" });
+    emitFromChild(form(el), "create-booking", { bookingDate: "2027-03-28", bookingTime: "02:30" });
+    await flush(el);
+    expect(time.error).toBe("This time does not exist on this date at this venue.");
+    emitFromChild(time, "wt-change", { value: "03:30" });
+    await form(el).updateComplete;
+    expect(time.error).toBe("");
   });
 
   it("keeps the form open and shows the error when a create fails", async () => {
@@ -1163,7 +1229,7 @@ describe("bookings-screen", () => {
     await flush(el);
     await flush(el);
     expect(form(el).open).toBe(true);
-    expect(api.listBookings).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(api.listBookings).mock.calls).toEqual([[today()], ["2026-08-20", true]]);
   });
 
   it("single-flights the create: a second create while one is in flight is dropped", async () => {

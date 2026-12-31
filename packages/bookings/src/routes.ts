@@ -61,6 +61,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "booking.payments_changed": 409,
   "advance.not_waiting": 409,
   "drawer.assignment_changed": 409,
+  "booking.department_required": 400,
   "booking.table_required": 400,
   "table.not_found": 400,
   "table.inactive": 400,
@@ -234,6 +235,8 @@ function screenCreate(v: Record<string, unknown>): Omit<CreateBookingInput, "cre
   if (v.contactPhone !== undefined && v.contactPhone !== null)
     input.contactPhone = requireString(v.contactPhone, "contactPhone");
   if (v.notes !== undefined && v.notes !== null) input.notes = requireString(v.notes, "notes");
+  if (v.departmentId !== undefined)
+    input.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
   if (v.tableId !== undefined && v.tableId !== null)
     input.tableId = requireBodyUuid(v.tableId, "tableId");
   return input;
@@ -251,6 +254,8 @@ function screenPatch(v: Record<string, unknown>): UpdateBookingPatch {
     patch.contactPhone = requireNullableString(v.contactPhone, "contactPhone");
   }
   if (v.notes !== undefined) patch.notes = requireNullableString(v.notes, "notes");
+  if (v.departmentId !== undefined)
+    patch.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
   if (v.tableId !== undefined) patch.tableId = requireNullableBodyUuid(v.tableId, "tableId");
   if (Object.keys(patch).length === 0) {
     throw new AppError("management.request_invalid", { field: "patch" });
@@ -304,7 +309,11 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const date = requirePeriod(c.req.query("date"), "date");
         const rows = await gated(sessionId, (tx) =>
-          listBookings(tx, { date }, core.bookingAdvances),
+          listBookings(
+            tx,
+            { date, calendar: c.req.query("calendar") === "true" },
+            core.bookingAdvances,
+          ),
         );
         return c.json(rows);
       }),
@@ -328,7 +337,12 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const input = screenCreate(body);
         // `createdBy` is the authorized person, never a value from the request body.
         const created = await gated(sessionId, (tx, { authorizedBy }) =>
-          createBooking(tx, { ...input, createdBy: authorizedBy }, core.bookingTableOffLayout),
+          createBooking(
+            tx,
+            { ...input, createdBy: authorizedBy },
+            core.bookingTableOffLayout,
+            core.bookingRoom,
+          ),
         );
         return c.json(created, 201);
       }),
@@ -341,7 +355,9 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const id = requireUuidParam(c.req.param("id"), "BookingId");
         const body = await readJsonBody<Record<string, unknown>>(c);
         const patch = screenPatch(body);
-        await gated(sessionId, (tx) => updateBooking(tx, id, patch, core.bookingTableOffLayout));
+        await gated(sessionId, (tx) =>
+          updateBooking(tx, id, patch, core.bookingTableOffLayout, core.bookingRoom),
+        );
         return c.body(null, 204);
       }),
     );

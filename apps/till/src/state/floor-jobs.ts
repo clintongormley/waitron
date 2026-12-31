@@ -6,6 +6,7 @@ import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { TableState } from "../api/floor-api.js";
 import {
+  compareReservations,
   floorJob,
   jobMinuteStart,
   kindCue,
@@ -165,9 +166,7 @@ function otherJob(
   const [table] = withKind
     .map((member) => ({ member, since: jobMinuteStart(member, now, kind) }))
     .sort((a, b) =>
-      kind === "reserved"
-        ? a.member.nextReservation!.time.localeCompare(b.member.nextReservation!.time)
-        : a.since - b.since,
+      kind === "reserved" ? compareReservations(a.member, b.member) : a.since - b.since,
     );
   // A booking row's time and its Move the booking act on one table's booking.
   const words = floorJob(kind, kind === "reserved" ? [table!.member] : withKind, now);

@@ -144,6 +144,7 @@ export class TillFoundBookingDialog extends LitElement {
   @state() private draft?: Draft;
   @state() private busy = false;
   @state() private refusal = "";
+  @state() private skippedTime = false;
   /** The box has said, by a read or a refusal, that this booking can no longer be changed. */
   @state() private closed = false;
   @state() private approval?: { write: Write; reason: string; error: ApproverRefusal | null };
@@ -231,6 +232,7 @@ export class TillFoundBookingDialog extends LitElement {
 
   #edit(patch: Partial<Draft>): void {
     if (this.busy) return;
+    if ("bookingDate" in patch || "bookingTime" in patch) this.skippedTime = false;
     this.draft = { ...this.draft!, ...patch };
     this.refusal = "";
     this.#scope?.changed();
@@ -240,6 +242,7 @@ export class TillFoundBookingDialog extends LitElement {
     this.#scope?.dispose();
     this.#scope = undefined;
     this.#leave = undefined;
+    this.skippedTime = false;
     this.draft = undefined;
   }
 
@@ -279,6 +282,10 @@ export class TillFoundBookingDialog extends LitElement {
         return;
       }
       this.approval = undefined;
+      if (code === "booking.invalid" && asRefusal(error)?.field === "bookingTime") {
+        this.skippedTime = true;
+        return;
+      }
       const over = code === "booking.invalid_transition";
       if (over || code === "booking.payments_changed") await this.#read();
       if (over) this.closed = true;
@@ -314,7 +321,7 @@ export class TillFoundBookingDialog extends LitElement {
         required
         .label=${label}
         .value=${draft[name]}
-        .error=${this.#feedback.attempted && draft[name] === "" ? EMPTY_REQUIRED : ""}
+        .error=${name === "bookingTime" && this.skippedTime ? hoursText(currentLocale(), "attendance.time_skipped") : this.#feedback.attempted && draft[name] === "" ? EMPTY_REQUIRED : ""}
         .disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ value: string }>) =>
           this.#edit({ [name]: event.detail.value })}

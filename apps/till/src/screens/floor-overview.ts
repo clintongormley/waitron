@@ -27,7 +27,7 @@ import {
   counterZoneAlert,
   readyToHandOver,
 } from "../state/counter-ready.js";
-import { latenessJob, readyText, mapKinds } from "../state/floor-look.js";
+import { latenessJob, readyText, mapKinds, compareReservations } from "../state/floor-look.js";
 
 export function floorOverviewRooms(tabs: readonly ZoneTab[], roomKeys: ReadonlySet<string>) {
   return tabs.filter(({ key }) => roomKeys.has(key));
@@ -98,7 +98,8 @@ export function floorOverview(
       (r) => r.key,
       ({ key, name }) => {
         const members = tables.filter((table) => table.zoneId === key);
-        const due = members.flatMap(({ nextReservation: r }) => (r?.due ? [r.time] : [])).sort()[0];
+        const due = members.filter((m) => m.nextReservation?.due).sort(compareReservations)[0]
+          ?.nextReservation?.time;
         const free = members.filter((table) => mapKinds(table, now).includes("free")).length;
         return row(
           key,

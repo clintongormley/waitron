@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { customerMenuTestFont } from "./testing/customer-menu-font.js";
 import { addShortcut } from "@waitron/menu/test/menu-home-fixture.js";
@@ -1042,8 +1043,7 @@ describe("configuration transfer database path", () => {
       });
       await tx.insert(bookings).values({
         id: "dddddddd-bbbb-bbbb-bbbb-dddddddddddd",
-        bookingDate: "2026-09-10",
-        bookingTime: "20:00",
+        ...(await bookingSlot(tx, "2026-09-10", "20:00")),
         partySize: 2,
         contactName: "Practice guest",
         tableId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",

@@ -150,6 +150,7 @@ it("shows only a due home booking below higher alerts", async () => {
   const el = await mount({
     tables: [
       { ...roomy, nextReservation: { time: "20:30", due: true } },
+      { ...roomy, id: "night", nextReservation: { time: "00:05", due: true, nextDay: true } },
       { ...cramped[0]!, nextReservation: { time: "19:30" } },
     ],
   });

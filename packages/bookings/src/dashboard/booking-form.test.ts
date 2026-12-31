@@ -250,6 +250,29 @@ describe("booking-form", () => {
     expect((await done).detail.tableId).toBeNull();
   });
 
+  it("keeps the chosen department without a table and drops another department's table", async () => {
+    const room = { id: "room", name: "Dining room" };
+    const bar = { id: "bar", name: "Bar" };
+    const tables = TABLES.map((table) => ({ ...table, department: room }));
+    const { el } = await mountWidget<BookingForm>("dashboard-booking-form", baseProps({ tables }));
+    const field = () => el.shadowRoot!.querySelector<TableField>("[data-test=booking-department]");
+    expect(field()).toBeNull();
+    el.tables = [...tables, { ...TABLES[0]!, id: "third", label: "3", department: bar }];
+    await el.updateComplete;
+    expect(field()?.options).toHaveLength(2);
+    expect(field()?.search).toBe("auto");
+    await fillValid(el);
+    await setSelect(el, "booking-department", "room");
+    await setSelect(el, "booking-table", "t-2");
+    await setSelect(el, "booking-department", "bar");
+    const table = el.shadowRoot!.querySelector<TableField>("[data-test=booking-table]")!;
+    expect(table.options.map(({ value }) => value)).toEqual(["", "third"]);
+    expect(table.value).toBe("");
+    const done = nextEvent<BookingInput>(el, "create-booking");
+    await click(el, "confirm");
+    expect((await done).detail).toMatchObject({ departmentId: "bar", tableId: null });
+  });
+
   it("submits plain local date+time, not a UTC instant", async () => {
     const { el } = await mountWidget<BookingForm>("dashboard-booking-form", baseProps());
     const done = nextEvent<BookingInput>(el, "create-booking");

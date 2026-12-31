@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
@@ -2006,28 +2007,34 @@ describe("a Restaurant profile on another department's zone", () => {
   );
 
   it("refuses to read, change or cancel a booking at a table outside the profile's zones", async () => {
-    const [near, far] = await inTx(v, (tx) =>
+    const [near, far] = await inTx(v, async (tx) =>
       tx
         .insert(bookings)
         .values(
-          [f.restFreeTable, f.deliTable].map((tableId) => ({
-            bookingDate: "2027-01-08",
-            bookingTime: "21:00:00",
-            partySize: 4,
-            contactName: "Marta Ruiz",
-            tableId,
-            createdBy: OPERATOR,
-          })),
+          await Promise.all(
+            [f.restFreeTable, f.deliTable].map(async (tableId) => ({
+              ...(await bookingSlot(tx, "2027-01-08", "21:00:00")),
+              partySize: 4,
+              contactName: "Marta Ruiz",
+              tableId,
+              createdBy: OPERATOR,
+            })),
+          ),
         )
         .returning({ id: bookings.id }),
     );
     for (const [method, path, body] of [
       ["GET", `/api/bookings/${far!.id}`],
       ["PATCH", `/api/bookings/${far!.id}`, { partySize: 6 }],
-      ["PATCH", `/api/bookings/${near!.id}`, { tableId: f.deliTable }],
       ["POST", `/api/bookings/${far!.id}/cancel`, {}],
     ] as const)
-      expect(await send(restaurant, method, path, body)).toEqual(notAllowed(f.deliTables));
+      expect(await send(restaurant, method, path, body)).toEqual({
+        status: 404,
+        body: { error: { code: "booking.not_found", params: { bookingId: far!.id } } },
+      });
+    expect(
+      await send(restaurant, "PATCH", `/api/bookings/${near!.id}`, { tableId: f.deliTable }),
+    ).toEqual(notAllowed(f.deliTables));
     expect((await send(deli, "GET", `/api/bookings/${far!.id}`)).status).toBe(200);
   });
 
@@ -2390,8 +2397,7 @@ describe("a Restaurant profile in its own zones", () => {
       return tx
         .insert(bookings)
         .values({
-          bookingDate: "2025-01-08",
-          bookingTime: "21:00:00",
+          ...(await bookingSlot(tx, "2025-01-08", "21:00:00")),
           partySize: 2,
           contactName: "Alex",
           tableId: old.id,

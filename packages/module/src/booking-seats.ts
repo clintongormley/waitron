@@ -256,12 +256,19 @@ export interface CustomerBookings {
   find(
     tx: Transaction,
     ids: readonly string[],
-  ): Promise<{ found: CustomerBooking[]; bookingOf: Map<string, string> }>;
+  ): Promise<{
+    found: (CustomerBooking & { departmentId: string })[];
+    bookingOf: Map<string, string>;
+  }>;
   /**
    * Those `ids` name, as {@link find} reads them, that are still booked for the venue day `from`
    * (`YYYY-MM-DD`) or later, the earliest first. It checks no permission.
    */
-  upcoming(tx: Transaction, ids: readonly string[], from: string): Promise<CustomerBooking[]>;
+  upcoming(
+    tx: Transaction,
+    ids: readonly string[],
+    from: string,
+  ): Promise<(CustomerBooking & { departmentId: string })[]>;
   /** `bookings` in their order, each with its payments, as the Bookings page lists them. */
   withPayments<T extends { id: string }>(
     tx: Transaction,
@@ -283,6 +290,7 @@ export interface CustomerBookings {
       tableId?: string | null;
     },
     checkLayout: BookingTableOffLayout,
+    room: import("./booking-room.js").BookingRoom,
   ): Promise<void>;
   /**
    * Cancels a booking that is still booked, crediting nothing. Refuses `booking.invalid_transition`

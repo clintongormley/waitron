@@ -1,5 +1,5 @@
 import type { HoursDifference } from "../hours-differences.js";
-import { formatDayLength, staffCatalogueText } from "@waitron/shared";
+import { skippedTimeText, formatDayLength, staffCatalogueText } from "@waitron/shared";
 import type { CorrectionItem } from "../attendance-contract.js";
 
 export const hoursViewEnglish = {
@@ -60,7 +60,7 @@ export const hoursViewEnglish = {
   "clock.in": "Clock in",
   "clock.break_start": "Start break",
   "clock.break_end": "End break",
-  "attendance.time_skipped": "This time does not exist on this date at this venue.",
+  "attendance.time_skipped": skippedTimeText.en,
   "attendance.time_required": "Enter a valid time.",
   "attendance.time_order": "The end must be after the start.",
   "attendance.save": "Save",
@@ -270,7 +270,7 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "clock.in": "Fichar entrada",
   "clock.break_start": "Iniciar descanso",
   "clock.break_end": "Terminar descanso",
-  "attendance.time_skipped": "Esta hora no existe en esta fecha en este local.",
+  "attendance.time_skipped": skippedTimeText.es,
   "attendance.time_required": "Introduce una hora válida.",
   "attendance.time_order": "La salida debe ser posterior a la entrada.",
   "attendance.save": "Guardar",
@@ -482,7 +482,7 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "clock.in": "Fitxa l’entrada",
   "clock.break_start": "Comença el descans",
   "clock.break_end": "Acaba el descans",
-  "attendance.time_skipped": "Aquesta hora no existeix en aquesta data al local.",
+  "attendance.time_skipped": skippedTimeText.ca,
   "attendance.time_required": "Introdueix una hora vàlida.",
   "attendance.time_order": "El final ha de ser posterior a l’inici.",
   "attendance.save": "Desa",
@@ -659,7 +659,7 @@ export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, s
   "hours.add_separate_shift": "Afig un torn a part",
   "hours.fix_back": "Arrere",
   "clock.out": "Fitxa l’eixida",
-  "attendance.time_skipped": "Esta hora no existix en esta data en el local.",
+  "attendance.time_skipped": skippedTimeText.valencian,
   "attendance.time_required": "Introduïx una hora vàlida.",
   "attendance.date_required": "Introduïx una data vàlida.",
   "attendance.save": "Guarda",
@@ -758,7 +758,7 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
   "clock.in": "Ficha a entrada",
   "clock.break_start": "Comeza o descanso",
   "clock.break_end": "Remata o descanso",
-  "attendance.time_skipped": "Esta hora non existe nesa data neste local.",
+  "attendance.time_skipped": skippedTimeText.gl,
   "attendance.time_required": "Introduce unha hora válida.",
   "attendance.time_order": "O final ten que ser posterior ao inicio.",
   "attendance.save": "Garda",
@@ -1004,7 +1004,7 @@ export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "clock.in": "Erregistratu sarrera",
   "clock.break_start": "Hasi atsedenaldia",
   "clock.break_end": "Amaitu atsedenaldia",
-  "attendance.time_skipped": "Lokal honetan ez dago ordu hori egun horretan.",
+  "attendance.time_skipped": skippedTimeText.eu,
   "attendance.time_required": "Idatzi baliozko ordu bat.",
   "attendance.time_order": "Amaierak hasiera baino geroagokoa izan behar du.",
   "attendance.save": "Gorde",

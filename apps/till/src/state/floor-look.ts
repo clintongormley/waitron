@@ -197,10 +197,16 @@ function warningStart(members: readonly TableState[]): number {
   return stamp(earliestWarning(members)?.dueAt);
 }
 
+export function compareReservations(a: TableState, b: TableState) {
+  const first = a.nextReservation!;
+  const second = b.nextReservation!;
+  return (
+    Number(!!first.nextDay) - Number(!!second.nextDay) || first.time.localeCompare(second.time)
+  );
+}
 function soonestBooking(members: readonly TableState[]): string {
-  return members
-    .flatMap((member) => (member.nextReservation === null ? [] : [member.nextReservation.time]))
-    .sort()[0]!;
+  return members.filter((m) => m.nextReservation).sort(compareReservations)[0]!.nextReservation!
+    .time;
 }
 
 function unavailableDishes(members: readonly TableState[]): string {

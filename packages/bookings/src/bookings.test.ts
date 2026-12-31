@@ -1,3 +1,4 @@
+import { bookingSlot } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { decimal } from "@waitron/shared";
 import { randomUUID } from "node:crypto";
@@ -26,19 +27,22 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { bookings } from "./schema/bookings.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
-import { fakeCore, UNPAID_CLOSER } from "./testing/fake-core.js";
+import {
+  fakeCore,
+  createTestBooking as createBooking,
+  updateTestBooking as updateBooking,
+  UNPAID_CLOSER,
+} from "./testing/fake-core.js";
 import { BOOKINGS_TABLE_REMOVAL } from "./table-removal.js";
 import {
   cancelBooking,
   completeBooking,
-  createBooking,
   bookingsOnDay,
   getBooking,
   listBookings,
   markNoShow,
   recordBookingAdvance,
   seatBooking,
-  updateBooking,
 } from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import "./errors.js";
@@ -81,6 +85,7 @@ async function setupVenue(): Promise<Venue> {
     name: "Front counter",
     invoiceLocales: ["es-ES"],
   });
+  await seedZone(db, { name: "Dining room" });
   return {
     createdBy: await seedPerson(db),
   };
@@ -105,8 +110,7 @@ async function seedBooking(
     const [row] = await tx
       .insert(bookings)
       .values({
-        bookingDate: "2026-08-20",
-        bookingTime: "20:00",
+        ...(await bookingSlot(tx, "2026-08-20", "20:00")),
         partySize: 2,
         contactName: "Fixture",
         createdBy,
@@ -231,6 +235,28 @@ describe("createBooking + listBookings", () => {
     }
     const listed = await scoped((tx) => listBookings(tx, { date: "2026-08-21" }, LISTING_CORE));
     expect(listed.map((b) => b.bookingTime)).toEqual(["18:15:00", "18:15:00"]);
+  });
+
+  it("lists the evening and its after-midnight arrivals together in arrival order", async () => {
+    const { createdBy } = await setupVenue();
+    const date = "2026-08-20";
+    await scoped(async (tx) => {
+      for (const [day, time] of [
+        ["2026-08-21", "00:15"],
+        [date, "23:50"],
+      ] as const) {
+        await tx.insert(bookings).values({
+          ...(await bookingSlot(tx, day, time)),
+          businessDay: date,
+          partySize: 2,
+          contactName: time,
+          createdBy,
+        });
+      }
+    });
+    const list = (day: string) => scoped((tx) => listBookings(tx, { date: day }, LISTING_CORE));
+    expect((await list(date)).map((row) => row.contactName)).toEqual(["23:50", "00:15"]);
+    expect(await list("2026-08-21")).toEqual([]);
   });
 
   it("plans the day list on the date index, not a scan", async () => {
@@ -513,8 +539,10 @@ describe("updateBooking", () => {
 
     it("takes the form's edit, which resends its own date and table", async () => {
       const { id, window } = await bookingAtOffFloorWindow();
+      const { departmentId } = (await scoped((tx) => getBooking(tx, id)))!;
       await scoped((tx) =>
         updateBooking(tx, id, {
+          departmentId,
           bookingDate: "2026-08-20",
           bookingTime: "20:00",
           partySize: 6,
@@ -678,6 +706,7 @@ describe("seatBooking", () => {
       name: "Front counter",
       invoiceLocales: ["es-ES"],
     });
+    await seedZone(db, { name: "Dining room" });
     const nodeId = await seedNode(db);
     return {
       core: fakeCore({ nodeId }),
@@ -1037,6 +1066,7 @@ describe("recordBookingAdvance", () => {
 
   async function setupPaymentVenue() {
     await seedVenue(db, { name: "Front counter", invoiceLocales: ["es-ES"] });
+    await seedZone(db, { name: "Dining room" });
     return {
       core: fakeCore({ nodeId: await seedNode(db) }),
       createdBy: await seedPerson(db),
@@ -1395,6 +1425,9 @@ describe("a table off the layout in force on the booking's day", () => {
     expect(asked).toEqual([]);
     expect((await scoped((tx) => getBooking(tx, id)))!).toMatchObject({
       bookingDate: "2026-08-21",
+      businessDay: "2026-08-21",
+      arrivesAt: "2026-08-21T20:00:00.000Z",
+      untilAt: "2026-08-21T22:00:00.000Z",
       tableId: null,
     });
   });

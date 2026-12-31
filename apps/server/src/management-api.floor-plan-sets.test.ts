@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { listTableTypes } from "./table-types.js";
 import { outsideManagement } from "./cloud-remote-management.js";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
@@ -234,26 +235,27 @@ describe("/management-api/floor-plan-sets/:setId/zones/:zoneId/floor-plan", () =
       return tx
         .insert(bookings)
         .values(
-          (
-            [
-              ["4", "Already seated", "12:50", "seated"],
-              ["4", "Garcia", "13:30", "booked"],
-              ["6", "Lee", "13:45", "booked"],
-              ["Group", "Sanchez", "14:00", "booked"],
-              ["6", "Cancelled", "14:15", "cancelled"],
-              ["8", "Unaffected table", "14:30", "booked"],
-              ["4", "Between services", "17:30", "booked"],
-              ["4", "Dinner guest", "21:30", "booked"],
-            ] as const
-          ).map(([key, contactName, time, status]) => ({
-            createdBy,
-            contactName,
-            status,
-            partySize: 4,
-            bookingDate: "2026-08-21",
-            bookingTime: `${time}:00`,
-            tableId: live.find((table) => table.planTableId === ids[key])!.id,
-          })),
+          await Promise.all(
+            (
+              [
+                ["4", "Already seated", "12:50", "seated"],
+                ["4", "Garcia", "13:30", "booked"],
+                ["6", "Lee", "13:45", "booked"],
+                ["Group", "Sanchez", "14:00", "booked"],
+                ["6", "Cancelled", "14:15", "cancelled"],
+                ["8", "Unaffected table", "14:30", "booked"],
+                ["4", "Between services", "17:30", "booked"],
+                ["4", "Dinner guest", "21:30", "booked"],
+              ] as const
+            ).map(async ([key, contactName, time, status]) => ({
+              createdBy,
+              contactName,
+              status,
+              partySize: 4,
+              ...(await bookingSlot(tx, "2026-08-21", `${time}:00`)),
+              tableId: live.find((table) => table.planTableId === ids[key])!.id,
+            })),
+          ),
         )
         .returning();
     });
@@ -892,8 +894,7 @@ describe("table types", () => {
         .insert(bookings)
         .values({
           tableId,
-          bookingDate: "2026-08-22",
-          bookingTime: "13:00:00",
+          ...(await bookingSlot(tx, "2026-08-22", "13:00:00")),
           partySize: 4,
           contactName: "Lee",
           status: "booked",

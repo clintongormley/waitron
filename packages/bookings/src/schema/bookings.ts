@@ -3,6 +3,7 @@ import { check, foreignKey, index } from "drizzle-orm/sqlite-core";
 import {
   count,
   day,
+  departments,
   diningTables,
   enumCheck,
   enumType,
@@ -33,6 +34,10 @@ export const bookings = table(
   "bookings",
   {
     id: id("id").primaryKey().$defaultFn(newId),
+    departmentId: id("department_id").notNull(),
+    businessDay: day("business_day").notNull(),
+    arrivesAt: tsString("arrives_at").notNull(),
+    untilAt: tsString("until_at").notNull(),
     bookingDate: day("booking_date").notNull(),
     bookingTime: timeOfDay("booking_time").notNull(),
     partySize: count("party_size").notNull(),
@@ -51,6 +56,11 @@ export const bookings = table(
   },
   (t) => [
     foreignKey({
+      columns: [t.departmentId],
+      foreignColumns: [departments.id],
+      name: "bookings_department_fk",
+    }),
+    foreignKey({
       columns: [t.createdBy],
       foreignColumns: [persons.id],
       name: "bookings_created_by_fk",
@@ -65,8 +75,7 @@ export const bookings = table(
       foreignColumns: [workingOrders.id],
       name: "bookings_tab_fk",
     }),
-    index("bookings_date_idx").on(t.bookingDate),
-    // `../floor.ts`'s reserved-on-floor read filters on the first three and ranges on the time.
+    index("bookings_date_idx").on(t.businessDay, t.arrivesAt, t.id),
     index("bookings_table_status_date_time_idx").on(
       t.tableId,
       t.status,

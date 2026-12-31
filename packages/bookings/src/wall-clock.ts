@@ -24,7 +24,7 @@ function wallClockFormatter(timeZone: string): Intl.DateTimeFormat {
 
 /** The stored time zone is free text, so a zone `Intl` rejects falls back to `DEFAULT_TIME_ZONE`
  *  rather than throwing. */
-function safeTimeZone(timeZone: string): string {
+export function safeTimeZone(timeZone: string): string {
   try {
     // Building the formatter is what validates the zone.
     wallClockFormatter(timeZone);

@@ -718,6 +718,15 @@ describe("mapLook", () => {
       table({ id: "a", ...free }),
       table({ id: "b", ...free, nextReservation: { time: "21:00" } }),
     ];
+    expect(
+      mapLook(
+        [
+          ...oneBooked,
+          table({ id: "c", ...free, nextReservation: { time: "00:05", nextDay: true } }),
+        ],
+        now,
+      ).cue,
+    ).toEqual({ icon: null, text: "21:00" });
     expect(mapLook(oneBooked, now).cue).toEqual({ icon: null, text: "21:00" });
   });
 

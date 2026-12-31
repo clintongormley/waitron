@@ -1,11 +1,27 @@
-import { and, asc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
+import { diningTables } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import "./errors.js";
+import { floorGraceStart } from "./floor.js";
 import { bookings } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
 
 export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
+  async moveZoneBookings(tx, zoneId, departmentId, now) {
+    const tables = tx
+      .select({ id: diningTables.id })
+      .from(diningTables)
+      .where(eq(diningTables.zoneId, zoneId));
+    const coming = and(
+      eq(bookings.status, "booked"),
+      gte(bookings.arrivesAt, floorGraceStart(now)),
+    );
+    await tx
+      .update(bookings)
+      .set({ departmentId })
+      .where(and(coming, inArray(bookings.tableId, tables)));
+  },
   async bookingsOnTables(tx, tableIds, fromDate, throughDate, includeSeated) {
     if (tableIds.length === 0) return [];
     const rows = await tx
@@ -69,7 +85,7 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
         and(
           inArray(bookings.tableId, [...tableIds]),
           eq(bookings.status, "booked"),
-          gte(bookings.bookingDate, venueToday),
+          or(gte(bookings.bookingDate, venueToday), gte(bookings.arrivesAt, floorGraceStart(now))),
         ),
       )
       .groupBy(bookings.tableId);

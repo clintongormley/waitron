@@ -1,3 +1,4 @@
+import { bookingSlot } from "./testing/booking-slot.js";
 import { seedVenueSettings, seedBusinessDay, seedPerson } from "@waitron/db/testing/seed.js";
 import { sql } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
@@ -25,8 +26,7 @@ beforeEach(async () => {
       await seedPerson(suite.db, { id, displayName: id });
     await suite.db.insert(bookings).values({
       id: "record",
-      bookingDate: "2026-10-25",
-      bookingTime: "19:30:00",
+      ...(await bookingSlot(suite.db, "2026-10-25", "19:30:00")),
       partySize: 4,
       contactName: "Recorded guest",
       contactPhone: "0123456789",

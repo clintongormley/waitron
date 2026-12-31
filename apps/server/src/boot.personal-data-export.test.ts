@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -85,8 +86,7 @@ describe("the personal-data downloads in a real start", () => {
     const [booking] = await suite.db
       .insert(bookings)
       .values({
-        bookingDate: "2026-05-10",
-        bookingTime: "19:00",
+        ...(await bookingSlot(suite.db, "2026-05-10", "19:00")),
         partySize: 2,
         contactName: "Private guest",
         createdBy: venue.personId,

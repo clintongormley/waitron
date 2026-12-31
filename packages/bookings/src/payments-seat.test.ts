@@ -1,3 +1,4 @@
+import { bookingSlot } from "./testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -25,8 +26,7 @@ describe("BOOKINGS_PAYMENTS.waiting", () => {
     const [booking] = await suite.db
       .insert(bookings)
       .values({
-        bookingDate,
-        bookingTime: "21:00",
+        ...(await bookingSlot(suite.db, bookingDate, "21:00")),
         partySize: 40,
         contactName: `Acme ${bookingDate} ${status}`,
         status,
@@ -100,8 +100,7 @@ describe("BOOKINGS_PAYMENTS.usedOnBill", () => {
     const [row] = await suite.db
       .insert(bookings)
       .values({
-        bookingDate: "2026-12-15",
-        bookingTime: "21:00",
+        ...(await bookingSlot(suite.db, "2026-12-15", "21:00")),
         partySize: 4,
         contactName: "Ana Lopez",
         status,

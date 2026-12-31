@@ -1,3 +1,4 @@
+import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 import { TORTE } from "./venue-dessert.js";
 import { bookings } from "@waitron/bookings";
 import { issueBookingPayment, venueToday } from "./booked-party.js";
@@ -207,12 +208,11 @@ export async function dailyBill(
     await venue.db.update(printers).set({ hasCashDrawer: true });
     await venue.db.update(devices).set({ cashDrawerPrinterId: devices.receiptPrinterId });
     const day = venueToday();
-    const [row] = await inTx(venue, (tx) =>
+    const [row] = await inTx(venue, async (tx) =>
       tx
         .insert(bookings)
         .values({
-          bookingDate: day,
-          bookingTime: "21:00",
+          ...(await bookingSlot(tx, day, "21:00")),
           partySize: 40,
           contactName: "Acme SL",
           tableId,

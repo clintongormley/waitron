@@ -1,3 +1,4 @@
+import { bookingSlot } from "../testing/booking-slot.js";
 import { eq, sql } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/sqlite-core";
 import { describe, expect, it } from "vitest";
@@ -23,12 +24,13 @@ import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
 import { bookings } from "./bookings.js";
 
 describe("the bookings Drizzle table config", () => {
-  it("declares all three FKs, two indexes, no unique key and both checks", () => {
+  it("declares all four FKs, two indexes, no unique key and both checks", () => {
     const config = getTableConfig(bookings);
     expect(config.columns.map((c) => c.name)).not.toContain("tenant_id");
     // The only place the keys' names are pinned: drizzle emits the keys unnamed and
     // `pragma foreign_key_list` reports no name, so `../migrations.test.ts` checks shapes only.
     expect(config.foreignKeys.map((fk) => fk.getName())).toEqual([
+      "bookings_department_fk",
       "bookings_created_by_fk",
       "bookings_table_fk",
       "bookings_tab_fk",
@@ -40,7 +42,7 @@ describe("the bookings Drizzle table config", () => {
         i.config.columns.map((c) => ("name" in c ? c.name : "")),
       ]),
     ).toEqual([
-      ["bookings_date_idx", ["booking_date"]],
+      ["bookings_date_idx", ["business_day", "arrives_at", "id"]],
       [
         "bookings_table_status_date_time_idx",
         ["table_id", "status", "booking_date", "booking_time"],
@@ -78,11 +80,16 @@ describe("bookings schema (staff reservations — columns, CHECK, FKs)", () => {
   // Raw SQL, deliberately: it is the database's refusal that is under test.
   async function seedBooking(time: string, extra: Record<string, unknown> = {}): Promise<string> {
     return withTransaction(suite.db, async (tx: Transaction) => {
+      const slot = await bookingSlot(tx, "2026-09-01", time);
       const cols: Record<string, unknown> = {
         // `id` and `created_at` are `$defaultFn` generators in JavaScript, not column DEFAULTs, so a
         // raw insert must name them.
         id: crypto.randomUUID(),
         created_at: new Date().toISOString(),
+        department_id: slot.departmentId,
+        business_day: slot.businessDay,
+        arrives_at: slot.arrivesAt,
+        until_at: slot.untilAt,
         booking_date: "2026-09-01",
         booking_time: time,
         party_size: 2,
