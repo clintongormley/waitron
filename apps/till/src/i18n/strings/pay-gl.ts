@@ -11,6 +11,7 @@ export const galicianPay = {
   "copied_bill.refund_body":
     "Esta conta vén da copia coa que arrancou este servidor. Pode que os cartos se devolvesen despois no servidor anterior.",
   "copied_bill.go_to_refund": "Vai á devolución",
+  "copied_bill.not_refunded": "Non se devolveu",
   "copied_bill.heading": "Pagou esta mesa?",
   "copied_bill.counter": "Pagouse este pedido?",
   "copied_bill.guest": "Pagou o cliente no servidor anterior?",

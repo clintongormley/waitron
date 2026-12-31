@@ -25,6 +25,7 @@ import { ZERO, money } from "./bill-allocation.js";
 import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
+import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { checkGuestRefund } from "./guest-advance-refund.js";
 import { fileCorrectionIn } from "./invoice-corrections.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
@@ -145,7 +146,9 @@ export async function keepOverpaidAsTip(
   if (earlier.payment !== undefined || earlier.refund !== undefined)
     throw new AppError("submission.id_reused", { submissionId });
   await checkGuestRefund(tx, workingOrderId, null);
-  const reopened = !settled && (await isReopenedIn(tx, null, workingOrderId));
+  const reopening = await isReopenedIn(tx, null, workingOrderId);
+  if (reopening) await refuseUnansweredCopiedBill(tx, [workingOrderId]);
+  const reopened = !settled && reopening;
   const excess = settled
     ? centsToDecimal(own + heldInAdvances(extra))
     : reopened

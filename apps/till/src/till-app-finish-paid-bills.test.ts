@@ -920,6 +920,42 @@ it.each([true, false])("Finish closes a bill after Keep as tip, empty %s", async
   expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1].emptyAfterPayment).toBe(empty || undefined);
 });
 
+it("asks over Finish table whether a reopened copied bill was refunded, and keeps the tip only when pressed again", async () => {
+  const answerCopiedBill = vi.fn(async () => {
+    Object.assign(box.billFor("wo-4"), { fromCopy: undefined });
+    return { revision: 1 };
+  });
+  const { el, api, box } = await openBox(
+    [{ ...first, overpaid: "3.00", outstanding: "-3.00", fromCopy: true, reopened: true }],
+    { api: { answerCopiedBill } },
+  );
+  const refusal = { code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-4" };
+  vi.mocked(api.keepOverpaidAsTip).mockRejectedValueOnce(refusal);
+  const keep = () =>
+    sheet(el)?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-keep-as-tip]");
+  const question = () => el.shadowRoot!.querySelector("till-copied-bill-dialog");
+  const inQuestion = (part: string) =>
+    question()!.shadowRoot!.querySelector<HTMLElement>(`[data-copied-${part}]`);
+  await expect.poll(() => keep()?.disabled).toBe(false);
+  keep()!.click();
+  await expect.poll(() => question()).not.toBeNull();
+  await question()!.updateComplete;
+  expect(text(inQuestion("heading"))).toBe("Already refunded?");
+  expect(text(inQuestion("normal"))).toBe("Not refunded");
+  expect(appRefusals(el)).toEqual([]);
+
+  inQuestion("normal")!.click();
+  await expect.poll(() => question()).toBeNull();
+  await expect.poll(() => keep()?.disabled).toBe(false);
+  expect(answerCopiedBill).toHaveBeenCalledOnce();
+  expect(api.keepOverpaidAsTip).toHaveBeenCalledOnce();
+
+  keep()!.click();
+  await flush(el, 6);
+  expect(api.keepOverpaidAsTip).toHaveBeenCalledTimes(2);
+  expect(question()).toBeNull();
+});
+
 it("settles an overpaid bill as before, and closes the paid one beside it on Finish", async () => {
   const over: Row = { ...second, overpaid: "5.00" };
   const { el, api, box, log } = await openBox([first, over]);

@@ -10,6 +10,7 @@ export const catalanFloor = {
   "copied_bill.refund_body":
     "El compte prové de la còpia amb què es va posar en marxa aquest servidor. És possible que els diners es retornessin després al servidor anterior.",
   "copied_bill.go_to_refund": "Ves a la devolució",
+  "copied_bill.not_refunded": "No s’ha retornat",
   "copied_bill.heading": "La taula ja ha pagat?",
   "copied_bill.counter": "Ja s’ha pagat aquesta comanda?",
   "copied_bill.guest": "El client va pagar al servidor anterior?",

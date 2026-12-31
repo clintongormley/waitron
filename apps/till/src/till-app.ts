@@ -38,7 +38,6 @@ import {
   billPaymentsNotice,
   billWriteError,
   counterError,
-  tipOnAdvance,
   tableWriteError,
   zoneLoadError,
 } from "./state/refusal-errors.js";
@@ -117,7 +116,8 @@ import {
 import { discountApproval, discountsCheck } from "./widgets/discounts-check-dialog.js";
 import { changedDishQuestion } from "./widgets/changed-dish-dialog.js";
 import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-dish-question.js";
-import { checkWording, type CheckWording } from "./state/discount-check-words.js";
+import { refusedTip } from "./state/refused-tip.js";
+import type { CheckWording } from "./state/discount-check-words.js";
 import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
 import { withOwnBill } from "./screens/own-bill-cancellation.js";
 import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
@@ -5350,6 +5350,14 @@ export class TillApp extends TillStartup {
     );
   }
 
+  #refusedTip(error: unknown, billId: string, surface: "table" | "counter"): boolean {
+    return refusedTip(error, billId, surface, {
+      copiedBills: this.#copiedBills,
+      discounts: this.#billDiscounts,
+      say: (key) => (this.errorKey = key),
+    });
+  }
+
   async #onKeepAsTip(ask: KeepAsTipAsk): Promise<void> {
     const billId = this.activeTabId;
     if (billId === undefined) return;
@@ -5363,11 +5371,11 @@ export class TillApp extends TillStartup {
         signal: limit.signal,
       });
     } catch (error) {
-      if (!this.#tableChecks.hasLeftOrder(billId, visit)) {
-        if (tipOnAdvance(error)) this.errorKey = "bill_refund.tip_on_advance";
-        else if (!this.#billDiscounts.ask(error, { counter: false, wording: checkWording("tip") }))
-          await this.#tableChecks.onTableRefusal(error);
-      }
+      if (
+        !this.#tableChecks.hasLeftOrder(billId, visit) &&
+        !this.#refusedTip(error, billId, "table")
+      )
+        await this.#tableChecks.onTableRefusal(error);
     } finally {
       limit.done();
       this.overpaidBusy = false;
@@ -5389,11 +5397,8 @@ export class TillApp extends TillStartup {
         signal: limit.signal,
       });
     } catch (error) {
-      if (!this.#hasLeftCounterOrder(id, session)) {
-        if (tipOnAdvance(error)) this.errorKey = "bill_refund.tip_on_advance";
-        else if (!this.#billDiscounts.ask(error, { counter: true, wording: checkWording("tip") }))
-          this.errorKey = counterError(error, "sale.error");
-      }
+      if (!this.#hasLeftCounterOrder(id, session) && !this.#refusedTip(error, id, "counter"))
+        this.errorKey = counterError(error, "sale.error");
     } finally {
       limit.done();
       this.overpaidBusy = false;

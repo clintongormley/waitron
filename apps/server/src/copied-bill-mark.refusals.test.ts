@@ -53,7 +53,8 @@ import {
 import { printOrderForTest } from "./testing/issue-order.js";
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
 import { REISSUE_CUSTOMER } from "./testing/reissued-receipt.js";
-import { serve, split } from "./testing/split-after-print-fixture.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { reopenInPlace, serve, split } from "./testing/split-after-print-fixture.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
@@ -835,5 +836,63 @@ describe("a marked bill paid off by an edit holds its invoice until it is answer
 
     expect(await salesOf(billId)).toHaveLength(1);
     expect(await statusOf(venue, billId)).toBe("settled");
+  });
+});
+
+describe("Keep as tip on a reopened bill", () => {
+  const { billDiscount } = settledBillSteps(() => venue);
+
+  /** A bill paid in cash, reopened and then worth €3.00 less, marked as a switch leaves it. */
+  async function reopenedOverpaid(place: "table" | "Counter", marked = true): Promise<string> {
+    const billId = place === "table" ? await tab(false) : await t.counterOrder("placed", true);
+    const paid = await cashPayment(venue, venue.cookie, billId, "60.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(await statusOf(venue, billId)).toBe("settled");
+    for (const step of [() => reopenInPlace(venue, billId), () => billDiscount(billId, "3.00")]) {
+      const answer = await step();
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    }
+    if (marked) await mark(billId);
+    return billId;
+  }
+
+  const keep = (billId: string) =>
+    send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/overpaid/keep-as-tip`, {
+      submissionId: randomUUID(),
+      overpaid: "3.00",
+    });
+
+  const tipsOn = (billId: string) =>
+    venue.db.all(sql`select tip from bill_payments where working_order_id = ${billId}`);
+
+  it.each(["table", "Counter"] as const)(
+    "at the %s is refused copied_bill.unanswered with nothing written, and kept once after a normal answer",
+    async (place) => {
+      const billId = await reopenedOverpaid(place);
+
+      await refusedWithNothingWritten(billId, () => keep(billId));
+
+      await answerNormal(billId);
+      expect(tipsOn(billId)).toEqual([{ tip: 0 }]);
+      expect(await keep(billId)).toMatchObject({ status: 200 });
+      expect(tipsOn(billId)).toEqual([{ tip: 300 }]);
+    },
+  );
+
+  it("is accepted at once when the bill is no copy", async () => {
+    const billId = await reopenedOverpaid("table", false);
+
+    expect(await keep(billId)).toMatchObject({ status: 200 });
+    expect(tipsOn(billId)).toEqual([{ tip: 300 }]);
+  });
+
+  it("says a card payment is waiting before it asks about the copy", async () => {
+    const billId = await reopenedOverpaid("table");
+    await strandedPending(venue, billId, 500);
+
+    expect(await keep(billId)).toMatchObject({
+      status: 409,
+      json: { code: "order.payment_in_flight" },
+    });
   });
 });
