@@ -341,6 +341,21 @@ describe("moving new dishes", () => {
     expect(move()).toBeVisible();
   });
 
+  it("shows both units when the whole custom item moves together", async () => {
+    const { el } = await dish("2", {
+      product: { ...beer, name: "Flowers" },
+      custom: { name: "Flowers", unitPriceGross: "3.00", takeawayRateBp: null },
+    });
+    expect(picker(el).shadowRoot!.textContent).toContain("Flowers\u00a0×\u00a02");
+    expect(quantity(el, "draft").value).toBe(2);
+    expect(quantity(el, "draft").min).toBe(2);
+    expect(quantity(el, "draft").max).toBe(2);
+    const sent = capture(el, "move-dishes");
+    await userEvent.click(destination(el, "wo-1"));
+    await userEvent.click(confirm(el));
+    expect(sent).toMatchObject([{ toBillId: "wo-1", draftLines: [{ quantity: "2" }] }]);
+  });
+
   it("disables Move when the chosen new dish changes", async () => {
     const { el, draftStore, subtitle } = await dish("0.25", {
       product: { ...beer, name: "Cheese", pricingUnit: "weight" },

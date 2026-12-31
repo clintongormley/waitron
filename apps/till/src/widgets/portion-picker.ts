@@ -177,6 +177,7 @@ export class TillPortionPicker extends LitElement {
     details: string[];
     price: string;
     ids: string[];
+    lockedQuantity?: number | undefined;
   };
   @property({ type: Boolean }) locked = false;
   /** The whole bill is chosen: every row draws ticked with no stepper, whatever `picks` holds, and
@@ -398,7 +399,7 @@ export class TillPortionPicker extends LitElement {
         [...details, detail],
         "",
         "",
-        this.picks.size,
+        this.draft.lockedQuantity ?? this.picks.size,
         ids.length,
         (n) => this.#emit(new Set(ids.slice(0, n))),
       );

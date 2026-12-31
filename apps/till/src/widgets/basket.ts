@@ -645,7 +645,7 @@ export class TillBasket extends LitElement {
               ? dishCancellation(this, line, index, cancellable, busy, this.#listedById)
               : undefined;
           if (
-            line.custom === undefined &&
+            (line.custom === undefined || !this.counterTicket) &&
             (!this.counterTicket ||
               line.setMenuId === undefined ||
               line.placementReview?.before !== undefined ||

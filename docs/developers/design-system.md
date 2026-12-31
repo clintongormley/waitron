@@ -4031,7 +4031,7 @@ Move dishes draws the bill's dishes through `till-portion-picker`
 with its price and quantity. The picker shows extras before options for both new and sent dishes.
 Pass the recorded `unitName` and `hardwareUnit` on measured lines so the amount includes its unit.
 For an unsent dish pass `draft` with its name (including any weight),
-`details` from `draftDishChoices`, formatted price and local portion IDs. Clear `draft` and leave
+`details` from `draftDishChoices`, formatted price and local portion IDs. For a custom item that moves as one line, pass its unit count as `lockedQuantity` so the fixed control shows how many units move. Clear `draft` and leave
 `rows` empty if the selection changes. The picker returns the selected IDs in `portion-picks`. Resolve the selected
 lines to saved IDs after saving the draft. The holder checks whether the selected portion can move.
 Guards for the first: `portion-selection.test.ts`,

@@ -427,7 +427,7 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
       .mockRejectedValueOnce({
         ...RATE_REQUIRED,
         lineIds: [L1, L2],
-        draftItems: [{ lineId: L2, name: "Flowers", price: "5.00" }],
+        draftItems: [{ lineId: L2, displayName: "Flowers", price: "5.00" }],
       })
       .mockResolvedValueOnce({ revision: 3 });
     const { el } = await savedApp(switchDining);

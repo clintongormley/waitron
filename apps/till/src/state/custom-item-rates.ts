@@ -32,7 +32,7 @@ export function rateRefusalLineIds(error: unknown): string[] | undefined {
   return refusal.lineIds.filter((id): id is string => typeof id === "string");
 }
 
-type DraftRateItem = { lineId: string; name: string; price: string };
+type DraftRateItem = { lineId: string; displayName: string; price: string };
 
 /** Items for a Counter basket: each stored line the refusal names, under the basket line that holds
  * it (every portion of a row shares one rate), then each unsaved line with no rate; items that share
@@ -55,7 +55,7 @@ export function basketRateQuestion(
       question.items.push(
         row === undefined
           ? draft
-            ? { key, name: draft.name, price: draft.price }
+            ? { key, name: draft.displayName, price: draft.price }
             : { key, name: fallbackName }
           : { key, name: row.product.name, price: row.product.unitPrice },
       );
