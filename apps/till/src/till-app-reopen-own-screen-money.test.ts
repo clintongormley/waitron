@@ -1127,13 +1127,18 @@ describe("a card refund still waiting on a finished table's reopened bill", () =
     expect(receiptsRead(api)).toEqual(["sale-r"]);
   }, 20_000);
 
-  it("says once why there is no Close on a bill exactly paid", async () => {
+  it("shows the waiting refund once, and no Close, on a bill exactly paid", async () => {
     paidExactly();
     box.balance.payments = [paidCard([refundOf({ state: "pending", completedAt: null })])];
     const { el } = await openFromBills();
     expect(foot(el)).toEqual([]);
-    const said = [...own(el)!.shadowRoot!.querySelectorAll(".bill-order-totals [role=status]")];
-    expect(said.map((line) => line.textContent)).toEqual([codeMessage("bill.refund_in_progress")]);
+    expect(offered(el)).toEqual(NOTHING);
+    expect(inOwn(el, "[data-keep-as-tip]")).toBeNull();
+    const rows = [...own(el)!.shadowRoot!.querySelectorAll("[data-pay-refunding]")];
+    expect(rows.map((row) => row.textContent!.replace(/\s+/g, " ").trim())).toEqual([
+      "Card refund in progress −\u2060€20.00",
+    ]);
+    expect(inOwn(el, ".bill-order-totals [role=status]")).toBeNull();
   });
 
   it("offers Refund again once the card has refused it", async () => {
