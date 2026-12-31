@@ -139,7 +139,6 @@ export interface AdjustmentArgs extends AdjustmentAsk {
   preparationStarted?: boolean;
   /** What a cancel row records as started; unlike `preparationStarted`, it touches no notice. */
   recordedPreparationStarted?: boolean;
-  unservedOnly?: boolean;
   /** Finish table queues the kitchen's slips and notices for its cancels together, and checks the
    * bill's payments on account once all its dishes are off. */
   atFinish?: true;
@@ -352,8 +351,7 @@ function rowsTotalLess(rows: readonly Row[], drop: Decimal): { before: Decimal; 
 export async function planAdjustment(
   tx: Transaction,
   cfg: TradingContext | null,
-  ask: AdjustmentAsk &
-    Pick<AdjustmentArgs, "recordedPreparationStarted" | "paymentMode" | "unservedOnly">,
+  ask: AdjustmentAsk & Pick<AdjustmentArgs, "recordedPreparationStarted" | "paymentMode">,
   fallbackLocale: string,
   giving?: Giving,
 ): Promise<Plan> {
@@ -448,9 +446,19 @@ export async function planAdjustment(
     if (ask.action === "cancel") {
       if (ask.percentBp !== undefined) throw invalid("percentBp");
       if (ask.amount !== undefined) throw invalid("amount");
+      const dish = dishOf(target, view);
+      const alreadyServed = () =>
+        new AppError("ticket.already_served", { workingOrderId: orderId, lineId: dish.id });
+      if (target.parentLineId !== null && dish.servedQuantity > 0) throw alreadyServed();
       if (row === null) {
         const cancelled = await readLineCancellations(tx, [target.id]);
-        if (covered > serviceQuantities(target.quantity, 0, cancelled.get(target.id) ?? 0).active)
+        const { remaining, served } = serviceQuantities(
+          target.quantity,
+          target.servedQuantity,
+          cancelled.get(target.id) ?? 0,
+        );
+        if (remaining === 0 && served > 0) throw alreadyServed();
+        if (covered > remaining)
           throw new AppError("adjustment.quantity_invalid", {
             workingOrderId: orderId,
             lineNo: target.lineNo,
@@ -459,9 +467,8 @@ export async function planAdjustment(
         removed = partial ? covered : null;
       } else {
         const members = row.membersOf.get(target.id)!;
-        const eligible = ask.unservedOnly
-          ? members.filter((one) => one.servedQuantity === 0)
-          : members;
+        const eligible = members.filter((one) => one.servedQuantity === 0);
+        if (eligible.length === 0) throw alreadyServed();
         const taken = await takenPortions(tx, orderId, target, eligible, covered);
         portions = members.filter((one) => taken.has(one.id));
       }

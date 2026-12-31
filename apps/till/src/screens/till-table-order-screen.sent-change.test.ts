@@ -1449,7 +1449,7 @@ it("moves focus to the count when Change dish is pressed with a lower one", asyn
 
 it.each([
   ["to serve", null, "Bravas", 2, "€6.00", "1 of 3 served"],
-  ["served", "served", "Bravas", 1, "€3.00", null],
+  ["served", "served", "Bravas", undefined, "€3.00", null],
   ["cancelled", "cancelled", "Bravas", undefined, "€3.00", null],
 ] as const)(
   "speaks in a dish's %s row's window, the dish served and cancelled in part, for that row alone",

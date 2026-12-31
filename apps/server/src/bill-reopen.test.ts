@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -117,6 +118,7 @@ describe("a reopened bill", () => {
   it("is priced at its live lines, not its receipt, by its balance read", async () => {
     const party = await printed(venue, await seatedWith(venue, TORTE, "Croquettes"));
     ok(await reopenInPlace(venue, party.tabId));
+    seedUnserved(venue, party.tabId, 2);
     ok(await cancelAll(party.tabId, "Croquettes"));
 
     const balance = await balanceOf(venue, party.tabId);
@@ -155,6 +157,7 @@ describe("a reopened bill", () => {
     const party = await reopenedPaidInClosedParty(TORTE, "Croquettes", "Steak");
 
     ok(await tenPercentOff(party.tabId));
+    seedUnserved(venue, party.tabId, 2);
     ok(await cancelAll(party.tabId, "Croquettes"));
     const [given] = await inTx(venue, (tx) => discountRowsHeldOn(tx, party.tabId));
     ok(

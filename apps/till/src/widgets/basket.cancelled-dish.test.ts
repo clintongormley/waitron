@@ -44,6 +44,12 @@ const sentLine = (over: Partial<TabLine> & Pick<TabLine, "id" | "lineNo">): TabL
 const bacon = { listId: "extras", productId: "bacon", name: "Bacon", price: "1.50", quantity: 1 };
 const lines: OrderLine[] = [
   {
+    workingOrderLineId: "moved",
+    product: product("moved", "Steak", "7.00"),
+    quantity: "1",
+    extras: [bacon],
+  },
+  {
     workingOrderLineId: "whole",
     product: product("whole", "Burger", "3.00"),
     quantity: "1",
@@ -63,6 +69,8 @@ const lines: OrderLine[] = [
 ];
 const cancelledQuantity = "1.000";
 const listed: TabLine[] = [
+  sentLine({ id: "moved", lineNo: 10, servedAt: "2026-12-30T12:05:00Z" }),
+  sentLine({ id: "side", productId: "bacon", lineNo: 11, parentLineNo: 10, listId: "extras" }),
   sentLine({ id: "whole", lineNo: 1, cancelledQuantity }),
   sentLine({ id: "bacon", lineNo: 2, parentLineNo: 1, listId: "extras", unitPriceGross: "1.50" }),
   sentLine({ id: "live", lineNo: 3, productId: "croq" }),
@@ -96,7 +104,7 @@ describe.each([
         store,
         storedLines: { orderId: "wo-9", revision: 4, lines: listed },
         coursePrices: new Map([
-          [store.lines[4]!, { amount: decimal("0.00"), covered: true, names: ["Daily"] }],
+          [store.lines[5]!, { amount: decimal("0.00"), covered: true, names: ["Daily"] }],
         ]),
         ...props,
       });
@@ -108,6 +116,7 @@ describe.each([
           [...row.querySelectorAll("[data-cancel-line], [data-cancel-extra]")].length,
         ]),
       ).toEqual([
+        [expect.stringContaining("Steak"), undefined, 0],
         [expect.stringContaining("Burger"), charged, 0],
         [expect.stringContaining("Croquettes"), undefined, 1],
         [expect.stringContaining("Croquettes"), charged, 0],
@@ -117,13 +126,13 @@ describe.each([
         // One stored line of two, one of them cancelled.
         [expect.stringContaining("Tapas"), undefined, 1],
       ]);
-      const words = page.elementLocator(rows[0]!).getByText(charged, { exact: true });
+      const words = page.elementLocator(rows[1]!).getByText(charged, { exact: true });
       await expect.element(words).toBeVisible();
       const box = words.element().getBoundingClientRect();
       expect(box.top).toBeGreaterThanOrEqual(
-        rows[0]!.querySelector(".product-name")!.getBoundingClientRect().bottom - 1,
+        rows[1]!.querySelector(".product-name")!.getBoundingClientRect().bottom - 1,
       );
-      expect(box.right).toBeLessThanOrEqual(rows[0]!.getBoundingClientRect().right);
+      expect(box.right).toBeLessThanOrEqual(rows[1]!.getBoundingClientRect().right);
     },
   );
 });

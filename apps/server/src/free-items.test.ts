@@ -326,12 +326,14 @@ describe("which adjustment a free row stands for", () => {
     expect(await freeOn(billId)).toEqual([row({ invoice: number(invoice) })]);
   });
 
-  it("leaves no row behind for a comped dish taken off the bill after serving or before firing", async () => {
+  it("keeps a served free dish and removes an unserved one before firing", async () => {
     const served = await bill([{ name: "Burger" }, { name: "Salad" }]);
     await inTx(venue, (tx) => serveLine(tx, venue.cfg, served.billId, 1));
     const servedLine = await lineIdOf(venue, served.billId, 1);
-    await adjust(served.billId, { lineId: servedLine, action: "comp" });
-    await cancel(served.billId, 1, "remove_charge");
+    await adjustWritten(served.billId, { lineId: servedLine, action: "comp" });
+    await expect(cancel(served.billId, 1, "remove_charge")).rejects.toMatchObject({
+      code: "ticket.already_served",
+    });
     const held = await bill([{ name: "Burger" }, { name: "Salad" }], { release: "hold" });
     const heldLine = await lineIdOf(venue, held.billId, 1);
     await adjust(held.billId, { lineId: heldLine, action: "comp" });
@@ -342,8 +344,8 @@ describe("which adjustment a free row stands for", () => {
         .from(workingOrderLines)
         .where(sql`${workingOrderLines.id} in (${servedLine}, ${heldLine})`),
     );
-    expect(left).toEqual([]);
-    expect(await freeOn(served.billId, held.billId)).toEqual([]);
+    expect(left).toEqual([{ id: servedLine }]);
+    expect(await freeOn(served.billId, held.billId)).toEqual([row({})]);
   });
 });
 

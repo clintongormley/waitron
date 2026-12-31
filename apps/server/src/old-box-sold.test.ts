@@ -218,7 +218,8 @@ const takeOff: Step = async (box, id) => {
   for (const dish of ["Octopus", "Croquettes"]) await on(box).onAdvance.cancel(id, dish);
 };
 const printThenZero: Step = async (box, id) => {
-  await print(box, id);
+  const receipt = await printBill(box.venue, { partyId: on(box).partyOf(id) }, id, true);
+  expect(receipt.status, JSON.stringify(receipt.json)).toBe(200);
   await takeOff(box, id);
   expect((await on(box).onAdvance.close(id)).status).toBe(200);
 };

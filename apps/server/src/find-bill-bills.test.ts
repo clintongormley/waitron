@@ -48,6 +48,7 @@ import {
 import { combineParties } from "./testing/table-action-fixture.js";
 import { closingEditsForTest, partyRevision } from "./testing/party-close-fixture.js";
 import { inTx, refundsSeenOn, seatedWith, send, strandedPending } from "./testing/bill-venue.js";
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { CANCEL_REASON, cancelItemRequest, reasonIdOf } from "./testing/cancel-line.js";
 
 import { outstandingOf } from "./bill-payment-money.js";
@@ -1602,6 +1603,7 @@ describe("Find a bill on a bill reopened in place", () => {
     const croquettes = (await splitFixture.dishesOf(venue, party.tabId)).find(
       (line) => line.name === "Croquettes",
     )!;
+    seedUnserved(venue, party.tabId, croquettes.lineNo);
     const { path, body } = await cancelItemRequest(store.db, party.tabId, croquettes.lineNo, "1", {
       reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
     });

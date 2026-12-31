@@ -1059,7 +1059,7 @@ describe("Cancel item service command", () => {
     expect(await snapshot(order)).toEqual(after);
   });
 
-  it("clamps actual serving when a charged cancellation consumes served food", async () => {
+  it("refuses to cancel more than the unserved food and its extras", async () => {
     const order = await fixture();
     await startExtra(order);
     await inTx(venue, async (tx) => {
@@ -1072,19 +1072,17 @@ describe("Cancel item service command", () => {
         .set({ servedQuantity: 4000 })
         .where(eq(workingOrderLines.id, order.extra!.id));
     });
-    await cancel(order, await askFor(order));
+    const before = await snapshot(order);
+    await expect(cancel(order, await askFor(order))).rejects.toMatchObject({
+      code: "adjustment.quantity_invalid",
+    });
+    expect(await snapshot(order)).toEqual(before);
+    await cancel(order, await askFor(order, "keep_charge", "1"));
     const after = await snapshot(order);
-    expect(
-      after.lines.map((row) => ({
-        quantity: row.quantity,
-        served: row.servedQuantity,
-        servedAt: row.servedAt,
-      })),
-    ).toEqual([
-      { quantity: 3000, served: 1000, servedAt: expect.any(String) },
-      { quantity: 6000, served: 2000, servedAt: expect.any(String) },
-    ]);
-    expect(after.cancellations[0]!.quantity).toBe(2000);
+    expect(after.lines).toEqual(
+      before.lines.map((line) => ({ ...line, servedAt: expect.any(String) })),
+    );
+    expect(after.cancellations[0]!).toMatchObject({ quantity: 1000, wasStarted: true });
   });
 
   it.each(["hold", "fire"] as const)(
@@ -1206,7 +1204,7 @@ describe("Cancel item service command", () => {
     expect(await snapshot(order)).toEqual(before);
   });
 
-  it("keeps an unprepared dish's bill identity and clamps its actual serving without any kitchen ticket", async () => {
+  it("refuses to cut into served portions even without a kitchen ticket", async () => {
     const order = await fixture("fire", "Coffee");
     await inTx(venue, (tx) =>
       tx
@@ -1215,12 +1213,16 @@ describe("Cancel item service command", () => {
         .where(eq(workingOrderLines.id, order.parent.id)),
     );
     const before = await snapshot(order);
-    await cancel(order, await askFor(order));
+    await expect(cancel(order, await askFor(order))).rejects.toMatchObject({
+      code: "adjustment.quantity_invalid",
+    });
+    expect(await snapshot(order)).toEqual(before);
+    await cancel(order, await askFor(order, "keep_charge", "1"));
     const after = await snapshot(order);
-    expect(after.lines).toEqual([
-      { ...before.lines[0], servedQuantity: 1000, servedAt: expect.any(String) },
-    ]);
-    expect(after.cancellations[0]!).toMatchObject({ quantity: 2000, wasStarted: true });
+    expect(after.lines).toEqual(
+      before.lines.map((line) => ({ ...line, servedAt: expect.any(String) })),
+    );
+    expect(after.cancellations[0]!).toMatchObject({ quantity: 1000, wasStarted: true });
     expect(after.tickets).toEqual([]);
   });
 

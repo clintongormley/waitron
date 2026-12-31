@@ -70,7 +70,7 @@ function cancellable({ lineId, lineIds }: DishLines, context: CancellationContex
         total +
         stringToThousandths(quantity) -
         stringToThousandths(cancelledQuantity) -
-        (context.billStatus === "settled" ? stringToThousandths(servedQuantity) : 0),
+        stringToThousandths(servedQuantity),
       0,
     );
 }
@@ -140,6 +140,17 @@ async function requireUnchanged(
         : { lineId: dishIds[0]!, lineIds: dishIds, expectedContext },
     ]);
   }
+  // Reopening changes the bill to open. Judge a paid selection while it is still settled.
+  if (bill.status === "settled" && ask.outcome === "remove_charge") {
+    for (const [lineNo, dish] of placed) {
+      if (cancellable(dish, dish.expectedContext) === 0)
+        throw new AppError("adjustment.quantity_invalid", {
+          workingOrderId: billId,
+          lineNo,
+          quantity: "0.000",
+        });
+    }
+  }
   return placed.sort(([a], [b]) => a - b).map(([, dish]) => dish);
 }
 
@@ -194,17 +205,7 @@ export async function cancelItems(
       const checked = await requireUnchanged(tx, partyId, ask);
       const reopening =
         ask.outcome === "remove_charge" && checked[0]!.expectedContext.billStatus === "settled";
-      // Once reopened, an ordinary adjustment can remove a served portion. Keep the paid selection.
-      let dishes: CancelDish[] = reopening
-        ? checked.flatMap((dish) => {
-            if (!dish.lineIds) return [dish];
-            const remaining = dish.lineIds.filter(
-              (lineId) => cancellable({ lineId }, dish.expectedContext) > 0,
-            );
-            if (!remaining.length || remaining.length === dish.lineIds.length) return [dish];
-            return remaining.map((lineId) => ({ lineId, expectedContext: dish.expectedContext }));
-          })
-        : checked;
+      let dishes = checked;
       const portions = (d: CancelDish) =>
         (d.lineIds ?? [d.lineId]).map((id) => ({
           id,
@@ -246,7 +247,12 @@ export async function cancelItems(
         for (const dish of dishes) {
           const { lineId, lineIds, expectedContext } = dish;
           if (!lineIds || (await readRow(tx, partyId, lineId, lineIds))) apart.push(dish);
-          else apart.push(...lineIds.map((id) => ({ lineId: id, expectedContext })));
+          else
+            apart.push(
+              ...lineIds
+                .filter((id) => cancellable({ lineId: id }, expectedContext) > 0)
+                .map((id) => ({ lineId: id, expectedContext })),
+            );
         }
         dishes = apart;
       }

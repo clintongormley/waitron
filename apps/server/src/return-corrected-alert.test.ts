@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { addDish } from "./testing/added-dish.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -881,6 +882,7 @@ describe("a reopened bill's refund (A2428)", () => {
     const party = await printed(venue, await seatedWith(venue, "Steak", "House salad"));
     const billId = party.tabId;
     const paid = await payByCard(venue, billId, "30.00");
+    seedUnserved(venue, billId, 2);
     await takeOff(venue, billId);
     const bill = { venue, billId, paid, saleId: await sale.saleOf(venue, billId) };
     await giveBackUnheard(venue, bill, "5.00");

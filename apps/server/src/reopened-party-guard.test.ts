@@ -22,7 +22,7 @@ import {
   reasonIdOf,
 } from "./testing/cancel-line.js";
 import { createTable } from "./testing/live-table.js";
-import { expectKeptCancelled, filedNow } from "./testing/kept-cancelled-dish.js";
+import { expectKeptCancelled, filedNow, seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { credit, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import {
   billRevisionOf,
@@ -208,7 +208,20 @@ async function reopenedInClosedParty({ correctedBy3 }: { correctedBy3: boolean }
 }
 
 describe("a bill reopened in a party Finish table closed", () => {
-  it("cancels one of two served dishes", async () => {
+  it("keeps a served dish and its charge on the reopened bill", async () => {
+    const before = await dishesOf(venue, party.reopened);
+    const revision = revisionOf(venue, party.partyId);
+    expect(await cancelOne(party.reopened, "Croquettes")).toMatchObject({
+      status: 409,
+      json: { code: "ticket.already_served" },
+    });
+    expect(await dishesOf(venue, party.reopened)).toEqual(before);
+    expect(revisionOf(venue, party.partyId)).toBe(revision);
+    expect(filedNow(venue)).toEqual(filed);
+  });
+
+  it("cancels one of two unserved dishes", async () => {
+    seedUnserved(venue, party.reopened);
     const before = revisionOf(venue, party.partyId);
     const answer = await cancelOne(party.reopened, "Croquettes");
     ok(answer);
@@ -219,10 +232,12 @@ describe("a bill reopened in a party Finish table closed", () => {
   });
 
   it("cancels its dishes together in one request", async () => {
+    seedUnserved(venue, party.reopened);
     const ids = (await dishesOf(venue, party.reopened)).map(({ id }) => id);
     expect(ids).toHaveLength(2);
     const { path, body } = await cancelItemsRequest(venue.db, party.reopened, ids, {
       outcome: "keep_charge",
+      preparationStarted: true,
     });
     ok(await act("POST", path, body));
     const left = await cancelItemsRequest(venue.db, party.reopened, ids);
@@ -236,6 +251,7 @@ describe("a bill reopened in a party Finish table closed", () => {
   });
 
   it("cancels its dishes together taking their charge off, keeping the dish its receipt lists", async () => {
+    seedUnserved(venue, party.reopened);
     const [torte, croquettes] = await dishesOf(venue, party.reopened);
     const totalBefore = await inTx(venue, (tx) => storedOrderTotal(tx, party.reopened));
     const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON));
@@ -252,7 +268,8 @@ describe("a bill reopened in a party Finish table closed", () => {
     expect(await partyState(party.partyId)).toBe("closed");
   });
 
-  it("cancels all of a served dish its receipt lists, keeping the dish the receipt names", async () => {
+  it("cancels all of an unserved dish its receipt lists, keeping the dish the receipt names", async () => {
+    seedUnserved(venue, party.reopened);
     const before = revisionOf(venue, party.partyId);
     const torte = await dish(party.reopened, TORTE);
     const totalBefore = await inTx(venue, (tx) => storedOrderTotal(tx, party.reopened));
@@ -264,6 +281,7 @@ describe("a bill reopened in a party Finish table closed", () => {
   });
 
   it("drops the discount held on a dish its receipt lists once all of that dish is cancelled", async () => {
+    seedUnserved(venue, party.reopened);
     const torte = await dish(party.reopened, TORTE);
     ok(await discountBill(party.reopened, torte.id));
     const held = () => inTx(venue, (tx) => readPendingDiscounts(tx, [party.reopened]));
@@ -395,6 +413,7 @@ describe("the new bill a dish moved to off a bill reopened in a closed party", (
   }
 
   it("cancels a dish there", async () => {
+    seedUnserved(venue, party.reopened);
     const newBill = await movedOff("Croquettes");
     ok(await cancelOne(newBill, "Croquettes"));
     expect((await dish(newBill, "Croquettes")).quantity).toBe(1000);
@@ -442,6 +461,7 @@ describe("the new bill a dish moved to off a bill reopened in a closed party", (
   });
 
   it("still cancels there a dish its receipt lists once the reopened bill has closed", async () => {
+    seedUnserved(venue, party.reopened);
     const newBill = await movedOff(TORTE);
     closeReopening(venue, party.reopened);
     const torte = await dish(newBill, TORTE);

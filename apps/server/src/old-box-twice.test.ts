@@ -188,7 +188,7 @@ const reopened30 = async (old: AdvanceVenue) => {
 };
 
 const cash30 = async (old: AdvanceVenue) => {
-  const { tabId } = await on(old).printedUnpaid();
+  const { tabId } = await on(old).printedUnpaid("unserved");
   must(await cash(old, tabId, "30.00"));
   return tabId;
 };
@@ -347,7 +347,7 @@ const cases: Record<string, Case> = {
   },
   "card declined in Pay for items, dish off and 20.00 paid on both (20.00 is right)": {
     async setUp(old) {
-      const p = await on(old).printedUnpaid();
+      const p = await on(old).printedUnpaid("unserved");
       old.venue.card.failNextCollect();
       await payForDish(old, p.tabId, p.partyId, "card");
       return p.tabId;
@@ -413,8 +413,8 @@ const cases: Record<string, Case> = {
   "60.00 bill, 30.00 wine off on both, then Pay for items here (30.00 is right)": {
     async setUp(old) {
       const party = await seatedWith(old.venue, "Octopus", "Croquettes", "Red wine bottle");
-      await serve(old.venue, party, party.tabId);
-      must(await printBill(old.venue, party, party.tabId));
+      must(await serve(old.venue, party, party.tabId, "Octopus", "Croquettes"));
+      must(await printBill(old.venue, party, party.tabId, true));
       await on(old).reopen(party.tabId);
       return party.tabId;
     },
@@ -447,7 +447,7 @@ const cases: Record<string, Case> = {
     held: "-30.00",
   },
   "printed, unpaid, reopened in place and 10.00 off on both (20.00 is right)": {
-    setUp: printed30,
+    setUp: async (old) => (await on(old).printedUnpaid("unserved")).tabId,
     there: offAndPrint,
     here: offAndPrint,
     held: "10.00",
@@ -470,7 +470,7 @@ const cases: Record<string, Case> = {
   },
   "printed, unpaid: the old box took 10.00 off and was paid 20.00; here only reopened and printed (20.00 is right)":
     {
-      setUp: printed30,
+      setUp: async (old) => (await on(old).printedUnpaid("unserved")).tabId,
       there: async (b, id) => (await off(b, id), must(await cash(b, id, "20.00"))),
       here: reopenAndPrint,
       held: "20.00",

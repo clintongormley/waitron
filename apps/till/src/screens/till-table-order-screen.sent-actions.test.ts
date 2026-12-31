@@ -606,14 +606,17 @@ it.each(["open", "placed", "settled"] as const)(
   },
 );
 
-it("Cancel on an actually served dish still opens consent for its original parent", async () => {
-  const el = await openLine("served", { bills: [bill("open")] });
-  const cancellations = capture(el, "cancel-item");
+it("keeps Discount and Undo without Cancel on a served dish", async () => {
+  const el = await openLine("served", {
+    bills: [bill("open")],
+    lines: [
+      heldLine({ id: "l-croq", lineNo: 3, name: "Croquetas", quantity: "4.000", groupId: "g1" }),
+    ],
+  });
   await openMore(el);
-  const cancel = s(el, "[data-sent-line-void]");
-  expect(cancel).not.toBeNull();
-  await userEvent.click(cancel);
-  expect(cancellations.map((event) => event.detail)).toEqual([{ lineId: "l-croq" }]);
+  expect(s(el, "[data-sent-line-void]")).toBeNull();
+  expect(s(el, "[data-sent-line-comp]")).not.toBeNull();
+  expect(s(el, "[data-sent-line-unserve]")).not.toBeNull();
 });
 
 /** Croquetas wholly served: a part-served dish is one row with what is left of it, so only a

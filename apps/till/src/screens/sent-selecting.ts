@@ -38,13 +38,17 @@ export class SentSelecting implements ReactiveController {
   #explain: "move" | "cancel" | false = false;
   #opening = false;
   #picked(slice: SentSlice) {
-    if (slice.kind === "served" && this.#billStatus === "settled") return false;
+    if (slice.kind === "served") return false;
     return slice.kind !== "cancelled_charged" && this.picks.has(slice.row.lineId);
   }
   foot() {
     const picks = this.picks;
-    const slices = this.slices().filter((slice) => this.#picked(slice));
-    const refusal = this.#refusal(slices);
+    const selected = this.slices().filter(
+      (slice) => picks.has(slice.row.lineId) && slice.kind !== "cancelled_charged",
+    );
+    const slices = selected.filter((slice) => slice.kind !== "served");
+    // A station move affects the whole line, including portions already served.
+    const refusal = this.#refusal(selected);
     const move = () => {
       if (this.#opening || this.picks !== picks) return;
       if (refusal) {

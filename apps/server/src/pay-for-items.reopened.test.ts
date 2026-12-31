@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
@@ -113,6 +114,7 @@ describe("Pay for items on a printed bill a reopening took a dish wholly off", (
     const croquettes = (await fixture.dishesOf(venue, party.tabId)).find(
       (line) => line.name === "Croquettes",
     )!;
+    seedUnserved(venue, party.tabId, croquettes.lineNo);
     ok(
       await cancelItemHttp(
         venue.db,

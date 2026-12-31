@@ -690,6 +690,8 @@ tauler durant set dies.
 
 ## Cancel·la un plat d’un compte guardat del Taulell {#counter-cancel-item}
 
+No pots cancel·lar les porcions marcades com a servides en una taula abans de passar el compte al Taulell.
+
 Toca el plat que encara no has enviat i tria **Trau**. Si veus una × al costat del plat, toca la ×.
 Toca la × al costat d’un plat enviat per a obrir el full **Cancel·la**.
 El títol del full indica què cancel·laràs. Oferix les mateixes respostes que en una taula,
@@ -716,6 +718,9 @@ assignat a plats d’eixe compte. Quan el tornes a moure a una taula, revisa les
 costat dels comensals que ja hi ha en la taula.
 
 ## Cancel·la un plat enviat en una taula {#cancel-sent-dish}
+
+Només pots cancel·lar les porcions que encara no has servit.
+Les porcions servides es queden en el compte. Per a oferir-les de franc, tria **Aplica un descompte…** i un motiu que permeta **De franc**.
 
 Entre els plats enviats de la taula, toca el plat i tria **Cancel·la el plat**. Utilitza **−** en el full
 del plat per a començar a cancel·lar una porció. En **Canvia el plat**, **Cancel·la el plat** obri el mateix
@@ -1053,7 +1058,7 @@ que hi ha després del preu, toca eixa porció i tria **Servix-ne 1**. El full t
 detalls i les accions del plat.
 
 Per a moure diversos plats enviats a una estació en un compte obert d’una taula, mantín premut el
-primer plat i toca els altres. Toca la casella d’un torn de plats per a seleccionar-lo sencer. Per
+primer plat i toca els altres. Toca la casella d'un torn de plats per a seleccionar tots els que encara no has servit. Per
 a triar només una hamburguesa d’un grup, desplega la fila abans de mantindre premuda l’hamburguesa.
 Toca **Estació** i després l’estació que ha de preparar els plats. Si algun plat no es pot moure,
 tots es queden on estan.
@@ -1662,7 +1667,7 @@ mateixos permisos. En les comandes per recollir, l’opció apareix després del
 - Per a descomptar diners, toca un plat i tria **Aplica un descompte…**, o tria **⋮** → **Aplica un descompte al compte**.
   Toca la **×** al costat d’un descompte per a llevar-lo. Si queda res per cobrar, tria **Cobra**.
   L’últim pagament tanca el compte.
-- **Per a llevar un plat,** toca’l, tria **Trau-lo del compte** i indica per què. Pot fer falta el PIN d’algú amb
+- **Per a llevar un plat que no estiga marcat com a servit,** toca’l, tria **Trau-lo del compte** i indica per què. Pot fer falta el PIN d’algú amb
   **Aprova descomptes**.
 - **Per a desfer qualsevol dels dos canvis,** toca la **×** del costat. El que hi havia en el tiquet es queda en la
   llista fins que es tanca el compte, ratllat i amb **Tret** o **Descompte tret**, i torna exactament com estava. Si no

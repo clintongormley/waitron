@@ -1,5 +1,6 @@
 import { attestTenderRefund } from "./tender-refund-sends.js";
 import { readBillBalance } from "./bill-balance.js";
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { bookedParty } from "./testing/booked-party.js";
 import {
   dayCloseReopenedSteps,
@@ -94,6 +95,7 @@ async function saladOff(on: BillVenue, billId: string, line = 2, closed = true) 
   if (closed) ok(await reopenInPlace(on, billId));
   const reasonId = await inTx(on, cancel.cancelReasonId);
   const allowed = { reasonId, approver: manager(on) };
+  seedUnserved(on, billId, line);
   ok(await cancel.cancelItemHttp(on.db, on.app, on.cookie, billId, line, undefined, allowed));
 }
 

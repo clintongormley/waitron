@@ -754,6 +754,8 @@ Unha vez facturada a conta, podes abrir a devolución en **Contas**. Escolle
 
 ## Cancelar un prato nunha conta gardada de Mostrador {#counter-cancel-item}
 
+Non podes cancelar as racións marcadas como servidas nunha mesa antes de pasar a conta ao Mostrador.
+
 Toca o prato que aínda non enviaches e escolle **Retira**. Se ves un × ao lado do prato, toca o × no seu lugar.
 Toca o × ao lado dun prato enviado para abrir a ficha **Cancela**.
 A cabeceira da ficha indica que vas cancelar. Tes as mesmas opcións ca nunha mesa,
@@ -779,6 +781,9 @@ asignaches aos pratos desa conta. Ao movela de novo a unha mesa, revisa as asign
 cos comensais que xa estean na mesa.
 
 ## Cancelar un prato enviado nunha mesa {#cancel-sent-dish}
+
+Só podes cancelar as racións que aínda non serviches.
+As racións servidas quedan na conta. Para ofrecelas de balde, escolle **Aplica un desconto…** e un motivo que permita **De balde**.
 
 Entre os pratos enviados da mesa, toca o prato e escolle **Cancela o prato**. Para empezar a cancelar
 unha ración, usa **−** na ficha do prato. En **Cambia o prato**, **Cancela o prato** abre a mesma ficha
@@ -1121,7 +1126,7 @@ toca a frecha despois do prezo, toca esa ración e escolle **Sirve 1**. A ficha 
 detalles do prato e as accións dispoñibles.
 
 Para mover varios pratos enviados dunha conta de mesa aberta a unha mesma estación, mantén
-premido o primeiro e toca os demais. Toca a caixa dunha quenda para seleccionala enteira.
+premido o primeiro e toca os demais. Toca a caixa dunha quenda para seleccionar todos os pratos sen servir.
 Para escoller unha soa hamburguesa dun grupo, desprega a fila antes de manter premida a
 hamburguesa. Toca **Estación** e despois a estación que debe preparar os pratos. Se algún non se
 pode mover, todos quedan onde estaban.
@@ -1709,7 +1714,7 @@ permisos. Nos pedidos para recoller, **Reabre a conta** aparece despois da entre
 - Para descontar cartos, toca un prato e escolle **Aplica un desconto…**, ou escolle **⋮** → **Desconto na conta**.
   Toca o **×** a carón dun desconto para retiralo. Se queda algo por cobrar, escolle **Cobra**.
   O último pagamento pecha a conta.
-- **Para retirar un prato,** tócao, escolle **Retírao da conta** e indica por que. Pode facer falta o PIN de alguén
+- **Para retirar un prato que non estea marcado como servido,** tócao, escolle **Retírao da conta** e indica por que. Pode facer falta o PIN de alguén
   con **Aproba descontos**.
 - **Para desfacer calquera dos dous cambios,** toca o **×** que ten ao lado. O que estaba no tícket segue na lista
   ata que se pecha a conta, riscado e con **Retirado** ou **Desconto retirado**, e volve exactamente como estaba. Se

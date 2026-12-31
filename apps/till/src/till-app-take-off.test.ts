@@ -62,7 +62,7 @@ const consent = (over: Partial<CancellationRead["context"]["components"][number]
         stationId: null,
         quantity: "1.000",
         kitchenQuantity: null,
-        servedQuantity: "1.000",
+        servedQuantity: "0.000",
         cancelledQuantity: "0.000",
         ...over,
       },
@@ -85,7 +85,7 @@ const cancelApi = (over: Record<string, unknown> = {}) => ({
   listAdjustmentReasons: vi.fn(async () => reasons),
   getCancellation: vi.fn(async () => consent()),
   previewAdjustment: vi.fn(async () => ({
-    needsApproval: { permission: "adjustment.approve", why: "served" },
+    needsApproval: { permission: "adjustment.approve", why: "started" },
     reduction: "20.00",
   })),
   listApprovers: vi.fn(async () => [{ personId: "m-1", displayName: "Ana" }]),
@@ -124,7 +124,7 @@ const places = ["table", "Counter", "Counter with ticket"];
 it.each(places)("%s restores a dish after approval", async (place) => {
   const counter = place !== "table";
   const ticket = place === "Counter with ticket";
-  const read = consent(ticket ? { firedAt: "2026-10-15T11:00:00Z", servedQuantity: "0.000" } : {});
+  const read = consent(ticket ? { firedAt: "2026-10-15T11:00:00Z" } : {});
   if (ticket) read.context.stage = "not_started";
   if (counter) box.listed = reopenedRow({ partyId: null, tables: [], orderNumber: 41 });
   const target = counter ? { billId: ID } : "v1";

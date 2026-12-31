@@ -84,11 +84,11 @@ const paidRow = (
 };
 const rowIds = ["dish-1", "dish-2", "dish-3"];
 describe("cancelRowPortions, the count the dish's ⋮ sheet heads its row with", () => {
-  it("counts a row's portions not yet cancelled, served ones included on a settled bill", () => {
+  it("counts a row's portions not yet cancelled, excluding served ones", () => {
     expect(cancelRowPortions(facts())).toBe("3");
     const served = read("settled");
     served.context.components[0]!.servedQuantity = "3.000";
-    expect(cancelRowPortions(facts({ consent: served }))).toBe("3");
+    expect(cancelRowPortions(facts({ consent: served }))).toBeNull();
     expect(
       cancelRowPortions(facts({ lineIds: rowIds, consent: paidRow({ "dish-2": "1.000" }) })),
     ).toBe("2");
@@ -153,16 +153,19 @@ describe("cancellation choices", () => {
     expect(cancelStarted(facts({ consent }), { preparationStarted: true })).toBe(true);
     expect(options({ consent }, true)).toEqual(["keep_charge", "remove_charge"]);
   });
-  it("offers the unserved 2 of a partly served paid line", () => {
-    const consent = {
-      ...read("settled", "started"),
-      saleId: "sale",
-      refundValue: { quantity: "3.000", gross: "10.00" },
-    };
-    consent.context.components[0]!.servedQuantity = "1.000";
-    expect(Number(cancelRemaining(facts({ consent })))).toBe(2);
-    expect(options({ consent })).toEqual(["keep_charge", "remove_charge"]);
-  });
+  it.each(["open", "settled"] as const)(
+    "offers the unserved 2 on a partly served %s line",
+    (status) => {
+      const consent = {
+        ...read(status, "started"),
+        saleId: "sale",
+        refundValue: { quantity: "3.000", gross: "10.00" },
+      };
+      consent.context.components[0]!.servedQuantity = "1.000";
+      expect(Number(cancelRemaining(facts({ consent })))).toBe(2);
+      expect(options({ consent })).toEqual(["keep_charge", "remove_charge"]);
+    },
+  );
   it("offers no paid cancellation for a wholly served dish", () => {
     const consent = read("settled", "started");
     consent.context.components[0]!.servedQuantity = "3.000";

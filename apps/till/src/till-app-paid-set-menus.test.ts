@@ -244,7 +244,6 @@ it("offers nothing on a paid bill whose dishes are listed that changes it, and k
     "Options",
     "Discount",
     "Move to another bill",
-    "Cancel dish",
   ]);
 
   bill.settled = true;

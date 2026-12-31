@@ -70,6 +70,7 @@ import {
   enqueueServiceCancellation,
   writeServiceCancellations,
 } from "./line-service-cancel.js";
+import { serviceQuantities } from "./line-service-state.js";
 import "./errors.js";
 
 export interface CancelItemAsk {
@@ -275,10 +276,15 @@ export async function cancelItem(
         .where(inArray(lineServiceCancellations.lineId, dishIds));
       const priorOf = (id: string) => priors.find((prior) => prior.lineId === id);
       const availableOf = (dish: Line) =>
-        dish.quantity -
-        (priorOf(dish.id)?.quantity ?? 0) -
-        (bill!.status === "settled" ? dish.servedQuantity : 0);
+        serviceQuantities(dish.quantity, dish.servedQuantity, priorOf(dish.id)?.quantity ?? 0)
+          .remaining;
       const available = dishes.reduce((total, dish) => total + availableOf(dish), 0);
+      if (
+        bill!.status !== "settled" &&
+        available === 0 &&
+        dishes.some((dish) => dish.servedQuantity > 0)
+      )
+        throw new AppError("ticket.already_served", { workingOrderId: bill!.id, lineId });
       const refused = () =>
         new AppError("adjustment.quantity_invalid", {
           workingOrderId: bill!.id,
@@ -469,7 +475,6 @@ export async function cancelItem(
               approver: ask.approver,
               preparationStarted: ask.preparationStarted,
               recordedPreparationStarted: started,
-              unservedOnly: reopening,
               menuRegroup: policy.menuRegroup,
               reopeningApprover,
               paymentMode: "fixed-online-allowed",

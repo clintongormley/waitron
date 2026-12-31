@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { eq, sql } from "drizzle-orm";
@@ -562,6 +563,7 @@ describe("the dishes of a finished table's reopened bill", () => {
     ok(await discountDish(party.tabId, "Croquettes", "2.00"));
     const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON));
     const by = [venue.db, venue.app, venue.supervisorTill] as const;
+    seedUnserved(venue, party.tabId, 3);
     ok(await cancelItemHttp(...by, party.tabId, 3, "1", { reasonId }));
 
     const listed = await dishes(party.tabId);

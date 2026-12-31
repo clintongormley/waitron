@@ -197,6 +197,18 @@ it("has no × where the box says it cannot be put back, nor while money moves", 
   }
 });
 
+it("only offers Discount for a served dish and no action for a free served dish", async () => {
+  const servedAt = "2026-12-31T12:05:00Z";
+  const { all } = await mount({
+    bill: read([
+      { ...wine, servedAt },
+      { ...soup, servedAt, unitPriceGross: "0" },
+    ]),
+  });
+  expect(all("[data-sent-line-void]")).toHaveLength(0);
+  expect(all("[data-sent-line-comp]")).toHaveLength(1);
+});
+
 it("a dish's sheet takes it off the bill, every portion its row stands for, and a free one too", async () => {
   const takeOff = vi.fn();
   const beer = dish("beer", 4, "Beer", "0");

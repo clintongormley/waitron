@@ -1,3 +1,4 @@
+import { unservedWithoutStation } from "./testing/kept-cancelled-dish.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -488,8 +489,7 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
     },
   );
 
-  const serveAll: Edit = async (box, billId) =>
-    void (await serve(box.venue, { partyId: on(box).partyOf(billId) }, billId));
+  const withoutStation: Edit = async (box, billId) => unservedWithoutStation(box.venue, billId);
   /** × beside the last thing taken off. */
   const putBack: Edit = async (box, billId) => {
     const { venue } = box;
@@ -523,7 +523,7 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
     "files nothing for a dish taken off and put back here: %s",
     async (_what, there, dish, owed, agencyHolds) => {
       const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
-        unpaid: serveAll,
+        unpaid: withoutStation,
         there: invoiced(there),
       });
       await reopened(now, billId, offAndBack(dish));
@@ -542,7 +542,7 @@ describe("a bill the old box corrected on another document (A2635, A2638)", () =
     "counts the bill as changed when a dish put back here %s",
     async (_what, then, filed, left) => {
       const { now, billId, own, holds } = await back(["Salad bowl", "Wine"], {
-        unpaid: serveAll,
+        unpaid: withoutStation,
         there: invoiced(sellSide),
       });
       await reopened(now, billId, async (box) => {

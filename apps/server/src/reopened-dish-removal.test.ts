@@ -10,7 +10,7 @@ import { storedOrderTotal } from "./stored-order-lines.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { inTx, seatedHeldWith, seatedWith, send, type Answer } from "./testing/bill-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
-import { expectKeptCancelled, filedNow } from "./testing/kept-cancelled-dish.js";
+import { expectKeptCancelled, filedNow, seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { credit, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import {
   billRevisionOf,
@@ -200,6 +200,7 @@ describe("a dish taken wholly off a reopened bill its receipt lists", () => {
     expect(expected).toMatchObject({ status: 409, code: "bill.received_exceeds_total" });
 
     const party = await reopenedServed(TORTE, "Octopus");
+    seedUnserved(venue, party.tabId, 1);
     ok(await cancelAll(party.tabId, TORTE));
     const answer = await moveToNewBill(party, (await dish(party.tabId, "Octopus")).id);
 
@@ -216,6 +217,7 @@ describe("a dish taken wholly off a reopened bill its receipt lists", () => {
 
   it("refuses moving the dish kept on the bill as a dish no longer on it", async () => {
     const party = await reopenedServed(TORTE, "Octopus");
+    seedUnserved(venue, party.tabId, 1);
     ok(await cancelAll(party.tabId, TORTE));
     const torte = await dish(party.tabId, TORTE);
 
@@ -239,6 +241,7 @@ describe("Pay for items on a reopened bill holding a dish taken wholly off", () 
     });
 
     const party = await reopenedServed(TORTE, "Octopus");
+    seedUnserved(venue, party.tabId, 1);
     ok(await cancelAll(party.tabId, TORTE));
     const filed = filedNow(venue);
     const answer = await payForItem(party, (await dish(party.tabId, "Octopus")).id, "20.00");
@@ -253,6 +256,7 @@ describe("Pay for items on a reopened bill holding a dish taken wholly off", () 
 
   it("refuses paying for the kept dish as a dish no longer on the bill, filing nothing", async () => {
     const party = await reopenedServed(TORTE, "Octopus");
+    seedUnserved(venue, party.tabId, 1);
     ok(await cancelAll(party.tabId, TORTE));
     const torte = await dish(party.tabId, TORTE);
     const filed = filedNow(venue);

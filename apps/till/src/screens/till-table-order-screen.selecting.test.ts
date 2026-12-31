@@ -1004,18 +1004,19 @@ async function startSent(el: TillTableOrderScreen) {
   pointer(window, "pointerup", at);
   vi.useRealTimers();
   await el.updateComplete;
-  expect(status(el)).toBe(t("table.selected_count").replace("{n}", "4"));
+  expect(status(el)).toBe(t("table.selected_count").replace("{n}", "2"));
 }
 
-it("sent selection counts both parts of a partly served dish and drops vanished dishes without a draft", async () => {
+it("sent selection counts only the unserved part of a partly served dish and drops vanished dishes without a draft", async () => {
   const { el } = await open();
   el.draftStore = null;
   await startSent(el);
   expect(el.shadowRoot!.querySelector("[data-order-top-bar]")).toBeNull();
   (await sentDetailsButton(el.shadowRoot!.querySelector("till-sent-orders")!, "l-coffee")).click();
   await el.updateComplete;
-  expect(status(el)).toBe("5 selected");
+  expect(status(el)).toBe("3 selected");
   const panel = el.shadowRoot!.querySelector("till-sent-orders")!;
+  expect(panel.shadowRoot!.querySelector('[data-sent-select="l-salad"]')).toBeNull();
   await panel.updateComplete;
   expect(panel.shadowRoot!.querySelector("[data-sent-dish-sheet][data-open]")).toBeNull();
   el.currentOrders = { ...el.currentOrders!, groups: [], revision: 8 };
@@ -1033,7 +1034,7 @@ it.each(["cancel", "escape", "bill", "settled", "visit", "party", "another party
     await startSent(el);
     await holdRow(el, 1);
     expect(ticked(el)).toEqual([]);
-    expect(status(el)).toBe("4 selected");
+    expect(status(el)).toBe("2 selected");
     if (end === "cancel") await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
     if (end === "escape") {
       q(el, "#draft-title").focus();
@@ -1076,7 +1077,7 @@ it("explains an unavailable Station in the foot even with no new dishes", async 
   expect(el.shadowRoot!.querySelector("[slot=message][role=alert]")?.textContent).toContain(
     "Croquetas has already been served",
   );
-  expect(status(el)).toBe("4 selected");
+  expect(status(el)).toBe("2 selected");
 });
 
 it.each(["en", "es"] as const)(
@@ -1084,6 +1085,12 @@ it.each(["en", "es"] as const)(
   async (locale) => {
     const { el } = await open();
     setLocale(locale);
+    const orders = structuredClone(el.currentOrders!);
+    const salad = orders.groups
+      .flatMap((group) => group.rows)
+      .find((row) => row.lineId === "l-salad")!;
+    Object.assign(salad, { quantity: "2.000", servedAt: null });
+    el.currentOrders = orders;
     await startSent(el);
     el.sentSelection.toggle(["l-salad"]);
     await el.updateComplete;
@@ -1129,7 +1136,7 @@ it("keeps the selection when Escape belongs to a dialog", async () => {
   dialog.showModal();
   expect(el.shadowRoot!.activeElement).toBe(dialog);
   await userEvent.keyboard("{Escape}");
-  expect(status(el)).toBe("4 selected");
+  expect(status(el)).toBe("2 selected");
   expect(dialog.open).toBe(false);
 });
 

@@ -413,6 +413,43 @@ describe("cancelling several sent dishes of one bill", () => {
     expect(await everything()).toEqual(settled);
   });
 
+  it("keeps the last served portion when removing a row and another dish", async () => {
+    const bill = await billWith(venue, [{ name: "Burger", quantity: "2" }, { name: "Pizza" }]);
+    const [a, b, pizza] = (await dishesOf(bill.billId)).map(({ id }) => id);
+    await start(a!, b!, pizza!);
+    await inTx(venue, (tx) => serveLine(tx, venue.cfg, bill.billId, 2));
+    const answer = await post(
+      await ask(bill.billId, [[a!, b!], pizza!], {
+        reasonId: venue.reasonId.houseVoid,
+        approver: manager(),
+      }),
+    );
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect((await dishesOf(bill.billId)).map((row) => [row.id, row.lineTotal])).toEqual([
+      [b, 1200],
+    ]);
+  });
+
+  it.each(["keep_charge", "remove_charge"])(
+    "refuses a served member of an open selection (%s)",
+    async (outcome) => {
+      const bill = await sent(["Pizza", "Burger"]);
+      await start(...bill.ids);
+      await inTx(venue, (tx) => serveLine(tx, venue.cfg, bill.billId, 2));
+      const request = await ask(bill.billId, bill.ids, {
+        outcome,
+        reasonId: venue.reasonId.houseVoid,
+        approver: manager(),
+      });
+      const before = await everything();
+      expect(await post(request)).toMatchObject({
+        status: 409,
+        json: { code: "ticket.already_served" },
+      });
+      expect(await everything()).toEqual(before);
+    },
+  );
+
   async function paidBurgers(served: number) {
     const bill = await billWith(venue, [{ name: "Burger", quantity: "2" }, { name: "Pizza" }]);
     const [a, b, pizza] = (await dishesOf(bill.billId)).map(({ id }) => id);

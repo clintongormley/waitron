@@ -18,6 +18,7 @@ import {
   type Document,
 } from "./testing/answered-bill.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import * as gb from "./testing/full-invoice-give-back.js";
@@ -267,7 +268,10 @@ it.each([
     const salad = (await fixture.dishesOf(venue, bill.tabId)).at(-1)!;
     const reasonId = await inTx(venue, cancelReasonId);
     const approval = { reasonId, approver: { personId: venue.adminId, pin: "1234" } };
-    await cancelItemHttp(venue.db, venue.app, admin, bill.tabId, salad.lineNo, "1", approval);
+    seedUnserved(venue, bill.tabId, salad.lineNo);
+    const byAdmin = [venue.db, venue.app, admin] as const;
+    const removed = await cancelItemHttp(...byAdmin, bill.tabId, salad.lineNo, "1", approval);
+    expect(removed.status, JSON.stringify(removed.json)).toBe(200);
     const by = { askedBy: venue.operatorId, approvedBy: venue.adminId, files: "new" as const };
     const way = recipient === null ? null : { medium: "email" as const, recipient };
     const delivery = way && { by: "customer_change" as const, way };

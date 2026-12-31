@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -69,6 +70,7 @@ async function askCancel(bill: Bill, dish: string) {
     sql`select line_no as lineNo from working_order_lines where id = ${id}`,
   );
   const { db } = venue();
+  seedUnserved(venue(), bill.tabId, line!.lineNo);
   return cancelItemHttp(db, corrected.app, corrected.cookie, bill.tabId, line!.lineNo, "1", {
     reasonId: await inTx(venue(), cancelReasonId),
     preparationStarted: false,

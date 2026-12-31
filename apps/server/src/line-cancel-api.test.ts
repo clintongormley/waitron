@@ -174,7 +174,7 @@ async function notedVoidReason() {
   );
 }
 
-async function counterFixture() {
+async function counterFixture(quantity = "1") {
   const offers = await inTx(venue, (tx) => offerProducts(tx));
   const id = randomUUID();
   const table = await fixture("fire");
@@ -185,7 +185,7 @@ async function counterFixture() {
   await parkOrder({ db: venue.db }, venue.cfg, {
     id,
     zoneId: offers.zoneId,
-    lines: [{ menuItemId: offers.offerFor(dish!.productId!), quantity: "1" }],
+    lines: [{ menuItemId: offers.offerFor(dish!.productId!), quantity }],
   });
   const [line] = await venue.db
     .select()
@@ -309,6 +309,57 @@ describe("the public cancellation read and command", () => {
     expect(answer.json).toMatchObject({ code: "working_order.not_open" });
     expect(await frozen()).toEqual(before);
   });
+
+  it.each(["keep_charge", "remove_charge"])(
+    "cancels only the unserved remainder at the Counter (%s)",
+    async (outcome) => {
+      const { id, line } = await counterFixture("2");
+      await venue.db
+        .update(workingOrderLines)
+        .set({ servedQuantity: 1000 })
+        .where(eq(workingOrderLines.id, line.id));
+      const lineIds = (await frozen()).lines
+        .filter((row) => row.workingOrderId === id)
+        .map((row) => row.id);
+      expect(lineIds).toHaveLength(2);
+      const command = {
+        lineIds,
+        expectedEdit: null,
+        outcome,
+        expectedBillRevision: 0,
+        expectedContext: await readCancellationContext(venue.db, { billId: id }, line.id, lineIds),
+        reasonId: venue.reasonId.houseVoid,
+      };
+      const cancelAtCounter = (quantity: string) =>
+        send(
+          venue.app,
+          venue.cookie.manager,
+          "POST",
+          `/api/working-orders/${id}/lines/${line.id}/cancel-item`,
+          { ...command, quantity, submissionId: randomUUID() },
+        );
+      const before = await frozen();
+      expect(await cancelAtCounter("2")).toMatchObject({
+        status: 400,
+        json: { code: "adjustment.quantity_invalid" },
+      });
+      expect(await frozen()).toEqual(before);
+      const answer = await cancelAtCounter("1");
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const after = await frozen();
+      const left = after.lines.filter((row) => row.workingOrderId === id);
+      expect(left.find((row) => row.id === line.id)).toMatchObject({
+        servedQuantity: 1000,
+        quantity: 1000,
+      });
+      expect(left).toHaveLength(outcome === "keep_charge" ? 2 : 1);
+      expect(after.cancellations.filter((row) => lineIds.includes(row.lineId))).toMatchObject(
+        outcome === "keep_charge"
+          ? [{ lineId: lineIds.find((other) => other !== line.id), quantity: 1000 }]
+          : [],
+      );
+    },
+  );
 
   it("cancels a sent Counter dish through its bill without a party observation, and replays it", async () => {
     const { id, line, table } = await counterFixture();
@@ -624,51 +675,57 @@ describe("the public cancellation read and command", () => {
     });
     const before = await frozen();
     const refused = await withoutSupervisor("adjustment.approve", () => post(p, body));
-    expect(refused.status).toBe(403);
+    expect(refused.status).toBe(409);
     expect(refused.json).toEqual({
-      code: "adjustment.approval_required",
-      params: { approval: "served" },
+      code: "ticket.already_served",
+      params: { workingOrderId: p.billId, lineId: p.parent.id },
     });
     expect(await frozen()).toEqual(before);
   });
 
-  it("removes a served dish's charge on the PIN of a supervisor who approves discounts but cannot refund", async () => {
+  it("refuses to remove a served dish's charge on the PIN of a supervisor who approves discounts but cannot refund", async () => {
     const p = await servedFixture();
     const body = await bodyFor(p, {
       approver: { personId: venue.supervisorId, pin: PINS.supervisor },
     });
-    const answer = await withoutSupervisor("sale.refund", () => post(p, body));
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(
-      (await frozen()).adjustments.filter((row) => row.workingOrderId === p.billId),
-    ).toMatchObject([{ action: "cancel", approvedBy: venue.supervisorId }]);
-    expect(await rowsOf(venue, p.billId)).toEqual([p.water]);
+    const before = await frozen();
+    const refused = await withoutSupervisor("sale.refund", () => post(p, body));
+    expect(refused.status).toBe(409);
+    expect(refused.json).toEqual({
+      code: "ticket.already_served",
+      params: { workingOrderId: p.billId, lineId: p.parent.id },
+    });
+    expect(await frozen()).toEqual(before);
   });
 
-  it("lets a supervisor who approves discounts but cannot refund remove a served dish's charge with no PIN", async () => {
+  it("refuses to let a supervisor who approves discounts but cannot refund remove a served dish's charge with no PIN", async () => {
     const p = await servedFixture();
     const body = await bodyFor(p);
-    const answer = await withoutSupervisor("sale.refund", () =>
+    const before = await frozen();
+    const refused = await withoutSupervisor("sale.refund", () =>
       post(p, body, venue.cookie.supervisor),
     );
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(
-      (await frozen()).adjustments.filter((row) => row.workingOrderId === p.billId),
-    ).toMatchObject([{ action: "cancel", requestedBy: venue.supervisorId, approvedBy: null }]);
-    expect(await rowsOf(venue, p.billId)).toEqual([p.water]);
+    expect(refused.status).toBe(409);
+    expect(refused.json).toEqual({
+      code: "ticket.already_served",
+      params: { workingOrderId: p.billId, lineId: p.parent.id },
+    });
+    expect(await frozen()).toEqual(before);
   });
 
-  it("removes a served dish's charge on a manager's PIN, recorded as their approved cancel", async () => {
+  it("refuses to remove a served dish's charge on a manager's PIN", async () => {
     const p = await servedFixture();
-    const answer = await post(
+    const before = await frozen();
+    const refused = await post(
       p,
       await bodyFor(p, { approver: { personId: venue.managerId, pin: PINS.manager } }),
     );
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(
-      (await frozen()).adjustments.filter((row) => row.workingOrderId === p.billId),
-    ).toMatchObject([{ action: "cancel", approvedBy: venue.managerId }]);
-    expect(await rowsOf(venue, p.billId)).toEqual([p.water]);
+    expect(refused.status).toBe(409);
+    expect(refused.json).toEqual({
+      code: "ticket.already_served",
+      params: { workingOrderId: p.billId, lineId: p.parent.id },
+    });
+    expect(await frozen()).toEqual(before);
   });
 
   it("removes fired food without a reason after preparation No", async () => {

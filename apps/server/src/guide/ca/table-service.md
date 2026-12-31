@@ -682,6 +682,8 @@ Tria **Imprimeix** per a la primera còpia. La pots reimprimir des de la **Cua d
 
 ## Cancel·la un plat en un compte desat del Taulell {#counter-cancel-item}
 
+No pots cancel·lar les racions marcades com a servides en una taula abans de passar el compte al Taulell.
+
 Toca el plat que encara no has enviat i tria **Treu**. Si veus una × al costat del plat, toca la ×.
 Toca la × al costat d’un plat enviat per obrir la finestra **Cancel·la**.
 La capçalera indica què cancel·laràs. Ofereix les mateixes opcions que en una taula, descrites a
@@ -707,6 +709,9 @@ has assignat als plats d’aquell compte. Quan el tornis a moure a una taula, co
 juntament amb els comensals que ja hi hagi.
 
 ## Cancel·la un plat enviat en una taula {#cancel-sent-dish}
+
+Només pots cancel·lar les racions que encara no has servit.
+Les racions servides es queden al compte. Per oferir-les de franc, tria **Aplica un descompte…** i un motiu que permeti **De franc**.
 
 Entre els plats enviats de la taula, toca el plat i tria **Cancel·la el plat**. Fes servir **−** a la finestra del plat
 per començar a cancel·lar una ració. A **Canvia el plat**, **Cancel·la el plat** obre la mateixa finestra
@@ -1026,7 +1031,7 @@ com ara **Serveix-ne 3**, els serveix tots. Per servir una ració concreta, toca
 toca la ració i tria **Serveix-ne 1**. La finestra també mostra els detalls i les accions del plat.
 
 Per moure diversos plats enviats a un mateix punt de preparació en un compte de taula obert, mantén premut el primer plat i toca
-els altres. Toca la casella d’un torn de plats per seleccionar tot el torn. Per triar una sola hamburguesa d’un
+els altres. Toca la casella d'un torn de plats per seleccionar tots els que encara no has servit. Per triar una sola hamburguesa d’un
 grup, desplega la fila abans de mantenir premuda l’hamburguesa. Toca **Estació** i després el punt de preparació que
 ha de fer els plats. Si algun plat no es pot moure, es queden tots on eren.
 
@@ -1597,7 +1602,7 @@ mateixos permisos. En les comandes per recollir, l’opció apareix després del
 - Per descomptar diners, toca un plat i tria **Aplica un descompte…**, o tria **⋮** → **Aplica un descompte al compte**.
   Toca la **×** al costat d’un descompte per treure’l. Si queda res per cobrar, tria **Cobra**.
   L’últim pagament tanca el compte.
-- **Per treure un plat,** toca’l, tria **Treu-lo del compte** i indica per què. Pot caldre el PIN d’algú amb
+- **Per treure un plat que no estigui marcat com a servit,** toca’l, tria **Treu-lo del compte** i indica per què. Pot caldre el PIN d’algú amb
   **Aprova descomptes**.
 - **Per desfer qualsevol dels dos canvis,** toca la **×** del costat. El que hi havia al tiquet es queda a la llista
   fins que es tanca el compte, ratllat i amb **Tret** o **Descompte tret**, i torna exactament com estava. Si no hi ha

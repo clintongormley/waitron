@@ -26,6 +26,7 @@ import {
   tableOrder,
   text,
   till,
+  wholeCard,
 } from "../test/bill-pay-app.js";
 import { usePressClock } from "./widgets/early-press.test-helpers.js";
 
@@ -179,6 +180,7 @@ it.each([false, true])(
 it.each(["1000.00", "1400.00"])(
   "Try again confirms the booking payment on a %s bill after losing both replies",
   async (total) => {
+    const card = (applied: string) => ({ ...wholeCard, applied, charged: applied });
     const full = total === "1000.00";
     let owed = balanceOf({ total, outstanding: total, bookingPaymentsWaiting: [acme] });
     const getBillBalance = vi.fn(async () => owed);
@@ -188,6 +190,7 @@ it.each(["1000.00", "1400.00"])(
         billOf({ total, outstanding: owed.outstanding, hasPayments: !!owed.payments.length }),
       ],
       getBillBalance,
+      previewBillPayment: async () => card(owed.outstanding),
       takeOffBookingPayment: async () => {
         owed = balanceOf({
           total,
@@ -210,6 +213,7 @@ it.each(["1000.00", "1400.00"])(
       await expect.poll(() => dialog(el)).toBeNull();
       expect(tableOrder(el).billBalance?.outstanding).toBe("0.00");
     } else {
+      await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
       await expect
         .poll(() => text(inDialog(el, "[data-quiet-pay-card]")))
         .toBe(`Charge ${money("400.00")}`);

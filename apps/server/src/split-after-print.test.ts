@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
@@ -1279,6 +1280,7 @@ describe("the Given free sheet for a printed bill", () => {
     const party = await seat("Red wine bottle", TORTE);
     const newBill = await splitWithWineComped(party);
 
+    seedUnserved(venue, newBill, 1);
     await removeFrom(newBill, 1);
 
     expect((await dishesOf(newBill)).map((line) => line.name)).toEqual(["Torte"]);

@@ -1,3 +1,4 @@
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { guestHistory } from "./guest-order-money.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -122,6 +123,7 @@ async function paySecondDishApart(billId: string, price: string) {
 async function cancelDish(billId: string, lineNo: number) {
   const { db, app, cookie } = venue;
   const ask = { reasonId: await inTx(venue, (tx) => cancelReasonId(tx)), ...adminPin() };
+  seedUnserved(venue, billId, lineNo);
   expectOk(await cancelItemHttp(db, app, cookie, billId, lineNo, undefined, ask));
 }
 
