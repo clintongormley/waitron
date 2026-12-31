@@ -38,6 +38,9 @@ export class BookingDetails {
     this.#field = undefined;
     this.#full = undefined;
   }
+  get #unavailable() {
+    return ["booking.paused", "booking.off", "booking.not_offered"].includes(this.#error);
+  }
   get canChange() {
     return !this.#sent && !this.#busy && !this.#retry;
   }
@@ -154,7 +157,7 @@ export class BookingDetails {
       this.#retry = body;
     }
     this.#busy = false;
-    draw(!!this.#sent || !!this.#full);
+    draw(!!this.#sent || !!this.#full || this.#unavailable);
   }
   form(
     address: string,
@@ -179,18 +182,24 @@ export class BookingDetails {
       .replace("{date}", evening)
       .replace("{area}", area?.name ?? "");
     const paused = this.#error === "booking.paused";
-    if (paused || this.#error === "booking.off")
-      return html`<h2 tabindex="-1">${paused ? t.bookPaused : t.bookOff}</h2>
-        <footer>
-          <wt-foot-button-bar>
-            ${paused ? html`<wt-button variant="secondary" @click=${change}>${t.change}</wt-button>` : nothing}
-            ${callRestaurant(place.venue.phone, t.callRestaurant!)}
-          </wt-foot-button-bar>
-        </footer>`;
+    if (this.#unavailable)
+      return html`<h2 tabindex="-1">${t.bookTable}</h2>
+        <p class="book-message" role="alert">${paused ? t.bookPaused : t.bookOff}</p>
+        ${
+          paused || place.venue.phone
+            ? html`<footer>
+                <wt-foot-button-bar>
+                  ${callRestaurant(place.venue.phone, t.callRestaurant!)}
+                  ${paused ? html`<wt-button variant="secondary" @click=${change}>${t.change}</wt-button>` : nothing}
+                </wt-foot-button-bar>
+              </footer>`
+            : nothing
+        }`;
+    const offline = slot.asks ? t.requestOffline : t.bookOffline;
     const refusal =
       this.#error === "booking.too_many"
         ? unavailable
-        : ["booking.not_offered", "venue.unavailable"].includes(this.#error)
+        : this.#error === "venue.unavailable"
           ? t.bookOff
           : (t[this.#error] ?? t.checkFailed);
     if (this.#full) {
@@ -377,8 +386,8 @@ export class BookingDetails {
       </div>
       <footer>
         <wt-foot-button-bar>
-          ${slot.asks ? html`<span slot="message">${t.askStaff!.replace("{bookings}", reason)}</span>` : nothing}
-          ${count ? formMessage(formatInvalidFieldsMessage(count, language), "message") : this.#retry || this.#error ? formMessage((this.#error ? refusal : t.bookOffline)!, "message") : nothing}
+          ${slot.asks ? html`<span slot="message" role=${this.#error || this.#retry ? nothing : "alert"}>${t.askStaff!.replace("{bookings}", reason)}</span>` : nothing}
+          ${count ? formMessage(formatInvalidFieldsMessage(count, language), "message") : this.#retry || this.#error ? formMessage((this.#error ? refusal : offline)!, "message") : nothing}
           <wt-button
             variant="primary"
             ?disabled=${this.#validate && !valid}

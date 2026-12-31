@@ -22,6 +22,10 @@ export function formatInvalidFieldsMessage(count: number, locale: string): strin
   if (count === 0) return "";
   const words: Readonly<Record<string, string>> = count === 1 ? INVALID_FIELD : INVALID_FIELDS;
   const read = (tag: string) => (Object.hasOwn(words, tag) ? words[tag] : undefined);
-  const template = staffCatalogueText(locale, read) ?? read(locale.split("-")[0]!) ?? words.en!;
+  const template =
+    staffCatalogueText(locale, read) ??
+    read(locale.split("-")[0]!) ??
+    read(locale + "-ES") ??
+    words.en!;
   return template.replace("{count}", String(count));
 }

@@ -1077,6 +1077,7 @@ it("keeps details after now full and uses the box's decision when a new time nee
   await expect.poll(() => input("name").value).toBe("Laura");
   press(root, "Book table");
   await expect.poll(() => root.textContent).toContain("Bookings must be confirmed");
+  expect(root.querySelector("[role=alert]")?.textContent).toContain("Bookings must");
   press(root, "Send request");
   await expect.poll(() => root.textContent).toContain("Request sent");
   const bodies = send.mock.calls.map((call) => JSON.parse(call[1].body));
@@ -1279,10 +1280,13 @@ it("marks missing answers only on first press and focuses the first invalid cont
 it("keeps the reason for a request beside a refusal", async () => {
   const root = await details({ asks: "always" }, { privacyNoticeUrl: undefined });
   fill(root);
+  vi.stubGlobal("fetch", async () => Response.error());
+  press(root, "Send request");
+  await expect.poll(() => root.innerText).toContain("We don't know whether your request arrived.");
   vi.stubGlobal("fetch", async () =>
     Response.json({ error: { code: "booking.too_late" } }, { status: 409 }),
   );
-  press(root, "Send request");
+  press(root, "Try again");
   await expect
     .poll(() => root.querySelector("footer [role=alert]")?.textContent)
     .toContain("It’s too late to book this time.");
@@ -1400,6 +1404,9 @@ it.each(["off", "paused"])(
       .toContain(state === "off" ? "No online bookings right now." : "No online bookings today.");
     expect(root.querySelector("[href^='tel:']")).toBeTruthy();
     expect(root.textContent).not.toContain("Book table");
+    expect.soft(document.activeElement?.textContent?.trim()).toBe("Book a table");
+    expect.soft(root.querySelector("p[role=alert]")?.textContent).toContain("No online bookings");
+    expect(root.querySelector("footer wt-button")?.hasAttribute("href")).toBe(true);
     expect(root.textContent?.includes("Change")).toBe(state === "paused");
     root.remove();
     document.querySelector("#customer-menu-data")!.remove();
