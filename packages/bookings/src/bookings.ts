@@ -85,7 +85,7 @@ export interface UpdateBookingPatch extends BookingEnd {
   contactPhone?: string | null;
   notes?: string | null;
   tableId?: string | null;
-  /** How long an offered time keeps the table, in place of the usual stay. */
+  /** How long an offered time keeps the table, in place of the usual stay or an end staff set. */
   kept?: Required<Pick<typeof bookings.$inferInsert, "untilAt" | "openEnded">>;
 }
 
@@ -490,7 +490,8 @@ async function editedStay(
   const { date, time, kept } = slot;
   if (room && kept) {
     const { businessDay, instant } = await requireArrival(tx, room, date, time);
-    return { stay: { businessDay, arrivesAt: instant.toISOString(), ...kept }, lostUntil: null };
+    const stay = { businessDay, arrivesAt: instant.toISOString(), ...kept, untilSet: false };
+    return { stay, lostUntil: null };
   }
   if (room && (date !== bookingDate || time !== bookingTime || slot.until !== undefined)) {
     const arrival = await movedArrival(tx, room, stored, date, time, slot);

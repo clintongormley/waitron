@@ -1,10 +1,5 @@
 import { randomUUID } from "node:crypto";
-import {
-  departments,
-  diningTables,
-  withTransaction,
-  type Transaction,
-} from "@waitron/db";
+import { departments, diningTables, withTransaction, type Transaction } from "@waitron/db";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { BookingRefusal, CheckOffer, GuestTimeAsk, OfferedBookingTime } from "@waitron/module";
@@ -109,6 +104,7 @@ describe("book", () => {
         bookingTime: "19:00:00",
         arrivesAt: at("19:00").toISOString(),
         untilAt: at("20:30").toISOString(),
+        untilSet: false,
         openEnded: false,
         partySize: 4,
         contactName: guest.name,
@@ -238,6 +234,41 @@ describe("change", () => {
         arrivesAt: nextDay + "T21:00:00.000Z",
         untilAt: untilAt.toISOString(),
         openEnded: true,
+      });
+    }));
+
+  it.each([{ party: 3 }, { time: "19:15" }, { date: nextDay }])(
+    "gives the end back to Waitron when a guest changes %j",
+    (over) =>
+      inVenue(async ({ save, set, change }, tx) => {
+        const id = idOf(await save());
+        await set(id, { untilAt: at("22:45").toISOString(), untilSet: true });
+        const untilAt = new Date((over.date ?? businessDay) + "T20:45Z");
+        expect(await change(id, over, { offer: offers({ untilAt }) })).toEqual({ changed: true });
+        expect(await getBooking(tx, id)).toMatchObject({
+          untilAt: untilAt.toISOString(),
+          untilSet: false,
+        });
+      }),
+  );
+
+  it("leaves a staff table whose area is closed at the new time", () =>
+    inVenue(async ({ save, set, change, addTable, room, zoneId }, tx) => {
+      const { id: terrace } = await seedZone(tx, { name: "Terrace" });
+      await addTable("14", 4, terrace);
+      const id = idOf(await save(offers(), { zoneId: null }));
+      await set(id, { chosenBy: "person" });
+      vi.spyOn(room, "closedZones").mockResolvedValue([{ id: zoneId, name: "Dining" }]);
+      const read = room.read;
+      vi.spyOn(room, "read").mockImplementation(async (...args) => {
+        const found = await read(...args);
+        const units = found.layouts.get("front")!.units.filter((unit) => unit.zoneId === terrace);
+        return { ...found, layouts: new Map([["front", { units, tables: [] }]]) };
+      });
+      expect(await change(id, { zoneId: null, time: "19:15" })).toEqual({ changed: true });
+      expect(await getBooking(tx, id)).toMatchObject({
+        chosenBy: "waitron",
+        tables: [{ name: "14" }],
       });
     }));
 
