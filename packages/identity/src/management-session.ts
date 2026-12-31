@@ -10,6 +10,7 @@ import {
   personRoles,
   persons,
   roles,
+  withTransaction,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { and, eq, isNotNull, isNull, type Column, type SQL } from "drizzle-orm";
@@ -39,6 +40,14 @@ const passiveRead = new AsyncLocalStorage<boolean>();
 /** An automatic HTTP read verifies the session without counting as human activity. */
 export function withPassiveManagementRead<T>(read: () => T): T {
   return passiveRead.run(true, read);
+}
+
+/** Runs a read that also checks the session. Only an ordinary one writes, to extend the session. */
+export function withManagementRead<T>(
+  db: Database,
+  body: (tx: Transaction) => Promise<T>,
+): Promise<T> {
+  return passiveRead.getStore() === true ? db.withReadTransaction(body) : withTransaction(db, body);
 }
 
 const inspectorAdmitted = new AsyncLocalStorage<boolean>();

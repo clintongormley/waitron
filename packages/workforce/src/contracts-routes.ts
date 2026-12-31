@@ -1,5 +1,5 @@
 import { readSettings, withTransaction, type Transaction } from "@waitron/db";
-import { authorizeManager } from "@waitron/identity";
+import { authorizeManager, withManagementRead } from "@waitron/identity";
 import type { ModuleRoutes } from "@waitron/module";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
@@ -38,25 +38,29 @@ const run = createErrorBoundary(
 
 export const WORKFORCE_ROUTES: ModuleRoutes = {
   mount(app, ctx, log) {
-    const manage = <T>(
-      managementSessionId: string,
-      action: (tx: Transaction, personId: string) => Promise<T>,
-    ) =>
-      withTransaction(ctx.db, async (tx) => {
-        const { authorizedBy } = await authorizeManager(tx, {
-          managementSessionId,
-          permission: "schedule.manage",
+    const manageIn =
+      (transact: typeof withManagementRead) =>
+      <T>(
+        managementSessionId: string,
+        action: (tx: Transaction, personId: string) => Promise<T>,
+      ): Promise<T> =>
+        transact(ctx.db, async (tx) => {
+          const { authorizedBy } = await authorizeManager(tx, {
+            managementSessionId,
+            permission: "schedule.manage",
+          });
+          return action(tx, authorizedBy);
         });
-        return action(tx, authorizedBy);
-      });
+    const manage = manageIn(withTransaction);
+    const read = manageIn(withManagementRead);
 
     app.get(contracts, (c) =>
-      run(c, log, async () => c.json(await manage(requireManagementSession(c), readContracts))),
+      run(c, log, async () => c.json(await read(requireManagementSession(c), readContracts))),
     );
     app.get(contractPath, (c) =>
       run(c, log, async () =>
         c.json(
-          await manage(requireManagementSession(c), (tx) =>
+          await read(requireManagementSession(c), (tx) =>
             readPersonContracts(tx, c.req.param("personId")),
           ),
         ),
@@ -74,7 +78,7 @@ export const WORKFORCE_ROUTES: ModuleRoutes = {
       }),
     );
     app.get(profiles, (c) =>
-      run(c, log, async () => c.json(await manage(requireManagementSession(c), readRuleProfiles))),
+      run(c, log, async () => c.json(await read(requireManagementSession(c), readRuleProfiles))),
     );
     app.post(profiles, (c) =>
       run(c, log, async () => {
