@@ -195,12 +195,12 @@ it.each([
   expect(input(form, name).value).toBe(value);
 });
 
-it("asks before closing on a changed email, and gives back the saved one", async () => {
+it("asks before closing on a changed email and allergies, and gives back the saved ones", async () => {
   const { screen } = await mount();
   const form = await open(screen);
   const guest = form.shadowRoot!.querySelector("booking-guest-fields")!;
   const saved = guest.value;
-  const detail = { ...saved, email: "ana@example.com" };
+  const detail: typeof saved = { ...saved, email: "ana@example.com", allergens: ["milk"] };
   guest.dispatchEvent(new CustomEvent("guest-fields-change", { detail }));
   await form.updateComplete;
   expect(guest.value).toEqual(detail);

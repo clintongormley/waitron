@@ -107,8 +107,8 @@ export class BookingPause implements ReactiveController {
     } finally {
       this.#sending = null;
       this.host.requestUpdate();
-      // A new observation, so a read sent before this change cannot bring the old answer back. After
-      // a failure the box may still have made the change.
+      // A new observation, so a read still on its way cannot bring the old answer back. After a
+      // failure the box may still have made the change.
       if (this.host.isConnected) void this.load();
     }
   }
