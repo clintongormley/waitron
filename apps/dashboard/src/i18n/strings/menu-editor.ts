@@ -104,7 +104,7 @@ export const catalanMenuEditor = {
   "menu_preview.warnings_heading": "Avisos",
   "menu_preview.allergens_unreviewed": "Al·lèrgens pendents de revisar",
   "menu_preview.declarations_advisory":
-    "Els canvis d’al·lèrgens o dietes de {names} encara no són a la carta publicada.",
+    "Els canvis d’al·lèrgens o dietes de {names} encara no són a la carta publicada. Publica la carta o actualitza-la des del producte.",
   "menu_preview.document_heading": "La carta tal com es publicarà",
   "menu_preview.document_heading_live": "La carta tal com està publicada",
   "menu_preview.shortcut_missing_one":
@@ -284,7 +284,7 @@ export const valencianMenuEditor = {
   "menu_preview.home_display_changed": "Ha canviat què es mostra primer en la pantalla inicial",
   "menu_preview.also_on": "també en {menus}",
   "menu_preview.declarations_advisory":
-    "Els canvis d’al·lèrgens o dietes de {names} encara no estan en la carta publicada.",
+    "Els canvis d’al·lèrgens o dietes de {names} encara no estan en la carta publicada. Publica la carta o actualitza-la des del producte.",
   "menu_preview.extra_portion_precision":
     "La porció guardada de {product} en {list} és de {amount} i supera els {precision} decimals de la unitat.",
   "menu_preview.failed_late": "No s’ha pogut publicar {menu}. {reason}",

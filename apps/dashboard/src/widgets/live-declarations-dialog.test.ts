@@ -98,6 +98,7 @@ it.each([
 
 it("uses the saved product and chosen versions, keeping them for a retry when the reply is lost", async () => {
   const { correct, closed, choices, update } = await mount(true);
+  await expect.element(page.getByText("Nothing else on them changes.")).toBeVisible();
   let refuse!: (error: unknown) => void;
   correct.mockImplementationOnce(
     () =>
@@ -113,6 +114,7 @@ it("uses the saved product and chosen versions, keeping them for a retry when th
   await choices.nth(1).click();
   await update.click();
   await expect.element(update).toBeDisabled();
+  expect(update.element().matches(":focus")).toBe(true);
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("dialog")).toBeVisible();
   expect(correct).toHaveBeenCalledExactlyOnceWith("p-saved", ["early", "late"]);
@@ -138,6 +140,7 @@ it("requires a selection for scheduled-only corrections and lets Escape dismiss"
     .element(page.getByRole("dialog", { name: "Update the scheduled menus now?" }))
     .toBeVisible();
   await expect.element(update).toBeDisabled();
+  expect(page.getByText("Nothing else on them changes.").elements()).toHaveLength(0);
   await choices.click();
   await expect.element(update).toBeEnabled();
   await userEvent.keyboard("{Escape}");

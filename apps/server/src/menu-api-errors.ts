@@ -62,7 +62,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "menu_patch.invalid": 400,
   "menu_patch.not_published": 409,
   "menu_patch.base_changed": 409,
-  "menu_patch.declarations_changed": 409,
   "menu_patch.unchanged": 409,
   "time_zone.unreadable": 500,
   "menu.reset_required": 500,

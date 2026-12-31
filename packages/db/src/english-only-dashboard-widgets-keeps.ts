@@ -75,11 +75,11 @@ export const DASHBOARD_WIDGET_KEEPS = {
   },
   "apps/dashboard/src/widgets/menu-patch-dialog.test.ts": {
     reason: "checks translated labels and accented names in search or sorting",
-    findings: 12,
+    findings: 8,
   },
   "apps/dashboard/src/widgets/menu-patch-review.test.ts": {
     reason: DASHBOARD_WORDING,
-    findings: 11,
+    findings: 2,
   },
   "apps/dashboard/src/widgets/menu-preview-top.test.ts": { reason: DASHBOARD_WORDING, findings: 2 },
   "apps/dashboard/src/widgets/menu-preview-tree.test.ts": {

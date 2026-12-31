@@ -7,8 +7,6 @@ import {
   type DietOverride,
 } from "@waitron/shared";
 
-/** A browser-safe LEAF: the dashboard's patch form loads it. */
-
 interface DeclarationRow {
   allergens: ProductAllergens | null;
   dietOverride: unknown;

@@ -76,7 +76,7 @@ reps l’avís **S’ha canviat l’al·lèrgia** amb el bloc nou. Si treus l’
 compartit. Quan ja no queda cap avís, reps **S’ha tret l’al·lèrgia**. Les impressores configurades
 per a l’estació també imprimeixen un full de correcció.
 
-Si afegeixes o treus un extra o corregeixes els al·lèrgens d’un plat amb **Corregeix la carta publicada**,
+Si afegeixes o treus un extra o corregeixes els al·lèrgens d’un plat amb **Actualitza ara** a **Edita el producte**,
 també pot canviar l’avís de coincidència. Si canvia per a un plat que l’estació encara té pendent,
 reps una correcció i la còpia original es queda amb el plat.
 

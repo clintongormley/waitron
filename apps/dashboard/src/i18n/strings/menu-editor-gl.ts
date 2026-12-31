@@ -102,7 +102,7 @@ export const galicianMenuEditor = {
   "menu_preview.warnings_heading": "Avisos",
   "menu_preview.allergens_unreviewed": "Alérxenos sen revisar",
   "menu_preview.declarations_advisory":
-    "Os cambios nos alérxenos ou na dieta aínda non están publicados en {names}.",
+    "Os cambios nos alérxenos ou na dieta aínda non están publicados en {names}. Publica a carta ou actualízaa desde o produto.",
   "menu_preview.document_heading": "A carta tal e como se publicará",
   "menu_preview.document_heading_live": "A carta tal e como está publicada",
   "menu_preview.shortcut_missing_one":

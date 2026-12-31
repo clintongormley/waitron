@@ -1,3 +1,9 @@
+import {
+  comparableDeclarations,
+  declarationWarning,
+  type ProductDeclarations,
+} from "./product-declarations.js";
+import { productWarningStyles } from "./product-warning-styles.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -242,6 +248,7 @@ export class ProductEditor extends LitElement {
   }
 
   static override styles = [
+    productWarningStyles,
     firstReadNoticeStyles,
     baseStyles,
     fieldFeedbackStyles,
@@ -408,6 +415,7 @@ export class ProductEditor extends LitElement {
   @property({ attribute: false }) extraLists: Pick<ExtraList, "id" | "name" | "items">[] = [];
   @property({ attribute: false }) optionLists: ModifierListChoice[] = [];
   @property({ attribute: false }) courses: ProductRoutingChoice[] = [];
+  @property({ attribute: false }) declarations?: ProductDeclarations;
   @property({ attribute: false }) readWarning: ReturnType<typeof html> | typeof nothing = nothing;
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
   @property({ attribute: false }) api?: DashboardApi;
@@ -418,7 +426,6 @@ export class ProductEditor extends LitElement {
   @state() private imageOpen = false;
   @state() private unitPickerOpen = false;
   #unitOpener: "price" | "heading" = "price";
-  /** The attached row, and which of its controls, that asked for the list editor now open. */
   #relatedOpener: { key: string; via: "row" | "menu" } | null = null;
   @state() private unitUsage: ExtraOfferUsage[] = [];
   @state() private unitUsageUnavailable: false | "failed" | "unreachable" = false;
@@ -569,10 +576,8 @@ export class ProductEditor extends LitElement {
     this.#focusField = null;
     void this.focusField(name);
   }
-  /** Puts focus in the field an error names. A field inside a collapsed section is still HIDDEN
-   * when this update finishes — the section opens itself on `has-error` during its own update —
-   * and focusing a hidden element silently does nothing, so wait for that section first. */
-  private async focusField(name: string): Promise<void> {
+  /** Wait for a folded section to show its field before focusing it. */
+  async focusField(name: string): Promise<void> {
     await this.updateComplete;
     if (name === "product-color") {
       await this.shadowRoot?.querySelector("dashboard-product-appearance")?.focusColor();
@@ -667,15 +672,14 @@ export class ProductEditor extends LitElement {
     );
     return { ...own, ...refused };
   }
-  /** What the form says now: the messages under fields, the rows marked, and the one sentence
-   * above Save. */
   private assess(local: Record<string, string>) {
     const errors = this.standingErrors(local);
     const rows = this.variantRows(local);
     const shown = this.shownFields();
     const fieldKeys = Object.keys(errors).filter((key) => shown.has(key));
-    const bottom = this.feedback.message(errors, shown);
-    return { errors, fieldKeys, rows, bottom };
+    const message = this.feedback.message(errors, shown);
+    const refresh = this.declarations?.error;
+    return { errors, fieldKeys, rows, bottom: refresh ? [message, refresh] : message };
   }
   /**
    * The reported problems that belong to a variant ROW, against the variant OBJECT rather than its
@@ -921,15 +925,12 @@ export class ProductEditor extends LitElement {
   private comparisonValue(draft: ProductEditorDraft): ProductEditorDraft {
     const value = this.submissionValue(draft);
     delete value.takeawayVatRateWas;
-    value.allergens = nutritionAllergensForComparison(value.allergens);
     value.unitPrice = comparablePrice(value.unitPrice);
     value.variants = value.variants.map((variant) => ({
       ...variant,
       unitPrice: comparablePrice(variant.unitPrice),
     }));
-    value.dietaryDeclarations =
-      value.dietaryDeclarations === null ? null : [...value.dietaryDeclarations].sort();
-    return value;
+    return { ...value, ...comparableDeclarations(value) };
   }
 
   commitSaved(submitted: ProductEditorDraft): void {
@@ -1907,6 +1908,7 @@ export class ProductEditor extends LitElement {
         }}
       >
         ${this.readWarning} ${this.#variantSelection.notice()}
+        ${declarationWarning(this.declarations, this.value, this.draft, this.suspended)}
         <div class="form">
           <wt-card raised data-section="identity">
             ${

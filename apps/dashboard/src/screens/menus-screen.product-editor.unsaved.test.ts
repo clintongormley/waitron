@@ -325,6 +325,70 @@ it("saves a product, refreshes the same Structure row and returns focus to its m
   await expect.poll(() => menu.table()?.activeElement).toBe(menu.row());
 });
 
+it("a correction from Edit product refreshes schedules and keeps my edits", async () => {
+  const product = (versionId: string) => ({
+    ...menuProductEditorValue,
+    declarationMenus: [
+      {
+        menuId: "menu-one",
+        name: "Lunch",
+        live: true,
+        queued: [
+          {
+            versionId,
+            stillOld: true,
+            activatesAt: "2099-01-02T11:00:00.000Z",
+            local: { date: "2099-01-02", time: "12:00", offset: "+01:00", repeated: false },
+          },
+        ],
+      },
+    ],
+  });
+  const correct = vi
+    .fn()
+    .mockRejectedValueOnce({ status: 403 })
+    .mockRejectedValueOnce({})
+    .mockResolvedValue({ menus: [] });
+  const menu = await openMenu({
+    getProductEditor: vi
+      .fn()
+      .mockResolvedValueOnce(product("old"))
+      .mockResolvedValue(product("new")),
+    correctLiveDeclarations: correct,
+  });
+  const editor = await menu.open();
+  await changeName(editor, "Double burger");
+  const strip = editor.shadowRoot!.querySelector("wt-banner");
+  expect(strip?.textContent?.trim()).toBe(
+    "The live menu Lunch still shows the old allergens and diets.",
+  );
+  const update = page.getByRole("button", { name: "Update now" });
+  await update.click();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect.element(update).toBeEnabled();
+  await update.click();
+  const question = page.getByRole("dialog", { name: "Update the live menus now?" });
+  await expect.element(question).toBeVisible();
+  await expect.element(page.getByText("Nothing else on them changes.")).toBeVisible();
+  await page
+    .elementLocator(menu.root.querySelector("dashboard-live-declarations-dialog")!)
+    .getByRole("button", { name: "Update now" })
+    .click();
+  await expect
+    .element(page.getByText("These menus were not updated: Lunch.", { exact: true }))
+    .toBeVisible();
+  expect(correct).toHaveBeenCalledExactlyOnceWith(menuProduct.id, ["new"]);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect
+    .element(page.getByText("Waitron could not confirm the update for: Lunch.", { exact: true }))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.element(question).not.toBeInTheDocument();
+  expect(editor.shadowRoot!.querySelector("wt-banner")).toBeNull();
+  expect(editor.currentValue.name).toBe("Double burger");
+  await expect.poll(() => editor.shadowRoot!.activeElement?.getAttribute("name")).toBe("name");
+});
+
 it("returns focus to the Structure row after the live menu question closes", async () => {
   let product = menuProduct;
   const menu = await openMenu({
@@ -448,7 +512,7 @@ it("opens a variant at its own address, goes Back to the photo editor, and retur
   await page.viewport(1440, 900);
   const variant = menuProductVariant;
   const parent: Product = { ...menuProduct, variants: [variant] };
-  const value: ProductEditorValue = { ...menuProductEditorValue, variants: parent.variants };
+  const value = { ...menuProductEditorValue, variants: parent.variants };
   const menu = await openMenu({
     listLibraryProducts: async () => [parent],
     getProductEditor: async (id) =>
@@ -546,7 +610,7 @@ it.each(["add", "remove", "select"] as const)(
     const remove = vi.fn();
     const saveMenuStructure = vi.fn();
     const menu = await openMenu({
-      getProductEditor: () => read,
+      getProductEditor: async () => ({ ...(await read), declarationMenus: [] }),
       removeSectionMember: remove,
       saveMenuStructure,
     });

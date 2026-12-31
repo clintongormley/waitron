@@ -286,6 +286,7 @@ it("closes after a saved rate and, reopened, sends the rate it reads again", asy
   updateProductEditor.mockReset().mockResolvedValue({ ...product, declarationMenus: [] });
   const getProductEditor = vi.mocked(el.api.getProductEditor);
   getProductEditor.mockResolvedValue({
+    declarationMenus: [],
     ...product,
     takeawayVatRate: "4.00",
     takeawayVatRateWas: "4.00",

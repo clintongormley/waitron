@@ -205,7 +205,7 @@ export const galicianMenuStructure = {
   "menus.patch_live": "Corrixe a carta publicada…",
   "menus.patch_live_help_label": "Que cambia unha corrección",
   "menus.patch_live_help":
-    "Unha corrección cambia os textos, os prezos, as fotos, os alérxenos ou as dietas da versión publicada sen publicar os cambios nos produtos. Só afecta a esta carta: á versión publicada e aos alérxenos e ás dietas das versións programadas que deixes seleccionadas.",
+    "Unha corrección cambia textos, prezos ou imaxes só nesta carta publicada. Os produtos e as versións programadas non cambian.",
   "menus.patch_live_help_guide": "Máis información sobre como corrixir a carta publicada",
   "menus.changes_link": "Cambios sen publicar",
   "menus.price_clash": "1 conflito de prezo",

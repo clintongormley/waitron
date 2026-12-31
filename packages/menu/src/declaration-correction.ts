@@ -3,39 +3,25 @@ import { menuReleases, menus, menuVersions, now, type Transaction } from "@waitr
 import { AppError, type LocalTime, type MenuDocument } from "@waitron/shared";
 import type { DeclarationValues } from "./declaration-values.js";
 import { canonicalJson } from "./menu-document.js";
-import { declarationsFor } from "./menu-patch.js";
-import { declarationCopies, type DeclarationCopy } from "./menu-patch-declarations.js";
-import type { MenuPatchChange } from "./menu-patch-types.js";
+
 import {
-  correctQueuedVersions,
-  liveVersions,
-  patchLiveMenu,
-  readRecordedDocuments,
-} from "./menu-publication.js";
+  declarationCopies,
+  declarationsFor,
+  liveDeclarations,
+  type DeclarationCopy,
+} from "./menu-patch-declarations.js";
+import { storeCorrectedMenu, liveVersions, readRecordedDocuments } from "./menu-publication.js";
 import { readProductDeclarationValues } from "./product-declarations.js";
 import { declarationsInDocument, type PublishedLine } from "./published-declarations.js";
 import { listProductVariants } from "./variants.js";
 import "./errors.js";
 
-export interface DeclarationDrift {
-  menuId: string;
-  name: string;
-  liveVersionId: string | null;
-  /** The changes the live version needs; empty when it agrees or there is none. */
-  live: MenuPatchChange[];
-  /** Each disagreeing queued version, earliest first (owner, 2026-11-25 10:02). */
-  queued: QueuedDeclarationCorrection[];
-}
-
-export interface QueuedDeclarationCorrection {
+interface WaitingVersion {
   versionId: string;
   activatesAt: string;
-  changes: MenuPatchChange[];
-  /** Every differing copy still holds the value before the save. */
+  /** On save, differing copies match the previous value. On opening, all copies match live. */
   stillOld: boolean;
 }
-
-type WaitingVersion = Pick<QueuedDeclarationCorrection, "versionId" | "activatesAt" | "stillOld">;
 
 interface WaitingDeclarationMenu {
   menuId: string;
@@ -55,11 +41,11 @@ const holds = (copy: DeclarationCopy, values: DeclarationValues | undefined): bo
 
 /** The copies of `productIds` whose declarations are not `current`'s. */
 function differingCopies(
-  document: MenuDocument,
+  copies: DeclarationCopy[],
   productIds: ReadonlySet<string>,
   current: ReadonlyMap<string, DeclarationValues>,
 ): DeclarationCopy[] {
-  return declarationCopies(document).filter(
+  return copies.filter(
     (copy) =>
       productIds.has(copy.productId) &&
       current.has(copy.productId) &&
@@ -67,63 +53,16 @@ function differingCopies(
   );
 }
 
-/** A dish's change also corrects its variants, so a variant whose dish is corrected adds none. */
-function changesFor(copies: readonly DeclarationCopy[]): MenuPatchChange[] {
-  const changes = new Map<string, MenuPatchChange>();
-  for (const copy of copies) {
-    if (copy.dish !== undefined && changes.has(canonicalJson(copy.dish.target))) continue;
-    changes.set(canonicalJson(copy.target), {
-      target: copy.target,
-      field: "declarations",
-      value: "product",
-    });
-  }
-  return [...changes.values()];
-}
-
-/** Every declarations change `document` needs so each copy of `productIds` matches `current`. */
-export function declarationChanges(
-  document: MenuDocument,
-  productIds: ReadonlySet<string>,
-  current: ReadonlyMap<string, DeclarationValues>,
-): MenuPatchChange[] {
-  return changesFor(differingCopies(document, productIds, current));
-}
-
-/** Menus whose live or a queued version disagrees with the products' current declarations, by
- * name. Every menu's live version counts, whether or not it is sold at this hour or in any zone. */
-export async function findDeclarationDrift(
-  tx: Transaction,
-  productIds: readonly string[],
-  before: ReadonlyMap<string, DeclarationValues>,
-  at: Date = now(),
-): Promise<DeclarationDrift[]> {
-  const current = await readProductDeclarationValues(tx, productIds);
-  return (await driftFrom(tx, productIds, before, current, at)).map(
-    ({ menuId, name, liveVersionId, live, queued }) => ({
-      menuId,
-      name,
-      liveVersionId,
-      live,
-      queued: queued.map(({ versionId, activatesAt, changes, stillOld }) => ({
-        versionId,
-        activatesAt,
-        changes,
-        stillOld,
-      })),
-    }),
-  );
-}
-
-/** A drift with the documents its changes apply to. */
-interface DocumentedDrift extends DeclarationDrift {
-  queued: (QueuedDeclarationCorrection & { document: MenuDocument })[];
+interface DocumentedDrift extends WaitingDeclarationMenu {
+  liveVersionId: string | null;
+  document?: MenuDocument | null;
+  queued: (WaitingVersion & { document: MenuDocument })[];
 }
 
 async function driftFrom(
   tx: Transaction,
   productIds: readonly string[],
-  before: ReadonlyMap<string, DeclarationValues>,
+  before: ReadonlyMap<string, DeclarationValues> | undefined,
   current: ReadonlyMap<string, DeclarationValues>,
   at: Date,
 ): Promise<DocumentedDrift[]> {
@@ -142,14 +81,20 @@ async function driftFrom(
     .orderBy(asc(menuReleases.activatesAt));
   const queued = new Map<string, DocumentedDrift["queued"]>();
   for (const { menuId, versionId, activatesAt, document } of queuedRows) {
-    const copies = differingCopies(document, ids, current);
+    const all = declarationCopies(document);
+    const copies = differingCopies(all, ids, current);
     if (copies.length === 0) continue;
-    const stillOld = copies.every((copy) => holds(copy, before.get(copy.productId)));
-    const changes = changesFor(copies);
+    const documentLive = before ? undefined : live.get(menuId)?.document;
+    const from = documentLive && liveDeclarations(documentLive);
+    const stillOld = before
+      ? copies.every((copy) => holds(copy, before.get(copy.productId)))
+      : all.every(
+          (copy) =>
+            !ids.has(copy.productId) || from?.get(copy.subject) === canonicalJson(copy.values),
+        );
     const entry = {
       versionId,
       activatesAt: activatesAt.toISOString(),
-      changes,
       stillOld,
       document,
     };
@@ -161,37 +106,41 @@ async function driftFrom(
     .orderBy(asc(menus.name), asc(menus.id));
   return named.flatMap(({ id, name }): DocumentedDrift[] => {
     const version = live.get(id);
-    const changes = version ? declarationChanges(version.document!, ids, current) : [];
+    const differs =
+      !!version && differingCopies(declarationCopies(version.document!), ids, current).length > 0;
     const waiting = queued.get(id) ?? [];
-    if (changes.length === 0 && waiting.length === 0) return [];
+    if (!differs && waiting.length === 0) return [];
     return [
       {
         menuId: id,
         name,
         liveVersionId: version?.versionId ?? null,
-        live: changes,
+        document: version?.document,
+        live: differs,
         queued: waiting,
       },
     ];
   });
 }
 
-/** [] when the products' declarations equal `before`; else every drifting menu. */
+/** Only Save supplies a previous value. Opening must also find differences left by earlier saves. */
 export async function waitingDeclarationMenus(
   tx: Transaction,
   productIds: readonly string[],
-  before: ReadonlyMap<string, DeclarationValues>,
+  before?: ReadonlyMap<string, DeclarationValues>,
 ): Promise<WaitingDeclarationMenu[]> {
   const after = await readProductDeclarationValues(tx, productIds);
-  const unchanged = productIds.every(
-    (id) => canonicalJson(after.get(id) ?? null) === canonicalJson(before.get(id) ?? null),
-  );
+  const unchanged =
+    before &&
+    productIds.every(
+      (id) => canonicalJson(after.get(id) ?? null) === canonicalJson(before.get(id) ?? null),
+    );
   if (unchanged) return [];
   return (await driftFrom(tx, productIds, before, after, now())).map(
     ({ menuId, name, live, queued }) => ({
       menuId,
       name,
-      live: live.length > 0,
+      live,
       queued: queued.map(({ versionId, activatesAt, stillOld }) => ({
         versionId,
         activatesAt,
@@ -285,7 +234,7 @@ export async function correctMenuDeclarations(
   tx: Transaction,
   productId: string,
   personId: string,
-  options: { at?: Date; fallbackLanguage?: string; queued?: readonly string[] } = {},
+  options: { at?: Date; queued?: readonly string[] } = {},
 ): Promise<{ menus: { menuId: string; name: string }[]; liveChanges: LiveDeclarationChange[] }> {
   const at = options.at ?? now();
   const family = [productId, ...(await listProductVariants(tx, productId)).map(({ id }) => id)];
@@ -295,19 +244,29 @@ export async function correctMenuDeclarations(
   const named = new Set(options.queued);
   const menus: { menuId: string; name: string }[] = [];
   const liveChanges: LiveDeclarationChange[] = [];
-  const write = { at, fallbackLanguage: options.fallbackLanguage };
-  for (const { menuId, name, liveVersionId, live, queued } of drift) {
+  function corrected(source: MenuDocument) {
+    const document = structuredClone(source);
+    for (const { holder, target, productId } of declarationCopies(document)) {
+      const values = current.get(productId);
+      if (values) Object.assign(holder, declarationsFor(target.kind, values));
+    }
+    return document;
+  }
+  for (const { menuId, name, liveVersionId, live, queued, document } of drift) {
     const own = queued.filter(({ versionId }) => named.has(versionId));
-    if (live.length === 0 && own.length === 0) continue;
-    const queuedOwn = new Map(own.map(({ versionId, changes }) => [versionId, changes]));
-    if (live.length > 0) {
-      const { versionId } = await patchLiveMenu(tx, menuId, liveVersionId!, live, personId, {
-        ...write,
-        queued: [...queuedOwn.keys()],
-        queuedOwn,
-      });
-      liveChanges.push(...(await replacedLiveDeclarations(tx, menuId, liveVersionId!, versionId)));
-    } else await correctQueuedVersions(tx, menuId, queuedOwn, personId, write);
+    if (!live && own.length === 0) continue;
+    const result = await storeCorrectedMenu(
+      tx,
+      menuId,
+      personId,
+      at,
+      live ? corrected(document!) : undefined,
+      new Map(own.map((edition) => [edition.versionId, corrected(edition.document)])),
+    );
+    if (result)
+      liveChanges.push(
+        ...(await replacedLiveDeclarations(tx, menuId, liveVersionId!, result.versionId)),
+      );
     menus.push({ menuId, name });
   }
   return { menus, liveChanges };

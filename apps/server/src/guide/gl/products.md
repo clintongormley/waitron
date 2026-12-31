@@ -362,8 +362,10 @@ nin etiquetas de dieta propios. O punto de venda e a estación amosan a lista de
 Cando gardas cambios nos alérxenos ou na dieta, Waitron pregunta polas cartas publicadas ou
 programadas que aínda amosan os valores anteriores. Escolle **Actualiza agora** para corrixir
 as cartas en uso e as versións programadas que marques. Abre **Revisa e publica** para ver se
-quedan cambios pendentes nunha carta publicada. Publícaa ou usa a [corrección da carta en uso](products.md#patch-live-menu)
-para aplicalos.
+quedan cambios pendentes nunha carta publicada.
+Se o deixas para máis tarde, volve abrir o produto. Se é unha variante, abre o seu produto principal.
+Mentres unha carta publicada amose os valores anteriores, preme **Actualiza agora** na parte superior para revisar as cartas.
+**Actualiza agora** non está dispoñible mentres teñas cambios sen gardar nos alérxenos ou nas dietas.
 
 Na lista de produtos, **Sen revisar** indica que aínda non se comprobaron os alérxenos.
 **Ningún** indica que se comprobou que o prato non contén ningún dos 14.
@@ -631,14 +633,14 @@ engádeo a unha e publícaa.
 Se atopas un erro, por exemplo un prezo incorrecto, e xa tes nos produtos cambios para a próxima
 carta que aínda non queres enviar ao punto de venda, fai unha corrección. Se publicases a carta
 enteira, tamén enviarías eses cambios. A corrección só modifica os valores que indiques nunha carta.
-Aplícase á versión en uso e, para alérxenos e dietas, ás versións programadas que deixes marcadas.
+Aplícase só á versión en uso.
 
 Busca a carta en **Produtos e cartas → Cartas**. No menú da fila escolle **Corrixe a carta publicada…**.
 A xanela amosa os elementos da carta publicada, unha busca e as listas en **Extras e opcións**.
 Escolle un elemento para ver que podes cambiar.
 
 - Nun prato, o nome, o nome para a clientela, o da estación de preparación, a descrición,
-  a imaxe, o prezo, os alérxenos e as dietas.
+  a imaxe e o prezo.
 - Nunha variante ou nun extra, o mesmo agás a descrición.
 - Nunha opción ou no nome dunha lista de extras ou de opcións, os tres nomes.
 - Nunha sección, o nome interno, o nome para a clientela e a imaxe.
@@ -652,8 +654,7 @@ xunto á frecha ou escribe o que queiras fixar na carta publicada. Escolle ou re
 que no editor do produto.
 
 Se o prato ten variantes, cada unha cóbrase ao seu prezo. Corríxeo en cada variante da lista
-do formulario, onde verás os prezos. Corrixir o prato só afecta ás variantes nos alérxenos
-e nas dietas. Un cambio nun extra, nunha opción ou no nome dunha lista aplícase onde apareza esa
+do formulario, onde verás os prezos. Corrixir o prato non cambia as variantes. Un cambio nun extra, nunha opción ou no nome dunha lista aplícase onde apareza esa
 lista nesta carta. Se vendes un produto como prato e como extra ou en dúas listas de extras,
 corríxeo por separado en cada lugar.
 
@@ -661,12 +662,7 @@ Unha sección dentro do cartafol dunha carta incluída conserva o nome ou a imax
 Se os cartafoles fixan o nome nun idioma en todos os lugares onde aparece a sección, veralo en gris
 coa explicación «O cartafol incluído determina o nome». Non podes cambialo aquí.
 
-Para corrixir alérxenos ou etiquetas de dieta, primeiro [cámbiaos no produto](products.md#allergens).
-Despois, na corrección, escolle **Usa os alérxenos e as dietas actuais do produto**. Ao revisar
-verás os cambios e as versións programadas que difiren do produto. As que aínda teñen o valor
-anterior xa aparecen marcadas. Desmarca as que queiras deixar como están e marca as demais
-que queiras corrixir. Se só vendes o prato nun menú pechado, non aparece na lista.
-Publica a carta para corrixilo.
+[Corrixe os alérxenos e as dietas no produto](products.md#allergens), mesmo se o prato só se vende nun menú pechado.
 
 A corrección non permite cambiar a unidade, a dispoñibilidade, a quenda, a categoría, a orde,
 as cores nin os elementos ou seccións que contén a carta.
@@ -683,19 +679,17 @@ Escolle **Segue editando** para volver ou **Publica agora** para aplicar a corre
 **Que cambia unha corrección**
 
 - A carta pasa a ter unha nova versión co seguinte número. As liñas que engadas desde ese momento
-  usan os valores corrixidos. As que xa estaban nos pedidos abertos conservan o prezo anterior,
-  pero nas pantallas de cociña verás os alérxenos corrixidos.
+  usan os valores corrixidos. As que xa estaban nos pedidos abertos conservan o prezo anterior.
 - Nun pedido de mostrador aparcado, cambiar o nome dunha lista de opcións ou dunha opción ten
   o mesmo efecto que ao publicar, como explica [o uso das listas no punto de venda](modifiers.md#till).
   Se cambia o nome do persoal, o pedido conserva a resposta que tiña. Os novos nomes para a clientela
   ou a estación gárdanse nas liñas sen enviar a próxima vez que modifiques o pedido. Conservan os prezos.
 - Os produtos, os elementos e seccións da carta de traballo e as demais cartas quedan como estaban.
   Se un produto está en dúas cartas, corríxeo en cada unha.
-- Cada versión programada conserva a data e o contido. Publícase sen a corrección, agás os alérxenos
-  e as dietas das versións marcadas. En **Versións programadas** da lapela **Vista previa** verás
+- Cada versión programada conserva a data e o contido. Publícase sen a corrección. En **Versións programadas** da lapela **Vista previa** verás
   que recibe un número posterior ao da corrección.
 - A próxima publicación normal reconstrúe a carta cos produtos. Se non corrixes tamén os produtos,
-  volven os valores anteriores, agás os alérxenos e as dietas.
+  volven os valores anteriores.
 
 Se devolves un campo ao valor publicado, non conta como cambio. Se se publica outra versión mentres
 tes cambios ou un campo por corrixir, a xanela segue amosando a versión que corrixías e avísate.

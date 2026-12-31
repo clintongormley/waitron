@@ -1,3 +1,4 @@
+import { productWarningStyles } from "../widgets/product-warning-styles.js";
 import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import { conjunctionList } from "../i18n/list.js";
 import { goToLabel } from "../widgets/alert-format.js";
@@ -73,15 +74,8 @@ export class ProductsScreen extends LitElement {
     pageTitleStyles,
     titleRowStyles,
     productsAddActionStyles,
+    productWarningStyles,
     css`
-      .unpublished-menus {
-        margin-bottom: var(--wt-space-4);
-        border-radius: var(--wt-radius-md);
-        overflow-wrap: anywhere;
-      }
-      .unpublished-menus [slot="message"] {
-        font-weight: var(--wt-font-weight-normal);
-      }
       :host {
         display: block;
       }
@@ -577,7 +571,8 @@ export class ProductsScreen extends LitElement {
     this.deleteErrorKey = null;
     this.deleteErrorParams = null;
     try {
-      const value = await this.api.getProductEditor(product.id);
+      const { declarationMenus, ...value } = await this.api.getProductEditor(product.id);
+      void declarationMenus;
       await this.api.updateProductEditor(product.id, { ...value, active: false });
     } catch (error) {
       this.deleteErrorKey = codeOf(error);

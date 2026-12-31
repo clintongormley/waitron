@@ -1,12 +1,9 @@
 import "@waitron/menu/src/errors.js";
-import { now, type Transaction, readVenueClock } from "@waitron/db";
+import { type Transaction, readVenueClock } from "@waitron/db";
 import {
   publishMenu,
-  type PatchDraftAnswer,
-  readPatchDraft,
-  assertPatchReviewed,
+  readLiveMenu,
   patchLiveMenu,
-  replacedLiveDeclarations,
   correctMenuDeclarations,
   queueMenuPublication,
   menuExists,
@@ -60,19 +57,7 @@ export function mountMenuPublishingRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const menuId = requireUuidParam(c.req.param("id"), "MenuId");
-      const answer = await gated(c, sessionId, async (tx): Promise<PatchDraftAnswer | null> => {
-        const draft = await readPatchDraft(tx, menuId);
-        if (draft === null) return null;
-        if (draft.queued.length === 0) return { ...draft, queued: [] };
-        const timeZone = checkedTimeZone(await venueTimeZone(tx));
-        return {
-          ...draft,
-          queued: draft.queued.map((edition) => ({
-            ...edition,
-            local: localTimeOf(new Date(edition.activatesAt), timeZone),
-          })),
-        };
-      });
+      const answer = await gated(c, sessionId, (tx) => readLiveMenu(tx, menuId));
       return c.json(answer);
     }),
   );
@@ -84,8 +69,6 @@ export function mountMenuPublishingRoutes(
       const body = await readJsonBody<{
         baseVersionId?: unknown;
         changes?: unknown;
-        queued?: unknown;
-        reviewed?: unknown;
       }>(c);
       const baseVersionId = requireUuidParam(
         requireString(body.baseVersionId, "baseVersionId"),
@@ -94,32 +77,12 @@ export function mountMenuPublishingRoutes(
       const changes = body.changes;
       if (!Array.isArray(changes))
         throw new AppError("management.request_invalid", { field: "changes" });
-      const queued =
-        body.queued === undefined ? [] : idList(body.queued, "queued", "MenuVersionId");
-      const reviewed = changes.some(
-        (change: { field?: unknown } | null) => change?.field === "declarations",
-      )
-        ? requireString(body.reviewed, "reviewed")
-        : undefined;
-      const cfg = reviewed === undefined ? undefined : requireVenueCfg(deps);
       return c.json(
-        await gated(c, sessionId, async (tx, personId) => {
-          const at = now();
-          if (reviewed !== undefined)
-            await assertPatchReviewed(tx, menuId, baseVersionId, reviewed, at);
-          const result = await patchLiveMenu(tx, menuId, baseVersionId, changes, personId, {
-            at,
+        await gated(c, sessionId, (tx, personId) =>
+          patchLiveMenu(tx, menuId, baseVersionId, changes, personId, {
             fallbackLanguage: deps.venueLocale ?? FALLBACK_LOCALE,
-            queued,
-          });
-          if (cfg !== undefined)
-            await refreshCorrectedKitchenLines(
-              tx,
-              cfg,
-              await replacedLiveDeclarations(tx, menuId, baseVersionId, result.versionId),
-            );
-          return result;
-        }),
+          }),
+        ),
       );
     }),
   );
@@ -135,7 +98,6 @@ export function mountMenuPublishingRoutes(
       return c.json(
         await gated(c, sessionId, async (tx, personId) => {
           const { menus, liveChanges } = await correctMenuDeclarations(tx, productId, personId, {
-            fallbackLanguage: deps.venueLocale ?? FALLBACK_LOCALE,
             queued,
           });
           await refreshCorrectedKitchenLines(tx, cfg, liveChanges);

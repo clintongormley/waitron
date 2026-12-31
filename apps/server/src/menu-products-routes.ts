@@ -179,6 +179,30 @@ export function mountMenuProductAvailabilityRoutes(
   );
 }
 
+async function editorDeclarationMenus(
+  tx: Transaction,
+  family: string[],
+  before?: Awaited<ReturnType<typeof readProductDeclarationValues>>,
+): Promise<DeclarationMenu[]> {
+  const waiting = await waitingDeclarationMenus(tx, family, before);
+  const zone = waiting.some(({ queued }) => queued.length > 0)
+    ? classifySavedTimeZone((await readVenueClock(tx)).timeZone)
+    : null;
+  return waiting.map(({ queued, ...menu }) => ({
+    ...menu,
+    queued: queued.map((edition) => ({
+      ...edition,
+      local: {
+        ...localTimeOf(
+          new Date(edition.activatesAt),
+          zone?.kind === "valid" ? zone.timeZone : "UTC",
+        ),
+        ...(zone?.kind === "valid" ? {} : { utcFallback: true as const }),
+      },
+    })),
+  }));
+}
+
 export function mountMenuProductEditorRoutes(
   app: Hono,
   deps: MenuApiDeps,
@@ -219,9 +243,11 @@ export function mountMenuProductEditorRoutes(
       const sessionId = requireManagementSession(c);
       const productId = requireUuidParam(c.req.param("id"), "ProductId");
       return c.json(
-        await gated(c, sessionId, (tx) =>
-          readProductEditor(tx, productId, deps.clock.now().instant),
-        ),
+        await gated(c, sessionId, async (tx) => {
+          const product = await readProductEditor(tx, productId, deps.clock.now().instant);
+          const family = [productId, ...product.variants.map((variant) => variant.id)];
+          return { ...product, declarationMenus: await editorDeclarationMenus(tx, family) };
+        }),
       );
     }),
   );
@@ -263,23 +289,7 @@ export function mountMenuProductEditorRoutes(
             at,
           );
           const routed = product.active ? await applyRouting(tx, product, routing, at) : product;
-          const waiting = await waitingDeclarationMenus(tx, family, before);
-          const zone = waiting.some(({ queued }) => queued.length > 0)
-            ? classifySavedTimeZone((await readVenueClock(tx)).timeZone)
-            : null;
-          const declarationMenus: DeclarationMenu[] = waiting.map(({ queued, ...menu }) => ({
-            ...menu,
-            queued: queued.map((edition) => ({
-              ...edition,
-              local: {
-                ...localTimeOf(
-                  new Date(edition.activatesAt),
-                  zone?.kind === "valid" ? zone.timeZone : "UTC",
-                ),
-                ...(zone?.kind === "valid" ? {} : { utcFallback: true as const }),
-              },
-            })),
-          }));
+          const declarationMenus = await editorDeclarationMenus(tx, family, before);
           return { ...routed, declarationMenus };
         }),
       );

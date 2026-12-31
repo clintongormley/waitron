@@ -129,6 +129,32 @@ test("draws no button without an action label", async () => {
   expect(el.shadowRoot!.querySelector("button")).toBeNull();
 });
 
+test("a disabled action stays visible without sending an action", async () => {
+  const el = (await mount(
+    '<wt-banner action-label="Update now" action-disabled></wt-banner>',
+  )) as WtBanner;
+  const pressed = vi.fn();
+  el.addEventListener("wt-banner-action", pressed);
+  expect(button(el)).toBeVisible();
+  button(el)!.click();
+  expect(pressed).not.toHaveBeenCalled();
+  expect(button(el)!.disabled).toBe(true);
+});
+
+test("a loading action keeps focus and ignores another press", async () => {
+  const el = (await mount('<wt-banner action-label="Update now"></wt-banner>')) as WtBanner;
+  const pressed = vi.fn();
+  el.addEventListener("wt-banner-action", pressed);
+  button(el)!.focus();
+  el.setAttribute("action-loading", "");
+  await el.updateComplete;
+  await action(el)!.updateComplete;
+  expect(button(el)!.matches(":focus")).toBe(true);
+  expect(button(el)!.getAttribute("aria-busy")).toBe("true");
+  button(el)!.click();
+  expect(pressed).not.toHaveBeenCalled();
+});
+
 test("pressing the action sends one wt-banner-action and stops the click", async () => {
   const el = (await mount(
     '<wt-banner message="Waitron was updated." action-label="Reload"></wt-banner>',

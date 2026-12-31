@@ -219,15 +219,11 @@ layout at 768 px. Smaller changes can still leave enough room for the wide layou
   close. On 22 November 2026, A1325 retired the saved day report and its chain.
 
 - **"Patch live menu" is an emergency tool and stays plain** (owner, 2026-10-27, A1151). It
-  corrects only the live version of one menu and puts the patch live at once: no scheduling, no
-  correcting a version still waiting for its date (that is fixed the normal way: change the
-  products, cancel it and queue it again), and nothing flows back into the products, queued
-  versions or other menus. Open orders keep their price and VAT. Unit is not patchable, and
-  allergens and diet labels are always read from the live product. Replaced 2026-11-25: they are
-  published with the menu
-  ([ALLERGENS-PUBLISHED](../superpowers/plans/2026-11-25-allergens-published.md)). Owner,
-  2026-11-25, "Ask, menu by menu": an allergen or diet correction may also change scheduled
-  versions, which Patch live menu does; the rest of A1151 stands. After a save: that plan's PR 4.
+  puts corrections live on one menu at once. Scheduled versions keep their dates and content.
+  Products and other menus keep their values. Open orders keep their price and VAT. Unit is
+  not patchable. Allergens and diets are published with the menu and corrected from Edit product
+  (owner, 2026-12-31, [A2739 §1](../superpowers/specs/2026-12-31-a2739-simpler-live-menu-design.md#1-allergens-and-diets-leave-the-patch-window)).
+  That correction includes the scheduled versions you tick.
 
 - **WT-TABLE-NARROW, 2026-11-17:** Products' root count uses BODY as its positioning ancestor,
   but long-name probes at 390/600/700 px in English and Spanish kept the page within its viewport.

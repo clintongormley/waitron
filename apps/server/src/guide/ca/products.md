@@ -367,9 +367,10 @@ menjar. El punt de venda i l’estació mostren la llista pròpia de cada elemen
 
 Quan desas un canvi als al·lèrgens o a les etiquetes dietètiques d’un producte, Waitron et pregunta per les cartes publicades o
 programades que encara mostren els valors anteriors. Tria **Actualitza ara** per corregir les cartes publicades i
-les versions programades que marquis. Per consultar els canvis pendents d’una carta publicada, obre **Revisa
-i publica**. Publica la carta o fes servir [Corregeix la carta publicada](products.md#patch-live-menu) perquè aquests
-canvis es publiquin.
+les versions programades que marquis.
+Si ho deixes per a més tard, torna a obrir el producte. Si és una variant, obre el producte principal.
+Mentre una carta publicada mostri els valors anteriors, prem **Actualitza ara** a la part superior per revisar les cartes.
+**Actualitza ara** no està disponible mentre tinguis canvis sense desar als al·lèrgens o a les dietes.
 
 A la llista de Productes, **Sense revisar**, **Cap** i **Declarat** distingeixen un plat que no has
 comprovat d’un que sí. Una variant mostra l’estat dels al·lèrgens que fa servir.
@@ -632,16 +633,14 @@ Si veus **Cap carta publicada ofereix aquest menú tancat.**, afegeix el menú t
 
 Fes servir una correcció quan trobes un error a la carta que està publicada ara, com un preu equivocat, mentre els
 productes ja tenen canvis per a la propera carta que encara no vols al punt de venda. Publicar
-també publicaria aquests canvis. Una correcció canvia només els valors que corregeixes, en una sola carta:
-la seva versió publicada i, per als al·lèrgens i les dietes, les versions programades que quedin marcades.
+també publicaria aquests canvis. Una correcció canvia només els valors que corregeixes, en la versió publicada d’una sola carta.
 
 Cerca la carta publicada a **Productes i cartes → Cartes**. Obre el menú de la seva fila i tria
 **Corregeix la carta publicada…**. La finestra mostra els elements de la carta publicada, amb un quadre de cerca,
 i les seves llistes d’extres i d’opcions a **Extres i opcions**. Tria un element per veure què pots
 canviar:
 
-- Un plat: el nom, el nom per als clients, el nom per a l’estació de preparació, la descripció, la imatge, el preu, i
-  els al·lèrgens i les dietes.
+- Un plat: el nom, el nom per als clients, el nom per a l’estació de preparació, la descripció, la imatge i el preu.
 - Una variant o un extra: el mateix, sense descripció.
 - Una opció d’una llista d’opcions, i el nom d’una llista d’extres o d’una llista d’opcions: els seus tres noms.
 - Una secció: el nom intern, el nom per als clients i la imatge.
@@ -654,17 +653,13 @@ de l’idioma en què escrius, com **Nom per als clients · Anglès**. Deixa un 
 en blanc per fer servir el text del costat de la fletxa o escriu el text que vols fixar a la carta publicada. Tria
 o treu una imatge com ho faries a l’editor del producte. Un plat amb variants es cobra al preu de cada variant,
 així que corregeix el preu a les variants, que el formulari del plat mostra amb el seu preu; corregir el plat
-no les canvia mai, excepte els al·lèrgens i les dietes. Un canvi en un extra, en una opció d’una llista d’opcions
+no les canvia mai. Un canvi en un extra, en una opció d’una llista d’opcions
 o en el nom d’una llista es fa a tots els llocs d’aquesta carta on apareix la llista. Un producte que es ven com a plat i com a extra, o en dues
 llistes d’extres, es corregeix a cada lloc per separat. Una secció que apareix dins de la carpeta d’una carta inclosa conserva el nom o la imatge que li fixa aquesta carpeta,
 i el nom en un idioma que les carpetes fixen a tots els llocs on apareix la secció es mostra en gris,
 amb **El nom el determina la carpeta inclosa.** a sota, i no es pot canviar aquí.
 
-Per corregir al·lèrgens o etiquetes dietètiques, [canvia’ls primer al producte](products.md#allergens) i després
-selecciona **Fes servir els al·lèrgens i les dietes actuals del producte** al seu element de la correcció. **Revisa** mostra
-què canvia i les versions programades que difereixen del producte. Les que encara
-tenen el valor anterior ja estan marcades: desmarca les que vulguis deixar com estan, i marca qualsevol altra que vulguis corregir.
-Un plat que només es ven dins d’un menú tancat no és a la llista d’elements: publica la carta per corregir-lo.
+[Corregeix els al·lèrgens i les dietes al producte](products.md#allergens), encara que el plat només es vengui dins d’un menú tancat.
 
 Una correcció no pot canviar res més: ni la unitat, ni la disponibilitat, ni l’ordre de plat ni la categoria, ni l’ordre dels
 elements, ni els colors, ni quins elements i seccions té la carta.
@@ -679,8 +674,7 @@ treu-la.
 → el nou. Tria **Continua editant** per tornar enrere, o **Publica ara**. Això és el que fa publicar una correcció:
 
 - Es publica de seguida com una versió nova d’aquesta carta, amb el número següent. Les línies que s’afegeixen a les comandes
-  a partir de llavors fan servir els valors corregits. Les línies que ja són a comandes obertes mantenen el preu anterior, però
-  les pantalles de cuina mostren els al·lèrgens corregits.
+  a partir de llavors fan servir els valors corregits. Les línies que ja són a comandes obertes mantenen el preu anterior.
 - En una comanda aparcada de taulell, canviar el nom d’una llista d’opcions o d’una de les seves opcions fa el mateix que després
   de publicar, com explica [Com funciona la llista a la caixa](modifiers.md#till): amb un nom per al personal nou,
   la comanda conserva la resposta que té, i un nom per als clients o per a l’estació de preparació nou
@@ -688,10 +682,10 @@ treu-la.
 - No canvia res més: ni els productes, ni els elements i les seccions de la carta, ni les teves altres
   cartes. Un producte que és a dues cartes es corregeix a cadascuna.
 - Una versió programada per publicar-se més tard conserva la data i el contingut, i es publica llavors sense
-  la correcció, excepte els al·lèrgens i les dietes de les versions que quedin marcades. Rep un número nou
+  la correcció. Rep un número nou
   posterior al de la correcció, a **Versions programades** de la pestanya **Previsualització**.
 - La propera publicació normal torna a crear la carta a partir dels productes, així que hi torna a posar els valors anteriors,
-  excepte els al·lèrgens i les dietes, tret que corregeixis també els productes.
+  tret que corregeixis també els productes.
 
 Un camp que torna al seu valor publicat no compta com a canvi. Si es publica una altra versió mentre
 tens canvis o un camp per corregir a la finestra, la finestra continua mostrant la versió que

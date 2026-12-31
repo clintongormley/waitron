@@ -3,7 +3,7 @@ import type {
   MenuDefaults,
   SetMenuDetails,
   DashboardMenuSummary,
-  PatchDraftAnswer,
+  LiveMenu,
   MenuPatchChange,
   MenuPatchResult,
 } from "@waitron/menu";
@@ -298,20 +298,15 @@ export class MenuApi {
     });
   }
   /** `null` when the menu has never been published. */
-  getLiveMenu(menuId: string): Promise<PatchDraftAnswer | null> {
-    return this.#request<PatchDraftAnswer | null>(`/management-api/menus/${menuId}/live`, "GET");
+  getLiveMenu(menuId: string): Promise<LiveMenu | null> {
+    return this.#request<LiveMenu | null>(`/management-api/menus/${menuId}/live`, "GET");
   }
-  /** A live version other than `baseVersionId` is refused `menu_patch.base_changed`. `queued` names
-   * the scheduled versions that take the declarations changes too. A declarations change needs
-   * `reviewed`, the reviewed answer's `revision`; another is refused
-   * `menu_patch.declarations_changed`. */
+  /** A live version other than `baseVersionId` is refused `menu_patch.base_changed`. */
   patchLiveMenu(
     menuId: string,
     body: {
       baseVersionId: string;
       changes: MenuPatchChange[];
-      queued?: string[];
-      reviewed?: string;
     },
   ): Promise<MenuPatchResult> {
     return this.#request<MenuPatchResult>(`/management-api/menus/${menuId}/patch`, "POST", body);

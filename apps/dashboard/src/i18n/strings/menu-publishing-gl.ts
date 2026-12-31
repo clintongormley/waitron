@@ -72,18 +72,6 @@ export const galicianMenuPublishing = {
   "menu_patch.new_image": "imaxe nova",
   "menu_patch.image_not_found": "Esta imaxe xa non está na biblioteca.",
   "menu_patch.open_orders_note": "As liñas dos pedidos abertos manteñen o prezo anterior.",
-  "menu_patch.declarations": "Usa os alérxenos e as dietas actuais do produto",
-  "menu_patch.declarations_variants":
-    "Usa os alérxenos e as dietas actuais do produto, incluídas as variantes",
-  "menu_patch.declarations_by_dish": "Corríxese co prato.",
-  "menu_patch.declarations_label": "Alérxenos e dietas",
-  "menu_patch.declarations_same": "{item}: {field}: sen cambios",
-  "menu_patch.variants_included": "{item}, variantes incluídas",
-  "menu_patch.scheduled": "Corrixe tamén estas versións programadas",
-  "menu_patch.corrected_note":
-    "A versión que se publica o día {date} só incorpora estes cambios de alérxenos e dietas.",
-  "menu_patch.corrected_note_many":
-    "As versións que se publican os días {dates} só incorporan estes cambios de alérxenos e dietas.",
   "menu_patch.queued_note": "A versión que se publica o día {date} non incorpora estes cambios.",
   "menu_patch.queued_note_many":
     "As versións que se publican os días {dates} non incorporan estes cambios.",
@@ -93,8 +81,6 @@ export const galicianMenuPublishing = {
     "Un dos cambios xa non se pode aplicar á carta publicada. Non se publicou ningún cambio.",
   "menu_patch.products_note":
     "Se os produtos seguen igual, a próxima publicación recuperará os valores anteriores.",
-  "menu_patch.products_note_declared":
-    "Se os produtos seguen igual, a próxima publicación recuperará os valores anteriores, agás os alérxenos e as dietas.",
   "menu_patch.keep_editing": "Segue editando",
   "menu_patch.put_live": "Publica agora",
   "menu_patch.reload": "Volve cargar",
@@ -110,6 +96,15 @@ export const galicianMenuPublishing = {
     "{count} cambios perderon o nome nun idioma no que agora o determina o cartafol incluído.",
   "live_declarations.live_title": "Queres actualizar agora as cartas publicadas?",
   "live_declarations.scheduled_title": "Queres actualizar agora as cartas programadas?",
+  "live_declarations.old_one":
+    "A carta publicada {name} aínda amosa os alérxenos e as dietas anteriores.",
+  "live_declarations.old_two":
+    "As cartas publicadas {names} aínda amosan os alérxenos e as dietas anteriores.",
+  "live_declarations.old_many":
+    "{count} cartas publicadas aínda amosan os alérxenos e as dietas anteriores.",
+  "live_declarations.only": "Non cambia nada máis nelas.",
+  "live_declarations.editor_refused": "Non se actualizaron estas cartas: {menus}.",
+  "live_declarations.editor_unconfirmed": "Waitron non puido confirmar a actualización de {menus}.",
   "live_declarations.live_menus":
     "Estas cartas publicadas aínda amosan os alérxenos e as dietas anteriores: {menus}.",
   "live_declarations.also_scheduled": "Tamén hai diferenzas nestas cartas programadas:",

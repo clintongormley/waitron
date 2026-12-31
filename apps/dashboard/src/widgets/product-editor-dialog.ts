@@ -95,6 +95,9 @@ export class ProductEditorDialog implements ReactiveController {
   #childRefusals: { error: unknown; errors: ChildRefusals } | null = null;
   #addedCourse: string | null = null;
   #closingCourses: number | null = null;
+  #menus: LiveDeclarationQuestion["menus"] = [];
+  #refreshing = false;
+  #refreshError = "";
   #pendingDeclarations: LiveDeclarationQuestion | null = null;
   #declarationQuestion: LiveDeclarationQuestion | null = null;
   readonly #child: ProductChildCreate;
@@ -137,10 +140,13 @@ export class ProductEditorDialog implements ReactiveController {
 
   close(): void {
     this.#editorGeneration++;
+    this.#menus = [];
+    this.#refreshing = false;
     this.#pendingDeclarations = null;
     this.#declarationQuestion = null;
     this.#child.reset();
     this.#editingList = null;
+    this.#refreshError = "";
     this.#fieldErrors = {};
     this.#addedCourse = null;
     this.#newCategoryId = null;
@@ -187,7 +193,7 @@ export class ProductEditorDialog implements ReactiveController {
     this.reading = true;
     try {
       const api = this.#api;
-      const [value] = await Promise.all([
+      const [{ declarationMenus, ...value }] = await Promise.all([
         (api.background ?? api).getProductEditor(productId),
         options.prepare?.(current),
       ]);
@@ -197,6 +203,7 @@ export class ProductEditorDialog implements ReactiveController {
         if (options.fromAddress) this.effects.unavailableFromAddress?.("product.deleted");
         return;
       }
+      this.#menus = declarationMenus ?? [];
       this.value = value;
       this.open = true;
       if (!options.fromAddress) this.effects.opened?.(productId, this.#initialField);
@@ -231,6 +238,7 @@ export class ProductEditorDialog implements ReactiveController {
     if (this.busy || !this.open) return;
     this.busy = true;
     this.effects.clearError();
+    this.#refreshError = "";
     this.#fieldErrors = {};
     this.host.requestUpdate();
     const editing = this.value;
@@ -307,15 +315,49 @@ export class ProductEditorDialog implements ReactiveController {
     }
   }
 
-  readonly #closeDeclarations = (event: Event): void => {
-    event.stopPropagation();
-    this.#declarationQuestion = null;
+  readonly #askDeclarations = async (): Promise<void> => {
+    if (!this.value || this.#refreshing || this.busy) return;
+    const generation = this.#editorGeneration;
+    const id = this.value.id;
+    this.#refreshing = true;
+    this.#refreshError = "";
     this.host.requestUpdate();
-    this.effects.afterClose?.();
+    try {
+      const { declarationMenus } = await this.#api.getProductEditor(id);
+      if (generation !== this.#editorGeneration) return;
+      this.#menus = declarationMenus;
+      if (declarationMenus.some((menu) => menu.live))
+        this.#declarationQuestion = { id, menus: declarationMenus, fromEditor: true };
+      else {
+        this.host.requestUpdate();
+        await this.host.updateComplete;
+        if (generation === this.#editorGeneration) void this.#editor()?.focusField("name");
+      }
+    } catch (error) {
+      if (generation === this.#editorGeneration) this.#refreshError = codeMessage(codeOf(error));
+    } finally {
+      if (generation === this.#editorGeneration) {
+        this.#refreshing = false;
+        this.host.requestUpdate();
+      }
+    }
   };
 
-  readonly #correctDeclarations: DashboardApi["correctLiveDeclarations"] = (id, queued) =>
-    this.#api.correctLiveDeclarations(id, queued);
+  readonly #closeDeclarations = (event: Event): void => {
+    event.stopPropagation();
+    const fromEditor = this.#declarationQuestion?.fromEditor;
+    this.#declarationQuestion = null;
+    this.host.requestUpdate();
+    if (!fromEditor) this.effects.afterClose?.();
+    else if (!this.#menus.length) void this.#editor()?.focusField("name");
+  };
+
+  readonly #correctDeclarations: DashboardApi["correctLiveDeclarations"] = async (id, queued) => {
+    const question = this.#declarationQuestion;
+    const result = await this.#api.correctLiveDeclarations(id, queued);
+    if (question?.fromEditor && this.#declarationQuestion === question) this.#menus = [];
+    return result;
+  };
 
   #coursesWindow(): WtModal {
     return this.host.shadowRoot!.querySelector<WtModal>("[data-test=courses-dialog]")!;
@@ -520,7 +562,8 @@ export class ProductEditorDialog implements ReactiveController {
         .draftParent=${this.effects.draftParent?.()}
         .canReadCourses=${this.effects.canReadCourses?.() ?? true}
         .busy=${busy}
-        .childOpen=${this.#child.kind !== null}
+        .childOpen=${this.#child.kind !== null || this.#refreshing}
+        .declarations=${{ menus: this.#menus, error: this.#refreshError, refreshing: this.#refreshing, update: this.#askDeclarations }}
         .locales=${locales}
         .value=${this.value}
         .initialField=${this.#initialField}

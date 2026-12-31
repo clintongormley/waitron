@@ -13,6 +13,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 export interface LiveDeclarationQuestion {
   id: string;
   menus: DeclarationMenu[];
+  fromEditor?: boolean;
 }
 
 @customElement("dashboard-live-declarations-dialog")
@@ -73,8 +74,12 @@ export class LiveDeclarationsDialog extends LitElement {
       if (current()) {
         this.error = fill(
           typeof (error as { status?: unknown } | null)?.status === "number"
-            ? "live_declarations.refused"
-            : "live_declarations.unconfirmed",
+            ? question.fromEditor
+              ? "live_declarations.editor_refused"
+              : "live_declarations.refused"
+            : question.fromEditor
+              ? "live_declarations.editor_unconfirmed"
+              : "live_declarations.unconfirmed",
           { menus: conjunctionList(affected.map(({ name }) => name)) },
         );
       }
@@ -96,7 +101,14 @@ export class LiveDeclarationsDialog extends LitElement {
       .dismissible=${!this.busy}
       heading=${t(live.length ? "live_declarations.live_title" : "live_declarations.scheduled_title")}
     >
-      ${live.length ? html`<p>${fill("live_declarations.live_menus", { menus: conjunctionList(live.map(({ name }) => name)) })}</p>` : nothing}
+      ${
+        live.length
+          ? html`<p>
+                ${fill("live_declarations.live_menus", { menus: conjunctionList(live.map(({ name }) => name)) })}
+              </p>
+              <p>${t("live_declarations.only")}</p>`
+          : nothing
+      }
       ${
         scheduled.length
           ? html`<fieldset ?disabled=${this.busy}>
@@ -132,7 +144,7 @@ export class LiveDeclarationsDialog extends LitElement {
         >
         <wt-button
           variant=${blocked ? "secondary" : "primary"}
-          ?disabled=${blocked || this.busy}
+          ?disabled=${blocked}
           .loading=${this.busy}
           @click=${this.#updateMenus}
           >${t(this.error ? "live_declarations.retry" : "live_declarations.update")}</wt-button

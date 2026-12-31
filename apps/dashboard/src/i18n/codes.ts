@@ -875,16 +875,6 @@ export const CODE_MESSAGES: Readonly<
     "eu-ES":
       "Zuzenketa egiten ari zinela beste bertsio bat argitaratu da. Oraindik bateragarriak diren aldaketak gorde daitezke.",
   },
-  "menu_patch.declarations_changed": {
-    "gl-ES":
-      "Os alérxenos, as dietas ou as versións programadas cambiaron durante a revisión. Non se publicou ningún cambio.",
-    en: "Allergens, diets or scheduled versions changed while you were reviewing. Nothing was put live.",
-    es: "Los alérgenos, las dietas o las versiones programadas han cambiado mientras revisabas. No se ha publicado nada.",
-    "ca-ES":
-      "Els al·lèrgens, les dietes o les versions programades han canviat durant la revisió. No s’ha publicat cap canvi.",
-    "eu-ES":
-      "Berrikusten ari zinela alergenoak, dietak edo programatutako bertsioak aldatu dira. Ez da ezer argitaratu.",
-  },
   "menu_patch.unchanged": {
     "gl-ES": "Estes valores xa están publicados. Non se gardou nada.",
     en: "These values are already live. Nothing was saved.",

@@ -26,14 +26,12 @@ import {
 } from "./menu-document.js";
 import { reachableProducts } from "./section-graph.js";
 import { readContentLanguages } from "./content-languages.js";
-import { applyMenuPatch, declarationProductIds, parseMenuPatch } from "./menu-patch.js";
-import { queuedChanges, queuedCorrections } from "./menu-patch-declarations.js";
-import type { LiveMenu, MenuPatchChange, MenuPatchResult } from "./menu-patch-types.js";
+import { applyMenuPatch, parseMenuPatch } from "./menu-patch.js";
+import type { LiveMenu, MenuPatchResult } from "./menu-patch-types.js";
 import { mediaImageExists } from "./sections.js";
 import { menuExists } from "./operations.js";
 import type {
   CombinedOffer,
-  ContentLanguages,
   MenuChangeBody,
   MenuDocument,
   MenuPreview,
@@ -42,7 +40,6 @@ import type {
   PublishedMenuVersion,
   QueuedEdition,
 } from "@waitron/shared";
-import { readProductDeclarationValues } from "./product-declarations.js";
 import { refuseSetMenu } from "./set-menus.js";
 import "./errors.js";
 
@@ -764,14 +761,6 @@ export async function readLiveMenu(
   };
 }
 
-/**
- * Puts `changes` live at once as a new version of the menu's live version `baseVersionId`, inside
- * the caller's one transaction, then queues every still-queued version again after it, with the
- * same content and date, except that those `queued` names take its declarations changes. With
- * nothing to change on the live version it stays live, and only those are corrected. The products,
- * the working menu and every other menu are left as they were. Translated fields merge against the
- * venue's saved content languages, or `fallbackLanguage` alone when none are saved.
- */
 export async function patchLiveMenu(
   tx: Transaction,
   menuId: string,
@@ -781,9 +770,6 @@ export async function patchLiveMenu(
   options: {
     at?: Date;
     fallbackLanguage?: string;
-    queued?: readonly string[];
-    /** Each named queued version's own declarations changes, in place of the live patch's. */
-    queuedOwn?: ReadonlyMap<string, readonly MenuPatchChange[]>;
   } = {},
 ): Promise<MenuPatchResult> {
   await assertMenuWritable(tx, menuId);
@@ -811,85 +797,53 @@ export async function patchLiveMenu(
         reason: "image.not_found",
       });
   const languages = await readContentLanguages(tx, options.fallbackLanguage ?? FALLBACK_LOCALE);
-  const document = applyMenuPatch(
-    live.document!,
-    parsed,
-    languages,
-    await readProductDeclarationValues(tx, declarationProductIds(live.document!, parsed)),
-  );
+  const document = applyMenuPatch(live.document!, parsed, languages);
   const contentHash = menuDocumentHash(document);
-  const unchanged = contentHash === live.contentHash;
-  const correcting = parsed.some(({ field }) => field === "declarations");
-  const waiting = unchanged && !correcting ? [] : await waitingEditions(tx, menuId, at);
-  const named = waiting
-    .filter(({ versionId }) => options.queued?.includes(versionId))
-    .map((edition) => ({
-      ...edition,
-      changes:
-        options.queuedOwn?.get(edition.versionId) ??
-        queuedChanges(edition.document, live.document!, parsed),
-    }));
-  const corrections = await correctionsOf(tx, named, languages);
-  if (unchanged && corrections.size === 0) throw new AppError("menu_patch.unchanged", { menuId });
-  let { versionId, number } = live;
-  if (!unchanged) {
-    number = await nextNumber(tx, menuId);
-    versionId = await insertVersion(tx, {
-      menuId,
-      number,
-      document,
-      contentHash,
-      createdAt: at,
-      createdBy: personId,
-    });
-    await makeLive(tx, menuId, versionId, at);
-  }
-  return {
-    versionId,
-    number,
-    requeued: await requeueAfter(tx, menuId, waiting, at, personId, corrections),
-  };
+  if (contentHash === live.contentHash) throw new AppError("menu_patch.unchanged", { menuId });
+  return publishCorrection(tx, menuId, personId, at, document, contentHash, new Map());
 }
 
-/** Queues the menu's still-queued versions again, each `changes` names with its own declarations
- * changes applied, leaving the live version, if any, as it is. */
-export async function correctQueuedVersions(
+export async function storeCorrectedMenu(
   tx: Transaction,
   menuId: string,
-  changes: ReadonlyMap<string, readonly MenuPatchChange[]>,
   personId: string,
-  options: { at?: Date; fallbackLanguage?: string } = {},
-): Promise<QueuedEdition[]> {
+  at: Date,
+  live: MenuDocument | undefined,
+  queued: ReadonlyMap<string, MenuDocument>,
+) {
   await assertMenuWritable(tx, menuId);
   await refuseSetMenu(tx, menuId);
-  const at = options.at ?? now();
   await settleDue(tx, at, [menuId]);
-  const waiting = await waitingEditions(tx, menuId, at);
-  const named = waiting.flatMap((edition) => {
-    const own = changes.get(edition.versionId);
-    return own === undefined ? [] : [{ ...edition, changes: own }];
-  });
-  const languages = await readContentLanguages(tx, options.fallbackLanguage ?? FALLBACK_LOCALE);
-  return requeueAfter(tx, menuId, waiting, at, personId, await correctionsOf(tx, named, languages));
+  if (live)
+    return publishCorrection(tx, menuId, personId, at, live, menuDocumentHash(live), queued);
+  await requeueAfter(tx, menuId, at, personId, queued);
+  return undefined;
 }
 
-async function correctionsOf(
+async function publishCorrection(
   tx: Transaction,
-  named: Parameters<typeof queuedCorrections>[0],
-  languages: ContentLanguages,
-) {
-  return queuedCorrections(
-    named,
-    languages,
-    await readProductDeclarationValues(
-      tx,
-      named.flatMap(({ document, changes }) => declarationProductIds(document, changes)),
-    ),
-  );
+  menuId: string,
+  personId: string,
+  at: Date,
+  document: MenuDocument,
+  contentHash: string,
+  queued: ReadonlyMap<string, MenuDocument>,
+): Promise<MenuPatchResult> {
+  const number = await nextNumber(tx, menuId);
+  const versionId = await insertVersion(tx, {
+    menuId,
+    number,
+    document,
+    contentHash,
+    createdAt: at,
+    createdBy: personId,
+  });
+  await makeLive(tx, menuId, versionId, at);
+  return { versionId, number, requeued: await requeueAfter(tx, menuId, at, personId, queued) };
 }
 
 /** The menu's queued versions not yet due at `at`, by number. */
-export function waitingEditions(tx: Transaction, menuId: string, at: Date) {
+function waitingEditions(tx: Transaction, menuId: string, at: Date) {
   return tx
     .select({
       versionId: menuReleases.versionId,
@@ -916,11 +870,11 @@ export function waitingEditions(tx: Transaction, menuId: string, at: Date) {
 async function requeueAfter(
   tx: Transaction,
   menuId: string,
-  waiting: Awaited<ReturnType<typeof waitingEditions>>,
   at: Date,
   personId: string,
-  corrections: ReadonlyMap<string, { document: MenuDocument; contentHash: string }>,
+  corrections: ReadonlyMap<string, MenuDocument>,
 ): Promise<QueuedEdition[]> {
+  const waiting = await waitingEditions(tx, menuId, at);
   if (waiting.length === 0) return [];
   // Every original is cancelled before any copy is queued: at most one queued row may hold an
   // instant, and each copy takes its original's.
@@ -932,7 +886,9 @@ async function requeueAfter(
   const requeued: QueuedEdition[] = [];
   for (const edition of waiting) {
     const number = await nextNumber(tx, menuId);
-    const { document, contentHash } = corrections.get(edition.versionId) ?? edition;
+    const corrected = corrections.get(edition.versionId);
+    const document = corrected ?? edition.document;
+    const contentHash = corrected ? menuDocumentHash(corrected) : edition.contentHash;
     const versionId = await insertVersion(tx, {
       menuId,
       number,

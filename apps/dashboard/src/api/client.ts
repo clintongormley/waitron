@@ -61,7 +61,7 @@ export type {
   MenuPatchChange,
   MenuPatchResult,
   MenuPatchTarget,
-  PatchDraftAnswer,
+  LiveMenu,
 } from "@waitron/menu/src/menu-patch-types.js";
 export type {
   DocumentMember,
