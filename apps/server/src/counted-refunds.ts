@@ -25,19 +25,29 @@ export const awaitingNumber = (r: Row) =>
 // Both the payment and its receipt can carry those returns.
 export function completedTipAmounts(tx: Transaction, row: Row) {
   if (!row.tipAmount) return;
-  const left = tx.get<{ tip: number }>(sql`
-    select coalesce(p.tip, t.tip_amount) - coalesce((select sum(r.tip_amount) from refunds r
+  const left = tx.get<{ tip: number; kept: number }>(sql`
+    with payment as (
+      select p.id, coalesce(p.tip, t.tip_amount) as tip,
+        coalesce((select sum(amount) from bill_kept_tips where bill_payment_id = p.id), 0) as kept
+      from (select 1) left join tenders t on t.id = ${row.tenderId}
+      left join bill_payments p on p.id = coalesce(${row.billPaymentId}, t.bill_payment_id)
+    ), paid as (
+      select r.tip_amount, r.kept_tip_amount from refunds r
       left join tenders rt on rt.id = r.tender_id
-      where r.state = 'completed' and (r.bill_payment_id = p.id or rt.bill_payment_id = p.id
-        or r.tender_id = t.id)), 0) as tip
-    from (select 1) left join tenders t on t.id = ${row.tenderId}
-    left join bill_payments p on p.id = coalesce(${row.billPaymentId}, t.bill_payment_id)`)!.tip;
-  const tipAmount = Math.min(row.tipAmount, Math.max(0, left));
+      join payment p on r.bill_payment_id = p.id or rt.bill_payment_id = p.id
+        or r.tender_id = ${row.tenderId}
+      where r.state = 'completed'
+    )
+    select tip - kept - coalesce((select sum(tip_amount - kept_tip_amount) from paid), 0) as tip,
+      kept - coalesce((select sum(kept_tip_amount) from paid), 0) as kept from payment`)!;
+  const keptTipAmount = Math.min(row.keptTipAmount, Math.max(0, left.kept));
+  const tipAmount =
+    keptTipAmount + Math.min(row.tipAmount - row.keptTipAmount, Math.max(0, left.tip));
   if (tipAmount === row.tipAmount) return;
   return {
     appliedAmount: row.appliedAmount + row.tipAmount - tipAmount,
     tipAmount,
-    keptTipAmount: Math.min(row.keptTipAmount, tipAmount),
+    keptTipAmount,
   };
 }
 

@@ -1359,13 +1359,16 @@ it.each(["old", "spare", "before copy", "both"])(
   },
 );
 
-it("reports a double refund of the whole payment across a switch after a count before the copy", async () => {
+it.each([true, false])("reports €37 twice across a switch, dishes removed %s", async (removed) => {
   const old = await oldBox();
   const { billId, paid } = await sell(old);
-  await saladOff(old, billId);
-  await saladOff(old, billId, 1, false);
+  if (removed) {
+    await saladOff(old, billId);
+    await saladOff(old, billId, 1, false);
+  }
+  const options = removed ? { overpaid: true as const } : {};
   old.card.scriptNextRefund({ made: "completed", answer: "throw" });
-  ok(await refundAsManager(old, billId, paid, "37.00", { overpaid: true }));
+  ok(await refundAsManager(old, billId, paid, "37.00", options));
   const row = old.db.get<{ id: string }>(sql`select id from refunds where state='pending'`)!;
   await attestTenderRefund(
     { ...old, admission, refundProviderFor: async () => old.card },
@@ -1375,7 +1378,7 @@ it("reports a double refund of the whole payment across a switch after a count b
   );
   const spare = await takeOver(old);
   old.card.scriptLookups({ kind: "none" });
-  ok(await refundAsManager(old, billId, paid, "37.00", { overpaid: true, cashInstead: true }));
+  ok(await refundAsManager(old, billId, paid, "37.00", { ...options, cashInstead: true }));
   old.card.scriptLookups(null);
   await check(spare);
   expect((await afterReturn(old, spare)).tooMuch).toEqual(["37.00"]);

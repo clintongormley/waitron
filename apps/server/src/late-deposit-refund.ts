@@ -82,7 +82,7 @@ export async function storeLateDepositRefund(
     })
     .returning()
     .catch((cause: unknown) => {
-      throw new LateRefundInsertFailed({ ...row, id }, bill, cause);
+      throw new LateRefundInsertFailed({ ...row, id, lateRefundOf: row.id }, bill, cause);
     });
 }
 

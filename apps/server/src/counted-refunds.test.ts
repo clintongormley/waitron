@@ -1437,11 +1437,17 @@ it.each([true, false])(
       expect(s.reads).toHaveLength(1);
       expect(s.totals()).toEqual([1000, -500]);
       expect(alerts()).toEqual(["bill.refund_found"]);
+      if (numbered) {
+        await handleRefundAlert();
+        await s.recover(310000);
+        expect(s.reads).toHaveLength(2);
+        expect(alerts()).toEqual(["bill.refund_found"]);
+      }
     } finally {
       db.run(sql`drop trigger refuse_late`);
     }
     if (!numbered) return;
-    await s.recover(360000);
+    await s.recover(430000);
     expect(alerts()).toEqual(["bill.refund_found"]);
     expect(s.totals()).toEqual([1000, -500, -500]);
   },
@@ -2281,6 +2287,7 @@ it.each([
   ["open", "10.00", "10.00"],
   ["closed", "10.00", "10.00"],
   ["partial", "6.00", "2.00"],
+  ["mixed", "10.00", "10.00"],
 ])("collects just the excess of a tip refunded twice (%s)", async (kind, tip, owed) => {
   const v = at.venue;
   const { tabId: id } = await seatedWith(v, "Octopus", "Croquettes");
@@ -2288,21 +2295,15 @@ it.each([
   const payment = await takeContribution(v, id, kept ? "30.00" : "20.00", {
     method: "card",
     ...(!kept && { tip: "10.00" }),
+    ...(kind === "mixed" && { tip: "3.00" }),
   });
   const s = provider();
   if (kept) {
     expect((await reopenInPlace(v, id)).status).toBe(200);
     expect((await cancelItemHttp(v.db, v.app, v.cookie, id, 2)).status).toBe(200);
-    const keep = await send(
-      v.app,
-      v.cookie,
-      "POST",
-      `/api/working-orders/${id}/overpaid/keep-as-tip`,
-      {
-        submissionId: randomUUID(),
-        overpaid: "10.00",
-      },
-    );
+    const url = `/api/working-orders/${id}/overpaid/keep-as-tip`;
+    const body = { submissionId: randomUUID(), overpaid: "10.00" };
+    const keep = await send(v.app, v.cookie, "POST", url, body);
     expect(keep.status).toBe(200);
   } else await takeContribution(v, id, "10.00");
   const back = (cash = false) =>
@@ -2322,13 +2323,14 @@ it.each([
     timestamp: first.sentAt!,
   });
   await s.recover();
-  expect((await balanceOf(v, id)).json).toMatchObject({ tips: "0.00", outstanding: owed });
+  const tips = kind === "mixed" ? "3.00" : "0.00";
+  expect((await balanceOf(v, id)).json).toMatchObject({ tips, outstanding: owed });
   const day = { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] };
   const businessDay = businessDayAt(day, v.clock.now().instant);
   const close = await inTx(v, (tx) =>
     computeDailyClose(tx, { ...day, businessDay, nodeIds: [v.cfg.nodeId] }),
   );
-  expect(close.cash.tipTotal).toBe("0.00");
+  expect(close.cash.tipTotal).toBe(tips);
   if (kind === "open") {
     await takeContribution(v, id, owed);
     expect((await balanceOf(v, id)).json.outstanding).toBe("0.00");

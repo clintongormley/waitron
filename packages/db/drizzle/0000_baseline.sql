@@ -4027,7 +4027,8 @@ BEGIN
       OR (old.state <> 'completed' AND new.state = 'completed'
           AND new.applied_amount + new.tip_amount = old.applied_amount + old.tip_amount
           AND new.tip_amount < old.tip_amount
-          AND new.kept_tip_amount = min(old.kept_tip_amount, new.tip_amount)))
+          AND new.kept_tip_amount <= old.kept_tip_amount
+          AND new.tip_amount - new.kept_tip_amount <= old.tip_amount - old.kept_tip_amount))
     AND new.receipt_by IS old.receipt_by
     AND new.receipt_to IS old.receipt_to
     AND new.reason IS old.reason
