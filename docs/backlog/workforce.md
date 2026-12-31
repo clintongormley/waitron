@@ -95,11 +95,11 @@ the labour advisor to confirm: a collective agreement can change each of them.
 
 Fills
 A585's open slots from each person's staff roles, contract terms (A586), availability and
-preferences (A587), for the manager to adjust. It runs in Waitron Cloud, not on the box; the
+preferences, for the manager to adjust. It runs in Waitron Cloud, not on the box; the
 owner's choice of engine is Google's OR-Tools (its CP-SAT solver, Apache 2.0 licence), which
 takes rules that must hold and preferences to honour where it can. What the box sends is staff
 personal data, so it belongs in A980's data map. Waitron Cloud's backlog needs the matching
-entry. After A587.
+entry.
 
 ## Wages / labour cost (SP16)
 
@@ -109,14 +109,11 @@ scheduled hours into accrued-versus-pending money. Rates are editable data, neve
 numbers; needs public holidays for every year it pays (today only 2026 exists), national,
 regional and local. Gated on the labour advisor; not fiscal.
 
-## A587. Availability and personal preferences
-
-"can't work Wednesdays"; "Anna only works
-mornings, Monday to Thursday" (owner, 2026-10-22). A preference warns as a broken rule does, in
-words that say it is the person's preference, not their contract. The `person_limits` table
-holds them; no screen or warning reads it yet. Shown in A585's picker and warnings. After A586.
-
 ## Decisions and deliberate limits
+
+- The rota warns when a shift goes against a personal preference and names it as a preference.
+  The manager can still plan the shift and publish the rota (owner, 2026-10-22 and
+  [approved design](../superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md), 2026-12-30).
 
 - Monthly hours close after three working days by default. The grace period is adjustable (owner,
   2026-11-24), and working days skip weekends and the venue calendar's public holidays (watcher,
@@ -185,8 +182,7 @@ a transition rule. Leave this work in the backlog until that editor is built.
 Waitron does not keep up with or enforce the labour law of every country or region. Terms that
 are the same for staff anywhere are generic; rules that depend on the country come with the
 country pack as ready-made rule sets, and the owner chooses one for each person's contract. A
-broken rule, or a
-broken personal preference (A587), is a warning; neither stops a shift being planned or a rota
+broken rule or an unmet preference triggers a warning. Neither stops a shift being planned or a rota
 being published: "some labour laws are unworkable and it would be impossible to run a business
 while obeying all of the laws."
 

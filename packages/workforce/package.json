@@ -26,6 +26,7 @@
     "./projection": "./src/projection.ts",
     "./test/fixtures.js": "./test/fixtures.ts",
     "./dashboard/day-warnings": "./src/dashboard/i18n/day-warnings.ts",
+    "./dashboard/rota-add-rule": "./src/dashboard/rota-add-rule.ts",
     "./dashboard/limit-text": "./src/dashboard/limit-text.ts",
     "./dashboard/contracts-address": "./src/dashboard/contracts-address.ts",
     "./dashboard": "./src/dashboard/index.ts",

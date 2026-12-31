@@ -1,8 +1,14 @@
 import { checkedLimit, limitFields, type LimitFields, type LimitDraft } from "./limit-fields.js";
 import { LIMIT_KINDS, type LimitKind, isExpired, type LimitValues } from "../person-limits.js";
 import { limitKindText, limitSummary, limitWhenText, compareLimits } from "./limit-text.js";
-import { html, nothing } from "lit";
-import { type FormFeedback, type LeaveReason, settingsRows, submitOnEnter } from "@waitron/ui";
+import { css, html, nothing } from "lit";
+import {
+  type saveActionState,
+  type FormFeedback,
+  type LeaveReason,
+  settingsRows,
+  submitOnEnter,
+} from "@waitron/ui";
 import { currentLocale } from "@waitron/dashboard-kit";
 import type { RuleFigures } from "@waitron/country";
 import { NOT_SWITCHABLE } from "../shown-rules.js";
@@ -65,6 +71,20 @@ export function editedRules(
   return result;
 }
 
+export function initialLimit(
+  fromDate: string | null = null,
+  untilDate: string | null = null,
+): LimitFields {
+  return {
+    kind: "cannot",
+    weekdays: [],
+    allDay: true,
+    startsAt: null,
+    endsAt: null,
+    fromDate,
+    untilDate,
+  };
+}
 export interface RuleEdit {
   key: Key | LimitKind;
   limit?: LimitFields;
@@ -101,15 +121,7 @@ export function customRulesCard(
       ...(personal
         ? {
             today: personal.today,
-            limit: {
-              kind: "cannot" as const,
-              weekdays: [],
-              allDay: true,
-              startsAt: null,
-              endsAt: null,
-              fromDate: null,
-              untilDate: null,
-            },
+            limit: initialLimit(),
             addLimit: (value: LimitValues) =>
               void personal.change([...personal.limits, { ...value, id: null }]),
           }
@@ -175,11 +187,56 @@ export function customRulesCard(
   >`;
 }
 
+export const ruleWindowStyles = css`
+  .rule small {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  .rule .required,
+  .rule[aria-invalid="true"] small {
+    color: var(--wt-color-danger);
+  }
+  .rule {
+    display: grid;
+    gap: var(--wt-space-2);
+  }
+  .form,
+  .fields {
+    display: grid;
+    gap: var(--wt-space-5);
+    --wt-form-max-width: 100%;
+    --wt-field-max-width: 100%;
+  }
+  .fields {
+    gap: var(--wt-space-4);
+    container-type: inline-size;
+  }
+  .two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wt-space-4);
+    align-items: start;
+  }
+  @container (max-width:26rem) {
+    .two {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+`;
+
 export function ruleWindow(
   state: RuleEdit,
   feedback: FormFeedback,
   beforeClose: (reason: LeaveReason) => Promise<boolean>,
   update: (value?: RuleEdit) => void,
+  weekly?: {
+    action: ReturnType<typeof saveActionState>;
+    dayCutover: string | undefined;
+    name: string;
+    busy: boolean;
+    error: string;
+    save: (value: LimitValues) => void;
+  },
 ) {
   const { key, draft, figures, choices, profile } = state;
   const edit = (draft: RuleDraft) => update({ ...state, draft });
@@ -190,10 +247,16 @@ export function ruleWindow(
   const profileKey = key in labels ? (key as Key) : undefined;
   const limit =
     !profileKey && state.limit
-      ? checkedLimit(state.limit, state.dayCutover, state.today)
+      ? checkedLimit(
+          state.limit,
+          weekly ? (weekly.dayCutover ?? null) : state.dayCutover,
+          state.today,
+        )
       : undefined;
   const value = profileKey ? ruleFigures(draft)?.[profileKey] : limit?.value;
   const finish = (event: Event) => {
+    if (weekly?.busy || weekly?.action.unchanged) return;
+    if (weekly && limit?.value) return weekly.save(limit.value);
     if (value !== undefined) {
       if (limit?.value) state.addLimit!(limit.value);
       else state.done({ [key]: value });
@@ -207,11 +270,13 @@ export function ruleWindow(
     open
     size="compact"
     heading=${page("add")}
+    .description=${weekly?.name ?? ""}
+    ?description-subtitle=${!!weekly}
     .beforeClose=${beforeClose}
     @wt-close=${close}
     @keydown=${(event: KeyboardEvent) => submitOnEnter(event, (event.currentTarget as HTMLElement).querySelector("[data-rule-done]"))}
   >
-    <div class="fields">
+    <div class="fields" ?inert=${weekly?.busy}>
       <wt-combobox
         required
         name="rule"
@@ -242,7 +307,7 @@ export function ruleWindow(
             )
       }
     </div>
-    <wt-form-actions slot="footer"
+    <wt-form-actions slot="footer" .error=${weekly?.error ?? ""}
       ><wt-button
         variant="secondary"
         slot="cancel"
@@ -251,10 +316,11 @@ export function ruleWindow(
       >
       <wt-button
         data-rule-done
-        variant="primary"
-        ?disabled=${feedback.attempted && value === undefined}
+        ?loading=${weekly?.busy}
+        .variant=${weekly?.action.variant ?? "primary"}
+        ?disabled=${weekly?.action.unchanged || (feedback.attempted && value === undefined)}
         @click=${finish}
-        >${contractText("done")}</wt-button
+        >${weekly ? hoursText(currentLocale(), "attendance.save") : contractText("done")}</wt-button
       ></wt-form-actions
     ></wt-modal
   >`;

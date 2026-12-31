@@ -3,7 +3,14 @@ import type { PlannedShift } from "@waitron/workforce/roster-validation";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { formatTimeRange } from "@waitron/shared";
 import type { RotaRules } from "./rota-warnings.js";
-import { candidateWarnings, breachText, rosterBaseline } from "./rota-warnings.js";
+import { limitSentence } from "@waitron/workforce/dashboard/limit-text";
+import {
+  breachText,
+  breachTone,
+  candidateWarnings,
+  rosterBaseline,
+  rulesFirst,
+} from "./rota-warnings.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
@@ -87,6 +94,10 @@ export class SlotPicker extends LitElement {
         display: block;
         color: var(--wt-color-text-muted);
       }
+      small.warning {
+        color: var(--wt-color-warning);
+      }
+      small.danger,
       small.over {
         color: var(--wt-color-danger);
       }
@@ -112,6 +123,16 @@ export class SlotPicker extends LitElement {
         ]
       : holders;
     const area = this.week.areas.find((a) => areaKey(a.area) === areaKey(this.pickedSlot.area))!;
+    const day = this.pickedSlot.businessDay;
+    const weekday = new Date(day).getUTCDay();
+    const preferences = this.rules?.limits.filter(
+      (l) =>
+        l.kind === "prefers" &&
+        l.startsAt === null &&
+        l.weekdays.includes(weekday) &&
+        (!l.fromDate || l.fromDate <= day) &&
+        (!l.untilDate || l.untilDate >= day),
+    );
     const baseline = this.rules ? rosterBaseline(this.week, this.rules, this.around) : undefined;
     // The popup it sits in carries this text as its heading, which is what a screen reader hears.
     return html`<div>
@@ -121,6 +142,7 @@ export class SlotPicker extends LitElement {
       <p class="sub" data-test="picker-sub">${area.name}</p>
       ${!holders.length ? emptyReadMessage(t("staffing.rota.no_holders")) : nothing}
       ${people.map((p) => {
+        const preferred = preferences?.find((l) => l.personId === p.personId);
         const status = conflict(this.week, p.personId, this.pickedSlot, true);
         const warnings = candidateWarnings(
           this.week,
@@ -150,12 +172,13 @@ export class SlotPicker extends LitElement {
           ${p.staffRoleIds.map((id) => this.week.staffRoles.find((r) => r.id === id)?.name).join(", ")}<small
             >${status || t("staffing.rota.free")} · ${hours(p)}</small
           >
-          ${warnings.map((b) => {
+          ${rulesFirst(warnings).map((b) => {
             const dated = b.kind === "days_off" && (severalWeeks || b.weekStart !== this.week.week);
-            return html`<small class="over"
+            return html`<small class=${b.kind === "limit" ? breachTone(b) : "over"}
               >${dated ? rotaWeekTitle(b.weekStart) + " · " : ""}${breachText(b, false, this.week.week)}</small
             >`;
           })}
+          ${preferred ? html`<small>${limitSentence([preferred])}</small>` : nothing}
         </button>`;
       })}
       ${formMessage(this.error)}

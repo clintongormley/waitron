@@ -19,7 +19,8 @@ import {
   codeOf,
   currentLocale,
 } from "@waitron/dashboard-kit";
-import { businessDayAt, formatDayNumber, formatWeekday } from "@waitron/shared";
+import { businessDayNow } from "./rota-format.js";
+import { formatDayNumber, formatWeekday } from "@waitron/shared";
 import {
   baseStyles,
   ListRefusalActions,
@@ -56,7 +57,7 @@ import {
   type Target,
 } from "./rota-model.js";
 import { rotaSetupStep, rotaSetupSteps, rotaSetupStyles } from "./rota-setup-steps.js";
-import { missingContracts, missingStyles } from "./rota-person-menu.js";
+import { missingContracts, missingStyles, weeklyRule } from "./rota-person-menu.js";
 import * as weekActions from "./rota-week-actions.js";
 import { t, tf } from "./strings.js";
 import { unpainted, markCountTarget } from "./rota-by-role.js";
@@ -82,19 +83,6 @@ const sameSlotFields = ["staffRoleId", "startsAt", "endsAt", "start", "end"] as 
 /** Handed to the grids and the publication dialog until the warnings load: one array, so a
  *  redraw meanwhile does not hand them a changed property. */
 const NO_BREACHES: Readonly<RotaWarnings["breaches"]> = Object.freeze([]);
-
-/** The venue's business day now. The read gives only its own week's changeovers, so a day just
- *  outside the week is taken to change over as its nearest day in the week does. */
-function businessDayNow(read: RotaWeek): string {
-  const [first, ...rest] = read.days;
-  const cutoverChanges = rest
-    .filter((d, i) => d.cutover !== read.days[i]!.cutover)
-    .map((d) => ({ effectiveBusinessDay: d.businessDay, dayCutover: d.cutover }));
-  return businessDayAt(
-    { timeZone: read.timeZone, dayCutover: first!.cutover, cutoverChanges },
-    new Date(),
-  );
-}
 
 @customElement("staffing-rota")
 export class RotaView extends LitElement {
@@ -170,6 +158,9 @@ export class RotaView extends LitElement {
       .labour {
         color: var(--wt-color-danger);
         font-weight: var(--wt-font-weight-medium);
+      }
+      .labour.preference {
+        color: var(--wt-color-warning);
       }
       .visually-hidden {
         ${visuallyHiddenStyles}
@@ -308,6 +299,13 @@ export class RotaView extends LitElement {
   @state() private omitted?: OmittedShift[];
   @state() private swapNotice: number | undefined;
   #summary?: ReturnType<typeof warningSummary>;
+  private pickRule(event: CustomEvent<RotaWeek["people"][number]>) {
+    if (this.canWrite) this.rulePerson = event.detail;
+  }
+  private closeRule = () => {
+    this.rulePerson = undefined;
+  };
+  @state() private rulePerson?: RotaWeek["people"][number];
   @state() private showingWarnings = false;
   @state() private publishing = false;
   @state() private publishError = "";
@@ -465,6 +463,7 @@ export class RotaView extends LitElement {
       this.day =
         arriving && arriving >= this.week && arriving <= step(this.week, 6) ? arriving : "";
       this.editor = undefined;
+      this.rulePerson = undefined;
       this.warnings = undefined;
       this.warningsError = undefined;
       this.showingWarnings = false;
@@ -991,6 +990,7 @@ export class RotaView extends LitElement {
           };
         }}
         .breaches=${breaches}
+        @add-week-rule=${this.pickRule}
         .canManage=${this.canWrite}
         .editable=${editable}
         ?inert=${this.busy}
@@ -1009,6 +1009,7 @@ export class RotaView extends LitElement {
         .week=${read}
         .canAdd=${read.areas.length > 0}
         .breaches=${breaches}
+        @add-week-rule=${this.pickRule}
         .canManage=${this.canWrite}
         .editable=${editable}
         ?inert=${this.busy}
@@ -1222,6 +1223,7 @@ export class RotaView extends LitElement {
             ></rota-shift-dialog>`
           : nothing
       }
+      ${weeklyRule(this, this.rulePerson, this.closeRule, this.warnings?.clock)}
       <rota-publish-dialog
         .open=${this.publishing}
         .notice=${this.publishing ? notice : nothing}

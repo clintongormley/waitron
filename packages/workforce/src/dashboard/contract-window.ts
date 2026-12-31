@@ -1,6 +1,7 @@
 import type { LimitDraft } from "./limit-fields.js";
 import {
   customRules,
+  ruleWindowStyles,
   customRulesCard,
   ruleWindow,
   editedRules,
@@ -182,6 +183,7 @@ export class ContractWindow extends LitElement {
     fieldFeedbackStyles,
     settingsCardStyles,
     changesCardStyles,
+    ruleWindowStyles,
     css`
       wt-modal.long {
         --wt-dialog-surface: var(--wt-color-bg);
@@ -205,39 +207,6 @@ export class ContractWindow extends LitElement {
       }
       .difference span {
         white-space: nowrap;
-      }
-      .rule small {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .rule[aria-invalid="true"] small {
-        color: var(--wt-color-danger);
-      }
-      .rule {
-        display: grid;
-        gap: var(--wt-space-2);
-      }
-      .form,
-      .fields {
-        display: grid;
-        gap: var(--wt-space-5);
-        --wt-form-max-width: 100%;
-        --wt-field-max-width: 100%;
-      }
-      .fields {
-        gap: var(--wt-space-4);
-        container-type: inline-size;
-      }
-      .two {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: var(--wt-space-4);
-        align-items: start;
-      }
-      @container (max-width:26rem) {
-        .two {
-          grid-template-columns: minmax(0, 1fr);
-        }
       }
       .rule wt-number-stepper {
         justify-self: start;

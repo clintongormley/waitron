@@ -1,5 +1,12 @@
+import "@waitron/workforce/dashboard/rota-add-rule";
+import type { StaffingApi } from "./client.js";
 import { currentLocale } from "@waitron/dashboard-kit";
-import { conjunctionListParts } from "@waitron/shared";
+import {
+  businessDayAt,
+  cutoverForBusinessDay,
+  type BusinessDayClock,
+  conjunctionListParts,
+} from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import { contractHref, contractsHref } from "@waitron/workforce/dashboard/contracts-address";
@@ -17,6 +24,12 @@ export function personMenu(person: Person, align: "start" | "end" = "end") {
     <a href=${contractHref(person.personId)}
       ><wt-icon name="menu-contract" size="lg"></wt-icon>${t("staffing.rota.open_contract")}</a
     >
+    <button
+      type="button"
+      @click=${(event: Event) => (event.currentTarget as HTMLElement).dispatchEvent(new CustomEvent("add-week-rule", { detail: person, bubbles: true, composed: true }))}
+    >
+      <wt-icon name="menu-add" size="lg"></wt-icon>${t("staffing.rota.add_rule")}
+    </button>
   </wt-row-actions>`;
 }
 
@@ -59,4 +72,21 @@ export function missingContracts(read: RotaWeek, show: Show) {
           )
     }${after}
   </p>`;
+}
+
+export function weeklyRule(
+  host: { canWrite: boolean; api: StaffingApi; week: string },
+  person: Person | undefined,
+  close: () => void,
+  clock: BusinessDayClock | undefined,
+) {
+  return host.canWrite && person
+    ? html`<rota-add-rule
+        .person=${person}
+        .week=${host.week}
+        .dayCutover=${clock && cutoverForBusinessDay(clock, businessDayAt(clock, new Date()))}
+        .api=${host.api}
+        @rule-close=${close}
+      ></rota-add-rule>`
+    : nothing;
 }

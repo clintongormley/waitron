@@ -1,3 +1,4 @@
+import type { LimitValues } from "@waitron/workforce/person-limits";
 import type { PlannedShift, RosterBreach } from "@waitron/workforce/roster-validation";
 import type { WorkRulesData } from "@waitron/workforce/work-rules";
 import type { DashboardRequest, LiveData, QueryController } from "@waitron/dashboard-kit";
@@ -61,6 +62,13 @@ export interface RotaWarnings {
 }
 
 export class StaffingApi {
+  addWeekRule(personId: string, limit: LimitValues) {
+    return this.request(
+      `/management-api/contracts/${encodeURIComponent(personId)}/limits`,
+      "POST",
+      limit,
+    );
+  }
   constructor(
     private readonly request: DashboardRequest,
     readonly liveData?: LiveData,

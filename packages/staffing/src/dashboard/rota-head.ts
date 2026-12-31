@@ -7,19 +7,29 @@ import { anyoneUnderContract } from "./rota-warnings.js";
 import { t, tf } from "./strings.js";
 
 export function warningSummary(read: RotaWeek, show: Show, warnings: RotaWarnings) {
-  const { count, list, shown } = warningList(read, warnings.breaches, show);
+  const { count, list, shown, preferencesOnly } = warningList(read, warnings.breaches, show);
   if (!count) {
-    const contracted = anyoneUnderContract(
-      { ...read, shifts: read.shifts.filter((s) => shown.has(s.personId)) },
-      warnings.rules,
-    );
-    return { count, list, title: contracted ? t("staffing.rota.no_warnings") : "" };
+    const shifts = read.shifts.filter((s) => shown.has(s.personId));
+    const checked =
+      anyoneUnderContract({ ...read, shifts }, warnings.rules) ||
+      warnings.rules.limits.some(
+        ({ personId, fromDate, untilDate, kind, startsAt }) =>
+          (kind !== "prefers" || startsAt !== null) &&
+          shifts.some(
+            ({ personId: id, businessDay }) =>
+              id === personId &&
+              read.days.some((day) => day.businessDay === businessDay) &&
+              (!fromDate || fromDate <= businessDay) &&
+              (!untilDate || businessDay <= untilDate),
+          ),
+      );
+    return { count, list, title: checked ? t("staffing.rota.no_warnings") : "" };
   }
   const title =
     count === 1
       ? t("staffing.rota.labour_one")
       : tf("staffing.rota.labour_count", { count: String(count) });
-  return { count, list, title };
+  return { count, list, title, preferencesOnly };
 }
 
 function labour(
@@ -35,7 +45,7 @@ function labour(
       summary
         ? html`<button
             type="button"
-            class="labour"
+            class=${summary.preferencesOnly ? "labour preference" : "labour"}
             aria-haspopup="dialog"
             @click=${() => toggle(true)}
           >

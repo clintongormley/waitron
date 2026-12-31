@@ -39,6 +39,7 @@ export function warningList(
     for (const shift of week.shifts)
       if (shift.inactiveName) shown.set(shift.personId, shift.inactiveName);
   let count = 0;
+  let preferencesOnly = true;
   const groups = new Map<
     string,
     {
@@ -51,6 +52,7 @@ export function warningList(
   function add(id: string, line: string, tone = "danger") {
     if (show.kind === "area" && !shown.has(id)) return;
     count++;
+    if (tone !== "warning") preferencesOnly = false;
     let group = groups.get(id);
     if (!group) {
       group = { id, name: shown.get(id) ?? "", lines: [], preferences: [] };
@@ -89,5 +91,5 @@ export function warningList(
       </div>
     `,
   );
-  return { count, list, shown };
+  return { count, list, shown, preferencesOnly };
 }
