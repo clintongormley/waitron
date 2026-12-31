@@ -572,14 +572,17 @@ describe("the paper a reopened bill's own screen opens", () => {
     expect(await opens(billId)).toEqual(correction(given.id));
   });
 
-  it("is the booking's issued again, once the tax agency refused the one the close filed", async () => {
+  it("is the booking's issued again, once the tax agency refused the papers the close filed", async () => {
     const { billId, advanceSaleId } = await booked(TEN);
     await cut(billId, "4.00", [[await apply(billId, advanceSaleId), "4.00"]]);
     await close(billId, PRINT);
     const refused = correctionOf(advanceSaleId).id;
+    const ownRefused = correctionOf(ownSale(billId)).id;
     expect(await opens(billId)).toEqual(correction(refused));
     const again = await repeatRefused(venue(), refused);
     expect(again).not.toBe(refused);
+    expect(await opens(billId)).toEqual(correction(again));
+    await repeatRefused(venue(), ownRefused);
     expect(await opens(billId)).toEqual(correction(again));
   });
 

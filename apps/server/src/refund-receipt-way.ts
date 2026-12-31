@@ -1,5 +1,9 @@
 import { and, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
-import { correctionTargetNamesACustomer, namesWaitingCustomer } from "@waitron/core";
+import {
+  correctionTargetNamesACustomer,
+  firstOfRepeats,
+  namesWaitingCustomer,
+} from "@waitron/core";
 import {
   billAdvances,
   billPayments,
@@ -98,9 +102,9 @@ export async function readClosingCorrection(
   return reopening && closingCorrectionOf(tx, reopening);
 }
 
-/** The document a screen opens for `billId`, whose own newest one is `newest`: the
- * newest for the invoice corrected by what {@link readClosingCorrection} named for the last close
- * that filed something, unless the bill's own was corrected since. */
+/** The document a screen opens for `billId`, whose own newest one is `newest`: that one if the bill's
+ * own was corrected, not only repeated, since the last close that filed something; else the newest
+ * for the invoice that the document {@link readClosingCorrection} named for that close belongs to. */
 export async function documentToOpen(
   tx: Transaction,
   billId: string,
@@ -113,11 +117,19 @@ export async function documentToOpen(
     .orderBy(desc(sql`${billReopenings}.rowid`));
   for (const reopening of closed) {
     const own = await closingDocument(tx, reopening);
-    if (own !== undefined && own !== newest) return newest;
+    if (
+      own !== undefined &&
+      own !== newest &&
+      own !== (await firstOfRepeats(tx, brandSaleId(newest))).id
+    )
+      return newest;
     const named = await closingCorrectionOf(tx, reopening);
     if (!named) continue;
-    const [sale] = await tx.select().from(sales).where(eq(sales.id, named.saleId));
-    const invoice = brandSaleId(sale!.correctsSaleId ?? sale!.id);
+    const [sale] = await tx
+      .select({ corrects: sales.correctsSaleId })
+      .from(sales)
+      .where(eq(sales.id, named.saleId));
+    const invoice = brandSaleId(sale!.corrects ?? named.saleId);
     return (await newestDocumentsOf(tx, [invoice])).get(invoice)!.newest;
   }
   return newest;
