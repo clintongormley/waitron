@@ -21,7 +21,7 @@ import {
   setStationToday,
 } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
-import { createStation } from "./kitchen.js";
+import { createCourse, createStation } from "./kitchen.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { createTable } from "./testing/live-table.js";
 import { GIVE_AWAY_REASON, COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
@@ -335,9 +335,16 @@ describe("raising, lowering and adjusting a stored custom line", () => {
 
   it("a sent custom line keeps its own station, switched off since, when raised naming it", async () => {
     const v = await counterVenue();
+    const course = await inTx(v.venue, (tx) => createCourse(tx, { name: "Dessert" }));
     for (const route of ["line", "save"] as const) {
       const id = await park(v, [custom(undefined, undefined, { makeAt: v.stationId })]);
       const [stored] = await linesOf(v, id);
+      await inTx(v.venue, (tx) =>
+        tx
+          .update(workingOrderLines)
+          .set({ courseId: course.id })
+          .where(eq(workingOrderLines.id, stored!.id)),
+      );
       await fire(v, id, stored!.id);
       await deactivatePastry(v);
       const raised =
@@ -346,6 +353,10 @@ describe("raising, lowering and adjusting a stored custom line", () => {
           : await save(v, id, [resent(stored!, { quantity: "2", makeAt: v.stationId })]);
       expect(raised.status, `${route}: ${JSON.stringify(raised.json)}`).toBe(200);
       expect(pricing(await linesOf(v, id))).toEqual(pricing([stored!, stored!]));
+      expect(
+        (await linesOf(v, id)).map((line) => line.courseId),
+        route,
+      ).toEqual([course.id, course.id]);
       await inTx(v.venue, (tx) =>
         tx.update(kitchenStations).set({ active: true }).where(eq(kitchenStations.id, v.stationId)),
       );

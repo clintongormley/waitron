@@ -90,7 +90,12 @@ interface DraftAnswer {
   ownerId: string;
   ownerName: string;
   revision: number;
-  lines: { id: string; menuItemId: string; quantity: string }[];
+  lines: {
+    id: string;
+    menuItemId: string;
+    quantity: string;
+    custom?: { name: string; unitPriceGross: string; productId: string };
+  }[];
 }
 
 async function seated(): Promise<Seated> {
@@ -860,26 +865,42 @@ describe("custom items at a table", () => {
     const accepted = await (await add("Flowers", "5.00"))();
     const draft = accepted.json.draft as DraftAnswer;
     const target = randomUUID();
-    const destinationEdit = await inTx(venue, async (tx) => {
+    await inTx(venue, async (tx) => {
       await createOpenOrder(tx, venue.cfg, target, [], null, {
         partyId,
         existingService: true,
         copyServiceContextFrom: billId,
       });
       await setDining(tx, target, "takeaway");
-      return readBillEditState(tx, target);
     });
-    const moved = await anna("POST", url + "/" + draft.id + "/split", {
-      expectedPartyRevision: await revisionOf(partyId),
-      submissionId: randomUUID(),
-      expectedEdit: accepted.json.edit,
-      destinationEdit,
-      lineIds: [draft.lines[1]!.id],
-    });
+    const move = async () =>
+      anna("POST", url + "/" + draft.id + "/split", {
+        expectedPartyRevision: await revisionOf(partyId),
+        submissionId: randomUUID(),
+        expectedEdit: accepted.json.edit,
+        destinationEdit: await inTx(venue, (tx) => readBillEditState(tx, target)),
+        lineIds: [draft.lines[1]!.id],
+      });
+    const moved = await move();
     expect(moved.json).toMatchObject({
       code: "order.dining_differs",
       params: { fromOrderId: billId, toOrderId: target },
     });
+    await inTx(venue, (tx) => setDining(tx, target, "eat_in"));
+    const allowed = await move();
+    expect(allowed.status, JSON.stringify(allowed.json)).toBe(200);
+    const original = draft.lines[1]!.custom;
+    expect(original).toMatchObject({
+      name: "Flowers",
+      unitPriceGross: "5.00",
+      productId: expect.any(String),
+    });
+    expect((await anna("GET", url)).json.drafts).toContainEqual(
+      expect.objectContaining({
+        billId: target,
+        lines: [expect.objectContaining({ custom: original })],
+      }),
+    );
   });
 
   it("requires permission and records each approved Add once across retries, edits and Send", async () => {

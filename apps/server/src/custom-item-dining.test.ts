@@ -184,7 +184,10 @@ describe("switching an order with custom items to takeaway", () => {
     const asked = await switchTo(v, tabId, "takeaway");
     expect(asked.json).toMatchObject({
       code: "order.custom_item_rate_required",
-      params: { lineIds: [lineId] },
+      params: {
+        lineIds: [lineId],
+        draftItems: [{ lineId, name: "Bottle of Albarino", price: "24.50" }],
+      },
     });
     const rated = await switchTo(v, tabId, "takeaway", [{ lineId, takeawayRateBp: 2100 }]);
     expect(rated.status, JSON.stringify(rated.json)).toBe(200);

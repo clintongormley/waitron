@@ -31,6 +31,8 @@ Run each file alone, observe the failure, implement and rerun. Use `pnpm --filte
 
 31 December, applying the watcher’s 16:26 split. Steps 1, 2 and 4 plus reading saved items on the till. The Counter entry alone spans about 160 lines to share before wiring the command and both layouts, taking the combined estimate over 600 added lines. Staff still need part 2 to add an item at a table.
 
+The watcher cleared the review fixes on 31 December at 17:21, 17:26 and 17:44. Keep the course through Send and increases. Ask for missing takeaway rates with draft names and prices. Keep quantities together and move them between bills with the same dining choice. Test the route’s permissions, trading checks and kitchen release. Keep the original estimates below for comparison.
+
 ```
 Land-check:
 product: 280-360
@@ -42,7 +44,19 @@ files:
 - packages/shared/src/draft-merge*.ts
 - scripts/migration-baseline-epoch.json
 - apps/server/src/*draft*.ts
+- apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
 - apps/server/src/custom-item.ts
+- apps/server/src/custom-item-dining.test.ts
+- apps/server/src/custom-item-edits.test.ts
+- apps/server/src/close-paid-bill.test.ts
+- apps/server/src/errors.ts
+- apps/server/src/order-dining.ts
+- apps/server/src/reopened-earlier-receipt.test.ts
+- apps/server/src/till-api.profile-actions.test.ts
+- apps/server/src/till-api.profile-zones.test.ts
+- apps/server/src/working-order-line-edit-plan.ts
+- apps/server/src/zone-economic-boundaries.test.ts
+- apps/till/src/widgets/draft-portions.ts
 - apps/server/src/booking-advance-take-off.test.ts
 - apps/server/src/party-allergy.ts
 - apps/server/src/station-delete.ts

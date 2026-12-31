@@ -460,7 +460,12 @@ export function requireCustomItemRates(value: unknown): CustomItemRate[] {
 
 function draftCustomRates(tx: Transaction, billId: string) {
   return tx
-    .select({ id: orderDraftLines.id, customItemKey: products.customItemKey })
+    .select({
+      id: orderDraftLines.id,
+      customItemKey: products.customItemKey,
+      name: orderDraftLines.customName,
+      price: orderDraftLines.customPrice,
+    })
     .from(orderDrafts)
     .innerJoin(orderDraftLines, eq(orderDraftLines.draftId, orderDrafts.id))
     .innerJoin(products, eq(products.id, orderDraftLines.customProductId))
@@ -469,10 +474,7 @@ function draftCustomRates(tx: Transaction, billId: string) {
 }
 
 /** Stored items first, then the open draft. */
-export async function unchosenCustomLines(
-  tx: Transaction,
-  workingOrderId: string,
-): Promise<string[]> {
+export async function unchosenCustomLines(tx: Transaction, workingOrderId: string) {
   const rows = await tx
     .select({ id: workingOrderLines.id })
     .from(workingOrderLines)
@@ -485,9 +487,17 @@ export async function unchosenCustomLines(
     )
     .orderBy(asc(workingOrderLines.lineNo));
   const draft = await draftCustomRates(tx, workingOrderId);
-  return [...rows, ...draft.filter((row) => row.customItemKey === UNCHOSEN_KEY)].map(
-    (row) => row.id,
-  );
+  const draftItems = draft
+    .filter((row) => row.customItemKey === UNCHOSEN_KEY)
+    .map((row) => ({
+      lineId: row.id,
+      name: row.name!,
+      price: centsToDecimal(row.price!),
+    }));
+  return {
+    lineIds: [...rows.map((row) => row.id), ...draftItems.map((item) => item.lineId)],
+    ...(draftItems.length && { draftItems }),
+  };
 }
 
 /**

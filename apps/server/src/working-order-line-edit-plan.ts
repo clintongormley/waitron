@@ -537,6 +537,7 @@ export async function prepareLineEdits(
     // Never priced again from the till or the menu: units beside a comp or discount are charged at
     // the price before it.
     const customRise = (quantity: string): StoredCustomRise => ({
+      courseId: parent.courseId ?? undefined,
       [STORED_CUSTOM]: {
         productId: parent.productId!,
         name: parent.name,
