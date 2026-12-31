@@ -64,6 +64,7 @@ const {
   restId,
   advanceFacts,
   caption,
+  previewGiveBack,
   readTicket,
 } = advanceBills(() => advanceVenue);
 
@@ -258,6 +259,18 @@ describe("a restatement of a full invoice that took a payment on account off", (
       ["31.81", "3.19"],
       ["-27.27", "-2.73"],
     ]);
+  });
+
+  it("previews 90.00 given back, all the invoice asks for, as a correction: the 30.00 paid on account still buys part of the menu", async () => {
+    const invoice = await fullInvoiceTakingAnAdvanceOff();
+    const shown = await previewGiveBack(
+      invoice,
+      { purpose: "goodwill", amount: "90.00" },
+      adminCookie,
+    );
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(shown.json.corrective).toBeDefined();
+    expect(shown.json.corrective).not.toHaveProperty("cancellation");
   });
 
   it("creditToZero of it after 10.00 given back leaves the payment-on-account line out: -80.00, all off the tasting menu", async () => {

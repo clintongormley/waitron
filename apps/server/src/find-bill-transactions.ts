@@ -11,6 +11,7 @@ import { billStaffNames, keptTipShares } from "./kept-tip-shares.js";
 import { sql, type SQL } from "drizzle-orm";
 import {
   receivedBeforeTip,
+  advancesStillTakenOff,
   correctivesOf,
   firstOfRepeatsSql,
   readVenueClock,
@@ -129,14 +130,18 @@ export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL 
     select 1 from scope_orders so where not (${inZones(sql`so.order_id`)}))`;
 }
 
-/** True when the corrective `s` takes the sale it corrects to zero, by the rule `takesToZero` uses
- * for the printed document: that sale's stored total plus each corrective of it written no later
- * than `s`, or than the first correction it repeats. */
+const correctedSale = sql`case when t.replaces_original = 1 then t.corrects_sale_id else t.id end`;
+const firstRowid = sql`(select f.rowid from sales f where f.id = ${firstOfRepeatsSql(sql`s.id`)})`;
+
+/** True when the corrective `s` leaves nothing of the meal on the sale it corrects, by the rule
+ * `takesToZero` uses for the printed document: that sale's stored total plus each corrective of it
+ * written no later than `s`, or than the first correction it repeats, is zero and no advance still
+ * pays for part of it. */
 export const leavesNothingOwing = sql`(select t.total + (
     select coalesce(sum(k.total), 0) from sales k
-    where ${correctivesOf(sql`k`, sql`case when t.replaces_original = 1 then t.corrects_sale_id else t.id end`)}
-      and k.rowid <= (select f.rowid from sales f where f.id = ${firstOfRepeatsSql(sql`s.id`)}))
-  from sales t where t.id = s.corrects_sale_id) = 0`;
+    where ${correctivesOf(sql`k`, correctedSale)} and k.rowid <= ${firstRowid}) = 0
+    and ${advancesStillTakenOff(correctedSale, firstRowid)} = 0
+  from sales t where t.id = s.corrects_sale_id)`;
 
 /** True when the sale `row` is the credit of a receipt made a full invoice, or that credit's
  * replacement. */
@@ -363,7 +368,9 @@ const issuedWithin = (startAt: string, endAt: string) =>
   sql`(r.issued_at >= ${startAt} and r.issued_at < ${endAt})`;
 
 // With no correction the sum is NULL, so a free receipt is not cancelled.
-const cancelledSale = sql`s.total + (select sum(k.total) from sales k where ${correctivesOf(sql`k`, sql`s.id`)}) = 0`;
+const correctedToZero = sql`s.total + (select sum(k.total) from sales k where ${correctivesOf(sql`k`, sql`s.id`)}) = 0`;
+const noMealLeft = sql`${advancesStillTakenOff(sql`s.id`)} = 0`;
+const cancelledSale = sql`(${correctedToZero} and ${noMealLeft})`;
 
 function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDayClock): SQL {
   const clauses = [sql`1`];
@@ -618,13 +625,16 @@ async function tipHistory(tx: Transaction, ids: string[]) {
 }
 
 /** Those of `saleIds`, each a receipt or a full invoice and none a corrective, that have a
- * correction and stand at zero. */
+ * correction and nothing of their meal left. */
 async function cancelledIds(tx: Transaction, saleIds: string[]): Promise<Set<string>> {
-  if (saleIds.length === 0) return new Set();
-  const { rows } = await tx.execute<{ id: string }>(sql`select s.id from sales s
-    where s.id in ${idSet(saleIds)}
-      and ${cancelledSale}`);
-  return new Set(rows.map((row) => row.id));
+  let ids = saleIds;
+  for (const holds of [correctedToZero, noMealLeft]) {
+    if (ids.length === 0) break;
+    const { rows } = await tx.execute<{ id: string }>(sql`select s.id from sales s
+      where s.id in ${idSet(ids)} and ${holds}`);
+    ids = rows.map((row) => row.id);
+  }
+  return new Set(ids);
 }
 
 /** `found`, when the list of customers answered, takes the place of matching the words here; it is

@@ -1,5 +1,5 @@
 import { eq, sql } from "drizzle-orm";
-import { correctionTargetFor, standsAtCents } from "@waitron/core";
+import { correctionTargetFor, leavesNoMeal, mealStandsAtCents, standsAtCents } from "@waitron/core";
 import { sales, type Transaction } from "@waitron/db";
 import { leavesNothingOwing, receiptCreditSql } from "./find-bill-transactions.js";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
@@ -37,7 +37,7 @@ export async function correctiveNames(
 }
 
 /** Whether the sale `saleId` is a corrective Find a bill lists as a cancellation: a correction, not
- * a replacement, after which the sale it corrects stands at zero, counting that sale's stored total
+ * a replacement, after which nothing of the meal on the sale it corrects stands, counting that sale
  * and each corrective of it written no later than this one (`takesToZero` in
  * `packages/orders-sales/src/invoice-typing.ts`). A receipt's credit corrects nothing
  * (`sales_credit_ck`), so it is never one. */
@@ -50,15 +50,25 @@ export async function cancelsWhatItCorrects(tx: Transaction, saleId: string): Pr
     .from(sales)
     .where(eq(sales.id, saleId));
   if (sale!.correctsSaleId === null || sale!.replacesOriginal) return false;
-  return (await standsAtCents(tx, brandSaleId(sale!.correctsSaleId), brandSaleId(saleId))) === 0;
+  return leavesNoMeal(tx, brandSaleId(sale!.correctsSaleId), brandSaleId(saleId));
 }
 
 /** Whether a correction of `saleId` for `amountCents` would leave the invoice it is filed against
- * (`correctionTargetFor`) standing at zero, as {@link cancelsWhatItCorrects} would then find. */
-export async function wouldCancel(
+ * (`correctionTargetFor`) standing at zero. */
+export async function wouldTakeToZero(
   tx: Transaction,
   saleId: SaleId,
   amountCents: number,
 ): Promise<boolean> {
   return (await standsAtCents(tx, await correctionTargetFor(tx, saleId))) === amountCents;
+}
+
+/** Whether a correction of `saleId` for `amountCents` would leave nothing of the meal on the invoice it
+ * is filed against, as {@link cancelsWhatItCorrects} would then find. */
+export async function wouldCancel(
+  tx: Transaction,
+  saleId: SaleId,
+  amountCents: number,
+): Promise<boolean> {
+  return (await mealStandsAtCents(tx, await correctionTargetFor(tx, saleId))) === amountCents;
 }

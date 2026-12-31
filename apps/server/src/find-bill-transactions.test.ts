@@ -1636,13 +1636,13 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
       expect(await typeOf(cancel)).toBe("cancellation");
     });
 
-    it("types a corrective of minus its stored €13.00 leaving the advance's line alone, as File now files it, `cancellation`", async () => {
+    it("types a corrective of minus its stored €13.00 leaving the advance's line alone, as File now files it, `correction`: €5.00 of the Torte is still sold", async () => {
       const { billId, receipt } = await receiptTakingAnAdvanceOff();
       await credit(venue, billId, "11.82", "-13.00");
       const [cancel] = await inTx(venue, (tx) =>
         tx.select({ id: sales.id }).from(sales).where(eq(sales.correctsSaleId, receipt)),
       );
-      expect(await typeOf(cancel!.id)).toBe("cancellation");
+      expect(await typeOf(cancel!.id)).toBe("correction");
     });
 
     it("types a corrective one cent short of its stored €13.00 `correction`", async () => {
@@ -1671,6 +1671,25 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
     expect(await typeOf(partial)).toBe("full-correction");
   });
 
+  /** Stores lines of `saleId`: a dish of `gross` cents, or, with an advance, what is taken off for it. */
+  async function addLines(saleId: string, ...lines: [gross: number, advance?: string][]) {
+    await inTx(venue, async (tx) => {
+      for (const [index, [gross, advance]] of lines.entries())
+        await tx.insert(saleLines).values({
+          saleId,
+          lineNo: index + 1,
+          name: advance === undefined ? "Dish" : "Advance payment",
+          descriptions: { [venue.cfg.locale]: "Line" },
+          quantity: 1000,
+          unitPrice: gross,
+          vatRate: 1000,
+          lineTotal: gross,
+          lineGross: gross,
+          ...(advance === undefined ? {} : { advanceRole: "deduction", deductsSaleId: advance }),
+        });
+    });
+  }
+
   it("agrees with `cancelsWhatItCorrects`, which the till's ticket and give-back answer read, and with `correctiveNames`, which the returned invoices report reads, on every kind of sale", async () => {
     const receipt = await invoice();
     const cancel = await invoice({ correctsSaleId: receipt, total: -1210 });
@@ -1695,6 +1714,17 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
       replacesOriginal: true,
       total: 0,
     });
+    const advance = await invoice({ total: 1800 });
+    const covered = await invoice({ total: 0 });
+    await addLines(covered, [1000], [800], [-1800, advance]);
+    const swapped = await invoice({ correctsSaleId: covered, total: 0 });
+    await addLines(swapped, [-800], [800]);
+    const dishOff = await invoice({ correctsSaleId: covered, total: 0 });
+    await addLines(dishOff, [-800], [1800, advance], [-1000, advance]);
+    const partCovered = await invoice({ total: 1300 });
+    await addLines(partCovered, [1800], [-500, advance]);
+    const refunded = await invoice({ correctsSaleId: partCovered, total: -1300 });
+    await addLines(refunded, [-1300]);
     const ids = [
       receipt,
       cancel,
@@ -1707,6 +1737,9 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
       restatedRest,
       swap.credit.saleId,
       creditReplacement,
+      swapped,
+      dishOff,
+      refunded,
     ];
     const rows = (await list()).rows;
     const named = ids.map((id) => {

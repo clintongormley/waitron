@@ -120,6 +120,26 @@ export const standingDeduction = (sale: SQL, advance: SQL) => sql`(
   from sale_lines tn join sales tc on tc.id = tn.sale_id where tn.deducts_sale_id = ${advance}
     and (tc.id = ${sale} or ${correctivesOf(sql`tc`, sale)}))`;
 
+/** What `sale` and its correctives still take off for advances, in cents: 0 or less. Below 0, dishes the
+ * advances paid for are still sold. With `upTo`, a rowid, only the correctives written no later. It
+ * is 0 where the lines do not say:
+ * - a corrective counted changed the total but has no lines, as one that came back from another box;
+ * - a new bill was opened from this one, whose whole credit can leave the advance's line alone
+ *   (`standingCredit` in `packages/core/src/standing-credit.ts`). */
+export function advancesStillTakenOff(sale: SQL, upTo?: SQL): SQL<number> {
+  const counted = sql`${correctivesOf(sql`mc`, sale)}${upTo === undefined ? sql.empty() : sql` and mc.rowid <= ${upTo}`}`;
+  return sql<number>`case
+    when exists (select 1 from sales mc where ${counted} and mc.total <> 0
+        and not exists (select 1 from sale_lines ml where ml.sale_id = mc.id))
+      or exists (select 1 from sales mb join working_orders mw on mw.reopened_from = mb.working_order_id
+        where mb.id = coalesce((select mi.original_sale_id from sale_reissues mi
+          where mi.invoice_sale_id = ${sale}), ${sale})) then 0
+    else (select coalesce(sum(ml.line_gross), 0) from sale_lines ml
+        where ml.sale_id = ${sale} and ml.advance_role = 'deduction')
+      + (select coalesce(sum(ml.line_gross), 0) from sales mc join sale_lines ml on ml.sale_id = mc.id
+        where ${counted} and ml.advance_role = 'deduction') end`;
+}
+
 /** Whether the box `node` is not known to have sent only part of its records back after its latest switch. */
 export const returnWholeSql = (node: SQL): SQL<number> => sql<number>`
         coalesce((select max(whole) from (select count(*) = hb.batch_count as whole

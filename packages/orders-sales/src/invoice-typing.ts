@@ -13,7 +13,7 @@ import {
 import {
   firstOfRepeats,
   formatInvoiceNumber,
-  standsAtCents,
+  leavesNoMeal,
   versionNamedBySql,
 } from "@waitron/core";
 import { centsToDecimal, localCalendarDate, saleId as brandSaleId } from "@waitron/shared";
@@ -203,7 +203,7 @@ async function oneLineFor(tx: Transaction, invoiceId: string): Promise<{ oneLine
 }
 
 /**
- * Whether the correction by differences `sale` took `correctsSaleId` to zero, summed as
+ * Whether the correction by differences `sale` left nothing of the meal on `correctsSaleId`, summed as
  * `recordCorrection` checks what is left: from the invoice it names, over the corrections written
  * up to and including this one, or the first it repeats.
  */
@@ -212,7 +212,7 @@ async function takesToZero(
   sale: TypedSale,
   correctsSaleId: string,
 ): Promise<boolean> {
-  return (await standsAtCents(tx, brandSaleId(correctsSaleId), brandSaleId(sale.id))) === 0;
+  return leavesNoMeal(tx, brandSaleId(correctsSaleId), brandSaleId(sale.id));
 }
 
 /** Only a full invoice can be a reissue's (`sale_reissues_check_pair`), so a ticket reads nothing;

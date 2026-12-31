@@ -11,6 +11,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { readInvoiceTyping } from "./invoice-typing.js";
 
@@ -122,9 +123,42 @@ async function venue(tx: Transaction) {
       .values({ originalSaleId: ticket.id, creditSaleId: cancelled.id, invoiceSaleId: invoice.id });
     return { cancelled, invoice };
   };
+  /** Lines of `sale` numbered from 2: a dish of `gross` cents, or, with an advance, what is taken off
+   *  for it. */
+  const addLines = async (sale: Sale, ...lines: [gross: number, advance?: Sale][]) => {
+    for (const [index, [gross, advance]] of lines.entries())
+      await tx.insert(saleLines).values({
+        saleId: sale.id,
+        lineNo: index + 2,
+        name: advance ? "Advance payment" : "Paella",
+        descriptions: { "es-ES": advance ? "Advance payment" : "Paella" },
+        quantity: 1000,
+        unitPrice: gross,
+        vatRate: 1000,
+        lineTotal: gross,
+        lineGross: gross,
+        ...(advance ? { advanceRole: "deduction" as const, deductsSaleId: advance.id } : {}),
+      });
+  };
+  /** Links a new open bill to `ticket`'s bill, printed and unpaid, as reopening it does. */
+  const openAgain = async (ticket: Sale) => {
+    await tx
+      .update(workingOrders)
+      .set({ status: "placed" })
+      .where(eq(workingOrders.id, ticket.workingOrderId!));
+    orderNumber += 1;
+    const [order] = await tx
+      .insert(workingOrders)
+      .values({ source: "operator_script", orderNumber, dining: "eat_in" })
+      .returning();
+    await tx
+      .update(workingOrders)
+      .set({ reopenedFrom: ticket.workingOrderId })
+      .where(eq(workingOrders.id, order!.id));
+  };
   /** The credit cancelling `ticket` when it is made a full invoice. */
   const credit = async (ticket: Sale): Promise<Sale> => (await reissue(ticket)).cancelled;
-  return { bill, correct, replace, credit, reissue };
+  return { bill, correct, replace, credit, reissue, addLines, openAgain };
 }
 
 const oneLineOf = async (tx: Transaction, sale: Sale) => {
@@ -264,5 +298,59 @@ it("keeps an advance's own line when its ticket is backed out or credited", asyn
     const credited = await credit(await bill(3000, { advance: true }));
     expect(await oneLineOf(tx, backedOut)).toEqual({ corrects: undefined, credits: undefined });
     expect(await oneLineOf(tx, credited)).toEqual({ corrects: undefined, credits: undefined });
+  });
+});
+
+it("keeps the lines of a dish off a bill its advance covers, and prints one line once the rest is off", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { bill, correct, addLines } = await venue(tx);
+    const advance = await bill(2970, { advance: true });
+    // 10.80 of dishes and 18.90 of paella, all of it paid by the advance.
+    const ticket = await bill(0);
+    await addLines(ticket, [1080], [1890], [-2970, advance]);
+    const dishOff = await correct(ticket, 0);
+    await addLines(dishOff, [-1890], [2970, advance], [-1080, advance]);
+    const rest = await correct(ticket, 0);
+    await addLines(rest, [-1080], [1080, advance]);
+    expect((await readInvoiceTyping(tx, dishOff)).corrects).not.toHaveProperty("oneLine");
+    expect((await oneLineOf(tx, rest)).corrects).toBe("service");
+  });
+});
+
+it.each(["ticket", "full invoice made from it"])(
+  "prints one line on the whole credit of a %s whose bill was opened again, though it leaves the advance's line alone",
+  async (document) => {
+    await withTransaction(suite.db, async (tx) => {
+      const { bill, correct, addLines, openAgain, reissue } = await venue(tx);
+      const advance = await bill(300, { advance: true });
+      const ticket = await bill(1000);
+      await addLines(ticket, [300], [-300, advance]);
+      let target = ticket;
+      if (document !== "ticket") {
+        target = (await reissue(ticket)).invoice;
+        await addLines(target, [1300], [-300, advance]);
+      }
+      const whole = await correct(target, -1000);
+      await addLines(whole, [-1000]);
+      expect((await readInvoiceTyping(tx, whole)).corrects).not.toHaveProperty("oneLine");
+      await openAgain(ticket);
+      expect((await oneLineOf(tx, whole)).corrects).toBe("service");
+    });
+  },
+);
+
+it("prints one line on a returned correction to zero when a correction it counts came back without its lines", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { bill, correct, addLines } = await venue(tx);
+    const advance = await bill(300, { advance: true });
+    const ticket = await bill(1000);
+    await addLines(ticket, [300], [-300, advance]);
+    const rest = await correct(ticket, -1000);
+    expect((await oneLineOf(tx, rest)).corrects).toBe("service");
+    // One that changed no money says nothing about the advance.
+    const other = await bill(0);
+    await addLines(other, [300], [-300, advance]);
+    const customerOnly = await correct(other, 0);
+    expect((await readInvoiceTyping(tx, customerOnly)).corrects).not.toHaveProperty("oneLine");
   });
 });

@@ -17,6 +17,8 @@ import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { mountReportApi } from "./report-api.js";
+import { advanceBills } from "./testing/advance-bills.js";
+import { seatedWith } from "./testing/bill-venue.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import {
   billlessSale,
@@ -27,6 +29,7 @@ import {
   type OrderVenue,
 } from "./testing/order-venue.js";
 import { takeOver } from "./testing/taken-over.js";
+import { TORTE } from "./testing/venue-dessert.js";
 
 const migrations = migrationOptionsFor(manifestSets(), null);
 const old = useVenueDb({ migrations });
@@ -39,6 +42,7 @@ async function receive(
   sender: string,
   batches: readonly CanonicalValue[],
   owner: ReturnedRecordsOwner,
+  now = new Date("2026-10-16T09:00:00.000Z"),
 ) {
   await copyReturnFiscalMetadata(old.db, current.db, [
     "taxpayer",
@@ -48,15 +52,13 @@ async function receive(
   await seedDevice(current.db);
   for (const batch of batches)
     expect(
-      await withTransaction(current.db, (tx) =>
-        seat.receive(tx, sender, batch, new Date("2026-10-16T09:00:00.000Z"), owner),
-      ),
+      await withTransaction(current.db, (tx) => seat.receive(tx, sender, batch, now, owner)),
     ).toBe(true);
 }
 
-async function returnOwn(nodeId: string) {
+async function returnOwn(nodeId: string, now?: Date) {
   const batches = await withTransaction(old.db, (tx) => seat.read(tx, nodeId));
-  await receive(nodeId, batches, { own: {} });
+  await receive(nodeId, batches, { own: {} }, now);
 }
 
 /** Every box's records, sent by a later box that held them. */
@@ -121,6 +123,29 @@ function correctivesOf(bill: string) {
     )
     .orderBy(sql`${sales}.rowid`);
 }
+
+/** What Find a bill, the dashboard's report and the till's ticket on this box call the corrective. */
+async function namesHere(nodeId: string, { id, number }: { id: string; number: string }) {
+  return {
+    findABill: (await findABillNames())[number],
+    dashboard: (await dashboardCancellations(nodeId)).includes(number),
+    till: await withTransaction(current.db, (tx) => cancelsWhatItCorrects(tx, id)),
+  };
+}
+
+it("names a give-back of all but what an advance paid by the receipt's total, its lines having stayed on the box that filed it", async () => {
+  const venue = await provisionOrderVenue(old.db);
+  const bills = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const { tabId } = await seatedWith(venue, TORTE);
+  await bills.advance(tabId, "5.00");
+  await bills.payRest(tabId, "13.00");
+  await credit(venue, tabId, "11.82", "-13.00");
+  await returnOwn(venue.cfg.nodeId, new Date());
+
+  const [giveBack] = await correctivesOf(tabId);
+  const names = await namesHere(venue.cfg.nodeId, giveBack!);
+  expect(names).toEqual({ findABill: "cancellation", dashboard: true, till: true });
+});
 
 describe.each([
   { name: "one box, its clock back between the two", times: ["12:30", "12:10"], boxes: 1 },

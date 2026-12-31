@@ -3,7 +3,7 @@ import { AppError, decimal, decimalToCents, saleId, type SaleId } from "@waitron
 import { serviceCommands, orderEvents, type Transaction } from "@waitron/db";
 import { and, eq, sql, type SQL } from "drizzle-orm";
 import { invalid } from "./bill-allocation.js";
-import { wouldCancel } from "./corrective-to-zero.js";
+import { wouldTakeToZero } from "./corrective-to-zero.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
@@ -40,7 +40,7 @@ export async function checkCollectionCancellation(
     decimalToCents(decimal(left.appliedRemaining)) !== applied ||
     decimalToCents(decimal(left.tipRemaining)) !== tip ||
     // A refund made in SumUp's own app takes the money but leaves the receipt uncorrected.
-    !(await wouldCancel(tx, saleId, applied))
+    !(await wouldTakeToZero(tx, saleId, applied))
   )
     throw refusal(reason);
 }
@@ -68,7 +68,7 @@ export async function cancelRefundedCollection(
   if (
     reason !== null ||
     (await readRefundableTenders(tx, saleId)).length > 0 ||
-    !(await wouldCancel(tx, saleId, 0))
+    !(await wouldTakeToZero(tx, saleId, 0))
   )
     throw refusal(reason);
   await stopCollection(tx, cfg, orderId, personId, now);
@@ -115,7 +115,7 @@ export async function guestCancellationCandidate(tx: Transaction, orderId: strin
     (row) => row.tenderId === candidate.tenderId,
   );
   const left = tender ? decimalToCents(decimal(tender.appliedRemaining)) : 0;
-  if (candidate.refunded + left !== candidate.total || !(await wouldCancel(tx, receipt, left)))
+  if (candidate.refunded + left !== candidate.total || !(await wouldTakeToZero(tx, receipt, left)))
     return null;
   return { ...candidate, left };
 }
