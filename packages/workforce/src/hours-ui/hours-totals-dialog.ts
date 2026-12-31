@@ -275,6 +275,7 @@ export function totalsContent(
 ) {
   const { month, runs, today, tips } = data;
   const year = month.month.slice(0, 4);
+  const countsInYear = (run: (typeof runs)[number]) => run.countFrom.slice(0, 4) <= year;
   const difference = !data.hasContract
     ? null
     : month.month === today.slice(0, 7)
@@ -288,9 +289,14 @@ export function totalsContent(
             (run) => html`
               ${owedCard(run.owed, run.countFrom, today, locale)}
               ${holidayCard(run.holidays, run.countFrom, today, locale, !!run.ending && run.ending < today)}
-              ${yearCard(run.year, year, run.countFrom, locale, year < today.slice(0, 4) || (!!run.ending && run.ending < today))}
+              ${countsInYear(run) ? yearCard(run.year, year, run.countFrom, locale, year < today.slice(0, 4) || (!!run.ending && run.ending < today)) : nothing}
             `,
           )
+        : nothing
+    }
+    ${
+      runs.some(countsInYear)
+        ? nothing
         : html`<wt-card raised
             ><div slot="header">${hoursText(locale, "hours.year_title", { year })}</div>
             ${figure(hoursText(locale, "hours.total_worked"), formatDayLength(data.yearWorkedMinutes, locale))}</wt-card

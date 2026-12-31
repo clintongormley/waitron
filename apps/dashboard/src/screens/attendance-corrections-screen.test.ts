@@ -89,6 +89,7 @@ async function mount(
     carriedDays?: number;
     totalsToday?: string;
     beforeJob?: boolean;
+    priorYear?: boolean;
     ending?: string;
   } = {},
 ) {
@@ -107,6 +108,7 @@ async function mount(
   let lookupFailure = options.lookupFailure ?? false;
   let failRead = false;
   let failWrite: string | null = null;
+  const jobStart = options.priorYear ? "2027-01-01" : "2026-11-01";
   let receipt: unknown = null;
   let receiptFails = false;
   let refusalField: string | undefined;
@@ -155,6 +157,7 @@ async function mount(
         return Response.json({
           displayName: "Ana Worker",
           hasContract: !options.beforeJob,
+          yearWorkedMinutes: 480,
           today: options.totalsToday ?? "2026-10-16",
           personId: "worker",
           month: {
@@ -166,7 +169,7 @@ async function mount(
           },
           runs: [
             {
-              countFrom: options.beforeJob ? "2026-11-01" : "2026-01-01",
+              countFrom: options.beforeJob ? jobStart : "2026-01-01",
               ending: options.ending ?? null,
               owed: {
                 totalMinutes: 270,
@@ -190,7 +193,7 @@ async function mount(
                 yearOpenMonths: [],
                 withoutHoursMinutes: 0,
                 withoutHoursRotaMinutes: 0,
-                workedMinutes: 120,
+                workedMinutes: options.priorYear ? 0 : 120,
                 rotaMinutes: 0,
                 contractMinutes: 1000,
                 holidayBalanceKnown: true,
@@ -1298,6 +1301,20 @@ it("shows work before the current job without a monthly sum and keeps the balanc
   const month = dialog()!.querySelector("wt-card")!;
   expect(month.querySelector("wt-sum-lines")).toBeNull();
   expect(month.textContent).toContain("2 h");
+});
+
+it("shows the full year worked before the current contract starts counting", async () => {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  history.replaceState(null, "", "/hours/month/2026-10/person/worker/totals-person/worker");
+  const { root } = await mount({ totalsToday: "2027-01-15", beforeJob: true, priorYear: true });
+  const dialog = () => root.querySelector("[data-person-totals][open]");
+  await expect.poll(() => dialog()?.textContent).toContain("Time off owed");
+  const years = [...dialog()!.querySelectorAll("wt-card")].filter((card) =>
+    card.textContent.includes("Hours in 2026"),
+  );
+  expect(years).toHaveLength(1);
+  expect(years[0]!.textContent).toContain("8 h");
 });
 
 it("keeps earlier holidays separate from the current allowance on Days", async () => {
