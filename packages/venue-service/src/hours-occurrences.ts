@@ -1,4 +1,7 @@
 // Browser-safe: the dashboard loads this, so it must not import `@waitron/reporting`.
+import { addDays } from "./hours-rules.js";
+import { clockMinutes } from "./service-range.js";
+export { addDays, weekdayOf } from "./hours-rules.js";
 import type { LocalDate } from "./hours-types.js";
 
 const MINUTE_MS = 60_000;
@@ -41,4 +44,34 @@ export function localTimeOccurrences(date: LocalDate, time: string, timeZone: st
     .filter((instant) => instant + offsetMinutes(instant, timeZone) * MINUTE_MS === wall)
     .sort((a, b) => a - b)
     .map((instant) => new Date(instant));
+}
+
+/**
+ * The instant the venue's clock reads `minute` of `businessDay`, the minute counted as
+ * `serviceMomentAt` counts it. A minute a backward clock change repeats is the occurrence on
+ * the same side of the change as `at`, since `serviceMomentAt` counts the repeated hour's
+ * minutes again; a minute a forward change skips gives the change's instant.
+ */
+export function serviceMinuteInstant(
+  timeZone: string,
+  businessDay: string,
+  cutover: string,
+  minute: number,
+  at: Date,
+): Date {
+  const offset = offsetMinutes(at.getTime(), timeZone);
+  for (let wall = clockMinutes(cutover) + minute; ; wall++) {
+    const ofDay = ((wall % 1440) + 1440) % 1440;
+    const time = `${String(Math.floor(ofDay / 60)).padStart(2, "0")}:${String(ofDay % 60).padStart(2, "0")}`;
+    const occurrences = localTimeOccurrences(
+      addDays(businessDay, Math.floor(wall / 1440)),
+      time,
+      timeZone,
+    );
+    if (occurrences.length > 0)
+      return (
+        occurrences.find((instant) => offsetMinutes(instant.getTime(), timeZone) === offset) ??
+        occurrences[0]!
+      );
+  }
 }

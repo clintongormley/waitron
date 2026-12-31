@@ -1,5 +1,5 @@
 import { businessDayAt, businessDayBounds, type BusinessDayClock } from "@waitron/shared";
-import { addDays, serviceMinuteInstant, weekdayOf } from "@waitron/venue-service";
+import { addDays, serviceMinuteInstant, weekdayOf } from "@waitron/venue-service/hours-occurrences";
 
 /** When new dates open to guests. `weekday` counts from Sunday, 0; `at` is `HH:MM`. */
 export type Opens =
