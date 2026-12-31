@@ -2454,6 +2454,15 @@ describe("the table picker of Seat", () => {
     const api = stubApi({ listTables: vi.fn().mockResolvedValue([{ ...tables[0]!, label }]) });
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     await flush(el);
+    const errors: string[] = [];
+    const capture = (event: ErrorEvent) => errors.push(event.message);
+    const observer = new ResizeObserver(() => {});
+    observer.observe(el);
+    window.addEventListener("error", capture);
+    onTestFinished(() => {
+      observer.disconnect();
+      window.removeEventListener("error", capture);
+    });
     await click(el, "seat-bk-late");
     const field = picker(el);
     await field.updateComplete;
@@ -2461,8 +2470,11 @@ describe("the table picker of Seat", () => {
     const value = field.shadowRoot!.querySelector<HTMLElement>('[part="value"]')!;
     expect(value.scrollWidth).toBeGreaterThan(value.clientWidth);
     const box = field.getBoundingClientRect();
+    expect.soft(bookingRows(el).elementFromPoint(box.x + 8, box.top - 3)).toBe(prompt);
     expect.soft(bookingRows(el).elementFromPoint(box.x + 8, box.bottom + 3)).toBe(prompt);
     await expect.poll(() => prompt.innerText).toContain(label);
+    await new Promise(requestAnimationFrame);
+    expect(errors).toEqual([]);
     expect(prompt.scrollWidth).toBeLessThanOrEqual(prompt.clientWidth);
   });
 

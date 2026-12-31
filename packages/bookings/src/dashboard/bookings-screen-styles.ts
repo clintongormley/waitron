@@ -120,7 +120,7 @@ export const bookingsScreenStyles = css`
     grid-template-columns: minmax(0, 1fr);
     display: grid;
     gap: var(--wt-space-2);
-    margin-top: var(--wt-space-2);
+    padding-top: var(--wt-space-2);
   }
   wt-data-table::part(booking-note),
   wt-data-table::part(booking-payment-line) {

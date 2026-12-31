@@ -523,14 +523,20 @@ declare global {
 
 function showClippedName() {
   let observer: ResizeObserver | undefined;
+  let frame = 0;
   return (name?: Element) => {
     observer?.disconnect();
+    cancelAnimationFrame(frame);
     if (!name) return;
     const picker = name.previousElementSibling!;
     observer = new ResizeObserver(() => {
-      const value = picker.shadowRoot!.querySelector<HTMLElement>('[part="value"]')!;
-      name.textContent = value.textContent;
-      name.toggleAttribute("hidden", value.scrollWidth <= value.clientWidth);
+      // Changing the row height during delivery can strand an ancestor's resize notification.
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const value = picker.shadowRoot!.querySelector<HTMLElement>('[part="value"]')!;
+        name.textContent = value.textContent;
+        name.toggleAttribute("hidden", value.scrollWidth <= value.clientWidth);
+      });
     });
     observer.observe(picker);
   };

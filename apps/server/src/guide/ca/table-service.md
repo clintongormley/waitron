@@ -1300,7 +1300,7 @@ Si **Reserves** diu que una taula queda fora del plànol de sala a l’hora de l
 canvia’n la data o l’hora. Si tries **Sense taula**, Waitron busca una taula quan deses la reserva.
 
 A **Reserves**, busca la reserva al servei d’arribada o a **Altres hores**.
-Només veuràs **Sense taula** si l’estat és **Reservada**. Si una taula té dues reserves
+Si l’estat és **Reservada**, **Sense taula** vol dir que encara n’has d’assignar una. Si una taula té dues reserves
 alhora, els horaris se solapen. **Fes-los seure** només apareix durant la jornada de la reserva.
 
 Per canviar una reserva marcada com a **Reservada**, toca la fila o tria **Edita…** al menú de la fila.
