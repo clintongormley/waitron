@@ -1,4 +1,4 @@
-import type { DashboardRequest, DownloadedFile } from "./request.js";
+import { BOX_WORK_LIMIT_MS, type DashboardRequest, type DownloadedFile } from "./request.js";
 export interface MadeRecoveryPack {
   pdf: Blob;
   fileName?: string;
@@ -118,7 +118,7 @@ export function markRecoveryPackReceived(
     `/api/backup/recovery-pack/${packNumber}/received`,
     "POST",
     { masterKey },
-    signal === undefined ? undefined : { signal },
+    { signal, timeLimitMs: BOX_WORK_LIMIT_MS },
   );
 }
 

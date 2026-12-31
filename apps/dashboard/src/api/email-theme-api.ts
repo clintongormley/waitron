@@ -1,5 +1,5 @@
 import type { ContentLanguages } from "@waitron/shared";
-import type { DashboardRequest } from "@waitron/dashboard-kit";
+import { BOX_WORK_LIMIT_MS, type DashboardRequest } from "@waitron/dashboard-kit";
 import type { ThemeChoices, ThemeWarning } from "@waitron/ui-core/theme";
 import { TranslationsApi } from "./translations-api.js";
 
@@ -164,12 +164,22 @@ export class EmailThemeApi extends TranslationsApi {
     return this.#request("/management-api/email/failures", "GET");
   }
   resumePaidMail(pauseId: string): Promise<{ status: "resumed" | "changed" }> {
-    return this.#request("/management-api/email/failures/resume", "POST", { pauseId });
+    return this.#request(
+      "/management-api/email/failures/resume",
+      "POST",
+      { pauseId },
+      { timeLimitMs: BOX_WORK_LIMIT_MS },
+    );
   }
   retryEmailFailure(id: string, recipient: string): Promise<EmailRetryResult> {
-    return this.#request(`/management-api/email/failures/${encodeURIComponent(id)}/retry`, "POST", {
-      recipient,
-    });
+    return this.#request(
+      `/management-api/email/failures/${encodeURIComponent(id)}/retry`,
+      "POST",
+      {
+        recipient,
+      },
+      { timeLimitMs: BOX_WORK_LIMIT_MS },
+    );
   }
   getEmailSettings(): Promise<EmailSettingsView> {
     return this.#request<EmailSettingsView>("/management-api/email/settings", "GET");
@@ -190,10 +200,14 @@ export class EmailThemeApi extends TranslationsApi {
     return this.#request("/management-api/email/settings", "PUT", body);
   }
   removeEmailSettings(): Promise<{ removed: true }> {
-    return this.#request("/management-api/email/settings", "DELETE");
+    return this.#request("/management-api/email/settings", "DELETE", undefined, {
+      timeLimitMs: BOX_WORK_LIMIT_MS,
+    });
   }
   testEmailSettings(body: EmailSettingsDraft): Promise<EmailSettingsTestResult> {
-    return this.#request("/management-api/email/settings/test", "POST", body);
+    return this.#request("/management-api/email/settings/test", "POST", body, {
+      timeLimitMs: BOX_WORK_LIMIT_MS,
+    });
   }
   getTestEmail(id: string): Promise<TestEmail> {
     return this.#request<TestEmail>(

@@ -41,7 +41,7 @@ describe("dashboard email settings wire contract", () => {
     expect(requests).toEqual([
       {
         path: "/box/management-api/email/settings",
-        init: { method: "DELETE", credentials: "include" },
+        init: { method: "DELETE", credentials: "include", signal: expect.any(AbortSignal) },
       },
     ]);
   });

@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it, vi, onTestFinished } from "vitest";
 import { markPackUsed, replacementPack } from "./replacement-pack.js";
 
 const credentials = { email: "owner@example.test", password: "typed now" };
@@ -141,4 +141,31 @@ it("reports use only over HTTPS, even when the person immediately leaves Setup",
       redirect: "error",
     }),
   );
+});
+
+it("gives up on reporting a pack's use after 120 seconds", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const limit = new AbortController();
+    setTimeout(() => limit.abort(), ms);
+    return limit.signal;
+  });
+  const answers: boolean[] = [];
+  void markPackUsed(
+    "private key",
+    origin,
+    (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      }),
+  ).then((answer) => answers.push(answer));
+
+  await vi.advanceTimersByTimeAsync(119_000);
+  expect(answers).toEqual([]);
+  await vi.advanceTimersByTimeAsync(1_000);
+  expect(answers).toEqual([false]);
 });

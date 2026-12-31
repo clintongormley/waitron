@@ -185,6 +185,7 @@ describe("DashboardApi", () => {
       credentials: "include",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ passphrase: "a strong passphrase" }),
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -3038,6 +3039,60 @@ describe("requests' time limits", () => {
     expect(late.settled).toBeUndefined();
     await vi.advanceTimersByTimeAsync(5_000);
     expect(late.settled).toEqual({ error: { code: "connection.timed_out" } });
+  });
+
+  type Send = (api: DashboardApi) => Promise<unknown>;
+  const none = {} as never;
+  it.each<[seconds: number, what: string, send: Send]>([
+    [600, "the old box's data", (api) => api.downloadOldBoxData("n")],
+    [600, "the accountant's export", (api) => api.downloadAccountantExport({ from: "", to: "" })],
+    [600, "the configuration export", (api) => api.exportConfiguration("p")],
+    [120, "backup apply", (api) => api.applyBackup(none)],
+    [120, "backup disable", (api) => api.disableBackup()],
+    [120, "backup key change", (api) => api.rotateBackupKey(none)],
+    [120, "live copy save", (api) => api.saveStreamSettings(none)],
+    [120, "live copy test", (api) => api.testStreamBucket(none)],
+    [120, "live copy removal", (api) => api.turnOffStream()],
+    [120, "live copy restart", (api) => api.restartStream()],
+    [120, "recovery pack received", (api) => api.markRecoveryPackReceived(1, "k")],
+    [7_200, "backup check", (api) => api.checkBackup("k", new AbortController().signal)],
+    [120, "Cloud refresh", (api) => api.refreshCloudConnection()],
+    [120, "Cloud start", (api) => api.startCloudConnection()],
+    [120, "Cloud reconnection", (api) => api.reconnectCloudConnection()],
+    [120, "Cloud check", (api) => api.checkCloudConnection()],
+    [120, "Cloud completion", (api) => api.completeCloudConnection(none)],
+    [120, "Cloud revocation", (api) => api.revokeCloudConnection()],
+    [120, "replacement preparation", (api) => api.prepareCloudReplacement()],
+    [120, "replacement reissue", (api) => api.reissueCloudReplacement()],
+    [120, "replacement check", (api) => api.checkCloudReplacement()],
+    [120, "remote access", (api) => api.setCloudRemoteAccess(false, true)],
+    [120, "outside dashboard", (api) => api.setOutsideDashboard(false, true)],
+    [120, "Cloud sign-in start", (api) => api.startCloudSignIn("t")],
+    [120, "owner recovery read", (api) => api.readCloudOwnerRecovery()],
+    [120, "owner recovery decision", (api) => api.decideCloudOwnerRecovery("approve", none)],
+    [120, "handover start", (api) => api.startHandover(none)],
+    [120, "server removal", (api) => api.removeServer("n")],
+    [120, "server clearing", (api) => api.clearServer("n")],
+    [120, "shutdown cancellation", (api) => api.cancelBoxShutdown()],
+    [120, "free space", (api) => api.freeBoxSpace()],
+    [120, "email settings test", (api) => api.testEmailSettings(none)],
+    [120, "email settings removal", (api) => api.removeEmailSettings()],
+    [120, "failed email retry", (api) => api.retryEmailFailure("m", "a@b.test")],
+    [120, "paid email resumption", (api) => api.resumePaidMail("p")],
+    [50, "reader deletion", (api) => api.deleteReader("r")],
+    [50, "reader adoption", (api) => api.adoptReader(none)],
+    [50, "partial refund release", (api) => api.releasePartialRefund("p")],
+    [50, "partial refund retention", (api) => api.retainPartialRefund("p", none)],
+    [50, "bill payment check", (api) => api.resolveStuckBillPayment("p")],
+    [50, "order refund", (api) => api.refundOrderOverpayment("o", "p", none)],
+    [50, "order overpayment kept as tip", (api) => api.keepOrderOverpayment("o", "s", "1.00")],
+  ])("gives up after %i seconds on %s", async (seconds, _what, send) => {
+    const out = track(send(new DashboardApi("", answersAfter(seconds * 2_000, {}))));
+
+    await vi.advanceTimersByTimeAsync((seconds - 1) * 1_000);
+    expect(out.settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(out.settled).toEqual({ error: { code: "connection.timed_out" } });
   });
 
   it("still gives up on another read at 30 seconds", async () => {

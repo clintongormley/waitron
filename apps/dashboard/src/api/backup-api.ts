@@ -1,6 +1,9 @@
 import { markPackUsed } from "@waitron/dashboard-kit/src/replacement-pack.js";
 import {
+  BOX_WORK_LIMIT_MS,
+  FILE_TIME_LIMIT_MS,
   type DashboardRequest,
+  type RequestOptions,
   type MadeRecoveryPack,
   type RecoveryPackStatus,
   makeRecoveryPack,
@@ -335,11 +338,17 @@ export type OpenTask =
   | "email_unprinted"
   | { row: "contact" | "contact_unprinted"; department: { id: string; name: string } };
 
+/** The box downloads a backup from each place in turn; the window's Cancel stops it sooner. */
+const BACKUP_CHECK_LIMIT_MS = 7_200_000;
+
 export class BackupApi extends CloudApi {
   readonly #request: DashboardRequest;
   constructor(request: DashboardRequest) {
     super(request);
     this.#request = request;
+  }
+  #boxWork<T>(path: string, method: string, body?: unknown, options?: RequestOptions): Promise<T> {
+    return this.#request<T>(path, method, body, { ...options, timeLimitMs: BOX_WORK_LIMIT_MS });
   }
   getBackupStatus(): Promise<BackupStatusView> {
     return this.#request<BackupStatusView>("/api/backup/status", "GET");
@@ -352,7 +361,7 @@ export class BackupApi extends CloudApi {
       "/management-api/configuration-export",
       "POST",
       { passphrase },
-      { as: "blob" },
+      { as: "blob", timeLimitMs: FILE_TIME_LIMIT_MS },
     );
   }
   getStillToDo(): Promise<OpenTask[]> {
@@ -372,7 +381,12 @@ export class BackupApi extends CloudApi {
     return makeRecoveryPack(this.#request, body);
   }
   checkBackup(masterKey: string, signal: AbortSignal): Promise<{ archiveAt: string }> {
-    return this.#request("/api/backup/check", "POST", { masterKey }, { signal });
+    return this.#request(
+      "/api/backup/check",
+      "POST",
+      { masterKey },
+      { signal, timeLimitMs: BACKUP_CHECK_LIMIT_MS },
+    );
   }
   getRecoveryPackStatus(): Promise<RecoveryPackStatus> {
     return getRecoveryPackStatus(this.#request);
@@ -385,7 +399,7 @@ export class BackupApi extends CloudApi {
     return markRecoveryPackReceived(this.#request, packNumber, masterKey, signal);
   }
   applyBackup(body: BackupApplyBody): Promise<BackupWriteAnswer> {
-    return this.#request<BackupWriteAnswer>("/api/backup/apply", "POST", body);
+    return this.#boxWork<BackupWriteAnswer>("/api/backup/apply", "POST", body);
   }
   runBackupNow(): Promise<void> {
     return this.#request<void>("/api/backup/run-now", "POST");
@@ -409,33 +423,33 @@ export class BackupApi extends CloudApi {
     );
   }
   disableBackup(): Promise<BackupWriteAnswer> {
-    return this.#request<BackupWriteAnswer>("/api/backup/disable", "POST");
+    return this.#boxWork<BackupWriteAnswer>("/api/backup/disable", "POST");
   }
   /** Moves backups to the next backup key of the typed master key, sent as typed. */
   rotateBackupKey(body: { masterKey: string }): Promise<BackupWriteAnswer> {
-    return this.#request<BackupWriteAnswer>("/api/backup/rotate", "POST", body);
+    return this.#boxWork<BackupWriteAnswer>("/api/backup/rotate", "POST", body);
   }
   getStreamSettings(): Promise<StreamSettingsView> {
     return this.#request<StreamSettingsView>("/api/backup/stream", "GET");
   }
   /** Tests the bucket, stores the settings and switches the copy on. */
   saveStreamSettings(body: StreamBucketBody): Promise<StreamSettingsView> {
-    return this.#request<StreamSettingsView>("/api/backup/stream", "PUT", body);
+    return this.#boxWork<StreamSettingsView>("/api/backup/stream", "PUT", body);
   }
   /** Runs the bucket checks and stores nothing. */
   testStreamBucket(body: StreamBucketBody): Promise<{ ok: true }> {
-    return this.#request<{ ok: true }>("/api/backup/stream/test", "POST", body);
+    return this.#boxWork<{ ok: true }>("/api/backup/stream/test", "POST", body);
   }
   /** What is already in the bucket stays there. */
   turnOffStream(destination?: "cloud"): Promise<StreamSettingsView> {
-    return this.#request<StreamSettingsView>(
+    return this.#boxWork<StreamSettingsView>(
       destination === "cloud" ? "/api/backup/stream?destination=cloud" : "/api/backup/stream",
       "DELETE",
     );
   }
   /** Starts a copy that stopped by itself with the settings it already holds. */
   restartStream(): Promise<StreamSettingsView> {
-    return this.#request<StreamSettingsView>("/api/backup/stream/restart", "POST");
+    return this.#boxWork<StreamSettingsView>("/api/backup/stream/restart", "POST");
   }
   getBackupAudit(day?: string): Promise<BackupAuditView> {
     return this.#request(

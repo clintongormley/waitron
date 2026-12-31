@@ -53,6 +53,12 @@ function attachmentName(disposition: string | null): string | null {
 /** How long a read may take, response and body together, before it fails as `connection.timed_out`. */
 export const READ_TIME_LIMIT_MS = 30_000;
 
+/** For a send the box answers only after longer work of its own, or calls to another service. */
+export const BOX_WORK_LIMIT_MS = 120_000;
+
+/** For a file the box may gather for minutes before it sends any of it. */
+export const FILE_TIME_LIMIT_MS = 600_000;
+
 /** The one request primitive every dashboard API method funnels through — path-first: `(path, method, body?)`. */
 export type DashboardRequest = <T>(
   path: string,
