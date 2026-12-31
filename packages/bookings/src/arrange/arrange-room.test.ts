@@ -225,6 +225,18 @@ it("seats twenty in an empty room without enumerating every smaller size", () =>
   const tables = Array.from({ length: 60 }, (_, i) => table(i));
   expect(ask(tables, [booking("new", 20)], { steps: 10000 }).changes.get("new")).toHaveLength(9);
 });
+it.each([
+  { lostPerSide: 0, moveable: true },
+  { lostPerSide: 2, moveable: false },
+])(
+  "finds three large tables behind seventeen small ones that lose $lostPerSide a side, the first moveable: $moveable",
+  ({ lostPerSide, moveable }) => {
+    const small = Array.from({ length: 17 }, (_, i) => ({ ...table(i + 1, 2), lostPerSide }));
+    const large = [{ ...table(18, 6), moveable }, table(19, 6), table(20, 6)];
+    const answer = ask([...small, ...large], [booking("new", 14)], { steps: 100 });
+    expect(answer.changes.get("new")).toEqual(["18", "19", "20"]);
+  },
+);
 it("can move a displaced couple again to make room for a larger party", () => {
   const busy = [{ from: 9, until: 15, tableIds: ["1"] }];
   const six = table(2, 6),
