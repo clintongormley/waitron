@@ -4,7 +4,12 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { createAbsence, listPendingAbsences, setAbsenceStatus } from "./absences.js";
+import {
+  changeApprovedLeave,
+  createAbsence,
+  listPendingAbsences,
+  setAbsenceStatus,
+} from "./absences.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import {
   insertAbsence,
@@ -322,4 +327,80 @@ it("shows local starts once and removes future work from the draft and published
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe("changeApprovedLeave", () => {
+  const holiday = {
+    status: "approved",
+    startsOn: "2027-02-25",
+    endsOn: "2027-03-04",
+    changes: [],
+  } as const;
+  const edit = {
+    startsOn: holiday.startsOn,
+    endsOn: holiday.endsOn,
+    lastDay: "2027-02-28",
+    changeId: "first",
+    changedByPersonId: "manager",
+  };
+  const at = "2026-12-31T12:00:00.000Z";
+  const first = { ...edit, changedAt: at };
+  const next = "2026-12-31T12:15:00.000Z";
+  const shorter = { ...holiday, endsOn: edit.lastDay, changes: [first] };
+  const cancel = {
+    ...edit,
+    endsOn: shorter.endsOn,
+    changeId: "second",
+    changedByPersonId: "other",
+    lastDay: null,
+  };
+
+  it("keeps the dates and editor for each shortening and cancellation", () => {
+    expect(changeApprovedLeave(holiday, edit, at)).toEqual(shorter);
+    expect(changeApprovedLeave(shorter, cancel, next)).toEqual({
+      ...shorter,
+      status: "cancelled",
+      changes: [first, { ...cancel, changedAt: next }],
+    });
+  });
+
+  it("recognises only the original manager's identical retry even after cancellation", () => {
+    const later = "2027-01-01T10:00:00.000Z";
+    const cancelled = {
+      ...shorter,
+      status: "cancelled",
+      changes: [first, { ...cancel, changedAt: next }],
+    } as const;
+    expect(changeApprovedLeave(cancelled, edit, later)).toBe("retry");
+    expect(changeApprovedLeave(cancelled, cancel, later)).toBe("retry");
+    expect(changeApprovedLeave(shorter, { ...cancel, changeId: edit.changeId }, later)).toBe(
+      "conflict",
+    );
+    expect(changeApprovedLeave(shorter, { ...edit, changedByPersonId: "other" }, later)).toBe(
+      "conflict",
+    );
+    expect(changeApprovedLeave(shorter, { ...edit, lastDay: null }, later)).toBe("conflict");
+  });
+
+  it("requires approval and both dates the manager saw", () => {
+    for (const row of [
+      { ...holiday, status: "requested" },
+      { ...holiday, status: "cancelled" },
+      { ...holiday, startsOn: "2027-02-24" },
+      { ...holiday, endsOn: "2027-03-03" },
+    ]) {
+      expect(changeApprovedLeave(row, edit, at)).toBe("conflict");
+    }
+  });
+
+  it("allows one day but refuses an impossible date, no change or an extension", () => {
+    expect(changeApprovedLeave(holiday, { ...edit, lastDay: holiday.startsOn }, at)).toMatchObject({
+      endsOn: holiday.startsOn,
+    });
+    for (const lastDay of ["2027-02-24", "2027-02-29", holiday.endsOn, "2027-03-05"]) {
+      expect(() => changeApprovedLeave(holiday, { ...edit, lastDay }, at)).toThrowError(
+        expect.objectContaining({ code: "absence.invalid" }),
+      );
+    }
+  });
 });

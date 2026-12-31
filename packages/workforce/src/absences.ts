@@ -5,7 +5,7 @@ import { isDeepStrictEqual } from "node:util";
 import { scheduleDecision, withdrawOpenSwaps, type ShiftTiming } from "./shift-swaps.js";
 import { sql } from "drizzle-orm";
 import { newId, nowIso, readVenueClock, type Transaction } from "@waitron/db";
-import { AppError, businessDayAt } from "@waitron/shared";
+import { AppError, businessDayAt, isCalendarDate } from "@waitron/shared";
 import type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
 // Registers this package's error codes, so `new AppError(...)` below type-checks.
 import "./errors.js";
@@ -204,4 +204,43 @@ export async function listPendingAbsences(
     });
   }
   return pending;
+}
+
+interface LeaveEdit {
+  startsOn: string;
+  endsOn: string;
+  lastDay: string | null;
+  changedByPersonId: string;
+  changeId: string;
+}
+
+export type LeaveChange = LeaveEdit & { changedAt: string };
+
+export function changeApprovedLeave(
+  current: { status: string; startsOn: string; endsOn: string; changes: readonly LeaveChange[] },
+  edit: LeaveEdit,
+  changedAt: string,
+) {
+  // A reply may be lost even when another manager has since changed the leave.
+  const prior = current.changes.find((change) => change.changeId === edit.changeId);
+  if (prior)
+    return isDeepStrictEqual(prior, { ...edit, changedAt: prior.changedAt }) ? "retry" : "conflict";
+  if (
+    current.status !== "approved" ||
+    current.startsOn !== edit.startsOn ||
+    current.endsOn !== edit.endsOn
+  )
+    return "conflict";
+  const { lastDay } = edit;
+  if (
+    lastDay !== null &&
+    (!isCalendarDate(lastDay) || lastDay < current.startsOn || lastDay >= current.endsOn)
+  )
+    throw new AppError("absence.invalid", { reason: "invalid_last_day" });
+  return {
+    status: lastDay === null ? "cancelled" : "approved",
+    startsOn: current.startsOn,
+    endsOn: lastDay ?? current.endsOn,
+    changes: [...current.changes, { ...edit, changedAt }],
+  } as const;
 }
