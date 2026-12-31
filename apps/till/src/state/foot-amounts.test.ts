@@ -208,7 +208,7 @@ describe("Still to pay at this table", () => {
     expect(tableStillToPay([corrected, second], "wo-2", "5.00")).toBe("20.80");
   });
 
-  it("leaves out bills the floor's figure leaves out: left unpaid, settled or abandoned", () => {
+  it("leaves out bills left unpaid, paid or abandoned", () => {
     const left = bill({ ...second, workingOrderId: "wo-3", leftUnpaid: true });
     const gone = bill({ ...second, workingOrderId: "wo-4", status: "abandoned" });
     expect(tableStillToPay([first, paid, left, gone], "wo-1", "10.00")).toBe("10.00");
@@ -275,7 +275,7 @@ describe("Still to pay at this table", () => {
     expect(stillToPayShows([first, over], "wo-3", pay)).toBe(false);
   });
 
-  it("leaves out the shown bill when the floor's figure leaves it out", () => {
+  it("leaves out the shown bill when it is left unpaid or paid", () => {
     const left = bill({ ...first, leftUnpaid: true });
     const settled = bill({ ...first, status: "settled", outstanding: "0.00" });
     for (const shown of [left, settled]) {

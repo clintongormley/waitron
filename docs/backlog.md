@@ -485,6 +485,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Prevent a second refund after an emergency switch when the old box returns sales alone (A2468, lane I).
   [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)
 
+- **A closed bill that a refund left owing is missing from the floor and from Paid (left open by A2727).**
+  The floor counts it as owing nothing (`listTablesWithState`, `apps/server/src/working-order-table-state.ts`), and Paid
+  does not offer it as the next bill (`nextPaidBill`, `apps/till/src/state/paid-payment.ts`). Both should count it, as
+  **Still to pay at this table** does, unless it was deferred or left unpaid.
+
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane D).**
   Counter tender and reader retries live in `till-counter-tender.ts`. Bill payment confirmation,
   Stop and the result share `bill-payment-results.ts`. Table Order and Counter now

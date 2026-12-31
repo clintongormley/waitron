@@ -175,7 +175,6 @@ export class TillBillPayDialog extends LitElement {
   @property({ type: Boolean }) sentWithoutReceipt = false;
   @property({ type: Boolean }) unpaidPark = false;
   @property({ type: Boolean }) foundBill = false;
-  @property({ type: Boolean }) finishedBill = false;
   @property({ type: Boolean }) counter = false;
   @property({ attribute: false }) credited: string | null = null;
   @property({ type: Boolean }) tipsEnabled = true;
@@ -1167,7 +1166,7 @@ export class TillBillPayDialog extends LitElement {
     const email = this.delivery.emailResult(taken?.paymentId);
     const paid = {
       ...paidFeedback(this.paymentSlip, this.#shownRefusal, this.#messages.bottom(), email),
-      ...((this.finishedBill || balance.status === "settled") && { emailLine: "" }),
+      ...(balance.status === "settled" && { emailLine: "" }),
       balance,
       billName: this.billName,
       place: this.paidBack || this.openingBack || this.tableName || t("action.back"),

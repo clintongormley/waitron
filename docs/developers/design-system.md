@@ -987,7 +987,7 @@ For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**.
 Keep the table order's action size at the `wt-foot-button-bar` default of 52 px at both widths.
 On an editable table order with nothing to send, pass `sendCount: 0` to keep **Send** disabled.
-On a closed table bill that still owes money, pass `payAlone` and set `sendCount` to `null` to draw **Pay** across the foot.
+On a closed table bill that owes money again after a refund, with nothing unsent, pass `payAlone` and set `sendCount` to `null` to draw **Pay** across the foot.
 Place the table balance in the dock above the buttons so it stays in view as the order scrolls.
 Show ready dishes in the order’s standing status bar. Keep the Bill requested notice beside Undo,
 above the buttons and clear of the dishes.

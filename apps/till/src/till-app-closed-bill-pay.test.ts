@@ -61,6 +61,16 @@ const refunded = (state: Refund["state"]) =>
     payments: [cardPaymentOf({ applied: "120.00", refunds: [refundOf(state)] })],
   });
 
+const ACME = {
+  invoiceType: "F1",
+  recipient: {
+    taxId: "12345678Z",
+    legalName: "Example Guest",
+    address: "1 Main Street, 28013 Madrid, Madrid",
+    countryCode: "ES",
+  },
+} satisfies Partial<PartyBill>;
+
 /** A closed bill of €120.00 whose late €5.00 refund left it owing. */
 async function openClosed({
   bill = {},
@@ -105,14 +115,21 @@ async function openClosed({
     previewFullInvoice: vi.fn().mockResolvedValue({}),
     previewBillPayment: vi.fn().mockResolvedValue(cash("5.00", "0.00")),
     takeBillPayment: vi.fn(async () => {
+      const payment = paymentOf({
+        id: "pay-2",
+        kind: "share",
+        shareOf: 1,
+        applied: "5.00",
+        tendered: "5.00",
+      });
       box.outstanding = "0.00";
-      read.balance = balanceOf({
-        status: "settled",
-        saleId: "sale-1",
+      read.balance = {
+        ...read.balance,
         received: "120.00",
         outstanding: "0.00",
-      });
-      return takenOf({ applied: "5.00", tendered: "5.00" }, read.balance, {
+        payments: [...read.balance.payments, payment],
+      };
+      return takenOf(payment, read.balance, {
         ...invoiceOf("120.00"),
         invoiceType: "F2",
       });
@@ -163,7 +180,7 @@ describe("Pay on a closed table bill that still owes money", () => {
       .toEqual([
         ["wo-4", expect.objectContaining({ applied: "5.00", method: "cash" }), expect.anything()],
       ]);
-    await expect.poll(() => paid(el)?.sentence).toBe("€5.00 in cash");
+    await expect.poll(() => paid(el)?.sentence).toBe("€120.00");
     paid(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!.click();
     await expect.poll(() => paid(el)).toBeFalsy();
     await expect.poll(() => foot(el)).toEqual(["Finish table"]);
@@ -175,11 +192,12 @@ describe("Pay on a closed table bill that still owes money", () => {
   });
 
   it.each([
-    ["part of it", "contribution", "2.00", "3.00", "[data-part-paid]"],
-    ["one guest's share", "share", "2.50", "2.50", "[data-share-paid]"],
+    ["part of it", "contribution", "2.00", "117.00", "3.00", "[data-part-paid]", {}],
+    ["one guest's share", "share", "2.50", "117.50", "2.50", "[data-share-paid]", {}],
+    ["part of a full invoice", "contribution", "2.00", "117.00", "3.00", "[data-part-paid]", ACME],
   ] as const)(
     "says nothing of a receipt on Paid after %s is taken",
-    async (_, way, applied, left, shown) => {
+    async (_, way, applied, received, left, shown, bill) => {
       const payment = paymentOf({
         id: "pay-2",
         kind: way,
@@ -189,11 +207,13 @@ describe("Pay on a closed table bill that still owes money", () => {
       });
       const owing = refunded("completed");
       const { el } = await openClosed({
+        bill,
         api: {
           previewBillPayment: vi.fn().mockResolvedValue(cash(applied, "0.00")),
           takeBillPayment: vi.fn().mockResolvedValue(
             takenOf(payment, {
               ...owing,
+              received,
               outstanding: left,
               payments: [...owing.payments, payment],
             }),

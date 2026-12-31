@@ -1168,7 +1168,7 @@ plats nous · +36,50 €**. Toca’l per veure la comanda i enviar-la des d’al
 
 A **Comanda**, al peu de la pantalla hi ha **Carta**, **Cobra** amb l’import del compte i **Envia**
 amb el nombre de plats que s’enviaran, per exemple **Envia’n 5**. Quan en un compte obert no queda res per pagar,
-en lloc de **Cobra** i **Envia** hi ha els [botons per tancar-lo](table-service.md#close-paid-bill). Un [compte reobert](table-service.md#print-bill) pot tenir un altre botó en lloc d’**Envia**, i un compte tancat amb diners per pagar pot no tenir-ne cap. Un cop cobrats i tancats tots els comptes
+en lloc de **Cobra** i **Envia** hi ha els [botons per tancar-lo](table-service.md#close-paid-bill). Un [compte reobert](table-service.md#print-bill) pot tenir un altre botó en lloc d’**Envia**, i un compte tancat que torna a deure diners després d’una devolució pot no tenir-ne cap. Un cop cobrats i tancats tots els comptes
 amb plats, si no queden plats per enviar, hi veus **Carta** i **Tanca la taula**. La capçalera de cada torn damunt dels plats nous
 indica quan s’enviaran a la cuina. Els plats marcats **s’envia ara** s’envien quan toques Envia. Un torn en espera queda pendent fins que
 l’enviïs. En qualsevol tanda, envia els plats per compartir i els principals alhora per començar els primers i
@@ -1394,7 +1394,7 @@ Quan s’hagin cobrat i tancat tots els comptes amb plats i no hi hagi plats per
 una caixa de pantalla ampla. La caixa obre un compte buit per a la tanda.
 
 Si encara no s’ha cobrat tot o queden plats per enviar, al peu hi ha **Cobra** i **Envia**, o bé els
-[botons per tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** és gris si no tens res per enviar. En un compte reobert, [**Tanca**](table-service.md#print-bill) surt llavors en lloc d’**Envia**. Un compte tancat que torna a deure diners després d’una devolució mostra llavors només **Cobra**.
+[botons per tancar el compte](table-service.md#close-paid-bill) si no hi queda res per pagar. **Envia** és gris si no tens res per enviar. En un compte reobert, [**Tanca**](table-service.md#print-bill) surt llavors en lloc d’**Envia**. Un compte tancat que torna a deure diners després d’una devolució mostra llavors només **Cobra**, quan ja cap devolució no espera resposta.
 **Cobra** mostra el que queda per pagar d’aquest compte,
 inclosos els plats encara pendents d’enviar i descomptant els pagaments amb targeta que encara esperen resposta. Si no tens **Cobra pagaments**, l’import apareix a **Per pagar** en lloc de
 **Cobra**. Si més d’un compte encara té un import per pagar, cerca **Pendent de pagar en aquesta taula**. Inclou
