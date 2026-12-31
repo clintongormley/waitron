@@ -53,12 +53,19 @@ export function overlappingContract(
   );
 }
 
-export function restoreChange(drafts: ContractDraft[], stored: ContractDraft[], day: string) {
+export function restoreChange(
+  drafts: ContractDraft[],
+  stored: ContractDraft[],
+  day: string,
+  submitted: ContractDraft[],
+) {
   const saved = stored.find((c) => c.terms.some((row) => row.startsOn === day));
   const row = saved?.terms.find((term) => term.startsOn === day);
   if (!row || !saved) return;
   const contract = drafts.find((c) => c.id === saved.id);
-  if (!contract) return;
+  const dates = submitted.find((c) => c.id === saved.id);
+  if (!contract || !dates || day < dates.startDate || (dates.endDate && day > dates.endDate))
+    return;
   const terms = contract.terms.filter((term) => term.id !== row.id && term.startsOn !== day);
   terms.push(row);
   terms.sort((a, b) => a.startsOn.localeCompare(b.startsOn));

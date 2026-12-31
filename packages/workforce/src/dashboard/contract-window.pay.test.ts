@@ -4,6 +4,10 @@ import { EMPTY_REQUIRED } from "@waitron/ui";
 import { expect, it } from "vitest";
 import { first, original, planned, show } from "../../test/contract-window.js";
 
+function showPaid(terms: typeof original.terms) {
+  return show([{ ...original, terms }], "light", undefined, [], true);
+}
+
 const hourly = {
   unit: "hour" as const,
   amountCents: 1250,
@@ -99,13 +103,7 @@ it("sends a payment count only for monthly wages and leaves review flags to the 
     ...row,
     pay: { paymentsPerYear: null, ...row.pay, toCheck: row.pay.unit === "month" },
   }));
-  const { type, save, request } = await show(
-    [{ ...original, terms: loaded }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { type, save, request } = await showPaid(loaded);
   await type("ends", "2026-12-31");
   await save();
   expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
@@ -127,13 +125,7 @@ it("keeps the displayed wage without asking for a date or confirming a planned r
     { ...first, pay: { ...wage, toCheck: true } },
     { ...planned, pay: { ...raise, toCheck: true } },
   ];
-  const { root, press, save, request } = await show(
-    [{ ...original, terms }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { root, press, save, request } = await showPaid(terms);
   expect(root.textContent).toContain("Hours changed, check the pay");
   expect(root.querySelector("[data-keep-pay]")?.textContent?.trim()).toBe("Keep this pay");
   await press("[data-keep-pay]");
@@ -176,13 +168,7 @@ it.each([
       ...row,
       pay: { ...row.pay, paymentsPerYear: null, toCheck: false },
     }));
-    const { root, type, save, ready, apply, request } = await show(
-      [{ ...original, terms: loaded }],
-      "light",
-      undefined,
-      [],
-      true,
-    );
+    const { root, type, save, ready, apply, request } = await showPaid(loaded);
     const rate = root.querySelector(
       'wt-price-input[name="rate"]',
     ) as HTMLElementTagNameMap["wt-price-input"];
@@ -223,13 +209,7 @@ it.each([
 );
 
 it("keeps an invalid personal rate visible when editing the end date and refuses to save", async () => {
-  const { root, type, save, request } = await show(
-    [{ ...original, terms: [{ ...first, pay: hourly }] }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { root, type, save, request } = await showPaid([{ ...first, pay: hourly }]);
   await type("rate", "100.01");
   await type("ends", "2026-12-31");
   await save();
@@ -247,13 +227,7 @@ it("keeps the other pay fields while replacing a wage or switching units", async
     extraHourCents: 1700,
     socialSecurityBasisPoints: 0,
   };
-  const { root, type, el } = await show(
-    [{ ...original, terms: [{ ...first, pay }] }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { root, type, el } = await showPaid([{ ...first, pay }]);
   const value = (name: string) =>
     root.querySelector<HTMLElement & { value: string }>(`[name="${name}"]`)?.value;
   await type("wage", "");
@@ -267,13 +241,7 @@ it("keeps the other pay fields while replacing a wage or switching units", async
 
 it("clears the wage on a unit change and dates the replacement without a monthly count", async () => {
   const pay = { ...hourly, unit: "month" as const, amountCents: 150000, paymentsPerYear: 15 };
-  const { root, el, type, save, ready, apply, request } = await show(
-    [{ ...original, terms: [{ ...first, pay }] }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { root, el, type, save, ready, apply, request } = await showPaid([{ ...first, pay }]);
   const wage = () => root.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="wage"]');
   expect(wage()?.value).toBe("1500.00");
   const unit = root.querySelector("wt-segmented-control[name=unit]");
@@ -372,13 +340,9 @@ it("adds monthly pay to unpaid terms with fourteen payments by default", async (
 });
 
 it("rejects zero wages and clears the personal rate when pay is removed", async () => {
-  const { root, el, type, save, ready, apply, request } = await show(
-    [{ ...original, terms: [{ ...first, pay: { ...hourly, socialSecurityBasisPoints: 1234 } }] }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { root, el, type, save, ready, apply, request } = await showPaid([
+    { ...first, pay: { ...hourly, socialSecurityBasisPoints: 1234 } },
+  ]);
   expect(root.querySelector('[name="wage"]')).toBeTruthy();
   const amount = root.querySelector('[name="wage"]')!.shadowRoot!.querySelector("input")!;
   await type("wage", "0");
@@ -412,13 +376,10 @@ it("rejects zero wages and clears the personal rate when pay is removed", async 
 });
 
 it("corrects a planned wage on its own date", async () => {
-  const { root, press, ready, type, save, request } = await show(
-    [{ ...original, terms: [first, { ...planned, pay: hourly }] }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { root, press, ready, type, save, request } = await showPaid([
+    first,
+    { ...planned, pay: hourly },
+  ]);
   await press("wt-menu-row");
   await ready();
   expect(root.querySelectorAll('[name="wage"]')).toHaveLength(2);
@@ -528,13 +489,7 @@ it.each([
   "dates an extra hour change from %s to '%s' and shows the ordinary hour",
   async (before, input, after) => {
     const terms = [{ ...first, pay: { ...hourly, extraHourCents: before } }];
-    const { root, data, type, save, ready, apply, request } = await show(
-      [{ ...original, terms }],
-      "light",
-      undefined,
-      [],
-      true,
-    );
+    const { root, data, type, save, ready, apply, request } = await showPaid(terms);
     const extra = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="extra"]');
     expect(extra?.inherited?.value).toBe("12.50");
     expect(extra?.value).toBe(before === null ? "" : "15.00");
@@ -581,13 +536,7 @@ it.each(["extra", "rate"])("marks the missing wage when only %s is entered", asy
 
 it("keeps the pay warning separate from the planned change sentence", async () => {
   const terms = [first, { ...planned, pay: { ...hourly, toCheck: true } }];
-  const { root, type, save, ready } = await show(
-    [{ ...original, terms }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { root, type, save, ready } = await showPaid(terms);
   await type("hours", "20");
   await save();
   await ready();
@@ -609,13 +558,7 @@ it("confirms a later change of hours in its own window without changing today's 
     { ...first, pay: hourly },
     { ...planned, pay },
   ];
-  const { root, press, ready, save, request } = await show(
-    [{ ...original, terms }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { root, press, ready, save, request } = await showPaid(terms);
   expect(root.querySelector("wt-menu-row")?.description).toContain("Hours changed, check the pay");
   expect(root.querySelector("[data-keep-pay]")).toBeNull();
   await press("wt-menu-row");
@@ -705,19 +648,17 @@ it("abandons a monthly wage emptied before leaving the field", async () => {
   amount.focus();
   await type("wage", "1500");
   await type("wage", "");
+  await userEvent.keyboard("{Enter}");
+  expect(root.querySelector("[data-apply]")).toBeNull();
   amount.blur();
   await el.updateComplete;
   expect(button.disabled).toBe(true);
 });
 
 it("accepts Enter to remove a wage with an extra hour", async () => {
-  const { root, type, ready, apply, request } = await show(
-    [{ ...original, terms: [{ ...first, pay: { ...hourly, extraHourCents: 1500 } }] }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { root, type, ready, apply, request } = await showPaid([
+    { ...first, pay: { ...hourly, extraHourCents: 1500 } },
+  ]);
   root.querySelector('[name="wage"]')!.shadowRoot!.querySelector("input")!.focus();
   await type("wage", "");
   await userEvent.keyboard("{Enter}");
@@ -738,13 +679,7 @@ it("accepts Enter to remove a wage with an extra hour", async () => {
 });
 
 it("withdraws the extra hour preview while weekly hours are blank with yearly hours", async () => {
-  const { root, type, data } = await show(
-    [{ ...original, terms: [{ ...first, pay: hourly }] }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { root, type, data } = await showPaid([{ ...first, pay: hourly }]);
   data.profiles[0]!.versions[0]!.figures.fullTimeYearMinutes = 106200;
   const extra = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="extra"]')!;
   expect(extra.inherited).toBeTruthy();
@@ -757,13 +692,7 @@ it("keeps a personal percentage for a date with a wage after refusing a date wit
     { ...first, pay: hourly },
     { ...planned, pay: null },
   ];
-  const { root, type, ready, apply, request, save } = await show(
-    [{ ...original, terms }],
-    "light",
-    undefined,
-    [],
-    true,
-  );
+  const { root, type, ready, apply, request, save } = await showPaid(terms);
   await type("rate", "10");
   await save();
   await ready();
@@ -784,5 +713,42 @@ it("keeps a personal percentage for a date with a wage after refusing a date wit
         ],
       },
     ],
+  });
+});
+
+it("keeps the payment count when re-entering a monthly wage after leaving it blank", async () => {
+  const pay = { ...hourly, unit: "month" as const, paymentsPerYear: 15 };
+  const { root, type, el } = await showPaid([{ ...first, pay }]);
+  const amount = root.querySelector('[name="wage"]')!.shadowRoot!.querySelector("input")!;
+  amount.focus();
+  await type("wage", "");
+  amount.blur();
+  await el.updateComplete;
+  await type("wage", "1600");
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+      "wt-number-stepper[name=payments]",
+    )?.value,
+  ).toBe("15");
+});
+
+it("does not restore a refused change past the end of the shortened contract", async () => {
+  const { root, type, press, request, save } = await show([
+    { ...original, terms: [first, planned] },
+  ]);
+  await type("ends", "2026-01-31");
+  await press("[data-add]");
+  await type("hours", "37");
+  root.querySelector("wt-segmented-control")!.shadowRoot!.querySelectorAll("button")[1]!.click();
+  request.mockRejectedValueOnce({
+    code: "contract.pay_change",
+    params: { startsOn: planned.startsOn },
+  });
+  await save();
+  expect(request).toHaveBeenCalledOnce();
+  expect(root.querySelector("wt-form-actions")!.error).toBe(codeMessage("contract.pay_change"));
+  await save();
+  expect(Array.from(request.mock.calls[1] ?? [])[2]).toMatchObject({
+    contracts: [{ endDate: "2026-01-31", terms: [first] }, { startDate: planned.startsOn }],
   });
 });

@@ -122,6 +122,16 @@ function values(input: Fields) {
     profileId: input.profile || null,
   };
 }
+function withoutWage(input: Fields, shown?: Terms): Fields {
+  return {
+    ...input,
+    ...wageFields(),
+    unit: shown?.pay ? input.unit : "hour",
+    payments: wageFields(shown?.pay).payments,
+    clearedWage: undefined,
+    changedUnit: undefined,
+  };
+}
 function fieldErrors(input: Fields) {
   const hours = Number(parseDecimalInput(input.hours) ?? NaN);
   return {
@@ -399,7 +409,14 @@ export class ContractWindow extends LitElement {
     return draftText(this.draft.limits) !== draftText(this.loaded.limits);
   }
   private async save(add = false) {
-    if (this.busy || (!add && saveActionState(this.scope).unchanged)) return;
+    if (this.busy) return;
+    if (
+      this.draft.fields.clearedWage &&
+      !(this.active && displayed(this.active, this.loaded.today).pay)
+    ) {
+      this.edit({ ...this.draft, fields: withoutWage(this.draft.fields) });
+    }
+    if (!add && saveActionState(this.scope).unchanged) return;
     if (
       !add &&
       !this.active &&
@@ -490,7 +507,8 @@ export class ContractWindow extends LitElement {
       if (code === "contract.changed") this.conflict = true;
       else if (code === "contract.pay_change") {
         const day = (error as { params: { startsOn: string } }).params.startsOn;
-        const restored = restoreChange(this.draft.contracts, this.loaded.contracts, day);
+        const restored =
+          contracts && restoreChange(this.draft.contracts, this.loaded.contracts, day, contracts);
         if (restored) {
           this.edit({ ...this.draft, contracts: restored });
           this.refusedDay = day;
@@ -717,14 +735,7 @@ export class ContractWindow extends LitElement {
               feedback,
               errors,
               change,
-              () =>
-                update({
-                  ...input,
-                  ...wageFields(),
-                  unit: shown?.pay ? input.unit : "hour",
-                  clearedWage: undefined,
-                  changedUnit: undefined,
-                }),
+              () => update(withoutWage(input, shown)),
               shown?.pay?.toCheck && !input.keepPay && input.wage
                 ? () => {
                     if (correction) update({ ...input, keepPay: true });
