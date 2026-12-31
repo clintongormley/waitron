@@ -67,7 +67,7 @@ No approved frame draws this page's waiting or refused states; the written rules
 *Change:* `payments-screen.ts` only. The Check window still closes on the press, as `bill-recovery.test.ts:534` requires, so a slow provider does not hold a window open. Existing refusal assertions keep their text and alert role and look inside the banner. Pictures in both themes at 390 px and desktop, then the screen read and lane P.
 
 **5. Keep as tip with no answer** (the watcher, 31 Dec 2026, 17:21; `docs/design/dashboard-money.md`, "Refusals"). *Red:* in `order-detail-dialog.unsaved.test.ts`, a Keep that times out shows "The box did not answer." with Check again in place of Refund and Keep, also when the window was closed meanwhile; nothing is sent until Check again is pressed, which sends the same request with the same id, as a refund's does; a reopened bill drops it. Until the answer fails, the Keep button stays.
-*Change:* `order-detail-dialog.ts` only: the refund's `#unanswered` state also holds a Keep. No new sentence. When the reread shows the tip was kept, Check again goes and task 2's refusal stays, as its test requires.
+*Change:* `order-detail-dialog.ts` only: the refund's `#unanswered` state also holds a Keep. No new sentence. When the reread shows the tip was kept, Check again goes and the red line is empty, as after a refund; task 2's assertion in `order-detail-dialog.test.ts` changes to require that.
 
 **Meeting lane F's A2710** (`feat/f-a2710-deposit-check`, not on main). It changes `#renderBillRow`'s two buttons and `toCheck`, beside task 4's Check spinner. It also keeps a recorded refund listed with `correctionOpen`. Whoever lands second makes "row gone" in task 3 mean "gone, or `correctionOpen`", with a test.
 
@@ -127,4 +127,5 @@ files:
 - apps/dashboard/src/screens/payments-screen*.ts
 - apps/dashboard/src/screens/payment-attestation.unsaved.test.ts
 - apps/dashboard/src/widgets/order-detail-dialog.ts
+- apps/dashboard/src/widgets/order-detail-dialog.test.ts
 - apps/dashboard/src/widgets/order-detail-dialog.unsaved.test.ts

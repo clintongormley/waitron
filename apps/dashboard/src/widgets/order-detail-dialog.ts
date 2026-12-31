@@ -349,12 +349,12 @@ export class OrderDetailDialog extends LitElement {
         return;
       }
       if (noAnswer) this.api.liveData.invalidate([{ type: "refunds" }]);
-      if ("refund" in request && noAnswer) {
+      if (!("refundId" in request) && noAnswer) {
         this.#closeCard();
         if (orderMoney.pendingRefund(this.balance)) this.#unanswered.delete(request.id);
         return;
       }
-      if (!noAnswer) this.#unanswered.delete(request.id);
+      this.#unanswered.delete(request.id);
       if (code === "drawer.assignment_changed" && this.card) {
         this.#submissionId = undefined;
         this.card = { ...this.card, drawer: "", unavailable: true };

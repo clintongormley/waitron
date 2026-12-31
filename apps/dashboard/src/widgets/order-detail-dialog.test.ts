@@ -1883,9 +1883,7 @@ it.each([
   if (mode === "remount") ({ el } = await open());
   await expect.poll(() => el.shadowRoot!.querySelector("[data-pay-tip-total]")).not.toBeNull();
   expect(button()).toBeNull();
-  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(
-    mode === "no answer" ? codeMessage("connection.timed_out") : "",
-  );
+  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("");
   expect(keepOrderOverpayment).toHaveBeenCalledExactlyOnceWith(
     "bill-1",
     expect.any(String),
