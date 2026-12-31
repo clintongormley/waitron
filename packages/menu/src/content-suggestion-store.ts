@@ -554,6 +554,51 @@ export async function discardContentSuggestion(
     throw new AppError("content.suggestion_not_found", { suggestionId: id });
 }
 
+// A spelling correction preserves the meaning of translations made from the old spelling.
+// Check the offer against the live names before the save replaces them.
+export async function advanceCorrectionSources(
+  tx: Transaction,
+  edits: readonly TranslationCellEdit[],
+  settings: TranslationSettings,
+): Promise<void> {
+  const main = edits.filter(
+    (edit) =>
+      edit.field === "name" &&
+      edit.language === settings.config.defaultLanguage &&
+      edit.text !== null,
+  );
+  if (!main.length) return;
+  const s = contentSuggestions;
+  const fixes = await tx
+    .select()
+    .from(s)
+    .where(
+      and(
+        isNotNull(s.fixRight),
+        storedIn(main.map(({ kind, id, language }) => [kind, id, language] as const)),
+      ),
+    );
+  if (!fixes.length) return;
+  const saved = new Map(main.map((edit) => [suggestionRef(edit), edit.text]));
+  for (const view of await projectSuggestions(tx, fixes, settings)) {
+    if (!view.offered || !view.fix || view.fix.right !== saved.get(itemKey(view))) continue;
+    await tx
+      .update(s)
+      .set({
+        expected: sql`json_set(${s.expected}, '$.effectiveDefaultText', ${view.fix.right})`,
+      })
+      .where(
+        and(
+          eq(s.kind, view.kind),
+          eq(s.itemId, view.itemId),
+          isNotNull(s.text),
+          sql`json_extract(${s.expected}, '$.sourceLanguage') = ${view.language}`,
+          sql`json_extract(${s.expected}, '$.effectiveDefaultText') = ${view.fix.wrong}`,
+        ),
+      );
+  }
+}
+
 export async function deleteSavedCellSuggestions(
   tx: Transaction,
   cells: readonly TranslationCellRef[],

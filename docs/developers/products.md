@@ -502,7 +502,9 @@ Translate all at the head of the Translations page asks Waitron Cloud for every 
 language in which an item has no customer-facing text, the default language included. Its
 results are suggestions: they fill empty fields as drafts and reach no diner until someone saves
 them. Translate all asks again for missing names when you change a dish’s staff name
-or a nonblank main name used for the suggestion. That includes spelling corrections.
+or a nonblank main name used for the suggestion. When you save the exact spelling correction
+offered for that main name in Translations, the other languages’ suggestions stay available.
+The next run compares their source with the corrected spelling.
 Changing the main language alone leaves the suggestions current. The comparison still uses
 the original language. If its name was blank when sent, neither filling it nor later editing it
 invalidates those suggestions.

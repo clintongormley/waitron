@@ -439,6 +439,62 @@ it("discarding a suggestion deletes it, and discarding it again is content.sugge
 });
 
 describe("saving a name", () => {
+  it.each([
+    ["Bread", true],
+    ["New recipe", false],
+  ] as const)(
+    "after saving %s and Catalan, keeps French only for the offered correction",
+    async (text, keep) => {
+      const { bread } = await seedSuggestionVenue(suite.db, { es: "Bred" });
+      await app((tx) =>
+        writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "ca", "fr"] }),
+      );
+      const job = await runningJob(suite.db);
+      await app(async (tx) => {
+        await storeSuggestionPage(
+          tx,
+          job.id,
+          {
+            state: "done",
+            cursor: 0,
+            nextCursor: null,
+            failed: [],
+            results: [
+              result(
+                ref(bread),
+                { ca: "CA bread", fr: "FR bread" },
+                {
+                  corrections: [{ field: "es", wrong: "Bred", right: "Bread" }],
+                },
+              ),
+            ],
+          },
+          context,
+        );
+        await recordSuggestionJobReleased(tx, job.id);
+      });
+      const waiting = async () =>
+        (await page()).suggestions.filter((row) => row.itemId === bread && row.offered);
+      const before = await waiting();
+      expect(before.map((row) => row.language).sort()).toEqual(["ca", "es", "fr"]);
+      const edits = before
+        .filter((row) => row.language !== "fr")
+        .map((row) => ({
+          ...row.cell!,
+          expected: row.expected!,
+          text: row.language === "es" ? text : row.text,
+        }));
+      await app((tx) => saveContentTranslations(tx, { edits }, context));
+      await app((tx) => startSuggestionRun(tx, context));
+      expect(missingSent((await app(allJobs))[0]!.sent)[ref(bread)]).toEqual(
+        keep ? undefined : ["fr"],
+      );
+      expect((await waiting()).map((row) => row.id)).toEqual(
+        keep ? [before.find((row) => row.language === "fr")!.id] : [],
+      );
+    },
+  );
+
   async function saveWine(id: string): Promise<TranslationBatch> {
     return app(async (tx) => {
       const { cells } = await resolveTranslationCells(

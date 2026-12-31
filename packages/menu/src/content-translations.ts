@@ -14,7 +14,10 @@ import {
   type TranslationField,
 } from "./content-translation-types.js";
 import { writeTranslationMaps } from "./content-translation-writes.js";
-import { deleteSavedCellSuggestions } from "./content-suggestion-store.js";
+import {
+  advanceCorrectionSources,
+  deleteSavedCellSuggestions,
+} from "./content-suggestion-store.js";
 import { canonicalTranslationLanguage, readTranslationCells } from "./content-translation-cells.js";
 import { validateOptionalTranslations } from "./optional-translations.js";
 import { namedRows, type NamedRow } from "./content-translation-candidates.js";
@@ -172,6 +175,7 @@ export async function saveContentTranslations(
     }
   }
   if (!allFinal) {
+    await advanceCorrectionSources(tx, edits, settings);
     for (const { item, maps } of groups.values()) {
       const contribution = settings.contributions?.find(({ kind }) => kind === item.kind);
       if (!contribution) {
