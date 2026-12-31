@@ -310,6 +310,8 @@ it("forwards only listed management paths with their Dashboard methods", async (
     ["GET", "bookings/departments/one/paint/special-days/two", 200],
     ["PUT", "bookings/departments/one/paint/special-days/two", 200],
     ["DELETE", "bookings/departments/one/paint/seasons/two", 404],
+    ["GET", "staffing/year?year=2026", 200],
+    ["POST", "staffing/year", 404],
     ["GET", "contracts", 200],
     ["GET", "contracts/one", 200],
     ["PUT", "contracts/one", 200],
