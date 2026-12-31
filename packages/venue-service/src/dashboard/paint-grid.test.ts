@@ -1696,3 +1696,23 @@ test("closedBehind's label is drawn below the column's blocks, not above them", 
     first,
   );
 });
+
+test.each([false, true])(
+  "shows a custom block detail without hiding open hours on an empty day (readOnly %s)",
+  async (readOnly) => {
+    const el = await grid({ mon: [], thu: [lunch] }, { underlay: new Map([["mon", [lunch]]]) });
+    el.readOnly = readOnly;
+    el.emptyLabel = "No bookings";
+    el.blockDetail = (paint) => (paint.periodId === "lunch" ? "13:30, 15:00" : "");
+    await el.updateComplete;
+    const root = el.shadowRoot!;
+    expect(root.querySelector('.day[data-column="thu"] .block')!.textContent).toContain(
+      "13:30, 15:00",
+    );
+    expect(root.querySelector('.day[data-column="mon"] .underlay')!.textContent).toContain("Lunch");
+    expect(root.querySelector('.day[data-column="mon"] .all-closed')).toBeNull();
+    expect(root.querySelector('.day[data-column="mon"]')!.getAttribute("aria-label")).toBe(
+      "Monday, No bookings",
+    );
+  },
+);

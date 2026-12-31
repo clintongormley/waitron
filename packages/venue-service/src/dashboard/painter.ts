@@ -31,3 +31,6 @@ export { hoursFields, addHoursStyles } from "./paint-grid-add-hours.js";
 export { hoursActions } from "./paint-hours-dialog.js";
 export { joinPlacedRanges } from "../zone-own-hours.js";
 export { guideHref } from "./help-guide.js";
+export { stepSpan } from "../day-paint.js";
+export { type Paint } from "../paint-model.js";
+export { PaintGrid, type PaintColumn, type PaintPeriod, type PaintChange } from "./paint-grid.js";
