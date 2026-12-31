@@ -500,8 +500,8 @@ describe("bookings-screen", () => {
     expect(table).not.toBeNull();
     const rows = table!.shadowRoot!;
     expect(
-      [...rows.querySelectorAll("thead th")].slice(0, 5).map((th) => th.textContent!.trim()),
-    ).toEqual(["Time", "Name", "Guests", "Table", "Status"]);
+      [...rows.querySelectorAll("thead th")].slice(0, 6).map((th) => th.textContent!.trim()),
+    ).toEqual(["Time", "Name", "Guests", "Table", "Booked by", "Status"]);
     await userEvent.click(rows.querySelector('a[aria-label="Edit: Taylor"]')!);
     await expect.poll(() => form(el)?.open).toBe(true);
   });
@@ -535,7 +535,7 @@ describe("bookings-screen", () => {
     const detail = bookingRows(el).querySelector('[part="phone-row-detail"]')!.textContent!;
     expect.soft(detail).toContain("Pushchair");
     expect.soft(detail).not.toContain("20:00");
-    expect(detail).not.toContain("·");
+    expect(detail.match(/·/g)).toHaveLength(1);
   });
 
   it.each(["en-GB", "es-ES"])(

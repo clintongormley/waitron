@@ -33,10 +33,20 @@ export type Booking = DashboardCustomerBooking & {
   untilSet?: boolean;
   seatDay?: BusinessDayBounds;
   emailFailed?: true;
+  /** Absent: staff. */
+  source?: "staff" | "online";
+  /** Allergen codes; null when nobody asked. */
+  allergens?: readonly string[] | null;
+  /** Kept until the end of the service, so `untilAt` is not a time to show. */
+  openEnded?: boolean;
+  /** The instant from which a booked party counts as late. */
+  lateAt?: string | null;
   diary?: {
     department: string;
     period: string | null;
     periodStart?: string;
+    /** The painted sitting it belongs to, such as "20:30"; null where none are painted. */
+    sitting?: string | null;
     timeZone: string;
     /** The sitting it stands with, "20:30"; null where it has none. */
     sitting?: string | null;

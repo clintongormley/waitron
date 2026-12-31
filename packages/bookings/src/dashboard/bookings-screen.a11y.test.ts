@@ -19,6 +19,8 @@ const booking: Booking = {
   payments: [],
 };
 
+const LATE_ALLERGIC = { lateAt: "2020-01-01T00:00:00Z", allergens: ["nuts"] };
+
 afterEach(cleanup);
 
 describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
@@ -58,6 +60,7 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
             arrivesAt: start,
             untilAt: end,
             diary: { period: "Lunch", department: "Bar", timeZone: "UTC" },
+            ...LATE_ALLERGIC,
           },
         ],
       }),
@@ -93,6 +96,21 @@ describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
     await expect
       .element(page.getByRole("button", { name: "Terrace · Pause online bookings for today" }))
       .toBeVisible();
+    await expectNoA11yViolations(host);
+  });
+
+  it.each([390, 1280])("shows a late guest's allergies accessibly at %i px", async (width) => {
+    await page.viewport(width, 900);
+    const host = await mountThemed("<div></div>", theme);
+    const el = document.createElement("dashboard-bookings-screen");
+    el.api = {
+      listPauses: async () => [],
+      listTables: async () => [],
+      listBookings: async () => [{ ...booking, ...LATE_ALLERGIC }],
+    } as unknown as BookingApi;
+    host.append(el);
+    await expect.element(page.getByText("Allergic to: Nuts")).toBeVisible();
+    await expect.element(page.getByText("Late", { exact: true })).toBeVisible();
     await expectNoA11yViolations(host);
   });
 

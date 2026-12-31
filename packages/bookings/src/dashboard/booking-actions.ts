@@ -136,10 +136,11 @@ export class BookingActions {
         boundary.stop();
         const now = Date.now();
         let next = Infinity;
-        for (const { status, seatDay } of page.bookings()) {
-          if (status !== "booked" || !seatDay) continue;
-          for (const at of [Date.parse(seatDay.startAt), Date.parse(seatDay.endAt)]) {
-            if (at > now) next = Math.min(next, at);
+        for (const { status, seatDay, lateAt } of page.bookings()) {
+          if (status !== "booked") continue;
+          for (const at of [seatDay?.startAt, seatDay?.endAt, lateAt]) {
+            const time = at ? Date.parse(at) : 0;
+            if (time > now) next = Math.min(next, time);
           }
         }
         if (next === Infinity) return;

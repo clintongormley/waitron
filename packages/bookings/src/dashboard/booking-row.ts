@@ -1,5 +1,6 @@
 import { currentLocale } from "@waitron/dashboard-kit";
 import {
+  allergenName,
   bookingTableNames,
   formatBusinessDate,
   formatClockTime,
@@ -15,7 +16,7 @@ import type { Booking } from "./client.js";
 export function bookingTimeText(b: Booking, wide = false) {
   const start = b.bookingTime.slice(0, 5);
   const time =
-    b.untilAt && b.diary
+    b.untilAt && b.diary && !b.openEnded
       ? formatTimeRange(start, formatClockTime(b.untilAt, b.diary.timeZone))
       : start;
   const date =
@@ -27,6 +28,27 @@ export function bookingTimeText(b: Booking, wide = false) {
           ><strong>${start}</strong>${time.slice(start.length)}</span
         >`
     : date + time;
+}
+
+export function isLate(b: Booking): boolean {
+  return b.status === "booked" && !!b.lateAt && Date.parse(b.lateAt) <= Date.now();
+}
+
+export function bookingName(b: Booking) {
+  return html`<strong data-test="row-name">${b.contactName}</strong
+    >${isLate(b) ? html` <span part="booking-late">${t("booking.late")}</span>` : nothing}`;
+}
+
+export function allergyText({ allergens }: Booking): string {
+  return allergens?.length
+    ? tf("booking.allergic_to", {
+        allergens: allergens.map((code) => allergenName(code, currentLocale())).join(", "),
+      })
+    : "";
+}
+
+export function bookedBy({ source }: Booking): string {
+  return t(source === "online" ? "booking.online" : "booking.staff");
 }
 
 function stay(b: Booking) {

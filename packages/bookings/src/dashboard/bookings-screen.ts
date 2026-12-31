@@ -2,7 +2,14 @@ import { ref } from "lit/directives/ref.js";
 import { live } from "lit/directives/live.js";
 import { serviceRooms } from "./booking-timeline.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
-import { bookingEmailLine, bookingPlaces, bookingTimeText } from "./booking-row.js";
+import {
+  allergyText,
+  bookedBy,
+  bookingEmailLine,
+  bookingName,
+  bookingPlaces,
+  bookingTimeText,
+} from "./booking-row.js";
 import { bookingDayGroups } from "./booking-day-groups.js";
 import { keepsTables } from "./booking-tables-field.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -371,22 +378,26 @@ export class BookingsScreen extends LitElement {
     `;
   }
 
-  #dayList(bookings: Booking[], title: string): TemplateResult {
+  #dayList(bookings: Booking[], title: string, sitting: boolean): TemplateResult {
     const showMissing = this.tables.length > 0 || !!this.#queries.failure("tables");
     const note = (b: Booking) =>
       b.notes ? html`<span part="booking-note">${b.notes}</span>` : nothing;
+    const allergies = (b: Booking) => {
+      const text = allergyText(b);
+      return text ? html`<span part="booking-allergies">${text}</span>` : nothing;
+    };
+    const time: DataTableColumn<Booking> = {
+      key: "time",
+      label: t("booking.time"),
+      cell: (b) => html`<span data-test="row-time">${bookingTimeText(b, true)}</span>`,
+    };
     const columns: DataTableColumn<Booking>[] = [
-      {
-        key: "time",
-        label: t("booking.time"),
-        cell: (b) => html`<span data-test="row-time">${bookingTimeText(b, true)}</span>`,
-      },
+      ...(sitting ? [] : [time]),
       {
         key: "name",
         label: t("booking.contact_name"),
         cell: (b) =>
-          html`<strong data-test="row-name">${b.contactName}</strong
-            >${note(b)}${bookingEmailLine(b)}${paymentLines(b, this.invoicePreviewHref).map((line) => html`<div part="payment">${line}</div>`)}`,
+          html`${bookingName(b)}${allergies(b)}${note(b)}${bookingEmailLine(b)}${paymentLines(b, this.invoicePreviewHref).map((line) => html`<div part="payment">${line}</div>`)}`,
       },
       {
         key: "guests",
@@ -413,6 +424,11 @@ export class BookingsScreen extends LitElement {
         },
       },
       {
+        key: "source",
+        label: t("booking.booked_by"),
+        cell: (b) => html`<span data-test="row-source">${bookedBy(b)}</span>`,
+      },
+      {
         key: "status",
         label: t("booking.status"),
         cell: (b) => html`<span data-test="row-status">${bookingStatusName(b.status)}</span>`,
@@ -432,10 +448,14 @@ export class BookingsScreen extends LitElement {
     ];
     const phoneRow: PhoneRowSummary<Booking> = (b) => {
       const places = bookingPlaces(b, this.bookings, showMissing, true);
+      const facts = phoneRowJoined(
+        [guestsText(b), places],
+        typeof places === "string" ? " · " : " ",
+      );
       return {
-        title: `${bookingTimeText(b)} ${b.contactName}`,
+        title: html`${sitting ? "" : `${bookingTimeText(b)} `}${bookingName(b)}`,
         end: bookingStatusName(b.status),
-        detail: html`${phoneRowJoined([guestsText(b), places], typeof places === "string" ? " · " : " ")}${note(b)}${bookingEmailLine(b)}${paymentLines(b, this.invoicePreviewHref)}`,
+        detail: html`${phoneRowJoined([facts, bookedBy(b)], " · ")}${allergies(b)}${note(b)}${bookingEmailLine(b)}${paymentLines(b, this.invoicePreviewHref)}`,
       };
     };
     return html`<wt-data-table
@@ -491,7 +511,7 @@ export class BookingsScreen extends LitElement {
       (group) =>
         html`<section>
           <h2>${group.title} <span>${group.counts}</span></h2>
-          ${this.#dayList(group.rows, group.title)}
+          ${this.#dayList(group.rows, group.title, group.sitting)}
         </section>`,
     );
   }

@@ -68,6 +68,7 @@ export const bookingsScreenStyles = css`
     color: var(--wt-color-text-muted);
   }
   wt-data-table::part(booking-time),
+  wt-data-table::part(booking-late),
   wt-data-table::part(booking-payment-word) {
     white-space: nowrap;
   }
@@ -84,6 +85,9 @@ export const bookingsScreenStyles = css`
   wt-data-table::part(column-table) {
     width: calc(var(--booking-column-unit) * 10.5);
   }
+  wt-data-table::part(column-source) {
+    width: calc(var(--wt-space-6) * 3.25);
+  }
   wt-data-table::part(column-status) {
     width: calc(var(--booking-column-unit) * 6.75);
   }
@@ -92,6 +96,13 @@ export const bookingsScreenStyles = css`
   }
   wt-data-table:lang(es)::part(column-table) {
     width: calc(var(--booking-column-unit) * 9.375);
+  }
+  wt-data-table:lang(ca)::part(column-table),
+  wt-data-table:lang(gl)::part(column-table) {
+    width: calc(var(--wt-space-6) * 4);
+  }
+  wt-data-table:lang(ca)::part(column-source) {
+    width: calc(var(--wt-space-6) * 2.75);
   }
   wt-data-table::part(column-actions) {
     width: calc(var(--booking-column-unit) * 11);
@@ -142,6 +153,16 @@ export const bookingsScreenStyles = css`
   wt-data-table::part(booking-email) {
     display: block;
     margin-block: var(--wt-space-1);
+  }
+  wt-data-table::part(booking-late) {
+    color: var(--wt-color-warning);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  wt-data-table::part(booking-allergies) {
+    display: block;
+    color: var(--wt-color-danger);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
   }
   wt-data-table::part(booking-note),
   wt-data-table::part(booking-payment-line) {
