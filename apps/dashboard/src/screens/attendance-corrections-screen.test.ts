@@ -2041,23 +2041,29 @@ it("keeps Correct off a future contract even with payroll open", async () => {
   expect(root.querySelector("[data-correct]")).toBeNull();
 });
 
-it("leaves an unknown year alone when only this year changes", async () => {
-  const { edits, panel, change, save } = await openBalance({ unknownYear: 2025 }, "holidays");
-  change(panel.querySelectorAll("wt-number-stepper")[1]!, "7");
-  change(panel.querySelector("wt-input[data-reason]")!, "New allowance");
-  await new Promise(requestAnimationFrame);
-  save();
-  await expect.poll(() => edits[0]).toMatchObject({ corrections: [{ holidayYear: 2026, to: 7 }] });
-});
+it.each([{ unknownYear: 2025 }, { carriedDays: -2 }])(
+  "leaves an unknown year or deficit alone when only this year changes: %j",
+  async (options) => {
+    const { edits, panel, change, save } = await openBalance(options, "holidays");
+    change(panel.querySelectorAll("wt-number-stepper")[1]!, "7");
+    change(panel.querySelector("wt-input[data-reason]")!, "New allowance");
+    await new Promise(requestAnimationFrame);
+    save();
+    await expect
+      .poll(() => edits[0])
+      .toMatchObject({ corrections: [{ holidayYear: 2026, to: 7 }] });
+  },
+);
 
 it("does not save a reason alone or take more than the days carried", async () => {
   const { panel, change, save } = await openBalance({ carriedDays: 3 }, "holidays");
   const button = panel.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    "wt-button[variant=primary]",
+    "wt-form-actions wt-button:not([slot])",
   )!;
   change(panel.querySelector("wt-input[data-reason]")!, "Checked leave");
   await new Promise(requestAnimationFrame);
   expect.soft(button.disabled).toBe(true);
+  expect.soft(button.variant).toBe("secondary");
   const field = panel.querySelector("wt-number-stepper")!;
   expect.soft(field.min).toBe(0);
   change(field, "-1");

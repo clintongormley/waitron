@@ -1,5 +1,11 @@
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
-import { draftScopeFor, EMPTY_REQUIRED, FormFeedback, type LeaveReason } from "@waitron/ui";
+import {
+  draftScopeFor,
+  saveActionState,
+  EMPTY_REQUIRED,
+  FormFeedback,
+  type LeaveReason,
+} from "@waitron/ui";
 import { formatDayLength, isCalendarDate } from "@waitron/shared";
 import { hoursText } from "@waitron/dashboard-modules/hours-ui";
 import type { PersonHoursTotals } from "@waitron/dashboard-modules";
@@ -117,7 +123,9 @@ export class BalanceWindow {
     const valid = (value: string, year?: number) =>
       value !== "" &&
       Number.isSafeInteger(Number(value)) &&
-      (year === holidays.year || Number(value) >= 0);
+      (year === holidays.year ||
+        Number(value) >= 0 ||
+        (year !== undefined && Number(value) === this.run.correctionDays![year]));
     const minutesOK =
       Number.isSafeInteger(Number(this.minutes)) &&
       Number(this.minutes) >= 0 &&
@@ -229,7 +237,7 @@ export class BalanceWindow {
           >${t("action.cancel")}</wt-button
         >
         <wt-button
-          variant="primary"
+          variant=${saveActionState({ isDirty: () => changed }).variant}
           .loading=${busy}
           .disabled=${busy || this.stale || !changed || (show && !ok)}
           @click=${save}

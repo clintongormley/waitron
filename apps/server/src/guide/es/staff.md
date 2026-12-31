@@ -581,7 +581,7 @@ Para enviar el mes a tu gestoría, elige **Descargar para nóminas (XLSX)** en *
 
 Elige a una persona en **Totales** para ver qué le debes. Con **Añadir a la nómina…** incluyes las horas en la nómina del mes más antiguo que sigue abierto. Si el contrato ha terminado, también puedes añadir los días de vacaciones pendientes. Puedes usar **Quitar** hasta que se cierre ese mes. Con **Dejar para librar** la persona conserva las horas para librar.
 
-Si el saldo es incorrecto, elige **Corregir…**, escribe el nuevo total e indica el motivo. Para pasar de 9 horas a 12, escribe 12. Indica hasta qué fecha se pueden librar las 3 horas más.
+Si el saldo es incorrecto, elige **Corregir…**, escribe el nuevo total e indica el motivo. Para pasar de 9 horas a 12, escribe 12. Indica hasta qué fecha se pueden librar las 3 horas de más.
 
 En **Días**, usa las flechas junto al mes para cambiar de mes y **Hoy** para volver al actual.
 Consulta la fecha de cierre y revisa las horas pendientes del mes seleccionado. Si un turno
