@@ -1,3 +1,4 @@
+import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { createStaffApp } from "./cloud-remote.js";
@@ -63,6 +64,13 @@ beforeEach(async () => {
   logs = [];
   outgoing = new ServerResponse(new IncomingMessage(new Socket()));
   app = new Hono();
+  app.use(
+    "*",
+    requireManagementChangeFromOwnPage(
+      async (origin) => origin === ORIGIN,
+      () => {},
+    ),
+  );
   mountVenueZoneRepairApi(
     app,
     {
@@ -187,7 +195,11 @@ describe("time-zone repair management boundary", () => {
     async (origin) => {
       const before = rows();
       for (const method of ["GET", "POST"])
-        await refusal(await request(method, body, { origin }), 403, "authorization.not_permitted");
+        await refusal(
+          await request(method, body, { origin }),
+          403,
+          method === "GET" ? "authorization.not_permitted" : "management.origin_refused",
+        );
       expect(rows()).toEqual(before);
     },
   );
@@ -335,23 +347,15 @@ describe("time-zone repair management boundary", () => {
     expect(rows()).toEqual(before);
     expect(admission.snapshot()).toEqual({ state: "invalid" });
   });
-  it("requires an Origin header rather than just a matching URL", async () => {
+  it("requires browser evidence for a read even at the configured name", async () => {
     const before = rows();
-    for (const method of ["GET", "POST"]) {
-      const response = await app.request(
-        PATH,
-        {
-          method,
-          headers: {
-            cookie: `waitron_management_session=${token}`,
-            "content-type": "application/json",
-          },
-          ...(method === "POST" ? { body: JSON.stringify(body) } : {}),
-        },
-        { outgoing },
-      );
-      await refusal(response, 403, "authorization.not_permitted");
-    }
+    await refusal(
+      await app.request(ORIGIN + PATH, {
+        headers: { cookie: `waitron_management_session=${token}` },
+      }),
+      403,
+      "authorization.not_permitted",
+    );
     expect(rows()).toEqual(before);
   });
   it("accepts JSON with a charset and refuses forged query fields", async () => {
@@ -567,9 +571,13 @@ it.each([
   ["GET", ORIGIN, "same-site", undefined, 403],
   ["GET", ORIGIN, "cross-site", undefined, 403],
   ["GET", ORIGIN, undefined, undefined, 403],
-  ["GET", "https://foreign.example", "same-origin", undefined, 403],
+  ["GET", "https://192.0.2.10", "same-origin", undefined, 200],
+  ["GET", "https://192.0.2.10", undefined, "https://192.0.2.10", 200],
+  ["GET", "https://192.0.2.10", "cross-site", "https://192.0.2.10", 403],
   ["GET", ORIGIN, "same-origin", "https://foreign.example", 403],
-  ["POST", ORIGIN, "same-origin", undefined, 403],
+  ["POST", ORIGIN, "same-origin", undefined, 200],
+  ["POST", ORIGIN, undefined, undefined, 200],
+  ["POST", "https://192.0.2.10", "same-origin", "https://192.0.2.10", 200],
 ] as const)(
   "origin proof %s %s %s %s returns %s",
   async (method, urlOrigin, site, origin, expected) => {
@@ -593,7 +601,10 @@ it.each([
       expect(await response.json()).toEqual({
         error: { code: "authorization.not_permitted", params: { permission: "venue.configure" } },
       });
-    expect(rows()).toEqual(before);
+    if (method === "POST" && expected === 200) {
+      expect(await response.json()).toMatchObject({ repaired: true, clockRevision: 2 });
+      expect(rows().incidents).toHaveLength(1);
+    } else expect(rows()).toEqual(before);
     expect(restart).not.toHaveBeenCalled();
   },
 );
@@ -618,8 +629,10 @@ it("uses the staff origin for remote time-zone repair and refuses another origin
   await refusal(
     await requestRemote("POST", "https://attacker.test"),
     403,
-    "authorization.not_permitted",
+    "management.origin_refused",
   );
+  for (const method of ["GET", "POST"])
+    await refusal(await requestRemote(method, ORIGIN), 403, "authorization.not_permitted");
   expect((await requestRemote("GET")).status).toBe(200);
   expect((await requestRemote("POST", "https://staff.example.test")).status).toBe(200);
   expect(admission.snapshot()).toEqual({ state: "restart_required" });

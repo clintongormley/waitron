@@ -288,7 +288,7 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     }
     click(el, "connect");
     const link = () => cloudError(el)?.querySelector<HTMLAnchorElement>("a");
-    await expect.poll(() => link()?.getAttribute("href")).toBe(address);
+    await expect.poll(() => link()?.getAttribute("href")).toBe(address + "/cloud");
     expect(link()!.textContent).toBe(address);
     expect(getComputedStyle(link()!).display).toBe("inline-block");
     const words = codeMessage("cloud.wrong_address", locale, { address });

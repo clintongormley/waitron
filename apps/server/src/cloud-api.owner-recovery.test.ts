@@ -1,3 +1,4 @@
+import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
@@ -32,6 +33,13 @@ async function fixture(role: "admin" | "manager" = "admin") {
   });
   let primary = true;
   const app = new Hono();
+  app.use(
+    "*",
+    requireManagementChangeFromOwnPage(
+      async (origin) => origin === "https://venue.test",
+      () => {},
+    ),
+  );
   mountCloudApi(
     app,
     {
@@ -45,17 +53,17 @@ async function fixture(role: "admin" | "manager" = "admin") {
   const send = (
     action = "read",
     body: unknown = action === "read" ? {} : { request: f.request },
-    options: { origin?: string; token?: string; remote?: boolean } = {},
+    options: { address?: string; origin?: string; token?: string; remote?: boolean } = {},
   ) => {
     const origin =
-      options.origin ?? (options.remote ? "https://staff.example.test" : "https://venue.test");
+      options.address ?? (options.remote ? "https://staff.example.test" : "https://venue.test");
     const appToUse = options.remote
       ? createStaffApp(app, async () => "https://staff.example.test")
       : app;
     return appToUse.request(`${origin}/management-api/cloud/owner-recovery/${action}`, {
       method: "POST",
       headers: {
-        origin,
+        origin: options.origin ?? origin,
         cookie: `${MANAGEMENT_COOKIE}=${options.token ?? person.token}`,
         "content-type": "application/json",
       },
@@ -73,7 +81,7 @@ async function fixture(role: "admin" | "manager" = "admin") {
 }
 it("lets a fresh local administrator discover and decide with the server's person ID", async () => {
   const f = await fixture();
-  const response = await f.send();
+  const response = await f.send("read", {}, { address: "https://192.0.2.10" });
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.json()).toEqual({ requests: [f.request] });
@@ -154,17 +162,19 @@ it.each([
     );
   const response = await f.send("read", {}, options);
   const code =
-    kind === "non-primary"
-      ? "cloud.not_primary"
-      : kind === "invalid session"
-        ? "management_session.required"
-        : kind === "expired session"
-          ? "management_session.expired"
-          : kind === "stale proof"
-            ? "management_session.proof_required"
-            : kind === "suspended"
-              ? "person.suspended"
-              : "authorization.not_permitted";
+    kind === "foreign page"
+      ? "management.origin_refused"
+      : kind === "non-primary"
+        ? "cloud.not_primary"
+        : kind === "invalid session"
+          ? "management_session.required"
+          : kind === "expired session"
+            ? "management_session.expired"
+            : kind === "stale proof"
+              ? "management_session.proof_required"
+              : kind === "suspended"
+                ? "person.suspended"
+                : "authorization.not_permitted";
   expect((await response.json()).error.code).toBe(code);
   expect(f.calls).toEqual([]);
 });
