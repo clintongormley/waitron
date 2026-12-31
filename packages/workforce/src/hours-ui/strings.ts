@@ -1788,3 +1788,10 @@ export function hoursDifferenceText(locale: string, difference: HoursDifference)
     "minutes" in difference ? { time: formatDayLength(difference.minutes) } : undefined,
   );
 }
+
+export function holidayDaysText(locale: string, n: number, signed = false) {
+  const sign = n < 0 ? "−" : signed && n > 0 ? "+" : "";
+  return hoursText(locale, Math.abs(n) === 1 ? "hours.one_day" : "hours.many_days", {
+    n: sign + Math.abs(n),
+  });
+}

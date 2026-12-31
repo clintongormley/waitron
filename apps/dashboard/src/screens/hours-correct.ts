@@ -9,7 +9,7 @@ import {
   type LeaveReason,
 } from "@waitron/ui";
 import { formatDayLength, isCalendarDate } from "@waitron/shared";
-import { hoursText } from "@waitron/dashboard-modules/hours-ui";
+import { holidayDaysText, hoursText } from "@waitron/dashboard-modules/hours-ui";
 import type { PersonHoursTotals } from "@waitron/dashboard-modules";
 import type { BalanceEdit } from "../api/hours.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -97,10 +97,7 @@ export class BalanceWindow {
     const { owed, holidays, employmentIds } = this.run;
     const short = owed.totalMinutes < 0;
     const time = (n: number) => formatDayLength(n, locale);
-    const days = (n: number) =>
-      text(Math.abs(n) === 1 ? "hours.one_day" : "hours.many_days", {
-        n: String(n).replace("-", "−"),
-      });
+    const days = holidayDaysText.bind(null, locale);
     const show = this.feedback.attempted;
     const change = (set: (value: string) => void) => (event: CustomEvent<{ value: string }>) => {
       set(event.detail.value);

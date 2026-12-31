@@ -18,7 +18,7 @@ import {
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-sum-lines.js";
 import type { SumLine } from "@waitron/ui/src/components/wt-sum-lines.js";
-import { hoursText } from "./strings.js";
+import { holidayDaysText, hoursText } from "./strings.js";
 
 export const totalsStyles = css`
   wt-modal[data-person-totals] {
@@ -99,10 +99,7 @@ export function holidayCard(
   corrections: Run["corrections"] = [],
 ) {
   const t = hoursText.bind(null, locale);
-  const days = (n: number, signed = false) => {
-    const sign = n < 0 ? "−" : signed && n > 0 ? "+" : "";
-    return t(Math.abs(n) === 1 ? "hours.one_day" : "hours.many_days", { n: sign + Math.abs(n) });
-  };
+  const days = holidayDaysText.bind(null, locale);
   const year = String(h.year);
   const title = t("hours.holiday_title", { year });
   const counted = corrections.filter((row) =>
