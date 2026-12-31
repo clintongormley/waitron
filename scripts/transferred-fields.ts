@@ -203,6 +203,7 @@ export const BOX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   departments: columns(`order_device_ids`),
   employment_terms: columns(`created_by_person_id`),
   floor_zones: columns(`order_device_ids`),
+  person_limits: columns(`created_by_person_id`),
   persons: columns(`
     pin_hash password_hash totp_secret email_verified_at google_subject passkey_offered_at
     outside_passkey_offers outside_failures last_login_step`),

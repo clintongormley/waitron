@@ -120,7 +120,7 @@ export const employmentTerms = table(
   ],
 );
 
-/** Counts the saves of a person's contracts, so that two people's saves clash. */
+/** Counts the saves of a person's contracts and limits, so that two people's saves clash. */
 export const contractRevisions = table(
   "contract_revisions",
   {

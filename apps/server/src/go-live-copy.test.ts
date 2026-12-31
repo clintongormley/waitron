@@ -47,6 +47,7 @@ import {
   contractRevisions,
   employmentTerms,
   employments,
+  personLimits,
   ruleProfiles,
   ruleProfileVersions,
 } from "@waitron/workforce";
@@ -494,12 +495,21 @@ it("contracts and rules still name who recorded them, and a person's save count 
     await tx.insert(employmentTerms).values(terms);
     const before = { employmentId: contract!.id, workedMinutes: 9600, createdByPersonId: luke!.id };
     await tx.insert(beforeWaitron).values(before);
+    const limit = { kind: "cannot" as const, weekdays: [2] };
+    await tx
+      .insert(personLimits)
+      .values({ ...limit, personId: administrator, createdByPersonId: luke!.id });
     await tx.insert(contractRevisions).values({ personId: administrator, revision: 3 });
   });
 
   await goLive(administrator);
 
-  for (const table of ["rule_profile_versions", "employment_terms", "before_waitron"])
+  for (const table of [
+    "rule_profile_versions",
+    "employment_terms",
+    "before_waitron",
+    "person_limits",
+  ])
     expect(column(target.db, table, "created_by_person_id"), table).toEqual([luke!.id]);
   expect(rowsIn(target.db, "contract_revisions")).toEqual([
     { person_id: administrator, revision: 3 },

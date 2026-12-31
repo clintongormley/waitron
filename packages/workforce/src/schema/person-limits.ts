@@ -31,6 +31,7 @@ export const personLimits = table(
     endsAt: timeOfDay("ends_at"),
     fromDate: day("from_date"),
     untilDate: day("until_date"),
+    /** This and `created_at` say who last changed the values, and when. */
     createdByPersonId: id("created_by_person_id").references(() => persons.id, {
       onDelete: "restrict",
     }),

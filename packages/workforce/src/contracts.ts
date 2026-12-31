@@ -97,7 +97,7 @@ const limitColumns = {
   untilDate: personLimits.untilDate,
 };
 
-/** Every limit of these people, those over too, the last added or changed last. */
+/** Every limit of these people, those over too. */
 async function readLimits(tx: Transaction, personIds: string[]) {
   const rows: PersonLimit[] = await tx
     .select(limitColumns)
@@ -340,8 +340,10 @@ function parseLimits(input: unknown, stored: readonly PersonLimit[], dayCutover:
     if (typeof item !== "object" || item === null) invalidLimit("limits");
     const existing = claim((item as { id?: unknown }).id, unclaimed, invalidLimit);
     // A changeover moved since then may cut a stored limit, which must not stop every later save.
-    if (existing && isDeepStrictEqual({ personId: existing.personId, ...item }, existing))
-      return existing;
+    if (existing) {
+      const { id, personId } = existing;
+      if (isDeepStrictEqual({ id, personId, ...parseLimit(item, null) }, existing)) return existing;
+    }
     return { id: existing?.id ?? null, ...parseLimit(item, dayCutover) };
   });
 }

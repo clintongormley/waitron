@@ -1040,15 +1040,16 @@ describe("limits", () => {
     const { ana, request, read, refusal } = await manager();
     const put = (revision: number, limits: unknown) =>
       request("PUT", "/" + ana, { revision, contracts: [], limits });
-    const night = limit({ startsAt: "22:00", endsAt: "05:00" });
+    const night = limit({ weekdays: [1, 5], startsAt: "22:00", endsAt: "05:00" });
     await seedBusinessDay(suite.db, { dayCutover: "06:00" });
     expect((await put(0, [night])).status).toBe(200);
     await seedBusinessDay(suite.db, { dayCutover: "04:00" });
     const { limits } = await read();
     expect((await put(1, limits)).status).toBe(200);
+    expect((await put(2, [{ ...limits[0], weekdays: [5, 1] }])).status).toBe(200);
     expect((await read()).limits).toEqual(limits);
     for (const wrong of [night, { ...limits[0], weekdays: [3] }])
-      expect(await refusal(await put(2, [wrong]))).toMatchObject({
+      expect(await refusal(await put(3, [wrong]))).toMatchObject({
         code: "person_limit.invalid",
         params: { field: "endsAt" },
       });
@@ -1057,7 +1058,28 @@ describe("limits", () => {
       code: "person_limit.invalid",
       params: { field: "endsAt" },
     });
-    expect(await read()).toMatchObject({ revision: 2, limits });
+    expect(await read()).toMatchObject({ revision: 3, limits });
+  });
+
+  it("keeps the old limits and contracts when the database refuses the contracts sent with new ones", async () => {
+    const { ana, request, read } = await manager();
+    const put = (revision: number, contracts: unknown, limits: unknown) =>
+      request("PUT", "/" + ana, { revision, contracts, limits });
+    const old = [limit(), limit({ weekdays: [3] })];
+    expect((await put(0, [contract("2026-01-01", "2026-06-30")], old)).status).toBe(200);
+    const before = await read();
+    const [changed] = before.limits;
+    suite.db.run(sql`create trigger refuse_terms before insert on employment_terms
+      when exists (select 1 from person_limits where kind = 'prefers')
+      begin select raise(abort, 'refused after the limits'); end`);
+    try {
+      const contracts = [...before.contracts, contract("2027-01-01")];
+      const limits = [{ ...changed, kind: "prefers" }, limit({ weekdays: [6] })];
+      expect((await put(1, contracts, limits)).status).toBe(500);
+    } finally {
+      suite.db.run(sql`drop trigger refuse_terms`);
+    }
+    expect(await read()).toEqual(before);
   });
 
   it("checks new times against today's changeover, not an earlier or a coming one", async () => {
