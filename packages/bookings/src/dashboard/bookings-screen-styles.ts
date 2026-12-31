@@ -132,6 +132,7 @@ export const bookingsScreenStyles = css`
   }
   wt-data-table::part(booking-email) {
     display: block;
+    margin-block: var(--wt-space-1);
   }
   wt-data-table::part(booking-note),
   wt-data-table::part(booking-payment-line) {
