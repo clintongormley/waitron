@@ -1269,6 +1269,39 @@ describe("SumUp refund on the reopened bill", () => {
     );
   }
 
+  it.each([
+    ["completed", "SumUp confirmed the refund of €8.50."],
+    ["failed", "SumUp confirmed that €8.50 was not refunded."],
+  ] as const)("shows SumUp's %s answer until the next bill action", async (state, message) => {
+    const { el } = await waiting(refund.sentAt);
+    const screen = own(el)!;
+    const bill = screen.bill!;
+    const balance = {
+      ...bill.balance,
+      ...(state === "completed"
+        ? { received: "52.00", outstanding: "0.00", overpaid: "0.00" }
+        : {}),
+      payments: [
+        {
+          ...bill.balance.payments[0]!,
+          refunds: [{ ...refund, state, completedAt: "2026-10-17T10:01:00Z" }],
+        },
+      ],
+    };
+    box.balance = balance;
+    inOwn(el, "till-refund-waiting")!
+      .shadowRoot!.querySelector<HTMLElement>(".ask-actions wt-button")!
+      .click();
+    const line = () => inOwn(el, "[data-refund-outcome]")?.textContent;
+    await expect.poll(line).toBe(message);
+    await screen.refundChecks!.refresh(balance);
+    await screen.updateComplete;
+    expect(line()).toBe(message);
+    inOwn(el, "[data-view-payments]")!.click();
+    await screen.updateComplete;
+    expect(line()).toBeUndefined();
+  });
+
   it("shows only the waiting amount before the minute", async () => {
     const { el } = await waiting("2026-10-17T09:59:01Z");
     const totals = inOwn(el, "[data-bill-totals]")!;

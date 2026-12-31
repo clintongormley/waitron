@@ -582,6 +582,7 @@ function refundHistoryNote(refund: BillRefundView, timeZone?: string) {
   const note = paymentNoteText(refund.note, currentLocale());
   if (refund.countedBy && refund.countedAt) {
     return {
+      at: refund.createdAt,
       counted: true,
       message: fill(t("refund_waiting.history_counted"), {
         name: refund.countedBy,
@@ -613,9 +614,12 @@ function refundHistoryNote(refund: BillRefundView, timeZone?: string) {
       };
     }
     if (refund.state === "completed")
-      return [t("refund_waiting.confirmed"), note].filter(Boolean).join("\n");
+      return {
+        at: refund.createdAt,
+        note: [t("refund_waiting.confirmed"), note].filter(Boolean).join("\n"),
+      };
     if (refund.state === "failed" && !refund.returned)
-      return { note, message: t("refund_waiting.not_refunded") };
+      return { at: refund.createdAt, note, message: t("refund_waiting.not_refunded") };
   }
   return note;
 }

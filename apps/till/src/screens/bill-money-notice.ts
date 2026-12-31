@@ -1,4 +1,5 @@
 import { type TemplateResult, css, html, nothing } from "lit";
+import { AsyncDirective, directive, type ChildPart } from "lit/async-directive.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { keepableOverpaid, receivedOnBill, refundRows, remainingOverpaid } from "@waitron/ui";
 import {
@@ -158,6 +159,64 @@ export function overpaidChoiceReason(
   return payments.length === 0 ? t(liveRefundRefusal(balance)) : "";
 }
 
+// Only the screen that showed the wait announces its result. A balance refresh is not a new action.
+class WaitingResult extends AsyncDirective {
+  private waiting = new Set<string>();
+  private result?: string;
+  private root?: Node;
+
+  private clear = () => {
+    this.root?.removeEventListener("click", this.clear, true);
+    this.result = undefined;
+    this.setValue(nothing);
+  };
+
+  protected override disconnected() {
+    this.root?.removeEventListener("click", this.clear, true);
+    this.result = undefined;
+    this.waiting.clear();
+  }
+
+  override update(part: ChildPart, args: Parameters<WaitingResult["render"]>) {
+    this.root = part.parentNode.getRootNode();
+    return this.render(...args);
+  }
+
+  render(
+    refunds: BillRefundView[],
+    waiting: BillRefundView[],
+    fallback: ReturnType<typeof refundOutcomeLine>,
+  ) {
+    const settled = refunds.find(
+      (r) =>
+        this.waiting.has(r.id) &&
+        r.state !== "pending" &&
+        !r.countedBy &&
+        !r.recordedBy &&
+        !r.returned &&
+        !r.superseded,
+    );
+    this.waiting = new Set(waiting.map((r) => r.id));
+    if (waiting.length) {
+      this.result = undefined;
+      return nothing;
+    }
+    if (settled) {
+      this.result = settled.id;
+      this.root?.addEventListener("click", this.clear, true);
+    }
+    const result = refunds.find((r) => r.id === this.result);
+    return result
+      ? refundOutcomeLine(
+          fill(t(result.state === "completed" ? "refund_waiting.made" : "refund_waiting.failed"), {
+            amount: formatMoney(moneyPlus(result.appliedAmount, result.tipAmount), currentLocale()),
+          }),
+        )
+      : fallback;
+  }
+}
+const waitingResult = directive(WaitingResult);
+
 export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeof nothing {
   const balance = notice.balance ?? notice.sentBalance ?? null;
   const outcome = refundOutcomeLine(notice.refundOutcome);
@@ -246,7 +305,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
             : nothing
       }
     </dl>
-    ${waiting.length ? nothing : outcome}
+    ${waitingResult(refunds, waiting, outcome)}
     ${counted.map((r) => html`<div data-counted-refund>${fill(t("refund_waiting.counted"), { amount: formatMoney(moneyPlus(r.appliedAmount, r.tipAmount), currentLocale()), name: r.countedBy!, time: clockTime(Date.parse(r.countedAt!), balance.timeZone) })}<br />${t("refund_waiting.risk")}</div>`)}
     ${
       waiting.length && checks

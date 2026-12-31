@@ -3146,14 +3146,19 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
   });
 
   it("names SumUp on sent refunds but never attributes an unsent failure to it", async () => {
-    const sent = { provider: "sumup", sentAt: "2026-09-30T20:10:00.000Z" };
+    const sent = {
+      provider: "sumup",
+      createdAt: "2026-09-30T20:09:00.000Z",
+      sentAt: "2026-09-30T20:10:00.000Z",
+    };
     const el = await mount({
       balance: balanceOf({
+        timeZone: "Europe/Madrid",
         payments: [
           {
             ...cardPaid,
             refunds: [
-              { ...refundOf("1.00", "failed"), ...sent },
+              { ...refundOf("1.00", "failed"), ...sent, completedAt: "2026-09-30T20:11:00.000Z" },
               {
                 ...refundOf("2.00", "completed"),
                 ...sent,
@@ -3174,6 +3179,8 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     );
     expect(text(failed!)).toBe("Not refunded, confirmed by SumUp");
     expect(text(completed!.shadowRoot)).toContain("Confirmed by SumUp");
+    expect(text(failed!.shadowRoot)).toContain("22:09");
+    expect(text(completed!.shadowRoot)).toContain("22:09");
     expect(text(unsent!)).toBe("Did not go through");
   });
 

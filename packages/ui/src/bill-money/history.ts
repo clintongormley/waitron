@@ -193,7 +193,7 @@ export function paymentHistory<P extends DisplayPayment>(
             t("bill_pay.drawer_failed"),
           )
         : entry(
-            at,
+            info?.at ?? at,
             refund.by,
             waiting ? "clock" : "undo",
             fill(
