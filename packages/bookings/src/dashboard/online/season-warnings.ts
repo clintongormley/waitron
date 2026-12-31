@@ -11,7 +11,7 @@ import {
 } from "@waitron/shared";
 import { byStart, seasonOnSorted } from "@waitron/venue-service/painter";
 import { opensAt, type Opens } from "../../online/opens.js";
-import { calendarViewPath } from "@waitron/venue-service/dashboard/opening-hours-paths";
+import { bookingPaintPath } from "./booking-profile-path.js";
 import { tf } from "../strings.js";
 
 export function seasonWarnings(
@@ -56,7 +56,7 @@ export function seasonWarnings(
     return html`<wt-banner
       tone="warning"
       action-label=${department ? tf("booking.paint.season", { name }) : nothing}
-      action-href=${department ? calendarViewPath("online", { season: season.id, department }) : nothing}
+      action-href=${department ? bookingPaintPath(department, season.id) : nothing}
       style="border-radius: var(--wt-radius-md)"
       ><span slot="message" style="font-weight: var(--wt-font-weight-normal)"
         >${message}</span

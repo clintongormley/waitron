@@ -67,9 +67,9 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
     views,
     pickers: (disabled: boolean, phone = false) => [
       kind === "season"
-        ? painterSeasonChip(model.seasons, id, disabled, (by) => {
+        ? painterSeasonChip(model.seasons, host.params.season ?? id, disabled, (by) => {
             const seasons = model.seasons;
-            const at = seasons.findIndex((s) => s.id === id);
+            const at = seasons.findIndex((s) => s.id === (host.params.season ?? id));
             const next = seasons[(at + by + seasons.length) % seasons.length]!;
             host.open("online", { season: next.id, department: department.id }, { replace: true });
           })

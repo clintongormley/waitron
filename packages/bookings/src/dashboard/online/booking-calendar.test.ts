@@ -280,6 +280,18 @@ test("Calendar opens the requested department week, then shades the special date
   retry()!.click();
   await expect.poll(() => editor()?.model?.heading).toBe("Winter");
   expect(currentFrame()).toBe(frame);
+  refuse = true;
+  host.params = { season: "spring", department: "hall" };
+  render(handle.render(true), root);
+  await expect.poll(() => !!retry()).toBe(true);
+  host.open.mockClear();
+  special.querySelector<HTMLElement>('[data-test="next-season"]')!.click();
+  expect(host.open).toHaveBeenCalledWith(
+    "online",
+    { season: "winter", department: "hall" },
+    { replace: true },
+  );
+  refuse = false;
   host.params = { season: "winter", department: "removed" };
   render(handle.render(true), root);
   await expect
