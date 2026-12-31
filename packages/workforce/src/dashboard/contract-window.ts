@@ -22,7 +22,7 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
-import type { ContractDraft } from "../contracts.js";
+import type { ContractDraft } from "../contract-draft.js";
 import { inForce, nextAfter } from "../dated-changes.js";
 import { hoursText } from "../hours-ui/strings.js";
 import {

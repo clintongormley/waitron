@@ -4,7 +4,8 @@ import { nowIso, readVenueClock, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { addDay, AppError, businessDayAt, cutoverForBusinessDay } from "@waitron/shared";
 import { refuseOverlaps } from "./contract-overlaps.js";
-import { type Dated, inForce, nextAfter } from "./dated-changes.js";
+import type { ContractDraft, DraftTerms } from "./contract-draft.js";
+import { inForce, nextAfter } from "./dated-changes.js";
 import "./errors.js";
 import { readClosures } from "./pay-period-reads.js";
 import {
@@ -23,19 +24,7 @@ import { contractRevisions, employmentTerms } from "./schema/work-rules.js";
 import { SHOWN_RULES } from "./shown-rules.js";
 import { parseRuleDifferences, type RuleDifferences } from "./work-rules.js";
 
-type DraftTerms = Dated & {
-  pay?: ContractPay | null;
-  fullTime: boolean;
-  minutesPerWeek: number;
-  profileId: string | null;
-  differences: RuleDifferences;
-};
-export interface ContractDraft {
-  id: string | null;
-  startDate: string;
-  endDate: string | null;
-  terms: DraftTerms[];
-}
+export type { ContractDraft } from "./contract-draft.js";
 type StoredContract = Omit<ContractDraft, "terms"> & {
   id: string;
   terms: (DraftTerms & { id: string })[];

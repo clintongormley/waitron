@@ -1,4 +1,4 @@
-import type { ContractDraft } from "../contracts.js";
+import type { ContractDraft } from "../contract-draft.js";
 import { applyFrom, inForce, type Dated } from "../dated-changes.js";
 
 export type Terms = ContractDraft["terms"][number];
