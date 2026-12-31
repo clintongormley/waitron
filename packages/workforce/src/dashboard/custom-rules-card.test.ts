@@ -11,6 +11,7 @@ it("keeps the difference across profiles, but updates the inherited figure and h
   const { root, el } = await show();
   expect(root.textContent).toContain("Rest between working days: 10 h");
   expect(root.textContent).toContain("Floor: 12 h");
+  expect(root.querySelector("[data-add-rule]")!.closest("wt-card[raised]")).toBeTruthy();
   const profile = root.querySelector('[name="profile"]')!;
   change(profile, "kitchen");
   await el.updateComplete;
@@ -43,6 +44,9 @@ it("offers only remaining rules and keeps off distinct from Remove", async () =>
   const select = root.querySelector(
     "wt-combobox[name=rule]",
   ) as HTMLElementTagNameMap["wt-combobox"];
+  const inherited = select.closest("wt-modal")!.querySelector("dd")!;
+  expect(inherited.textContent).toContain("9 h");
+  expect(getComputedStyle(inherited).marginInlineStart).toBe("0px");
   expect(select.options.map((o) => o.value)).not.toContain("minRestMinutes");
   change(select, "maxDayMinutes");
   await el.updateComplete;

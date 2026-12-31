@@ -1,6 +1,6 @@
 import { customRulesCard, ruleWindow, editedRules, type RuleEdit } from "./custom-rules-card.js";
 import { NEUTRAL_WORK_RULES, type RuleFigures } from "@waitron/country";
-import { ruleDraft, splitSummary } from "./rule-fields.js";
+import { ruleDraft, ruleFigures, splitSummary } from "./rule-fields.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -18,6 +18,7 @@ import {
   FormFeedback,
   parseDecimalInput,
   saveActionState,
+  settingsCardStyles,
   submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
@@ -152,6 +153,7 @@ function normalized(d: Draft) {
 export class ContractWindow extends LitElement {
   static override styles = [
     baseStyles,
+    settingsCardStyles,
     changesCardStyles,
     css`
       wt-modal.long {
@@ -217,6 +219,30 @@ export class ContractWindow extends LitElement {
   @state() private refusal = "";
   private baseline!: Draft;
   private loaded!: ContractData;
+  private ruleScope?: DraftScope<RuleEdit>;
+  private initialRule?: RuleEdit;
+  private readonly beforeRuleClose = async (reason: LeaveReason) =>
+    !this.leave ||
+    (await this.leave.request({ scopes: [this.ruleFeedback], reason, proceed() {} })) ===
+      "proceeded";
+  private trackRule() {
+    if (!this.initialRule || this.ruleScope) return;
+    const value = ({ key, draft }: RuleEdit) => {
+      const figures = ruleFigures(draft);
+      return JSON.stringify(figures ? figures[key] : draft);
+    };
+    this.ruleScope = draftScopeFor<RuleEdit>(this, {
+      id: this.ruleFeedback,
+      parent: this.correcting ? this.correctionId : this,
+      current: () => this.rule!,
+      snapshot: (v) => v,
+      equal: (a, b) => a.key === b.key && value(a) === value(b),
+      restore: (v) => {
+        this.rule = v;
+      },
+    }).scope;
+    this.ruleScope.commit(this.initialRule);
+  }
   private correctionScope?: DraftScope<Fields>;
   private readonly correctionId = {};
   private trackCorrection() {
@@ -248,6 +274,8 @@ export class ContractWindow extends LitElement {
     this.correctionScope = undefined;
     this.scope?.dispose();
     this.scope = undefined;
+    this.ruleScope?.dispose();
+    this.ruleScope = undefined;
     super.disconnectedCallback();
   }
   protected override willUpdate() {
@@ -266,6 +294,7 @@ export class ContractWindow extends LitElement {
     this.leave = coordinator;
     scope.commit(this.baseline);
     this.trackCorrection();
+    this.trackRule();
   }
   private load(data: ContractData) {
     this.loaded = data;
@@ -529,7 +558,8 @@ export class ContractWindow extends LitElement {
       },
       (rule) => {
         this.ruleFeedback.reset();
-        this.rule = rule;
+        this.initialRule = this.rule = rule;
+        this.trackRule();
       },
     );
   }
@@ -778,8 +808,14 @@ export class ContractWindow extends LitElement {
       ${this.correcting ? this.correction(this.correcting, title) : nothing}
       ${
         this.rule
-          ? ruleWindow(this.rule, this.ruleFeedback, (value) => {
+          ? ruleWindow(this.rule, this.ruleFeedback, this.beforeRuleClose, (value) => {
               this.rule = value;
+              if (value) this.ruleScope!.changed();
+              else {
+                this.ruleScope?.dispose();
+                this.ruleScope = undefined;
+                this.initialRule = undefined;
+              }
             })
           : nothing
       }

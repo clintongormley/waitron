@@ -1,3 +1,13 @@
+import { html, nothing } from "lit";
+import { type FormFeedback, type LeaveReason, settingsRows, submitOnEnter } from "@waitron/ui";
+import { currentLocale } from "@waitron/dashboard-kit";
+import type { RuleFigures } from "@waitron/country";
+import { NOT_SWITCHABLE } from "../shown-rules.js";
+import { hourRule, splitFields, ruleFigures, type RuleDraft } from "./rule-fields.js";
+import { pageText as page } from "./i18n/strings/contracts-page.js";
+import { contractText } from "./i18n/strings/contract-window.js";
+import { hoursText } from "../hours-ui/strings.js";
+
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { formatDayLength } from "@waitron/shared";
 import type { RuleDifferences } from "../work-rules.js";
@@ -26,16 +36,6 @@ export function customRules(values: RuleDifferences) {
     .filter((key) => values[key] !== undefined)
     .map((key) => ({ key, text: t(labels[key]) + ": " + figure(key, values) }));
 }
-import { html, nothing } from "lit";
-import { type FormFeedback, settingsCard, settingsRows, submitOnEnter } from "@waitron/ui";
-import { currentLocale } from "@waitron/dashboard-kit";
-import type { RuleFigures } from "@waitron/country";
-import { NOT_SWITCHABLE } from "../shown-rules.js";
-import { hourRule, splitFields, ruleFigures, type RuleDraft } from "./rule-fields.js";
-import { pageText as page } from "./i18n/strings/contracts-page.js";
-import { contractText } from "./i18n/strings/contract-window.js";
-import { hoursText } from "../hours-ui/strings.js";
-
 export function editedRules(
   base: RuleDifferences,
   before: RuleDifferences,
@@ -77,57 +77,61 @@ export function customRulesCard(
       draft: ruleDraft(figures, figures),
       done: (patch) => change({ ...values, ...patch }),
     });
-  return settingsCard({
-    id: "custom",
-    heading: page("custom"),
-    editing: false,
-    action: nothing,
-    body: html`${
-      rows.length
-        ? rows.map(
-            ({ key, text }) =>
-              html`<div class="difference">
-                <div>
-                  <strong>${text}</strong><small>${profile}: ${figure(key, figures)}</small>
-                </div>
-                <wt-button
-                  variant="secondary"
-                  data-remove-rule
-                  aria-label=${page("remove") + ": " + text}
-                  @click=${() => {
-                    const next = { ...values };
-                    delete next[key];
-                    change(next);
-                  }}
-                  >${page("remove")}</wt-button
-                >
-              </div>`,
-          )
-        : t("none")
-    }
-    ${choices.length ? html`<div class="add-rule"><wt-button variant="secondary" data-add-rule @click=${() => start(choices[0]!)}>${page("add")}</wt-button></div>` : nothing}`,
-  });
+  return html`<wt-card raised
+    ><div class="fields">
+      <h3 class="rule-heading">${page("custom")}</h3>
+      ${
+        rows.length
+          ? rows.map(
+              ({ key, text }) =>
+                html`<div class="difference">
+                  <div>
+                    <strong>${text}</strong><small>${profile}: ${figure(key, figures)}</small>
+                  </div>
+                  <wt-button
+                    variant="secondary"
+                    data-remove-rule
+                    aria-label=${page("remove") + ": " + text}
+                    @click=${() => {
+                      const next = { ...values };
+                      delete next[key];
+                      change(next);
+                    }}
+                    >${page("remove")}</wt-button
+                  >
+                </div>`,
+            )
+          : t("none")
+      }
+      ${choices.length ? html`<div class="add-rule"><wt-button variant="secondary" data-add-rule @click=${() => start(choices[0]!)}>${page("add")}</wt-button></div>` : nothing}
+    </div></wt-card
+  >`;
 }
 
 export function ruleWindow(
   state: RuleEdit,
   feedback: FormFeedback,
+  beforeClose: (reason: LeaveReason) => Promise<boolean>,
   update: (value?: RuleEdit) => void,
 ) {
   const { key, draft, figures, choices, profile } = state;
   const edit = (draft: RuleDraft) => update({ ...state, draft });
-  const close = () => update();
+  const close = (e: Event) => {
+    e.stopPropagation();
+    update();
+  };
   const value = ruleFigures(draft)?.[key];
   const finish = () => {
     if (value !== undefined) {
       state.done({ [key]: value });
-      close();
+      update();
     }
   };
   return html`<wt-modal
     open
     size="compact"
     heading=${page("add")}
+    .beforeClose=${beforeClose}
     @wt-close=${close}
     @keydown=${(event: KeyboardEvent) => submitOnEnter(event, (event.currentTarget as HTMLElement).querySelector("[data-rule-done]"))}
   >
@@ -149,7 +153,10 @@ export function ruleWindow(
       ${settingsRows([{ label: profile, value: figure(key, figures), dataTest: "profile" }])}
     </div>
     <wt-form-actions slot="footer"
-      ><wt-button variant="secondary" slot="cancel" @click=${close}
+      ><wt-button
+        variant="secondary"
+        slot="cancel"
+        @click=${(e: Event) => (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
         >${hoursText(currentLocale(), "action.cancel")}</wt-button
       >
       <wt-button data-rule-done ?disabled=${value === undefined} @click=${finish}
