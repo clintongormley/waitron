@@ -624,3 +624,36 @@ it("keeps the author and reason in history when earlier holiday days replace a c
     },
   ]);
 });
+
+it.each([false, true])(
+  "offers an older holiday year only while it has days left or is unknown (unknown %s)",
+  async (unknown) => {
+    const { personId, employmentId } = await counted(
+      { from: "2024-06-01" },
+      unknown ? { countFrom: "2024-11-01" } : {},
+    );
+    const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+    const read = async () => {
+      const response = await app.request(
+        "/management-api/attendance/totals/" + personId + "?month=2026-12",
+        { headers: { cookie } },
+      );
+      expect(response.status).toBe(200);
+      return ((await response.json()) as import("@waitron/workforce").PersonHoursTotals).runs[0]!;
+    };
+    const before = await read();
+    expect(before.holidays.unknown).toBe(unknown ? 2024 : null);
+    expect(Object.keys(before.correctionDays!)).toEqual(["2024", "2025", "2026"]);
+    const save = (run: typeof before, to: number) =>
+      correct(cookie, personId, {
+        employmentId,
+        reason: "Leave checked",
+        seen: { totalMinutes: run.owed.totalMinutes, holidaysLeft: run.holidays.left },
+        corrections: [{ id: crypto.randomUUID(), side: "holidays", holidayYear: 2024, to }],
+      });
+    expect((await save(before, 0)).status).toBe(204);
+    const after = await read();
+    expect(after.correctionDays).toEqual({ 2025: 30, 2026: 30 });
+    expect((await save(after, 2)).status).toBe(400);
+  },
+);

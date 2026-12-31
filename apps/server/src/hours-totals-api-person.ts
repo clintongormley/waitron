@@ -18,6 +18,7 @@ import {
   hasToSettle,
   timeOffChoices,
   type PersonHoursTotals,
+  type RunHolidays,
   readHoursTotals,
   readPaidBreakPolicy,
   resolvePayPeriod,
@@ -28,6 +29,10 @@ import type { Logger } from "./logger.js";
 import { run } from "./management-api-errors.js";
 import type { ManagementAttendanceApiDeps } from "./management-attendance-api.js";
 import { readDailyTips, tipTotals } from "./tip-shares.js";
+
+function canCorrectYear(h: RunHolidays, year: number) {
+  return year >= h.year - 1 || h.unknown === year || h.earlier.some((row) => row.year === year);
+}
 
 export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, log: Logger) {
   const read = (c: Context, own: boolean) =>
@@ -103,8 +108,8 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             correctionDays:
               canAdd && run.startsOn <= today
                 ? Object.fromEntries(
-                    Object.entries(run.holidayCorrectionDays).filter(
-                      ([year]) => Number(year) >= run.holidays.year - 1,
+                    Object.entries(run.holidayCorrectionDays).filter(([year]) =>
+                      canCorrectYear(run.holidays, Number(year)),
                     ),
                   )
                 : undefined,
@@ -279,7 +284,7 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             if (side === "holidays") {
               if (
                 typeof holidayYear !== "number" ||
-                holidayYear < holidays.year - 1 ||
+                !canCorrectYear(holidays, holidayYear) ||
                 (holidayYear < holidays.year && to < 0) ||
                 years.has(holidayYear) ||
                 takeBy != null
