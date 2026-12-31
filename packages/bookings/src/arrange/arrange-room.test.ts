@@ -103,6 +103,16 @@ it("keeps a booking when a type shrinks but checks the party on edits", () => {
   expect(ask([table(1)], [{ ...four, party: 6 }]).found).toBe(false);
 });
 const bigForSix = table(3, 6);
+it("moves an automatic booking off a table kept only for staff on a coming day", () => {
+  const removed = { tableIds: ["4"], zoneId: "hall", seats: 0, order: 0 };
+  const visit = booking("visit", 2, "4");
+  const options = {
+    wanted: null,
+    layouts: new Map([["day", { tables: [table(5)], units: [removed] }]]),
+  };
+  expect(ask([], [visit], options).changes.get("visit")).toEqual(["5"]);
+  expect(ask([], [{ ...visit, mayMove: false }], options).changes.size).toBe(0);
+});
 it("releases a missing table and excludes a closed zone", () => {
   const garden = { ...small, zoneId: "garden" };
   expect(ask([garden], [couple], { wanted: null }).changes.get("old")).toEqual(["2"]);
