@@ -105,6 +105,23 @@ const STATES: {
     es: () => "358 elementos por revisar.",
   },
   {
+    name: "grouped item and failure counts like the bell",
+    props: {
+      run: run({
+        state: "partly_done",
+        total: 2138,
+        progress: 2138,
+        done: 1050,
+        waiting: 1050,
+        failed: 1088,
+      }),
+    },
+    en: () =>
+      "1,050 items to review. | 1,088 couldn't be done this time. Translate all sends only those.",
+    es: () =>
+      "1.050 elementos por revisar. | 1.088 no se han podido hacer esta vez. Traducir todo envía solo esos.",
+  },
+  {
     name: "partly done",
     props: { run: PARTLY },
     en: () =>

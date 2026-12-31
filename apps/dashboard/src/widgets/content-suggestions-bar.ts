@@ -5,7 +5,11 @@ import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import type { SuggestionRunView } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
-import { fill, t } from "../i18n/t.js";
+import { numberFormat } from "@waitron/shared";
+import { currentLocale, fill, t } from "../i18n/t.js";
+
+const formatCount = (value: number) =>
+  numberFormat(currentLocale(), { useGrouping: true }).format(value);
 
 export type SuggestionService = "on" | "off" | "not_connected";
 
@@ -102,7 +106,7 @@ export class ContentSuggestionsBar extends LitElement {
 
   #waiting(run: SuggestionRunView): TemplateResult {
     return html`<p>
-      ${fill(run.waiting === 1 ? "suggestions.waiting_one" : "suggestions.waiting", { count: String(run.waiting) })}
+      ${fill(run.waiting === 1 ? "suggestions.waiting_one" : "suggestions.waiting", { count: formatCount(run.waiting) })}
     </p>`;
   }
 
@@ -153,7 +157,7 @@ export class ContentSuggestionsBar extends LitElement {
           ${
             run.code === "content.suggestion_limit_reached"
               ? codeMessage(run.code)
-              : fill("suggestions.partly", { failed: String(run.failed) })
+              : fill("suggestions.partly", { failed: formatCount(run.failed) })
           }
         </p>`,
       ];
