@@ -12,9 +12,18 @@ import {
 } from "@waitron/shared";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import type { SaleLine } from "../api/order-types.js";
-import type { OrderLine, SelectedExtra } from "./working-order.js";
+import type { OrderLine, SelectedExtra, WorkingOrderStore } from "./working-order.js";
 import { productDishUnit, quantityText, trimQuantity } from "../widgets/dish-format.js";
 import { productUnit, soldByTheUnit } from "../widgets/product-name.js";
+
+export function canIncreaseLine(store: WorkingOrderStore, line: OrderLine): boolean {
+  return (
+    line.blocked !== "unavailable" &&
+    (line.custom === undefined
+      ? store.canSelectProduct?.(line.product) !== false
+      : store.canAddCustomItem?.() !== false)
+  );
+}
 
 /** Splitting would leave a custom item without the saved row that authorises its price. */
 export function splitsIntoPortions(line: OrderLine): boolean {

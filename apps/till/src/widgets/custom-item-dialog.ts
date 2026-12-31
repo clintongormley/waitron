@@ -120,6 +120,7 @@ export class TillCustomItemDialog extends LitElement {
   /** Why the parent refused the last Add, shown above the buttons until a field changes. */
   @property() refusal = "";
   @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) unanswered = false;
   /** Where the order's column starts, when the window opens over that column alone. */
   @property({ attribute: false }) panelInset = 0;
 
@@ -198,6 +199,7 @@ export class TillCustomItemDialog extends LitElement {
 
   #change(patch: Partial<Draft>): void {
     if (!this.isConnected || !this.active) return;
+    if (this.busy || this.unanswered) return;
     this.draft = { ...this.draft, ...patch };
     this.#scope?.changed();
     if (this.refusal === "") return;
@@ -303,7 +305,7 @@ export class TillCustomItemDialog extends LitElement {
       .heading=${t("custom_item.title")}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
-      <div class="layout" ?inert=${this.busy}>
+      <div class="layout" ?inert=${this.busy || this.unanswered}>
         <div class="fields">
           <wt-input
             name="name"

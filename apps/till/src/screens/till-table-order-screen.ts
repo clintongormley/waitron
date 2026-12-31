@@ -1211,7 +1211,7 @@ export class TillTableOrderScreen extends LitElement {
     const switched = changed.has("orderId") && changed.get("orderId") !== undefined;
     const pickedOnOrder =
       switched && this.orderId !== undefined && this.orderId === this.#billPickedOnOrder;
-    if (switched || !this.customEntry) this.#menuPane.entry.close();
+    if (switched || !this.customEntry || !this.orderingAllowed) this.#menuPane.entry.close();
     if (switched) {
       this.#billPickedOnOrder = undefined;
       this.#opening.cancel();

@@ -1,3 +1,4 @@
+import { canIncreaseLine } from "../state/order-line.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import {
@@ -215,7 +216,7 @@ export class TillLastAdded extends LitElement {
               data-last-added-stepper
               .value=${count}
               .min=${1}
-              .max=${line.blocked === "unavailable" || this.store.canSelectProduct?.(line.product) === false ? count : null}
+              .max=${canIncreaseLine(this.store, line) ? null : count}
               .label=${name}
               ?disabled=${this.#blocked() || this.readOnly}
               .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}

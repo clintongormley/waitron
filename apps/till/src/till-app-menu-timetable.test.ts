@@ -5,6 +5,7 @@ import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
+  quantityButton,
   cleanupWidgets,
   draftServer,
   mountWidget,
@@ -1627,7 +1628,7 @@ describe("an open table's order", () => {
         takeawayRateBp: null,
       });
       await flush(el);
-      expect(dialog.refusal).toBe("This order belongs to someone else.");
+      expect(dialog.refusal).toBe("This order can't be changed right now");
     } finally {
       unlock();
     }
@@ -1686,6 +1687,11 @@ describe("an open table's order", () => {
       if (lost === 3) {
         await vi.waitFor(() => expect(dialog.refusal).not.toBe(""), { timeout: 3500 });
         expect(screen.draftStore!.lines).toHaveLength(1);
+        expect(dialog.shadowRoot!.querySelector(".layout")).toMatchObject({ inert: true });
+        expect(dialog.shadowRoot!.querySelector("[data-custom-cancel]")).toMatchObject({
+          disabled: false,
+        });
+        emit(dialog, "custom-item-edit", {});
         emit(dialog, "custom-item-add", { ...custom, makeAt: null, takeawayRateBp: null });
       }
       await vi.waitFor(() => expect(root.querySelector("till-custom-item-dialog")).toBeNull(), {
@@ -1698,6 +1704,17 @@ describe("an open table's order", () => {
       expect(addDraftCustomItem.mock.calls.at(-1)![1]).toEqual(first![1]);
       const store = screen.draftStore!;
       expect(store.lastAdded?.product.name).toBe(custom.name);
+      await flush(el);
+      const stepper = root
+        .querySelector("till-last-added")!
+        .shadowRoot!.querySelector("wt-stepper")!;
+      const increase = quantityButton(stepper);
+      expect(increase.disabled).toBe(false);
+      if (lost === 1) {
+        increase.click();
+        await flush(el);
+        expect(store.lines[0]!.quantity).toBe("2");
+      }
       expect(store.lines).toMatchObject([{ product: { name: custom.name, unitPrice: "20.00" } }]);
       emit(screen, "submit-draft", {
         groups: [{ release: "fire", lineIndexes: [0] }],

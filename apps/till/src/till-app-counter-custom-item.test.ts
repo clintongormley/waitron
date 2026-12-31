@@ -23,7 +23,7 @@ import {
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { deferred } from "../test/clock-app.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
-import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
+import { DraftStore, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import {
   emit,
   flush,
@@ -290,8 +290,24 @@ describe("the Counter's custom item tile", () => {
     emit(order, "menu-selected", { id: "cat-default" });
     await flush(el);
     await openWindow(el, order);
-    order.customEntry = undefined;
+    const store = order.draftStore;
+    if (!(store instanceof DraftStore)) throw new Error("Missing table draft");
+    store.billStatus = "settled";
+    el.requestUpdate();
+    await flush(el);
     await order.updateComplete;
+    expect(windowOf(order)).toBeNull();
+  });
+
+  it("disabling ordering dismisses the table custom window", async () => {
+    const { el } = await mountWidget<TillApp>("till-app", { api: stubApi() });
+    const order = await openTable(el, ["order.custom_item"]);
+    emit(order, "menu-selected", { id: "cat-default" });
+    await flush(el);
+    await openWindow(el, order);
+    order.orderingAllowed = false;
+    await order.updateComplete;
+    expect(tile(browser(order))).toBeNull();
     expect(windowOf(order)).toBeNull();
   });
 
@@ -345,6 +361,7 @@ describe("the Counter's custom item tile", () => {
       { signal: expect.any(AbortSignal) },
     );
     expect(windowOf(order)?.refusal).toBe(t("table.draft_changed_elsewhere"));
+    expect(windowOf(order)!.shadowRoot!.querySelector(".layout")).toMatchObject({ inert: false });
     expect(order.draftStore!.lines).toEqual([]);
     expect(order.draftStore!.customItemApproval).toBeUndefined();
   });
@@ -368,6 +385,11 @@ describe("adding a custom item at the Counter", () => {
     const shown = text(rows[0]);
     expect(shown).toContain("Birthday cake");
     expect(shown).toContain("€12.50");
+    const increase = rows[0]!.querySelector<HTMLElement>(".step-inc")!;
+    expect(increase).toMatchObject({ disabled: false });
+    increase.click();
+    await flush(el);
+    expect(counter().store.lines[0]!.quantity).toBe("2");
   });
 
   it("closes the window as Add is handled, so a second Add in the same moment adds nothing more", async () => {

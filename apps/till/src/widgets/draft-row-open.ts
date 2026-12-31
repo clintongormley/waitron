@@ -1,3 +1,4 @@
+import { canIncreaseLine } from "../state/order-line.js";
 import type { WtStepper } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-stepper.js";
 import {
@@ -220,8 +221,7 @@ export class OpenDraftRow implements ReactiveController {
     const stepped = !portion && soldByTheUnit(line.product) && line.setMenuId === undefined;
     const soldOut = line.blocked === "unavailable";
     const addable =
-      !soldOut &&
-      store.canSelectProduct?.(line.product) !== false &&
+      canIncreaseLine(store, line) &&
       !line.notOfferedExtras?.some((extra) => extra.listId !== null && extra.productId !== null);
     // As the row button: open only while nothing blocks it, so these are drawn enabled.
     const disabled = this.#blocked(store);

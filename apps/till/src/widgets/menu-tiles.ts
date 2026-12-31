@@ -142,7 +142,7 @@ export function setMenuTile(
   >`;
 }
 
-/** The Counter's tile for an item not on the menu: dashed, so it does not read as a dish. A tap
+/** The tile for an item not on the menu: dashed, so it does not read as a dish. A tap
  * emits `custom-item-open` from `host`. */
 export function customItemTile(host: EventTarget, disabled = false): TemplateResult {
   const onTap = () =>

@@ -233,10 +233,11 @@ export class CustomItemEntry {
       .stations=${this.options.stations().filter((station) => station.active)}
       .rates=${this.options.rates()}
       .busy=${this.#adding}
+      .unanswered=${this.#attempt.request !== undefined}
       .refusal=${this.customItemRefusal}
       @custom-item-add=${(event: CustomEvent<CustomItemDetail>) => this.#addCustomItem(event)}
       @custom-item-edit=${() => {
-        this.#attempt = {};
+        if (this.#attempt.request) return;
         this.customItemRefusal = "";
         this.host.requestUpdate();
       }}

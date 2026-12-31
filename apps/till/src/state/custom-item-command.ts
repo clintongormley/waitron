@@ -15,7 +15,12 @@ export function tableEntry(
     asks: !options.bill.permissions.includes("order.custom_item"),
     rates: options.takeawayVatRates(),
     async add(attempt, { makeAt, ...custom }, pin) {
-      if (sync.store.editsLocked) return codeMessage("draft.taken_over");
+      if (sync.store.editsLocked) {
+        const editor = sync.edit?.editorId;
+        return editor != null && editor !== sync.personId
+          ? codeMessage("draft.taken_over")
+          : t("basket.edits_paused");
+      }
       const result = await sync.runCommand(({ expectedEdit }, { signal }) => {
         attempt.request ??= {
           billId: sync.billId,
