@@ -196,6 +196,7 @@ export function candidateWarnings(
   )
     .filter(({ key, breach }) => {
       if (breach.kind === "short_notice") return breach.shiftId === candidate.shiftId;
+      if (breach.kind === "short_notice") return breach.shiftId === candidate.shiftId;
       if (before.has(key)) return false;
       if (breach.kind !== "days_in_row") return true;
       const sentence = breachText(breach);

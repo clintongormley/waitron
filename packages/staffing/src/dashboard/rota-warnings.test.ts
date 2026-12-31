@@ -526,3 +526,26 @@ it("keeps the night range together on a shift and in the picker", () => {
   for (const short of [true, false])
     expect(rotaBreachText(week, night, short)).toContain("22:00–\u206006:00");
 });
+
+it("does not attribute another shift's short notice to the candidate", () => {
+  const { week, slot } = preview("2026-03-28", "12:00", "15:00");
+  const existing = {
+    ...rotaWeek().shifts[0]!,
+    personId: "ana",
+    businessDay: "2026-03-23",
+    startsAt: "2026-03-23T09:00:00Z",
+    endsAt: "2026-03-23T11:00:00Z",
+    announcedAt: "2026-03-22T11:00:00Z",
+  };
+  expect(
+    candidateWarnings(
+      week,
+      slot,
+      "ana",
+      workRules({ noticeDays: 5 }),
+      undefined,
+      [existing],
+      "2026-03-20",
+    ),
+  ).toEqual([]);
+});

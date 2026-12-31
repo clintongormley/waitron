@@ -1,4 +1,4 @@
-import { validNight, validStretch } from "./shown-rules.js";
+import { validNight, validNoticeDays, validStretch } from "./shown-rules.js";
 import type { PersonLimit } from "./person-limits.js";
 import type { CountryWorkRules, DaysOffPattern, RuleFigures, RuleKey } from "@waitron/country";
 import { AppError } from "@waitron/shared";
@@ -187,7 +187,9 @@ const FIGURES: Fields<RuleFigures> = {
     return night;
   },
   holidayExtraBasisPoints: orOff(count),
-  noticeDays: orOff(count),
+  noticeDays: orOff((value, field) =>
+    typeof value === "number" && validNoticeDays(value) ? value : invalid(field),
+  ),
   extraHours: group({
     kind: oneOf<RuleFigures["extraHours"]["kind"]>({ paid: true, time_off: true, either: true }),
     backMinutesPerHour: countFromOne,

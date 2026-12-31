@@ -2578,7 +2578,7 @@ for (const locale of ["en", "es"] as const) {
       shiftTable.columns.splice(
         shiftTable.columns.findIndex((column) => column.name === "created_at"),
         0,
-        ...["staff_role_id", "department_id", "station_id"].map((name) => ({
+        ...["staff_role_id", "department_id", "station_id", "announced_at"].map((name) => ({
           name,
           type: "TEXT",
           notnull: 0,

@@ -80,7 +80,7 @@ const catalanReadme: ReadmeWords = {
     },
     "rota.json": {
       holds:
-        "els teus torns (les seves hores i l’estat de l’horari en què és cadascun), els dies i les hores en què no pots treballar o que prefereixes (dia de la setmana: 0 és diumenge i 6 és dissabte), amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
+        "els teus torns (les seves hores, quan es va publicar cadascun per primer cop i l’estat del seu horari), els dies i les hores en què no pots treballar o que prefereixes (dia de la setmana: 0 és diumenge i 6 és dissabte), amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
       use: "Serveix per planificar els torns.",
       sentTo: [
         `${CONFIG_EXPORT} els dies i les hores en què no pots treballar o que prefereixes, també després que te’n vagis.`,
@@ -275,7 +275,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "your shifts (their times and the state of the rota each is on), the days and times you cannot work or prefer (weekday 0 is Sunday, 6 is Saturday), with who recorded them, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave.",
+          "your shifts (their times, when each was first published and the state of its rota), the days and times you cannot work or prefer (weekday 0 is Sunday, 6 is Saturday), with who recorded them, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave.",
         use: "Used to plan the rota.",
         sentTo: [
           "A manager or admin can download a configuration export that holds the days and times you cannot work or prefer, including after you leave.",
@@ -468,7 +468,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "tus turnos (sus horas y el estado del cuadrante en que está cada uno), los días y las horas en que no puedes trabajar o que prefieres (día de la semana: 0 es domingo y 6 es sábado), con quién los registró, y los cambios de turno que pediste o te ofrecieron, con el nombre de la otra persona y de quien los decidió. Si se rechazó un cambio, también se incluye el motivo si se indicó.",
+          "tus turnos (sus horas, cuándo se publicó cada uno por primera vez y el estado de su cuadrante), los días y las horas en que no puedes trabajar o que prefieres (día de la semana: 0 es domingo y 6 es sábado), con quién los registró, y los cambios de turno que pediste o te ofrecieron, con el nombre de la otra persona y de quien los decidió. Si se rechazó un cambio, también se incluye el motivo si se indicó.",
         use: "Sirve para planificar el cuadrante.",
         sentTo: [
           "Un encargado o un administrador puede descargar una exportación de la configuración que contiene los días y las horas en que no puedes trabajar o que prefieres, también después de que te vayas.",
@@ -666,7 +666,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "els teus torns (les seues hores i l’estat de l’horari en què és cada un), els dies i les hores en què no pots treballar o que preferixes (dia de la setmana: 0 és diumenge i 6 és dissabte), amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
+          "els teus torns (les seues hores, quan es va publicar cada un per primera vegada i l’estat del seu horari), els dies i les hores en què no pots treballar o que preferixes (dia de la setmana: 0 és diumenge i 6 és dissabte), amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
         use: "Servix per a planificar els torns.",
         sentTo: [
           `${CONFIG_EXPORT} els dies i les hores en què no pots treballar o que preferixes, també després que te’n vages.`,

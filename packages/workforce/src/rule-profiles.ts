@@ -18,16 +18,14 @@ import {
 } from "./schema/work-rules.js";
 import type { RuleFigures } from "@waitron/country";
 import { inForce } from "./dated-changes.js";
-import { SHOWN_RULES, validNoticeDays } from "./shown-rules.js";
+import { SHOWN_RULES } from "./shown-rules.js";
 import { parseRuleFigures } from "./work-rules.js";
 
 export function profileFigures(stored: RuleFigures, input: unknown): RuleFigures {
   if (!input || typeof input !== "object" || Array.isArray(input)) invalid("figures");
   const values = input as Record<string, unknown>;
   const shown = Object.fromEntries(SHOWN_RULES.map((key) => [key, values[key]]));
-  const figures = parseRuleFigures({ ...stored, ...shown });
-  if (figures.noticeDays !== null && !validNoticeDays(figures.noticeDays)) invalid("noticeDays");
-  return figures;
+  return parseRuleFigures({ ...stored, ...shown });
 }
 
 export async function venueToday(tx: Transaction) {
