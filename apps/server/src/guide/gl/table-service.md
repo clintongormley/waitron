@@ -1663,7 +1663,8 @@ anterior, tamén precisas **Emite tíckets e facturas rectificativas** ou o PIN 
 e a conta non admite pratos novos.
 
 Mentres quede algo por pagar nunha conta reaberta, ou se pagase de máis, **Pecha** está na parte inferior do
-pedido, no lugar de **Envía**. Se non cambiou nada, pecha a conta ao momento e non se emite nin se imprime nada.
+pedido, no lugar de **Envía**. Non o ves mentres hai un pagamento con tarxeta ou unha devolución en curso.
+Se non cambiou nada, pecha a conta ao momento e non se emite nin se imprime nada.
 Se algo cambiou, abre unha páxina co que queda por pagar ou o que se pagou de máis. Se a páxina o pregunta, escolle
 **Imprime o tícket** ou **Envía por correo**, ou ben **Imprime a factura** ou **Envía a factura** se é unha
 factura completa. Despois escolle **Pecha**. Os clientes reciben un tícket ou unha factura corrixidos con todos

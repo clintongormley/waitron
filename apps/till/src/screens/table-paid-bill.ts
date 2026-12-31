@@ -10,6 +10,7 @@ import {
   awaitsReceipt,
   billLabel,
   leftToPay,
+  moneyMoves,
   reopenedUnsettled,
   tipOrFullyRefunded,
   wholeOverpaidOf,
@@ -207,6 +208,8 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
     },
     unsettled: (billId) => {
       const row = reopened(billId);
+      const balance = app.billBalance();
+      if (balance?.workingOrderId === billId && moneyMoves(balance)) return undefined;
       return row && reopenedUnsettled(row) ? row.revision : undefined;
     },
     unsaved: () => app.draftSync?.ownEditWaiting === true,

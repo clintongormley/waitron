@@ -663,8 +663,7 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
     await expect.poll(() => issued(el)).toBe("Bill issued");
   });
 
-  it("hides Close and Overpaid while a card refund holds the excess and restores both on failure", async () => {
-    const stream = liveReadFixture();
+  function refundBalance(state: "pending" | "failed" | "completed") {
     const card = cardPaymentOf({ applied: "129.50" });
     const refund = {
       id: "refund-1",
@@ -674,29 +673,48 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
       tipAmount: "0.00",
       reason: "",
       createdAt: "2026-12-30T12:00:00Z",
-      completedAt: null,
+      state,
+      completedAt: state === "completed" ? "2026-12-30T12:01:00Z" : null,
     };
-    const balance = (state: "pending" | "failed") =>
-      balanceOf({
-        ...overpaid.balance,
-        payments: [{ ...card, refunds: [{ ...refund, state }] }],
-      });
-    const { el, api } = await openOwing({ ...overpaid, api: { readLiveEvents: stream.read } });
-    stream.event("ready");
-    const update = (state: "pending" | "failed") => {
-      vi.mocked(api.getBillBalance).mockResolvedValue(balance(state));
-      stream.event("change", '[{"type":"bill_payments"}]');
-    };
-    const totals = () => text(order(el).querySelector("[data-bill-totals]"));
-    update("pending");
-    await expect.poll(totals).toContain("Card refund in progress");
-    expect(totals()).not.toContain("Overpaid");
-    expect(right(el)).toBeUndefined();
+    return balanceOf({
+      ...overpaid.balance,
+      ...(state === "completed" && { outstanding: "0.00", overpaid: "0.00", received: "120.00" }),
+      payments: [{ ...card, refunds: [refund] }],
+    });
+  }
 
-    update("failed");
-    await expect.poll(totals).toContain("Overpaid");
-    expect(words(el)).toEqual(["Close"]);
-  });
+  it.each(["failed", "completed"] as const)(
+    "removes Close during a card refund and updates the buttons when it is %s",
+    async (answer) => {
+      const stream = liveReadFixture();
+      const { el, api, box } = await openOwing({
+        ...overpaid,
+        api: { readLiveEvents: stream.read },
+      });
+      if (answer === "completed") await openStep(el);
+      stream.event("ready");
+      const update = (state: "pending" | "failed" | "completed") => {
+        vi.mocked(api.getBillBalance).mockResolvedValue(refundBalance(state));
+        stream.event("change", '[{"type":"bill_payments"}]');
+      };
+      const totals = () => text(order(el).querySelector("[data-bill-totals]"));
+      update("pending");
+      await expect.poll(totals).toContain("Card refund in progress");
+      expect(totals()).not.toContain("Overpaid");
+      expect(right(el)).toBeUndefined();
+      expect(step(el)).toBeNull();
+      if (answer === "completed") Object.assign(box, { outstanding: "0.00", overpaid: "0.00" });
+      update(answer);
+      if (answer === "failed") {
+        await expect.poll(totals).toContain("Overpaid");
+        expect(words(el)).toEqual(["Close"]);
+      } else {
+        await expect
+          .poll(() => words(el))
+          .toEqual(["Print corrected receipt", "Email corrected receipt"]);
+      }
+    },
+  );
 
   it("closes an overpaid bill the same way, from a foot with Close alone", async () => {
     const { el, closeReopenedBill } = await openOwing(overpaid);
@@ -1403,6 +1421,27 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
         await expect
           .poll(() => closeReopenedBill.mock.calls)
           .toEqual([["wo-5", { how: "unchanged", expectedRevision: 7 }, signal]]);
+    });
+
+    it("leaves Close shut when the other bill has a pending refund", async () => {
+      const other = billOf({ ...owes, hasPayments: true, workingOrderId: "wo-5", billNumber: 2 });
+      const { el } = await openOwing({
+        others: [other],
+        api: {
+          finishTable: finishTable(),
+          getBillBalance: async (workingOrderId: string) =>
+            balanceOf({
+              ...(workingOrderId === "wo-5" && refundBalance("pending")),
+              workingOrderId,
+              outstanding: "9.50",
+              overpaid: "0.00",
+            }),
+        },
+      });
+      await finish(el);
+      await expect.poll(() => order(el).querySelector("[data-pay-refunding]")).not.toBeNull();
+      await flush(el, 6);
+      expect(step(el)).toBeNull();
     });
 
     it("waits for the bill just shown to be read before it closes", async () => {

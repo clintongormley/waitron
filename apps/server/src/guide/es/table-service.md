@@ -1611,7 +1611,8 @@ de trabajo anterior, también necesitas **Emitir tickets y facturas rectificativ
 alguien que tenga ese permiso, y la cuenta no admite platos nuevos.
 
 Mientras a una cuenta reabierta le quede algo por pagar, o tenga dinero pagado de más, **Cerrar** está en la
-parte inferior del pedido, en lugar de **Enviar**. Si no ha cambiado nada, cierra la cuenta al momento y no se
+parte inferior del pedido, en lugar de **Enviar**. No lo ves mientras haya un pago con tarjeta o una devolución en curso.
+Si no ha cambiado nada, cierra la cuenta al momento y no se
 emite ni se imprime nada. Si algo ha cambiado, abre una página con lo que queda por pagar o lo pagado de más. Si la
 página lo pregunta, elige **Imprimir ticket** o **Enviar por correo**, o bien **Imprimir factura** o **Enviar
 factura** si es una factura completa. Después elige **Cerrar**. Los clientes reciben un ticket o una factura

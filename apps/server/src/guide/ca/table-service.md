@@ -1550,7 +1550,8 @@ anterior, també et cal **Emet rebuts i factures rectificatius** o el PIN d’al
 i al compte no s’hi poden afegir plats nous.
 
 Mentre un compte reobert encara tingui diners per pagar, o s’hagi pagat de més, **Tanca** és a baix de la
-comanda, en lloc d’**Envia**. Si no ha canviat res, tanca el compte a l’instant i no s’emet ni s’imprimeix res.
+comanda, en lloc d’**Envia**. No el veus mentre hi ha un pagament amb targeta o una devolució en curs.
+Si no ha canviat res, tanca el compte a l’instant i no s’emet ni s’imprimeix res.
 Si ha canviat alguna cosa, obre una pàgina amb el que queda per pagar o el que s’ha pagat de més. Si la pàgina ho
 demana, tria **Imprimeix el tiquet** o **Envia per correu**, o bé **Imprimeix la factura** o **Envia la
 factura** si és una factura completa. Després tria **Tanca**. Els clients reben un tiquet o una factura
