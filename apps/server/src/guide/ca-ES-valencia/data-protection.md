@@ -319,7 +319,7 @@ el registre diari de jornada que exigix la llei.
   la eixida. Per llei el registre ha d’estar a disposició dels treballadors, els seus representants
   legals i la Inspecció de Treball.
   Si compartixes amb la gestoria el fitxer de **Descarrega per a la gestoria (XLSX)** de **Vendes i cobraments**, el full **Propines** inclou els noms del personal, les propines i les hores que compten per al repartiment.
-  El full **Nòmines** i **Descarrega per a nòmines (XLSX)** a **Hores** inclouen noms, hores treballades, hores de festa pendents i vacances pendents. Inclouen les propines si pots veure els informes.
+  El full **Nòmines** i **Descarrega per a nòmines (XLSX)** a **Hores** inclouen noms, hores treballades, hores de festa pendents i vacances pendents. Inclouen les propines si pots veure i exportar els informes.
 - Conservació — quatre anys, per llei.
 - Seguretat — Waitron rebutja els canvis i les supressions d’anotacions guardades. Amb el mòdul
   laboral espanyol activat, la còpia de dades de cada persona inclou el registre de jornada en PDF i

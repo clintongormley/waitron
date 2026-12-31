@@ -82,6 +82,10 @@ export function canReadTotals(authority: PersonAuthority) {
   return holds(authority, "workforce.correct") || holds(authority, "schedule.manage");
 }
 
+export function canReadTotalsTips(authority: PersonAuthority) {
+  return holds(authority, "report.view") && holds(authority, "report.export");
+}
+
 export async function totalsRequest(tx: Transaction, token: string, query: URLSearchParams) {
   const { authority, personId } = await resolveManagementSession(tx, token);
   if (!canReadTotals(authority))
@@ -106,7 +110,7 @@ export async function monthlyTotals(
     tx,
     rows.map((row) => row.personId),
   );
-  const showTips = holds(authority, "report.view");
+  const showTips = canReadTotalsTips(authority);
   const period = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
   const tips = totalsTips(
     showTips

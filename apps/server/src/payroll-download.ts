@@ -1,5 +1,4 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { holds } from "@waitron/identity";
 import { readVenueClock } from "@waitron/db";
 import { readDailyTips } from "./tip-shares.js";
 import type { PersonAuthority } from "@waitron/identity";
@@ -24,6 +23,7 @@ import {
 } from "@waitron/workforce";
 import {
   canReadTotals,
+  canReadTotalsTips,
   monthlyTotals,
   netContractMinutes,
   totalsNames,
@@ -144,7 +144,7 @@ export async function accountantPayroll(
     policy,
   });
   const names = await totalsNames(tx, [...history.everybody]);
-  const showTips = holds(authority, "report.view");
+  const showTips = canReadTotalsTips(authority);
   const period = { frequency: "monthly", anchorDate: null } as const;
   const end = resolvePayPeriod(period, last + "-01").end;
   const daily = showTips

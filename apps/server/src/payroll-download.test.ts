@@ -76,6 +76,23 @@ it("exports 12 h 20 as decimal hours without tips and records the requester and 
   ]);
 });
 
+it.each(["supervisor", "manager"] as const)(
+  "exports only the payroll columns a %s may download",
+  async (role) => {
+    await shift(venue.personId, "2026-12-09", "16:00");
+    const session = await withTransaction(suite.db, async (tx) => {
+      const [person] = await seedPersons(tx, { displayName: role, role });
+      return startManagementSession(tx, { method: "password", personId: person!.id });
+    });
+    const response = await download(MANAGEMENT_COOKIE + "=" + session.token);
+    expect(response.status).toBe(200);
+    const rows = worksheetRows(worksheetText(new Uint8Array(await response.arrayBuffer())));
+    expect(rows[2]!.slice(0, 2)).toEqual(["Anna", "8.00"]);
+    expect(rows[1]!.slice(14)).toEqual(role === "manager" ? [tipSheetWords.es.amount] : []);
+    expect(rows[2]!.slice(14)).toEqual(role === "manager" ? ["0.00"] : []);
+  },
+);
+
 it("refuses a reports-only session and rejects multiple months", async () => {
   const reports = await sessionHolding(suite.db, ["report.view", "report.export"]);
   expect((await download(reports.cookie)).status).toBe(403);
