@@ -2818,6 +2818,7 @@ describe("missing contracts on the rota", () => {
   });
   it("has no summary on the phone and keeps the menu on a published week", async () => {
     const read = rotaWeek();
+    read.people[0]!.contractedMinutes = null;
     read.version = { id: "pub", status: "published", changedSincePublished: false };
     const el = await mount(rotaApi(async () => read).api, "390px");
     expect(notice(el)).toBeNull();

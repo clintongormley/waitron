@@ -71,6 +71,7 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
       if (state === "loading") return new Promise(() => undefined);
       if (state === "error") throw { code: "connection.failed" };
       const read = rotaWeek(week);
+      if (state === "draft") read.people[0]!.contractedMinutes = null;
       if (state === "empty") read.areas = [];
       if (state === "published" || state === "published-all-filled")
         read.version = { id: "published", status: "published", changedSincePublished: false };

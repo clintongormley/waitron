@@ -1553,12 +1553,7 @@ const valencia: Partial<typeof ca> = {
   "staffing.breach.exceeds_weekly_max":
     "{plannedMinutes} previstes esta setmana. {source}: com a màxim {maxMinutes}.",
   "staffing.rota.this_week": "{hours} esta setmana",
-  "staffing.rota.person_actions": "Accions: {name}",
   "staffing.rota.open_contract": "Obri el contracte…",
-  "staffing.rota.no_contract": "Sense contracte",
-  "staffing.rota.missing_one": "{names} no té contracte.",
-  "staffing.rota.missing_two": "{names} no tenen contracte.",
-  "staffing.rota.missing_many": "{count} persones no tenen contracte.",
   "staffing.rota.give": "Vols assignar este torn a {name}?",
   "staffing.grid.add": "Afig personal",
   "staffing.grid.add_day": "Afig personal el {day}",

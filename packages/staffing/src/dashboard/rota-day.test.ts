@@ -409,6 +409,8 @@ it("shows a paid break on the long shift, not on one exactly at the threshold", 
 
 it("keeps the contract menu separate from the phone's add-shift target", async () => {
   const { el, root } = await mount(everyone, "2026-11-30");
+  expect(root.querySelector("wt-row-actions")).toBeNull();
+  expect(root.querySelector("[data-person=ibra] .hours")!.textContent).not.toContain("No contract");
   Object.assign(el, { canManage: true });
   await el.updateComplete;
   const opens = heard(el, "open-day");
