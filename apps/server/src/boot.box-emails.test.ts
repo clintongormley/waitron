@@ -1,7 +1,7 @@
 import * as returns from "./return-stop-alert.js";
 import { refusedInvoices, type ReturnStops } from "./return-stop-alert.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
-import { writeNodeMembership } from "@waitron/db";
+import { bookingMailKinds, writeNodeMembership } from "@waitron/db";
 import * as cloudClient from "./cloud-client.js";
 import * as liveApi from "./live-api.js";
 import { runTestJob } from "./testing/run-job.js";
@@ -1307,6 +1307,9 @@ describe("the running server's notice and email checks", () => {
       await bootServer(booted, venue, { intent: "prepare", development: false });
       expect(holder.mail!.owners).toContainEqual(
         expect.objectContaining({ kind: "collection_ready", deliveryRule: "invoice" }),
+      );
+      expect(holder.mail!.owners.map(({ kind }) => kind)).toEqual(
+        expect.arrayContaining([...bookingMailKinds]),
       );
       expect(holder.mail!.owners).toContainEqual(
         expect.objectContaining({ kind: "security_change", deliveryRule: "notice" }),

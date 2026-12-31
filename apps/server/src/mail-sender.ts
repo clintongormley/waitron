@@ -5,7 +5,7 @@ import type {
   CloudEmailOutcome,
   CloudStaffNotice,
 } from "./cloud-email.js";
-import { isCloudBoxAlert, isPaidCloudBoxAlert } from "./cloud-email.js";
+import { isCloudBoxAlert, isPaidCloudMail } from "./cloud-email.js";
 import { publishState } from "./live-publish.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
@@ -231,16 +231,7 @@ function isCloudStaffNotice({ kind, params }: OutgoingMail): boolean {
   );
 }
 
-function isPaidCloudMail({ kind, params }: OutgoingMail): boolean {
-  return (
-    kind === "invoice" ||
-    kind === "collection_ready" ||
-    kind === "daily_report" ||
-    kind === "attendance_question" ||
-    kind === "monthly_hours_reminder" ||
-    (kind === "box_alert" && isPaidCloudBoxAlert(params.code))
-  );
-}
+const isPaid = ({ kind, params }: OutgoingMail) => isPaidCloudMail(kind, params.code);
 
 export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult> {
   const allowed = () => !deps.signal.aborted && deps.isPrimary();
@@ -280,7 +271,7 @@ export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult>
     );
     let relayNeeded =
       ready.some((r) => r.kind === "account_action") ||
-      (ready.some(isPaidCloudMail) && (await deps.paidRelayAllowed?.(deps.db)) === true);
+      (ready.some(isPaid) && (await deps.paidRelayAllowed?.(deps.db)) === true);
     if (!relayNeeded && deps.noticeRelayAllowed) {
       for (const kind of new Set(ready.filter(isCloudStaffNotice).map((row) => row.kind))) {
         if (await deps.noticeRelayAllowed(deps.db, kind)) {
@@ -372,7 +363,7 @@ export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult>
             delivery = accountDelivery ?? delivery;
           }
         }
-        if (delivery.mode === "unconfigured" && isPaidCloudMail(row) && deps.paidRelayAllowed) {
+        if (delivery.mode === "unconfigured" && isPaid(row) && deps.paidRelayAllowed) {
           paidRelayAllowed ??= await deps.paidRelayAllowed(tx);
           if (paidRelayAllowed) {
             if (!accountRelayRead) continue;

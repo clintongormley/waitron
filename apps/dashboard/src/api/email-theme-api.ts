@@ -40,6 +40,13 @@ export interface EmailFailures {
     class:
       | "invoice"
       | "collection_ready"
+      | "booking_confirmed"
+      | "booking_changed"
+      | "booking_requested"
+      | "booking_declined"
+      | "booking_missed"
+      | "booking_cancelled"
+      | "booking_reminder"
       | "daily_report"
       | "attendance_question"
       | "monthly_hours_reminder"

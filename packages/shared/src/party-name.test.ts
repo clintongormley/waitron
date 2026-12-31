@@ -3,6 +3,7 @@ import { AppError } from "./errors.js";
 import {
   PARTY_NAME_MAX,
   bookingPartyName,
+  cutWhole,
   normalisePartyName,
   partyDisplayName,
   partyReceiptLabel,
@@ -63,6 +64,21 @@ describe("normalisePartyName", () => {
       expect((caught as AppError).params).toEqual({ field: "name" });
     }
     expect(normalisePartyName("x".repeat(PARTY_NAME_MAX))).toHaveLength(PARTY_NAME_MAX);
+  });
+});
+
+describe("cutWhole", () => {
+  const cook = "\u{1f469}\u200d\u{1f373}";
+  it.each([
+    ["", 5, ""],
+    ["abcde", 5, "abcde"],
+    ["abcdef", 5, "abcde"],
+    [cook, 5, cook],
+    [`${cook}x`, 5, cook],
+    [`x${cook}`, 5, "x"],
+    [cook, 4, ""],
+  ])("cuts %j to %i as %j", (text, max, cut) => {
+    expect(cutWhole(text, max)).toBe(cut);
   });
 });
 

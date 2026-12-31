@@ -5,6 +5,7 @@ export { bookingsWhere, heldTables };
 import { SAVE_STEPS, settleRoom } from "./settle-room.js";
 import { usualStay, usualStayAt } from "./stay.js";
 import { venueWallClockAt } from "./wall-clock.js";
+import { queueBookingEmail } from "./online/guest-mail.js";
 import { createHash } from "node:crypto";
 import { and, asc, eq, exists, inArray, type InferSelectModel } from "drizzle-orm";
 import {
@@ -599,8 +600,7 @@ export async function planBookingUpdate(
   }
   const nextDay = stay?.businessDay ?? stored.businessDay;
   const movedDay = nextDay !== stored.businessDay || nextDepartment !== stored.departmentId;
-  const arranges =
-    tableChanges ||
+  const guestSeesChange =
     dateChanges ||
     timeChanges ||
     movedDay ||
@@ -626,7 +626,8 @@ export async function planBookingUpdate(
     nextDepartment,
     nextDay,
     movedDay,
-    arranges,
+    guestSeesChange,
+    arranges: tableChanges || guestSeesChange,
   };
 }
 
@@ -672,6 +673,8 @@ export async function updateBooking(
     })
     .where(eq(bookings.id, id));
   if (next.assigns) await assignTables(tx, id, ids);
+  if (next.guestSeesChange && stored.status === "booked")
+    await queueBookingEmail(tx, id, "booking_changed", { now });
   if (room && next.arranges) {
     const { found } = await settleRoom(tx, room, {
       departmentId: next.nextDepartment,
@@ -806,6 +809,7 @@ export async function cancelBooking(
     .where(and(eq(bookings.id, id), linkedPayment(tx)))
     .get();
   if (linked) throw new AppError("booking.invalid_transition", { bookingId: id });
+  await queueBookingEmail(tx, id, "booking_cancelled", { now: new Date() });
   await advanceStatus(tx, id, CANCELLABLE, "cancelled");
   return closeWithPayments(tx, id, by, outcome);
 }

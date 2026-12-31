@@ -383,6 +383,7 @@ import { menuActivationJob } from "./menu-activation.js";
 import { owedReceiptJob } from "./owed-receipts.js";
 import { dailyReportMail } from "./daily-report-mail.js";
 import { monthlyHoursReminderMail } from "./monthly-hours-reminder.js";
+import { bookingMails } from "./booking-mail.js";
 import { collectionReadyMail } from "./collection-ready-mail.js";
 import { registerCollectionRelease } from "./collection-release-job.js";
 import { customerSearchJob, venueCustomerSearch } from "./customer-search-job.js";
@@ -2286,6 +2287,7 @@ async function bootServer(
     const owners = [
       invoiceOwner,
       collectionReadyMail(log),
+      ...bookingMails(log),
       dailyReportOwner,
       securityChangeMail({ venueLocale, readTimeZone: () => readVenueTimeZone(db) }),
       emailChangedMail({ venueLocale, readTimeZone: () => readVenueTimeZone(db) }),

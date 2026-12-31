@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "926155f9-b666-47d3-b8fb-7765cdeede13",
+  "id": "5fde5e34-e6eb-4859-99b9-873105e27919",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -22162,6 +22162,22 @@
             "seq"
           ],
           "isUnique": false
+        },
+        "outgoing_mail_unfinished_idx": {
+          "name": "outgoing_mail_unfinished_idx",
+          "columns": [
+            "subject_id"
+          ],
+          "isUnique": false,
+          "where": "\"outgoing_mail\".\"finished_at\" is null"
+        },
+        "outgoing_mail_booking_idx": {
+          "name": "outgoing_mail_booking_idx",
+          "columns": [
+            "subject_id"
+          ],
+          "isUnique": false,
+          "where": "\"outgoing_mail\".\"kind\" in ('booking_confirmed', 'booking_changed', 'booking_requested', 'booking_declined', 'booking_missed', 'booking_cancelled', 'booking_reminder')"
         }
       },
       "foreignKeys": {
@@ -22197,7 +22213,7 @@
       "checkConstraints": {
         "outgoing_mail_kind_ck": {
           "name": "outgoing_mail_kind_ck",
-          "value": "\"outgoing_mail\".\"kind\" in ('invoice', 'collection_ready', 'attendance_question', 'certificate_reminder', 'box_alert', 'account_action', 'role_membership_changed', 'email_changed', 'security_change', 'daily_report', 'monthly_hours_reminder')"
+          "value": "\"outgoing_mail\".\"kind\" in ('invoice', 'collection_ready', 'attendance_question', 'certificate_reminder', 'box_alert', 'account_action', 'role_membership_changed', 'email_changed', 'security_change', 'daily_report', 'monthly_hours_reminder', 'booking_confirmed', 'booking_changed', 'booking_requested', 'booking_declined', 'booking_missed', 'booking_cancelled', 'booking_reminder')"
         },
         "outgoing_mail_status_ck": {
           "name": "outgoing_mail_status_ck",
@@ -22229,7 +22245,7 @@
         },
         "outgoing_mail_person_ck": {
           "name": "outgoing_mail_person_ck",
-          "value": "\"outgoing_mail\".\"person_id\" is not null or \"outgoing_mail\".\"kind\" in ('invoice', 'collection_ready')"
+          "value": "\"outgoing_mail\".\"person_id\" is not null or \"outgoing_mail\".\"kind\" in ('invoice', 'collection_ready', 'booking_confirmed', 'booking_changed', 'booking_requested', 'booking_declined', 'booking_missed', 'booking_cancelled', 'booking_reminder')"
         }
       }
     }

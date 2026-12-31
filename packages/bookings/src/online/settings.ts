@@ -74,6 +74,11 @@ export const ONLINE_BOOKING_SETTINGS = defineSettingsDocument<
 
 export async function readOnlineBookingSettings(tx: Transaction, departmentId: string) {
   await assertDepartment(tx, departmentId);
+  return readRetainedOnlineBookingSettings(tx, departmentId);
+}
+
+/** Also answers for a department since deleted: its own settings until the next save drops them, then the standard ones. */
+export async function readRetainedOnlineBookingSettings(tx: Transaction, departmentId: string) {
   const { doc, revision } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
   return { revision, doc: doc[departmentId] ?? standard() };
 }

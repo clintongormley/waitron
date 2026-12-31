@@ -28,11 +28,12 @@ export function normalisePartyName(value: unknown): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
+/** At most `max` UTF-16 units of the text, never part of a character a reader sees as one. */
+export function cutWhole(text: string, max: number): string {
+  return text.slice(0, new Intl.Segmenter().segment(text).containing(max)?.index);
+}
+
 /** A booking's name as the party's seated on it, cut to the length a party's may have. */
 export function bookingPartyName(contactName: string): string | null {
-  const name = contactName.trim();
-  if (name.length <= PARTY_NAME_MAX) return normalisePartyName(name);
-  const overflow = new Intl.Segmenter().segment(name).containing(PARTY_NAME_MAX - 1)!;
-  const end = overflow.index + overflow.segment.length;
-  return normalisePartyName(name.slice(0, end <= PARTY_NAME_MAX ? end : overflow.index));
+  return normalisePartyName(cutWhole(contactName.trim(), PARTY_NAME_MAX));
 }

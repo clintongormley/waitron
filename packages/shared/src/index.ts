@@ -142,6 +142,7 @@ export {
 export { OLD_INVOICE_NUMBER_MAX } from "./copied-bill.js";
 export {
   bookingPartyName,
+  cutWhole,
   normalisePartyName,
   PARTY_NAME_MAX,
   partyDisplayName,
