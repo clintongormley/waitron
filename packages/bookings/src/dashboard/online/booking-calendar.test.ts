@@ -212,6 +212,13 @@ test("Calendar opens the requested department week, then shades the special date
   expect
     .soft(rootOfEditor.querySelector(".day-heading")!.textContent)
     .toContain("Open 12:00–16:00");
+  host.params = { season: "winter", department: "hall", date: "2027-01-09" };
+  render(handle.render(true), root);
+  await expect
+    .poll(() => editor()?.shadowRoot?.querySelector("painter-day-strip")?.selected, {
+      timeout: 1000,
+    })
+    .toBe("6");
   await page.viewport(1280, 900);
   host.canWrite = true;
   host.params = { "special-day": "fair" };

@@ -722,7 +722,12 @@ export class OpeningHoursWeekView extends LitElement {
     if (weekInRange(target)) this.#emit("week-change", { date: target });
   });
 
-  #openBarDay(date: LocalDate, event: MouseEvent, stationRow: boolean): void {
+  #openBarDay(
+    date: LocalDate,
+    event: MouseEvent,
+    stationRow: boolean,
+    departmentId?: string,
+  ): void {
     if (this.selection) return;
     const pointer = stationRow && event.detail > 0;
     const anchor = pointer
@@ -733,6 +738,7 @@ export class OpeningHoursWeekView extends LitElement {
     this.#emit<CalendarDayOpen>("calendar-day-open", {
       date,
       returnTo: () => this.#dayButton(date),
+      departmentId,
       anchor: pointer ? anchor : undefined,
       point: pointer ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : undefined,
     });
@@ -767,7 +773,13 @@ export class OpeningHoursWeekView extends LitElement {
             @click=${
               stationRow
                 ? nothing
-                : (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow)
+                : (event: MouseEvent) =>
+                    this.#openBarDay(
+                      day.date,
+                      event,
+                      stationRow,
+                      this.show === "online" ? row.key : undefined,
+                    )
             }
             data-colour=${names.period(block.periodId).colour || nothing}
             style=${spanStyle(block, span)}

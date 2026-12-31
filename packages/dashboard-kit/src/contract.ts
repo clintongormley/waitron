@@ -126,6 +126,7 @@ export interface DashboardCalendarPainter {
     id: string;
     month: string;
     departmentId?: string;
+    date?: string;
   }): string;
 }
 

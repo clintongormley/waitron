@@ -831,7 +831,13 @@ function onlineCalendar(el: Calendar, failing: () => boolean | Promise<boolean> 
           order: 20,
           labelKey: "booking.paint.online",
           readPermission: "venue.view",
-          path: ({ kind, id }) => "/opening-hours/view/online/" + kind + "/" + id,
+          path: ({ kind, id, departmentId, date }) =>
+            "/opening-hours/view/online/" +
+            kind +
+            "/" +
+            id +
+            (departmentId ? "/department/" + departmentId : "") +
+            (date ? "/date/" + date : ""),
           async show(_, department, days) {
             if (await failing()) throw new Error("hours unavailable");
             const bar = department === "bar";
@@ -944,7 +950,9 @@ it.each([
   await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
   const origin = location.pathname;
   cell(el, date)!.querySelector<HTMLElement>(".day")!.click();
-  await expect.poll(() => location.pathname).toBe("/opening-hours/view/online/" + target);
+  await expect
+    .poll(() => location.pathname)
+    .toBe("/opening-hours/view/online/" + target + "/date/" + date);
   expect(new URL(location.href).searchParams.get("back")).toBe(origin);
   expect(el.shadowRoot!.querySelector('[data-test="editor"]')).toBeTruthy();
 });
@@ -1004,3 +1012,36 @@ it("shows loading shapes only until the first booking hours arrive", async () =>
   await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
   expect(shape()).toBeNull();
 });
+
+it.each(["month", "week"])(
+  "opens Bar from its painted %s row and returns focus to the date",
+  async (view) => {
+    await page.viewport(390, 844);
+    const { el } = await mount({ show: "online", stations: [] });
+    onlineCalendar(el);
+    if (view === "week") {
+      history.replaceState(null, "", "/opening-hours/view/week/show/online/week/2026-12-08");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
+    const origin = location.href;
+    const root = () => el.shadowRoot!.querySelector("opening-hours-" + view)?.shadowRoot;
+    const bar = () =>
+      root()?.querySelector<HTMLElement>(
+        view === "month"
+          ? '[data-date="2026-12-08"] [data-row="bar"] .segment'
+          : '[data-row="bar"] .block',
+      );
+    await expect.poll(bar).toBeTruthy();
+    await userEvent.click(bar()!);
+    await expect.poll(() => location.pathname).toContain("/view/online/");
+    expect.soft(location.pathname).toContain("/department/bar/date/2026-12-08");
+    history.replaceState(null, "", origin);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await expect.poll(bar).toBeTruthy();
+    await expect
+      .poll(() => root()?.activeElement?.closest("[data-date]")?.getAttribute("data-date"), {
+        timeout: 1000,
+      })
+      .toBe("2026-12-08");
+  },
+);

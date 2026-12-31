@@ -151,10 +151,8 @@ export class OpeningHoursScreen extends LitElement {
     return painter ? tKit(painter.labelKey) : undefined;
   }
   @state() private show: CalendarShow = "";
-  /** The venue's active stations, in Show's order; undefined until the list first answers. */
   @state() private stations?: readonly PrepStation[];
   private stationsDetach?: () => void;
-  /** Follows `<station id> <from> <to>` rather than a month. */
   private readonly stationTimesWatch = new MonthWatch();
   @state() private stationTimes?: { key: string; value: StationsServiceTimes };
   @state() private stationReadError: ReturnType<typeof readFailure> | null = null;
@@ -264,6 +262,9 @@ export class OpeningHoursScreen extends LitElement {
       this.show = "";
       this.pushedPainter = undefined;
     }
+    const dateBack = this.moduleView?.params.date ?? "";
+    if (this.show === "online" && current.href === this.baseHref && isLocalDate(dateBack))
+      this.weekFocus = { date: dateBack, navigation: this.navigations };
     this.moduleView = undefined;
     const named = {
       seasonId: this.url.read("season") ?? "",
@@ -721,7 +722,6 @@ export class OpeningHoursScreen extends LitElement {
     if (!this.model || this.view !== "week") return "";
     return this.requestedWeekDate || businessDateToday(this.model) || browserToday();
   }
-  /** The month read the shown view draws from: the Month's month, or the Week's Monday's. */
   private readMonth() {
     if (this.view === "week") {
       const date = this.shownWeekDate();
@@ -1021,11 +1021,11 @@ export class OpeningHoursScreen extends LitElement {
       ? keepPainterOrigin(destination, new URL(this.baseHref))
       : destination;
   }
-  private onlineUrl(kind: "season" | "special-day", id: string) {
+  private onlineUrl(kind: "season" | "special-day", id: string, press?: CalendarDayOpen) {
     const painter = this.calendar!.ctx.calendarPainter!.find((p) => p.show)!;
-    return this.withCalendarOrigin(
-      this.calendarUrl(painter.path({ kind, id, month: this.readMonth() })),
-    );
+    const { date, departmentId } = press ?? {};
+    const path = painter.path({ kind, id, month: this.readMonth(), date, departmentId });
+    return this.withCalendarOrigin(this.calendarUrl(path));
   }
   private seasonWeekUrl(seasonId: string) {
     if (this.shownGroup() === "online") return this.onlineUrl("season", seasonId);
@@ -1374,8 +1374,10 @@ export class OpeningHoursScreen extends LitElement {
     this.afterDayBox = undefined;
     if (this.shownGroup() === "online") {
       const day = this.monthModel?.days.find((d) => d.date === event.detail.date);
-      if (day?.specialDay) void this.writeAddress(this.onlineUrl("special-day", day.specialDay.id));
-      else if (day?.seasonId) void this.openPainter(day.seasonId);
+      if (day?.specialDay)
+        void this.writeAddress(this.onlineUrl("special-day", day.specialDay.id, event.detail));
+      else if (day?.seasonId)
+        void this.writeAddress(this.onlineUrl("season", day.seasonId, event.detail));
       return;
     }
     this.pickedDate = event.detail.date;
@@ -1496,17 +1498,19 @@ export class OpeningHoursScreen extends LitElement {
     if (
       this.navigations !== pending.navigation ||
       !focusLost() ||
-      this.view !== "week" ||
+      this.view === "year" ||
       this.moduleView ||
       this.overlaid()
     ) {
       this.endWeekFocus();
       return;
     }
-    const week = this.shadowRoot?.querySelector("opening-hours-week");
-    await week?.updateComplete;
-    const name = week?.shadowRoot?.querySelector<HTMLElement>(
-      `[data-test=day-name][data-date="${pending.date}"]`,
+    const grid = this.shadowRoot?.querySelector(
+      this.view === "week" ? "opening-hours-week" : "opening-hours-month",
+    );
+    await grid?.updateComplete;
+    const name = grid?.shadowRoot?.querySelector<HTMLElement>(
+      `[data-test=day-name][data-date="${pending.date}"], td[data-date="${pending.date}"] button.day`,
     );
     if (this.weekFocus !== pending || !name) return;
     this.endWeekFocus();

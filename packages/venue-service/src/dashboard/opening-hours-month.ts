@@ -62,6 +62,7 @@ export interface MonthDepartment {
 /** What `calendar-day-open` carries; `returnTo` finds the date's button while it is drawn. */
 export interface CalendarDayOpen {
   date: LocalDate;
+  departmentId?: string;
   returnTo: () => HTMLElement | null;
   point?: DayPoint;
   /** The clicked row when it differs from the date that takes focus back. */
@@ -415,11 +416,15 @@ export class OpeningHoursMonthView extends LitElement {
     multiple: true,
     singleColumn: () => this.narrow,
     ranged: (run) => this.selection?.add(run),
-    choose: (date, _trigger, point) =>
+    choose: (date, _trigger, point, target) =>
       this.#emit<CalendarDayOpen>("calendar-day-open", {
         date,
         returnTo: () => this.#dayButton(date),
         point: this.station ? point : undefined,
+        departmentId:
+          this.show === "online" && target instanceof Element
+            ? target.closest<HTMLElement>("[data-row]")?.dataset.row
+            : undefined,
       }),
     open: (date, _run, _trigger, dates) =>
       this.#emit<CalendarDaysOpen>("calendar-days-open", { date, dates }),

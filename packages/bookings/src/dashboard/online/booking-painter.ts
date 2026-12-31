@@ -57,6 +57,7 @@ type Model = Pick<
 > & {
   heading: string;
   departmentName: string;
+  initialDay?: string;
   addProfile?: string;
   band?: HTMLElementTagNameMap["painter-frame"]["band"];
   pickers?: (disabled: boolean, phone?: boolean) => unknown;
@@ -304,7 +305,7 @@ export class BookingPainter extends LitElement {
         }),
       };
     });
-    const day = week.find((d) => d.key === this.selected) ?? week[0]!;
+    const day = week.find((d) => d.key === (this.selected || this.model.initialDay)) ?? week[0]!;
     const picker = this.model.pickers?.(this.busy, true);
     const special = html`<div class="staffing-hours">
       <h3>${this.model.heading}</h3>

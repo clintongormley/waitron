@@ -92,6 +92,7 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
     return {
       ...base,
       heading: season.name,
+      initialDay: params.date ? String(new Date(params.date).getUTCDay()) : undefined,
       band: seasonTints(model.seasons).get(id) ?? ("grey" as const),
     };
   }
@@ -114,7 +115,12 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
         : layerPaint(ranges, overrides?.ranges ?? [], day.dayCutover),
     );
   }
-  return { ...base, heading: special.name, band: "special" as const };
+  return {
+    ...base,
+    heading: special.name,
+    initialDay: dates.find((d) => d.date === params.date)?.dateId,
+    band: "special" as const,
+  };
 }
 
 export const bookingCalendar: DashboardCalendarView & DashboardCalendarPainter = {
@@ -125,17 +131,23 @@ export const bookingCalendar: DashboardCalendarView & DashboardCalendarPainter =
   painterOnly: true,
   requiresPermission: "venue.configure",
   readPermission: "venue.view",
-  path: ({ kind, id, departmentId, month }) =>
+  path: ({ kind, id, departmentId, month, date }) =>
     calendarViewPath("online", {
       [kind]: id,
       ...(departmentId ? { department: departmentId } : {}),
+      ...(date ? { date } : {}),
       month,
     }),
   create({ request }, host) {
     return {
       render() {
         const { params, canWrite } = host;
-        const key = JSON.stringify([params.season, params["special-day"], params.department]);
+        const key = JSON.stringify([
+          params.season,
+          params["special-day"],
+          params.department,
+          params.date,
+        ]);
         return html`<booking-painter
           @painter-close=${host.closePainter}
           .readOnly=${!canWrite}
