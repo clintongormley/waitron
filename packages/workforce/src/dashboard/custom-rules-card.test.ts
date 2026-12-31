@@ -104,3 +104,48 @@ it("changes only the corrected period", async () => {
     contracts: [{ ...original, terms: [first, { ...planned, differences: {} }] }],
   });
 });
+
+it("explains an empty rule after the first press of Done", async () => {
+  const { press, ready, root, el } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  const done = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-rule-done]")!;
+  const field = done.closest("wt-modal")!.querySelector("wt-number-stepper")!;
+  change(field, "");
+  await el.updateComplete;
+  expect(done.disabled).toBe(false);
+  expect(done.variant).toBe("primary");
+  await press("[data-rule-done]");
+  expect(field.error).toBeTruthy();
+  expect(done.disabled).toBe(true);
+});
+
+it("keeps Save disabled after restoring the same two rules in reverse order", async () => {
+  const { press, ready, root, button, el } = await show([
+    {
+      ...original,
+      terms: [{ ...first, differences: { minRestMinutes: 600, maxDayMinutes: null } }],
+    },
+  ]);
+  await press("[data-remove-rule]");
+  await press("[data-add-rule]");
+  await ready();
+  const modal = root.querySelector("[data-rule-done]")!.closest("wt-modal")!;
+  change(modal.querySelector("wt-number-stepper")!, "10");
+  await el.updateComplete;
+  await press("[data-rule-done]");
+  expect(root.textContent).toContain("Rest between working days: 10 h");
+  expect(button.disabled).toBe(true);
+});
+
+it("shows the profile figure in force on the start of a future contract", async () => {
+  const { data, root, type } = await show();
+  const floor = data.profiles[0]!;
+  floor.versions.push({
+    id: "spring",
+    startsOn: "2026-03-01",
+    figures: { ...floor.versions[0]!.figures, minRestMinutes: 780 },
+  });
+  await type("starts", "2026-03-01");
+  expect(root.textContent).toContain("Floor: 13 h");
+});

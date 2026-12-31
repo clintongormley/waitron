@@ -38,6 +38,19 @@ async function list(width = 1280) {
       },
       { personId: "bob", name: "Bob", contracts: [] },
       {
+        personId: "zoe",
+        name: "Zoe",
+        contracts: [
+          {
+            ...original,
+            terms: [
+              { ...next, startsOn: first.startsOn },
+              { ...first, startsOn: "2026-01-10", minutesPerWeek: 0 },
+            ],
+          },
+        ],
+      },
+      {
         personId: "cal",
         name: "Cal",
         contracts: [{ ...original, startDate: next.startsOn, terms: [next] }],
@@ -69,6 +82,7 @@ it("shows today's hours, first difference and count, upcoming and ended dates, a
   const { row } = await list();
   expect(row("ana")?.textContent).toMatch(/40 h.*Floor.*Rest between working days: 10 h\s*\+1/s);
   expect(row("bob")?.textContent).toContain("No contract");
+  expect(row("zoe")?.textContent).toContain("No fixed hours");
   expect(row("cal")?.textContent).toMatch(/36 h.*From 1 Feb/s);
   expect(row("dee")?.textContent).toMatch(/Ended 20 Dec/);
   expect(row("ana")?.querySelector("a")?.getAttribute("href")).toBe("/contracts/person/ana");
@@ -81,6 +95,7 @@ it("finds planned Kitchen terms but excludes ended ones", async () => {
   await page.getByRole("option", { name: "Kitchen" }).click();
   await vi.waitFor(() => expect(row("dee")).toBeNull());
   expect(row("bob")).toBeNull();
+  expect(row("zoe")).toBeNull();
   expect(row("ana")).not.toBeNull();
   expect(row("cal")).not.toBeNull();
 });

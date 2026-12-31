@@ -1,5 +1,20 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 const words = {
+  profileUnavailable: {
+    en: "This rule profile could not be opened.",
+    es: "No se ha podido abrir este perfil de reglas.",
+    "ca-ES": "No s’ha pogut obrir aquest perfil de regles.",
+    "ca-ES-valencia": "No s’ha pogut obrir este perfil de regles.",
+    "gl-ES": "Non se puido abrir este perfil de regras.",
+    "eu-ES": "Ezin izan da arau-profil hau ireki.",
+  },
+  noRules: {
+    en: "None",
+    es: "Ninguna",
+    "ca-ES": "Cap",
+    "gl-ES": "Ningunha",
+    "eu-ES": "Bat ere ez",
+  },
   unavailable: {
     en: "This contract could not be opened.",
     es: "No se ha podido abrir este contrato.",
@@ -25,16 +40,16 @@ const words = {
     "eu-ES": "Egiaztatu arau hau",
   },
   help: {
-    en: "A rule profile sets the rules for several people. Custom rules apply only to this contract.",
-    es: "Un perfil de reglas define las reglas de varias personas. Las reglas propias solo se aplican a este contrato.",
+    en: "A rule profile sets the rules for several people. Custom rules apply to one contract only.",
+    es: "Un perfil de reglas define las reglas de varias personas. Las reglas propias solo se aplican a un contrato.",
     "ca-ES":
-      "Un perfil de regles defineix les regles de diverses persones. Les regles pròpies només s’apliquen a aquest contracte.",
+      "Un perfil de regles defineix les regles de diverses persones. Les regles pròpies només s’apliquen a un contracte.",
     "ca-ES-valencia":
-      "Un perfil de regles definix les regles de diverses persones. Les regles pròpies només s’apliquen a este contracte.",
+      "Un perfil de regles definix les regles de diverses persones. Les regles pròpies només s’apliquen a un contracte.",
     "gl-ES":
-      "Un perfil de regras define as regras de varias persoas. As regras propias só se aplican a este contrato.",
+      "Un perfil de regras define as regras de varias persoas. As regras propias só se aplican a un contrato.",
     "eu-ES":
-      "Arau-profil batek hainbat pertsonaren arauak zehazten ditu. Arau propioak kontratu honi bakarrik aplikatzen zaizkio.",
+      "Arau-profil batek hainbat pertsonaren arauak zehazten ditu. Arau propioak kontratu bati bakarrik aplikatzen zaizkio.",
   },
   contracts: {
     en: "Contracts",

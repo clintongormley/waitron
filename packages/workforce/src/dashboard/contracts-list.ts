@@ -33,7 +33,9 @@ export function contractsList(
           ? t("ended").replace("{date}", formatAbsoluteDate(contract.endDate, currentLocale()))
           : "";
     const hours = terms
-      ? formatDayLength(terms.minutesPerWeek)
+      ? terms.minutesPerWeek
+        ? formatDayLength(terms.minutesPerWeek)
+        : contractText("noHours")
       : html`<span part="muted">${t("missing")}</span>`;
     const profile = profiles.find((p) => p.id === terms?.profileId)?.name;
     const rules = terms?.profileId ? customRules(terms.differences) : [];

@@ -101,7 +101,7 @@ export function customRulesCard(
                   >
                 </div>`,
             )
-          : t("none")
+          : page("noRules")
       }
       ${choices.length ? html`<div class="add-rule"><wt-button variant="secondary" data-add-rule @click=${() => start(choices[0]!)}>${page("add")}</wt-button></div>` : nothing}
     </div></wt-card
@@ -121,10 +121,13 @@ export function ruleWindow(
     update();
   };
   const value = ruleFigures(draft)?.[key];
-  const finish = () => {
+  const finish = (event: Event) => {
     if (value !== undefined) {
       state.done({ [key]: value });
       update();
+    } else {
+      feedback.press();
+      void feedback.focus((event.currentTarget as HTMLElement).closest("wt-modal")!);
     }
   };
   return html`<wt-modal
@@ -159,7 +162,11 @@ export function ruleWindow(
         @click=${(e: Event) => (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("cancel")}
         >${hoursText(currentLocale(), "action.cancel")}</wt-button
       >
-      <wt-button data-rule-done ?disabled=${value === undefined} @click=${finish}
+      <wt-button
+        data-rule-done
+        variant="primary"
+        ?disabled=${feedback.attempted && value === undefined}
+        @click=${finish}
         >${contractText("done")}</wt-button
       ></wt-form-actions
     ></wt-modal

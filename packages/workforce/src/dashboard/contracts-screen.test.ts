@@ -172,3 +172,34 @@ it("puts the end date on a muted line below the weekly hours", async () => {
   expect(getComputedStyle(note).display).toBe("block");
   expect(getComputedStyle(note).color).not.toBe(getComputedStyle(note.parentElement!).color);
 });
+
+it("keeps the typed name when a refresh drops the open profile", async () => {
+  const { el, show, liveData, fetchImpl } = mount("/contracts/view/profiles/profile/floor");
+  show();
+  await expect.element(page.getByText("Edit profile")).toBeVisible();
+  const name = () =>
+    el.shadowRoot
+      ?.querySelector("wt-rule-profile-window")
+      ?.shadowRoot?.querySelector("wt-input")
+      ?.shadowRoot?.querySelector("input");
+  name()!.value = "Terrace";
+  name()!.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  fetchImpl.mockResolvedValueOnce(
+    Response.json({
+      today,
+      profiles: [],
+      start: NEUTRAL_WORK_RULES.profileStart,
+      venue: { revision: 1, break: NEUTRAL_WORK_RULES.breakRule },
+    }),
+  );
+  liveData.refresh();
+  await expect.element(page.getByText("No rule profiles yet.")).toBeVisible();
+  expect(name()?.value).toBe("Terrace");
+});
+
+it("returns a missing profile address to the list with a notice", async () => {
+  const { show } = mount("/contracts/view/profiles/profile/gone");
+  show();
+  await expect.poll(() => location.pathname).toBe("/contracts/view/profiles");
+  await expect.element(page.getByText("This rule profile could not be opened.")).toBeVisible();
+});

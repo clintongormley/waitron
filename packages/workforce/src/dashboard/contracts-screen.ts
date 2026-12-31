@@ -68,6 +68,7 @@ export class ContractsScreen extends LitElement {
   private readonly refusals = new ListRefusalActions(this, "wt-data-table", () => {
     this.notice = "";
   });
+  private profile?: Profile;
   private person: string | null = null;
   private active?: "contracts" | "rule-profiles";
   private readonly queries = new QueryController(
@@ -99,6 +100,7 @@ export class ContractsScreen extends LitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.active = undefined;
+    this.profile = undefined;
     this.person = null;
     this.contract = undefined;
   }
@@ -110,8 +112,10 @@ export class ContractsScreen extends LitElement {
       this.notice = "";
       this.editing = undefined;
       this.active = active;
+      this.rules = undefined;
       void this.load();
     }
+    this.restoreProfile();
     const id = active === "contracts" ? this.url.read("person") : null;
     if (id !== this.person) {
       this.person = id;
@@ -123,6 +127,20 @@ export class ContractsScreen extends LitElement {
       }
     }
     this.requestUpdate();
+  }
+
+  private restoreProfile() {
+    const id = this.active === "rule-profiles" ? this.url.read("profile") : null;
+    if (!id) {
+      this.profile = undefined;
+      return;
+    }
+    if (!this.rules || this.profile?.id === id) return;
+    this.profile = this.rules.profiles.find((row) => row.id === id);
+    if (!this.profile) {
+      this.notice = t("profileUnavailable");
+      void this.closeProfile();
+    }
   }
 
   private async open(id: string) {
@@ -170,7 +188,10 @@ export class ContractsScreen extends LitElement {
         },
         (data) => {
           if ("people" in data) this.list = data;
-          else this.rules = data;
+          else {
+            this.rules = data;
+            this.restoreProfile();
+          }
         },
       );
     } catch {
@@ -184,8 +205,7 @@ export class ContractsScreen extends LitElement {
     const detail = this.queries.failure("person");
     const error = detail ?? this.queries.failure("list");
     const failure = error && readFailure(error.error);
-    const id = this.url.read("profile");
-    const profile = profiles && id ? this.rules?.profiles.find((row) => row.id === id) : undefined;
+    const profile = this.profile;
     const data = profiles ? this.rules : this.list;
     return html`<h1 tabindex="-1">
         ${t("contracts")}
@@ -198,6 +218,7 @@ export class ContractsScreen extends LitElement {
           >${t("help")}</wt-help-tooltip
         >
       </h1>
+      ${this.refusals.render(this.notice, contractsText("close"))}
       <wt-tabs
         .items=${[
           { key: "contracts", label: t("contracts") },
@@ -223,7 +244,7 @@ export class ContractsScreen extends LitElement {
             : nothing
         }
         <div slot="contracts">
-          ${this.refusals.render(this.notice, contractsText("close"))}${
+          ${
             this.list
               ? contractsList(this.list, async (id) => {
                   await this.people.push(id);

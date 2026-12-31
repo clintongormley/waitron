@@ -126,18 +126,25 @@ function overlapMessage(startDate: string, endDate: string | null) {
         ),
   );
 }
+function draftText(value: unknown) {
+  return JSON.stringify(value, (_, item: unknown) =>
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))
+      : item,
+  );
+}
 function sameFields(a: Fields, b: Fields) {
   return (
     a.starts === b.starts &&
     a.ends === b.ends &&
-    JSON.stringify(a.differences) === JSON.stringify(b.differences) &&
+    draftText(a.differences) === draftText(b.differences) &&
     a.full === b.full &&
     a.profile === b.profile &&
     (a.hours === b.hours || values(a).minutesPerWeek === values(b).minutesPerWeek)
   );
 }
 function normalized(d: Draft) {
-  return JSON.stringify({
+  return draftText({
     ...d,
     fields: {
       ...d.fields,
@@ -168,6 +175,9 @@ export class ContractWindow extends LitElement {
         justify-content: space-between;
         gap: var(--wt-space-3);
         padding-block: var(--wt-space-2);
+      }
+      .difference + .difference {
+        border-block-start: 1px solid var(--wt-color-border);
       }
       .difference small {
         display: block;
@@ -328,8 +338,8 @@ export class ContractWindow extends LitElement {
     const active = this.active;
     return (
       !!active &&
-      JSON.stringify(values(this.draft.fields)) !==
-        JSON.stringify(values(fields(displayed(active, this.loaded.today))))
+      draftText(values(this.draft.fields)) !==
+        draftText(values(fields(displayed(active, this.loaded.today))))
     );
   }
   private changeDate(key: "starts" | "ends", value: string) {
