@@ -67,6 +67,12 @@ Tamén confirmas a túa identidade antes de cambiar as copias de seguridade ou a
 
 Usa o contrasinal ou a clave de acceso e, se a túa conta o require, un código da aplicación de autenticación ou de recuperación. A confirmación vale para estas accións neste navegador durante 15 minutos ou ata que remate a sesión se remata antes. Iniciar sesión no panel co contrasinal ou coa clave de acceso tamén vale durante 15 minutos. Con Google non vale, nin tampouco cunha clave de acceso se a túa conta usa unha aplicación de autenticación. Ao cambiar os teus propios datos de inicio de sesión e ao crear unha chave mestra nova séguese pedindo a confirmación aínda que acabes de iniciar sesión. Escolle **Cancela** para deixar a acción sen facer. Se o disco está cheo, abre **Estado do servidor** e usa **Libera** para facer sitio antes de confirmar. Consulta [Libera espazo no servidor](box-status.md#free-space).
 
+## Contratos {#contracts}
+
+En **Usuarios**, abre o menú a carón do nome e escolle **Abrir contrato…** para indicar a data de inicio e as horas semanais.
+
+Se varias persoas seguen as mesmas regras, crea un perfil en **Contratos → Perfís de regras**. Escólleo en cada contrato. Por exemplo, se unha persoa precisa máis descanso entre xornadas, usa **Regras propias** no seu contrato. Quita esa regra para volver aplicar o descanso do perfil.
+
 ## Roles de acceso {#access-roles}
 
 Escolle os roles de acceso segundo o que precise facer cada persoa, con independencia do nome do seu posto. Os permisos súmanse. Quen teña os roles de acceso de camareiro e contable pode facer todo o que permita calquera dos dous. Os roles do persoal serven para figurar no cadro de quendas e nas pantallas de acceso dos dispositivos. Non outorgan permisos.

@@ -375,6 +375,7 @@ it.each(GUIDE_LANGUAGES)(
     expect(renderGuide(markdown!, GUIDE_PAGES).sections.map(({ id }) => id)).toEqual([
       "staff-details",
       "account-access",
+      "contracts",
       "access-roles",
       "own-account",
       "own-data",

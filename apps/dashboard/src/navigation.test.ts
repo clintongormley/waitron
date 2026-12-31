@@ -448,3 +448,17 @@ it("keeps the encoded printout and older page through a dashboard rewrite", () =
   url.write({ dashboard: "printers" }, true);
   expect(location.pathname).toBe(path);
 });
+
+it.each([
+  ["/contracts/person/a%2Fb", "person"],
+  ["/contracts/view/profiles/profile/a%2Fb", "profile"],
+])("keeps the open window when the dashboard restores %s", async (address, key) => {
+  history.replaceState(null, "", address);
+  const host = new NavigationHost();
+  hosts.push(host);
+  const url = new UrlStateController(host, () => {}, dashboardPath);
+  document.body.append(host);
+  expect(url.read(key)).toBe("a/b");
+  await url.write({ dashboard: "contracts" }, true);
+  expect(location.pathname).toBe(address);
+});

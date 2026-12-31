@@ -280,6 +280,7 @@ export const dashboardPath: UrlPathConfig = {
       [dishVariantsEditor]: dishVariantsEditor,
     },
     units: { view: "view", unit: "unit" },
+    contracts: { view: "view", person: "person", profile: "profile" },
     sales: { "daily-report": "daily-report", view: "view", order: "order" },
     staff: { person: "person" },
     hours: {
