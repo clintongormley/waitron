@@ -4,7 +4,10 @@ import "./errors.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { and, eq, sql } from "drizzle-orm";
-import { addDay, AppError, businessDayAt } from "@waitron/shared";
+import { areaKey, listStaffingAreas, placeShift, readRotaRows } from "@waitron/staffing";
+import { readHolidayFacts } from "@waitron/venue-service";
+import { contractedWeekMinutes } from "@waitron/workforce/contract-hours";
+import { cutoverForBusinessDay, addDay, AppError, businessDayAt } from "@waitron/shared";
 import { readVenueClock, withTransaction, type Database, type Transaction } from "@waitron/db";
 import {
   authorizeManager,
@@ -22,6 +25,14 @@ import {
   listPendingSwaps,
   setAbsenceStatus,
   listPendingAbsences,
+  contractParts,
+  nightMinutes,
+  plannedMinutes,
+  readContractPay,
+  readCountryWork,
+  readSocialSecurity,
+  rulesOn,
+  weekCost,
   readWorkRules,
   rosterVersions,
   validateRoster,
@@ -65,6 +76,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "roster.period_already_published": 409,
   "shift.not_found": 404,
   "shift.invalid": 400,
+  "staffing_area.not_found": 400,
   "swap.not_found": 404,
   "swap.not_decidable": 409,
   "swap.started": 409,
@@ -161,6 +173,41 @@ async function readRosterBreaches(
   };
 }
 
+async function readRosterCost(tx: Transaction, start: string, area: string | null) {
+  if (area !== null && !(await listStaffingAreas(tx)).some((row) => areaKey(row.area) === area))
+    throw new AppError("staffing_area.not_found", { area });
+  const clock = await readVenueClock(tx);
+  const { byWeek } = await readRotaRows(tx, start, start);
+  const shifts = (byWeek.get(start) ?? []).map((row) =>
+    placeShift(row, (day) => cutoverForBusinessDay(clock, day)),
+  );
+  const personIds = [...new Set(shifts.map((s) => s.personId))];
+  const rules = await readWorkRules(tx, { personIds });
+  const minutes = plannedMinutes(shifts, rules.breakRule);
+  const period = { start, end: addDay(start, 7) };
+  const holidays = await readHolidayFacts(tx, start, addDay(start, 6));
+  return weekCost({
+    shifts: shifts.map((shift) => {
+      const night = rulesOn(rules, shift.personId, shift.businessDay)?.figures?.night;
+      return {
+        ...shift,
+        area: shift.area && areaKey(shift.area),
+        plannedMinutes: minutes.get(shift.shiftId)!,
+        nightMinutes: night?.extraBasisPoints ? nightMinutes(shift, night, clock) : 0,
+      };
+    }),
+    contractMinutes: new Map(
+      personIds.map((id) => [id, contractedWeekMinutes(contractParts(rules, id, period)) ?? 0]),
+    ),
+    rules,
+    area,
+    publicHolidays: new Set(holidays.map((h) => h.date)),
+    country: await readCountryWork(tx),
+    socialSecurityBasisPoints: await readSocialSecurity(tx),
+    pay: await readContractPay(tx, { personIds }),
+  });
+}
+
 export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger): void {
   const gated = <T>(
     sessionId: string,
@@ -190,6 +237,26 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
       const result = await gated(sessionId, SCHEDULE_PERMISSION, (tx) =>
         readRosterBreaches(tx, period),
       );
+      return c.json(result);
+    }),
+  );
+
+  app.get("/management-api/roster/cost", (c) =>
+    run(c, log, async () => {
+      const managementSessionId = requireManagementSession(c);
+      const result = await withTransaction(deps.db, async (tx) => {
+        const { authority } = await authorizeManager(tx, {
+          managementSessionId,
+          permission: SCHEDULE_PERMISSION,
+        });
+        if (!holds(authority, "staff_pay.manage"))
+          throw new AppError("authorization.not_permitted", { permission: "staff_pay.manage" });
+        return readRosterCost(
+          tx,
+          weekStartOf(requirePeriod(c.req.query("period"), "period")),
+          c.req.query("area") ?? null,
+        );
+      });
       return c.json(result);
     }),
   );

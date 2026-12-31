@@ -14,7 +14,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import * as workforce from "@waitron/workforce";
 import { WorkforceBackend } from "@waitron/workforce";
 import { jobOrigin } from "@waitron/shared";
-import { seedNode } from "@waitron/db/testing/seed.js";
+import { seedKitchenStation, seedNode } from "@waitron/db/testing/seed.js";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CORE_MIGRATIONS, readVenueClock, withTransaction } from "@waitron/db";
@@ -1026,6 +1026,64 @@ describe("roster warnings while planning", () => {
   }
   const read = (period = "2026-03-02", cookie = managerCookie) =>
     send(mountApp(), "GET", `/management-api/roster/breaches?period=${period}`, { cookie });
+
+  const cost = (cookie: string, area = "") =>
+    send(mountApp(), "GET", "/management-api/roster/cost?period=2026-03-04" + area, { cookie });
+
+  it.each(["schedule.manage", "staff_pay.manage", "venue.view"] as const)(
+    "refuses the weekly cost with only %s without returning figures",
+    async (permission) => {
+      registerModulePermissions(ALL_MODULES.flatMap((m) => m.permissions ?? []));
+      const { cookie } = await sessionHolding(suite.db, [permission]);
+      const response = await cost(cookie, "&area=unknown");
+      expect(response.status).toBe(403);
+      expect(await response.text()).not.toMatch(/totalCents|lines|people|[0-9]/);
+    },
+  );
+
+  it("prices the published week then its draft with the current venue contribution", async () => {
+    registerModulePermissions(ALL_MODULES.flatMap((m) => m.permissions ?? []));
+    const { cookie } = await sessionHolding(suite.db, ["schedule.manage", "staff_pay.manage"]);
+    await seedRules({});
+    await suite.db.update(employmentTerms).set({ payUnit: "hour", payAmount: 1200 });
+    const rate = (points: number | null) =>
+      withTransaction(suite.db, (tx) => setBreakRule(tx, null, personId, points));
+    const total = async () => {
+      const response = await cost(cookie);
+      expect(response.status).toBe(200);
+      const result = (await response.json()) as { week: workforce.Cost };
+      expect(Object.keys(result).sort()).toEqual(["days", "people", "week"]);
+      return result.week.totalCents;
+    };
+    await planned(
+      "2026-03-03T09:00:00Z",
+      "2026-03-03T10:00:00Z",
+      await version("2026-03-02", "published"),
+    );
+    await rate(0);
+    try {
+      // With no annual leave, the paid holiday factor is (365 / 7) ÷ (365 / 7 − 14 / 6).
+      expect(await total()).toBe(1256);
+      await planned(
+        "2026-03-03T09:00:00Z",
+        "2026-03-03T11:00:00Z",
+        await version("2026-03-02", "draft"),
+      );
+      expect(await total()).toBe(2512);
+      await rate(2500);
+      expect(await total()).toBe(3141);
+      const station = await seedKitchenStation(suite.db, { name: "Grill", isDefault: false });
+      const filtered = await cost(cookie, "&area=station:" + station);
+      expect(filtered.status).toBe(200);
+      expect(await filtered.json()).toMatchObject({
+        week: { totalCents: 0 },
+        people: { [personId]: { totalCents: 3141 } },
+      });
+      expect((await cost(cookie, "&area=unknown")).status).toBe(400);
+    } finally {
+      await rate(null);
+    }
+  });
 
   type Body = {
     around: { shiftId: string }[];
