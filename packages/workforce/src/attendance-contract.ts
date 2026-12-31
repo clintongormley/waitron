@@ -219,7 +219,7 @@ export interface HoursSelection {
 }
 export interface HoursDay {
   comparison?: import("./hours-differences.js").HoursComparison;
-  leave?: { kind: import("./schema/absences.js").AbsenceKind; status: "approved" | "requested" };
+  leave?: { kind: import("./absence-kinds.js").AbsenceKind; status: "approved" | "requested" };
   date: string;
   sessions: WorkSession[];
   approval?: DayApproval;

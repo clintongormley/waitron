@@ -2,7 +2,7 @@ import type { CountryWorkRules } from "@waitron/country";
 import { addDay } from "@waitron/shared";
 import type { Period } from "./projection.js";
 import type { PlannedShift } from "./roster-validation.js";
-import type { AbsenceKind } from "./schema/absences.js";
+import type { AbsenceKind } from "./absence-kinds.js";
 import { rulesOn } from "./work-rules.js";
 import type { RulesOn, WorkRulesData } from "./work-rules.js";
 
