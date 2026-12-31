@@ -81,6 +81,15 @@ async function open(value: Booking | null, props: Partial<BookingForm> = {}) {
       root.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!.click();
       await settle();
     },
+    /** What a new booking needs besides the guest's own fields. */
+    fill: async () => {
+      const values = { "booking-time": "20:30", "party-size": "4", "contact-name": "Ines" };
+      for (const [test, value] of Object.entries(values))
+        el.shadowRoot!.querySelector(`[data-test="${test}"]`)!.dispatchEvent(
+          new CustomEvent("wt-change", { detail: { value } }),
+        );
+      await settle();
+    },
     submit: async () => {
       save.click();
       await settle();
@@ -131,16 +140,27 @@ it("saves the email without the spaces round it, its language and the allergens 
   });
 });
 
-it("saves no language without an email, and keeps an answer of no allergies", async () => {
+it("leaves the language as it is when the email is emptied, and keeps an answer of no allergies", async () => {
   const { sent, type, submit } = await open(booking({ ...GUEST, allergens: [] }));
   await type("");
   await submit();
-  expect(sent.mock.lastCall![0]).toMatchObject({ email: null, language: null });
+  expect(sent.mock.lastCall![0]).toMatchObject({ email: null });
+  expect(sent.mock.lastCall![0]).not.toHaveProperty("language");
   expect(sent.mock.lastCall![0]).not.toHaveProperty("allergens");
+});
+
+it("saves a language chosen without an email, on a new booking and on a saved one", async () => {
+  const added = await open(null);
+  await added.fill();
+  await added.speak("en");
+  await added.submit();
+  expect(added.sent.mock.lastCall![0]).toMatchObject({ email: null, language: "en" });
   cleanupWidgets();
-  const blank = await open(booking());
-  await blank.speak("en");
-  expect(blank.save.disabled).toBe(true);
+  const edited = await open(booking());
+  await edited.speak("en");
+  await edited.submit();
+  expect(edited.sent.mock.lastCall![0]).toMatchObject({ language: "en" });
+  expect(edited.sent.mock.lastCall![0]).not.toHaveProperty("email");
 });
 
 it("marks a wrong email and a missing language on Save, goes to the first, and saves once both are right", async () => {

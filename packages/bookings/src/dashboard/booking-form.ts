@@ -131,10 +131,9 @@ function savedAnswer(booking: Booking | null, tables: NamedTable[]): BookingPrev
   return { tables, until, problem: null, alsoBooked: [], ...notes };
 }
 
-/** What saving sends of the guest's own fields: a language only with an email. */
+/** What a new booking sends of the guest's own fields. */
 function sentGuest({ email, language, allergens }: GuestFieldsValue) {
-  const address = email.trim() || null;
-  return { email: address, language: address && language, allergens };
+  return { email: email.trim() || null, language: language || null, allergens };
 }
 
 function comparable(value: BookingDraft): string {
@@ -345,16 +344,14 @@ export class BookingForm extends LitElement {
       delete patch.bookingDate;
       delete patch.bookingTime;
     }
-    if (same("email", "language")) {
-      delete patch.email;
-      delete patch.language;
-    }
     for (const field of [
       "partySize",
       "departmentId",
       "contactName",
       "contactPhone",
       "notes",
+      "email",
+      "language",
       "allergens",
     ] as const)
       if (same(field)) delete patch[field];
