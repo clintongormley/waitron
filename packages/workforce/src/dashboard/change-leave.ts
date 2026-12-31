@@ -1,3 +1,5 @@
+import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { isCalendarDate } from "@waitron/shared";
 import {
   draftScopeFor,
@@ -23,6 +25,7 @@ type Selection = {
   preview?: Preview;
   conflict?: boolean;
   reading?: "pending" | "failed";
+  failure?: string;
 };
 
 export class LeaveDraft {
@@ -60,6 +63,7 @@ export class LeaveDraft {
           select(event.detail.value);
         }}
       ></wt-input>
+      ${this.shortening.failure ? firstReadNotice({ failed: codeMessage(this.shortening.failure, locale) }, readStateCopy(locale), () => select(this.lastDay!), true) : null}
       ${holidayPreview(this.shortening.preview ?? [], cardYear, locale, todayLabel)}`;
   }
 
@@ -115,6 +119,7 @@ export class LeaveDraft {
       if (lastDay !== null && selection !== this.shortening) return;
       if (codeOf(error) !== "absence.not_found") {
         selection.reading = "failed";
+        selection.failure = codeOf(error);
         throw error;
       }
       selection.conflict = true;
@@ -126,12 +131,15 @@ export class LeaveDraft {
 
 @customElement("wt-change-leave")
 export class ChangeLeave extends LitElement {
-  static override styles = css`
-    div {
-      display: grid;
-      gap: var(--wt-space-5);
-    }
-  `;
+  static override styles = [
+    firstReadNoticeStyles,
+    css`
+      wt-modal > div {
+        display: grid;
+        gap: var(--wt-space-5);
+      }
+    `,
+  ];
   @property({ attribute: false }) booking!: Dates & { displayName: string };
   @property({ attribute: false }) read!: ConstructorParameters<typeof LeaveDraft>[1];
   @property({ attribute: false }) save!: (edit: NonNullable<LeaveDraft["edit"]>) => Promise<void>;
@@ -191,8 +199,10 @@ export class ChangeLeave extends LitElement {
       if (this.draft.conflict) this.conflict = true;
       if (day === null) this.asking = true;
     } catch (error) {
-      if (day === null) this.draft.back();
-      this.error = codeMessage(codeOf(error), this.locale);
+      if (day === null) {
+        this.draft.back();
+        this.error = codeMessage(codeOf(error), this.locale);
+      }
     } finally {
       if (day === null) this.busy = false;
       this.requestUpdate();
@@ -293,17 +303,6 @@ export class ChangeLeave extends LitElement {
             >${back}</wt-button
           >
           ${this.asking ? null : reload}
-          ${
-            this.draft.reading === "failed" && !this.conflict
-              ? html`<wt-button
-                  data-retry
-                  variant="secondary"
-                  ?disabled=${this.busy}
-                  @click=${() => this.select(this.draft.lastDay)}
-                  >${hoursText(this.locale, "attendance.retry_read")}</wt-button
-                >`
-              : null
-          }
           <wt-button
             slot="cancel"
             variant="danger"

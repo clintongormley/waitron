@@ -300,11 +300,15 @@ it("retries the same last day after a failed preview", async () => {
   const footer = root.querySelector("wt-form-actions")!;
   const waiting = save.loading;
   rejectRead(new Error());
-  await expect.poll(() => footer.error).not.toBe("");
-
+  const panel = () => root.querySelector("[data-first-read-failed]");
+  await expect
+    .poll(() => panel()?.querySelector('[role="alert"]')?.textContent?.trim())
+    .toBe("Request unsuccessful, please try again.");
+  expect(input.value).toBe("2027-08-08");
   expect(save.disabled).toBe(true);
-  footer.querySelector<HTMLElement>("[data-retry]")!.click();
+  panel()!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
   await expect.poll(() => save.disabled).toBe(false);
+  expect(panel()).toBeNull();
   expect(footer.error).toBe("");
   expect(waiting).toBe(true);
   expect(root.querySelector("wt-sum-lines")?.total).toBe("12 days");
