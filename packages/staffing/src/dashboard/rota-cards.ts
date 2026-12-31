@@ -76,9 +76,9 @@ export function personName(week: RotaWeek, shiftId: string) {
 function breakLabel(week: RotaWeek) {
   return tf("staffing.rota.break", { length: formatDayLength(week.breakRule.minutes) });
 }
-function shiftNotes(week: RotaWeek, shiftId: string) {
+function shiftNotes(week: RotaWeek, shiftId: string, showConflicts = true) {
   const shift = shiftOf(week, shiftId);
-  const words = conflict(week, shift.personId, shift);
+  const words = showConflicts && conflict(week, shift.personId, shift);
   return html`${shiftWorkLines(shift, currentLocale(), week.timeZone).map((line) => html`<small>${keepTimesTogether(line)}</small>`)}${words ? html`<small class="danger">${keepTimesTogether(words)}</small>` : nothing}${swapNote(week, shiftId)}`;
 }
 function swapNote(week: RotaWeek, shiftId: string) {
@@ -124,7 +124,7 @@ function areaNotes(host: CardHost, shiftId: string) {
   const shift = shiftOf(host.week, shiftId);
   const breakNote = html`${indexOf(host.week).breaks.has(shiftId) ? html`<small>${breakLabel(host.week)}</small>` : nothing}`;
   if (host.show?.kind === "area" && shift.inactiveName)
-    return html`${breakNote}${swapNote(host.week, shiftId)}`;
+    return html`${breakNote}${shiftNotes(host.week, shiftId, false)}`;
   const daily = dailyBreaches(host.breaches, shift.personId, shift.businessDay);
   return html`${breakNote}${shiftNotes(host.week, shiftId)}${warnings(host.week, [...shiftBreaches(host.breaches, shiftId), ...daily])}`;
 }

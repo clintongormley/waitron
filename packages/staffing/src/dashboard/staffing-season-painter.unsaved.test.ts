@@ -393,6 +393,12 @@ it("saves a note alone, overrides cleanup with None and restores the lunch closi
     valueLabel: "Last 30 min",
   });
   await change("cleanupNote", "Wash pans");
+  await change("cleanupNote", "");
+  expect(
+    editor(painter).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="apply-hours"]')!
+      .disabled,
+  ).toBe(true);
+  await change("cleanupNote", "Wash pans");
   const noted = { ...headChef, cleanupNote: "Wash pans" };
   expect(await save()).toEqual([noted]);
 
@@ -419,4 +425,14 @@ it("keeps a block open when the two lengths together exceed its hours", async ()
     editor(painter).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="apply-hours"]')!
       .disabled,
   ).toBe(true);
+});
+
+it("applies a painted block note on Enter", async () => {
+  const painter = await mount();
+  await openEditor(painter);
+  const note = editor(painter).querySelector("wt-input[name=cleanupNote]")!;
+  note.shadowRoot!.querySelector("input")!.focus();
+  await userEvent.keyboard("Wash pans{Enter}");
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([{ ...headChef, cleanupNote: "Wash pans" }]);
 });

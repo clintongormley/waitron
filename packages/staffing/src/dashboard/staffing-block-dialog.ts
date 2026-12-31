@@ -97,6 +97,8 @@ export function blockFields(
         false,
         (patch) => {
           Object.assign(draft, patch);
+          for (const key of ["setupNote", "cleanupNote"] as const)
+            if (draft[key] === "") delete draft[key];
           update();
         },
         inherited,

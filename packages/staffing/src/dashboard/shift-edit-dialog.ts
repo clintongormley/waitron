@@ -20,6 +20,7 @@ import { areaOptions } from "./area-options.js";
 import { areaKey, blockSpan, shiftWork, type ShiftWork } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
+import { slotInstants } from "./rota-model.js";
 import { wallTime } from "./rota-format.js";
 import { t } from "./strings.js";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -178,6 +179,15 @@ export class ShiftEditDialog extends LitElement {
     }
     return "";
   }
+  private workTooLong() {
+    const minutes = (this.draft.setupMinutes ?? 0) + (this.draft.cleanupMinutes ?? 0);
+    if (!minutes || this.ownError("startsAt") || this.ownError("endsAt")) return false;
+    const businessDay =
+      this.week.shifts.find((s) => s.shiftId === this.shiftId)?.businessDay ?? this.businessDay;
+    if (!this.week.days.some((day) => day.businessDay === businessDay)) return false;
+    const at = slotInstants(this.week, { ...this.draft, businessDay });
+    return !!at && minutes * 60_000 > at.end.getTime() - at.start.getTime();
+  }
   private fieldError(field: Field): string {
     if (this.refusal?.field === field) return t(`staffing.shift.invalid_${field}`);
     return this.#feedback.attempted ? this.ownError(field) : "";
@@ -252,7 +262,7 @@ export class ShiftEditDialog extends LitElement {
       return;
     this.#feedback.press();
     this.refusal = undefined;
-    if (fields.some((f) => this.ownError(f))) {
+    if (fields.some((f) => this.ownError(f)) || this.workTooLong()) {
       await this.#feedback.focus(this.shadowRoot!);
       return;
     }
@@ -356,7 +366,9 @@ export class ShiftEditDialog extends LitElement {
     if (!this.open) return nothing;
     const identity = this.identity;
     const action = saveActionState(this.scope);
+    const tooLong = this.#feedback.attempted && this.workTooLong();
     const disabled =
+      tooLong ||
       action.unchanged ||
       this.busy ||
       !!this.confirmation ||
@@ -425,10 +437,16 @@ export class ShiftEditDialog extends LitElement {
                   }}
                 ></wt-input>`,
             )}
-            ${shiftWorkFields(this.draft, this.busy || !!this.confirmation, (patch) => {
-              this.draft = { ...this.draft, ...patch };
-              this.scope?.changed();
-            })}
+            ${shiftWorkFields(
+              this.draft,
+              this.busy || !!this.confirmation,
+              (patch) => {
+                this.draft = { ...this.draft, ...patch };
+                this.scope?.changed();
+              },
+              undefined,
+              tooLong,
+            )}
           </div>
           <wt-form-actions slot="footer" .error=${this.bottom()}>
             <wt-button

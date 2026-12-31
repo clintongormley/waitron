@@ -328,7 +328,10 @@ export function openSlots(
 
 /** The instants a shift filling `slot` would start and end at, dated as the server dates them;
  *  null when the venue's clock never shows one of its times. */
-export function slotInstants(read: RotaWeek, slot: Slot): { start: Date; end: Date } | null {
+export function slotInstants(
+  read: RotaWeek,
+  slot: Pick<Slot, "businessDay" | "startsAt" | "endsAt">,
+): { start: Date; end: Date } | null {
   const cutover = read.days.find((d) => d.businessDay === slot.businessDay)!.cutover;
   const at = (time: string, end: boolean) => {
     const date =

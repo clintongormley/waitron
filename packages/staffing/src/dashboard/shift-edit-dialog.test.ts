@@ -546,3 +546,17 @@ it("keeps a shift's own times and notes and can clear cleanup independently", as
     }),
   );
 });
+
+it("marks both lengths when setup and cleanup exceed the shift", async () => {
+  const api = await mount();
+  await change("setupMinutes", "300");
+  await change("cleanupMinutes", "240");
+  button("save").click();
+  await el.updateComplete;
+  expect(api.updateRotaShift).not.toHaveBeenCalled();
+  expect(field("cleanupMinutes").error).toBe("Setup and cleanup exceed the shift length.");
+  expect(field("setupMinutes").error).toBe(field("cleanupMinutes").error);
+  await change("setupMinutes", "240");
+  expect(field("cleanupMinutes").error).toBe("");
+  expect(button("save").disabled).toBe(false);
+});

@@ -668,7 +668,11 @@ export abstract class StaffingPainterBase<
                 event.preventDefault();
                 void this.applyBlock(true);
               }
-              if (event.target.matches("wt-number-stepper"))
+              if (
+                event.target.matches(
+                  "wt-number-stepper, wt-input[name=setupNote], wt-input[name=cleanupNote]",
+                )
+              )
                 submitOnEnter(event, this.renderRoot.querySelector("[data-test=apply-hours]"));
             }}
             @wt-close=${(e: Event) => {

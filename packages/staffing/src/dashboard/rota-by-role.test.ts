@@ -274,7 +274,10 @@ it("can start an empty week from every role when showing Everyone on a wide scre
 it.each([390, 1280])("keeps a former person's warning in Everyone only at %i", async (width) => {
   const week = rotaWeek();
   week.people = week.people.filter((p) => p.personId !== "laia");
-  week.shifts.find((s) => s.shiftId === "over")!.inactiveName = "Laia";
+  Object.assign(
+    week.shifts.find((s) => s.shiftId === "over")!,
+    { inactiveName: "Laia", cleanupMinutes: 30, cleanupNote: "Sweep" },
+  );
   week.absences[0]!.startsOn = "2026-12-03";
   const root = await mount(week, width);
   const card = () => root.querySelector("[data-kind=over]")!;
@@ -285,6 +288,7 @@ it.each([390, 1280])("keeps a former person's warning in Everyone only at %i", a
   await (root.host as LitElement).updateComplete;
   expect(card().textContent).toContain("Laia");
   expect(card().textContent).not.toContain("on leave");
+  expect(card().textContent).toContain("Sweep");
 });
 
 it("keeps a weekly days-off warning in the list and off the role grid", async () => {
