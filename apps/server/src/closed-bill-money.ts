@@ -425,6 +425,23 @@ export function alreadyBackCents(tx: Transaction, saleId: string, correction: nu
   );
 }
 
+/** What each of these closed bills owes on its sale, in cents, leaving out the refunds of a deposit the
+ * old box corrected: that correction holds them already, unless a refund came back for it too, or the
+ * bill's own receipt still takes the deposit off. Asked only of a bill that seems to owe. */
+function owedPastOldBox(tx: Transaction, billIds: readonly string[]) {
+  const bill = sql`s.working_order_id`;
+  // Reads as `ab.working_order_id = <bill> and not (…)`, which keeps that column's index.
+  const advancesOf = sql`${bill} and not (exists (select 1 from sales tc
+      join returned_rows tb on tb.row_id = tc.id where ${correctivesOf(sql`tc`, sql`aa.advance_sale_id`)})
+    and not exists (select 1 from refunds tr join returned_rows tb on tb.row_id = tr.id
+      where tr.sale_id = aa.advance_sale_id and +tr.state = 'completed')
+    and not ${deductedHereSql(sql`aa.advance_sale_id`, bill)})`;
+  const rows = tx.all<{ bill: string; cents: number }>(sql`select ${bill} as bill,
+      ${beforeHeldSql(sql`s.id`, bill, keptCentsSql(sql`s.id`, bill, advancesOf))} as cents
+    from sales s where ${bill} in (select value from json_each(${JSON.stringify(billIds)}))`);
+  return new Map(rows.map((row) => [row.bill, Math.max(0, row.cents)]));
+}
+
 /** {@link ClosedBillMoney} of each of these bills that has issued a sale. */
 export async function closedBillMoney(
   tx: Transaction,
@@ -446,12 +463,19 @@ export async function closedBillMoney(
         sql`, `,
       )})`,
   );
-  return new Map(
+  const money = new Map(
     rows.map((row) => [
       row.bill,
       { kept: Number(row.kept), owed: owedAfterDeferred(Number(row.owed), Number(row.deferred)) },
     ]),
   );
+  const owing = [...money].flatMap(([bill, { owed }]) => (owed > 0 ? [bill] : []));
+  if (owing.length > 0)
+    for (const [bill, cents] of owedPastOldBox(tx, owing)) {
+      const read = money.get(bill)!;
+      read.owed = Math.min(read.owed, cents);
+    }
+  return money;
 }
 
 // The exceptions accept the risk that the old box paid after its last copy.

@@ -7,8 +7,10 @@ import { sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { setTakeawayVatRate } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal } from "@waitron/shared";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
+import { storeFoundRefunds } from "./found-refunds.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { attestTenderRefund } from "./tender-refund-sends.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -315,7 +317,72 @@ it.each<[string, Step[], number[], number, number, boolean?]>([
   expect(byRate(box, billId)).toEqual({ "10.00": total });
 });
 
-type There = "refund" | "tip" | "counted" | "whole";
+type There = "refund" | "tip" | "counted" | "whole" | "cash too";
+/** A 10.00 card deposit on a table whose dishes were all taken off, which the old box gave back, a
+ * 20.00 salad sold here and the old box's records back. */
+async function depositGone(
+  how: There,
+  { early = false, second = false, paidFirst = "" } = {},
+): Promise<{ box: AdvanceVenue; billId: string }> {
+  const old = await provisionOldBox(main.db);
+  const { seated, cardDeposit } = on(old).advances;
+  const billId = await seated("Salad bowl", "Wine");
+  await cardDeposit(billId, "10.00", "reader");
+  if (second) await cardDeposit(billId, "10.00", "reader");
+  await steps(takeOff("Salad bowl"), takeOff("Wine"))(old, billId);
+  const back = depositBack(how === "tip" ? "8.00" : "10.00");
+  if (how !== "whole") {
+    const answer = { kind: "uncertain", reason: "timeout" } as const;
+    old.venue.card.scriptNextRefund({ made: "completed", answer });
+    await back(old, billId);
+  }
+  const box = await takeOverOnCopy(old);
+  if (how === "whole") await back(old, billId);
+  else await countFailed(box);
+  if (how === "counted" || how === "cash too") await countFailed(old);
+  if (how === "cash too") await cashWhileUnlisted(old, billId);
+  else await checkRefunds(old);
+  if (how === "tip") {
+    const url = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+    const rest = { submissionId: randomUUID(), overpaid: "2.00" };
+    on(old).ok(await send(old.venue.app, old.venue.cookie, "POST", url, rest));
+  }
+  if (early) await checkRefunds(box);
+  await answerNotPaid(box, billId);
+  await add("Salad bowl")(box, billId);
+  if (paidFirst) await payInCash(box.venue, billId, paidFirst);
+  await returnedTo(box, old);
+  return { box, billId };
+}
+/** Gives the deposit back in cash while the card company does not list its card refund. */
+const cashWhileUnlisted: Step = async (box, billId) => {
+  const { card } = box.venue;
+  const { existingRefundRefs, lookupRefund } = card;
+  const unlisted = async () => ({ kind: "unknown" });
+  Object.assign(card, { existingRefundRefs: undefined, lookupRefund: unlisted });
+  const [deposit] = (await balance(box, billId)).payments;
+  const inCash = { overpaid: true, cashInstead: true } as const;
+  on(box).ok(await on(box).settled.refund(billId, deposit!.id, "10.00", inCash));
+  Object.assign(card, { existingRefundRefs, lookupRefund });
+};
+/** Both the first deposit's refund and one of the second, made in the card company's own app, are found. */
+const secondToo: Step = async (box, billId) => {
+  await checkRefunds(box);
+  const { db, cfg } = box.venue;
+  const [, sale] = await on(box).advances.advancesOf(billId);
+  const { id } = db.get<{ id: string }>(
+    sql`select p.id from payments p join bill_advances a on a.bill_payment_id = p.bill_payment_id
+      where a.advance_sale_id = ${sale}`,
+  )!;
+  const now = new Date();
+  const listed = [{ providerRefundRef: "in-app", amount: decimal("10.00"), at: now }];
+  await inTx(box.venue, (tx) => storeFoundRefunds(tx, { nodeId: cfg.nodeId, now }, id, listed));
+};
+const cashBack: Step = async (box, billId) => {
+  const own = (await balance(box, billId)).payments.find(({ saleId }) => !saleId)!;
+  on(box).ok(await on(box).settled.refund(billId, own.id, "5.00"));
+};
+
 // Found here before the records come, the refund is asked of the guest again and filed off twice.
 it.each<[string, There, boolean, string, number[]]>([
   ["10.00, unanswered until its records are here", "refund", false, "20.00", [-1000]],
@@ -326,40 +393,61 @@ it.each<[string, There, boolean, string, number[]]>([
 ])(
   "closes a 20.00 bill after the old box gave its deposit back: %s",
   async (_, how, early, asked, takenBack) => {
-    const old = await provisionOldBox(main.db);
-    const { seated, cardDeposit } = on(old).advances;
-    const billId = await seated("Salad bowl", "Wine");
-    await cardDeposit(billId, "10.00", "reader");
-    await steps(takeOff("Salad bowl"), takeOff("Wine"))(old, billId);
-    const back = depositBack(how === "tip" ? "8.00" : "10.00");
-    if (how !== "whole") {
-      const answer = { kind: "uncertain", reason: "timeout" } as const;
-      old.venue.card.scriptNextRefund({ made: "completed", answer });
-      await back(old, billId);
-    }
-    const box = await takeOverOnCopy(old);
-    if (how === "whole") await back(old, billId);
-    else await countFailed(box);
-    if (how === "counted") await countFailed(old);
-    await checkRefunds(old);
-    if (how === "tip") {
-      const url = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
-      const rest = { submissionId: randomUUID(), overpaid: "2.00" };
-      on(old).ok(await send(old.venue.app, old.venue.cookie, "POST", url, rest));
-    }
-    if (early) await checkRefunds(box);
-    await answerNotPaid(box, billId);
-    await add("Salad bowl")(box, billId);
-    await returnedTo(box, old);
+    const { box, billId } = await depositGone(how, { early });
     await checkRefunds(box);
     expect(await money(box, billId)).toBe(`open 20.00, ${asked} owed, 0.00 over`);
     await payInCash(box.venue, billId, asked);
-    expect(await balance(box, billId)).toMatchObject({ status: "settled", overpaid: "0.00" });
+    const closed = { status: "settled", outstanding: "0.00", overpaid: "0.00" };
+    expect(await balance(box, billId)).toMatchObject(closed);
+    await expect(payInCash(box.venue, billId, "1.00")).rejects.toThrow("working_order.not_open");
     const filed = box.venue.db.all<{ total: number }>(
       sql`select total from sales order by rowid`,
     );
     const last = asked === "30.00" ? 3000 : 2000;
     expect(filed.map(({ total }) => total)).toEqual([1000, ...takenBack, last]);
+    await standsFiled(box, billId, { "10.00": 2000 });
+  },
+);
+
+it.each<[string, Parameters<typeof depositGone>, Step, string]>([
+  ["a second deposit then goes back", ["refund", { second: true }], secondToo, "10.00"],
+  ["it went back in cash and by card", ["cash too"], checkRefunds, "10.00"],
+  ["5.00 of the cash goes back", ["refund"], steps(checkRefunds, cashBack), "5.00"],
+  ["5.00 so, 2.00 a tip", ["tip"], steps(checkRefunds, cashBack), "5.00"],
+  ["paid here before the records", ["refund", { paidFirst: "10.00" }], checkRefunds, "10.00"],
+])(
+  "still asks what a closed bill owes whose deposit the old box gave back: %s",
+  async (_, bill, then, owed) => {
+    const { box, billId } = await depositGone(...bill);
+    const { status, outstanding } = await balance(box, billId);
+    if (status === "open") await payInCash(box.venue, billId, outstanding);
+    await then(box, billId);
+    expect(await balance(box, billId)).toMatchObject({ status: "settled", outstanding: owed });
+    await payInCash(box.venue, billId, owed);
+    expect(await balance(box, billId)).toMatchObject({ outstanding: "0.00", overpaid: "0.00" });
+    await expect(payInCash(box.venue, billId, owed)).rejects.toThrow("working_order.not_open");
+  },
+);
+
+const closeAsItStands: Step = async (box, billId) => {
+  const { app, cookie } = box.venue;
+  const body = { how: "unchanged", expectedRevision: await billRevisionOf(box.venue, billId) };
+  on(box).ok(await send(app, cookie, "POST", `/api/working-orders/${billId}/close-reopened`, body));
+};
+it.each<[string, There, Step, string]>([
+  ["Print", "refund", print, "10.00"],
+  ["Close", "refund", closeAsItStands, "10.00"],
+  ["Print, 2.00 kept as a tip", "tip", print, "8.00"],
+])(
+  "closes such a bill reopened, without the money Pay asks and nobody owes: %s",
+  async (_, how, finish, asked) => {
+    const { box, billId } = await depositGone(how);
+    await checkRefunds(box);
+    await steps(pay("20.00"), reopen)(box, billId);
+    expect(await money(box, billId)).toBe(`open 20.00, ${asked} owed, 0.00 over`);
+    await finish(box, billId);
+    expect(await money(box, billId)).toBe("settled 20.00, 0.00 owed, 0.00 over");
+    expect(filedHere(box)).toEqual([2000]);
     await standsFiled(box, billId, { "10.00": 2000 });
   },
 );
