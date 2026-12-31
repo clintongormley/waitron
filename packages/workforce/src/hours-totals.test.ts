@@ -895,6 +895,68 @@ describe("holidays", () => {
     ]);
   });
 
+  async function booking(personId: string, startsOn: string, endsOn: string) {
+    const absenceId = await holiday(personId, startsOn, endsOn);
+    return { absenceId, startsOn, endsOn };
+  }
+
+  const preview = (
+    personId: string,
+    dates: Awaited<ReturnType<typeof booking>>,
+    lastDay: string | null,
+  ) =>
+    run(
+      async (tx) =>
+        (
+          await api.readHoursHistory(tx, {
+            month: "2026-12",
+            now: at("2026-12-31"),
+            policy: null,
+            personIds: [personId],
+            holidayChange: { ...dates, lastDay },
+          })
+        ).holidayPreview,
+    );
+
+  it("previews a shorter holiday across New Year and a separate January cancellation on 31 December", async () => {
+    const { personId } = await counted({
+      from: "2026-01-01",
+      figures: { publicHolidaysUseLeave: true },
+    });
+    const across = await booking(personId, "2026-12-30", "2027-01-02");
+    const january = await booking(personId, "2027-01-11", "2027-01-13");
+    expect(await preview(personId, january, null)).toEqual([{ year: 2027, before: 53, after: 56 }]);
+    expect(await preview(personId, across, "2026-12-30")).toEqual([
+      { year: 2026, before: 28, after: 29 },
+      { year: 2027, before: 53, after: 56 },
+    ]);
+    await suite.db
+      .update(api.absences)
+      .set({ endsOn: "2026-12-30" })
+      .where(eq(api.absences.id, across.absenceId));
+    expect((await holidaysOf(personId, at("2026-12-31"))).left).toBe(29);
+    expect((await holidaysOf(personId, at("2027-01-01"))).left).toBe(56);
+  });
+
+  it("returns no extra day for a public holiday that used no leave", async () => {
+    const { personId } = await counted({
+      from: "2026-01-01",
+      figures: { publicHolidaysUseLeave: false },
+    });
+    const dates = await booking(personId, "2026-12-24", "2026-12-25");
+    expect(await preview(personId, dates, "2026-12-24")).toEqual([
+      { year: 2026, before: 29, after: 29 },
+    ]);
+  });
+
+  it("keeps an unknown earlier balance unknown when cancelling January leave", async () => {
+    const { personId } = await counted({ from: "2026-01-01" }, { countFrom: "2026-11-01" });
+    const dates = await booking(personId, "2027-01-11", "2027-01-11");
+    expect(await preview(personId, dates, null)).toEqual([
+      { year: 2027, before: null, after: null },
+    ]);
+  });
+
   it("go into the next year, and are used first", async () => {
     const { personId } = await counted({ from: "2026-01-01" });
     await holiday(personId, "2026-07-01", "2026-07-27");

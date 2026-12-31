@@ -90,6 +90,45 @@ function holidayCalculation(
   return { holidaysOf, earlier, holidayDays, ofHolidays, first, until };
 }
 
+export interface HolidayChange {
+  absenceId: string;
+  startsOn: string;
+  endsOn: string;
+  lastDay: string | null;
+}
+
+export function previewHoliday(venue: Venue, people: Person[], change: HolidayChange) {
+  return people.flatMap((person) => {
+    const released = new Set(
+      person.leave.filter(
+        (day) =>
+          day.absenceId === change.absenceId &&
+          (change.lastDay === null || day.date > change.lastDay),
+      ),
+    );
+    if (!released.size) return [];
+    const remaining = person.leave.filter((day) => !released.has(day));
+    return person.runs.flatMap((run) => {
+      const years = new Set(
+        [...released]
+          .filter(({ date }) => dayInRun(run, date) === date)
+          .map(({ date }) => yearOf(date)),
+      );
+      if (!years.size) return [];
+      const balance = (leave: Person["leave"]) => {
+        const { holidaysOf } = holidayCalculation(venue, { ...person, leave }, run);
+        return (year: number) => {
+          const { result } = holidaysOf(year);
+          return result.unknown === null ? result.left : null;
+        };
+      };
+      const before = balance(person.leave);
+      const after = balance(remaining);
+      return [...years].map((year) => ({ year, before: before(year), after: after(year) }));
+    });
+  });
+}
+
 export function runYear(
   venue: Venue,
   person: Person,

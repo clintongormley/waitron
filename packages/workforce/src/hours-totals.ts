@@ -5,7 +5,7 @@ import { readHolidays } from "@waitron/venue-service";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { readContractPay } from "./contract-pay.js";
 import { extraHour, holidayDayPay, roundCents } from "./work-cost.js";
-import { readApprovedLeave } from "./approved-leave.js";
+import { readApprovedLeave, type ApprovedDay } from "./approved-leave.js";
 import {
   contractHours,
   contractParts,
@@ -18,11 +18,11 @@ import {
   runsOf,
   type Run as ContractRun,
 } from "./contract-hours.js";
-import type { ContractHours, LeaveDay } from "./contract-hours.js";
+import type { ContractHours } from "./contract-hours.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
 import type { GivenMonth, HoursOwed, OwedMonth } from "./hours-owed.js";
-import { dayInRun, holidayBalances, runYear } from "./hours-totals-year.js";
+import { dayInRun, holidayBalances, runYear, previewHoliday, type HolidayChange } from "./hours-totals-year.js";
 import type { PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
 import { sum } from "./hours-year.js";
 import { nightMinutes } from "./night-minutes.js";
@@ -67,7 +67,7 @@ export interface Person {
   runs: CountedRun[];
   worked: (DayMinutes & { startedAt: string; night: () => number })[];
   rota: DayMinutes[];
-  leave: LeaveDay[];
+  leave: ApprovedDay[];
 }
 export interface Venue {
   data: WorkRulesData;
@@ -512,7 +512,10 @@ export async function previewHolidays(
 
 export async function readHoursHistory(
   tx: Transaction,
-  input: Parameters<typeof readHoursTotals>[1] & { fromMonth?: string },
+  input: Parameters<typeof readHoursTotals>[1] & {
+    fromMonth?: string;
+    holidayChange?: HolidayChange;
+  },
 ) {
   return (await totalsData(tx, input)).history;
 }
@@ -615,8 +618,10 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     runs.map(({ countFrom, before }) => before?.countFrom ?? countFrom),
   );
   const years = {
-    from: Number(earliest(addDay(start, -1), ...starts).slice(0, 4)),
-    to: Number(latest(month, today).slice(0, 4)),
+    from: Number(
+      earliest(addDay(start, -1), input.holidayChange?.startsOn ?? start, ...starts).slice(0, 4),
+    ),
+    to: Number(latest(month, today, input.holidayChange?.endsOn ?? today).slice(0, 4)),
   };
   const wholeYears = { start: `${years.from}-01-01`, end: `${years.to + 1}-01-01` };
   const leave = await readApprovedLeave(tx, wholeYears, personIds);
@@ -644,6 +649,7 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     firstMonth,
     closedAt,
     everybody,
+    holidayPreview: input.holidayChange && previewHoliday(venue, persons, input.holidayChange),
     totals: (key: string) => totalsForMonth(venue, persons, key, choices, input, pay),
   };
   return { venue, persons, history };
