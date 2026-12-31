@@ -44,7 +44,7 @@ No approved frame draws this page's waiting or refused states; the written rules
 | Stripe connect, Stripe reader add | 80 s × 3 tries plus pauses = 250 s (`payments-stripe/src/card-provider.ts:48`) | 260 s |
 | Backup check with the master key (its window has Cancel, which stops it; not the server's maximum) | 15 min a call by default, two tries, a list and a download for each place (`backup-config.ts:56`) | 2 h |
 
-**Why Check stops at 50 s although Stripe can take longer.** Its window has closed and the whole page is grey while it waits, with no Cancel, so 750 s would be the fault this item removes. At 50 s the page says the box is taking too long, which claims no outcome, and reads the lists again. The box carries on, and refuses a second Stripe check meanwhile as `ambiguous` (`payments-stripe/src/provider.ts:433`).
+**Why Check stops at 50 s although Stripe can take longer.** Its window has closed and the whole page is grey while it waits, with no Cancel, so 750 s would be the fault this item removes. At 50 s the page says it stopped waiting, never that the check failed (watcher, 31 Dec 2026), and reads the lists again. The box carries on, and refuses a second Stripe check meanwhile as `ambiguous` (`payments-stripe/src/provider.ts:433`).
 
 ## Tasks (test first in each)
 
@@ -70,6 +70,8 @@ No approved frame draws this page's waiting or refused states; the written rules
 
 **Assertions that gain `signal`** (measured: default switched on in a throwaway copy, request tests run, 101 tests failed): `apps/dashboard/src/api/client.test.ts` 75, `attendance.test.ts` 1, `own-attendance.test.ts` 1, `email-settings.test.ts` 1; `apps/dashboard/src/public-module-page.test.ts` 1; `packages/dashboard-kit/src/request.test.ts` 3 (one is the test task 1 replaces); client tests in `adjustments` 5, `bookings` 9, `venue-service` 5. No failures in the staffing, workforce, media, SumUp, fiscal and setup request tests run.
 
+**Assertions that gain the longer limit as a last argument** (18, every existing value unchanged): Stripe's `stripe-add-reader.test.ts` and `stripe-connect-form.test.ts`, SumUp's `sumup-add-reader.test.ts` and `sumup-connect-form.test.ts`.
+
 **File sizes** (`scripts/product-file-size.test.ts`; 1,000 unless a cap is given): `payments-screen.ts` 2,663 of 2,750; `servers-screen.ts` 1,444 of 1,500; `servers-api.ts` 635; `orders-api.ts` 475; `backup-api.ts` 448; `payments-api.ts` 420; `cloud-api.ts` 337; `stream-api.ts` 332; `email-theme-api.ts` 229; `request.ts` 210; `image-upload-results.ts` 188; `recovery-pack.ts` 153; SumUp client 102; `replacement-pack.ts` 59; Stripe client 45. No cap rises.
 
 **Staff guides.** None describes a spinner, a refusal's place, Enter or a lost reply on this page (English read, `table-service.md:1688–1703`, `card-readers.md:35`), so none of the five changes.
@@ -86,7 +88,7 @@ The Dashboard never repeats any of these by itself.
 ## Pull request 1: limits
 
 Land-check:
-product: 70-130
+product: 100-170
 tests: 170-270
 files:
 - docs/superpowers/plans/2026-12-31-a2732-dashboard-timeouts.md
@@ -95,7 +97,9 @@ files:
 - packages/dashboard-kit/src/recovery-pack*.ts
 - packages/dashboard-kit/src/index.ts
 - packages/payments-stripe/src/dashboard/client*.ts
+- packages/payments-stripe/src/dashboard/stripe-*.test.ts
 - packages/payments-sumup/src/dashboard/client*.ts
+- packages/payments-sumup/src/dashboard/sumup-*.test.ts
 - packages/media/src/dashboard/image-upload-results*.ts
 - packages/media/src/dashboard/image-library*.test.ts
 - packages/adjustments/src/dashboard/client.test.ts
