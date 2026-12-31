@@ -406,7 +406,7 @@ These are invented staff on one laptop. Real figures come from the first build s
 
 ## Telling the staff
 
-Since 5 October 2026 an employer must tell staff in writing when an automatic system helps decide their hours, with its criteria and rules (Real Decreto 723/2026, article 3.2.k). **How we plan the rota**, a link in the Plan window, opens a page to print or save as a PDF. It is written as the restaurant talking to its staff, in short plain sentences, and in each language afresh, not translated word for word (owner, 31 December, on a first version: "The text is very LLM … plus including stuff that we don't care about"; on this one, seen as drawn: "y"). It names nobody and says nothing about Cloud. The labour adviser confirms it; the question is added to `docs/compliance/asesor-laboral-questions.md`.
+Since 5 October 2026 an employer must tell staff in writing when an automatic system helps decide their hours, with its criteria and rules (Real Decreto 723/2026, article 3.2.k). **How we plan the rota**, a link in the Plan window, opens a page to print or save as a PDF. It is written as the restaurant talking to its staff, in short plain sentences, and in each language afresh, not translated word for word (owner, 31 December, on a first version: "The text is very LLM … plus including stuff that we don't care about"; on this one, seen as drawn: "y"; two sentences were reworded after that with the same meaning, the second half of point 3 and the waiters' 80 hours, and the owner was told). It names nobody and says nothing about Cloud. The labour adviser confirms it; the question is added to `docs/compliance/asesor-laboral-questions.md`.
 
 > **How we plan the rota**
 >
@@ -416,7 +416,7 @@ Since 5 October 2026 an employer must tell staff in writing when an automatic sy
 >
 > 1. **Enough people on every shift.** We normally give you shifts in your own job, and never while you're on leave.
 > 2. **The rules below, and the times you can't work.** If there's no other way to cover a shift, we may have to bend a rule, as little as possible. The times you can't work are the last thing we'd touch.
-> 3. **Your contract hours.** You may work more in busy weeks and less in quiet ones. We plan in the time off we owe you before it's due, and any hours you owe us.
+> 3. **Your contract hours.** You may work more in busy weeks and less in quiet ones. If we owe you time off, you get it before it's due. If you owe us hours, we put those in the rota too.
 > 4. **What you've asked for, and a fair share.** We share out late finishes and weekends: the more hours you work, the more of them you do. If you like working them, you get them first. You keep your usual days when we can.
 > 5. **Cost.** If two rotas are equally good for the team, we take the cheaper one. A manager can also choose a cheaper rota that keeps fewer wishes or shares things out less evenly, but not one that breaks more rules.
 >
@@ -457,7 +457,7 @@ Since 5 October 2026 an employer must tell staff in writing when an automatic sy
 > - You get a day and a half off together every week.
 > - We give back your first 182 extra hours of the year as time off, within 12 months of working them.
 > - We try not to go over 182. If we do, we pay you for those, or give them back within 4 months.
-> - We can pay you for up to 80 extra hours a year.
+> - Instead of time off, a manager may agree to pay you for up to 80 extra hours a year.
 >
 > **The rules: waiters, part time**
 >

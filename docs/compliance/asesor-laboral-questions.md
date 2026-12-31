@@ -335,22 +335,22 @@ The text:
 
 > **Cómo hacemos los turnos**
 >
-> Un programa nos ayuda a hacer los turnos. Propone un cuadrante, y la persona responsable lo revisa, cambia lo que haga falta y lo publica.
+> Un programa nos ayuda a hacer los turnos. Propone un cuadrante, y tu responsable lo revisa, cambia lo que haga falta y lo publica.
 >
 > **Qué va primero, por orden**
 >
 > 1. **Que no falte gente.** Normalmente te tocan turnos de tu puesto, y nunca si estás de vacaciones, de baja o de permiso.
 > 2. **Las reglas de abajo y cuándo no puedes venir.** Si no hay otra forma de cubrir un turno, puede que no podamos cumplir alguna regla, siempre lo menos posible. Lo último que haríamos es ponerte cuando no puedes venir.
-> 3. **Las horas de tu contrato.** Puede que hagas más en semanas de mucho trabajo y menos en las flojas. Si te debemos horas, te las damos libres a tiempo. Si nos debes horas tú, también contamos con ellas.
+> 3. **Las horas de tu contrato.** Puede que hagas más en semanas de mucho trabajo y menos en las flojas. Si te debemos horas, te las damos libres a tiempo. Si nos debes horas tú, también las ponemos en el cuadrante.
 > 4. **Lo que has pedido, y un reparto justo.** Nos repartimos los cierres y los fines de semana: a quien hace más horas le tocan más. Si te gusta hacerlos, te tocan a ti primero. Y si se puede, mantienes tus días de siempre.
-> 5. **El coste.** Si dos cuadrantes son igual de buenos para el equipo, nos quedamos con el más barato. La persona responsable también puede elegir uno más barato, aunque respete menos lo que habéis pedido o el reparto sea menos justo, pero no uno que incumpla más reglas.
+> 5. **El coste.** Si dos cuadrantes son igual de buenos para el equipo, nos quedamos con el más barato. Tu responsable también puede elegir uno más barato, aunque respete menos lo que habéis pedido o el reparto sea menos justo, pero no uno que incumpla más reglas.
 >
-> La persona responsable puede decidir otra cosa en un cuadrante concreto, por ejemplo darle el día libre a alguien aunque falte una persona.
+> Tu responsable puede decidir otra cosa en un cuadrante concreto, por ejemplo darle el día libre a alguien aunque falte una persona.
 >
 > **Qué sabe de ti el programa**
 >
 > - Tu puesto, las horas de tu contrato y lo que cuestan.
-> - Los días que no vienes por vacaciones, baja o permiso, pero no el motivo.
+> - Los días que no vienes, pero no si es por vacaciones, baja o permiso.
 > - Cuándo no puedes venir, cuándo prefieres no venir y cuándo te gusta trabajar, y tus días de siempre.
 > - Las horas de más que llevas, y las que te debemos o nos debes.
 > - Los cierres y fines de semana que has hecho en las últimas ocho semanas.
@@ -382,7 +382,7 @@ The text:
 > - Cada semana libras un día y medio seguido.
 > - Las primeras 182 horas de más del año te las devolvemos en tiempo libre, en los 12 meses siguientes.
 > - Procuramos que no pases de 182. Las que pasen de ahí te las pagamos, o te las devolvemos en los 4 meses siguientes.
-> - Podemos pagarte hasta 80 horas de más al año.
+> - En vez de tiempo libre, podemos acordar contigo pagarte hasta 80 horas de más al año.
 >
 > **Las reglas: camareros, tiempo parcial**
 >
