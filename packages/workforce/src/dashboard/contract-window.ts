@@ -54,7 +54,15 @@ import {
   changeLabel,
   changesCard,
 } from "./changes-card.js";
-import { contractFor, datedContract, withTerms, type Terms } from "./contract-window-dates.js";
+import {
+  displayed,
+  overlappingContract,
+  restoreChange,
+  contractFor,
+  datedContract,
+  withTerms,
+  type Terms,
+} from "./contract-window-dates.js";
 import { pageText, wageText } from "./i18n/strings/contracts-page.js";
 import { contractText as t } from "./i18n/strings/contract-window.js";
 import { contractsText as shared } from "./i18n/strings/contracts.js";
@@ -117,16 +125,13 @@ function fieldErrors(input: Fields) {
   const hours = Number(parseDecimalInput(input.hours) ?? NaN);
   return {
     ...wageErrors(input),
-    ...(!input.wage && (input.changedUnit || input.extra || input.rate)
+    ...(!input.wage && !input.clearedWage && (input.changedUnit || input.extra || input.rate)
       ? { wage: EMPTY_REQUIRED }
       : {}),
     rate: input.rate && rateError(input.rate),
     full: input.full ? "" : EMPTY_REQUIRED,
     hours: !input.hours ? EMPTY_REQUIRED : hours >= 0 && hours <= 168 ? "" : t("range"),
   };
-}
-function displayed(contract: ContractDraft, today: string) {
-  return inForce(contract.terms, today) ?? contract.terms[0]!;
 }
 function draftFor(
   contracts: ContractDraft[],
@@ -150,12 +155,6 @@ function newContractFrom(day: string) {
 }
 function dates(start: string, end: string | null) {
   return end ? formatDateRange(start, end, currentLocale()) : changeLabel(start);
-}
-function overlappingContract(rows: ContractDraft[], index: number, starts: string, ends?: string) {
-  return rows.find(
-    (item, i) =>
-      i !== index && (!ends || ends >= item.startDate) && (!item.endDate || item.endDate >= starts),
-  );
 }
 function overlapMessage(startDate: string, endDate: string | null) {
   return t("overlap").replace(
@@ -295,6 +294,7 @@ export class ContractWindow extends LitElement {
   @state() private dateError?: { field: "starts" | "ends"; message: string };
   @state() private conflict = false;
   @state() private refusal = "";
+  @state() private refusedDay?: string;
   private baseline!: Draft;
   private loaded!: ContractData;
   private ruleScope?: DraftScope<RuleEdit>;
@@ -376,19 +376,6 @@ export class ContractWindow extends LitElement {
     this.trackRule();
   }
   private load(data: ContractData) {
-    if (data.socialSecurityBasisPoints === undefined) {
-      data = {
-        ...data,
-        contracts: data.contracts.map((contract) => ({
-          ...contract,
-          terms: contract.terms.map((row) => {
-            const terms = { ...row };
-            delete terms.pay;
-            return terms;
-          }),
-        })),
-      };
-    }
     this.loaded = data;
     this.baseline = this.draft = draftFor(
       data.contracts,
@@ -407,6 +394,7 @@ export class ContractWindow extends LitElement {
   private edit(draft: Draft) {
     this.draft = draft;
     this.dateError = undefined;
+    this.refusedDay = undefined;
     this.refusal = "";
     this.scope!.changed();
   }
@@ -539,6 +527,7 @@ export class ContractWindow extends LitElement {
     if (this.busy) return;
     this.busy = contracts ? "save" : "reload";
     this.dateError = undefined;
+    this.refusedDay = undefined;
     this.refusal = "";
     const url = "/management-api/contracts/" + encodeURIComponent(this.loaded.person.personId);
     try {
@@ -564,7 +553,14 @@ export class ContractWindow extends LitElement {
     } catch (error) {
       const code = codeOf(error);
       if (code === "contract.changed") this.conflict = true;
-      else if (code === "contract.start_closed" || code === "contract.overlaps") {
+      else if (code === "contract.pay_change") {
+        const day = (error as { params: { startsOn: string } }).params.startsOn;
+        const restored = restoreChange(this.draft.contracts, this.loaded.contracts, day);
+        if (restored) {
+          this.edit({ ...this.draft, contracts: restored });
+          this.refusedDay = day;
+        } else this.refusal = codeMessage(code);
+      } else if (code === "contract.start_closed" || code === "contract.overlaps") {
         if (code === "contract.start_closed") {
           const moved =
             contracts?.filter((row) =>
@@ -705,6 +701,7 @@ export class ContractWindow extends LitElement {
       const fields = { ...input, [key]: e.detail.value };
       if (key === "unit") {
         fields.wage = "";
+        fields.payments = wageFields(shown?.pay).payments;
         fields.changedUnit = !!shown?.pay || e.detail.value !== "hour" || undefined;
       }
       if (key === "wage") fields.clearedWage = !e.detail.value || undefined;
@@ -789,7 +786,7 @@ export class ContractWindow extends LitElement {
                 update({
                   ...input,
                   ...wageFields(),
-                  unit: input.unit,
+                  unit: shown?.pay ? input.unit : "hour",
                   clearedWage: undefined,
                   changedUnit: undefined,
                 }),
@@ -949,6 +946,8 @@ export class ContractWindow extends LitElement {
                     ? today
                     : undefined,
                   (row) => {
+                    if (row.startsOn === this.refusedDay)
+                      return this.describe(row) + "\n" + codeMessage("contract.pay_change");
                     if (row === shown && !this.draft.fields.wage && !this.errors.wage)
                       return this.describe({ ...row, pay: null });
                     const summary = this.describe(row);

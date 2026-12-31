@@ -1,3 +1,5 @@
+import { userEvent } from "vitest/browser";
+import { codeMessage } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { expect, it } from "vitest";
 import { first, original, planned, show } from "../../test/contract-window.js";
@@ -18,9 +20,10 @@ it.each([true, false])(
       { ...planned, pay: hourly },
     ];
     const { root, type, save, ready, apply, request } = await show(
-      [{ ...original, terms }],
+      [{ ...original, terms: allowed ? terms : [first, planned] }],
       "light",
       undefined,
+      [],
       allowed,
     );
     expect(!!root.querySelector('wt-price-input[name="rate"]')).toBe(allowed);
@@ -62,6 +65,7 @@ it("shows the planned raise on a later hours change before saving both contracts
     [{ ...original, endDate: "2026-03-01", terms }],
     "light",
     undefined,
+    [],
     true,
   );
   await type("hours", "22");
@@ -99,6 +103,7 @@ it("sends a payment count only for monthly wages and leaves review flags to the 
     [{ ...original, terms: loaded }],
     "light",
     undefined,
+    [],
     true,
   );
   await type("ends", "2026-12-31");
@@ -126,6 +131,7 @@ it("keeps the displayed wage without asking for a date or confirming a planned r
     [{ ...original, terms }],
     "light",
     undefined,
+    [],
     true,
   );
   expect(root.textContent).toContain("Hours changed, check the pay");
@@ -151,6 +157,7 @@ it.each([
   [null, "0", 0],
   [0, "", null],
   [0, "31.47", 3147],
+  [0, "031.47", 3147],
 ] as const)(
   "changes a personal percentage from %s to '%s' after a raise",
   async (before, input, after) => {
@@ -173,6 +180,7 @@ it.each([
       [{ ...original, terms: loaded }],
       "light",
       undefined,
+      [],
       true,
     );
     const rate = root.querySelector(
@@ -219,6 +227,7 @@ it("keeps an invalid personal rate visible when editing the end date and refuses
     [{ ...original, terms: [{ ...first, pay: hourly }] }],
     "light",
     undefined,
+    [],
     true,
   );
   await type("rate", "100.01");
@@ -242,6 +251,7 @@ it("keeps the other pay fields while replacing a wage or switching units", async
     [{ ...original, terms: [{ ...first, pay }] }],
     "light",
     undefined,
+    [],
     true,
   );
   const value = (name: string) =>
@@ -261,6 +271,7 @@ it("clears the wage on a unit change and dates the replacement without a monthly
     [{ ...original, terms: [{ ...first, pay }] }],
     "light",
     undefined,
+    [],
     true,
   );
   const wage = () => root.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="wage"]');
@@ -318,7 +329,7 @@ it("clears the wage on a unit change and dates the replacement without a monthly
 });
 
 it("returns to an unchanged contract when Month then Hour leaves pay blank", async () => {
-  const { root, el, button } = await show([original], "light", undefined, true);
+  const { root, el, button } = await show([original], "light", undefined, [], true);
   const units = root.querySelector('[name="unit"]')!.shadowRoot!;
   for (const index of [1, 0]) {
     units.querySelectorAll("button")[index]!.click();
@@ -332,6 +343,7 @@ it("adds monthly pay to unpaid terms with fourteen payments by default", async (
     [original],
     "light",
     undefined,
+    [],
     true,
   );
   expect(root.querySelector('[name="unit"]')).toBeTruthy();
@@ -364,6 +376,7 @@ it("rejects zero wages and clears the personal rate when pay is removed", async 
     [{ ...original, terms: [{ ...first, pay: { ...hourly, socialSecurityBasisPoints: 1234 } }] }],
     "light",
     undefined,
+    [],
     true,
   );
   expect(root.querySelector('[name="wage"]')).toBeTruthy();
@@ -403,6 +416,7 @@ it("corrects a planned wage on its own date", async () => {
     [{ ...original, terms: [first, { ...planned, pay: hourly }] }],
     "light",
     undefined,
+    [],
     true,
   );
   await press("wt-menu-row");
@@ -446,6 +460,7 @@ it("keeps a planned raise when the same wage is typed with fewer decimal places"
     ],
     "light",
     undefined,
+    [],
     true,
   );
   await type("wage", "12.5");
@@ -476,7 +491,7 @@ it("keeps a planned raise when the same wage is typed with fewer decimal places"
 });
 
 it("saves a new yearly wage typed over a leading zero", async () => {
-  const { root, el, type, save, request } = await show([], "light", undefined, true);
+  const { root, el, type, save, request } = await show([], "light", undefined, [], true);
   root.querySelector('[name="full"]')!.shadowRoot!.querySelector("button")!.click();
   await el.updateComplete;
   await type("hours", "40");
@@ -517,6 +532,7 @@ it.each([
       [{ ...original, terms }],
       "light",
       undefined,
+      [],
       true,
     );
     const extra = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="extra"]');
@@ -551,7 +567,7 @@ it.each([
 );
 
 it.each(["extra", "rate"])("marks the missing wage when only %s is entered", async (name) => {
-  const { root, type, save } = await show([original], "light", undefined, true);
+  const { root, type, save } = await show([original], "light", undefined, [], true);
   await type(name, "0");
   await save();
   expect(root.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="wage"]')?.error).toBe(
@@ -569,6 +585,7 @@ it("keeps the pay warning separate from the planned change sentence", async () =
     [{ ...original, terms }],
     "light",
     undefined,
+    [],
     true,
   );
   await type("hours", "20");
@@ -596,6 +613,7 @@ it("confirms a later change of hours in its own window without changing today's 
     [{ ...original, terms }],
     "light",
     undefined,
+    [],
     true,
   );
   expect(root.querySelector("wt-menu-row")?.description).toContain("Hours changed, check the pay");
@@ -621,7 +639,7 @@ it("confirms a later change of hours in its own window without changing today's 
 });
 
 it("explains the decimal format for both amounts", async () => {
-  const { root, type, save } = await show([original], "light", undefined, true);
+  const { root, type, save } = await show([original], "light", undefined, [], true);
   await type("wage", "1.500");
   await type("extra", "1.500,00");
   await save();
@@ -629,4 +647,87 @@ it("explains the decimal format for both amounts", async () => {
     expect(
       root.querySelector<HTMLElementTagNameMap["wt-price-input"]>("[name=" + name + "]")?.error,
     ).toContain("up to two decimals and no thousands separator");
+});
+it("restores a removed change when saving would change pay", async () => {
+  const { root, press, ready, request, save } = await show([
+    { ...original, terms: [first, planned] },
+  ]);
+  await press("wt-menu-row");
+  await ready();
+  await press("[data-remove]");
+  request.mockRejectedValueOnce({
+    code: "contract.pay_change",
+    params: { startsOn: planned.startsOn },
+  });
+  await save();
+  expect(request).toHaveBeenCalledOnce();
+  expect(root.querySelectorAll("wt-menu-row")).toHaveLength(2);
+  expect(root.querySelector("wt-menu-row")?.description).toContain(
+    codeMessage("contract.pay_change"),
+  );
+});
+it("ignores payment count after returning to hourly", async () => {
+  const { root, el, button, type } = await show([original], "light", undefined, [], true);
+  const units = root.querySelector('[name="unit"]')!.shadowRoot!;
+  for (const index of [1, 0]) {
+    units.querySelectorAll("button")[index]!.click();
+    await el.updateComplete;
+    if (index) await type("payments", "16");
+    expect(button.disabled).toBe(index === 0);
+  }
+});
+
+it("abandons a monthly wage emptied before leaving the field", async () => {
+  const { root, el, button, type } = await show([original], "light", undefined, [], true);
+  root.querySelector('[name="unit"]')!.shadowRoot!.querySelectorAll("button")[1]!.click();
+  await el.updateComplete;
+  const amount = root.querySelector('[name="wage"]')!.shadowRoot!.querySelector("input")!;
+  amount.focus();
+  await type("wage", "1500");
+  await type("wage", "");
+  amount.blur();
+  await el.updateComplete;
+  expect(button.disabled).toBe(true);
+});
+
+it("accepts Enter to remove a wage with an extra hour", async () => {
+  const { root, type, ready, apply, request } = await show(
+    [{ ...original, terms: [{ ...first, pay: { ...hourly, extraHourCents: 1500 } }] }],
+    "light",
+    undefined,
+    [],
+    true,
+  );
+  root.querySelector('[name="wage"]')!.shadowRoot!.querySelector("input")!.focus();
+  await type("wage", "");
+  await userEvent.keyboard("{Enter}");
+  await ready();
+  expect(root.querySelector("[data-apply]")).toBeTruthy();
+  await apply();
+  expect(request).toHaveBeenCalledWith(
+    expect.anything(),
+    "PUT",
+    expect.objectContaining({
+      contracts: [
+        expect.objectContaining({
+          terms: [expect.anything(), expect.objectContaining({ pay: null })],
+        }),
+      ],
+    }),
+  );
+});
+
+it("withdraws the extra hour preview while weekly hours are blank with yearly hours", async () => {
+  const { root, type, data } = await show(
+    [{ ...original, terms: [{ ...first, pay: hourly }] }],
+    "light",
+    undefined,
+    [],
+    true,
+  );
+  data.profiles[0]!.versions[0]!.figures.fullTimeYearMinutes = 106200;
+  const extra = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="extra"]')!;
+  expect(extra.inherited).toBeTruthy();
+  await type("hours", "");
+  expect(extra.inherited).toBeUndefined();
 });

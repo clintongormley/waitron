@@ -183,11 +183,21 @@ it("requires the venue percentage and sends hundredths of a percent, including z
     break: el.venue.break,
     socialSecurityBasisPoints: 0,
   });
-  await type("29,85");
+  await type("029,85");
   await save();
   expect(request).toHaveBeenLastCalledWith("/management-api/rule-profiles/venue-rules", "PUT", {
     revision: 5,
     break: el.venue.break,
     socialSecurityBasisPoints: 2985,
   });
+});
+it("keeps the country percentage when only the break changes", async () => {
+  const { el, type, save, request } = await showVenue("light", undefined, 3223);
+  await type("minutes", "11");
+  await save();
+  expect(request).toHaveBeenCalledWith(expect.anything(), "PUT", {
+    revision: 4,
+    break: { ...el.venue.break, minutes: 11 },
+  });
+  expect(el.shadowRoot!.querySelector("wt-price-input")?.value).toBe("32.23");
 });

@@ -26,8 +26,10 @@ export function normalizedRate(value: string) {
   return value && rateError(value) ? value : personalRate(value);
 }
 
-function personalRate(value: string) {
-  return !value || rateError(value) ? null : stringToBasisPoints(parseDecimalInput(value)!);
+export function personalRate(value: string) {
+  return !value || rateError(value)
+    ? null
+    : stringToBasisPoints(parseDecimalInput(value)!.replace(/^0+(?=\d)/, ""));
 }
 
 export function termsForSave(row: Terms) {
@@ -115,7 +117,8 @@ export function editedPay(input: Wage, shown?: Terms["pay"], target = shown) {
 
 export function inheritedHour(input: Wage, rules: PayRules, country: CountryWorkRules) {
   const pay = editedPay(input).pay;
-  if (!pay || wageErrors(input).payments) return undefined;
+  if (!pay || wageErrors(input).payments || !Number.isFinite(rules.minutesPerWeek))
+    return undefined;
   const cents = ordinaryHour(pay, rules, country);
   return cents === null ? undefined : { value: centsToDecimal(roundCents(cents)) };
 }

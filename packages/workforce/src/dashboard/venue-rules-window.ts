@@ -1,7 +1,7 @@
-import { rateError } from "./contract-pay-fields.js";
+import { personalRate, rateError } from "./contract-pay-fields.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { basisPointsToDecimal, stringToBasisPoints } from "@waitron/shared";
+import { basisPointsToDecimal } from "@waitron/shared";
 import type { CountryWorkRules } from "@waitron/country";
 import {
   codeMessage,
@@ -167,11 +167,11 @@ export class VenueRulesWindow extends LitElement {
           overMinutes: Math.round(Number(parseDecimalInput(hours)) * 60),
           counts,
         };
+        const rate = personalRate(this.draft.rate);
         const settings = {
           break: rule,
-          ...(this.baseline.rate && {
-            socialSecurityBasisPoints: stringToBasisPoints(parseDecimalInput(this.draft.rate)!),
-          }),
+          ...(rate !== null &&
+            rate !== personalRate(this.baseline.rate) && { socialSecurityBasisPoints: rate }),
         };
         const { revision } = await this.request<{ revision: number }>(
           profiles + "/venue-rules",
@@ -179,7 +179,11 @@ export class VenueRulesWindow extends LitElement {
           { revision: this.revision, ...settings },
         );
         if (!this.isConnected) return;
-        const venue = { revision, ...settings };
+        const venue = {
+          revision,
+          break: rule,
+          ...(rate !== null && { socialSecurityBasisPoints: rate }),
+        };
         this.load(venue);
         this.busy = undefined;
         await this.updateComplete;
