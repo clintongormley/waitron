@@ -517,7 +517,12 @@ it("prints one area's table codes and replaces only the chosen tables' codes wit
       .values({ partyId: party!.id, tableId: door!.id, leftAt: new Date().toISOString() });
   });
   await save(inside, revision, ["Bay", "Patio"], { Bay: ids.Window! });
-  expect(await sheet(inside.zoneId)).toEqual(fresh.slice(0, 2));
+  const planned = await sheet(inside.zoneId);
+  expect(planned).toEqual([
+    fresh[0],
+    { id: expect.any(String), label: "Patio", code: expect.any(String) },
+    fresh[1],
+  ]);
   await withTransaction(suite.db, (tx) =>
     resetZone(tx, enabledTableRemovals(ALL_MODULES), inside.zoneId, new Date(), {
       setId: inside.setId,
@@ -526,7 +531,7 @@ it("prints one area's table codes and replaces only the chosen tables' codes wit
   );
   expect(await sheet(inside.zoneId)).toEqual([
     { id: bayId, label: "Bay", code: fresh[1]!.code },
-    { id: expect.any(String), label: "Patio", code: expect.any(String) },
+    planned[1],
   ]);
 });
 

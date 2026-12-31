@@ -23,8 +23,14 @@ import {
   replaceZoneClosedWeek,
   saveSpecialDay,
 } from "@waitron/venue-service";
-import { BOOKINGS_CUSTOMERS, bookings, bookingTables } from "@waitron/bookings";
-import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
+import {
+  BOOKINGS_CUSTOMERS,
+  BOOKINGS_TABLE_REMOVAL,
+  bookings,
+  bookingTables,
+  settleBookingDays,
+} from "@waitron/bookings";
+import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
@@ -126,7 +132,7 @@ async function plannedRoom() {
     await resetZone(tx, [], zoneId, now, "due");
     const rows = await tx.select().from(diningTables).where(eq(diningTables.zoneId, zoneId));
     const id = (key: string) => rows.find((row) => row.planTableId === ids[key])!.id;
-    return { venue, zoneId, departmentId, id };
+    return { venue, zoneId, departmentId, id, entry, ids, ref };
   });
 }
 
@@ -553,4 +559,36 @@ it("revisits tomorrow after a change to opening hours and stops at handover", as
   } finally {
     await runner.stopJobs();
   }
+});
+
+it("moves tomorrow's automatic booking to B in the first pass after removing A", async () => {
+  const { venue, departmentId, id, entry, ids, ref } = await plannedRoom();
+  const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now, BOOKINGS_CUSTOMERS);
+  const bookingId = await inTx(venue, async (tx) => {
+    const key = await seedBooking(tx, {
+      ...(await bookingSlot(tx, "2026-10-11", "15:00", bookingRoom)),
+      departmentId,
+      createdBy: OPERATOR,
+      partySize: 4,
+      contactName: "Lee",
+      chosenBy: "waitron",
+      tableId: id("A"),
+    });
+    const { revision } = await readLayout(tx, ref);
+    await saveLayout(
+      tx,
+      [BOOKINGS_TABLE_REMOVAL],
+      ref,
+      {
+        revision,
+        tables: [{ ...entry("B", 9), id: ids.B! }],
+      },
+      now,
+    );
+    return key;
+  });
+  await settleBookingDays(suite.db, bookingRoom, now, true, new AbortController().signal);
+  expect(await suite.db.select().from(bookingTables)).toMatchObject([
+    { bookingId, tableId: id("B") },
+  ]);
 });
