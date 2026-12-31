@@ -89,7 +89,10 @@ const FIELDS: Checks = {
   ),
 };
 
-function upTo(largestParty: number | null, sizes: readonly SizeLimit[]): readonly SizeLimit[] {
+export function upTo(
+  largestParty: number | null,
+  sizes: readonly SizeLimit[],
+): readonly SizeLimit[] {
   if (largestParty === null) return sizes;
   const next = sizes.at(-1) === 0 ? 0 : null;
   return Array.from({ length: largestParty }, (_, i) => (i < sizes.length ? sizes[i]! : next));

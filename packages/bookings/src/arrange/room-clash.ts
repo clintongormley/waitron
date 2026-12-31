@@ -1,4 +1,4 @@
-interface Stay {
+export interface Stay {
   from: number;
   until: number;
 }

@@ -8,7 +8,7 @@ function rooms() {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     return Math.floor((seed / 2 ** 32) * n);
   }
-  return Array.from({ length: 300 }, (_, room) => {
+  const plain = Array.from({ length: 300 }, (_, room) => {
     const length = 2 + pick(5);
     const tables: RoomTable[] = Array.from({ length }, (_, i) => {
       const seats = 2 + 2 * pick(3);
@@ -40,12 +40,37 @@ function rooms() {
           from,
           until: from + 1 + pick(3),
           zoneIds: i === 0 && room % 3 === 0 ? ["hall"] : null,
+          zoneLimits: null,
           mayMove: i === 0 || pick(4) !== 0,
         };
       },
     );
-    return { bookings, layout: { tables, units } };
+    return { bookings, layout: { tables, units }, walkInTables: new Map<string, number>() };
   });
+  // -1 leaves the zone out.
+  const perZone = (...values: number[]) =>
+    new Map(
+      ["hall", "garden"]
+        .map((zoneId) => [zoneId, values[pick(values.length)]!] as const)
+        .filter(([, n]) => n >= 0),
+    );
+  // The same rooms in two zones, with few party sizes so that bookings count against each other.
+  const limited = [1, 2, 3, 4, 5]
+    .flatMap(() => plain)
+    .map(({ bookings, layout }) => {
+      const tables = layout.tables.map((t, i) => ({ ...t, zoneId: i % 5 < 3 ? "hall" : "garden" }));
+      return {
+        layout: { tables, units: layout.units.map((u) => ({ ...u, seats: 6 * pick(2) })) },
+        walkInTables: perZone(0, 1, 2),
+        bookings: bookings.map((b, i) => ({
+          ...b,
+          party: i === 0 || pick(3) ? 2 : b.party,
+          zoneIds: i === 0 && pick(3) === 0 ? ["hall"] : null,
+          zoneLimits: pick(4) ? perZone(-1, 1, 2, Infinity) : null,
+        })),
+      };
+    });
+  return [...plain, ...limited];
 }
 
 interface Choice {
@@ -120,8 +145,39 @@ function linkedBookings(bookings: RoomBooking[]) {
   return linked;
 }
 
-it("matches exhaustive placement in 300 small rooms", () => {
-  for (const [index, { layout, bookings }] of rooms().entries()) {
+/** Whether a whole arrangement keeps every limit and the walk-in tables, moment by moment. */
+function keepsLimits(
+  { bookings, layout, walkInTables }: ReturnType<typeof rooms>[number],
+  choices: Choice[],
+) {
+  const places = [...layout.tables.map((t) => ({ ...t, tableIds: [t.id] })), ...layout.units];
+  const zoneOf = (ids: readonly string[]) =>
+    places.find((p) => p.tableIds.includes(ids[0]!))?.zoneId;
+  const placed = bookings.map((b, i) => {
+    const { ids } = choices[i]!;
+    return { ...b, ids, zone: zoneOf(ids)! };
+  });
+  return placed.every((b, i) => {
+    if (i > 0 && b.zone === zoneOf(b.held)) return true;
+    for (let time = b.from; time < b.until && b.zoneLimits; time++) {
+      const alike = placed.filter(
+        (o) => o.party === b.party && o.zone === b.zone && o.from <= time && time < o.until,
+      );
+      if (alike.length > (b.zoneLimits.get(b.zone) ?? 0)) return false;
+    }
+    if (!simultaneous(b, bookings[0]!)) return true;
+    const during = placed.filter((o) => simultaneous(o, bookings[0]!)).flatMap((o) => o.ids);
+    const free = places.filter(
+      (p) => p.seats && p.zoneId === b.zone && !p.tableIds.some((id) => during.includes(id)),
+    );
+    return free.length >= (walkInTables.get(b.zone) ?? 0);
+  });
+}
+
+it("matches exhaustive placement in 300 small rooms, and in 1,500 with limits", () => {
+  let decided = 0;
+  for (const [index, room] of rooms().entries()) {
+    const { layout, bookings, walkInTables } = room;
     const linked = linkedBookings(bookings);
     const options = bookings.map((b) => places({ ...b, mayMove: linked.has(b) }, layout));
     function conflicts(i: number, choice: Choice, prior: Choice[]) {
@@ -131,21 +187,28 @@ it("matches exhaustive placement in 300 small rooms", () => {
       );
     }
     let best: number[] | null = null;
+    let unlimited: number[] | null = null;
+    const better = (value: number[], than: number[] | null) => {
+      const first = than ? value.findIndex((v, k) => v !== than[k]) : -1;
+      return !than || (first >= 0 && value[first]! < than[first]!);
+    };
     function enumerate(prior: Choice[]) {
       const i = prior.length;
       if (i === bookings.length) {
         const value = score(prior);
-        const first = best ? value.findIndex((v, k) => v !== best![k]) : -1;
-        if (!best || (first >= 0 && value[first]! < best[first]!)) best = value;
+        if (better(value, unlimited)) unlimited = value;
+        if (better(value, best) && keepsLimits(room, prior)) best = value;
         return;
       }
       for (const p of options[i]!) if (!conflicts(i, p, prior)) enumerate([...prior, p]);
     }
     enumerate([]);
+    if (String(best) !== String(unlimited)) decided++;
     const answer = arrangeRoom({
       layouts: new Map([["day", layout]]),
       bookings,
       busy: [],
+      walkInTables,
       wanted: "0",
       steps: 1000000,
     });
@@ -167,5 +230,8 @@ it("matches exhaustive placement in 300 small rooms", () => {
       actual.push(choice!);
     }
     expect(score(actual), label).toEqual(best);
+    expect(keepsLimits(room, actual), label).toBe(true);
   }
+  // Rooms where a limit or a walk-in table changes the best arrangement, or leaves none.
+  expect(decided).toBeGreaterThan(200);
 });

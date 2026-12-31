@@ -45,13 +45,13 @@ export async function readRoom(
     arrivals: new Map([...arrivals, ...waiting.map((b) => [b.id, new Date(b.arrivesAt)] as const)]),
   });
   const seated = inUse.flatMap((p) => (p.bookingId === null ? [] : [p.bookingId]));
-  const ends = new Map(
+  const guests = new Map(
     (
       await tx
-        .select({ id: bookings.id, untilAt: bookings.untilAt })
+        .select({ id: bookings.id, untilAt: bookings.untilAt, party: bookings.partySize })
         .from(bookings)
         .where(inArray(bookings.id, seated))
-    ).map((b) => [b.id, Date.parse(b.untilAt)]),
+    ).map((b) => [b.id, b]),
   );
   const day = await readPaintedDay(tx, departmentId, businessDay);
   function walkInUntil(since: Date) {
@@ -69,10 +69,16 @@ export async function readRoom(
   }
   const question = {
     layouts,
+    walkInTables: new Map<string, number>(),
     busy: inUse.map(({ tableIds, since, bookingId }) => {
-      const until = bookingId === null ? Date.parse(walkInUntil(since)) : ends.get(bookingId)!;
-      const from = since.getTime();
-      return { tableIds, from, until: until > now.getTime() ? until : now.getTime() + 30 * 60_000 };
+      const booking = bookingId === null ? null : guests.get(bookingId)!;
+      const until = Date.parse(booking?.untilAt ?? walkInUntil(since));
+      return {
+        tableIds,
+        from: since.getTime(),
+        until: until > now.getTime() ? until : now.getTime() + 30 * 60_000,
+        party: booking?.party ?? null,
+      };
     }),
     bookings: waiting.map((b) => ({
       id: b.id,
@@ -81,6 +87,7 @@ export async function readRoom(
       until: Date.parse(b.untilAt),
       layout: layoutOf.get(b.id)!,
       zoneIds: b.wantedZoneId === null ? paintedZones(b) : [b.wantedZoneId],
+      zoneLimits: null,
       held: b.tables.flatMap((t) => (t.id === null ? [] : [t.id])),
       mayMove: b.chosenBy === "waitron" && Date.parse(b.arrivesAt) >= movesFrom(now).getTime(),
     })),

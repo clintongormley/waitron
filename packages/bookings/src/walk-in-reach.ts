@@ -21,7 +21,7 @@ export const walkInReach: WalkInReach = async (tx, room, ask) => {
     reached.flatMap((b) => (b.chosenBy === "waitron" && b.arrivesAt >= movable ? [b.id] : [])),
   );
   if (canMove.size === 0) return new Map(reached.map(({ id }) => [id, "stays"]));
-  const walkIn = { tableIds, from: now.getTime(), until: Date.parse(untilAt) };
+  const walkIn = { tableIds, from: now.getTime(), until: Date.parse(untilAt), party: null };
   const changes = await arrangeWithWalkIn(tx, room, { departmentId, businessDay, now }, walkIn);
   return new Map(
     reached.map(({ id }) => [id, canMove.has(id) && changes.get(id)?.length ? "moves" : "stays"]),
