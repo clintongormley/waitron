@@ -68,8 +68,11 @@ export async function show(
   };
   const press = async (selector: string) => {
     const target = root.querySelector<HTMLElement>(selector)!;
+    const modal = target.closest("wt-modal");
     (target.shadowRoot?.querySelector("button") ?? target).click();
     await el.updateComplete;
+    if (modal && modal !== root.querySelector("wt-modal") && !modal.open)
+      await expect.poll(() => modal.isConnected).toBe(false);
     await el.updateComplete;
   };
   const save = () => press("[data-save]");

@@ -30,6 +30,7 @@ it("names the next change and its rest until the selected day reaches that chang
   await ready();
   expect(root.textContent).toContain("36 h");
   expect(root.textContent).toMatch(/12 h.*rest|Rest.*12 h/i);
+  expect(root.textContent).toContain("36 h, Floor, 12 h rest between working days");
   await type("applies", planned.startsOn);
   expect(root.textContent).not.toContain("already planned");
 });
@@ -287,7 +288,7 @@ it("keeps Done quiet until hours change, and accepts a correction with Enter", a
     new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
   );
   await el.updateComplete;
-  expect(root.querySelectorAll("wt-modal")).toHaveLength(1);
+  await expect.poll(() => root.querySelectorAll("wt-modal").length).toBe(1);
   await save();
   expect(request).toHaveBeenCalledWith(url, "PUT", {
     revision: 1,
@@ -347,6 +348,7 @@ it("keeps the staged hours after correcting another row and asks for their date 
   expect(root.querySelector("wt-number-stepper")!.value).toBe("22");
   await press("[data-add]");
   await ready();
+  expect(root.querySelector("[data-apply]")?.textContent?.trim()).toBe("Done");
   await apply();
   expect(request).not.toHaveBeenCalled();
   expect(root.querySelector("wt-input")!.value).toBe("2026-03-02");
@@ -469,13 +471,158 @@ it("does not remove a second change that has already started", async () => {
   expect(root.querySelector("[data-remove]")).toBeNull();
 });
 it("marks an earlier contract as current even when added after a later one", async () => {
-  const { press, type, root, el } = await show([future]);
+  const { press, type, root, el, save, request } = await show([future]);
   await press("[data-add]");
   await type("starts", "2026-01-01");
   await type("ends", "2026-01-31");
   await type("hours", "30");
   root.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!.click();
   await el.updateComplete;
+  expect(root.querySelector("[data-add]")).toBeNull();
+  await save();
+  const added = {
+    ...original,
+    id: "earlier",
+    endDate: "2026-01-31",
+    terms: [
+      { ...first, id: "earlier-terms", minutesPerWeek: 1800, profileId: null, differences: {} },
+    ],
+  };
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [future, { ...added, id: null, terms: [{ ...added.terms[0], id: null }] }],
+  });
+  el.remove();
+  const reopened = await show([added, future]);
+  expect(reopened.root.querySelectorAll("wt-menu-row")[1]!.value).toBeTruthy();
+});
+
+it.each(["2026-02-01", "2026-03-01"])(
+  "keeps the planned hours and working time when only the profile changes on %s",
+  async (day) => {
+    const later = { ...planned, fullTime: false };
+    const { root, el, request, save, ready, type, apply } = await show([
+      { ...original, terms: [first, later] },
+    ]);
+    root
+      .querySelector('[name="profile"]')!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "" } }));
+    await el.updateComplete;
+    await save();
+    await ready();
+    await type("applies", day);
+    await apply();
+    const sameDay = day === later.startsOn;
+    expect(request).toHaveBeenCalledWith(url, "PUT", {
+      revision: 1,
+      contracts: [
+        {
+          ...original,
+          terms: [
+            first,
+            ...(sameDay ? [] : [later]),
+            { ...later, startsOn: day, id: sameDay ? later.id : null, profileId: null },
+          ],
+        },
+      ],
+    });
+  },
+);
+it("does not offer another contract when one already follows", async () => {
+  const { root } = await show([
+    { ...original, endDate: "2026-01-31" },
+    { ...original, id: "two", startDate: planned.startsOn, terms: [planned] },
+  ]);
+  expect(root.querySelector("[data-add]")).toBeNull();
+});
+it("does not append a second part-time label to the profile name", async () => {
+  const { root } = await show([{ ...original, terms: [{ ...first, fullTime: false }] }]);
+  expect(root.querySelector("wt-menu-row")!.description).toBe("40 h · Floor");
+});
+it("marks End date when it runs into the following contract", async () => {
+  const { root, request, type, save } = await show([
+    { ...original, endDate: "2026-01-31" },
+    future,
+  ]);
+  request.mockRejectedValueOnce({
+    code: "contract.overlaps",
+    params: { startDate: future.startDate, endDate: future.endDate },
+  });
+  await type("ends", "2026-02-05");
+  await save();
+  expect(root.querySelectorAll("wt-input")[1]!.error).toMatch(/1\sFeb.*31\sMar/);
+  expect(root.querySelector("wt-input")!.error).toBe("");
+});
+it("flags a number on leaving Hours, but only flags an empty correction after Done", async () => {
+  const { root, type, el, press, ready } = await show();
+  await type("hours", "169");
+  const hours = root.querySelector("wt-number-stepper")!;
+  hours.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  await el.updateComplete;
+  expect(hours.error).toContain("168");
+  await type("hours", "40");
+  await press("wt-menu-row");
+  await ready();
+  await type("hours", "");
+  const second = root.querySelectorAll("wt-number-stepper")[1]!;
+  expect(second.error).toBe("");
+  await press("[data-done]");
+  expect(second.error).toBeTruthy();
+});
+it("edits the dates of a different contract only on the first row of that contract", async () => {
+  const { root, press, type, save, ready, request, el } = await show([ended, future]);
+  const rows = root.querySelectorAll("wt-menu-row");
+  rows[1]!.shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  await ready();
+  expect(root.querySelectorAll("wt-input")).toHaveLength(4);
+  await type("starts", "2025-12-15");
+  await type("ends", "2026-01-07");
+  await press("[data-done]");
+  await save();
+  expect(request).toHaveBeenCalledWith(url, "PUT", {
+    revision: 1,
+    contracts: [
+      {
+        ...ended,
+        startDate: "2025-12-15",
+        endDate: "2026-01-07",
+        terms: [{ ...first, startsOn: "2025-12-15" }],
+      },
+      future,
+    ],
+  });
+});
+it("puts Cancel before Remove and keeps the contract heading on a raised card", async () => {
+  const { root, press, ready } = await show([{ ...original, terms: [first, planned] }]);
+  await press("wt-menu-row");
+  await ready();
+  expect(root.querySelector("[data-remove]")?.getAttribute("slot")).toBe("cancel");
+  expect(root.querySelector("[data-remove]")?.previousElementSibling?.textContent?.trim()).toBe(
+    "Cancel",
+  );
+  expect(root.querySelector("wt-card[raised] h3")?.textContent).toBe("Contract");
+});
+it("takes the keyboard to Start date after Add contract", async () => {
+  const { root, press } = await show([ended]);
   await press("[data-add]");
-  expect(root.querySelectorAll("wt-menu-row")[1]!.value).toBeTruthy();
+  expect(root.activeElement).toBe(root.querySelector("wt-input"));
+});
+it("closes a correction before removing it and focuses Changes when its row goes", async () => {
+  const { root, press, ready } = await show([{ ...original, terms: [first, planned] }]);
+  await press("wt-menu-row");
+  await ready();
+  const modal = root.querySelectorAll("wt-modal")[1]!;
+  await press("[data-remove]");
+  expect(modal.open).toBe(false);
+  await expect.poll(() => root.activeElement?.id).toBe("changes");
+});
+it("keeps a correction open when the earlier contract runs into the next", async () => {
+  const { root, type, el, press, ready } = await show([ended, future]);
+  root.querySelectorAll("wt-menu-row")[1]!.shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  await ready();
+  await type("ends", "2026-02-05");
+  await press("[data-done]");
+  expect(root.querySelectorAll("wt-input")[3]?.error).toMatch(/1\sFeb.*31\sMar/);
 });

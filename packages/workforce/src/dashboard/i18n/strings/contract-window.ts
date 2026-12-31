@@ -1,5 +1,12 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 const words = {
+  restBetween: {
+    en: "{time} rest between working days",
+    es: "{time} de descanso entre jornadas",
+    "ca-ES": "{time} de descans entre jornades",
+    "gl-ES": "{time} de descanso entre xornadas",
+    "eu-ES": "{time} atseden lanegunen artean",
+  },
   title: {
     en: "Contract for {name}",
     es: "Contrato de {name}",
@@ -74,7 +81,7 @@ const words = {
     en: "Add contract",
     es: "Añadir contrato",
     "ca-ES": "Afegeix un contracte",
-    "gl-ES": "Engadir contrato",
+    "gl-ES": "Engade un contrato",
     "eu-ES": "Gehitu kontratua",
     "ca-ES-valencia": "Afig un contracte",
   },
@@ -82,9 +89,9 @@ const words = {
     en: "Remove this change",
     es: "Quitar este cambio",
     "ca-ES": "Treu aquest canvi",
-    "gl-ES": "Quitar este cambio",
+    "gl-ES": "Retira este cambio",
     "eu-ES": "Kendu aldaketa hau",
-    "ca-ES-valencia": "Lleva este canvi",
+    "ca-ES-valencia": "Trau este canvi",
   },
   done: { en: "Done", es: "Listo", "ca-ES": "Fet", "gl-ES": "Feito", "eu-ES": "Eginda" },
   conflict: {
