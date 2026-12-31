@@ -146,15 +146,9 @@ export class BookingDetails {
     change: () => void,
     draw: (focus?: boolean) => void,
   ) {
+    const allergens = place.privacyNoticeUrl ? this.allergies.values : [];
     if (this.#sent)
-      return done(
-        this.#sent,
-        language,
-        t,
-        this.contact.email.trim(),
-        this.allergies.values!,
-        this.#eventId,
-      );
+      return done(this.#sent, language, t, this.contact.email.trim(), allergens!, this.#eventId);
     const area = place.zones.find((a) => a.id === zone);
     const guests = party === 1 ? t.guestOne : t.guestCount!.replace("{n}", String(party));
     const evening = formatBusinessDate(slot.businessDay, language).replace(/\.$/, "");
@@ -242,7 +236,7 @@ export class BookingDetails {
           : t.askAlways
     )!.replace("{n}", String(slot.asksLimit));
     const invalid = Object.entries(errors).find(([, error]) => error)?.[0];
-    const valid = !invalid && this.allergies.values;
+    const valid = !invalid && allergens;
     const submit = (event: Event) => {
       if (this.#busy) return;
       if (!valid || this.#field) {
@@ -330,7 +324,7 @@ export class BookingDetails {
           >
         </div>
         ${field("name", t.collectionName!)}${field("phone", t.bookPhone!, "tel")}${field("email", t.bookEmail!, "email")}
-        ${this.allergies.questions(t, edited, this.#validate)}
+        ${place.privacyNoticeUrl ? this.allergies.questions(t, edited, this.#validate) : nothing}
         <wt-textarea
           name="note"
           label=${t.bookNote}

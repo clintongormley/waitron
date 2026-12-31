@@ -38,6 +38,7 @@ function open(snapshot: object, reply?: (url: URL) => unknown) {
   return root;
 }
 const place = {
+  privacyNoticeUrl: "https://example.com/privacy",
   venue: { name: "Casa", phone: "+34910000000", timeZone: "Europe/Madrid" },
   languages: ["en", "es"],
   departments: [restaurant],
@@ -876,7 +877,7 @@ async function details(slot = {}, overrides = {}, area = "") {
 }
 
 it("keeps contact details and allergy choices when changing the time", async () => {
-  const root = await details({}, { privacyNoticeUrl: "https://example.com/privacy" });
+  const root = await details();
   expect(
     root.querySelector("a[href='https://example.com/privacy']")!.getBoundingClientRect().height,
   ).toBeGreaterThanOrEqual(44);
@@ -908,7 +909,7 @@ it.each([
   ["partySize", 6, "Bookings for more than 6 guests must"],
   ["notice", 2, "Bookings with less than 2 hours’ notice must"],
 ])("explains %s before the guest sends a request", async (asks, asksLimit, reason) => {
-  const root = await details({ asks, asksLimit });
+  const root = await details({ asks, asksLimit }, { privacyNoticeUrl: undefined });
   expect(root.textContent).toContain(
     reason + " be confirmed by our staff. We will get back to you as soon as possible.",
   );
@@ -1025,9 +1026,9 @@ it("retries the same booking after losing the answer and downloads the confirmed
 });
 
 it("keeps details after now full and uses the box's decision when a new time needs staff", async () => {
-  const root = await details();
+  const root = await details({}, { privacyNoticeUrl: undefined });
+  expect(root.querySelector("#party-allergies")).toBeNull();
   const input = fill(root);
-  press(root, "No");
   const send = vi
     .fn()
     .mockResolvedValueOnce(
@@ -1071,6 +1072,8 @@ it("keeps details after now full and uses the box's decision when a new time nee
   const bodies = send.mock.calls.map((call) => JSON.parse(call[1].body));
   expect(bodies[1]).toEqual({
     ...bodies[0],
+    phone: "+34600000002",
+    note: "Birthday",
     time: "20:45",
     allergens: [],
     submissionId: expect.any(String),
@@ -1147,9 +1150,8 @@ it("keeps the original booking through a lost reply, reload and rate limit", asy
 });
 
 it("uses the first offered language and keeps the number until a refused booking changes", async () => {
-  const root = await details({}, { languages: ["fr", "es"] });
+  const root = await details({}, { languages: ["fr", "es"], privacyNoticeUrl: undefined });
   const input = fill(root);
-  press(root, "No");
   const send = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
     Response.json({ error: { code: "booking.paused" } }, { status: 409 }),
   );
@@ -1255,9 +1257,8 @@ it("marks missing answers only on first press and focuses the first invalid cont
 });
 
 it("keeps the reason for a request beside a refusal", async () => {
-  const root = await details({ asks: "always" });
+  const root = await details({ asks: "always" }, { privacyNoticeUrl: undefined });
   fill(root);
-  press(root, "No");
   vi.stubGlobal("fetch", async () =>
     Response.json({ error: { code: "booking.paused" } }, { status: 409 }),
   );
@@ -1306,9 +1307,8 @@ it("returns from details to fresh times on browser Back without losing the guest
 });
 
 it("names the evening as well as the actual arrival date after midnight", async () => {
-  const root = await details();
+  const root = await details({}, { privacyNoticeUrl: undefined });
   fill(root);
-  press(root, "No");
   const late = {
     ...booked.booking,
     date: "2027-01-10",
