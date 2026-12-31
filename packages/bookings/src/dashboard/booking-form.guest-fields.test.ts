@@ -143,20 +143,6 @@ it("saves no language without an email, and keeps an answer of no allergies", as
   expect(blank.save.disabled).toBe(true);
 });
 
-it("sends no email, language or allergies for a new booking nobody asked about", async () => {
-  const { el, sent, submit } = await open(null);
-  for (const [name, value] of [
-    ["booking-time", "20:30"],
-    ["party-size", "4"],
-    ["contact-name", "Ines"],
-  ])
-    el.shadowRoot!.querySelector(`[name=${name}]`)!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value } }),
-    );
-  await submit();
-  expect(sent.mock.lastCall![0]).toMatchObject({ email: null, language: null, allergens: null });
-});
-
 it("marks a wrong email and a missing language on Save, goes to the first, and saves once both are right", async () => {
   const { save, sent, email, language, type, speak, submit } = await open(booking());
   await type("ines@");

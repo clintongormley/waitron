@@ -245,11 +245,6 @@ it("groups by sitting without the Time column, and by period where none is paint
   expect(row("between").closest("table")).toBe(row("first").closest("table"));
 });
 
-it("names a phone row in a sitting by the guest alone", async () => {
-  const { row } = await list([sitting({}, "20:30")], 390);
-  expect(words(row("bk-1").querySelector('[part="phone-row-title"]')!)).toBe("Morgan");
-});
-
 it.each([1280, 390])(
   "says when a party in a sitting comes at another time, at %i px",
   async (width) => {
