@@ -9,7 +9,9 @@ import { inForce } from "../dated-changes.js";
 import { contractFor } from "./contract-window-dates.js";
 import { contractHref } from "./contracts-address.js";
 import { changeLabel } from "./changes-card.js";
-import { customRules } from "./custom-rules-card.js";
+import type { PersonLimit } from "../person-limits.js";
+import { limitSentence } from "./limit-text.js";
+import { customRules, visibleLimits } from "./custom-rules-card.js";
 import { contractText } from "./i18n/strings/contract-window.js";
 import { contractsText as shared } from "./i18n/strings/contracts.js";
 import { pageText as t } from "./i18n/strings/contracts-page.js";
@@ -17,7 +19,7 @@ import { pageText as t } from "./i18n/strings/contracts-page.js";
 export interface ContractsData {
   today: string;
   profiles: { id: string; name: string }[];
-  people: { personId: string; name: string; contracts: ContractDraft[] }[];
+  people: { personId: string; name: string; contracts: ContractDraft[]; limits: PersonLimit[] }[];
 }
 
 export function contractsList(
@@ -26,7 +28,7 @@ export function contractsList(
   error?: TableReadError,
 ) {
   const { today, profiles, people } = data ?? { today: "", profiles: [], people: [] };
-  const rows = people.map(({ personId: id, name, contracts }) => {
+  const rows = people.map(({ personId: id, name, contracts, limits }) => {
     const contract = contracts[contractFor(contracts, today).index];
     const terms = contract && (inForce(contract.terms, today) ?? contract.terms[0]);
     const note =
@@ -42,8 +44,11 @@ export function contractsList(
       : html`<span part="muted">${t("missing")}</span>`;
     const profile = profiles.find((p) => p.id === terms?.profileId)?.name;
     const rules = terms?.profileId ? customRules(terms.differences) : [];
-    const custom = rules.length
-      ? html`${rules[0]!.text}${rules.length > 1 ? html` <span part="muted">+${rules.length - 1}</span>` : nothing}`
+    const active = visibleLimits(limits, today);
+    const count = active.length + rules.length;
+    const first = active.length ? limitSentence([active[0]!]).replace(/\.$/, "") : rules[0]?.text;
+    const custom = first
+      ? html`${first}${count > 1 ? html` <span part="muted">+${count - 1}</span>` : nothing}`
       : null;
     const uses = contracts.flatMap((c) =>
       c.endDate && c.endDate < today

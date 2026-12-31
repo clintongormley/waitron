@@ -1,3 +1,5 @@
+import { isExpired, type LimitValues } from "../person-limits.js";
+import { compareLimits } from "./limit-text.js";
 import { html, nothing } from "lit";
 import { type FormFeedback, type LeaveReason, settingsRows, submitOnEnter } from "@waitron/ui";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -35,6 +37,10 @@ function shownFigure(key: Key, values: RuleDifferences) {
   const value = figure(key, values);
   return key !== "split" && values[key] != null ? html`<span>${value}</span>` : value;
 }
+export function visibleLimits<T extends LimitValues>(limits: readonly T[], today: string) {
+  return limits.filter((limit) => !isExpired(limit, today)).sort(compareLimits);
+}
+
 export function customRules(values: RuleDifferences) {
   return keys
     .filter((key) => values[key] !== undefined)

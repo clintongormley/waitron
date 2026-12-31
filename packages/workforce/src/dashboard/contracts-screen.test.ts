@@ -22,7 +22,11 @@ function mount(address = "/contracts") {
   const fetchImpl = vi.fn<typeof fetch>(async (url) => {
     switch (String(url)) {
       case "/management-api/contracts":
-        return Response.json({ today, people: [{ ...person, contracts: [] }], profiles: [] });
+        return Response.json({
+          today,
+          people: [{ ...person, limits: [], contracts: [] }],
+          profiles: [],
+        });
       case "/management-api/contracts/ana":
         return Response.json({ today, person, revision: 1, contracts: [], profiles: [] });
       case "/management-api/rule-profiles":
@@ -62,7 +66,11 @@ it("refreshes the visible list after a person changes and releases it on leaving
   await expect.element(page.getByText("Ana", { exact: true }).first()).toBeVisible();
   expect(new Headers(fetchImpl.mock.calls[0]![1]?.headers).get("x-waitron-live")).toBe("1");
   fetchImpl.mockResolvedValueOnce(
-    Response.json({ today, profiles: [], people: [{ ...person, name: "Anna", contracts: [] }] }),
+    Response.json({
+      today,
+      profiles: [],
+      people: [{ ...person, limits: [], name: "Anna", contracts: [] }],
+    }),
   );
   liveData.invalidate([{ type: "persons" }]);
   await expect.element(page.getByText("Anna", { exact: true }).first()).toBeVisible();
@@ -174,7 +182,7 @@ it("puts the end date on a muted line below the weekly hours", async () => {
     Response.json({
       today,
       profiles: [],
-      people: [{ ...person, contracts: [{ ...original, endDate: "2026-12-20" }] }],
+      people: [{ ...person, limits: [], contracts: [{ ...original, endDate: "2026-12-20" }] }],
     }),
   );
   show();
