@@ -3976,6 +3976,7 @@ for (const locale of ["en", "es"] as const) {
         ...["department_id", "business_day", "arrives_at", "until_at"].map((name) =>
           tipColumn(name, 0),
         ),
+        { ...tipColumn("until_set", 0), type: "INTEGER", dflt_value: "false" },
       );
       diary.foreignKeys.push({ ...departmentKey(3), on_delete: "NO ACTION" });
       diary.columns.splice(

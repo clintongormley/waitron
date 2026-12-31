@@ -16,6 +16,7 @@ CREATE TABLE `bookings` (
 	`business_day` text NOT NULL,
 	`arrives_at` text NOT NULL,
 	`until_at` text NOT NULL,
+	`until_set` integer DEFAULT false NOT NULL,
 	`booking_date` text NOT NULL,
 	`booking_time` text NOT NULL,
 	`party_size` integer NOT NULL,

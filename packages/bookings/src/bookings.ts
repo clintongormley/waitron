@@ -231,6 +231,7 @@ async function stayFrom(
     businessDay,
     arrivesAt: instant.toISOString(),
     untilAt: arrival.untilAt ?? (await usual()).untilAt,
+    untilSet: arrival.untilAt !== null,
   };
 }
 
@@ -449,26 +450,6 @@ async function openBooking(tx: Transaction, id: string, orRequested = false) {
   return stored;
 }
 
-type StoredStay = Pick<
-  Booking,
-  "departmentId" | "businessDay" | "bookingTime" | "arrivesAt" | "untilAt"
->;
-
-const usualEnd = async (tx: Transaction, b: StoredStay, departmentId: string) =>
-  (
-    await usualStayAt(tx, {
-      departmentId,
-      businessDay: b.businessDay,
-      time: b.bookingTime,
-      arrival: new Date(b.arrivesAt),
-    })
-  ).untilAt;
-
-/** Painting hours changes no booking already made, so its two hours are nobody's choice either. */
-export const endSetByHand = async (tx: Transaction, stored: StoredStay) =>
-  stored.untilAt !== usualStay(new Date(stored.arrivesAt)).untilAt &&
-  stored.untilAt !== (await usualEnd(tx, stored, stored.departmentId));
-
 async function movedArrival(
   tx: Transaction,
   room: CoreServices["bookingRoom"],
@@ -478,7 +459,7 @@ async function movedArrival(
   sent: BookingEnd,
 ) {
   let end: SetEnd | undefined = sentEnd(time, sent);
-  if (!end && (await endSetByHand(tx, stored))) {
+  if (!end && stored.untilSet) {
     const { time: until } = await venueWallClockAt(tx, new Date(stored.untilAt));
     end = { from: stored.bookingTime, until, stored: true };
   }
@@ -499,9 +480,11 @@ async function editedStay(
     const arrival = await movedArrival(tx, room, stored, date, time, slot);
     return { stay: await stayFrom(tx, departmentId, arrival), lostUntil: arrival.lostUntil };
   }
-  if (departmentId === stored.departmentId || (await endSetByHand(tx, stored)))
+  if (departmentId === stored.departmentId || stored.untilSet)
     return { stay: undefined, lostUntil: null };
-  const untilAt = await usualEnd(tx, stored, departmentId);
+  const arrival = new Date(arrivesAt);
+  const at = { departmentId, businessDay, time: bookingTime, arrival };
+  const { untilAt } = await usualStayAt(tx, at);
   return { stay: { businessDay, arrivesAt, untilAt }, lostUntil: null };
 }
 

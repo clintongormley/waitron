@@ -1,4 +1,4 @@
-import { arrangeAfterClosure, endSetByHand } from "@waitron/bookings";
+import { arrangeAfterClosure } from "@waitron/bookings";
 import { VENUE_SERVICE } from "./modules.js";
 import type { Transaction } from "@waitron/db";
 import { readVenueClock, withTransaction } from "@waitron/db";
@@ -165,7 +165,7 @@ export function mountTillBookingApi(
         const { seat, booking } = await found(tx, session, id);
         const [paid] = await seat.withPayments(tx, [booking], core);
         const { bookingDate, bookingTime, partySize, contactName, contactPhone, notes } = booking;
-        const { tables, status, chosenBy, arrivesAt, untilAt } = booking;
+        const { tables, status, chosenBy, arrivesAt, untilAt, untilSet } = booking;
         const clock = await readVenueClock(tx);
         return {
           booking: {
@@ -178,7 +178,7 @@ export function mountTillBookingApi(
             notes,
             tables,
             chosenBy,
-            ...((await endSetByHand(tx, booking)) && {
+            ...(untilSet && {
               until: formatClockTime(untilAt, clock.timeZone),
             }),
             dayStart: cutoverForBusinessDay(clock, businessDayAt(clock, new Date(arrivesAt))),

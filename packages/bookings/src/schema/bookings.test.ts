@@ -149,6 +149,7 @@ describe("bookings schema (staff reservations — columns, CHECK, FKs)", () => {
       language: null,
       allergens: null,
       openEnded: false,
+      untilSet: false,
       asks: null,
       asksLimit: null,
       answeredBy: null,

@@ -261,7 +261,9 @@ it.each([
       lostUntil: until === undefined || until === ends ? null : until,
     });
     expect((await send("PATCH", `${PATH}/${bookingId}`, slot(body))).status).toBe(204);
-    expect((await stored()).bookings).toMatchObject([{ untilAt: instant }]);
+    expect((await stored()).bookings).toMatchObject([
+      { untilAt: instant, untilSet: until === ends },
+    ]);
   },
 );
 
@@ -328,9 +330,8 @@ it.each([
   [undefined, {}, true, "23:00", null, "22:00"],
   ["22:15", {}, true, "22:15", null, "21:15"],
   ["22:15", { bookingTime: "22:30" }, true, "01:30", "22:15", "00:30"],
-  // Two hours: what a booking made before the hours were painted got.
-  ["22:00", { bookingTime: "21:00" }, false, "22:30", null, "21:30"],
-  ["22:00", { bookingTime: "22:30" }, false, "00:00", null, "23:00"],
+  ["22:00", { bookingTime: "21:00" }, false, "22:00", null, "21:00"],
+  ["22:00", { bookingTime: "22:30" }, false, "00:00", "22:00", "23:00"],
 ])(
   "where the hours are painted, an end of %s changed by %j (another department: %s) ends at %s",
   async (until, change, moves, ends, lostUntil, utc) => {
@@ -377,6 +378,26 @@ it("takes the end from the chosen table's department while the party is missing"
       expect((await answer({ ...more, partySize })).until).toBe("23:00");
   expect((await send("PATCH", `${PATH}/${bookingId}`, slot(body))).status).toBe(204);
   expect((await stored()).bookings[0]!.untilAt.slice(11, 16)).toBe("22:00");
+});
+
+it.each([
+  ["the new stay of its new time", "21:00", "21:45", "20:45"],
+  ["its stored stay while it keeps its time", "20:00", "21:30", "20:30"],
+])("gives a booking made before the hours were painted again %s", async (...row) => {
+  const [, bookingTime, ends, utc] = row;
+  await paintedEvening();
+  const bookingId = await book("Ines");
+  await withTransaction(suite.db, (tx) =>
+    paintDay(tx, dining.departmentId, DAY, { "13:00-23:45": keptFor(45) }),
+  );
+  for (const partySize of [2, undefined])
+    expect(await answer({ bookingId, bookingTime, partySize })).toMatchObject({
+      until: ends,
+      lostUntil: null,
+    });
+  const saved = await send("PATCH", `${PATH}/${bookingId}`, slot({ bookingTime }));
+  expect(saved.status).toBe(204);
+  expect((await stored()).bookings[0]!.untilAt.slice(11, 16)).toBe(utc);
 });
 
 it("still gives the end of a booking whose department is closed down", async () => {

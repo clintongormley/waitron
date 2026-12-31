@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "70c14c46-f132-4d0f-be98-b5b22cb33a5a",
+  "id": "e0b3563c-9a89-43ee-878e-8a489791f77e",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "booking_tables": {
@@ -129,6 +129,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "until_set": {
+          "name": "until_set",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "booking_date": {
           "name": "booking_date",

@@ -285,6 +285,7 @@ export interface CustomerBookings {
         chosenBy: "person" | "waitron";
         arrivesAt: string;
         untilAt: string;
+        untilSet: boolean;
       })[];
     bookingOf: Map<string, string>;
   }>;

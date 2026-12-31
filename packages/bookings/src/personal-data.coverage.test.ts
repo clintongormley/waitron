@@ -43,6 +43,7 @@ it("classifies every field of bookings", () => {
     "business_day",
     "arrives_at",
     "until_at",
+    "until_set",
     "chosen_by",
     "wanted_zone_id",
     "tab_id",

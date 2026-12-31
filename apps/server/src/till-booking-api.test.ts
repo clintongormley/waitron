@@ -147,30 +147,32 @@ it("names an automatic choice and a nonstandard end in venue time", async () => 
     chosenBy: "waitron",
     arrivesAt: "2027-01-09T20:00:00.000Z",
     untilAt: "2027-01-09T22:30:00.000Z",
+    untilSet: true,
   });
   expect((await read(id)).json).toMatchObject({
     booking: { chosenBy: "waitron", until: "23:30", dayStart: "05:00" },
   });
 });
 
-it("names an end only when it is neither the stay painted at the arrival nor two hours", async () => {
+it("names an end only when a person set it, the usual one too", async () => {
   await seedBusinessDay(suite.db, { timeZone: "Europe/Madrid" });
   const bookingDate = "2027-01-09";
   const at = { bookingDate, arrivesAt: "2027-01-09T20:00:00.000Z" };
   const usual = await book({ ...at, untilAt: "2027-01-09T21:30:00.000Z" });
   const beforePainting = await book({ ...at, untilAt: "2027-01-09T22:00:00.000Z" });
-  const byHand = await book({ ...at, untilAt: "2027-01-09T22:15:00.000Z" });
+  const paintedDifferently = await book({ ...at, untilAt: "2027-01-09T22:15:00.000Z" });
+  const byHand = await book({ ...at, untilAt: "2027-01-09T21:30:00.000Z", untilSet: true });
   const { departmentId } = await stored(usual);
   await inTx(venue, (tx) =>
     paintDay(tx, departmentId, bookingDate, { "20:00-23:00": keptFor(90) }),
   );
-  for (const id of [usual, beforePainting]) {
+  for (const id of [usual, beforePainting, paintedDifferently]) {
     const { status, json } = await read(id);
     expect(status).toBe(200);
     expect(json).not.toHaveProperty("booking.until");
     expect(json).toMatchObject({ booking: { dayStart: "05:00" } });
   }
-  expect((await read(byHand)).json).toMatchObject({ booking: { until: "23:15" } });
+  expect((await read(byHand)).json).toMatchObject({ booking: { until: "22:30" } });
 });
 
 it("everybody reads name, phone and note, the payments, and who may approve a change", async () => {

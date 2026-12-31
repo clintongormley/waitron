@@ -53,6 +53,8 @@ export const bookings = table(
     businessDay: day("business_day").notNull(),
     arrivesAt: tsString("arrives_at").notNull(),
     untilAt: tsString("until_at").notNull(),
+    // A person set the end, even where it equals the usual one.
+    untilSet: flag("until_set").notNull().default(false),
     bookingDate: day("booking_date").notNull(),
     bookingTime: timeOfDay("booking_time").notNull(),
     partySize: count("party_size").notNull(),
