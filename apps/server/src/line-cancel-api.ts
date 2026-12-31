@@ -1,5 +1,4 @@
 import { reopenForCancellation } from "./cancel-items.js";
-import { readFinishMoney } from "./finish-party-service.js";
 import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
 import { alreadyRefundedOnDish } from "./bill-reopen-change.js";
 import { readStaffDishUnits } from "./staff-unit-names.js";
@@ -428,11 +427,7 @@ export function mountLineCancelApi(
                         { expectedBillRevision: ask.expectedBillRevision, approver },
                         selected,
                       ),
-                    completeAdjustment: async (billId) => {
-                      if (ask.expectedContext.billStatus === "settled")
-                        await readFinishMoney(tx, billId);
-                      return completeAdjustment(billId);
-                    },
+                    completeAdjustment,
                   },
                 ),
             );

@@ -27,7 +27,6 @@ import {
   type DraftSync,
 } from "../state/draft-sync.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
-import { overBooking } from "../state/refusal-errors.js";
 import { otherBillRefused } from "../state/table-action-checks.js";
 import type { Reread, SettlementDocument } from "../state/till-app-types.js";
 import { REASON_REFUSALS } from "../till-app-helpers.js";
@@ -687,7 +686,6 @@ export class TillAdjustments {
       reasons,
       refusal,
       refusalBill: otherBillRefused(error, open.orderId, this.host.partyBills),
-      refusalBooking: overBooking(error),
       busy: false,
       preview: onField ? null : now.preview,
     };

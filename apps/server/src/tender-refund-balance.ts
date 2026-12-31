@@ -25,7 +25,6 @@ import {
   centsToDecimal,
   compareDecimal,
   decimal,
-  decimalToCents,
   subtractDecimal,
   sumDecimals,
   type Decimal,
@@ -119,14 +118,11 @@ export function pendingRefundRefusal(
   return null;
 }
 
-/** Whether the payment a booking made as the sale `saleId`, of `paid` cents, can be given back: once
- * taken off a bill not yet closed, or while its receipts say more than a closed bill takes off, and
- * for all it paid. The document of one that kept the difference
- * declares more than its bill took off, and no correction of it could be filed. */
+/** Whether the payment a booking made as the sale `saleId` can be given back: once taken off a bill
+ * not yet closed, or while its receipts say more than a closed bill takes off. */
 async function bookingPaymentRefundable(
   tx: Transaction,
   saleId: string,
-  paid: number,
   closed: boolean,
 ): Promise<boolean> {
   const [onBill] = await tx
@@ -142,7 +138,6 @@ async function bookingPaymentRefundable(
       and(
         eq(billAdvances.advanceSaleId, saleId),
         inArray(workingOrders.status, ["open", "placed", "settled"]),
-        sql`${billPayments.applied} + ${keptOfPaymentSql} >= ${paid}`,
       ),
     );
   return (
@@ -271,8 +266,7 @@ export async function readRefundableTenders(
     const refundable =
       row.method === "cash" ||
       row.method === "card" ||
-      (row.method === "other" &&
-        (await bookingPaymentRefundable(tx, saleId, decimalToCents(row.amount), closedBooking)));
+      (row.method === "other" && (await bookingPaymentRefundable(tx, saleId, closedBooking)));
     if (!refundable && (!closedBooking || !booked?.kept)) continue;
     const returns = ledger.filter(
       (refund) => refund.tenderId === row.id && refund.state !== "failed",

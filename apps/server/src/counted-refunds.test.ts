@@ -1901,6 +1901,59 @@ it.each([1, 2])(
   },
 );
 
+it.each([
+  ["waits", "10.00"],
+  ["was refused", "10.00"],
+  ["went out in cash", "5.00"],
+  ["arrived late and is corrected", "5.00"],
+  ["arrived late and its correction waits", "5.00"],
+  ["arrived late and has no correction", "5.00"],
+  ["arrived late on the closed bill", "5.00"],
+  ["arrived late on the closed bill, since reopened,", "5.00"],
+  ["went out in cash and arrived late", "0.00"],
+  ["went out in cash and arrived late with no correction", "0.00"],
+  ["went out in cash and arrived late on the closed bill", "0.00"],
+])("offers only what is left of a €10.00 deposit when a €5.00 refund %s", async (how, left) => {
+  const { onAdvance, receipts } = dayCloseReopenedSteps(() => at);
+  const { db, backend } = at.venue;
+  const offered = async (id: string) => (await onAdvance.balance(id)).payments[0]!.refundable;
+  let whileWaiting: Awaited<ReturnType<typeof offered>> | undefined;
+  const s = await lateAdvance("single", undefined, async () => {
+    whileWaiting = await offered(db.select().from(workingOrders).get()!.id);
+  });
+  const late = how.includes("late");
+  const closed = how.includes("closed");
+  if (how.includes("cash")) expect((await s.cash()).status).toBe(200);
+  else if (closed) {
+    const { partyId } = db.select().from(workingOrders).where(eq(workingOrders.id, s.id)).get()!;
+    await receipts.sendDish(partyId!, s.id);
+  }
+  if (closed) await s.print();
+  if (late) s.show();
+  if (how.includes("correction waits"))
+    db.run(sql`create temp trigger refuse_filing before update on invoice_corrections
+      when new.state = 'filed' begin select raise(abort, 'refuse filing'); end`);
+  const check = vi.spyOn(backend, "checkIntegrity");
+  if (how.includes("no correction"))
+    check.mockResolvedValue({
+      ok: false,
+      checked: 1,
+      issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+    } as Awaited<ReturnType<typeof backend.checkIntegrity>>);
+  try {
+    const recovered = s.recover();
+    if (how.includes("correction waits"))
+      await expect(recovered).rejects.toBeInstanceOf(AggregateError);
+    else await recovered;
+  } finally {
+    check.mockRestore();
+    db.run(sql`drop trigger if exists refuse_filing`);
+  }
+  if (how.includes("reopened")) await onAdvance.reopen(s.id);
+  const read = how === "waits" ? whileWaiting : await offered(s.id);
+  expect(read).toEqual({ applied: left, tip: "0.00" });
+});
+
 it("alerts after a failed correction link and still checks the next bill", async () => {
   const s = await lateAdvance();
   s.show();

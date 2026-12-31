@@ -22,8 +22,8 @@ import {
   waitingAdvanceCorrections,
   closeSettledReopenedBill,
   refuseStoppingPendingPayment,
-  warnOfClose,
 } from "./bill-reopen-close.js";
+import { warnOfClose } from "./bill-reopen-pressed.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { billHasUnsent } from "./bill-unsent.js";
 import { clockUnusableAt } from "./clock-unusable.js";

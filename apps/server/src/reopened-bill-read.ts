@@ -18,6 +18,7 @@ import { readPartyBillReopen, withReopenedMoney } from "./party-bill-reopen.js";
 import { readHeldOrder } from "./working-order-held-read.js";
 import { readBillDishes, type CurrentOrderRow } from "./order-group-reads.js";
 import { newestDocumentsOf } from "./receipt-version.js";
+import { documentToOpen } from "./refund-receipt-way.js";
 import { readTakeOffs } from "./reopening-take-offs.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { readTillPartyBills } from "./till-party-bills.js";
@@ -25,7 +26,8 @@ import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 
-/** The newest document filed for a bill; `workingOrderId` is null for a correction, as in the lists. */
+/** The document {@link documentToOpen} names for a bill; `workingOrderId` is null for a correction, as
+ * in the lists. */
 interface NewestReceipt {
   saleId: string;
   workingOrderId: string | null;
@@ -174,7 +176,8 @@ async function newestReceipt(
   const own = await readOrderInvoice(tx, billId);
   if (!own) return {};
   const { newest } = (await newestDocumentsOf(tx, [own.id])).get(own.id)!;
-  return { receipt: { saleId: newest, workingOrderId: newest === own.id ? billId : null } };
+  const saleId = await documentToOpen(tx, billId, newest);
+  return { receipt: { saleId, workingOrderId: saleId === own.id ? billId : null } };
 }
 
 async function reopenable(tx: Transaction, billId: string): Promise<boolean> {

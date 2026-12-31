@@ -308,17 +308,13 @@ export class TillFinishTableDialog extends LitElement {
       (error: unknown) => {
         if (this.#selected !== ids) return;
         if (tableChanged(error)) return this.changedTable?.(error);
-        const refusal = error as { code?: string; advances?: unknown; mealTotal?: unknown } | null;
-        if (
-          refusal?.code === "bill.overpaid" ||
-          refusal?.code === "advance.exceeds_bill" ||
-          refusal?.code === "bill.dish_holds_goodwill"
-        ) {
+        const refusal = error as { code?: string } | null;
+        if (refusal?.code === "bill.overpaid" || refusal?.code === "bill.dish_holds_goodwill") {
           this.menuBills?.forEach((id) => this.#keepBills.add(id));
           this.priceRefusal =
             refusal.code === "bill.overpaid"
               ? codeMessage("bill.below_advances")
-              : codeMessage(refusal.code, undefined, { ...refusal, reason: "finish" });
+              : codeMessage(refusal.code);
           return;
         }
         if ((error as { code?: string } | null)?.code === "tab.free_item_with_dish") {
@@ -448,7 +444,6 @@ export class TillFinishTableDialog extends LitElement {
   #set(change: Partial<Draft>): void {
     if (!this.isConnected || !this.active || this.#busy() || this.confirmationLocked) return;
     if (
-      (this.refusalField === "answers" && change.choices !== undefined) ||
       (this.refusalField === "reason" && change.reasonId !== undefined) ||
       (this.refusalField === "note" && (change.note !== undefined || change.reasonId !== undefined))
     )

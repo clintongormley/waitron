@@ -1743,10 +1743,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
 
   it.each([
     ["bill.overpaid", codeMessage("bill.below_advances", "en")],
-    [
-      "advance.exceeds_bill",
-      "The booking's payment (€10.00) is more than this bill would come to (€6.00).",
-    ],
     ["bill.dish_holds_goodwill", codeMessage("bill.dish_holds_goodwill", "en")],
   ])("shows %s and lets the charge stay", async (code, message) => {
     const rows = [unserved("sirloin")];
@@ -1758,7 +1754,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       finishTable,
       previewFinish: async (_party: string, { selected }: { selected: Dish[] }) => {
         if (!selected.length) return { overpaid: "0.00" };
-        throw { code, advances: "10.00", mealTotal: "6.00" };
+        throw { code };
       },
     });
     const root = (await openFinish(el))!.shadowRoot!;
@@ -1774,22 +1770,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect.objectContaining({ lineId: "sirloin", reasonId: "r-cancel" }),
     );
     expect(finishTable.mock.calls[1]![3].cancellations[0]).not.toHaveProperty("removeCharge");
-  });
-
-  it("says a booking's payment is more than an ordinary bill, and lets the charge stay", async () => {
-    const finishTable = vi
-      .fn()
-      .mockRejectedValueOnce(refusal([dish()]))
-      .mockRejectedValue({ code: "advance.exceeds_bill", advances: "10.00", mealTotal: "2.00" });
-    const { el } = await mountFinish({ finishTable });
-    const root = (await openFinish(el))!.shadowRoot!;
-    await choose(el, true);
-    await expect
-      .poll(() => root.querySelector("wt-form-actions")!.error)
-      .toBe("The booking's payment (€10.00) is more than this bill would come to (€2.00).");
-    root.querySelector<HTMLElement>('[data-answer="cancel.paid_still_charge"]')!.click();
-    await flush(el);
-    expect(root.querySelector("wt-form-actions")!.error).toBeFalsy();
   });
 
   it("closes untouched held dishes without discarding changes", async () => {
@@ -2488,7 +2468,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       cents: number;
       own?: true;
       card?: true;
-      booking?: "whole" | "kept part";
+      booking?: true;
     };
     const euros = (cents: number) => (cents / 100).toFixed(2);
     const account: Pay = { id: "account", cents: 2670, own: true };
@@ -2551,7 +2531,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
               left: euros(cents),
               tipLeft: "0.00",
               givenBack: "0.00",
-              refundable: { applied: booking === "whole" ? euros(cents) : "0.00", tip: "0.00" },
+              refundable: { applied: euros(cents), tip: "0.00" },
             }),
             refunds: refunds.filter((refund) => refund.paymentId === paymentId),
           })),
@@ -2577,9 +2557,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         refunds.length = 0;
         return balance(id);
       };
-      const rows = bills.map(({ id, pays }, index) => ({
+      const rows = bills.map(({ id }, index) => ({
         ...dish(`line-${index + 1}`, id),
-        needsFinishPreview: over.get(id)! < 0 || pays.some((pay) => pay.booking === "kept part"),
+        needsFinishPreview: over.get(id)! < 0,
       }));
       const { el } = await mountFinish({
         readCurrentOrders: async () =>
@@ -2593,11 +2573,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           const row = rows.find((each) => each.lineId === lineId)!;
           const gross = euros(Math.abs(2 * over.get(row.billId)!));
           return { ...consent(row), refundValue: { quantity: "2.000", gross } };
-        }),
-        previewFinish: vi.fn().mockRejectedValue({
-          code: "advance.exceeds_bill",
-          advances: "10.00",
-          mealTotal: "2.00",
         }),
         finishTable: vi.fn(async (...[, , , command]: unknown[]) => {
           if (!command && !box.finished) throw refusal(rows);
@@ -2774,7 +2749,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
 
     describe("paid by the company's booking", () => {
-      const booking: Pay = { id: "booking", cents: 1000, own: true, booking: "whole" };
+      const booking: Pay = { id: "booking", cents: 1000, own: true, booking: true };
       const answersOn = (el: TillApp) =>
         [...finishDialog(el)!.shadowRoot!.querySelectorAll("[data-answer]")].map((tile) =>
           tile.getAttribute("data-answer"),
@@ -2802,16 +2777,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           "cashInstead",
         );
         await expectRefundRows(el, [[`Refunded ${said}`, "−€8.00"]]);
-      });
-
-      it("blocks removal after Keep the difference and lets the charge stay", async () => {
-        const { el } = await finished(oneBill([{ ...booking, booking: "kept part" }], 800));
-        const root = finishDialog(el)!.shadowRoot!;
-        expect(
-          root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!.disabled,
-        ).toBe(true);
-        expect(root.querySelector("wt-form-actions")!.error).toContain("€10.00");
-        expect(answersOn(el)).toContain("cancel.paid_still_charge");
       });
 
       it("allows removing a guest's dish on a device that takes no cash", async () => {

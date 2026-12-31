@@ -230,10 +230,10 @@ export interface RecordCorrectionInput {
  * `partialVatBreakdown` is refused with `sale.correction_breakdown_invalid` first when it disagrees
  * with the correction's own total or lines, and after `sale.correction_line_not_on_invoice`, before
  * the number, with the same code when it disagrees with the invoice or the corrections already
- * recorded against it (including a replacement deduction differing from its advance, or, for a
- * booking's payment, from the part of it the reopened bill took, and, closing a
+ * recorded against it (including a replacement deduction differing from its advance, and, closing a
  * reopened bill, a deduction reversed and not replaced while its advance stands above zero; the day
- * close may take off less, or none, where that brings the reopened bill to exactly 0.00),
+ * close may take off less, or none, where that brings the reopened bill to exactly 0.00; a booking's
+ * payment spent on another bill counts as standing at zero),
  * or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
  * or not; without `partialVatBreakdown` they may name the same one, but none that an earlier
@@ -531,7 +531,7 @@ export async function recordApprovedCorrection(
     const [group] = standing.vatBreakdown;
     const gross = -stringToCents(line.lineGross!);
     const stands = decimalToCents(standing.total);
-    const holds = Math.min(stands, ownAdvances.get(line.deductsSaleId)?.limit ?? stands);
+    const holds = ownAdvances.get(line.deductsSaleId)?.spentElsewhere ? 0 : stands;
     // Part of a receipt has no filed split of its own.
     const base = gross === stands ? group!.base : baseOf(gross, line.vatRate);
     if (
@@ -694,13 +694,11 @@ export async function recordApprovedCorrection(
 }
 
 /** The advances whose payments are on the bill whose reopening the correction closes: Reopen bill
- * moves the payment to the new bill, not the advance's row. Each with the most, in cents, the bill
- * may take off for it, null for all its receipt stands at: a booking's payment kept under Keep the
- * difference put only its `applied` on the bill. */
+ * moves the payment to the new bill, not the advance's row. */
 async function advancesOfReopened(
   tx: Transaction,
   authz: CorrectionAuthz,
-): Promise<Map<string, { limit: number | null; spentElsewhere: boolean }>> {
+): Promise<Map<string, { spentElsewhere: boolean }>> {
   if (!("reopeningId" in authz)) return new Map();
   const rows = await tx
     .select({
@@ -711,19 +709,15 @@ async function advancesOfReopened(
         "returned",
       ),
       method: billPayments.method,
-      applied: billPayments.applied,
     })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
     .innerJoin(billReopenings, eq(billReopenings.workingOrderId, billPayments.workingOrderId))
     .where(eq(billReopenings.id, authz.reopeningId));
   return new Map(
-    rows.map(({ id, method, applied, other }) => [
+    rows.map(({ id, method, other }) => [
       id,
-      {
-        limit: method === "booking_advance" ? applied : null,
-        spentElsewhere: method === "booking_advance" && other !== null,
-      },
+      { spentElsewhere: method === "booking_advance" && other !== null },
     ]),
   );
 }

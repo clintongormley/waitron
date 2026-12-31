@@ -881,7 +881,6 @@ export class ItemCancellation {
         belowPaid,
         refusalField:
           code === "bill.below_advances" ||
-          code === "advance.exceeds_bill" ||
           code === "bill.closed_at_zero" ||
           code === "invoice_correction.already_open" ||
           code === "bill.dish_holds_goodwill"

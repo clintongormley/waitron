@@ -62,6 +62,7 @@ import {
 import { offerProducts } from "./testing/zone-offers.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { serveSent } from "./testing/serve-line.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 import "./errors.js";
 
 let advanceVenue: AdvanceVenue;
@@ -696,6 +697,23 @@ describe("the day close on a reopened bill below its advances", () => {
     expect(filedAtTheRate(billId)).toEqual({ total: 0, base: cent, tax: 0 - cent });
     expect(deducted(billId)).toEqual(taken);
     expect(await queued()).toBe(1);
+  });
+
+  it("shows the VAT of the part it took off, not of the whole advance", async () => {
+    const billId = await reopenedWithAdvances("20.00");
+    await onAdvance.discount(billId, "Salad bowl", "9.00");
+    await dayClose();
+
+    const [correction] = await correctionsOf(billId);
+    const paper = await inTx(venue(), (tx) =>
+      readTransactionReceipt(venue().backend, tx, venue().cfg, correction!.id),
+    );
+
+    expect(
+      paper.lines.flatMap(({ gross, advance }) =>
+        advance ? [[gross, advance.base, advance.tax]] : [],
+      ),
+    ).toContainEqual(["-16.00", "14.55", "1.45"]);
   });
 
   it.each([

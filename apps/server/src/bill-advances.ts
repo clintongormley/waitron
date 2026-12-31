@@ -1,11 +1,8 @@
 import { hasInvoice } from "./sent-order-open.js";
-import { refundableOf } from "./bill-balance.js";
-import { advancesTakenOff, readPaymentRows } from "./bill-payment-rows.js";
-import { deductedHereSql, refundsOfPayments, spentOnReopeningSql } from "./closed-bill-money.js";
-import { reopenedMoneyAt, waitingAdvanceRefundSql } from "./reopened-bill-money.js";
+import { deductedHereSql, spentOnReopeningSql } from "./closed-bill-money.js";
+import { waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { deliverCustomerReceipt, type CustomerPaymentConfig } from "./bill-payment-customer.js";
-import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { paymentStaffId } from "./request-config.js";
 import "./errors.js";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -25,7 +22,7 @@ import {
 } from "@waitron/db";
 import { formatInvoiceNumber, recordSale, settleSale } from "@waitron/core";
 import { prepareIssueClock, readIssueZone } from "@waitron/fiscal";
-import { rateLines, readVenueVatRates, splitGross, type PricedLines } from "@waitron/menu";
+import { rateLines, readVenueVatRates, type PricedLines } from "@waitron/menu";
 import { findPaymentByBillPayment, associatePaymentWithSale } from "@waitron/payments";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import {
@@ -40,7 +37,7 @@ import {
   timeZoneOffsetMinutes,
   type Decimal,
 } from "@waitron/shared";
-import type { AdvanceCredit, AdvanceGroup } from "./advance-deduction.js";
+import type { AdvanceCredit } from "./advance-deduction.js";
 import { advanceOwnGroups } from "./advance-own-groups.js";
 import { money } from "./bill-allocation.js";
 import { pinnedAt, type IssueAdvances } from "./issue-moment.js";
@@ -256,8 +253,6 @@ export interface AdvancePaymentMoney {
   bookingRecord?: { at: string; operatorId: string | null };
   /** The advance's own sale. */
   saleId: string;
-  /** Keep the difference took less off the bill than the booking paid: none of it is given back. */
-  keptPart: boolean;
   /** Once the advance's receipt was made a full invoice: that invoice's sale, which `ticket`
    * shows and Refund opens; the money stays on `saleId`. */
   fullInvoiceSaleId?: string;
@@ -273,6 +268,8 @@ export interface AdvancePaymentMoney {
   givenBack: number;
   /** A late card refund that the advance can no longer cover with a correction. */
   lateRefund?: number;
+  /** The applied cents of its completed refunds that no filed correction takes off. */
+  toCorrect: number;
 }
 
 /** The named bills' advances, each with its correctives (`correctivesOf`) included, oldest first
@@ -303,7 +300,6 @@ export async function readBillAdvances(
         then ${spentOnReopeningSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`)}
         else 0 end`,
       deducted: deductedHereSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`),
-      kept: keptOfPaymentSql,
       waitingTip: sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k
         join invoice_corrections c on c.id = k.invoice_correction_id
         where k.bill_payment_id = ${billPayments}.id and c.state = 'open')`.mapWith(Number),
@@ -339,7 +335,7 @@ export async function readBillAdvances(
     .where(inArray(billPayments.workingOrderId, [...workingOrderIds]))
     .orderBy(sales.issuedAt, sales.invoiceNumber, sales.id);
   if (advances.length === 0) return { credits, payments };
-  const own = await advanceOwnGroups(
+  const standing = await advanceOwnGroups(
     tx,
     advances.map((advance) => advance.saleId),
   );
@@ -362,6 +358,10 @@ export async function readBillAdvances(
         or (${late} and not exists (select 1 from returned_rows where row_id=${refunds.id})
           and coalesce(${invoiceCorrections.state},'') <> 'filed')
         then ${refunds.appliedAmount} else 0 end)`.mapWith(Number),
+      applied: sql<number>`sum(case when ${returnedRows.rowId} is not null
+        and ${invoiceCorrectionRefunds.id} is null then 0 else ${refunds.appliedAmount} end)`.mapWith(
+        Number,
+      ),
       plain:
         sql<number>`sum(case when ${invoiceCorrectionRefunds.id} is null then ${refunds.appliedAmount} else 0 end)`.mapWith(
           Number,
@@ -386,10 +386,10 @@ export async function readBillAdvances(
     .groupBy(refunds.saleId);
 
   for (const advance of advances) {
-    const { groups, gross } = keptCredit(
-      advance.spentElsewhere ? { ...advance, applied: 0, kept: 0 } : advance,
-      own.get(advance.saleId)!,
-    );
+    const own = standing.get(advance.saleId)!;
+    const { groups, gross } = advance.spentElsewhere
+      ? { groups: own.groups.map(({ rate }) => ({ rate, base: ZERO, tax: ZERO })), gross: ZERO }
+      : own;
     // Once the advance's receipt is made a full invoice, the payer holds that invoice: it names
     // the ticket, while the money stays keyed on the receipt.
     const paper =
@@ -416,7 +416,6 @@ export async function readBillAdvances(
       ...(advance.method === "booking_advance" && {
         bookingRecord: { at: advance.issuedAt, operatorId: advance.operatorId },
       }),
-      keptPart: tookLessThanPaid(advance),
       ...(advance.waitingTip > 0 && { waitingTip: centsToDecimal(advance.waitingTip) }),
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {
@@ -435,21 +434,10 @@ export async function readBillAdvances(
       tipGivenBack: givenBack?.tips ?? 0,
       givenBack: (givenBack?.plain ?? 0) - returnedBack,
       ...(givenBack?.late && { lateRefund: givenBack.late }),
+      toCorrect: givenBack ? givenBack.applied - givenBack.filed : 0,
     });
   }
   return { credits, payments };
-}
-
-// A tip reduces applied immediately. Its correction reduces the receipt on filing.
-// Only Keep the difference caps the credit below the receipt’s remaining amount.
-function keptCredit(
-  advance: { method: string; applied: number; kept: number },
-  own: { groups: AdvanceGroup[]; gross: Decimal },
-): { groups: AdvanceGroup[]; gross: Decimal } {
-  const applied = centsToDecimal(advance.applied + advance.kept);
-  if (advance.method !== "booking_advance" || compareDecimal(applied, own.gross) >= 0) return own;
-  const rate = own.groups[0]!.rate;
-  return { groups: [{ rate, ...splitGross(applied, rate) }], gross: applied };
 }
 
 /** The tips staff kept from the payment of the query, in cents: a bill took them off with the rest. */
@@ -457,17 +445,6 @@ export const keptOfPaymentSql =
   sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k where k.bill_payment_id = ${billPayments}.id)`.mapWith(
     Number,
   );
-
-/** Whether Keep the difference took a booking's payment off its bill for less than it paid. */
-export function tookLessThanPaid(advance: {
-  method: BillPaymentMethod;
-  applied: number;
-  /** {@link keptOfPaymentSql}. */
-  kept: number;
-  total: number;
-}): boolean {
-  return advance.method === "booking_advance" && advance.applied + advance.kept < advance.total;
-}
 
 /** Only a reopened bill counts a refund before its correction is filed. */
 export async function refuseBelowAdvances(
@@ -479,35 +456,10 @@ export async function refuseBelowAdvances(
   const advances = await readBillAdvances(tx, [billId]);
   const credits = advances.credits.get(billId);
   if (credits === undefined) return;
-  const remaining = await left();
   let waiting = sumDecimals(
     [...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO),
   );
   if (await isReopenedIn(tx, null, billId)) {
-    const { rows } = await readPaymentRows(tx, [billId]);
-    const isKept = (row: { id: string }) => advances.payments.get(row.id)?.keptPart === true;
-    const kept = rows.filter(isKept);
-    if (kept.length > 0) {
-      const refunds = await refundsOfPayments(
-        tx,
-        rows.map((row) => row.id),
-      );
-      const held = rows
-        .filter((row) => !isKept(row))
-        .map((row) => {
-          const own = refunds.filter((r) => r.paymentId === row.id && r.state === "completed");
-          return refundableOf(row, own, undefined).applied;
-        });
-      const due = subtractDecimal(remaining, advancesTakenOff(advances, billId));
-      const { owed } = (await reopenedMoneyAt(tx, billId, due))!;
-      const booking = sumDecimals(kept.map((row) => advances.payments.get(row.id)!.left));
-      const worth = sumDecimals([booking, ...held, centsToDecimal(owed)]);
-      if (compareDecimal(worth, booking) < 0)
-        throw new AppError("advance.exceeds_bill", {
-          mealTotal: compareDecimal(worth, ZERO) < 0 ? ZERO : worth,
-          advances: booking,
-        });
-    }
     if (edit === "adjustment") return;
     const row = await tx.get<{ cents: number }>(
       sql`select ${waitingAdvanceRefundSql(sql`${billId}`)} as cents`,
@@ -515,8 +467,6 @@ export async function refuseBelowAdvances(
     waiting = centsToDecimal(row.cents);
   }
   const adjustable = await advancesBeforeIssue(tx, billId);
-  for (const payment of advances.payments.values())
-    if (payment.keptPart) adjustable.delete(payment.saleId);
   const protectedCredits =
     adjustable.size === 0 || (await advanceWithOpenCorrection(tx, billId))
       ? credits
@@ -525,7 +475,7 @@ export async function refuseBelowAdvances(
     sumDecimals(protectedCredits.map((credit) => credit.gross)),
     waiting,
   );
-  const excess = subtractDecimal(credited, remaining);
+  const excess = subtractDecimal(credited, await left());
   if (compareDecimal(excess, ZERO) <= 0) return;
   throw new AppError("bill.below_advances", {
     workingOrderId: billId,

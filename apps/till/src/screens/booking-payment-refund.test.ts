@@ -694,7 +694,7 @@ describe("in the payments of an unpaid bill", () => {
       { status: "placed", outstanding: "5.00" },
       { takenOffBy },
     ],
-    ["with a kept part", false, "0.00", {}, {}],
+    ["with nothing left to give back", false, "0.00", {}, {}],
   ])("beside a payment %s, offers Refund: %s", async (_, offered, left, bill, taken) => {
     const { refund } = await openPayments(left, bill, taken);
     expect(refund !== null).toBe(offered);

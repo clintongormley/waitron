@@ -43,9 +43,15 @@ import {
   readLastClosed,
   type ReopenedBillChange,
 } from "./bill-reopen-change.js";
+import {
+  pressedForOnlyPayer,
+  readEmailTo,
+  readEmailToOrWarn,
+  warnOfClose,
+} from "./bill-reopen-pressed.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
-import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
+import { readShownCorrectiveDelivery } from "./corrective-delivery.js";
 import { heldOf } from "./customer-reissue.js";
 import { recordClosedByBox } from "./day-close-alert.js";
 import { leaveOwing } from "./day-close-finish.js";
@@ -60,6 +66,7 @@ import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
 import { printsAsFullInvoice } from "./invoice-typing.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
+import { pinnedAt } from "./issue-moment.js";
 import { optionalDocument } from "./optional-document.js";
 import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { billLinesToKeep, type KeptBillLines } from "./kept-bill-lines.js";
@@ -68,7 +75,6 @@ import { bumpPartyRevision } from "./parties.js";
 import { refuseOtherEditor } from "./bill-editing.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
-import { readCloseDelivery } from "./party-bill-reopen.js";
 import { enqueueReceiptReprint } from "./receipt-again.js";
 import { enqueueOriginalReceipt } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
@@ -124,7 +130,7 @@ export interface SourceClosing {
  */
 export async function closeReopenedBill(
   tx: Transaction,
-  deps: TillSaleDeps,
+  live: TillSaleDeps,
   cfg: SaleOriginConfig,
   billId: string,
   closing:
@@ -134,8 +140,11 @@ export async function closeReopenedBill(
   closingAbove: ReadonlySet<string> = new Set(),
   sources: SourceClosing = {},
 ): Promise<{ reopeningId: string; reopenedBy: string | null; correctiveSaleId: SaleId | null }> {
+  // One reading for the whole close: `paymentCorrectionAtClose` finds what it filed by its `closedAt`.
+  const reading = live.clock.now();
+  const deps = { ...live, clock: pinnedAt(live.clock, reading) };
   await requireEconomicWrite(tx, cfg, deps.admission);
-  await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+  await deps.backend.refuseUntilRecordable(tx, reading);
   const reopening = await openReopeningOf(tx, billId);
   await refuseUnansweredCopiedBill(tx, [billId]);
   await closeReopenedSourcesFirst(
@@ -147,15 +156,21 @@ export async function closeReopenedBill(
     closingAbove,
   );
   const waiting = await waitingAdvanceCorrections(tx, billId);
-  for (const { source, deviceId, ...approval } of waiting)
+  const pressed =
+    waiting.length === 1
+      ? await pressedForOnlyPayer(tx, deps, cfg, billId, waiting[0]!)
+      : undefined;
+  for (const { source, deviceId, advanceCorrectionId, billPaymentId } of waiting)
     await fileCorrectionIn(
       tx,
       deps,
       isDeviceConfig(cfg) ? cfg : storedActingConfig(cfg, { source, deviceId }),
-      approval.advanceCorrectionId,
-      approval,
+      advanceCorrectionId,
+      { advanceCorrectionId, billPaymentId },
       operator.personId,
       isDeviceConfig(cfg) ? cfg.origin : null,
+      undefined,
+      pressed,
     );
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const change = (await holdsADish(tx, billId))
@@ -286,14 +301,7 @@ export async function closeAndDeliverReopenedBill(
       const theirs =
         chosen?.email != null && waiting !== undefined && (await waitsForAnother(tx, waiting));
       if (changed && (personId !== null || !isDeviceConfig(cfg)))
-        emailTo = await withRecoverableWrite(
-          tx,
-          () => readEmailTo(tx, deps, billId, theirs ? undefined : chosen),
-          () => {
-            warnOfClose(deps, "bill.reopened_close_email_unread", { billId });
-            return null;
-          },
-        );
+        emailTo = await readEmailToOrWarn(tx, deps, billId, theirs ? undefined : chosen);
       return (how = howFor(changed, theirs || emailTo !== null));
     },
     { personId },
@@ -420,20 +428,6 @@ export async function closeReopenedBillFirst(
   await closeSettledReopenedBill(tx, deps, cfg, billId, personId, true);
 }
 
-/** The address `chosen` names, or with no choice {@link readCloseDelivery}'s, when this box can
- * email it now. */
-async function readEmailTo(
-  tx: Transaction,
-  deps: Pick<TillSaleDeps, "invoiceEmailAvailable">,
-  billId: string,
-  chosen?: { email: string | null },
-): Promise<string | null> {
-  const { newest, emailedTo } = (await readCloseDelivery(tx, billId))!;
-  const address = chosen === undefined ? emailedTo : chosen.email;
-  if (address === null) return null;
-  return (await readEmailNow(tx, deps, newest)).emailAvailable ? address : null;
-}
-
 /** The correction closing a reopened bill now would file, whether or not it was paid before. */
 export interface CorrectionDue {
   /** The document there is now is a full invoice. */
@@ -500,19 +494,6 @@ export async function readCorrectionDue(
   } catch (error) {
     if (isAppError(error)) return {};
     throw error;
-  }
-}
-
-/** Logs `event` about a close. */
-export function warnOfClose(
-  deps: Pick<TillSaleDeps, "log">,
-  event: string,
-  fields: Record<string, unknown>,
-): void {
-  try {
-    deps.log?.("warn", event, fields);
-  } catch {
-    // Reporting must not undo the close.
   }
 }
 
@@ -943,6 +924,7 @@ export function waitingAdvanceCorrections(tx: Transaction, billId: string) {
     .select({
       advanceCorrectionId: invoiceCorrections.id,
       billPaymentId: billPayments.id,
+      receiptId: billAdvances.advanceSaleId,
       source: invoiceCorrections.source,
       deviceId: invoiceCorrections.deviceId,
     })
