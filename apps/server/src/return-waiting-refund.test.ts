@@ -1336,21 +1336,25 @@ it.each(["old", "spare", "before copy", "both"])(
         cashInstead: true,
       });
       box.card.scriptLookups(null);
-      if (when === "old") ok(cash);
-      else expect(cash.json.code).toBe("tender.refunded_on_another_box");
+      ok(cash);
     }
     if (when !== "both") await check(spare);
     const pass = await returning(old, spare);
-    expect(await pass()).toBe("confirmed");
-    expect(await pass()).toBe("confirmed");
-    expect(refundsOn(spare)).toEqual([
-      { state: when === "both" ? "failed" : "completed", amount: 1200 },
-      ...(when === "old" ? [{ state: "completed", amount: 1200 }] : []),
-    ]);
-    if (when === "old")
+    for (let attempt = 0; attempt < 2; attempt++) {
+      expect(await pass()).toBe("confirmed");
+      const paidCash = when === "old" || when === "spare";
       expect(
-        (await inTx(spare, (tx) => readBillBalance(tx, bill.billId, { now: new Date() })))
-          .outstanding,
-      ).toBe("12.00");
+        spare.db.all(sql`select method, state, applied_amount + tip_amount as amount
+          from refunds order by method`),
+      ).toEqual([
+        { method: "card", state: when === "both" ? "failed" : "completed", amount: 1200 },
+        ...(paidCash ? [{ method: "cash", state: "completed", amount: 1200 }] : []),
+      ]);
+      if (paidCash)
+        expect(
+          (await inTx(spare, (tx) => readBillBalance(tx, bill.billId, { now: new Date() })))
+            .outstanding,
+        ).toBe("12.00");
+    }
   },
 );
