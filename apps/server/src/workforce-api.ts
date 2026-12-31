@@ -153,7 +153,12 @@ async function readRosterBreaches(
     ...new Set([...active.map(({ id }) => id), ...shifts.map(({ personId }) => personId)]),
   ];
   const rules = await readWorkRules(tx, { personIds });
-  return { breaches: validateRoster(shifts, { data: rules, weeks: [week], clock }), rules, around, clock };
+  return {
+    breaches: validateRoster(shifts, { data: rules, weeks: [week], clock }),
+    rules,
+    around,
+    clock,
+  };
 }
 
 export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger): void {

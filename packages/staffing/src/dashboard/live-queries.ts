@@ -36,7 +36,6 @@ export const QUERY_DEPENDENCIES = {
     "day_cutover_changes",
   ],
   rota: [
-    "person_limits",
     "shift_swaps",
     "shifts",
     "roster_versions",

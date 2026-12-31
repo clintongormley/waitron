@@ -91,7 +91,10 @@ function cardWarning(breach: RosterBreach) {
 }
 export function warnings(breaches: RosterBreach[]) {
   return rulesFirst(breaches).map(
-    (b) => html`<small class=${breachTone(b)}>${keepTimesTogether(cardWarning(b))}</small>`,
+    (b) =>
+      html`<small class=${breachTone(b)}
+        >${b.kind === "limit" ? keepTimesTogether(breachText(b)) : cardWarning(b)}</small
+      >`,
   );
 }
 /** A person's warnings about one business day. */

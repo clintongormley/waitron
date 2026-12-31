@@ -26,7 +26,11 @@ const rest = {
   requiredMinutes: 720,
   source: barProfile,
 };
-async function mount({ clock, ...rules } = workRules(), week = rotaWeek(), around: typeof week.shifts = []) {
+async function mount(
+  { clock, ...rules } = workRules(),
+  week = rotaWeek(),
+  around: typeof week.shifts = [],
+) {
   const live = new LiveData();
   let breaches: RosterBreach[] = rules.contracts.length ? [rest] : [];
   let published = false;
@@ -506,7 +510,7 @@ it("counts identical limits once per person without contracts", async () => {
   live.invalidate([{ type: "person_limits" }]);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("[data-test=labour-count]")?.textContent).toContain(
-      "2 labour warnings",
+      "2 warnings",
     ),
   );
 });

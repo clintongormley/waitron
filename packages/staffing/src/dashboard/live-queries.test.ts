@@ -4,7 +4,6 @@ import { QUERY_DEPENDENCIES } from "./live-queries.js";
 describe("QUERY_DEPENDENCIES", () => {
   it("reads the labour warnings again when a shift, a contract, a rule, a limit, a person or the venue's day changes", () => {
     expect(QUERY_DEPENDENCIES["rota-warnings"]).toEqual([
-      "person_limits",
       "shifts",
       "roster_versions",
       "persons",
