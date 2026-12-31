@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "b9c19fbe-d3cd-40e5-9d23-a9c51e844495",
+  "id": "7ad27105-cd20-4594-ab97-b45044b72e10",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -13894,6 +13894,27 @@
           "notNull": false,
           "autoincrement": false
         },
+        "reviewed_by": {
+          "name": "reviewed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "review_note": {
+          "name": "review_note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "attestation_note": {
           "name": "attestation_note",
           "type": "text",
@@ -14143,6 +14164,19 @@
         }
       },
       "foreignKeys": {
+        "refunds_reviewed_by_persons_id_fk": {
+          "name": "refunds_reviewed_by_persons_id_fk",
+          "tableFrom": "refunds",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "reviewed_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
         "refunds_bill_payment_fk": {
           "name": "refunds_bill_payment_fk",
           "tableFrom": "refunds",
@@ -14302,7 +14336,11 @@
         },
         "refunds_failed_at_ck": {
           "name": "refunds_failed_at_ck",
-          "value": "(\"refunds\".\"state\" = 'failed' or\n      (\"refunds\".\"state\" = 'completed' and \"refunds\".\"attested_by\" is not null and \"refunds\".\"sent_at\" is not null\n       and \"refunds\".\"provider_status\" is 'completed' and \"refunds\".\"provider_refund_ref\" is not null and \"refunds\".\"failed_at\" is not null))\n       = (\"refunds\".\"failed_at\" is not null)"
+          "value": "(\"refunds\".\"state\" = 'failed' or\n      (\"refunds\".\"state\" = 'completed' and \"refunds\".\"attested_by\" is not null and \"refunds\".\"sent_at\" is not null\n       and ((\"refunds\".\"provider_status\" is 'completed' and \"refunds\".\"provider_refund_ref\" is not null)\n         or \"refunds\".\"reviewed_by\" is not null) and \"refunds\".\"failed_at\" is not null))\n       = (\"refunds\".\"failed_at\" is not null)"
+        },
+        "refunds_review_ck": {
+          "name": "refunds_review_ck",
+          "value": "(\"refunds\".\"reviewed_by\" is null and \"refunds\".\"reviewed_at\" is null and \"refunds\".\"review_note\" is null) or\n        (\"refunds\".\"counted\" = 1 and \"refunds\".\"bill_payment_id\" is not null and \"refunds\".\"reviewed_by\" is not null\n         and \"refunds\".\"reviewed_at\" is not null and coalesce(length(trim(\"refunds\".\"review_note\")),0) > 0)"
         },
         "refunds_counted_ck": {
           "name": "refunds_counted_ck",

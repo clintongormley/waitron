@@ -2133,6 +2133,9 @@ CREATE TABLE `refunds` (
 	`authorized_by` text,
 	`requested_by` text,
 	`attested_by` text,
+	`reviewed_by` text,
+	`reviewed_at` text,
+	`review_note` text,
 	`attestation_note` text,
 	`source` text NOT NULL,
 	`device_id` text,
@@ -2157,6 +2160,7 @@ CREATE TABLE `refunds` (
 	`drawer_opened_at` text,
 	`receipt_by` text,
 	`receipt_to` text,
+	FOREIGN KEY (`reviewed_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`bill_payment_id`) REFERENCES `bill_payments`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`tender_id`) REFERENCES `tenders`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -2182,8 +2186,12 @@ CREATE TABLE `refunds` (
 	CONSTRAINT "refunds_completed_at_ck" CHECK(("refunds"."state" = 'completed') = ("refunds"."completed_at" is not null)),
 	CONSTRAINT "refunds_failed_at_ck" CHECK(("refunds"."state" = 'failed' or
       ("refunds"."state" = 'completed' and "refunds"."attested_by" is not null and "refunds"."sent_at" is not null
-       and "refunds"."provider_status" is 'completed' and "refunds"."provider_refund_ref" is not null and "refunds"."failed_at" is not null))
+       and (("refunds"."provider_status" is 'completed' and "refunds"."provider_refund_ref" is not null)
+         or "refunds"."reviewed_by" is not null) and "refunds"."failed_at" is not null))
        = ("refunds"."failed_at" is not null)),
+	CONSTRAINT "refunds_review_ck" CHECK(("refunds"."reviewed_by" is null and "refunds"."reviewed_at" is null and "refunds"."review_note" is null) or
+        ("refunds"."counted" = 1 and "refunds"."bill_payment_id" is not null and "refunds"."reviewed_by" is not null
+         and "refunds"."reviewed_at" is not null and coalesce(length(trim("refunds"."review_note")),0) > 0)),
 	CONSTRAINT "refunds_counted_ck" CHECK("refunds"."counted" = 0 or ("refunds"."counted" = 1 and "refunds"."attested_by" is not null and "refunds"."failed_at" is not null and "refunds"."sent_at" is not null)),
 	CONSTRAINT "refunds_lookup_answer_ck" CHECK("refunds"."last_lookup_answer" in ('none', 'pending', 'ambiguous', 'unreachable')),
 	CONSTRAINT "refunds_sent_ck" CHECK(typeof("refunds"."send_count") = 'integer' and "refunds"."send_count" >= 0 and ("refunds"."send_count" = 0) = ("refunds"."sent_at" is null)),
@@ -3995,6 +4003,12 @@ BEGIN
   );
 END;
 --> statement-breakpoint
+CREATE TRIGGER refunds_review_insert BEFORE INSERT ON refunds
+WHEN new.reviewed_by IS NOT NULL
+BEGIN
+  SELECT raise(abort, 'only a counted refund can be reviewed');
+END;
+--> statement-breakpoint
 CREATE TRIGGER refunds_guard_update
 BEFORE UPDATE ON refunds
 FOR EACH ROW
@@ -4025,6 +4039,13 @@ BEGIN
     AND new.provider IS old.provider
     AND new.provider_payment_ref IS old.provider_payment_ref
     AND new.created_at IS old.created_at
+    AND ((new.reviewed_by IS old.reviewed_by AND new.reviewed_at IS old.reviewed_at
+          AND new.review_note IS old.review_note)
+      OR (old.reviewed_by IS NULL AND new.reviewed_by IS NOT NULL AND old.counted = 1
+          AND old.state = 'failed' AND coalesce(old.provider_status,'pending') = 'pending'
+          AND new.provider_status IS old.provider_status AND new.provider_refund_ref IS old.provider_refund_ref
+          AND new.last_lookup_at IS old.last_lookup_at AND new.last_lookup_answer IS old.last_lookup_answer
+          AND (new.state = 'failed' OR new.completed_at IS new.reviewed_at)))
     AND (new.drawer_opened_at IS old.drawer_opened_at
       OR (old.drawer_opened_at IS NULL AND new.drawer_opened_at IS NOT NULL
         AND old.state = 'completed' AND old.method = 'cash'))
@@ -4033,12 +4054,16 @@ BEGIN
         AND new.sent_at IS old.sent_at
         AND new.send_count IS old.send_count
         AND new.refs_before_send IS old.refs_before_send
-        AND new.provider_refund_ref IS old.provider_refund_ref
-        AND new.provider_status IS old.provider_status
+        AND ((new.provider_refund_ref IS old.provider_refund_ref AND new.provider_status IS old.provider_status)
+          OR (old.reviewed_by IS NOT NULL AND old.state = 'completed'
+            AND coalesce(old.provider_status,'pending') = 'pending' AND new.provider_status IS 'completed'
+            AND (old.provider_refund_ref IS NULL OR new.provider_refund_ref IS old.provider_refund_ref)
+            AND coalesce(length(trim(new.provider_refund_ref)),0) > 0))
         AND new.counted IS old.counted
         AND new.last_lookup_answer IS old.last_lookup_answer
         AND new.last_lookup_at IS old.last_lookup_at
-        AND new.next_retry_at IS old.next_retry_at
+        AND (new.next_retry_at IS old.next_retry_at OR (old.reviewed_by IS NOT NULL
+          AND old.state = 'completed' AND coalesce(old.provider_status,'pending') = 'pending'))
         AND new.attested_by IS old.attested_by
         AND new.attestation_note IS old.attestation_note
         AND new.completed_at IS old.completed_at
@@ -4051,7 +4076,8 @@ BEGIN
         AND new.sent_at IS old.sent_at AND new.send_count IS old.send_count
         AND new.refs_before_send IS old.refs_before_send
         AND (old.provider_refund_ref IS NULL OR new.provider_refund_ref IS old.provider_refund_ref)
-        AND ((new.state = 'failed' AND new.provider_status IS old.provider_status
+        AND ((old.reviewed_by IS NULL AND new.reviewed_by IS NOT NULL AND new.state = 'completed')
+          OR (new.state = 'failed' AND new.provider_status IS old.provider_status
              AND new.provider_refund_ref IS old.provider_refund_ref)
           OR (((new.provider_status IS new.state AND new.state IN ('failed', 'completed'))
                OR (new.state = 'failed' AND new.provider_status IS 'pending'))
