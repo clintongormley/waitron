@@ -39,6 +39,7 @@ import type {
   AttendanceCommandResult,
   PersonHours,
   ManagerHours,
+  HoursTotals,
 } from "@waitron/workforce/attendance-contract";
 import { ALL_MODULES } from "./modules.js";
 import { createClockVenue, type ClockVenue } from "./testing/clock-venue.js";
@@ -753,7 +754,15 @@ it("returns the selected month's payroll and public holiday columns", async () =
     { ...row, kind: "hours", minutes: 90 },
   ]);
   const response = await ask(totals, undefined, ownerCookie);
-  expect(await response.json()).toMatchObject({
+  const body = (await response.json()) as HoursTotals;
+  expect(body.people[0]?.balance?.holidays).toEqual({
+    year: 2026,
+    by: "2026-12-31",
+    earlier: [],
+    left: -2,
+    unknown: null,
+  });
+  expect(body).toMatchObject({
     people: [
       {
         personId: venue.personId,

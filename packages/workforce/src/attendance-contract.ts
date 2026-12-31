@@ -29,7 +29,7 @@ export interface HoursTotals {
           payrollExtraMinutes: number;
           yearMinutes: number;
           pastLimit: boolean;
-          holidays: HolidayYear;
+          holidays: Pick<HolidayYear, "year" | "by" | "left" | "earlier" | "unknown">;
         })
       | null;
   }[];

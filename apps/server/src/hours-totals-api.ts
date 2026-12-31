@@ -71,7 +71,13 @@ export async function hoursTotals(
               totalMinutes: run.owed.totalMinutes,
               owed: run.owed.owed,
               makeUp: run.owed.makeUp,
-              holidays: run.holidays,
+              holidays: {
+                year: run.holidays.year,
+                by: run.holidays.by,
+                left: run.holidays.left,
+                earlier: run.holidays.earlier,
+                unknown: run.holidays.unknown,
+              },
             }
           : null,
         ...(showTips ? { tips: tips.get(personId) ?? 0 } : {}),
