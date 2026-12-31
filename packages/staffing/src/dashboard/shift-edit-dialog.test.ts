@@ -528,6 +528,10 @@ it("keeps a shift's own times and notes and can clear cleanup independently", as
   await el.updateComplete;
   expect(field("cleanupMinutes")?.value).toBe("60");
   expect(field("setupNote").value).toBe("Open");
+  await change("setupNote", " Open ");
+  await change("cleanupNote", "Close ");
+  expect(button("save").disabled).toBe(true);
+  await change("cleanupNote", "Close");
   await change("setupNote", "Set tables");
   expect(button("save").disabled).toBe(false);
   await change("setupNote", "Open");

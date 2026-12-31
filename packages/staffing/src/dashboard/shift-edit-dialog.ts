@@ -46,8 +46,8 @@ const same = (a: Draft, b: Draft) =>
   fields.every((k) => a[k] === b[k]) &&
   (a.setupMinutes ?? 0) === (b.setupMinutes ?? 0) &&
   (a.cleanupMinutes ?? 0) === (b.cleanupMinutes ?? 0) &&
-  (a.setupNote ?? "") === (b.setupNote ?? "") &&
-  (a.cleanupNote ?? "") === (b.cleanupNote ?? "");
+  (a.setupNote?.trim() ?? "") === (b.setupNote?.trim() ?? "") &&
+  (a.cleanupNote?.trim() ?? "") === (b.cleanupNote?.trim() ?? "");
 const empty = (): Draft => ({ personId: "", area: "", staffRoleId: "", startsAt: "", endsAt: "" });
 @customElement("rota-shift-dialog")
 export class ShiftEditDialog extends LitElement {
