@@ -31,7 +31,7 @@ export interface QueuedDeclarationCorrection {
   versionId: string;
   activatesAt: string;
   changes: MenuPatchChange[];
-  /** Every differing copy matches the pre-save value, or on opening, its live copies. */
+  /** On save, differing copies match the previous value. On opening, all copies match live. */
   stillOld: boolean;
 }
 
@@ -55,11 +55,11 @@ const holds = (copy: DeclarationCopy, values: DeclarationValues | undefined): bo
 
 /** The copies of `productIds` whose declarations are not `current`'s. */
 function differingCopies(
-  document: MenuDocument,
+  copies: DeclarationCopy[],
   productIds: ReadonlySet<string>,
   current: ReadonlyMap<string, DeclarationValues>,
 ): DeclarationCopy[] {
-  return declarationCopies(document).filter(
+  return copies.filter(
     (copy) =>
       productIds.has(copy.productId) &&
       current.has(copy.productId) &&
@@ -87,7 +87,7 @@ export function declarationChanges(
   productIds: ReadonlySet<string>,
   current: ReadonlyMap<string, DeclarationValues>,
 ): MenuPatchChange[] {
-  return changesFor(differingCopies(document, productIds, current));
+  return changesFor(differingCopies(declarationCopies(document), productIds, current));
 }
 
 /** Menus whose live or a queued version disagrees with the products' current declarations, by
@@ -143,15 +143,17 @@ async function driftFrom(
     .orderBy(asc(menuReleases.activatesAt));
   const queued = new Map<string, DocumentedDrift["queued"]>();
   for (const { menuId, versionId, activatesAt, document } of queuedRows) {
-    const copies = differingCopies(document, ids, current);
+    const all = declarationCopies(document);
+    const copies = differingCopies(all, ids, current);
     if (copies.length === 0) continue;
     const documentLive = before ? undefined : live.get(menuId)?.document;
     const from = documentLive && liveDeclarations(documentLive);
-    const stillOld = copies.every((copy) =>
-      before
-        ? holds(copy, before.get(copy.productId))
-        : from?.get(copy.subject) === canonicalJson(copy.values),
-    );
+    const stillOld = before
+      ? copies.every((copy) => holds(copy, before.get(copy.productId)))
+      : all.every(
+          (copy) =>
+            !ids.has(copy.productId) || from?.get(copy.subject) === canonicalJson(copy.values),
+        );
     const changes = changesFor(copies);
     const entry = {
       versionId,

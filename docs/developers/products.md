@@ -1162,7 +1162,7 @@ none of its own taking its parent's, and tills, kitchen screens, tickets and the
 them from there. A product edit reaches those menus when you publish or choose **Update now**
 in Edit product. `GET /management-api/products/:id/editor` includes `declarationMenus` for the
 product and its variants. A difference on a live menu shows a warning. **Update now** reads the
-menus again before asking. A scheduled version starts ticked if each differing copy matches its
+menus again before asking. A scheduled version starts ticked if each copy of the product and its variants matches its
 live copies on that menu. After Save the comparison uses the product values before the save.
 
 `POST /management-api/products/:id/live-declarations` applies the saved values to every differing

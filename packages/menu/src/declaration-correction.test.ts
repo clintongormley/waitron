@@ -290,6 +290,17 @@ describe("waitingDeclarationMenus", () => {
     ]);
   });
 
+  it("leaves a schedule unticked on opening if its variant already has the new values but the live variant does not", async () => {
+    await publish(f.lunch);
+    await declare(f.large, { milk: {} });
+    const scheduled = await queue(f.lunch, hoursFromNow(24));
+    await declare(f.lemonade, { milk: {} });
+    const [opened] = await app((tx) => waitingDeclarationMenus(tx, [f.lemonade, f.large]));
+    expect(opened!.queued).toEqual([
+      expect.objectContaining({ versionId: scheduled, stillOld: false }),
+    ]);
+  });
+
   it("answers [] when the save did not change declarations although menus still drift", async () => {
     await publish(f.lunch);
     await declare(f.soup, { milk: {} });
