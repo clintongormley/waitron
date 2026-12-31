@@ -1,3 +1,4 @@
+import { updatePartyBookings } from "./party-bookings.js";
 import { eq } from "drizzle-orm";
 import { tableMerges, nowIso, type Transaction } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
@@ -96,6 +97,7 @@ async function splitGroup(
         );
       }
       if (leaving.length > 0) await leaveForClearing(tx, leaving, nowIso());
+      for (const id of losing) await updatePartyBookings(tx, id);
       await leaveAsGroup(tx, merge.joinId, partIds, staying.length >= 2 ? seats : null);
     },
   );

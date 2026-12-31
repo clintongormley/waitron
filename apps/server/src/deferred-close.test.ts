@@ -1,3 +1,5 @@
+import { bookings } from "@waitron/bookings";
+import { linkSeatedBooking } from "./testing/booked-party.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished } from "vitest";
@@ -666,5 +668,16 @@ describe("closeBillDeferredTx, new work", () => {
     ).rejects.toThrow("injected after settlement");
 
     expect(await t.ledger()).toEqual(before);
+  });
+});
+
+it("completes the seated booking when payment finishes the party", async () => {
+  const party = await seatedWith(t.venue, "House salad");
+  const id = await linkSeatedBooking(t.venue, party);
+  await serveAll(party);
+  const result = await t.close(await t.requestFor(party.tabId, "12.00", party.partyId));
+  expect(result.party.state).toBe("closed");
+  expect(await t.venue.db.select().from(bookings).where(eq(bookings.id, id)).get()).toMatchObject({
+    status: "completed",
   });
 });

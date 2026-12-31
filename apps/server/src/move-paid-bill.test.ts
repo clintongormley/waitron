@@ -1,3 +1,5 @@
+import { linkSeatedBooking } from "./testing/booked-party.js";
+import { bookings } from "@waitron/bookings";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
@@ -124,11 +126,21 @@ it("takes the whole paid bill to the Counter and finishes its table", async () =
   const tablesHeld = () =>
     venue.db.select().from(partyTables).where(eq(partyTables.partyId, bill.partyId));
   expect(await tablesHeld()).toHaveLength(1);
+  const id = await linkSeatedBooking(
+    { db: venue.db, operatorId: venue.staffId },
+    {
+      tabId: bill.billId,
+      tableId: (await tablesHeld())[0]!.tableId,
+    },
+  );
 
   const answer = await move(bill);
 
   expect(answer).toEqual({ status: 200, json: { partyId: null, billId: bill.billId } });
   await expectMoved(bill, "closed");
+  expect(await venue.db.select().from(bookings).where(eq(bookings.id, id)).get()).toMatchObject({
+    status: "completed",
+  });
   expect(await billRow(bill.billId)).toMatchObject({
     status: "settled",
     collectedAt: null,

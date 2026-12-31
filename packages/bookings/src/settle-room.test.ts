@@ -1,0 +1,349 @@
+import { addDay } from "@waitron/shared";
+import { BOOKINGS_CHANGE_SOURCES } from "./classification.js";
+import { eq } from "drizzle-orm";
+import { bookingTables, bookings } from "./schema/bookings.js";
+import {
+  departments,
+  diningTables,
+  installChangeFeed,
+  subscribeToChanges,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
+import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import type { BookingRoom } from "@waitron/module";
+import { expect, it, vi } from "vitest";
+import { createBooking, getBooking, updateBooking } from "./bookings.js";
+import { settleRoom, settleBookingDays } from "./settle-room.js";
+import { bookingSlot, seedBooking } from "./testing/booking-slot.js";
+import { fakeCore } from "./testing/fake-core.js";
+import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
+
+const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS });
+const businessDay = "2027-01-08";
+const at = (time: string) => new Date(businessDay + "T" + time + "Z");
+
+async function oneTable(tx: Transaction) {
+  const createdBy = await seedPerson(tx);
+  const { id: zoneId, departmentId } = await seedZone(tx, { name: "Dining" });
+  const [table] = await tx
+    .insert(diningTables)
+    .values({ zoneId, label: "12", onFloor: true })
+    .returning();
+  const id = table!.id;
+  const inUse: { tableIds: string[]; since: Date; bookingId: string | null }[] = [];
+  const units = [{ tableIds: [id], zoneId, seats: 4, order: 0 }];
+  const room: BookingRoom = {
+    ...fakeCore({ nodeId: "unused" }).bookingRoom,
+    async read(_, { arrivals }) {
+      return {
+        layoutOf: new Map([...arrivals.keys()].map((key) => [key, "front"])),
+        layouts: new Map([["front", { units, tables: [] }]]),
+        inUse,
+      };
+    },
+  };
+  const book = async (time: string) =>
+    seedBooking(tx, {
+      ...(await bookingSlot(tx, businessDay, time)),
+      departmentId,
+      createdBy,
+      partySize: 2,
+      contactName: "Taylor",
+      chosenBy: "waitron",
+    });
+  const ask = { departmentId, businessDay, now: at("18:00"), steps: 100 };
+  return { room, book, ask, id, inUse, units, zoneId, createdBy };
+}
+
+it("saves two simultaneous requests for the last table and assigns it only once", async () => {
+  const { room, ask, id, createdBy } = await withTransaction(suite.db, oneTable);
+  const save = (contactName: string) =>
+    withTransaction(suite.db, (tx) =>
+      createBooking(
+        tx,
+        {
+          departmentId: ask.departmentId,
+          bookingDate: businessDay,
+          bookingTime: "19:00",
+          partySize: 2,
+          contactName,
+          createdBy,
+        },
+        undefined,
+        room,
+      ),
+    );
+  const results = await Promise.all([save("Taylor"), save("Morgan")]);
+  await withTransaction(suite.db, async (tx) => {
+    const first = await getBooking(tx, results[0].id);
+    const second = await getBooking(tx, results[1].id);
+    expect([first?.tables, second?.tables]).toEqual(
+      expect.arrayContaining([[{ id, name: "12" }], []]),
+    );
+    expect([first?.chosenBy, second?.chosenBy]).toEqual(["waitron", "waitron"]);
+  });
+});
+
+it("places the edited booking and fills its old day when the party moves", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, id } = await oneTable(tx);
+    const moving = await book("19:00");
+    const waiting = await book("19:30");
+    const tables = async (key: string) => (await getBooking(tx, key))?.tables.map((t) => t.id);
+    await updateBooking(tx, moving, { partySize: 4 }, undefined, room);
+    expect(await tables(moving)).toEqual([id]);
+    expect(await tables(waiting)).toEqual([]);
+    await updateBooking(tx, moving, { bookingDate: "2027-01-09" }, undefined, room);
+    expect(await tables(moving)).toEqual([id]);
+    expect(await tables(waiting)).toEqual([id]);
+  });
+});
+
+it("drops the old zone when moving a booking to another department", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, zoneId, units } = await oneTable(tx);
+    const key = await book("19:00");
+    await tx.update(bookings).set({ wantedZoneId: zoneId }).where(eq(bookings.id, key));
+    const [roof] = await tx
+      .insert(departments)
+      .values({ name: "Roof", tradingName: "Roof" })
+      .returning();
+    const zone = await seedZone(tx, { name: "Roof", departmentId: roof!.id });
+    const [table] = await tx
+      .insert(diningTables)
+      .values({ zoneId: zone.id, label: "R1" })
+      .returning();
+    units[0] = { tableIds: [table!.id], zoneId: zone.id, seats: 4, order: 0 };
+    await updateBooking(tx, key, { departmentId: roof!.id }, undefined, room);
+    expect(await getBooking(tx, key)).toMatchObject({
+      wantedZoneId: null,
+      tables: [{ id: table!.id }],
+    });
+  });
+});
+
+it("hands a staff choice back to Waitron when the table field is cleared", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, id } = await oneTable(tx);
+    const key = await book("19:00");
+    await updateBooking(tx, key, { tableId: id }, undefined, room);
+    expect((await getBooking(tx, key))?.chosenBy).toBe("person");
+    await updateBooking(tx, key, { tableId: null }, undefined, room);
+    expect(await getBooking(tx, key)).toMatchObject({ chosenBy: "waitron", tables: [{ id }] });
+  });
+});
+
+it("credits Waitron with the replacement when a staff table leaves the plan", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, id, units, zoneId } = await oneTable(tx);
+    const bookingId = await book("20:00");
+    await updateBooking(tx, bookingId, { tableId: id }, undefined, room);
+    const [replacement] = await tx.insert(diningTables).values({ zoneId, label: "14" }).returning();
+    units[0]!.tableIds = [replacement!.id];
+    await settleRoom(tx, room, ask);
+    expect(await getBooking(tx, bookingId)).toMatchObject({
+      chosenBy: "waitron",
+      tables: [{ id: replacement!.id }],
+    });
+  });
+});
+
+it("gives the last table to the earliest waiting booking even inside two hours", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, id } = await oneTable(tx);
+    const later = await book("19:30");
+    const first = await book("19:00");
+    await settleRoom(tx, room, ask);
+    expect((await getBooking(tx, first))?.tables).toEqual([{ id, name: "12" }]);
+    expect((await getBooking(tx, later))?.tables).toEqual([]);
+  });
+});
+
+it.each([
+  ["a walk-in", "17:15", null, "19:14", "19:15"],
+  ["an overstaying walk-in", "15:00", null, "18:29", "18:30"],
+  ["a seated booking", "17:15", "18:45", "18:44", "18:45"],
+  ["an overstaying booking", "17:15", "17:50", "18:29", "18:30"],
+] as const)("holds the table until the end of %s", async (_, since, until, before, release) => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, id, inUse } = await oneTable(tx);
+    let bookingId: string | null = null;
+    if (until) {
+      bookingId = await book("16:00");
+      await tx
+        .update(bookings)
+        .set({
+          status: "seated",
+          untilAt: at(until).toISOString(),
+        })
+        .where(eq(bookings.id, bookingId));
+    }
+    inUse.push({ tableIds: [id], since: at(since), bookingId });
+    const early = await book(before);
+    const next = await book(release);
+    expect((await settleRoom(tx, room, { ...ask, wanted: early })).found).toBe(false);
+    expect((await getBooking(tx, early))?.tables).toEqual([]);
+    expect(await settleRoom(tx, room, { ...ask, wanted: next })).toEqual({
+      found: true,
+      moved: [next],
+    });
+    expect((await getBooking(tx, next))?.tables).toEqual([{ id, name: "12" }]);
+  });
+});
+
+it.each([
+  ["19:59", "waitron", "12"],
+  ["20:00", "waitron", "14"],
+  ["20:00", "person", "12"],
+] as const)("at 18:00 a %s booking chosen by %s gets table %s", async (time, chosenBy, label) => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, id, units, zoneId } = await oneTable(tx);
+    const [small] = await tx.insert(diningTables).values({ zoneId, label: "14" }).returning();
+    units.push({ tableIds: [small!.id], zoneId, seats: 2, order: 1 });
+    const bookingId = await book(time);
+    await tx.update(bookings).set({ chosenBy }).where(eq(bookings.id, bookingId));
+    await tx.insert(bookingTables).values({ bookingId, tableId: id, position: 0 });
+    await settleRoom(tx, room, ask);
+    expect((await getBooking(tx, bookingId))?.tables.map((t) => t.name)).toEqual([label]);
+  });
+});
+
+it("fills today's freed table and revisits later days only for a layout change", async () => {
+  await seedVenue(suite.db);
+  const { room, ask, id, today, tomorrow, yesterday, inUse } = await withTransaction(
+    suite.db,
+    async (tx) => {
+      const setup = await oneTable(tx);
+      const anotherDay = async (date: string) =>
+        seedBooking(tx, {
+          ...(await bookingSlot(tx, date, "19:00")),
+          departmentId: setup.ask.departmentId,
+          createdBy: setup.createdBy,
+          partySize: 2,
+          contactName: "Taylor",
+          chosenBy: "waitron",
+        });
+      return {
+        ...setup,
+        today: await setup.book("19:00"),
+        tomorrow: await anotherDay("2027-01-09"),
+        yesterday: await anotherDay("2027-01-07"),
+      };
+    },
+  );
+  const held = () =>
+    withTransaction(suite.db, async (tx) => {
+      const result = [];
+      for (const key of [yesterday, today, tomorrow])
+        result.push((await getBooking(tx, key))?.tables.map((t) => t.id));
+      return result;
+    });
+  const pass = (future: boolean) =>
+    settleBookingDays(suite.db, room, ask.now, future, new AbortController().signal);
+  inUse.push({ tableIds: [id], since: ask.now, bookingId: null });
+  await pass(false);
+  expect(await held()).toEqual([[], [], []]);
+  inUse.pop();
+  await pass(false);
+  expect(await held()).toEqual([[], [id], []]);
+  await pass(true);
+  expect(await held()).toEqual([[], [id], [id]]);
+});
+
+it("releases the writer between 200 days and emits no changes on a settled pass", async () => {
+  await seedVenue(suite.db);
+  const { room, ask } = await withTransaction(suite.db, async (tx) => {
+    const setup = await oneTable(tx);
+    for (let i = 1; i <= 200; i++)
+      await seedBooking(tx, {
+        ...(await bookingSlot(tx, addDay(businessDay, i), "19:00")),
+        departmentId: setup.ask.departmentId,
+        createdBy: setup.createdBy,
+        partySize: 2,
+        contactName: "Lee",
+        chosenBy: "waitron",
+      });
+    return setup;
+  });
+  await installChangeFeed(suite.db, BOOKINGS_CHANGE_SOURCES);
+  const controller = new AbortController();
+  const pass = (signal: AbortSignal) => settleBookingDays(suite.db, room, ask.now, true, signal);
+  let notices = 0;
+  const unsubscribe = subscribeToChanges(({ resources }) => {
+    if (resources.some((r) => r.type === "bookings")) {
+      notices++;
+      controller.abort();
+    }
+  });
+  const count = () =>
+    withTransaction(suite.db, async (tx) => (await tx.select().from(bookingTables)).length);
+  try {
+    await pass(controller.signal);
+    expect(await count()).toBe(1);
+    const signal = new AbortController().signal;
+    await pass(signal);
+    expect(await count()).toBe(200);
+    notices = 0;
+    await pass(signal);
+    expect(notices).toBe(0);
+  } finally {
+    unsubscribe();
+  }
+});
+
+it("refuses an automatic unit spanning two saved zones", async () => {
+  const { room, ask, key } = await withTransaction(suite.db, async (tx) => {
+    const { room, ask, book, units } = await oneTable(tx);
+    const zone = await seedZone(tx, { name: "Garden", departmentId: ask.departmentId });
+    const [other] = await tx
+      .insert(diningTables)
+      .values({ zoneId: zone.id, label: "G1" })
+      .returning();
+    units[0]!.tableIds.push(other!.id);
+    return { room, ask, key: await book("21:00") };
+  });
+  await expect(withTransaction(suite.db, (tx) => settleRoom(tx, room, ask))).rejects.toMatchObject({
+    code: "booking.tables_in_different_zones",
+    params: { field: "tableId", firstTable: "12", secondTable: "G1" },
+  });
+  expect(await withTransaction(suite.db, (tx) => getBooking(tx, key))).toMatchObject({
+    tables: [],
+  });
+});
+
+it("places only the edited automatic arrival again inside two hours", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, id, units, zoneId } = await oneTable(tx);
+    const fixed = await book("19:00");
+    const moving = await book("22:00");
+    await settleRoom(tx, room, ask);
+    const [other] = await tx.insert(diningTables).values({ zoneId, label: "14" }).returning();
+    units.push({ tableIds: [other!.id], zoneId, seats: 4, order: 1 });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(ask.now);
+      await updateBooking(tx, moving, { bookingTime: "18:45" }, undefined, room);
+      expect((await getBooking(tx, moving))?.tables).toEqual([{ id: other!.id, name: "14" }]);
+      expect((await getBooking(tx, fixed))?.tables).toEqual([{ id, name: "12" }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+it("checks a staff table but releases an automatic table missing from the new layout", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, id, units } = await oneTable(tx);
+    const key = await book("19:00");
+    await settleRoom(tx, room, ask);
+    units.length = 0;
+    const dinner = async () => "Dinner";
+    await updateBooking(tx, key, { bookingTime: "21:00" }, dinner, room);
+    expect((await getBooking(tx, key))?.tables).toEqual([]);
+    await expect(updateBooking(tx, key, { tableId: id }, dinner, room)).rejects.toMatchObject({
+      code: "booking.table_off_layout",
+    });
+  });
+});

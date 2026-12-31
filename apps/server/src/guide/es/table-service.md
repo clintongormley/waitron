@@ -439,6 +439,8 @@ visitas anteriores. Pulsa la reserva para ver sus datos.
 Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la mesa y después
 **Guardar**. Elige **Cancelar reserva** para cancelarla al momento. Si no tienes **Gestionar
 reservas**, la caja pide el PIN de alguien que lo tenga.
+Si cambias la fecha o la hora, la reserva termina dos horas después de la llegada, aunque hayas fijado otra hora de fin.
+Si Waitron eligió la mesa, puede elegir otra para la nueva hora de llegada.
 Antes de guardar, revisa las otras reservas de ese día que aparecen debajo de la mesa.
 
 Si **Cancelar reserva** está en gris, la reserva tiene un pago pendiente de usar. Cancélala en el panel,
@@ -1343,7 +1345,7 @@ Si **Guardar** avisa de una reserva, consulta la mesa asignada en **Reservas**. 
 para una de las mesas de una mesa unida, separa las mesas antes de que empiece.
 
 Si **Reservas** indica que una mesa no está en el plano a la hora de la reserva, elige otra mesa o
-cambia la fecha o la hora. También puedes elegir **Sin mesa** y asignarla más tarde.
+cambia la fecha o la hora. Si eliges **Sin mesa**, Waitron busca una mesa al guardar.
 En **Reservas**, toca una fila marcada como **Reservada** en el móvil o elige **Editar**. Para
 comparar reservas, abre sus enlaces de edición en pestañas separadas. En **Editar reserva**,
 elige **Cancelar** para salir sin guardar.
@@ -2124,7 +2126,7 @@ antelación, elige **Actualizar plano** cuando se ofrezca el siguiente plano y l
 mesas para ese servicio. La distribución que prepares se conserva al empezar el servicio.
 
 Antes de actualizar o restablecer el plano, comprueba la hora y la mesa de cada reserva que
-aparezca en los avisos. Cada reserva conserva su mesa asignada.
+aparezca en los avisos. Si el plano elimina una mesa que eligió Waitron, Waitron busca otra. La reserva puede quedarse sin mesa.
 
 Para dejar espacio, mantén pulsada una mesa libre o un grupo de mesas unidas y arrástralo a
 **Quitar**. También puedes mantener pulsado, soltar y elegir **Quitar** en su menú. Si hay una

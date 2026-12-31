@@ -167,7 +167,9 @@ for (const enabled of [true, false]) {
                 {
                   code: "table.booked",
                   params: { tableId: table!.id, date: "2026-01-01", time: "20:00" },
-                  targets: [{ id: bookingId, name: "Ann · 2026-01-01 20:00" }],
+                  targets: [
+                    { id: bookingId, name: "Ann", booking: { date: "2026-01-01", time: "20:00" } },
+                  ],
                 },
               ]
             : [],

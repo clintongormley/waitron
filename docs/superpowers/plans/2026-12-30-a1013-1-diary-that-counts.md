@@ -503,17 +503,15 @@ files:
 
 ## 7 · The room stays in order, and walk-ins
 
-**Files.** New `apps/server/src/booking-room-job.ts` (`booking.room` in `job-catalogue.ts`, stops at a stepdown), new `apps/server/src/seat-booking-warning.ts`, `till-table-routes.ts`, the till's seat dialogs and refusal words.
+**Files.** New `apps/server/src/booking-room-job.ts` (`booking.room` in `job-catalogue.ts`, stops at a stepdown), and the shared `seatBookingWindow` in `packages/venue-service/src/floor-layout-due.ts`.
 
-The job wakes on the change types `bookings`, `dining_tables`, `dining_tables.today` (a table taken away or joined on the till), `parties`, `party_tables`, `floor_zones`, `floor_plans`, `floor_plan_tables` and `table_types` (`packages/db/src/classification.ts`), and `seasons`, `special_days`, `special_day_dates` and `opening_hours` (`packages/venue-service/src/classification.ts`). Check that each is announced, and that zone closures travel with one of them. It waits half a second for more and calls `settleRoom`, one transaction for each department and day: the current business day always, and **every coming day that has bookings after a change to plans, tables, types or closures**. It also looks every 5 minutes, for stays that have passed their end. **No sale or payment waits for it.** Seating a walk-in asks one question first, below.
+The job wakes on the change types `bookings`, `dining_tables`, `dining_tables.today` (a table taken away or joined on the till), `parties`, `party_tables`, `floor_zones`, `floor_plans`, `floor_plan_tables` and `table_types` (`packages/db/src/classification.ts`), and `seasons`, `special_days`, `special_day_dates` and `opening_hours` (`packages/venue-service/src/classification.ts`). Check that each is announced, and that zone closures travel with one of them. It waits half a second for more and calls `settleRoom`, one transaction for each department and day: the current business day always, and **every coming day that has bookings after a change to plans, tables, types or closures**. It also looks every 5 minutes, for stays that have passed their end. **No sale or payment waits for it.**
 
 - [ ] A party leaves: the unplaced booking has the table after one pass of the job. The payment's own transaction does no arranging.
 - [ ] Table 5 leaves Saturday's plan, and the terrace closes on Saturday: Saturday's bookings have other tables after one pass, or say No table. Two hundred coming days take turns with other writes, one short transaction each.
-- [ ] A walk-in sits at a held table, and the booking has another place: it moves, and nobody is warned.
-- [ ] It may not move, **or it may but no other place is free**: `POST /api/tables/:id/seat` answers 409 `booking.table_held {tableName, time, guestName}` before seating, and the till asks "Table 7 is booked at 20:30 for Ines Prats." with Cancel and Seat. Seat sends `bookedOk: true`. Reuse the till's existing way of confirming a closed zone (`closedZoneId`), which is the same exchange. `table.booked` is taken: it means a table that cannot be deleted.
-  To know whether another place is free, seating tries the arranging with a small fixed number of steps, `SEAT_STEPS`, and only when an overlapping booking holds that table.
+- [ ] Keep the Seat window’s existing warnings and include bookings due in the next two hours, even outside service hours. Show each booking once, on its arrival card or in a strip. Join and orders from Menu use the same read. Seat takes the walk-in without another question or moving the booking (watcher, 31 December 2026, 05:44 and 06:01).
 - [ ] A deleted table's bookings, left without one by PR 6b, have another after one pass.
-- [ ] Only a stay that would overlap warns: a walk-in at 13:00 is not warned about 20:30.
+- [ ] At 13:00, a booking in another service at 14:30 warns. One at 15:00 does not. Bookings more than 30 minutes late stay out.
 - [ ] A pass that moves nobody writes nothing, so the job does not wake itself again.
 - [ ] A box that has handed over, or a mirror, arranges nothing. A failed pass is logged and tried again.
 
@@ -523,7 +521,8 @@ product: 260-420
 tests: 400-620
 files:
 - apps/server/src/booking-room-job*
-- apps/server/src/seat-booking-warning*
+- packages/venue-service/src/floor-layout-due*
+- packages/venue-service/src/starter-hours.test.ts
 - apps/server/src/job-catalogue*
 - apps/server/src/errors.ts
 - apps/server/src/till-api-errors*
@@ -826,4 +825,136 @@ files:
 - scripts/migration-baseline-epoch.json
 - scripts/schema-constraints.test.ts
 - scripts/transferred-fields.ts
+```
+
+## 6a, 6b and 7 together · The room, table choices and walk-ins
+
+On 31 December 2026 the watcher combined these three parts at 10:24.
+The checks in all three still apply. The watcher’s 08:13 decision covers
+both ways of saving tables for one booking. All its tables must be in the
+same zone. Lane P read the table editor and deletion messages at `55538ef658`
+and the walk-in warnings at `a99b95a0be`.
+
+The ranges below add their estimates
+and the 10:10 allowance for the booking walk (180 product and 260 test lines).
+
+On 31 December the watcher clarified the walk at 11:07 and 11:13 in Lane K.
+When staff change an arrival, Waitron can place that automatic booking again
+even inside two hours. Keep the other near arrivals and staff choices fixed.
+A seated booking follows its bill through table moves and splits. At Counter
+it stays with the party that still holds the table. Finish, Pay and finish
+and Leave unpaid complete the booking when they close the party, unless
+a payment is still waiting. Then release the tables but keep the booking
+Seated so Pay still lists the payment (watcher, 11:26 on 31 December).
+
+Check that
+automatic bookings can move off a removed table and staff choices survive.
+The till distinguishes a saved group from each individual table, including
+the first one. Only an explicit single choice replaces the group with that
+table. When a new arrival resets a different end, show the old time before
+saving (watcher, 10:47). The notice after rearrangement belongs to A2716
+(watcher, 10:45).
+
+```
+Land-check:
+product: 770-1390
+tests: 1080-1940
+files:
+- apps/dashboard/src/i18n/codes.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/floor-plan-editor-eu.ts
+- apps/dashboard/src/i18n/strings/floor-plan-editor-gl.ts
+- apps/dashboard/src/i18n/strings/floor-plan-editor.ts
+- apps/dashboard/src/screens/floor-plan-table-panel.test.ts
+- apps/dashboard/src/screens/floor-plan-table-panel.ts
+- apps/server/src/booking-floor-layout.ts
+- apps/server/src/booking-room-beside.ts
+- apps/server/src/booking-room-job.ts
+- apps/server/src/booking-room.test.ts
+- apps/server/src/booking-room.ts
+- apps/server/src/boot.ts
+- apps/server/src/deferred-close.test.ts
+- apps/server/src/find-bill-deferred-close.test.ts
+- apps/server/src/floor-delete.bookings.test.ts
+- apps/server/src/floor-delete.test.ts
+- apps/server/src/floor-delete.ts
+- apps/server/src/floor-plan.test.ts
+- apps/server/src/floor-plan.ts
+- apps/server/src/floor-today-seat-api.test.ts
+- apps/server/src/floor-today-split-group.ts
+- apps/server/src/guide/ca-ES-valencia/table-service.md
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/en/table-service.md
+- apps/server/src/guide/es/table-service.md
+- apps/server/src/guide/gl/table-service.md
+- apps/server/src/job-catalogue.test.ts
+- apps/server/src/job-catalogue.ts
+- apps/server/src/management-api.floor-plan-sets.test.ts
+- apps/server/src/management-api.service-delete.test.ts
+- apps/server/src/move-bill.ts
+- apps/server/src/move-paid-bill.test.ts
+- apps/server/src/parties.ts
+- apps/server/src/party-bookings.ts
+- apps/server/src/party-close.ts
+- apps/server/src/service-delete.integration.test.ts
+- apps/server/src/table-actions.ts
+- apps/server/src/table-removal.test.ts
+- apps/server/src/table-removal.ts
+- apps/server/src/testing/booked-party.ts
+- apps/server/src/till-booking-api.test.ts
+- apps/server/src/till-booking-api.ts
+- apps/server/src/till-table-routes.ts
+- apps/till/src/api/find-bill-api.ts
+- apps/till/src/api/find-bill-types.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/find-bill-gl.ts
+- apps/till/src/i18n/strings/find-bill.ts
+- apps/till/src/i18n/strings/settlement-eu.ts
+- apps/till/src/widgets/found-booking-dialog.test.ts
+- apps/till/src/widgets/found-booking-dialog.ts
+- apps/till/test/find-bill-fixtures.ts
+- docs/superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md
+- docs/superpowers/plans/2026-12-30-a1013-2-guest-page.md
+- docs/superpowers/specs/2026-12-29-online-booking-design.md
+- packages/bookings/src/arrange/arrange-room.test.ts
+- packages/bookings/src/arrange/arrange-room.ts
+- packages/bookings/src/booking-rows.ts
+- packages/bookings/src/bookings.test.ts
+- packages/bookings/src/bookings.ts
+- packages/bookings/src/errors.ts
+- packages/bookings/src/floor.ts
+- packages/bookings/src/index.ts
+- packages/bookings/src/routes.test.ts
+- packages/bookings/src/routes.ts
+- packages/bookings/src/settle-room.test.ts
+- packages/bookings/src/settle-room.ts
+- packages/bookings/src/table-removal.test.ts
+- packages/bookings/src/table-removal.ts
+- packages/bookings/src/testing/fake-core.ts
+- packages/media/src/module.test.ts
+- packages/media/src/presentation-routes.test.ts
+- packages/media/src/routes-authorization.test.ts
+- packages/media/src/routes-edit.test.ts
+- packages/media/src/routes.test.ts
+- packages/module/src/booking-room.ts
+- packages/module/src/booking-seats.ts
+- packages/module/src/floor-annotations.ts
+- packages/module/src/index.ts
+- packages/module/src/module.ts
+- packages/module/src/table-removal.ts
+- packages/module/src/testing/booking-room.ts
+- packages/shared/src/delete-impact.ts
+- packages/ui-core/src/delete-impact.ts
+- packages/venue-service/src/dashboard/department-dialogs.ts
+- packages/venue-service/src/dashboard/service-delete-copy.test.ts
+- packages/venue-service/src/dashboard/service-delete-copy.ts
+- packages/venue-service/src/dashboard/strings.ts
+- packages/venue-service/src/errors.ts
+- packages/venue-service/src/floor-layout-due.db.test.ts
+- packages/venue-service/src/floor-layout-due.ts
+- packages/venue-service/src/index.ts
+- packages/venue-service/src/routes.test.ts
+- packages/venue-service/src/routes.ts
+- packages/venue-service/src/service-delete.ts
+- packages/venue-service/src/starter-hours.test.ts
 ```

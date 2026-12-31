@@ -14,6 +14,7 @@ import type { ModuleRouteContext } from "@waitron/module";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import { fakeCore, type FakeCore } from "./testing/fake-core.js";
 import { BOOKINGS_PERMISSIONS } from "./permissions.js";
+import { bookingTables, bookings } from "./schema/bookings.js";
 import { BOOKINGS_ROUTES } from "./routes.js";
 
 // A manager holds `booking.manage` only once the module's seat is registered, as boot does.
@@ -88,11 +89,11 @@ function mountApp(ctx: ModuleRouteContext): Hono {
   return app;
 }
 
-async function seedTable(label = "12"): Promise<string> {
-  const zone = await seedZone(suite.db, { name: label });
+async function seedTable(label = "12", zoneId?: string): Promise<string> {
+  zoneId ??= (await seedZone(suite.db, { name: label })).id;
   const [row] = await suite.db
     .insert(diningTables)
-    .values({ label, zoneId: zone!.id })
+    .values({ label, zoneId })
     .returning({ id: diningTables.id });
   await suite.db.update(diningTables).set({ onFloor: true }).where(eq(diningTables.id, row!.id));
   return row!.id;
@@ -149,6 +150,153 @@ async function createBooking(
 }
 
 describe("Bookings API (routes, gates and request screens)", () => {
+  it("arranges in the requested zone and keeps the overnight end when the zone changes", async () => {
+    const { ctx, managerCookie, core } = await setupVenue();
+    const app = mountApp(ctx);
+    await seedTable();
+    await seedTable("14");
+    const rows = await suite.db.select().from(diningTables).orderBy(diningTables.label);
+    const units = rows.map(({ id, zoneId }, order) => ({
+      tableIds: [id],
+      zoneId,
+      seats: 4,
+      order,
+    }));
+    core.bookingRoom.read = async (_, { arrivals }) => ({
+      layoutOf: new Map([...arrivals.keys()].map((key) => [key, "floor"])),
+      layouts: new Map([["floor", { units, tables: [] }]]),
+      inUse: [],
+    });
+    const date = "2030-01-05";
+    const id = await createBooking(app, managerCookie, {
+      bookingDate: date,
+      zoneId: rows[1]!.zoneId,
+      until: "01:30",
+    });
+    const change = (patch: Record<string, unknown>) =>
+      send(app, "PATCH", `/management-api/bookings/${id}`, managerCookie, patch);
+    const diary = () => listOn(app, managerCookie, date);
+    expect(await diary()).toMatchObject([
+      { tables: [{ id: rows[1]!.id }], untilAt: "2030-01-06T01:30:00.000Z" },
+    ]);
+    expect((await change({ zoneId: rows[0]!.zoneId })).status).toBe(204);
+    expect(await diary()).toMatchObject([
+      { tables: [{ id: rows[0]!.id }], untilAt: "2030-01-06T01:30:00.000Z" },
+    ]);
+    expect((await change({ until: "20:00" })).status).toBe(204);
+    expect(await diary()).toMatchObject([
+      { wantedZoneId: rows[0]!.zoneId, untilAt: "2030-01-06T20:00:00.000Z" },
+    ]);
+    expect((await change({ zoneId: null, until: "21:15" })).status).toBe(204);
+    expect(await diary()).toMatchObject([
+      { wantedZoneId: null, untilAt: "2030-01-05T21:15:00.000Z" },
+    ]);
+  });
+
+  it("refuses an unknown zone and an end time with seconds", async () => {
+    const { ctx, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    for (const [field, value] of [
+      ["zoneId", randomUUID()],
+      ["until", "23:00:00"],
+    ] as const) {
+      const res = await send(
+        app,
+        "POST",
+        "/management-api/bookings",
+        managerCookie,
+        bookingBody({ [field]: value }),
+      );
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({ error: { params: { field } } });
+    }
+  });
+
+  it("keeps staff choices in order until the manager returns the choice to Waitron", async () => {
+    const { ctx, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const zone = await seedZone(suite.db, { name: "Hall" });
+    const first = await seedTable("12", zone.id);
+    const second = await seedTable("14", zone.id);
+    const outside = await seedTable("Patio 1");
+    const id = await createBooking(app, managerCookie, { tables: [second, first] });
+    const change = (tables: string[] | null) =>
+      send(app, "PATCH", `/management-api/bookings/${id}`, managerCookie, { tables });
+    const diary = () => listOn(app, managerCookie, "2026-08-20");
+    expect(await diary()).toMatchObject([
+      { chosenBy: "person", tables: [{ id: second }, { id: first }] },
+    ]);
+    const mixed = await change([second, first, outside]);
+    expect(mixed.status).toBe(400);
+    expect(await mixed.json()).toMatchObject({
+      error: {
+        code: "booking.tables_in_different_zones",
+        params: { field: "tableId", firstTable: "14", secondTable: "Patio 1" },
+      },
+    });
+    const missing = randomUUID();
+    const refused = await change([first, missing]);
+    expect(await refused.json()).toMatchObject({
+      error: { code: "table.not_found", params: { tableId: missing } },
+    });
+    expect(await diary()).toMatchObject([{ tables: [{ id: second }, { id: first }] }]);
+    expect((await change([second])).status).toBe(204);
+    expect(await diary()).toMatchObject([{ chosenBy: "person", tables: [{ id: second }] }]);
+    expect((await change(null)).status).toBe(204);
+    expect(await diary()).toMatchObject([{ chosenBy: "waitron", tables: [] }]);
+  });
+
+  it("refuses an empty, repeated or ambiguous table choice", async () => {
+    const { ctx, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const tableId = await seedTable();
+    for (const fields of [
+      { tables: [] },
+      { tables: [tableId, tableId] },
+      { tableId, tables: null },
+    ]) {
+      const res = await send(
+        app,
+        "POST",
+        "/management-api/bookings",
+        managerCookie,
+        bookingBody(fields),
+      );
+      expect(await res.json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field: "tables" } },
+      });
+    }
+  });
+
+  it("keeps both automatic tables when the form echoes the first with a corrected phone", async () => {
+    const { ctx, managerCookie, core } = await setupVenue();
+    const app = mountApp(ctx);
+    const tableId = await seedTable();
+    const second = await seedTable("14");
+    const id = await createBooking(app, managerCookie, { tableId });
+    await suite.db.update(bookings).set({ chosenBy: "waitron" }).where(eq(bookings.id, id));
+    await suite.db.insert(bookingTables).values({ bookingId: id, tableId: second, position: 1 });
+    core.bookingRoom.read = async () => {
+      throw new Error("a phone correction must not arrange the room");
+    };
+    const response = await send(
+      app,
+      "PATCH",
+      `/management-api/bookings/${id}`,
+      managerCookie,
+      bookingBody({ tableId, contactPhone: "612345678" }),
+    );
+    expect(response.status).toBe(204);
+    const [saved] = await suite.db.select().from(bookings).where(eq(bookings.id, id));
+    expect(saved).toMatchObject({ contactPhone: "612345678", chosenBy: "waitron" });
+    const held = await suite.db
+      .select()
+      .from(bookingTables)
+      .where(eq(bookingTables.bookingId, id))
+      .orderBy(bookingTables.position);
+    expect(held.map((t) => t.tableId)).toEqual([tableId, second]);
+  });
+
   it.each(["create", "update", "seat"] as const)(
     "400s an unknown body table on %s with table.not_found",
     async (action) => {
@@ -275,6 +423,64 @@ describe("Bookings API (routes, gates and request screens)", () => {
     expect(seatRes.status).toBe(200);
     const seated = (await listOn(app, managerCookie, "2026-08-20")).find((r) => r.id === id);
     expect(seated?.status).toBe("seated");
+  });
+
+  it.each(["cancel", "no-show"])(
+    "gives the freed table to the waiting booking after %s",
+    async (action) => {
+      const { ctx, managerCookie, core } = await setupVenue();
+      const app = mountApp(ctx);
+      const tableId = await seedTable();
+      core.bookingRoom.read = async (_, { arrivals }) => ({
+        layoutOf: new Map([...arrivals.keys()].map((key) => [key, "floor"])),
+        layouts: new Map([
+          [
+            "floor",
+            { units: [{ tableIds: [tableId], zoneId: "room", seats: 4, order: 0 }], tables: [] },
+          ],
+        ]),
+        inUse: [],
+      });
+      const bookingDate = "2030-01-05";
+      const id = await createBooking(app, managerCookie, { bookingDate, tableId });
+      const waiting = await createBooking(app, managerCookie, { bookingDate });
+      const held = () =>
+        suite.db
+          .select({ tableId: bookingTables.tableId })
+          .from(bookingTables)
+          .where(eq(bookingTables.bookingId, waiting));
+      expect(await held()).toEqual([]);
+      const res = await send(
+        app,
+        "POST",
+        `/management-api/bookings/${id}/${action}`,
+        managerCookie,
+        { payments: [] },
+      );
+      expect(res.status).toBe(200);
+      expect(await held()).toEqual([{ tableId }]);
+    },
+  );
+
+  it("commits cancellation before a failed attempt to rearrange the room", async () => {
+    const { ctx, managerCookie, core } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await createBooking(app, managerCookie);
+    await createBooking(app, managerCookie);
+    let seen: string | undefined;
+    core.bookingRoom.read = async () => {
+      const [row] = await suite.db.select().from(bookings).where(eq(bookings.id, id));
+      seen = row?.status;
+      throw new Error("floor unavailable");
+    };
+    const res = await send(app, "POST", `/management-api/bookings/${id}/cancel`, managerCookie, {
+      payments: [],
+    });
+    expect(res.status).toBe(200);
+    expect(seen).toBe("cancelled");
+    expect((await listOn(app, managerCookie, "2026-08-20")).find((b) => b.id === id)?.status).toBe(
+      "cancelled",
+    );
   });
 
   it("cancels a booking (200) and reflects it in the day list", async () => {

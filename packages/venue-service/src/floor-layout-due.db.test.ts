@@ -120,7 +120,7 @@ const due = async (
   );
 
 describe("booking warning window", () => {
-  it("checks the current service and the next 30 minutes without a saved plan", async () => {
+  it("checks the current service and the next two hours without a saved plan", async () => {
     const f = await fixture();
     await run(async (tx) => {
       await tx
@@ -135,8 +135,9 @@ describe("booking warning window", () => {
         window?.includes(FRIDAY, time),
       );
     };
-    expect(await check("14:00")).toEqual(["13:30", "14:59"]);
-    expect(await check("19:30")).toEqual(["20:00"]);
+    expect(await check("14:00")).toEqual(["13:30", "14:59", "15:00"]);
+    expect(await check("18:00")).toEqual([]);
+    expect(await check("18:30")).toEqual(["20:00", "20:01"]);
   });
 
   it("includes Lunch bookings up to 30 minutes late and stops at the end of Lunch", async () => {

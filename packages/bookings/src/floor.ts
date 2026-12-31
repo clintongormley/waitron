@@ -1,9 +1,10 @@
 import { and, asc, count, eq, gte, inArray, lt, ne } from "drizzle-orm";
-import { readVenueClock, type Transaction } from "@waitron/db";
+import { tableExists, readVenueClock, type Transaction } from "@waitron/db";
 import type { FloorAnnotator, FloorDestinationBooking } from "@waitron/module";
 import { AppError, businessDayAt } from "@waitron/shared";
 import { bookingSaleIds, getBooking, heldTables, markSeated, updateBooking } from "./bookings.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
+import { insertTables } from "./booking-rows.js";
 import { safeTimeZone } from "./wall-clock.js";
 
 /** How long a `booked` reservation stays on the floor after its time, for a guest running late. */
@@ -164,6 +165,20 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
     },
   },
   seating: {
+    async reseat(tx, billIds, tableIds, stillWaiting) {
+      if (!(await tableExists(tx, "bookings"))) return;
+      // After a split the booking follows the party holding its original bill.
+      const seated = await tx
+        .select({ id: bookings.id })
+        .from(bookings)
+        .where(and(inArray(bookings.tabId, billIds), eq(bookings.status, "seated")));
+      for (const { id } of seated) {
+        await tx.delete(bookingTables).where(eq(bookingTables.bookingId, id));
+        if (tableIds.length) await insertTables(tx, id, tableIds);
+        else if (!(await stillWaiting(await bookingSaleIds(tx, id))))
+          await tx.update(bookings).set({ status: "completed" }).where(eq(bookings.id, id));
+      }
+    },
     async read(tx, now, tableId, waitingTotal, others = []) {
       const date = await floorDay(tx, now);
       const [booking] = await tx

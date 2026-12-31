@@ -172,3 +172,20 @@ export async function issueBookingPayment(
   });
   return saleId;
 }
+
+export function linkSeatedBooking(
+  venue: Pick<import("./bill-venue.js").BillVenue, "db" | "operatorId">,
+  { tabId, tableId }: { tabId: string; tableId: string },
+) {
+  return inTx(venue, async (tx) =>
+    seedBooking(tx, {
+      ...(await bookingSlot(tx, venueToday(), "21:00")),
+      status: "seated",
+      tableId,
+      tabId,
+      partySize: 2,
+      contactName: "Taylor",
+      createdBy: venue.operatorId,
+    }),
+  );
+}

@@ -1,3 +1,5 @@
+import { bookings } from "@waitron/bookings";
+import { linkSeatedBooking } from "./testing/booked-party.js";
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -572,5 +574,15 @@ describe("GET /api/bills/:id, then close-deferred from what it read", () => {
       workingOrderId: billId,
       total: "12.00",
     });
+  });
+});
+
+it("completes the seated booking when the party leaves unpaid", async () => {
+  const t = await deferredCloseVenue(store.db);
+  const party = await seatedWith(t.venue, "House salad");
+  const id = await linkSeatedBooking(t.venue, party);
+  await departed(t, party);
+  expect(await t.venue.db.select().from(bookings).where(eq(bookings.id, id)).get()).toMatchObject({
+    status: "completed",
   });
 });

@@ -1,10 +1,12 @@
 import "./errors.js";
+import { settleRoom } from "./settle-room.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { AppError, decimal, isValidEmail, type Decimal } from "@waitron/shared";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
 import { authorizeManager, holds } from "@waitron/identity";
 import type {
   BookingDocumentDelivery,
+  BookingRoom,
   ConfirmedAdvance,
   InvoiceRecipientInput,
   IssueBookingAdvanceRequest,
@@ -13,6 +15,7 @@ import type {
 } from "@waitron/module";
 import type { Logger } from "@waitron/server-kit";
 import {
+  SAVE_STEPS,
   cancelBooking,
   completeBooking,
   createBooking,
@@ -62,6 +65,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "advance.not_waiting": 409,
   "drawer.assignment_changed": 409,
   "booking.department_required": 400,
+  "booking.tables_in_different_zones": 400,
   "booking.table_required": 400,
   "table.not_found": 400,
   "table.inactive": 400,
@@ -90,6 +94,29 @@ const STATUS: Record<string, ContentfulStatusCode> = {
 
 const run = createErrorBoundary(STATUS, "booking.failed");
 
+// A cancellation can issue a corrective invoice. Rearrangement must never roll it back.
+export async function arrangeAfterClosure(
+  db: Database,
+  room: BookingRoom,
+  id: string,
+  log: Logger,
+) {
+  try {
+    await withTransaction(db, async (tx) => {
+      const booking = await getBooking(tx, id);
+      if (!booking) return;
+      await settleRoom(tx, room, {
+        departmentId: booking.departmentId,
+        businessDay: booking.businessDay,
+        now: new Date(),
+        steps: SAVE_STEPS,
+      });
+    });
+  } catch (error) {
+    log("warn", "booking.arrangement_failed", { bookingId: id, error });
+  }
+}
+
 /** Any whole number passes: 1 to 999 is the verbs' rule (`booking.invalid`). */
 function requireInteger(v: unknown, field: string): number {
   if (!Number.isInteger(v)) throw new AppError("management.request_invalid", { field });
@@ -101,7 +128,7 @@ const TIME_HHMM = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
 /** The column is plain text and refuses nothing, so this regex is the only range check. Both
  * spellings pass unchanged; `storedTime` in `./bookings.ts` picks the stored one. */
 function requireTime(v: unknown, field: string): string {
-  if (typeof v !== "string" || !TIME_HHMM.test(v)) {
+  if (typeof v !== "string" || !TIME_HHMM.test(v) || (field === "until" && v.length !== 5)) {
     throw new AppError("management.request_invalid", { field });
   }
   return v;
@@ -221,6 +248,16 @@ function requireDeposit(v: unknown, named: boolean): "keep" | "give_back" | unde
   throw new AppError("management.request_invalid", { field: "deposit" });
 }
 
+function readTables(v: Record<string, unknown>) {
+  if (v.tableId === undefined && v.tables === null) return null;
+  if (v.tableId !== undefined || !Array.isArray(v.tables) || !v.tables.length)
+    throw new AppError("management.request_invalid", { field: "tables" });
+  const ids = v.tables.map((id) => requireBodyUuid(id, "tables").toLowerCase());
+  if (new Set(ids).size !== ids.length)
+    throw new AppError("management.request_invalid", { field: "tables" });
+  return ids;
+}
+
 /**
  * On a create there is nothing to clear, so an explicit `null` — what the dashboard form sends for a
  * blank optional field — means absent. On a PATCH, `null` clears.
@@ -239,6 +276,10 @@ function screenCreate(v: Record<string, unknown>): Omit<CreateBookingInput, "cre
     input.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
   if (v.tableId !== undefined && v.tableId !== null)
     input.tableId = requireBodyUuid(v.tableId, "tableId");
+  if (v.tables !== undefined) input.tables = readTables(v);
+  if (v.until !== undefined) input.until = requireTime(v.until, "until");
+  if (v.zoneId !== undefined)
+    input.zoneId = requireNullableBodyUuid(v.zoneId, "zoneId")?.toLowerCase() ?? null;
   return input;
 }
 
@@ -257,6 +298,10 @@ function screenPatch(v: Record<string, unknown>): UpdateBookingPatch {
   if (v.departmentId !== undefined)
     patch.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
   if (v.tableId !== undefined) patch.tableId = requireNullableBodyUuid(v.tableId, "tableId");
+  if (v.tables !== undefined) patch.tables = readTables(v);
+  if (v.until !== undefined) patch.until = requireTime(v.until, "until");
+  if (v.zoneId !== undefined)
+    patch.zoneId = requireNullableBodyUuid(v.zoneId, "zoneId")?.toLowerCase() ?? null;
   if (Object.keys(patch).length === 0) {
     throw new AppError("management.request_invalid", { field: "patch" });
   }
@@ -498,6 +543,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
             core.bookingAdvances.withIssuance,
             deposit === "give_back" ? "sale.refund" : undefined,
           );
+          await arrangeAfterClosure(db, core.bookingRoom, id, log);
           return c.json({ correctives });
         }),
       );

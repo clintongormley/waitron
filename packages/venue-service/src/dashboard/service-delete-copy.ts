@@ -1,6 +1,6 @@
-import { deleteTargetName, type DeleteImpactRefusal } from "@waitron/shared";
+import { deleteTargetName, type DeleteImpactRefusal, formatUpcomingDay } from "@waitron/shared";
 import type { DeleteDialogCopy } from "@waitron/ui";
-import { codeOf } from "@waitron/dashboard-kit";
+import { codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 const itemKeys = {
@@ -31,6 +31,11 @@ const refusalKeys = {
     "venue.collection_waiting",
     "venue.collection_waiting_one",
     "venue.collection_waiting_unnamed",
+  ],
+  "department.booked": [
+    "venue.delete_refusal_department_booked",
+    "venue.delete_refusal_department_booked",
+    "venue.delete_refusal_department_booked_unnamed",
   ],
   "department.last_active": "venue.delete_refusal_department_last_active",
   "zone.table_in_use": [
@@ -114,7 +119,7 @@ export function serviceDeleteCopy(kind: "zone" | "department", name: string): De
         ? `${line} ${names}`
         : line;
     },
-    refusal(item) {
+    refusal(item: DeleteImpactRefusal) {
       const code =
         kind === "department" && item.code === "zone.order_in_progress"
           ? "department.order_in_progress"
@@ -125,12 +130,26 @@ export function serviceDeleteCopy(kind: "zone" | "department", name: string): De
       const savedOrders =
         item.code === "zone.collection_waiting" && typeof item.params.displayName === "string";
       const shown = savedOrders ? item.params.count : item.targets.length;
+      const booking = isBooking(item);
+      const names = (booking ? item.targets.slice(0, 4) : item.targets)
+        .map((target) => {
+          if (!target.booking) return target.name;
+          const { date, time } = target.booking;
+          const when = (formatUpcomingDay(date, currentLocale()) + " " + time).replaceAll(
+            " ",
+            "\u00a0",
+          );
+          return target.name + " · " + when;
+        })
+        .join(", ");
       return format(shown === 0 ? unnamed : shown === 1 ? one : many, {
         tableName: String(item.params.tableName ?? ""),
         zone: String(item.params.zoneName ?? ""),
         names: savedOrders
           ? String(item.params.displayName)
-          : item.targets.map((target) => target.name).join(", "),
+          : booking && item.targets.length > 4
+            ? format("prep.delete_more_names", { names, count: String(item.targets.length - 4) })
+            : names,
       });
     },
   };
@@ -156,4 +175,31 @@ export function serviceDeleteError(kind: "zone" | "department", error: unknown):
     params: (error as { params?: Record<string, string | number> }).params ?? {},
     targets: [],
   });
+}
+
+function isBooking(row: DeleteImpactRefusal) {
+  return row.code === "table.booked" || row.code === "department.booked";
+}
+
+export function bookingRefusals(rows: DeleteImpactRefusal[], department: boolean) {
+  const bookings = rows.filter(isBooking);
+  if (!bookings.length) return rows;
+  const targets = [
+    ...new Map(
+      bookings.flatMap((row) => row.targets).map((target) => [target.id, target]),
+    ).values(),
+  ];
+  targets.sort(
+    (a, b) =>
+      (a.booking?.date ?? "").localeCompare(b.booking?.date ?? "") ||
+      (a.booking?.time ?? "").localeCompare(b.booking?.time ?? "") ||
+      a.id.localeCompare(b.id),
+  );
+  if (!targets.length) return rows;
+  const others = rows.filter((row) => !isBooking(row));
+  if (department) return [...others, { code: "department.booked", params: {}, targets }];
+  return [
+    ...others,
+    ...targets.map((target) => ({ code: "table.booked", params: {}, targets: [target] })),
+  ];
 }

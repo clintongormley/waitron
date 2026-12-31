@@ -1,3 +1,4 @@
+import { unusedBookingRoom } from "@waitron/module/src/testing/booking-room.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { createHash } from "node:crypto";
 import { Hono } from "hono";
@@ -116,7 +117,7 @@ describe("the media module descriptor", () => {
               throw new Error("unused floor deletion");
             },
           },
-          bookingRoom: { arrival: async () => null },
+          bookingRoom: unusedBookingRoom(),
           bookingTableOffLayout: async () => undefined,
           seatTable: async () => {
             throw new Error("unused");

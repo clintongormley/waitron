@@ -1,3 +1,4 @@
+import { unusedBookingRoom } from "@waitron/module/src/testing/booking-room.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import sharp from "sharp";
@@ -63,7 +64,7 @@ async function fixture(
             throw new Error("unused floor deletion");
           },
         },
-        bookingRoom: { arrival: async () => null },
+        bookingRoom: unusedBookingRoom(),
         bookingTableOffLayout: async () => undefined,
         seatTable: async () => {
           throw new Error("unused");

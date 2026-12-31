@@ -1,4 +1,4 @@
-import { bookingTables } from "./schema/bookings.js";
+import { bookings, bookingTables } from "./schema/bookings.js";
 import { bookingSlot } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { sql, eq } from "drizzle-orm";
@@ -151,10 +151,13 @@ describe("BOOKINGS_TABLE_REMOVAL.refuse", () => {
     expect((await refusalsOf([t])).size).toBe(0);
   });
 
-  it("does not refuse for a seated or no-show booking today", async () => {
+  it("protects seated guests even at a Waitron table, but ignores a no-show", async () => {
     await setupVenue();
     const t = await makeTable("T6");
-    await insertBooking({ tableId: t, date: "2026-09-16", status: "seated" });
+    const seated = await insertBooking({ tableId: t, date: "2026-09-16", status: "seated" });
+    await db.update(bookings).set({ chosenBy: "waitron" }).where(eq(bookings.id, seated));
+    expect((await refusalsOf([t])).get(t)?.code).toBe("table.booked");
+    await db.update(bookings).set({ status: "completed" }).where(eq(bookings.id, seated));
     await insertBooking({ tableId: t, date: "2026-09-16", status: "no_show" });
 
     expect((await refusalsOf([t])).size).toBe(0);
@@ -173,6 +176,25 @@ describe("BOOKINGS_TABLE_REMOVAL.refuse", () => {
 });
 
 describe("BOOKINGS_TABLE_REMOVAL.release", () => {
+  it("lets a Waitron booking lose its whole assignment when one of its tables goes", async () => {
+    await setupVenue();
+    const tableId = await makeTable("First");
+    const other = await makeTable("Second");
+    const id = await insertBooking({ tableId, date: "2026-09-18" });
+    await db.update(bookings).set({ chosenBy: "waitron" }).where(eq(bookings.id, id));
+    await db.insert(bookingTables).values({ bookingId: id, tableId: other, position: 1 });
+    expect.soft((await refusalsOf([tableId])).size).toBe(0);
+    expect
+      .soft(
+        await inTx((tx) =>
+          BOOKINGS_TABLE_REMOVAL.deleteRefusals!(tx, [tableId], AFTER_MADRID_MIDNIGHT),
+        ),
+      )
+      .toEqual([]);
+    await inTx((tx) => BOOKINGS_TABLE_REMOVAL.release(tx, tableId, "First"));
+    expect(await inTx((tx) => getBooking(tx, id))).toMatchObject({ tables: [] });
+  });
+
   it("keeps the table's name on past bookings when it lets go", async () => {
     await setupVenue();
     const t = await makeTable("Terrace 4");
@@ -190,7 +212,7 @@ describe("BOOKINGS_TABLE_REMOVAL.release", () => {
 });
 
 describe("BOOKINGS_TABLE_REMOVAL.deleteRefusals", () => {
-  it("names every booked and seated booking, including past dates, in date/time/id order", async () => {
+  it("names coming staff choices and seated guests, including earlier sittings, in date/time/id order", async () => {
     await setupVenue();
     const t = await makeTable("Hierarchy");
     const other = await makeTable("Elsewhere");
@@ -202,13 +224,14 @@ describe("BOOKINGS_TABLE_REMOVAL.deleteRefusals", () => {
     });
     const evening = await insertBooking({
       tableId: t,
-      date: "2026-09-10",
+      date: "2026-09-17",
       time: "21:00:00",
       contact: "Eva",
     });
+    await insertBooking({ tableId: t, date: "2026-09-15" });
     const past = await insertBooking({ tableId: t, date: "2026-09-01", status: "seated" });
-    const tiedA = await insertBooking({ tableId: t, date: "2026-09-10" });
-    const tiedB = await insertBooking({ tableId: t, date: "2026-09-10" });
+    const tiedA = await insertBooking({ tableId: t, date: "2026-09-17" });
+    const tiedB = await insertBooking({ tableId: t, date: "2026-09-17" });
     for (const status of ["cancelled", "no_show", "completed"]) {
       await insertBooking({ tableId: t, date: "2026-09-01", status });
     }
@@ -222,15 +245,15 @@ describe("BOOKINGS_TABLE_REMOVAL.deleteRefusals", () => {
       { id: past, date: "2026-09-01", time: "20:00", contact: "Ana" },
       ...[tiedA, tiedB]
         .sort()
-        .map((id) => ({ id, date: "2026-09-10", time: "20:00", contact: "Ana" })),
-      { id: evening, date: "2026-09-10", time: "21:00", contact: "Eva" },
+        .map((id) => ({ id, date: "2026-09-17", time: "20:00", contact: "Ana" })),
+      { id: evening, date: "2026-09-17", time: "21:00", contact: "Eva" },
       { id: later, date: "2026-09-20", time: "09:00", contact: "Luis" },
     ];
     expect(result).toEqual(
       expected.map(({ id, date, time, contact }) => ({
         code: "table.booked",
         params: { tableId: t, date, time },
-        targets: [{ id, name: `${contact} · ${date} ${time}` }],
+        targets: [{ id, name: contact, booking: { date, time } }],
       })),
     );
     expect(

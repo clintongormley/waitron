@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { BOOKINGS_TABLE_REMOVAL, bookingTables } from "@waitron/bookings";
+import { BOOKINGS_TABLE_REMOVAL, bookings, bookingTables } from "@waitron/bookings";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -493,7 +493,7 @@ describe("what a removed table's delete waits on", () => {
     },
   );
 
-  it("removes a table named by bookings no module refuses, keeping its name on each", async () => {
+  it("keeps a seated booking’s table until completion, then remembers the name on each booking", async () => {
     const {
       zoneId,
       ids: [t1],
@@ -527,6 +527,11 @@ describe("what a removed table's delete waits on", () => {
 
     await reset(zoneId, [BOOKINGS_TABLE_REMOVAL]);
 
+    expect(await tableExists(t1!)).toBe(true);
+    await inTx(v, (tx) =>
+      tx.update(bookings).set({ status: "completed" }).where(eq(bookings.id, ids[3]!)),
+    );
+    await catchUp(zoneId, [BOOKINGS_TABLE_REMOVAL]);
     expect(await tableExists(t1!)).toBe(false);
     expect(await resetRowOf(t1!)).toBeUndefined();
     const after = await inTx(v, (tx) =>
@@ -720,7 +725,7 @@ describe("a catch-up that removes two tables", () => {
     expect(await tableExists(t1!)).toBe(false);
     expect(await tableExists(t2!)).toBe(false);
     expect(await pendingOf(zoneId)).toEqual([]);
-    expect(statements).toBe(26);
+    expect(statements).toBe(28);
   });
 });
 

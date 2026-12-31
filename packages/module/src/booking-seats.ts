@@ -256,7 +256,12 @@ export interface CustomerBookings {
     tx: Transaction,
     ids: readonly string[],
   ): Promise<{
-    found: (CustomerBooking & { departmentId: string })[];
+    found: (CustomerBooking & {
+      departmentId: string;
+      chosenBy: "person" | "waitron";
+      arrivesAt: string;
+      untilAt: string;
+    })[];
     bookingOf: Map<string, string>;
   }>;
   /**
@@ -287,6 +292,7 @@ export interface CustomerBookings {
       bookingTime?: string;
       partySize?: number;
       tableId?: string | null;
+      move?: true;
     },
     checkLayout: BookingTableOffLayout,
     room: import("./booking-room.js").BookingRoom,

@@ -2017,6 +2017,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Ese departamento xa non existe.",
     "eu-ES": "Sail hori jada ez dago.",
   },
+  "department.booked": {
+    en: "This department has bookings.",
+    es: "Hay reservas en este departamento.",
+    "ca-ES": "Hi ha reserves en aquest departament.",
+    "ca-ES-valencia": "Hi ha reserves en este departament.",
+    "gl-ES": "Hai reservas neste departamento.",
+    "eu-ES": "Sail honetan erreserbak daude.",
+  },
   "department.last_active": {
     "ca-ES": "No es pot eliminar l’últim departament actiu.",
     en: "This is the last active department.",

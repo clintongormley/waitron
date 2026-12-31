@@ -266,16 +266,27 @@ it("a short name of five characters reaches the draft whole, however many code u
   expect(tableOf(changes.at(-1), "m1")!.shortName).toBe(decomposed);
 });
 
-it("changes the type and displayed capacity together without promising automatic joining", async () => {
+function expectJoining(el: FloorPlanTablePanel, explanation: string) {
+  expect(el.shadowRoot!.textContent).toContain(explanation);
+  expect(el.shadowRoot!.querySelector(".joining")?.getAttribute("aria-hidden")).toBe("true");
+  const root = field(el, "moveable")!.shadowRoot!;
+  const id = root.querySelector("input")!.getAttribute("aria-describedby")!;
+  expect(root.getElementById(id)?.textContent?.trim()).toBe(explanation);
+}
+
+it("changes the type and displayed capacity together and explains each Moveable setting", async () => {
   const el = await open();
   const { changes } = listen(el);
-  expect(el.shadowRoot!.textContent).not.toContain("bigger booking");
+  expectJoining(el, "For a bigger booking, Waitron can join this table to others in this zone.");
   await set(el, "typeId", "two");
   expect(changes).toHaveLength(1);
   expect(tableOf(changes[0], "m1")).toMatchObject({ typeId: "two", seats: 2 });
   field(el, "moveable")!.shadowRoot!.querySelector("input")!.click();
   await el.updateComplete;
-  expect(el.shadowRoot!.textContent).not.toContain("bigger booking");
+  expectJoining(
+    el,
+    "This table stays where it is. For a bigger booking, Waitron can join moveable tables to it.",
+  );
 });
 
 interface Invalid {
@@ -563,6 +574,20 @@ it("a joined table's form shows Made of with its parts chosen, and the free tabl
   expect([seats.required, seats.clearable]).toEqual([true, false]);
   expect(field(el, "typeId")).toBeNull();
   expect(el.shadowRoot!.textContent).not.toContain("bigger booking");
+  expect(
+    field(el, "moveable")!.shadowRoot!.querySelector("input")!.hasAttribute("aria-describedby"),
+  ).toBe(false);
+});
+
+it.each([
+  ["c3", "inside a joined table"],
+  ["c6", "off the plan"],
+])("omits the joining hint for %s %s", async (tableKey) => {
+  const el = await open({ draft: joined(), tableKey });
+  expect(el.shadowRoot!.querySelector(".joining")).toBeNull();
+  expect(
+    field(el, "moveable")!.shadowRoot!.querySelector("input")!.hasAttribute("aria-describedby"),
+  ).toBe(false);
 });
 
 it("taking Counter 5 out of Long table sends the change as one step", async () => {

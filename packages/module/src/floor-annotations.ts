@@ -63,6 +63,12 @@ export interface FloorAnnotator {
     ): Promise<void>;
   };
   seating?: {
+    reseat(
+      tx: Transaction,
+      billIds: string[],
+      tableIds: string[],
+      stillWaiting: (saleIds: string[]) => Promise<boolean>,
+    ): Promise<void>;
     read(
       tx: Transaction,
       now: Date,

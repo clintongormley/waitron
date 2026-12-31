@@ -129,6 +129,42 @@ function gate() {
 }
 
 describe("real module floor deletion", () => {
+  it.each([true, false])(
+    "protects a department with a Waitron booking, assigned %s",
+    async (assigned) => {
+      const { departmentId, tableId } = assigned
+        ? await target()
+        : {
+            departmentId: (await run((tx) => createDepartment(tx, { name: randomUUID() }))).id,
+            tableId: null,
+          };
+      const bookingId = await run(async (tx) =>
+        seedBooking(tx, {
+          ...(await bookingSlot(tx, "2026-10-12", "20:00")),
+          departmentId,
+          chosenBy: "waitron",
+          tableId,
+          partySize: 2,
+          contactName: "Guest",
+          createdBy: venue.operator.personId,
+        }),
+      );
+      const service = core().floorDeletion;
+      const impact = await run((tx) => readDepartmentDeleteImpact(tx, service, departmentId, NOW));
+      expect(impact.refusals).toContainEqual({
+        code: "department.booked",
+        params: { departmentId },
+        targets: [{ id: bookingId, name: "Guest", booking: { date: "2026-10-12", time: "20:00" } }],
+      });
+      const remove = () => run((tx) => deleteDepartment(tx, service, departmentId, NOW));
+      await expect(remove()).rejects.toMatchObject({ code: "department.booked" });
+      await run((tx) =>
+        tx.update(bookings).set({ status: "cancelled" }).where(eq(bookings.id, bookingId)),
+      );
+      expect((await remove()).refusals).toEqual([]);
+    },
+  );
+
   it("refuses a booked descendant through the enabled booking removal seat", async () => {
     const f = await target();
     const bookingId = await run(async (tx) =>
@@ -520,7 +556,7 @@ async function mounted() {
       `${kind === "zone" ? "/management-api/zones" : "/management-api/venue-service/departments"}/${id}${method === "GET" ? "/delete-impact" : ""}`,
       { method, headers: { cookie } },
     );
-  const book = async (tableId: string, bookingDate = "2026-01-01") =>
+  const book = async (tableId: string, bookingDate = "2099-01-01") =>
     app.request("/management-api/bookings", {
       method: "POST",
       headers: { cookie, "content-type": "application/json" },
@@ -729,7 +765,7 @@ describe("mounted authenticated service deletion races", () => {
             (row) => (row as { contact_name: string }).contact_name === "Queued guest",
           ) as { id: string };
           expect(booking).toMatchObject({
-            booking_date: "2026-01-01",
+            booking_date: "2099-01-01",
             booking_time: "20:00:00",
             contact_name: "Queued guest",
             status: "booked",
@@ -1252,7 +1288,7 @@ it.each(["zone", "department"] as const)(
       }),
     );
     if (kind === "zone") {
-      const diary = await http.diary("2026-01-01");
+      const diary = await http.diary("2099-01-01");
       expect(diary.status).toBe(200);
       expect(await diary.json()).toContainEqual(
         expect.objectContaining({
@@ -1345,6 +1381,12 @@ it("rechecks an upcoming booking added after the master editor opened, but allow
       ),
     );
   const before = await run(completeSnapshot);
+  expect(before.booking_tables).toContainEqual(
+    expect.objectContaining({ booking_id: bookingId, table_id: f.tableId }),
+  );
+  expect(before.bookings).toContainEqual(
+    expect.objectContaining({ id: bookingId, chosen_by: "person" }),
+  );
   await expect(save()).rejects.toMatchObject({
     code: "table.booked",
     params: { tableId: f.tableId },

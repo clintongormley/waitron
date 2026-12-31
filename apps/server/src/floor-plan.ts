@@ -8,6 +8,8 @@ import {
   tableTypes,
   floorResetTables,
   floorZones,
+  insertInChunks,
+  shortNameColumns,
   newId,
   statementChunks,
   type Transaction,
@@ -20,7 +22,7 @@ import type { Placement } from "./floor-reset-plan.js";
 import { placedIdsAsRead } from "./floor-plan-sets.js";
 import { placementOf, resetZone, spareLabels } from "./floor-today-store.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { refusedByAModule } from "./table-removal.js";
+import { refusedByAModule, removeLiveTables, tablesTied } from "./table-removal.js";
 import { resolveShortNames } from "./table-short-names.js";
 import "./errors.js";
 
@@ -512,9 +514,29 @@ export async function saveLayout(
       warningLayouts.push({ ref, window, before });
     }
   }
-  const saved = await writeSave(tx, at, checked, now);
+  const saved = await writeSave(tx, at, checked, now, removals);
   if (shared) await bumpLayoutRevisions(tx, checked.departmentId, at.zoneId, now, at.setId);
   await firstSaveReset(tx, removals, at.zoneId, now);
+  // The first reset creates its own tables. Only reserve names still free after it runs.
+  const tables = checked.tables;
+  if (tables.some((table) => table.id === undefined)) {
+    const { zoneId } = at;
+    const live = await tx
+      .select({ label: diningTables.label, shortName: diningTables.shortName })
+      .from(diningTables)
+      .where(eq(diningTables.zoneId, zoneId));
+    const labels = new Set(live.map((row) => row.label));
+    const names = new Set(live.map((row) => shortNameKey(row.shortName ?? row.label)));
+    const working = tables.flatMap((table) => {
+      if (table.id !== undefined || table.partKeys.length > 0) return [];
+      const label = table.label.trim();
+      if (labels.has(label) || names.has(shortNameKey(table.shortName ?? label))) return [];
+      return [
+        { zoneId, label, planTableId: saved.ids[table.key]!, ...shortNameColumns(table.shortName) },
+      ];
+    });
+    await insertInChunks(tx, diningTables, working);
+  }
   const answer: SavedLayout = { revision: saved.revision, ids: saved.ids };
   const layouts = [];
   for (const { ref, before, window } of warningLayouts) {
@@ -531,6 +553,7 @@ async function writeSave(
   at: LayoutRef,
   checked: CheckedZonePlanSave,
   now: Date,
+  removals: readonly TableRemoval[],
 ): Promise<{ revision: number; ids: Record<string, string> }> {
   const { zoneId, setId } = at;
   const { masters, tables } = checked;
@@ -554,6 +577,18 @@ async function writeSave(
     );
   const masterOf = new Map(masters.map((m) => [m.id, m]));
   if (deleted.length > 0) {
+    const hidden = await tx
+      .select({ id: diningTables.id })
+      .from(diningTables)
+      .where(and(inArray(diningTables.planTableId, deleted), eq(diningTables.onFloor, false)));
+    const ids = hidden.map((t) => t.id);
+    const tied = await tablesTied(tx, ids);
+    await removeLiveTables(
+      tx,
+      removals,
+      ids.filter((id) => !tied.has(id)),
+      now,
+    );
     await tx
       .update(floorPlanTables)
       .set({ partOfTableId: null })

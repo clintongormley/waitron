@@ -1,3 +1,4 @@
+import { unusedBookingRoom } from "@waitron/module/src/testing/booking-room.js";
 import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import sharp from "sharp";
@@ -46,7 +47,7 @@ async function fixture() {
             throw new Error("unused");
           },
         },
-        bookingRoom: { arrival: async () => null },
+        bookingRoom: unusedBookingRoom(),
         bookingTableOffLayout: async () => undefined,
         seatTable: async () => {
           throw new Error("unused");

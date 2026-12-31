@@ -421,6 +421,8 @@ Press the booking to see its details.
 Choose **Change booking** to change the guests, date, time or table, then **Save**. Choose **Cancel
 booking** to cancel it at once. If you don't have **Manage bookings**, the till asks for the PIN of
 someone who has it.
+If you change the date or time, the booking ends two hours after arrival, even if you set a different end time.
+If Waitron chose the table, it may choose a different one for the new arrival time.
 Before you save, check the other bookings listed under the table for that day.
 
 If **Cancel booking** is grey, a payment is waiting on the booking. Cancel it on the dashboard, in
@@ -1292,7 +1294,7 @@ If **Save** warns about a booking, find its assigned table in **Bookings**. For 
 table of a joined table, separate the tables before the booking starts.
 
 If **Bookings** says a table is off the floor plan for your booking time, choose another table or
-change the date or time. You can also choose **No table** and assign one later.
+change the date or time. If you choose **No table**, Waitron looks for a table when you save.
 In **Bookings**, tap a booked row on a phone or choose **Edit**. To compare bookings
 side by side, open their Edit links in separate tabs. In **Edit booking**, choose **Cancel** to
 leave without saving.
@@ -2037,7 +2039,7 @@ plan is offered, then arrange the tables for that service. Your early setup carr
 service.
 
 Before you update or reset the layout, check the booking times and assigned tables in any warnings.
-The layout change leaves each booking on its assigned table.
+If the layout removes a table Waitron chose, Waitron looks for another. The booking may be left without a table.
 
 To clear space, hold a free table or joined group and drag it to **Take off**. You can also
 hold and release to choose **Take off** from its menu. A booking in the service keeps the table

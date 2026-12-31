@@ -90,7 +90,7 @@ function options(layout: RoomLayout, alone: ReadonlyMap<RoomTable, Place>, b: Ro
   }
   const held = tables.filter((t) => b.held.includes(t.id));
   const current =
-    singles.find((p) => same(p.tableIds, b.held)) ??
+    singles.find((p) => p.seats > 0 && same(p.tableIds, b.held)) ??
     (held.length > 1 && held.length === b.held.length ? line(held) : undefined);
   return { tables, singles, current };
 }

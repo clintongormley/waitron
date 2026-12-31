@@ -190,6 +190,7 @@ export interface FloorDeletion {
     tx: Transaction,
     zoneIds: readonly string[],
     now: Date,
+    departmentId?: string | null,
   ): Promise<{ refusals: DeleteImpactRefusal[]; removes: DeleteImpactItem[] }>;
   /** `departmentId` is the department being deleted with its zones, null when only zones are; its
    * settings held by core go too. */

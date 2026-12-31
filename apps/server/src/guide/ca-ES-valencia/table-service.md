@@ -417,6 +417,8 @@ anteriors. Prem la reserva per a veure’n les dades.
 Tria **Canvia la reserva** per a canviar els comensals, la data, l’hora o la taula i després **Guarda**.
 Tria **Cancel·la la reserva** per a cancel·lar-la al moment. Si no tens **Gestiona les reserves**, la
 caixa demana el PIN d’algú que tinga este permís.
+Si canvies la data o l’hora, la reserva acaba dues hores després de l’arribada, encara que hages fixat una altra hora de finalització.
+Si Waitron ha triat la taula, pot triar-ne una altra per a la nova hora d’arribada.
 Abans de guardar, revisa les altres reserves del dia que apareixen davall de la taula.
 
 Si **Cancel·la la reserva** està en gris, la reserva té un pagament pendent d’utilitzar. Cancel·la-la
@@ -1340,7 +1342,7 @@ Si **Guarda** avisa d’una reserva, busca la taula assignada en **Reserves**. P
 de les taules d’una taula unida, separa les taules abans que comence la reserva.
 
 Si **Reserves** diu que una taula no és en el plànol de sala a l’hora de la reserva, tria una altra
-taula o canvia la data o l’hora. També pots triar **Sense taula** i assignar-ne una més tard.
+taula o canvia la data o l’hora. Si tries **Sense taula**, Waitron busca una taula quan guardes la reserva.
 En **Reserves**, toca una fila reservada en un mòbil o tria **Edita**. Per a comparar reserves de
 costat, obri els seus enllaços d’edició en pestanyes separades. En **Edita la reserva**, tria
 **Cancel·la** per a eixir sense guardar.
@@ -2151,7 +2153,7 @@ servei. La preparació que faces abans es manté quan comença el servei.
 
 Abans d’actualitzar o restaurar la distribució, comprova les hores de les reserves i les taules
 assignades en els avisos que apareguen.
-El canvi de distribució deixa cada reserva en la seua taula assignada.
+Si la distribució elimina una taula que ha triat Waitron, Waitron en busca una altra. La reserva es pot quedar sense taula.
 
 Per a fer espai, mantín premuda una taula lliure o un grup de taules unides i arrossega’l fins a
 **Retira**. També pots mantindre-la premuda i soltar-la per a triar **Retira** en el seu menú. Una

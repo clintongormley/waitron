@@ -412,7 +412,7 @@ it.each([
         });
       if (code === "table.booked")
         await seedBooking(tx, {
-          ...(await bookingSlot(tx, "2026-01-01", "20:00:00")),
+          ...(await bookingSlot(tx, "2099-01-01", "20:00:00")),
           contactName: "Guest",
           partySize: 2,
           tableId: table!.id,

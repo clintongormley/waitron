@@ -9,6 +9,7 @@ export const JOB_CATALOGUE = {
   "attendance.end_of_day": stop,
   "mail.send": stop,
   "fiscal.certificate_reminders": stop,
+  "booking.room": stop,
   "box.alert_mail": stop,
   "box.name_tag": {
     kind: "job",

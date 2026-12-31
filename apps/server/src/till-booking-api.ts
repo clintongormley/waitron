@@ -1,6 +1,7 @@
+import { arrangeAfterClosure, usualStay } from "@waitron/bookings";
 import { VENUE_SERVICE } from "./modules.js";
 import type { Transaction } from "@waitron/db";
-import { withTransaction } from "@waitron/db";
+import { readVenueClock, withTransaction } from "@waitron/db";
 import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
 import type { CustomerBookings } from "@waitron/module";
 import {
@@ -9,11 +10,12 @@ import {
   requirePeriod,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { AppError, MAX_GUEST_COUNT } from "@waitron/shared";
+import { AppError, formatClockTime, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Context, Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
-import { bookingFloorServices } from "./booking-floor-layout.js";
+import { bookingRoomFor } from "./booking-room.js";
+import { bookingTableOffLayout } from "./booking-floor-layout.js";
 import { bookingsForDay } from "./floor-booking-warnings.js";
 import { bookingTime } from "./floor-booking-move-api.js";
 import { whole } from "./floor-today-api.js";
@@ -40,6 +42,7 @@ function parseChange(body: Body): Change {
       partySize: whole(partySize, "partySize", 1, MAX_GUEST_COUNT),
     }),
     ...(tableId !== undefined && {
+      ...(body.single === true && { move: true as const }),
       tableId: requireNullableBodyUuid(tableId, "tableId")?.toLowerCase() ?? null,
     }),
   };
@@ -66,7 +69,7 @@ export function mountTillBookingApi(
     id: string,
   ): Promise<{
     seat: CustomerBookings;
-    booking: Awaited<ReturnType<CustomerBookings["read"]>>[number];
+    booking: Awaited<ReturnType<CustomerBookings["find"]>>["found"][number];
   }> {
     const seat = deps.customerBookings;
     // `find` also answers the booking whose payment `id` names.
@@ -127,14 +130,20 @@ export function mountTillBookingApi(
       const date = requirePeriod(c.req.query("date"), "date");
       return c.json(
         await deps.db.withReadTransaction(async (tx) => {
-          await found(tx, session, id);
+          const { booking } = await found(tx, session, id);
+          const held = booking.tables.flatMap(({ id }) => (id === null ? [] : [id]));
           await checkZones(tx, session, [{ tableId }]);
-          const rows = await bookingsForDay(tx, deps.tableRemovals ?? [], [tableId], {
-            fromDate: date,
-            throughDate: date,
-            includeSeated: true,
-          });
-          return rows
+          const rows = await bookingsForDay(
+            tx,
+            deps.tableRemovals ?? [],
+            held[0] === tableId && c.req.query("single") !== "true" ? held : [tableId],
+            {
+              fromDate: date,
+              throughDate: date,
+              includeSeated: true,
+            },
+          );
+          return [...new Map(rows.map((row) => [row.id, row])).values()]
             .filter((row) => row.id !== id)
             .map(({ time, guestName, partySize }) => ({ time, guestName, partySize }));
         }),
@@ -150,7 +159,7 @@ export function mountTillBookingApi(
         const { seat, booking } = await found(tx, session, id);
         const [paid] = await seat.withPayments(tx, [booking], core);
         const { bookingDate, bookingTime, partySize, contactName, contactPhone, notes } = booking;
-        const { tables, status } = booking;
+        const { tables, status, chosenBy, arrivesAt, untilAt } = booking;
         return {
           booking: {
             id,
@@ -161,6 +170,10 @@ export function mountTillBookingApi(
             contactPhone,
             notes,
             tables,
+            chosenBy,
+            ...(untilAt !== usualStay(new Date(arrivesAt)).untilAt && {
+              until: formatClockTime(untilAt, (await readVenueClock(tx)).timeZone),
+            }),
             status,
             payments: paid!.payments,
           },
@@ -177,19 +190,26 @@ export function mountTillBookingApi(
           tx,
           id,
           change,
-          bookingFloorServices.bookingTableOffLayout,
-          bookingFloorServices.bookingRoom,
+          bookingTableOffLayout,
+          bookingRoomFor(() => deps.clock.now().instant, seat),
         ),
       ),
     ),
   );
   app.post("/api/bookings/:id/cancel", (c) =>
-    run(c, log, () =>
-      manage(
+    run(c, log, async () => {
+      const response = await manage(
         c,
         () => ({}),
         (tx, seat, id) => seat.cancel(tx, id, core),
-      ),
-    ),
+      );
+      await arrangeAfterClosure(
+        deps.db,
+        bookingRoomFor(() => deps.clock.now().instant, deps.customerBookings),
+        bookingId(c),
+        log,
+      );
+      return response;
+    }),
   );
 }

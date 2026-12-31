@@ -113,6 +113,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "department.name_taken": 409,
   "department.not_found": 404,
   "department_transfer.settings_invalid": 400,
+  "department.booked": 409,
   "department.last_active": 409,
   "zone.table_in_use": 409,
   "zone.counter_has_tables": 409,

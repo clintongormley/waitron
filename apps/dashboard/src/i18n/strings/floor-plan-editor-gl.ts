@@ -47,6 +47,10 @@ export const galicianFloorPlanEditor = {
   "floor_plan_editor.short_name_range": "De {first} a {last}",
   "floor_plan_editor.type": "Tipo",
   "floor_plan_editor.moveable": "Móbil",
+  "floor_plan_editor.moveable_on":
+    "Para unha reserva máis grande, Waitron pode xuntar esta mesa con outras da zona.",
+  "floor_plan_editor.moveable_off":
+    "Esta mesa queda no seu sitio. Para unha reserva máis grande, Waitron pode xuntar mesas móbiles con ela.",
   "floor_plan_editor.count_invalid": "O número de mesas debe estar entre 1 e 100.",
   "floor_plan_editor.name": "Nome",
   "floor_plan_editor.short_name": "Nome curto",

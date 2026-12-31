@@ -47,6 +47,10 @@ export const catalanFloorPlanEditor = {
   "floor_plan_editor.short_name_range": "De {first} a {last}",
   "floor_plan_editor.type": "Tipus",
   "floor_plan_editor.moveable": "Mòbil",
+  "floor_plan_editor.moveable_on":
+    "Per a una reserva més gran, Waitron pot ajuntar aquesta taula amb altres de la zona.",
+  "floor_plan_editor.moveable_off":
+    "Aquesta taula es queda al seu lloc. Per a una reserva més gran, Waitron hi pot ajuntar taules mòbils.",
   "floor_plan_editor.count_invalid": "Cal un nombre de l’1 al 100.",
   "floor_plan_editor.name": "Nom",
   "floor_plan_editor.short_name": "Nom curt",
@@ -62,6 +66,10 @@ export const catalanFloorPlanEditor = {
 };
 
 export const valencianFloorPlanEditor = {
+  "floor_plan_editor.moveable_on":
+    "Per a una reserva més gran, Waitron pot ajuntar esta taula amb altres de la zona.",
+  "floor_plan_editor.moveable_off":
+    "Esta taula es queda al seu lloc. Per a una reserva més gran, Waitron hi pot ajuntar taules mòbils.",
   "floor_plan_editor.shared_tables":
     "Tots els conjunts compartixen les taules. Si ací n’afiges una, l’edites o l’elimines, el canvi s’aplica a tots.",
   "floor_plan_editor.delete_on_save": "Esta taula s’eliminarà quan premes «Guarda».",

@@ -464,6 +464,8 @@ anteriores. Preme a reserva para ver os seus datos.
 Escolle **Cambia a reserva** para cambiar os comensais, a data, a hora ou a mesa e despois **Garda**.
 Escolle **Cancela a reserva** para cancelala no momento. Se non tes **Xestiona reservas**, o punto de
 venda pide o PIN de alguén que teña ese permiso.
+Se cambias a data ou a hora, a reserva remata dúas horas despois da chegada, aínda que fixases outra hora de remate.
+Se Waitron escolleu a mesa, pode escoller outra para a nova hora de chegada.
 Antes de gardar, revisa as outras reservas dese día que aparecen debaixo da mesa.
 
 Se **Cancela a reserva** está en gris, a reserva ten un pagamento pendente de usar. Cancélaa no panel de
@@ -1398,7 +1400,7 @@ Se **Garda** te avisa dunha reserva, busca a mesa asignada en **Reservas**. Se a
 unha das mesas que xuntaches, separa as mesas antes de que empece a reserva.
 
 Se **Reservas** indica que unha mesa non está no plano á hora da reserva, escolle outra ou cambia
-a data ou a hora. Tamén podes escoller **Sen mesa** e asignar unha máis tarde.
+a data ou a hora. Se escolles **Sen mesa**, Waitron busca unha mesa cando gardas a reserva.
 En **Reservas**, toca a fila dunha reserva no móbil ou escolle **Edita**. Para comparar reservas
 en paralelo, abre as ligazóns de edición en lapelas distintas. En **Edita a reserva**, escolle
 **Cancela** para saír sen gardar.
@@ -2176,7 +2178,7 @@ cando apareza o seguinte plano e coloca as mesas para ese servizo. A distribuci�
 cando comeza o servizo.
 
 Antes de actualizar ou restaurar o plano, revisa as horas e as mesas asignadas nos avisos de
-reservas. Cada reserva conserva a mesa asignada.
+reservas. Se o plano elimina unha mesa que escolleu Waitron, Waitron busca outra. A reserva pode quedar sen mesa.
 
 Para facer sitio, mantén premida unha mesa libre ou un grupo de mesas xuntas e arrástrao ata
 **Retira**. Tamén podes manter a mesa premida e soltala para escoller **Retira** no menú.

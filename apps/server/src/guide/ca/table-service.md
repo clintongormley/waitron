@@ -416,6 +416,8 @@ anteriors. Prem la reserva per veure’n les dades.
 Tria **Canvia la reserva** per canviar els comensals, la data, l’hora o la taula i després **Desa**.
 Tria **Cancel·la la reserva** per cancel·lar-la al moment. Si no tens **Gestiona les reserves**, la
 caixa demana el PIN d’algú que tingui aquest permís.
+Si canvies la data o l’hora, la reserva acaba dues hores després de l’arribada, encara que hagis fixat una altra hora de finalització.
+Si Waitron ha triat la taula, pot triar-ne una altra per a la nova hora d’arribada.
 Abans de desar, revisa les altres reserves del dia que apareixen sota la taula.
 
 Si **Cancel·la la reserva** està en gris, la reserva té un pagament pendent d’utilitzar. Cancel·la-la
@@ -1288,7 +1290,7 @@ Si **Desa** t’avisa d’una reserva, cerca la taula que té assignada a **Rese
 taula que està ajuntada amb altres, separa-les abans que comenci la reserva.
 
 Si **Reserves** diu que una taula queda fora del plànol de sala a l’hora de la reserva, tria una altra taula o
-canvia’n la data o l’hora. També pots triar **Sense taula** i assignar-ne una més tard.
+canvia’n la data o l’hora. Si tries **Sense taula**, Waitron busca una taula quan deses la reserva.
 A **Reserves**, toca la fila de la reserva en un mòbil o tria **Edita**. Per comparar reserves
 de costat, obre els enllaços Edita en pestanyes separades. A **Edita la reserva**, tria **Cancel·la** per
 sortir sense desar.
@@ -2041,7 +2043,7 @@ plànol següent i distribueix les taules del servei. La preparació que facis a
 servei.
 
 Abans d’actualitzar o restaurar la distribució, comprova les hores de reserva i les taules assignades als avisos que hi hagi.
-El canvi de distribució manté cada reserva a la taula assignada.
+Si la distribució elimina una taula que ha triat Waitron, Waitron en busca una altra. La reserva es pot quedar sense taula.
 
 Per fer espai, mantén premuda una taula lliure o un grup de taules ajuntades i arrossega’l a **Retira**. També pots
 mantenir-lo premut i deixar-lo anar per triar **Retira** al menú. Si té una reserva durant el servei, la taula continua

@@ -352,7 +352,7 @@ describe("floor hierarchy deletion", () => {
       {
         code: "table.booked",
         params: { tableId: table, date: "2026-01-01", time: "19:00" },
-        targets: [{ id: booking, name: "Ada · 2026-01-01 19:00" }],
+        targets: [{ id: booking, name: "Ada", booking: { date: "2026-01-01", time: "19:00" } }],
       },
     ]);
   });

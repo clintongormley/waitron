@@ -68,6 +68,7 @@ declare module "@waitron/shared" {
     "order.payment_in_flight": { workingOrderId: string };
     "bill.refund_in_progress": { workingOrderId: string };
     "department.not_found": { departmentId: string };
+    "department.booked": { departmentId: string };
     "department.last_active": { departmentId: string };
     "zone.collection_waiting": {
       zoneId: string;

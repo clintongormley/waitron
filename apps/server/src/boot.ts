@@ -315,6 +315,7 @@ import { startupSources, type Replacement } from "./cloud-startup.js";
 import { mountReplacementHold, replacementStop } from "./replacement-hold.js";
 import { freezeImportedHours } from "./configuration-transfer.js";
 import { readStagedConfigurationImport } from "./configuration-import.js";
+import { registerBookingRoom } from "./booking-room-job.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { refuseLostNodeState } from "./node-state-missing.js";
 import { NODE_KEY_PURPOSE } from "./node-identity.js";
@@ -2656,6 +2657,7 @@ async function bootServer(
       holders.mode.current === "primary" && holders.singletonRole.current === "primary" && !fenced,
   });
   type BoxRoutes = ModuleRouteContext & Required<Pick<ModuleRouteContext, "phonePaymentAvailable">>;
+  const bookings = enabledCustomerBookings(enabledAtStart);
   const routeCtx: BoxRoutes = {
     phonePaymentAvailable: (tx) =>
       phonePaymentAvailable(tx, {
@@ -2689,7 +2691,7 @@ async function bootServer(
     maxUploadBytes: MAX_UPLOAD_BYTES,
     renderReceiptLogo: drawLogoRasters,
     core: {
-      ...moduleCoreServices(tradingContext, tableRemovals, () => tillClock.now().instant),
+      ...moduleCoreServices(tradingContext, tableRemovals, () => tillClock.now().instant, bookings),
       bookingAdvances: bookingAdvanceServices(tradingContext, {
         admission: tradingAdmission,
         backend: nodeBackend,
@@ -2802,7 +2804,7 @@ async function bootServer(
     app,
     {
       ...documentDeps,
-      customerBookings: enabledCustomerBookings(enabledAtStart),
+      customerBookings: bookings,
       bookingAdvances: routeCtx.core.bookingAdvances,
       now,
     },
@@ -4127,6 +4129,8 @@ async function bootServer(
       log,
     }),
   );
+  if (enabledAtStart.some((module) => module.name === "bookings"))
+    registerBookingRoom(jobRunner, db, routeCtx.core.bookingRoom, cloudPrimary);
   registerCollectionRelease(jobRunner, db, tradingContext, cloudPrimary, now, log);
   jobRunner.add(customerSearchJob({ list: customerSearch, isPrimary: cloudPrimary }));
   jobRunner.add(

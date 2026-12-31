@@ -172,6 +172,8 @@ What happens in the room wins over the plan, for guests who booked and for walk-
 
 *(My call: the 30 minutes and the walk-in's length.)*
 
+> 31 December 2026, watcher at 05:44 and 06:01. During [stage 1, part 7](../plans/2026-12-30-a1013-1-diary-that-counts.md#7--the-room-stays-in-order-and-walk-ins), Seat shows upcoming bookings before seating. A two-hour walk-in only reaches bookings already inside the two-hour limit. Longer stays are covered in [stage 2, part 6a](../plans/2026-12-30-a1013-2-guest-page.md).
+
 ## How long a table is kept
 
 One length for everybody, whatever the size of the party. The owner: "Everybody gets the same slot". In stage 1 it is fixed at 2 hours. From stage 2 the profile painted at the arrival time gives it, and 2 hours apply where nothing is painted. It includes clearing the table. Staff can change any booking's *until* by hand.

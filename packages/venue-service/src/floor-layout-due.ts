@@ -9,7 +9,13 @@ import {
 } from "@waitron/db";
 import type { DueFloorLayout, PreparedServiceDay, ZoneFloorLayout } from "@waitron/module";
 import type { BusinessDayClock } from "@waitron/shared";
-import { momentAt, resolveDepartmentsDays, serviceDayOf, type DayPlan } from "./day-resolver.js";
+import {
+  momentAt,
+  resolveDepartmentsDays,
+  serviceDayOf,
+  type DayPlan,
+  type ServiceDay,
+} from "./day-resolver.js";
 import { localTimeOccurrences } from "./hours-occurrences.js";
 import { addDays } from "./hours-rules.js";
 import { serviceRuns } from "./menu-timetable.js";
@@ -183,17 +189,13 @@ export async function seatBookingWindow(tx: Transaction, departmentId: string, n
     clock,
     moment,
     now,
-    (minute, instant) =>
+    (minute) =>
       spans.length === 0 ||
       spans.some(
         ({ start, end }) =>
-          start <= minute &&
-          minute < end &&
-          ((start <= moment.minute && moment.minute < end) ||
-            (start > moment.minute &&
-              instant >= now.getTime() &&
-              instant <= now.getTime() + 30 * 60_000)),
+          start <= moment.minute && moment.minute < end && start <= minute && minute < end,
       ),
+    now.getTime() + 120 * 60_000,
   );
 }
 
@@ -201,7 +203,8 @@ function bookingWindow(
   clock: BusinessDayClock,
   { businessDay }: ServiceMoment,
   now: Date,
-  matches: (minute: number, instant: number) => boolean,
+  matches: (minute: number) => boolean,
+  walkInEndsAt?: number,
 ): FloorBookingWindow {
   const notBefore = Math.floor(now.getTime() / 60_000) * 60_000 - 30 * 60_000;
   return {
@@ -210,8 +213,14 @@ function bookingWindow(
     includes(date, time) {
       return localTimeOccurrences(date, time, clock.timeZone).some((instant) => {
         if (instant.getTime() < notBefore) return false;
+        if (
+          walkInEndsAt !== undefined &&
+          instant.getTime() >= now.getTime() &&
+          instant.getTime() < walkInEndsAt
+        )
+          return true;
         const booking = serviceMomentAt(instant, clock);
-        return booking?.businessDay === businessDay && matches(booking.minute, instant.getTime());
+        return booking?.businessDay === businessDay && matches(booking.minute);
       });
     },
   };
@@ -236,6 +245,16 @@ export async function dueFloorLayouts(
   at: Date,
   prepared?: PreparedServiceDay,
 ): Promise<ReadonlyMap<string, ZoneFloorLayout>> {
+  const layouts = await readFloorLayouts(tx, zones, at, serviceDayOf(prepared));
+  return layouts();
+}
+
+export async function readFloorLayouts(
+  tx: Transaction,
+  zones: Parameters<typeof dueFloorLayouts>[1],
+  at: Date,
+  day?: ServiceDay,
+): Promise<(moment?: ServiceMoment | null) => ReadonlyMap<string, ZoneFloorLayout>> {
   const zoneRows =
     zones.length === 0
       ? []
@@ -263,7 +282,7 @@ export async function dueFloorLayouts(
   const onlyStartedPeriods = zones.every(({ resetForStartedPeriod }) => resetForStartedPeriod);
   const startedDay =
     onlyStartedPeriods && departmentIds.length > 0
-      ? await readLayoutDay(tx, departmentIds, at, prepared)
+      ? await readLayoutDay(tx, departmentIds, at, day)
       : null;
   if (onlyStartedPeriods) {
     const needsLayout =
@@ -275,7 +294,7 @@ export async function dueFloorLayouts(
           layoutRun(startedDay, departmentId, recordedOccurrence, true) !== null
         );
       });
-    if (!needsLayout) return new Map();
+    if (!needsLayout) return () => new Map();
   }
   const recordedSetIds = [
     ...new Set(
@@ -304,7 +323,7 @@ export async function dueFloorLayouts(
             ),
           );
   const setName = new Map(sets.map((set) => [set.setId, set.name]));
-  const result = new Map<string, ZoneFloorLayout>(
+  const base = new Map<string, ZoneFloorLayout>(
     zones.map(({ zoneId, recordedSetId }) => [
       zoneId,
       {
@@ -315,48 +334,51 @@ export async function dueFloorLayouts(
     ]),
   );
   const withSets = departmentIds.filter((id) => sets.some((set) => set.departmentId === id));
-  if (withSets.length === 0) return result;
+  if (withSets.length === 0) return () => base;
   const periods = await tx
     .select({ id: menuPeriods.id, name: menuPeriods.name, setId: menuPeriods.floorPlanSetId })
     .from(menuPeriods)
     .where(inArray(menuPeriods.departmentId, withSets));
   const periodOf = new Map(periods.map((row) => [row.id, row]));
-  const today = startedDay ?? (await readLayoutDay(tx, withSets, at, prepared));
-  for (const departmentId of withSets) {
-    const own = sets.filter((set) => set.departmentId === departmentId);
-    const fallback = own.find((set) => set.isDefault);
-    for (const { zoneId, recordedOccurrence, resetForStartedPeriod } of zones) {
-      if (departmentOf.get(zoneId) !== departmentId) continue;
-      const run =
-        today === null
-          ? null
-          : layoutRun(today, departmentId, recordedOccurrence, resetForStartedPeriod ?? false);
-      if (resetForStartedPeriod && run === null) continue;
-      const period = run === null ? undefined : periodOf.get(run.periodId);
-      const set = own.find((entry) => entry.setId === period?.setId) ?? fallback;
-      result.set(zoneId, {
-        ...result.get(zoneId)!,
-        planned: true,
-        due: {
-          setId: set?.setId ?? null,
-          setName: set?.name ?? null,
-          occurrence:
-            run === null ? null : occurrenceKey(departmentId, today!.moment.businessDay, run),
-          periodName: period?.name ?? null,
-        },
-      });
+  const initial = startedDay ?? (await readLayoutDay(tx, withSets, at, day));
+  return (moment = initial?.moment) => {
+    const today = initial && moment ? { ...initial, moment } : null;
+    const result = new Map(base);
+    for (const departmentId of withSets) {
+      const own = sets.filter((set) => set.departmentId === departmentId);
+      const fallback = own.find((set) => set.isDefault);
+      for (const { zoneId, recordedOccurrence, resetForStartedPeriod } of zones) {
+        if (departmentOf.get(zoneId) !== departmentId) continue;
+        const run =
+          today === null
+            ? null
+            : layoutRun(today, departmentId, recordedOccurrence, resetForStartedPeriod ?? false);
+        if (resetForStartedPeriod && run === null) continue;
+        const period = run === null ? undefined : periodOf.get(run.periodId);
+        const set = own.find((entry) => entry.setId === period?.setId) ?? fallback;
+        result.set(zoneId, {
+          ...result.get(zoneId)!,
+          planned: true,
+          due: {
+            setId: set?.setId ?? null,
+            setName: set?.name ?? null,
+            occurrence:
+              run === null ? null : occurrenceKey(departmentId, today!.moment.businessDay, run),
+            periodName: period?.name ?? null,
+          },
+        });
+      }
     }
-  }
-  return result;
+    return result;
+  };
 }
 
 async function readLayoutDay(
   tx: Transaction,
   departmentIds: string[],
   at: Date,
-  prepared: PreparedServiceDay | undefined,
+  day: ServiceDay | undefined,
 ) {
-  const day = serviceDayOf(prepared);
   const clock = day?.clock ?? (await readVenueClock(tx));
   const moment = momentAt(at, clock, day);
   return moment === null
@@ -366,7 +388,7 @@ async function readLayoutDay(
         departmentIds,
         moment,
         clock,
-        day?.moment?.businessDay === moment.businessDay ? day.plan : undefined,
+        day?.plan?.special.has(moment.businessDay) ? day.plan : undefined,
       );
 }
 

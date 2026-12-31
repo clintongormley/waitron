@@ -24,7 +24,7 @@ import * as pinCheck from "./pin-check-ahead.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
-import { createTable } from "./testing/live-table.js";
+import { createTable, switchOff } from "./testing/live-table.js";
 import { onlyCounter, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
@@ -109,6 +109,46 @@ it("shows only the chosen table's live bookings that day, within the till's zone
   expect((await read(`${free}/also-booked?tableId=${terrace}&date=${day}`)).status).toBe(403);
 });
 
+it("lists other bookings on the current group once each, or just on a replacement table", async () => {
+  const other = await table("Terrace 4", venue.zoneId);
+  const id = await book();
+  const both = await book({ contactName: "Jo" });
+  await suite.db
+    .insert(bookingTables)
+    .values([id, both].map((bookingId) => ({ bookingId, tableId: other, position: 1 })));
+  await book({ contactName: "Ron", tableId: other, bookingTime: "14:00:00" });
+  await book({ contactName: "Sue", bookingTime: "19:00:00" });
+  const list = async (tableId: string) =>
+    (await read(`${id}/also-booked?tableId=${tableId}&date=${day}`)).json;
+  const ron = { time: "14:00", guestName: "Ron", partySize: 4 };
+  const jo = { time: "21:00", guestName: "Jo", partySize: 4 };
+  expect(await list(terrace)).toEqual([ron, { time: "19:00", guestName: "Sue", partySize: 4 }, jo]);
+  expect(await list(other)).toEqual([ron, jo]);
+  expect((await read(`${id}/also-booked?tableId=${terrace}&date=${day}&single=true`)).json).toEqual(
+    [{ time: "19:00", guestName: "Sue", partySize: 4 }, jo],
+  );
+});
+
+it("can keep just the first table of a pair when explicitly chosen", async () => {
+  const id = await book();
+  const other = await table("Terrace 4", venue.zoneId);
+  await suite.db.insert(bookingTables).values({ bookingId: id, tableId: other, position: 1 });
+  expect((await change(id, { tableId: terrace, single: true, ...approve() })).status).toBe(204);
+  expect((await read(id)).json).toMatchObject({
+    booking: { tables: [{ id: terrace, name: "Terrace 3" }] },
+  });
+});
+
+it("names an automatic choice and a nonstandard end in venue time", async () => {
+  await seedBusinessDay(suite.db, { timeZone: "Europe/Madrid" });
+  const id = await book({
+    chosenBy: "waitron",
+    arrivesAt: "2027-01-09T20:00:00.000Z",
+    untilAt: "2027-01-09T22:30:00.000Z",
+  });
+  expect((await read(id)).json).toMatchObject({ booking: { chosenBy: "waitron", until: "23:30" } });
+});
+
 it("everybody reads name, phone and note, the payments, and who may approve a change", async () => {
   const id = await book();
   const saleId = await deposit(id);
@@ -118,6 +158,7 @@ it("everybody reads name, phone and note, the payments, and who may approve a ch
     booking: {
       id,
       bookingDate: day,
+      chosenBy: "person",
       bookingTime: "21:00:00",
       partySize: 4,
       contactName: "Marta Ruiz",
@@ -149,6 +190,26 @@ it("answers not found for an id that is no booking's, a payment's sale included"
     expect(await cancel(id)).toEqual(missing);
   }
   expect((await read("not-an-id")).status).toBe(400);
+});
+
+it("keeps an unplanned table for staff alone until it leaves service", async () => {
+  const id = await book({ tableId: null, chosenBy: "waitron" });
+  expect((await change(id, { partySize: 1, ...approve() })).status).toBe(204);
+  expect((await stored(id)).tableId).toBeNull();
+  expect((await change(id, { tableId: terrace, ...approve() })).status).toBe(204);
+  expect(await stored(id)).toMatchObject({ tableId: terrace, chosenBy: "person" });
+  await switchOff(suite, terrace);
+  const other = await book({ tableId: null });
+  expect((await change(other, { partySize: 2, ...approve() })).status).toBe(204);
+  expect((await stored(id)).tableId).toBeNull();
+});
+
+it("rechecks the remaining bookings on that day after a till cancellation", async () => {
+  const waiting = await book();
+  await switchOff(suite, terrace);
+  const id = await book({ tableId: null });
+  expect((await cancel(id)).status).toBe(204);
+  expect((await stored(waiting)).tableId).toBeNull();
 });
 
 it("without the permission, nothing changes until an approver's PIN", async () => {
@@ -310,7 +371,7 @@ it("changes only what was sent, a date and its time together", async () => {
       },
     ],
     [{ tableId: other }, { tableId: other }],
-    [{ tableId: null }, { tableId: null }],
+    [{ tableId: null }, { tableId: null, chosenBy: "waitron" }],
   ] as const) {
     expect(await change(id, { ...sent, ...approve() })).toMatchObject({ status: 204 });
     expect(await stored(id)).toEqual(Object.assign(before, written));
