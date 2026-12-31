@@ -928,7 +928,7 @@ it.each(["month", "week"])(
     }
     const help = key.querySelector("wt-help-tooltip");
     expect.soft(text(help)).toContain("Guests can book to arrive during these hours.");
-    expect.soft(help?.getAttribute("guide-href")).toBe("/help/en/opening-hours#booking-hours");
+    expect.soft(help?.getAttribute("guide-href")).toBe("/help/en/opening-hours#calendar-marks");
     expect(text(root()?.querySelector('[data-date="2026-12-09"]'))).toContain("No booking hours");
     for (const colour of ["orange", "blue"]) {
       expect(root()!.querySelector('.sample[data-colour="' + colour + '"]')).toBeTruthy();

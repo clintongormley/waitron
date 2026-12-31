@@ -253,6 +253,16 @@ test("Calendar opens the requested department week, then shades the special date
     .dispatchEvent(new CustomEvent("day-pick", { detail: "sat" }));
   await editor()!.updateComplete;
   expect.soft(special.querySelector(".day-heading")!.textContent).toContain("Closed");
+  host.params = { "special-day": "fair", date };
+  render(handle.render(true), root);
+  await expect
+    .poll(() => special.querySelector("painter-day-strip")?.selected, { timeout: 1000 })
+    .toBe("fri");
+  host.params = { "special-day": "fair", date: saturday };
+  render(handle.render(true), root);
+  await expect
+    .poll(() => special.querySelector("painter-day-strip")?.selected, { timeout: 1000 })
+    .toBe("sat");
   await page.viewport(1280, 900);
   await expect.poll(() => !!special.querySelector("paint-grid")).toBe(true);
   special

@@ -139,7 +139,7 @@ export function calendarKey(
       mode="help-mode"
       placement="inline"
       aria-label=${t("calendar.key_label")}
-      guide-href=${guideHref(painted ? "booking-hours" : "calendar-marks")}
+      guide-href=${guideHref("calendar-marks")}
       guide-label=${t("calendar.key_guide")}
       >${t(painted ? "calendar.booking_help" : "calendar.key_help")}</wt-help-tooltip
     >
