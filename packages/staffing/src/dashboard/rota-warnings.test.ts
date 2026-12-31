@@ -320,6 +320,43 @@ it.each(["en", "es", "eu-ES", "gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
   },
 );
 
+it("warns about the candidate three days away using the venue day", () => {
+  const { week, slot } = preview("2026-03-28", "12:00", "15:00");
+  expect(
+    candidateWarnings(week, slot, "ana", workRules({ noticeDays: 5 }), undefined, [], "2026-03-25"),
+  ).toMatchObject([
+    { kind: "short_notice", shiftId: "candidate", days: 3, leastDays: 5, published: false },
+  ]);
+});
+
+it.each([
+  [0, "Published on the same day", "The same day, if published today", "same"],
+  [1, "Published 1 day before", "1 day before, if published today", "one"],
+  [3, "Published 3 days before", "3 days before, if published today", "many"],
+] as const)(
+  "names %i days of notice and the source before and after publishing",
+  (days, past, draft, key) => {
+    const warning = { ...shiftOnDay, kind: "short_notice", days, leastDays: 5 } as const;
+    for (const published of [true, false]) {
+      setLocale("en");
+      expect(breachText({ ...warning, published })).toBe(
+        `${published ? past : draft}. Bar: at least 5 days.`,
+      );
+      setLocale("es");
+      const es = STAFFING_STRINGS.es;
+      const when = es[`staffing.notice.${published ? "published" : "draft"}_${key}`].replace(
+        "{days}",
+        String(days),
+      );
+      expect(breachText({ ...warning, published })).toBe(
+        when +
+          " " +
+          es["staffing.notice.minimum"].replace("{source}", "Bar").replace("{leastDays}", "5"),
+      );
+    }
+  },
+);
+
 it("checks Monday against Sunday but omits an existing short rest at the other end of the week", () => {
   const { week, slot } = preview("2026-11-30", "09:00", "12:00");
   const late = (day: string) => ({
@@ -488,4 +525,27 @@ it("keeps the night range together on a shift and in the picker", () => {
   };
   for (const short of [true, false])
     expect(rotaBreachText(week, night, short)).toContain("22:00–\u206006:00");
+});
+
+it("does not attribute another shift's short notice to the candidate", () => {
+  const { week, slot } = preview("2026-03-28", "12:00", "15:00");
+  const existing = {
+    ...rotaWeek().shifts[0]!,
+    personId: "ana",
+    businessDay: "2026-03-23",
+    startsAt: "2026-03-23T09:00:00Z",
+    endsAt: "2026-03-23T11:00:00Z",
+    announcedAt: "2026-03-22T11:00:00Z",
+  };
+  expect(
+    candidateWarnings(
+      week,
+      slot,
+      "ana",
+      workRules({ noticeDays: 5 }),
+      undefined,
+      [existing],
+      "2026-03-20",
+    ),
+  ).toEqual([]);
 });

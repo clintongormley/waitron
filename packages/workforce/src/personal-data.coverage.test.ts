@@ -140,6 +140,7 @@ const CLASSIFIED: Record<string, Classification> = {
       "ends_at",
       "ends_offset_minutes",
       "roster_version_id",
+      "announced_at",
       "created_at",
     ],
     out: ["id", "person_id", "staff_role_id", "department_id", "station_id"],

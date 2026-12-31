@@ -32,6 +32,7 @@ it("keeps a zero limit distinct from off and sends only the rules on the form", 
     maxStretchMinutes: null,
     night: NEUTRAL_WORK_RULES.profileStart.night,
     split: start.split,
+    noticeDays: null,
   });
 });
 
@@ -202,4 +203,13 @@ it("accepts only half-hour steps from half an hour to a day for one stretch", ()
 it("shows no check for a profile without night hours", () => {
   setLocale("en");
   expect(fields.nightSummary(NEUTRAL_WORK_RULES.profileStart.night)).toBe("Not checked");
+});
+
+it("carries a changed notice onto a future profile while keeping an untouched future limit", () => {
+  const base = fields.ruleDraft(start, start);
+  const target = fields.ruleDraft({ ...start, noticeDays: 6 }, start);
+  const edited = fields.ruleDraft({ ...start, noticeDays: 5 }, start);
+  expect(fields.ruleFigures(fields.carryEdits(base, base, target))?.noticeDays).toBe(6);
+  expect(fields.ruleFigures(fields.carryEdits(base, edited, target))?.noticeDays).toBe(5);
+  expect(fields.ruleFigures(fields.carryEdits(edited, base, target))?.noticeDays).toBeNull();
 });

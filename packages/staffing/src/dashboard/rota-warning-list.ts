@@ -72,6 +72,7 @@ export function warningList(
       (breach.kind.startsWith("split_") ||
         breach.kind === "days_in_row" ||
         breach.kind === "stretch_too_long" ||
+        breach.kind === "short_notice" ||
         breach.kind === "night" ||
         breach.kind === "outside_contract")
         ? week.shifts.find((s) => s.shiftId === breach.shiftId)

@@ -4,6 +4,14 @@ import type { RegionalStaffText } from "@waitron/shared";
 // Registers its catalogue and code messages at load, so importing `t` is enough to resolve them.
 
 const en = {
+  "staffing.notice.published_same": "Published on the same day.",
+  "staffing.notice.published_one": "Published 1 day before.",
+  "staffing.notice.published_many": "Published {days} days before.",
+  "staffing.notice.draft_same": "The same day, if published today.",
+  "staffing.notice.draft_one": "1 day before, if published today.",
+  "staffing.notice.draft_many": "{days} days before, if published today.",
+  "staffing.notice.minimum_one": "{source}: at least 1 day.",
+  "staffing.notice.minimum": "{source}: at least {leastDays} days.",
   "staffing.rota.copy_previous": "Copy previous week",
   "staffing.rota.not_copied_leave": "Not copied: {name}, {dates} (on\u00a0leave)",
   "staffing.rota.not_copied_disabled": "Not copied: {name} (account\u00a0disabled)",
@@ -313,6 +321,14 @@ const en = {
 };
 
 const es: Record<keyof typeof en, string> = {
+  "staffing.notice.published_same": "Publicado el mismo día.",
+  "staffing.notice.published_one": "Publicado con 1 día de antelación.",
+  "staffing.notice.published_many": "Publicado con {days} días de antelación.",
+  "staffing.notice.draft_same": "El mismo día, si se publica hoy.",
+  "staffing.notice.draft_one": "Con 1 día de antelación, si se publica hoy.",
+  "staffing.notice.draft_many": "Con {days} días de antelación, si se publica hoy.",
+  "staffing.notice.minimum_one": "{source}: al menos 1 día.",
+  "staffing.notice.minimum": "{source}: al menos {leastDays} días.",
   "staffing.rota.copy_previous": "Copiar la semana anterior",
   "staffing.rota.not_copied_leave": "Sin copiar: {name}, {dates} (de\u00a0permiso)",
   "staffing.rota.not_copied_disabled": "Sin copiar: {name} (cuenta\u00a0deshabilitada)",
@@ -626,6 +642,14 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const eu: Record<keyof typeof en, string> = {
+  "staffing.notice.published_same": "Egun berean argitaratua.",
+  "staffing.notice.published_one": "Egun 1 lehenago argitaratua.",
+  "staffing.notice.published_many": "{days} egun lehenago argitaratua.",
+  "staffing.notice.draft_same": "Egun berean, gaur argitaratuz gero.",
+  "staffing.notice.draft_one": "Egun 1 lehenago, gaur argitaratuz gero.",
+  "staffing.notice.draft_many": "{days} egun lehenago, gaur argitaratuz gero.",
+  "staffing.notice.minimum_one": "{source}: gutxienez egun 1.",
+  "staffing.notice.minimum": "{source}: gutxienez {leastDays} egun.",
   "staffing.rota.copy_previous": "Kopiatu aurreko astea",
   "staffing.rota.not_copied_leave": "Kopiatu gabe: {name}, {dates} (baimenarekin)",
   "staffing.rota.not_copied_disabled": "Kopiatu gabe: {name} (kontua\u00a0desgaituta)",
@@ -936,6 +960,14 @@ const eu: Record<keyof typeof en, string> = {
 };
 
 const gl: Record<keyof typeof en, string> = {
+  "staffing.notice.published_same": "Publicada o mesmo día.",
+  "staffing.notice.published_one": "Publicada con 1 día de antelación.",
+  "staffing.notice.published_many": "Publicada con {days} días de antelación.",
+  "staffing.notice.draft_same": "O mesmo día, se se publica hoxe.",
+  "staffing.notice.draft_one": "Con 1 día de antelación, se se publica hoxe.",
+  "staffing.notice.draft_many": "Con {days} días de antelación, se se publica hoxe.",
+  "staffing.notice.minimum_one": "{source}: polo menos 1 día.",
+  "staffing.notice.minimum": "{source}: polo menos {leastDays} días.",
   "staffing.rota.copy_previous": "Copia a semana anterior",
   "staffing.rota.not_copied_leave": "Sen copiar: {name}, {dates} (de\u00a0permiso)",
   "staffing.rota.not_copied_disabled": "Sen copiar: {name} (conta\u00a0desactivada)",
@@ -1244,6 +1276,14 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.painter.no_dates": "Este día especial aínda non ten datas.",
 };
 const ca: Record<keyof typeof en, string> = {
+  "staffing.notice.published_same": "Publicat el mateix dia.",
+  "staffing.notice.published_one": "Publicat amb 1 dia d’antelació.",
+  "staffing.notice.published_many": "Publicat amb {days} dies d’antelació.",
+  "staffing.notice.draft_same": "El mateix dia, si es publica avui.",
+  "staffing.notice.draft_one": "Amb 1 dia d’antelació, si es publica avui.",
+  "staffing.notice.draft_many": "Amb {days} dies d’antelació, si es publica avui.",
+  "staffing.notice.minimum_one": "{source}: almenys 1 dia.",
+  "staffing.notice.minimum": "{source}: almenys {leastDays} dies.",
   "staffing.rota.copy_previous": "Copia la setmana anterior",
   "staffing.rota.not_copied_leave": "Sense copiar: {name}, {dates} (de\u00a0permís)",
   "staffing.rota.not_copied_disabled": "Sense copiar: {name} (compte\u00a0desactivat)",
@@ -1555,6 +1595,9 @@ const ca: Record<keyof typeof en, string> = {
 };
 
 const valencia: Partial<typeof ca> = {
+  "staffing.notice.draft_same": "El mateix dia, si es publica hui.",
+  "staffing.notice.draft_one": "Amb 1 dia d’antelació, si es publica hui.",
+  "staffing.notice.draft_many": "Amb {days} dies d’antelació, si es publica hui.",
   "staffing.breach.exceeds_weekly_max":
     "{plannedMinutes} previstes esta setmana. {source}: com a màxim {maxMinutes}.",
   "staffing.rota.this_week": "{hours} esta setmana",

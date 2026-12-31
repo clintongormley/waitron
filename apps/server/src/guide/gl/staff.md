@@ -255,6 +255,8 @@ Selecciona un posto sen cubrir para ver quen pode ocupalo. Para pechar a lista, 
 
 Se asignas unha quenda a alguén que está de permiso ou xa traballa a esa hora, Waitron pídeche confirmación. Podes gardar a quenda. O aviso queda na tarxeta da quenda.
 
+Abre **Equipo** → **Contratos** → **Perfís de regras**. Abre o perfil do persoal e desprega **Preaviso do cadro de quendas**. Activa o aviso e indica de 1 a 60 días. O borrador avisa de cada quenda que tería pouca antelación se publicases hoxe. Se cambias o horario dunha quenda ou lla asignas a outra persoa, o prazo volve contar cando publicas o cambio. Podes publicar aínda que haxa un aviso.
+
 Ao publicar, podes revisar os avisos e que postos quedan sen cubrir, están cubertos en parte ou non son necesarios. Se non hai nada que revisar, a semana publícase cunha pulsación.
 
 Para configurar o plan de persoal, segue os pasos de **Semana**.

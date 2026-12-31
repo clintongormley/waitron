@@ -10,6 +10,7 @@ export const SHOWN_RULES: readonly RuleKey[] = [
   "maxStretchMinutes",
   "split",
   "night",
+  "noticeDays",
 ];
 
 export const NOT_SWITCHABLE: readonly RuleKey[] = ["split", "night"];
@@ -25,4 +26,8 @@ export function validNight({
 
 export function validStretch(minutes: number) {
   return minutes >= 30 && minutes <= 1440 && minutes % 30 === 0;
+}
+
+export function validNoticeDays(days: number) {
+  return Number.isInteger(days) && days >= 1 && days <= 60;
 }

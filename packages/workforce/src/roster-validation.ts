@@ -4,7 +4,7 @@ import { nightWarning } from "./night-minutes.js";
 import { daysOff } from "./days-off.js";
 import { daysInRow } from "./days-in-row.js";
 import { limitBreaches, type LimitBreach } from "./limit-checks.js";
-import { addDay, type BusinessDayClock } from "@waitron/shared";
+import { addDay, businessDayAt, type BusinessDayClock } from "@waitron/shared";
 import { contractedWeekMinutes, contractParts, plannedMinutes } from "./contract-hours.js";
 import { rulesOn } from "./work-rules.js";
 import type { RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
@@ -18,6 +18,8 @@ import type { RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
 
 /** `startsAt`/`endsAt` are absolute instants; each offset shifts its instant to local wall time. */
 export interface PlannedShift {
+  /** Omitted when the picker does not know the date, null for a new draft shift. */
+  announcedAt?: string | null;
   shiftId: string;
   personId: string;
   /** The venue's business day the shift starts in; a shift counts wholly to it. */
@@ -86,6 +88,14 @@ export interface SplitNotAllowedBreach extends DayBreach {
   kind: "split_not_allowed";
   shiftId: string;
 }
+interface ShortNoticeBreach extends DayBreach {
+  kind: "short_notice";
+  shiftId: string;
+  days: number;
+  leastDays: number;
+  published: boolean;
+}
+
 export type RosterBreach =
   | ReturnType<typeof contractDates>[number]
   | ReturnType<typeof longStretches>[number]
@@ -93,6 +103,7 @@ export type RosterBreach =
   | ReturnType<typeof daysOff>[number]
   | ReturnType<typeof daysInRow>[number]
   | LimitBreach
+  | ShortNoticeBreach
   | RestTooShortBreach
   | ExceedsDailyMaxBreach
   | ExceedsWeeklyMaxBreach
@@ -317,6 +328,38 @@ function checkSplit({ personId, businessDay, shifts, rules, asked }: Workday): R
   return breaches;
 }
 
+interface NoticeContext {
+  clock: BusinessDayClock;
+  today: string;
+}
+
+function checkNotice(
+  { personId, businessDay, shifts, rules, asked }: Workday,
+  { clock, today }: NoticeContext,
+): ShortNoticeBreach[] {
+  const leastDays = rules?.figures?.noticeDays ?? null;
+  if (!asked || rules === null || leastDays === null) return [];
+  const breaches: ShortNoticeBreach[] = [];
+  for (const { shiftId, announcedAt } of shifts) {
+    if (announcedAt === undefined) continue;
+    const from = announcedAt === null ? today : businessDayAt(clock, new Date(announcedAt));
+    const days = (Date.parse(businessDay) - Date.parse(from)) / 86_400_000;
+    if (days >= 0 && days < leastDays) {
+      breaches.push({
+        kind: "short_notice",
+        personId,
+        businessDay,
+        shiftId,
+        days,
+        leastDays,
+        published: announcedAt !== null,
+        source: rules.source("noticeDays"),
+      });
+    }
+  }
+  return breaches;
+}
+
 export function rosterWeeks(week: string) {
   return [-14, -7, 0, 7, 14].map((offset) => addDay(week, offset));
 }
@@ -324,12 +367,14 @@ export function rosterWeeks(week: string) {
 /** Include two weeks on either side for consecutive days and rests shared across a Monday. */
 export function validateRoster(
   shifts: readonly PlannedShift[],
-  {
-    data,
-    weeks,
-    clock,
-  }: { clock: BusinessDayClock; data: WorkRulesData; weeks: readonly string[] },
+  options: {
+    data: WorkRulesData;
+    weeks: readonly string[];
+    clock: BusinessDayClock;
+    today?: string | undefined;
+  },
 ): RosterBreach[] {
+  const { data, weeks, clock, today } = options;
   const minutes = plannedMinutes(shifts, data.breakRule);
   const people = workdaysByPerson(shifts, data, weeks, minutes);
   return [
@@ -370,5 +415,8 @@ export function validateRoster(
     ...people.flatMap(checkDay),
     ...people.flatMap((days) => checkWeek(days, data)),
     ...people.flat().flatMap(checkSplit),
+    ...(today === undefined
+      ? []
+      : people.flat().flatMap((day) => checkNotice(day, { clock, today }))),
   ];
 }

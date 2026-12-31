@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c6a67af7-360d-4115-95ff-f0722504a89f",
+  "id": "0b046c63-4901-46ce-8218-846f2bb1446a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "absences": {
@@ -2337,6 +2337,13 @@
         },
         "station_id": {
           "name": "station_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "announced_at": {
+          "name": "announced_at",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

@@ -235,13 +235,14 @@ it("uses the standard contract window and shows split shift differences for the 
     maxGapMinutes: null,
   };
   const { root, type, save, ready } = await show([
-    { ...original, terms: [first, { ...planned, differences: { split } }] },
+    { ...original, terms: [first, { ...planned, differences: { split, noticeDays: 5 } }] },
   ]);
   await type("hours", "20");
   await save();
   await ready();
   expect(root.textContent).toMatch(/Split shifts.*Not allowed/);
   expect(root.textContent).toContain("Split shifts: Not allowed");
+  expect(root.textContent).toContain("Notice of the rota: At least 5 days");
   expect(root.querySelector("wt-modal")!.size).toBe("standard");
 });
 it("shows None as the selected profile on an empty contract", async () => {

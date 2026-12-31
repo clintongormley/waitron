@@ -249,7 +249,7 @@ export function rotaApi(
       return read(decodeURIComponent(path.split("week=")[1]!));
     if (method === "GET" && path.includes("/roster/breaches?")) {
       const rules = workRules({}, {});
-      return { breaches: [], rules, clock: rules.clock };
+      return { breaches: [], rules, clock: rules.clock, today: "2026-12-01" };
     }
     if (method === "POST" && path.endsWith("/rota/shifts")) return { shiftId: "new" };
     throw new Error(`unexpected ${method} ${path} ${JSON.stringify(body)}`);

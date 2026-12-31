@@ -480,6 +480,9 @@ export class RotaView extends LitElement {
       this.busy = false;
       this.loadError = undefined;
       this.#watch();
+    } else if (changed.get("today") && this.today && this.week && this.read) {
+      this.warnings = undefined;
+      void this.#watchWarnings(this.week);
     }
     this.#summary =
       this.read && this.warnings
@@ -1145,6 +1148,7 @@ export class RotaView extends LitElement {
                     ? html`<slot-picker
                         .week=${read}
                         .pickedSlot=${this.picked}
+                        .today=${this.warnings?.today}
                         .rules=${this.warnings?.rules ?? null}
                         .around=${this.warnings?.around}
                         .busy=${this.busy}

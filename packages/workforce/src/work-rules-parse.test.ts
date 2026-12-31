@@ -60,7 +60,6 @@ const mayBeOff = [
   "split.maxGapMinutes",
   "night.extraBasisPoints",
   "holidayExtraBasisPoints",
-  "noticeDays",
   "makeUpMonths",
   "yearToleranceBasisPoints",
 ];
@@ -96,8 +95,15 @@ describe.each(parsers)("a rule profile's %s", (whole, parse) => {
       expect(() => parse(changed(key, bad))).toThrow(refusal(key));
   });
 
-  it.each([...mayBeOff, "daysOff"])("keeps %s switched off", (path) => {
+  it.each([...mayBeOff, "daysOff", "noticeDays"])("keeps %s switched off", (path) => {
     expect(parse(changed(path, null))).toEqual(changed(path, null));
+  });
+
+  it("accepts only whole notice periods from 1 to 60 days when enabled", () => {
+    for (const days of [1, 60])
+      expect(parse(changed("noticeDays", days))).toEqual(changed("noticeDays", days));
+    for (const bad of [-1, 0, 1.5, 61, "60", true, Number.NaN])
+      expect(() => parse(changed("noticeDays", bad))).toThrow(refusal("noticeDays"));
   });
 
   it.each([

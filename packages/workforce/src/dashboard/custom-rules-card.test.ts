@@ -336,3 +336,22 @@ it("offers one stretch and edits night hours as a single custom rule", async () 
   await press("[data-rule-done]");
   expect(root.textContent).toContain("Night hours: 21:00–\u206005:00 · Warns about night shifts");
 });
+
+it("offers notice in whole days and keeps the chosen minimum on this contract", async () => {
+  const { press, root, ready, el } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  const select =
+    root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=rule]")!;
+  expect(select.options.map((o) => o.value)).toContain("noticeDays");
+  change(select, "noticeDays");
+  await el.updateComplete;
+  root.querySelector("wt-switch[name=noticeDays]")!.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  const field = root.querySelector("wt-number-stepper[name=noticeDays]")!;
+  expect(field).toMatchObject({ min: 1, max: 60, step: 1, unit: "days" });
+  change(field, "5");
+  await el.updateComplete;
+  await press("[data-rule-done]");
+  expect(root.textContent).toContain("Notice of the rota: At least 5 days");
+});

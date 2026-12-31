@@ -208,7 +208,7 @@ it.each<[string, unknown]>([
 });
 
 it("refuses differing rules that are missing or not a figure", async () => {
-  const { refused } = await manager();
+  const { refused, save } = await manager();
   const answer = { status: 400, code: "work_rules.invalid" };
   expect(await refused(0, badTerms({ differences: undefined }))).toEqual({
     ...answer,
@@ -218,6 +218,13 @@ it("refuses differing rules that are missing or not a figure", async () => {
     ...answer,
     params: { field: "minRestMinutes" },
   });
+  for (const noticeDays of [0, 61]) {
+    const response = await save(0, badTerms({ differences: { noticeDays } }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      error: { code: "work_rules.invalid", params: { field: "noticeDays" } },
+    });
+  }
 });
 
 it("refuses two contracts that share a day, naming the other one's dates", async () => {

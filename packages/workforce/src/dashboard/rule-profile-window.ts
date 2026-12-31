@@ -63,6 +63,8 @@ function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft) {
     a?.maxDayMinutes !== b?.maxDayMinutes && t("dayLimit") + ": " + duration(figures.maxDayMinutes),
     a?.maxExtraWeekMinutes !== b?.maxExtraWeekMinutes &&
       t("extraLimit") + ": " + duration(figures.maxExtraWeekMinutes),
+    a?.noticeDays !== b?.noticeDays &&
+      t("noticeTitle") + ": " + fields.noticeSummary(figures.noticeDays),
     edits &&
       base &&
       fields.splitSummary(edits) !== fields.splitSummary(base) &&
@@ -381,8 +383,8 @@ export class RuleProfileWindow extends LitElement {
     return html`${card(t("hours"), "maxDayMinutes", "maxWeekMinutes", "maxExtraWeekMinutes")}${card(t("restTitle"), "minRestMinutes", "daysOff", "maxDaysInRow", "maxStretchMinutes")}${fields.splitCard(rules, edit, feedback)}
       <wt-disclosure card heading=${t("nightTitle")} summary=${fields.nightSummary(rules.night)}>
         <div class="night-label">${t("night")}</div>
-        ${fields.nightFields(rules, edit, feedback)}
-      </wt-disclosure>`;
+        ${fields.nightFields(rules, edit, feedback)} </wt-disclosure
+      >${fields.noticeCard(rules, edit, feedback)}`;
   }
   private openCorrection(row: Version) {
     this.innerFeedback.reset();

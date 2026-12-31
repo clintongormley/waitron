@@ -20,6 +20,7 @@ afterEach(() => {
 type Picker = LitElement & {
   week: RotaWeek;
   pickedSlot: Slot;
+  today?: string;
   around: RotaWeek["shifts"];
   rules: WorkRulesData | null;
   busy: boolean;
@@ -38,6 +39,15 @@ async function mount() {
   return el;
 }
 describe("the slot picker", () => {
+  it("uses the venue day when showing how much notice a person would get", async () => {
+    const el = await mount();
+    el.rules = workRules({ noticeDays: 5 });
+    el.today = "2026-12-01";
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-person=marc]")!.textContent).toContain(
+      "3 days before, if published today",
+    );
+  });
   it("lists staff-role holders first with leave, overlapping work and week hours, then shows everyone else", async () => {
     const el = await mount();
     const r = el.shadowRoot!;

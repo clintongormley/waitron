@@ -9,7 +9,7 @@ import type { DaysOffPattern, RuleFigures } from "@waitron/country";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED, parseDecimalInput, type FormFeedback } from "@waitron/ui";
 import { hoursText } from "../hours-ui/strings.js";
-import { SHOWN_RULES, validNight, validStretch } from "../shown-rules.js";
+import { SHOWN_RULES, validNight, validNoticeDays, validStretch } from "../shown-rules.js";
 import { contractText } from "./i18n/strings/contract-window.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
@@ -19,6 +19,7 @@ const labels = {
   maxWeekMinutes: "week",
   maxExtraWeekMinutes: "extraLimit",
   minRestMinutes: "rest",
+  noticeDays: "noticeSwitch",
   maxDaysInRow: "maxDaysInRow",
   maxStretchMinutes: "stretch",
   minPartMinutes: "shortPart",
@@ -50,7 +51,11 @@ export function ruleDraft(figures: RuleFigures, start: RuleFigures): RuleDraft {
       value:
         amount === null
           ? ""
-          : String(key === "maxDaysInRow" ? amount : Number((amount / 60).toFixed(2))),
+          : String(
+              key === "maxDaysInRow" || key === "noticeDays"
+                ? amount
+                : Number((amount / 60).toFixed(2)),
+            ),
     };
   }
   return {
@@ -64,6 +69,7 @@ export function ruleDraft(figures: RuleFigures, start: RuleFigures): RuleDraft {
 function numberValue({ on, value }: NumericField, key?: NumberKey) {
   if (!on) return null;
   const hours = Number(parseDecimalInput(value) ?? NaN);
+  if (key === "noticeDays") return validNoticeDays(hours) ? hours : undefined;
   if (key === "maxDaysInRow")
     return Number.isInteger(hours) && hours >= 1 && hours <= 14 ? hours : undefined;
   if (key === "maxStretchMinutes") return validStretch(hours * 60) ? hours * 60 : undefined;
@@ -114,6 +120,26 @@ export function runLimit(days: number | null | undefined) {
   return days == null ? t("off") : String(days) + " " + dayUnit(days);
 }
 
+export function noticeSummary(days: number | null | undefined) {
+  if (days === undefined) return "";
+  if (days === null) return t("notChecked");
+  return days === 1 ? t("oneDay") : t("leastDays").replace("{days}", String(days));
+}
+
+export function noticeCard(
+  draft: RuleDraft,
+  edit: (next: RuleDraft) => void,
+  feedback: FormFeedback,
+) {
+  return html`<wt-disclosure
+    card
+    heading=${t("noticeTitle")}
+    summary=${noticeSummary(numberValue(draft.noticeDays, "noticeDays"))}
+  >
+    ${ruleField("noticeDays", draft, edit, feedback)}
+  </wt-disclosure>`;
+}
+
 export function ruleField(
   key: NumberKey | "daysOff",
   draft: RuleDraft,
@@ -125,11 +151,12 @@ export function ruleField(
   const field = draft[key];
   const label = t(key === "daysOff" ? key : labels[key]);
   const stretch = key === "maxStretchMinutes";
-  const days = key === "maxDaysInRow";
+  const notice = key === "noticeDays";
+  const days = notice || key === "maxDaysInRow";
   const most = key === "daysOff" ? undefined : mostHours[key];
   const refusal = most
     ? contractText("range").replace("{max}", String(most))
-    : t(days ? "dayRange" : stretch ? "stretchRange" : "positiveHours");
+    : t(notice ? "noticeRange" : days ? "dayRange" : stretch ? "stretchRange" : "positiveHours");
   const change = (patch: { on: boolean } | { value: string }) =>
     edit({ ...draft, [key]: { ...field, ...patch } });
   return html`<div class="rule">
@@ -169,7 +196,7 @@ export function ruleField(
               label=${fieldLabel ?? label}
               unit=${days ? dayUnit(Number(field.value)) : "h"}
               .min=${days ? 1 : stretch ? 0.5 : 0}
-              .max=${days ? 14 : stretch ? 24 : (most ?? null)}
+              .max=${notice ? 60 : days ? 14 : stretch ? 24 : (most ?? null)}
               .step=${days ? 1 : 0.5}
               .decimalLocale=${currentLocale()}
               .value=${field.value}

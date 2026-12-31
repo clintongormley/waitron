@@ -28,6 +28,7 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     maxDaysInRow: 6,
     maxStretchMinutes: 330,
     night: { startMinute: 1320, endMinute: 360, warn: true, extraBasisPoints: 2500 },
+    noticeDays: 5,
     split,
     holidayDays: 99,
   });
@@ -41,6 +42,7 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     maxDaysInRow: 6,
     maxStretchMinutes: 330,
     night: { startMinute: 1320, endMinute: 360, warn: true, extraBasisPoints: 2500 },
+    noticeDays: 5,
     split,
   });
   stored.extraHours.months = 8;
@@ -70,6 +72,7 @@ const figures = {
   maxStretchMinutes: null,
   night: NEUTRAL_WORK_RULES.profileStart.night,
   split: NEUTRAL_WORK_RULES.profileStart.split,
+  noticeDays: null,
 };
 
 interface Profile {
@@ -374,4 +377,11 @@ it("names whoever changed a version's figures, and keeps who typed the versions 
     { by: "Ana", at: "2026-12-30T14:00:00.000Z" },
     { by: "Bob", at: "2026-12-30T14:01:00.000Z" },
   ]);
+});
+
+it.each([0, 61])("refuses a profile with %i days of notice", (noticeDays) => {
+  const start = NEUTRAL_WORK_RULES.profileStart;
+  expect(() => profileFigures(start, { ...start, noticeDays })).toThrow(
+    expect.objectContaining({ code: "work_rules.invalid", params: { field: "noticeDays" } }),
+  );
 });
