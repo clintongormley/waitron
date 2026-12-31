@@ -85,12 +85,15 @@ export class TillRefundWaiting extends LitElement {
   @state() private error = "";
 
   @state() private refused: ApproverRefusal | null = null;
+  private lastResult?: WaitingRefund;
   private get canCount() {
-    const answer = this.refund.lastLookupAnswer;
+    const answer = this.lastResult?.lastLookupAnswer;
     return this.allowCount && answer !== "pending" && answer !== "ambiguous";
   }
   override willUpdate(changed: PropertyValues<this>) {
     const prior = changed.get("refund");
+    if (this.lastResult?.id !== this.refund.id) this.lastResult = undefined;
+    if (this.refund.lastLookupAnswer !== null) this.lastResult = this.refund;
     if (changed.has("refund") || changed.has("availableAt")) {
       const { boxTime } = this.refund;
       this.deadline =
@@ -161,7 +164,8 @@ export class TillRefundWaiting extends LitElement {
       this.timer = setTimeout(() => this.requestUpdate(), remaining);
       return nothing;
     }
-    const { provider, lastLookupAnswer, lastLookupAt } = this.refund;
+    if (!this.lastResult) return nothing;
+    const { provider, lastLookupAnswer, lastLookupAt } = this.lastResult;
     const answer = lastLookupAnswer === undefined ? "unreachable" : lastLookupAnswer;
     const title =
       answer === "pending"

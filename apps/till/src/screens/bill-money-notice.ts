@@ -169,12 +169,17 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
     : [];
   const counted = refunds.filter(
     (r) =>
-      shownExcess &&
       !r.superseded &&
       r.countedBy &&
       r.countedAt &&
       r.sentAt &&
-      Date.now() - Date.parse(r.sentAt) < 7 * 86400000,
+      Date.now() - Date.parse(r.sentAt) < 7 * 86400000 &&
+      (shownExcess ||
+        (!refunds.some(
+          (other) =>
+            other.state === "completed" && other.completedAt && other.completedAt > r.countedAt!,
+        ) &&
+          !balance.keeps?.some((keep) => keep.at > r.countedAt!))),
   );
   const id = balance.workingOrderId;
   async function submit(request: (signal: AbortSignal) => Promise<BillBalance>) {

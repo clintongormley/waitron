@@ -216,9 +216,16 @@ it("shows a lost approved count as uncertain", async () => {
   );
 });
 it("does not claim SumUp is offline during an unanswered lookup", async () => {
-  const { el } = await show({ lastLookupAnswer: null });
+  const { el } = await show();
+  const previous = el.shadowRoot!.querySelector('[role="status"]')!.textContent;
+  el.refund = { ...refund, lastLookupAnswer: null, lastLookupAt: "2026-12-30T21:16:00Z" };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[role="status"]')!.textContent).toBe(previous);
   expect(el.shadowRoot!.textContent).not.toContain("cannot be reached");
   expect(el.shadowRoot!.textContent).toContain("Check again");
+  el.refund = { ...el.refund, id: "another" };
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector('[role="status"]')).toBeNull();
 });
 
 it("pairs the check time with its label", async () => {

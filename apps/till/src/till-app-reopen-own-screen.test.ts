@@ -1377,6 +1377,55 @@ describe("SumUp refund on the reopened bill", () => {
     await screen.updateComplete;
     expect(inOwn(el, "[data-bill-totals]")!.textContent).toContain("€3.10");
   });
+  it("keeps the warning on a balanced bill until the money is kept as a tip", async () => {
+    const { el } = await waiting(refund.sentAt);
+    const screen = own(el)!;
+    const balance = {
+      ...screen.bill!.balance,
+      total: "60.00",
+      outstanding: "0.00",
+      overpaid: "0.00",
+      payments: [
+        {
+          ...card,
+          method: "card" as const,
+          entry: "reader" as const,
+          refunds: [
+            {
+              ...refund,
+              tipAmount: "0.00",
+              state: "failed" as const,
+              countedBy: "Ana",
+              countedAt: refund.lastLookupAt,
+            },
+          ],
+        },
+      ],
+    };
+    screen.bill = { ...screen.bill!, balance };
+    await screen.updateComplete;
+    expect(inOwn(el, "[data-counted-refund]")?.textContent).toContain(
+      "€8.00 counted as not refunded by Ana",
+    );
+    screen.bill = {
+      ...screen.bill!,
+      balance: {
+        ...balance,
+        total: "52.00",
+        received: "52.00",
+        tips: "8.00",
+        payments: balance.payments.map((payment) => ({
+          ...payment,
+          applied: "52.00",
+          tip: "8.00",
+          keptTip: "8.00",
+        })),
+        keeps: [{ by: "Ana", at: "2026-10-17T10:01:00Z", amount: "8.00" }],
+      },
+    };
+    await screen.updateComplete;
+    expect(inOwn(el, "[data-counted-refund]")).toBeNull();
+  });
   it("drops the counted warning after cash settles the excess", async () => {
     const { el } = await waiting(refund.sentAt);
     const screen = own(el)!;
