@@ -8,6 +8,7 @@ import {
   installChangeFeed,
   subscribeToChanges,
   withTransaction,
+  type Transaction,
 } from "@waitron/db";
 import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
