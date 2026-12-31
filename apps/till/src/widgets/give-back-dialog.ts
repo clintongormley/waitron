@@ -28,6 +28,8 @@ import { focusFirstControl, refundMaximum } from "./give-back-lines.js";
 import { refundReadNotice } from "./give-back-read.js";
 import {
   refundMessage,
+  watchReceipt,
+  readSaved,
   type WaitingBill,
   refundChoices,
   amountLimitError,
@@ -124,6 +126,7 @@ import {
   type Reread,
   type SendRefusal as Refusal,
   type Sending,
+  type Done,
   type Step,
 } from "./give-back-steps.js";
 
@@ -192,19 +195,13 @@ export class TillGiveBackDialog extends LitElement {
   readonly #beforeClose = async (reason: LeaveReason) =>
     !this.#writing() &&
     (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
-  #open(): boolean {
-    return this.isConnected && this.active;
-  }
-  #lost() {
-    return this.step?.kind === "lost" ? this.step : null;
-  }
-  #writing(): boolean {
-    return this.sending || this.underWayNow.busy;
-  }
+  readonly #open = () => this.isConnected && this.active;
+  readonly #lost = () => (this.step?.kind === "lost" ? this.step : null);
+  readonly #writing = () => this.sending || this.underWayNow.busy;
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.capabilities.includes("take-cash")) void this.#drawer.load(this.api);
-    this.step = savedStep(this.#saved(true));
+    this.#showStep(savedStep(readSaved(this, true)));
     void this.#load();
     void this.#loadReasons();
     const { scope, coordinator } = draftScopeFor<Draft>(this, {
@@ -228,19 +225,15 @@ export class TillGiveBackDialog extends LitElement {
     this.#leave = undefined;
     super.disconnectedCallback();
   }
-  #held(): boolean {
-    return (
+  override updated(): void {
+    const held =
       this.sending ||
       this.pendingStatus !== "" ||
       this.sendRefusal !== null ||
       this.approval !== undefined ||
       this.step?.kind === "lost" ||
       this.step?.kind === "done" ||
-      this.underWayNow.held
-    );
-  }
-  override updated(): void {
-    const held = this.#held();
+      this.underWayNow.held;
     if (held !== this.#lastHeld) {
       this.#lastHeld = held;
       this.dispatchEvent(
@@ -259,7 +252,7 @@ export class TillGiveBackDialog extends LitElement {
     try {
       const view = tipsOf(await readRefundWithLost(this), this.tipOnly);
       const refresh = async (line: TemplateResult | null) => this.#open() && this.#load(line);
-      this.waiting = await refundMessage(view, this.waitingBill, refresh, result);
+      if (!this.step) this.waiting = await refundMessage(view, this.waitingBill, refresh, result);
       this.view = view;
       if (this.cancelCollectionId) this.#fillCollection(this.view);
       else if (this.tipOnly && !this.purpose && tipReady(this.view, this.#offered("extra")))
@@ -400,7 +393,7 @@ export class TillGiveBackDialog extends LitElement {
     this.#feedback.press();
     this.changedWhileChecking = false;
     this.sendRefusal = null;
-    const pending = this.#saved();
+    const pending = readSaved(this);
     if (pending?.sent?.manualConfirmed) return void (this.step = savedStep(pending));
     const cash = this.draft.way === "cash";
     if (cash && !this.#drawer.valid(this.api)) return;
@@ -460,7 +453,7 @@ export class TillGiveBackDialog extends LitElement {
         this.#scope?.commit(this.draft);
         return {
           step: stillStarting(outcome)
-            ? lostAfter({ way, needs, before }, this.#saved()?.sent, this.#lost())
+            ? lostAfter({ way, needs, before }, readSaved(this)?.sent, this.#lost())
             : { kind: "done", outcome, way, notice: null, before, withApprover, terminal },
         };
       },
@@ -509,7 +502,7 @@ export class TillGiveBackDialog extends LitElement {
       const sent = await holdingReload(this, () => sending.send(override));
       this.approvers = null;
       this.approval = undefined;
-      this.step = sent.step;
+      this.#showStep(sent.step);
       next = sent.next;
     } catch (error) {
       this.#sendFailed(sending, error, override);
@@ -530,7 +523,7 @@ export class TillGiveBackDialog extends LitElement {
       this.step =
         refusal.code === "busy"
           ? { ...this.#lost()!, said: t("give_back.busy") }
-          : lostAfter(sending, this.#saved()?.sent, this.#lost());
+          : lostAfter(sending, readSaved(this)?.sent, this.#lost());
     } else if (override !== undefined && APPROVER_REFUSALS.has(refusal.code)) {
       this.pinError = approverRefusal(error, override.personId);
       if (this.step?.kind === "terminal") this.step = { ...this.step, retry: true };
@@ -543,13 +536,16 @@ export class TillGiveBackDialog extends LitElement {
       this.#refused({ ...refusal, code: "override.not_permitted" }, sending.check);
     else this.#refused(refusal, sending.check);
   }
-  #saved(abandon = false) {
-    try {
-      if (abandon) this.session.abandon(this.saleId);
-      return this.session.read(this.saleId);
-    } catch {
-      return null;
-    }
+  #showStep(step: Step | null) {
+    this.step = step;
+    if (step?.kind === "done")
+      void watchReceipt(
+        step,
+        this.waitingBill,
+        () => this.#open() && this.step === step,
+        () => this.requestUpdate(),
+        (line) => this.#checkAgain(step, line),
+      );
   }
   #refused(refusal: Refusal, check = false): void {
     this.approvers = null;
@@ -560,7 +556,13 @@ export class TillGiveBackDialog extends LitElement {
     if (read) void this.#listReread(refusal, read);
     if (step?.kind === "done") {
       const notice = check ? checkRefusalText(refusal) : this.#sendRefusalText(refusal, true);
-      this.step = { ...step, notice, refused: refusal, ...(read && { reread: undefined }) };
+      this.step = {
+        ...step,
+        waiting: undefined,
+        notice,
+        refused: refusal,
+        ...(read && { reread: undefined }),
+      };
       return;
     }
     if (check) {
@@ -569,7 +571,7 @@ export class TillGiveBackDialog extends LitElement {
     }
     if (step?.kind === "lost" && resendEnds(step, refusal, this.view)) {
       const notice = this.#sendRefusalText(refusal, true);
-      this.step = resendRefused(step, refusal, this.#saved(), notice);
+      this.step = resendRefused(step, refusal, readSaved(this), notice);
       return;
     }
     if (step?.kind === "lost" && step.terminal)
@@ -603,13 +605,13 @@ export class TillGiveBackDialog extends LitElement {
   #sendRefusalText(refusal: Refusal, moved = false): string {
     return sendRefusalText(refusal, this.fullInvoice, this.view, moved);
   }
-  #checkAgain(step: Extract<Step, { kind: "done" }>): Promise<void> {
+  #checkAgain(step: Done, decision?: TemplateResult): Promise<void> {
     const { saleId, session } = this;
     return this.#send({
       send: async (override) => {
-        const check = await session.checkRest(saleId, override, () => this.#open());
+        const check = await session.checkRest(saleId, override, this.#open);
         const preview = check.state === "completed" ? check.preview : null;
-        const after = afterCheck(step, check);
+        const after = afterCheck(step, check, decision);
         return {
           step: after,
           ...(preview !== null && {
@@ -631,7 +633,7 @@ export class TillGiveBackDialog extends LitElement {
     this.sendRefusal = null;
     return this.#send({
       send: async (override) => {
-        const { view, status } = await checkReceipt(this, () => this.#open(), override);
+        const { view, status } = await checkReceipt(this, this.#open, override);
         if (view) this.view = tipsOf(view, this.tipOnly);
         this.pendingStatus = status;
         return { step: null };

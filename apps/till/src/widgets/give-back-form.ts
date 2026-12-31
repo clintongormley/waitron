@@ -1,3 +1,5 @@
+import type { GiveBackSession } from "../state/give-back.js";
+import type { Done } from "./give-back-steps.js";
 import { ref } from "lit/directives/ref.js";
 import { EMPTY_REQUIRED, outsideNote, payerAmounts, wayLines } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
@@ -559,7 +561,9 @@ export function refundMessage(
   if (view.billExtra?.pending) return waiting?.(view.billExtra.workingOrderId, refresh);
   if (view.ways.some((way) => way.pending) && view.refundIds.length)
     return waiting?.(undefined, refresh, view.refundIds);
-  if (!result) return undefined;
+  return result ? focusedDecision(result) : undefined;
+}
+function focusedDecision(result: TemplateResult) {
   return html`<div
     role="status"
     tabindex="-1"
@@ -569,4 +573,39 @@ export function refundMessage(
   >
     ${result}
   </div>`;
+}
+
+export function readSaved(
+  { session, saleId }: { session: GiveBackSession; saleId: string },
+  abandon = false,
+) {
+  try {
+    if (abandon) session.abandon(saleId);
+    return session.read(saleId);
+  } catch {
+    return null;
+  }
+}
+
+export async function watchReceipt(
+  step: Done,
+  waiting: WaitingBill | undefined,
+  open: () => boolean,
+  update: () => void,
+  settle: (line: TemplateResult) => Promise<void>,
+) {
+  const id = step.outcome.parts.find(
+    (p) => p.state === "pending" && p.kind !== "correction" && p.refundId,
+  )?.refundId;
+  if (!id || !waiting || step.outcome.refusal) return;
+  const refresh = async (result: TemplateResult | null): Promise<void> => {
+    if (!open()) return;
+    if (result) return settle(focusedDecision(result));
+    const actions = await waiting(undefined, refresh, [id]);
+    if (open()) {
+      step.waiting = actions;
+      update();
+    }
+  };
+  await refresh(null);
 }

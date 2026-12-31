@@ -109,7 +109,6 @@ export async function readApprovers(
     limit.done();
   }
 }
-/** Whether the receipt now has a refund that is not in `seen`; not when it cannot be read. */
 export const refundedSince = (
   api: Pick<TillApi, "readGiveBack">,
   saleId: string,
@@ -119,7 +118,6 @@ export const refundedSince = (
     ({ refundIds }) => refundIds.some((id) => !seen.includes(id)),
     () => false,
   );
-/** Why a choice, a dish or a payment must wait, on a full invoice when `fullInvoice`. */
 export const waitReasonText = (
   reason: GiveBackWaitReason,
   fullInvoice: boolean,
@@ -131,7 +129,6 @@ export const waitReasonText = (
     ...reason.params,
     ...(fullInvoice && { fullInvoice, extraOpen: view?.choices.extra.available }),
   });
-/** A refusal's words, on a full invoice as Give money back words its waits when `fullInvoice`. */
 export const refusalWords = (
   refusal: ReturnType<typeof refusalOf>,
   fullInvoice: boolean,
@@ -163,7 +160,6 @@ export const refusalWords = (
       : codeMessage(refusal.code, currentLocale(), refusal))
   );
 };
-/** What the form says of a preview refused or never answered. */
 export const refusalText = (
   refusal: ReturnType<typeof refusalOf>,
   fullInvoice: boolean,
@@ -182,12 +178,10 @@ export const methodRefusal = (
     changed ? [message, ownAmountError ?? ""] : (ownAmountError ?? message),
     amount && !(changed && ownAmountError) ? t("give_back.change_amount") : "",
   );
-/** The receipt read again, or undefined when it cannot be. */
 export type Reread = Promise<GiveBackView | undefined>;
 /** What a refused press had seen, and whether staff had already refunded it on the separate
  * terminal. */
 export type PressSent = Pick<GiveBackAsk, "refundsSeen" | "manualConfirmed">;
-/** The press refused while the window was at `step`, on the receipt as `view` read it. */
 export function pressOf(step: Step | null, view: GiveBackView | null): PressSent | undefined {
   if (step?.kind === "lost") return step.press;
   if (step?.kind === "terminal")
@@ -256,14 +250,12 @@ export function signInEnded(host: HTMLElement, code: string): boolean {
   host.dispatchEvent(new CustomEvent("give-back-signed-out", { bubbles: true, composed: true }));
   return true;
 }
-/** The approver a press named was refused: a wrong or throttled PIN, or no right to approve. */
 export const APPROVER_OR_RIGHT_REFUSALS = new Set([
   ...APPROVER_REFUSALS,
   "authorization.not_permitted",
 ]);
 export const NEEDS_APPROVER = new Set(["authorization.not_permitted"]);
 
-/** Where the window is once Give back is pressed. */
 export type Step =
   | {
       kind: "terminal";
@@ -291,6 +283,8 @@ export type Step =
     }
   | {
       kind: "done";
+      waiting?: TemplateResult;
+      decision?: TemplateResult;
       outcome: GiveBackOutcome;
       withApprover?: boolean;
       way: string;
@@ -303,7 +297,6 @@ export type Step =
       refused?: { code: string };
       /** The refunds on the receipt, read since the rest was refused as changed. */
       reread?: string[];
-      /** The last Check again found no answer from the card company. */
       unanswered?: true;
       before?: string;
       /** The first receipt printer read once drawn; a later read leaves what was said. */
@@ -317,13 +310,11 @@ export function terminalRequest(ask: GiveBackAsk, needs: GiveBackRight[], confir
 export type Done = Extract<Step, { kind: "done" }>;
 
 type Refused = { code: string; params?: object | null } | null;
-/** The recovery a refusal or a wait reason points to, read from the answer or from its params. */
 export function recoveryOf(refused: Refused): RecoveryRefusal | null {
   if (refused === null) return null;
   const recovery = { ...refused.params, ...refused } as RecoveryRefusal;
   return recoveryRefusalText(recovery) === null ? null : recovery;
 }
-/** The recovery's sentence, which every refund window says first, or null when there is none. */
 export const recoveryText = (refused: Refused): string | null => {
   const recovery = recoveryOf(refused);
   return recovery === null ? null : recoveryRefusalText(recovery);
@@ -331,7 +322,6 @@ export const recoveryText = (refused: Refused): string | null => {
 export const recoveryLinkOf = (refused: Refused) => recoveryLink(recoveryOf(refused));
 
 type SentNow = Pick<GiveBackAsk, "expected" | "leftUnderWay">;
-/** What a press sends now: its parts, less what the preview left under way. */
 export const sentNow = (ask: SentNow) =>
   subtractDecimal(
     decimal(sumOf(ask.expected.map((part) => part.amount))),
@@ -459,11 +449,9 @@ export const sentCorrectiveLines = (corrective: SentCorrective): string[] => [
   ),
 ];
 
-/** The cash a press itself put in its correction. */
 const correctionCash = ({ parts }: GiveBackOutcome) =>
   sumOf(parts.map((part) => part.cashGiven ?? "0.00"));
 
-/** Whether a correction gave money back and ended without being recorded. */
 const unrecorded = ({ parts }: GiveBackOutcome) =>
   parts.some((part) => endedUnfiled(part) && positive(part.amount));
 
@@ -474,7 +462,6 @@ const fullyRefunded = (outcome: GiveBackOutcome) =>
   positive(partsBack(outcome)) &&
   partsDone(outcome).filter((part) => part.left === undefined).length === outcome.parts.length;
 
-/** The window's title once a press is answered, or as the under-way view, when shown, says. */
 export function panelResult(
   step: Step | null,
   underWay: boolean,
@@ -485,7 +472,6 @@ export function panelResult(
   return step?.kind === "done" ? pressTitle(step, fullInvoice).title : undefined;
 }
 
-/** What a device that may not print receipts has to print a receipt on. */
 export const NO_RECEIPT_PRINTER: RoleEquipment = {
   role: "receipt",
   selection: "default",
@@ -496,7 +482,6 @@ export const NO_RECEIPT_PRINTER: RoleEquipment = {
   choices: [],
 };
 
-/** This device's receipt printer, or undefined while its equipment is unread. */
 export const receiptPrinterOf = (
   mayPrint: boolean,
   equipment: DeviceEquipment | null,
@@ -530,7 +515,6 @@ const restAmount = ({ rest }: GiveBackOutcome) =>
   rest === null ? "0.00" : sumOf([rest.amount, rest.extra]);
 const pendingText = (amount: string) => fill(t("give_back.pending"), { amount: money(amount) });
 
-/** Why a press, or a Check again on it, did not give everything back, for the foot's message. */
 function pressRefusal(step: Done): Pick<RefundFoot, "error" | "recovery"> {
   const { outcome, notice, refused, withApprover } = step;
   const { refusal } = outcome;
@@ -624,11 +608,15 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
     ],
     details: [
       ...(waiting ? refundedLines(given) : []),
+      ...(step.decision ? [step.decision] : []),
       ...(outcome.underWay === null
         ? []
         : [html`<p data-under-way>${t("give_back.under_way")}</p>`]),
       ...(positive(pending)
-        ? [step.unanswered ? t("give_back.pending_unanswered") : pendingText(pending)]
+        ? [
+            step.waiting ??
+              (step.unanswered ? t("give_back.pending_unanswered") : pendingText(pending)),
+          ]
         : []),
       ...(outcome.rest === null || restReady(outcome)
         ? []
@@ -649,7 +637,6 @@ export const sendAgain = (sending: boolean, resend: () => void) =>
     >${t("give_back.send_again")}</wt-button
   >`;
 
-/** A press whose answer was lost: sending it again reuses its ids, so nothing goes back twice. */
 export function lostStep(
   step: Extract<Step, { kind: "lost" }>,
   way: GiveBackWay | undefined,
@@ -747,6 +734,11 @@ export function doneStep(
         others: [backToReceipt(on.close, "secondary", { disabled: sending })],
       },
     };
+  if (step.waiting)
+    return {
+      body,
+      footer: { ...said, main: backToReceipt(on.close, "secondary", { disabled: sending }) },
+    };
   if (!waitsForCard(outcome)) return { body, footer: endedFoot(on, said, sending) };
   return {
     body,
@@ -769,10 +761,17 @@ export function doneStep(
 const balanceReason = (reason: TenderRefundView["refusalReason"]) =>
   reason === undefined ? [] : [t(`refund.${reason}`)];
 
-export function afterCheck(asked: Done, check: RestCheck): Done {
+export function afterCheck(asked: Done, check: RestCheck, decision?: TemplateResult): Done {
   const { outcome } = asked;
   const { state } = check;
-  const step: Done = { ...asked, notice: null, refused: undefined, unanswered: undefined };
+  const step: Done = {
+    ...asked,
+    waiting: undefined,
+    decision: state === "pending" ? undefined : decision,
+    notice: null,
+    refused: undefined,
+    unanswered: undefined,
+  };
   if (state === "pending") return { ...step, unanswered: true };
   const parts = outcome.parts.map((part) =>
     part.state === "pending" && part.kind !== "correction"
@@ -803,7 +802,6 @@ export function checkRefusalText(refusal: ReturnType<typeof refusalOf>): string 
   return recoveryText(refusal) ?? codeMessage(refusal.code, currentLocale(), refusal);
 }
 
-/** What the card company answered about a refund asked about again. */
 export function askedAgainText(refund: RefundAskedAgain): string {
   if (refund.returned) return elsewhereText(refund.returned);
   if (refund.state === "failed")

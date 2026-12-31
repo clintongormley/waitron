@@ -137,7 +137,14 @@ describe("A737 post-invoice refund integration", () => {
     await expect.poll(() => view.equipment).toMatchObject(equipment);
   });
   describe("Give money back", () => {
-    it.each(["confirmed", "counted", "receipt counted", "receipt unrelated"])(
+    it.each([
+      "confirmed",
+      "counted",
+      "receipt counted",
+      "receipt unrelated",
+      "receipt sent counted",
+      "receipt reopened confirmed",
+    ])(
       "checks the waiting SumUp bill refund from Refund and refreshes the choices when %s",
       async (decision) => {
         const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00", destinations: [] };
@@ -169,6 +176,16 @@ describe("A737 post-invoice refund integration", () => {
         });
         const counted = decision.endsWith("counted");
         const receipt = decision.startsWith("receipt");
+        const sent = decision.includes("sent") || decision.includes("reopened");
+        const giveBackCall = vi.fn().mockResolvedValue({
+          parts: [{ kind: "refund", amount: "5.00", state: "pending", refundId: "r1" }],
+          refusal: null,
+          underWay: null,
+          rest: null,
+        });
+        const getTenderRefund = vi
+          .fn()
+          .mockResolvedValue({ state: counted ? "failed" : "completed" });
         const result = {
           ...balance,
           payments: balance.payments.map((p) => ({
@@ -194,27 +211,31 @@ describe("A737 post-invoice refund integration", () => {
               }),
             }),
             getBillBalance: vi.fn().mockResolvedValue(balance),
+            giveBack: giveBackCall,
+            getTenderRefund,
             checkBillRefund,
             countBillRefund,
             readGiveBack: vi.fn(async () =>
-              receipt
-                ? {
-                    ...VIEW,
-                    ways: [{ ...CARD, pending: !countBillRefund.mock.calls.length }],
-                    refundIds: [decision === "receipt unrelated" ? "other" : "r1"],
-                  }
-                : checkBillRefund.mock.calls.length > 1
-                  ? { ...VIEW, extraPaid: "0.00" }
-                  : {
+              sent
+                ? VIEW
+                : receipt
+                  ? {
                       ...VIEW,
-                      billExtra: {
-                        ...bill,
-                        pending: !countBillRefund.mock.calls.length,
-                        destinations: countBillRefund.mock.calls.length
-                          ? [{ method: "cash", maximum: "5.00", available: true, reason: null }]
-                          : [],
+                      ways: [{ ...CARD, pending: !countBillRefund.mock.calls.length }],
+                      refundIds: [decision === "receipt unrelated" ? "other" : "r1"],
+                    }
+                  : checkBillRefund.mock.calls.length > 1
+                    ? { ...VIEW, extraPaid: "0.00" }
+                    : {
+                        ...VIEW,
+                        billExtra: {
+                          ...bill,
+                          pending: !countBillRefund.mock.calls.length,
+                          destinations: countBillRefund.mock.calls.length
+                            ? [{ method: "cash", maximum: "5.00", available: true, reason: null }]
+                            : [],
+                        },
                       },
-                    },
             ),
           }),
           "F2",
@@ -224,7 +245,14 @@ describe("A737 post-invoice refund integration", () => {
         const locale = currentLocale();
         onTestFinished(() => setLocale(locale));
         setLocale("en");
-        const root = (await openGiveBack(el)).shadowRoot!;
+        let dialog = sent ? await pressGoodwill(el) : await openGiveBack(el);
+        if (decision.includes("reopened")) {
+          await expect.poll(() => giveBackCall.mock.calls.length).toBe(1);
+          emit(dialog, "give-back-close");
+          await flush(el);
+          dialog = await openGiveBack(el);
+        }
+        const root = dialog.shadowRoot!;
         const actions = () => root.querySelector("till-refund-waiting")?.shadowRoot;
         if (decision === "receipt unrelated") {
           await expect.poll(() => root.querySelector("[data-check-pending]")).toBeTruthy();
@@ -235,6 +263,7 @@ describe("A737 post-invoice refund integration", () => {
         expect(root.textContent).toContain(t("refund_waiting.row").replace("{provider}", "SumUp"));
         expect.soft(root.textContent).toContain("−\u2060€5.00");
         expect(root.querySelector("[data-check-pending]")).toBeNull();
+        expect(root.querySelector("[data-check-again]")).toBeNull();
         pastEarlyPress();
         await userEvent.click(actions()!.querySelector<HTMLElement>("wt-button")!);
         await expect
@@ -258,6 +287,7 @@ describe("A737 post-invoice refund integration", () => {
         );
         if (counted) {
           expect(root.textContent).toContain(t("refund_waiting.risk"));
+          if (sent) expect(dialog.session.read("sale-1")).toBeNull();
           if (!receipt)
             expect(root.querySelector("[data-choice=extra]")?.hasAttribute("disabled")).toBe(false);
           expect(countBillRefund).toHaveBeenCalledExactlyOnceWith("wo-4", "r1", undefined, {
@@ -265,7 +295,8 @@ describe("A737 post-invoice refund integration", () => {
           });
           return;
         }
-        await expect.poll(() => root.querySelector("[data-choice=goodwill]")).toBeTruthy();
+        if (sent) expect(dialog.session.read("sale-1")).toBeNull();
+        else await expect.poll(() => root.querySelector("[data-choice=goodwill]")).toBeTruthy();
         expect(root.querySelector("[data-choice=extra]")).toBeNull();
         expect(checkBillRefund.mock.calls).toEqual([
           ["wo-4", "r1", { signal: expect.any(AbortSignal) }],
