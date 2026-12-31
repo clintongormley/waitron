@@ -56,6 +56,7 @@ export interface PersonAbsenceRow {
   /** `YYYY-MM-DD`, inclusive. */
   startsOn: string;
   endsOn: string;
+  previousEndsOn?: string;
   status: AbsenceStatus;
   note: string | null;
   declineReason?: string;
@@ -180,12 +181,14 @@ export async function listAbsencesForPerson(
     absence_kind: AbsenceKind;
     starts_on: string;
     ends_on: string;
+    previous_end: string | null;
     status: AbsenceStatus;
     note: string | null;
     decline_reason: string | null;
     created_at: string;
   }>(sql`
-    select id, person_id, absence_kind, starts_on, ends_on, status, note, decline_reason, created_at
+    select id, person_id, absence_kind, starts_on, ends_on, status, note, decline_reason, created_at,
+      case when status = 'approved' then json_extract(changes, '$[#-1].endsOn') end as previous_end
     from absences
     where person_id = ${input.personId}
     order by starts_on desc`);
@@ -195,6 +198,7 @@ export async function listAbsencesForPerson(
     kind: r.absence_kind,
     startsOn: r.starts_on,
     endsOn: r.ends_on,
+    ...(r.previous_end && { previousEndsOn: r.previous_end }),
     status: r.status,
     note: r.note,
     ...(r.decline_reason && { declineReason: r.decline_reason }),

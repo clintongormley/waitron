@@ -55,7 +55,7 @@ export const galicianReadme: ReadmeWords = {
     },
     "absences.json": {
       holds:
-        "as túas ausencias, o tipo (vacacións, baixa por enfermidade, outro permiso ou ausencia sen soldo), as datas, se se aprobaron, quen o decidiu e as notas que haxa. Se se rexeitou a solicitude, tamén figura o motivo se se indicou.",
+        "as túas ausencias, o tipo (vacacións, baixa por enfermidade, outro permiso ou ausencia sen soldo), as datas, se se aprobaron, quen o decidiu e as notas que haxa. Se se rexeitou a solicitude, tamén figura o motivo se se indicou. De cada cambio ves as datas anteriores, o novo último día ou a cancelación, quen fixo o cambio e cando.",
       use: "O local ten en conta as túas ausencias ao planificar o cadro de quendas.",
       kept: ["O servidor non elimina as ausencias."],
     },

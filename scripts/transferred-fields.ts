@@ -163,7 +163,7 @@ export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
  * fiscal record, the box's identity or `settings` whole. */
 export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
   absences: columns(`
-    id person_id absence_kind starts_on ends_on status note decline_reason decided_by_person_id decided_at
+    id person_id absence_kind starts_on ends_on status changes note decline_reason decided_by_person_id decided_at
     created_at`),
   account_actions: columns(`
     id person_id purpose code_hash code_expires_at code_attempts created_at expires_at used_at`),

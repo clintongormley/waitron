@@ -234,6 +234,11 @@ changes a figure or a sum, not what the screens are for.
 >    también los de años anteriores?
 > 3. ¿Puede un convenio decir que se pierden a fin de año?
 
+> **(j)** Si la empresa y la persona trabajadora acuerdan acortar o cancelar unas vacaciones
+> ya aprobadas, ¿cómo deben dejar constancia del acuerdo? ¿Basta con guardar las fechas anteriores,
+> el cambio, quién lo registró y cuándo, o hace falta conservar también la aceptación de la persona?
+> ¿Cambia la respuesta si ya han empezado las vacaciones?
+
 Source for (i): the Court's press release 165/18 of 6 November 2018
 (<https://curia.europa.eu/jcms/upload/docs/application/pdf/2018-11/cp180165en.pdf>), read on 2026-12-30:
 "Those rights may lapse only if the employer actually gave the worker the opportunity, in particular through

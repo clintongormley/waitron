@@ -388,6 +388,8 @@ As vacacións pendentes pasan ao ano seguinte. En España só podes engadilas á
 
 **Pagar ou librar?** Escolle unha persoa en **Totais** para ver que lle debes. Con **Engade á nómina…** inclúes as horas na nómina do mes máis antigo que segue aberto. Se o contrato rematou, tamén podes engadir os días de vacacións pendentes. Podes usar **Quita** ata que peche ese mes. Con **Deixa para librar** a persoa conserva as horas para librar.
 
+Se alguén volve antes do previsto, escolle **Cambiar…** a carón das vacacións reservadas. En **Último día**, indica o último día de vacacións. Para cancelar as vacacións completas, escolle a opción de cancelar todos os días e confirma. A persoa verá o cambio en **O meu horario**. Se precisa unha quenda que se retirou ao aprobar as vacacións, volve engadila ao cuadrante.
+
 Se o saldo é incorrecto, escolle **Corrixe…**, escribe o novo total e indica o motivo. Para pasar de 9 horas a 12, escribe 12. Se o contrato segue en vigor, indica ata cando se poden librar as 3 horas de máis. Para as vacacións, escribe os días pendentes de cada ano que queiras corrixir. A persoa ve o motivo en **As miñas horas**.
 
 ## Descarga para nóminas {#payroll-download}

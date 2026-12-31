@@ -1,11 +1,11 @@
 import { payFields } from "./contract-pay.js";
 import { attendanceMailOutcome } from "./attendance-mail.js";
-import { outgoingMail, readSettings, BUSINESS_DAY_SETTINGS } from "@waitron/db";
+import { statementChunks, outgoingMail, readSettings, BUSINESS_DAY_SETTINGS } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { jsonFile, type ModulePersonalData, type PersonalDataFile } from "@waitron/module";
 import { basisPointsToDecimal, centsToDecimal, timeZoneOffsetMinutes } from "@waitron/shared";
-import { asc, eq, or, sql } from "drizzle-orm";
+import { asc, eq, inArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { localWallClock } from "./projection.js";
 import { absences } from "./schema/absences.js";
@@ -139,6 +139,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
         startsOn: absences.startsOn,
         endsOn: absences.endsOn,
         status: absences.status,
+        changes: absences.changes,
         note: absences.note,
         declineReason: absences.declineReason,
         decidedBy: persons.displayName,
@@ -149,6 +150,18 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
       .leftJoin(persons, eq(persons.id, absences.decidedByPersonId))
       .where(eq(absences.personId, personId))
       .orderBy(asc(absences.startsOn), asc(absences.createdAt), asc(absences.id));
+
+    const editors = new Map<string, string>();
+    const editorIds = new Set(
+      absenceRows.flatMap((row) => row.changes.map((change) => change.changedByPersonId)),
+    );
+    for (const ids of statementChunks(persons, [...editorIds])) {
+      for (const editor of await tx
+        .select({ id: persons.id, name: persons.displayName })
+        .from(persons)
+        .where(inArray(persons.id, ids)))
+        editors.set(editor.id, editor.name);
+    }
 
     const shiftRows = await tx
       .select({
@@ -374,7 +387,25 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
             }),
           }),
         );
-      if (absenceRows.length > 0) files.push(jsonFile("absences.json", { absences: absenceRows }));
+      if (absenceRows.length > 0)
+        files.push(
+          jsonFile("absences.json", {
+            absences: absenceRows.map(({ changes, ...row }) => ({
+              ...row,
+              ...(changes.length > 0 && {
+                changes: changes.map(
+                  ({ startsOn, endsOn, lastDay, changedAt, changedByPersonId }) => ({
+                    startsOn,
+                    endsOn,
+                    lastDay,
+                    changedAt,
+                    changedBy: editors.get(changedByPersonId) ?? null,
+                  }),
+                ),
+              }),
+            })),
+          }),
+        );
       if (hasAttendance)
         files.push(
           jsonFile("attendance.json", {

@@ -9,7 +9,9 @@ import {
   createAbsence,
   listPendingAbsences,
   setAbsenceStatus,
+  saveLeaveChange,
 } from "./absences.js";
+import { listAbsencesForPerson } from "./schedule-reads.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import {
   insertAbsence,
@@ -92,6 +94,62 @@ describe("createAbsence", () => {
       ),
     );
     expect(code).toBe("absence.overlaps");
+  });
+
+  it("lets a person rebook the entire cancelled range", async () => {
+    const p = await seedPerson(suite.db, crypto.randomUUID());
+    const dates = { startsOn: "2026-02-10", endsOn: "2026-02-15" };
+    const id = await insertAbsence(suite.db, { personId: p, ...dates, status: "approved" });
+    await run((tx) =>
+      saveLeaveChange(tx, id, {
+        ...dates,
+        lastDay: null,
+        changeId: crypto.randomUUID(),
+        changedByPersonId: personId,
+      }),
+    );
+    const replacement = await run((tx) =>
+      createAbsence(tx, { ...dates, personId: p, kind: "holiday", note: null }),
+    );
+    const rows = await suite.db.execute(
+      sql`select id, status from absences where person_id = ${p} order by status`,
+    );
+    expect(rows.rows).toEqual([
+      { id, status: "cancelled" },
+      { id: replacement, status: "requested" },
+    ]);
+  });
+
+  it("shows staff the end before the latest shortening without exposing editor history", async () => {
+    const p = await seedPerson(suite.db, crypto.randomUUID());
+    const startsOn = "2026-02-01";
+    const id = await insertAbsence(suite.db, {
+      personId: p,
+      startsOn,
+      endsOn: "2026-02-10",
+      status: "approved",
+    });
+    for (const [endsOn, lastDay] of [
+      ["2026-02-10", "2026-02-08"],
+      ["2026-02-08", "2026-02-05"],
+    ] as const)
+      await run((tx) =>
+        saveLeaveChange(tx, id, {
+          startsOn,
+          endsOn,
+          lastDay,
+          changeId: crypto.randomUUID(),
+          changedByPersonId: personId,
+        }),
+      );
+    const [row] = await run((tx) => listAbsencesForPerson(tx, { personId: p }));
+    expect(row).toMatchObject({
+      startsOn,
+      endsOn: "2026-02-05",
+      previousEndsOn: "2026-02-08",
+      status: "approved",
+    });
+    expect(row).not.toHaveProperty("changes");
   });
 
   it("allows an absence that is merely ADJACENT to an existing one (starts the day after it ends)", async () => {

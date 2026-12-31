@@ -91,7 +91,7 @@ const catalanReadme: ReadmeWords = {
     },
     "absences.json": {
       holds:
-        "les teves absències: el tipus (vacances, baixa per malaltia, un altre permís o sense sou), les dates, si es va aprovar, qui la va decidir i qualsevol nota. Si es va rebutjar la sol·licitud, també hi consta el motiu si es va indicar.",
+        "les teves absències: el tipus (vacances, baixa per malaltia, un altre permís o sense sou), les dates, si es va aprovar, qui la va decidir i qualsevol nota. Si es va rebutjar la sol·licitud, també hi consta el motiu si es va indicar. De cada canvi en veus les dates anteriors, el nou últim dia o la cancel·lació, qui ha fet el canvi i quan.",
       use: "Serveix per planificar els torns tenint en compte les teves absències.",
       kept: [`${KEPT_BY_NOTHING} una absència.`],
     },
@@ -286,7 +286,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "absences.json": {
         holds:
-          "your absences: the kind (holiday, sick leave, other leave or unpaid), the dates, whether it was approved, who decided it and any note. If a manager declined your request, you also get any reason they gave.",
+          "your absences: the kind (holiday, sick leave, other leave or unpaid), the dates, whether it was approved, who decided it and any note. If a manager declined your request, you also get any reason they gave. For each change you get the previous dates, the new last day or cancellation, who changed it and when.",
         use: "Used to plan the rota around your time off.",
         kept: ["Nothing in the box deletes an absence."],
       },
@@ -479,7 +479,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "absences.json": {
         holds:
-          "tus ausencias: el tipo (vacaciones, baja por enfermedad, otro permiso o sin sueldo), las fechas, si se aprobó, quién la decidió y cualquier nota. Si se rechazó la solicitud, también se incluye el motivo si se indicó.",
+          "tus ausencias: el tipo (vacaciones, baja por enfermedad, otro permiso o sin sueldo), las fechas, si se aprobó, quién la decidió y cualquier nota. Si se rechazó la solicitud, también se incluye el motivo si se indicó. De cada cambio ves las fechas anteriores, el nuevo último día o la cancelación, quién hizo el cambio y cuándo.",
         use: "Sirve para planificar el cuadrante teniendo en cuenta tus ausencias.",
         kept: ["Nada en el servidor Waitron del local borra una ausencia."],
       },
@@ -678,7 +678,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       "absences.json": {
         ...ca["absences.json"]!,
         holds:
-          "les teues absències: el tipus (vacances, baixa per malaltia, un altre permís o sense sou), les dates, si es va aprovar, qui la va decidir i qualsevol nota. Si es va rebutjar la sol·licitud, també hi consta el motiu si es va indicar.",
+          "les teues absències: el tipus (vacances, baixa per malaltia, un altre permís o sense sou), les dates, si es va aprovar, qui la va decidir i qualsevol nota. Si es va rebutjar la sol·licitud, també hi consta el motiu si es va indicar. De cada canvi en veus les dates anteriors, el nou últim dia o la cancel·lació, qui ha fet el canvi i quan.",
         use: "Servix per a planificar els torns tenint en compte les teues absències.",
       },
       "attendance.json": {

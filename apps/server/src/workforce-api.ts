@@ -26,6 +26,7 @@ import {
   decideSwap,
   listPendingSwaps,
   setAbsenceStatus,
+  saveLeaveChange,
   listPendingAbsences,
   absences,
   readHoursHistory,
@@ -87,6 +88,8 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "swap.on_leave": 409,
   "swap.suspended": 409,
   "swap.shift_unavailable": 409,
+  "absence.changed": 409,
+  "absence.invalid": 400,
   "absence.shifts_changed": 409,
   "absence.not_found": 404,
 };
@@ -550,6 +553,28 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
           return { ...leave, preview: holidayPreview };
         }),
       );
+    }),
+  );
+
+  app.post("/management-api/absences/:absenceId/change", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const absenceId = requireUuidParam(c.req.param("absenceId"), "AbsenceId");
+      const body = await readJsonBody<Record<string, unknown>>(c);
+      await withTransaction(deps.db, async (tx) => {
+        const { authorizedBy } = await authorizeManager(tx, {
+          managementSessionId: sessionId,
+          permission: SCHEDULE_PERMISSION,
+        });
+        await saveLeaveChange(tx, absenceId, {
+          changedByPersonId: authorizedBy,
+          changeId: requireBodyUuid(body.changeId, "changeId"),
+          startsOn: requirePeriod(body.startsOn, "startsOn"),
+          endsOn: requirePeriod(body.endsOn, "endsOn"),
+          lastDay: body.lastDay === null ? null : requirePeriod(body.lastDay, "lastDay"),
+        });
+      });
+      return c.body(null, 204);
     }),
   );
 

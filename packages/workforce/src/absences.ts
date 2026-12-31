@@ -3,7 +3,8 @@ import type { HolidayBalance } from "./hours-totals-year.js";
 import { shiftLocalDate } from "./shift-local-date.js";
 import { isDeepStrictEqual } from "node:util";
 import { scheduleDecision, withdrawOpenSwaps, type ShiftTiming } from "./shift-swaps.js";
-import { sql } from "drizzle-orm";
+import { absences } from "./schema/absences.js";
+import { eq, sql } from "drizzle-orm";
 import { newId, nowIso, readVenueClock, type Transaction } from "@waitron/db";
 import { AppError, businessDayAt, isCalendarDate } from "@waitron/shared";
 import type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
@@ -31,7 +32,7 @@ export interface SetAbsenceStatusInput {
 
 /**
  * Records a `requested` absence and returns its id. Throws `absence.overlaps` when the range overlaps
- * any existing absence for the same person, whatever that absence's status.
+ * an absence for the same person that has not been cancelled.
  */
 export async function createAbsence(tx: Transaction, input: CreateAbsenceInput): Promise<string> {
   // Refused here, not left to `absences_range_ck`, so the caller gets a coded error rather than a
@@ -43,7 +44,7 @@ export async function createAbsence(tx: Transaction, input: CreateAbsenceInput):
   }
   const { rows: conflicts } = await tx.execute<{ one: number }>(sql`
     select 1 as one from absences
-    where person_id = ${input.personId}
+    where person_id = ${input.personId} and status <> 'cancelled'
       and starts_on <= ${input.endsOn} and ${input.startsOn} <= ends_on
     limit 1`);
   if (conflicts.length > 0) {
@@ -243,4 +244,13 @@ export function changeApprovedLeave(
     endsOn: lastDay ?? current.endsOn,
     changes: [...current.changes, { ...edit, changedAt }],
   } as const;
+}
+
+export async function saveLeaveChange(tx: Transaction, absenceId: string, edit: LeaveEdit) {
+  const match = eq(absences.id, absenceId);
+  const [current] = await tx.select().from(absences).where(match);
+  if (!current) throw new AppError("absence.not_found", { absenceId });
+  const result = changeApprovedLeave(current, edit, nowIso());
+  if (result === "conflict") throw new AppError("absence.changed", {});
+  if (result !== "retry") await tx.update(absences).set(result).where(match);
 }
