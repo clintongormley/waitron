@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   advanceUsedElsewhereSql,
+  advancesStillTakenOff,
   cameBackSql,
   closedReopeningSql,
   correctivesOf,
@@ -19,6 +20,8 @@ import { COVERAGE_REFUSAL } from "./trigger-refusals.js";
 import { captureError } from "./testing/errors.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import { billReopenings } from "./schema/bill-reopenings.js";
+import { workingOrders } from "./schema/orders.js";
+import { returnedRows } from "./schema/returned-rows.js";
 import { returnedSaleBills } from "./schema/returned-sale-bills.js";
 import { saleLines, saleSettlements, sales, tenders } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
@@ -58,6 +61,7 @@ async function seller() {
       counterpartyCountryCode?: string;
       workingOrderId?: string;
       nodeId?: string;
+      vatBreakdown?: { rate: string; base: string; tax: string }[];
     } = {},
   ): Promise<string> => {
     next += 1;
@@ -524,4 +528,101 @@ it("names another bill's receipt that takes an advance off, until a correction g
   expect(usedElsewhereThan(workingOrderId)).toEqual({ receipt: null });
   await line(await sell(3000, { correctsSaleId: receipt }), 3000);
   expect(usedElsewhereThan("another bill")).toEqual({ receipt: null });
+});
+
+describe("advancesStillTakenOff", () => {
+  /** Gives `saleId` a line for each amount: a dish, or, naming an advance, what is taken off for it. */
+  async function addLines(saleId: string, ...lines: [gross: number, advanceId?: string][]) {
+    await suite.db.insert(saleLines).values(
+      lines.map(([gross, advanceId], index) => ({
+        ...{ saleId, lineNo: index + 1, name: "Line", descriptions: { es: "Line" } },
+        ...{ quantity: 1000, unitPrice: gross, vatRate: 0, lineTotal: gross, lineGross: gross },
+        ...(advanceId && { advanceRole: "deduction" as const, deductsSaleId: advanceId }),
+      })),
+    );
+  }
+
+  const takenOff = (saleId: string, upTo?: string) =>
+    suite.db.get<{ cents: number }>(
+      sql`select ${advancesStillTakenOff(
+        sql`${saleId}`,
+        upTo === undefined ? undefined : sql`(select u.rowid from sales u where u.id = ${upTo})`,
+      )} as cents`,
+    )!.cents;
+
+  it("adds what each corrective's lines put back, up to the one it is asked about", async () => {
+    const sell = await seller();
+    const advance = await sell(2970);
+    const receipt = await sell(0);
+    await addLines(receipt, [2970], [-2970, advance]);
+    expect(takenOff(receipt)).toBe(-2970);
+
+    const dishOff = await sell(0, { correctsSaleId: receipt });
+    await addLines(dishOff, [-1890], [2970, advance], [-1080, advance]);
+    const rest = await sell(0, { correctsSaleId: receipt });
+    await addLines(rest, [-1080], [1080, advance]);
+
+    expect([receipt, dishOff, rest].map((upTo) => takenOff(receipt, upTo))).toEqual([
+      -2970, -1080, 0,
+    ]);
+    expect(takenOff(receipt)).toBe(0);
+  });
+
+  it("is 0 once a corrective that changed the total has no lines, not one made here that changed no money", async () => {
+    const sell = await seller();
+    const advance = await sell(300);
+    const receipt = await sell(1000);
+    await addLines(receipt, [1300], [-300, advance]);
+    const customerOnly = await sell(0, { correctsSaleId: receipt });
+    expect(takenOff(receipt)).toBe(-300);
+
+    await sell(-1000, { correctsSaleId: receipt });
+    expect(takenOff(receipt)).toBe(0);
+    expect(takenOff(receipt, customerOnly)).toBe(-300);
+  });
+
+  it("is 0 once a corrective at 0.00 that came back from another box has no lines, not one that only changed the customer", async () => {
+    const sell = await seller();
+    const advance = await sell(1800);
+    const receipt = await sell(0);
+    await addLines(receipt, [1800], [-1800, advance]);
+    const customerOnly = await sell(0, { correctsSaleId: receipt, vatBreakdown: [] });
+    const giveBack = await sell(0, {
+      correctsSaleId: receipt,
+      vatBreakdown: [{ rate: "10.00", base: "0.00", tax: "0.00" }],
+    });
+    const comeBack = (rowId: string) =>
+      suite.db.insert(returnedRows).values({ rowId, returnedAt: "2026-11-17T09:00:00.000Z" });
+    expect(takenOff(receipt)).toBe(-1800);
+
+    await comeBack(customerOnly);
+    expect(takenOff(receipt)).toBe(-1800);
+
+    await comeBack(giveBack);
+    expect(takenOff(receipt)).toBe(0);
+  });
+
+  it.each(["receipt", "full invoice made from it"])(
+    "is 0 for a %s once a new bill was opened from its bill",
+    async (document) => {
+      const sell = await seller();
+      const { id: printed } = await seedWorkingOrder(suite.db, { status: "placed" });
+      const { id: opened } = await seedWorkingOrder(suite.db);
+      const advance = await sell(300);
+      const receipt = await sell(1000, { workingOrderId: printed });
+      let asked = receipt;
+      if (document !== "receipt") {
+        asked = await sell(1000, CUSTOMER);
+        await reissue(receipt, await sell(-1000, { creditsSaleId: receipt }), asked);
+      }
+      await addLines(asked, [1300], [-300, advance]);
+      expect(takenOff(asked)).toBe(-300);
+
+      await suite.db
+        .update(workingOrders)
+        .set({ reopenedFrom: printed })
+        .where(eq(workingOrders.id, opened));
+      expect(takenOff(asked)).toBe(0);
+    },
+  );
 });

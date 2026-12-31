@@ -88,7 +88,7 @@ export interface OrderInvoiceReference {
 
 export interface OrderInvoice extends OrderInvoiceReference {
   kind: "invoice" | "corrective" | "replacement";
-  /** Set on a corrective after which what it corrects stands at zero. */
+  /** Set on a corrective Find a bill lists as a cancellation (`cancellingIds`). */
   cancellation?: true;
   invoiceType?: "F1" | "F2" | "R1" | "R4" | "R5";
   recipient?: {

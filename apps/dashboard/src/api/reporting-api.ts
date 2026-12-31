@@ -27,7 +27,7 @@ export interface ReturnedInvoiceRecord {
   issueDate: string;
   kind: string;
   category: "invoice" | "simplified" | "replacement" | "correction" | "cancellation";
-  /** Set on a correction after which the sale it corrects stands at zero. */
+  /** Set on a correction the till's Bills lists as a cancellation. */
   cancellation?: true;
   /** Set on a corrective by replacement that is not a receipt's credit's. */
   replacesOriginal?: true;

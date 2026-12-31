@@ -98,7 +98,7 @@ export interface GiveBackPlan {
   needs: NeededRight[];
   manual: boolean;
   /** Present only when the give-back files a corrective full invoice: where it would go, and
-   * `cancellation` when it would take the invoice to zero (`wouldCancel`). */
+   * `cancellation` when it would leave nothing of its meal (`wouldCancel`). */
   corrective?: CorrectiveChoice & { cancellation?: true };
 }
 

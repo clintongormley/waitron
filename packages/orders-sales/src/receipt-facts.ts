@@ -149,8 +149,8 @@ export interface WithVatAdjustment {
 
 /** A dish priced with VAT: every line of a simplified invoice, and an unfiled dish on a full one. */
 export interface WithVatFigures {
-  /** Empty for a dish given back in part, and for the one line of a document that takes its invoice
-   *  to zero. */
+  /** Empty for a dish given back in part, and for the one line of a document cancelling its
+   *  invoice. */
   quantity: QuantityText;
   item: string;
   /** Absent for a set menu's covered dish. */
@@ -275,7 +275,7 @@ function chargedFor({ line, figures }: FiguredLine): Decimal {
 }
 
 /**
- * A document taking its invoice to zero ({@link OneLine}): a line per VAT rate for the rate's
+ * A document cancelling its invoice ({@link OneLine}): a line per VAT rate for the rate's
  * figures less any advance taken off there, left out when its base and amount are 0.00, or on a
  * ticket when its amount is 0.00 at a rate an advance was taken off; one line at 0.00 when every
  * rate's is left out. Then each such advance as its own row, so it stays shown as released.
