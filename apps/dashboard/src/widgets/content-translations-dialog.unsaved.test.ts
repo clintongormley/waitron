@@ -317,6 +317,7 @@ const soup = (id: string, itemId: string, text: string): ContentSuggestionView =
   text,
   placeholder: false,
   fix: null,
+  offered: true,
   stale: false,
   cell: { kind: "product", id: itemId, language: "es", field: "name" },
   expected: "baseline",

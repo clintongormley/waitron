@@ -359,14 +359,14 @@ async function projectSuggestions(
   tx: Transaction,
   rows: (typeof contentSuggestions.$inferSelect)[],
   settings: TranslationSettings,
-): Promise<{ view: ContentSuggestionView; offered: boolean }[]> {
+): Promise<ContentSuggestionView[]> {
   const { config } = settings;
   const parse = translationBaselineReader();
   const keyOf = (row: (typeof rows)[number]) => suggestionRef({ kind: row.kind, id: row.itemId });
   const refs = new Map<string, TranslationRef>();
   for (const row of rows) refs.set(keyOf(row), { kind: row.kind, id: row.itemId });
   const live = await readLiveItems(tx, [...refs.values()], settings);
-  const suggestions: { view: ContentSuggestionView; offered: boolean }[] = [];
+  const suggestions: ContentSuggestionView[] = [];
   for (const row of rows) {
     if (row.text !== null && !config.languages.includes(row.language!)) continue;
     const item = live.get(keyOf(row));
@@ -385,7 +385,7 @@ async function projectSuggestions(
       row.text !== null && row.expected
         ? storedNameBaseline(row.expected, item.entry, settings)
         : row.expected;
-    const view: ContentSuggestionView = {
+    const view: Omit<ContentSuggestionView, "offered"> = {
       id: row.id,
       kind: row.kind,
       itemId: row.itemId,
@@ -416,7 +416,7 @@ async function projectSuggestions(
           suggestionStale(baseline, evidence!, parse)),
     };
     suggestions.push({
-      view,
+      ...view,
       offered:
         !!target?.eligible &&
         !!view.expected &&
@@ -442,8 +442,8 @@ export async function countOfferedSuggestions(
   const items = new Set<string>();
   const waitingByLanguage: Record<string, number> = {};
   for (const batch of batches(rows)) {
-    for (const { view, offered } of await projectSuggestions(tx, batch, settings)) {
-      if (!offered) continue;
+    for (const view of await projectSuggestions(tx, batch, settings)) {
+      if (!view.offered) continue;
       items.add(suggestionRef({ kind: view.kind, id: view.itemId }));
       // The store holds at most one row per item and language.
       const language = view.language!;
@@ -507,9 +507,9 @@ export async function listContentSuggestions(
     where ${waitingNote(sql`live.name`)}
   `);
   const projected = await projectSuggestions(tx, rows, settings);
-  const suggestions = projected
-    .filter(({ view }) => !query.fixesOnly || view.fix !== null || view.placeholder)
-    .map(({ view }) => view);
+  const suggestions = projected.filter(
+    (view) => !query.fixesOnly || view.fix !== null || view.placeholder,
+  );
   const run = query.after === undefined ? await readSuggestionRun(tx, kinds) : undefined;
   if (run && run.state !== "sending" && run.state !== "running")
     Object.assign(run, await countOfferedSuggestions(tx, settings, kinds));

@@ -776,14 +776,20 @@ it("counts only offered names, including surviving earlier-run text", async () =
       expected: "{}",
     });
   });
-  expect((await page()).run).toMatchObject({ waiting: 1 });
+  const before = await page();
+  expect(before.run).toMatchObject({ waiting: 1, waitingByLanguage: { es: 1 } });
+  expect(before.suggestions.filter((row) => row.offered)).toMatchObject([
+    { itemId: venue.bread, language: "es", text: "CLIENT Bread" },
+  ]);
   await app((tx) =>
     tx
       .update(products)
       .set({ customerName: { ca: "CLIENT Default", es: "CLIENT Filled" } })
       .where(eq(products.id, venue.bread)),
   );
-  expect((await page()).run).toMatchObject({ waiting: 0 });
+  const after = await page();
+  expect(after.run).toMatchObject({ waiting: 0 });
+  expect(after.suggestions.filter((row) => row.offered)).toEqual([]);
 });
 
 it("serves queued event-loop work before an offered count completes", async () => {

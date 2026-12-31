@@ -250,6 +250,7 @@ const note = (overrides: Partial<ContentSuggestionView>): ContentSuggestionView 
   text: null,
   placeholder: false,
   fix: null,
+  offered: false,
   stale: false,
   cell: null,
   expected: null,

@@ -46,6 +46,7 @@ const suggestion = (overrides: Partial<ContentSuggestionView> = {}): ContentSugg
   language: "es",
   text: null,
   placeholder: false,
+  offered: true,
   stale: false,
   fix: { field: "es", wrong: "Croqette", right: "Croquette" },
   cell: { kind: "product", id: "one", language: "es", field: "name" },

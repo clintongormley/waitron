@@ -398,6 +398,7 @@ it("lists all suggestions with the run, the service and Cloud's origin, without 
           text: "EN STAFF Bread",
           placeholder: false,
           fix: null,
+          offered: true,
           stale: false,
           cell: { kind: "product", id, language: "en", field: "name" },
           expected: expect.any(String),
