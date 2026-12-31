@@ -331,7 +331,7 @@ export class OrderDetailDialog extends LitElement {
         );
         return;
       }
-      if (orderMoney.stale(request, this.balance))
+      if (!(noAnswer && "submissionId" in request) && orderMoney.stale(request, this.balance))
         return this.#balanceChanged(
           "refund" in request,
           undefined,
@@ -351,9 +351,8 @@ export class OrderDetailDialog extends LitElement {
       if (noAnswer) this.api.liveData.invalidate([{ type: "refunds" }]);
       if (!("refundId" in request) && noAnswer) {
         this.#closeCard();
-        this.settling = null;
-        if (this.shadowRoot?.activeElement?.matches("[data-keep-tip]")) this.#returnToBill();
-        if (orderMoney.pendingRefund(this.balance)) this.#unanswered.delete(request.id);
+        if (this.balance && orderMoney.answered(request, this.balance, false))
+          this.#unanswered.delete(request.id);
         return;
       }
       this.#unanswered.delete(request.id);
@@ -376,6 +375,8 @@ export class OrderDetailDialog extends LitElement {
       this.refusal = orderMoney.refusalText(code);
     } finally {
       this.settling = null;
+      if (this.shadowRoot?.activeElement?.matches("[data-keep-tip]"))
+        this.#returnToBill("[data-keep-tip]");
     }
   }
 
