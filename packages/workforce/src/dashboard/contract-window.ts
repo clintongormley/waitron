@@ -382,7 +382,19 @@ export class ContractWindow extends LitElement {
       if (code === "contract.changed") this.conflict = true;
       else if (code === "contract.start_closed" || code === "contract.overlaps") {
         if (code === "contract.start_closed") {
-          this.dateError = { field: "starts", message: codeMessage(code) };
+          const moved =
+            contracts?.filter((row) =>
+              this.loaded.contracts.some(
+                (saved) => saved.id === row.id && row.startDate > saved.startDate,
+              ),
+            ) ?? [];
+          const message = codeMessage(code);
+          if (moved.length !== 1 || moved[0] !== contracts?.[this.draft.index]) {
+            const names = moved.map((row) => dates(row.startDate, row.endDate));
+            this.refusal = [...names, message].join(" — ");
+            return;
+          }
+          this.dateError = { field: "starts", message };
         } else {
           const { index, starts, ends } = this.draft;
           const { startDate, endDate } =

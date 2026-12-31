@@ -683,3 +683,25 @@ it("names the other contract when both dates changed and the server reports this
   expect(root.querySelector("wt-input")!.error).toBe("");
   expect(root.querySelectorAll("wt-input")[1]!.error).toMatch(/from 8\sFeb\s2026/);
 });
+
+it("names an earlier contract in the footer when its later start leaves out a closed month", async () => {
+  registerCodeMessages({
+    "contract.start_closed": { en: "Closed month", es: "Closed month" },
+  });
+  const earlier = {
+    id: "previous",
+    startDate: "2025-03-01",
+    endDate: "2025-10-31",
+    terms: [{ ...first, id: "previous-term", startsOn: "2025-03-01" }],
+  };
+  const { root, el, ready, type, press, request, save } = await show([earlier, original]);
+  root.querySelectorAll("wt-menu-row")[1]!.shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  await ready();
+  await type("starts", "2025-03-05");
+  await press("[data-done]");
+  request.mockRejectedValueOnce({ code: "contract.start_closed" });
+  await save();
+  expect(root.querySelector("wt-form-actions")!.error).toMatch(/5\sMar.*31\sOct.*Closed month/);
+  expect(root.querySelector("wt-input")!.error).toBe("");
+});
