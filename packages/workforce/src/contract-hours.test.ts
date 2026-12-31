@@ -135,7 +135,7 @@ describe("contractHours", () => {
     expect(asked(thirty, "2026-09").minutes).toBe(128 * 60 + 34);
   });
 
-  it("rounds each part of a month that changes", () => {
+  it("adds up the parts of a month whose hours change", () => {
     const { minutes, parts } = asked({ hours: { "2026-01-01": 40, "2026-01-15": 20 } }, "2026-01");
     expect([minutes, ...parts.map((part) => part.minutes)]).toEqual([7714, 4800, 2914]);
   });
@@ -151,7 +151,7 @@ describe("contractHours", () => {
     const totalOf = ({ minutes, publicHolidayMinutes, leave }: ContractHours["parts"][number]) =>
       leave.reduce((total, line) => total + line.minutes, minutes + publicHolidayMinutes);
 
-    it("is rounded once when a new profile cuts it", () => {
+    it("is rounded once when a dated change leaves the hours as they are", () => {
       expect(asked(FORTY, "2026-01").minutes).toBe(10_629);
       const { minutes, parts } = asked(cutAt(40, "2026-01-01", "2026-01-05"), "2026-01");
       expect([minutes, ...parts.map((part) => part.minutes)]).toEqual([10_629, 1371, 9258]);
@@ -215,6 +215,18 @@ describe("contractHours", () => {
       }
       expect(wrong).toEqual([]);
       expect(cases).toBe(60);
+    });
+
+    it("takes no line below zero when rounding leaves minutes to take off", () => {
+      const { minutes, parts } = asked(
+        cutAt(5 / 60, "2031-11-01", "2031-11-30"),
+        "2031-11",
+        [...days("holiday", "2031-11-03", 5), ...days("sick_leave", "2031-11-10", 4)],
+        ["2031-11-01", "2031-11-02", "2031-11-30"],
+      );
+      expect(minutes).toBe(13);
+      expect(parts.map((part) => part.publicHolidayMinutes)).toEqual([1, 0]);
+      expect(parts.reduce((total, part) => total + totalOf(part), 0)).toBe(21);
     });
 
     it("counts each part's public holidays by its own profile", () => {

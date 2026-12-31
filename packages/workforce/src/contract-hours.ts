@@ -145,44 +145,38 @@ function stretchHours(
   count: (part: ContractPart) => CountedDays,
   country: CountryWorkRules,
 ): ContractHours["parts"] {
-  // Gives each part what it adds to the rounded sum, so the parts add up to one rounding.
-  const runningSum = () => {
-    let days = 0;
-    let publicDays = 0;
-    const rounded = () =>
-      Math.round(unroundedMinutes(stretch[0]!.minutesPerWeek, days, publicDays, country));
-    return (moreDays: number, morePublicDays: number) => {
-      const before = rounded();
-      days += moreDays;
-      publicDays += morePublicDays;
-      return rounded() - before;
-    };
-  };
-  const contractSum = runningSum();
-  const askedSum = runningSum();
-  const publicHolidaySum = runningSum();
-  const leaveSums = new Map<AbsenceKind, ReturnType<typeof runningSum>>();
-
+  const rounded = (days: number, publicHolidayDays: number) =>
+    Math.round(unroundedMinutes(stretch[0]!.minutesPerWeek, days, publicHolidayDays, country));
+  let contractDays = 0;
+  let daysWithoutLeave = 0;
+  let publicDays = 0;
+  let asked = 0;
   const lines: { minutes: number }[] = [];
-  let left = 0;
   const parts = stretch.map((part) => {
     const { days, publicHolidayDays, leave: leaveCounts } = count(part);
-    let leaveDays = 0;
-    const leave = [...leaveCounts].map(([kind, kindDays]) => {
-      leaveDays += kindDays;
-      const leaveSum = leaveSums.get(kind) ?? runningSum();
-      leaveSums.set(kind, leaveSum);
-      return { kind, days: kindDays, minutes: leaveSum(kindDays, 0) };
-    });
-    const publicHoliday = { minutes: publicHolidaySum(0, -publicHolidayDays) };
+    const leave = [...leaveCounts].map(([kind, kindDays]) => ({
+      kind,
+      days: kindDays,
+      minutes: rounded(kindDays, 0),
+    }));
+    const publicHoliday = { minutes: rounded(0, -publicHolidayDays) };
     lines.push(...leave, ...(publicHolidayDays ? [publicHoliday] : []));
-    const minutes = askedSum(days - leaveDays, publicHolidayDays);
-    left += contractSum(days, 0) - minutes;
-    return { part, minutes, publicHolidayDays, publicHoliday, leave };
+
+    contractDays += days;
+    daysWithoutLeave += leave.reduce((left, line) => left - line.days, days);
+    publicDays += publicHolidayDays;
+    const askedBefore = asked;
+    asked = rounded(daysWithoutLeave, publicDays);
+    return { part, minutes: asked - askedBefore, publicHolidayDays, publicHoliday, leave };
   });
 
-  const last = lines.filter((line) => line.minutes !== 0).at(-1) ?? lines.at(-1);
-  if (last !== undefined) last.minutes += lines.reduce((rest, line) => rest - line.minutes, left);
+  let rest = lines.reduce((left, line) => left - line.minutes, rounded(contractDays, 0) - asked);
+  const shown = lines.filter((line) => line.minutes !== 0);
+  for (const line of shown.length ? shown.reverse() : lines.slice(-1)) {
+    const change = Math.max(rest, -line.minutes);
+    line.minutes += change;
+    rest -= change;
+  }
   return parts.map(({ publicHoliday, ...line }) => ({
     ...line,
     publicHolidayMinutes: publicHoliday.minutes,
