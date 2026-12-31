@@ -104,6 +104,11 @@ function q(el: PaymentsScreen, selector: string): HTMLElement | null {
   return el.shadowRoot!.querySelector<HTMLElement>(selector);
 }
 
+/** The floating red box, once it holds a refusal whose window has closed. */
+const refusalBox = (el: PaymentsScreen) =>
+  q(el, "wt-banner[role=alert][variant=floating-dismissible]") as
+    HTMLElementTagNameMap["wt-banner"] | null;
+
 const never = () => new Promise<never>(() => undefined);
 
 const shapes = (el: PaymentsScreen) => q(el, "[data-test=checks-loading] wt-placeholder");
@@ -477,7 +482,7 @@ describe("bill payment recovery on the Payments screen", () => {
     await flush(el);
     q(el, "[data-test=confirm-bill-check]")!.click();
     await flush(el);
-    expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
+    expect(refusalBox(el)!.message).toContain(
       "Irakurgailua ordainketa hau prozesatzen ari da oraindik.",
     );
   });
@@ -594,10 +599,8 @@ describe("bill payment recovery on the Payments screen", () => {
     await flush(el);
     q(el, "[data-test=confirm-bill-check]")!.click();
     await flush(el);
-    expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain("still processing");
-    expect(q(el, "[data-test=bill-action-result]")!.textContent).not.toContain(
-      "Ask the card provider about it again",
-    );
+    expect(refusalBox(el)!.message).toContain("still processing");
+    expect(refusalBox(el)!.message).not.toContain("Ask the card provider about it again");
   });
 
   it("shows who counted a refund and when, with only the confirmed outcome action", async () => {
@@ -785,7 +788,7 @@ describe("bill payment recovery on the Payments screen", () => {
     await flush(el);
     expect(q(el, "[data-test=bill-attest-dialog]")).toBeNull();
     expect(q(el, "[data-test=bill-payment-bp-1]")).toBeNull();
-    expect(q(el, "[data-error][role=alert] [data-test=bill-action-result]")).toBeTruthy();
+    expect(refusalBox(el)?.message).toBeTruthy();
   });
 
   it("says nothing about errors before the first submission, and Record works", async () => {
@@ -1009,9 +1012,7 @@ describe("bill payment recovery on the Payments screen", () => {
       q(el, "[data-test=confirm-bill-check]")!.click();
       await flush(el);
       const order = kind === "payment" ? "Order 12 · Terrace 3" : "Order 13";
-      expect(q(el, "[data-test=bill-action-result]")!.textContent!.trim()).toBe(
-        `${order}: ${t(key)}`,
-      );
+      expect(refusalBox(el)!.message).toBe(`${order}: ${t(key)}`);
     },
   );
 
@@ -1033,7 +1034,7 @@ describe("bill payment recovery on the Payments screen", () => {
       await flush(el);
       q(el, "[data-test=confirm-bill-check]")!.click();
       await flush(el);
-      expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(codeMessage(code));
+      expect(refusalBox(el)!.message).toContain(codeMessage(code));
     },
   );
 });
@@ -1121,9 +1122,7 @@ describe("a stuck refund action refused for a missing permission", () => {
     q(el, "[data-test=confirm-bill-check]")!.click();
     await flush(el);
 
-    expect(q(el, "[data-test=bill-action-result]")!.textContent!.trim()).toBe(
-      `Order 13: ${codeMessage("authorization.not_permitted")}`,
-    );
+    expect(refusalBox(el)!.message).toBe(`Order 13: ${codeMessage("authorization.not_permitted")}`);
     const button = q(el, "[data-test=bill-permission-sign-in]")!;
     expect(button.textContent!.trim()).toBe(t("permission_sign_in.heading"));
     const loads = vi.mocked(api.listStuckBillRefunds).mock.calls.length;
@@ -1152,9 +1151,7 @@ describe("a stuck refund action refused for a missing permission", () => {
     await flush(el);
 
     expect(q(el, "[data-test=bill-attest-dialog]")).toBeNull();
-    expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(
-      codeMessage("authorization.not_permitted"),
-    );
+    expect(refusalBox(el)!.message).toContain(codeMessage("authorization.not_permitted"));
     q(el, "[data-test=bill-permission-sign-in]")!.click();
     expect(signIn).toHaveBeenCalledWith(
       expect.objectContaining({ title: "permission_sign_in.record_outcome" }),
@@ -1171,7 +1168,7 @@ describe("a stuck refund action refused for a missing permission", () => {
     q(el, "[data-test=confirm-bill-check]")!.click();
     await flush(el);
 
-    expect(q(el, "[data-test=bill-action-result]")).not.toBeNull();
+    expect(refusalBox(el)).not.toBeNull();
     expect(q(el, "[data-test=bill-permission-sign-in]")).toBeNull();
   });
 });
@@ -1959,7 +1956,7 @@ describe("a failed read of one of the lists on Check card payments", () => {
         const { el, window } = await lose("gone");
         expect(window.dialog()).toBeNull();
         expect(q(el, shown)).toBeNull();
-        expect(q(el, "[data-test=bill-action-result]")!.textContent).toContain(codeMessage(gone));
+        expect(refusalBox(el)!.message).toContain(codeMessage(gone));
       });
     },
   );
@@ -2023,5 +2020,164 @@ describe("a failed read of one of the lists on Check card payments", () => {
     expect(await window.refusal()).toBe(
       codeMessage(record.reply === "no answer" ? "connection.timed_out" : "server.internal"),
     );
+  });
+
+  type Button = HTMLElementTagNameMap["wt-button"];
+  const refresh = (el: PaymentsScreen) => q(el, "[data-test=refresh-bill-recovery]") as Button;
+
+  it("spins Refresh from its press until every list answers, and not for a list's own Try again", async () => {
+    const api = listsApi({ listStuckBillRefunds: [OWN] });
+    const el = await mount(api);
+    const retried = hold(api, "listStuckBillRefunds");
+    retryIn(ownPanel(el, "listStuckBillRefunds")).click();
+    await flush(el);
+    expect(refresh(el).loading).toBe(false);
+    retried.answer([REFUND]);
+    await flush(el);
+
+    const first = hold(api, "listStuckBillPayments");
+    const last = hold(api, "listHeldPayments");
+    await userEvent.click(refresh(el));
+    await flush(el);
+    expect(refresh(el).loading).toBe(true);
+    first.answer([PAYMENT]);
+    await flush(el);
+    expect(refresh(el).loading).toBe(true);
+    last.fail(UNREACHABLE);
+    await vi.waitFor(() => expect(refresh(el).loading).toBe(false));
+    expect(el.shadowRoot!.activeElement).toBe(refresh(el));
+  });
+
+  it.each([
+    { ...LISTS[0], check: "resolveStuckBillPayment" },
+    { ...LISTS[1], check: "resolveStuckBillRefund" },
+    { ...LISTS[2], check: "resolveStuckTenderRefund" },
+  ] as const)(
+    "spins the pressed row's own Check and keeps the row until $check answers",
+    async ({ read, row, shown, press, check }) => {
+      const api = listsApi({});
+      (api[read] as Mock).mockResolvedValue([
+        { ...row, id: "first", refundId: "first", billPaymentId: "first" },
+        row,
+      ]);
+      let answer!: (value: { outcome: string }) => void;
+      Object.assign(api, {
+        [check]: vi.fn(() => new Promise((resolve) => (answer = resolve))),
+      });
+      const el = await mount(api);
+      const button = q(el, press) as Button;
+      const others = () =>
+        [...el.shadowRoot!.querySelectorAll<Button>(".stuck wt-button")].filter(
+          (other) => other !== button,
+        );
+      await userEvent.click(button);
+      await flush(el);
+      await userEvent.click(q(el, "[data-test=confirm-bill-check]")!);
+      await flush(el);
+      const spinning = () => {
+        expect(q(el, press)).toBe(button);
+        expect(button.loading).toBe(true);
+        expect(button.disabled).toBe(false);
+        expect(el.shadowRoot!.activeElement).toBe(button);
+        expect(others().every(({ disabled, loading }) => disabled && !loading)).toBe(true);
+      };
+      expect(others().length).toBeGreaterThan(4);
+      spinning();
+
+      for (const { read: list } of ACTIONABLE) (api[list] as Mock).mockResolvedValue([]);
+      api.liveData.refresh();
+      await sent(api, read, 2);
+      await vi.waitFor(() => expect(others()).toHaveLength(1));
+      spinning();
+
+      answer({ outcome: "completed" });
+      await vi.waitFor(() => expect(q(el, shown)).toBeNull());
+      expect(q(el, "p[data-test=bill-action-result][role=status]")).not.toBeNull();
+      expect(refusalBox(el)).toBeNull();
+    },
+  );
+
+  it("says Waitron is taking too long, not that the check failed, after 50 seconds, and reads the lists again", async () => {
+    let checks = 0;
+    let reads = 0;
+    const el = await mount(
+      new DashboardApi("", async (path) => {
+        if (path.endsWith("/bill-payments/bp-1/resolve")) {
+          checks++;
+          return never();
+        }
+        if (!path.endsWith("/bill-payments")) return Response.json([]);
+        reads++;
+        return Response.json([PAYMENT]);
+      }),
+    );
+    q(el, LISTS[0].press)!.click();
+    await flush(el);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      q(el, "[data-test=confirm-bill-check]")!.click();
+      await vi.advanceTimersByTimeAsync(49_000);
+      expect((q(el, LISTS[0].press) as Button).loading).toBe(true);
+      expect(refusalBox(el)).toBeNull();
+      await vi.advanceTimersByTimeAsync(1_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    await vi.waitFor(() =>
+      expect(refusalBox(el)?.message).toBe(
+        "Order 12 · Terrace 3: Waitron is taking too long to answer.",
+      ),
+    );
+    await vi.waitFor(() => expect((q(el, LISTS[0].press) as Button).loading).toBe(false));
+    expect([checks, reads]).toEqual([1, 2]);
+    expect(q(el, LISTS[0].shown)).not.toBeNull();
+  });
+
+  const PARTIAL = {
+    ...PAYMENT,
+    billPaymentId: "bp-part",
+    retention: { remaining: "8.50", applied: "8.00", tip: "0.50", outstanding: "2.00" },
+    partialRefund: { paymentId: "part", captured: "12.50", refunded: "4.00", remaining: "8.50" },
+  };
+
+  /** The page with a refused check's floating box on it. */
+  async function refused(rows: object[] = [PAYMENT, PARTIAL]): Promise<PaymentsScreen> {
+    const api = listsApi({});
+    vi.mocked(api.resolveStuckBillPayment).mockRejectedValue({ code: "bill.payment_not_stuck" });
+    (api.listStuckBillPayments as Mock).mockResolvedValueOnce([PAYMENT]).mockResolvedValue(rows);
+    if (rows.length === 0)
+      for (const { read } of ACTIONABLE.slice(1)) (api[read] as Mock).mockResolvedValue([]);
+    const el = await mount(api);
+    q(el, LISTS[0].press)!.click();
+    await flush(el);
+    q(el, "[data-test=confirm-bill-check]")!.click();
+    await vi.waitFor(() => expect(refusalBox(el)).not.toBeNull());
+    await flush(el);
+    return el;
+  }
+
+  it.each([
+    ["the section's heading", [PAYMENT], "#bill-recovery-heading"],
+    ["the page's heading when nothing is left to check", [], "h1"],
+  ] as const)("closes a refusal's box and moves focus to %s", async (_name, rows, heading) => {
+    const el = await refused([...rows]);
+    await userEvent.click(refusalBox(el)!.shadowRoot!.querySelector("wt-icon-button")!);
+    await flush(el);
+    expect(refusalBox(el)).toBeNull();
+    expect(el.shadowRoot!.activeElement).toBe(q(el, heading));
+  });
+
+  it.each([
+    "check-bill-payment-bp-1",
+    "attest-bill-refund-br-1",
+    "record-held-h-1",
+    "release-partial-part",
+    "retain-partial-part",
+  ])("clears a refusal's box when %s is pressed", async (press) => {
+    const el = await refused();
+    q(el, `[data-test=${press}]`)!.click();
+    await flush(el);
+    expect(refusalBox(el)).toBeNull();
+    expect(q(el, "wt-dialog")).not.toBeNull();
   });
 });

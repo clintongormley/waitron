@@ -41,6 +41,9 @@ export const paymentsScreenStyles = css`
   .stuck-section h2 {
     margin-top: 0;
   }
+  .stuck-section wt-button + .list-refusal {
+    margin-block-start: var(--wt-space-2);
+  }
   .stuck-section .load-error:last-child > .first-read-notice {
     margin-block-end: 0;
   }

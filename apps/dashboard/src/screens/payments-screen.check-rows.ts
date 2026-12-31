@@ -30,3 +30,31 @@ export async function afterLostReply(
   const listed = list.rows?.some((other) => checkRowId(other) === checkRowId(row));
   return list.failure || listed ? error : { code: goneCode };
 }
+
+/** The row whose Check is out, and where its list showed it. */
+export interface PressedCheck {
+  readonly list: CheckListRead["name"];
+  readonly row: CheckRow;
+  readonly index: number;
+}
+
+type CheckList = Pick<CheckListRead, "name" | "rows">;
+
+export function pressedCheck(list: CheckList, row: CheckRow): PressedCheck {
+  const index = (list.rows as readonly CheckRow[]).findIndex(
+    (other) => checkRowId(other) === checkRowId(row),
+  );
+  return { list: list.name, row, index };
+}
+
+/** The list's rows with the pressed row put back: the box leaves a refund out while it checks it. */
+export function withPressedRow<R>(
+  list: { readonly name: CheckListRead["name"]; readonly rows: readonly R[] | null },
+  pressed: PressedCheck | null,
+): readonly R[] | null {
+  const { rows } = list;
+  if (!rows || pressed?.list !== list.name) return rows;
+  const id = checkRowId(pressed.row);
+  if (rows.some((row) => checkRowId(row as CheckRow) === id)) return rows;
+  return [...rows.slice(0, pressed.index), pressed.row as R, ...rows.slice(pressed.index)];
+}
