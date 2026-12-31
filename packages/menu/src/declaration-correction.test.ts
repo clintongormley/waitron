@@ -136,6 +136,11 @@ describe("findDeclarationDrift", () => {
     const before = await valuesOf(f.burger);
     await declare(f.burger, { sesame: {} });
 
+    const reopened = await app((tx) => waitingDeclarationMenus(tx, [f.burger]));
+    expect(reopened).toMatchObject([
+      { menuId: f.dinner, live: false, queued: [{ versionId: dinnerQueued, stillOld: false }] },
+      { menuId: f.lunch, live: false, queued: [{ versionId: lunchQueued, stillOld: false }] },
+    ]);
     expect(await waiting([f.burger], before)).toEqual([
       {
         menuId: f.dinner,
@@ -267,6 +272,24 @@ describe("findDeclarationDrift", () => {
 });
 
 describe("waitingDeclarationMenus", () => {
+  it("on reopening, ticks only the schedule matching this menu's live declarations", async () => {
+    await publish(f.lunch);
+    await app((tx) => updateProduct(tx, f.soup, { unitPrice: "5.50" }));
+    const same = await queue(f.lunch, hoursFromNow(24));
+    await declare(f.soup, { milk: {} });
+    const different = await queue(f.lunch, hoursFromNow(48));
+    const before = await valuesOf(f.soup);
+    await declare(f.soup, { fish: {} });
+
+    const [saved] = await waiting([f.soup], before);
+    expect(saved!.queued.map((v) => v.stillOld)).toEqual([false, true]);
+    const [opened] = await app((tx) => waitingDeclarationMenus(tx, [f.soup]));
+    expect(opened!.queued).toEqual([
+      expect.objectContaining({ versionId: same, stillOld: true }),
+      expect.objectContaining({ versionId: different, stillOld: false }),
+    ]);
+  });
+
   it("answers [] when the save did not change declarations although menus still drift", async () => {
     await publish(f.lunch);
     await declare(f.soup, { milk: {} });

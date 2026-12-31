@@ -4,7 +4,11 @@ import { AppError, type LocalTime, type MenuDocument } from "@waitron/shared";
 import type { DeclarationValues } from "./declaration-values.js";
 import { canonicalJson } from "./menu-document.js";
 import { declarationsFor } from "./menu-patch.js";
-import { declarationCopies, type DeclarationCopy } from "./menu-patch-declarations.js";
+import {
+  declarationCopies,
+  liveDeclarations,
+  type DeclarationCopy,
+} from "./menu-patch-declarations.js";
 import type { MenuPatchChange } from "./menu-patch-types.js";
 import {
   correctQueuedVersions,
@@ -31,7 +35,7 @@ export interface QueuedDeclarationCorrection {
   versionId: string;
   activatesAt: string;
   changes: MenuPatchChange[];
-  /** Every differing copy still holds the value before the save. */
+  /** Every differing copy matches the pre-save value, or on opening, its live copies. */
   stillOld: boolean;
 }
 
@@ -123,7 +127,7 @@ interface DocumentedDrift extends DeclarationDrift {
 async function driftFrom(
   tx: Transaction,
   productIds: readonly string[],
-  before: ReadonlyMap<string, DeclarationValues>,
+  before: ReadonlyMap<string, DeclarationValues> | undefined,
   current: ReadonlyMap<string, DeclarationValues>,
   at: Date,
 ): Promise<DocumentedDrift[]> {
@@ -144,7 +148,13 @@ async function driftFrom(
   for (const { menuId, versionId, activatesAt, document } of queuedRows) {
     const copies = differingCopies(document, ids, current);
     if (copies.length === 0) continue;
-    const stillOld = copies.every((copy) => holds(copy, before.get(copy.productId)));
+    const documentLive = before ? undefined : live.get(menuId)?.document;
+    const from = documentLive && liveDeclarations(documentLive);
+    const stillOld = copies.every((copy) =>
+      before
+        ? holds(copy, before.get(copy.productId))
+        : canonicalJson(from?.(copy)?.values ?? null) === canonicalJson(copy.values),
+    );
     const changes = changesFor(copies);
     const entry = {
       versionId,
@@ -176,16 +186,18 @@ async function driftFrom(
   });
 }
 
-/** [] when the products' declarations equal `before`; else every drifting menu. */
+/** Only Save supplies a previous value. Opening must also find differences left by earlier saves. */
 export async function waitingDeclarationMenus(
   tx: Transaction,
   productIds: readonly string[],
-  before: ReadonlyMap<string, DeclarationValues>,
+  before?: ReadonlyMap<string, DeclarationValues>,
 ): Promise<WaitingDeclarationMenu[]> {
   const after = await readProductDeclarationValues(tx, productIds);
-  const unchanged = productIds.every(
-    (id) => canonicalJson(after.get(id) ?? null) === canonicalJson(before.get(id) ?? null),
-  );
+  const unchanged =
+    before &&
+    productIds.every(
+      (id) => canonicalJson(after.get(id) ?? null) === canonicalJson(before.get(id) ?? null),
+    );
   if (unchanged) return [];
   return (await driftFrom(tx, productIds, before, after, now())).map(
     ({ menuId, name, live, queued }) => ({

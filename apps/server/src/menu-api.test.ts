@@ -2179,7 +2179,7 @@ describe("mountMenuApi — products", () => {
     expect(saved).toMatchObject(value);
     const read = await send(app, "GET", `/management-api/products/${saved.id}/editor`);
     expect(read.status).toBe(200);
-    expect(await read.json()).toEqual(saved);
+    expect(await read.json()).toEqual({ ...saved, declarationMenus: [] });
     const offerId = await offerVia(app, menuId, saved.id);
     await withTransaction(suite.db, (tx) =>
       setMenuVariants(tx, offerId, [{ variantId: saved.variants[0]!.id, price: "4.10" }], menuId),
@@ -2261,6 +2261,23 @@ describe("mountMenuApi — products", () => {
       expect(updated.status).toBe(200);
       expect(await updated.json()).toMatchObject({
         id,
+        allergens: { milk: {} },
+        declarationMenus: [{ menuId, name: menuName, live: true, queued: [] }],
+      });
+    });
+
+    it("reopens a product with the live menus still showing its previous allergens", async () => {
+      const app = mountApp();
+      const { id, body, menuId, menuName } = await publishedDish(app);
+      const url = `/management-api/products/${id}/editor`;
+      const changed = { ...body, allergens: { milk: {} } };
+      expect((await send(app, "PUT", url, { body: changed })).status).toBe(200);
+      const price = await send(app, "PUT", url, { body: { ...changed, unitPrice: "2.50" } });
+      expect(await price.json()).toMatchObject({ declarationMenus: [] });
+      const read = await send(app, "GET", url);
+      expect(await read.json()).toMatchObject({
+        id,
+        unitPrice: "2.50",
         allergens: { milk: {} },
         declarationMenus: [{ menuId, name: menuName, live: true, queued: [] }],
       });
