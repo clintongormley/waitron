@@ -721,7 +721,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
   [Detail](backlog/workforce.md#advisor-review-of-the-working-time-export).
 
 - **Payroll export waits for the gestoría's import format.**
-  [Detail](backlog/workforce.md#payroll-export-and-unused-scheduling-tables).
+  [Detail](backlog/workforce.md#payroll-export-and-the-unused-shift-templates-table).
 
 - **Pay-period cadence changes need a rule after closure.**
   [Detail](backlog/workforce.md#pay-period-changes-after-closure).

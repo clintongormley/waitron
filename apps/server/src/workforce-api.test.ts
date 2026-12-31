@@ -469,6 +469,46 @@ async function planned(
 describe("mountWorkforceApi — publish", () => {
   afterEach(clearRules);
 
+  it("keeps a worker's pay out of the roster, its warnings and publication", async () => {
+    const [worker] = await seedPersons(suite.db, {
+      displayName: "Marta",
+      pinHash: fixturePinHash("4321"),
+      role: "staff",
+    });
+    await seedRules({ maxDayMinutes: 540 }, [worker!.id]);
+    await suite.db.update(employmentTerms).set({
+      payUnit: "month",
+      payAmount: 158743,
+      paymentsPerYear: 14,
+      payToCheck: true,
+    });
+    const app = mountApp();
+    const root = "/management-api/roster";
+    const period = "2026-07-06";
+    const create = await send(app, "POST", root, { body: { period } });
+    const { versionId } = (await create.json()) as { versionId: string };
+    const shift = await send(app, "POST", root + "/" + versionId + "/shifts", {
+      body: {
+        personId: worker!.id,
+        startsAt: period + "T09:00:00Z",
+        startsOffsetMinutes: 0,
+        endsAt: period + "T14:00:00Z",
+        endsOffsetMinutes: 0,
+      },
+    });
+    expect(shift.ok).toBe(true);
+    for (const response of [
+      await send(app, "GET", root + "?period=" + period),
+      await send(app, "GET", root + "/breaches?period=" + period),
+      await send(app, "POST", root + "/" + versionId + "/publish"),
+    ]) {
+      expect(response.status).toBe(200);
+      expect(await response.text()).not.toMatch(
+        /"pay|extra_hour_pay|social_security_rate|socialSecurityBasisPoints|158743/i,
+      );
+    }
+  });
+
   it("publishes a draft and returns { breaches } (a clean roster → empty array)", async () => {
     await seedRules({ maxDayMinutes: 540 });
     const app = mountApp();

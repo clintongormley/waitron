@@ -46,6 +46,8 @@ const JSON_WITHOUT_IDS: Readonly<Record<string, string>> = {
     "the figures parseRuleFigures (`packages/workforce/src/work-rules.ts`) admits, no row ids",
   "employment_terms.differences":
     "the figures parseRuleDifferences (`packages/workforce/src/work-rules.ts`) admits, no row ids",
+  "person_limits.weekdays":
+    "days of the week, 0 to 6, checked by parseLimit (`packages/workforce/src/person-limits.ts`), no row ids",
 };
 
 interface TableSchema {

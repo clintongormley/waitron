@@ -141,7 +141,7 @@ import { planVenue, type VenueRequest } from "@waitron/provisioning";
 import { deviceProfileAdmissionRoles, persons, startManagementSession } from "@waitron/identity";
 import { recordSale } from "@waitron/core";
 import { units, MENU_SETTINGS, saveMenuDefaultColor } from "@waitron/menu";
-import { availability, employments, employmentTerms, shiftTemplates } from "@waitron/workforce";
+import { employments, employmentTerms, personLimits, shiftTemplates } from "@waitron/workforce";
 import { convenioConfig, resolveWorkTimeRuleset } from "@waitron/workforce-es";
 import { bookings } from "@waitron/bookings";
 import {
@@ -484,7 +484,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 80,
+  version: 81,
   contentLanguages: null,
   holidayArea: null,
   bankAccount: null,
@@ -979,13 +979,13 @@ describe("configuration transfer database path", () => {
         fullTime: true,
         minutesPerWeek: 2400,
       });
-      await tx.insert(availability).values({
+      await tx.insert(personLimits).values({
         id: "77777777-aaaa-aaaa-aaaa-777777777777",
         personId: "33333333-aaaa-aaaa-aaaa-333333333333",
-        weekday: 1,
-        availableFromMinute: 540,
-        availableToMinute: 1020,
-        effectiveFrom: "2026-01-01",
+        kind: "cannot",
+        weekdays: [1],
+        startsAt: "09:00",
+        endsAt: "17:00",
       });
       await tx.insert(shiftTemplates).values({
         id: "88888888-aaaa-aaaa-aaaa-888888888888",
@@ -1168,7 +1168,7 @@ describe("configuration transfer database path", () => {
       agents: number;
       usb_printer_active: number;
       employments: number;
-      availability: number;
+      person_limits: number;
       shift_templates: number;
       convenio_config: number;
       target_orders: number;
@@ -1186,7 +1186,7 @@ describe("configuration transfer database path", () => {
         (select active from printers
           where local_key = 'B120300001') as usb_printer_active,
         (select count(*) from employments) as employments,
-        (select count(*) from availability) as availability,
+        (select count(*) from person_limits) as person_limits,
         (select count(*) from shift_templates) as shift_templates,
         (select count(*) from convenio_config) as convenio_config,
         (select count(*) from working_orders ) as target_orders,
@@ -1203,7 +1203,7 @@ describe("configuration transfer database path", () => {
       agents: 0,
       usb_printer_active: 1,
       employments: 1,
-      availability: 1,
+      person_limits: 1,
       shift_templates: 1,
       convenio_config: 1,
       target_orders: 0,
@@ -6618,7 +6618,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(80);
+  expect(exported.version).toBe(81);
   for (const row of [...exported.tables.departments!, ...exported.tables.floor_zones!])
     expect(row).not.toHaveProperty("order_device_ids");
   expect(exported.tables).not.toHaveProperty("table_service_statuses");

@@ -15,7 +15,8 @@ import type { WorkforceEntryKind } from "../src/projection.js";
 import type { WorkTimeRuleset } from "../src/ruleset.js";
 import { absences } from "../src/schema/absences.js";
 import type { AbsenceKind, AbsenceStatus } from "../src/schema/absences.js";
-import { availability } from "../src/schema/availability.js";
+import type { LimitValues } from "../src/person-limits.js";
+import { personLimits } from "../src/schema/person-limits.js";
 import { employments } from "../src/schema/employments.js";
 import { rosterVersions } from "../src/schema/roster-versions.js";
 import { shiftSwaps } from "../src/schema/shift-swaps.js";
@@ -203,28 +204,14 @@ export async function insertAbsence(
   return row!.id;
 }
 
-export async function insertAvailability(
+export async function insertPersonLimit(
   db: Database | Transaction,
-  params: {
-    personId: string;
-    weekday?: number;
-    availableFromMinute?: number;
-    availableToMinute?: number;
-    effectiveFrom?: string;
-    effectiveTo?: string | null;
-  },
+  params: { personId: string } & Partial<LimitValues>,
 ): Promise<string> {
   const [row] = await db
-    .insert(availability)
-    .values({
-      personId: params.personId,
-      weekday: params.weekday ?? 0,
-      availableFromMinute: params.availableFromMinute ?? 540,
-      availableToMinute: params.availableToMinute ?? 1020,
-      effectiveFrom: params.effectiveFrom ?? "2026-01-01",
-      effectiveTo: params.effectiveTo ?? null,
-    })
-    .returning({ id: availability.id });
+    .insert(personLimits)
+    .values({ kind: "cannot", weekdays: [2], ...params })
+    .returning({ id: personLimits.id });
   return row!.id;
 }
 

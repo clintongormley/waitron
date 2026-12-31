@@ -112,6 +112,9 @@ export const galicianUsersAndAccessRoles = {
   "permission.person.email": "Cambia enderezos de correo doutras persoas",
   "permission.schedule.manage": "Xestiona o cadro de quendas",
   "permission.workforce.correct": "Corrixe as horas de traballo",
+  "permission.staff_pay.manage": "Consulta e cambia os salarios e o custo de persoal",
+  "permission.staff_pay.manage.help":
+    "Consulta e cambia os salarios nos contratos. Tamén precisas «Xestiona o cadro de quendas».",
   "permission.workforce.self_approve": "Aproba a túa propia xornada",
   "permission.menu.manage": "Xestiona as cartas",
   "permission.venue.view": "Consulta a configuración do local",

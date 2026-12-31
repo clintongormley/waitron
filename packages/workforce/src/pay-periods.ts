@@ -112,20 +112,35 @@ function validBreak(value: unknown): value is BreakRule {
 export const WORKFORCE_SETTINGS = defineSettingsDocument<{
   closeGraceDays: number;
   break: BreakRule | null;
+  socialSecurityBasisPoints: number | null;
 }>({
   module: "workforce",
   version: 1,
-  transfers: true,
-  defaults: () => ({ closeGraceDays: 3, break: null }),
+  transfers: ["closeGraceDays", "break"],
+  defaults: () => ({ closeGraceDays: 3, break: null, socialSecurityBasisPoints: null }),
   parse(doc) {
     if (typeof doc !== "object" || doc === null || Array.isArray(doc))
       return { ok: false, field: "doc" };
-    const extra = Object.keys(doc).find((key) => key !== closeGraceField && key !== "break");
+    const extra = Object.keys(doc).find(
+      (key) => key !== closeGraceField && key !== "break" && key !== "socialSecurityBasisPoints",
+    );
     if (extra !== undefined) return { ok: false, field: extra };
-    const { closeGraceDays, break: rule } = doc as Record<string, unknown>;
+    const {
+      closeGraceDays,
+      break: rule,
+      socialSecurityBasisPoints,
+    } = doc as Record<string, unknown>;
     if (!validCloseGraceDays(closeGraceDays)) return { ok: false, field: closeGraceField };
     if (rule !== null && !validBreak(rule)) return { ok: false, field: "break" };
-    return { ok: true, doc: { closeGraceDays, break: rule } };
+    if (
+      socialSecurityBasisPoints !== null &&
+      (typeof socialSecurityBasisPoints !== "number" ||
+        !Number.isInteger(socialSecurityBasisPoints) ||
+        socialSecurityBasisPoints < 0 ||
+        socialSecurityBasisPoints > 10000)
+    )
+      return { ok: false, field: "socialSecurityBasisPoints" };
+    return { ok: true, doc: { closeGraceDays, break: rule, socialSecurityBasisPoints } };
   },
 });
 
@@ -146,14 +161,21 @@ export async function setBreakRule(
   tx: Transaction,
   rule: BreakRule | null,
   personId: string | null = null,
+  socialSecurityBasisPoints?: number | null,
 ) {
   if (rule !== null && !validBreak(rule)) invalidPeriod("break");
-  await updateWorkforceSettings(tx, { break: rule }, personId);
+  await updateWorkforceSettings(
+    tx,
+    { break: rule, ...(socialSecurityBasisPoints !== undefined && { socialSecurityBasisPoints }) },
+    personId,
+  );
 }
 
 async function updateWorkforceSettings(
   tx: Transaction,
-  change: { closeGraceDays: number } | { break: BreakRule | null },
+  change:
+    | { closeGraceDays: number }
+    | { break: BreakRule | null; socialSecurityBasisPoints?: number | null },
   personId: string | null,
 ) {
   const { revision, doc } = await readSettings(tx, WORKFORCE_SETTINGS);

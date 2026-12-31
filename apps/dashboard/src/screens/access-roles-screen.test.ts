@@ -45,6 +45,10 @@ it.each(["en-GB", "es-ES"])("offers permission help and guide links (%s)", async
     )
     .toEqual(discountLabels);
   for (const [permission, text] of Object.entries(PERMISSION_TEXT)) {
+    if (permission === "staff_pay.manage") {
+      expect(q(el, `permission-${permission}`)).toBeNull();
+      continue;
+    }
     const help = q(el, `permission-${permission}`).parentElement!.querySelector("wt-help-tooltip");
     expect(help, permission).not.toBeNull();
     expect(help!.getAttribute("mode")).toBe("help-mode");
@@ -1131,6 +1135,7 @@ it("names only the missing permissions and saves the inset switch alone", async 
     ["payments.providers.manage", "hardware.manage", "Needs Manage devices and printers"],
   ]) {
     const sw = control(key);
+    expect(sw, key).not.toBeNull();
     expect(sw.description).toBe(description);
     expect(sw.closest(".permission")!.querySelector(".switch-hint")?.textContent).toBe(description);
     expect(switches[switches.indexOf(sw) - 1]).toBe(control(preceding));
@@ -1162,6 +1167,7 @@ it("names only the missing permissions and saves the inset switch alone", async 
 it("folds four independent groups on phones and counts the draft when closed", async () => {
   await atWidth(390);
   const { el, control } = await newRoleWithAllChoices();
+  expect(control("staff_pay.manage")).toBeNull();
   const parts = [...el.shadowRoot!.querySelectorAll("wt-disclosure")];
   expect(parts.map((part) => part.open)).toEqual([false, false, false, false]);
   expect(parts.map((part) => part.heading)).toEqual([

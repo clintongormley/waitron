@@ -47,6 +47,7 @@ import {
   contractRevisions,
   employmentTerms,
   employments,
+  personLimits,
   ruleProfiles,
   ruleProfileVersions,
 } from "@waitron/workforce";
@@ -490,19 +491,46 @@ it("contracts and rules still name who recorded them, and a person's save count 
       })
       .returning();
     const hours = { fullTime: true, minutesPerWeek: 2400 };
-    const terms = { ...recorded, ...hours, employmentId: contract!.id, profileId };
+    const pay = {
+      payUnit: "month" as const,
+      payAmount: 150000,
+      paymentsPerYear: 14,
+      extraHourPay: 1800,
+      socialSecurityRate: 3150,
+      payToCheck: true,
+    };
+    const terms = { ...recorded, ...hours, ...pay, employmentId: contract!.id, profileId };
     await tx.insert(employmentTerms).values(terms);
     const before = { employmentId: contract!.id, workedMinutes: 9600, createdByPersonId: luke!.id };
     await tx.insert(beforeWaitron).values(before);
+    const limit = { kind: "cannot" as const, weekdays: [2] };
+    await tx
+      .insert(personLimits)
+      .values({ ...limit, personId: administrator, createdByPersonId: luke!.id });
     await tx.insert(contractRevisions).values({ personId: administrator, revision: 3 });
   });
 
   await goLive(administrator);
 
-  for (const table of ["rule_profile_versions", "employment_terms", "before_waitron"])
+  for (const table of [
+    "rule_profile_versions",
+    "employment_terms",
+    "before_waitron",
+    "person_limits",
+  ])
     expect(column(target.db, table, "created_by_person_id"), table).toEqual([luke!.id]);
   expect(rowsIn(target.db, "contract_revisions")).toEqual([
     { person_id: administrator, revision: 3 },
+  ]);
+  expect(rowsIn(target.db, "employment_terms")).toEqual([
+    expect.objectContaining({
+      pay_unit: null,
+      pay_amount: null,
+      payments_per_year: null,
+      extra_hour_pay: null,
+      social_security_rate: null,
+      pay_to_check: 0,
+    }),
   ]);
 });
 

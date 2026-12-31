@@ -66,14 +66,23 @@ export async function readProfileVersions(tx: Transaction) {
   }));
 }
 
-export async function readRuleProfiles(tx: Transaction) {
+export async function readRuleProfiles(tx: Transaction, canManagePay: boolean) {
   const defaults = await readCountryWork(tx);
   const { revision, doc } = await readSettings(tx, WORKFORCE_SETTINGS);
   const profiles = await readProfileVersions(tx);
   const uses = await profileUses(tx);
   return {
     today: await venueToday(tx),
-    venue: { revision, break: doc.break ?? defaults.breakRule },
+    venue: {
+      revision,
+      break: doc.break ?? defaults.breakRule,
+      ...(canManagePay
+        ? {
+            socialSecurityBasisPoints:
+              doc.socialSecurityBasisPoints ?? defaults.socialSecurityBasisPoints,
+          }
+        : {}),
+    },
     start: defaults.profileStart,
     profiles: profiles.map((profile) => ({
       ...profile,

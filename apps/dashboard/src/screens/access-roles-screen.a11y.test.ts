@@ -127,7 +127,10 @@ it.each(["en-GB", "es-ES"] as const)(
         }),
       );
       await expectNoA11yViolations(host);
-      expect(el.shadowRoot!.querySelectorAll("wt-switch")).toHaveLength(permissions.length);
+      const switches = [...el.shadowRoot!.querySelectorAll("wt-switch")];
+      expect(switches.map((control) => control.getAttribute("name")).sort()).toEqual(
+        permissions.filter((permission) => permission !== "staff_pay.manage").sort(),
+      );
       expect(el.scrollWidth).toBeLessThanOrEqual(390);
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
     } finally {

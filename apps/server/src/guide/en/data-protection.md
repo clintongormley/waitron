@@ -297,7 +297,7 @@ contract details, rota and leave.
 - Whose data: staff, including former staff.
 - What data: full or part time, weekly hours, start and end dates, rule
   profile, the rules that differ for the person, who recorded the contract terms, shifts,
-  availability, shift swaps, and absences with their kind and an optional note. If a manager gives a reason for declining a swap or absence, Waitron keeps it too. An absence marked as sick leave
+  the days and times the person cannot work or prefers, with who recorded them, shift swaps, and absences with their kind and an optional note. If a manager gives a reason for declining a swap or absence, Waitron keeps it too. An absence marked as sick leave
   can be health data, so ask your adviser how to treat it.
 - Who receives it: _anyone you share it with, such as your payroll adviser_.
 - How long: _set with your adviser_.
@@ -433,7 +433,7 @@ own, can also make scheduled backups, and can export your setup to start another
   including former staff, in the configuration export.
 - What data: the live backup, each scheduled backup and each backup you download hold the whole database. The configuration
   export holds every person on the staff list with their name, email, telephone, role and status,
-  and their employment records and availability. It also holds the business’s bank account, if you have entered one. It says who published each menu version on sale, who scheduled each one still waiting, and when. It never holds a PIN, password,
+  and their employment records and the days and times they cannot work or prefer. It also holds the business’s bank account, if you have entered one. It says who published each menu version on sale, who scheduled each one still waiting, and when. It never holds a PIN, password,
   passkey, two-factor secret, recovery code or Google link.
 - Who receives it: your backup storage provider, the provider of any other off-box storage you send
   scheduled backups to, and Waitron Cloud if you keep copies there; whoever you give a downloaded backup or a configuration export file to. Scheduled backups saved to
@@ -600,7 +600,7 @@ To replace the master key, choose **Make a new master key**; restoring an older 
 
 **A leaked configuration export.** The file holds every person on your staff list, former staff
 included, with their name, email, telephone, role and status, and their employment records and
-availability. It also holds the business’s bank account, if you have entered one. It says who published each menu version on sale, who scheduled each one still waiting, and when. It never holds a PIN, password, passkey, two-factor secret, recovery
+the days and times they cannot work or prefer. It also holds the business’s bank account, if you have entered one. It says who published each menu version on sale, who scheduled each one still waiting, and when. It never holds a PIN, password, passkey, two-factor secret, recovery
 code or Google link. It is
 encrypted under the passphrase chosen when it was downloaded, which has at least 12 characters, so
 how exposed the data is depends on how strong that passphrase was and whether it leaked too. No

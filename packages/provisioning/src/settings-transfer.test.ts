@@ -47,7 +47,19 @@ it("transfers the monthly close grace in the workforce document", async () => {
       doc: { closeGraceDays: 0, break: { minutes: 0, overMinutes: 360, counts: false } },
     },
   };
+  const workforce = ALL_MODULES.find((m) => m.name === "workforce")!.settings![0]!;
+  await withTransaction(suite.db, (tx) =>
+    saveSettings(tx, workforce, {
+      doc: { closeGraceDays: 3, break: null, socialSecurityBasisPoints: 3150 },
+      personId: null,
+      expectedRevision: 0,
+    }),
+  );
   await withTransaction(suite.db, (tx) => importSettingsDocuments(tx, value, ALL_MODULES));
+  expect((await readSettings(suite.db, workforce)).doc).toEqual({
+    ...value.workforce.doc,
+    socialSecurityBasisPoints: 3150,
+  });
   expect(await exportSettingsDocuments(suite.db, ALL_MODULES, () => true)).toEqual(value);
 });
 

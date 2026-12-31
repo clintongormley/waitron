@@ -10,18 +10,14 @@ import { localWallClock } from "./projection.js";
 import { absences } from "./schema/absences.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
 import { staffActivity, attendanceDays, attendanceQuestions } from "./schema/attendance.js";
-import { availability } from "./schema/availability.js";
 import { employments } from "./schema/employments.js";
 import { balanceCorrections, beforeWaitron, payrollAdditions } from "./schema/hours-owed.js";
+import { personLimits } from "./schema/person-limits.js";
 import { rosterVersions } from "./schema/roster-versions.js";
 import { shiftSwaps } from "./schema/shift-swaps.js";
 import { timeEntries } from "./schema/time-entries.js";
 import { shifts } from "./schema/shifts.js";
 import { employmentTerms, ruleProfiles } from "./schema/work-rules.js";
-
-/** Minutes past local midnight as `HH:MM`; 1440 reads `24:00`. */
-const clockOfMinute = (minute: number): string =>
-  `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
 
 const requester = alias(persons, "requester");
 const offeredTo = alias(persons, "offered_to");
@@ -154,23 +150,21 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
       .where(eq(shifts.personId, personId))
       .orderBy(asc(shifts.startsAt), asc(shifts.createdAt), asc(shifts.id));
 
-    const availabilityRows = await tx
+    const limitRows = await tx
       .select({
-        weekday: availability.weekday,
-        from: availability.availableFromMinute,
-        to: availability.availableToMinute,
-        effectiveFrom: availability.effectiveFrom,
-        effectiveTo: availability.effectiveTo,
-        createdAt: availability.createdAt,
+        kind: personLimits.kind,
+        weekdays: personLimits.weekdays,
+        startsAt: personLimits.startsAt,
+        endsAt: personLimits.endsAt,
+        fromDate: personLimits.fromDate,
+        untilDate: personLimits.untilDate,
+        createdBy: persons.displayName,
+        createdAt: personLimits.createdAt,
       })
-      .from(availability)
-      .where(eq(availability.personId, personId))
-      .orderBy(
-        asc(availability.weekday),
-        asc(availability.availableFromMinute),
-        asc(availability.effectiveFrom),
-        asc(availability.id),
-      );
+      .from(personLimits)
+      .leftJoin(persons, eq(persons.id, personLimits.createdByPersonId))
+      .where(eq(personLimits.personId, personId))
+      .orderBy(asc(personLimits.createdAt), asc(personLimits.id));
 
     const swapRows = await tx
       .select({
@@ -190,7 +184,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
       .where(or(eq(shiftSwaps.requestedByPersonId, personId), eq(shiftSwaps.toPersonId, personId)))
       .orderBy(asc(shiftSwaps.createdAt), asc(shiftSwaps.id));
 
-    const hasRota = shiftRows.length + availabilityRows.length + swapRows.length > 0;
+    const hasRota = shiftRows.length + limitRows.length + swapRows.length > 0;
 
     const questionRows = await tx
       .select({
@@ -320,11 +314,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
               rota: row.rota,
               createdAt: row.createdAt,
             })),
-            availability: availabilityRows.map((row) => ({
-              ...row,
-              from: clockOfMinute(row.from),
-              to: clockOfMinute(row.to),
-            })),
+            limits: limitRows,
             swaps: swapRows.map((row) => {
               const mine = row.requestedByPersonId === personId;
               return {
