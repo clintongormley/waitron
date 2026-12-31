@@ -132,7 +132,7 @@ export function calendarKey(
         );
         return html`<li>
           <span class="sample" data-colour=${p.colour} aria-hidden="true"></span
-          >${p.name}${ambiguous ? " (" + p.department + ")" : ""}
+          >${p.name}${ambiguous && p.department ? " (" + p.department + ")" : ""}
         </li>`;
       })}
       ${year ? html`<li>${t("year.day_colours")}</li>` : nothing}

@@ -1,3 +1,4 @@
+import { isLocalDate, weekdayOf } from "@waitron/venue-service/hours-occurrences";
 import { seasonTints } from "@waitron/venue-service/dashboard/season-tint";
 import { html } from "lit";
 import { guard } from "lit/directives/guard.js";
@@ -115,7 +116,7 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
   }
   const dates = source.filter((day) => "dateId" in day);
   const shown = new Map<string, string>();
-  if (params.date && !dates.some((d) => d.date === params.date)) {
+  if (isLocalDate(params.date) && !dates.some((d) => d.date === params.date)) {
     const month = await api.readMonth(params.date.slice(0, 7));
     for (const day of month.days)
       if (day.specialDay?.id === id && day.specialDay.storedDate)
@@ -133,7 +134,7 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
     if (date !== stored) {
       entry.date = date;
       const week = day.seasonId ? await read("season", day.seasonId) : [];
-      const weekday = new Date(date).getUTCDay();
+      const weekday = weekdayOf(date);
       entry.seasonBlocks = week.find((d) => "weekday" in d && d.weekday === weekday)?.blocks ?? [];
     }
     const ranges = day.departments.find((d) => d.departmentId === department.id)?.ranges ?? [];

@@ -156,7 +156,7 @@ export interface CalendarMonthPlan {
     dayCutover: string;
     endMinute: number;
     seasonId: string | null;
-    specialDay: { id: string; name: string; storedDate?: LocalDate } | null;
+    specialDay: { id: string; name: string } | null;
     closedAllDay: boolean;
   }[];
 }
@@ -201,14 +201,7 @@ export async function readCalendarMonthPlan(
         inMonth: date.startsWith(month),
         ...serviceDayWallContext(clock, date),
         seasonId: plan.seasonIdOn.get(date) ?? null,
-        specialDay:
-          special === null
-            ? null
-            : {
-                id: special.specialDayId,
-                name: special.name,
-                ...(special.storedDate !== date ? { storedDate: special.storedDate } : {}),
-              },
+        specialDay: special === null ? null : { id: special.specialDayId, name: special.name },
         closedAllDay: special?.closedAllDay ?? false,
       };
     }),
@@ -244,6 +237,12 @@ export async function readOpeningHoursMonth(
     plan,
     cut,
   );
+  const specialOn = (day: CalendarMonthPlan["days"][number]) => {
+    const storedDate = frame.plan.special.get(day.date)?.storedDate;
+    return day.specialDay && storedDate && storedDate !== day.date
+      ? { ...day.specialDay, storedDate }
+      : day.specialDay;
+  };
   const factsOn = new Map<LocalDate, HolidayFact[]>();
   for (const fact of await frame.holidays.facts(dates[0]!, dates.at(-1)!))
     factsOn.set(fact.date, [...(factsOn.get(fact.date) ?? []), fact]);
@@ -254,6 +253,7 @@ export async function readOpeningHoursMonth(
     seasons: frame.seasons,
     days: frame.days.map((day) => ({
       ...day,
+      specialDay: specialOn(day),
       holidays: factsOn.get(day.date) ?? [],
       departments: departments.map(({ id }) => ({
         departmentId: id,

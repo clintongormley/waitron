@@ -1133,6 +1133,7 @@ it("updates online names when the department list arrives after the month", asyn
     .not.toBe("Bar");
   onlineCalendar(el);
   await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  expect(text(monthRoot(el)?.querySelector(".key"))).not.toContain("Standard ()");
   const release = hold("month");
   state.departments = DEPARTMENTS.map((d) => (d.id === "bar" ? { ...d, name: "Lounge" } : d));
   api.rereadWatches();
@@ -1150,13 +1151,14 @@ it("names departments when different profiles share a colour", async () => {
 
 it("ignores booking hours returned after switching to all departments", async () => {
   const { el } = await mount({ show: "online" });
-  const held = Promise.withResolvers<boolean>();
-  const read = vi.fn(() => held.promise);
+  let release!: (failed: boolean) => void;
+  const held = new Promise<boolean>((resolve) => (release = resolve));
+  const read = vi.fn(() => held);
   onlineCalendar(el, read);
   await expect.poll(() => read.mock.calls.length).toBe(2);
   picker(el)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "all" } }));
   await expect.poll(() => picker(el)?.value).toBe("all");
-  held.resolve(false);
+  release(false);
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await el.updateComplete;
   expect(text(monthRoot(el)?.querySelector(".key"))).not.toContain("Busy");

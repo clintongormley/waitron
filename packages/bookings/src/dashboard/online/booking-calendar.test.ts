@@ -120,7 +120,7 @@ test("Calendar opens the requested department week, then shades the special date
             date,
             seasonId: "winter",
             dayCutover: "06:00",
-            departments: [],
+            departments: [{ departmentId: "hall", ranges: [slot] }],
           })),
         });
       if (refuse) await reading;
@@ -306,11 +306,15 @@ test("Calendar opens the requested department week, then shades the special date
   render(handle.render(true), root);
   await expect.poll(() => editor()?.model.initialDay, { timeout: 1000 }).toBe("sat");
   const yearly = editor()!.model;
+  expect(yearly.underlay.get("sat")).toEqual([]);
   const occurrence = { dateId: "sat", date: "2028-01-10", seasonBlocks: [block] };
   expect.soft(yearly.source[1]).toMatchObject(occurrence);
   expect
     .soft((await yearly.hours.save(yearly.source, new Map([["sat", null]])))[1])
     .toMatchObject(occurrence);
+  host.params = { "special-day": "fair", date: "bad" };
+  render(handle.render(true), root);
+  await expect.poll(() => editor()?.model.initialDay, { timeout: 1000 }).toBeUndefined();
   host.params = { "special-day": "fair", date: saturday };
   render(handle.render(true), root);
   await expect

@@ -1,7 +1,7 @@
 // Browser-safe: the dashboard loads this, so it must not import `@waitron/reporting`.
 import { addDays } from "./hours-rules.js";
 import { clockMinutes } from "./service-range.js";
-export { addDays, weekdayOf } from "./hours-rules.js";
+export { addDays, isLocalDate, weekdayOf } from "./hours-rules.js";
 import type { LocalDate } from "./hours-types.js";
 
 const MINUTE_MS = 60_000;
