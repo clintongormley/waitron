@@ -1,4 +1,5 @@
 import { readBillEditState } from "./bill-editing.js";
+import * as reopening from "./reopened-bill-settle.js";
 import * as reopenClose from "./bill-reopen-close.js";
 import * as settlement from "./bill-payment-settlement.js";
 import { randomUUID } from "node:crypto";
@@ -33,7 +34,7 @@ import { inTx, refundAsManager, send } from "./testing/bill-venue.js";
 import { bookedParty, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
-import { pressClose } from "./testing/exactly-paid-fixture.js";
+import { filedOf, pressClose } from "./testing/exactly-paid-fixture.js";
 import { counterFixtureOperator } from "./testing/session-device.js";
 import {
   answerNotPaid,
@@ -87,6 +88,15 @@ async function useTip(
   return inTx(venue, (tx) => payWithTip(tx, deps, cfg, billId, submissionId, ask, operator));
 }
 
+async function payTip(box: AdvanceVenue, billId: string, amount: string) {
+  await post(box, `/api/working-orders/${billId}/use-tip`, {
+    amount,
+    outstanding: (await balance(box, billId)).outstanding,
+    expectedEdit: await inTx(box.venue, (tx) => readBillEditState(tx, billId)),
+    shownInvoice: null,
+  });
+}
+
 async function post({ venue }: AdvanceVenue, path: string, body: object) {
   const sent = { submissionId: randomUUID(), ...body };
   const { status, json } = await send(venue.app, venue.cookie, "POST", path, sent);
@@ -129,8 +139,9 @@ async function reopened() {
 }
 
 const drawers = ({ venue }: AdvanceVenue) =>
-  venue.db.get<{ drawer: number; jobs: number; sales: number }>(sql`select
+  venue.db.get<{ drawer: number; drawerJobs: number; jobs: number; sales: number }>(sql`select
     (select count(*) from drawer_entries) as drawer, (select count(*) from print_jobs) as jobs,
+    (select count(*) from print_jobs where kind = 'drawer') as drawerJobs,
     (select count(*) from sales) as sales`);
 
 /** The VAT the box has filed at each rate, all its invoices together. */
@@ -153,8 +164,7 @@ describe("a tip kept from a booking payment, on one box", () => {
     await on(box).onAdvance.cancel(billId, "Snack");
     await post(box, `/api/working-orders/${billId}/overpaid/keep-as-tip`, { overpaid: "4.00" });
     await add(box, billId, "Small plate");
-    await useTip(box, billId, "5.00", { outstanding: "5.00" });
-    await close(box, billId);
+    await payTip(box, billId, "5.00");
     expect(await look()).toMatchObject({ status: "settled", agency: "10.00", tips: "0.00" });
   });
 
@@ -173,8 +183,7 @@ describe("a tip kept from a booking payment, on one box", () => {
         addedTip: "2.00",
       }),
     );
-    await useTip(box, billId, "2.00", { outstanding: "2.00" });
-    await close(box, billId);
+    await payTip(box, billId, "2.00");
     expect(await look()).toMatchObject({ status: "settled", agency: "13.00", tips: "6.00" });
   });
 
@@ -187,11 +196,7 @@ describe("a tip kept from a booking payment, on one box", () => {
       const card = { method: "card", entry: "reader", tendered: undefined };
       const tip = { tip: "2.00", addedTip: "2.00" };
       on(box).ok(await on(box).advances.cash(billId, "12.00", { ...card, ...tip }));
-      for (const amount of presses)
-        await useTip(box, billId, amount, {
-          outstanding: (await balance(box, billId)).outstanding,
-        });
-      await close(box, billId);
+      for (const amount of presses) await payTip(box, billId, amount);
       const used = (await balance(box, billId)).payments.find((payment) => payment.fromTip)!;
       on(box).ok(await refundAsManager(box.venue, billId, used.id, "5.00"));
       const { restId, readTicket } = on(box).advances;
@@ -208,18 +213,9 @@ describe("a tip kept from a booking payment, on one box", () => {
     await add(box, billId, "Small plate");
     const before = { filed: ["10.00", "-5.00", "0.00"], agency: "5.00" };
     expect(await look()).toMatchObject({ ...before, asked: "5.00", tipToUse: "5.00" });
-    const moved = drawers(box);
-    await useTip(box, billId, "5.00", { outstanding: "5.00" });
-    expect(drawers(box)).toEqual(moved);
-    expect(await look()).toEqual({
-      ...before,
-      status: "open",
-      asked: "0.00",
-      tips: "0.00",
-      tipToUse: "-",
-      report: ["10.00", "0.00"],
-    });
-    await close(box, billId);
+    const moved = drawers(box)!;
+    await payTip(box, billId, "5.00");
+    expect(drawers(box)).toEqual({ ...moved, jobs: moved.jobs + 1, sales: moved.sales + 1 });
     expect(await look()).toEqual({
       status: "settled",
       asked: "0.00",
@@ -240,8 +236,7 @@ describe("a tip kept from a booking payment, on one box", () => {
   it("shows the booking payment without a cash payment or refund when its tip covers the dish", async () => {
     const { box, billId } = await reopened();
     await add(box, billId, "Small plate");
-    await useTip(box, billId, "5.00", { outstanding: "5.00" });
-    await close(box, billId);
+    await payTip(box, billId, "5.00");
     const { restId, readTicket } = on(box).advances;
     expect((await readTicket(await restId(billId))).payments ?? []).toEqual([]);
     const from = venueToday();
@@ -267,7 +262,7 @@ describe("a tip kept from a booking payment, on one box", () => {
   it("is used in part, the rest staying a tip", async () => {
     const { box, billId, look } = await reopened();
     await add(box, billId, "Small plate");
-    await useTip(box, billId, "2.00", { outstanding: "5.00" });
+    await payTip(box, billId, "2.00");
     expect(await look()).toMatchObject({ asked: "3.00", tips: "3.00", tipToUse: "3.00" });
     const { cash } = await inTx(box.venue, (tx) =>
       computeDailyClose(tx, {
@@ -296,7 +291,7 @@ describe("a tip kept from a booking payment, on one box", () => {
   it("refunds only the unused part of a booking tip", async () => {
     const { box, billId, look } = await reopened();
     await add(box, billId, "Small plate");
-    await useTip(box, billId, "2.00", { outstanding: "5.00" });
+    await payTip(box, billId, "2.00");
     const { payments } = await balance(box, billId);
     const refund = (tip: string) =>
       refundAsManager(box.venue, billId, payments[0]!.id, "0.00", {
@@ -318,27 +313,28 @@ describe("a tip kept from a booking payment, on one box", () => {
     });
   });
 
-  it.each([false, true])("closes Mia's booking with the tip, reopened %s", async (again) => {
-    const box = await provisionOldBox(main.db);
-    const { billId, takeOffAndKeep } = await booked(box);
-    await takeOffAndKeep(box);
-    if (again) {
-      await close(box, billId);
-      await on(box).reopen(billId);
+  it("closes Mia's booking with the tip without reopening", async () => {
+    try {
+      vi.setSystemTime(new Date("2027-03-31T21:30:00Z"));
+      const box = await provisionOldBox(main.db);
+      const { billId, takeOffAndKeep } = await booked(box);
+      await takeOffAndKeep(box);
+      await add(box, billId, "Small plate");
+      vi.setSystemTime(new Date("2027-03-31T22:10:00Z"));
+      await payTip(box, billId, "5.00");
+      expect(filedOf(box.venue, billId).at(-1)).toMatchObject({
+        issueDate: "2027-04-01",
+        operationDate: null,
+      });
+      expect(await watch(box, billId)()).toMatchObject({
+        status: "settled",
+        asked: "0.00",
+        tips: "0.00",
+        agency: "10.00",
+      });
+    } finally {
+      vi.useRealTimers();
     }
-    await add(box, billId, "Small plate");
-    await post(box, `/api/working-orders/${billId}/use-tip`, {
-      amount: "5.00",
-      outstanding: "5.00",
-      expectedEdit: await inTx(box.venue, (tx) => readBillEditState(tx, billId)),
-      shownInvoice: null,
-    });
-    expect(await watch(box, billId)()).toMatchObject({
-      status: "settled",
-      asked: "0.00",
-      tips: "0.00",
-      agency: "10.00",
-    });
   });
 
   it.each(["refused", "silent"])(
@@ -357,6 +353,7 @@ describe("a tip kept from a booking payment, on one box", () => {
       const pay = () =>
         send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/use-tip`, body);
       const before = await look();
+      const report = vi.spyOn(reopening, "reportManualClose");
       const stop =
         mode === "silent"
           ? vi.spyOn(settlement, "issueWhenFullyPaid").mockResolvedValueOnce({ invoice: null })
@@ -366,8 +363,16 @@ describe("a tip kept from a booking payment, on one box", () => {
       try {
         const answer = await pay();
         if (mode === "silent") expect(answer.status).toBe(500);
-        else expect(answer.json).toMatchObject({ code: "bill.changed" });
+        else {
+          expect(answer.json).toMatchObject({ code: "bill.changed" });
+          expect(report).toHaveBeenCalledExactlyOnceWith(
+            expect.anything(),
+            billId,
+            expect.objectContaining({ code: "bill.changed" }),
+          );
+        }
       } finally {
+        report.mockRestore();
         stop.mockRestore();
       }
       expect(await look()).toEqual(before);
@@ -384,12 +389,7 @@ describe("a tip kept from a booking payment, on one box", () => {
   it("closes a table with a dish sent on hold", async () => {
     const { box, billId, look } = await reopened();
     await add(box, billId, "Small plate", "hold");
-    await post(box, `/api/working-orders/${billId}/use-tip`, {
-      amount: "5.00",
-      outstanding: "5.00",
-      expectedEdit: await inTx(box.venue, (tx) => readBillEditState(tx, billId)),
-      shownInvoice: null,
-    });
+    await payTip(box, billId, "5.00");
     expect(await look()).toMatchObject({
       status: "settled",
       tips: "0.00",
@@ -435,7 +435,7 @@ describe("a tip kept from a booking payment, on one box", () => {
   it.each(["tip", "cash"])("files the same VAT at each rate, paid with the %s", async (how) => {
     const { box, billId, look } = await reopened();
     await add(box, billId, "Wine");
-    if (how === "tip") await useTip(box, billId, "5.00", { outstanding: "10.00" });
+    if (how === "tip") await payTip(box, billId, "5.00");
     else await on(box).settled.pay(billId, "cash", "5.00");
     await on(box).settled.pay(billId, "cash", "5.00");
     if ((await look()).status === "open") await close(box, billId);
@@ -478,16 +478,14 @@ describe("a tip kept from a booking payment the old box gave back", () => {
     expect(await look()).toMatchObject({ filed, asked: "10.00", tips: "5.00", tipToUse: "5.00" });
     if (order === "tip first") {
       const moved = drawers(now);
-      await useTip(now, billId, "5.00", { outstanding: "10.00" });
+      await payTip(now, billId, "5.00");
       expect(drawers(now)).toEqual(moved);
       expect(await look()).toMatchObject({ filed, asked: "5.00", tips: "0.00", tipToUse: "-" });
       await on(now).settled.pay(billId, "cash", "5.00");
     } else {
       await on(now).settled.pay(billId, "cash", "5.00");
       expect(await look()).toMatchObject({ asked: "5.00", tips: "5.00", tipToUse: "5.00" });
-      await useTip(now, billId, "5.00", { outstanding: "5.00" });
-      expect(await look()).toMatchObject({ status: "open", asked: "0.00" });
-      await close(now, billId);
+      await payTip(now, billId, "5.00");
     }
     expect(await look()).toEqual({
       status: "settled",
@@ -532,7 +530,7 @@ describe("a tip kept from a booking payment the old box gave back", () => {
     await close(now, billId);
     await back();
     await on(now).reopen(billId);
-    await useTip(now, billId, "5.00", { outstanding: "10.00" });
+    await payTip(now, billId, "5.00");
     await raiseExcessRefunds(now.venue.db, new Date());
     const alerts = await inTx(now.venue, listOpenIncidents);
     expect(alerts.map(({ code }) => code)).not.toContain("bill.excess_refund");
@@ -542,7 +540,7 @@ describe("a tip kept from a booking payment the old box gave back", () => {
     const { now, billId, back, look } = await twoBoxes();
     await back();
     expect(await look()).toMatchObject({ asked: "10.00", tips: "5.00", tipToUse: "5.00" });
-    await useTip(now, billId, "5.00", { outstanding: "10.00" });
+    await payTip(now, billId, "5.00");
     await on(now).settled.pay(billId, "cash", "5.00");
     if ((await look()).status === "open") await close(now, billId);
     expect(await look()).toMatchObject({
@@ -560,8 +558,7 @@ describe("a tip kept from a booking payment the old box gave back", () => {
     await close(now, billId);
     await on(now).reopen(billId);
     await add(now, billId, "Small plate");
-    await useTip(now, billId, "5.00", { outstanding: "5.00" });
-    await close(now, billId);
+    await payTip(now, billId, "5.00");
     expect(await look()).toMatchObject({ asked: "0.00", tips: "0.00", agency: "10.00" });
     await back();
     await on(now).reopen(billId);
@@ -610,8 +607,7 @@ it("reports no negative tip when the booking payment was still waiting at the la
   await close(old, billId);
   await on(old).reopen(billId);
   await add(old, billId, "Small plate");
-  await useTip(old, billId, "5.00", { outstanding: "5.00" });
-  await close(old, billId);
+  await payTip(old, billId, "5.00");
   expect(new Set(await returnedTo(now, old))).toEqual(new Set([true]));
   expect(await watch(now, billId)()).toMatchObject({ agency: "10.00", report: ["10.00", "0.00"] });
 });
@@ -624,8 +620,7 @@ it("reports no negative tip when the booking payment was taken after the last co
   await close(old, billId);
   await on(old).reopen(billId);
   await add(old, billId, "Small plate");
-  await useTip(old, billId, "5.00", { outstanding: "5.00" });
-  await close(old, billId);
+  await payTip(old, billId, "5.00");
   expect(new Set(await returnedTo(now, old))).toEqual(new Set([true]));
   const day = { dayCutover: "05:00", cutoverChanges: [], businessDay: venueToday() };
   const { cash } = await inTx(now.venue, (tx) =>
@@ -645,8 +640,8 @@ describe("a tip kept from a booking payment before the last copy", () => {
       const now = await takeOverOnCopy(old);
       await on(old).reopen(billId);
       await add(old, billId, "Small plate");
-      await useTip(old, billId, "5.00", { outstanding: "5.00" });
-      if (end === "closes") await close(old, billId);
+      if (end === "closes") await payTip(old, billId, "5.00");
+      else await useTip(old, billId, "5.00", { outstanding: "5.00" });
       expect(new Set(await returnedTo(now, old))).toEqual(new Set([true]));
       const look = watch(now, billId);
       const closed = end === "closes";

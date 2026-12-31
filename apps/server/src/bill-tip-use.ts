@@ -1,3 +1,4 @@
+import { datedLate } from "./close-of-day.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { assertPaymentAllergyAnswered } from "./bill-payment-allergy.js";
 import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
@@ -38,6 +39,7 @@ import {
 } from "./bill-balance.js";
 import { readPaymentRows, storeBillPayment } from "./bill-payment-rows.js";
 import {
+  captureBillPaymentAttendance,
   checkBillPayable,
   checkCoveringPayment,
   checkIssuable,
@@ -81,14 +83,20 @@ export async function takeTipPayment(
       });
       const { payment, reading } = used;
       if (!reading) return resultOf(tx, deps, cfg, payment, null, null);
+      await captureBillPaymentAttendance(tx, payment, deps.attendance, {
+        at: reading.instant.toISOString(),
+      });
       if (!used.last) return resultOf(tx, deps, cfg, payment, null, reading.instant);
       const paidAt = { ...deps, clock: pinnedAt(deps.clock, reading) };
       const { invoice } = await issueWhenFullyPaid(tx, paidAt, cfg, id, operator.personId, {
         waitForReceipt: !req.noReceiptRequest,
         printers: printerLookup(tx, cfg.origin),
-        ...(used.reopened
+        ...(used.payable!.reopened
           ? { closeZero: "pressed", manualClose }
-          : { received: payment.receivedAt! }),
+          : {
+              received: payment.receivedAt!,
+              ...(await datedLate(tx, id, used.payable!.partyId, reading.instant)),
+            }),
       });
       const result = await resultOf(tx, deps, cfg, payment, invoice, reading.instant);
       // A reopened bill can return no invoice on either success or refusal.
@@ -259,7 +267,7 @@ async function applyTip(
     deviceId: cfg.origin.deviceId,
     data: { amount: centsToDecimal(amount), payments: taken },
   });
-  return { payment: stored, reading, last, reopened: checked?.payable.reopened };
+  return { payment: stored, reading, last, payable: checked?.payable };
 }
 
 /** `cents` of the payment's tip, by what each part is refunded from. What Keep as tip added after a

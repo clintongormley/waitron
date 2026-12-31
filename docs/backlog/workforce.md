@@ -293,8 +293,8 @@ Annual limits and their rota warning remain with A586. A closed month keeps the 
 
 ### Overtime when a contract changes
 
-When a contract starts, ends or changes its weekly hours during the month, calculate overtime
-separately for each part of the month, then add those amounts. Days without a contract contribute to worked
+When a contract starts, ends or changes during the month, calculate overtime separately for each
+contract's part of the month, then add those amounts. Days without a contract contribute to worked
 hours only. The watcher recorded the owner's calculation decision on 25 November 2026 at 10:02
 and the owner's choice to deliver it “With the contracts screen (Recommended)” at 16:37.
 

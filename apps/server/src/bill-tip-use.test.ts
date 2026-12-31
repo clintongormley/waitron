@@ -24,7 +24,7 @@ import type { BillTenderLine } from "@waitron/orders-sales/receipt-sale-types.js
 import { refundsWithoutCorrectiveQuery } from "./accountant-export.js";
 import type { ActingConfig } from "./acting-person.js";
 import { readBillBalance } from "./bill-balance.js";
-import { payWithTip } from "./bill-tip-use.js";
+import { payWithTip, takeTipPayment } from "./bill-tip-use.js";
 import { tipSourcesSql } from "./closed-bill-money.js";
 import { collectionOrderView } from "./collection-view.js";
 import { storeFoundRefunds } from "./found-refunds.js";
@@ -1051,8 +1051,7 @@ describe("where a used tip is shown", () => {
   it("prints it on its cards when the bill closes, and again", async () => {
     const { id } = await openOwing();
     await card(id, "5.90");
-    await press(id, "2.00", "2.00");
-    const closed = ok(await pressClose(box.venue, box.venue.cookie, id));
+    const closed = ok(await ask("till", id, "2.00", "2.00"));
     const invoice = closed.json.invoice as { payments: BillTenderLine[] };
     const payments = [
       ["card", "21.00", "0.00", [["card", "1.00", "0.00"]]],
@@ -1224,8 +1223,7 @@ describe("where a used tip is shown", () => {
   it("names the card it came from in Find a bill and Close without paying", async () => {
     const id = await seated();
     await refundedInApp(await card(id, "5.00", "26.90"), "5.00");
-    await press(id, "26.90", "26.90");
-    ok(await pressClose(box.venue, box.venue.cookie, id));
+    ok(await ask("till", id, "26.90", "26.90"));
     const plain = await seated();
     await card(plain, "26.90");
     expect(await methodsOf(id)).toEqual(["card"]);
@@ -1243,8 +1241,8 @@ describe("where a used tip is shown", () => {
   it("prints a card with nothing left on it when notes were given back from its tip", async () => {
     const id = await seated();
     await refundedInApp(await card(id, "5.00", "26.90"), "5.00");
-    const used = (await press(id, "26.90", "26.90")).payments.at(-1)!;
-    ok(await pressClose(box.venue, box.venue.cookie, id));
+    ok(await ask("till", id, "26.90", "26.90"));
+    const used = (await balance(id)).payments.at(-1)!;
     ok(await settled.refund(id, used.id, "26.90"));
     const inApp = ["card", "5.00", "0.00"];
     const payments = [["card", "0.00", "0.00", [inApp, ["cash", "26.90", "0.00"]]]];
@@ -1546,18 +1544,61 @@ describe("the days a used tip counts on", () => {
     expect((await balance(id)).tipAvailable).toBeUndefined();
   });
 
+  it("records the staff payment once when the till retries a tip", async () => {
+    const { venue } = box;
+    const { id } = await openOwing();
+    const attendance = vi.fn(async () => {});
+    const operator = await counterFixtureOperator(venue.db, venue.deviceId);
+    const req = {
+      submissionId: randomUUID(),
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, id)),
+      shownInvoice: null,
+      amount: decimal("2.00"),
+      outstanding: decimal("7.90"),
+    };
+    const pay = () =>
+      takeTipPayment(
+        { ...venue, admission, attendance },
+        { ...venue.cfg, origin: deviceOrigin(venue.deviceId) },
+        id,
+        req,
+        operator,
+      );
+    const first = await pay();
+    await pay();
+    expect(attendance).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({
+        source: "bill-payment",
+        key: first.payment.id,
+        personId: operator.personId,
+        kind: "payment",
+      }),
+    );
+  });
+
+  it("dates a Counter bill closed by Tip after midnight by the card payment", async () => {
+    at("2027-03-31T21:30:00.000Z");
+    const id = await counterOrder();
+    await card(id, "16.00", "2.00");
+    at("2027-03-31T22:10:00.000Z");
+    ok(await ask("till", id, "2.00", "2.00"));
+    expect(filedOf(box.venue, id)).toMatchObject([
+      { total: 1800, operationDate: "2027-03-31", issueDate: "2027-04-01" },
+    ]);
+  });
+
   it("dates two bills whose tips were used under one request id each by its own card", async () => {
     const submissionId = randomUUID();
     const used = async (day: string) => {
       at(`${day}T10:00:00.000Z`);
       const id = await counterOrder();
       await refundedInApp(await card(id, "17.00", "2.00"), "1.00");
-      await press(id, "2.00", "2.00", { submissionId });
+      at("2027-04-03T10:00:00.000Z");
+      ok(await ask("till", id, "2.00", "2.00", { submissionId }));
       return id;
     };
     const bills = [await used("2027-03-31"), await used("2027-04-02")];
-    at("2027-04-03T10:00:00.000Z");
-    for (const id of bills) ok(await pressClose(box.venue, box.venue.cookie, id));
     const days = bills.map((id) => filedOf(box.venue, id)[0]!.operationDate);
     expect(days).toEqual(["2027-03-31", "2027-04-02"]);
   });
@@ -1571,8 +1612,7 @@ describe("the days a used tip counts on", () => {
     await refundedInApp(older, "5.00");
     at("2027-04-02T10:00:00.000Z");
     await refundedInApp(await card(id, "1.00"), "1.00");
-    await press(id, "18.00", "18.00");
-    ok(await pressClose(box.venue, box.venue.cookie, id));
+    ok(await ask("till", id, "18.00", "18.00"));
     expect(filedOf(box.venue, id)).toMatchObject([{ operationDate: "2027-04-01" }]);
   });
 
@@ -1586,9 +1626,7 @@ describe("the days a used tip counts on", () => {
       const id = await counterOrder();
       await refundedInApp(await card(id, meal, tip), refunded);
       at("2027-03-31T22:10:00.000Z");
-      await press(id, tip, tip);
-      at("2027-04-01T10:00:00.000Z");
-      ok(await pressClose(box.venue, box.venue.cookie, id));
+      ok(await ask("till", id, tip, tip));
       expect(filedOf(box.venue, id)).toMatchObject([
         { total: 1800, operationDate: "2027-03-31", issueDate: "2027-04-01" },
       ]);

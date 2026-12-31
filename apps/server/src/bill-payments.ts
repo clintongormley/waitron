@@ -824,7 +824,7 @@ export async function beginBillPayment(
   return { payment, figures, reading };
 }
 
-async function captureBillPaymentAttendance(
+export async function captureBillPaymentAttendance(
   tx: Transaction,
   payment: PaymentRow,
   attendance: AttendanceRecorder | undefined,

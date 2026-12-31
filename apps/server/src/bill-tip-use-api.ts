@@ -39,7 +39,7 @@ export function mountBillTipUseApi(app: Hono, deps: TillApiDeps, log: Logger, ru
       const { personId, sessionId } = session;
       return c.json(
         await takeTipPayment(
-          { ...saleDepsOf(deps, log), disk: deps.disk },
+          { ...saleDepsOf(deps, log), disk: deps.disk, attendance: deps.attendance },
           requestCfg(deps.cfg, session),
           id,
           {
