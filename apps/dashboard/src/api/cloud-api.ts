@@ -60,7 +60,6 @@ export interface CloudConnectionStatus {
     peerPublicKey: string;
     state: "awaiting_owner" | "complete";
     expiresAt: string;
-    organisationName: string;
     legalBusinessName: string;
     registration: CloudConnectionStatus["registration"] | null;
   };
@@ -90,7 +89,8 @@ export interface CloudConnectionStatus {
   environment?: "test" | "production";
   organisationId?: string;
   legalBusinessId?: string;
-  organisationName?: string;
+  /** The venue's own name; `legalBusinessName` is its taxpayer's. */
+  venueName?: string;
   legalBusinessName?: string;
   registration?: {
     venueId: string;

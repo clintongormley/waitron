@@ -5,7 +5,7 @@ export const galicianCloudServices = {
   "cloud.connecting": "Conectando con Waitron Cloud",
   "cloud.sales_continue": "Podes seguir vendendo.",
   "cloud.billing_business_change":
-    "O plan deste restaurante en Waitron Cloud aínda pertence a outra empresa.",
+    "O plan deste restaurante en Waitron Cloud aínda pertence a outro negocio.",
   "cloud.permission_denied": "Esta conta de Waitron Cloud non ten ningún propietario activo.",
   "cloud.backup_settings_missing":
     "Waitron Cloud non pode gardar as copias de seguridade deste restaurante.",
@@ -28,12 +28,11 @@ export const galicianCloudServices = {
   "cloud.recovery_local":
     "Abre este panel no enderezo do servidor do local para aprobar ou rexeitar a recuperación. O acceso remoto do persoal non permite aprobala.",
   "cloud.recovery_account": "Conta de Cloud",
-  "cloud.recovery_venue": "Identificador do local",
   "cloud.recovery_expires": "A solicitude caduca",
   "cloud.recovery_approve": "Aproba a recuperación",
   "cloud.recovery_refuse": "Rexeita a recuperación",
   "cloud.recovery_approve_help":
-    "Ao aprobar, permites que esta conta recupere o acceso á organización. Remata na mesma páxina de recuperación en Cloud e configura de novo o inicio de sesión. Cancelar non envía ningunha decisión.",
+    "Ao aprobar, permites que esta conta recupere o acceso a Waitron Cloud. Remata na mesma páxina de recuperación en Cloud e configura de novo o inicio de sesión. Cancelar non envía ningunha decisión.",
   "cloud.recovery_refuse_help":
     "Ao rexeitar, péchase definitivamente esta solicitude de recuperación. Cancelar non envía ningunha decisión.",
   "cloud.recovery_approved":
@@ -51,11 +50,9 @@ export const galicianCloudServices = {
   "cloud.code": "Se Cloud che pide un código, introduce este.",
   "cloud.check": "Comproba a conexión",
   "cloud.confirm": "Conecta este local",
-  "cloud.confirm_help": "Revisa a organización e a empresa antes de conectar este local.",
+  "cloud.confirm_help": "Revisa o negocio e o local antes de conectar.",
   "cloud.switch_ends":
     "Ao conectar, o servidor de preparación queda sen Cloud e os códigos QR da carta deixan de funcionar uns minutos.",
-  "cloud.organisation": "Organización",
-  "cloud.business": "Empresa titular",
   "cloud.menu_links_end":
     "{menu}: as ligazóns e os códigos QR impresos dos enderezos que rematan en /{address} deixarán de funcionar ao conectar.",
   "cloud.skipped_menu": "O paso a vendas reais non puxo {menu} en liña.",
@@ -73,7 +70,7 @@ export const galicianCloudServices = {
   "cloud.ended_help": "Volve conectar para engadir este local a Waitron Cloud como un local novo.",
   "cloud.ended_help_live": "Volve conectar para usar o mesmo local en Waitron Cloud.",
   "cloud.other_business":
-    "En Waitron Cloud, este local pertence a unha empresa distinta da escollida.",
+    "En Waitron Cloud, este local pertence a un negocio distinto do escollido.",
   "cloud.codes_lost": "Os códigos QR xa impresos non abrirán a carta do local novo.",
   "cloud.connect_new_venue": "Queres volver conectar como un local novo?",
   "cloud.connect_again": "Volve conectar",

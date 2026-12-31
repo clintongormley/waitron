@@ -32,7 +32,13 @@ async function fixture(
     environment: "test",
     code: "",
     requestId: "pairing",
-    ...(named ? { organisationName: "Sun Group", legalBusinessName: "Sun Hospitality" } : {}),
+    ...(named
+      ? {
+          organisationName: "Sun Group",
+          legalBusinessName: "Sun Hospitality",
+          venueName: "Bar Sol",
+        }
+      : {}),
     registration: {
       organisationId: request.organisationId,
       legalBusinessId: request.legalBusinessId,
@@ -116,10 +122,13 @@ it.each([
     request.email,
     request.accountId,
     request.venueId,
-    "Sun Group",
+    request.legalBusinessId,
+    "Bar Sol",
     "Sun Hospitality",
   ])
     expect(f.el.shadowRoot!.textContent).toContain(value);
+  for (const absent of ["Sun Group", request.organisationId])
+    expect(f.el.shadowRoot!.textContent).not.toContain(absent);
   expect(f.find("recovery-refuse").getBoundingClientRect().top).toBeGreaterThanOrEqual(
     f.el.shadowRoot!.querySelector("time")!.getBoundingClientRect().bottom,
   );
@@ -129,6 +138,24 @@ it.each([
   await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")?.open).toBe(true);
   expect(dialog.textContent).toContain(request.email);
   expect(dialog.textContent).toContain(request.venueId);
+  const lines = [...dialog.querySelectorAll("dt, dd")].map((line) =>
+    [...line.childNodes]
+      .filter((node) => node.nodeType === Node.TEXT_NODE)
+      .map((node) => node.textContent!.trim())
+      .filter(Boolean),
+  );
+  const [business, venue] = locale === "en" ? ["Business", "Venue"] : ["Negocio", "Local"];
+  expect(lines.slice(2, 6)).toEqual([
+    [business],
+    ["Sun Hospitality", request.legalBusinessId],
+    [venue],
+    ["Bar Sol", request.venueId],
+  ]);
+  expect(dialog.textContent).toContain(
+    locale === "en"
+      ? "Approve lets this account recover its access to Waitron Cloud."
+      : "Aprobar permite a esta cuenta recuperar su acceso a Waitron Cloud.",
+  );
   await expectNoA11yViolations(f.host);
   const closed = new Promise((resolve) =>
     dialog.addEventListener("wt-close", resolve, { once: true }),
@@ -147,7 +174,7 @@ it("shows recovery IDs without blank lines when Cloud supplies no names", async 
   await f.recover();
   await expect.poll(() => f.find("recovery-approve")).not.toBeNull();
   const details = [...f.el.shadowRoot!.querySelectorAll("dd")];
-  for (const id of [request.organisationId, request.legalBusinessId]) {
+  for (const id of [request.legalBusinessId, request.venueId]) {
     const row = details.find((detail) => detail.textContent?.trim() === id);
     expect(row).toBeDefined();
     expect(row!.querySelector("br")).toBeNull();

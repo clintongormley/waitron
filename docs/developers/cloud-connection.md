@@ -5,8 +5,8 @@
 > runtime](../../deploy/tunnel/README.md) for A951-S; this historical material adds no build steps to it.
 
 
-The Cloud services screen in System connects this installation to a Cloud
-organisation and legal business. You need a local manager with `system.manage` and
+The Cloud services screen in System connects this installation to a legal
+business in Cloud. You need a local manager with `system.manage` and
 a Cloud account with permission to register venues for that business.
 
 If the screen offers **Sign in to Waitron Cloud**, choose it and sign in. See
@@ -15,7 +15,7 @@ If the screen offers **Sign in to Waitron Cloud**, choose it and sign in. See
 
 Choose **Connect to Cloud**, then **Open Cloud**, and sign in. If Cloud asks for the
 code, enter the one shown locally. Then approve the business in Cloud. Return to Waitron, choose **Check connection**, check
-the organisation and business, then choose **Connect this venue**. On a live box that takes over
+the business and venue, then choose **Connect this venue**. On a live box that takes over
 from a Preparation box, the page says above the buttons what the press ends. The server checks
 your local permission and its primary role again before signing the final request.
 
@@ -774,7 +774,7 @@ server holding the primary role.
    `cloud/replacement.json` under `WAITRON_STATE_DIR`, with mode 0600; the private half stays with
    the tunnel program. If the tunnel program gives no key within 8 seconds, nothing is saved or
    sent to Cloud as a reconnection request, and you can press again.
-2. The screen shows the previous installation, the organisation and the business, together with
+2. The screen shows the previous installation, the business and the venue, together with
    the original recovery code and an **Open Cloud** link. Use them so the owner of the Cloud
    venue can approve the replacement in Cloud.
 3. Return to the restored server and choose **Check reconnection**. Once Cloud reports the

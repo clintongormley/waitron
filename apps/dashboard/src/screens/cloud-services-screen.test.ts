@@ -413,7 +413,6 @@ it.each([
     publicKey: "restored-public-key",
     peerPublicKey: "cloud-public-key",
     expiresAt: "2099-12-01T10:00:00Z",
-    organisationName: "Org",
     legalBusinessName: "Business",
     registration: null,
   };

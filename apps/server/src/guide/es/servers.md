@@ -607,7 +607,7 @@ Si estás recuperando una cuenta propietaria de Cloud, verifica primero tu corre
 En el local, abre **Sistema → Servicios Cloud** en el servidor principal vinculado y elige **Más → Recuperar una cuenta propietaria de Cloud**.
 Debe haber iniciado sesión un administrador del servidor; usa **Entrar como administrador** si se te pide.
 
-Comprueba el correo, la cuenta, la organización y el ID del local. **Aprobar recuperación** te permite terminar en la misma
+Comprueba el correo, la cuenta, el negocio y el local. **Aprobar recuperación** te permite terminar en la misma
 página de recuperación de Cloud y configurar de nuevo el inicio de sesión. **Rechazar recuperación** termina esa solicitud
 de forma permanente. **Cancelar** no envía ninguna decisión. Cuando se registre la aprobación, vuelve a la misma página de Cloud para terminar.
 

@@ -557,8 +557,8 @@ la pàgina ho indica, i **Torna a connectar** pregunta abans, perquè l’altre 
 Cloud quan este servidor quede connectat. Quan aparega l’opció de tornar a connectar al principal, esta opció
 demanarà a Waitron Cloud el mateix local. Tria **Obri Cloud** i demana al propietari de Cloud que hi aprove la sol·licitud.
 De tornada al servidor, tria **Comprova la connexió** i després **Connecta este local**.
-Si la pàgina indica llavors que el local pertany a una empresa diferent de la triada, el propietari
-de Cloud pot tornar a obrir la mateixa sol·licitud i triar l’empresa correcta. En canvi,
+Si la pàgina indica llavors que el local pertany a un negoci diferent del triat, el propietari
+de Cloud pot tornar a obrir la mateixa sol·licitud i triar el negoci correcte. En canvi,
 **Torna a connectar** afig el local a Waitron Cloud com a local nou, i els codis QR ja impresos no
 obriran la seua carta. Si el codi ha caducat, tria abans **Torna a començar**. Si l’accés
 remot està desactivat, activa **Accés remot**. En un servidor de demostració o de preparació,
@@ -612,7 +612,7 @@ Verifica primer el correu a la pàgina de recuperació de Cloud. Al local, obri
 **Sistema → Serveis al núvol** al principal vinculat i tria **Més → Recupera un compte de titular de Cloud**.
 Cal tenir la sessió iniciada com a administrador del servidor. Si t’ho demana, inicia sessió com a administrador.
 
-Comprova el correu, el compte, l’organització i l’identificador del local. Si aproves
+Comprova el correu, el compte, el negoci i el local. Si aproves
 la recuperació, pots acabar a la mateixa pàgina de Cloud i tornar a configurar
 l’inici de sessió. Si rebutges la recuperació, la sol·licitud es tanca definitivament.
 Si cancel·les, no envies cap decisió. Quan conste l’aprovació, torna a la mateixa pàgina

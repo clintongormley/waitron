@@ -32,7 +32,6 @@ const waiting: CloudConnectionStatus = {
   isPrimary: true,
   code: "",
   expiresAt: "2099-01-01T12:00:00Z",
-  organisationName: "Sun Cafe",
   legalBusinessName: "Sun SL",
 };
 const refusal = (code: string, params = {}) =>

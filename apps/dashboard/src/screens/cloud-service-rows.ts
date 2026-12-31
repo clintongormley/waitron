@@ -156,6 +156,22 @@ export function planRefusal(accountUrl?: string) {
     : message;
 }
 
+/** Each row is a name, with its ID under it where given; a row with neither is left out. */
+export function businessAndVenue(
+  business: readonly (string | undefined)[],
+  venue: readonly (string | undefined)[],
+) {
+  const row = (label: string, given: readonly (string | undefined)[]) => {
+    const lines = given.filter(Boolean);
+    return lines.length
+      ? html`<dt>${label}</dt>
+          <dd>${lines.map((line, i) => html`${i ? html`<br />` : nothing}${line}`)}</dd>`
+      : nothing;
+  };
+  return html`${row(t("venue_settings.card.business"), business)}
+  ${row(t("venue_settings.card.venue"), venue)}`;
+}
+
 export function detailRow(
   id: string,
   label: string,
