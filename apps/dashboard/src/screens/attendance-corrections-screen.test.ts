@@ -1121,6 +1121,7 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
 
 it("keeps the narrower Hours page for a week without tabs", async () => {
   const { root } = await mount({ weekly: true });
+  await expect.poll(() => root.querySelector("workforce-hours-view")).toBeTruthy();
   (root.host as HTMLElement).style.width = "1050px";
   expect(root.querySelector("wt-tabs")).toBeNull();
   expect(root.querySelector(".heading")!.getBoundingClientRect().width).toBe(760);
