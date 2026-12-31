@@ -161,6 +161,20 @@ it("asks the room for the layout of other arrivals beside the bookings", async (
   });
 });
 
+it("tells the party of a seated booking and none for a walk-in", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, id, inUse } = await oneTable(tx);
+    const bookingId = await book("17:00");
+    await tx.update(bookings).set({ status: "seated" }).where(eq(bookings.id, bookingId));
+    inUse.push(
+      { tableIds: [id], since: at("17:00"), bookingId },
+      { tableIds: [id], since: at("17:00"), bookingId: null },
+    );
+    const { question } = await readRoom(tx, room, ask);
+    expect(question.busy.map(({ party }) => party)).toEqual([2, null]);
+  });
+});
+
 it("gives the last table to the earliest waiting booking even inside two hours", async () => {
   await withTransaction(suite.db, async (tx) => {
     const { room, book, ask, id } = await oneTable(tx);

@@ -2,14 +2,6 @@ import type { RoomLayout } from "../arrange/arrange-room.js";
 import { overlap, type Occupation, type Stay } from "../arrange/room-clash.js";
 import { upTo, type BookingProfile } from "./profile.js";
 
-/** A booking where it sits; one on joined tables is one of these. */
-export interface SeatedParty {
-  party: number;
-  zoneId: string;
-  from: number;
-  until: number;
-}
-
 /**
  * The zones that may take a party, each with the most bookings of that size at the same time,
  * Infinity for No limit; null: every zone, without limits.
@@ -28,21 +20,17 @@ export function zoneLimits(
   return limits;
 }
 
-/** Whether `booking` keeps to its zone's limit for its size beside the `others` already placed. */
-export function withinSizeLimit(
-  limit: number,
-  booking: SeatedParty,
-  others: readonly SeatedParty[],
-): boolean {
-  const alike = others.filter(
-    (other) =>
-      other.party === booking.party && other.zoneId === booking.zoneId && overlap(other, booking),
-  );
-  if (alike.length < limit) return true;
+/**
+ * Whether a booking staying for `stay` keeps to its zone's `limit` for its size. `alike` are the
+ * other bookings of that size in that zone; one on joined tables is there once.
+ */
+export function withinSizeLimit(limit: number, stay: Stay, alike: readonly Stay[]): boolean {
+  const beside = alike.filter((other) => overlap(other, stay));
+  if (beside.length < limit) return true;
   // The count only rises when somebody arrives, so the busiest moment is an arrival. Everybody
   // counted at one before the stay is still there when it starts.
-  return [booking, ...alike].every(
-    ({ from }) => alike.filter((other) => other.from <= from && from < other.until).length < limit,
+  return [stay, ...beside].every(
+    ({ from }) => beside.filter((other) => other.from <= from && from < other.until).length < limit,
   );
 }
 

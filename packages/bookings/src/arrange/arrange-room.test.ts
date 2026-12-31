@@ -103,7 +103,7 @@ it("uses the real tables across layouts and never splits or extends a unit", () 
   expect(ask([], [{ ...night, party: 9 }], { layouts }).found).toBe(false);
 });
 it("moves a booking for a walk-in if it can and otherwise keeps the clash", () => {
-  const options = { wanted: null, busy: [{ tableIds: ["1"], from: 8, until: 12 }] };
+  const options = { wanted: null, busy: [{ tableIds: ["1"], from: 8, until: 12, party: null }] };
   expect(ask([big, small], [couple], options).changes.get("old")).toEqual(["2"]);
   expect(ask([big], [couple], options).changes.size).toBe(0);
 });
@@ -195,7 +195,7 @@ it("does not mistake a new overlap after a time change for a clash between exist
   expect(ask(room, [five, edited]).changes).toEqual(new Map([["five", ["2", "3"]]]));
 });
 it("gives a walk-in's displaced booking the earliest choice of the free tables", () => {
-  const busy = [{ from: 9, until: 20, tableIds: ["1", "2"] }];
+  const busy = [{ from: 9, until: 20, tableIds: ["1", "2"], party: null }];
   const second = { ...booking("next", 2, "2"), from: 11 };
   expect(ask([big, small, table(3)], [second, couple], { wanted: null, busy }).changes).toEqual(
     new Map([["old", ["3"]]]),
@@ -259,7 +259,7 @@ it.each([
   },
 );
 it("can move a displaced couple again to make room for a larger party", () => {
-  const busy = [{ from: 9, until: 15, tableIds: ["1"] }];
+  const busy = [{ from: 9, until: 15, tableIds: ["1"], party: null }];
   const six = table(2, 6),
     spare = table(3, 8);
   const newParty = { ...booking("new", 6), zoneIds: ["hall"] };
@@ -366,6 +366,61 @@ describe("a profile's limits", () => {
     expect(ask(tables, [...couples, fourth]).changes).toEqual(new Map([["new", ["6"]]]));
   });
 
+  it("over a limit staff have passed, refuses only that size and that zone", () => {
+    const terrace = [1, 2, 3, 4, 5].map((order) => outside(order));
+    const four = ["1", "2", "3", "4"].map((id) => ({
+      ...booking("c" + id, 2, id),
+      mayMove: false,
+    }));
+    const placed = (party: number, zone: string) => {
+      const request = { ...booking("new", party), zoneIds: [zone], zoneLimits: limits(3, 3) };
+      return ask([...terrace, table(6)], [...four, request]).found;
+    };
+    expect(placed(2, "garden")).toBe(false);
+    expect(placed(4, "garden")).toBe(true);
+    expect(placed(2, "hall")).toBe(true);
+  });
+
+  it("counts a waiting booking on joined tables once", () => {
+    const tables = [table(1), table(2), table(3), table(4)];
+    const placed = (hall: number) =>
+      ask(tables, [
+        { ...booking("six", 6, "1", "2"), mayMove: false },
+        { ...booking("new", 6), zoneLimits: limits(hall, null) },
+      ]).found;
+    expect(placed(1)).toBe(false);
+    expect(placed(2)).toBe(true);
+  });
+
+  describe("beside guests already seated", () => {
+    const layouts = new Map([
+      ["day", { tables: [table(1), table(2), table(3), outside(4)], units: [] }],
+      ["lunch", { tables: [table(5)], units: [] }],
+    ]);
+    const placed = (hall: number, party: number | null, until: number, ...tableIds: string[]) =>
+      ask([], [{ ...two, zoneIds: ["hall"], zoneLimits: limits(hall, null) }], {
+        layouts,
+        busy: [{ tableIds, from: 5, until, party }],
+      }).found;
+
+    it("counts a booking of the same size until its end, and never a walk-in", () => {
+      expect(placed(1, 2, 11, "1")).toBe(false);
+      expect(placed(1, 2, 10, "1")).toBe(true);
+      expect(placed(1, 3, 11, "1")).toBe(true);
+      expect(placed(1, null, 11, "1")).toBe(true);
+    });
+
+    it("counts it in its own zone, also at a table only another layout has", () => {
+      expect(placed(1, 2, 11, "4")).toBe(true);
+      expect(placed(1, 2, 11, "5")).toBe(false);
+    });
+
+    it("counts it once on joined tables", () => {
+      expect(placed(1, 2, 11, "1", "2")).toBe(false);
+      expect(placed(2, 2, 11, "1", "2")).toBe(true);
+    });
+  });
+
   it("holds a booking it moves to that booking's own limits, but only in another zone", () => {
     const moved = (zoneLimits: RoomBooking["zoneLimits"], ...others: RoomTable[]) =>
       ask([big, ...others], [{ ...five, zoneLimits }, eight]);
@@ -435,7 +490,7 @@ describe("tables kept for walk-ins", () => {
     const tables = [table(1), table(2), table(3)];
     expect(ask(tables, [couple, two], keep(1)).found).toBe(true);
     expect(ask(tables, [couple, two], keep(2)).found).toBe(false);
-    const busy = [{ tableIds: ["3"], from: 19, until: 21 }];
+    const busy = [{ tableIds: ["3"], from: 19, until: 21, party: null }];
     expect(ask(tables, [couple, two], { ...keep(1), busy }).found).toBe(false);
   });
 
@@ -449,6 +504,29 @@ describe("tables kept for walk-ins", () => {
     expect(ask([big, garden], [five, eight], keep(1, "garden")).found).toBe(false);
     const there = booking("there", 2, "4");
     expect(ask([big, garden], [there, eight], keep(1, "garden")).found).toBe(true);
+  });
+
+  it.each([
+    ["the last to be placed", 2],
+    ["placed before the one that displaces it", 6],
+  ])("lets a booking %s move into the zone as the new booking leaves", (_, party) => {
+    const found = (from: number) =>
+      ask(
+        [big, table(2, 6), garden],
+        [
+          { ...five, until: 25 },
+          { ...booking("late", party, "2"), from, until: 30 },
+          { ...eight, zoneIds: ["hall"] },
+          // Keeps the late booking off table 1 once the eight have left it.
+          { ...booking("after", 8, "1"), mayMove: false, from: 26, until: 30 },
+        ],
+        {
+          ...keep(1, "garden"),
+          busy: [{ tableIds: ["4"], from: 5, until: from, party: null }],
+        },
+      ).found;
+    expect(found(20)).toBe(true);
+    expect(found(19)).toBe(false);
   });
 
   it("does not look at them while putting the room in order", () => {

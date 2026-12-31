@@ -55,19 +55,21 @@ function rooms() {
         .filter(([, n]) => n >= 0),
     );
   // The same rooms in two zones, with few party sizes so that bookings count against each other.
-  const limited = [...plain, ...plain].map(({ bookings, layout }) => {
-    const tables = layout.tables.map((t, i) => ({ ...t, zoneId: i % 5 < 3 ? "hall" : "garden" }));
-    return {
-      layout: { tables, units: layout.units.map((u) => ({ ...u, seats: 6 * pick(2) })) },
-      walkInTables: perZone(0, 1, 2),
-      bookings: bookings.map((b, i) => ({
-        ...b,
-        party: i === 0 || pick(3) ? 2 : b.party,
-        zoneIds: i === 0 && pick(3) === 0 ? ["hall"] : null,
-        zoneLimits: pick(4) ? perZone(-1, 1, 2, Infinity) : null,
-      })),
-    };
-  });
+  const limited = [1, 2, 3, 4, 5]
+    .flatMap(() => plain)
+    .map(({ bookings, layout }) => {
+      const tables = layout.tables.map((t, i) => ({ ...t, zoneId: i % 5 < 3 ? "hall" : "garden" }));
+      return {
+        layout: { tables, units: layout.units.map((u) => ({ ...u, seats: 6 * pick(2) })) },
+        walkInTables: perZone(0, 1, 2),
+        bookings: bookings.map((b, i) => ({
+          ...b,
+          party: i === 0 || pick(3) ? 2 : b.party,
+          zoneIds: i === 0 && pick(3) === 0 ? ["hall"] : null,
+          zoneLimits: pick(4) ? perZone(-1, 1, 2, Infinity) : null,
+        })),
+      };
+    });
   return [...plain, ...limited];
 }
 
@@ -163,6 +165,7 @@ function keepsLimits(
       );
       if (alike.length > (b.zoneLimits.get(b.zone) ?? 0)) return false;
     }
+    if (!simultaneous(b, bookings[0]!)) return true;
     const during = placed.filter((o) => simultaneous(o, bookings[0]!)).flatMap((o) => o.ids);
     const free = places.filter(
       (p) => p.seats && p.zoneId === b.zone && !p.tableIds.some((id) => during.includes(id)),
@@ -171,7 +174,7 @@ function keepsLimits(
   });
 }
 
-it("matches exhaustive placement in 300 small rooms, and in 600 with limits", () => {
+it("matches exhaustive placement in 300 small rooms, and in 1,500 with limits", () => {
   let decided = 0;
   for (const [index, room] of rooms().entries()) {
     const { layout, bookings, walkInTables } = room;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RoomLayout, RoomTable } from "../arrange/arrange-room.js";
 import { STANDARD_PROFILE, type SizeLimit } from "./profile.js";
-import { keepsWalkInTables, withinSizeLimit, zoneLimits, type SeatedParty } from "./size-check.js";
+import { keepsWalkInTables, withinSizeLimit, zoneLimits } from "./size-check.js";
 
 const terrace = (...sizes: SizeLimit[]) => ({ zoneId: "terrace", sizes, walkInTables: 0 });
 const inside = (...sizes: SizeLimit[]) => ({ zoneId: "inside", sizes, walkInTables: 0 });
@@ -43,50 +43,39 @@ describe("zoneLimits", () => {
 });
 
 describe("withinSizeLimit", () => {
-  const party = (size: number, from = 20, until = 22, zoneId = "terrace"): SeatedParty => ({
-    party: size,
-    zoneId,
-    from,
-    until,
-  });
+  const stay = (from = 20, until = 22) => ({ from, until });
 
-  it("takes three couples on the terrace of picture 04, not a fourth, and still a four", () => {
+  it("takes three couples on the terrace of picture 04, not a fourth, and any number of fours", () => {
     const profile = { largestParty: 4, zones: [terrace(null, 3, null, null)] };
     const couples = zoneLimits(profile, 2)!.get("terrace")!;
     const fours = zoneLimits(profile, 4)!.get("terrace")!;
-    const three = [party(2), party(2), party(2)];
-    expect(withinSizeLimit(couples, party(2), three.slice(1))).toBe(true);
-    expect(withinSizeLimit(couples, party(2), three)).toBe(false);
-    expect(withinSizeLimit(fours, party(4), three)).toBe(true);
+    const three = [stay(), stay(), stay()];
+    expect(withinSizeLimit(couples, stay(), three.slice(1))).toBe(true);
+    expect(withinSizeLimit(couples, stay(), three)).toBe(false);
+    expect(withinSizeLimit(fours, stay(), three)).toBe(true);
   });
 
   it("counts the busiest moment, not everybody who touches the stay", () => {
-    const following = [party(2, 19, 21), party(2, 21, 23)];
-    expect(withinSizeLimit(2, party(2), following)).toBe(true);
-    const together = [party(2, 19, 21.5), party(2, 21, 23)];
-    expect(withinSizeLimit(2, party(2), together)).toBe(false);
+    const following = [stay(19, 21), stay(21, 23)];
+    expect(withinSizeLimit(2, stay(), following)).toBe(true);
+    const together = [stay(19, 21.5), stay(21, 23)];
+    expect(withinSizeLimit(2, stay(), together)).toBe(false);
   });
 
   it("counts a moment only inside the new booking's stay", () => {
-    const before = [party(2, 17, 20.5), party(2, 18, 20)];
-    expect(withinSizeLimit(2, party(2), before)).toBe(true);
-    const under = [party(2, 17, 20.5), party(2, 18, 21)];
-    expect(withinSizeLimit(2, party(2), under)).toBe(false);
+    expect(withinSizeLimit(1, stay(), [stay(18, 20), stay(22, 24)])).toBe(true);
+    const before = [stay(17, 20.5), stay(18, 20)];
+    expect(withinSizeLimit(2, stay(), before)).toBe(true);
+    const under = [stay(17, 20.5), stay(18, 21)];
+    expect(withinSizeLimit(2, stay(), under)).toBe(false);
   });
 
   it("takes nobody at a limit of 0", () => {
-    expect(withinSizeLimit(0, party(2), [])).toBe(false);
+    expect(withinSizeLimit(0, stay(), [])).toBe(false);
   });
 
-  it("lets a couple arrive as another leaves", () => {
-    expect(withinSizeLimit(1, party(2), [party(2, 18, 20), party(2, 22, 24)])).toBe(true);
-  });
-
-  it("over a limit staff have passed, refuses only that size and that zone", () => {
-    const four = [party(2), party(2), party(2), party(2)];
-    expect(withinSizeLimit(3, party(2), four)).toBe(false);
-    expect(withinSizeLimit(3, party(4), four)).toBe(true);
-    expect(withinSizeLimit(3, party(2, 20, 22, "inside"), four)).toBe(true);
+  it("refuses one more over a limit staff have passed", () => {
+    expect(withinSizeLimit(3, stay(), [stay(), stay(), stay(), stay()])).toBe(false);
   });
 });
 
