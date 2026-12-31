@@ -1,5 +1,5 @@
 import type { LimitDraft } from "./limit-fields.js";
-import { payCard } from "./contract-pay-card.js";
+import { payCard, payCardStyles } from "./contract-pay-card.js";
 import {
   normalizedRate,
   rateError,
@@ -215,6 +215,7 @@ export class ContractWindow extends LitElement {
     settingsCardStyles,
     changesCardStyles,
     ruleWindowStyles,
+    payCardStyles,
     css`
       wt-modal.long {
         --wt-dialog-surface: var(--wt-color-bg);
@@ -222,14 +223,6 @@ export class ContractWindow extends LitElement {
       .changes wt-menu-row::part(label) {
         white-space: pre-line;
       }
-      .pay-warning {
-        color: var(--wt-color-warning);
-      }
-      .two.confirm-pay {
-        align-items: center;
-        grid-template-columns: 1fr auto;
-      }
-      [data-keep-pay],
       [data-add] {
         justify-self: start;
       }
@@ -279,8 +272,7 @@ export class ContractWindow extends LitElement {
         align-items: start;
       }
       @container (max-width:26rem) {
-        .two,
-        .two.confirm-pay {
+        .two {
           grid-template-columns: minmax(0, 1fr);
         }
       }

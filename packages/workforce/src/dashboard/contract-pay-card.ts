@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED, type FormFeedback } from "@waitron/ui";
 import type { CountryWorkRules } from "@waitron/country";
@@ -7,6 +7,24 @@ import type { PayRules } from "../work-cost.js";
 import { inheritedHour, payCost, type wageFields } from "./contract-pay-fields.js";
 import { pageText } from "./i18n/strings/contracts-page.js";
 import { contractsText as shared } from "./i18n/strings/contracts.js";
+
+export const payCardStyles = css`
+  .pay-warning {
+    color: var(--wt-color-warning);
+  }
+  .two.confirm-pay {
+    align-items: center;
+    grid-template-columns: 1fr auto;
+  }
+  [data-keep-pay] {
+    justify-self: start;
+  }
+  @container (max-width:26rem) {
+    .two.confirm-pay {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+`;
 
 type Wage = ReturnType<typeof wageFields>;
 export function payCard(
