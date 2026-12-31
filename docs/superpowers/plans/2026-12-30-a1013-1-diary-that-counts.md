@@ -838,7 +838,14 @@ and the walk-in warnings at `a99b95a0be`.
 The ranges below add their estimates
 and the 10:10 allowance for the booking walk (180 product and 260 test lines).
 
-A seated booking follows its bill through moves, splits and Finish. Check that
+On 31 December the watcher clarified the walk at 11:07 and 11:13 in Lane K.
+When staff change an arrival, Waitron can place that automatic booking again
+even inside two hours. Keep the other near arrivals and staff choices fixed.
+A seated booking follows its bill through table moves and splits. At Counter
+it stays with the party that still holds the table. Finish, Pay and finish
+and Leave unpaid complete the booking when they close the party.
+
+Check that
 automatic bookings can move off a removed table and staff choices survive.
 The till distinguishes a saved group from each individual table, including
 the first one. Only an explicit single choice replaces the group with that
@@ -864,12 +871,15 @@ files:
 - apps/server/src/booking-room.test.ts
 - apps/server/src/booking-room.ts
 - apps/server/src/boot.ts
+- apps/server/src/deferred-close.test.ts
+- apps/server/src/find-bill-deferred-close.test.ts
 - apps/server/src/floor-delete.bookings.test.ts
 - apps/server/src/floor-delete.test.ts
 - apps/server/src/floor-delete.ts
 - apps/server/src/floor-plan.test.ts
 - apps/server/src/floor-plan.ts
 - apps/server/src/floor-today-seat-api.test.ts
+- apps/server/src/floor-today-split-group.ts
 - apps/server/src/guide/ca-ES-valencia/table-service.md
 - apps/server/src/guide/ca/table-service.md
 - apps/server/src/guide/en/table-service.md
@@ -879,10 +889,15 @@ files:
 - apps/server/src/job-catalogue.ts
 - apps/server/src/management-api.floor-plan-sets.test.ts
 - apps/server/src/management-api.service-delete.test.ts
+- apps/server/src/move-bill.ts
 - apps/server/src/parties.ts
+- apps/server/src/party-bookings.ts
+- apps/server/src/party-close.ts
 - apps/server/src/service-delete.integration.test.ts
+- apps/server/src/table-actions.ts
 - apps/server/src/table-removal.test.ts
 - apps/server/src/table-removal.ts
+- apps/server/src/testing/booked-party.ts
 - apps/server/src/till-booking-api.test.ts
 - apps/server/src/till-booking-api.ts
 - apps/server/src/till-table-routes.ts
