@@ -144,7 +144,12 @@ async function reader(tx: Transaction, departmentId: string, now: Date, arrivals
     [...plan.special].map(([day, value]) => [day, value?.closedAllDay ? null : value] as const),
   );
   const areas = await tx
-    .select({ id: floorZones.id, name: floorZones.name })
+    .select({
+      id: floorZones.id,
+      name: floorZones.name,
+      today: floorZones.todayBusinessDay,
+      setId: floorZones.todaySetId,
+    })
     .from(floorZones)
     .where(
       and(
@@ -162,7 +167,8 @@ async function reader(tx: Transaction, departmentId: string, now: Date, arrivals
     const day = businessDayAt(clock, at);
     const minute = serviceMomentAt(at, clock)?.minute;
     const context = serviceDayContext(clock, day);
-    const { states, rows } = await zoneLayoutsOn(tx, ids, at, day);
+    // The diary includes earlier services even when the till has moved on to dinner.
+    const { states, rows } = await zoneLayoutsOn(tx, ids, at, diary ? null : day);
     const sources = areas.flatMap((area) => {
       const zoneId = area.id;
       const closed = closures.get(zoneId)?.get(day) ?? [];
@@ -175,12 +181,11 @@ async function reader(tx: Transaction, departmentId: string, now: Date, arrivals
         })
       )
         return [];
-      const { recorded, due } = states.get(zoneId)!;
+      const { due } = states.get(zoneId)!;
       const live =
         day === businessDayAt(clock, now) &&
-        recorded !== null &&
-        recorded.setId === (due?.setId ?? null) &&
-        recorded.revision === (due?.revision ?? 0);
+        area.today === day &&
+        area.setId === (due?.setId ?? null);
       return [{ area, live, plan: rows.get(zoneId) }];
     });
     const key = JSON.stringify(sources.map(({ area, live, plan }) => [area.id, live, plan?.id]));
@@ -210,7 +215,8 @@ async function buildRoom(
         : [];
     entries.sort((a, b) => compareLabels(a.name, b.name));
     zones.push({
-      ...area,
+      id: area.id,
+      name: area.name,
       tables: entries.map(({ ids, name, seats }) => ({ ids, name, seats })),
     });
     const places = new Map<string, JoinPlace>();

@@ -173,6 +173,38 @@ it("uses the till join and removal only on the day laid out", async () => {
   });
 });
 
+it("keeps a table off today when the same plan is edited", async () => {
+  const { venue, departmentId, zoneId, id } = await plannedRoom();
+  await inTx(venue, async (tx) => {
+    await takeOffToday(tx, id("C"), [], now);
+    const ref = await defaultLayout(tx, zoneId);
+    const { tables, revision } = await readLayout(tx, ref);
+    await saveLayout(
+      tx,
+      [],
+      ref,
+      {
+        revision,
+        tables: tables.map((t) => ({
+          id: t.id,
+          key: t.id,
+          label: t.label,
+          seats: t.seats,
+          fixed: t.fixed,
+          typeId: t.typeId ?? undefined,
+          placement: t.label === "C" ? { ...t.placement!, x: 31 } : t.placement,
+          partKeys: t.partIds,
+        })),
+      },
+      now,
+    );
+    expect((await roomAt(tx, departmentId, now, now)).layout.tables.map((t) => t.id)).toEqual([
+      id("A"),
+      id("B"),
+    ]);
+  });
+});
+
 it("shows both plans over the day, with the dinner join only at dinner", async () => {
   const venue = await setupPartyVenue(suite.db);
   const { d, live } = await standardAndDinner(
@@ -189,6 +221,14 @@ it("shows both plans over the day, with the dinner join only at dinner", async (
     const dinner = await roomAt(tx, d.departmentId, now, new Date("2026-10-11T19:00Z"));
     expect(dinner.layout.units).toMatchObject([{ tableIds: [live("a"), live("b")], seats: 4 }]);
     expect(dinner.layout.tables).toEqual([]);
+    const evening = new Date("2026-10-10T19:00Z");
+    await resetZone(tx, [], d.zoneId, evening, "due");
+    const tonight = await roomDay(tx, d.departmentId, evening, "2026-10-10");
+    expect(tonight.zones.flatMap((z) => z.tables.map((t) => t.name))).toEqual([
+      "One",
+      "Pair",
+      "Two",
+    ]);
     await replaceZoneClosedWeek(
       tx,
       d.zoneId,
@@ -270,6 +310,7 @@ it("keeps tables on a closed special day but excludes a zone during its own clos
 
 it("links each arrival to its layout and counts a seated booking once across its joined tables", async () => {
   const { venue, departmentId, id } = await plannedRoom();
+  const other = await setsDepartment(venue, now);
   const booked = await seat(venue, id("D"), 4);
   const walkIn = await seat(venue, id("A"), 2);
   await inTx(venue, async (tx) => {
@@ -325,6 +366,12 @@ it("links each arrival to its layout and counts a seated booking once across its
       id("B"),
       id("C"),
     ]);
+    const empty = { now, arrivals: new Map<string, Date>() };
+    expect((await room.read(tx, { ...empty, departmentId: other.departmentId })).inUse).toEqual([]);
+    await tx.update(bookings).set({ status: "cancelled" }).where(eq(bookings.id, booking!.id));
+    expect((await room.read(tx, { ...empty, departmentId })).inUse.map((p) => p.bookingId)).toEqual(
+      [null, null],
+    );
     const day = await room.day(tx, { departmentId, businessDay: "2026-10-10" });
     expect(day.zones.flatMap((z) => z.tables.map((t) => t.name))).not.toContain("C");
   });
@@ -333,14 +380,17 @@ it("links each arrival to its layout and counts a seated booking once across its
 it("ends a late service at the spring jump and at the second autumn 02:30", async () => {
   const venue = await setupPartyVenue(suite.db);
   const painted = new Date("2026-03-01T10:00Z");
-  const { departmentId, dinnerPeriod } = await setsDepartment(venue, painted);
+  const { departmentId, dinnerPeriod, lunchPeriod } = await setsDepartment(venue, painted);
   await inTx(venue, async (tx) => {
     await replaceMenuWeek(
       tx,
       departmentId,
       [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
         weekday,
-        slots: [{ periodId: dinnerPeriod, startsAt: "00:30", endsAt: "02:30" }],
+        slots: [
+          { periodId: dinnerPeriod, startsAt: "00:30", endsAt: "02:30" },
+          { periodId: lunchPeriod, startsAt: "02:30", endsAt: "03:30" },
+        ],
       })),
       painted,
       1,
@@ -351,12 +401,22 @@ it("ends a late service at the spring jump and at the second autumn 02:30", asyn
         startsAt: new Date("2026-03-28T23:30Z"),
         endsAt: new Date("2026-03-29T01:00Z"),
       },
+      {
+        name: "Lunch",
+        startsAt: new Date("2026-03-29T01:00Z"),
+        endsAt: new Date("2026-03-29T01:30Z"),
+      },
     ]);
     expect((await roomDay(tx, departmentId, painted, "2026-10-24")).periods).toEqual([
       {
         name: "Dinner",
         startsAt: new Date("2026-10-24T22:30Z"),
         endsAt: new Date("2026-10-25T01:30Z"),
+      },
+      {
+        name: "Lunch",
+        startsAt: new Date("2026-10-25T00:30Z"),
+        endsAt: new Date("2026-10-25T02:30Z"),
       },
     ]);
   });
