@@ -1174,7 +1174,7 @@ describe("till-app: a refused adjustment", () => {
     expect(inSheet(el, "[data-first-read-retry]")?.textContent).toContain("Try again");
   });
 
-  it("gives up reading the approvers at the time limit, and says so above the action", async () => {
+  it("gives up reading the approvers at the time limit, and offers Try again", async () => {
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
       listApprovers: vi.fn(
@@ -1201,23 +1201,32 @@ describe("till-app: a refused adjustment", () => {
 
       expect(sheet(el)!.busy).toBe(false);
       expect(approval(el)).toBeNull();
-      expect(sheetMessage(el)).toBe(codeMessage("server.internal"));
-      expect((confirmSheet(el) as HTMLElement & { disabled: boolean }).disabled).toBe(false);
+      expect(inSheet(el, "[data-first-read-failed]")?.textContent).toContain(
+        "Can't reach the box.",
+      );
+      expect(inSheet(el, "[data-first-read-retry]")?.textContent).toContain("Try again");
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("says so above the action when the approvers cannot be read", async () => {
+  it("retries only the missing approvers before asking for a PIN", async () => {
     const { el } = await mountApp({
       previewAdjustment: vi.fn().mockResolvedValue(preview({ needsApproval: byReason })),
-      listApprovers: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      listApprovers: vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError())
+        .mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
     });
     const order = await openTable4(el);
     await previewComp(el, order);
     await press(el, confirmSheet(el));
     expect(approval(el)).toBeNull();
-    expect(sheetMessage(el)).toBe(codeMessage("server.internal"));
+    expect(inSheet(el, "[data-first-read-retry]")).not.toBeNull();
+    await tapSheet(el, "[data-first-read-retry]");
+    expect(approval(el)?.authorizers[0]?.displayName).toBe("Marta");
+    expect(api.previewAdjustment).toHaveBeenCalledOnce();
+    expect(applied()).toEqual([]);
   });
 
   it.each([
@@ -2125,7 +2134,11 @@ describe("till-app: service cancellation consent", () => {
       await el.updateComplete;
 
       expect(cancelDialog(el)?.busy).toBe(false);
-      expect(cancelDialog(el)?.refusal).toBe(codeMessage("server.internal"));
+      const root = cancelDialog(el)!.shadowRoot!;
+      expect(root.querySelector("[data-first-read-failed]")?.textContent).toContain(
+        "Can't reach the box.",
+      );
+      expect(root.querySelector("[data-first-read-retry]")?.textContent).toContain("Try again");
       expect(approval(el)).toBeNull();
       expect(methods.cancelItem).not.toHaveBeenCalled();
     } finally {
@@ -3429,6 +3442,28 @@ describe("till-app: service cancellation consent", () => {
     expect(cancelDialog(el)).toBeNull();
     expect(methods.cancelItem).not.toHaveBeenCalled();
     expect(replacement.cancelItem).not.toHaveBeenCalled();
+  });
+
+  it("retries the manager list without repeating the refused cancellation", async () => {
+    const read = consent("settled");
+    const methods = apiFor(read, {
+      cancelItem: vi
+        .fn()
+        .mockRejectedValue({ code: "authorization.not_permitted", permission: "sale.rectify" }),
+      listApprovers: vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError())
+        .mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+    });
+    const { el } = await mountApp(methods);
+    await openTable4(el);
+    await openCancel(el);
+    emit(cancelDialog(el)!, "cancel-item-choice", offBillChoice(read));
+    await flush(el);
+    expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-first-read-retry]")).not.toBeNull();
+    await clickChoice(el, "[data-first-read-retry]");
+    expect(approval(el)?.authorizers[0]?.displayName).toBe("Marta");
+    expect(methods.cancelItem).toHaveBeenCalledOnce();
   });
 
   it.each(["payment.take", "sale.rectify"])(

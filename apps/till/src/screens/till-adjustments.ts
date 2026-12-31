@@ -571,11 +571,22 @@ export class TillAdjustments {
       const approvers = await api.listApprovers(approval.permission, { signal: limit.signal });
       const now = this.#adjustingNow(open.id);
       if (now === null) return;
-      this.host.adjusting = { ...now, busy: false };
+      this.host.adjusting = { ...now, busy: false, retryPreview: undefined };
       this.host.adjustApproverError = null;
       this.host.adjustApprovers = approvers;
     } catch (error) {
-      if (this.#adjustingNow(open.id) !== null) await this.#onAdjustRefused(error, "approvers");
+      if (this.#adjustingNow(open.id) === null) return;
+      if (isBoxUnreachable(error) || isNetworkFailure(error))
+        this.host.adjusting = {
+          ...open,
+          busy: false,
+          refusal: null,
+          retryPreview: () => this.#onAdjustConfirm(),
+        };
+      else {
+        this.host.adjusting = { ...open, retryPreview: undefined };
+        await this.#onAdjustRefused(error, "approvers");
+      }
     } finally {
       limit.done();
     }
