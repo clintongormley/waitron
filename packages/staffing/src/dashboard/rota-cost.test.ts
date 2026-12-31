@@ -298,3 +298,30 @@ it.each(["es", "gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
     ]);
   },
 );
+
+it("names an inactive worker on the phone and in the breakdown, even for a small amount", async () => {
+  setLocale("en");
+  const figure = new RotaFigure();
+  applyTokens(figure);
+  figure.week = rotaWeek();
+  Object.assign(figure.week.shifts[0]!, { personId: "former", inactiveName: "Jo" });
+  figure.show = { kind: "everyone" };
+  figure.cost = {
+    totalCents: 90,
+    lines: [{ kind: "normal", minutes: 15, hourCents: 360, cents: 90 }],
+    leftOut: [{ personId: "former", reason: "contract_ended" }],
+  };
+  figure.phone = true;
+  document.body.append(figure);
+  onTestFinished(() => figure.remove());
+  await figure.updateComplete;
+  const root = figure.shadowRoot!;
+  expect.soft(root.querySelector("small")!.textContent).toBe("Without Jo: contract ended");
+  const button = root.querySelector("button")!;
+  expect.soft(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  await userEvent.click(button);
+  await expect.poll(() => root.querySelector("rota-popup")!.shown).toBe(true);
+  expect(root.querySelector("rota-cost")!.shadowRoot!.querySelector("li")!.textContent).toBe(
+    "Without Jo: contract ended",
+  );
+});

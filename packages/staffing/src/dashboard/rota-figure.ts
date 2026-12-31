@@ -15,6 +15,8 @@ import { t, tf } from "./strings.js";
 export const costFigureStyles = css`
   .cost {
     min-block-size: var(--wt-tap-min);
+    min-inline-size: var(--wt-tap-min);
+    text-align: start;
     border: 0;
     padding: 0;
     background: none;
@@ -56,6 +58,9 @@ export class RotaFigure extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      :host([phone]) .cost {
+        text-align: end;
+      }
       .cost + small {
         margin-block-start: calc(-1 * var(--wt-space-2));
       }
@@ -77,11 +82,19 @@ export class RotaFigure extends LitElement {
 
   override render() {
     const omitted = this.cost.leftOut;
+    const people = omitted.length
+      ? [
+          ...this.week.people,
+          ...this.week.shifts.flatMap(({ personId, inactiveName }) =>
+            inactiveName ? [{ personId, name: inactiveName }] : [],
+          ),
+        ]
+      : this.week.people;
     const exclusions =
       this.phone && !this.day
         ? omitted.length > 2
           ? html`<small>${tf("staffing.cost.without", { count: String(omitted.length) })}</small>`
-          : omitted.map((item) => html`<small>${exclusion(item, this.week.people)}</small>`)
+          : omitted.map((item) => html`<small>${exclusion(item, people)}</small>`)
         : nothing;
     if (!this.cost.totalCents) return exclusions;
     const amount = money(this.cost.totalCents);
@@ -106,7 +119,7 @@ export class RotaFigure extends LitElement {
           ${t("staffing.cost.total")} ·
           ${this.show.kind === "area" ? this.show.name : t("staffing.rota.everyone")}
         </div>
-        <rota-cost .people=${this.week.people} .cost=${this.cost}></rota-cost>
+        <rota-cost .people=${people} .cost=${this.cost}></rota-cost>
       </rota-popup>`;
   }
 }
