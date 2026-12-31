@@ -883,7 +883,12 @@ export class PaymentsApi extends KitchenApi {
     request: import("@waitron/ui").TipUseRequest,
     options: ReadOptions = {},
   ): Promise<BillBalance> {
-    return this.#request(`/api/working-orders/${billId}/use-tip`, "POST", request, options.signal);
+    return this.#request(
+      `/api/working-orders/${billId}/use-tip`,
+      "POST",
+      this.paymentBody(request),
+      options.signal,
+    );
   }
   keepOverpaidAsTip(
     billId: string,

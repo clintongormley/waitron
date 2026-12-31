@@ -11,6 +11,7 @@ export class PayTip {
   step: "use-tip" | undefined;
   #typed: string | null = null;
   #ready = 0;
+  #restoreFocus = false;
   readonly #feedback: AmountFeedback;
 
   constructor(
@@ -55,10 +56,20 @@ export class PayTip {
     };
   }
 
+  hostUpdated() {
+    if (!this.#restoreFocus) return;
+    const selector = "[data-quiet-pay-use-tip]";
+    const button = this.pay.renderRoot.querySelector<HTMLElementTagNameMap["wt-button"]>(selector);
+    // Pay can still be waiting for the Cash quote when Back restores the buttons.
+    if (button?.disabled && !this.pay.shadowRoot?.activeElement) return;
+    this.#restoreFocus = false;
+    if (button && !button.disabled) void this.opts.focusButton(selector);
+  }
+
   leave() {
     this.step = undefined;
+    this.#restoreFocus = true;
     this.pay.requestUpdate();
-    void this.opts.focusButton("[data-quiet-pay-use-tip]");
   }
 
   screen() {
