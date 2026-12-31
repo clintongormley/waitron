@@ -345,6 +345,18 @@ it("refuses a planned change moved onto the contract's start", async () => {
   expect(await refused(1, [moved])).toEqual(invalid("startsOn"));
 });
 
+it("starts a contract that has not started with its planned change", async () => {
+  const { start, save, read } = await manager();
+  const rows = [
+    terms("2027-02-01", { minutesPerWeek: 1800 }),
+    terms("2027-06-01", { minutesPerWeek: 2400 }),
+  ];
+  const [saved] = await start([contract("2027-02-01", null, rows)]);
+  const moved = { ...saved!, terms: [{ ...saved!.terms[1]!, startsOn: "2027-02-01" }] };
+  expect((await save(1, [moved])).status).toBe(200);
+  expect((await read()).contracts).toEqual([moved]);
+});
+
 it("ends a contract before terms that had started, and drops them", async () => {
   const { start, refused, save, read } = await manager();
   const [saved] = await start([three()]);

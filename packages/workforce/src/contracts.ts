@@ -186,7 +186,7 @@ function parseContracts(
 }
 
 /** Terms that had begun may be left out only when none of their days are in the contract any more. */
-function refuseStartedLeftOut(
+function refuseStartedChanges(
   stored: readonly StoredContract[],
   drafts: readonly ContractDraft[],
   today: string,
@@ -203,18 +203,9 @@ function refuseStartedLeftOut(
       const beginsAfter = draft.endDate !== null && row.startsOn > draft.endDate;
       if (!endedBefore && !beginsAfter) throw new AppError("contract.started", {});
     }
-  }
-}
-
-/** The start moves the contract's first terms, or terms that had begun by the new start. */
-function refuseLaterTermsAtStart(
-  stored: readonly StoredContract[],
-  drafts: readonly ContractDraft[],
-) {
-  for (const { id, startDate, terms } of drafts) {
-    const contract = stored.find((row) => row.id === id);
-    const index = contract?.terms.findIndex((row) => row.id === terms[0]!.id) ?? -1;
-    if (index > 0 && contract!.terms[index]!.startsOn > startDate) invalid("startsOn");
+    // Later terms may take the start only when they had begun by then.
+    const later = contract.terms.slice(1).find(({ id }) => id === draft.terms[0]!.id);
+    if (later && later.startsOn > draft.startDate) invalid("startsOn");
   }
 }
 
@@ -245,8 +236,7 @@ export async function savePersonContracts(
   const profiles = await readProfileVersions(tx);
   const drafts = parseContracts(body.contracts, stored, new Set(profiles.map(({ id }) => id)));
   const today = await venueToday(tx);
-  refuseStartedLeftOut(stored, drafts, today);
-  refuseLaterTermsAtStart(stored, drafts);
+  refuseStartedChanges(stored, drafts, today);
   await refuseClosedStartLeftOut(tx, stored, drafts);
   refuseOverlaps(stored, drafts);
 
