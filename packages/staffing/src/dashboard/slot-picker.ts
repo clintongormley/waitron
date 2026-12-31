@@ -128,7 +128,6 @@ export class SlotPicker extends LitElement {
           this.rules,
           baseline,
         );
-        const overWeek = warnings.some((b) => b.kind === "exceeds_weekly_max");
         return html`<button
           data-person=${p.personId}
           ?data-busy=${!!status}
@@ -148,7 +147,7 @@ export class SlotPicker extends LitElement {
           ${p.staffRoleIds.map((id) => this.week.staffRoles.find((r) => r.id === id)?.name).join(", ")}<small
             >${status || t("staffing.rota.free")} · ${hours(p)}</small
           >${
-            !overWeek &&
+            !this.rules &&
             p.contractedMinutes !== null &&
             p.plannedMinutes + length > p.contractedMinutes
               ? html`<small class="over" data-test="would-go-over"
@@ -156,7 +155,12 @@ export class SlotPicker extends LitElement {
                 >`
               : nothing
           }
-          ${warnings.map((b) => html`<small>${breachText(b)}</small>`)}
+          ${warnings.map(
+            (b) =>
+              html`<small class=${b.kind === "exceeds_weekly_max" ? "over" : nothing}
+                >${breachText(b)}</small
+              >`,
+          )}
         </button>`;
       })}
       ${formMessage(this.error)}

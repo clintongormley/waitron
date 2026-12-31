@@ -1,4 +1,3 @@
-import { offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import type { Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { RotaWarnings } from "./client.js";
@@ -35,8 +34,8 @@ export function anyoneUnderContract(week: RotaWeek, rules: WorkRulesData): boole
   );
 }
 
-/** How many warnings the people shown have; `null` when there are none and none of them has both a
- * shift and a contract in the week. */
+/** How many warnings to count: all of them for Everyone, for an area those of the people shown.
+ * `null` when there are none and nobody shown has both a shift and a contract in the week. */
 export function labourCount(week: RotaWeek, show: Show, warnings: RotaWarnings): number | null {
   const { breaches, rules } = warnings;
   const ids = new Set(peopleShown(week, show).map((p) => p.personId));
@@ -46,10 +45,23 @@ export function labourCount(week: RotaWeek, show: Show, warnings: RotaWarnings):
   return count > 0 || anyoneUnderContract({ ...week, shifts }, rules) ? count : null;
 }
 
+/** Each warning with the key that tells whether a candidate added it. A split shift not allowed is
+ * numbered within its person's day: a candidate can take over the start of an existing part. */
+function keyed(breaches: readonly RosterBreach[]): { breach: RosterBreach; key: string }[] {
+  const splits = new Map<string, number>();
+  return breaches.map((breach) => {
+    if (breach.kind !== "split_not_allowed") return { breach, key: JSON.stringify(breach) };
+    const day = JSON.stringify([breach.personId, breach.businessDay]);
+    const number = (splits.get(day) ?? 0) + 1;
+    splits.set(day, number);
+    return { breach, key: JSON.stringify({ ...breach, shiftId: number }) };
+  });
+}
+
 /** The week's warnings before any candidate, which `candidateWarnings` leaves out. */
 export function rosterBaseline(week: RotaWeek, rules: WorkRulesData): ReadonlySet<string> {
   const breaches = validateRoster(week.shifts, { data: rules, weeks: [week.week] });
-  return new Set(breaches.map((b) => JSON.stringify(b)));
+  return new Set(keyed(breaches).map(({ key }) => key));
 }
 
 /** What filling `slot` with the person would add to their warnings; `baseline` is
@@ -71,12 +83,10 @@ export function candidateWarnings(
     businessDay: slot.businessDay,
     startsAt: start.toISOString(),
     endsAt: end.toISOString(),
-    startsOffsetMinutes: offsetMinutes(start.getTime(), week.timeZone),
-    endsOffsetMinutes: offsetMinutes(end.getTime(), week.timeZone),
   };
   const before = baseline ?? rosterBaseline(week, rules);
   const shifts = [...week.shifts, candidate];
-  return validateRoster(shifts, { data: rules, weeks: [week.week] }).filter(
-    (b) => b.personId === personId && !before.has(JSON.stringify(b)),
-  );
+  return keyed(validateRoster(shifts, { data: rules, weeks: [week.week] }))
+    .filter(({ breach, key }) => breach.personId === personId && !before.has(key))
+    .map(({ breach }) => breach);
 }

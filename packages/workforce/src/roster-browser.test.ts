@@ -38,8 +38,6 @@ it("offers the real roster validator and rules through its public browser subpat
         businessDay: "2026-03-01",
         startsAt: "2026-03-01T20:00:00Z",
         endsAt: "2026-03-01T23:00:00Z",
-        startsOffsetMinutes: 0,
-        endsOffsetMinutes: 0,
       },
       {
         shiftId: "monday",
@@ -47,8 +45,6 @@ it("offers the real roster validator and rules through its public browser subpat
         businessDay: "2026-03-02",
         startsAt: "2026-03-02T07:00:00Z",
         endsAt: "2026-03-02T10:00:00Z",
-        startsOffsetMinutes: 0,
-        endsOffsetMinutes: 0,
       },
     ],
     { data, weeks: ["2026-03-02"] },

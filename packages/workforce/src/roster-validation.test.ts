@@ -59,7 +59,7 @@ const split = (limits: Partial<RuleFigures["split"]>) => ({ split: { ...OFF.spli
 
 let seq = 0;
 
-/** Offsets default to 0 and the business day to the date in `startsAt`. */
+/** The business day defaults to the date in `startsAt`. */
 function shift(
   personId: string,
   startsAt: string,
@@ -72,9 +72,7 @@ function shift(
     personId,
     businessDay: startsAt.slice(0, 10),
     startsAt,
-    startsOffsetMinutes: 0,
     endsAt,
-    endsOffsetMinutes: 0,
     ...more,
   };
 }
@@ -611,6 +609,18 @@ describe("validateRoster — split shifts", () => {
       { ...shortGap("b", -10), requiredMinutes: 0 },
     ]);
     expect(found(shifts, split({ maxGapMinutes: 60, minPartMinutes: 400 }))).toEqual([]);
+  });
+
+  it.each([
+    ["shortest gap", split({ minGapMinutes: 90 }), 180, 90 - 1 / 60, { gapMinutes: 89 }],
+    ["longest gap", split({ maxGapMinutes: 240 }), 180, 240 + 1 / 3, { gapMinutes: 241 }],
+    ["shortest part", split({ minPartMinutes: 90 }), 90 - 1 / 60, 60, { plannedMinutes: 89 }],
+    ["longest part", split({ maxPartMinutes: 240 }), 240 + 1 / 3, 60, { plannedMinutes: 241 }],
+    ["overlap", split({ minGapMinutes: 0 }), 180, -1 / 3, { gapMinutes: -1 }],
+  ])("rounds seconds past the %s away from the limit", (_name, figures, first, gap, minutes) => {
+    expect(found([part("a", 0, first), part("b", first + gap, 180)], figures)).toMatchObject([
+      minutes,
+    ]);
   });
 
   it("treats touching assignments as one stretch and leaves a single eight-hour shift alone", () => {

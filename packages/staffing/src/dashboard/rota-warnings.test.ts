@@ -93,6 +93,54 @@ it("does not repeat unchanged warnings on other shifts or people", () => {
   expect(candidateWarnings(week, slot, "ana", rules)).toEqual([]);
   expect(candidateWarnings(week, slot, "ana", null)).toEqual([]);
 });
+it.each([
+  ["joins the second part", "15:00", "16:00", 0],
+  ["joins the two parts", "10:00", "16:00", 0],
+  ["is a third part between them", "12:00", "13:00", 1],
+  ["is a third part before them", "06:00", "07:00", 1],
+  ["is a third part after them", "20:00", "21:00", 1],
+])("counts split shifts not allowed when a slot %s", (_name, startsAt, endsAt, added) => {
+  const { week, slot } = preview("2026-12-04", startsAt, endsAt);
+  const work = { ...rotaWeek().shifts[0]!, businessDay: "2026-12-04" };
+  week.shifts = [
+    {
+      ...work,
+      shiftId: "morning",
+      startsAt: "2026-12-04T07:00:00Z",
+      endsAt: "2026-12-04T09:00:00Z",
+    },
+    {
+      ...work,
+      shiftId: "afternoon",
+      startsAt: "2026-12-04T15:00:00Z",
+      endsAt: "2026-12-04T17:00:00Z",
+    },
+  ];
+  const rules = workRules({ split: { ...split, allowed: false } });
+  expect(rosterBaseline(week, rules).size).toBe(1);
+  expect(candidateWarnings(week, slot, "ana", rules).map(({ kind }) => kind)).toEqual(
+    Array(added).fill("split_not_allowed"),
+  );
+});
+it("warns of a first split not allowed on another day than the one already split", () => {
+  const { week, slot } = preview("2026-12-02", "18:00", "19:00");
+  const at = (day: string, from: string, to: string) => ({
+    ...rotaWeek().shifts[0]!,
+    shiftId: `${day}-${from}`,
+    businessDay: day,
+    startsAt: `${day}T${from}:00Z`,
+    endsAt: `${day}T${to}:00Z`,
+  });
+  week.shifts = [
+    at("2026-12-04", "08:00", "10:00"),
+    at("2026-12-04", "15:00", "17:00"),
+    at("2026-12-02", "08:00", "10:00"),
+  ];
+  const rules = workRules({ split: { ...split, allowed: false } });
+  expect(candidateWarnings(week, slot, "ana", rules)).toMatchObject([
+    { kind: "split_not_allowed", businessDay: "2026-12-02" },
+  ]);
+});
 it("warns of one more shift than the contract asks for, and of nothing without a contract", () => {
   const { week, slot } = preview("2026-12-04", "09:00", "17:00");
   week.shifts = [rotaWeek().shifts[0]!];

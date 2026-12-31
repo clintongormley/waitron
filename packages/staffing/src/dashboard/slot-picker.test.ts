@@ -104,7 +104,7 @@ describe("the slot picker", () => {
     expect(person("marc")).toContain("16 h planned; weekly maximum 8 h");
     expect(person("joan")).not.toContain("planned;");
   });
-  it("says only once that the slot goes over the week, and keeps the contract line without a warning", async () => {
+  it("says once, in red, that the slot goes over the week, and nothing about extra hours allowed", async () => {
     const el = await mount();
     el.week = {
       ...el.week,
@@ -114,17 +114,26 @@ describe("the slot picker", () => {
       ),
     };
     const marc = () => el.shadowRoot!.querySelector("[data-person=marc]")!;
-    el.rules = workRules(null, { marc: 480 });
+    const red = () => [...marc().querySelectorAll(".over")].map((s) => s.textContent!.trim());
     await el.updateComplete;
-    expect(marc().textContent).toContain("16 h planned; weekly maximum 8 h");
+    expect(red()).toEqual(["would go over 8 h contract"]);
+    el.rules = workRules({ maxDayMinutes: 420, maxExtraWeekMinutes: 0 }, { marc: 480 });
+    await el.updateComplete;
+    expect(marc().textContent).toContain("daily maximum 7 h");
+    expect(red()).toEqual(["16 h planned; weekly maximum 8 h"]);
     expect(marc().querySelector("[data-test=would-go-over]")).toBeNull();
+    const probe = document.createElement("span");
+    probe.style.color = "var(--wt-color-danger)";
+    frames[0]!.append(probe);
+    expect(getComputedStyle(marc().querySelector(".over")!).color).toBe(
+      getComputedStyle(probe).color,
+    );
     el.rules = workRules({ maxDayMinutes: 420, maxExtraWeekMinutes: 480 }, { marc: 480 });
     await el.updateComplete;
     expect(marc().textContent).toContain("daily maximum 7 h");
     expect(marc().textContent).not.toContain("weekly maximum");
-    expect(marc().querySelector("[data-test=would-go-over]")!.textContent!.trim()).toBe(
-      "would go over 8 h contract",
-    );
+    expect(marc().querySelector("[data-test=would-go-over]")).toBeNull();
+    expect(red()).toEqual([]);
   });
   it("reports actual overlapping shifts, including another area's overnight shift", async () => {
     const el = await mount();

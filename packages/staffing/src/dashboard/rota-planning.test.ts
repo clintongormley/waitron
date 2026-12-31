@@ -231,11 +231,6 @@ describe("planning warnings and publication", () => {
       ).toBe(false),
     );
     expect(el.shadowRoot!.querySelector("[data-test=labour-count]")).toBeNull();
-    await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=bar]")!.textContent).not.toContain(
-        "No labour rules to check against",
-      ),
-    );
     click(el.shadowRoot!.querySelector("rota-by-role")!.shadowRoot!, "[data-slot=empty]");
     await el.updateComplete;
     const picker = el.shadowRoot!.querySelector<LitElement>("slot-picker")!;
@@ -336,7 +331,7 @@ describe("planning request failures", () => {
     });
     live.invalidate([{ type: "employment_terms" }]);
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Can't reach the box."));
-    expect(el.shadowRoot!.textContent).not.toContain("No labour rules to check against");
+    expect(el.shadowRoot!.querySelector("[data-test=labour-count]")).toBeNull();
     expect(
       (
         el.shadowRoot!.querySelector(

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
  * figure a country's rules start with may appear in its source as a literal: a baked-in limit would
  * ignore the venue's own. Weaker than its name: it matches the listed numbers as
  * text in one file, so a limit spelled any other way (`9 * 60`) passes. The structural constants
- * (60000, 1440, 60, 7) are not limits and are not listed.
+ * (60000, 7) are not limits and are not listed.
  */
 
 // Vitest runs through Vite, so `import.meta.glob` exists at runtime; this package has no `vite` types.

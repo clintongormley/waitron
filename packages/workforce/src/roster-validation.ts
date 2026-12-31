@@ -10,16 +10,14 @@ import type { RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
  * published anyway, and so the breach kinds are not registered error codes.
  */
 
-/** `startsAt`/`endsAt` are absolute instants; each offset shifts its instant to local wall time. */
+/** `startsAt`/`endsAt` are absolute instants. */
 export interface PlannedShift {
   shiftId: string;
   personId: string;
   /** The venue's business day the shift starts in; a shift counts wholly to it. */
   businessDay: string;
   startsAt: string;
-  startsOffsetMinutes: number;
   endsAt: string;
-  endsOffsetMinutes: number;
 }
 
 /** What every breach of one day says; `source` is where its limit comes from. */
@@ -252,12 +250,13 @@ function checkSplit({ personId, businessDay, shifts, rules, asked }: Workday): R
       continue;
     }
     const gap = start - previous.end;
-    const gapMinutes = Math.round(gap / MS_PER_MINUTE);
     if (gap !== 0 && under(gap, minGapMinutes)) {
+      const gapMinutes = Math.floor(gap / MS_PER_MINUTE);
       const requiredMinutes = minGapMinutes!;
       breaches.push({ ...of, kind: "split_gap_too_short", shiftId, gapMinutes, requiredMinutes });
     }
     if (over(gap, maxGapMinutes)) {
+      const gapMinutes = Math.ceil(gap / MS_PER_MINUTE);
       const maxMinutes = maxGapMinutes!;
       breaches.push({ ...of, kind: "split_gap_too_long", shiftId, gapMinutes, maxMinutes });
     }
@@ -269,8 +268,8 @@ function checkSplit({ personId, businessDay, shifts, rules, asked }: Workday): R
   }
   if (stretches.length < 2) return breaches;
   for (const { shiftId, start, end } of stretches) {
-    const plannedMinutes = Math.round((end - start) / MS_PER_MINUTE);
     if (under(end - start, minPartMinutes)) {
+      const plannedMinutes = Math.floor((end - start) / MS_PER_MINUTE);
       const limitMinutes = minPartMinutes!;
       breaches.push({
         ...of,
@@ -281,6 +280,7 @@ function checkSplit({ personId, businessDay, shifts, rules, asked }: Workday): R
       });
     }
     if (over(end - start, maxPartMinutes)) {
+      const plannedMinutes = Math.ceil((end - start) / MS_PER_MINUTE);
       const limitMinutes = maxPartMinutes!;
       breaches.push({
         ...of,

@@ -696,7 +696,6 @@ describe("the Rota's bar", () => {
     expect(normal(q(el, "[data-test=bar]")!.textContent!)).toContain(
       "1 unfilled · 1 partly uncovered · 1 not needed",
     );
-    expect(q(el, "[data-test=bar]")!.textContent).not.toContain("No labour rules");
   });
   it("keeps Publish disabled until there is a shift in an unpublished week", async () => {
     for (const version of [null, { id: "draft", status: "draft", changedSincePublished: false }]) {
