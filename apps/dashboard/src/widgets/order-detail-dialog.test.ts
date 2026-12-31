@@ -1895,7 +1895,15 @@ it.each([
     );
 });
 
-const refundSources = ["dashboard", "till", "failed", "sign-in", "reopened", "unanswered"];
+const refundSources = [
+  "dashboard",
+  "till",
+  "failed",
+  "sign-in",
+  "reopened",
+  "unanswered",
+  "timed out",
+];
 it.each(refundSources)("checks a pending %s refund", async (source) => {
   const dashboard = source !== "till";
   const outcome = source === "failed" ? "failed" : "completed";
@@ -1904,6 +1912,7 @@ it.each(refundSources)("checks a pending %s refund", async (source) => {
   setLocale("en");
   const resolveOrderRefund = vi.fn(async () => {
     if (source === "unanswered") throw { code: "server.internal", status: 502 };
+    if (source === "timed out") throw { code: "connection.timed_out" };
     return { outcome };
   });
   const api = {
@@ -1976,9 +1985,11 @@ it.each(refundSources)("checks a pending %s refund", async (source) => {
   expect(root.querySelector("wt-form-actions")?.error).toBe(
     source === "unanswered"
       ? codeMessage("server.internal")
-      : outcome === "failed"
-        ? "The refund failed. No money was refunded by this attempt."
-        : "",
+      : source === "timed out"
+        ? "The box did not answer."
+        : outcome === "failed"
+          ? "The refund failed. No money was refunded by this attempt."
+          : "",
   );
 });
 

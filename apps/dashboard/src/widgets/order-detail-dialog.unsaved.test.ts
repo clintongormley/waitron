@@ -934,11 +934,19 @@ it.each(["kept", "refused", "reopened", "closed"])(
     root.querySelector<HTMLElement>("wt-dialog:not(.details) [slot=cancel]")!.click();
     await expect.poll(() => root.querySelector("[data-send-card]")).toBeNull();
     const read = vi.spyOn(el.api, "getOrderMoney");
-    root.querySelector<HTMLElement>("[data-keep-tip]")!.click();
+    const keep = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-keep-tip]")!;
+    const refund = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-refund-card]")!;
+    const label = keep.textContent;
+    keep.focus();
+    keep.click();
     const actions = () => root.querySelector("wt-form-actions")!;
     await expect.poll(() => keepOrderOverpayment.mock.calls.length).toBe(1);
     await el.updateComplete;
-    expect(root.querySelector("[data-keep-tip]")).toBeTruthy();
+    keep.shadowRoot!.querySelector("button")!.click();
+    expect(root.querySelector("[data-keep-tip]")).toBe(keep);
+    expect(keep.textContent).toBe(label);
+    expect([keep.loading, keep.disabled, root.activeElement === keep]).toEqual([true, false, true]);
+    expect([refund.loading, refund.disabled]).toEqual([false, true]);
     expect(actions().textContent).not.toContain("Check again");
     if (then === "closed") {
       el.orderId = null;
@@ -954,6 +962,8 @@ it.each(["kept", "refused", "reopened", "closed"])(
     await el.updateComplete;
     expect(actions().error).toBe("The box did not answer.");
     expect(root.querySelector("[data-refund-card], [data-keep-tip]")).toBeNull();
+    if (then !== "closed")
+      expect(root.querySelector(".details")!.shadowRoot!.activeElement?.localName).toBe("h2");
     const check = root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child")!;
     expect(check.textContent?.trim()).toBe("Check again");
     const sent = ["bill-1", expect.any(String), "5.00"];

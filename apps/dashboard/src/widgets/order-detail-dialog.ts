@@ -227,7 +227,7 @@ export class OrderDetailDialog extends LitElement {
     if (this.orderId === null) this.#queries.release("getOrder");
     else void this.#load();
   }
-  @state() private settling = false;
+  @state() private settling: orderMoney.Settlement | null = null;
   @state() private changedBalance: false | "refund" | "keep" = false;
   readonly #unanswered = new Map<string, orderMoney.Retry>();
 
@@ -253,7 +253,7 @@ export class OrderDetailDialog extends LitElement {
     const words = billMoneyWords(currentLocale());
     const failed = words["tender_refund.failed"];
     const continuation = this.permissionContinuation!;
-    this.settling = true;
+    this.settling = request;
     this.refusal = null;
     try {
       if (!orderMoney.permitted(continuation, request)) {
@@ -351,6 +351,8 @@ export class OrderDetailDialog extends LitElement {
       if (noAnswer) this.api.liveData.invalidate([{ type: "refunds" }]);
       if (!("refundId" in request) && noAnswer) {
         this.#closeCard();
+        this.settling = null;
+        if (this.shadowRoot?.activeElement?.matches("[data-keep-tip]")) this.#returnToBill();
         if (orderMoney.pendingRefund(this.balance)) this.#unanswered.delete(request.id);
         return;
       }
@@ -371,12 +373,9 @@ export class OrderDetailDialog extends LitElement {
         this.api.liveData.invalidate([{ type: "refunds" }]);
         return this.#balanceChanged("refund" in request, code, tipChanged);
       }
-      this.refusal =
-        code === "drawer.assignment_changed"
-          ? billMoneyWords(currentLocale())["give_back.drawer_unavailable"]
-          : codeMessage(code);
+      this.refusal = orderMoney.refusalText(code);
     } finally {
-      this.settling = false;
+      this.settling = null;
     }
   }
 
@@ -386,7 +385,7 @@ export class OrderDetailDialog extends LitElement {
     if (!this.permissionContinuation || this.changedBalance || !(refund || retry)) return nothing;
     return html`<wt-button
       variant="primary"
-      .loading=${this.settling}
+      .loading=${!!this.settling}
       @click=${() => {
         if (retry) void this.#settle(retry);
         else if (refund?.dashboard) void this.#settle({ id: this.orderId!, refundId: refund.id });
@@ -405,7 +404,7 @@ export class OrderDetailDialog extends LitElement {
     return orderMoney.refundFields(
       balance,
       this.card,
-      this.settling,
+      !!this.settling,
       (value) => {
         this.#submissionId = undefined;
         this.refusal = null;
@@ -511,7 +510,7 @@ export class OrderDetailDialog extends LitElement {
           locale: currentLocale(),
           confirmed: !!draft.confirmed,
           attempted: this.attempted,
-          sending: this.settling,
+          sending: !!this.settling,
           backLabel: t("action.back"),
           cancelSlot: "cancel",
           confirm: (confirmed) => {
@@ -555,7 +554,7 @@ export class OrderDetailDialog extends LitElement {
               >${t("action.cancel")}</wt-button
             >`
           }
-          ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && (!fields.valid || fields.missingDrawer)) || this.settling} .loading=${this.settling} @click=${send}>${fields.button}</wt-button>`}
+          ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && (!fields.valid || fields.missingDrawer)) || !!this.settling} .loading=${!!this.settling} @click=${send}>${fields.button}</wt-button>`}
         </wt-form-actions>`,
       )}
     </wt-dialog>`;
@@ -976,7 +975,7 @@ export class OrderDetailDialog extends LitElement {
         this.usingTip && this.balance
           ? tipForm(
               this.balance,
-              this.settling,
+              !!this.settling,
               this.refusal,
               () => this.#closeTip(),
               (tip) => void this.#settle({ id: this.orderId!, tip }),

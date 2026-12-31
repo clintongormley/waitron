@@ -18,6 +18,9 @@ export function checkRowId(row: CheckRow): string {
   return "paymentId" in row ? row.paymentId : row.id;
 }
 
+const isLostReply = (error: unknown): boolean =>
+  isUnreachableReadError(error) || codeOf(error) === "server.internal";
+
 /** After a reply that does not say whether the box acted (a gateway's failure page reads as
  * `server.internal`), reads the row's list again: `goneCode` once the row is no longer in it. */
 export async function afterLostReply(
@@ -26,17 +29,22 @@ export async function afterLostReply(
   row: CheckRow,
   goneCode: string,
 ): Promise<unknown> {
-  if (!isUnreachableReadError(error) && codeOf(error) !== "server.internal") return error;
+  if (!isLostReply(error)) return error;
   await list.load(true);
   const listed = list.rows?.some((other) => checkRowId(other) === checkRowId(row));
   return list.failure || listed ? error : { code: goneCode };
 }
 
-/** The row whose Check is out, and where its list showed it. */
+/** The row whose Check is out, or got no confirmed outcome, and where its list showed it. */
 export interface PressedCheck {
   readonly list: CheckListRead["name"];
   readonly row: CheckRow;
   readonly index: number;
+  readonly answered?: true;
+}
+
+export function isChecking(pressed: PressedCheck | null, row: CheckRow): boolean {
+  return !!pressed && !pressed.answered && checkRowId(pressed.row) === checkRowId(row);
 }
 
 type CheckList = Pick<CheckListRead, "name" | "rows">;
@@ -46,6 +54,20 @@ export function pressedCheck(list: CheckList, row: CheckRow): PressedCheck {
     (other) => checkRowId(other) === checkRowId(row),
   );
   return { list: list.name, row, index };
+}
+
+const UNCONFIRMED_REFUND = [
+  "bill.refund_outcome_unconfirmed",
+  "bill.refund_not_stuck",
+  "tender.refund_outcome_unconfirmed",
+  "tender.refund_not_stuck",
+];
+
+/** What a failed Check leaves drawn: a refund the box may still be checking, so leaves out. */
+export function keptAfterCheck(pressed: PressedCheck, error: unknown): PressedCheck | null {
+  if (pressed.list === "listStuckBillPayments") return null;
+  if (!isLostReply(error) && !UNCONFIRMED_REFUND.includes(codeOf(error))) return null;
+  return { ...pressed, answered: true };
 }
 
 /** The list's rows with the pressed row put back: the box leaves a refund out while it checks it. */
