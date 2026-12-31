@@ -137,8 +137,8 @@ async function partialRefund() {
   const { tabId, partyId } = await seatedWith(v, "Octopus", "Croquettes");
   const payment = await takeContribution(v, tabId, "20.00", { method: "card" });
   const s = provider();
-  const part = (cash = false) =>
-    refundAsManager(v, tabId, payment, "5.00", cash ? { cashInstead: true } : {});
+  const part = (cash = false, app = v.app) =>
+    refundAsManager({ ...v, app }, tabId, payment, "5.00", cash ? { cashInstead: true } : {});
   expect((await part()).status).toBe(200);
   const show = () =>
     s.events.push({
@@ -197,12 +197,53 @@ it("requires a counted bill, manager, time and note and preserves both decisions
     { attestedBy: null },
     { completedAt: s.when(180000) },
     { providerRefundRef: "invented" },
+    { lastLookupAt: decision.reviewedAt },
   ])
     expect(() => write({ ...completed, ...change })).toThrow();
   write(completed);
+  for (const [providerRefundRef, providerStatus] of [
+    [" ", "completed"],
+    ["number", "failed"],
+    ["number", "pending"],
+  ] as const)
+    expect(() => write({ providerRefundRef, providerStatus })).toThrow();
   expect(() => write({ reviewNote: "Changed" })).toThrow();
   expect(() => write({ state: "failed", completedAt: null })).toThrow();
 });
+
+it.each(["manager first", "provider first", "failed reply"])(
+  "matches one refund after a manager confirms the count: %s",
+  async (order) => {
+    const s = await waitingToCount();
+    const v = at.venue;
+    expect((await s.countAt(60000)).status).toBe(200);
+    if (order !== "failed reply")
+      expect((await s.part(false, v.appAt(clockAtIso(s.when(70000))))).status).toBe(200);
+    s.show();
+    s.events[0]!.timestamp = s.when(75000);
+    if (order === "provider first") await s.recover(85000);
+    await attestBillCardRefund(
+      { ...s.deps, clock: clockAtIso(s.when(90000)) },
+      s.row.id,
+      "completed",
+      { attestedBy: v.adminId, note: "Seen" },
+    );
+    if (order === "failed reply") s.events[0]!.status = "FAILED";
+    await s.recover();
+    await s.recover(240000);
+    if (order === "provider first") {
+      const alert = sql`select params ->> 'lateOutcome' as outcome from incidents where code='bill.refund_found'`;
+      expect(v.db.get(alert)).toEqual({ outcome: "twice" });
+      return;
+    }
+    expect(v.db.select().from(paymentRefunds).all()).toMatchObject([{ amount: 500 }]);
+    if (order === "failed reply")
+      expect(
+        v.db.all(sql`select code from incidents where code = 'payment.refund_outcome_conflict'`),
+      ).toHaveLength(1);
+    else expect(alerts()).toEqual([]);
+  },
+);
 
 it.each(["completed", "failed", "provider"] as const)(
   "records the money once with %s first after Count",
@@ -217,6 +258,8 @@ it.each(["completed", "failed", "provider"] as const)(
         first === "failed" ? "failed" : "completed",
         { attestedBy: v.adminId, note: "Checked with provider" },
       );
+    const review = { reviewedBy: v.adminId, reviewedAt: s.when(95000), reviewNote: "Changed" };
+    const revise = () => v.db.update(refunds).set(review).where(eq(refunds.id, s.row.id)).run();
     if (first !== "provider") {
       expect(await record()).toMatchObject({
         state: first,
@@ -228,11 +271,19 @@ it.each(["completed", "failed", "provider"] as const)(
         reviewNote: "Checked with provider",
       });
       expect(v.db.select().from(paymentRefunds).all()).toHaveLength(first === "failed" ? 0 : 1);
+      const balance = (await balanceOf(v, s.tabId)).json;
+      expect(balance).toMatchObject({
+        payments: [{ refunds: [{ recordedBy: "Administrator", recordedAt: s.when(90000) }] }],
+      });
+      expect(balance).not.toHaveProperty("payments.0.refunds.0.countedBy");
+      if (first === "failed") expect(revise).toThrow();
     }
     s.show();
     await s.recover();
-    if (first === "provider")
+    if (first === "provider") {
+      expect(revise).toThrow();
       await expect(record()).rejects.toMatchObject({ code: "bill.refund_not_stuck" });
+    }
     await s.recover(240000);
     expect(v.db.select().from(refunds).all()).toMatchObject([
       {

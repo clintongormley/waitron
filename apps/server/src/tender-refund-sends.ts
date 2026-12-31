@@ -347,7 +347,11 @@ async function recordOutcomeIn(
   const review = refund.counted && attestation && "note" in attestation ? attestation : undefined;
   const late = countedOpen(refund) && (evidence.kind === "lookup" || review !== undefined);
   const numberOnly = awaitingNumber(refund) && evidence.kind === "lookup";
-  if (numberOnly && (outcome !== "completed" || !providerRef)) return refund;
+  if (numberOnly && (!providerRef || outcome === "pending")) return refund;
+  if (numberOnly && outcome === "failed") {
+    await raiseConflict(tx, refund, providerRef, reading.instant, raisedBy);
+    return refund;
+  }
   if (late && !review && !providerRef) return refund;
   if (refund.state !== "pending" && !late && !numberOnly) {
     if (outcome !== "pending" && outcome !== refund.state)

@@ -138,7 +138,7 @@ export async function shareEqual(
       ),
     )
     .orderBy(
-      sql`case when ${refunds.state} = 'pending' then 0 else 1 end`,
+      sql`case ${refunds.state} when 'completed' then 0 when 'pending' then 1 else 2 end`,
       refunds.sentAt,
       sql`${refunds}.rowid`,
     );

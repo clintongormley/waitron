@@ -504,7 +504,13 @@ export const paymentReturned = (tx: Transaction, provider: string | null, ref: s
   returnedOf(tx, sql`(seen.provider, seen.provider_payment_ref) = (${provider}, ${ref})`);
 export function refundDecision(tx: Transaction, refund: RefundRow, names: Map<string, string>) {
   return {
+    ...(refund.reviewedBy &&
+      !refund.providerRefundRef && {
+        recordedBy: names.get(refund.reviewedBy)!,
+        recordedAt: refund.reviewedAt!,
+      }),
     ...(refund.counted &&
+      !refund.reviewedBy &&
       refund.state === "failed" &&
       refund.providerStatus !== "failed" && {
         countedBy: names.get(refund.attestedBy!)!,

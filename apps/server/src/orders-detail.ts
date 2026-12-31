@@ -754,7 +754,7 @@ async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender
 async function orderRefundMapper(tx: Transaction, refunds: RefundRow[]) {
   const names = await billStaffNames(
     tx,
-    refunds.flatMap((r) => [r.requestedBy, r.attestedBy]).filter((id) => id !== null),
+    refunds.flatMap((r) => [r.requestedBy, r.attestedBy, r.reviewedBy]).filter((id) => id !== null),
   );
   return (row: RefundRow): OrderRefund => {
     const original = row.lateRefundOf ? refunds.find((r) => r.id === row.lateRefundOf) : undefined;

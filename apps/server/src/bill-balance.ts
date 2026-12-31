@@ -652,7 +652,7 @@ export async function readBillBalance(
       })
       .filter((id) => id !== null),
     ...refunds.map((row) => row.requestedBy).filter((id) => id !== null),
-    ...refunds.map((row) => row.attestedBy).filter((id) => id !== null),
+    ...refunds.flatMap((row) => [row.attestedBy, row.reviewedBy]).filter((id) => id !== null),
     ...shares.map((share) => share.keptBy),
   ]);
   const keeps = new Map<string, { by: string; at: string; amount: Decimal }>();
