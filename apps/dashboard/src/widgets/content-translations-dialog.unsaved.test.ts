@@ -583,3 +583,66 @@ it.each(["connection.failed", "content.translation_stale"])(
     expect(api.saveContentTranslations).toHaveBeenCalledOnce();
   },
 );
+
+it("filters Review without hiding the main language or losing a kept edit", async () => {
+  setLocale("en-GB");
+  const api = reviewApi();
+  api.getContentTranslationReferences = async ({ languages }) =>
+    languages.includes("es") ? [{ kind: "product", id: "dish" }] : [];
+  const { app, form } = await mountWith(api, true);
+  const root = form.shadowRoot!;
+  const picker = () => root.querySelector("wt-combobox")!;
+  const toggle = async () => {
+    const list = picker().shadowRoot!;
+    if (!list.querySelector(":popover-open")) list.querySelector<HTMLElement>(".trigger")!.click();
+    await vi.waitFor(() => expect(list.querySelector("[role=option]")).toBeTruthy());
+    list.querySelector<HTMLElement>("[role=option]")!.click();
+  };
+  expect(picker()?.label).toBe("Languages");
+  expect(picker().options.map((option) => option.value)).toEqual(["es"]);
+  expect(picker().shadowRoot!.querySelector("[part=value]")?.textContent?.trim()).toBe("All");
+  await edit(form, "My soup");
+  await toggle();
+  const warning = await question(app);
+  warning.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await vi.waitFor(() => expect(warning.open).toBe(false));
+  expect(picker().values).toEqual(["es"]);
+  expect(field(form).value).toBe("My soup");
+  await toggle();
+  (await question(app)).shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await vi.waitFor(() => expect(root.textContent).toContain("Nothing left to review"));
+  expect(picker().shadowRoot!.querySelector("[part=value]")?.textContent?.trim()).toBe("None");
+  await toggle();
+  await vi.waitFor(() => expect(field(form)?.value).toBe("Soup"));
+  expect(root.querySelector("dashboard-content-translation-window")!.languages).toEqual([
+    "en",
+    "es",
+  ]);
+  expect(api.saveContentTranslations).not.toHaveBeenCalled();
+});
+
+it("links the reviewed name and keeps a staff spelling note with its own item", async () => {
+  setLocale("en-GB");
+  const api = reviewApi();
+  const read = await api.getContentSuggestions();
+  read.suggestions.push({
+    ...soup("staff", "dish", ""),
+    language: null,
+    cell: null,
+    text: null,
+    expected: null,
+    offered: false,
+    fix: { field: "internal", wrong: "Soup", right: "Soups" },
+  });
+  vi.mocked(api.getContentSuggestions).mockResolvedValue(read);
+  const { form } = await mountWith(api, true);
+  const root = form.shadowRoot!;
+  const item = () => root.querySelector("dashboard-content-translation-window")!.shadowRoot!;
+  const link = () => item().querySelector("a")!;
+  expect(link().textContent?.trim()).toBe(result.rows[0]!.name);
+  expect(link().getAttribute("href")).toBe("/products/product/dish");
+  expect(item().textContent).toContain("Possible spelling fix: Soup → Soups");
+  root.querySelector<HTMLElement>("[data-test=skip]")!.click();
+  await vi.waitFor(() => expect(link().getAttribute("href")).toBe("/products/product/cake"));
+  expect(item().textContent).not.toContain("Soups");
+});

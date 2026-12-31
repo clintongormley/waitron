@@ -179,6 +179,10 @@ export class ContentTranslationWindow extends LitElement {
         gap: var(--wt-space-3);
         min-inline-size: 0;
       }
+      .staff-note {
+        color: var(--wt-color-warning);
+        overflow-wrap: anywhere;
+      }
       .image-file {
         color: var(--wt-color-text-muted);
         overflow-wrap: anywhere;
@@ -368,7 +372,7 @@ export class ContentTranslationWindow extends LitElement {
           role="group"
           aria-label=${row.parent ? `${row.parent.name} › ${row.name}` : row.name}
         >
-          <p class="name">${row.parent ? `${row.parent.name} › ${row.name}` : row.name}</p>
+          ${this.drafts.reviewing ? nothing : html`<p class="name">${row.parent ? `${row.parent.name} › ${row.name}` : row.name}</p>`}
           <a
             href=${translationEditorHref(row)}
             aria-label=${`${this.main ? `${t(`content_gaps.kind_${row.kind}`)} · ` : ""}${fill("content_gaps.open_named", { name: row.parent && row.parent.name !== row.name ? `${row.parent.name} › ${row.name}` : row.name })}`}
@@ -384,8 +388,10 @@ export class ContentTranslationWindow extends LitElement {
                 }),
               );
             }}
-            >${this.main ? t(`content_gaps.kind_${row.kind}`) : t("content_gaps.open")}</a
+            >${this.drafts.reviewing ? row.name : this.main ? t(`content_gaps.kind_${row.kind}`) : t("content_gaps.open")}</a
           >
+          ${this.drafts.reviewing && row.parent ? html`<div class="image-file">${row.parent.name}</div>` : nothing}
+          ${this.drafts.staffFix ? html`<div class="staff-note">${fill("suggestions.fix_internal", { wrong: this.drafts.staffFix.wrong, right: this.drafts.staffFix.right })}</div>` : nothing}
           <div
             class="fields"
             style=${`--translation-columns: ${this.drafts.reviewing ? 2 : languages.length}`}

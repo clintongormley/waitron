@@ -110,6 +110,8 @@ export const catalanLanguageSettings = {
   "translations.save": "Desa els canvis",
   "translations.save_next": "Desa i següent",
   "translations.review_complete": "No queda res per revisar",
+  "translations.languages_all": "Tots",
+  "translations.languages_none": "Cap",
   "translations.position": "{position} de {total}",
   "translations.changed": "Aquest nom ha canviat.",
   "translations.review": "El canvi de nom està pendent de revisió.",

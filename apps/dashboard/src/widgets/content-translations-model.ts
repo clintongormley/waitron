@@ -55,6 +55,7 @@ export class TranslationDrafts {
   #revision = 0;
 
   readonly #reviewing: boolean;
+  readonly staffFix?: ContentSuggestionView["fix"];
 
   constructor(
     config: ContentLanguages,
@@ -65,6 +66,7 @@ export class TranslationDrafts {
     this.#config = structuredClone(config);
     for (const cell of cells) this.#current.set(translationCellKey(cell), structuredClone(cell));
     if (offers) {
+      this.staffFix = offers.find((offer) => offer.fix?.field === "internal")?.fix;
       this.suggest(offers);
       for (const offer of offers) {
         const current =

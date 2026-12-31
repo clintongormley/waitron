@@ -131,6 +131,8 @@ export const basqueLanguageSettings = {
   "translations.save": "Gorde aldaketak",
   "translations.save_next": "Gorde eta hurrengoa",
   "translations.review_complete": "Ez dago ezer berrikusteko",
+  "translations.languages_all": "Guztiak",
+  "translations.languages_none": "Bat ere ez",
   "translations.position": "{total} guztira, {position}.a",
   "translations.changed": "Izen hau aldatu da.",
   "translations.review": "Izen-aldaketa berrikusteko dago.",

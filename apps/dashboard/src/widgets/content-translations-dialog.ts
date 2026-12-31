@@ -178,6 +178,7 @@ export class ContentTranslationsDialog extends LitElement {
       this.anchor = this.language;
       this.showEveryLanguage = !this.languageView;
       this.missing = this.allNames ? "all" : this.language;
+      this.#reviewLanguages = undefined;
       this.#showChanged = false;
       if (this.open) void this.#open();
     }
@@ -205,6 +206,7 @@ export class ContentTranslationsDialog extends LitElement {
       scope.commit({ edits: [] });
     }
   }
+  #reviewLanguages?: string[];
   async #open(): Promise<void> {
     const generation = this.#generation;
     this.loading = true;
@@ -223,7 +225,12 @@ export class ContentTranslationsDialog extends LitElement {
         () => this.#selection(),
       );
       if (this.reviewNames) {
-        reader.review = await openTranslationReview(client, config, config.languages, this.api);
+        reader.review = await openTranslationReview(
+          client,
+          config,
+          this.#reviewLanguages ?? config.languages,
+          this.api,
+        );
         if (generation !== this.#generation || !this.open || !this.isConnected) return;
         this.reader = reader;
         await this.#read(() => reader.moveTo(0));
@@ -345,7 +352,7 @@ export class ContentTranslationsDialog extends LitElement {
       ? drafts.submission((_, origin) => origin === "personal")
       : drafts.personalSubmission();
   }
-  async #move(index: number) {
+  async #move(index: number, languages?: string[]) {
     const reader = this.reader!;
     if (
       this.busy ||
@@ -359,7 +366,15 @@ export class ContentTranslationsDialog extends LitElement {
     this.actionError = "";
     this.attempted = false;
     this.batchReview = [];
-    await this.#read(() => reader.moveTo(index));
+    if (languages) {
+      this.#reviewLanguages = languages;
+      this.#scope?.dispose();
+      this.#scope = undefined;
+      this.#leave = undefined;
+      this.reader = undefined;
+      this.readError = null;
+      await this.#open();
+    } else await this.#read(() => reader.moveTo(index));
   }
   #notifyDraft(): void {
     this.#window()?.requestUpdate();
@@ -790,6 +805,31 @@ export class ContentTranslationsDialog extends LitElement {
       standalone,
     );
   }
+  #languages(config: ContentLanguages, languages: string[], disabled: boolean) {
+    const choices = config.languages.filter((code) => code !== config.defaultLanguage);
+    const values = choices.filter((code) => languages.includes(code));
+    const all = t("translations.languages_all");
+    const summary = !values.length
+      ? t("translations.languages_none")
+      : values.length === choices.length
+        ? all
+        : values.length > 1
+          ? `${this.#name(values[0]!)} +${values.length - 1}`
+          : "";
+    return html`<wt-combobox
+      multiple
+      label=${t("venue_languages.title")}
+      .options=${choices.map((value) => ({ value, label: this.#name(value), ...(choices.length === 1 ? { valueLabel: all } : {}) }))}
+      .values=${values}
+      .selectedValuesLabel=${summary}
+      ?disabled=${disabled}
+      @wt-change=${(event: CustomEvent<{ values: string[] }>) => {
+        event.stopPropagation();
+        (event.currentTarget as HTMLElementTagNameMap["wt-combobox"]).values = values;
+        void this.#move(0, event.detail.values);
+      }}
+    ></wt-combobox>`;
+  }
   #filter(
     name: string,
     value: string,
@@ -863,7 +903,7 @@ export class ContentTranslationsDialog extends LitElement {
       reader && config
         ? html`<dashboard-content-translation-window
             .rows=${reader.page?.rows ?? []}
-            .languages=${config.languages}
+            .languages=${review?.languages ?? config.languages}
             .anchor=${this.anchor}
             .main=${this.languageView && !this.showEveryLanguage ? config.defaultLanguage : ""}
             .width=${this.width}
@@ -892,6 +932,7 @@ export class ContentTranslationsDialog extends LitElement {
       @wt-close=${this.#closed}
       @keydown=${(event: KeyboardEvent) => !this.reviewNames && submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
     >
+      ${review && config ? this.#languages(config, review.languages, locked || this.reading) : nothing}
       ${
         closeOnly
           ? html`<div data-test="complete">

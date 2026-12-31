@@ -36,6 +36,7 @@ export async function openTranslationReview(
       offers.push(...page.suggestions);
   }
   return {
+    languages,
     total: refs.length,
     async save(batch: TranslationBatch) {
       const result = await writer.saveContentTranslations(batch);
