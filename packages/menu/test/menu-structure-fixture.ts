@@ -52,7 +52,7 @@ export async function editStructure(
       if (price !== null) prices.push({ productId, variantId, price });
   }
   edit(rows);
-  await saveMenuStructure(tx, menuId, { rows, prices });
+  return saveMenuStructure(tx, menuId, { rows, prices });
 }
 
 export async function saveFolder(

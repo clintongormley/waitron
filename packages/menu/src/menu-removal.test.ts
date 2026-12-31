@@ -1,3 +1,4 @@
+import { draftSection, editStructure } from "../test/menu-structure-fixture.js";
 import { addShortcut } from "../test/menu-home-fixture.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { menuItems, menuItemVariantOverrides, products, sectionMembers } from "@waitron/db";
@@ -24,7 +25,7 @@ import {
   updateProduct,
 } from "./operations.js";
 import { readProductEditor, saveProductEditor } from "./product-editor.js";
-import { addMember, addProducts, createSectionIn, replaceMember } from "./sections.js";
+import { addMember, addProducts, createSectionIn } from "./sections.js";
 import { listProductVariants, setMenuVariantPrice, setProductVariants } from "./variants.js";
 
 const fx = useMenuDb();
@@ -106,6 +107,7 @@ async function removalFixture() {
       terrace,
       tapasRoot,
       fried,
+      starters,
       cold,
       omelette,
       croquette,
@@ -417,16 +419,21 @@ describe("an Inactive product cannot be added to a menu list", () => {
     expect(await memberRowsNaming(gazpacho)).toEqual([]);
   });
 
-  it("by replaceMember", async () => {
+  it("drops a replacement with an inactive dish on Save", async () => {
     const r = await removalFixture();
     const gazpacho = await inactive();
     const [held] = await fx.db
       .select({ id: sectionMembers.id })
       .from(sectionMembers)
       .where(and(eq(sectionMembers.sectionId, r.cold), eq(sectionMembers.productId, r.omelette)));
-    expect(
-      await codeOf(() => app((tx) => replaceMember(tx, r.cold, held!.id, product(gazpacho)))),
-    ).toBe("menu_section.membership_invalid");
+    const result = await app((tx) =>
+      editStructure(tx, r.terrace, (rows) => {
+        const cold = draftSection(draftSection(rows, r.starters).rows, r.cold);
+        const index = cold.rows.findIndex((row) => row.id === held!.id);
+        cold.rows[index] = { id: held!.id, kind: "product", productId: gazpacho };
+      }),
+    );
+    expect(result.dropped).toContainEqual({ memberId: held!.id, reason: "deleted" });
     expect(await memberRowsNaming(gazpacho)).toEqual([]);
   });
 

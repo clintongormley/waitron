@@ -26,13 +26,8 @@ import {
   assertOffPublishedMenus,
   publishedMenusHolding,
 } from "./delete.js";
-import {
-  addMember,
-  createSectionIn,
-  deleteSections,
-  removeMember,
-  updateSection,
-} from "./sections.js";
+import { addMember, createSectionIn, removeMember } from "./sections.js";
+import { saveMenuStructure } from "./menu-structure-save.js";
 import { readMenuStructure } from "./menu-structure.js";
 import {
   insertVersion,
@@ -229,20 +224,18 @@ it("keeps a published include of an inactive menu until the parent is republishe
 it("refuses changes to an inactive menu's draft, device home and publications", async () => {
   const f = await menusFixture(fx.db);
   const live = await publish(f.lunch);
-  const { offer, variantOffer, list } = await app(async (tx) => {
+  const { offer, variantOffer } = await app(async (tx) => {
     const offer = await offerOf(tx, f.lunch, f.soup);
     const variantOffer = await offerOf(tx, f.lunch, f.lemonade);
-    const list = await createSectionIn(tx, f.lunchRoot, { internalName: "Sides" });
     await addShortcut(tx, f.lunch, product(f.soup));
-    return { offer, variantOffer, list };
+    return { offer, variantOffer };
   });
   const queued = await queue(f.lunch, later);
   await app(async (tx) => {
     await deactivateMenu(tx, f.lunch);
     for (const write of [
+      () => saveMenuStructure(tx, f.lunch, { rows: [], prices: [] }),
       () => createSectionIn(tx, f.lunchRoot, { internalName: "Desserts" }),
-      () => updateSection(tx, list.id, { internalName: "Mains" }),
-      () => deleteSections(tx, [list.id]),
       () => updateMenuItem(tx, f.lunch, offer, { grossPrice: "9.00" }),
       () => setMenuVariants(tx, variantOffer, [{ variantId: f.large, price: "8.00" }]),
       () => saveMenuHome(tx, f.lunch, { order: "menu_first", shortcuts: [] }),

@@ -110,10 +110,10 @@ export async function menusFixture(db: Database): Promise<MenusFixture> {
     const drinks = (await readMenuStructure(tx, drinksMenu.id)).rootSectionId;
     const lunchRoot = (await readMenuStructure(tx, lunch.id)).rootSectionId;
     const dinnerRoot = (await readMenuStructure(tx, dinner.id)).rootSectionId;
+    await addMember(tx, drinks, product(lemonade));
     const beer = (
       await createSectionIn(tx, drinks, { internalName: "Beer", names: { en: "On tap" } })
     ).id;
-    await addMember(tx, drinks, product(lemonade), 0);
     await addMember(tx, beer, product(lager));
     await addMember(tx, lunchRoot, section(drinks));
     await addMember(tx, lunchRoot, product(soup));
