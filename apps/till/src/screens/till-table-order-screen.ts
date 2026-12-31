@@ -363,7 +363,6 @@ export class TillTableOrderScreen extends LitElement {
   /** The party's kitchen tickets that have not printed; they never hold up ordering. */
   @property({ attribute: false }) printProblems: PrintProblem[] = [];
   #unprintedLineIds = new Set<string>();
-  /** Injectable clock for a fired group's age; unset reads the ticking clock. */
   @property({ attribute: false }) now?: number;
   @property({ type: Number }) serviceVisit = 0;
   @property() orderId?: string;
@@ -1212,6 +1211,7 @@ export class TillTableOrderScreen extends LitElement {
     const switched = changed.has("orderId") && changed.get("orderId") !== undefined;
     const pickedOnOrder =
       switched && this.orderId !== undefined && this.orderId === this.#billPickedOnOrder;
+    if (switched || !this.customEntry) this.#menuPane.entry.close();
     if (switched) {
       this.#billPickedOnOrder = undefined;
       this.#opening.cancel();

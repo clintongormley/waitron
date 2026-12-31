@@ -270,6 +270,31 @@ describe("the Counter's custom item tile", () => {
     expect(order.draftStore!.lines).toEqual([]);
   });
 
+  it("asks for takeaway VAT on a takeaway bill moved to a table", async () => {
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue({ ...till, takeawayVat: true, takeawayVatRates: RATES }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const order = await openTable(el, ["order.custom_item"]);
+    emit(order, "menu-selected", { id: "cat-default" });
+    await flush(el);
+    order.dining = "takeaway";
+    await order.updateComplete;
+    const dialog = await openWindow(el, order);
+    expect(dialog.shadowRoot!.querySelector("wt-combobox[name=takeawayRate]")).not.toBeNull();
+  });
+
+  it("dismisses the custom window when the table bill closes elsewhere", async () => {
+    const { el } = await mountWidget<TillApp>("till-app", { api: stubApi() });
+    const order = await openTable(el, ["order.custom_item"]);
+    emit(order, "menu-selected", { id: "cat-default" });
+    await flush(el);
+    await openWindow(el, order);
+    order.customEntry = undefined;
+    await order.updateComplete;
+    expect(windowOf(order)).toBeNull();
+  });
+
   it("uses the PIN only for the table Add and leaves a refused item out of the draft", async () => {
     const addDraftCustomItem = vi.fn().mockRejectedValue({ code: "draft.out_of_date" });
     const api = stubApi({

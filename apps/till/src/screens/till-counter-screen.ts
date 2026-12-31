@@ -382,6 +382,7 @@ export class TillCounterScreen extends LitElement {
   readonly #entry = new CustomItemEntry(this, {
     store: () => this.store,
     stations: () => this.makeAtStations,
+    takeaway: () => this.store.dining === "takeaway",
     rates: () => this.takeawayVatRates,
     asks: () => this.customItemAsks,
     enabled: () => this.#takesCustomItems(),

@@ -31,6 +31,7 @@ export class CustomItemEntry {
       store(): WorkingOrderStore;
       stations(): Station[];
       rates(): readonly string[];
+      takeaway(): boolean;
       asks(): boolean;
       enabled(): boolean;
       table?: () => TableEntry | undefined;
@@ -217,7 +218,7 @@ export class CustomItemEntry {
     // The order's own way decides, never its department's: a saved bill keeps its way.
     return html`<till-custom-item-dialog
       data-order-panel
-      .takeaway=${this.options.store().dining === "takeaway"}
+      .takeaway=${this.options.takeaway()}
       .stations=${this.options.stations().filter((station) => station.active)}
       .rates=${this.options.rates()}
       .refusal=${this.customItemRefusal}

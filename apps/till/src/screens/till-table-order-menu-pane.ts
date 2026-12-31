@@ -51,6 +51,7 @@ export class TableOrderMenuPane {
     this.entry = new CustomItemEntry(screen, {
       store: () => options.draftStore()!,
       stations: () => screen.stations,
+      takeaway: () => screen.dining === "takeaway",
       rates: () => screen.customEntry!.rates,
       asks: () => screen.customEntry!.asks,
       enabled: () => screen.orderingAllowed && !!screen.customEntry,
