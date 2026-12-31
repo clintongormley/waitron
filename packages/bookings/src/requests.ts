@@ -65,9 +65,12 @@ export function declineRequest(
   return answerRequest(tx, departmentId, id, now, answeredBy, "declined");
 }
 
-export function waitingRequests(tx: Transaction, departmentId: string) {
+export function waitingRequests(tx: Transaction, departmentId?: string) {
   return bookingsWhere(
     tx,
-    and(eq(bookings.departmentId, departmentId), eq(bookings.status, "requested"))!,
+    and(
+      departmentId === undefined ? undefined : eq(bookings.departmentId, departmentId),
+      eq(bookings.status, "requested"),
+    )!,
   );
 }
