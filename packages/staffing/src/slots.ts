@@ -113,24 +113,27 @@ export function workLengths(
   block: ServiceHours & ShiftWork,
   cutover: string,
   guides: readonly ServiceHours[],
+  minute: (wall: number) => number = (wall) => wall,
 ) {
   const { start, end } = blockSpan(block, cutover);
-  const duration = (end > start ? end : 1440) - start;
+  const finish = end > start ? end : 1440;
+  const duration = minute(finish) - minute(start);
   const spans = guides.map((guide) => blockSpan(guide, cutover));
   const inside = (minutes: number, reserved = 0) =>
     Math.max(0, Math.min(duration - reserved, Math.floor(minutes / 15) * 15));
-  const first = Math.min(start + duration, ...spans.map((span) => span.start));
-  const last = Math.max(start, ...spans.map((span) => span.end));
-  const removed = minuteOfServiceDay(block.endsAt, block.startsAt) - duration;
+  const first = Math.min(finish, ...spans.map((span) => span.start));
+  const last = Math.max(start, ...spans.map((span) => (span.end > span.start ? span.end : 1440)));
+  const removed = minuteOfServiceDay(block.endsAt, block.startsAt) - (finish - start);
   const cleanup =
     block.cleanupMinutes === undefined ? undefined : Math.max(0, block.cleanupMinutes - removed);
   const setupMinutes =
     block.setupMinutes === undefined
-      ? inside(spans.length ? first - start : 0, cleanup)
-      : Math.min(duration, block.setupMinutes);
+      ? inside(spans.length ? minute(first) - minute(start) : 0, cleanup)
+      : Math.min(finish - start, block.setupMinutes);
   return {
     setupMinutes,
-    cleanupMinutes: cleanup ?? inside(spans.length ? start + duration - last : 0, setupMinutes),
+    cleanupMinutes:
+      cleanup ?? inside(spans.length ? minute(finish) - minute(last) : 0, setupMinutes),
   };
 }
 
@@ -140,13 +143,14 @@ export function slotsForDay(
   blocks: readonly StaffingBlock[],
   cutover: string,
   guides: readonly ServiceHours[] = [],
+  minute?: (wall: number) => number,
 ): Slot[] {
   const slots: Slot[] = [];
   blocks.forEach((b, blockIndex) => {
     const span = blockSpan(b, cutover);
     // A block saved before a changeover change can cross the new changeover; it ends there.
     const { start, end } = span.end > span.start ? span : { start: span.start, end: 1440 };
-    const work = workLengths(b, cutover, guides);
+    const work = workLengths(b, cutover, guides, minute);
     for (let n = 0; n < b.headcount; n += 1) {
       slots.push({
         key: `${businessDay}|${areaKey(area)}|${blockIndex}|${n}`,

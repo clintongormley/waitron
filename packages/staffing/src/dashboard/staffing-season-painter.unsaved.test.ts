@@ -392,12 +392,13 @@ it("saves a note alone, overrides cleanup with None and restores the lunch closi
     value: "",
     valueLabel: "Last 30 min",
   });
+  const apply = () =>
+    editor(painter).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="apply-hours"]')!;
   await change("cleanupNote", "Wash pans");
   await change("cleanupNote", "");
-  expect(
-    editor(painter).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="apply-hours"]')!
-      .disabled,
-  ).toBe(true);
+  expect(apply().disabled).toBe(true);
+  await change("cleanupNote", "   ");
+  expect(apply().disabled).toBe(true);
   await change("cleanupNote", "Wash pans");
   const noted = { ...headChef, cleanupNote: "Wash pans" };
   expect(await save()).toEqual([noted]);

@@ -74,6 +74,31 @@ describe("work inside a painted shift", () => {
     expect(places([])[0]).toMatchObject({ setupMinutes: 0, cleanupMinutes: 0 });
   });
 
+  it("keeps only the cleanup before a new changeover", () => {
+    const [slot] = slotsForDay(
+      "2026-08-14",
+      { kind: "station", id: "bar" },
+      [
+        {
+          staffRoleId: "cook",
+          headcount: 1,
+          startsAt: "22:00",
+          endsAt: "07:00",
+          cleanupMinutes: 90,
+        },
+      ],
+      "06:00",
+    );
+    expect(slot?.cleanupMinutes).toBe(30);
+  });
+
+  it("keeps service that runs past a new changeover inside the closing shift", () => {
+    expect(places([{ startsAt: "18:00", endsAt: "06:30" }])[0]).toMatchObject({
+      setupMinutes: 390,
+      cleanupMinutes: 0,
+    });
+  });
+
   it("honours explicit lengths including zero and leaves only free time for inheritance", () => {
     expect(places([lunch], { setupMinutes: 0, cleanupMinutes: 60 })[0]).toMatchObject({
       setupMinutes: 0,

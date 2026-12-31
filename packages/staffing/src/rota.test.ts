@@ -201,6 +201,42 @@ describe("the rota week", () => {
     expect(match.slots).toEqual([]);
     expect(match.closedRoleIds).toEqual([v.staffRoleId]);
   });
+  it.each([
+    { season: "spring", week: "2026-03-23", minutes: 180 },
+    { season: "autumn", week: "2026-10-19", minutes: 300 },
+  ])(
+    "fills a cleanup shift with elapsed time on the $season clock change",
+    async ({ week, minutes }) => {
+      const v = await venue();
+      await seasonHours(v, await servicePeriod(v.departmentId), 6);
+      await tx((t) =>
+        saveSeasonStaffing(t, v.seasonId, [
+          {
+            area: v.area,
+            weekday: 6,
+            blocks: [
+              {
+                staffRoleId: v.staffRoleId,
+                headcount: 1,
+                startsAt: "01:00",
+                endsAt: "05:00",
+                cleanupNote: "Clean",
+              },
+            ],
+          },
+        ]),
+      );
+      const saturday = async (week: string) =>
+        (await read(week)).days[5]!.areas[0]!.match.slots[0]!.slot;
+      expect((await saturday("2026-03-16")).cleanupMinutes).toBe(240);
+      const slot = await saturday(week);
+      expect.soft(slot.cleanupMinutes).toBe(minutes);
+      await add(v, { ...slot, week });
+      expect((await read(week)).shifts).toMatchObject([
+        { cleanupMinutes: minutes, cleanupNote: "Clean" },
+      ]);
+    },
+  );
   it("uses the special date's early close for places painted on the season", async () => {
     const v = await venue();
     const periodId = await servicePeriod(v.departmentId);

@@ -98,7 +98,7 @@ export function blockFields(
         (patch) => {
           Object.assign(draft, patch);
           for (const key of ["setupNote", "cleanupNote"] as const)
-            if (draft[key] === "") draft[key] = undefined;
+            if (draft[key]?.trim() === "") draft[key] = undefined;
           update();
         },
         inherited,
