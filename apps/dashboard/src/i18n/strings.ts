@@ -471,6 +471,8 @@ export const en = {
   "hours.go_to_approvals": "Go to Approvals",
   "hours.tab": "Hours",
   "hours.days_tab": "Days",
+  "hours.payroll": "Download for payroll (XLSX)",
+  "hours.payroll_open": "Download for payroll so far (XLSX)",
   "hours.totals": "Totals",
   "hours.search_names": "Search people",
   "hours.empty_totals": "No hours or contracts this month.",
@@ -3965,6 +3967,7 @@ export const en = {
   "sales.print_categories": "Print category sales",
   "sales.export_accountant": "Download for accountant (XLSX)",
   "sales.export_daily_report": "Download daily report",
+  "sales.payroll_months": "Payroll covers whole months.",
   "sales.accountant_dates":
     "A date range includes both dates. Deferred payments use the trading day the bill was closed. Invoices, purchases, terminals and refunds use calendar dates. Invoices issued later are listed under the sale date.",
   "sales.drawer_history": "Drawer close history",
@@ -6170,6 +6173,8 @@ export const es: Record<StringKey, string> = {
   "hours.go_to_approvals": "Ir a Aprobaciones",
   "hours.tab": "Horas",
   "hours.days_tab": "Días",
+  "hours.payroll": "Descargar para nóminas (XLSX)",
+  "hours.payroll_open": "Descargar para nóminas, hasta hoy (XLSX)",
   "hours.totals": "Totales",
   "hours.search_names": "Buscar personas",
   "hours.empty_totals": "No hay horas ni contratos este mes.",
@@ -9750,6 +9755,7 @@ export const es: Record<StringKey, string> = {
   "sales.print_categories": "Imprimir ventas por categoría",
   "sales.export_accountant": "Descargar para tu gestor (XLSX)",
   "sales.export_daily_report": "Descargar informe diario",
+  "sales.payroll_months": "Las nóminas abarcan meses completos.",
   "sales.accountant_dates":
     "El intervalo incluye ambas fechas. Los pagos aplazados usan la jornada en que se cerró la cuenta. Facturas, compras, terminales y devoluciones usan fechas del calendario. Si la factura se expidió más tarde, se usa la fecha de la venta.",
   "sales.drawer_history": "Historial de cierres de caja",

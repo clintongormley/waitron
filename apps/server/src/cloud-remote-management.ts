@@ -14,7 +14,7 @@ allow(
 departments/:id/table-types
 absences access-roles adjustments/reasons adjustments/reasons/:reasonId/delete-impact
 adjustments/report adjustments/report/entries adjustments/settings alerts alerts/handled approvals/count
-attendance/commands/:commandId attendance/day attendance/export attendance/hours attendance/totals
+attendance/commands/:commandId attendance/day attendance/export attendance/hours attendance/totals attendance/totals.xlsx
 attendance/lookups attendance/month-close attendance/queue bookings bookings/:id
 bookings/:id/payment-delivery bookings/departments/:departmentId/paint/seasons/:id bookings/departments/:departmentId/paint/special-days/:id
 bookings/departments/:departmentId/profiles bookings/departments/:departmentId/settings

@@ -301,6 +301,11 @@ describe.each(["light", "dark"] as const)("dashboard-sales-screen a11y (%s theme
     await expect
       .element(action!.shadowRoot!.querySelector("button")!)
       .toHaveAccessibleDescription(t("sales.accountant_dates"));
+    el.canViewHours = true;
+    await flush(el);
+    await expect
+      .element(action!.shadowRoot!.querySelector("button")!)
+      .toHaveAccessibleDescription(t("sales.accountant_dates") + " Payroll covers whole months.");
     await expectNoA11yViolations(host);
     action!.click();
     await flush(el);

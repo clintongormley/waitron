@@ -114,7 +114,7 @@ interface RunMonth extends OwedMonth {
 export interface Person {
   personId: string;
   runs: CountedRun[];
-  worked: (DayMinutes & { startedAt: string; night: number })[];
+  worked: (DayMinutes & { startedAt: string; night: () => number })[];
   rota: DayMinutes[];
   leave: LeaveDay[];
 }
@@ -197,9 +197,9 @@ function defaultDay(startsOn: string, first: FirstClockIns, today: string): stri
 function firstClockIns(worked: ReadonlyMap<string, WorkedDays>) {
   const days = [...worked.values()].flatMap(({ firstClockIn }) => firstClockIn ?? []);
   const venue = days.length > 0 ? earliest(...days) : null;
-  return (personId: string): FirstClockIns => ({
+  return (personId?: string): FirstClockIns => ({
     venue,
-    person: worked.get(personId)?.firstClockIn ?? null,
+    person: personId === undefined ? null : (worked.get(personId)?.firstClockIn ?? null),
   });
 }
 
@@ -487,7 +487,9 @@ function personMonth(
   return {
     month,
     workedMinutes: minutesIn(worked, start, end),
-    nightWorkedMinutes: Math.round(sum(worked, (row) => row.night)),
+    nightWorkedMinutes: Math.round(
+      sum(worked, (row) => (start <= row.date && row.date < end ? row.night() : 0)),
+    ),
     // The record selects sessions by work date. Holiday rates follow the venue's day change.
     publicHolidayWorkedMinutes: sum(worked, ({ date, startedAt, minutes }) =>
       start <= date &&
@@ -533,6 +535,13 @@ export async function readHoursTotals(
     policy: PaidBreakPolicy | null;
   },
 ): Promise<PersonTotals[]> {
+  return (await readHoursHistory(tx, input)).totals(input.month);
+}
+
+export async function readHoursHistory(
+  tx: Transaction,
+  input: Parameters<typeof readHoursTotals>[1] & { fromMonth?: string },
+) {
   const { month, personIds, now, policy } = input;
   const clock = await readVenueClock(tx);
   const today = businessDayAt(clock, now);
@@ -564,6 +573,17 @@ export async function readHoursTotals(
   const contracts = groupByPerson(data.contracts);
   const everybody = personIds ?? [...new Set([...contracts.keys(), ...worked.keys()])].sort();
   const firstOf = firstClockIns(worked);
+  const firstMonth = latest(
+    input.fromMonth ?? month,
+    monthOf(
+      earliest(
+        asked.start,
+        firstOf().venue ?? asked.start,
+        ...data.contracts.map((c) => c.startDate),
+      ),
+    ),
+  );
+  const start = firstMonth + "-01";
   const withoutLeave = everybody.map((personId) => {
     const first = firstOf(personId);
     const days = worked.get(personId);
@@ -603,11 +623,10 @@ export async function readHoursTotals(
       runs: inOrder(runs, today),
       worked: (days?.sessions ?? []).map(
         ({ workDate: date, startedAt, endedAt, workedMinutes: minutes, pauses }) => {
-          let night = 0;
-          if (date >= asked.start && date < asked.end) {
+          const night = () => {
             const rules = rulesOn(data, personId, businessDayAt(clock, new Date(startedAt)));
             const window = rules?.figures?.night ?? country.profileStart.night;
-            night =
+            return (
               nightMinutes({ startsAt: startedAt, endsAt: endedAt }, window, clock) -
               sum(pauses, ({ start, end }) =>
                 nightMinutes(
@@ -615,8 +634,9 @@ export async function readHoursTotals(
                   window,
                   clock,
                 ),
-              );
-          }
+              )
+            );
+          };
           return { date, startedAt, minutes, night };
         },
       ),
@@ -630,7 +650,7 @@ export async function readHoursTotals(
 
   const starts = withoutLeave.flatMap(({ runs }) => runs.map(({ countFrom }) => countFrom));
   const years = {
-    from: Number(earliest(addDay(asked.start, -1), ...starts).slice(0, 4)),
+    from: Number(earliest(addDay(start, -1), ...starts).slice(0, 4)),
     to: Number(latest(month, today).slice(0, 4)),
   };
   const wholeYears = { start: `${years.from}-01-01`, end: `${years.to + 1}-01-01` };
@@ -646,16 +666,36 @@ export async function readHoursTotals(
     country,
     publicHolidays,
     holidayBounds: publicHolidays
-      .filter((day) => day >= addDay(asked.start, -1) && day < asked.end)
+      .filter((day) => day >= addDay(start, -1) && day < asked.end)
       .map((day) => businessDayBounds(clock, day)),
     closedAt,
     oldestOpen: lastClosed === undefined ? null : monthOf(periodOf(lastClosed).end),
     rotaUntil: await readRotaUntil(tx, today),
     today,
   };
-  const people = withoutLeave.map((row): PersonTotals => {
-    const person = { ...row, leave: leave.get(row.personId) ?? [] };
-    const runs = person.runs.map((run) => runTotals(venue, person, run, month));
+  const persons = withoutLeave.map((row) => ({ ...row, leave: leave.get(row.personId) ?? [] }));
+  return {
+    today,
+    firstMonth,
+    closedAt,
+    everybody,
+    totals: (key: string) => totalsForMonth(venue, persons, key, choices, personIds),
+  };
+}
+
+function totalsForMonth(
+  venue: Venue,
+  persons: Person[],
+  month: string,
+  choices: Choices,
+  personIds?: readonly string[],
+) {
+  const { closedAt, today } = venue;
+  const asked = periodOf(month);
+  const people = persons.map((person): PersonTotals => {
+    const runs = person.runs
+      .filter(({ startsOn }) => startsOn <= today || startsOn < asked.end)
+      .map((run) => runTotals(venue, person, run, month));
     const hasContract = runs.some(
       ({ totals: { startsOn, ending } }) =>
         startsOn < asked.end && (ending === null || ending >= asked.start),

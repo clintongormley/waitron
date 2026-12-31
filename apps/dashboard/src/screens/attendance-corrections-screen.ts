@@ -30,6 +30,7 @@ import type {
 } from "@waitron/dashboard-modules";
 import {
   baseStyles,
+  formMessageStyles,
   ChangeObserver,
   pageTitleStyles,
   periodStepper,
@@ -91,6 +92,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   static override styles = [
     baseStyles,
+    formMessageStyles,
     pageTitleStyles,
     periodStepperStyles,
     attendanceCorrectionsStyles,
@@ -887,26 +889,29 @@ export class AttendanceCorrectionsScreen extends LitElement {
       <div class="actions heading">
         <h1>${t("hours.tab")}</h1>
         ${
-          this.exportOptions?.available && this.exportOptions.canExportAll
-            ? html`<wt-button
-                data-export
-                variant="secondary"
-                .disabled=${disabled || !this.hours}
-                @click=${() => {
-                  if (
-                    this.hours &&
-                    !disabled &&
-                    this.isConnected &&
-                    this.exportOptions?.available &&
-                    this.exportOptions.canExportAll
-                  )
-                    this.exportOpen = true;
-                }}
-                >${t("attendance_export.heading")}</wt-button
-              >`
-            : nothing
+          this.#tabs.active
+            ? this.#tabs.payrollButton()
+            : this.exportOptions?.available && this.exportOptions.canExportAll
+              ? html`<wt-button
+                  data-export
+                  variant="secondary"
+                  .disabled=${disabled || !this.hours}
+                  @click=${() => {
+                    if (
+                      this.hours &&
+                      !disabled &&
+                      this.isConnected &&
+                      this.exportOptions?.available &&
+                      this.exportOptions.canExportAll
+                    )
+                      this.exportOpen = true;
+                  }}
+                  >${t("attendance_export.heading")}</wt-button
+                >`
+              : nothing
         }
       </div>
+      ${this.#tabs.downloadRefusal()}
       ${this.#tabs.render(
         this.periodFrom,
         this.totalsOnly,

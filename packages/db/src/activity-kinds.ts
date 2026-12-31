@@ -134,6 +134,7 @@ export interface ActivityKindData {
   readonly "membership.node_removed": { readonly contactUrl: string; readonly term: number };
   /** Who cleared a removed machine from the chart, freeing its place, at which term. */
   readonly "membership.node_cleared": { readonly term: number };
+  readonly "payroll_export.downloaded": { readonly month: string };
   /** Calendar dates and invoice counts only; never a customer or supplier named in the file. */
   readonly "accountant_export.downloaded": {
     readonly from: string;
@@ -270,6 +271,7 @@ export const ACTIVITY_KINDS = {
   "membership.node_removed": { subject: "node" },
   "membership.node_cleared": { subject: "node" },
   "deferred_payment_export.downloaded": { subject: "report" },
+  "payroll_export.downloaded": { subject: "report" },
   "accountant_export.downloaded": { subject: "report" },
   "tax_office.month_requested": { subject: "report" },
   "bill.overpaid_kept_as_tip": { subject: "working_order" },

@@ -1072,6 +1072,13 @@ it("retries a failed first Totals read without guessing the venue month", async 
     .poll(() => root.querySelector("[data-hours-period]")?.textContent)
     .toContain("December 2025");
   expect(reads).toEqual(["/management-api/attendance/totals", "/management-api/attendance/totals"]);
+  const save = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  onTestFinished(() => save.mockRestore());
+  await click(root, "[data-payroll]");
+  expect(reads.at(-1)).toBe("/management-api/attendance/totals.xlsx?month=2025-12");
+  await expect
+    .poll(() => save.mock.contexts[0])
+    .toMatchObject({ download: "payroll-2025-12.xlsx" });
 });
 
 it("opens only Totals for a rota manager even at a Days address", async () => {
@@ -1079,10 +1086,13 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   onTestFinished(() => history.replaceState(null, "", prior));
   history.replaceState(null, "", "/hours/month/2026-12");
   const november = deferred<Response>();
+  const refused = deferred<Response>();
   const reads: string[] = [];
   const request = createRequest({
     fetchImpl: async (path) => {
       reads.push(path);
+      if (path.includes("totals.xlsx"))
+        return path.endsWith("2026-11") ? refused.promise : new Response("payroll");
       if (path.endsWith("month=2026-11")) return november.promise;
       if (!path.includes("/totals?")) return new Response("", { status: 403 });
       return Response.json({
@@ -1107,6 +1117,14 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
   expect(root.querySelector("wt-tabs, [data-export], workforce-hours-view")).toBeNull();
+  const payroll = () => root.querySelector<HTMLElement>("[data-payroll]");
+  expect(payroll()?.textContent?.trim()).toBe("Download for payroll so far (XLSX)");
+  const save = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  onTestFinished(() => save.mockRestore());
+  await click(root, "[data-payroll]");
+  await expect.poll(() => save.mock.calls.length).toBe(1);
+  expect(reads.at(-1)).toBe("/management-api/attendance/totals.xlsx?month=2026-12");
+  expect(save.mock.contexts[0]).toMatchObject({ download: "payroll-2026-12.xlsx" });
   expect(root.querySelector("[data-month-close]")?.textContent).toContain("Month closes 8 Jan");
   expect(root.querySelector("[data-month-close] [href]")).toBeNull();
   el.style.width = "948px";
@@ -1116,7 +1134,25 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   expect(root.querySelector("[data-month-close]")).toBeNull();
   expect(root.querySelector("[data-step=today]")?.hasAttribute("disabled")).toBe(false);
   expect(root.querySelector("[data-step=next]")?.hasAttribute("disabled")).toBe(false);
-  november.resolve(Response.json({ today: "2026-12-30", people: [] }));
+  expect(payroll()?.textContent?.trim()).toBe("Download for payroll so far (XLSX)");
+  expect(payroll()).toHaveProperty("disabled", true);
+  november.resolve(
+    Response.json({
+      today: "2026-12-30",
+      people: [],
+      monthClose: { closedAt: "2026-12-05T04:00:00Z", timeZone: "Europe/Madrid" },
+    }),
+  );
+  await expect.poll(() => payroll()?.textContent?.trim()).toBe("Download for payroll (XLSX)");
+  await click(root, "[data-payroll]");
+  await click(root, "[data-step=next]");
+  await expect.poll(() => reads.at(-1)).toContain("totals?month=2026-12");
+  refused.resolve(new Response("", { status: 500 }));
+  await expect
+    .poll(() => root.querySelector('[role="alert"]')?.textContent)
+    .toContain("Request unsuccessful, please try again.");
+  const refusal = root.querySelector('[role="alert"]')!.getBoundingClientRect();
+  expect(refusal.top - root.querySelector(".heading")!.getBoundingClientRect().bottom).toBe(16);
   await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
 });
 

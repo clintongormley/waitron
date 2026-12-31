@@ -27,6 +27,8 @@ export const catalanHours = {
   "hours.go_to_approvals": "Ves a Aprovacions",
   "hours.tab": "Hores",
   "hours.days_tab": "Dies",
+  "hours.payroll": "Descarrega per a nòmines (XLSX)",
+  "hours.payroll_open": "Descarrega per a nòmines, fins avui (XLSX)",
   "hours.totals": "Totals",
   "hours.search_names": "Cerca persones",
   "hours.empty_totals": "No hi ha hores ni contractes aquest mes.",

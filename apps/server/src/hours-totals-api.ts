@@ -1,6 +1,6 @@
 import { inArray } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
-import { holds, persons, resolveManagementSession } from "@waitron/identity";
+import { type PersonAuthority, holds, persons, resolveManagementSession } from "@waitron/identity";
 import { requirePeriod } from "@waitron/server-kit";
 import { addDay, AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
 import {
@@ -23,53 +23,16 @@ export async function hoursTotals(
   query: URLSearchParams,
   now: Date,
 ): Promise<HoursTotals> {
-  const { authority } = await resolveManagementSession(tx, token);
-  if (!holds(authority, "workforce.correct") && !holds(authority, "schedule.manage"))
-    throw new AppError("authorization.not_permitted", { permission: "workforce.correct" });
-  if (query.size && (query.size !== 1 || !query.get("month")))
-    throw new AppError("management.request_invalid", { field: "month" });
-  const clock = await readVenueClock(tx);
-  const today = businessDayAt(clock, now);
-  const month = query.get("month") ?? today.slice(0, 7);
-  const businessDay = requirePeriod(month + "-01", "month");
-  const policy = await readPaidBreakPolicy(tx);
-  const rows = await readHoursTotals(tx, { month, now, policy });
-  const names = new Map(
-    (
-      await tx
-        .select({ id: persons.id, name: persons.displayName })
-        .from(persons)
-        .where(
-          inArray(
-            persons.id,
-            rows.map((row) => row.personId),
-          ),
-        )
-    ).map((row) => [row.id, row.name]),
+  const { month, authority } = await totalsRequest(tx, token, query, now);
+  const { rows, names, tips, showTips, today, monthClose } = await monthlyTotals(
+    tx,
+    authority,
+    month,
+    now,
   );
-  const showTips = holds(authority, "report.view") && holds(authority, "report.export");
-  const tips = new Map<string, number>();
-  const period = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
-  if (showTips) {
-    const daily = await readDailyTips(
-      tx,
-      { ...clock, businessDay },
-      policy,
-      addDay(period.end, -1),
-    );
-    for (const { personId, cents } of tipTotals(daily)) {
-      if (personId !== null) tips.set(personId, (tips.get(personId) ?? 0) + cents);
-    }
-  }
   return {
     today,
-    monthClose: await hoursMonthClose(
-      tx,
-      clock,
-      period,
-      await readPayPeriodClosures(tx, { period }),
-      holds(authority, "system.manage"),
-    ),
+    monthClose,
     people: rows.map(({ personId, hasContract, month: figures, runs }) => {
       const run = runs[0];
       return {
@@ -80,10 +43,7 @@ export async function hoursTotals(
         publicHolidayWorkedMinutes: figures.publicHolidayWorkedMinutes,
         rotaMinutes: figures.rotaMinutes,
         hasContract,
-        contractMinutes:
-          figures.contractMinutes -
-          figures.publicHolidays.minutes -
-          figures.leave.reduce((sum, line) => sum + line.minutes, 0),
+        contractMinutes: netContractMinutes(figures),
         differenceMinutes: figures.differenceMinutes,
         balance: run
           ? {
@@ -107,6 +67,76 @@ export async function hoursTotals(
         ...(showTips ? { tips: tips.get(personId) ?? 0 } : {}),
       };
     }),
+  };
+}
+
+export function netContractMinutes(figures: import("@waitron/workforce").PersonMonth) {
+  return (
+    figures.contractMinutes -
+    figures.publicHolidays.minutes -
+    figures.leave.reduce((sum, line) => sum + line.minutes, 0)
+  );
+}
+
+export function canReadTotals(authority: PersonAuthority) {
+  return holds(authority, "workforce.correct") || holds(authority, "schedule.manage");
+}
+
+export function canReadTotalsTips(authority: PersonAuthority) {
+  return holds(authority, "report.view") && holds(authority, "report.export");
+}
+
+export async function totalsRequest(
+  tx: Transaction,
+  token: string,
+  query: URLSearchParams,
+  now?: Date,
+) {
+  const { authority, personId } = await resolveManagementSession(tx, token);
+  if (!canReadTotals(authority))
+    throw new AppError("authorization.not_permitted", { permission: "workforce.correct" });
+  if (now && !query.size)
+    return { authority, personId, month: businessDayAt(await readVenueClock(tx), now).slice(0, 7) };
+  const month = query.get("month");
+  if (!month || query.size !== 1)
+    throw new AppError("management.request_invalid", { field: "month" });
+  return { authority, personId, month };
+}
+
+export async function monthlyTotals(
+  tx: Transaction,
+  authority: PersonAuthority,
+  month: string,
+  now: Date,
+) {
+  const businessDay = requirePeriod(month + "-01", "month");
+  const clock = await readVenueClock(tx);
+  const policy = await readPaidBreakPolicy(tx);
+  const rows = await readHoursTotals(tx, { month, now, policy });
+  const names = await totalsNames(
+    tx,
+    rows.map((row) => row.personId),
+  );
+  const showTips = canReadTotalsTips(authority);
+  const period = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
+  const tips = totalsTips(
+    showTips
+      ? await readDailyTips(tx, { ...clock, businessDay }, policy, addDay(period.end, -1))
+      : [],
+  );
+  return {
+    today: businessDayAt(clock, now),
+    monthClose: await hoursMonthClose(
+      tx,
+      clock,
+      period,
+      await readPayPeriodClosures(tx, { period }),
+      holds(authority, "system.manage"),
+    ),
+    rows,
+    names,
+    tips,
+    showTips,
   };
 }
 
@@ -136,4 +166,23 @@ export async function hoursMonthClose(
     closedAt: closed?.closedAt ?? null,
     timeZone: closed?.clock.timeZone ?? clock.timeZone,
   };
+}
+
+export async function totalsNames(tx: Transaction, ids: string[]) {
+  return new Map(
+    (
+      await tx
+        .select({ id: persons.id, name: persons.displayName })
+        .from(persons)
+        .where(inArray(persons.id, ids))
+    ).map((row) => [row.id, row.name]),
+  );
+}
+
+export function totalsTips(daily: Awaited<ReturnType<typeof readDailyTips>>) {
+  const tips = new Map<string, number>();
+  for (const { personId, cents } of tipTotals(daily)) {
+    if (personId !== null) tips.set(personId, (tips.get(personId) ?? 0) + cents);
+  }
+  return tips;
 }

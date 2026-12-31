@@ -92,6 +92,7 @@ export const catalanSales = {
   "sales.print_categories": "Imprimeix les vendes per categoria",
   "sales.export_accountant": "Descarrega per a la gestoria (XLSX)",
   "sales.export_daily_report": "Descarrega l’informe diari",
+  "sales.payroll_months": "Les nòmines inclouen mesos sencers.",
   "sales.accountant_dates":
     "L’interval inclou totes dues dates. Els pagaments ajornats es compten a la jornada en què es va tancar el compte. Les factures, les compres, els terminals i les devolucions fan servir dates del calendari. Si la factura es va emetre més tard, es fa servir la data de la venda.",
   "sales.drawer_history": "Historial de tancaments de calaix",

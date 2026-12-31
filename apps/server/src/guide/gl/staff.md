@@ -339,6 +339,8 @@ Para comprobar o estado de cada día nunha exportación, busca **Aprobación da 
 
 Para comparar as horas de cada persoa co seu contrato, abre **Horas** e escolle **Totais** se ves as dúas lapelas. No mes actual, a diferenza inclúe as quendas pendentes do cadro de quendas publicado. Se só publicaches a primeira semana, pode parecer que faltan moitas horas.
 
+Para enviar o mes á asesoría, escolle **Descarga para nóminas (XLSX)** en **Totais**. Ata que peche o mes, o botón di **ata hoxe**.
+
 En **Días**, usa as frechas a carón do mes para cambiar de mes e **Hoxe** para volver ao actual. Comproba a data de peche e revisa as horas pendentes do mes seleccionado. Se unha quenda abrangue dous días, búscaa no mes no que comezou.
 
 **Todo o persoal** ábrese con **Só diferenzas** activado. Desactívao para ver tamén as quendas que coinciden co cadro de quendas.

@@ -69,12 +69,7 @@ const money = (value: string): string => formatMoney(value, currentLocale());
 
 type TenderRow = TenderMethodRow & { key: string; device: string };
 
-/**
- * A single day (`from === to`) shows the full daily close; a range shows a period roll-up of VAT and
- * top sellers only, because the per-device cash-up does not roll up across days. A `from > to`
- * range is left for the server to reject. The category report follows either range, and is not
- * asked for over a backwards one, whose refusal the banner already shows.
- */
+/** Per-device cash counts do not roll up across days. */
 @customElement("dashboard-sales-screen")
 export class SalesScreen extends LitElement {
   constructor() {
@@ -664,10 +659,12 @@ export class SalesScreen extends LitElement {
   }
 
   #renderExport(): TemplateResult {
+    const dates =
+      t("sales.accountant_dates") + (this.canViewHours ? " " + t("sales.payroll_months") : "");
     const daily = this.#exportsDailyReport();
     return html`
       <div class="export">
-        ${daily ? nothing : html`<p class="muted">${t("sales.accountant_dates")}</p>`}
+        ${daily ? nothing : html`<p class="muted">${dates}</p>`}
         ${
           this.accountantErrorKey
             ? html`<div data-test="accountant-error">
@@ -678,7 +675,7 @@ export class SalesScreen extends LitElement {
         <wt-button
           variant=${this.#exportBlocked() ? "secondary" : "primary"}
           data-test=${daily ? "export-daily-report" : "export-accountant"}
-          aria-description=${daily ? nothing : t("sales.accountant_dates")}
+          aria-description=${daily ? nothing : dates}
           ?disabled=${this.#exportBlocked()}
           ?loading=${this.accountantExporting}
           @click=${() => void this.#exportReport()}

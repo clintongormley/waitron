@@ -19,6 +19,7 @@ export const attendanceCorrectionsStyles = css`
   }
   .screen:has(> wt-tabs),
   .screen[data-totals] {
+    --wt-form-message-margin: 0;
     max-inline-size: none;
   }
   .screen:not([data-totals]) .hours-panel {
