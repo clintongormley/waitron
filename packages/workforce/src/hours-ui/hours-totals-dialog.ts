@@ -348,6 +348,7 @@ function removeButton(
   const remove = hoursText(locale, "hours.pay_remove");
   return html`<wt-button
     variant="link"
+    align="start"
     aria-label=${[remove, label, value].join(" ")}
     .disabled=${choice.busy}
     @click=${() => choice.remove(id, run.employmentIds.at(-1)!)}

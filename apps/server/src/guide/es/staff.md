@@ -575,7 +575,7 @@ Para comparar las horas de cada persona con su contrato, abre **Horas** y elige 
 
 Para enviar el mes a tu gestoría, elige **Descargar para nóminas (XLSX)** en **Totales**. Hasta que se cierre el mes, el botón dice **hasta hoy**.
 
-Elige a una persona en **Totales** para ver qué le debes. Con **Añadir a la nómina…** incluyes las horas en la nómina del mes más antiguo que sigue abierto. Si el contrato ha terminado, también puedes añadir los días de vacaciones pendientes. Puedes usar **Quitar** hasta que cierres ese mes. Con **Dejar para librar** la persona conserva las horas para librar.
+Elige a una persona en **Totales** para ver qué le debes. Con **Añadir a la nómina…** incluyes las horas en la nómina del mes más antiguo que sigue abierto. Si el contrato ha terminado, también puedes añadir los días de vacaciones pendientes. Puedes usar **Quitar** hasta que se cierre ese mes. Con **Dejar para librar** la persona conserva las horas para librar.
 
 En **Días**, usa las flechas junto al mes para cambiar de mes y **Hoy** para volver al actual.
 Consulta la fecha de cierre y revisa las horas pendientes del mes seleccionado. Si un turno

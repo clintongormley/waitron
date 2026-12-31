@@ -1829,6 +1829,8 @@ it("removes the selected payroll entry on its own card and reloads the person", 
     [days!, "−3 days"],
   ] as const) {
     expect(button.variant).toBe("link");
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(button.closest("dt")!.getBoundingClientRect().height).toBeLessThan(30);
     expect(button.textContent.trim()).toBe("Remove");
     expect(button.ariaLabel).toBe("Remove On October’s payroll " + amount);
     expect(button.closest("dt")?.nextElementSibling?.textContent).toBe(amount);

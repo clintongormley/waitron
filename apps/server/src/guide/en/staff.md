@@ -546,7 +546,7 @@ To compare each person’s hours with their contract, open **Hours** and choose 
 
 To send the month to your payroll office, choose **Download for payroll (XLSX)** in **Totals**. Until the month closes, the button says **so far**.
 
-Choose a person in **Totals** to see what you owe them. **Add to payroll…** puts hours on the payroll for the oldest open month. If the contract has ended, you can also add unused holiday days. Until you close that month, you can use **Remove** to take an entry off the payroll. **Keep as time off** leaves the hours for the person to take as time off.
+Choose a person in **Totals** to see what you owe them. **Add to payroll…** puts hours on the payroll for the oldest open month. If the contract has ended, you can also add unused holiday days. Until that month closes, you can use **Remove** to take an entry off the payroll. **Keep as time off** leaves the hours for the person to take as time off.
 
 In **Days**, use the arrows beside the month to move between months, and
 **Today** to return to the current one. Check the closing date, then review the selected month's unresolved hours. For an overnight

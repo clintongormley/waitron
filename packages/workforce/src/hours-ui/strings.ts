@@ -933,6 +933,8 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
 };
 
 export const hoursViewValencian: Partial<Record<keyof typeof hoursViewEnglish, string>> = {
+  "hours.keep_time": "Deixa per a compensar amb temps lliure",
+  "hours.pay_saved": "Guardat",
   "hours.pay_add": "Afig a la nòmina…",
   "hours.pay_title": "Afig a la nòmina de {month}",
   "hours.pay_range": "Introduïx entre 1 min i {time}.",

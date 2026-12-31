@@ -356,7 +356,7 @@ Para comparar as horas de cada persoa co seu contrato, abre **Horas** e escolle 
 
 Para enviar o mes á asesoría, escolle **Descarga para nóminas (XLSX)** en **Totais**. Ata que peche o mes, o botón di **ata hoxe**.
 
-Escolle unha persoa en **Totais** para ver que lle debes. Con **Engade á nómina…** inclúes as horas na nómina do mes máis antigo que segue aberto. Se o contrato rematou, tamén podes engadir os días de vacacións pendentes. Podes usar **Quita** ata que peches ese mes. Con **Deixa para librar** a persoa conserva as horas para librar.
+Escolle unha persoa en **Totais** para ver que lle debes. Con **Engade á nómina…** inclúes as horas na nómina do mes máis antigo que segue aberto. Se o contrato rematou, tamén podes engadir os días de vacacións pendentes. Podes usar **Quita** ata que peche ese mes. Con **Deixa para librar** a persoa conserva as horas para librar.
 
 En **Días**, usa as frechas a carón do mes para cambiar de mes e **Hoxe** para volver ao actual. Comproba a data de peche e revisa as horas pendentes do mes seleccionado. Se unha quenda abrangue dous días, búscaa no mes no que comezou.
 

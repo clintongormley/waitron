@@ -235,7 +235,7 @@ un quadrant, mira `workforce-decisions.json` per a les referències dels registr
 Si vas registrar condicions de contracte per a altres persones, els dies i les hores en què no poden
 treballar o que preferixen, o xifres de perfils de regles, este fitxer també en dona les referències
 i les dates.
-També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per compensar amb temps lliure.
+També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per a compensar amb temps lliure.
 
 Mira `menu-publications.json` per a les edicions de carta que vas publicar o programar i les
 cancel·lacions registrades al teu nom. Si Reserves està activat, `bookings-created.json` recull les
@@ -555,7 +555,7 @@ Per a comparar les hores de cada persona amb el seu contracte, obri **Hores** i 
 
 Per a enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que es tanque el mes, el botó diu **fins avui**.
 
-Tria una persona en **Totals** per a veure què li deus. Amb **Afig a la nòmina…** inclous les hores en la nòmina del mes més antic que encara està obert. Si el contracte ha acabat, també hi pots afegir els dies de vacances pendents. Pots usar **Lleva** fins que tanques el mes. Amb **Deixa per compensar amb temps lliure** la persona conserva les hores per a gaudir-ne més avant.
+Tria una persona en **Totals** per a veure què li deus. Amb **Afig a la nòmina…** inclous les hores en la nòmina del mes més antic que encara està obert. Si el contracte ha acabat, també hi pots afegir els dies de vacances pendents. Pots usar **Lleva** fins que es tanque el mes. Amb **Deixa per a compensar amb temps lliure** la persona conserva les hores per a gaudir-ne més avant.
 
 En **Dies**, usa les fletxes al costat del mes per a canviar de mes, i
 **Hui** per a tornar al mes actual. Comprova la data de tancament i després revisa les hores pendents del mes seleccionat. Per a un torn

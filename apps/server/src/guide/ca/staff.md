@@ -555,7 +555,7 @@ Per comparar les hores de cada persona amb el seu contracte, obre **Hores** i tr
 
 Per enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que es tanqui el mes, el botó diu **fins avui**.
 
-Tria una persona a **Totals** per veure què li deus. Amb **Afegeix a la nòmina…** inclous les hores a la nòmina del mes més antic que encara és obert. Si el contracte ha acabat, també hi pots afegir els dies de vacances pendents. Pots fer servir **Treu** fins que tanquis el mes. Amb **Deixa per compensar amb temps lliure** la persona conserva les hores per gaudir-ne més endavant.
+Tria una persona a **Totals** per veure què li deus. Amb **Afegeix a la nòmina…** inclous les hores a la nòmina del mes més antic que encara és obert. Si el contracte ha acabat, també hi pots afegir els dies de vacances pendents. Pots fer servir **Treu** fins que es tanqui el mes. Amb **Deixa per compensar amb temps lliure** la persona conserva les hores per gaudir-ne més endavant.
 
 A **Dies**, fes servir les fletxes al costat del mes per canviar de mes, i
 **Avui** per tornar al mes actual. Comprova la data de tancament i després revisa les hores pendents del mes seleccionat. Per a un torn

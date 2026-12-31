@@ -33,6 +33,11 @@ export class WtSumLines extends LitElement {
         overflow-wrap: anywhere;
       }
 
+      dt wt-button {
+        margin-block: calc(-1 * var(--wt-space-3));
+        margin-inline-start: var(--wt-space-4);
+      }
+
       dd {
         margin: 0;
         text-align: end;
@@ -63,7 +68,7 @@ export class WtSumLines extends LitElement {
     return html`<dl aria-label=${this.label || nothing}>
       ${this.lines.map(
         ({ label, value, detail, action }) =>
-          html`<dt>${label} ${action}${detail ? html`<small>${detail}</small>` : nothing}</dt>
+          html`<dt>${label}${action ?? " "}${detail ? html`<small>${detail}</small>` : nothing}</dt>
             <dd>${value}</dd>`,
       )}
       <dt class="total">${this.totalLabel}</dt>
