@@ -1623,6 +1623,9 @@ file alone is in `docs/superpowers/specs/`.
   on one line.
 - **Small muted text under a label** says who changed that line and why. It never explains how a
   figure is worked out.
+- **An action on one line:** a line may have one link button after its label, for an action on that
+  line alone. The row keeps the same spacing as the others. Two such lines, one after the other,
+  stand 44 px apart, so that their press areas do not overlap.
 - **Not for** a bill's totals (A bill's payments) or a table's Total row (Tables and their filters).
 
 ### Tabs, pick-one bar and on/off pills
