@@ -1,5 +1,5 @@
 export { dateChooser, copyDayRefusal } from "./special-day-phone.js";
-export { phoneStyles, phoneDay, stripWeekday } from "./season-painter-phone.js";
+export { phoneArea, phoneStyles, phoneDay, stripWeekday } from "./season-painter-phone.js";
 export { watchPainterPhone, PainterFrame, type PainterBand } from "./painter-frame.js";
 export { stepAt, stepMinuteAt } from "../paint-model.js";
 export { clockAt } from "../day-paint.js";

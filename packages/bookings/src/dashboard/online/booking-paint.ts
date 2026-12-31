@@ -1,3 +1,4 @@
+import { format } from "@waitron/venue-service/dashboard/hours-view";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { html } from "lit";
 import { t } from "../strings.js";
@@ -52,13 +53,20 @@ export function bookingEdits(source: readonly Day[], changes: BookingChanges) {
     });
 }
 
-export function blockDetail(paint: Paint, cutover: string, arrivals: BookingProfile["arrivals"]) {
+export function blockDetail(
+  paint: Paint,
+  cutover: string,
+  arrivals: BookingProfile["arrivals"],
+  day: readonly Paint[] = [],
+  compact = true,
+) {
   const [start, end] = stepSpan(paint, cutover);
-  if (end - start < 120) return "";
+  if (compact && end - start < 60) return "";
   if (arrivals.kind === "any") return formatTimeRange(paint.startsAt, paint.endsAt);
+  const touching = day.some((b) => b !== paint && b.startsAt === paint.endsAt);
   return arrivals.times
     .map((time) => ({ time, minute: stepSpan({ startsAt: time, endsAt: time }, cutover)[0] }))
-    .filter(({ minute }) => minute >= start && minute <= end)
+    .filter(({ minute }) => minute >= start && (minute < end || (minute === end && !touching)))
     .sort((a, b) => a.minute - b.minute)
     .map(({ time }) => time)
     .join(", ");
@@ -84,9 +92,11 @@ export function bookingGrid(
 ) {
   const { profiles } = options;
   return html`<paint-grid
+    opening-hours-behind
     .target=${options.target}
     .columns=${options.columns}
     .days=${options.days}
+    .closedBehind=${new Map(options.columns.filter((c) => !options.underlay.get(c.key)?.length).map((c) => [c.key, format("hours.closed")]))}
     .underlay=${options.underlay}
     .restoreSeason=${options.follow}
     .following=${options.following}
@@ -98,12 +108,13 @@ export function bookingGrid(
     .copyRefusal=${(day: readonly Paint[], column: PaintGrid["columns"][number]) => copyDayRefusal(day, column, options.cutover)}
     .changeHours=${options.changeHours}
     .emptyLabel=${t("booking.paint.none")}
-    .blockDetail=${(paint: Paint, cutover: string) => {
+    .blockDetail=${(paint: Paint, cutover: string, day: readonly Paint[]) => {
       const profile = profiles.find((p) => p.id === paint.periodId);
-      return profile && blockDetail(paint, cutover, profile.arrivals);
+      return profile && blockDetail(paint, cutover, profile.arrivals, day);
     }}
     @paint-change=${({ detail }: CustomEvent<PaintChange>) => options.edit(detail.key, detail.day)}
-  ></paint-grid>`;
+    >${[...options.following].map((key) => html`<span slot=${"column-head-" + key}>${t("booking.paint.follows")}</span>`)}</paint-grid
+  >`;
 }
 
 export function bookingHours(

@@ -72,6 +72,17 @@ export function seasonStepper(options: {
 export const paintGridFill = (headingRows: 1 | 2) =>
   css`calc(100cqb - var(--wt-tap-min) * ${headingRows} - 3px)`;
 
+export const painterGridStyles = css`
+  paint-grid {
+    container-type: size;
+    --paint-grid-fill: ${paintGridFill(1)};
+    @media (width >= 720px) {
+      /* Keep the full ruler visible with the keyboard hint above it. */
+      --paint-grid-min-row: var(--wt-space-1);
+    }
+  }
+`;
+
 export type PainterAlternate = readonly { id: string; label: string; open?: () => void }[];
 
 export function painterViewSwitch(views: PainterAlternate, side: string, busy: boolean) {

@@ -161,6 +161,7 @@ test("on a phone a single date can clear inherited hours, add hours or follow ag
   expect(root.querySelector("paint-grid")).toBeNull();
   expect(root.querySelector("painter-day-strip")).toBeNull();
   expect(list.rows).toMatchObject([{ name: "Quiet", inherited: true }]);
+  expect(list.shadowRoot!.querySelector("button")?.textContent).toContain("14:30");
   const actions = [...root.querySelectorAll<HTMLElement>("wt-row-actions wt-button")];
   expect(actions.map((a) => a.textContent!.trim())).toEqual(["Clear", "Follow the season"]);
   actions[0]!.click();
@@ -228,4 +229,72 @@ test("sideways phone copies to another date but refuses a block across its day s
   expect(root.querySelector("h3")!.textContent).toContain("Sunday");
   expect(root.querySelector("painter-day-list")!.rows[0]!.inherited).toBe(false);
   expect(frame.dirty).toBe(true);
+});
+
+test("the later profile owns a shared sitting and stays selected for Add hours on a phone", async ({
+  onTestFinished,
+}) => {
+  const { editor, grid } = await mount();
+  onTestFinished(async () => {
+    editor.remove();
+    await page.viewport(1280, 900);
+  });
+  editor.model = {
+    ...editor.model,
+    target: "touching",
+    profiles: [
+      ...editor.model.profiles,
+      { ...editor.model.profiles[0]!, id: "busy", name: "Busy" },
+    ],
+    source: [
+      {
+        ...day,
+        blocks: [
+          { ...quiet, startsAt: "12:00", endsAt: "14:30" },
+          { ...quiet, profileId: "busy", startsAt: "14:30", endsAt: "17:00" },
+        ],
+      },
+    ],
+  };
+  await editor.updateComplete;
+  await grid.updateComplete;
+  const blocks = grid.shadowRoot!.querySelectorAll("button.block");
+  expect.soft(blocks[0]!.textContent).not.toContain("14:30");
+  expect(blocks[1]!.textContent).toContain("14:30");
+  const root = editor.shadowRoot!;
+  root.querySelector<HTMLElement>('[data-test="paint-busy"]')!.click();
+  await page.viewport(390, 844);
+  await vi.waitFor(() => expect(root.querySelector('[data-test="add-hours"]')).toBeTruthy());
+  root.querySelector<HTMLElement>('[data-test="add-hours"]')!.click();
+  await editor.updateComplete;
+  expect(root.querySelector<HTMLElementTagNameMap["wt-combobox"]>('[name="period"]')!.value).toBe(
+    "busy",
+  );
+});
+
+test("Clear can opt out of an empty season day before the season gets hours", async ({
+  onTestFinished,
+}) => {
+  const { editor, grid, frame } = await mount();
+  onTestFinished(async () => {
+    editor.remove();
+    await page.viewport(1280, 900);
+  });
+  editor.model = { ...editor.model, target: "empty", source: [{ ...day, seasonBlocks: [] }] };
+  await editor.updateComplete;
+  await grid.updateComplete;
+  const action = (name: string) =>
+    [...grid.shadowRoot!.querySelectorAll<HTMLElement>("wt-row-actions wt-button")]
+      .find((b) => b.textContent!.trim() === name)!
+      .click();
+  action("Clear");
+  await editor.updateComplete;
+  expect.soft(frame.dirty).toBe(true);
+  expect.soft(grid.following.has("first")).toBe(false);
+  action("Follow the season");
+  await page.viewport(390, 844);
+  await vi.waitFor(() => expect(editor.shadowRoot!.querySelector("painter-day-list")).toBeTruthy());
+  expect(editor.shadowRoot!.querySelector("painter-day-list")!.rows[0]!.name).toBe(
+    "Follows the season",
+  );
 });

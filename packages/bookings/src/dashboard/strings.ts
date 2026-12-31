@@ -94,6 +94,7 @@ const en = {
   "booking.paint.none": "No bookings",
   "booking.paint.profile": "Profile",
   "booking.paint.online": "Online booking",
+  "booking.paint.follows": "Follows the season",
   "booking.paint.help":
     "Choose a profile for the hours when you take bookings. Changing a special date replaces the season’s hours for that date only.",
   "nav.bookings": "Bookings",
@@ -317,6 +318,7 @@ const es: Record<keyof typeof en, string> = {
   "booking.paint.none": "Sin reservas",
   "booking.paint.profile": "Perfil",
   "booking.paint.online": "Reservas online",
+  "booking.paint.follows": "Sigue la temporada",
   "booking.paint.help":
     "Elige un perfil para las horas en las que aceptas reservas. Si cambias una fecha especial, sustituyes el horario de la temporada solo para esa fecha.",
   "nav.bookings": "Reservas",
@@ -540,6 +542,7 @@ const gl: Record<keyof typeof en, string> = {
   "booking.paint.none": "Sen reservas",
   "booking.paint.profile": "Perfil",
   "booking.paint.online": "Reservas en liña",
+  "booking.paint.follows": "Segue a temporada",
   "booking.paint.help":
     "Escolle un perfil para as horas nas que aceptas reservas. Se cambias unha data especial, substitúes o horario da tempada só para esa data.",
   "nav.bookings": "Reservas",
@@ -765,6 +768,7 @@ const eu: Record<keyof typeof en, string> = {
   "booking.paint.none": "Erreserbarik ez",
   "booking.paint.profile": "Profila",
   "booking.paint.online": "Lineako erreserbak",
+  "booking.paint.follows": "Denboraldiari jarraitzen dio",
   "booking.paint.help":
     "Aukeratu profil bat erreserbak onartzen dituzun orduetarako. Data berezi bat aldatzen baduzu, denboraldiko ordutegia data horretarako bakarrik ordeztuko duzu.",
   "nav.bookings": "Erreserbak",
@@ -990,6 +994,7 @@ const ca = {
   "booking.paint.none": "Sense reserves",
   "booking.paint.profile": "Perfil",
   "booking.paint.online": "Reserves en línia",
+  "booking.paint.follows": "Segueix la temporada",
   "booking.paint.help":
     "Tria un perfil per a les hores en què acceptes reserves. Si canvies una data especial, substitueixes l’horari de la temporada només per a aquella data.",
   "nav.bookings": "Reserves",
@@ -1143,6 +1148,7 @@ const valencia = {
   "booking.weeks": "Setmanes obertes, inclosa esta",
   "booking.decrease": "Reduïx {label}",
   "booking.hold_table": "Guardar la taula si tarden",
+  "booking.paint.follows": "Seguix la temporada",
   "booking.paint.help":
     "Tria un perfil per a les hores en què acceptes reserves. Si canvies una data especial, substituïxes l’horari de la temporada només per a eixa data.",
   "booking.time_required": "Introduïx una hora vàlida.",

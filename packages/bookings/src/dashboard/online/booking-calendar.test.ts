@@ -1,3 +1,4 @@
+import { applyTokens } from "@waitron/ui";
 import { page } from "vitest/browser";
 import { render } from "lit";
 import { expect, test, vi } from "vitest";
@@ -7,6 +8,7 @@ import { BOOKINGS_DASHBOARD } from "../index.js";
 const slot = { periodId: "lunch", startsAt: "12:00", endsAt: "16:00" };
 const block = { profileId: "quiet", startsAt: "13:00", endsAt: "15:00" };
 const date = "2027-01-08";
+const saturday = "2027-01-09";
 const replies = new Map<string, unknown>([
   [
     "venue-service/opening-hours",
@@ -45,12 +47,21 @@ const replies = new Map<string, unknown>([
   ],
   [
     "bookings/departments/hall/paint/special-days/fair",
-    { days: [{ dateId: "fri", date, blocks: null, seasonBlocks: [block] }] },
+    {
+      days: [
+        { dateId: "fri", date, blocks: null, seasonBlocks: [block] },
+        { dateId: "sat", date: saturday, blocks: null, seasonBlocks: [] },
+      ],
+    },
   ],
   [
     "venue-service/special-days/fair",
     {
       name: "Fair",
+      dates: [
+        { date, closedAllDay: false },
+        { date: saturday, closedAllDay: true },
+      ],
       paint: [
         {
           departmentId: "hall",
@@ -61,9 +72,14 @@ const replies = new Map<string, unknown>([
     },
   ],
   [
-    "venue-service/opening-hours/season-days?dates=" + date,
+    "venue-service/opening-hours/season-days?dates=" + date + "%2C" + saturday,
     {
       days: [
+        {
+          date: saturday,
+          dayCutover: "06:00",
+          departments: [{ departmentId: "hall", ranges: [slot] }],
+        },
         { date, dayCutover: "06:00", departments: [{ departmentId: "hall", ranges: [slot] }] },
       ],
     },
@@ -101,6 +117,7 @@ test("Calendar opens the requested department week, then shades the special date
   };
   const handle = view.create({ request, calendarPainter: [painter!] }, host);
   const root = document.createElement("div");
+  applyTokens(root);
   document.body.append(root);
   onTestFinished(() => root.remove());
   const editor = () => root.querySelector("booking-painter");
@@ -115,6 +132,20 @@ test("Calendar opens the requested department week, then shades the special date
       .shadowRoot!.querySelector(".block:not(.underlay)")!.textContent,
   ).toContain("Quiet");
   const rootOfEditor = editor()!.shadowRoot!;
+  const frame = rootOfEditor.querySelector("painter-frame")!;
+  expect.soft(frame.heading).toBe("Winter: standard week");
+  expect.soft(frame.band).toBe("blue");
+  expect
+    .soft(rootOfEditor.querySelector('[slot="picker"]')?.getAttribute("name"))
+    .toBe("calendarView");
+  const grid = rootOfEditor.querySelector("paint-grid")!;
+  expect
+    .soft(getComputedStyle(grid.shadowRoot!.querySelector(".block")!).position)
+    .toBe("absolute");
+  expect.soft(getComputedStyle(grid).containerType).toBe("size");
+  expect
+    .soft(getComputedStyle(grid.shadowRoot!.querySelector(".underlay")!, "::before").opacity)
+    .toBe("0.125");
   const department =
     rootOfEditor.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
       '[name="department"]',
@@ -150,6 +181,12 @@ test("Calendar opens the requested department week, then shades the special date
     { name: "Quiet", open: undefined },
   ]);
   expect(rootOfEditor.querySelector(".day-heading wt-button")).toBeNull();
+  expect
+    .soft(rootOfEditor.querySelector("wt-combobox")?.options.map((o) => o.value))
+    .toEqual(["hall", "bar"]);
+  expect
+    .soft(rootOfEditor.querySelector(".day-heading")!.textContent)
+    .toContain("Open 12:00–16:00");
   await page.viewport(1280, 900);
   host.params = { "special-day": "fair" };
   render(handle.render(true), root);
@@ -163,9 +200,30 @@ test("Calendar opens the requested department week, then shades the special date
     { "special-day": "fair", department: "bar" },
     { replace: true },
   );
-  expect(editor()!.model.columns).toMatchObject([{ key: "fri", cutover: "06:00" }]);
+  expect(editor()!.model.columns).toMatchObject([{ key: "fri", cutover: "06:00" }, { key: "sat" }]);
   expect(editor()!.model.underlay.get("fri")).toEqual([{ ...slot, endsAt: "15:00" }]);
   expect(editor()!.shadowRoot!.querySelector("paint-grid")!.following.has("fri")).toBe(true);
+  const special = editor()!.shadowRoot!;
+  expect.soft(special.querySelector("painter-frame")!.band).toBe("special");
+  expect.soft(special.querySelector("painter-frame")!.heading).toContain("Fair: special day, 8");
+  expect
+    .soft(special.querySelector('[slot="column-head-sat"]')?.textContent)
+    .toContain("Follows the season");
+  expect(editor()!.model.underlay.get("sat")).toEqual([]);
+  await page.viewport(390, 844);
+  await expect.poll(() => special.querySelector("painter-day-strip")?.days.length).toBe(2);
+  expect.soft(special.querySelector(".day-choices strong")?.textContent).toContain("Fair");
+  expect
+    .soft(
+      special.querySelector<HTMLElementTagNameMap["wt-combobox"]>(".day-help + wt-combobox")?.value,
+    )
+    .toBe("hall");
+  special
+    .querySelector("painter-day-strip")!
+    .dispatchEvent(new CustomEvent("day-pick", { detail: "sat" }));
+  await editor()!.updateComplete;
+  expect.soft(special.querySelector(".day-heading")!.textContent).toContain("Closed");
+  await page.viewport(1280, 900);
   host.params = { season: "winter", department: "removed" };
   render(handle.render(true), root);
   await expect

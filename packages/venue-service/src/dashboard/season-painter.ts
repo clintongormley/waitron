@@ -42,7 +42,7 @@ import {
 import {
   painterSeasonChip,
   seasonStepperStyles,
-  paintGridFill,
+  painterGridStyles,
   painterViewSwitch,
   type PainterAlternate,
 } from "./painter-parts.js";
@@ -156,6 +156,7 @@ export class SeasonPainter extends LitElement {
     painterZonePickerStyles,
     seasonStepperStyles,
     phoneStyles,
+    painterGridStyles,
     paintPopupStyles,
     addHoursStyles,
     css`
@@ -169,14 +170,6 @@ export class SeasonPainter extends LitElement {
         background: var(--wt-color-field-fill);
         color: var(--wt-color-primary-text);
         font-weight: var(--wt-font-weight-bold);
-      }
-      paint-grid {
-        container-type: size;
-        --paint-grid-fill: ${paintGridFill(1)};
-        @media (width >= 720px) {
-          /* Keep the full ruler visible with the keyboard hint above it. */
-          --paint-grid-min-row: var(--wt-space-1);
-        }
       }
     `,
   ];

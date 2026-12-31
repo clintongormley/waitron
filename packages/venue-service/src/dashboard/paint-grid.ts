@@ -167,6 +167,18 @@ export class PaintGrid extends LitElement {
         background: var(--period-fill);
         opacity: var(--wt-opacity-disabled);
       }
+      :host([opening-hours-behind]) .all-closed.behind {
+        text-align: end;
+        color: var(--wt-color-text-muted);
+        border: 0;
+        background: transparent;
+      }
+      :host([opening-hours-behind]) .underlay:not([data-index])::before {
+        opacity: calc(var(--wt-opacity-disabled) / 4);
+      }
+      :host([opening-hours-behind]) .underlay:not([data-index]) > span {
+        background: transparent;
+      }
       .preview {
         border: 2px dashed var(--wt-color-text);
         background: var(--wt-color-surface);
@@ -192,7 +204,11 @@ export class PaintGrid extends LitElement {
   @property({ attribute: false }) following: ReadonlySet<string> = new Set();
   @property({ attribute: false }) restoreSeason?: (key: string) => void;
   @property() emptyLabel?: string;
-  @property({ attribute: false }) blockDetail?: (paint: Paint, cutover: string) => string;
+  @property({ attribute: false }) blockDetail?: (
+    paint: Paint,
+    cutover: string,
+    day: readonly Paint[],
+  ) => string;
   @property() cutover = "06:00";
   @property({ attribute: false }) copyRefusal?: (
     paint: readonly Paint[],
@@ -562,7 +578,7 @@ export class PaintGrid extends LitElement {
   }
 
   #clear(key: string): void {
-    if (this.#day(key).length > 0) this.#emit(key, []);
+    if (this.#day(key).length > 0 || this.following.has(key)) this.#emit(key, []);
   }
 
   #position(start: number, end: number) {
@@ -572,7 +588,7 @@ export class PaintGrid extends LitElement {
     const [start, end] = stepSpan(paint, cutover);
     const name = this.#name(paint.periodId);
     const hours = formatTimeRange(paint.startsAt, paint.endsAt);
-    const detail = this.blockDetail?.(paint, cutover) ?? hours;
+    const detail = this.blockDetail?.(paint, cutover, this.#day(column.key)) ?? hours;
     const inherited = this.following.has(column.key) || index >= this.#day(column.key).length;
     const content = inherited
       ? html`<span>↳ <b>${name}</b> <span class="when">${detail}</span></span>`

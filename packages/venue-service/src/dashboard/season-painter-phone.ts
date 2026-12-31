@@ -181,21 +181,23 @@ interface PhoneArea {
   disabled?: boolean;
 }
 
-export function phoneArea(options: PhoneArea) {
+export function phoneArea(options: Omit<PhoneArea, "days"> & { days?: PhoneArea["days"] }) {
   const { department, zoneId, days } = options;
   const areas = options.departments
     .filter((d) => d.active)
     .flatMap((d) => [
       { value: d.id, label: d.name },
-      ...d.zones.map((zone) => {
-        const caption = zoneCaption(days(d, zone.id), d.name);
-        return {
-          value: `zone:${zone.id}`,
-          label: zone.name,
-          depth: 1,
-          ...(caption.differs ? { description: caption.text } : {}),
-        };
-      }),
+      ...(days
+        ? d.zones.map((zone) => {
+            const caption = zoneCaption(days(d, zone.id), d.name);
+            return {
+              value: `zone:${zone.id}`,
+              label: zone.name,
+              depth: 1,
+              ...(caption.differs ? { description: caption.text } : {}),
+            };
+          })
+        : []),
     ]);
   return html`<wt-combobox
     data-test="owner-picker"

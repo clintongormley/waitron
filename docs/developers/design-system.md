@@ -3121,7 +3121,7 @@ when the person can change that row. It turns the whole row into a button with a
 If Save identifies a day or row, set `invalid` on that day or row to mark it in red.
 
 Pass the stored block’s `startsAt` on an editable row so the season editor can return focus to it.
-For a phone editor with one layer of hours, import `phoneDay` and `stripWeekday` from `@waitron/venue-service/painter`. Pass the day, its periods, the heading and `false` for a department. The optional last argument names gaps and empty days. Use **No bookings** for booking profiles because the department may still be open. Use `stripWeekday` for the short weekday label.
+Use `phoneArea` for the department picker. Omit `days` to leave zones out. For a phone editor with one layer of hours, import `phoneDay` and `stripWeekday` from `@waitron/venue-service/painter`. Pass the day, its periods, the heading and `false` for a department. The optional last argument names gaps and empty days. Use **No bookings** for booking profiles because the department may still be open. Use `stripWeekday` for the short weekday label.
 
 Use `dateChooser` from the same package for a phone list with one column per date. Supply the columns, current days, a refusal callback and an action to apply each copy. Use `copyDayRefusal` with the source hours, destination column and default day start to refuse hours that cross the destination’s day start.
 
@@ -3135,7 +3135,7 @@ only when it has another column. If you call `columnMenu` directly, omit `copy` 
 
 For the shared resize handles, put `data-resizable` on the block button and give its two edge spans `data-edge="start"` and `data-edge="end"`. Each edge takes at most a quarter of the block so you can still press the middle of a short block.
 
-When an empty day can still be open, set `emptyLabel` on `paint-grid`. It names the eraser and tells screen readers what an empty day means while keeping the opening hours visible. Pass `blockDetail(paint, cutover)` to show sittings in place of hours. Return an empty string for a short block. The button keeps its hours in its accessible name. Pass the keys of dates that still take all their blocks from the season in `following` to mark those blocks with ↳. Pass `restoreSeason` to offer **Follow the season** alongside **Clear**. The callback receives the date key.
+When an empty day can still be open, set `emptyLabel` on `paint-grid`. It names the eraser and tells screen readers what an empty day means while keeping the opening hours visible. Pass `blockDetail(paint, cutover, day)` to show sittings in place of hours. Use the other blocks in `day` to decide which block owns a sitting on a shared boundary. Set `opening-hours-behind` for a faint background with the closed label at the top right. Return an empty string for a short block. The button keeps its hours in its accessible name. Pass the keys of dates that still take all their blocks from the season in `following` to mark those blocks with ↳. Pass `restoreSeason` to offer **Follow the season** alongside **Clear**. The callback receives the date key.
 
 On wide screens, pass `changeHours` to `paint-grid` to open your hours window. You get the day key and start time. The third argument holds proposed new hours and the fourth holds an existing block. Only one is set. With `followSeason`, the existing block can be the part of a season period still visible after changes. Clicking empty space picks the quarter you clicked. Enter starts at the business day boundary. With this callback, a touch drag paints only after a hold.
 

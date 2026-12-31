@@ -87,6 +87,9 @@ test("sittings include both ends, in service order through midnight, with only t
   expect(blockDetail({ ...lunch, startsAt: "20:00", endsAt: "00:15" }, "06:00", arrivals)).toBe(
     "20:00, 22:00, 00:15",
   );
+  expect(blockDetail({ ...lunch, startsAt: "19:00", endsAt: "20:00" }, "06:00", arrivals)).toBe(
+    "19:00, 20:00",
+  );
   expect(blockDetail({ ...lunch, endsAt: "13:30" }, "06:00", arrivals)).toBe("");
   expect(
     blockDetail(lunch, "06:00", {
@@ -141,6 +144,8 @@ test("the grid shows the inherited profile over opening hours and deleting it le
     };
     const root = await draw();
     expect(root.querySelector(".underlay")!.textContent).toContain("Lunch");
+    expect(root.querySelector('.day[data-column="next"] .behind')?.textContent).toBe("Closed");
+    expect(getComputedStyle(root.querySelector(".behind")!).textAlign).toBe("end");
     const inherited = root.querySelector("button.block")!;
     expect(inherited.textContent).toContain("↳");
     expect(inherited.textContent).toContain("Quiet");

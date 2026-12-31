@@ -1,3 +1,4 @@
+import { formatTimeRange } from "@waitron/shared";
 import { format, formatShortDate } from "@waitron/venue-service/dashboard/hours-view";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -6,6 +7,7 @@ import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { currentLocale, codeMessage, codeOf } from "@waitron/dashboard-kit";
 import {
   painterViewSwitch,
+  painterGridStyles,
   painterZonePickerStyles,
   watchPainterZoneStrips,
   seasonStepperStyles,
@@ -15,6 +17,9 @@ import { seasonTintStyles } from "@waitron/venue-service/dashboard/season-tint";
 import { draftScopeFor } from "@waitron/ui";
 import {
   HoursEdit,
+  joinPlacedRanges,
+  stepSpan,
+  formatDateRuns,
   phoneStyles,
   paintPopupStyles,
   phoneDay,
@@ -32,6 +37,7 @@ import {
 } from "@waitron/venue-service/painter";
 import {
   bookingDays,
+  blockDetail,
   bookingGrid,
   type bookingHours,
   type BookingChanges,
@@ -45,7 +51,8 @@ type Model = Pick<
   "target" | "cutover" | "columns" | "profiles" | "periods" | "underlay"
 > & {
   heading: string;
-  pickers?: (disabled: boolean) => unknown;
+  band?: HTMLElementTagNameMap["painter-frame"]["band"];
+  pickers?: (disabled: boolean, phone?: boolean) => unknown;
   views?: PainterAlternate;
   source: Source;
   hours: Hours;
@@ -55,6 +62,7 @@ type Model = Pick<
 export class BookingPainter extends LitElement {
   static override styles = [
     addHoursStyles,
+    painterGridStyles,
     phoneStyles,
     paintPopupStyles,
     paintRowStyles,
@@ -186,7 +194,7 @@ export class BookingPainter extends LitElement {
     >`;
   }
 
-  private phoneView({ days, following }: ReturnType<typeof bookingDays>) {
+  private phoneView(dates: string, { days, following }: ReturnType<typeof bookingDays>) {
     const { columns, profiles, cutover } = this.model;
     const editable = !this.readOnly && !this.busy;
     const week = columns.map(({ key, label, cutover: start }) => {
@@ -194,10 +202,11 @@ export class BookingPainter extends LitElement {
         "dateId" in d ? d.dateId === key : String(d.weekday) === key,
       )!;
       const ranges = days.get(key)!.map((b) => ({ ...b, periodId: b.periodId! }));
+      const selected = this.chosen ?? profiles[0]?.id ?? null;
       const other = [...days]
         .filter(([id]) => id !== key)
         .flatMap(([, blocks]) => blocks)
-        .find((b) => b.periodId === this.chosen);
+        .find((b) => b.periodId === selected);
       const data = phoneDay(
         { dayCutover: start ?? cutover, ranges, closures: [] },
         { periods: profiles },
@@ -210,24 +219,44 @@ export class BookingPainter extends LitElement {
               this.changeHours(
                 key,
                 startsAt,
-                endsAt ? { startsAt, endsAt, periodId: profiles[0]?.id ?? null } : undefined,
+                endsAt ? { startsAt, endsAt, periodId: selected } : undefined,
                 ranges.find((b) => b.startsAt === startsAt),
               )
           : undefined,
-        t("booking.paint.none"),
+        following.has(key) && !ranges.length ? t("booking.paint.follows") : t("booking.paint.none"),
       );
       return {
         ...data,
         key,
         label:
           "dateId" in source ? formatShortDate(source.date, false) : stripWeekday(source.weekday),
-        rows: data.rows.map((row) => ({ ...row, inherited: following.has(key) })),
+        rows: data.rows.map((row) => {
+          const block = ranges.find((b) => b.startsAt === row.startsAt);
+          const arrivals = profiles.find((p) => p.id === block?.periodId)?.arrivals;
+          const sittings =
+            block &&
+            arrivals?.kind === "sittings" &&
+            blockDetail(block, start ?? cutover, arrivals, ranges, false);
+          return { ...row, times: sittings || row.times, inherited: following.has(key) };
+        }),
       };
     });
     const day = week.find((d) => d.key === this.selected) ?? week[0]!;
+    const picker = this.model.pickers?.(this.busy, true);
+    const hours = joinPlacedRanges(
+      (this.model.underlay.get(day.key) ?? []).map((b) => {
+        const [start, end] = stepSpan(
+          b,
+          columns.find((c) => c.key === day.key)?.cutover ?? cutover,
+        );
+        return { ...b, start, end };
+      }),
+    )
+      .map((b) => formatTimeRange(b.startsAt, b.endsAt))
+      .join(" · ");
     return html`<div class="phone-week">
       <div class="day-choices">
-        ${this.model.pickers?.(this.busy)}
+        ${dates ? html`<strong>${this.model.heading} · ${dates}</strong>` : picker}
         <div class="day-help">
           ${
             week.length > 1
@@ -241,10 +270,14 @@ export class BookingPainter extends LitElement {
               : nothing
           }${editable ? this.help() : nothing}
         </div>
+        ${dates ? picker : nothing}
       </div>
       <div>
         <div class="day-heading">
-          <h3>${day.title}</h3>
+          <div style="margin-inline-end:auto">
+            <h3>${day.title}</h3>
+            ${hours ? html`${format("special.open")} ${hours}` : format("hours.closed")}
+          </div>
           ${day.add ? html`<wt-button variant="secondary" data-test="add-hours" @click=${day.add}>${format("paint.add_hours")}</wt-button>` : nothing}
           ${
             editable
@@ -273,13 +306,25 @@ export class BookingPainter extends LitElement {
   }
 
   override render() {
-    const { profiles, heading } = this.model;
+    const { profiles, heading, band } = this.model;
+    const dates =
+      band === "special"
+        ? formatDateRuns(this.source.flatMap((day) => ("date" in day ? [day.date] : [])))
+        : "";
+    const title =
+      band === "special"
+        ? format("painter.special_day", { name: heading, dates })
+        : band
+          ? format("painter.week", { season: heading })
+          : heading;
     const { editing } = this;
     const paint = bookingDays(this.source, this.changes);
     return html`<painter-frame
         open
         .phoneList=${this.phone.matches}
-        .heading=${heading}
+        phoneFooter
+        .band=${band ?? ""}
+        .heading=${this.phone.matches && dates ? format("special.edit") : title}
         .scope=${this.leave?.scope}
         .coordinator=${this.leave?.coordinator}
         .dirty=${this.changes.size > 0}
@@ -288,8 +333,8 @@ export class BookingPainter extends LitElement {
         .refusal=${this.refusal}
         @painter-save=${this.save}
       >
-        ${this.phone.matches ? nothing : this.model.pickers?.(this.busy)}
         ${this.model.views ? painterViewSwitch(this.model.views, "online", this.busy) : nothing}
+        ${this.phone.matches ? nothing : this.model.pickers?.(this.busy)}
         ${
           this.readOnly || this.phone.matches
             ? nothing
@@ -306,7 +351,7 @@ export class BookingPainter extends LitElement {
         }
         ${
           this.phone.matches
-            ? this.phoneView(paint)
+            ? this.phoneView(dates, paint)
             : bookingGrid({
                 ...this.model,
                 ...paint,

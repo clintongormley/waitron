@@ -1,3 +1,4 @@
+import { seasonTints } from "@waitron/venue-service/dashboard/season-tint";
 import { html } from "lit";
 import { guard } from "lit/directives/guard.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -20,6 +21,7 @@ import { formatDayHeading } from "@waitron/venue-service/dashboard/hours-view";
 import { WEEK_DISPLAY_ORDER } from "@waitron/venue-service/hours-types";
 import {
   layerPaint,
+  phoneArea,
   weekdayLabel,
   type Paint,
   type PaintColumn,
@@ -56,9 +58,16 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
         }
       : view,
   );
+  const picker = {
+    departments: active,
+    department,
+    zoneId: undefined,
+    pick: (value: string) =>
+      host.open("online", { [kind]: id, department: value }, { replace: true }),
+  };
   const base = {
     views,
-    pickers: (disabled: boolean) => [
+    pickers: (disabled: boolean, phone = false) => [
       kind === "season"
         ? painterSeasonChip(model.seasons, id, disabled, (by) => {
             const seasons = model.seasons;
@@ -67,14 +76,9 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
             host.open("online", { season: next.id, department: department.id }, { replace: true });
           })
         : null,
-      painterZonePicker({
-        departments: active,
-        department,
-        slot: "row",
-        zoneId: undefined,
-        disabled,
-        pick: (value) => host.open("online", { [kind]: id, department: value }, { replace: true }),
-      }),
+      phone
+        ? phoneArea({ ...picker, disabled })
+        : painterZonePicker({ ...picker, slot: "row", disabled }),
     ],
     source,
     hours,
@@ -92,7 +96,11 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
       columns.push({ key: String(weekday), label: weekdayLabel(weekday) });
     for (const day of department.seasonWeeks.find((w) => w.seasonId === id)?.week ?? [])
       underlay.set(String(day.weekday), day.slots);
-    return { ...base, heading: season.name };
+    return {
+      ...base,
+      heading: season.name,
+      band: seasonTints(model.seasons).get(id) ?? ("grey" as const),
+    };
   }
   const dates = source.filter((day) => "dateId" in day);
   const [special, season] = await Promise.all([
@@ -106,9 +114,14 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
       (d) => d.date === date && d.departmentId === department.id,
     );
     columns.push({ key: dateId, label: formatDayHeading(date), cutover: day.dayCutover });
-    underlay.set(dateId, layerPaint(ranges, overrides?.ranges ?? [], day.dayCutover));
+    underlay.set(
+      dateId,
+      special.dates.some((d) => d.date === date && d.closedAllDay)
+        ? []
+        : layerPaint(ranges, overrides?.ranges ?? [], day.dayCutover),
+    );
   }
-  return { ...base, heading: special.name };
+  return { ...base, heading: special.name, band: "special" as const };
 }
 
 export const bookingCalendar: DashboardCalendarView & DashboardCalendarPainter = {
