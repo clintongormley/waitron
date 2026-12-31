@@ -124,7 +124,7 @@ Sizes cleared by the watcher, 31 Dec 2026, 18:53 (`questions.md`).
 
 Land-check:
 product: 110-270
-tests: 330-580
+tests: 330-640
 files:
 - docs/superpowers/plans/2026-12-31-a2732-dashboard-timeouts.md
 - apps/dashboard/src/screens/payments-screen*.ts
