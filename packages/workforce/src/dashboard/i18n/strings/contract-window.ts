@@ -95,7 +95,7 @@ const words = {
   newFrom: {
     en: "New contract from {date}",
     es: "Nuevo contrato desde el {date}",
-    "ca-ES": "Contracte nou des del {date}",
+    "ca-ES": "Contracte nou des del dia {date}",
     "gl-ES": "Novo contrato desde o {date}",
     "eu-ES": "Kontratu berria {date} egunetik aurrera",
   },
