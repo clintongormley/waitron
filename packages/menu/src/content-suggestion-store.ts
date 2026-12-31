@@ -446,27 +446,36 @@ async function projectSuggestions(
   return suggestions;
 }
 
-export async function countOfferedSuggestions(
+export async function* offeredSuggestions(
   tx: Transaction,
   settings: TranslationSettings,
-  kinds: readonly TranslationGapKind[] = TRANSLATION_GAP_KINDS,
+  kinds: readonly TranslationGapKind[],
 ) {
   const rows = await tx
     .select()
     .from(contentSuggestions)
     .where(and(inArray(contentSuggestions.kind, kinds), isNotNull(contentSuggestions.language)));
-  const items = new Set<string>();
-  const waitingByLanguage: Record<string, number> = {};
   const groups = groupBy(rows, itemKey);
   for (const batch of batches([...groups.values()])) {
-    for (const view of await projectSuggestions(tx, batch.flat(), settings)) {
-      if (!view.offered) continue;
+    yield (await projectSuggestions(tx, batch.flat(), settings)).filter((view) => view.offered);
+    await setImmediate();
+  }
+}
+
+export async function countOfferedSuggestions(
+  tx: Transaction,
+  settings: TranslationSettings,
+  kinds: readonly TranslationGapKind[] = TRANSLATION_GAP_KINDS,
+) {
+  const items = new Set<string>();
+  const waitingByLanguage: Record<string, number> = {};
+  for await (const batch of offeredSuggestions(tx, settings, kinds)) {
+    for (const view of batch) {
       items.add(itemKey(view));
       // The store holds at most one row per item and language.
       const language = view.language!;
       waitingByLanguage[language] = (waitingByLanguage[language] ?? 0) + 1;
     }
-    await setImmediate();
   }
   return { waiting: items.size, waitingByLanguage };
 }

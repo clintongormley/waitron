@@ -37,6 +37,12 @@ export interface TranslationItem extends TranslationRef {
   cells: TranslationCell[];
 }
 export type MissingIn = { mode: "any" } | { mode: "language"; language: string } | { mode: "all" };
+export interface TranslationReferenceQuery {
+  languages: string[];
+  show: "review" | "missing" | "everything";
+  kind?: TranslationGapKind;
+  search?: string;
+}
 export type TranslationQuery =
   | { languages: string[]; targets: TranslationRef[] }
   | {

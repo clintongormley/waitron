@@ -1605,3 +1605,63 @@ it.each([
     expect(saved!.name.en).toBe("Piece");
   },
 );
+
+describe("ordered translation references", () => {
+  const read = (query: string) =>
+    send("GET", undefined, managerCookie, path + "/references?" + query);
+
+  it("returns all matching items in order beyond a page, with only the permitted kinds", async () => {
+    const languages = ["es", "en", "ca", "fr", "de", "it", "pt", "eu", "gl"];
+    await app((tx) => writeContentLanguages(tx, { defaultLanguage: "es", languages }));
+    const refs = await many(51);
+    await suite.db.insert(kitchenCourses).values({ id: "first", name: "Staff course" });
+    await app((tx) => removeBuiltInPermissionForTest(tx, "manager", "venue.configure"));
+    const all = await read("show=everything&language=" + languages.join("&language="));
+    expect(all.status).toBe(200);
+    expect(await all.json()).toEqual([...refs].sort((a, b) => (a.id < b.id ? -1 : 1)));
+    expect(await (await read("show=missing&language=es")).json()).toEqual([]);
+    expect(
+      await (await read("show=missing&language=es&language=gl&kind=unit&search=Unit%2049")).json(),
+    ).toEqual([refs[49]]);
+    await error(
+      await read("show=review&language=en&kind=course"),
+      403,
+      "authorization.not_permitted",
+    );
+  });
+
+  it("matches the offered languages once per item, excluding stale suggestions", async () => {
+    const [unit] = await many(1);
+    const [item] = (await page("?language=en&language=ca&target=unit:" + unit!.id)).rows;
+    await suite.db.insert(contentSuggestions).values(
+      item!.cells
+        .filter((c) => c.field === "name")
+        .map((cell) => ({
+          kind: cell.kind,
+          itemId: cell.id,
+          language: cell.language,
+          text: "Piece",
+          expected: suggestionEvidence(cell, "es"),
+        })),
+    );
+    const both = "show=review&language=en&language=ca";
+    const response = await read(both);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([unit]);
+    expect(await (await read("show=review&language=es")).json()).toEqual([]);
+    await suite.db
+      .update(units)
+      .set({ name: { es: "Changed" } })
+      .where(eq(units.id, unit!.id));
+    expect(await (await read(both)).json()).toEqual([]);
+  });
+
+  it.each([
+    "show=other&language=en",
+    "show=review&language=fr",
+    "show=review&language=en&after=x",
+    "show=review&language=en&show=missing",
+  ])("refuses %s", async (query) => {
+    await error(await read(query), 400, "content.translation_invalid");
+  });
+});

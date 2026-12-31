@@ -490,6 +490,12 @@ the editor omits unchanged fields. The route also accepts a name with its unchan
 a `suggestionId` to dismiss that suggestion alongside other edits. A retry with that ID leaves
 a replacement suggestion in the same language waiting.
 
+For the full sequence of items, use `GET /management-api/content-translations/references`.
+It returns the kind and ID of each permitted match in kind order, then by ID. Choose
+`show=review` for items with an offered suggestion in a selected language, `show=missing`
+for gaps in those languages or `show=everything` for all matches. Repeat `language` for
+each selected language. You can also narrow the list by `kind` and `search`.
+
 The editor mounts at most 50 rows and the visible language window; Jump to language changes that
 window without dropping a personal draft. Show, Kind and search select rows separately from
 the language window. Next, Previous and Show edited preserve edits outside the current page.
