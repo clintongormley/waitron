@@ -111,7 +111,7 @@ export const basqueMenuEditor = {
   "menu_preview.warnings_heading": "Oharrak",
   "menu_preview.allergens_unreviewed": "Berrikusi gabeko alergenoak",
   "menu_preview.declarations_advisory":
-    "Oraindik ez dira argitaratu hauen alergenoen edo dietaren aldaketak: {names}.",
+    "Oraindik ez dira argitaratu hauen alergenoen edo dietaren aldaketak: {names}. Argitaratu karta edo eguneratu produktuaren fitxatik.",
   "menu_preview.document_heading": "Karta, argitaratuko den moduan",
   "menu_preview.document_heading_live": "Karta, argitaratuta dagoen moduan",
   "menu_preview.shortcut_missing_one":

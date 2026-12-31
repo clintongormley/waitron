@@ -75,18 +75,6 @@ export const catalanMenuPublishing = {
   "menu_patch.new_image": "imatge nova",
   "menu_patch.image_not_found": "Aquesta imatge ja no és a la biblioteca.",
   "menu_patch.open_orders_note": "Les línies de comandes obertes mantenen el preu anterior.",
-  "menu_patch.declarations": "Fes servir els al·lèrgens i les dietes actuals del producte",
-  "menu_patch.declarations_variants":
-    "Fes servir els al·lèrgens i les dietes actuals del producte, incloses les variants",
-  "menu_patch.declarations_by_dish": "Es corregeix amb el plat.",
-  "menu_patch.declarations_label": "Al·lèrgens i dietes",
-  "menu_patch.declarations_same": "{item}: {field}: sense canvis",
-  "menu_patch.variants_included": "{item}, variants incloses",
-  "menu_patch.scheduled": "Corregeix també aquestes versions programades",
-  "menu_patch.corrected_note":
-    "La versió que es publica el dia {date} només incorpora aquests canvis d’al·lèrgens i dietes.",
-  "menu_patch.corrected_note_many":
-    "Les versions que es publiquen els dies {dates} només incorporen aquests canvis d’al·lèrgens i dietes.",
   "menu_patch.queued_note": "La versió que es publica el dia {date} no incorpora aquests canvis.",
   "menu_patch.queued_note_many":
     "Les versions que es publiquen els dies {dates} no incorporen aquests canvis.",
@@ -96,8 +84,6 @@ export const catalanMenuPublishing = {
     "Un dels canvis ja no es pot aplicar a la carta publicada. No s’ha publicat cap canvi.",
   "menu_patch.products_note":
     "Si els productes segueixen igual, la propera publicació recuperarà els valors anteriors.",
-  "menu_patch.products_note_declared":
-    "Si els productes segueixen igual, la propera publicació recuperarà els valors anteriors, tret dels al·lèrgens i les dietes.",
   "menu_patch.keep_editing": "Continua editant",
   "menu_patch.put_live": "Publica ara",
   "menu_patch.reload": "Torna a carregar",
@@ -159,22 +145,11 @@ export const valencianMenuPublishing = {
   "menu_patch.no_matches": "Cap element coincidix amb la busca.",
   "menu_patch.item_unavailable": "Este element ja no està en la carta publicada.",
   "menu_patch.image_not_found": "Esta imatge ja no està en la biblioteca.",
-  "menu_patch.declarations": "Usa els al·lèrgens i les dietes actuals del producte",
-  "menu_patch.declarations_variants":
-    "Usa els al·lèrgens i les dietes actuals del producte, incloses les variants",
-  "menu_patch.declarations_by_dish": "Es corregix amb el plat.",
-  "menu_patch.scheduled": "Corregix també estes versions programades",
-  "menu_patch.corrected_note":
-    "La versió que es publica el dia {date} només incorpora estos canvis d’al·lèrgens i dietes.",
-  "menu_patch.corrected_note_many":
-    "Les versions que es publiquen els dies {dates} només incorporen estos canvis d’al·lèrgens i dietes.",
   "menu_patch.queued_note": "La versió que es publica el dia {date} no incorpora estos canvis.",
   "menu_patch.queued_note_many":
     "Les versions que es publiquen els dies {dates} no incorporen estos canvis.",
   "menu_patch.products_note":
     "Si els productes seguixen igual, la pròxima publicació recuperarà els valors anteriors.",
-  "menu_patch.products_note_declared":
-    "Si els productes seguixen igual, la pròxima publicació recuperarà els valors anteriors, tret dels al·lèrgens i les dietes.",
 
   "live_declarations.editor_refused": "Estes cartes no s’han actualitzat: {menus}.",
   "live_declarations.live_menus":

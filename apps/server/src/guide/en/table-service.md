@@ -1061,7 +1061,7 @@ to send that group to the kitchen.
 
 Allergens and diet labels come from the published menu. A sent dish's details on the till keep what
 it was sent with; the kitchen screens and the table's allergy check show any correction published
-since. **Patch live menu** also prints a correction slip when the correction adds or removes an
+since. **Update now** also prints a correction slip when the correction adds or removes an
 allergen on a dish sent and not yet served, ticked for a guest with that allergy; an ordinary
 publish prints none.
 

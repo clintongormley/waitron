@@ -1,3 +1,4 @@
+import { correctMenuDeclarations } from "./declaration-correction.js";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
 import { products, sectionMembers, withTransaction, type Transaction } from "@waitron/db";
@@ -61,19 +62,6 @@ const patchName = (menuId: string, baseVersionId: string, menuItemId: string, va
       [{ target: { kind: "offer", menuItemId }, field: "name", value }],
       PERSON,
     ),
-  );
-const patchDeclarations = (
-  tx: Transaction,
-  menuId: string,
-  baseVersionId: string,
-  menuItemId: string,
-) =>
-  patchLiveMenu(
-    tx,
-    menuId,
-    baseVersionId,
-    [{ target: { kind: "offer", menuItemId }, field: "declarations", value: "product" }],
-    PERSON,
   );
 const declare = (
   productId: string,
@@ -148,26 +136,26 @@ it("reads a dish from its menu's live version after a later publish and a patch"
   await declare(f.soup, "eggs");
   expect(await allergensOf(soup)).toEqual({ fish: {} });
 
-  const named = await patchName(f.lunch, v2, soup.menuItemId!, "Broth");
+  await patchName(f.lunch, v2, soup.menuItemId!, "Broth");
   expect(await allergensOf(soup)).toEqual({ fish: {} });
 
   // Both reads share one handle, and so the documents it keeps.
   const [before, after] = await app(async (tx) => {
     const held = async () => (await readPublishedDeclarations(tx, [soup])).get(soup.id)?.allergens;
     const before = await held();
-    await patchDeclarations(tx, f.lunch, named.versionId, soup.menuItemId!);
+    await correctMenuDeclarations(tx, f.soup, PERSON);
     return [before, await held()];
   });
   expect(before).toEqual({ fish: {} });
   expect(after).toEqual({ eggs: {} });
 });
 
-it("reads a variant's inherited allergens corrected by a patch of its dish", async () => {
+it("reads a variant's inherited allergens corrected from its dish", async () => {
   const v1 = await publish(f.lunch);
   const large = await line(f.lunch, v1, f.lemonade, { productId: f.large });
   await declare(f.lemonade, "milk");
   expect(await allergensOf(large)).toEqual({});
-  await app((tx) => patchDeclarations(tx, f.lunch, v1, large.menuItemId!));
+  await app((tx) => correctMenuDeclarations(tx, f.lemonade, PERSON));
   expect(await allergensOf(large)).toEqual({ milk: {} });
 });
 

@@ -213,7 +213,7 @@ export const basqueMenuStructure = {
   "menus.patch_live": "Zuzendu argitaratutako karta…",
   "menus.patch_live_help_label": "Zer aldatzen du zuzenketak?",
   "menus.patch_live_help":
-    "Argitaratutako bertsioaren testuak, prezioak, irudiak, alergenoak edo dietak zuzen ditzakezu, produktuetan egindako aldaketak argitaratu gabe. Zuzenketak karta honi bakarrik eragiten dio. Uneko bertsioa aldatzen du eta, hautatuta uzten dituzun programatutako bertsioetan, alergenoak eta dietak soilik.",
+    "Karta honen uneko bertsioaren testuak, prezioak edo irudiak zuzen ditzakezu. Produktuak eta programatutako bertsioak ez dira aldatzen.",
   "menus.patch_live_help_guide": "Argitaratutako karta zuzentzeari buruzko informazio gehiago",
   "menus.changes_link": "Argitaratu gabeko aldaketak",
   "menus.price_clash": "Prezio-gatazka bat",

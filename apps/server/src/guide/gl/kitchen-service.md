@@ -72,7 +72,7 @@ entregar, recibes o aviso **Cambiouse a alerxia** co novo bloque. Se quitas a as
 pasa a ser para compartir. Se xa non queda ningún aviso, recibes **Retirouse a alerxia**.
 As impresoras configuradas para a estación tamén imprimen unha corrección.
 
-Engadir ou quitar un extra ou corrixir os alérxenos dun prato con **Corrixe a carta publicada…**
+Engadir ou quitar un extra ou corrixir os alérxenos dun prato con **Actualiza agora**
 tamén pode cambiar o aviso de coincidencia. Se cambia mentres a estación aínda ten traballo
 pendente, recibes unha corrección e o prato conserva as indicacións orixinais.
 

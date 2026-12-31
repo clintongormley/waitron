@@ -637,8 +637,14 @@ it.each([
 });
 
 it.each([
-  ["en", "Allergen or diet changes are not live yet: Lemonade and Daily menu."],
-  ["es-ES", "Hay cambios de alérgenos o dieta sin publicar: Lemonade y Daily menu."],
+  [
+    "en",
+    "Allergen or diet changes are not live yet: Lemonade and Daily menu. Publish the menu or update it from the product.",
+  ],
+  [
+    "es-ES",
+    "Hay cambios de alérgenos o dieta sin publicar: Lemonade y Daily menu. Publica la carta o actualízala desde el producto.",
+  ],
 ])("shows the declaration advisory only while changes remain (%s)", async (locale, line) => {
   setLocale(locale);
   const targets = { before: [], after: [] };

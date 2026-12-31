@@ -3127,9 +3127,6 @@ async function stagePatch(patchLiveMenu = vi.fn()) {
       number: 3,
       since: "2026-10-27T09:00:00.000Z",
       document: soup,
-      revision: "r-3",
-      declarations: {},
-      queued: [],
     }),
     patchLiveMenu,
   });

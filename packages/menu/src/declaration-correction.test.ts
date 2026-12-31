@@ -263,7 +263,7 @@ describe("findDeclarationDrift", () => {
     await declare(f.soup, { milk: {} });
     const [found] = await drift([f.soup], before);
     await app((tx) =>
-      patchLiveMenu(tx, f.lunch, found!.liveVersionId!, found!.live, PERSON, {
+      correctMenuDeclarations(tx, f.soup, PERSON, {
         queued: found!.queued.map(({ versionId }) => versionId),
       }),
     );
@@ -565,8 +565,8 @@ describe("correctMenuDeclarations", () => {
     const lunchLive = await publish(f.lunch);
     await declare(f.extraLemon, { celery: {} });
     const patch = vi
-      .spyOn(publication, "patchLiveMenu")
-      .mockImplementationOnce(publication.patchLiveMenu)
+      .spyOn(publication, "storeCorrectedMenu")
+      .mockImplementationOnce(publication.storeCorrectedMenu)
       .mockImplementationOnce(() => Promise.reject(new Error("second menu fails")));
     try {
       await expect(corrections(f.extraLemon)).rejects.toThrow("second menu fails");

@@ -581,8 +581,6 @@ it("has English and Spanish copy for each refusal of a live menu patch", () => {
   const english: Record<string, string> = {
     "menu_patch.base_changed":
       "Another version went live while you were patching. Changes that still fit can be kept.",
-    "menu_patch.declarations_changed":
-      "Allergens, diets or scheduled versions changed while you were reviewing. Nothing was put live.",
     "menu_patch.unchanged": "These values are already live. Nothing was saved.",
     "menu_patch.not_published":
       "This menu has never been published, so there is nothing live to patch.",
@@ -591,8 +589,6 @@ it("has English and Spanish copy for each refusal of a live menu patch", () => {
   const spanish: Record<string, string> = {
     "menu_patch.base_changed":
       "Otra versión se ha publicado mientras corregías la carta. Las correcciones que todavía encajan se pueden conservar.",
-    "menu_patch.declarations_changed":
-      "Los alérgenos, las dietas o las versiones programadas han cambiado mientras revisabas. No se ha publicado nada.",
     "menu_patch.unchanged": "Estos valores ya están publicados. No se ha guardado nada.",
     "menu_patch.not_published":
       "Esta carta no se ha publicado nunca, así que no hay nada publicado que corregir.",

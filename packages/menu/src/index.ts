@@ -259,12 +259,8 @@ export type {
   MenuPatchChange,
   MenuPatchResult,
   MenuPatchTarget,
-  PatchDraft,
-  PatchDraftAnswer,
-  QueuedDeclarationDrift,
 } from "./menu-patch-types.js";
 export { readLiveSetMenu } from "./live-set-menu.js";
-export { assertPatchReviewed, readPatchDraft } from "./menu-patch-draft.js";
 export {
   correctMenuDeclarations,
   linesReadingChange,

@@ -1159,9 +1159,15 @@ selected allergen or an unreviewed declaration.
 
 Allergens and diet labels are frozen into a menu's version when it is published, a variant with
 none of its own taking its parent's, and tills, kitchen screens, tickets and the allergy check read
-them from there: a product edit changes nothing on them until the menu is published, or
-[Patch live menu](product-categories.md) or `POST /management-api/products/:id/live-declarations`
-puts the product's current values live, both queueing kitchen correction slips (owner, 2026-11-24,
+them from there. A product edit reaches those menus when you publish or choose **Update now**
+in Edit product. `GET /management-api/products/:id/editor` includes `declarationMenus` for the
+product and its variants. A difference on a live menu shows a warning. **Update now** reads the
+menus again before asking. A scheduled version starts ticked if each differing copy matches its
+live copies on that menu. After Save the comparison uses the product values before the save.
+
+`POST /management-api/products/:id/live-declarations` applies the saved values to every differing
+live menu and the scheduled versions named in `queued`. Only live corrections can trigger
+kitchen correction slips (owner, 2026-11-24,
 [section 8](../superpowers/specs/2026-11-24-customer-menu-design.md#8-allergens-and-diets-are-published);
 before 2026-11-25 they read the live product). A till's offers carry the frozen values, so a
 declaration edit no longer moves `liveFields`.

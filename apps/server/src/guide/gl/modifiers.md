@@ -151,7 +151,7 @@ quítaa do grupo **Extras e opcións** dese produto.
 Cada extra toma os alérxenos e as indicacións sobre as dietas para as que é apto do produto
 correspondente. Mantén estes datos ao día na ficha do produto en **Produtos**. Os alérxenos e as
 etiquetas alimentarias forman parte da carta publicada. Para que o cambio entre en vigor, publica
-a carta ou [corrixe a carta en uso](products.md#patch-live-menu). As opcións só conteñen texto e
+a carta ou [actualiza as cartas desde o produto](products.md#allergens). As opcións só conteñen texto e
 non levan declaracións alimentarias.
 
 ## Como se usa unha lista no punto de venda {#till}

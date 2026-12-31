@@ -214,7 +214,7 @@ export const catalanMenuStructure = {
   "menus.patch_live": "Corregeix la carta publicada…",
   "menus.patch_live_help_label": "Què canvia una correcció",
   "menus.patch_live_help":
-    "Una correcció canvia els textos, els preus, les fotos, els al·lèrgens o les dietes de la versió publicada sense publicar els canvis dels productes. Només afecta aquesta carta: la versió publicada i els al·lèrgens i les dietes de les versions programades que deixis seleccionades.",
+    "Una correcció canvia els textos, els preus o les imatges només en aquesta carta publicada. Els productes i les versions programades no canvien.",
   "menus.patch_live_help_guide": "Més informació sobre com corregir la carta publicada",
   "menus.changes_link": "Canvis sense publicar",
   "menus.price_clash": "1 conflicte de preu",
@@ -302,6 +302,6 @@ export const valencianMenuStructure = {
   "menus.period_unused": "Cap període la usa",
   "menus.patch_live": "Corregix la carta publicada…",
   "menus.patch_live_help":
-    "Una correcció canvia els textos, els preus, les fotos, els al·lèrgens o les dietes de la versió publicada sense publicar els canvis dels productes. Només afecta esta carta: la versió publicada i els al·lèrgens i les dietes de les versions programades que deixes seleccionades.",
+    "Una correcció canvia els textos, els preus o les imatges només en esta carta publicada. Els productes i les versions programades no canvien.",
   "customer_menu.link_new_tab": NEW_TAB_LINK_LABELS.valencia,
 } satisfies Partial<Record<keyof typeof catalanMenuStructure, string>>;

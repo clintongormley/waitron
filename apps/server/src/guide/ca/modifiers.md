@@ -140,7 +140,7 @@ Per treure la llista d’un sol producte, elimina-la del grup **Extres i opcions
 
 Cada extra pren els al·lèrgens i les indicacions sobre dietes del producte. Edita’ls a **Productes**.
 Formen part de la carta publicada. Publica-la per aplicar els canvis o
-[actualitza la carta en ús](products.md#patch-live-menu). Les opcions només són text i no
+[actualitza les cartes des del producte](products.md#allergens). Les opcions només són text i no
 inclouen declaracions alimentàries.
 
 ## Com funciona la llista a la caixa {#till}

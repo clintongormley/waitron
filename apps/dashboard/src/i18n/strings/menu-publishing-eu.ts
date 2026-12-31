@@ -73,18 +73,6 @@ export const basqueMenuPublishing = {
   "menu_patch.new_image": "irudi berria",
   "menu_patch.image_not_found": "Irudi hau jada ez dago liburutegian.",
   "menu_patch.open_orders_note": "Irekitako eskaeren lerroek aurreko prezioari eutsiko diote.",
-  "menu_patch.declarations": "Erabili produktuaren oraingo alergenoak eta dietak",
-  "menu_patch.declarations_variants":
-    "Erabili produktuaren oraingo alergenoak eta dietak, aldaerenak barne",
-  "menu_patch.declarations_by_dish": "Platerarekin batera zuzentzen da.",
-  "menu_patch.declarations_label": "Alergenoak eta dietak",
-  "menu_patch.declarations_same": "{item}: {field}: aldaketarik gabe",
-  "menu_patch.variants_included": "{item}, aldaerak barne",
-  "menu_patch.scheduled": "Zuzendu programatutako bertsio hauek ere",
-  "menu_patch.corrected_note":
-    "Egun honetan argitaratuko den bertsioak alergenoen eta dieten aldaketa hauek soilik jasoko ditu: {date}.",
-  "menu_patch.corrected_note_many":
-    "Egun hauetan argitaratuko diren bertsioek alergenoen eta dieten aldaketa hauek soilik jasoko dituzte: {dates}.",
   "menu_patch.queued_note":
     "Egun honetan argitaratuko den bertsioak ez ditu aldaketa hauek jasoko: {date}.",
   "menu_patch.queued_note_many":
@@ -95,8 +83,6 @@ export const basqueMenuPublishing = {
     "Aldaketetako bat jada ezin zaio aplikatu argitaratutako kartari. Ez da aldaketarik argitaratu.",
   "menu_patch.products_note":
     "Produktuak bere horretan utziz gero, hurrengo argitalpenak aurreko balioak berreskuratuko ditu.",
-  "menu_patch.products_note_declared":
-    "Produktuak bere horretan utziz gero, hurrengo argitalpenak aurreko balioak berreskuratuko ditu, alergenoak eta dietak izan ezik.",
   "menu_patch.keep_editing": "Jarraitu editatzen",
   "menu_patch.put_live": "Argitaratu orain",
   "menu_patch.reload": "Kargatu berriro",

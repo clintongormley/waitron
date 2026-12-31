@@ -34,7 +34,7 @@ import {
   setProductVariants,
   updateProduct,
   writeProductModifiers,
-  type PatchDraftAnswer,
+  type LiveMenu,
 } from "@waitron/menu";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { AllergyPatch, KitchenAllergyBlock } from "@waitron/module";
@@ -167,22 +167,7 @@ async function liveVersion(menuId = v.tables.menuId) {
   const response = await mountApp().request(`/management-api/menus/${menuId}/live`, {
     headers: { cookie },
   });
-  return (await response.json()) as PatchDraftAnswer;
-}
-
-async function patchBurgerDeclarations(
-  app: Hono,
-  menuId = v.tables.menuId,
-  menuItemId = v.item("Burger"),
-  queued?: string[],
-) {
-  const live = await liveVersion(menuId);
-  return request(app, `/management-api/menus/${menuId}/patch`, {
-    baseVersionId: live.versionId,
-    changes: [{ target: { kind: "offer", menuItemId }, field: "declarations", value: "product" }],
-    reviewed: live.revision,
-    ...(queued === undefined ? {} : { queued }),
-  });
+  return (await response.json()) as LiveMenu;
 }
 
 async function correct(productId = v.productId("Burger"), queued: string[] = []) {
@@ -238,25 +223,6 @@ describe("Update the live menus now", () => {
     const before = await jobs();
     await correct();
     await expectOneSlip(before);
-  });
-
-  it("the same correction through Patch live menu prints the slip too", async () => {
-    await sent();
-    await declareMilk();
-    const before = await jobs();
-    const response = await patchBurgerDeclarations(mountApp());
-    expect(response.status, await response.clone().text()).toBe(200);
-    await expectOneSlip(before);
-  });
-
-  it("Patch live menu refuses an allergen correction when venueCfg is absent", async () => {
-    await sent();
-    await declareMilk();
-    const before = await jobs();
-    const live = await liveVersion();
-    expect((await patchBurgerDeclarations(mountApp("without"))).status).toBe(500);
-    await expectNoSlip(before);
-    expect((await liveVersion()).versionId).toBe(live.versionId);
   });
 
   it("a new clash on a shared dish reaches the station and paper", async () => {
@@ -449,35 +415,6 @@ describe("which product the correction names", () => {
     await declareMilk();
     const before = await jobs();
     expect((await correct()).menus).toHaveLength(1);
-    await expectOneSlip(before);
-  });
-
-  it("a variant with no allergens of its own gets the slip when Patch live menu corrects its dish", async () => {
-    await doubleBurgerSent();
-    await declareMilk();
-    const before = await jobs();
-    const response = await patchBurgerDeclarations(mountApp());
-    expect(response.status, await response.clone().text()).toBe(200);
-    await expectOneSlip(before);
-  });
-
-  it("a picked extra gets the slip when Patch live menu corrects the extra", async () => {
-    const side = await burgerWithSideSent();
-    await declareMilk(side.productId);
-    const before = await jobs();
-    const live = await liveVersion();
-    const response = await request(mountApp(), `/management-api/menus/${v.tables.menuId}/patch`, {
-      baseVersionId: live.versionId,
-      changes: [
-        {
-          target: { kind: "extra", listId: side.listId, productId: side.productId },
-          field: "declarations",
-          value: "product",
-        },
-      ],
-      reviewed: live.revision,
-    });
-    expect(response.status, await response.clone().text()).toBe(200);
     await expectOneSlip(before);
   });
 
@@ -693,33 +630,6 @@ describe("only a dish whose live menu the request changed is refreshed", () => {
       { menuId: v.tables.menuId, name: expect.any(String) },
     ]);
     expect((await liveVersion()).versionId).toBe(live.versionId);
-    await expectNoSlip(before);
-  });
-
-  it("Patch live menu correcting only a scheduled version leaves the kitchen alone", async () => {
-    await sent();
-    await declareMilk();
-    const before = await jobs();
-    const scheduled = await liveAfterOrdinaryPublishAndStaleSchedule();
-    const live = await liveVersion();
-    const response = await patchBurgerDeclarations(mountApp(), v.tables.menuId, v.item("Burger"), [
-      scheduled,
-    ]);
-    expect(response.status, await response.clone().text()).toBe(200);
-    const result = (await response.json()) as { versionId: string; requeued: unknown[] };
-    expect(result.versionId).toBe(live.versionId);
-    expect(result.requeued).toHaveLength(1);
-    await expectNoSlip(before);
-  });
-
-  it("Patch live menu on another menu leaves a dish ordered from this one alone", async () => {
-    const second = await secondBurgerMenu();
-    await sent();
-    await declareMilk();
-    const before = await jobs();
-    await inTx(v, (tx) => publishWorkingMenu(tx, v.tables.menuId));
-    const response = await patchBurgerDeclarations(mountApp(), second.menuId, second.itemId);
-    expect(response.status, await response.clone().text()).toBe(200);
     await expectNoSlip(before);
   });
 
