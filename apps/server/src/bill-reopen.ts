@@ -21,7 +21,6 @@ import { AppError, isZeroDecimal, saleId as brandSaleId } from "@waitron/shared"
 import { isByDayClose, type ByDayClose } from "./by-day-close.js";
 import { approverOf } from "./approver-pin.js";
 import { readBillAdvances } from "./bill-advances.js";
-import { refuseLeftUnpaid } from "./bill-reopen-state.js";
 import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { bumpPartyRevision } from "./parties.js";
@@ -121,7 +120,7 @@ export async function reopenForAdvance(
   billId: string,
   who: { requestedBy: string; authorizedBy: string } | ByDayClose,
 ): Promise<void> {
-  const bill = await refuseUnreopenable(tx, billId, undefined, isByDayClose(who));
+  const bill = await refuseUnreopenable(tx, billId);
   const { instant } = deps.clock.now();
   if (isByDayClose(who)) await openCheckedBill(tx, billId, bill, null, instant, null);
   else await openCheckedBill(tx, billId, bill, who.requestedBy, instant, who.authorizedBy);
@@ -137,18 +136,15 @@ async function checkReopening(tx: Transaction, billId: string, expectedRevision:
   return refuseUnreopenable(tx, billId, bill);
 }
 
-/** The closed bill `billId`, refused unless its state and its money let it be reopened in place;
- * `leftUnpaidToo` takes one left unpaid. */
+/** The closed bill `billId`, refused unless its state and its money let it be reopened in place. */
 export async function refuseUnreopenable(
   tx: Transaction,
   billId: string,
   read?: ClosedBill,
-  leftUnpaidToo = false,
 ): Promise<ClosedBill> {
   const bill = read ?? (await refuseUnlessClosed(tx, billId));
   await refuseUnansweredCopiedBill(tx, [billId]);
   await refuseSplitMoney(tx, billId);
-  if (!leftUnpaidToo) await refuseLeftUnpaid(tx, billId);
   await refuseClosedAtZero(tx, billId, bill.sale);
   // A correction opens only on a settled sale (`checkCorrectionOpenable`), never on the full invoice
   // or replacement of the bill's own. Filed while reopened, it would postdate `reopenedVersionId`.

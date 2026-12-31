@@ -147,6 +147,13 @@ describe("the document a reopening names as the one it started from", () => {
     const { billId, invoiceId } = await fullInvoice();
     await expectReopenedAs(billId, await replaceRefused(venue, invoiceId));
   });
+
+  it("is the full invoice of a bill left unpaid", async () => {
+    const { tabId: billId } = await departed(venue, TORTE);
+    const receiptId = await fixture.saleOf(venue, billId);
+    const { invoiceSaleId } = await fixture.makeFullInvoice(venue.app, adminCookie, receiptId);
+    await expectReopenedAs(billId, brandSaleId(invoiceSaleId));
+  });
 });
 
 describe("what still refuses reopening a receipt made a full invoice", () => {
@@ -182,13 +189,6 @@ describe("what still refuses reopening a receipt made a full invoice", () => {
       adminCookie,
     );
     await expectRefused(billId, { status: 409, code: "invoice_correction.already_open" });
-  });
-
-  it("a bill left unpaid", async () => {
-    const { tabId: billId } = await departed(venue, TORTE);
-    const receiptId = await fixture.saleOf(venue, billId);
-    await fixture.makeFullInvoice(venue.app, adminCookie, receiptId);
-    await expectRefused(billId, { status: 409, code: "bill.left_unpaid" });
   });
 });
 

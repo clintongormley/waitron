@@ -1,10 +1,10 @@
 import { refundParentOf } from "./refund-parent.js";
 import { and, eq, isNull } from "drizzle-orm";
 import { saleSettlements, sales, workingOrders, type Transaction } from "@waitron/db";
-import { AppError, hasCode } from "@waitron/shared";
 import { advancesTakenOff, refuseTakenOffAdvance } from "./advance-taken-off.js";
 import { billOfAdvance } from "./bill-advances.js";
 import { closeSettledReopenedBill } from "./bill-reopen-close.js";
+import { isLeftUnpaid } from "./bill-reopen-state.js";
 import { refuseUnreopenable, reopenForAdvance } from "./bill-reopen.js";
 import { readCorrectionLegs, type InvoiceCorrectionRow } from "./invoice-correction-legs.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -51,13 +51,9 @@ export async function refuseUncorrectableAdvance(tx: Transaction, saleId: string
   const ticket = await ticketTakingOff(tx, saleId);
   if (ticket === undefined) return;
   if (ticket.unpaidBillId === null) return refuseTakenOffAdvance(tx, saleId);
-  try {
-    await refuseUnreopenable(tx, ticket.unpaidBillId);
-  } catch (error) {
-    if (error instanceof AppError && hasCode(error, "bill.left_unpaid"))
-      return refuseTakenOffAdvance(tx, saleId);
-    throw error;
-  }
+  await refuseUnreopenable(tx, ticket.unpaidBillId);
+  // Refunding it would file and close the bill with no departure standing.
+  if (await isLeftUnpaid(tx, ticket.unpaidBillId)) return refuseTakenOffAdvance(tx, saleId);
 }
 
 /**
