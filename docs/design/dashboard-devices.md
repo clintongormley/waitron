@@ -48,7 +48,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   Approved 1 Dec; `p1`'s columns again 5 Dec, except that the last one reads "Last sent" («Último
   envío»), not "Last printed", for every printer, and the printer's window says "Last sent {time}.":
   Waitron knows that a job was sent, not that paper came out (the watcher, 27 Dec 2026 12:16, A2514,
-  #7517; not an owner decision). In that window the whole waiting count, "3 tickets are waiting.", is
+  #7517; not an owner decision). In that window the whole waiting count, "3 jobs are waiting.", is
   the link to the print queue, with no separate "See them" (owner, 27 Dec 2026 16:38, #7517). On a phone, the shared row of
   "Dashboard lists on a phone" ([dashboard.md](dashboard.md)) replaces `p3`'s table (10 Dec).
   The Printers tab has a "Venue printers" settings card between the tabs and the attention line, for
