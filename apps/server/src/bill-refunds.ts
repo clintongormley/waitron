@@ -28,7 +28,7 @@ import { refuseAdvanceRefund } from "./advance-taken-off.js";
 import { readOutstandingSaleForOrder } from "./till-sale.js";
 import { authorize, type PinAttempts, type SecretCheck } from "@waitron/identity";
 import type { Override } from "@waitron/identity";
-import { MANUAL_PROVIDER, assertReversible, findPaymentByBillPayment } from "@waitron/payments";
+import { MANUAL_PROVIDER, assertReversible } from "@waitron/payments";
 import type { PaymentProvider, RefundRefusalReason } from "@waitron/payments";
 import {
   AppError,
@@ -61,6 +61,7 @@ import {
   resumeTenderRefund,
 } from "./tender-refund-sends.js";
 import { readRefundReceipt, type RefundReceipt } from "./refund-receipt-way.js";
+import { cardsOfPayments, type CardCharge } from "./bill-payment-tenders.js";
 import { refundParentOf, type RefundParent } from "./refund-parent.js";
 import { asBillRefundRefusal } from "./settled-bill-payable.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
@@ -236,8 +237,7 @@ export async function readRefundPayment(
     .from(billPayments)
     .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
     .where(and(eq(billPayments.id, paymentId), eq(billPayments.workingOrderId, workingOrderId)));
-  const provided =
-    found?.payment.method === "card" ? await findPaymentByBillPayment(tx, paymentId) : undefined;
+  const provided = found && (await cardsOfPayments(tx, [found.payment])).get(paymentId);
   return { found, provided };
 }
 
@@ -248,14 +248,14 @@ export interface RefundPayment {
         advanceSaleId: string | null;
       }
     | undefined;
-  provided: Awaited<ReturnType<typeof findPaymentByBillPayment>> | undefined;
+  provided: CardCharge | undefined;
 }
 
 // The device check and refund check can share this read because the payment method and
 // its provider do not change.
 export function refundTender({ found, provided }: RefundPayment): TenderKind | undefined {
   if (found === undefined) return undefined;
-  if (found.payment.method !== "card") return "cash";
+  if (found.payment.method !== "card" && provided === undefined) return "cash";
   return provided?.provider === MANUAL_PROVIDER ? "hand-keyed-card" : "reader-card";
 }
 
@@ -360,6 +360,7 @@ export async function refundPayment(
   let release: (() => void) | undefined;
   let releaseFiling: (() => void) | undefined;
   let toFile: string | undefined;
+  let paidBy: BillPaymentMethod | undefined;
   try {
     const needed = async (): Promise<RefundPermission | undefined> => {
       // A split can need both permissions, whichever payment comes first.
@@ -400,10 +401,12 @@ export async function refundPayment(
         if (found === undefined || permission === undefined)
           throw new AppError("bill.payment_not_found", { paymentId });
         const { payment, advanceSaleId } = found;
+        paidBy = payment.method;
+        const onCard = refundTender({ found, provided }) !== "cash";
         if (dashboard) {
           requireDashboardPermission(dashboard, permission);
           const allowed = req.keptTip ? !req.overpaid && applied === 0 : req.overpaid && tip === 0;
-          const cash = !req.outside && (payment.method !== "card" || cashInstead);
+          const cash = !req.outside && (!onCard || cashInstead);
           if (!allowed || cash !== (req.drawer !== undefined) || (cash && req.manualConfirmed))
             throw new AppError("bill.refund_unsupported", { paymentId });
         }
@@ -504,10 +507,7 @@ export async function refundPayment(
         if (earlier.payment !== undefined) {
           throw new AppError("submission.id_reused", { submissionId: req.submissionId });
         }
-        if (
-          cashInstead &&
-          (payment.method !== "card" || req.manualConfirmed === true || req.outside)
-        )
+        if (cashInstead && (!onCard || req.manualConfirmed === true || req.outside))
           throw invalid("cashInstead");
         if (req.outside && req.manualConfirmed === true) throw invalid("outside");
         await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
@@ -831,7 +831,7 @@ export async function refundPayment(
               ? {
                   submissionId: randomUUID(),
                   skipOpening: true,
-                  cashInstead: !req.outside && payment.method === "card",
+                  cashInstead: !req.outside && payment.entry !== null,
                 }
               : { splitTotal: total }),
             appliedAmount: centsToDecimal(req.keptTip ? 0 : amount),
@@ -896,6 +896,7 @@ export async function refundPayment(
         { workingOrderId, paymentId },
         deps.clock.now().instant,
         false,
+        paidBy,
       );
       if (result.refund.state === "failed" && refusalReason !== undefined) {
         result.refund.refusalReason = refusalReason;

@@ -217,8 +217,8 @@ export async function shareEqual(
 const parent = (
   r: SQL,
 ) => sql`(select p.working_order_id from bill_payments p where p.id=coalesce(${r}.bill_payment_id,
-  (select bill_payment_id from tenders where id=${r}.tender_id),
-  (select bill_payment_id from bill_advances where advance_sale_id=${r}.sale_id)))`;
+  (select bill_payment_id from bill_advances where advance_sale_id=${r}.sale_id),
+  (select bill_payment_id from tenders where id=${r}.tender_id)))`;
 
 const paidBy = (r: SQL) =>
   sql`coalesce(${r}.bill_payment_id,(select bill_payment_id from tenders where id=${r}.tender_id))`;

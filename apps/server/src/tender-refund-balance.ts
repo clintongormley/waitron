@@ -119,36 +119,21 @@ export function pendingRefundRefusal(
   return null;
 }
 
-/** Whether the payment a booking made as the sale `saleId` can be given back: once taken off a bill
- * not yet closed, or while its receipts say more than a closed bill takes off. */
-async function bookingPaymentRefundable(
-  tx: Transaction,
-  saleId: string,
-  closed: boolean,
-): Promise<boolean> {
+/** The payment that took the booking paid as the sale `saleId` off a bill, with what was kept of it
+ * as a tip. Undefined while it is on no bill. */
+async function bookingOnBill(tx: Transaction, saleId: string) {
   const [onBill] = await tx
     .select({
       id: billPayments.id,
       billId: billPayments.workingOrderId,
       status: workingOrders.status,
+      kept: keptOfPaymentSql,
     })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
     .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
-    .where(
-      and(
-        eq(billAdvances.advanceSaleId, saleId),
-        inArray(workingOrders.status, ["open", "placed", "settled"]),
-      ),
-    );
-  return (
-    onBill !== undefined &&
-    (onBill.status !== "settled" ||
-      (closed &&
-        (await advanceExcessesOnce(tx, onBill.billId)).some(
-          ({ paymentId }) => paymentId === onBill.id,
-        )))
-  );
+    .where(eq(billAdvances.advanceSaleId, saleId));
+  return onBill;
 }
 
 export async function readRefundableTenders(
@@ -261,27 +246,31 @@ export async function readRefundableTenders(
   rows.sort((a, b) => last(a) - last(b));
   const used = usedByPayment(tx, originalBills);
   const blocked = tipUsed ? new Set<string>() : emergencyRefundTenders(tx, [saleId]);
+  const onBill = await bookingOnBill(tx, saleId);
   const result: RefundableTender[] = [];
   for (const row of rows) {
-    // A booking's tender names no bill payment: its kept tip is found through the bill that took it off.
-    const [booked] =
-      row.billPaymentId === null
-        ? await tx
-            .select({ kept: keptOfPaymentSql })
-            .from(billAdvances)
-            .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
-            .where(eq(billAdvances.advanceSaleId, saleId))
-        : [];
+    // A guest's own receipt names its payment on the bill; a booking's names none, or its card charge.
+    const booked = onBill?.id === row.billPaymentId ? undefined : onBill;
     const keptTip = centsToDecimal(booked?.kept ?? 0);
+    const closed = booked?.status === "settled";
+    // Once its bill is closed, only what the booking's receipts say over it can go back.
+    const extra =
+      closed && closedBooking
+        ? (await advanceExcessesOnce(tx, booked.billId)).find(
+            ({ paymentId }) => paymentId === booked.id,
+          )
+        : undefined;
     const refundable =
       row.method === "cash" ||
-      row.method === "card" ||
-      (row.method === "other" && (await bookingPaymentRefundable(tx, saleId, closedBooking)));
-    if (!refundable && (!closedBooking || !booked?.kept)) continue;
+      (row.method === "card" && (!closed || Boolean(extra?.held))) ||
+      (row.method === "other" &&
+        booked !== undefined &&
+        (closed ? extra !== undefined : booked.status !== "abandoned"));
     const returns = ledger.filter(
       (refund) => refund.tenderId === row.id && refund.state !== "failed",
     );
     const pending = returns.find((refund) => refund.state === "pending");
+    if (!refundable && pending === undefined && (!closedBooking || !booked?.kept)) continue;
     const original = originalBills.find((bill) => bill.id === row.billPaymentId);
     // A reopened bill can move meal money into tips. A Keep from outside
     // the tender cannot reduce the meal or add a tip to that tender.
@@ -302,7 +291,8 @@ export async function readRefundableTenders(
       const returned = sumDecimals(
         priorBill.filter((r) => r.billPaymentId === row.billPaymentId).map((r) => r.tipAmount),
       );
-      tipAtRefund = minimum(tipAtRefund, subtractDecimal(centsToDecimal(original.tip), returned));
+      const tips = addDecimal(centsToDecimal(original.tip), keptTip);
+      tipAtRefund = minimum(tipAtRefund, subtractDecimal(tips, returned));
     }
     let applied = maximum(
       ZERO,
@@ -355,6 +345,8 @@ export async function readRefundableTenders(
       [applied, tip] = subtractUnmatchedProviderReturns(applied, tip, provided, accounted);
     }
     if (!refundable) applied = ZERO;
+    else if (closed && row.method === "card")
+      applied = minimum(applied, centsToDecimal(extra!.held));
     const cardOnly = blocked.has(row.id) && (await canRetryCollection(tx, row.id));
     if (blocked.has(row.id) && !cardOnly) applied = tip = ZERO;
     if (compareDecimal(addDecimal(applied, tip), ZERO) === 0 && pending === undefined) continue;

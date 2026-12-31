@@ -10,16 +10,12 @@ import {
   readVenueClock,
   withTransaction,
 } from "@waitron/db";
-import {
-  type RefundRefusalReason,
-  findPaymentsByBillPayments,
-  MANUAL_PROVIDER,
-  findCaptureWarning,
-} from "@waitron/payments";
+import { type RefundRefusalReason, MANUAL_PROVIDER, findCaptureWarning } from "@waitron/payments";
 import {
   type Decimal,
   type SaleId,
   centsToDecimal,
+  decimal,
   decimalToCents,
   AppError,
   earlierBusinessDayCheck,
@@ -30,15 +26,15 @@ import {
 } from "@waitron/shared";
 import { and, eq } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
-import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
+import type { AdvanceTicket, AdvancePaymentMoney, BillAdvances } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
 import { keptTipShares } from "./kept-tip-shares.js";
-import { billCardRefundRemaining } from "./tender-refund-balance.js";
+import { billCardRefundRemaining, readRefundableTenders } from "./tender-refund-balance.js";
 import { hasStoredLines } from "./stored-order-lines.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
 import { correctionOpenRefusal, openCorrectionOf } from "./invoice-correction-legs.js";
-import { tendersOfPayments } from "./bill-payment-tenders.js";
+import { cardsOfPayments, tendersOfPayments, type CardCharge } from "./bill-payment-tenders.js";
 import {
   type PaymentRow,
   type RefundRow,
@@ -235,11 +231,21 @@ interface RefundDestination {
 /** Orders a tip used for the bill after the money guests paid, which goes back first. */
 const tipUsedLast = (a: PaymentRow, b: PaymentRow) => Number(isTipUsed(a)) - Number(isTipUsed(b));
 
+/** The advance {@link refundableOf} takes for a booking's payment; undefined for any other. */
+function bookingOf(payment: PaymentMoney, advances: BillAdvances["payments"]) {
+  const advance =
+    payment.row.method === "booking_advance" ? advances.get(payment.row.id) : undefined;
+  return advance && { ...payment, ...advance };
+}
+
 export function excessShares(
   received: PaymentMoney[],
   refunds: PaymentRefund[],
   excess: Decimal,
   booked: ReadonlyMap<string, number> = new Map(),
+  /** The bill's advances. What went back of a booking before it came to the bill is already off
+   * the amount the bill holds. */
+  advances: BillAdvances["payments"] = new Map(),
 ) {
   // `held` is oldest first, so reversing it before this stable sort puts the later of two payments
   // received at the same instant first.
@@ -248,11 +254,12 @@ export function excessShares(
     .sort((a, b) => b.row.receivedAt!.localeCompare(a.row.receivedAt!));
   let left = decimalToCents(excess);
   if (!left) return [];
-  const available = newestFirst.map(({ row }) => {
+  const available = newestFirst.map((payment) => {
+    const { row } = payment;
     const { applied } = refundableOf(
       row,
       refunds.filter((r) => r.paymentId === row.id),
-      undefined,
+      bookingOf(payment, advances),
     );
     return { row, cents: decimalToCents(applied) - (booked.get(row.id) ?? 0) };
   });
@@ -310,13 +317,20 @@ function offerOf(
   };
 }
 
+/** What can still go back of the card charge that paid the booking sold as `saleId`. */
+async function bookingCardRemaining(tx: Transaction, saleId: string): Promise<[Decimal, Decimal]> {
+  const [tender] = await readRefundableTenders(tx, saleId);
+  return [decimal(tender?.appliedRemaining ?? ZERO), decimal(tender?.tipRemaining ?? ZERO)];
+}
+
 async function refundDestinations(
   tx: Transaction,
   workingOrderId: string,
   held: PaymentMoney[],
-  cards: Awaited<ReturnType<typeof findPaymentsByBillPayments>>,
+  cards: ReadonlyMap<string, CardCharge>,
   refunds: PaymentRefund[],
   advanced: Set<string>,
+  taken: BillAdvances["payments"],
   mealExtra: number,
   undecided: Awaited<ReturnType<typeof undecidedPayments>>,
   reopened: boolean,
@@ -349,7 +363,8 @@ async function refundDestinations(
       applied = new Map(undecided.map(({ row, cents }) => [row.id, cents]));
     else back = excessShares(guests, refunds, centsToDecimal(short));
     const left = short - back.reduce((sum, { cents }) => sum + cents, 0);
-    if (left > 0) back = [...back, ...excessShares(booked, refunds, centsToDecimal(left))];
+    if (left > 0)
+      back = [...back, ...excessShares(booked, refunds, centsToDecimal(left), undefined, taken)];
     for (const { row, cents } of back) applied.set(row.id, cents);
     sources = [...sources, ...guests, ...booked];
   } else if (excesses.length) {
@@ -368,13 +383,10 @@ async function refundDestinations(
       refunds.filter((r) => r.paymentId === row.id),
       undefined,
     );
-    const [meal, tip] = await billCardRefundRemaining(
-      tx,
-      row,
-      card,
-      available.applied,
-      available.tip,
-    );
+    const [meal, tip] =
+      row.method === "booking_advance"
+        ? await bookingCardRemaining(tx, taken.get(row.id)!.saleId)
+        : await billCardRefundRemaining(tx, row, card, available.applied, available.tip);
     applied.set(row.id, Math.min(applied.get(row.id) ?? 0, decimalToCents(meal)));
     kept.set(row.id, Math.min(kept.get(row.id) ?? 0, decimalToCents(tip)));
   }
@@ -385,7 +397,7 @@ async function refundDestinations(
       const cents = shares.get(row.id) ?? 0;
       if (cents <= 0) continue;
       parts.push({ paymentId: row.id, amount: centsToDecimal(cents) });
-      if (row.method === "card")
+      if (row.method === "card" || cards.has(row.id))
         result.push({
           method: "card",
           paymentId: row.id,
@@ -409,10 +421,12 @@ async function refundDestinations(
     Number(booked.some(({ row }) => row.id === part.paymentId));
   // Whatever Cash takes first, a booking's own money may have gone back by other means.
   const outside = reopened
-    ? excessShares(booked, refunds, centsToDecimal(mealExtra)).map(({ row, cents }) => ({
-        paymentId: row.id,
-        amount: centsToDecimal(cents),
-      }))
+    ? excessShares(booked, refunds, centsToDecimal(mealExtra), undefined, taken).map(
+        ({ row, cents }) => ({
+          paymentId: row.id,
+          amount: centsToDecimal(cents),
+        }),
+      )
     : [...(destinations.overpaid[0]?.shares ?? [])].sort((a, b) => isBooked(b) - isBooked(a));
   if (outside.length) destinations.overpaid.push(offerOf("outside_waitron", outside));
   for (const ways of [outside.length ? [] : destinations.overpaid, destinations.keptTip])
@@ -524,7 +538,13 @@ function toView(
     shareOf: payment.shareOf,
     method: payment.method,
     entry:
-      payment.method !== "card" ? null : payment.phoneId ? "online" : manual ? "manual" : "reader",
+      payment.method !== "card" && card === undefined
+        ? null
+        : payment.phoneId
+          ? "online"
+          : manual
+            ? "manual"
+            : "reader",
     applied: centsToDecimal(payment.applied),
     ...(payment.held > 0 ? { held: centsToDecimal(payment.held) } : {}),
     tip: centsToDecimal(payment.tip),
@@ -731,10 +751,7 @@ export async function readBillBalance(
     kept.set(share.paymentId, (kept.get(share.paymentId) ?? 0) + share.amount);
   }
   const held = moneyOf(rows, refunds, advances.payments);
-  const cards = await findPaymentsByBillPayments(
-    tx,
-    rows.filter((row) => row.method === "card").map((row) => row.id),
-  );
+  const cards = await cardsOfPayments(tx, rows);
   const { meal, due, issued } = await readBillFigures(tx, workingOrderId, advances, total);
   const closed =
     order.status === "settled"
@@ -854,6 +871,7 @@ export async function readBillBalance(
     cards,
     refunds,
     advanced,
+    advances.payments,
     order.status === "abandoned" ? 0 : mealExtra,
     undecided,
     reopened !== undefined,

@@ -1,6 +1,12 @@
 import { refundParentOf } from "./refund-parent.js";
 import { and, eq, isNull } from "drizzle-orm";
-import { saleSettlements, sales, workingOrders, type Transaction } from "@waitron/db";
+import {
+  refunds as refundRows,
+  saleSettlements,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, hasCode } from "@waitron/shared";
 import { advancesTakenOff, refuseTakenOffAdvance } from "./advance-taken-off.js";
 import { billOfAdvance } from "./bill-advances.js";
@@ -116,17 +122,23 @@ export async function approvalOfRefunds(
     const parent = await refundParentOf(tx, bill.billPaymentId);
     if (parent.kind !== "tender" || parent.saleId !== originalSaleId) return undefined;
     const { refunds } = await readCorrectionLegs(tx, id);
-    if (
-      !refunds.some(
-        (one) =>
-          one.tenderId === parent.tenderId &&
-          one.submissionId === correction.submissionId &&
-          one.state === "completed" &&
-          (one.appliedAmount === gross || one.lateRefundOf) &&
-          one.tipAmount === 0,
-      )
-    )
-      return undefined;
+    const given = refunds.find(
+      (one) =>
+        one.tenderId === parent.tenderId &&
+        one.submissionId === correction.submissionId &&
+        one.state === "completed" &&
+        (one.appliedAmount === gross || one.lateRefundOf) &&
+        one.tipAmount === 0,
+    );
+    if (given === undefined) return undefined;
+    // Core files a late refund only on its first approver's right.
+    if (given.lateRefundOf !== null) {
+      const [first] = await tx
+        .select({ authorizedBy: refundRows.authorizedBy })
+        .from(refundRows)
+        .where(eq(refundRows.id, given.lateRefundOf));
+      if (first?.authorizedBy !== given.authorizedBy) return undefined;
+    }
     return { advanceCorrectionId: id, billPaymentId: bill.billPaymentId };
   }
   if (ticket.unpaidBillId === null) {

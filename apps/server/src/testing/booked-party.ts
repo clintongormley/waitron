@@ -1,15 +1,24 @@
 import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { bookingAdvances } from "@waitron/bookings";
-import { deviceProfiles, taxpayer, workingOrders, type Database } from "@waitron/db";
+import {
+  billPayments,
+  deviceProfiles,
+  taxpayer,
+  tenders,
+  workingOrders,
+  type Database,
+} from "@waitron/db";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { validateCapabilities } from "@waitron/layouts";
 import { createCategory, createProduct } from "@waitron/menu";
+import { payments } from "@waitron/payments";
 import { addDay, decimal, localCalendarDate, timeZoneOffsetMinutes } from "@waitron/shared";
 import { bookingAdvanceServices } from "../booking-advance.js";
 import { readVenuePrinters } from "../venue-printers.js";
 import type { AdvanceVenue } from "./advance-bills.js";
-import { inTx, provisionBillVenue } from "./bill-venue.js";
+import { capturedPendingPayment, inTx, provisionBillVenue, type BillVenue } from "./bill-venue.js";
 import { CUSTOMER_TAX_ID } from "./full-invoice-give-back.js";
 import { createTable } from "./live-table.js";
 import { fireAll, openPartyTab } from "./serve-line.js";
@@ -72,7 +81,8 @@ export interface BookedParty {
 /** A party of 40 at a fresh table booked for `daysAgo` days before the venue's day, `dinner` ×
  * `quantity` (or one of each of `dishes`) sent, and the booking's payment of `amount` (€1,000.00
  * unless given) issued as a full invoice to Acme SL (or a ticket) and linked to it, as the bookings
- * module's `recordBookingAdvance` does. */
+ * module's `recordBookingAdvance` does; with `reader`, charged on the card reader
+ * ({@link chargeOnReader}). */
 export async function bookedParty(
   at: AdvanceVenue,
   dinner: GroupDinner,
@@ -87,6 +97,7 @@ export async function bookedParty(
     contactName?: string;
     company?: typeof ACME;
     amount?: string;
+    reader?: true;
   } = {},
 ): Promise<BookedParty> {
   const { venue } = at;
@@ -118,7 +129,41 @@ export async function bookedParty(
     return { tableId: table.id, bookingId: id, billId: tabId };
   });
   const saleId = await issueBookingPayment(at, { bookingId, tableId, day }, opts);
+  if (opts.reader) await chargeOnReader(venue, saleId);
   return { billId, tableId, bookingId, advanceSaleId: saleId };
+}
+
+/** Turns the booking payment `saleId` into one a card reader took: the charge is on a settled order
+ * of its own, and the sale's tender names that charge. `tenders` refuses updates, so its triggers
+ * are dropped and put back around the change. */
+export async function chargeOnReader(venue: BillVenue, saleId: string): Promise<void> {
+  const [tender] = await venue.db.select().from(tenders).where(eq(tenders.saleId, saleId));
+  const order = await seedWorkingOrder(venue.db);
+  const chargeId = await capturedPendingPayment(venue, order.id, tender!.amount);
+  const receivedAt = tender!.settledAt;
+  await inTx(venue, async (tx) => {
+    await tx
+      .update(billPayments)
+      .set({ state: "received", receivedAt })
+      .where(eq(billPayments.id, chargeId));
+    await tx
+      .update(workingOrders)
+      .set({ status: "settled", settledAt: receivedAt })
+      .where(eq(workingOrders.id, order.id));
+    await tx
+      .update(payments)
+      .set({ saleId, cardLast4: "4242" })
+      .where(eq(payments.billPaymentId, chargeId));
+    const triggers = await tx.all<{ name: string; sql: string }>(
+      sql`select name, sql from sqlite_master where type = 'trigger' and tbl_name = 'tenders'`,
+    );
+    for (const { name } of triggers) await tx.run(sql.raw(`drop trigger "${name}"`));
+    await tx
+      .update(tenders)
+      .set({ method: "card", billPaymentId: chargeId })
+      .where(eq(tenders.id, tender!.id));
+    for (const trigger of triggers) await tx.run(sql.raw(trigger.sql));
+  });
 }
 
 /** Another payment of `amount` (€1,000.00 unless given) on the booking, issued and linked as

@@ -148,8 +148,8 @@ export function assertRefundReplay(
 async function billPaymentOf(tx: Transaction, tenderId: string) {
   const [tender] = await tx
     .select({
-      paymentId: sql<string | null>`coalesce(${tenders.billPaymentId}, (select a.bill_payment_id
-        from bill_advances a where a.advance_sale_id = ${tenders.saleId}))`,
+      paymentId: sql<string | null>`coalesce((select a.bill_payment_id from bill_advances a
+        where a.advance_sale_id = ${tenders.saleId}), ${tenders.billPaymentId})`,
     })
     .from(tenders)
     .where(eq(tenders.id, tenderId));

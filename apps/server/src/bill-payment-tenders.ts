@@ -1,12 +1,13 @@
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { billAdvances, billPayments, tenders, type Transaction } from "@waitron/db";
+import { type findPaymentByBillPayment, findPaymentsByBillPayments } from "@waitron/payments";
 
 /** Joins `billPayments`, left-joined to its `billAdvances`, to its stored tender. A booking's
- * payment is settled before any bill exists, so its tender names no bill payment: only
- * `bill_advances` joins the two. */
+ * payment is settled before any bill exists, so its tender names no bill payment, or the card charge
+ * that took it: only `bill_advances` joins it to its payment on the bill. */
 export const tenderOfPayment = or(
   eq(tenders.billPaymentId, billPayments.id),
-  and(isNull(tenders.billPaymentId), eq(tenders.saleId, billAdvances.advanceSaleId)),
+  eq(tenders.saleId, billAdvances.advanceSaleId),
 );
 
 /** The stored tender of each of these bill payments that has one. */
@@ -21,4 +22,32 @@ export async function tendersOfPayments(
     .leftJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
     .innerJoin(tenders, tenderOfPayment)
     .where(inArray(billPayments.id, [...paymentIds]));
+}
+
+export type CardCharge = NonNullable<Awaited<ReturnType<typeof findPaymentByBillPayment>>>;
+
+/** The card charge each of these payments was taken by, by payment id: a booking's is the one the
+ * tender of its own sale names. */
+export async function cardsOfPayments(
+  tx: Transaction,
+  payments: readonly Pick<typeof billPayments.$inferSelect, "id" | "method">[],
+): Promise<Map<string, CardCharge>> {
+  const charges = new Map(
+    payments.flatMap(({ id, method }) => (method === "card" ? [[id, id]] : [])),
+  );
+  const booked = payments.flatMap(({ id, method }) => (method === "booking_advance" ? [id] : []));
+  if (booked.length > 0)
+    for (const { id, chargeId } of await tx
+      .select({ id: billAdvances.billPaymentId, chargeId: tenders.billPaymentId })
+      .from(billAdvances)
+      .innerJoin(tenders, eq(tenders.saleId, billAdvances.advanceSaleId))
+      .where(and(inArray(billAdvances.billPaymentId, booked), eq(tenders.method, "card"))))
+      if (chargeId !== null) charges.set(id, chargeId);
+  const found = await findPaymentsByBillPayments(tx, [...charges.values()]);
+  return new Map(
+    [...charges].flatMap(([id, chargeId]) => {
+      const card = found.get(chargeId);
+      return card === undefined ? [] : [[id, card] as const];
+    }),
+  );
 }

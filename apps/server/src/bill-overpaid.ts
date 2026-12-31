@@ -293,7 +293,7 @@ export async function excessPayments(
       [...guests, ...booked].map(({ row }) => row.id),
     );
     for (const some of [guests, booked]) {
-      const more = excessShares(some, back, centsToDecimal(left));
+      const more = excessShares(some, back, centsToDecimal(left), undefined, advances.payments);
       left -= more.reduce((sum, move) => sum + move.cents, 0);
       moves = [...moves, ...more];
     }
