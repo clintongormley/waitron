@@ -64,7 +64,7 @@ export function paymentHistory<P extends DisplayPayment>(
   timeZone?: string,
   host?: {
     onlineStatus?: (payment: P) => string;
-    payment: (payment: P, number: number, row: TemplateResult) => TemplateResult;
+    payment?: (payment: P, number: number, row: TemplateResult) => TemplateResult;
     paymentNote?: (payment: P) => string;
     refundNote?: (
       refund: P["refunds"][number],
@@ -106,7 +106,7 @@ export function paymentHistory<P extends DisplayPayment>(
   }
   for (const [index, payment] of balance.payments.entries()) {
     const at = payment.receivedAt ?? payment.createdAt;
-    if (payment.state !== "received" && !host) continue;
+    if (payment.state !== "received" && !host?.payment) continue;
     const label = payment.cardLast4
       ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
       : t(PAYMENT_METHODS[payment.method]);
@@ -140,7 +140,7 @@ export function paymentHistory<P extends DisplayPayment>(
     );
     events.push({
       at,
-      row: host ? host.payment(payment, index + 1, summary) : summary,
+      row: host?.payment ? host.payment(payment, index + 1, summary) : summary,
     });
   }
   for (const keep of balance.keeps ?? []) {
@@ -150,7 +150,7 @@ export function paymentHistory<P extends DisplayPayment>(
       "check",
       fill(t("find_page.tip_kept"), { amount: money(keep.amount) }),
     );
-    events.push({ at: keep.at, row: host ? html`<li>${summary}</li>` : summary });
+    events.push({ at: keep.at, row: host?.payment ? html`<li>${summary}</li>` : summary });
   }
   for (const payment of balance.payments) {
     for (const refund of payment.refunds ?? []) {

@@ -534,6 +534,7 @@ export function paymentHistory(
   timeZone?: string,
   host?: PaymentsListHost,
   choosingRefund = false,
+  actions = host?.refundActions,
 ) {
   return drawHistory(
     balance,
@@ -559,7 +560,7 @@ export function paymentHistory(
             ),
           refund: (payment, refund, summary) =>
             html`<li data-payment-refunded=${payment.id} data-refund-id=${refund.id} tabindex="-1">
-              ${summary} ${waitingForSumUp(refund) ? host.refundActions?.(refund) : nothing}
+              ${summary} ${waitingForSumUp(refund) ? actions?.(refund) : nothing}
               ${
                 refund.state === "completed"
                   ? html`<wt-button
@@ -574,9 +575,16 @@ export function paymentHistory(
               }
             </li>`,
         }
-      : undefined,
+      : actions
+        ? {
+            refund: (_payment, refund, summary) =>
+              html`<div data-refund-id=${refund.id} tabindex="-1">
+                ${summary} ${waitingForSumUp(refund) ? actions(refund) : nothing}
+              </div>`,
+          }
+        : undefined,
     true,
-    (refund) => refundHistoryNote(refund, !!host?.refundActions, timeZone),
+    (refund) => refundHistoryNote(refund, !!actions, timeZone),
   );
 }
 

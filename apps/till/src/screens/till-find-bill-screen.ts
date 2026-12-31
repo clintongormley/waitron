@@ -364,7 +364,7 @@ export class TillFindBillScreen extends LitElement {
             );
             return;
           }
-          if (pending) {
+          if (pending && (ending || updated)) {
             if (updated && "type" in updated && this.tip) this.tip = { ...this.tip, row: updated };
             return;
           }

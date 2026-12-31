@@ -49,7 +49,8 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { BillBalance, RefundDestination } from "../api/payments-api.js";
 import { refundMethodAllowed } from "../state/tender-refund.js";
 import type { FailedReadView } from "../state/first-read.js";
-import { billPayBalance, paymentHistory } from "../widgets/bill-payments-list.js";
+import { refundActions } from "./bill-money-notice.js";
+import { billPayBalance, paymentHistory, waitingForSumUp } from "../widgets/bill-payments-list.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { remainingTip, tipTitle } from "./find-bill-row.js";
@@ -361,6 +362,31 @@ export class TipRefund {
   #leaveStep() {
     return this.#given.length ? this.#finish() : this.refresh();
   }
+  history(balance: BillBalance, timeZone: string, capabilities: readonly string[]) {
+    return paymentHistory(balance, timeZone, undefined, false, (r) =>
+      refundActions(
+        balance,
+        r,
+        {
+          api: this.api,
+          permissions: this.permissions,
+          capabilities,
+          refresh: async (answer) => {
+            if (this.signal.aborted) return;
+            const waiting = answer.payments.some((p) => p.refunds.some(waitingForSumUp));
+            if (!waiting) {
+              this.#pending = undefined;
+              this.ending = undefined;
+            }
+            this.refusal = undefined;
+            this.refreshFailed = false;
+            await this.refresh(undefined, undefined, answer);
+          },
+        },
+        true,
+      ),
+    );
+  }
   checkAgain(waiting: boolean | undefined) {
     if (!waiting && !this.#pending && !this.refreshFailed) return nothing;
     return html`<wt-button
@@ -571,6 +597,11 @@ export function tipSheet(
   const waiting =
     row.keptTips?.some((s) => !isZeroDecimal(decimal(s.pending))) ||
     balance?.payments.some((p) => p.refunds?.some((r) => r.state === "pending"));
+  const sumUp =
+    refund &&
+    balance?.payments.some((p) =>
+      p.refunds.some((r) => waitingForSumUp(r) && r.lastLookupAnswer !== null),
+    );
   const blocked =
     refund?.refreshFailed ||
     waiting ||
@@ -722,7 +753,8 @@ export function tipSheet(
                   ? firstReadNotice(error, retry, true)
                   : !balance
                     ? loading
-                    : html`${billPayBalance(balance)} ${paymentHistory(balance, timeZone)}`
+                    : html`${billPayBalance(balance)}
+                      ${sumUp ? refund.history(balance, timeZone, capabilities) : paymentHistory(balance, timeZone)}`
               }
             </div>`)
       }
@@ -754,7 +786,7 @@ export function tipSheet(
             : html`<wt-button slot="cancel" variant="secondary" ?disabled=${busy} @click=${close}
                   >${t("bill_pay.close")}</wt-button
                 >
-                ${undecided ? nothing : action}${refund?.checkAgain(waiting)}`
+                ${undecided ? nothing : action}${sumUp ? nothing : refund?.checkAgain(waiting)}`
         }
       </wt-form-actions> </wt-step-sheet
     >${refund?.approvalView()}`;

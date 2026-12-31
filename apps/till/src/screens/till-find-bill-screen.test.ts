@@ -3598,6 +3598,94 @@ it("moves keyboard focus to the screen's heading once the retried search choices
   );
 });
 
+it.each(["tip", "overpaid"] as const)(
+  "checks a waiting SumUp refund from %s in Bills",
+  async (type) => {
+    const at = "2026-12-01T21:41:00Z";
+    const tip = type === "tip" ? "1.00" : "0.00";
+    const applied = type === "tip" ? "0.00" : "1.00";
+    let done = false;
+    let checking = type === "tip";
+    const { el } = await mount(
+      findBillApi(async ({ pathname }) => {
+        if (pathname.endsWith("options")) return json(billOptions);
+        if (pathname === "/api/bills") return json(listPage([]));
+        if (pathname === "/api/working-orders/order/refunds/r1/check") done = true;
+        if (pathname.endsWith("/payments") || pathname.endsWith("/check"))
+          return json({
+            workingOrderId: "order",
+            total: "0.00",
+            tips: done ? "0.00" : tip,
+            outstanding: "0.00",
+            status: "settled",
+            payments: [
+              {
+                id: "card",
+                method: "card",
+                state: "received",
+                receivedAt: at,
+                applied,
+                tip,
+                refunds: [
+                  {
+                    id: "r1",
+                    state: done ? "completed" : "pending",
+                    by: "Pat",
+                    createdAt: at,
+                    appliedAmount: applied,
+                    tipAmount: tip,
+                    provider: "sumup",
+                    sentAt: at,
+                    lastLookupAnswer: checking ? null : "none",
+                    lastLookupAt: "2026-12-01T21:43:00Z",
+                  },
+                ],
+              },
+            ],
+          });
+        if (done && type === "overpaid") throw new TypeError("Failed to fetch");
+        return json({
+          ...listPage([
+            transactionRow({
+              type,
+              transactionId: "entry",
+              workingOrderId: "order",
+              amount: "1.00",
+            }),
+          ]),
+          dates: resolvedDates,
+        });
+      }),
+    );
+    el.capabilities = ["integrated-card-payment"];
+    await ready(el);
+    await userEvent.click(row(el, "entry"));
+    const sheet = () => el.shadowRoot!.querySelector("[data-tip]");
+    await vi.waitFor(() => expect(sheet()?.querySelector("wt-menu-row")).toBeTruthy());
+    if (checking) {
+      const refresh = sheet()!.querySelector<HTMLElement>("[data-check-again]");
+      expect(refresh).toBeTruthy();
+      checking = false;
+      pastEarlyPress();
+      await userEvent.click(refresh!);
+      await vi.waitFor(() =>
+        expect(sheet()?.querySelector("till-refund-waiting")?.shadowRoot?.textContent).toContain(
+          "Count as not refunded",
+        ),
+      );
+    }
+    const actions = sheet()!.querySelector("till-refund-waiting")?.shadowRoot;
+    expect(actions?.textContent).toContain("Count as not refunded");
+    expect(sheet()!.querySelector("[data-check-again]")).toBeNull();
+    pastEarlyPress();
+    await userEvent.click(actions!.querySelector<HTMLElement>("wt-button")!);
+    await vi.waitFor(() => expect(sheet()?.querySelector("till-refund-waiting")).toBeNull());
+    if (type === "overpaid")
+      await vi.waitFor(() => expect(sheet()?.querySelector("[data-check-again]")).toBeTruthy());
+    expect([...sheet()!.querySelectorAll("wt-menu-row")].at(-1)?.value).toBe("−€1.00");
+  },
+);
+
 const tipActionCases = [
   "waiting",
   "balance",
