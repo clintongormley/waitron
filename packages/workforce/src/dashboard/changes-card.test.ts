@@ -1,8 +1,9 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
-import { render } from "lit";
+import { page, userEvent } from "vitest/browser";
+import { html, render } from "lit";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import { changeDetails, changesCard, changeDateWindow } from "./changes-card.js";
 
 const original = currentLocale();
@@ -121,4 +122,28 @@ it("only saves a day inside the contract, including its last day", async () => {
   await closed;
   expect(cancel).not.toHaveBeenCalled();
   expect(save).toHaveBeenCalledWith("2026-12-31");
+});
+
+it("saves the day on Enter, leaves on Cancel and tells the window behind of neither", async () => {
+  const host = mountCard();
+  const [save, cancel, behind] = [vi.fn(), vi.fn(), vi.fn()];
+  for (const type of ["keydown", "wt-close"]) host.addEventListener(type, behind);
+  const day = "2026-12-30";
+  const open = async () => {
+    render(html``, host);
+    render(changeDateWindow({ day, details: html``, change: vi.fn(), save, cancel }), host);
+    const modal = host.querySelector("wt-modal")!;
+    await modal.updateComplete;
+    await slidIn(modal.shadowRoot!.querySelector('[part="dialog"]')!);
+  };
+  await open();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect.poll(() => cancel.mock.calls.length).toBe(1);
+  expect(save).not.toHaveBeenCalled();
+  await open();
+  host.querySelector("wt-input")!.shadowRoot!.querySelector("input")!.focus();
+  await userEvent.keyboard("{Shift}{Enter}");
+  await expect.poll(() => save.mock.calls).toEqual([[day]]);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(behind).not.toHaveBeenCalled();
 });

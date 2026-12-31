@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { formatScheduledShift, rotaRangeLabel } from "./time.js";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { formatScheduledShift, hasFutureSwapShifts, rotaRangeLabel } from "./time.js";
 
 describe("formatScheduledShift", () => {
   it.each([
@@ -35,4 +35,16 @@ describe("rotaRangeLabel", () => {
   it("marks the start too when it falls on another day than the one asked about", () => {
     expect(rotaRangeLabel(shift, "2026-12-06")).toBe("17:00 (+1)–01:30 (+2)");
   });
+});
+
+it("offers a swap only while each shift it names still lies ahead", () => {
+  onTestFinished(() => void vi.useRealTimers());
+  vi.setSystemTime(new Date("2026-12-08T12:00:00Z"));
+  const offsets = { startsOffsetMinutes: 60, endsOffsetMinutes: 60 };
+  const now = { startsAt: "2026-12-08T12:00:00Z", endsAt: "2026-12-09T00:00:00Z", ...offsets };
+  const next = { ...now, startsAt: "2026-12-08T12:00:01Z" };
+  const open = (fromShift: typeof now | null, toShiftId: string | null, toShift = now) =>
+    hasFutureSwapShifts({ fromShift, toShiftId, toShift });
+  expect([open(next, null), open(now, null), open(null, null)]).toEqual([true, false, false]);
+  expect([open(next, "other", next), open(next, "other", now)]).toEqual([true, false]);
 });

@@ -376,3 +376,8 @@ it("a new unscheduled clock-in bounds the preceding night's overrun", async () =
     eventAt: "2026-01-06T20:00:00.000Z",
   });
 });
+
+it("records nothing for till use at an unreadable time", async () => {
+  await expect(record("yesterday")).rejects.toMatchObject({ code: "attendance.invalid" });
+  expect(await rows()).toEqual([]);
+});

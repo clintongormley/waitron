@@ -291,6 +291,15 @@ describe("receiveWorkforceBatch", () => {
     expect(old.at(-1)!.sequenceNo).toBe(4);
   });
 
+  it("refuses an entry sent without one of its columns", async () => {
+    await appendChainEntries(suite.db, oldBox, [clockIn(personId, 0)]);
+    const batch = await readBatch();
+    delete batch.entries[0]!.event_at;
+    expect(await receive(batch)).toMatchObject({
+      params: { reason: "malformed batch" },
+    });
+  });
+
   it("returns a day approval and refuses a changed digest before storing it", async () => {
     const manager = await seedPerson(suite.db, "Marta");
     const start = clockIn(personId, 0);
