@@ -21,3 +21,4 @@ export { BOOKINGS_SEARCH_SOURCE } from "./search-source.js";
 export { saveSeasonPaint, saveSpecialDayPaint } from "./online/paint.js";
 export { createProfile, deleteProfile } from "./online/profiles.js";
 export { ONLINE_BOOKING_SETTINGS } from "./online/settings.js";
+export { settleBookingDays } from "./settle-room.js";

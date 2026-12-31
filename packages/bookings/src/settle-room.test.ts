@@ -1,12 +1,20 @@
+import { addDay } from "@waitron/shared";
+import { BOOKINGS_CHANGE_SOURCES } from "./classification.js";
 import { eq } from "drizzle-orm";
 import { bookingTables, bookings } from "./schema/bookings.js";
-import { diningTables, withTransaction, type Transaction } from "@waitron/db";
-import { seedPerson, seedZone } from "@waitron/db/testing/seed.js";
+import {
+  diningTables,
+  installChangeFeed,
+  subscribeToChanges,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
+import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { BookingRoom } from "@waitron/module";
 import { expect, it } from "vitest";
 import { createBooking, getBooking, updateBooking } from "./bookings.js";
-import { settleRoom } from "./settle-room.js";
+import { settleRoom, settleBookingDays } from "./settle-room.js";
 import { bookingSlot, seedBooking } from "./testing/booking-slot.js";
 import { fakeCore } from "./testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
@@ -176,6 +184,89 @@ it.each([
     await settleRoom(tx, room, ask);
     expect((await getBooking(tx, bookingId))?.tables.map((t) => t.name)).toEqual([label]);
   });
+});
+
+it("fills today's freed table and revisits later days only for a layout change", async () => {
+  await seedVenue(suite.db);
+  const { room, ask, id, today, tomorrow, yesterday, inUse } = await withTransaction(
+    suite.db,
+    async (tx) => {
+      const setup = await oneTable(tx);
+      const anotherDay = async (date: string) =>
+        seedBooking(tx, {
+          ...(await bookingSlot(tx, date, "19:00")),
+          departmentId: setup.ask.departmentId,
+          createdBy: setup.createdBy,
+          partySize: 2,
+          contactName: "Taylor",
+          chosenBy: "waitron",
+        });
+      return {
+        ...setup,
+        today: await setup.book("19:00"),
+        tomorrow: await anotherDay("2027-01-09"),
+        yesterday: await anotherDay("2027-01-07"),
+      };
+    },
+  );
+  const held = () =>
+    withTransaction(suite.db, async (tx) => {
+      const result = [];
+      for (const key of [yesterday, today, tomorrow])
+        result.push((await getBooking(tx, key))?.tables.map((t) => t.id));
+      return result;
+    });
+  const pass = (future: boolean) =>
+    settleBookingDays(suite.db, room, ask.now, future, new AbortController().signal);
+  inUse.push({ tableIds: [id], since: ask.now, bookingId: null });
+  await pass(false);
+  expect(await held()).toEqual([[], [], []]);
+  inUse.pop();
+  await pass(false);
+  expect(await held()).toEqual([[], [id], []]);
+  await pass(true);
+  expect(await held()).toEqual([[], [id], [id]]);
+});
+
+it("releases the writer between 200 days and emits no changes on a settled pass", async () => {
+  await seedVenue(suite.db);
+  const { room, ask } = await withTransaction(suite.db, async (tx) => {
+    const setup = await oneTable(tx);
+    for (let i = 1; i <= 200; i++)
+      await seedBooking(tx, {
+        ...(await bookingSlot(tx, addDay(businessDay, i), "19:00")),
+        departmentId: setup.ask.departmentId,
+        createdBy: setup.createdBy,
+        partySize: 2,
+        contactName: "Lee",
+        chosenBy: "waitron",
+      });
+    return setup;
+  });
+  await installChangeFeed(suite.db, BOOKINGS_CHANGE_SOURCES);
+  const controller = new AbortController();
+  const pass = (signal: AbortSignal) => settleBookingDays(suite.db, room, ask.now, true, signal);
+  let notices = 0;
+  const unsubscribe = subscribeToChanges(({ resources }) => {
+    if (resources.some((r) => r.type === "bookings")) {
+      notices++;
+      controller.abort();
+    }
+  });
+  const count = () =>
+    withTransaction(suite.db, async (tx) => (await tx.select().from(bookingTables)).length);
+  try {
+    await pass(controller.signal);
+    expect(await count()).toBe(1);
+    const signal = new AbortController().signal;
+    await pass(signal);
+    expect(await count()).toBe(200);
+    notices = 0;
+    await pass(signal);
+    expect(notices).toBe(0);
+  } finally {
+    unsubscribe();
+  }
 });
 
 it("refuses an automatic unit spanning two saved zones", async () => {

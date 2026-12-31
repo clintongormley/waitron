@@ -2,7 +2,7 @@
 import "./errors.js";
 import { bookingsWhere, heldTables, insertTables } from "./booking-rows.js";
 export { bookingsWhere, heldTables };
-import { settleRoom } from "./settle-room.js";
+import { SAVE_STEPS, settleRoom } from "./settle-room.js";
 import { usualStay } from "./stay.js";
 import { createHash } from "node:crypto";
 import { and, asc, eq, exists, inArray, type InferSelectModel } from "drizzle-orm";
@@ -179,7 +179,7 @@ async function requireArrival(
   return { businessDay: arrival.businessDay, ...stay };
 }
 
-export const SAVE_STEPS = 100;
+export { SAVE_STEPS };
 
 export async function createBooking(
   tx: Transaction,

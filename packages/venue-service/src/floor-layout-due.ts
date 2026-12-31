@@ -189,17 +189,13 @@ export async function seatBookingWindow(tx: Transaction, departmentId: string, n
     clock,
     moment,
     now,
-    (minute, instant) =>
+    (minute) =>
       spans.length === 0 ||
       spans.some(
         ({ start, end }) =>
-          start <= minute &&
-          minute < end &&
-          ((start <= moment.minute && moment.minute < end) ||
-            (start > moment.minute &&
-              instant >= now.getTime() &&
-              instant <= now.getTime() + 30 * 60_000)),
+          start <= moment.minute && moment.minute < end && start <= minute && minute < end,
       ),
+    now.getTime() + 120 * 60_000,
   );
 }
 
@@ -207,7 +203,8 @@ function bookingWindow(
   clock: BusinessDayClock,
   { businessDay }: ServiceMoment,
   now: Date,
-  matches: (minute: number, instant: number) => boolean,
+  matches: (minute: number) => boolean,
+  walkInEndsAt?: number,
 ): FloorBookingWindow {
   const notBefore = Math.floor(now.getTime() / 60_000) * 60_000 - 30 * 60_000;
   return {
@@ -216,8 +213,14 @@ function bookingWindow(
     includes(date, time) {
       return localTimeOccurrences(date, time, clock.timeZone).some((instant) => {
         if (instant.getTime() < notBefore) return false;
+        if (
+          walkInEndsAt !== undefined &&
+          instant.getTime() >= now.getTime() &&
+          instant.getTime() < walkInEndsAt
+        )
+          return true;
         const booking = serviceMomentAt(instant, clock);
-        return booking?.businessDay === businessDay && matches(booking.minute, instant.getTime());
+        return booking?.businessDay === businessDay && matches(booking.minute);
       });
     },
   };

@@ -891,7 +891,13 @@ it("offers the booking and both payments on Seat only once its business day star
   const early = mountedApi(undefined, new Date("2026-10-10T02:45:00Z"));
   const answer = await early.request(`/api/tables/${a}/seat-booking`, { headers: { cookie } });
   expect(answer.status).toBe(200);
-  expect(await answer.json()).toBeNull();
+  const [table] = await inTx(v, (tx) =>
+    tx.select().from(diningTables).where(eq(diningTables.id, a)),
+  );
+  expect(await answer.json()).toEqual({
+    booking: null,
+    warnings: [{ guestName: "Mia", time: "05:00", tableLabel: table!.label }],
+  });
 
   const opening = mountedApi(undefined, new Date("2026-10-10T03:00:00Z"));
   const atOpening = await opening.request(`/api/tables/${a}/seat-booking`, { headers: { cookie } });

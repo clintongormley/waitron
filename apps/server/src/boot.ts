@@ -315,6 +315,7 @@ import { startupSources, type Replacement } from "./cloud-startup.js";
 import { mountReplacementHold, replacementStop } from "./replacement-hold.js";
 import { freezeImportedHours } from "./configuration-transfer.js";
 import { readStagedConfigurationImport } from "./configuration-import.js";
+import { registerBookingRoom } from "./booking-room-job.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { refuseLostNodeState } from "./node-state-missing.js";
 import { NODE_KEY_PURPOSE } from "./node-identity.js";
@@ -4132,6 +4133,8 @@ async function bootServer(
       log,
     }),
   );
+  if (enabledAtStart.some((module) => module.name === "bookings"))
+    registerBookingRoom(jobRunner, db, routeCtx.core.bookingRoom, cloudPrimary);
   registerCollectionRelease(jobRunner, db, tradingContext, cloudPrimary, now, log);
   jobRunner.add(customerSearchJob({ list: customerSearch, isPrimary: cloudPrimary }));
   jobRunner.add(

@@ -1,3 +1,5 @@
+import { registerBookingRoom } from "./booking-room-job.js";
+import { createJobRunner } from "./job-runner.js";
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -6,7 +8,7 @@ import { expect, it, vi } from "vitest";
 import { moduleCoreServices } from "./parties.js";
 import { OPERATOR, seat, inTx, setupPartyVenue } from "./testing/party-venue.js";
 import { beside } from "./booking-room-beside.js";
-import { parties, diningTables, tableTypes } from "@waitron/db";
+import { installChangeFeed, parties, diningTables, tableTypes } from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { readLayout, saveLayout } from "./floor-plan.js";
@@ -15,8 +17,13 @@ import { takeOffToday } from "./floor-today-edits.js";
 import { writeMerge } from "./floor-today-merges.js";
 import { roomAt, roomDay } from "./booking-room.js";
 import { setsDepartment, standardAndDinner } from "./testing/floor-today-venue.js";
-import { replaceMenuWeek, replaceZoneClosedWeek, saveSpecialDay } from "@waitron/venue-service";
-import { BOOKINGS_CUSTOMERS, bookings } from "@waitron/bookings";
+import {
+  VENUE_SERVICE_CHANGE_SOURCES,
+  replaceMenuWeek,
+  replaceZoneClosedWeek,
+  saveSpecialDay,
+} from "@waitron/venue-service";
+import { BOOKINGS_CUSTOMERS, bookings, bookingTables } from "@waitron/bookings";
 import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -506,4 +513,44 @@ it("reads plans once and matches the floor at each service and on a special day"
     expect(reads.mock.calls).toHaveLength(count);
     reads.mockRestore();
   });
+});
+
+it("revisits tomorrow after a change to opening hours and stops at handover", async () => {
+  const { venue, departmentId, zoneId } = await plannedRoom();
+  const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now, BOOKINGS_CUSTOMERS);
+  const runner = createJobRunner({ now: () => now, log: vi.fn() });
+  try {
+    await inTx(venue, async (tx) => {
+      await tx.insert(bookings).values({
+        ...(await bookingSlot(tx, "2026-10-11", "15:00", bookingRoom)),
+        departmentId,
+        createdBy: OPERATOR,
+        partySize: 4,
+        contactName: "Lee",
+        chosenBy: "waitron",
+      });
+    });
+    await installChangeFeed(suite.db, VENUE_SERVICE_CHANGE_SOURCES);
+    registerBookingRoom(runner, suite.db, bookingRoom, () => true);
+    const assigned = () =>
+      inTx(venue, async (tx) => (await tx.select().from(bookingTables)).length);
+    await inTx(venue, (tx) =>
+      replaceZoneClosedWeek(
+        tx,
+        zoneId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          ranges: [{ startsAt: "19:00", endsAt: "23:00" }],
+        })),
+        1,
+        now,
+      ),
+    );
+    expect(await assigned()).toBe(0);
+    await vi.waitFor(async () => expect(await assigned()).toBe(1), { timeout: 3000 });
+    runner.signalStepdown();
+    await vi.waitFor(() => expect(runner.views()["booking.room"]?.state).toBe("stopped"));
+  } finally {
+    await runner.stopJobs();
+  }
 });

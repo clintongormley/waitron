@@ -1,6 +1,8 @@
-import type { Transaction } from "@waitron/db";
+import { setImmediate } from "node:timers/promises";
+import { businessDayAt } from "@waitron/shared";
+import { readVenueClock, withTransaction, type Database, type Transaction } from "@waitron/db";
 import type { BookingRoom } from "@waitron/module";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray } from "drizzle-orm";
 import { USUAL_STAY_MINUTES } from "./stay.js";
 import { arrangeRoom } from "./arrange/arrange-room.js";
 import { bookingsWhere, insertTables } from "./booking-rows.js";
@@ -61,4 +63,36 @@ export async function settleRoom(
     await insertTables(tx, bookingId, ids);
   }
   return { found, moved: [...changes.keys()] };
+}
+
+export const SAVE_STEPS = 100;
+
+export async function settleBookingDays(
+  db: Database,
+  room: BookingRoom,
+  now: Date,
+  future: boolean,
+  signal: AbortSignal,
+) {
+  const days = await withTransaction(db, async (tx) => {
+    const today = businessDayAt(await readVenueClock(tx), now);
+    return tx
+      .selectDistinct({ departmentId: bookings.departmentId, businessDay: bookings.businessDay })
+      .from(bookings)
+      .where(
+        and(
+          eq(bookings.status, "booked"),
+          future ? gte(bookings.businessDay, today) : eq(bookings.businessDay, today),
+        ),
+      )
+      .orderBy(bookings.businessDay, bookings.departmentId);
+  });
+  // Release the writer and give incoming sales a turn between days.
+  for (const day of days) {
+    if (signal.aborted) return;
+    await withTransaction(db, async (tx) => {
+      if (!signal.aborted) await settleRoom(tx, room, { ...day, now, steps: SAVE_STEPS });
+    });
+    await setImmediate();
+  }
 }
