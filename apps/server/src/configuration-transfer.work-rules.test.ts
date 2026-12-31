@@ -136,20 +136,31 @@ async function venueWithContracts() {
 const byDay = (a: { startsOn: string }, b: { startsOn: string }) =>
   a.startsOn.localeCompare(b.startsOn);
 
-it("leaves all dated pay fields out of the file", async () => {
-  const { bundle } = await venueWithContracts();
-  const rows = bundle.tables.employment_terms!;
-  expect(rows.length).toBeGreaterThan(0);
-  for (const row of rows)
-    for (const field of [
-      "pay_unit",
-      "pay_amount",
-      "payments_per_year",
-      "extra_hour_pay",
-      "social_security_rate",
-      "pay_to_check",
-    ])
-      expect(row).not.toHaveProperty(field);
+it("keeps the hours but clears all dated pay by default, including the check flag", async () => {
+  const { terms, exported, importInto } = await venueWithContracts();
+  await source.db.update(employmentTerms).set({
+    payUnit: "month",
+    payAmount: 150000,
+    paymentsPerYear: 14,
+    extraHourPay: 1800,
+    socialSecurityRate: 3150,
+    payToCheck: true,
+  });
+  const bundle = await exported();
+  expect(bundle.tables.employment_terms).toHaveLength(terms.length);
+  for (const row of bundle.tables.employment_terms!)
+    expect(row).toMatchObject({
+      pay_unit: null,
+      pay_amount: null,
+      payments_per_year: null,
+      extra_hour_pay: null,
+      social_security_rate: null,
+      pay_to_check: 0,
+    });
+  await setUpImporting(target, importInto(bundle));
+  expect((await target.db.select().from(employmentTerms)).sort(byDay)).toEqual(
+    terms.slice(0, 2).map((row) => ({ ...row, createdByPersonId: null })),
+  );
 });
 
 it("brings profiles, their versions, contracts, their terms and limits, and not who typed them", async () => {
@@ -262,6 +273,9 @@ it("refuses a file whose profiles, terms or limits the box could not have writte
     expect(() => check(edit("employment_terms", { minutes_per_week: minutes }))).not.toThrow();
   expect(() => check(edit("employment_terms", { profile_id: null }))).not.toThrow();
 
+  const monthly = { pay_unit: "month", pay_amount: 150000, payments_per_year: 14 };
+  expect(() => check(edit("employment_terms", { ...monthly, pay_to_check: 1 }))).not.toThrow();
+
   const cases: [ConfigurationBundle["tables"], string][] = [
     [
       edit("rule_profile_versions", { figures: JSON.stringify({ ...figures, siesta: 1 }) }),
@@ -292,6 +306,17 @@ it("refuses a file whose profiles, terms or limits the box could not have writte
     [edit("employment_terms", { starts_on: "2026-12-30 " }, true), "employment_terms.starts_on"],
     [edit("employment_terms", { starts_on: "2025-12-31" }), "employment_terms.starts_on"],
     [edit("employment_terms", { starts_on: "2026-01-02" }), "employment_terms.starts_on"],
+    [edit("employment_terms", { pay_to_check: 1 }), "employment_terms.pay_to_check"],
+    [
+      edit("employment_terms", { pay_unit: "hour", pay_amount: 1500, pay_to_check: 1 }),
+      "employment_terms.pay_to_check",
+    ],
+    [edit("employment_terms", { ...monthly, pay_to_check: 2 }), "employment_terms.pay_to_check"],
+    [edit("employment_terms", { ...monthly, payments_per_year: 11 }), "employment_terms.pay"],
+    [edit("employment_terms", { ...monthly, pay_amount: 0 }), "employment_terms.pay"],
+    [edit("employment_terms", { ...monthly, extra_hour_pay: -1 }), "employment_terms.pay"],
+    [edit("employment_terms", { ...monthly, social_security_rate: 10001 }), "employment_terms.pay"],
+    [edit("employment_terms", { pay_amount: 150000 }), "employment_terms.pay"],
     [edit("employment_terms", { full_time: 2 }), "employment_terms.full_time"],
     [edit("employment_terms", { full_time: true }), "employment_terms.full_time"],
     [edit("employment_terms", { minutes_per_week: 1200.5 }), "employment_terms.minutes_per_week"],

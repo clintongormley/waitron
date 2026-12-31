@@ -1,9 +1,10 @@
+import { payFields } from "./contract-pay.js";
 import { attendanceMailOutcome } from "./attendance-mail.js";
 import { outgoingMail, readSettings, BUSINESS_DAY_SETTINGS } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
 import { jsonFile, type ModulePersonalData, type PersonalDataFile } from "@waitron/module";
-import { timeZoneOffsetMinutes } from "@waitron/shared";
+import { basisPointsToDecimal, centsToDecimal, timeZoneOffsetMinutes } from "@waitron/shared";
 import { asc, eq, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { localWallClock } from "./projection.js";
@@ -33,7 +34,7 @@ const under = <T extends { employmentId: string }>(rows: readonly T[], id: strin
 export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
   files: ["employment.json", "rota.json", "absences.json", "attendance.json", "clock-entries.json"],
 
-  async prepare(tx: Transaction, { personId }) {
+  async prepare(tx: Transaction, { personId, includePay }) {
     const employmentRows = await tx
       .select({
         id: employments.id,
@@ -47,6 +48,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
 
     const termRows = await tx
       .select({
+        ...(includePay && { pay: payFields }),
         employmentId: employments.id,
         startsOn: employmentTerms.startsOn,
         fullTime: employmentTerms.fullTime,
@@ -291,10 +293,29 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
         files.push(
           jsonFile("employment.json", {
             employments: employmentRows.map(({ id, ...row }) => {
-              const terms = under(termRows, id);
               const before = under(beforeRows, id);
               const additions = under(additionRows, id);
               const corrections = under(correctionRows, id);
+              const terms = termRows.flatMap(({ employmentId, pay, ...term }) => {
+                if (employmentId !== id) return [];
+                if (!pay?.unit) return [term];
+                return [
+                  {
+                    ...term,
+                    pay: {
+                      unit: pay.unit,
+                      amount: centsToDecimal(pay.amountCents!),
+                      paymentsPerYear: pay.paymentsPerYear,
+                      extraHour:
+                        pay.extraHourCents === null ? null : centsToDecimal(pay.extraHourCents),
+                      socialSecurityPercent:
+                        pay.socialSecurityBasisPoints === null
+                          ? null
+                          : basisPointsToDecimal(pay.socialSecurityBasisPoints),
+                    },
+                  },
+                ];
+              });
               return {
                 ...row,
                 ...(terms.length > 0 && { terms }),

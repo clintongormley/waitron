@@ -116,7 +116,8 @@ export const WORKFORCE_SETTINGS = defineSettingsDocument<{
 }>({
   module: "workforce",
   version: 1,
-  transfers: ["closeGraceDays", "break"],
+  transfers: true,
+  restricted: { permission: "staff_pay.manage", values: { socialSecurityBasisPoints: null } },
   defaults: () => ({ closeGraceDays: 3, break: null, socialSecurityBasisPoints: null }),
   parse(doc) {
     if (typeof doc !== "object" || doc === null || Array.isArray(doc))

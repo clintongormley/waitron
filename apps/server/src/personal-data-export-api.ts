@@ -6,6 +6,7 @@ import { eq } from "drizzle-orm";
 import { readTaxpayer, readVenue, type Database, type Transaction } from "@waitron/db";
 import {
   authorizeManager,
+  holds,
   requireFreshManagementSignIn,
   persons,
   resolveManagementSession,
@@ -58,7 +59,7 @@ export function personalDataServerParts(
 
 export type PersonalDataAuthorize = (
   tx: Transaction,
-) => Promise<{ personId: string; label: string; language: OutputLanguage }>;
+) => Promise<{ personId: string; label: string; language: OutputLanguage; includePay: boolean }>;
 
 export const withPersonalDataErrors = createErrorBoundary(
   {
@@ -98,6 +99,7 @@ export async function sendPersonalData(
     const privacyNoticeUrl = (await readPrivacyContact(tx))?.privacyNoticeUrl ?? null;
     const build = await preparePersonalData(tx, parts, {
       personId: who.personId,
+      includePay: who.includePay,
       language: who.language,
       at,
       ...place,
@@ -108,11 +110,14 @@ export async function sendPersonalData(
   const files = await snapshot.build();
   await deps.db.withWriteLock(async () => {
     const again = await authorize(tx);
+    if (snapshot.who.includePay && !again.includePay)
+      throw new AppError("authorization.not_permitted", { permission: "staff_pay.manage" });
     if (again.personId !== snapshot.who.personId)
       throw new Error("personal-data authorisation named a different person after building");
   });
   const readme = personalDataReadme({
     language: snapshot.who.language,
+    payOmitted: !snapshot.who.includePay,
     venue: snapshot.taxpayer?.legalName ?? null,
     person: snapshot.who.label,
     date: civilDateOf(at, snapshot.place.timeZone),
@@ -148,6 +153,7 @@ export function mountPersonalDataExportApi(
         return {
           personId: viewer.personId,
           label: viewer.displayName,
+          includePay: true,
           language: outputLanguage(locale),
         };
       });
@@ -161,7 +167,7 @@ export function mountPersonalDataExportApi(
       const id = c.req.param("id");
       return sendPersonalData(c, deps, async (tx) => {
         // Permission before the id: a caller without it gets one answer for any id, real or not.
-        await authorizeManager(tx, {
+        const { authority, authorizedBy } = await authorizeManager(tx, {
           managementSessionId: token,
           permission: "personal_data.export",
           touch: false,
@@ -176,7 +182,12 @@ export function mountPersonalDataExportApi(
         if (target === undefined) throw new AppError("person.not_found", { personId: id });
         // The target's language, not the admin's browser: the README is addressed to them.
         const locale = resolveActiveLocale(target.locale, deps.venueLocale);
-        return { personId: target.id, label: target.displayName, language: outputLanguage(locale) };
+        return {
+          includePay: authorizedBy === target.id || holds(authority, "staff_pay.manage"),
+          personId: target.id,
+          label: target.displayName,
+          language: outputLanguage(locale),
+        };
       });
     }),
   );

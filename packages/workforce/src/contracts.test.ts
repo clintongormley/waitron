@@ -718,6 +718,8 @@ it("checks pay input before saving and lets a pay holder clear it", async () => 
     false,
     { ...salary, unit: "week" },
     { ...salary, amountCents: 0 },
+    { ...salary, amountCents: 100_000_000_000_000 },
+    { ...salary, extraHourCents: 100_000_000_000_000 },
     { ...salary, paymentsPerYear: 11 },
     { ...salary, unit: "hour" },
     { ...salary, extraHourCents: 1.2 },

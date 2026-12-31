@@ -3,7 +3,8 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { readPreparation } from "./go-live-preparation.js";
 import type { CloudConnectionStatus } from "./cloud-client.js";
 import { withTransaction, type Database } from "@waitron/db";
-import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
+import { restrictedPermissions } from "@waitron/provisioning";
+import { authorizeManager, holds, requireFreshManagementSignIn } from "@waitron/identity";
 import type { WaitronModule } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
@@ -81,6 +82,11 @@ export function mountConfigurationExportApi(
           deps.modules,
           (deps.now ?? (() => new Date()))(),
           deps.moduleVersions,
+          new Set(
+            [...restrictedPermissions(deps.modules)].filter((key) =>
+              holds(authorization.authority, key),
+            ),
+          ),
         ).catch(sourceFault);
         const cloud =
           deps.prepare && deps.cloudOrigin?.startsWith("https://")

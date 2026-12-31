@@ -11,6 +11,7 @@ import type { WaitronModule } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import {
   buildConfigurationBundle,
+  restrictedPermissions,
   importConfigurationTables,
   type BoxBundle,
 } from "./configuration-transfer.js";
@@ -65,12 +66,14 @@ export async function boxBundle(
   parts: GoLiveParts,
 ): Promise<BoxBundle> {
   // No `sourceOperatorId`: the import would leave that person out.
+  const modules = scopeOf(copy, sameTaxpayer, parts);
   const bundle = await buildConfigurationBundle(
     source,
     { nodeId: copy.practiceNodeId },
-    scopeOf(copy, sameTaxpayer, parts),
+    modules,
     copy.now,
     parts.versions,
+    restrictedPermissions(modules),
   );
   const box: BoxBundle = {
     ...bundle,

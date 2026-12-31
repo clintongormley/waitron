@@ -40,7 +40,8 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   rule_profiles: columns(`id name name_folded revision created_at`),
   rule_profile_versions: columns(`id profile_id starts_on figures created_at`),
   employment_terms: columns(`
-    id employment_id starts_on full_time minutes_per_week profile_id differences created_at`),
+    id employment_id starts_on full_time minutes_per_week profile_id differences created_at
+    pay_unit pay_amount payments_per_year extra_hour_pay social_security_rate pay_to_check`),
   before_waitron: columns(`
     id employment_id count_from worked_minutes holiday_days owed_minutes owed_by created_at`),
   person_limits: columns(`
@@ -264,7 +265,7 @@ export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate
   },
   adjustments: { maxBillComp: ["moves", "a choice"] },
   workforce: {
-    socialSecurityBasisPoints: ["stays", "restricted to pay holders"],
+    socialSecurityBasisPoints: ["moves", "restricted to pay holders"],
     break: ["moves", "a choice"],
     closeGraceDays: ["moves", "a choice"],
   },

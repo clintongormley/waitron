@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { eq, inArray, isNotNull, and } from "drizzle-orm";
 import { readSettings, type Database, type Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { AppError, MAX_MONEY_INTEGER_DIGITS, MONEY_SCALE } from "@waitron/shared";
 import { readCountryWork, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import { employments } from "./schema/employments.js";
 import { employmentTerms as terms } from "./schema/work-rules.js";
@@ -16,6 +16,14 @@ export async function readSocialSecurity(tx: Database | Transaction) {
   return doc.socialSecurityBasisPoints ?? (await readCountryWork(tx)).socialSecurityBasisPoints;
 }
 
+export const payFields = {
+  unit: terms.payUnit,
+  amountCents: terms.payAmount,
+  paymentsPerYear: terms.paymentsPerYear,
+  extraHourCents: terms.extraHourPay,
+  socialSecurityBasisPoints: terms.socialSecurityRate,
+};
+
 export async function readContractPay(
   tx: Database | Transaction,
   input?: { personIds?: readonly string[] },
@@ -23,11 +31,7 @@ export async function readContractPay(
   const rows = await tx
     .select({
       id: terms.id,
-      unit: terms.payUnit,
-      amountCents: terms.payAmount,
-      paymentsPerYear: terms.paymentsPerYear,
-      extraHourCents: terms.extraHourPay,
-      socialSecurityBasisPoints: terms.socialSecurityRate,
+      ...payFields,
       toCheck: terms.payToCheck,
     })
     .from(terms)
@@ -61,10 +65,11 @@ function invalid(): never {
   throw new AppError("contract.invalid", { field: "pay" });
 }
 
-const whole = (value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): value is number =>
+const maxCents = 10 ** (MAX_MONEY_INTEGER_DIGITS + MONEY_SCALE) - 1;
+const whole = (value: unknown, min: number, max = maxCents): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
 
-function parsePay(value: unknown): PayTerms | null {
+export function parsePay(value: unknown): PayTerms | null {
   if (value === null) return null;
   if (typeof value !== "object" || Array.isArray(value)) invalid();
   const {

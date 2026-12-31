@@ -43,6 +43,7 @@ const suite = useVenueDb({
 });
 
 const subject = (personId: string) => ({
+  includePay: true,
   personId,
   language: "en" as const,
   at: new Date("2026-10-24T10:00:00.000Z"),

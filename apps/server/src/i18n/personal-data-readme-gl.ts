@@ -2,6 +2,8 @@ import type { ReadmeWords } from "./personal-data-readme.js";
 
 export const galicianReadme: ReadmeWords = {
   title: "Os teus datos en {venue}",
+  employmentWithPay: "Se hai un salario rexistrado, tamén figura desde cada data en que cambiou.",
+  employmentWithoutPay: "Esta copia non inclúe o teu salario.",
   prepared: "Preparado para {name} o {date}.",
   filesHeading: "Que contén cada ficheiro",
   files: {
@@ -34,7 +36,7 @@ export const galicianReadme: ReadmeWords = {
         "as datas de inicio e fin dos teus contratos, e as súas condicións desde cada data de efecto: xornada completa ou parcial, minutos semanais, o perfil de regras, as regras distintas para ti e, se se sabe, quen rexistrou as condicións; os teus datos de antes de Waitron, cada vez que se gardaron: o día desde o que contan as túas horas, as horas que levabas traballadas, as vacacións que xa colleras e o tempo libre que se che debía, coa data límite para collelo; as horas e as vacacións engadidas á man á nómina, tamén as que se quitaron despois; e as correccións do tempo libre que se che debe, das horas que tes que recuperar ou das vacacións que che quedan, co seu motivo. Destes datos, engadidos e correccións consta tamén quen os rexistrou, se se sabe, e quen quitou o engadido á nómina.",
       use: "O local usa os teus minutos contratados para calcular as horas adicionais.",
       sentTo: [
-        "Un responsable ou administrador pode descargar unha exportación da configuración cos teus contratos de traballo e cos teus datos de antes de Waitron, mesmo despois de que deixes de traballar no local.",
+        "Un responsable ou administrador pode descargar unha exportación da configuración cos teus contratos de traballo e cos teus datos de antes de Waitron, mesmo despois de que deixes de traballar no local. Só contén o teu salario se o seu acceso o permite.",
       ],
       kept: [
         "Só se pode eliminar un contrato de traballo se a súa data de inicio aínda non chegou.",

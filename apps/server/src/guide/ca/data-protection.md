@@ -445,7 +445,7 @@ altre local.
   l’exportació de configuració, el personal actual i anterior.
 - Dades — la còpia en directe, cada còpia programada i cada còpia que descarreguis contenen tota la base de dades. L’exportació
   inclou cada persona de la llista de personal amb nom, correu, telèfon, rol, estat i dades
-  laborals, inclosos els dies i les hores en què no pot treballar o que prefereix. També inclou el compte bancari del negoci, si l’has indicat. Indica qui va publicar cada versió de les cartes que està a la venda, qui va programar cadascuna de les pendents, i quan. Mai no conté PIN, contrasenyes, claus
+  laborals, inclosos els dies i les hores en què no pot treballar o que prefereix. L’exportació només inclou els salaris si qui la va descarregar tenia permís per veure’ls. També inclou el compte bancari del negoci, si l’has indicat. Indica qui va publicar cada versió de les cartes que està a la venda, qui va programar cadascuna de les pendents, i quan. Mai no conté PIN, contrasenyes, claus
   d’accés personals, secrets del segon factor, codis de recuperació ni vincles amb Google.
 - Destinataris — el proveïdor d’emmagatzematge de còpies, qualsevol altre proveïdor d’emmagatzematge
   fora del servidor on enviïs còpies programades, Waitron Cloud, si hi tens còpies, i qui rebi una còpia descarregada o el fitxer de configuració. Les còpies
@@ -629,7 +629,7 @@ Conserva el paquet corresponent a cada còpia antiga que puguis necessitar. Per 
 et caldrà la clau mestra antiga.
 
 **Filtració d’una exportació de configuració.** El fitxer inclou tot el personal, també el que ja no
-hi treballa, amb nom, correu, telèfon, rol, estat i dades laborals, inclosos els dies i les hores en què no pot treballar o que prefereix.
+hi treballa, amb nom, correu, telèfon, rol, estat i dades laborals, inclosos els dies i les hores en què no pot treballar o que prefereix. L’exportació només inclou els salaris si qui la va descarregar tenia permís per veure’ls.
 També inclou el compte bancari del negoci, si l’has indicat. Indica qui va publicar cada versió de les cartes que està a la venda, qui va programar cadascuna de les pendents, i quan. Mai no conté PIN, contrasenyes, claus d’accés personals, secrets del segon factor, codis de
 recuperació ni vincles amb Google. Es xifra amb la frase de pas triada en descarregar-lo, de 12
 caràcters com a mínim. L’exposició depèn de la solidesa de la frase i de si també s’ha filtrat. Cap
