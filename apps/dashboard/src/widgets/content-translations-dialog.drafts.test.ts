@@ -1650,6 +1650,33 @@ describe("saving a language window", () => {
     },
   );
 
+  it("keeps slots available for More suggestions after 100 hidden French names", async () => {
+    const omitted = Array.from({ length: 100 }, (_, i) => target(String(i)));
+    const state = languageWindow([
+      ...omitted.map((row) => suggestion("fr" + row.id, row.id, { language: "fr" })),
+      suggestion("ca1", "one", { language: "ca", text: "Listed" }),
+    ]);
+    state.omitted = omitted;
+    const { el, api } = await open(state);
+    await click(el, "next-suggestions");
+    await vi.waitFor(() => expect(field(el, "one")?.value).toBe("Listed"));
+    await click(el, "save");
+    await vi.waitFor(() => expect(el.open).toBe(false));
+    expect(api.saveContentTranslations.mock.calls[0]![0].edits).toEqual([
+      submitted("one", "Listed", "ca"),
+    ]);
+    expect(state.suggestions.filter((view) => view.language === "fr")).toHaveLength(100);
+  });
+
+  it("counts my edit without counting suggestions outside the filter", async () => {
+    const { el } = await open(languageWindow([suggestion("s1", "hidden", { language: "ca" })]));
+    await edit(el, "one", "Mine");
+    expect(q(el, "[data-test=edited-count]")!.textContent).toContain(
+      fill("translations.edited", { count: "1" }),
+    );
+    expect(q(el, "[data-test=hidden-count]")).toBeNull();
+  });
+
   it("leaves Save disabled when all suggestions are hidden", async () => {
     const { el } = await open(languageWindow([suggestion("s1", "hidden", { language: "ca" })]));
     expect(save(el).disabled).toBe(true);

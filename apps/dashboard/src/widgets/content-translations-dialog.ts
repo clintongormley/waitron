@@ -254,7 +254,7 @@ export class ContentTranslationsDialog extends LitElement {
             reader.page?.config ?? this.config!,
             reader.page?.rows.flatMap((row) => row.cells) ?? [],
           );
-          reader.drafts.suggest(reader.suggestions?.suggestions ?? []);
+          reader.drafts.suggest(reader.suggestions?.suggestions ?? [], this.#selection());
           this.refused = [];
           this.attempted = false;
           this.uncertain = null;
@@ -281,6 +281,7 @@ export class ContentTranslationsDialog extends LitElement {
         },
         config,
         this.language,
+        () => this.#selection(),
       );
       this.reader = reader;
       await reader.open({
@@ -421,11 +422,7 @@ export class ContentTranslationsDialog extends LitElement {
         : this.showEveryLanguage || cell.language === this.anchor;
   }
   #count() {
-    const select = this.#selection();
-    const drafts = this.reader?.drafts;
-    return (
-      drafts?.staged().filter((cell) => !select || select(cell, drafts.origin(cell)!)).length ?? 0
-    );
+    return this.reader?.drafts.staged(this.#selection()).length ?? 0;
   }
   #state() {
     return saveActionState(undefined, {

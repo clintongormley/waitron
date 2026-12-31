@@ -14,7 +14,7 @@ import type {
   ContentSuggestionQuery,
   ContentSuggestionRead,
 } from "@waitron/menu/src/content-suggestion-types.js";
-import { TranslationDrafts } from "./content-translations-model.js";
+import { TranslationDrafts, type DraftSelection } from "./content-translations-model.js";
 import { sameValue } from "./product-editor-model.js";
 import { translationColumns } from "./content-translations-window.js";
 
@@ -111,6 +111,7 @@ export class TranslationPages {
     readonly api: TranslationPageApi,
     config: ContentLanguages,
     readonly initial: string,
+    private readonly selection?: () => DraftSelection | undefined,
   ) {
     this.#config = structuredClone(config);
     this.#selection = this.#initialSelection();
@@ -153,7 +154,9 @@ export class TranslationPages {
     const shown = new Set(
       this.page?.rows.flatMap((row) => row.cells.map(translationCellKey)) ?? [],
     );
-    return this.drafts.staged().filter((cell) => !shown.has(translationCellKey(cell))).length;
+    return this.drafts
+      .staged(this.selection?.())
+      .filter((cell) => !shown.has(translationCellKey(cell))).length;
   }
   #stagedItems(): TranslationRef[] {
     return [
@@ -347,7 +350,7 @@ export class TranslationPages {
       this.#ready = true;
       this.readError = null;
       if (this.suggestions?.configuration === page.configuration)
-        this.drafts.suggest(this.suggestions.suggestions);
+        this.drafts.suggest(this.suggestions.suggestions, this.selection?.());
       else this.suggestions = null;
     } catch (error) {
       if (current()) this.readError = error;
@@ -406,7 +409,7 @@ export class TranslationPages {
         run: page.run === undefined ? (this.suggestions?.run ?? null) : page.run,
       };
       this.suggestionError = null;
-      this.drafts.suggest(page.suggestions);
+      this.drafts.suggest(page.suggestions, this.selection?.());
     } catch (error) {
       if (current()) this.suggestionError = error;
     }

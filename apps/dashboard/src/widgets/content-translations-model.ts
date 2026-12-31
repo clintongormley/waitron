@@ -105,8 +105,8 @@ export class TranslationDrafts {
         !sameValue(draft.base.owners, latest.owners))
     );
   }
-  staged(): readonly TranslationCellRef[] {
-    return [...this.#drafts.values()].map((draft) => reference(draft.base));
+  staged(select?: DraftSelection): readonly TranslationCellRef[] {
+    return this.#selected(select).map((draft) => reference(draft.base));
   }
   get suggestedCount(): number {
     return [...this.#drafts.values()].filter((draft) => draft.origin === "suggested").length;
@@ -213,10 +213,17 @@ export class TranslationDrafts {
       revision: ++this.#revision,
     });
   }
-  suggest(views: readonly ContentSuggestionView[]): void {
+  suggest(views: readonly ContentSuggestionView[], select?: DraftSelection): void {
+    if (select) {
+      this.#waiting.clear();
+      for (const [key, draft] of this.#drafts) {
+        if (draft.origin === "suggested" && !select(draft.base, draft.origin))
+          this.#drafts.delete(key);
+      }
+    }
     const dishes = new Map<string, [ContentSuggestionView, TranslationCell][]>();
     for (const view of views) {
-      if (!view.cell) continue;
+      if (!view.cell || (select && !select(view.cell, "suggested"))) continue;
       const key = translationCellKey(view.cell),
         current = this.#current.get(key),
         previous = this.#drafts.get(key);
