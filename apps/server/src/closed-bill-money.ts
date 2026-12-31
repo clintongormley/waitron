@@ -495,7 +495,9 @@ export async function closedBillMoney(
 
 // The exceptions accept the risk that the old box paid after its last copy.
 // An outright refusal can leave no provider status and settles only the send it
-// answered. A recorded full return still blocks. Cancelled collections use canRetryCollection.
+// answered. A failed refund still blocks when the provider listed the payment as returned in full.
+// A completed one leaves the rest of its payment refundable, unless it gave back a kept tip, or all the old
+// box's records are back and show its payments differ. Cancelled collections use canRetryCollection.
 export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   return new Set(
     tx
@@ -504,9 +506,13 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
     select r.tender_id as id from refunds r
     join handover_activations a on a.source_node_id = r.node_id
     where a.scenario = 'emergency' and r.sale_id in (select value from json_each(${JSON.stringify(saleIds)})) and r.tender_id is not null
-      and (r.state = 'failed' and r.provider_status is not 'completed'
-        and (r.provider_status = 'failed' or r.attested_by is not null or r.sent_at is null
-          or (r.method = 'card' and r.send_count = 1 and r.provider_status is null))
+      and ((r.state = 'failed' and r.provider_status is not 'completed'
+          and (r.provider_status = 'failed' or r.attested_by is not null or r.sent_at is null
+            or (r.method = 'card' and r.send_count = 1 and r.provider_status is null))
+          or r.state = 'completed' and r.kept_tip_amount = 0
+          and (not exists (select 1 from handover_payment_differences d where d.sale_id = r.sale_id)
+            or not exists (select 1 from handover_return_batches b where b.operation_id = a.operation_id
+              group by b.inventory having count(*) = max(b.batch_count))))
         and not exists (select 1 from sales s join collection_schedule c on c.order_id = s.working_order_id
           where s.id = r.sale_id and c.cancelled_at is not null)) is not true
   `,
