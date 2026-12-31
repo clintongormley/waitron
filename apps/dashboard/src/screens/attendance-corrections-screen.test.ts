@@ -1044,6 +1044,32 @@ it("Try again reads a lookups read that failed after the page loaded", async () 
   await expect.poll(() => m.root.querySelector("[data-read-error]")).toBeNull();
 });
 
+it("retries a failed first Totals read without guessing the venue month", async () => {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  history.replaceState(null, "", "/hours");
+  const reads: string[] = [];
+  const request = createRequest({
+    fetchImpl: async (path) => {
+      reads.push(path);
+      if (reads.length === 1) return new Response("", { status: 403 });
+      return Response.json({ today: "2025-12-31", people: [] });
+    },
+  });
+  const { el } = await mountWidget<Screen & { totalsOnly: boolean }>(
+    "dashboard-attendance-corrections-screen",
+    { request, totalsOnly: true },
+  );
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("[data-first-read-retry]")).toBeTruthy();
+  expect(root.querySelector("[data-step]")).toBeNull();
+  await click(root, "[data-first-read-retry]");
+  await expect
+    .poll(() => root.querySelector("[data-hours-period]")?.textContent)
+    .toContain("December 2025");
+  expect(reads).toEqual(["/management-api/attendance/totals", "/management-api/attendance/totals"]);
+});
+
 it("opens only Totals for a rota manager even at a Days address", async () => {
   const prior = location.href;
   onTestFinished(() => history.replaceState(null, "", prior));

@@ -27,6 +27,7 @@ import {
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import {
   WorkforceBackend,
+  balanceCorrections,
   beforeWaitron,
   closePayPeriod,
   readCountryWork,
@@ -749,9 +750,17 @@ it.each(["workforce.correct", "schedule.manage"])(
     });
   },
 );
+it("omits tips with report export alone alongside Hours access", async () => {
+  const { cookie } = await sessionHolding(suite.db, ["workforce.correct", "report.export"]);
+  const response = await ask(totals, undefined, cookie);
+  expect(response.status).toBe(200);
+  expect(await response.text()).not.toContain('"tips"');
+});
 it("requires a workforce right even for someone who can see tips", async () => {
-  const { cookie } = await sessionHolding(suite.db, ["report.view"]);
-  expect((await ask(totals, undefined, cookie)).status).toBe(403);
+  for (const rights of [["report.view"], ["report.view", "report.export"]]) {
+    const { cookie } = await sessionHolding(suite.db, rights);
+    expect((await ask(totals, undefined, cookie)).status).toBe(403);
+  }
   const response = await ask(totals, undefined, ownerCookie);
   expect(await response.json()).toMatchObject({
     monthClose: { canEdit: true },
@@ -885,10 +894,30 @@ it("shows published, holiday and night minutes alongside the carried balance", a
         publicHolidayWorkedMinutes: 180,
         balance: {
           yearMinutes: -5300,
+          pastLimit: false,
           totalMinutes: 120,
           owed: [{ minutes: 120, by: "2026-12-31" }],
         },
       },
+    ],
+  });
+  const nextYear = await totalsAt("2027-01-10T12:00:00Z")("");
+  expect(await nextYear.json()).toMatchObject({
+    people: [{ personId, balance: { holidays: { earlier: [], unknown: 2026 } } }],
+  });
+  await suite.db.insert(balanceCorrections).values({
+    employmentId,
+    side: "holidays",
+    fromAmount: 30,
+    toAmount: 3,
+    holidayYear: 2026,
+    reason: "Agreed remaining days",
+    createdAt: "2027-01-11T12:00:00.000Z",
+  });
+  const corrected = await totalsAt("2027-01-12T12:00:00Z")("");
+  expect(await corrected.json()).toMatchObject({
+    people: [
+      { personId, balance: { holidays: { earlier: [{ year: 2026, days: 3 }], unknown: null } } },
     ],
   });
 });
