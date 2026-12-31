@@ -15,11 +15,13 @@ import {
   offsetMinutes,
   readDayPlan,
   readSeasons,
-  resolveDepartmentsDays,
+  readPlannedServiceGuides,
 } from "@waitron/venue-service";
 import { WorkforceBackend, absences, readWorkRules, shifts, shiftSwaps } from "@waitron/workforce";
 import {
+  idsOf,
   listStaffingAreas,
+  namedGuides,
   resolveStaffing,
   staffRoleAreaColumns,
   staffRoleAreas,
@@ -52,12 +54,17 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
   const venueSeasons = await readSeasons(tx);
   const plan = await readDayPlan(tx, days, venueSeasons);
   const areas = await listStaffingAreas(tx);
-  const opening = await resolveDepartmentsDays(
-    tx,
-    areas.flatMap(({ area }) => (area.kind === "department" ? [area.id] : [])),
-    days,
+  const forecast = await readPlannedServiceGuides(tx, idsOf(areas, "station"), {
+    kind: "dates",
+    dates: days,
     clock,
     plan,
+    forStaffing: true,
+  });
+  const guides = namedGuides(
+    areas,
+    forecast,
+    days.map((day) => [day, day]),
   );
   const weekSeasonIds = new Set(days.map((day) => plan.seasonIdOn.get(day)));
   const paint = await resolveStaffing(tx, days, { plan, areas, cutover: clock.dayCutover });
@@ -151,7 +158,9 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
         businessDay,
         cutover: cutover(businessDay),
         closedAllDay: special?.closedAllDay ?? false,
-        hasHours: [...opening.values()].some((d) => d.get(businessDay)!.ranges.length > 0),
+        hasHours: [...forecast.departmentRanges.values()].some(
+          (d) => d.get(businessDay)!.length > 0,
+        ),
         seasonId: plan.seasonIdOn.get(businessDay) ?? null,
         specialDay: special && { id: special.specialDayId, name: special.name },
         areas: areas.map(({ area }) => {
@@ -161,6 +170,7 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
               area,
               paint.get(businessDay)!.get(areaKey(area)) ?? [],
               cutover(businessDay),
+              guides[areaKey(area)]![businessDay]!,
             ),
             placed.filter(
               (s) =>

@@ -201,6 +201,49 @@ describe("the rota week", () => {
     expect(match.slots).toEqual([]);
     expect(match.closedRoleIds).toEqual([v.staffRoleId]);
   });
+  it("uses the special date's early close for places painted on the season", async () => {
+    const v = await venue();
+    const periodId = await servicePeriod(v.departmentId);
+    await seasonHours(v, periodId, 0);
+    const sunday = async () => (await read()).days[6]!.areas[0]!.match.slots[0]!.slot;
+    await tx((t) =>
+      saveSeasonStaffing(t, v.seasonId, [
+        {
+          area: v.area,
+          weekday: 0,
+          blocks: [
+            {
+              staffRoleId: v.staffRoleId,
+              headcount: 1,
+              startsAt: "18:30",
+              endsAt: "00:00",
+              cleanupNote: "Lock up",
+            },
+          ],
+        },
+      ]),
+    );
+    expect(await sunday()).toMatchObject({
+      setupMinutes: 30,
+      cleanupMinutes: 60,
+      cleanupNote: "Lock up",
+    });
+    const { dateId } = await specialDay("Festival", "2026-12-06");
+    await tx(async (t) => {
+      await t.insert(openingHours).values({
+        kind: "closed",
+        specialDayDateId: dateId,
+        departmentId: v.departmentId,
+        startsAt: "21:30:00",
+        endsAt: "23:00:00",
+      });
+    });
+    expect(await sunday()).toMatchObject({
+      setupMinutes: 30,
+      cleanupMinutes: 150,
+      cleanupNote: "Lock up",
+    });
+  });
   it("keeps unfilled places on an open special day", async () => {
     await venue();
     await specialDay("Festival", "2026-12-06");

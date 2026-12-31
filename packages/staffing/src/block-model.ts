@@ -23,7 +23,15 @@ export function copyBlocks(
   if (cutover === undefined) return day.map((b) => ({ ...b }));
   return day.flatMap((block) => {
     const { start, end } = resizeSpan(block, cutover);
-    return start < end ? [{ ...block, endsAt: clockAt(end, cutover) }] : [];
+    if (start >= end) return [];
+    const trimmed = { ...block, endsAt: clockAt(end, cutover) };
+    const kept = end - start;
+    const removed = minuteOfServiceDay(block.endsAt, block.startsAt) - kept;
+    if (trimmed.setupMinutes !== undefined)
+      trimmed.setupMinutes = Math.min(kept, trimmed.setupMinutes);
+    if (trimmed.cleanupMinutes !== undefined)
+      trimmed.cleanupMinutes = Math.max(0, trimmed.cleanupMinutes - removed);
+    return [trimmed];
   });
 }
 
@@ -34,7 +42,11 @@ export function sameBlock(a: StaffingBlock | undefined, b: StaffingBlock | undef
     a.staffRoleId === b.staffRoleId &&
     a.headcount === b.headcount &&
     a.startsAt === b.startsAt &&
-    a.endsAt === b.endsAt
+    a.endsAt === b.endsAt &&
+    a.setupMinutes === b.setupMinutes &&
+    a.setupNote === b.setupNote &&
+    a.cleanupMinutes === b.cleanupMinutes &&
+    a.cleanupNote === b.cleanupNote
   );
 }
 
@@ -125,6 +137,7 @@ export function resizeBlock(
             Math.min(start + MAX_BLOCK_MINUTES, lastStep(cutover)),
           ),
         ];
+  if (to - from < (target.setupMinutes ?? 0) + (target.cleanupMinutes ?? 0)) return blocks;
   target.startsAt = clockAt(Math.min(from, to - STEP_MINUTES), cutover);
   target.endsAt = clockAt(to, cutover);
   return blocks;

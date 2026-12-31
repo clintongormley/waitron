@@ -63,7 +63,7 @@ export async function listStaffingAreas(tx: Transaction): Promise<StaffingArea[]
   ];
 }
 
-const idsOf = (areas: readonly StaffingArea[], kind: AreaRef["kind"]) =>
+export const idsOf = (areas: readonly StaffingArea[], kind: AreaRef["kind"]) =>
   areas.filter((a) => a.area.kind === kind).map((a) => a.area.id);
 
 export function areaOfRow(row: { departmentId: string | null; stationId: string | null }): AreaRef {
@@ -168,7 +168,7 @@ async function currentCutover(tx: Transaction): Promise<string> {
   return (await readVenueClock(tx)).dayCutover;
 }
 
-function namedGuides(
+export function namedGuides(
   areas: readonly StaffingArea[],
   forecast: PlannedServiceGuides,
   columns: readonly (readonly [string, string])[],

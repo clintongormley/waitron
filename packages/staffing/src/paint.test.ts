@@ -35,8 +35,56 @@ import {
   saveSeasonStaffing,
   saveSpecialDayStaffing,
 } from "./paint.js";
-import type { AreaRef, StaffingBlock } from "./slots.js";
+import { slotsForDay, type ShiftWork, type AreaRef, type StaffingBlock } from "./slots.js";
 import { updateStaffRole } from "./staff-roles.js";
+
+describe("work inside a painted shift", () => {
+  const lunch = { startsAt: "12:00", endsAt: "16:00" };
+  const dinner = { startsAt: "19:00", endsAt: "23:30" };
+  const places = (services: (typeof lunch)[], work: ShiftWork = {}) =>
+    slotsForDay(
+      "2026-08-14",
+      { kind: "station", id: "bar" },
+      [
+        {
+          staffRoleId: "cook",
+          headcount: 2,
+          startsAt: "11:30",
+          endsAt: "01:00",
+          setupNote: "Heat oven",
+          cleanupNote: "Wash pans",
+          ...work,
+        },
+      ],
+      "06:00",
+      services,
+    );
+
+  it("uses first opening and final orders for both cooks, following changes", () => {
+    const work = {
+      setupMinutes: 30,
+      cleanupMinutes: 90,
+      setupNote: "Heat oven",
+      cleanupNote: "Wash pans",
+    };
+    expect(places([dinner, lunch])).toMatchObject([work, work]);
+    expect(places([lunch, { ...dinner, endsAt: "00:30" }])[0]).toMatchObject({
+      cleanupMinutes: 30,
+    });
+    expect(places([])[0]).toMatchObject({ setupMinutes: 0, cleanupMinutes: 0 });
+  });
+
+  it("honours explicit lengths including zero and leaves only free time for inheritance", () => {
+    expect(places([lunch], { setupMinutes: 0, cleanupMinutes: 60 })[0]).toMatchObject({
+      setupMinutes: 0,
+      cleanupMinutes: 60,
+    });
+    expect(places([dinner], { cleanupMinutes: 600 })[0]).toMatchObject({
+      setupMinutes: 210,
+      cleanupMinutes: 600,
+    });
+  });
+});
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS],

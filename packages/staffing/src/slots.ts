@@ -16,7 +16,7 @@ export interface StaffingBlock extends ShiftWork {
   startsAt: string;
   endsAt: string;
 }
-export interface Slot {
+export interface Slot extends ShiftWork {
   key: string;
   businessDay: string;
   area: AreaRef;
@@ -87,22 +87,54 @@ export function roleWorksIn(worksIn: readonly AreaRef[] | null, area: AreaRef): 
   );
 }
 
+type ServiceHours = Pick<StaffingBlock, "startsAt" | "endsAt">;
+
+export function workLengths(
+  block: ServiceHours & ShiftWork,
+  cutover: string,
+  guides: readonly ServiceHours[],
+) {
+  const { start, end } = blockSpan(block, cutover);
+  const duration = (end > start ? end : 1440) - start;
+  const spans = guides.map((guide) => blockSpan(guide, cutover));
+  const inside = (minutes: number, reserved = 0) =>
+    Math.max(0, Math.min(duration - reserved, Math.floor(minutes / 15) * 15));
+  const first = Math.min(start + duration, ...spans.map((span) => span.start));
+  const last = Math.max(start, ...spans.map((span) => span.end));
+  const removed = minuteOfServiceDay(block.endsAt, block.startsAt) - duration;
+  const cleanup =
+    block.cleanupMinutes === undefined ? undefined : Math.max(0, block.cleanupMinutes - removed);
+  const setupMinutes =
+    block.setupMinutes === undefined
+      ? inside(spans.length ? first - start : 0, cleanup)
+      : Math.min(duration, block.setupMinutes);
+  return {
+    setupMinutes,
+    cleanupMinutes: cleanup ?? inside(spans.length ? start + duration - last : 0, setupMinutes),
+  };
+}
+
 export function slotsForDay(
   businessDay: string,
   area: AreaRef,
   blocks: readonly StaffingBlock[],
   cutover: string,
+  guides: readonly ServiceHours[] = [],
 ): Slot[] {
   const slots: Slot[] = [];
   blocks.forEach((b, blockIndex) => {
     const span = blockSpan(b, cutover);
     // A block saved before a changeover change can cross the new changeover; it ends there.
     const { start, end } = span.end > span.start ? span : { start: span.start, end: 1440 };
+    const work = workLengths(b, cutover, guides);
     for (let n = 0; n < b.headcount; n += 1) {
       slots.push({
         key: `${businessDay}|${areaKey(area)}|${blockIndex}|${n}`,
         businessDay,
         area,
+        ...work,
+        ...(b.setupNote && { setupNote: b.setupNote }),
+        ...(b.cleanupNote && { cleanupNote: b.cleanupNote }),
         staffRoleId: b.staffRoleId,
         startsAt: b.startsAt,
         endsAt: b.endsAt,
