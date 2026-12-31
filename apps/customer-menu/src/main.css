@@ -408,6 +408,9 @@ body {
   flex: 0 1 14ch;
   text-align: center;
 }
+.booking-month strong:focus-visible {
+  outline: none;
+}
 .booking-month :last-child {
   margin-inline-start: auto;
 }

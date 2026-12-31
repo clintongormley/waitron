@@ -125,18 +125,24 @@ it("omits Call without a phone and does not offer a time when switched off", asy
   await expect.poll(() => root.textContent).toContain("No online bookings right now.");
   expect(root.querySelector("[href^='tel:'],wt-choice-tile")).toBeNull();
 });
-it("offers the other area before the nearest day when the terrace fills", async () => {
+it.each(["on", "paused"])("offers the other area before free days (%s)", async (state) => {
+  const full = state === "paused" ? "2027-01-10" : "2027-01-09";
   const root = open({ booking: "sol", front }, (url) => {
-    if (url.pathname.includes("/place/")) return place;
+    if (url.pathname.includes("/place/")) return { ...place, state };
     const terrace = url.searchParams.get("zone") === "terrace";
     if (url.pathname.includes("/days/"))
-      return { "2027-01-09": terrace ? "full" : "open", "2027-01-10": "open" };
+      return {
+        "2027-01-09": "open",
+        "2027-01-10": "open",
+        "2027-01-11": "open",
+        [full]: terrace ? "full" : "open",
+      };
     return [
       {
         ...time,
         businessDay: url.searchParams.get("day"),
         date: url.searchParams.get("day"),
-        zoneIds: [url.searchParams.get("day") === "2027-01-09" ? "room" : "terrace"],
+        zoneIds: [url.searchParams.get("day") === full ? "room" : "terrace"],
       },
     ];
   });
@@ -145,7 +151,10 @@ it("offers the other area before the nearest day when the terrace fills", async 
   await expect.poll(() => root.textContent).toContain("no availability");
   const rows = root.querySelectorAll("wt-menu-row");
   expect(rows[0]?.getAttribute("label")).toBe("Dining room");
-  expect(rows[1]?.getAttribute("label")).toContain("Sun 10 Jan");
+  expect(rows[1]?.getAttribute("label")).toContain(
+    state === "paused" ? "Mon 11 Jan" : "Sun 10 Jan",
+  );
+  if (state === "paused") expect(rows).toHaveLength(2);
   expect(rows[0]?.getAttribute("value")).toBe("21:00");
   for (const row of rows) {
     await expect.poll(() => row.shadowRoot?.querySelector("button")?.tabIndex).toBe(0);
@@ -530,7 +539,7 @@ it.each([390, 1280])("keeps times and retries a failed calendar turn at %i", asy
     if (url.pathname.includes("/place/")) return place;
     if (!url.pathname.includes("/days/")) return [time];
     if (url.searchParams.get("from") !== "2027-02-09") return { "2027-01-09": "open" };
-    if (++attempts === 1)
+    if (++attempts <= 2)
       return new Promise((_, reject) => {
         fail = reject;
       });
@@ -550,15 +559,18 @@ it.each([390, 1280])("keeps times and retries a failed calendar turn at %i", asy
   } finally {
     vi.useRealTimers();
   }
-  fail();
-  await expect.poll(() => root.querySelector("wt-button")).toBeTruthy();
-  const retry = root.querySelector<HTMLElement>("wt-button")!;
-  expect.soft(retry.getBoundingClientRect().width).toBeGreaterThan(0);
-  expect.soft(root.textContent).toContain("Dinner");
-  retry.focus();
-  retry.click();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    fail();
+    await expect.poll(() => root.querySelector("wt-button")).toBeTruthy();
+    const retry = root.querySelector<HTMLElement>("wt-button")!;
+    expect.soft(retry.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect.soft(root.textContent).toContain("Dinner");
+    expect.soft(document.activeElement === retry).toBe(true);
+    retry.click();
+  }
   await expect.poll(() => root.textContent).toContain("February 2027");
   expect(document.activeElement?.textContent).toBe("February 2027");
+  expect(getComputedStyle(document.activeElement!).outlineStyle).toBe("none");
   expect(root.textContent).toContain("Dinner");
 });
 

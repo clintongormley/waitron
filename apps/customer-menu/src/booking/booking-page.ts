@@ -80,6 +80,9 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
   function limit(end: string) {
     return end < place.furthest ? end : place.furthest;
   }
+  function bookable(d: string) {
+    return d !== place.today || place.state !== "paused";
+  }
   async function load(refreshDays = true, areaOnly = false, turn?: string) {
     const version = ++revision;
     const retryingTurn = turn && failed;
@@ -111,7 +114,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
         if (version !== revision) return;
         const availableDays = () =>
           Object.keys(states)
-            .filter((d) => states[d] === "open" && !(d === place.today && place.state === "paused"))
+            .filter((d) => states[d] === "open" && bookable(d))
             .sort();
         if (!turn) {
           const chosen = day || availableDays()[0] || place.today;
@@ -172,7 +175,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
         if (version !== revision) return;
         const distance = (d: string) => Math.abs(Date.parse(d) - Date.parse(day));
         for (const d of Object.keys(free)
-          .filter((d) => free[d] === "open" && d !== day)
+          .filter((d) => free[d] === "open" && d !== day && bookable(d))
           .sort((a, b) => distance(a) - distance(b))
           .slice(0, 2)) {
           const options = (await api.times(d, party)).filter((time) => time.zoneIds.includes(zone));
@@ -188,8 +191,13 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
         busy = false;
         draw();
         if (retryingTurn && !failed) focusMonth();
-        if (turn && failed)
-          main.querySelector<HTMLElement>(".book-columns section wt-button")?.focus();
+        if (turn && failed) {
+          const retry = main.querySelector<HTMLElementTagNameMap["wt-button"]>(
+            ".book-columns section wt-button",
+          );
+          await retry?.updateComplete;
+          if (version === revision) retry?.focus();
+        }
       }
     }
   }
