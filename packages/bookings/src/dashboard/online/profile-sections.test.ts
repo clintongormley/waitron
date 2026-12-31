@@ -1,7 +1,7 @@
 import { render, type TemplateResult } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption, chooseOptions } from "@waitron/ui/src/test-helpers.js";
 import type { BookingProfile } from "../../online/profile.js";
 
 const initial = currentLocale();
@@ -97,4 +97,69 @@ it("replaces interval, stay and guest cap with editable sittings", async () => {
   expect(answer).toEqual({ kind: "sittings", times: [""] });
   select("any");
   expect(answer).toEqual({ kind: "any", everyMinutes: 30, keptMinutes: 120, guestsPerTime: null });
+});
+
+const rooms = [
+  { id: "in", name: "Inside" },
+  { id: "out", name: "Terrace" },
+];
+type Limits = Pick<BookingProfile, "zones" | "largestParty">;
+
+async function showLimits(draft: Limits, capacity: number | null, available = rooms) {
+  const { zoneSection } = await import("./zone-section.js");
+  await show(zoneSection(draft, available, capacity, false, (next) => Object.assign(draft, next)));
+  const limits = host.querySelector("booking-size-limits");
+  expect(limits).not.toBeNull();
+  return limits!.shadowRoot!;
+}
+
+it("uses the supplied capacity for a single zone without asking which zones to offer", async () => {
+  setLocale("en");
+  const draft = { zones: null, largestParty: null };
+  const table = await showLimits(draft, 6, rooms.slice(0, 1));
+  expect(host.querySelector("wt-combobox")).toBeNull();
+  expect(host.querySelector("wt-number-stepper")!.placeholder).toContain("6");
+  expect(table.textContent).toContain("1 to 6 guests");
+  expect(table.querySelectorAll("thead th")).toHaveLength(2);
+  table.querySelector("wt-number-stepper")!.shadowRoot!.querySelectorAll("button")[1]!.click();
+  expect(draft).toEqual({
+    largestParty: null,
+    zones: [{ zoneId: "in", sizes: [null, null, null, null, null, null], walkInTables: 1 }],
+  });
+});
+
+it("keeps the selected zone's limits when capacity is unknown and drops the last row on reduction", async () => {
+  setLocale("en");
+  const terrace = { zoneId: "out", sizes: [2, 0], walkInTables: 1 };
+  const draft: Limits = {
+    largestParty: null,
+    zones: [{ zoneId: "in", sizes: [], walkInTables: 0 }, terrace],
+  };
+  const table = await showLimits(draft, null);
+  expect(table.querySelectorAll("tbody tr")).toHaveLength(2);
+  const picker = host.querySelector("wt-combobox")!;
+  expect(picker.values).toEqual(["in", "out"]);
+  await chooseOptions(picker, ["out"]);
+  expect(draft.zones).toEqual([terrace]);
+  await showLimits(draft, null);
+  expect(table.textContent).not.toContain("Inside");
+  expect(table.textContent).toContain("Terrace");
+  const field = host.querySelector("wt-number-stepper")!;
+  field.shadowRoot!.querySelectorAll("button")[1]!.click();
+  expect(draft.largestParty).toBe(1);
+  await showLimits(draft, null);
+  expect(draft.zones).toEqual([{ ...terrace, sizes: [2] }]);
+});
+
+it("extends None when the explicit largest party increases", async () => {
+  const draft: Limits = {
+    largestParty: 2,
+    zones: [{ zoneId: "out", sizes: [1, 0], walkInTables: 0 }],
+  };
+  await showLimits(draft, 8);
+  host.querySelector("wt-number-stepper")!.shadowRoot!.querySelectorAll("button")[1]!.click();
+  expect(draft).toEqual({
+    largestParty: 3,
+    zones: [{ zoneId: "out", sizes: [1, 0, 0], walkInTables: 0 }],
+  });
 });
