@@ -386,7 +386,7 @@ export class BookingDetails {
       </div>
       <footer>
         <wt-foot-button-bar>
-          ${slot.asks ? html`<span slot="message" role=${this.#error || this.#retry ? nothing : "alert"}>${t.askStaff!.replace("{bookings}", reason)}</span>` : nothing}
+          ${slot.asks ? html`<span slot="message" role="alert">${t.askStaff!.replace("{bookings}", reason)}</span>` : nothing}
           ${count ? formMessage(formatInvalidFieldsMessage(count, language), "message") : this.#retry || this.#error ? formMessage((this.#error ? refusal : offline)!, "message") : nothing}
           <wt-button
             variant="primary"

@@ -38,7 +38,7 @@ noTableYet|You don’t have a table yet.|Aún no tienes mesa.|Encara no tens tau
 nowFull|{time} is now full|Ya no hay mesa a las {time}|Ja no hi ha taula a les {time}|Xa non hai mesa ás {time}
 otherTimes|You don’t have a table yet. Free for {guests} on {date}:|Aún no tienes mesa. Disponible para {guests} el {date}:|Encara no tens taula. Disponible per a {guests} el {date}:|Aínda non tes mesa. Dispoñible para {guests} o {date}:
 anotherDay|Choose another day|Elegir otro día|Tria un altre dia|Escoller outro día
-requestOffline|We don't know whether your request arrived.|No sabemos si nos ha llegado tu solicitud.|No sabem si ens ha arribat la teva sol·licitud.|Non sabemos se nos chegou a túa solicitude.
+requestOffline|We don’t know whether your request arrived.|No sabemos si nos ha llegado tu solicitud.|No sabem si ens ha arribat la teva sol·licitud.|Non sabemos se nos chegou a túa solicitude.
 bookOffline|We could not confirm your booking.|No hemos podido confirmar tu reserva.|No hem pogut confirmar la teva reserva.|Non puidemos confirmar a túa reserva.
 tableBooked|Your table is booked|Tu mesa está reservada|La teva taula està reservada|A túa mesa está reservada
 requestSent|Request sent|Solicitud enviada|Sol·licitud enviada|Solicitude enviada

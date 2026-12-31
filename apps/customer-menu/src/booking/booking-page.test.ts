@@ -1278,19 +1278,28 @@ it("marks missing answers only on first press and focuses the first invalid cont
 });
 
 it("keeps the reason for a request beside a refusal", async () => {
-  const root = await details({ asks: "always" }, { privacyNoticeUrl: undefined });
-  fill(root);
+  const first = await details({ asks: "always" }, { privacyNoticeUrl: undefined });
+  fill(first);
   vi.stubGlobal("fetch", async () => Response.error());
-  press(root, "Send request");
-  await expect.poll(() => root.innerText).toContain("We don't know whether your request arrived.");
+  press(first, "Send request");
+  const offline = "We don’t know whether your request arrived.";
+  await expect.poll(() => first.innerText).toContain("Try again");
+  expect(first.innerText).toContain(offline);
+  first.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  const root = open({ booking: "sol", front }, () => ({ ...place, privacyNoticeUrl: undefined }));
+  await expect.poll(() => root.innerText).toContain("Try again");
+  expect(root.innerText).toContain(offline);
   vi.stubGlobal("fetch", async () =>
     Response.json({ error: { code: "booking.too_late" } }, { status: 409 }),
   );
   press(root, "Try again");
   await expect
-    .poll(() => root.querySelector("footer [role=alert]")?.textContent)
+    .poll(() => root.querySelector("footer .form-message[role=alert]")?.textContent)
     .toContain("It’s too late to book this time.");
-  expect(root.querySelector("footer")?.textContent).toContain("Bookings must be confirmed");
+  expect(root.querySelector("footer span[role=alert]")?.textContent).toContain(
+    "Bookings must be confirmed",
+  );
 });
 
 it("restores unsent details and an unfinished allergy answer after changing language", async () => {
@@ -1389,10 +1398,12 @@ it("retries without hidden allergy answers under the original submission id", as
   });
 });
 
-it.each(["off", "paused"])(
-  "offers Call and only allows a change during a pause after %s",
+it.each(["off", "paused", "not_offered"])(
+  "shows available contact and change actions after %s",
   async (state) => {
-    const root = await details();
+    await viewport(390, 844);
+    const noPhone = state === "not_offered";
+    const root = await details({}, noPhone ? { venue: { ...place.venue, phone: null } } : {});
     fill(root);
     press(root, "No");
     vi.stubGlobal("fetch", async () =>
@@ -1401,7 +1412,16 @@ it.each(["off", "paused"])(
     press(root, "Book table");
     await expect
       .poll(() => root.textContent)
-      .toContain(state === "off" ? "No online bookings right now." : "No online bookings today.");
+      .toContain(
+        state !== "paused" ? "No online bookings right now." : "No online bookings today.",
+      );
+    const heading = root.querySelector("h2")!.getBoundingClientRect();
+    const message = root.querySelector(".book-message")!.getBoundingClientRect();
+    expect(message.top - heading.bottom).toBeCloseTo(12, 0);
+    if (noPhone) {
+      expect(root.querySelector("footer")).toBeNull();
+      return;
+    }
     expect(root.querySelector("[href^='tel:']")).toBeTruthy();
     expect(root.textContent).not.toContain("Book table");
     expect.soft(document.activeElement?.textContent?.trim()).toBe("Book a table");
