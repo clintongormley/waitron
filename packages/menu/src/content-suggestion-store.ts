@@ -511,8 +511,7 @@ export async function listContentSuggestions(
     (view) => !query.fixesOnly || view.fix !== null || view.placeholder,
   );
   const run = query.after === undefined ? await readSuggestionRun(tx, kinds) : undefined;
-  if (run && run.state !== "sending" && run.state !== "running")
-    Object.assign(run, await countOfferedSuggestions(tx, settings, kinds));
+  if (run) Object.assign(run, await countOfferedSuggestions(tx, settings, kinds));
   return {
     config,
     required,

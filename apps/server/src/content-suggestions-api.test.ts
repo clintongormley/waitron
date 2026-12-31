@@ -216,6 +216,9 @@ it("shows a course in the bell only to someone who can review it", async () => {
 it("shows only reviewable suggestions in the waiting count while a later run is sending", async () => {
   const f = await connected();
   try {
+    await inTx((tx) =>
+      writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "en", "ca"] }),
+    );
     await bread();
     await suite.db.insert(kitchenCourses).values({
       id: "first",

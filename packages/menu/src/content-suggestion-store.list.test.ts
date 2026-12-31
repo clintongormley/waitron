@@ -803,3 +803,14 @@ it("serves queued event-loop work before an offered count completes", async () =
   expect(await pending).toEqual({ waiting: 3, waitingByLanguage: { ca: 1, es: 2, en: 3 } });
   expect(served).toBe(true);
 });
+
+it("counts offered items once across languages while a new job runs", async () => {
+  const venue = await storedVenue();
+  await app((tx) => addPlainProducts(tx, venue.menuId, 1));
+  await runningJob(suite.db);
+  expect((await page()).run).toMatchObject({
+    state: "running",
+    waiting: 3,
+    waitingByLanguage: { ca: 1, es: 2, en: 3 },
+  });
+});

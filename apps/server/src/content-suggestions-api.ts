@@ -9,6 +9,8 @@ import {
   requireManagementSession,
 } from "@waitron/server-kit";
 import {
+  countOfferedSuggestions,
+  readTranslationEditorSettings,
   discardContentSuggestion,
   listContentSuggestions,
   startSuggestionRun,
@@ -108,12 +110,11 @@ export function mountContentSuggestionsApi(
           const { authority } = await authorize(tx, sessionId);
           if (available !== "on") throw new AppError("cloud.not_configured", {});
           if (!deps.isPrimary()) throw new AppError("cloud.not_primary", {});
-          return startSuggestionRun(
-            tx,
-            deps.context,
-            undefined,
-            translationKindsFor(authority, deps.context),
-          );
+          const kinds = translationKindsFor(authority, deps.context);
+          const run = await startSuggestionRun(tx, deps.context, undefined, kinds);
+          if (!run) return null;
+          const settings = await readTranslationEditorSettings(tx, deps.context);
+          return { ...run, ...(await countOfferedSuggestions(tx, settings, kinds)) };
         });
         if (started) deps.wake();
         return c.json({ run: started });
