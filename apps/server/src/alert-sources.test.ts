@@ -2075,7 +2075,37 @@ describe("contentSuggestionsAlertSource", () => {
     expect(await readNotice()).toEqual([]);
   });
 
-  it("raises a notice for a finished run, counting only suggestions with text", async () => {
+  it("keeps the bell for a spelling correction alone until the name changes", async () => {
+    await seedWaiting(await seedSuggestionJob(), 1);
+    await suite.db
+      .update(products)
+      .set({ customerName: { en: "CLIENT Bred" } })
+      .where(eq(products.id, "p0"));
+    const { cells } = await withTransaction(suite.db, (tx) =>
+      resolveTranslationCells(tx, [{ kind: "product", id: "p0", language: "en", field: "name" }], {
+        fallbackLanguage: "en",
+        required: [],
+      }),
+    );
+    await suite.db
+      .update(contentSuggestions)
+      .set({
+        text: null,
+        fixField: "en",
+        fixWrong: "CLIENT Bred",
+        fixRight: "CLIENT Bread",
+        expected: cells[0]!.expected,
+      })
+      .where(eq(contentSuggestions.itemId, "p0"));
+    expect(await readNotice()).toMatchObject([{ params: { count: 1 } }]);
+    await suite.db
+      .update(products)
+      .set({ customerName: { en: "CLIENT Bread" } })
+      .where(eq(products.id, "p0"));
+    expect(await readNotice()).toEqual([]);
+  });
+
+  it("raises a notice for a finished run, leaving out placeholders", async () => {
     await seedWaiting(await seedSuggestionJob(), 2);
     expect(await readNotice()).toEqual([
       {

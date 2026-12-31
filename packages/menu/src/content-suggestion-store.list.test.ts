@@ -105,7 +105,11 @@ it("lists every enabled language and the item rows", async () => {
   const listed = await page();
   expect(listed.config).toEqual({ defaultLanguage: "ca", languages: ["ca", "es", "en"] });
   expect(listed.next).toBeNull();
-  expect(listed.run).toMatchObject({ state: "done", waiting: 6 });
+  expect(listed.run).toMatchObject({
+    state: "done",
+    waiting: 3,
+    waitingByLanguage: { ca: 1, es: 2, en: 3 },
+  });
   expect(listed.suggestions.every((view) => view.kind === "product")).toBe(true);
   expect(summary(listed.suggestions)).toEqual(
     inOrder([
@@ -235,7 +239,7 @@ it("tracks the original main name across a change of main language", async () =>
   await app((tx) =>
     writeContentLanguages(tx, { defaultLanguage: "es", languages: ["ca", "es", "en"] }),
   );
-  expect((await page()).run?.waiting).toBe(6);
+  expect((await page()).run?.waiting).toBe(3);
   expect(await app((tx) => startSuggestionRun(tx, context))).toBeNull();
   await app((tx) =>
     tx
@@ -243,7 +247,7 @@ it("tracks the original main name across a change of main language", async () =>
       .set({ customerName: { ca: "New bread" } })
       .where(eq(products.id, bread)),
   );
-  expect((await page()).run?.waiting).toBe(4);
+  expect((await page()).run?.waiting).toBe(2);
   await app((tx) => startSuggestionRun(tx, context));
   expect(missingSent((await app(allJobs))[0]!.sent)).toEqual({ [ref(bread)]: ["es", "en"] });
 });
@@ -277,7 +281,7 @@ it.each(["staff", "main", "older suggestion"])(
         .filter((view) => view.itemId === bread && view.text)
         .map((view) => view.stale),
     ).toEqual([true, true]);
-    expect(listed.run?.waiting).toBe(4);
+    expect(listed.run?.waiting).toBe(2);
     await app((tx) => startSuggestionRun(tx, context));
     expect(missingSent((await app(allJobs))[0]!.sent)).toEqual({ [ref(bread)]: ["es", "en"] });
   },
@@ -752,6 +756,6 @@ it("serves queued event-loop work before an offered count completes", async () =
   setImmediate(() => {
     served = true;
   });
-  expect(await pending).toBe(6);
+  expect(await pending).toEqual({ waiting: 3, waitingByLanguage: { ca: 1, es: 2, en: 3 } });
   expect(served).toBe(true);
 });

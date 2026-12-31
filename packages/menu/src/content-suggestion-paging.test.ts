@@ -419,6 +419,7 @@ it("keeps independently fresh corrections for two entered languages on one item"
   );
   const page = await list({ fixesOnly: true });
   expect(page.waitingFixes).toBe(2);
+  expect(page.run).toMatchObject({ waiting: 1, waitingByLanguage: { ca: 1, es: 1 } });
   expect(
     page.suggestions
       .map(({ cell, expected, fix, stale, text }) => ({ cell, expected, fix, stale, text }))

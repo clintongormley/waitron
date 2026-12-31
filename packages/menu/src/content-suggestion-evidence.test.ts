@@ -436,6 +436,10 @@ describe("language correction evidence", () => {
     };
     expect(await evidence(cell)).toMatchObject({ expected: (await latest(cell)).expected });
     expect(await listed(cell.id)).toMatchObject({ stale: false });
+    expect((await app((tx) => listContentSuggestions(tx, {}, context))).run).toMatchObject({
+      waiting: 0,
+      waitingByLanguage: {},
+    });
     await app((tx) =>
       tx
         .update(sections)

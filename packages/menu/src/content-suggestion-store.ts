@@ -419,11 +419,12 @@ async function projectSuggestions(
       view,
       offered:
         !!target?.eligible &&
-        !blankName(view.text) &&
+        !!view.expected &&
         !view.placeholder &&
-        !view.fix &&
         !view.stale &&
-        blankName(target.effectiveSelectedText),
+        (view.fix
+          ? view.fix.field === view.language && !blankName(target.selectedText)
+          : !blankName(view.text) && blankName(target.effectiveSelectedText)),
     });
   }
   return suggestions;
@@ -433,19 +434,24 @@ export async function countOfferedSuggestions(
   tx: Transaction,
   settings: TranslationSettings,
   kinds: readonly TranslationGapKind[] = TRANSLATION_GAP_KINDS,
-): Promise<number> {
+) {
   const rows = await tx
     .select()
     .from(contentSuggestions)
-    .where(and(inArray(contentSuggestions.kind, kinds), isNotNull(contentSuggestions.text)));
-  let count = 0;
+    .where(and(inArray(contentSuggestions.kind, kinds), isNotNull(contentSuggestions.language)));
+  const items = new Set<string>();
+  const waitingByLanguage: Record<string, number> = {};
   for (const batch of batches(rows)) {
-    count += (await projectSuggestions(tx, batch, settings)).filter(
-      ({ offered }) => offered,
-    ).length;
+    for (const { view, offered } of await projectSuggestions(tx, batch, settings)) {
+      if (!offered) continue;
+      items.add(suggestionRef({ kind: view.kind, id: view.itemId }));
+      // The store holds at most one row per item and language.
+      const language = view.language!;
+      waitingByLanguage[language] = (waitingByLanguage[language] ?? 0) + 1;
+    }
     await setImmediate();
   }
-  return count;
+  return { waiting: items.size, waitingByLanguage };
 }
 
 export async function listContentSuggestions(
@@ -505,8 +511,8 @@ export async function listContentSuggestions(
     .filter(({ view }) => !query.fixesOnly || view.fix !== null || view.placeholder)
     .map(({ view }) => view);
   const run = query.after === undefined ? await readSuggestionRun(tx, kinds) : undefined;
-  if (run && run.state !== "sending" && run.state !== "running" && run.waiting > 0)
-    run.waiting = await countOfferedSuggestions(tx, settings, kinds);
+  if (run && run.state !== "sending" && run.state !== "running")
+    Object.assign(run, await countOfferedSuggestions(tx, settings, kinds));
   return {
     config,
     required,

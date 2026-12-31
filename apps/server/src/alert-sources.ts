@@ -1142,8 +1142,11 @@ export function contentSuggestionsAlertSource(context: TranslationContext): Aler
     readOutsideTransaction: true,
     async read({ tx }): Promise<readonly OngoingAlert[]> {
       const run = await readSuggestionRun(tx);
-      if (run === null || run.waiting === 0 || (await readActiveSuggestionJob(tx))) return [];
-      const count = await countOfferedSuggestions(tx, await readTranslationSettings(tx, context));
+      if (run === null || (await readActiveSuggestionJob(tx))) return [];
+      const { waiting: count } = await countOfferedSuggestions(
+        tx,
+        await readTranslationSettings(tx, context),
+      );
       if (count === 0) return [];
       const params = { count, failed: run.failed };
       const shared = {
