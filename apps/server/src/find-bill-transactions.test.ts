@@ -1937,7 +1937,7 @@ describe("Find a bill marks a receipt or full invoice whose corrections leave no
   });
 });
 
-it("lists exactly the sales Paid, Cancelled, Corrective and Full invoice name in a venue holding every kind of row", async () => {
+it("lists exactly the rows Paid, Cancelled, Corrective, Full invoices and Refund name in a venue holding every kind of row", async () => {
   const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Customer SL" };
   const unpaid = (values: Partial<typeof sales.$inferInsert> = {}) => invoice(values, false);
   const receipt = await invoice();
@@ -1983,7 +1983,9 @@ it("lists exactly the sales Paid, Cancelled, Corrective and Full invoice name in
     replacesOriginal: true,
     total: -900,
   });
-  await voidInvoice(venue, await placedIssuedBill(venue, "Croquettes"));
+  const voidedOrder = await placedIssuedBill(venue, "Small beer");
+  expect((await collect(venue, voidedOrder, "3.00")).status).toBe(200);
+  await voidInvoice(venue, voidedOrder);
   const overpaid = await saleOf(await tippedAndOverpaid());
 
   const everything = (await list()).rows;
@@ -2006,6 +2008,9 @@ it("lists exactly the sales Paid, Cancelled, Corrective and Full invoice name in
     "tip",
   ]);
   expect(everything.map((row) => row.saleId)).toContain(unpaidFullInvoice);
+
+  const refundsListed = everything.filter((row) => row.type === "refund");
+  expect((await list({ type: "refund" })).rows).toEqual(refundsListed);
 
   const expected = {
     paid: {

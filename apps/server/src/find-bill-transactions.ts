@@ -381,9 +381,9 @@ const saleWhere = (holds: SQL) =>
 const isOriginal = sql`s.corrects_sale_id is null and s.credits_sale_id is null`;
 
 /** The kinds {@link filtered} finds without reading `r.type`. */
-const FOUND_WITHOUT_TYPE = ["bills", "paid", "cancelled", "deferred", "corrective", "full-invoice"];
+const UNTYPED = ["bills", "paid", "cancelled", "deferred", "corrective", "full-invoice", "refund"];
 const typeIfRead = (query?: TransactionsQuery): "type"[] =>
-  query?.type === undefined || FOUND_WITHOUT_TYPE.includes(query.type) ? [] : ["type"];
+  query?.type === undefined || UNTYPED.includes(query.type) ? [] : ["type"];
 
 function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDayClock): SQL {
   const clauses = [sql`1`];
@@ -404,6 +404,7 @@ function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDa
   if (query.type === "corrective") clauses.push(saleWhere(sql`not (${isOriginal})`));
   else if (query.type === "full-invoice")
     clauses.push(saleWhere(sql`${isOriginal} and s.counterparty_tax_id is not null`));
+  else if (query.type === "refund") clauses.push(sql`r.kind = 'refund'`);
   else if (query.type === "bills") clauses.push(sql`r.kind = 'sale'`);
   else if (query.type === "paid")
     clauses.push(sql`${saleWhere(isOriginal)}
