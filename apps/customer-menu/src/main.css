@@ -321,6 +321,9 @@ body {
   margin-block-start: 0;
 }
 @media (min-width: 840px) {
+  .booking div:has(> wt-textarea[name="note"]:last-child) + footer {
+    margin-top: var(--wt-space-3);
+  }
   .booking:not(:has(.book-columns)) wt-foot-button-bar::part(footer) {
     padding-inline: 0;
   }
