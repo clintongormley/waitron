@@ -44,6 +44,15 @@ it("keeps payment and refund notes out of the till booking unless explicitly req
   );
 });
 
+it("dates a paid bill in the venue's day", () => {
+  const paid = (paidDay: string) => ({
+    ...advance,
+    usedOn: { table: null, paidTime: "14:40", paidDay },
+  });
+  expect(lines(paid("yesterday"), "es-ES").join()).toContain("Pagada ayer 14:40");
+  expect(lines(paid("2026-12-28"), "en-GB").join()).toContain("Paid 28 Dec 14:40");
+});
+
 it("words a booking's payment, with no link", () => {
   expect(lines(advance, "en-GB")).toEqual([
     "Advance payment: Receipt S/4 · €40.00 · outside Waitron · 7 Dec 2026",

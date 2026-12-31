@@ -569,6 +569,7 @@ export const basqueDiscounts = {
   "adjust.approval_bill_limit": "Kontuko deskontuen muga ({limit}) gainditzen du honek.",
   "adjust.approval_served": "Deskontuak onartzeko baimena duen norbaiten PINa behar da.",
   "adjust.approval_any": "Hau onartzeko baimena duen norbaiten PINa behar da.",
+  "bill_refund.options_error": "Ezin izan dira tiketen aukerak kargatu.",
   "adjust.reasons_error": "Ezin izan dira arrazoiak kargatu.",
   "adjust.unconfirmed":
     "Waitron zerbitzariak ez du erantzun. Baliteke aldaketa gorde izana. Kontua berriro irakurri da.",

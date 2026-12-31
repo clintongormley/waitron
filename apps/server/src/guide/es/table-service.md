@@ -435,9 +435,10 @@ factura que no se haya enviado por correo y elige **Enviar por correo electróni
 
 ## Buscar, cambiar o cancelar una reserva {#find-booking}
 
-Cuando un cliente llame por una reserva, abre **Cuentas** y escribe su nombre o su teléfono. Las
-reservas de hoy en adelante salen las primeras, bajo **Próximas** si la búsqueda encuentra también
-visitas anteriores. Pulsa la reserva para ver sus datos.
+Cuando un cliente llame por una reserva, abre **Cuentas** y escribe su nombre o su teléfono.
+Si también encuentras visitas anteriores, en **Próximas** verás las reservas de hoy en adelante cuyos clientes aún no se han sentado.
+Pulsa la reserva para ver sus datos.
+También puedes buscar las reservas de ayer con un pago pendiente o ya añadido a una cuenta.
 
 Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la mesa y después
 **Guardar**. Elige **Cancelar reserva** para cancelarla al momento. Si no tienes **Gestionar
@@ -2000,6 +2001,9 @@ Toca una mesa libre para sentar a un grupo. Cuando la pantalla muestre una reser
 de llegada para abrir el pedido con el nombre y el número de comensales de la reserva. También
 puedes sentar a un grupo sin reserva debajo de la tarjeta. La reserva sigue asignada a la mesa.
 
+Toca **Tienen reserva** u **Otra reserva** para buscar por nombre, teléfono, mesa u hora.
+Si eliges una reserva de otra mesa, esa mesa quedará libre cuando confirmes la llegada del grupo.
+
 Al sentar a un grupo en mesas unidas, verás en el título el nombre completo guardado de cada mesa.
 
 Antes de sentar a un grupo, comprueba las horas de las reservas encima del número de comensales.
@@ -2668,15 +2672,17 @@ Antes de sentar al grupo desde la reserva, comprueba cuánto ha pagado. Waitron 
 
 Una empresa acordó un consumo mínimo de 100,00 € y lo pagó al reservar. Los platos suman 80,00 €. En la mesa, añade un [artículo libre](table-service.md#counter-custom-item) llamado **Consumo mínimo acordado** por 20,00 €. Elige **A ningún sitio** para que no llegue a cocina. Envía el pedido y cierra la cuenta. El anticipo cubre los 100,00 €.
 
-Mientras el pago de una reserva está pendiente, **Cobrar** lo muestra arriba, en **Poner el pago de una reserva en esta cuenta**.
-Lista los pagos de las reservas de hoy y de ayer que están reservadas o sentadas y que
-ninguna cuenta ha usado todavía, primero los de las mesas de esta cuenta. Cada uno muestra su
-número de factura, quién pagó, la fecha de la reserva y el número de comensales, y el importe. El
-pago de una reserva cancelada o no presentada no aparece. La pantalla de la mesa también avisa
-cuando el pago de una reserva está pendiente para una de sus mesas.
+Si los clientes ya están sentados, abre su reserva en **Cuentas**. También puedes usar la ficha de la reserva al sentar al grupo. Elige **Poner 10,00 € en una cuenta** → **Una mesa**. Solo ves mesas con clientes sentados. Elige la cuenta que tiene sus platos. Si está cerrada, comprueba el saldo antes de elegir **Reabrir cuenta**. Waitron aplica todos los pagos pendientes juntos. Una vez reabierta la cuenta de esta forma, ya no puedes pasarlos a otra.
 
-Comprueba quién pagó, la fecha y el importe antes de elegir el pago. Con un toque se añade el
-pago completo a esta cuenta. No puedes pasarlo a otra. Si hay platos que deben pagarse antes de
+Si elegiste una cuenta equivocada, abre la reserva en **Cuentas**. Cuando aparezca **Mover 10,00 € a otra cuenta**, pulsa esa opción y elige la mesa y la cuenta correctas. Puedes mover el pago hasta que la cuenta tenga otro pago, se imprima o se cierre, o se devuelva parte del pago o se deje como propina.
+
+Para un pedido del mostrador, elige **Buscar cuenta** y selecciona la cuenta por nombre o número de pedido. Si eliges una mesa con varias cuentas, selecciona la que tiene los platos de los clientes.
+
+Si el pago se facturó a otro cliente, elige una cuenta a su nombre o usa **Devolver…** en **Reservas** del panel y cobra la comida por separado. Si el ticket no lleva nombre y el cliente quiere el pago a su nombre, abre el ticket en **Cuentas** y elige **Pasar a factura completa** si aparece la opción antes de cerrar la cuenta.
+
+En el menú de la mesa, elige **Reserva** y comprueba el nombre y el importe. El pago se aplica a la cuenta que ves. Desde **Mesas**, se aplica a la primera cuenta abierta. Elige **Sin reserva** para devolver la reserva a la lista sin mesa. El pago de la reserva también se retira de la cuenta.
+
+Si hay platos que deben pagarse antes de
 salir a cocina, Waitron pregunta primero por las alergias, salvo que ya hayas respondido para este grupo.
 
 Si el pago cubre la cuenta, Waitron envía a cocina los platos pendientes de pago en ese momento. La cuenta sigue abierta.

@@ -1,3 +1,4 @@
+import { sentCurrent } from "../../test/sent-row-fixtures.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -5,11 +6,17 @@ import { page, userEvent } from "vitest/browser";
 import { deferred } from "../../test/clock-app.js";
 import { TillApi } from "../api/client.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
-import { foundBooking, json, waitingDeposit } from "../../test/find-bill-fixtures.js";
+import {
+  billRow,
+  openPage,
+  foundBooking,
+  json,
+  waitingDeposit,
+} from "../../test/find-bill-fixtures.js";
 import { codeMessage } from "../i18n/codes.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, partyBillOf } from "./test-helpers.js";
 import "./found-booking-dialog.js";
 import type { TillFoundBookingDialog } from "./found-booking-dialog.js";
 
@@ -562,4 +569,107 @@ it.each([1180, 390])("draws its three buttons in their order at %i px", async (w
     expect(change.right).toBeCloseTo(row.right, 0);
     expect(change.left - cancel.right).toBeGreaterThan(48);
   }
+});
+
+it.each(["booked", "seated", "completed"])(
+  "offers only the waiting balance when %s",
+  async (status) => {
+    const { el, box } = await opened({
+      status,
+      payments: [
+        waitingDeposit({ left: "7.00" }),
+        waitingDeposit({ saleId: "second", left: "3.00" }),
+        waitingDeposit({
+          saleId: "spent",
+          waiting: false,
+          left: null,
+          usedOn: { table: "Garden" },
+        }),
+      ],
+    });
+    expect(Boolean(button(el, "change"))).toBe(status === "booked");
+    expect(refusal(el)).toBe("");
+    const put = page.getByRole("button", { name: "Put €10.00 on a bill" });
+    expect(put.elements()).toHaveLength(1);
+    await put.click();
+    await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Find a bill" })).toBeVisible();
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect.element(put).toBeVisible();
+    expect(box.writes).toEqual([]);
+  },
+);
+
+it.each(["cancelled", "no_show"])("keeps the payment off the menu when %s", async (status) => {
+  await opened({ status, payments: [waitingDeposit()] });
+  expect(page.getByRole("button", { name: /Put .* on a bill/ }).elements()).toHaveLength(0);
+});
+
+it("keeps a future booking visible without offering its waiting payment", async () => {
+  const { el } = await opened({ paymentDay: false, payments: [waitingDeposit()] });
+  expect(button(el, "change")).toBeTruthy();
+  expect(page.getByRole("button", { name: /Put .* on a bill/ }).elements()).toHaveLength(0);
+});
+
+it("leaves the bill holding the payment out of Move's Find a bill results", async () => {
+  await import("../screens/till-find-bill-screen.js");
+  const { el } = await opened({
+    status: "seated",
+    payments: [waitingDeposit({ waiting: false, left: null, usedOn: { table: "Garden" } })],
+    move: { fromOrderId: "old", fromRevision: 1, payments: [{ saleId: "sale-4", left: "6.00" }] },
+  });
+  vi.spyOn(el.api, "listTransactions").mockResolvedValue(
+    openPage([
+      billRow({ workingOrderId: "old", tables: [], label: "Source order" }),
+      billRow({ workingOrderId: "other", tables: [], label: "Other order" }),
+    ]),
+  );
+  await page.getByRole("button", { name: "Move €6.00 to another bill" }).click();
+  await page.getByRole("button", { name: "Find a bill", exact: true }).click();
+  await expect.element(page.getByText("Other order")).toBeVisible();
+  expect(page.getByText("Source order").elements()).toHaveLength(0);
+});
+
+it("offers the amount still on the bill through the table picker", async () => {
+  const payments = [waitingDeposit({ waiting: false, left: null, usedOn: { table: "Garden" } })];
+  const move = {
+    fromOrderId: "old",
+    fromRevision: 1,
+    payments: [{ saleId: "sale-4", left: "6.00" }],
+  };
+  const { el, box } = await opened({ status: "seated", payments, move }, [
+    () => refuse("working_order.out_of_date"),
+  ]);
+  const { table, party } = await import("../../test/draft-app-fixture.js");
+  const source = party({ openingBillId: "old" });
+  el.floor = { tables: [table("t4", "Garden", source)] };
+  const bills = [partyBillOf("v1", "old"), partyBillOf("v1", "other", 2)];
+  vi.spyOn(el.api, "getPartyBills").mockResolvedValue(bills);
+  vi.spyOn(el.api, "readCurrentOrders").mockResolvedValue(sentCurrent());
+  await page.getByRole("button", { name: "Move €6.00 to another bill" }).click();
+  await expect.element(page.getByRole("button", { name: "A table" })).toBeVisible();
+  await page.getByRole("button", { name: "A table" }).click();
+  await expect.element(page.getByText("No results")).toBeVisible();
+  el.floor = { tables: [table("t4", "Garden", { ...source, billCount: 2 })] };
+  await page.getByRole("button", { name: /Garden/ }).click();
+  await expect.element(page.getByText("Bill 2")).toBeVisible();
+  expect(page.getByText("Bill 1").elements()).toHaveLength(0);
+  box.booking = foundBooking({ ...box.booking, move: { ...move, fromRevision: 2 } });
+  await page.getByText("Bill 2").click();
+  await expect.poll(() => box.reads).toBe(2);
+  await page.getByRole("button", { name: "Move €6.00 to another bill" }).click();
+  await page.getByRole("button", { name: "A table" }).click();
+  await page.getByRole("button", { name: /Garden/ }).click();
+  await page.getByText("Bill 2").click();
+  await expect.poll(() => box.writes[1]?.body.fromRevision).toBe(2);
+});
+
+it("shows when the bill was paid without offering Move", async () => {
+  const usedOn = { table: "Garden", paidTime: "14:40" };
+  const payments = [waitingDeposit({ waiting: false, left: null, usedOn })];
+  const { el } = await opened({ status: "completed", payments });
+  expect(words(el.shadowRoot!.querySelector(".body"))).toContain(
+    "Used on Garden's bill · Paid 14:40",
+  );
+  expect(el.shadowRoot!.querySelector("till-booking-payment-choice")).toBeNull();
 });

@@ -28,6 +28,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
 import { setZoneSalePolicyOverride } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
+import { readBillReopening } from "./reopened-bill-read.js";
 import { reopenBill } from "./bill-reopen.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { seedGivenAwayLine } from "./testing/cancel-line.js";
@@ -391,6 +392,15 @@ describe("a table's bill moved to the Counter, the Soup served", () => {
     expect(await statusOf(venue, billId)).toBe("settled");
     expect(await owedIds()).not.toContain(billId);
     expect(await waitingIds()).not.toContain(billId);
+  });
+
+  it("identifies a Counter bill left unpaid before the till offers to reopen it", async () => {
+    const billId = await movedToCounter(false);
+    await closed(billId, await counterRequest(billId));
+    const bill = await inTx(venue, (tx) =>
+      readBillReopening(tx, specDeps(spec), venue.cfg, () => {}, billId),
+    );
+    expect(bill).toMatchObject({ partyId: null, mayReopen: false, leftUnpaid: true });
   });
 
   it("refuses to move the bill to a table once it is left unpaid", async () => {

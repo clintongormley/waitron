@@ -21,6 +21,7 @@ export const ORDER_EVENT_KINDS = [
   "draft.submitted",
   "draft.discarded",
   "bill.closed",
+  "booking.released",
 ] as const;
 const orderEventKind = enumType(ORDER_EVENT_KINDS);
 
@@ -109,6 +110,11 @@ export const orderEvents = table(
             and ${t.actorId} is null and ${t.actorDeviceId} is null
           else (${t.actorId} is null) <> (${t.actorDeviceId} is null)
         end)`,
+    ),
+    check(
+      "order_events_release_ck",
+      sql`${t.kind} <> 'booking.released' or
+        (${t.fromOrderId} is not null and ${t.actorId} is not null)`,
     ),
     check(
       "order_events_bill_ck",

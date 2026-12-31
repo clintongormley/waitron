@@ -259,6 +259,7 @@ export class TillScreenBodies {
           : this.options.orderJobs();
       return html`<till-floor-screen
         .roomParks=${deviceZones.roomParks(navigation, held, basket)}
+        .billOrders=${[...this.options.counterWaiting(), ...held]}
         .counterCards=${counterCards}
         .counterReady=${counterReadyZones(counterCards)}
         .incomingTransfers=${transfers ?? []}

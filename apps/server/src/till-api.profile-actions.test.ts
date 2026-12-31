@@ -457,6 +457,7 @@ const ROUTES: readonly Row[] = [
   ordering("POST", `/api/tables/${id}/move-booking`),
   ordering("PATCH", `/api/bookings/${id}`),
   ordering("POST", `/api/bookings/${id}/cancel`),
+  ordering("POST", `/api/bookings/${id}/assign`),
   ordering("POST", `/api/tables/${id}/today/move`),
   ordering("POST", `/api/tables/${id}/today/rotate`),
   ordering("POST", `/api/tables/${id}/today/take-off`),

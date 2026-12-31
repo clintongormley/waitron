@@ -98,7 +98,7 @@ export async function refuseChangedInvoice(
     throw new AppError("invoice.choice_changed", { workingOrderId: billId });
 }
 
-async function readBillInvoices(tx: Transaction, billIds: string[]): Promise<BillInvoice[]> {
+export async function readBillInvoices(tx: Transaction, billIds: string[]): Promise<BillInvoice[]> {
   const bills = await tx
     .select(INVOICE_COLUMNS)
     .from(workingOrders)

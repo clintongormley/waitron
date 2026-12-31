@@ -6,7 +6,7 @@ import type { FloorCollectionJob } from "./floor-jobs.js";
 import { reminderDueAt } from "./release-reminder.js";
 
 export type FloorPartyAction =
-  "allergy" | "kitchen-note" | "guests" | "name" | "move" | "join" | "finish";
+  "allergy" | "kitchen-note" | "guests" | "name" | "booking" | "move" | "join" | "finish";
 
 export type FloorOrderAction =
   | { kind: "fire"; partyId: string; groupId: string }
@@ -21,6 +21,7 @@ export interface OpenTableDetail {
   guestCount?: number | null;
   name?: string;
   bookingId?: string;
+  fromTableIds?: string[];
   withTableIds?: string[];
   billId?: string;
   draft?: true;

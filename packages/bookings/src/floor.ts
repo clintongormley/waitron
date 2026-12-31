@@ -1,12 +1,27 @@
 import { and, asc, count, eq, gte, inArray, lt, ne } from "drizzle-orm";
 import { tableExists, readVenueClock, type Transaction } from "@waitron/db";
 import type { FloorAnnotator, FloorDestinationBooking } from "@waitron/module";
-import { AppError, businessDayAt } from "@waitron/shared";
-import { bookingSaleIds, getBooking, heldTables, markSeated, updateBooking } from "./bookings.js";
+import {
+  AppError,
+  businessDayAt,
+  bookingTableNames,
+  sumDecimals,
+  type Decimal,
+} from "@waitron/shared";
+import {
+  bookingSaleIds,
+  bookingsWhere,
+  getBooking,
+  heldTables,
+  linkSeatedBooking,
+  markSeated,
+  updateBooking,
+} from "./bookings.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 import { insertTables } from "./booking-rows.js";
 import { walkInReach } from "./walk-in-reach.js";
 import { safeTimeZone } from "./wall-clock.js";
+import { bookingAdvances } from "./schema/booking-advances.js";
 
 /** How long a `booked` reservation stays on the floor after its time, for a guest running late. */
 const RESERVATION_GRACE_MINUTES = 30;
@@ -180,6 +195,38 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
           await tx.update(bookings).set({ status: "completed" }).where(eq(bookings.id, id));
       }
     },
+    async choices(tx, now, visible, waiting) {
+      const rows = await visible(await bookingsWhere(tx, bookedOn(await floorDay(tx, now))!));
+      const links = await tx
+        .select({ id: bookingAdvances.bookingId, sale: bookingAdvances.advanceSaleId })
+        .from(bookingAdvances)
+        .where(
+          inArray(
+            bookingAdvances.bookingId,
+            rows.map((row) => row.id),
+          ),
+        );
+      const amounts = await waiting(links.map((row) => row.sale));
+      const totals = new Map<string, Decimal>();
+      for (const { id, sale } of links) {
+        const amount = amounts.get(sale);
+        const previous = totals.get(id);
+        if (amount) totals.set(id, previous ? sumDecimals([previous, amount]) : amount);
+      }
+      return rows.map(
+        ({ id, contactName, contactPhone, partySize, notes, bookingTime, tables }) => ({
+          id,
+          name: contactName,
+          phone: contactPhone,
+          partySize,
+          note: notes,
+          time: bookingTime.slice(0, 5),
+          tableIds: tables.flatMap((t) => t.id ?? []),
+          tableLabel: bookingTableNames(tables),
+          paid: totals.get(id),
+        }),
+      );
+    },
     async read(tx, now, tableId, waitingTotal, others = []) {
       const date = await floorDay(tx, now);
       const [booking] = await tx
@@ -218,21 +265,26 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
       return { ...booking, time: booking.time.slice(0, 5), ...(paid && { paid }) };
     },
     walkInReach,
-    async open(tx, now, tableId, bookingId, seat) {
+    async open(tx, now, tableId, bookingId, seat, fromTableIds) {
       const date = await floorDay(tx, now);
       const booking = await getBooking(tx, bookingId);
+      const held = booking?.tables.flatMap((t) => t.id ?? []) ?? [];
+      const elsewhere = !held.includes(tableId);
       if (
         booking?.status !== "booked" ||
-        !booking.tables.some((table) => table.id === tableId) ||
+        (fromTableIds === undefined
+          ? elsewhere
+          : held.length !== fromTableIds.length || held.some((id, i) => id !== fromTableIds[i])) ||
         booking.businessDay !== date
       )
         throw new AppError("booking.invalid_transition", { bookingId });
       const seated = await seat(
         { name: booking.contactName, partySize: booking.partySize },
         await bookingSaleIds(tx, bookingId),
-        booking.tables.flatMap(({ id }) => (id === null ? [] : [id])),
+        elsewhere ? [tableId] : held,
       );
-      await markSeated(tx, bookingId, seated.tabId);
+      if (elsewhere) await linkSeatedBooking(tx, bookingId, tableId, seated.tabId);
+      else await markSeated(tx, bookingId, seated.tabId);
       return seated;
     },
   },

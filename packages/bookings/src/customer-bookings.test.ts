@@ -294,3 +294,17 @@ it("answers not found when it cancels a booking that is not there", async () => 
     params: { bookingId: id },
   });
 });
+
+it("finds a seated payment after midnight on the same business day", async () => {
+  const id = await book({
+    bookingDate: "2026-12-15",
+    bookingTime: "00:30:00",
+    businessDay: "2026-12-14",
+    status: "seated",
+    tabId: await seatedOrder(),
+  });
+  await pay(id);
+  expect(await inTx((tx) => BOOKINGS_CUSTOMERS.upcoming(tx, [id], "2026-12-14"))).toMatchObject([
+    { id },
+  ]);
+});

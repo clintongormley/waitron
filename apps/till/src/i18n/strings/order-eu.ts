@@ -367,7 +367,6 @@ export const basqueOrderEntry = {
   "table.bills_served_differently":
     "Kontu hauek zerbitzu mota desberdinak dituzte, eta horregatik ezin dira elementuak batetik bestera eraman",
   "table.bills_title": "Kontuak",
-  "table.booking_payment_waiting": "Erreserbaren ordainketa egiteke: {amount}",
   "table.cancel_extra_told": "Kontutik kenduko da eta sukaldeko partidari abisatuko zaio.",
   "table.cancel_line": "Utzi bertan behera",
   "table.cancel_too_many": "Plater gehiegi bertan behera uzteko",

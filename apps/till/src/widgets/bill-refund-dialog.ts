@@ -83,6 +83,7 @@ import {
 } from "./pay-device-sheet.js";
 import {
   BillRefundDelivery,
+  type DeliveryWait,
   billRefundDeliveryStyles,
   type RefundDeliveryDraft,
   type RefundReceiptOffer,
@@ -200,7 +201,6 @@ export class TillBillRefundDialog extends LitElement {
         border-block-end-width: 0;
       }
 
-      /* The compact keys take the column's width, lined up with the fields above. */
       till-numeric-pad[compact] {
         max-inline-size: none;
       }
@@ -280,7 +280,6 @@ export class TillBillRefundDialog extends LitElement {
   @property({ type: Boolean }) noDrawer = false;
   @property({ attribute: false }) refusal: DialogRefusal | null = null;
   @property({ type: Boolean }) busy = false;
-  /** The dialog opens on this amount when the payment can give that part of itself. */
   @property() suggested: string | null = null;
   @property({ attribute: false }) overpaid?: {
     excess: string;
@@ -304,6 +303,7 @@ export class TillBillRefundDialog extends LitElement {
   @property({ attribute: false }) retryReasons?: () => Promise<void>;
 
   @property({ attribute: false }) receiptFor?: (asked: RefundAsk) => RefundReceiptOffer | null;
+  @property({ attribute: false }) deliveryWait?: (asked: RefundAsk) => DeliveryWait | undefined;
   get receiptOffer() {
     return this.receiptFor?.(this.#ask()) ?? null;
   }
@@ -341,7 +341,6 @@ export class TillBillRefundDialog extends LitElement {
     },
     () => this.#scope?.changed(),
   );
-  /** The refusal still shown: it goes when the field it names changes, or at the next request. */
   @state() private shownRefusal: DialogRefusal | null = null;
 
   @state() private active = true;
@@ -509,7 +508,6 @@ export class TillBillRefundDialog extends LitElement {
     this.#scope?.commit(this.#baseline);
   }
 
-  /** Whether `amount` is a part this payment can give: above zero, and below what is left of it. */
   #canGivePart(amount: string | null): amount is string {
     return (
       amount !== null &&
@@ -568,7 +566,6 @@ export class TillBillRefundDialog extends LitElement {
     return refundAmount(this.#amountShown(), this.#most());
   }
 
-  /** What the amount shown gives back: a tip only with all that is left of the payment. */
   #giving(): { applied: string; tip: string; error: string } {
     const amount = this.#ways.partAmount();
     if (amount === null) return { applied: "0.00", tip: "0.00", error: this.#amountInvalid() };
@@ -604,7 +601,6 @@ export class TillBillRefundDialog extends LitElement {
     };
   }
 
-  /** Whether the money leaves in cash, so the window asks where it comes from. */
   #cash(): boolean {
     return this.#ways.way === "cash";
   }
@@ -673,10 +669,10 @@ export class TillBillRefundDialog extends LitElement {
     return errors;
   }
 
-  #bottomMessage(): string {
+  #bottomMessage(offline = false): string {
     const refusal = this.listed && this.shownRefusal?.code === "network" ? null : this.shownRefusal;
     if (refusal !== null && this.#refusalField() === null) return this.#refusalText(refusal);
-    return (this.#cash() && this.#drawer.error) || maybeRefunded(this.inDoubt);
+    return (!offline && this.#cash() && this.#drawer.error) || maybeRefunded(this.inDoubt);
   }
 
   #changed(...fields: Field[]): void {
@@ -690,6 +686,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   async #continue(): Promise<void> {
+    if (this.deliveryWait?.(this.#ask())) return;
     if (!this.isConnected || !this.active || this.busy) return;
     this.#feedback.press();
     this.shownRefusal = null;
@@ -860,11 +857,17 @@ export class TillBillRefundDialog extends LitElement {
     const errors = this.#fieldErrors(own);
     const giving = error ? null : moneyPlus(applied, tip);
     const fixedReason = this.#usesOverpaidReason();
+    const wait = this.deliveryWait?.(this.#ask());
+    const offline = !fixedReason && this.reasonsFailure === "box-unreachable";
+    const combined = offline && wait?.failure === "box-unreachable";
+    const panel = offline || wait?.failure === "box-unreachable";
+    const retry = (receipt = true) =>
+      this.#drawer.retryWith(this.drawerApi, receipt ? wait?.retry() : undefined);
     const reason = fixedReason
       ? nothing
       : reasonPicker({
           reasons: this.reasons,
-          reasonsLoading: this.reasonsLoading,
+          reasonsLoading: this.reasonsLoading || (combined && wait.loading),
           reasonsFailure: this.reasonsFailure,
           reasonId: this.reasonId,
           note: this.note,
@@ -883,22 +886,24 @@ export class TillBillRefundDialog extends LitElement {
             this.#changed("note");
           },
           onRetry: () =>
-            this.isConnected && this.active && !this.busy ? this.retryReasons?.() : undefined,
+            this.isConnected && this.active && !this.busy
+              ? Promise.all([this.retryReasons?.(), offline && retry(combined)])
+              : undefined,
         });
     const amount = this.#amountEntry(errors.get("amount"));
     this.#drawer.uncounted = this.#ways.uncounted(giving ?? this.#most());
-    const drawer = this.#drawer.field(
-      this.busy || !!this.unanswered?.drawer,
-      this.#feedback.attempted,
-    );
-    const delivery = this.#delivery.render();
+    const locked = this.busy || !!this.unanswered?.drawer;
+    const drawer = this.#drawer.field(locked, this.#feedback.attempted);
+    const delivery = combined
+      ? nothing
+      : this.#delivery.render(wait?.failure === "box-unreachable" ? { ...wait, retry } : wait);
     const fields = html`${this.overpaid ? amount.field : nothing} ${reason}
     ${this.#ways.render(giving ?? this.#most(), drawer, delivery !== nothing)} ${delivery}
     ${this.overpaid?.destinations ? nothing : this.#nextStep()}
     ${this.overpaid ? nothing : amount.field}${amount.pad}`;
     const actions = html`<wt-form-actions
       slot=${this.overpaid ? nothing : "footer"}
-      .error=${this.#bottomMessage()}
+      .error=${this.#bottomMessage(panel)}
     >
       ${this.overpaid && this.previous ? html`<div slot="above">${refundNotice(this.previous)}</div>` : nothing}
       ${
@@ -912,8 +917,8 @@ export class TillBillRefundDialog extends LitElement {
         variant=${fixedReason || (this.#reason() && !this.reasonsLoading) ? "primary" : "secondary"}
         data-refund-continue
         ${ignoreEarlyPress()}
-        .loading=${this.busy || (this.#cash() && this.#drawer.loading)}
-        .disabled=${(this.#cash() && this.#drawer.blocked(this.#feedback.attempted)) || this.busy || own.size > 0 || this.#delivery.blocked}
+        .loading=${(wait?.loading && !wait.failure) || this.busy || (!panel && this.#cash() && this.#drawer.loading)}
+        .disabled=${!!wait || (this.#cash() && this.#drawer.blocked(this.#feedback.attempted)) || this.busy || own.size > 0 || this.#delivery.blocked}
         @click=${() => void this.#continue()}
       >
         ${

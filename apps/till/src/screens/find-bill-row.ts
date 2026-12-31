@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-spinner.js";
 import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
 import { dotParts, dotPartStyles } from "@waitron/ui/src/dot-parts.js";
 import { css, html, nothing, type TemplateResult } from "lit";
@@ -16,6 +17,7 @@ import {
 } from "@waitron/shared";
 import type {
   FoundPayment,
+  FoundRow,
   SalePlace,
   TransactionRow,
   UpcomingBooking,
@@ -165,7 +167,7 @@ function receiptNumber(number: string) {
 
 export function findBillRow(
   row: TransactionRow,
-  options: { timeZone: string; disabled: boolean; open: () => void },
+  options: { timeZone: string; disabled: boolean; waiting?: boolean; open: () => void },
 ) {
   const where = row.tables ?? placeName(row) ?? "—";
   const value = row.type === "tip" ? remainingTip(row) : row.amount;
@@ -281,6 +283,7 @@ export function documentRow(
     disabled: boolean;
     open: () => void;
     reason?: string;
+    waiting?: boolean;
     part?: string | null;
     unavailable?: boolean;
   },
@@ -295,10 +298,13 @@ export function documentRow(
     title=${options.reason ?? nothing}
     data-transaction=${row.transactionId}
     ?data-unavailable=${options.unavailable}
-    ?disabled=${options.disabled}
+    ?disabled=${options.disabled && !options.waiting}
+    aria-busy=${options.waiting || nothing}
     @click=${options.open}
   >
-    <span class="time" data-time>${rowTime(row.issuedAt, options.timeZone)}</span>
+    <span class="time" data-time
+      >${options.waiting ? html`<wt-spinner decorative></wt-spinner>` : rowTime(row.issuedAt, options.timeZone)}</span
+    >
     <span class="place" data-place>${where}</span>
     <span class="amount" data-amount>${shown}</span>
     ${row.type === "sale" ? nothing : kindBadge(row.type, iconName)}
@@ -310,6 +316,20 @@ export function documentRow(
       >${row.invoiceNumber ? receiptNumber(row.invoiceNumber) : (options.part ?? nothing)}</span
     >
   </button>`;
+}
+
+export function bookingGroups(bookings: UpcomingBooking[], rows: FoundRow[], timeZone: string) {
+  const coming = bookings.filter((booking) => !booking.past);
+  const recent = bookings.filter((booking) => booking.past).reverse();
+  if (!recent.length) return { coming, past: rows };
+  const past: (UpcomingBooking | FoundRow)[] = [];
+  let next = 0;
+  for (const row of rows) {
+    const day = calendarDateKey(new Date(row.issuedAt), timeZone);
+    while (next < recent.length && recent[next]!.bookingDate >= day) past.push(recent[next++]!);
+    past.push(row);
+  }
+  return { coming, past: past.concat(recent.slice(next)) };
 }
 
 export function upcomingBookingRow(

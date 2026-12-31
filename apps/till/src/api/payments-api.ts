@@ -900,19 +900,6 @@ export class PaymentsApi extends KitchenApi {
       options.signal,
     );
   }
-  takeOffBookingPayment(
-    billId: string,
-    submissionId: string,
-    advanceSaleId: string,
-    options: ReadOptions = {},
-  ): Promise<BillBalance> {
-    return this.#request(
-      `/api/working-orders/${billId}/booking-payments`,
-      "POST",
-      { submissionId, advanceSaleId },
-      options.signal,
-    );
-  }
   async checkBillReaderPayment(
     billId: string,
     submissionId: string,

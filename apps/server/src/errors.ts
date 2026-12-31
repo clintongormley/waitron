@@ -640,6 +640,7 @@ declare module "@waitron/shared" {
      */
     "working_order.not_placed": { workingOrderId: string };
 
+    "working_order.not_handed_over": { workingOrderId: string };
     "working_order.not_settled": { workingOrderId: string };
     /**
      * `handOver` (through `handOverOrder`) found the order ALREADY collected, or a move to another
@@ -892,8 +893,7 @@ declare module "@waitron/shared" {
     /** The advances taken on a bill are worth more than its meal, so the rest's invoice would
      * come to less than nothing. */
     "advance.exceeds_bill": { mealTotal: string; advances: string };
-    /** The booking's payment `advanceSaleId` is not one Pay lists today, or a bill has already
-     * taken it off, or nothing is left of it. */
+    "advance.customer_different": { legalName: string };
     "advance.not_waiting": { advanceSaleId: string };
     /** A refund of the advance `saleId` after the invoice `finalSaleId` took it off, unless it can
      * correct both (`refuseUncorrectableAdvance`), or it gives back no more than the advance holds over
@@ -948,6 +948,7 @@ declare module "@waitron/shared" {
     };
     /** Moving the last dish off a bill would leave the applied money on an empty bill. */
     "bill.received_exceeds_total": { workingOrderId: string; excess: string };
+    "copied_bill.already_paid": { workingOrderId: string };
     /** An answer to "Has this table paid?" for a bill that carries no copy mark, or is no longer open
      * or placed. */
     "copied_bill.not_marked": { workingOrderId: string };

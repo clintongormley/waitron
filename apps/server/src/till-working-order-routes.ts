@@ -14,6 +14,7 @@ import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { AppError } from "@waitron/shared";
 import { submissionIdOf } from "./bill-payments-api.js";
+import { bookingAddedOnReopening } from "./guest-advance-refund.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { readHeld } from "./bill-payment-rows.js";
 import { readEmailNow, readWayOf } from "./corrective-delivery.js";
@@ -420,11 +421,14 @@ export function mountTillWorkingOrderRoutes(
           transport,
         );
         const bookingCorrections: Record<string, CorrectionDue & { emailAvailable: boolean }> = {};
-        if (bookingRefund && saved && !(await hasInvoice(tx, orderId))) {
+        if (bookingRefund && saved) {
+          const issued = await hasInvoice(tx, orderId);
           const { held, advances } = await readHeld(tx, [orderId]);
           for (const { row } of held) {
             if (row.method !== "booking_advance" || row.state !== "received") continue;
             const advance = advances.payments.get(row.id)!;
+            if (issued && !bookingAddedOnReopening(tx, orderId, row.receivedAt, advance.saleId))
+              continue;
             const target = advance.fullInvoiceSaleId ?? advance.saleId;
             const mail = await readEmailNow(tx, fiscal, target);
             const way =

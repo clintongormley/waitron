@@ -1,5 +1,6 @@
 import type { BookingRoom } from "./booking-room.js";
 import type { CustomerBooking } from "./booking-seats.js";
+import type { Decimal } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 
 export type BookingTableOffLayout = (
@@ -8,12 +9,19 @@ export type BookingTableOffLayout = (
 ) => Promise<string | undefined>;
 
 export interface FloorSeatBooking {
+  tableIds?: string[];
   id: string;
   time: string;
   name: string;
   partySize: number;
   note: string | null;
   paid?: string;
+}
+
+export interface FloorBookingChoice extends FloorSeatBooking {
+  phone: string | null;
+  tableIds: string[];
+  tableLabel: string | null;
 }
 
 export type FloorMoveBooking = Omit<FloorSeatBooking, "note" | "paid">;
@@ -70,6 +78,12 @@ export interface FloorAnnotator {
       tableIds: string[],
       stillWaiting: (saleIds: string[]) => Promise<boolean>,
     ): Promise<void>;
+    choices(
+      tx: Transaction,
+      now: Date,
+      visible: (rows: (CustomerBooking & { departmentId: string })[]) => Promise<CustomerBooking[]>,
+      waiting: (saleIds: string[]) => Promise<ReadonlyMap<string, Decimal>>,
+    ): Promise<FloorBookingChoice[]>;
     read(
       tx: Transaction,
       now: Date,
@@ -97,6 +111,7 @@ export interface FloorAnnotator {
         saleIds: readonly string[],
         tableIds: readonly string[],
       ) => Promise<T>,
+      fromTableIds?: string[],
     ): Promise<T>;
   };
 }

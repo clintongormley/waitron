@@ -1,34 +1,54 @@
 import type { Place } from "./find-bill-places.js";
 import { inArray, eq } from "drizzle-orm";
 import { floorZones, diningTables, readVenueClock, type Transaction } from "@waitron/db";
-import type { CustomerBooking, CustomerBookings } from "@waitron/module";
+import { addDay, businessDayAt } from "@waitron/shared";
+import type { BookingAdvanceServices, CustomerBooking, CustomerBookings } from "@waitron/module";
 import { civilDateOf } from "@waitron/reporting";
 import type { CustomerSearchHits } from "./customer-search-list.js";
-import type { UpcomingBooking } from "./find-bill-types.js";
+import type { DateWindow, UpcomingBooking } from "./find-bill-types.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { inScope } from "./zone-access.js";
 
-/** The bookings of `hits` still to come at `now`, within the profile’s department and zones. */
 export async function readUpcoming(
   tx: Transaction,
   seat: CustomerBookings,
   { withoutAmount }: CustomerSearchHits,
   profileId: string,
   now: Date,
-  place?: Place,
-): Promise<UpcomingBooking[]> {
-  const { timeZone } = await readVenueClock(tx);
-  const coming = await seat.upcoming(tx, withoutAmount, civilDateOf(now, timeZone));
-  return (await visibleBookings(tx, coming, profileId, place)).map(
-    ({ id, bookingDate, bookingTime, partySize, contactName, tables }) => ({
+  place: Place,
+  dates: DateWindow,
+  core: Pick<BookingAdvanceServices, "describeAdvances">,
+): Promise<UpcomingBooking[] | undefined> {
+  const clock = await readVenueClock(tx);
+  const today = civilDateOf(now, clock.timeZone);
+  const businessDay = businessDayAt(clock, now);
+  if (dates && dates.to < addDay(businessDay, -1)) return undefined;
+  const past = dates !== null && Date.parse(dates.endAt) <= now.getTime();
+  const coming = await seat.upcoming(tx, withoutAmount, businessDay);
+  const visible = await visibleBookings(tx, coming, profileId, place);
+  const upcoming = (row: (typeof visible)[number]) =>
+    row.status === "booked" && row.bookingDate >= today;
+  const recent = visible.filter(
+    (row) =>
+      !upcoming(row) && (!dates || (row.bookingDate >= dates.from && row.bookingDate <= dates.to)),
+  );
+  const paid = new Set(
+    (await seat.withPayments(tx, recent, core))
+      .filter((row) => row.payments.some((payment) => payment.waiting || payment.usedOn))
+      .map((row) => row.id),
+  );
+  if (past && !paid.size) return undefined;
+  return visible
+    .filter((row) => (!past && upcoming(row)) || paid.has(row.id))
+    .map(({ id, bookingDate, bookingTime, partySize, contactName, tables }) => ({
       id,
+      ...(paid.has(id) && { past: true as const }),
       bookingDate,
       bookingTime,
       partySize,
       contactName,
       tables,
-    }),
-  );
+    }));
 }
 
 /** Every assigned table must be within the profile, but only one needs to match a place filter.

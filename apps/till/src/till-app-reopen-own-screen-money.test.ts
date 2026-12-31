@@ -1,7 +1,7 @@
 import { page } from "vitest/browser";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { banner, emit, flush, saleResult, till } from "../test/party-app-fixture.js";
+import { banner, emit, flush, mountApp, saleResult, till } from "../test/party-app-fixture.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
 import type { PendingDiscountView } from "@waitron/shared";
@@ -10,10 +10,14 @@ import type { TillApp } from "./till-app.js";
 import {
   CLOSE,
   ID,
+  back,
   balance,
   bills,
   billsShown,
   box,
+  boxApi,
+  openBills,
+  reopenedRow,
   card,
   closeChanged,
   closePage,
@@ -140,6 +144,26 @@ const receiptsRead = (api: Awaited<ReturnType<typeof openFromBills>>["api"]) =>
   api.getTransactionReceipt!.mock.calls.map(([saleId]) => saleId as string);
 
 describe("Refund on a finished table's reopened bill", () => {
+  it("Back leaves a refunded bill open even when its receipt needs no change", async () => {
+    overpaidWithBooking();
+    box.unchanged = true;
+    const { el, api } = await reopenAfterFinish({
+      refundBillPayment: vi.fn(async () => {
+        const [paid, booking] = box.balance.payments!;
+        paidExactly();
+        box.balance.payments = [{ ...paid!, refunds: [refundOf()] }, booking!];
+        return answer(refundOf());
+      }),
+    });
+    await openRefund(el);
+    await sendRefund(el);
+    await expect.poll(() => foot(el)).toEqual(CLOSE);
+    back(el);
+    await expect.poll(() => billsShown(el)).toBe(true);
+    await flush(el);
+    expect(api.closeReopenedBill!).not.toHaveBeenCalled();
+  });
+
   it.each(["after", "before"])(
     "opens the corrected receipt once when the bill is closed by the time the refund answers, with the box's news %s its answer",
     async (order) => {
@@ -1266,3 +1290,161 @@ describe("the customer of a finished table's reopened bill", () => {
       expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(640);
   });
 });
+
+it.each(["finished-party", null])(
+  "opens the reopened bill after assigning from Find a bill (party %s)",
+  async (partyId) => {
+    const { foundBooking, waitingDeposit, openPage } =
+      await import("../test/find-bill-fixtures.js");
+    const booking = foundBooking({ payments: [waitingDeposit()] });
+    box.listed = reopenedRow({
+      partyId,
+      revision: 6,
+      expectedPartyRevision: partyId ? 8 : undefined,
+      tables: partyId ? ["Table 12"] : [],
+      label: "Group lunch",
+    });
+    const assignBookingPayments = vi.fn(async () => {
+      overpaid("40.00");
+      return { workingOrderId: ID };
+    });
+    const { el } = await mountApp(
+      boxApi({
+        getTill: async () => ({ ...till, capabilities: ["take-orders", "print-receipt"] }),
+        listTransactions: async () => ({ ...openPage([box.listed]), upcoming: [booking] }),
+        getBooking: async () => ({ booking, authorizers: [] }),
+        assignBookingPayments,
+      }),
+    );
+    await openBills(el);
+    await page.getByRole("button", { name: /Marta Ruiz/ }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: "Put €40.00 on a bill" }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: "Find a bill", exact: true }).click({ timeout: 2000 });
+    await page
+      .getByRole("button", { name: /Group lunch|Table 12/ })
+      .last()
+      .click({ timeout: 2000 });
+    await expect
+      .poll(() => own(el) && inOwn(el, "[data-title-reopened]"), { timeout: 2000 })
+      .toBeTruthy();
+    await expect.element(page.getByText("Overpaid", { exact: true })).toBeVisible();
+    expect(assignBookingPayments).toHaveBeenCalledExactlyOnceWith(
+      booking,
+      { workingOrderId: ID, revision: 6, ...(partyId && { partyId, expectedPartyRevision: 8 }) },
+      expect.any(String),
+    );
+  },
+);
+
+it.each(["finished-party", null])(
+  "asks before putting Mia’s payment on a closed bill found by status (party %s)",
+  async (partyId) => {
+    const { foundBooking, waitingDeposit, openPage, transactionRow } =
+      await import("../test/find-bill-fixtures.js");
+    vi.setSystemTime(new Date("2026-10-17T13:00:00Z"));
+    const booking = foundBooking({
+      contactName: "Mia",
+      bookingDate: "2026-10-17",
+      bookingTime: "13:00:00",
+      tables: [{ id: "t12", name: "Table 12" }],
+      notes: null,
+      payments: [waitingDeposit({ issuedOn: "2026-10-12", left: "10.00", total: "10.00" })],
+    });
+    const closed = transactionRow({
+      workingOrderId: ID,
+      tableName: partyId ? "Table 12" : null,
+      orderNumber: 23,
+      type: "sale",
+      customerName: null,
+      invoiceNumber: "S/0012",
+      issuedAt: "2026-10-17T12:40:00Z",
+      amount: "24.00",
+    });
+    const assignBookingPayments = vi.fn(async () => {
+      overpaid("10.00");
+      box.bill.total = "24.00";
+      box.balance = {
+        ...box.balance,
+        total: "24.00",
+        received: "34.00",
+        payments: [
+          { ...paidCard([]), applied: "24.00" },
+          {
+            ...card,
+            id: "booking",
+            method: "booking_advance",
+            applied: "10.00",
+            payer: "Mia",
+            hasTicket: true,
+          },
+        ],
+      };
+      return { workingOrderId: ID };
+    });
+    const api = boxApi({
+      getTill: async () => ({ ...till, capabilities: ["take-orders", "print-receipt"] }),
+      listTransactions: async ({ type }: { type: string }) => ({
+        ...openPage(type === "paid" ? [] : [box.listed], type === "paid" ? [closed] : []),
+        upcoming: [booking],
+      }),
+      getBooking: async () => ({ booking, authorizers: [] }),
+      assignBookingPayments,
+    });
+    api.getBillReopening!.mockResolvedValueOnce({
+      reopened: false,
+      mayReopen: true,
+      revision: 6,
+      partyId,
+      expectedPartyRevision: partyId ? 8 : undefined,
+      settlement: { at: "2026-10-17T12:40:00Z", timeZone: "Europe/Madrid" },
+    });
+    box.lines = [{ ...box.lines[0]!, unitPriceGross: "24.00" }];
+    box.listed = reopenedRow({
+      partyId,
+      tables: partyId ? ["Table 12"] : [],
+      orderNumber: 23,
+      offTable: { paidAt: "2026-10-17T12:40:00Z" },
+    });
+    box.balance = {
+      total: "24.00",
+      received: "24.00",
+      revision: 6,
+      status: "settled",
+      outstanding: "0.00",
+    };
+    const { el } = await mountApp(api);
+    await openBills(el);
+    const press = (name: string | RegExp) =>
+      page.getByRole("button", { name, exact: true }).click({ timeout: 2000 });
+    await press(/Mia/);
+    await press("Put €10.00 on a bill");
+    await press("Find a bill");
+    await page
+      .getByRole("button", { name: "Open, choose the status" })
+      .last()
+      .click({ timeout: 2000 });
+    await page.getByRole("menuitemradio", { name: "Paid", exact: true }).click({ timeout: 2000 });
+    const picked = page.getByRole("button", { name: /S\/0012/ }).element();
+    await press(/S\/0012/);
+    await expect
+      .element(page.getByText(/€24.00.*14:40.*Mia.*overpaid by €10.00/).first())
+      .toBeVisible();
+    expect(picked).toBeVisible();
+    expect(assignBookingPayments).not.toHaveBeenCalled();
+    await press("Reopen bill");
+    await expect
+      .poll(() => own(el) && inOwn(el, "[data-title-reopened]"), { timeout: 2000 })
+      .toBeTruthy();
+    await expect.element(page.getByText("€34.00", { exact: true }).last()).toBeVisible();
+    expect(assignBookingPayments).toHaveBeenCalledExactlyOnceWith(
+      booking,
+      {
+        workingOrderId: ID,
+        revision: 6,
+        reopen: true,
+        ...(partyId && { partyId, expectedPartyRevision: 8 }),
+      },
+      expect.any(String),
+    );
+  },
+);

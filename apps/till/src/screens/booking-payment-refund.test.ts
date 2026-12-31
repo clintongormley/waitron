@@ -1,3 +1,4 @@
+import { deferred } from "../../test/clock-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   BillBalance,
@@ -68,8 +69,10 @@ async function openRefund(
     takesCash = true,
     drawer,
     outside,
-    bookingCorrections,
+    bookingCorrections = {},
+    readOptions,
   }: {
+    readOptions?: () => Promise<unknown>;
     bookingCorrections?: Record<
       string,
       { fullInvoice: boolean; emailAvailable: boolean; emailedTo: string }
@@ -164,14 +167,14 @@ async function openRefund(
       ],
     }),
     getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [], ...drawer }),
-    ...(bookingCorrections && {
-      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
+    getInvoiceDeliveryOptions:
+      readOptions ??
+      vi.fn().mockResolvedValue({
         printers: [],
         emailAvailable: false,
         emailNeedsReceiptContact: false,
         bookingCorrections,
       }),
-    }),
     getPartyBills: vi.fn(async () => [bill()]),
     getBillBalance: vi.fn(async () => balance()),
     listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
@@ -247,6 +250,62 @@ it("returns the unused €10 through Finish table with the booking's correction"
     },
   ]);
 });
+
+it(
+  "waits for the booking correction and retries only its delivery choices",
+  { timeout: 15000 },
+  async () => {
+    const retry = deferred<never>();
+    const pending = deferred<never>();
+    const readOptions = vi
+      .fn()
+      .mockReturnValueOnce(new Promise<never>(() => {}))
+      .mockReturnValueOnce(pending.promise)
+      .mockReturnValueOnce(retry.promise)
+      .mockRejectedValueOnce({ status: 500 })
+      .mockResolvedValue({
+        bookingCorrections: {
+          booking: { fullInvoice: true, emailAvailable: true, emailedTo: "ana@example.com" },
+        },
+      });
+    const { el, sent, refundBillPayment } = await openRefund(
+      [booked()],
+      [{ paymentId: "booking", amount: "10.00" }],
+      { readOptions, refuse: { code: "bill.changed", status: 409 } },
+    );
+    const root = sheet(el)!.shadowRoot!;
+    await pressRefund(el);
+    expect(sent()).toEqual([]);
+    await expect
+      .poll(() => root.textContent, { timeout: 7500 })
+      .toContain("Still waiting for the box…");
+    pending.reject(new TypeError());
+    await flush(el, 6);
+    await pressRefund(el);
+    expect(sent()).toEqual([]);
+    expect(root.textContent).toContain("Can't reach the box.");
+    const again = () =>
+      root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-first-read-retry]")!;
+    again().click();
+    await flush(el, 6);
+    expect(again().loading).toBe(true);
+    expect(root.querySelector("wt-button[data-refund-continue]")).toMatchObject({
+      loading: false,
+      disabled: true,
+    });
+    retry.reject({ status: 500 });
+    await flush(el, 6);
+    expect(root.textContent).toContain("The receipt options could not be loaded.");
+    again().click();
+    await flush(el, 6);
+    expect(sent()).toEqual([]);
+    await pressRefund(el);
+    expect(refundBillPayment.mock.calls[0]?.[2].receipt).toEqual({
+      medium: "email",
+      recipient: "ana@example.com",
+    });
+  },
+);
 
 it("asks only for the booking actually reached by the amount, even on a partial refund", async () => {
   const ana = { fullInvoice: true, emailAvailable: true, emailedTo: "ana@example.com" };

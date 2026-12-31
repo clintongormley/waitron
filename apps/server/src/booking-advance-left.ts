@@ -31,6 +31,10 @@ export async function currentDocuments(tx: Transaction, saleIds: readonly string
       taxId: sql<
         string | null
       >`coalesce(${fullInvoiceSales.counterpartyTaxId}, ${sales.counterpartyTaxId})`,
+      identifierType: sql<string | null>`case when ${fullInvoiceSales.id} is null
+        then ${sales.counterpartyIdentifierType} else ${fullInvoiceSales.counterpartyIdentifierType} end`,
+      identifierCountryCode: sql<string | null>`case when ${fullInvoiceSales.id} is null
+        then ${sales.counterpartyIdentifierCountryCode} else ${fullInvoiceSales.counterpartyIdentifierCountryCode} end`,
       customer: sql<
         string | null
       >`coalesce(${fullInvoiceSales.counterpartyLegalName}, ${sales.counterpartyLegalName})`,

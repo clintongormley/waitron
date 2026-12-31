@@ -11,7 +11,7 @@ import {
   parties,
   partyTableLabels,
 } from "@waitron/db";
-import type { KitchenNoteSnapshot, FloorAnnotator } from "@waitron/module";
+import type { CustomerBookings, KitchenNoteSnapshot, FloorAnnotator } from "@waitron/module";
 import type { Logger } from "@waitron/server-kit";
 import {
   type TimingBand,
@@ -50,6 +50,8 @@ export interface TableParty {
   guestCount: number | null;
   openedAt: string;
   state: "open" | "closed";
+  bookingName?: string;
+  multipleBookings?: true;
   /** The name staff gave the party, or null. */
   name: string | null;
   /** `name`, or else the party's tables' shown names ({@link partyDisplayName}). */
@@ -170,6 +172,7 @@ export async function listTablesWithState(
   now: Date = new Date(),
   log?: Logger,
   includeMovableDeliveries = false,
+  customerBookings?: CustomerBookings,
 ): Promise<TableState[]> {
   const off = await readPendingOff(tx);
   const result = await tx.execute<{
@@ -290,7 +293,7 @@ export async function listTablesWithState(
   `);
 
   const today = await readTodayTables(tx);
-  const { seated, facts } = await readSeatedParties(tx, off, log);
+  const { seated, facts } = await readSeatedParties(tx, off, log, customerBookings);
   const allergicParties = await VENUE_SERVICE.partiesWithAllergicGuests(tx, [
     ...new Set([...seated.values()].map((party) => party.id)),
   ]);
@@ -445,6 +448,7 @@ async function readSeatedParties(
   tx: Transaction,
   off: PendingOff,
   log: Logger | undefined,
+  customerBookings?: CustomerBookings,
 ): Promise<{ seated: Map<string, TableParty>; facts: Map<string, SeatedPartyFacts> }> {
   const members = await tx
     .select({
@@ -466,7 +470,18 @@ async function readSeatedParties(
   const partyIds = [...new Set(members.map((member) => member.partyId))];
   const labels = await partyTableLabels(tx, partyIds);
   const bills = await readBillsOfParties(tx, partyIds, log, off);
-  const open = [...bills.values()].flat().filter((bill) => bill.status === "open");
+  const allBills = [...bills.values()].flat();
+  const bookingNames = new Map(
+    (
+      await customerBookings?.read(
+        tx,
+        allBills.map((bill) => bill.workingOrderId),
+      )
+    )
+      ?.filter((booking) => booking.status === "seated")
+      .map((booking) => [booking.tabId, booking.contactName]),
+  );
+  const open = allBills.filter((bill) => bill.status === "open");
   const owed = new Map(
     (await withReopenedMoney(tx, open, new Set(open.map((bill) => bill.workingOrderId)))).map(
       (bill) => [bill.workingOrderId, bill.outstanding],
@@ -487,6 +502,7 @@ async function readSeatedParties(
       continue;
     }
     const own = bills.get(member.partyId)!;
+    const booked = own.filter((bill) => bookingNames.has(bill.workingOrderId));
     const reminder = reminders.get(member.partyId)!;
     const naturalDueAt = reminder?.naturalDueAt;
     facts.set(member.partyId, {
@@ -508,6 +524,9 @@ async function readSeatedParties(
       openedAt: member.openedAt,
       state: member.state,
       name: member.name,
+      ...(booked.length > 1
+        ? { multipleBookings: true }
+        : booked[0] && { bookingName: bookingNames.get(booked[0].workingOrderId)! }),
       displayName: partyDisplayName(member.name, labels.get(member.partyId)!),
       openingBillId: openingBillOf(own),
       outstanding: toScale(

@@ -117,6 +117,7 @@ export interface TillTableOpeningHost {
   presentLateSend(prompt: LateSendPrompt): void;
   chooseBill(billId: string): void;
   refreshFloor(): Promise<boolean>;
+  retrySeating(id: string): void;
   reloadOrder(): Promise<void>;
   loadStations(): Promise<void>;
 }
@@ -398,6 +399,7 @@ export class TillTableOpening {
         partyName,
         address,
         bookingId,
+        detail.fromTableIds,
       );
       if (floorAction !== undefined) {
         const current = () =>
@@ -437,6 +439,7 @@ export class TillTableOpening {
     partyName?: string,
     address?: TableAddress | null,
     bookingId?: string,
+    fromTableIds?: string[],
   ): Promise<void> {
     try {
       const session = this.host.operatorSession();
@@ -592,8 +595,12 @@ export class TillTableOpening {
                 })
               : (closedZoneId?: string) => {
                   const kitchenNote = carried?.note;
-                  return kitchenNote || closedZoneId !== undefined
-                    ? api.seatBooking(tableId, bookingId, { kitchenNote, closedZoneId })
+                  return kitchenNote || closedZoneId !== undefined || fromTableIds !== undefined
+                    ? api.seatBooking(tableId, bookingId, {
+                        kitchenNote,
+                        closedZoneId,
+                        fromTableIds,
+                      })
                     : api.seatBooking(tableId, bookingId);
                 };
           const seated = await writeWithClosedZone(
@@ -661,8 +668,18 @@ export class TillTableOpening {
         } catch (error) {
           if (session !== this.host.operatorSession()) return;
           this.#leaveFailedOpen(shownEarly, left, session);
-          this.host.setErrorKey(tableWriteError(error, bookingId !== undefined));
+          const refusal = tableWriteError(error, bookingId !== undefined);
+          this.host.setErrorKey(refusal);
           await this.host.refreshFloor();
+          if (
+            fromTableIds &&
+            typeof refusal === "object" &&
+            "code" in refusal &&
+            refusal.code === "booking.invalid_transition" &&
+            session === this.host.operatorSession() &&
+            this.#tableOfferRequest === offerRequest
+          )
+            this.host.retrySeating(tableId);
           return;
         }
         await this.host.reloadOrder();

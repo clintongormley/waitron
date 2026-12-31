@@ -3,6 +3,12 @@
     "name": "core",
     "table": "__drizzle_migrations_db",
     "from": "../db/drizzle",
+    "migrationTriggers": [
+      "bill_advances_no_update",
+      "bill_advances_no_delete",
+      "booking_release",
+      "bill_payments_no_delete"
+    ],
     "appendOnlyTables": [
       "sales",
       "sale_lines",
@@ -16,7 +22,6 @@
       "invoice_pdf_downloads",
       "drawer_entries",
       "bill_kept_tips",
-      "bill_advances",
       "advance_outcomes",
       "advance_places",
       "invoice_correction_refunds",

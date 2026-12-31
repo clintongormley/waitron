@@ -90,10 +90,6 @@ export const galicianPay = {
   "bill_pay.amount_subtitle": "{bill} · {amount} por pagar",
   "bill_pay.applied": "Pagado da conta",
   "bill_pay.balance_unavailable": "Non se puideron cargar os pagamentos da conta.",
-  "bill_pay.booking_for": "Reserva para o {date} · {guests}",
-  "bill_pay.booking_guest_one": "1\u00a0comensal",
-  "bill_pay.booking_guests": "{n}\u00a0comensais",
-  "bill_pay.booking_payments": "Poñer o pagamento dunha reserva nesta conta",
   "bill_pay.cancel_reader": "Cancela o pagamento",
   "bill_pay.card_declined": "Rexeitouse a tarxeta.",
   "bill_pay.card_in_progress_ask":

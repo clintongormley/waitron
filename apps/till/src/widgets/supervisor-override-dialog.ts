@@ -278,6 +278,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
   /** Overrides the `prefers-reduced-motion` query, read when a wrong PIN shakes the dots. */
   @property({ attribute: false }) reducedMotion?: boolean;
 
+  @property({ attribute: false }) initialPersonId?: string;
   @state() private selected?: StaffMember;
   @state() private pin = "";
   /** How many digits the last Authorise sent: a wrong PIN shows them red once the PIN is empty. */
@@ -459,6 +460,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
    * attempt) must show, even after the operator dismissed the previous one by typing — so any
    * change to `error` re-arms it. */
   override willUpdate(changed: PropertyValues): void {
+    if (changed.has("initialPersonId") && this.initialPersonId && !this.selected)
+      this.selected = this.authorizers.find(({ personId }) => personId === this.initialPersonId);
     if (changed.has("error")) {
       // A sheet draws the step afresh when a PIN sent from elsewhere in it is refused.
       if (this.selected === undefined && this.error !== null) {

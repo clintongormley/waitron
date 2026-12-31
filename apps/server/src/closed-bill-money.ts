@@ -379,7 +379,7 @@ function beforeHeldSql(sale: SQL, bill: SQL, kept = keptCentsSql(sale, bill)): S
 /** What the bill was paid over its sale, in cents, zero or below when nothing: a lower total comes off
  * the deferred payment, never received, before anything is overpaid. The payment is left out of what
  * was kept, not added back by a subquery, for {@link closedReopening}'s reason. */
-const overpaidBeforeHeldSql = (sale: SQL, bill: SQL) =>
+export const overpaidBeforeHeldSql = (sale: SQL, bill: SQL) =>
   sql`-coalesce(${beforeHeldSql(sale, bill, keptCentsSql(sale, bill, bill, sql`kt.method <> 'deferred'`))}, 0)`;
 
 /** What a bill owes, in cents (negative when overpaid), from its total less all it kept, as

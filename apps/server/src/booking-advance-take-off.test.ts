@@ -47,7 +47,9 @@ import {
   type AdvanceVenue,
 } from "./testing/advance-bills.js";
 import {
+  cashPayment,
   startTwoShares,
+  partyRevisionOf,
   withTablePayFirst,
   inTx,
   send,
@@ -981,6 +983,9 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
     expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
 
     expect(await bookingStatus(bookingId)).toBe("booked");
+    expect((await cashPayment(venue, venue.cookie, billId, "100.00")).status).toBe(200);
+    expect(await statusOf(billId)).toBe("settled");
+    expect(await bookingStatus(bookingId)).toBe("booked");
   });
 
   it("a refused manual close leaves the payment on the open bill and the booking completed", async () => {
@@ -998,12 +1003,24 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
     expect(await bookingStatus(bookingId)).toBe("completed");
   });
 
-  it.each(["10.00", "12.00", "22.00", "5.00", "cancel", "discard", "seated", "send seated"])(
+  it.each([
+    "10.00",
+    "12.00",
+    "22.00",
+    "5.00",
+    "cancel",
+    "discard",
+    "seated",
+    "send seated",
+    "clear",
+    "assign",
+  ])(
     "checks allergies before sending dishes paid by a booking advance at a pay-first table (%s)",
     (mode) =>
       withTablePayFirst(venue, async () => {
-        const seated = mode === "seated" || mode === "send seated";
-        const amount = seated || mode === "cancel" || mode === "discard" ? "10.00" : mode;
+        const seated = mode === "seated" || mode === "send seated" || mode === "clear";
+        const amount =
+          mode === "assign" || seated || mode === "cancel" || mode === "discard" ? "10.00" : mode;
         const day = venueToday();
         const tableId = (
           await inTx(venue, (tx) =>
@@ -1128,10 +1145,35 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             history: { payments: [{ method: "booking_advance", applied: "10.00" }] },
           });
         }
-        const apply = () =>
-          seated
+        const apply = async () => {
+          if (mode === "assign" || mode === "clear") {
+            const bill = await venue.db
+              .select({ revision: workingOrders.revision })
+              .from(workingOrders)
+              .where(eq(workingOrders.id, id))
+              .get();
+            return send(venue.app, venue.cookie, "POST", `/api/bookings/${bookingId}/assign`, {
+              submissionId,
+              partyId,
+              expectedPartyRevision: await partyRevisionOf(venue, id),
+              workingOrderId: id,
+              revision: bill!.revision,
+              ...(mode === "clear"
+                ? { previousBookingId: bookingId, clear: true, fromTableIds: [tableId], paid: null }
+                : { payments: [{ saleId: advance, left: amount }] }),
+            });
+          }
+          return seated
             ? pressClose(venue, venue.cookie, id)
             : takeOff(id, advance, venue.cookie, submissionId);
+        };
+        if (mode === "clear") {
+          expect(await apply()).toEqual({ status: 200, json: { workingOrderId: id } });
+          expect(await bookingStatus(bookingId)).toBe("booked");
+          expect((await getBillBalance(venue, id, { now: new Date() })).outstanding).toBe("10.00");
+          expect(read()).toEqual([{ sent_at: null, ticket: null, quantity: null }]);
+          return;
+        }
         const alerts = () =>
           venue.db.all(sql`select params from incidents where code='route.dish_not_sent'`);
         const before = written();
@@ -1156,6 +1198,12 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
           ),
         );
         const sent = { sent_at: expect.anything(), ticket: expect.anything(), quantity: 1000 };
+        if (mode === "assign") {
+          expect(await apply()).toEqual({ status: 200, json: { workingOrderId: id } });
+          expect(read()).toEqual([sent]);
+          expect((await getBillBalance(venue, id, { now: new Date() })).outstanding).toBe("0.00");
+          return;
+        }
         if (amount === "22.00") {
           const applied = await apply();
           expect(applied.status).toBe(200);

@@ -1,10 +1,12 @@
-import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { readVenueClock } from "@waitron/db";
-import { businessDayAt } from "@waitron/shared";
+import { addDay, businessDayAt } from "@waitron/shared";
 import type { CustomerBookings } from "@waitron/module";
 import {
   advanceStatus,
+  assignTables,
   bookingsWhere,
+  linkSeatedBooking,
   updateBooking,
   withPayments,
   withSeatDays,
@@ -29,6 +31,15 @@ export const BOOKINGS_CUSTOMERS: CustomerBookings = {
         await tx.update(bookings).set({ businessDay }).where(eq(bookings.id, row.id));
     }
   },
+  linkSeatedBooking,
+  async unlinkSeatedBooking(tx, id, tabId, keepTables) {
+    const changed = await tx
+      .update(bookings)
+      .set({ status: "booked", tabId: null })
+      .where(and(eq(bookings.id, id), eq(bookings.status, "seated"), eq(bookings.tabId, tabId)))
+      .returning({ id: bookings.id });
+    if (changed.length && !keepTables) await assignTables(tx, id, []);
+  },
   async read(tx, orderIds) {
     return bookingsWhere(tx, inArray(bookings.tabId, [...orderIds]));
   },
@@ -52,8 +63,17 @@ export const BOOKINGS_CUSTOMERS: CustomerBookings = {
     return bookingsWhere(
       tx,
       and(
-        eq(bookings.status, "booked"),
-        gte(bookings.bookingDate, from),
+        or(
+          and(eq(bookings.status, "booked"), gte(bookings.bookingDate, from)),
+          and(
+            inArray(bookings.businessDay, [addDay(from, -1), from]),
+            inArray(bookings.status, ["booked", "seated", "completed"]),
+            inArray(
+              bookings.id,
+              tx.select({ id: bookingAdvances.bookingId }).from(bookingAdvances),
+            ),
+          ),
+        ),
         sql`(${bookings.id} in ${named} or ${bookings.id} in ${paid})`,
       )!,
     );

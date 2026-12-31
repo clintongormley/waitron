@@ -1,3 +1,5 @@
+import { stillToPay } from "./bill-state.js";
+import type { FloorOrderAction } from "./floor-job-actions.js";
 import type { BillPaymentChecks } from "./bill-payment-checks.js";
 import { toCorrectSignals, type FloorTable } from "./table-precedence.js";
 import { afterLeaving, type LeftBill } from "./foot-amounts.js";
@@ -33,6 +35,32 @@ export class TableBillNavigation {
     private readonly host: TableBillNavigationHost,
     private readonly opener: TillTableOpening,
   ) {}
+
+  async openFloorAction(
+    action: Exclude<FloorOrderAction, { kind: "fire" }>,
+    current: () => boolean,
+  ) {
+    if (action.kind === "booking") {
+      const first = this.host.partyBills().find((bill) => bill.status === "open");
+      if (
+        first &&
+        first.workingOrderId !== this.host.activeTabId() &&
+        !(await this.switchToBill(first.workingOrderId))
+      )
+        return;
+    }
+    await this.host.updated();
+    if (!current()) return;
+    const order = this.host.orderScreen();
+    if (action.kind !== "pay") {
+      await order?.updateComplete;
+      if (current()) order?.openFloorPartyAction(action.kind);
+      return;
+    }
+    const bill = this.host.partyBills().find((bill) => bill.workingOrderId === action.billId);
+    if (this.host.activeTabId() === action.billId && bill !== undefined && stillToPay(bill))
+      order?.openPay();
+  }
 
   #heldBill(): LocalBill | null {
     const tableId = this.host.activeTableId();

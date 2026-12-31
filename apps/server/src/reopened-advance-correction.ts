@@ -53,7 +53,7 @@ export async function openReopenedAdvanceCorrection(
     bookingReceipt?: ActingConfig["receiptWay"] | null;
   },
   actor: { personId: string; authorization: Authorization },
-): Promise<CorrectionRead> {
+): Promise<CorrectionRead & { refundDelivery?: CorrectionRead["correction"]["delivery"] }> {
   const [tenderId] = ask.kept ? [] : emergencyRefundTenders(tx, [saleId]);
   if (tenderId !== undefined) throw new AppError("tender.refunded_on_another_box", { tenderId });
   const reading = deps.clock.now();
@@ -90,5 +90,10 @@ export async function openReopenedAdvanceCorrection(
       ask.reason,
       reading.instant.toISOString(),
     ));
-  return { correction, left, fileableChecked: true };
+  return {
+    correction,
+    left,
+    fileableChecked: true,
+    ...(open && receipt && delivery && { refundDelivery: delivery }),
+  };
 }

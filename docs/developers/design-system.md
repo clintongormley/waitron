@@ -4107,6 +4107,31 @@ Handle Enter in `confirm` and check the count there. The caller supplies the act
 For each booking warning, pass the guest name, table label and time to `bookingWarning`
 from the same file and use the table warning styles above.
 
+### Choosing a booking on the till
+
+Use `bookingPicker` and `bookingPickerStyles` from `apps/till/src/widgets/booking-picker.ts` in Seat and the table menu. Pass the choices, table label, search text and callbacks for search and selection. An undefined search closes the list. In the table menu, pass the seated booking ID as `current` and the **No booking** row as `clear`. Use `notice` while the list loads or if the read fails. Pass `refusal` for a failed choice and `retryId` to leave only that choice available after a lost reply.
+
+### Booking payments on the till
+
+Pass the live floor, API, booking ID and formatted waiting amount to
+`till-booking-payment-choice` in `apps/till/src/widgets/booking-payment-choice.ts`.
+Bills also passes the booking. Seat passes the guest name and lets the picker read the booking when you choose a table or bill. In Bills, show the picker only on devices that take orders. Offer Move when the booking carries a `move` group. Pass its remaining total as the amount. The payment line shows `usedOn.paidTime` in venue time. For other days, pass `paidDay` as `yesterday` or the local date. Omit both for deferred bills.
+For a paid bill in the table’s list, pass the payment time and venue time zone in `PartyBill.settlement`.
+Pass `takesOrders` from the device capabilities to `till-found-booking-dialog`.
+While the picker sends the payment, it ignores requests to dismiss the sheet.
+When a refund reaches a booking payment, `deliveryWait` keeps the refund button off until the till has read the receipt options. Pass the failure and loading state together to keep **Try again** visible during a retry. If the box was unreachable for both the reasons and the receipt options, the same button retries both reads.
+
+If the box does not answer **Reopen bill** within 25 seconds, **Check again** sends the original
+request with the same submission ID and revisions, without the PIN. After **Back**, choosing
+the same bill brings back the confirmation. For an open bill, choosing the same table and party
+again (and the same bill when asked) retries the request directly.
+Listen for `open-table` to open the returned bill by its `billId`, `open-parked` for a Counter order, or `open-reopened-bill` for a reopened bill away from a table. The last event carries the bill ID in `detail`.
+For **Find a bill**, pass `chooseBookingBill`, `bookingSubtitle` and the floor as `snapshot` to `till-find-bill-screen`. For Move, pass `move.fromOrderId` as `bookingSourceOrderId` to leave the current bill out of the results.
+Include the live connection, tables, Counter orders and refresh callback so the rows show the same state as Bills.
+Pass a refusal as `bookingRefusal` with its text in `said` and a `close` callback to clear it when staff search or change a filter.
+The callback receives a `BillRow` from the open list or a `TransactionRow` for a receipt or invoice with a working order. The picker reads the balance and reopening details before asking staff to confirm a closed bill.
+A grouped table row has no single bill revision. Ask which bill to use before sending the payment.
+
 ### The table picker (till)
 
 `tablePicker(tables, pick, { empty, zones?, ownPartyId?, counter?, newOrder? })`
@@ -4217,7 +4242,8 @@ refusal is the red line above **Cancel** and **Authorise** (`formMessage`) until
 A sheet draws the step with the helpers in `apps/till/src/widgets/approval-step.ts`:
 
 - `approvalStep({ approval, what, busy })` draws `what` as a muted line (none when it is empty),
-  then the step, from the `ApprovalAsked` the host passes in.
+  then the step, from the `ApprovalAsked` the host passes in. Set `approval.initialPersonId` to
+  restore the selected approver if they still appear in the list. The PIN starts empty.
 - `approvalStepStyles` goes in the sheet's styles. Without it the rows keep their end padding, so
   the pad's keys show below the stuck buttons, and what is approved sits against **Who approves**.
 - `leaveApproval(root, reason, proceed)` takes the sheet's `wt-step-sheet-dismiss` reason and calls

@@ -57,7 +57,9 @@ export function billFilters(
   filter: BillFilter,
   searching: boolean,
   choose: (value: BillFilter) => void,
+  choosingBill = false,
 ) {
+  if (choosingBill) return statusChip(filter, "bills", choose, true);
   const kind =
     filter === "any"
       ? "any"
@@ -89,6 +91,7 @@ function statusChip(
   filter: BillFilter,
   kind: "payments" | "bills",
   choose: (value: BillFilter) => void,
+  choosingBill = false,
 ) {
   const selected = filter === "payments" || filter === "bills" ? "any" : filter;
   const names = {
@@ -125,7 +128,19 @@ function statusChip(
     label: fill(t("find_page.status_chip"), { status: chipText }),
     chosen: selected,
     chipText,
-    choices: (kind === "payments" ? paymentStates : states).map((key) => ({
+    choices: (kind === "payments"
+      ? paymentStates
+      : choosingBill
+        ? states.filter(
+            (state) =>
+              billQuery(state).type === "open" ||
+              state === "paid" ||
+              state === "deferred" ||
+              state === "any" ||
+              state === "full-invoice",
+          )
+        : states
+    ).map((key) => ({
       key,
       label: names[key],
     })),

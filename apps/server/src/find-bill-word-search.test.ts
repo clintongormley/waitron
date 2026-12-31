@@ -22,7 +22,11 @@ import {
   tenders,
   workingOrders,
 } from "@waitron/db";
-import { correctionReasonFor, seedWorkingOrder } from "@waitron/db/testing/seed.js";
+import {
+  correctionReasonFor,
+  seedBusinessDay,
+  seedWorkingOrder,
+} from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { addDay } from "@waitron/shared";
 import { payments } from "@waitron/payments";
@@ -1648,6 +1652,49 @@ describe("the bookings still to come", () => {
     ]);
     expect(upcoming(await search("612345678"))).toEqual([sooner, later]);
     expect(upcoming(await search("nobody"))).toEqual([]);
+  });
+
+  it("finds recent prepaid bookings after seating or completion, including yesterday alone", async () => {
+    const yesterday = addDay(today, -1);
+    const tableId = await table("Terrace 3", venue.zoneId);
+    const paid = async (
+      bookingDate: string,
+      status: "booked" | "seated" | "completed" | "cancelled",
+    ) => {
+      const bookingId = await coming({ bookingDate, status, tableId });
+      await issueBookingPayment(
+        { venue },
+        { bookingId, tableId, day: today },
+        { invoice: "ticket", amount: "5.00" },
+      );
+      return bookingId;
+    };
+    const late = await paid(yesterday, "booked");
+    const seated = await paid(today, "seated");
+    const completed = await paid(yesterday, "completed");
+    const future = await coming();
+    await coming({ bookingDate: yesterday });
+    await coming({ bookingDate: today, status: "completed" });
+    await paid(yesterday, "cancelled");
+    const beforeYesterday = await paid(addDay(today, -2), "booked");
+    const { search } = await tillWithList();
+    const previous = [late, completed].sort();
+    expect.soft(upcoming(await search("marta", { preset: "yesterday" }))).toEqual(previous);
+    expect.soft(upcoming(await search("marta", { preset: "today" }))).toEqual([seated, future]);
+    const all = await search("marta", { preset: "any" });
+    expect(all.upcoming?.filter((row) => row.past).map(({ id }) => id)).toEqual([
+      ...previous,
+      seated,
+    ]);
+    expect(upcoming(all)).toEqual([...previous, seated, future]);
+
+    await seedBusinessDay(suite.db, { dayCutover: "15:00" });
+    const day = addDay(today, -2);
+    expect.soft(upcoming(await search("marta"))).toContain(beforeYesterday);
+    expect(upcoming(await search("marta", { preset: "custom", from: day, to: day }))).toEqual([
+      beforeYesterday,
+    ]);
+    expect(upcoming(await search("marta", { preset: "yesterday" }))).toEqual(previous);
   });
 
   it("are found by the number of a payment's receipt", async () => {

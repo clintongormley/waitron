@@ -4979,6 +4979,26 @@ describe("TillApi", () => {
     ]);
   });
 
+  it("keeps the original table or explicit lack of one when seating a chosen booking", async () => {
+    const sent: unknown[] = [];
+    const api = new TillApi("", async (path, init) => {
+      sent.push([path, init?.method, init?.body && JSON.parse(String(init.body))]);
+      return jsonResponse({ choices: [] });
+    });
+    await api.getSeatBooking("t4", [], "choices");
+    await api.seatBooking("t4", "b1", { fromTableIds: [] });
+    await api.seatBooking("t4", "b2", { fromTableIds: ["t5"], closedZoneId: "z2" });
+    expect(sent).toEqual([
+      ["/api/tables/t4/seat-booking?choices=1", "GET", undefined],
+      ["/api/tables/t4/seat", "POST", { bookingId: "b1", fromTableIds: [] }],
+      [
+        "/api/tables/t4/seat",
+        "POST",
+        { bookingId: "b2", fromTableIds: ["t5"], closedZoneId: "z2" },
+      ],
+    ]);
+  });
+
   it("sends a delivery move, a booking's seating, a warning's snooze and an empty bill's close to their routes", async () => {
     const booking = {
       booking: { id: "b1", time: "20:30", name: "Ana", partySize: 4, note: null, tableLabel: "4" },

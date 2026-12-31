@@ -42,6 +42,7 @@ const CALLERS = {
   withSentOrderOpen: [
     "apps/server/src/adjustments-api.ts",
     "apps/server/src/bill-payment-settlement.ts",
+    "apps/server/src/booking-choice.ts",
     "apps/server/src/day-close-held.ts",
     "apps/server/src/line-cancel.ts",
     "apps/server/src/pay-for-items.ts",

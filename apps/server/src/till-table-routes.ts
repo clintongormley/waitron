@@ -19,8 +19,6 @@ import {
 import { type PinThrottle, authorize, canUseDeviceProfile } from "@waitron/identity";
 import { readJsonBody, readRawJsonBody } from "@waitron/server-kit";
 import {
-  type JoinSide,
-  JOIN_SIDES,
   sumDecimals,
   isUuid,
   AppError,
@@ -54,7 +52,7 @@ import {
   sentRevision,
   requiredRevision,
 } from "./floor-revision.js";
-import { requireTargetTable, whole } from "./floor-today-api.js";
+import { requireTargetTable, requireMerge } from "./floor-today-api.js";
 import { joinMergeMembers, writeMerge } from "./floor-today-merges.js";
 import { ensureToday, todayReconciliationDue } from "./floor-today-store.js";
 import { finishSeating } from "./seat-tables.js";
@@ -105,6 +103,8 @@ import { checkQuietTable, snoozeTableWarning } from "./table-warnings.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { profileAllows } from "@waitron/layouts";
 import { readZoneScope, inScope, checkZones } from "./zone-access.js";
+import { visibleBookings } from "./find-bill-upcoming.js";
+import { sourceTableIds } from "./booking-choice.js";
 import { advancesLeftWaiting } from "./booking-advance-left.js";
 import { applySeatedAdvances } from "./booking-advance-take-off.js";
 import { saleDepsOf } from "./working-order-context.js";
@@ -119,28 +119,6 @@ function requireOtherTables(value: unknown, pathId: string): string[] {
   const ids = value.map((item: unknown) => requireTargetTable(item, "withTableIds"));
   if (ids.includes(pathId.toLowerCase())) throw invalid("withTableIds");
   return [...new Set(ids)];
-}
-interface JoinMerge {
-  moving: string;
-  target: string;
-  side: JoinSide;
-  seats: number | null;
-}
-function requireMerge(value: unknown, tableId: string): JoinMerge | null {
-  if (value === undefined) return null;
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw invalid("merge");
-  const { moving, target, side, seats } = value as Record<string, unknown>;
-  const movingId = requireTargetTable(moving, "merge.moving");
-  const targetId = requireTargetTable(target, "merge.target");
-  if (!JOIN_SIDES.includes(side as JoinSide)) throw invalid("merge.side");
-  const merge = {
-    moving: movingId,
-    target: targetId,
-    side: side as JoinSide,
-    seats: seats === undefined ? null : whole(seats, "merge.seats", 1, 999),
-  };
-  if ((merge.moving === tableId) === (merge.target === tableId)) throw invalid("merge");
-  return merge;
 }
 /**
  * `write`, moving by one each room of `tableIds` it changed; refused before it when `check` names a
@@ -184,7 +162,14 @@ export function mountTillTableRoutes(
         const now = deps.clock.now().instant;
         const orders = profileAllows(device, "take-orders");
         const tables = (
-          await listTablesWithState(tx, deps.floorAnnotators ?? [], now, log, orders)
+          await listTablesWithState(
+            tx,
+            deps.floorAnnotators ?? [],
+            now,
+            log,
+            orders,
+            orders ? deps.customerBookings : undefined,
+          )
         ).filter((table) => inScope(scope, table.zoneId));
         if (!orders) return tables;
         const seated = new Set(tables.flatMap((t) => (t.party ? [t.party.id] : [])));
@@ -281,6 +266,7 @@ export function mountTillTableRoutes(
       const booking = await withTransaction(deps.db, async (tx) => {
         await catchUpFloor(tx);
         const warningsOnly = c.req.query("warningsOnly") === "1";
+        const choosing = c.req.query("choices") === "1" && !warningsOnly;
         const others = requireOtherTables(c.req.queries("withTableIds"), id);
         const selected = [id, ...others];
         const joins = (keys: string[]) =>
@@ -320,10 +306,19 @@ export function mountTillTableRoutes(
           !first ||
           selected.some((key) => !labels.has(key)) ||
           tables.some((t) => t.zoneId !== first.zoneId) ||
-          (!warningsOnly && (await holdersOf(tx, ids)).size)
+          (!warningsOnly && !choosing && (await holdersOf(tx, ids)).size)
         )
           return null;
         const now = deps.clock.now().instant;
+        if (choosing)
+          return {
+            choices: await bookingSeating.choices(
+              tx,
+              now,
+              (rows) => visibleBookings(tx, rows, session.device.deviceProfileId),
+              (ids) => advancesLeftWaiting(tx, ids),
+            ),
+          };
         const card = warningsOnly
           ? null
           : await bookingSeating.read(
@@ -375,7 +370,10 @@ export function mountTillTableRoutes(
               booking: card && {
                 ...details,
                 tableLabel: labels.get(id)!,
-                ...(booked.length > 1 && { tableLabels: booked.map((table) => table.name) }),
+                ...(booked.length > 1 && {
+                  tableLabels: booked.map((table) => table.name),
+                  tableIds: booked.map((table) => table.tableId),
+                }),
               },
               warnings,
             }
@@ -394,6 +392,7 @@ export function mountTillTableRoutes(
       if (!isUuid(id)) throw new AppError("table.not_found", { tableId: id });
       const body = await readJsonBody<{
         bookingId?: unknown;
+        fromTableIds?: unknown;
         guestCount?: unknown;
         name?: unknown;
         withTableIds?: unknown;
@@ -404,6 +403,8 @@ export function mountTillTableRoutes(
       if (rawBookingId !== undefined && (typeof rawBookingId !== "string" || !isUuid(rawBookingId)))
         throw invalid("bookingId");
       const bookingId = rawBookingId?.toLowerCase();
+      const fromTableIds =
+        body.fromTableIds === undefined ? undefined : sourceTableIds(body.fromTableIds);
       const guestCount = bookingId === undefined ? requireGuestCount(body.guestCount) : null;
       const name =
         bookingId === undefined && body.name !== undefined
@@ -419,6 +420,7 @@ export function mountTillTableRoutes(
         await catchUpFloor(tx);
         await checkZones(tx, session, [
           { tableId: id },
+          ...(fromTableIds ?? []).map((tableId) => ({ tableId })),
           ...withTableIds.map((tableId) => ({ tableId })),
         ]);
         let tableIds = [id, ...withTableIds];
@@ -454,6 +456,7 @@ export function mountTillTableRoutes(
                   await applySeatedAdvances(tx, deps, cfg, party.tabId, personId, saleIds);
                   return { ...party, guestCount: booking.partySize };
                 },
+                fromTableIds,
               );
         const kitchenNote =
           initialNote === undefined

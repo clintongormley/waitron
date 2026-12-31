@@ -1,6 +1,7 @@
 export type { BookingRoom, RoomLayoutRead } from "./booking-room.js";
 export type {
   FloorAnnotator,
+  FloorBookingChoice,
   FloorDestinationBooking,
   FloorMoveBooking,
   FloorSeatBooking,

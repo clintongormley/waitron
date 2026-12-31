@@ -30,12 +30,13 @@ import {
   openPage,
   resolvedDates,
   foundBooking,
+  waitingDeposit,
   transactionRow,
   upcomingBooking,
 } from "../../test/find-bill-fixtures.js";
 import type { TillApi } from "../api/client.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
-import type { TransactionRow } from "../api/find-bill-types.js";
+import type { BillRow, TransactionRow } from "../api/find-bill-types.js";
 import {
   holdPressClock,
   pastEarlyPress,
@@ -45,6 +46,7 @@ import {
 usePressClock();
 const modules = import.meta.glob("./till-find-bill-screen.ts");
 type Screen = HTMLElement & {
+  chooseBookingBill?: (bill: BillRow | TransactionRow) => void;
   permissions: string[];
   capabilities: string[];
   equipment: DeviceEquipment | null;
@@ -63,13 +65,18 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
-async function mount(source = findBillApi(), language = "en-GB") {
+async function mount(
+  source = findBillApi(),
+  language = "en-GB",
+  chooseBookingBill?: Screen["chooseBookingBill"],
+) {
   const load = modules["./till-find-bill-screen.ts"];
   expect(load, "Find a bill screen").toBeTypeOf("function");
   await load!();
   setLocale(language);
   const mounted = await mountWidget<Screen>("till-find-bill-screen", {
     api: source.api,
+    chooseBookingBill,
     active: true,
   });
   return { ...mounted, ...source };
@@ -702,6 +709,59 @@ it("starts Payments without a status and drops the payment status on returning t
   await ready(el);
   expect(last().type).toBe("open");
   expect(last().status).toBeUndefined();
+});
+
+it("starts with open bills for a booking and lets staff choose paid bills through search, date and status changes", async () => {
+  const counter = billRow({ tables: [] });
+  const departed = billRow({
+    workingOrderId: "past",
+    partyId: "old",
+    departedAt: "2026-10-15T13:00:00Z",
+  });
+  const paid = transactionRow({ workingOrderId: "finished" });
+  const source = findBillApi(async (url) =>
+    json(
+      url.pathname.endsWith("options")
+        ? billOptions
+        : {
+            ...openPage([counter, departed], [transactionRow({ transactionId: "advance" }), paid]),
+            upcoming: [upcomingBooking()],
+          },
+    ),
+  );
+  const selected = vi.fn();
+  const { el } = await mount(source, "en-GB", selected);
+  const last = () => Object.fromEntries(requests(source.fetcher).at(-1)!.searchParams);
+  const bills = async () =>
+    expect((await ready(el)).map((button) => button.dataset.bill)).toEqual(["bill-1", "past"]);
+  await bills();
+  expect(last()).toMatchObject({ type: "open", preset: "any" });
+  await type(el, "Lucy");
+  await vi.waitFor(() => expect(last()).toMatchObject({ q: "Lucy", type: "all", preset: "any" }));
+  expect((await ready(el)).map((button) => button.dataset.transaction)).toContain("sale-1");
+  await type(el, "");
+  await bills();
+  expect(last()).toMatchObject({ type: "open", preset: "any" });
+  await choose(el, "yesterday");
+  await ready(el);
+  expect(last()).toMatchObject({ type: "all", preset: "yesterday" });
+  expect(sheetOf(el, "kind")).toBeNull();
+  await pick(el, "status", "paid");
+  await ready(el);
+  expect(last()).toMatchObject({ type: "paid", preset: "yesterday" });
+  expect(shown(el).map((button) => button.dataset.transaction)).toContain("sale-1");
+  expect(shown(el).map((button) => button.dataset.transaction)).not.toContain("advance");
+  await userEvent.click(row(el));
+  expect(selected).toHaveBeenCalledWith(paid);
+  await pick(el, "status", "open");
+  await bills();
+  await userEvent.click(shown(el)[1]!);
+  expect(selected).toHaveBeenCalledWith(departed);
+  await pick(el, "status", "parked");
+  await bills();
+  expect(last()).toMatchObject({ type: "open", status: "parked", preset: "yesterday" });
+  await userEvent.click(shown(el)[0]!);
+  expect(selected).toHaveBeenLastCalledWith(counter);
 });
 
 it("keeps Ready while searching and drops its status when leaving Bills", async () => {
@@ -3650,7 +3710,7 @@ it.each(sumUpChecks)(
             ],
           });
         if (done && result === "offline") throw new TypeError("Failed to fetch");
-        if (done && result === "settled") return json({ ...listPage([]), dates: resolvedDates });
+        if (done && result === "settled") return json({ ...listPage([], 0), dates: resolvedDates });
         return json({
           ...listPage([
             transactionRow({
@@ -5569,12 +5629,15 @@ it.each(decisionCases)(
 );
 
 type BookingAnswer = { rows?: TransactionRow[]; upcoming?: unknown[]; total?: number };
-async function searched(answer: (url: URL) => BookingAnswer, language = "en-GB") {
+async function searched(
+  answer: (url: URL) => BookingAnswer,
+  language = "en-GB",
+  booking = foundBooking(),
+) {
   const mounted = await mount(
     findBillApi(async (url) => {
       if (url.pathname.endsWith("options")) return json(billOptions);
-      if (url.pathname === "/api/bookings/booking-1")
-        return json({ booking: foundBooking(), authorizers: [] });
+      if (url.pathname === "/api/bookings/booking-1") return json({ booking, authorizers: [] });
       if (url.pathname.endsWith("/cancel")) return new Response(null, { status: 204 });
       if (url.pathname === "/api/bills") return json(listPage([], 0));
       const { rows = [], upcoming, total = rows.length } = answer(url);
@@ -5596,6 +5659,26 @@ const bookingRows = (el: Screen) => [
   ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button[data-booking]"),
 ];
 const headings = (el: Screen) => [...el.shadowRoot!.querySelectorAll(".order")].map(words);
+
+it("keeps recent bookings with bills in date order under Past", async () => {
+  const { el } = await searched(() => ({
+    rows: [
+      transactionRow({ transactionId: "newer", issuedAt: "2026-12-30T12:00:00Z" }),
+      transactionRow({ transactionId: "older", issuedAt: "2026-12-28T12:00:00Z" }),
+    ],
+    upcoming: [
+      { ...upcomingBooking({ id: "yesterday", bookingDate: "2026-12-29" }), past: true },
+      upcomingBooking(),
+    ],
+  }));
+  const items = el.shadowRoot!.querySelectorAll<HTMLElement>(
+    ".order, [data-transaction], [data-booking]",
+  );
+  expect(
+    [...items].map((item) => item.dataset.booking ?? item.dataset.transaction ?? words(item)),
+  ).toEqual(["Coming up", "booking-1", "Past", "newer", "yesterday", "older"]);
+  expect(resultCount(el)).toBe("4 found");
+});
 
 it("lists bookings to come above the bills, under Coming up and Past, and counts both", async () => {
   let extra = false;
@@ -5670,6 +5753,21 @@ it("keeps the bookings on Show more, and drops them with the next search", async
   await vi.waitFor(() => expect(shownIds(el)).toEqual(["sale-1"]));
   expect(headings(el)).toEqual([]);
   expect(bookingRows(el)).toHaveLength(0);
+});
+
+it("keeps a deposit visible without offering assignment on a payment-only device", async () => {
+  const { el } = await searched(
+    () => ({ upcoming: [upcomingBooking()] }),
+    "en-GB",
+    foundBooking({ payments: [waitingDeposit()] }),
+  );
+  el.capabilities = ["take-cash"];
+  bookingRows(el)[0]!.click();
+  const view = () => el.shadowRoot!.querySelector("till-found-booking-dialog")?.shadowRoot;
+  await vi.waitFor(() => expect(view()?.querySelector("[part=booking-payment-line]")).toBeTruthy());
+  expect(view()!.querySelector("till-booking-payment-choice")).toBeNull();
+  el.capabilities = ["take-orders"];
+  await vi.waitFor(() => expect(view()!.querySelector("till-booking-payment-choice")).toBeTruthy());
 });
 
 it("opens a booking's window, and reads the results again once it was cancelled", async () => {
