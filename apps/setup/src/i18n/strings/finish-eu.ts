@@ -120,6 +120,10 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
     "Bat egiten. Jatetxearen datuak Waitron zerbitzari nagusitik kopiatzen. Zerbitzari nagusiak saltzen jarraitzen du.",
   "done.joining.copy_ready":
     "Bat egiten. Kopia osatu da eta Waitron zerbitzari hau berrabiarazten ari da.",
+  "done.joining.copy_older":
+    "Zerbitzari honen Waitron bertsioa zerbitzari nagusiarena baino zaharragoa da.",
+  "done.joining.older_heading": "Waitron zerbitzari honek ezin du bat egin",
+  "done.joining.older_guide": "Instalatu Waitron",
   "done.joining.ended_heading": "Waitron zerbitzari nagusiak zerbitzari hau kendu du",
   "done.joining.ended_status":
     "Norbaitek «Kendu lokaletik» aukeratu du Waitron zerbitzari nagusian jatetxearen datuen lehen kopia iritsi aurretik. Zerbitzari honek itxaroteari utzi dio eta ez da ordezko zerbitzari bihurtuko.",

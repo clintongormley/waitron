@@ -555,17 +555,21 @@ describe("takeFirstCopy", () => {
     );
   });
 
-  it("refuses a copy made by newer software", async () => {
-    await writeKey();
+  /** A copy whose schema this software does not know. */
+  async function aheadFixture(name: string) {
     await db.run(
       sql`insert into __drizzle_migrations_db (hash, created_at) values ('from-later', 1)`,
     );
-    let ahead: string;
     try {
-      ahead = await fixture("ahead", [{ id: SPARE, publicKey: spareKeys.publicKey }]);
+      return await fixture(name, [{ id: SPARE, publicKey: spareKeys.publicKey }]);
     } finally {
       await db.run(sql`delete from __drizzle_migrations_db where hash = 'from-later'`);
     }
+  }
+
+  it("refuses a copy made by newer software", async () => {
+    await writeKey();
+    const ahead = await aheadFixture("ahead");
     const objectStore = await storeWithPointer(generation(1));
     const restore = copyOf(ahead);
     const r = run({ objectStore, restoreGeneration: restore });
@@ -581,6 +585,84 @@ describe("takeFirstCopy", () => {
     expect(r.restart).not.toHaveBeenCalled();
     expect(r.statuses.some((s) => s.copy === "ready")).toBe(false);
     await expect(stat(join(stateDir, "pair-copy", "ready.json"))).rejects.toThrow();
+  });
+
+  it("fetches a copy made by newer software once, and says so until another one is good", async () => {
+    await writeKey();
+    const ahead = await aheadFixture("ahead-once");
+    const good = await fixture("good-after-ahead", [{ id: SPARE, publicKey: spareKeys.publicKey }]);
+    const objectStore = await storeWithPointer(generation(1));
+    const look = vi.spyOn(objectStore, "get");
+    let source = ahead;
+    const restore = vi.fn(async (args: RestoreGenerationArgs) => copyFile(source, args.outPath));
+    const r = run({ objectStore, restoreGeneration: restore });
+
+    await vi.waitFor(() => expect(r.statuses).toContainEqual({ copy: "older" }));
+    const looks = look.mock.calls.length;
+    await vi.waitFor(() => expect(look.mock.calls.length).toBeGreaterThan(looks + 3));
+    expect(restore).toHaveBeenCalledOnce();
+
+    // Another generation is fetched, still newer; then one this software can open.
+    await setPointer(objectStore, generation(2));
+    await vi.waitFor(() => expect(restore).toHaveBeenCalledTimes(2));
+    source = good;
+    await setPointer(objectStore, generation(3));
+    await expect(r.done).resolves.toBe("ready");
+    expect(restore.mock.calls.map(([args]) => args.generation)).toEqual([
+      generation(1),
+      generation(2),
+      generation(3),
+    ]);
+    expect([...new Set(r.statuses.map(({ copy }) => copy))]).toEqual([
+      "waiting",
+      "restoring",
+      "older",
+      "ready",
+    ]);
+    const first = r.statuses.findIndex(({ copy }) => copy === "older");
+    expect(r.statuses.slice(first, -1).every(({ copy }) => copy === "older")).toBe(true);
+    expect(events("spare.first_copy_waiting").map((e) => e.fields?.reason)).toEqual([
+      "provisioning.database_ahead",
+    ]);
+  });
+
+  it("stops saying so when an attempt ends otherwise, and still does not fetch that copy again", async () => {
+    await writeKey();
+    const restore = copyOf(await aheadFixture("ahead-then-lost"));
+    const objectStore = await storeWithPointer(generation(1));
+    const r = run({ objectStore, restoreGeneration: restore });
+    const last = () => r.statuses.at(-1);
+
+    await vi.waitFor(() => expect(last()).toEqual({ copy: "older" }));
+    await objectStore.delete(pointerKey());
+    await vi.waitFor(() => expect(last()).toEqual({ copy: "waiting" }));
+    await setPointer(objectStore, generation(1));
+    await vi.waitFor(() => expect(last()).toEqual({ copy: "older" }));
+    expect(restore).toHaveBeenCalledOnce();
+  });
+
+  it("still notices that the main box removed it after a copy made by newer software", async () => {
+    await writeKey();
+    const restore = copyOf(await aheadFixture("ahead-removed"));
+    const objectStore = await storeWithPointer(generation(1));
+    const read = vi.fn(async (): Promise<unknown> => null);
+    const r = run({
+      objectStore,
+      restoreGeneration: restore,
+      membership: { db, read, intervalMs: 0 },
+    });
+
+    await vi.waitFor(() => expect(r.statuses.at(-1)).toEqual({ copy: "older" }));
+    read.mockResolvedValue(
+      signedMembershipDoc(4, {
+        signerNodeId: MAIN,
+        keyPair: mainKeys,
+        nodes: [{ nodeId: MAIN, contactUrl: "https://main", standing: "serving-primary" }],
+        revoked: [SPARE],
+      }),
+    );
+    await expect(r.done).resolves.toBe("removed");
+    expect(r.statuses.at(-1)).toEqual({ copy: "removed" });
   });
 
   it("discards a copy that fails the integrity check", async () => {

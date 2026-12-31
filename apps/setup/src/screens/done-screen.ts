@@ -25,6 +25,7 @@ import { markPackUsed, replacementPack } from "@waitron/dashboard-kit/src/replac
 import { askClock, boxAnswered, isServerError, waitingForClock } from "./done-answers.js";
 import { isRecoveryAnswer } from "@waitron/ui/src/recovery-answer.js";
 import type { ClockAnswer, ClockMiss, ClockNote } from "./done-answers.js";
+import { joinEndedLinks } from "./done-join-ended.js";
 import { packErrors } from "./done-pack-errors.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
 import { wordsLanguage } from "../i18n/master-key-words.js";
@@ -134,7 +135,7 @@ export class SetupDoneScreen extends LitElement {
         color: var(--wt-color-text);
       }
       .tasks .join-ended-help,
-      .tasks .join-ended-restart {
+      .tasks .join-ended-link {
         margin-block-start: var(--wt-space-3);
       }
       .clock dl {
@@ -895,13 +896,16 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #renderJoining(): TemplateResult {
-    const ended = this.copyStage === "removed";
+    const stage = this.copyStage;
+    const ended = stage === "removed" || stage === "older" ? stage : undefined;
     const labelShown = !ended && this.revealed && this.contactUrl !== undefined;
     return html`
       <h1>
         ${t(
           ended
-            ? "done.joining.ended_heading"
+            ? ended === "older"
+              ? "done.joining.older_heading"
+              : "done.joining.ended_heading"
             : this.joined
               ? "done.joined.heading"
               : "done.joining.heading",
@@ -916,18 +920,7 @@ export class SetupDoneScreen extends LitElement {
             ? nothing
             : html`
                 <p data-test="joining-status" role="status">${this.#joiningStatus()}</p>
-                ${
-                  ended
-                    ? html`<p class="join-ended-help" data-test="join-ended-help">
-                          ${this.#serversLink(t("done.joining.ended_help"))}
-                        </p>
-                        <p class="join-ended-restart">
-                          <a href=${`/join-ended/start-again?lang=${currentLocale()}`}
-                            >${t("connect.start_again")}</a
-                          >
-                        </p>`
-                    : nothing
-                }
+                ${ended ? joinEndedLinks(ended, (label) => this.#serversLink(label)) : nothing}
               `,
         )}
         ${
@@ -947,7 +940,7 @@ export class SetupDoneScreen extends LitElement {
 
   #joiningStatus(): TemplateResult | string {
     if (this.copyStage === "removed") return t("done.joining.ended_status");
-    if (this.lost) {
+    if (this.lost && this.copyStage !== "older") {
       return html`${t("done.joining.lost_before")} ${this.#serversLink()}
       ${t("done.joining.lost_after")}`;
     }

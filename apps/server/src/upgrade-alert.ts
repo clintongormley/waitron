@@ -98,27 +98,40 @@ export function systemUpdateAlertSource({
   };
 }
 
-/** A spare updates its own system at night; this says when it did not. */
-export function spareSystemAlertSource({
+/** A spare installs Waitron and its own system's updates by itself; this says when either did not work. */
+export function spareAlertSource({
   spare,
   tested = TESTED_SYSTEM_DATE,
 }: {
   spare: () => Promise<PeerUpgrade | null>;
   tested?: string;
 }): AlertSource {
-  const code = "spare.system_behind";
+  const shared = { severity: "warning", screen: "box-status" } as const;
   return {
     area: "box",
     permission: "system.manage",
     readOutsideTransaction: true,
     async read({ now }) {
-      const { system, result = null } = (await spare()) ?? {};
-      if (system === undefined || system >= tested || !fourteenDaysPast(tested, now)) return [];
+      const { version = null, system, result = null } = (await spare()) ?? {};
+      const alerts: OngoingAlert[] = [];
+      if (
+        version !== null &&
+        result?.status === "rolled-back" &&
+        compareReleaseVersions(result.toVersion, version) > 0
+      )
+        alerts.push({
+          ...shared,
+          key: "spare.upgrade_failed",
+          code: "spare.upgrade_failed",
+          since: result.finishedAt,
+          params: { toVersion: result.toVersion, runningVersion: version },
+        });
+      if (system === undefined || system >= tested || !fourteenDaysPast(tested, now)) return alerts;
       const installedAt = result?.status === "upgraded" ? Date.parse(result.finishedAt) : -Infinity;
-      if (now.getTime() - installedAt <= 3 * DAY_MS) return [];
-      return [
-        { key: code, code, severity: "warning", since: null, screen: "box-status", params: {} },
-      ];
+      if (now.getTime() - installedAt <= 3 * DAY_MS) return alerts;
+      const code = "spare.system_behind";
+      alerts.push({ ...shared, key: code, code, since: null, params: {} });
+      return alerts;
     },
   };
 }

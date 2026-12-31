@@ -1965,8 +1965,9 @@ declare module "@waitron/shared" {
     /** Built as data by the system update alert source, never thrown, like the next. */
     "upgrade.system_available": Record<string, never>;
     "upgrade.system_waiting": Record<string, never>;
-    /** Built as data by the spare system alert source, never thrown. */
+    /** Built as data by the spare alert source, never thrown, like the next. */
     "spare.system_behind": Record<string, never>;
+    "spare.upgrade_failed": { toVersion: string; runningVersion: string };
     /** Built as data by the upgrade alert source, never thrown, like the next two. */
     "upgrade.failed": { toVersion: string; runningVersion: string };
     "upgrade.not_opened": { runningVersion: string };

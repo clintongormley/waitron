@@ -34,6 +34,8 @@ Before you start, check two things on the main box:
 You also need a device signed in to the main box with an account that can open **System →
 Servers**.
 
+The new box needs the same version of Waitron as the main box, or a newer one.
+
 Connect the new box to the venue's network and switch it on; it needs no internet connection.
 Because `waitron.local` reaches the main box, use the new box's own IP address.
 Open the link on its screen, such as `http://192.168.1.20/setup/trust`. You do not need to install the new box's certificate: accept

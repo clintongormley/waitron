@@ -418,7 +418,7 @@ are relative to this file.
   `apps/server/src/spare-system.test.ts`, `apps/server/src/peer-status-upgrade.test.ts` and
   `scripts/waitron-box-sh.test.mjs`, weaker than the rule: no test runs two boxes.
 - **The main box judges a spare's system only by the spare's latest answer, and a date it does not know raises
-  no alert.** Guard: the `spareSystemAlertSource` cases in `apps/server/src/upgrade-alert.test.ts`, weaker than the rule.
+  no alert.** Guard: the `spareAlertSource` cases in `apps/server/src/upgrade-alert.test.ts`, weaker than the rule.
   [Detail](../../docs/developers/conventions-data.md#the-main-box-says-when-its-spares-system-is-behind).
 - **A new release's installer asks the older, running server for the spare's version: keep
   `/tmp/waitron-upgrade-spare.sock` and its answer's `spare`, `version`, `silent` and `closing` as they are, and on a

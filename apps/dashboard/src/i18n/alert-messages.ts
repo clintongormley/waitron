@@ -1079,6 +1079,16 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "Una actualització del sistema d’este servidor té més de 14 dies i no està instal·lada.",
   },
+  "spare.upgrade_failed": {
+    en: "The spare box could not be upgraded to Waitron {toVersion}. It still runs {runningVersion}.",
+    es: "El servidor de reserva no se ha podido actualizar a Waitron {toVersion}. Sigue con la versión {runningVersion}.",
+    "eu-ES":
+      "Ezin izan da ordezko Waitron zerbitzaria Waitron {toVersion} bertsiora eguneratu. {runningVersion} bertsioarekin jarraitzen du.",
+    "gl-ES":
+      "O servidor de reserva non se puido actualizar a Waitron {toVersion}. Segue coa versión {runningVersion}.",
+    "ca-ES":
+      "El servidor de reserva no s’ha pogut actualitzar a Waitron {toVersion}. Continua amb la versió {runningVersion}.",
+  },
   "spare.system_behind": {
     en: "The spare box's own system is missing security fixes.",
     es: "Al sistema del servidor de reserva le faltan correcciones de seguridad.",

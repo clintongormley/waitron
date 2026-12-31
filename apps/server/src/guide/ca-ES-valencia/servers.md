@@ -33,6 +33,8 @@ Abans de començar, comprova dos coses al servidor principal.
 També et cal un dispositiu amb la sessió iniciada al servidor principal amb un compte que puga
 obrir **Sistema → Servidors**.
 
+El servidor nou necessita la mateixa versió de Waitron que el principal, o una de més recent.
+
 Connecta el servidor nou a la xarxa del local i encén-lo. No li cal internet.
 Com que `waitron.local` obri el principal, obri l’URL amb l’adreça IP que veus a la pantalla
 del servidor nou, per exemple `http://192.168.1.20/setup/trust`. No cal instal·lar-ne el certificat.

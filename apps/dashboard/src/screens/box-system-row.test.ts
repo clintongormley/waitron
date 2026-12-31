@@ -387,7 +387,7 @@ it.each(["upgrade.system_available", "upgrade.system_waiting"])(
   },
 );
 
-it("puts a spare box's old system in the Spare box row, not in Box system", async () => {
+it("puts a spare box's failed upgrade and old system in the Spare box row, not in Box system", async () => {
   const spare = {
     peerNodeId: "spare",
     state: "following" as const,
@@ -398,9 +398,18 @@ it("puts a spare box's old system in the Spare box row, not in Box system", asyn
     lastAppliedAt: null,
     clockAt: null,
   };
-  const alerts = [updateAlert("spare.system_behind")];
+  const alerts = [
+    {
+      ...updateAlert("spare.upgrade_failed"),
+      params: { toVersion: "1.3.0", runningVersion: "1.2.2" },
+    },
+    updateAlert("spare.system_behind"),
+  ];
   const { q, row, words } = await open(system("available"), { alerts, health: { spare } });
   const behind = q("[data-test=row-spare]")!;
+  expect(text(behind)).toContain(
+    "The spare box could not be upgraded to Waitron 1.3.0. It still runs 1.2.2.",
+  );
   expect(text(behind)).toContain("The spare box's own system is missing security fixes.");
   expect(behind.querySelector(".dot")?.className).toBe("dot attention");
   expect(words()).toEqual(["Update available", FIXES]);

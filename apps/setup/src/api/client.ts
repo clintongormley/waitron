@@ -444,7 +444,7 @@ async function sendDriveRequest(
   return response;
 }
 
-const JOIN_COPY_STAGES = ["waiting", "restoring", "ready"] as const;
+const JOIN_COPY_STAGES = ["waiting", "restoring", "older", "ready"] as const;
 export type JoinCopyStage = (typeof JOIN_COPY_STAGES)[number];
 
 export interface HandoverStatus {

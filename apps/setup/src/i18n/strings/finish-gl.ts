@@ -119,6 +119,10 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
     "Incorporación en curso. Copiando os datos do restaurante desde o servidor principal. O servidor principal segue vendendo.",
   "done.joining.copy_ready":
     "Incorporación en curso. A copia está completa e este servidor estase a reiniciar.",
+  "done.joining.copy_older":
+    "Este servidor ten unha versión de Waitron máis antiga que a do servidor principal.",
+  "done.joining.older_heading": "Este servidor non se pode incorporar",
+  "done.joining.older_guide": "Instala Waitron",
   "done.joining.ended_heading": "O servidor principal retirou este servidor",
   "done.joining.ended_status":
     "Alguén escolleu «Retira do local» no servidor principal antes de que chegase a primeira copia dos datos do restaurante. Este servidor deixou de esperar e non será o servidor de reserva.",

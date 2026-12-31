@@ -36,6 +36,8 @@ Antes de empezar, comprueba dos cosas en el servidor principal:
 También necesitas un dispositivo con la sesión iniciada en el servidor principal con una cuenta que
 pueda abrir **Sistema → Servidores**.
 
+El servidor nuevo necesita la misma versión de Waitron que el servidor principal, o una más reciente.
+
 Conecta el servidor nuevo a la red del local y enciéndelo; no necesita conexión a internet. Como
 `waitron.local` lleva al servidor principal, abre la URL con la dirección IP que aparece en la pantalla
 del servidor nuevo, por ejemplo `http://192.168.1.20/setup/trust`. No hace falta instalar el certificado del

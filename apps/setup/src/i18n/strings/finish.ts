@@ -118,6 +118,9 @@ export const finishEn = {
   "done.joining.copy_restoring":
     "Joining. Copying the restaurant's data from the main box. The main box keeps selling.",
   "done.joining.copy_ready": "Joining. The copy is complete and this box is restarting.",
+  "done.joining.copy_older": "This box has an older version of Waitron than the main box.",
+  "done.joining.older_heading": "This box cannot join",
+  "done.joining.older_guide": "Install Waitron",
   "done.joining.ended_heading": "The main box removed this box",
   "done.joining.ended_status": `Someone chose "Remove from venue" on the main box before the first copy of the restaurant's data arrived. This box has stopped waiting and will not become the spare.`,
   "done.joining.ended_help": "Open the Servers page on the main box.",
@@ -255,6 +258,10 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
     "Uniéndose. Copiando los datos del restaurante desde el servidor principal. El servidor principal sigue vendiendo.",
   "done.joining.copy_ready":
     "Uniéndose. La copia está completa y este servidor se está reiniciando.",
+  "done.joining.copy_older":
+    "Este servidor tiene una versión de Waitron más antigua que la del servidor principal.",
+  "done.joining.older_heading": "Este servidor no se puede unir",
+  "done.joining.older_guide": "Instala Waitron",
   "done.joining.ended_heading": "El servidor principal ha retirado este servidor",
   "done.joining.ended_status":
     "Alguien eligió «Retirar del local» en el servidor principal antes de que llegara la primera copia de los datos del restaurante. Este servidor ha dejado de esperar y no será el servidor de reserva.",
@@ -397,6 +404,10 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
     "El servidor s’està incorporant. Es copien les dades del restaurant des del servidor principal, que continua fent vendes.",
   "done.joining.copy_ready":
     "El servidor s’està incorporant. La còpia s’ha completat i el servidor s’està reiniciant.",
+  "done.joining.copy_older":
+    "Aquest servidor té una versió de Waitron més antiga que la del servidor principal.",
+  "done.joining.older_heading": "Aquest servidor no es pot incorporar",
+  "done.joining.older_guide": "Instal·la Waitron",
   "done.joining.ended_heading": "El servidor principal ha retirat aquest servidor",
   "done.joining.ended_status":
     "Algú ha triat «Treu del local» al servidor principal abans que arribés la primera còpia de les dades del restaurant. Aquest servidor ha deixat d’esperar i no serà el servidor de reserva.",
@@ -486,6 +497,9 @@ export const finishValencia = {
   "done.pack.copy_failed": "No s’ha pogut copiar la clau.",
   "done.joining.copy_waiting":
     "El servidor s’està incorporant. Espera que el servidor principal envie la còpia de les dades del restaurant.",
+  "done.joining.copy_older":
+    "Este servidor té una versió de Waitron més antiga que la del servidor principal.",
+  "done.joining.older_heading": "Este servidor no es pot incorporar",
   "done.joining.ended_heading": "El servidor principal ha retirat este servidor",
   "done.joining.ended_status":
     "Algú ha triat «Trau del local» en el servidor principal abans que arribara la primera còpia de les dades del restaurant. Este servidor ha deixat d’esperar i no serà el servidor de reserva.",

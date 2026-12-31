@@ -4,7 +4,7 @@ import type { UpgradeStatus, WaitingUpgrade } from "./box-host-client.js";
 import type { PeerUpgrade } from "./peer-status-upgrade.js";
 import {
   sharedUpgradeReading,
-  spareSystemAlertSource,
+  spareAlertSource,
   systemUpdateAlertSource,
   upgradeAlertSource,
 } from "./upgrade-alert.js";
@@ -90,7 +90,45 @@ describe("systemUpdateAlertSource", () => {
   });
 });
 
-describe("spareSystemAlertSource", () => {
+describe("spareAlertSource, on an upgrade that went back", () => {
+  const read = (spare: Partial<PeerUpgrade> | null, now = NOW) =>
+    spareAlertSource({
+      spare: async () => spare && { version: "1.2.2", finished: true, result: wentBack, ...spare },
+      tested: "2026-12-10",
+    }).read({ tx: {} as never, now });
+  const failed = {
+    key: "spare.upgrade_failed",
+    code: "spare.upgrade_failed",
+    severity: "warning",
+    since: wentBack!.finishedAt,
+    screen: "box-status",
+    params: { toVersion: "1.2.3", runningVersion: "1.2.2" },
+  };
+
+  it("says at once which version the spare went back from and which one it runs", async () => {
+    expect(await read({}, new Date(wentBack!.finishedAt))).toEqual([failed]);
+  });
+
+  it("says it before the spare's old system", async () => {
+    expect(await read({ system: "2026-12-09" })).toEqual([
+      failed,
+      expect.objectContaining({ code: "spare.system_behind" }),
+    ]);
+  });
+
+  it.each<[string, Partial<PeerUpgrade> | null]>([
+    ["once the spare runs that version", { version: "1.2.3" }],
+    ["once the spare runs a newer one", { version: "1.3.0" }],
+    ["when its last upgrade worked", { result: { ...wentBack!, status: "upgraded" } }],
+    ["when its last upgrade is not known", { result: null }],
+    ["when the spare's version is not known", { version: null }],
+    ["when the spare has not answered", null],
+  ])("says nothing %s", async (_when, spare) => {
+    expect(await read(spare)).toEqual([]);
+  });
+});
+
+describe("spareAlertSource, on the spare's own system", () => {
   const code = "spare.system_behind";
   const at = Date.parse("2026-12-25T00:00:00.000Z");
   const behind = { version: "1.2.2", finished: true, system: "2026-12-09" };
@@ -98,7 +136,7 @@ describe("spareSystemAlertSource", () => {
     result: { ...opened, finishedAt: new Date(at - 3 * DAY_MS - ms).toISOString() },
   });
   const read = (change: Partial<PeerUpgrade> | null = {}, now = at) =>
-    spareSystemAlertSource({
+    spareAlertSource({
       spare: async () => change && { ...behind, ...ended(DAY_MS), ...change },
       tested: "2026-12-10",
     }).read({ tx: {} as never, now: new Date(now) });
@@ -124,7 +162,7 @@ describe("spareSystemAlertSource", () => {
   });
 
   it("is for whoever manages the system, about the box", () => {
-    expect(spareSystemAlertSource({ spare: async () => null })).toMatchObject({
+    expect(spareAlertSource({ spare: async () => null })).toMatchObject({
       area: "box",
       permission: "system.manage",
       readOutsideTransaction: true,

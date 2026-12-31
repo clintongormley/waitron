@@ -8408,9 +8408,11 @@ never puts a saved question to the route.
 A spare's upgrade answer carries `system`, the day of its own system (2026-12-31, A2412). It comes with
 `upgrade.status` from the host (`/etc/waitron-system`, read by `deploy/box/waitron-box.sh`), so it is as fresh as
 `result` beside it. It is left out when it is not known: no such file, no recent reading of the host, or an older
-box. The main box raises `spare.system_behind` (`spareSystemAlertSource`, `apps/server/src/upgrade-alert.ts`)
+box. The main box raises `spare.system_behind` (`spareAlertSource`, `apps/server/src/upgrade-alert.ts`)
 when that day is before the tested day in its own Waitron, the tested day is 14 days past, and the spare
-reports no Waitron version installed in the last three days; one that went back does not count. Nothing is counted or kept for it. Guards:
+reports no Waitron version installed in the last three days; one that went back does not count. The same source
+raises `spare.upgrade_failed` while the answer's `result` went back from a version newer than the one the spare
+runs, and nothing when that version is not known. Nothing is counted or kept for it. Guards:
 the cases in `apps/server/src/upgrade-alert.test.ts` and the started main box in
 `apps/server/src/boot.box-system.test.ts`, weaker than the rule: the spare's answer is made up there, and no test
 runs two boxes.
