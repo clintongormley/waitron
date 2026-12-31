@@ -3,6 +3,7 @@ import { ATTENDANCE_QUERY_DEPENDENCIES } from "@waitron/dashboard-modules";
 import type {
   AttendanceInbox,
   HoursSelection,
+  HoursTotals,
   ManagerHours,
   PersonHours,
 } from "@waitron/dashboard-modules";
@@ -57,7 +58,7 @@ export class HoursApi {
     this.liveData?.invalidate(ATTENDANCE_QUERY_DEPENDENCIES.hours.map((type) => ({ type })));
   }
   #query<T>(
-    name: "hours" | "managerHours" | "ownInbox",
+    name: "hours" | "managerHours" | "ownInbox" | "hours-totals",
     args: unknown[],
     read: () => Promise<T>,
   ): ResourceQuery<T> {
@@ -74,6 +75,16 @@ export class HoursApi {
     const selected = { ...selection };
     return this.#query("hours", ["own", selected.kind, selected.date ?? null], () =>
       this.own(selected),
+    );
+  }
+  totalsQuery(month: string): ResourceQuery<HoursTotals> {
+    return this.#query("hours-totals", [month], () =>
+      this.request<HoursTotals>(
+        `/management-api/attendance/totals?month=${encodeURIComponent(month)}`,
+        "GET",
+        undefined,
+        { passive: true },
+      ),
     );
   }
   managerQuery(selection: HoursSelection): ResourceQuery<ManagerHours> {

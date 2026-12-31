@@ -3,7 +3,12 @@ import { readVenueClock, type Transaction } from "@waitron/db";
 import { holds, persons, resolveManagementSession } from "@waitron/identity";
 import { requirePeriod } from "@waitron/server-kit";
 import { addDay, AppError, businessDayAt } from "@waitron/shared";
-import { readHoursTotals, readPaidBreakPolicy, resolvePayPeriod } from "@waitron/workforce";
+import {
+  type HoursTotals,
+  readHoursTotals,
+  readPaidBreakPolicy,
+  resolvePayPeriod,
+} from "@waitron/workforce";
 import { readDailyTips, tipTotals } from "./tip-shares.js";
 
 export async function hoursTotals(
@@ -11,7 +16,7 @@ export async function hoursTotals(
   token: string,
   query: URLSearchParams,
   now: Date,
-) {
+): Promise<HoursTotals> {
   const { authority } = await resolveManagementSession(tx, token);
   if (!holds(authority, "workforce.correct") && !holds(authority, "schedule.manage"))
     throw new AppError("authorization.not_permitted", { permission: "workforce.correct" });

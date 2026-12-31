@@ -164,3 +164,51 @@ it("renders each shift difference through the shared Hours and Approvals wording
     "Left 1 h 15 min early",
   );
 });
+
+it("keeps each month of Totals live without extending the session", async () => {
+  const cache = new LiveData();
+  caches.push(cache);
+  let name = "Anna";
+  const { api, calls, activity } = await client(() => ({ people: [{ name }] }), cache);
+  const query = api.totalsQuery("2026-12");
+  expect(query.key).not.toBe(api.totalsQuery("2026-11").key);
+  expect(query.dependencies.map(({ type }) => type)).toEqual(
+    expect.arrayContaining([
+      "time_entries",
+      "pay_period_closures",
+      "settings.workforce",
+      "settings.venue",
+      "taxpayer",
+      "employments",
+      "employment_terms",
+      "rule_profiles",
+      "rule_profile_versions",
+      "before_waitron",
+      "balance_corrections",
+      "payroll_additions",
+      "time_off_choices",
+      "absences",
+      "shifts",
+      "roster_versions",
+      "tip_rules",
+      "tip_members",
+      "tip_openings",
+      "bill_payments",
+      "bill_kept_tips",
+      "refunds",
+      "working_order_lines",
+      "opening_hours",
+    ]),
+  );
+  const watch = cache.observe(query, () => {});
+  try {
+    await expect.poll(() => watch.snapshot.value?.people[0]?.name).toBe("Anna");
+    expect(calls[0]?.path).toBe("/box/management-api/attendance/totals?month=2026-12");
+    name = "Ann";
+    cache.invalidate([{ type: "persons" }]);
+    await expect.poll(() => watch.snapshot.value?.people[0]?.name).toBe("Ann");
+    expect(activity).toEqual([]);
+  } finally {
+    watch.unsubscribe();
+  }
+});
