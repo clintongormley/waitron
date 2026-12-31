@@ -48,6 +48,10 @@ export class OnlineBookingTab extends LitElement {
         display: grid;
         gap: var(--wt-space-4);
       }
+      wt-number-stepper {
+        display: grid;
+        --wt-stepper-field-width: 100%;
+      }
       wt-disclosure > * + * {
         margin-block-start: var(--wt-space-3);
       }

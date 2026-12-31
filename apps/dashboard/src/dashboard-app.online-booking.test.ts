@@ -1,3 +1,4 @@
+import { page } from "vitest/browser";
 import { receiptModel } from "./testing/department-receipt-editor-fixture.js";
 import { afterEach, expect, it } from "vitest";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
@@ -117,4 +118,17 @@ it("checks the receipt phone before enabling online booking", async () => {
   setPhone();
   save().click();
   await expect.poll(() => writes).toEqual([true]);
+});
+
+it("keeps the three time limits on separate lines on a phone", async () => {
+  await page.viewport(390, 900);
+  const { root } = await openBooking();
+  const card = root.querySelectorAll("wt-disclosure")[1]!;
+  card.open = true;
+  await card.whenSettled();
+  const fields = [...card.querySelectorAll("wt-number-stepper")].map((field) =>
+    field.getBoundingClientRect(),
+  );
+  expect(fields[1]!.top).toBeGreaterThan(fields[0]!.bottom);
+  expect(fields[2]!.top).toBeGreaterThan(fields[1]!.bottom);
 });

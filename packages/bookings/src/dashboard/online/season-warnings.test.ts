@@ -12,8 +12,13 @@ const seasons = [
 const clock = { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] };
 const monthly: Opens = { kind: "monthly", day: 1, at: "10:00", months: 1 };
 
-function warnings(painted: string[], opens: Opens = monthly, now = "2027-01-09T12:00Z") {
-  setLocale("en");
+function warnings(
+  painted: string[],
+  opens: Opens = monthly,
+  now = "2027-01-09T12:00Z",
+  locale = "en",
+) {
+  setLocale(locale);
   const host = document.createElement("div");
   render(
     seasonWarnings(seasons, painted, opens, new Date(now), clock, (id) => "/paint/" + id),
@@ -22,12 +27,22 @@ function warnings(painted: string[], opens: Opens = monthly, now = "2027-01-09T1
   return [...host.querySelectorAll("wt-banner")];
 }
 
-it("warns only about unpainted current and next seasons, across New Year", () => {
+it("warns only about unpainted current and next seasons, across New Year", async () => {
   const banners = warnings(["Summer"]);
   expect(banners.map((b) => b.textContent?.trim())).toEqual([
     "Winter has no booking hours. Guests can't book from 1 Dec.",
     "Spring has no booking hours. Its first dates open on Mon 1 Feb 2027 at 10:00.",
   ]);
+  document.body.append(...banners);
+  try {
+    for (const banner of banners) {
+      const words = document.createRange();
+      words.selectNodeContents(banner);
+      await expect.poll(() => words.getBoundingClientRect().width).toBeGreaterThan(0);
+    }
+  } finally {
+    for (const banner of banners) banner.remove();
+  }
   expect(banners.map((b) => b.getAttribute("action-href"))).toEqual([
     "/paint/winter",
     "/paint/spring",
@@ -49,4 +64,9 @@ it.each<[Opens, string]>([
   [{ ...monthly, day: 31 }, "Sun 28 Feb 2027 at 10:00"],
 ])("uses the release containing the start of the next season for %j", (opens, when) => {
   expect(warnings(["Winter"], opens, "2026-12-30T12:00Z")[0]?.textContent).toContain(when);
+});
+
+it("ends a warning with one full stop after an abbreviated month", () => {
+  const [current] = warnings(["Summer"], monthly, undefined, "gl-ES");
+  expect(current?.textContent?.trim()).toMatch(/[^.][.]$/);
 });

@@ -40,7 +40,10 @@ export function seasonWarnings(
     const at = opensAt(opens, start, clock);
     const message =
       at <= now
-        ? tf("booking.season_open", { name, from: formatDayAndMonth(start, locale) })
+        ? tf("booking.season_open", {
+            name,
+            from: formatDayAndMonth(start, locale).replace(/\.$/, ""),
+          })
         : tf("booking.season_later", {
             name,
             date: formatWeekdayDate(calendarDateKey(at, clock.timeZone), locale),
@@ -50,7 +53,7 @@ export function seasonWarnings(
       tone="warning"
       action-label=${tf("booking.paint_season", { name })}
       action-href=${paintPath(season.id)}
-      >${message}</wt-banner
+      ><span slot="message">${message}</span></wt-banner
     >`;
   });
 }
