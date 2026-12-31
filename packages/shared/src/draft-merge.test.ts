@@ -45,6 +45,19 @@ function merges(kept: MergeableDraftLine, added: MergeableDraftLine): boolean {
 }
 
 describe("merging by draftLineMergeKey (D10)", () => {
+  it("keeps every custom item separate even when its name and price match", () => {
+    const item = (name: string, unitPriceGross: string) => ({
+      ...line({ menuItemId: "", menuVersionId: null }),
+      custom: { name, unitPriceGross },
+    });
+    const items = [
+      item("Minimum spend", "20.00"),
+      item("Flowers", "5.00"),
+      item("Flowers", "5.00"),
+    ];
+    expect(normaliseDraftLines(items)).toEqual(items);
+  });
+
   it("merges two lines of the same dish", () => {
     expect(merges(line({ menuItemId: BEER }), line({ menuItemId: BEER }))).toBe(true);
   });
