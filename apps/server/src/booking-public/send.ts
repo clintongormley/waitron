@@ -6,6 +6,7 @@ import type {
   BookingRoom,
   CheckOffer,
 } from "@waitron/module";
+import { readPrivacyContact } from "@waitron/provisioning";
 import type { Logger } from "@waitron/server-kit";
 import {
   ALLERGEN_CODES,
@@ -130,6 +131,9 @@ export function placeBooking(deps: GuestBookingDeps, value: unknown) {
         async () => {
           const { languages } = await readGuestLanguage(tx, undefined);
           if (!languages.languages.includes(ask.guest.language)) invalid("language");
+          // Refused, not dropped: the guest must know that the venue has not been told.
+          if (ask.guest.allergens.length && !(await readPrivacyContact(tx))?.privacyNoticeUrl)
+            invalid("allergens");
           const departmentId = await deps.departmentAt(tx, address);
           if (departmentId === null) refuse(404, "booking.not_offered", {});
           const saved = await deps.saves

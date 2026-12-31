@@ -35,6 +35,7 @@ beforeEach(async () => {
   await seedVenueSettings(suite.db, {
     contentLanguages: ["es", "en"],
     defaultContentLanguage: "es",
+    privacyNoticeUrl: "https://example.test/privacy",
   });
   floor = await withTransaction(suite.db, oneTable);
   deps = {
@@ -192,6 +193,29 @@ describe("a guest's booking", () => {
     floor.units[0]!.seats = 999;
     await placed(request(over()));
     expect(await stored()).toMatchObject([row]);
+  });
+
+  it("takes no allergens while the venue has no privacy page, and the rest as before", async () => {
+    await seedVenueSettings(suite.db, { privacyNoticeUrl: null });
+    const body = request();
+    expect(await send(body)).toEqual(badField("allergens"));
+    await nothingStored();
+    const { key } = await placed({ ...body, allergens: [] });
+    expect(await stored()).toMatchObject([
+      { allergens: [], notes: "A birthday", contactPhone: "+34 600 000 002" },
+    ]);
+    // Staff can have typed an allergy since.
+    await suite.db.update(bookings).set({ allergens: ["milk"] });
+    const move = { party: 4, zone: floor.zoneId, date: businessDay, time: "19:15" };
+    expect(await changeBooking(deps, key, move)).toMatchObject({ time: "19:15" });
+    expect(await stored()).toMatchObject([{ bookingTime: "19:15:00", allergens: ["milk"] }]);
+  });
+
+  it("answers a repeat of a booking with allergens after the privacy page is gone", async () => {
+    const body = request();
+    const first = await placed(body);
+    await seedVenueSettings(suite.db, { privacyNoticeUrl: null });
+    expect(await placed(body)).toEqual(first);
   });
 
   it("has its shape checked without the database", async () => {
