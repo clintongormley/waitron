@@ -73,7 +73,10 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   build it" (A793, #7360); Applies from: the watcher, 26 Dec 2026, 16:53 and 18:28, not an owner
   decision (#7377).
 - **Languages card and Translations:** `mockups/2026-11-28-languages-split/` `2`–`9`. Spec:
-  `2026-11-28-languages-and-translations-design.md` §4. Approved 28 Nov.
+  `2026-11-28-languages-and-translations-design.md` §4. Approved 28 Nov. The Translations page's
+  purple strip and the Accept suggestions? window: `mockups/2026-12-31-translations/` `01`, `02`,
+  `02b`; where the text of `2026-12-31-a2736-translations-one-at-a-time-design.md` differs, the text
+  wins.
 - **Appearance:** `mockups/2026-11-29-appearance/` `f1`–`f10`; colour fields
   `mockups/2026-12-02-colour-pickers/` `option-colour-A1.png`, `-A1-phone.png`, `option-colour-D.png`.
   Spec: `2026-11-29-appearance-design.md`; one-of-each round 9. Approved 29 Nov; colours 2 Dec.
