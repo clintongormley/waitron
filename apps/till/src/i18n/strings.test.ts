@@ -941,17 +941,17 @@ it("says what closing the documents window does with the receipt, in both langua
   ]);
 });
 
-it("says what happens to the ticket when the receipt printer is switched off, in both languages", () => {
+it("says what happens to the receipt when the receipt printer is switched off, in both languages", () => {
   expect([
     [en["pay_equipment.printer_switched_off"], es["pay_equipment.printer_switched_off"]],
     [en["document.printer_off_choose_other"], es["document.printer_off_choose_other"]],
   ]).toEqual([
     [
-      "{item} is switched off. The ticket will print when it is switched back on.",
+      "{item} is switched off. The receipt will print when it is switched back on.",
       "{item} está desactivada. El ticket se imprimirá cuando vuelva a activarse.",
     ],
     [
-      "{item} is switched off. The ticket cannot print on this printer while it is off.",
+      "{item} is switched off. The receipt cannot print on this printer while it is off.",
       "{item} está desactivada. El ticket no se puede imprimir en esta impresora mientras esté desactivada.",
     ],
   ]);
@@ -1029,7 +1029,7 @@ describe("Print the bill's refused wording", () => {
   it.each([
     [
       "en-GB",
-      "The bill was not printed and no ticket was issued. Nothing on the bill has changed.",
+      "The bill was not printed and no receipt was issued. Nothing on the bill has changed.",
     ],
     [
       "es-ES",
@@ -1042,7 +1042,7 @@ describe("Print the bill's refused wording", () => {
   it.each([
     [
       "en-GB",
-      "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. The same request would be refused again.",
+      "This bill's receipt cannot be filed with the tax agency as it stands, so no receipt was issued and nothing was printed. The same request would be refused again.",
     ],
     [
       "es-ES",
@@ -1056,7 +1056,7 @@ describe("Print the bill's refused wording", () => {
       "ca-ES-valencia",
       "El tiquet d’este compte, tal com està, no es pot enviar a l’Agència Tributària. No s’ha emés cap tiquet ni s’ha imprés res. El servidor tornaria a refusar la mateixa sol·licitud.",
     ],
-  ])("says in %s that a bill's ticket cannot be filed", (locale, message) => {
+  ])("says in %s that a bill's receipt cannot be filed", (locale, message) => {
     expect(catalogues[locale]?.["meal_end.cannot_file"]).toBe(message);
   });
 

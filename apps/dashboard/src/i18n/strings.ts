@@ -3520,9 +3520,9 @@ export const en = {
   "takeaway_vat_change.no_longer_past": "That day is no longer before today.",
   "takeaway_vat_change.day_moved": "Today's date changed while this window was open.",
   "takeaway_vat_change.past_note":
-    "{day} is before today. Sales from today take {rate}. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
+    "{day} is before today. Sales from today take {rate}. Receipts already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
   "takeaway_vat_change.past_note_until":
-    "{day} is before today. Sales from today take {rate} until {until}. Tickets already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
+    "{day} is before today. Sales from today take {rate} until {until}. Receipts already issued stay as they are and nothing is sent to AEAT: the takeaway sales charged another rate since {since} go on a report for your accountant.",
   "takeaway_vat_change.day_required": "Choose a day.",
   "takeaway_vat_change.rate_required": "Choose a rate.",
   "takeaway_vat_change.day_unknown":
@@ -5112,7 +5112,7 @@ export const en = {
   "add_to_menus.skip": "Skip",
   "vat_return.title": "VAT return (modelo 303)",
   "vat_return.intro":
-    "Download the file to upload to AEAT (presentación mediante fichero). Nothing is sent from here; have your adviser check it before you submit it. Corrections and late tickets made after a period ends are not in its file: download the corrections too before you file.",
+    "Download the file to upload to AEAT (presentación mediante fichero). Nothing is sent from here; have your adviser check it before you submit it. Corrections and late receipts made after a period ends are not in its file: download the corrections too before you file.",
   "vat_return.year": "Year",
   "vat_return.period": "Period",
   "vat_return.quarters": "Quarters",

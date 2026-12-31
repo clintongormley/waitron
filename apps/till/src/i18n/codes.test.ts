@@ -1587,7 +1587,7 @@ it("says a closed bill's overpayment comes back first, in every language the til
 it("says what can still go back from a payment on account's own ticket, naming it, and sends a bill refund to that ticket", () => {
   const ticket = { invoiceNumber: "A/12" };
   expect(codeMessage("tender.refund_of_advance", "en", ticket)).toBe(
-    "This ticket or invoice A/12 is an advance payment, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
+    "This receipt or invoice A/12 is an advance payment, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
   );
   expect(codeMessage("tender.refund_of_advance", "es", ticket)).toBe(
     "Este ticket o factura A/12 es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",
@@ -1597,29 +1597,29 @@ it("says what can still go back from a payment on account's own ticket, naming i
       "El tiquet o la factura A/12 correspon a un pagament a compte. Ara no se’n poden retornar diners pels plats o per cortesia. L’import pagat de més, si n’hi ha, sí que es pot retornar.",
     );
   expect(codeMessage("bill.refund_of_advance", "en", ticket)).toBe(
-    "This advance payment has its own ticket or invoice A/12, so it is not refunded from the bill.",
+    "This advance payment has its own receipt or invoice A/12, so it is not refunded from the bill.",
   );
   expect(codeMessage("bill.refund_of_advance", "es", ticket)).toBe(
     "Este pago se cobró a cuenta y tiene su propio ticket o factura A/12, así que no se devuelve desde la cuenta.",
   );
   expect(codeMessage("bill.refund_of_advance", "en")).toMatch(
-    /^This advance payment has its own ticket or invoice, so /,
+    /^This advance payment has its own receipt or invoice, so /,
   );
   expect(codeMessage("tender.refund_of_advance", "en")).toMatch(
-    /^This ticket or invoice is an advance payment, so /,
+    /^This receipt or invoice is an advance payment, so /,
   );
 });
 
 it("says the bill took the payment on account off, naming the bill when it is known", () => {
   const params = { invoiceNumber: "A/45" };
   expect(codeMessage("advance.taken_off_final_invoice", "en", params)).toBe(
-    "This advance payment was taken off the bill A/45, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    "This advance payment was taken off the bill A/45, so dishes or goodwill cannot be refunded from this receipt or invoice.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es", params)).toBe(
     "Este pago a cuenta se descontó de la cuenta A/45, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "en")).toBe(
-    "This advance payment was taken off the bill, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    "This advance payment was taken off the bill, so dishes or goodwill cannot be refunded from this receipt or invoice.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es")).toBe(
     "Este pago a cuenta se descontó de la cuenta, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
@@ -1629,8 +1629,8 @@ it("says the bill took the payment on account off, naming the bill when it is kn
 it.each([
   [
     "en",
-    "This advance payment was taken off the bill A/45, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
-    "This advance payment was taken off the bill, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    "This advance payment was taken off the bill A/45, which is not fully paid yet, so dishes or goodwill cannot be refunded from this receipt or invoice.",
+    "This advance payment was taken off the bill, which is not fully paid yet, so dishes or goodwill cannot be refunded from this receipt or invoice.",
   ],
   [
     "es",

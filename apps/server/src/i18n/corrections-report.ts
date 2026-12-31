@@ -198,7 +198,7 @@ export const CORRECTIONS_REPORT_WORDS = {
         "Rate too high: if the VAT overpaid was declared in a return already filed, your accountant decides whether to ask for that return to be corrected.",
     },
     wrongBasis:
-      "Customers' tickets stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
+      "Customers' receipts stay as they were and nothing was sent to AEAT. Each line is worked out treating the price charged as including the right rate.",
     wrongFound: "Found since it was recorded",
     wrongNone: "No takeaway sales were charged another rate on these days",
     wrongQuarter: "Quarter",

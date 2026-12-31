@@ -706,7 +706,7 @@ export const en = {
   "document.printer_off_no_other":
     "{item} is switched off, and this device has no other receipt printer.",
   "document.printer_off_choose_other":
-    "{item} is switched off. The ticket cannot print on this printer while it is off.",
+    "{item} is switched off. The receipt cannot print on this printer while it is off.",
   "document.no_receipt_printer_assigned": "No receipt printer is assigned to this device.",
   "document.no_receipt_printer_assigned_copy":
     "This device has no receipt printer assigned to print the copy.",
@@ -1483,8 +1483,8 @@ export const en = {
   "pay_equipment.change": "Change",
   "pay_equipment.qr": "QR",
   "pay_equipment.scan_back": "Back",
-  "pay_equipment.ticket_at": "ticket at {printer}",
-  "pay_equipment.no_ticket": "no ticket",
+  "pay_equipment.ticket_at": "receipt at {printer}",
+  "pay_equipment.no_ticket": "no receipt",
   "pay_equipment.no_printer": "no printer",
   "pay_equipment.no_reader": "no reader",
   "pay_equipment.reader_placeholder": "Choose the reader in your hand",
@@ -1495,8 +1495,8 @@ export const en = {
   "pay_equipment.reader_gone": "{item} is no longer available",
   "pay_equipment.choose_reader_in_use": "Choose the reader you are using.",
   "pay_equipment.printer_switched_off":
-    "{item} is switched off. The ticket will print when it is switched back on.",
-  "pay_equipment.printer_none": "No receipt printer. The ticket will not print now.",
+    "{item} is switched off. The receipt will print when it is switched back on.",
+  "pay_equipment.printer_none": "No receipt printer. The receipt will not print now.",
   "product_info.add": "Add to order",
   "product_info.dietary": "Dietary",
   "product_info.not_reviewed": "Allergens not yet reviewed",
@@ -2672,11 +2672,11 @@ export const en = {
     "Some dishes are not marked as served, so the bill was not printed. This device cannot mark dishes served.",
   "meal_end.unconfirmed": "Print the bill got no answer, so the bill may have been printed.",
   "meal_end.refused":
-    "The bill was not printed and no ticket was issued. Nothing on the bill has changed.",
+    "The bill was not printed and no receipt was issued. Nothing on the bill has changed.",
   "meal_end.ticket_found": "This bill already has its receipt.",
   "meal_end.table_moved": "This table changed while the bill was opening, so nothing was printed.",
   "meal_end.cannot_file":
-    "This bill's ticket cannot be filed with the tax agency as it stands, so no ticket was issued and nothing was printed. The same request would be refused again.",
+    "This bill's receipt cannot be filed with the tax agency as it stands, so no receipt was issued and nothing was printed. The same request would be refused again.",
   "meal_end.unserved_full_invoice":
     "Some dishes are not marked as served, so the bill was not printed. Refunding a dish on a full invoice that names the customer issues an invoice for the refund.",
   // The confirmation before closing a whole bill as a deferred payment.
@@ -4065,7 +4065,7 @@ export const es: Record<StringKey, string> = {
   "invoice.receipt_instead": "Imprimir en la impresora de tickets en su lugar",
   "invoice.email_send": "Enviar por correo electrónico",
   "invoice.email_note":
-    "Le enviaremos el tique a esta dirección. Puede pedir una copia en papel en cualquier momento.",
+    "Le enviaremos el ticket a esta dirección. Puede pedir una copia en papel en cualquier momento.",
   "invoice.email_copy": "Enviar una copia por correo electrónico",
   "invoice.email_other": "Enviar a otra dirección",
   "invoice.email_again": "Volver a enviar el correo",
