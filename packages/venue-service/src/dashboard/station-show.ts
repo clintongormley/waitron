@@ -1,10 +1,11 @@
+import type { CalendarShow } from "./calendar-show.js";
 import { compareStationNames } from "@waitron/shared";
 import type { CalendarColour, LocalDate } from "../hours-types.js";
 import { addDays, weekdayOf } from "../hours-rules.js";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
 import type { ServiceRange } from "../service-day.js";
 import { joinPlacedRanges, placeOnDay } from "../zone-own-hours.js";
-import type { StationServiceTimes } from "../station-service-times.js";
+import type { StationServiceTimes, StationsServiceTimes } from "../station-service-times.js";
 import type { MonthDepartment } from "./opening-hours-month.js";
 
 export interface ShowStation {
@@ -76,4 +77,40 @@ export function placedStationRanges(
     ...range,
     periodId: stationId,
   }));
+}
+
+export function composeStations(
+  stations: readonly ShowStation[],
+  departments: readonly MonthDepartment[],
+  month: string,
+  group: CalendarShow,
+  times: StationsServiceTimes | undefined,
+  meta: OpeningHoursMonth | undefined,
+): StationShow {
+  const loading: StationShow = { id: "", state: "loading" };
+  if (!times || meta?.month !== month) return loading;
+  const parts = stations.map((station) => {
+    const read = times[station.id];
+    return read && stationShowModel(meta, read, station);
+  });
+  if (parts.some((part) => !part)) return loading;
+  return {
+    id: "",
+    state: "ready",
+    mixed: group === "all",
+    model: {
+      ...meta,
+      days: meta.days.map((day, index) => ({
+        ...day,
+        departments: [
+          ...(group === "all" ? day.departments : []),
+          ...parts.flatMap((part) => part!.model.days[index]!.departments),
+        ],
+      })),
+    },
+    departments: [
+      ...(group === "all" ? departments : []),
+      ...parts.flatMap((part) => part!.departments),
+    ],
+  };
 }

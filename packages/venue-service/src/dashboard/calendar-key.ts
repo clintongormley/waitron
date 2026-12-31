@@ -1,3 +1,4 @@
+import type { PaintedMonth } from "./calendar-show.js";
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
@@ -72,6 +73,9 @@ export const calendarKeyStyles = css`
   .calendar-key[data-view="week"] .sample.special {
     border-width: 0 0 var(--wt-field-line-width-active);
   }
+  .key .sample[data-colour] {
+    background: var(--period-fill);
+  }
   .key .sample.closed {
     background: var(--wt-color-day-closed);
   }
@@ -94,7 +98,24 @@ export const calendarKeyStyles = css`
   }
 `;
 
-export function calendarKey(view: "year" | "month" | "week") {
+export function calendarKey(
+  view: "year" | "month" | "week",
+  online = false,
+  painted?: PaintedMonth,
+  visible = painted?.model.days,
+) {
+  if (online && !painted) return nothing;
+  const bookingWeek = view === "week" && painted;
+  const dates = new Set(visible?.map((d) => d.date));
+  const used = new Set(
+    painted?.model.days
+      .filter((d) => dates.has(d.date))
+      .flatMap((d) => d.departments.flatMap((dept) => dept.ranges.map((r) => r.periodId))),
+  );
+  const profiles =
+    painted?.departments.flatMap((d) =>
+      d.periods.filter((p) => used.has(p.id)).map((p) => ({ ...p, department: d.name })),
+    ) ?? [];
   const year = view === "year";
   const item = (kind: string, label: Parameters<typeof t>[0]) =>
     html`<li><span class="sample ${kind}" aria-hidden="true"></span>${t(label)}</li>`;
@@ -102,9 +123,18 @@ export function calendarKey(view: "year" | "month" | "week") {
     <ul class="key" role="list" aria-label=${t("calendar.key_label")}>
       ${item(year ? "holiday-flag holiday" : "holiday", "year.public_holiday")}
       ${item("special", "calendar.special_day")}
-      ${item("closed", year ? "year.closed_all_day" : "hours.closed")}
+      ${item("closed", bookingWeek ? "calendar.no_booking_hours" : year ? "year.closed_all_day" : "hours.closed")}
       ${item("today", "hours.today")}
-      ${view === "week" ? item("zone-closed", "calendar.zone_closed") : nothing}
+      ${view === "week" && !bookingWeek ? item("zone-closed", "calendar.zone_closed") : nothing}
+      ${profiles.map((p) => {
+        const ambiguous = profiles.some(
+          (other) => other !== p && (other.name === p.name || other.colour === p.colour),
+        );
+        return html`<li>
+          <span class="sample" data-colour=${p.colour} aria-hidden="true"></span
+          >${p.name}${ambiguous && p.department ? " (" + p.department + ")" : ""}
+        </li>`;
+      })}
       ${year ? html`<li>${t("year.day_colours")}</li>` : nothing}
     </ul>
     <wt-help-tooltip
@@ -113,7 +143,7 @@ export function calendarKey(view: "year" | "month" | "week") {
       aria-label=${t("calendar.key_label")}
       guide-href=${guideHref("calendar-marks")}
       guide-label=${t("calendar.key_guide")}
-      >${t("calendar.key_help")}</wt-help-tooltip
+      >${t(painted ? "calendar.booking_help" : "calendar.key_help")}</wt-help-tooltip
     >
   </div>`;
 }

@@ -14,31 +14,38 @@ import {
 import type { BookingProfile } from "../../online/profile.js";
 import type { BookingBlock, SeasonPaintDay, SpecialPaintDay } from "../../online/paint-types.js";
 
-type Day = SeasonPaintDay | SpecialPaintDay;
+export type BookingPaintDay = SeasonPaintDay | SpecialPaintDay;
 export type BookingChanges = ReadonlyMap<string, readonly Paint[] | null>;
 
-const keyOf = (day: Day) => ("weekday" in day ? String(day.weekday) : day.dateId);
-const asPaint = ({ profileId, startsAt, endsAt }: BookingBlock): Paint => ({
+const keyOf = (day: BookingPaintDay) => ("weekday" in day ? String(day.weekday) : day.dateId);
+const asPaint = ({ profileId, startsAt, endsAt }: BookingBlock) => ({
   periodId: profileId,
   startsAt,
   endsAt,
 });
 
-export function bookingDays(source: readonly Day[], changes: BookingChanges = new Map()) {
+export function savedPaint(day: BookingPaintDay, blocks = day.blocks) {
+  return (blocks ?? ("seasonBlocks" in day ? day.seasonBlocks : [])).map(asPaint);
+}
+
+export function bookingDays(
+  source: readonly BookingPaintDay[],
+  changes: BookingChanges = new Map(),
+) {
   const days = new Map<string, readonly Paint[]>();
   const following = new Set<string>();
   for (const day of source) {
     const key = keyOf(day);
     const edit = changes.get(key);
     // Only null follows the season. An empty array refuses bookings even on an open date.
-    const own = edit === undefined ? day.blocks?.map(asPaint) : edit;
-    if (!own && "seasonBlocks" in day) following.add(key);
-    days.set(key, own ?? ("seasonBlocks" in day ? day.seasonBlocks.map(asPaint) : []));
+    if ((edit === undefined ? day.blocks : edit) === null && "seasonBlocks" in day)
+      following.add(key);
+    days.set(key, edit ?? savedPaint(day, edit));
   }
   return { days, following };
 }
 
-export function bookingEdits(source: readonly Day[], changes: BookingChanges) {
+export function bookingEdits(source: readonly BookingPaintDay[], changes: BookingChanges) {
   return source
     .filter((day) => changes.has(keyOf(day)))
     .map((day) => {
@@ -59,6 +66,7 @@ export function blockDetail(
   arrivals: BookingProfile["arrivals"],
   day: readonly Paint[] = [],
   compact = true,
+  closes = false,
 ) {
   const [start, end] = stepSpan(paint, cutover);
   if (compact && end - start < 60) return "";
@@ -66,7 +74,9 @@ export function blockDetail(
   const touching = day.some((b) => b !== paint && b.startsAt === paint.endsAt);
   return arrivals.times
     .map((time) => ({ time, minute: stepSpan({ startsAt: time, endsAt: time }, cutover)[0] }))
-    .filter(({ minute }) => minute >= start && (minute < end || (minute === end && !touching)))
+    .filter(
+      ({ minute }) => minute >= start && (minute < end || (minute === end && !touching && !closes)),
+    )
     .sort((a, b) => a.minute - b.minute)
     .map(({ time }) => time)
     .join(", ");
@@ -127,8 +137,13 @@ export function bookingHours(
   const route = kind === "season" ? "seasons" : "special-days";
   const url = `/management-api/bookings/departments/${encodeURIComponent(departmentId)}/paint/${route}/${encodeURIComponent(id)}`;
   return {
-    read: async () => (await request<{ days: Day[] }>(url, "GET")).days,
-    save: async (source: readonly Day[], changes: BookingChanges) =>
-      (await request<{ days: Day[] }>(url, "PUT", { days: bookingEdits(source, changes) })).days,
+    read: async () =>
+      (await request<{ days: BookingPaintDay[] }>(url, "GET", undefined, { passive: true })).days,
+    save: async (source: readonly BookingPaintDay[], changes: BookingChanges) =>
+      (
+        await request<{ days: BookingPaintDay[] }>(url, "PUT", {
+          days: bookingEdits(source, changes),
+        })
+      ).days,
   };
 }

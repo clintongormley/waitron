@@ -110,7 +110,10 @@ const en = {
   "calendar.zone_closed": "Zone closed",
   "calendar.key_label": "Calendar marks",
   "calendar.key_guide": "Calendar guide",
+  "calendar.no_booking_hours": "No booking hours",
   "calendar.booking_load_error": "Online booking hours could not be loaded.",
+  "calendar.booking_help":
+    "Colours are the booking profiles. Guests can book to arrive during these hours. Choose a day or a season to change them.",
   "calendar.key_help":
     "Holidays are red, special days have a purple border. Click a day to see its hours, or a season to set its standard week.",
   "calendar.area_required":
@@ -1192,7 +1195,10 @@ const es: Record<keyof typeof en, string> = {
   "calendar.zone_closed": "Zona cerrada",
   "calendar.key_label": "Marcas del calendario",
   "calendar.key_guide": "Guía del calendario",
+  "calendar.no_booking_hours": "Sin horario de reservas",
   "calendar.booking_load_error": "No se ha podido cargar el horario de reservas en línea.",
+  "calendar.booking_help":
+    "Los colores indican los perfiles de reserva. Los clientes pueden reservar para llegar en este horario. Elige un día o una temporada para cambiarlo.",
   "calendar.key_help":
     "Los festivos van en rojo y los días especiales llevan un borde morado. Elige un día para consultar su horario o una temporada para configurar su semana habitual.",
   "calendar.area_required":
@@ -2531,7 +2537,10 @@ const ca = {
   "calendar.zone_closed": "Zona tancada",
   "calendar.key_label": "Marques del calendari",
   "calendar.key_guide": "Guia del calendari",
+  "calendar.no_booking_hours": "Sense horari de reserves",
   "calendar.booking_load_error": "No s’ha pogut carregar l’horari de reserves en línia.",
+  "calendar.booking_help":
+    "Els colors indiquen els perfils de reserva. Els clients poden reservar per arribar en aquest horari. Tria un dia o una temporada per canviar-lo.",
   "calendar.key_help":
     "Els festius surten en vermell i els dies especials tenen una vora lila. Fes clic en un dia per veure’n l’horari o en una temporada per definir-ne la setmana habitual.",
   "calendar.area_required":
@@ -3437,6 +3446,8 @@ const valencian = {
     "Al terminal es manté a {zones} la distribució d’hui fins que algú prem «Actualitza el plànol».",
   "floor_plans.replace_invalid": "Este conjunt no pot substituir l’altre.",
   "venue.delete_irreversible": "Esta acció no es pot desfer.",
+  "calendar.booking_help":
+    "Els colors indiquen els perfils de reserva. Els clients poden reservar per a arribar en este horari. Tria un dia o una temporada per a canviar-lo.",
   "calendar.key_help":
     "Els festius ixen en roig i els dies especials tenen una vora lila. Fes clic en un dia per veure’n l’horari o en una temporada per definir-ne la setmana habitual.",
   "calendar.area_required":
@@ -4704,7 +4715,10 @@ const gl = {
   "calendar.zone_closed": "Zona pechada",
   "calendar.key_label": "Marcas do calendario",
   "calendar.key_guide": "Guía do calendario",
+  "calendar.no_booking_hours": "Sen horario de reservas",
   "calendar.booking_load_error": "Non se puido cargar o horario de reservas en liña.",
+  "calendar.booking_help":
+    "As cores indican os perfís de reserva. Os clientes poden reservar para chegar neste horario. Escolle un día ou unha tempada para cambialo.",
   "calendar.key_help":
     "Os festivos aparecen en vermello e os días especiais teñen un bordo morado. Preme nun día para ver o seu horario ou nunha temporada para definir a súa semana habitual.",
   "calendar.area_required":
@@ -5623,7 +5637,10 @@ const eu = {
   "calendar.zone_closed": "Eremua itxita",
   "calendar.key_label": "Egutegiko markak",
   "calendar.key_guide": "Egutegiaren gida",
+  "calendar.no_booking_hours": "Erreserba-ordutegirik ez",
   "calendar.booking_load_error": "Ezin izan da lineako erreserben ordutegia kargatu.",
+  "calendar.booking_help":
+    "Koloreek erreserba-profilak adierazten dituzte. Bezeroek ordu horietan iristeko erreserba egin dezakete. Aukeratu egun edo sasoi bat ordutegia aldatzeko.",
   "calendar.key_help":
     "Jaiegunak gorriz ageri dira, eta egun bereziek ertz morea dute. Sakatu egun bat haren ordutegia ikusteko, edo sasoi bat ohiko astea ezartzeko.",
   "calendar.area_required":

@@ -25,7 +25,12 @@ import {
 } from "./calendar-selection.js";
 import { DayPicker } from "./day-picking.js";
 import { stationIcon } from "./station-icon.js";
-import { calendarShowStyles, showPicker, type CalendarShow } from "./calendar-show.js";
+import {
+  calendarShowStyles,
+  showPicker,
+  type CalendarShow,
+  type PaintedMonth,
+} from "./calendar-show.js";
 import { formatDayHeading, formatLongDate } from "./hours-view.js";
 import {
   chosenDepartment,
@@ -179,6 +184,20 @@ export class OpeningHoursWeekView extends LitElement {
       }
       .day-title-button {
         display: inline-block;
+      }
+      button.row {
+        inline-size: 100%;
+        text-align: start;
+      }
+      button.row,
+      .row[data-online] {
+        min-block-size: var(--wt-tap-min);
+      }
+      button.row:hover {
+        background: var(--wt-color-surface-lifted);
+      }
+      .day-title-button,
+      button.row {
         padding: 0;
         border: 0;
         background: transparent;
@@ -189,7 +208,8 @@ export class OpeningHoursWeekView extends LitElement {
       .day-title-button:hover {
         text-decoration: underline;
       }
-      .day-title-button:focus-visible {
+      .day-title-button:focus-visible,
+      button.row:focus-visible {
         outline: var(
           --pointer-focus-ring,
           var(--wt-field-line-width-active) solid var(--wt-color-focus)
@@ -273,6 +293,7 @@ export class OpeningHoursWeekView extends LitElement {
       .name.holiday {
         color: var(--wt-color-palette-red);
       }
+      button.row,
       .row {
         margin-block-start: var(--wt-space-1);
         font-size: var(--wt-font-size-sm);
@@ -423,6 +444,8 @@ export class OpeningHoursWeekView extends LitElement {
   @property({ attribute: false }) stations: readonly ShowStation[] = [];
   /** The station Show shows, drawn in place of `model`'s departments; its rows read as orders. */
   @property({ attribute: false }) station?: StationShow;
+  @property() onlineLabel?: string;
+  @property({ attribute: false }) painted?: PaintedMonth;
   @property() show: CalendarShow = "";
   @property({ attribute: false }) civilToday: LocalDate = "";
   @property({ attribute: false }) mark?: NowMark;
@@ -540,9 +563,9 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn && !this.#phoneHeader.matches ? calendarKey("week") : nothing}
+      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.show === "online", this.painted, drawn.days) : nothing}
       ${drawn ? this.#body(drawn, (body) => this.#week(body)) : nothing}
-      ${drawn && this.#phoneHeader.matches ? calendarKey("week") : nothing}`;
+      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.show === "online", this.painted, drawn.days) : nothing}`;
   }
 
   #stepper(
@@ -590,9 +613,9 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn && !this.#phoneHeader.matches ? calendarKey("week") : nothing}
+      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.show === "online", this.painted, drawn.days) : nothing}
       ${drawn ? this.#body(drawn, (body) => this.#day(body)) : nothing}
-      ${drawn && this.#phoneHeader.matches ? calendarKey("week") : nothing}`;
+      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.show === "online", this.painted, drawn.days) : nothing}`;
   }
 
   #dayTitle(day: Day | undefined) {
@@ -615,6 +638,22 @@ export class OpeningHoursWeekView extends LitElement {
   }
 
   #body(drawn: Drawn, draw: (body: Body) => unknown) {
+    if (this.show === "online") {
+      if (!this.painted) return nothing;
+      const days = daysAt(
+        this.painted.model,
+        drawn.days.map((day) => day.date),
+      );
+      const names = monthNames(this.painted.departments);
+      return days
+        ? draw({
+            days,
+            names,
+            rows: (day) => weekRows(day, "", names, this.painted?.emptyLabel),
+            orders: false,
+          })
+        : nothing;
+    }
     const station = this.station;
     if (!station || (station.state === "loading" && this.show === "all")) {
       const { days, chosen, names } = drawn;
@@ -699,7 +738,12 @@ export class OpeningHoursWeekView extends LitElement {
     if (weekInRange(target)) this.#emit("week-change", { date: target });
   });
 
-  #openBarDay(date: LocalDate, event: MouseEvent, stationRow: boolean): void {
+  #openBarDay(
+    date: LocalDate,
+    event: MouseEvent,
+    stationRow: boolean,
+    departmentId?: string,
+  ): void {
     if (this.selection) return;
     const pointer = stationRow && event.detail > 0;
     const anchor = pointer
@@ -710,25 +754,45 @@ export class OpeningHoursWeekView extends LitElement {
     this.#emit<CalendarDayOpen>("calendar-day-open", {
       date,
       returnTo: () => this.#dayButton(date),
+      departmentId,
       anchor: pointer ? anchor : undefined,
       point: pointer ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : undefined,
     });
   }
 
-  #phoneRow(row: WeekRow, day: Day, names: MonthNames, orders: boolean) {
-    const stationRow = Boolean(this.station && (orders || row.station));
+  #departmentRow(row: WeekRow, day: Day, stationRow: boolean, content: TemplateResult) {
+    if (this.show === "online" && !this.selection)
+      return html`<button
+        type="button"
+        class="row"
+        data-row=${row.key}
+        @click=${(event: MouseEvent) => this.#openBarDay(day.date, event, false, row.key)}
+      >
+        ${content}
+      </button>`;
     return html`<div
       class="row ${row.zone ? "zone" : ""}"
       data-row=${row.key}
+      ?data-online=${this.show === "online"}
       @click=${stationRow ? (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow) : nothing}
     >
+      ${content}
+    </div>`;
+  }
+
+  #phoneRow(row: WeekRow, day: Day, names: MonthNames, orders: boolean) {
+    const stationRow = Boolean(this.station && (orders || row.station));
+    const content = html`
       <span class="row-name">${row.station ? stationIcon() : nothing}${row.name}</span>
       <span class="words" ?data-no-orders=${orders && !row.blocks.length}>${row.words}</span>
-      <div class="track-wrap">
-        <div class="track" aria-hidden="true">${this.#trackSpans(row, day, names, stationRow)}</div>
+      <span class="track-wrap">
+        <span class="track" aria-hidden="true"
+          >${this.#trackSpans(row, day, names, stationRow)}</span
+        >
         ${nowMark(this.mark, day)}
-      </div>
-    </div>`;
+      </span>
+    `;
+    return this.#departmentRow(row, day, stationRow, content);
   }
 
   #trackSpans(row: WeekRow, day: Day, names: MonthNames, stationRow: boolean) {
@@ -742,7 +806,7 @@ export class OpeningHoursWeekView extends LitElement {
           html`<span
             class="block"
             @click=${
-              stationRow
+              stationRow || this.show === "online"
                 ? nothing
                 : (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow)
             }
@@ -753,7 +817,7 @@ export class OpeningHoursWeekView extends LitElement {
                 ? html`<span class="text"
                     >${row.station ? nothing : html`<span class="period-name">${names.period(block.periodId).name}</span> `}<span
                       class="period-time"
-                      >${formatTimeRange(block.startsAt, block.endsAt)}</span
+                      >${block.detail ?? formatTimeRange(block.startsAt, block.endsAt)}</span
                     ></span
                   >`
                 : nothing
@@ -771,6 +835,7 @@ export class OpeningHoursWeekView extends LitElement {
       onDepartment: (departmentId) => this.#emit("week-department-change", { departmentId }),
       stations: this.stations,
       stationId: this.station?.id ?? "",
+      onlineLabel: this.onlineLabel,
       show: this.show,
       onShow: (show) => this.#emit("week-show-change", { show }),
       onStation: (stationId) => this.#emit("week-station-change", { stationId }),
@@ -871,19 +936,15 @@ export class OpeningHoursWeekView extends LitElement {
   #row(row: WeekRow, day: Day, names: MonthNames, longest: number, orders: boolean) {
     const stationRow = Boolean(this.station && (orders || row.station));
     const span = day.endMinute;
-    return html`<div
-      class="row ${row.zone ? "zone" : ""}"
-      data-row=${row.key}
-      @click=${stationRow ? (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow) : nothing}
-    >
+    const content = html`
       <span class="row-name" aria-hidden="true"
         >${row.station ? stationIcon() : nothing}${row.name}</span
       >
       <span class="spoken"
-        >${`${row.station ? t("opening.prep_station") + " " : ""}${row.name}: ${row.words}`}</span
+        >${this.show === "online" ? formatLongDate(day.date) + ", " : nothing}${`${row.station ? t("opening.prep_station") + " " : ""}${row.name}: ${row.words}`}</span
       >
-      <div class="lane track-wrap">
-        <div
+      <span class="lane track-wrap">
+        <span
           class="track"
           aria-hidden="true"
           style=${styleMap({ width: `${(span / longest) * 100}%` })}
@@ -893,10 +954,11 @@ export class OpeningHoursWeekView extends LitElement {
               ? this.#trackSpans(row, day, names, stationRow)
               : row.empty
           }
-        </div>
+        </span>
         ${nowMark(this.mark, day, longest)}
-      </div>
-    </div>`;
+      </span>
+    `;
+    return this.#departmentRow(row, day, stationRow, content);
   }
 }
 

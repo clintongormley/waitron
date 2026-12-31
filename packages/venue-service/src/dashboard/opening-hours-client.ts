@@ -156,10 +156,12 @@ export class OpeningHoursApi {
     apply: (model: OpeningHoursMonth) => void,
     failed: (error: unknown) => void,
     recovered: () => void,
+    online = false,
   ): () => void {
+    const dependencies = QUERY_DEPENDENCIES["opening-hours-month"];
     return this.#watches.watch(
-      `venue-service:opening-hours-month:${month}`,
-      QUERY_DEPENDENCIES["opening-hours-month"],
+      `venue-service:opening-hours-month:${month}${online ? ":online" : ""}`,
+      online ? [...dependencies, ...QUERY_DEPENDENCIES["booking-hours"]] : dependencies,
       () => this.readMonth(month),
       apply,
       failed,

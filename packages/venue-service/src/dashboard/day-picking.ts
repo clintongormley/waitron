@@ -32,7 +32,12 @@ export interface DayPickerOptions {
   /** The long press, in milliseconds. Default 500. */
   holdMs?: number;
   /** A click, a tap, Space. */
-  choose?(date: LocalDate, trigger: HTMLElement, point?: DayPoint): void;
+  choose?(
+    date: LocalDate,
+    trigger: HTMLElement,
+    point?: DayPoint,
+    target?: EventTarget | null,
+  ): void;
   /** The run changed. The picker asks the host to redraw either way. */
   picked?(run: DayRun | null): void;
   /** A double-click, a long press, Enter. */
@@ -393,6 +398,7 @@ export class DayPicker implements ReactiveController {
       date,
       trigger,
       event.detail > 0 ? { x: event.clientX - rect.left, y: event.clientY - rect.top } : undefined,
+      event.target,
     );
   }
 

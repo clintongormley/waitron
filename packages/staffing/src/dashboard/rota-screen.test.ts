@@ -272,7 +272,7 @@ it.each(["season", "special-day"] as const)(
     expect(location.pathname).toBe(
       kind === "season"
         ? "/opening-hours/view/season/season/winter/department/dep-bar/month/2026-12"
-        : "/opening-hours/view/special-day/special-day/sd-eve/month/2026-12",
+        : "/opening-hours/view/special-day/special-day/sd-eve/department/dep-bar/month/2026-12",
     );
     expect(new URL(location.href).searchParams.get("back")).toBe(
       "/rota/view/month/month/2026-12/area/department%3Adep-bar",

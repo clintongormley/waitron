@@ -3101,6 +3101,7 @@ Route each switch through the same unsaved changes check you use when leaving th
 
 If the editor opens on a saved season or special day, set `painterOnly: true` on its Calendar view
 to keep it out of the heading and search. Register its path in `calendarPainter` with the same id.
+To add a line to Show, return the open blocks from `calendarPainter.show`, supply `detail` when you want text in place of the hours and use the `date` passed to `path` to open the day you pressed.
 Use `host.otherPainter(kind, id, departmentId)` for the switch choices. Supply the Opening hours
 callback with `host.open` and pass `host.closePainter` to the frame’s `painter-close` event.
 Use `host.pickDepartment(id)` only when your editor keeps the draft for all departments.

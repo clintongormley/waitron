@@ -746,7 +746,11 @@ describe("the Opening hours month read", () => {
     });
     // Viernes Santo falls on 2026-04-03.
     const day = (date: string) => month.days.find((d) => d.date === date)!;
-    expect(day("2026-04-03").specialDay).toEqual({ id: easterWeek.id, name: "Easter week" });
+    expect(day("2026-04-03").specialDay).toEqual({
+      id: easterWeek.id,
+      name: "Easter week",
+      storedDate: "2025-04-18",
+    });
     expect(day("2026-04-18").specialDay).toBeNull();
     expect(
       texts.filter((text) => /from "settings" left join "day_cutover_changes"/.test(text)),

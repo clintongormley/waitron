@@ -1,8 +1,8 @@
-import { render } from "lit";
+import { html, render } from "lit";
 import { showPicker } from "./calendar-show.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import { LiveData, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
@@ -97,8 +97,13 @@ function stationDay(stationId: string, date: LocalDate) {
 }
 
 type Kind = "month" | "times";
-function harness() {
-  const state = { stations: STATIONS, readOnly: false, theme: "light" as "light" | "dark" };
+function harness(live?: LiveData) {
+  const state = {
+    departments: DEPARTMENTS,
+    stations: STATIONS,
+    readOnly: false,
+    theme: "light" as "light" | "dark",
+  };
   const calls: { path: string; options: unknown }[] = [];
   const failing: Record<Kind, boolean> = { month: false, times: false };
   const held: Partial<Record<Kind, Promise<void>>> = {};
@@ -119,7 +124,7 @@ function harness() {
         menus: [],
         seasons: read.seasons,
         currentSeasonId: "winter",
-        departments: DEPARTMENTS,
+        departments: state.departments,
       } satisfies OpeningHoursModel;
     }
     if (url.pathname.endsWith("/special-days")) return [];
@@ -159,7 +164,7 @@ function harness() {
       release();
     };
   };
-  return { api: new OpeningHoursApi(request), calls, failing, hold, state };
+  return { api: new OpeningHoursApi(request, live), calls, failing, hold, state };
 }
 
 async function mount(
@@ -800,3 +805,393 @@ it.each(["all", "stations"])(
       );
   },
 );
+
+function onlineCalendar(
+  el: Calendar,
+  failing: () => boolean | Promise<boolean> = () => false,
+  sitting = () => "12:15, 13:30",
+  sameColour = false,
+) {
+  el.calendar = {
+    views: [
+      {
+        canWrite: true,
+        view: {
+          id: "online",
+          order: 20,
+          labelKey: "booking.paint.online",
+          painterOnly: true,
+          requiresPermission: "venue.configure",
+          create: () => ({ render: () => html`<p data-test="editor">Editor</p>` }),
+        },
+      },
+    ],
+    ctx: {
+      request: vi.fn(),
+      calendarPainter: [
+        {
+          id: "staffing",
+          order: 10,
+          labelKey: "staffing",
+          readPermission: "venue.view",
+          path: () => "/staffing",
+        },
+        {
+          id: "online",
+          order: 20,
+          labelKey: "booking.paint.online",
+          readPermission: "venue.view",
+          path: ({ kind, id, departmentId, date }) =>
+            "/opening-hours/view/online/" +
+            kind +
+            "/" +
+            id +
+            (departmentId ? "/department/" + departmentId : "") +
+            (date ? "/date/" + date : ""),
+          async show(_, department, days) {
+            if (await failing()) throw new Error("hours unavailable");
+            const bar = department === "bar";
+            return {
+              periods: [
+                {
+                  id: department,
+                  name: bar ? "Quiet" : "Busy",
+                  colour: bar && !sameColour ? "blue" : "orange",
+                },
+                { id: department + "early", name: "Standard", colour: "purple" },
+                { id: department + "unused", name: "Unused", colour: "red" },
+              ],
+              ranges: days.map(({ date, weekday }) => {
+                const ranges = [];
+                if (
+                  date === "2026-12-01" ||
+                  date === "2026-12-25" ||
+                  (date === "2026-12-13" && !bar)
+                )
+                  ranges.push({
+                    periodId: department + "early",
+                    startsAt: "10:00",
+                    endsAt: "12:00",
+                  });
+                if (weekday === 2)
+                  ranges.push({
+                    detail: sitting(),
+                    periodId: department,
+                    startsAt: "12:00",
+                    endsAt: "14:00",
+                  });
+                return ranges;
+              }),
+            };
+          },
+        },
+      ],
+    },
+  };
+}
+
+it.each(["month", "week"])(
+  "shows painted hours and their key in %s without prep stations",
+  async (view) => {
+    await page.viewport(1280, 920);
+    const { el, calls } = await mount({ show: "online", stations: [] });
+    onlineCalendar(el);
+    if (view === "week") {
+      history.replaceState(null, "", "/opening-hours/view/week/show/online/week/2026-12-08");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
+    const root = () => el.shadowRoot!.querySelector("opening-hours-" + view)?.shadowRoot;
+    const show = () => root()?.querySelector("wt-combobox");
+    await expect.poll(() => show()?.value).toBe("show:online");
+    expect(show()!.options.map((o) => o.value)).toEqual(["all", "rest", "bar", "show:online"]);
+    await expect.poll(() => text(root()?.querySelector(".key"))).toContain("Quiet");
+    expect(text(root()?.querySelector(".key"))).toContain("Busy");
+    const key = root()!.querySelector(".calendar-key")!;
+    expect
+      .soft(text(key.querySelector(".closed")?.parentElement))
+      .toBe(view === "week" ? "No booking hours" : "Closed");
+    expect.soft(key.querySelector(".zone-closed")).toBeNull();
+    expect
+      .soft(
+        Array.from(key.querySelectorAll(".sample[data-colour]"), (mark) =>
+          text(mark.parentElement),
+        ),
+      )
+      .toEqual(
+        view === "week"
+          ? ["Busy", "Quiet"]
+          : ["Busy", "Standard (Restaurant)", "Quiet", "Standard (Bar)"],
+      );
+    expect
+      .soft(root()!.querySelectorAll('.track [data-colour="purple"]'))
+      .toHaveLength(view === "week" ? 0 : 2);
+    expect
+      .soft(text(root()?.querySelector('[data-date="2026-12-13"]')))
+      .toContain(view === "week" ? "Closed all day" : "Restaurant closed");
+    const tuesday = root()!.querySelector('[data-date="2026-12-08"]')!;
+    expect.soft(text(tuesday)).toContain("Restaurant: Busy 12:15, 13:30");
+    if (view === "week") {
+      expect.soft(text(tuesday.querySelector(".period-time"))).toBe("12:15, 13:30");
+    } else {
+      expect
+        .soft(tuesday.querySelector(".segment")?.getAttribute("title"))
+        .toBe("Busy 12:15, 13:30");
+      expect
+        .soft(text(cell(el, "2026-12-01")))
+        .toContain("Standard 10:00–12:00, Busy 12:15, 13:30");
+    }
+    const help = key.querySelector("wt-help-tooltip");
+    expect.soft(text(help)).toContain("Guests can book to arrive during these hours.");
+    expect.soft(help?.getAttribute("guide-href")).toBe("/help/en/opening-hours#calendar-marks");
+    expect(text(root()?.querySelector('[data-date="2026-12-09"]'))).toContain("No booking hours");
+    for (const colour of ["orange", "blue"]) {
+      expect(root()!.querySelector('.sample[data-colour="' + colour + '"]')).toBeTruthy();
+      expect(root()!.querySelectorAll('.track [data-colour="' + colour + '"]')).toHaveLength(
+        view === "week" ? 1 : 5,
+      );
+    }
+    expect(root()!.querySelector('.track [data-colour="green"]')).toBeNull();
+    expect(readsOf(calls, "service-times?")).toEqual([]);
+    await expectNoA11yViolations(el);
+  },
+);
+
+it.each([
+  ["2026-12-01", "season/winter"],
+  ["2026-12-14", "special-day/company"],
+])("opens the online editor for %s and keeps the selected Calendar view", async (date, target) => {
+  const { el } = await mount({ show: "online" });
+  onlineCalendar(el);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  const origin = location.pathname;
+  cell(el, date)!.querySelector<HTMLElement>(".day")!.click();
+  await expect
+    .poll(() => location.pathname)
+    .toBe("/opening-hours/view/online/" + target + "/date/" + date);
+  expect(new URL(location.href).searchParams.get("back")).toBe(origin);
+  expect(el.shadowRoot!.querySelector('[data-test="editor"]')).toBeTruthy();
+});
+
+it("links a season to online booking only while Show has it selected", async () => {
+  const { el } = await mount({ show: "online" });
+  onlineCalendar(el);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  const chips = el.shadowRoot!.querySelector("season-chips")!;
+  expect(new URL(chips.weekHref("winter")).pathname).toBe(
+    "/opening-hours/view/online/season/winter",
+  );
+  picker(el)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "all" } }));
+  await expect.poll(() => picker(el)?.value).toBe("all");
+  expect(new URL(chips.weekHref("winter")).pathname).toContain("/view/season/");
+  expect(text(monthRoot(el)?.querySelector(".key"))).not.toContain("Busy");
+});
+
+it("offers the booking layer only when its reader is available and recovers after a failed read", async () => {
+  const { el, api } = await mount({ show: "online" });
+  await drawn(el, "2026-12-01", "rest").not.toBeNull();
+  expect(picker(el)!.options.map((o) => o.value)).not.toContain("show:online");
+  let failed = true;
+  onlineCalendar(el, () => failed);
+  await expect.poll(() => alerts(el).length).toBe(1);
+  expect(alerts(el).map(text)).toEqual(["Online booking hours could not be loaded."]);
+  expect(cell(el, "2026-12-01")).toBeNull();
+  expect(monthRoot(el)?.querySelector(".calendar-key")).toBeNull();
+  failed = false;
+  await userEvent.click(el.shadowRoot!.querySelector("[data-first-read-retry]")!);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  api.rereadWatches();
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  expect(alerts(el)).toEqual([]);
+});
+
+it.each(["booking_profiles", "booking_paint_days", "booking_paint_blocks"])(
+  "shows a new sitting after another device changes %s while Month stays open",
+  async (type) => {
+    const live = new LiveData();
+    const { el } = await mount({ show: "online" }, harness(live));
+    let times = "12:15";
+    onlineCalendar(el, undefined, () => times);
+    const day = () => text(cell(el, "2026-12-08"));
+    await expect.poll(day).toContain("Busy 12:15");
+    times = "12:15, 13:30";
+    live.invalidate([{ type }]);
+    await expect.poll(day).toContain("Busy 12:15, 13:30");
+  },
+);
+
+it("keeps the same painted day on screen when a background refresh fails", async () => {
+  const { el, api } = await mount({ show: "online" });
+  let failed = false;
+  onlineCalendar(el, () => failed);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  const day = cell(el, "2026-12-01")!;
+  expect(day.querySelector('.track [data-colour="orange"]')).toBeTruthy();
+  failed = true;
+  api.rereadWatches();
+  await expect.poll(() => alerts(el).length).toBe(1);
+  expect(cell(el, "2026-12-01")).toBe(day);
+  expect(day.querySelector('.track [data-colour="orange"]')).toBeTruthy();
+});
+
+it("shows loading shapes only until the first booking hours arrive", async () => {
+  const { el } = await mount({ show: "online" });
+  let release!: (failed: boolean) => void;
+  const held = new Promise<boolean>((resolve) => (release = resolve));
+  onlineCalendar(el, () => held);
+  const shape = () => el.shadowRoot!.querySelector("[data-test=calendar-loading] wt-placeholder");
+  await expect.poll(shape).not.toBeNull();
+  expect(shape()!.getBoundingClientRect().height).toBeGreaterThan(0);
+  release(false);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  expect(shape()).toBeNull();
+});
+
+it.each(["month", "week"])(
+  "opens Bar from its painted %s row and returns focus to the date",
+  async (view) => {
+    await page.viewport(390, 844);
+    const { el } = await mount({ show: "online", stations: [] });
+    onlineCalendar(el);
+    if (view === "week") {
+      history.replaceState(null, "", "/opening-hours/view/week/show/online/week/2026-12-08");
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    }
+    const origin = location.href;
+    const root = () => el.shadowRoot!.querySelector("opening-hours-" + view)?.shadowRoot;
+    const bar = () =>
+      root()?.querySelector<HTMLElement>(
+        view === "month"
+          ? '[data-date="2026-12-08"] [data-row="bar"] .segment'
+          : '[data-row="bar"] .block',
+      );
+    await expect.poll(bar).toBeTruthy();
+    await userEvent.click(bar()!);
+    await expect.poll(() => location.pathname).toContain("/view/online/");
+    expect.soft(location.pathname).toContain("/department/bar/date/2026-12-08");
+    history.replaceState(null, "", origin);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await expect.poll(bar).toBeTruthy();
+    await expect
+      .poll(() => root()?.activeElement?.closest("[data-date]")?.getAttribute("data-date"), {
+        timeout: 1000,
+      })
+      .toBe("2026-12-08");
+    if (view === "month") {
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => location.pathname).toContain("/view/online/");
+      expect(location.pathname).toContain("/date/2026-12-08");
+    }
+  },
+);
+
+it.each([390, 1280])("opens Bar's empty Week row at %i", async (width) => {
+  await page.viewport(width, 844);
+  const { el } = await mount({ show: "online", stations: [] });
+  onlineCalendar(el);
+  history.replaceState(null, "", "/opening-hours/view/week/show/online/week/2026-12-09");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  const bar = () =>
+    el
+      .shadowRoot!.querySelector("opening-hours-week")
+      ?.shadowRoot?.querySelector<HTMLElement>(
+        (width === 390 ? "" : '[data-date="2026-12-09"] ') + '[data-row="bar"]',
+      );
+  await expect.poll(bar).toBeTruthy();
+  expect(bar()!.querySelector(".block")).toBeNull();
+  expect.soft(bar()!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  if (width === 390) await userEvent.click(bar()!.querySelector(".row-name")!);
+  else {
+    expect(text(bar()!.querySelector(".spoken"))).toContain("9 December");
+    expect(getComputedStyle(bar()!).fontSize).toBe("12px");
+    const toggle = el.shadowRoot!.querySelector<HTMLElement>("[data-test=select-days]")!;
+    await userEvent.click(toggle);
+    await expect.poll(() => bar()?.tagName === "DIV" && bar()!.offsetHeight).toBe(44);
+    await userEvent.click(toggle);
+    bar()!.focus();
+    await userEvent.keyboard("{Enter}");
+  }
+  await expect.poll(() => location.pathname).toContain("/department/bar/date/2026-12-09");
+});
+
+it("opens Bar from its name in desktop Month", async () => {
+  await page.viewport(1280, 920);
+  const { el } = await mount({ show: "online" });
+  onlineCalendar(el);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  const bar = cell(el, "2026-12-07")!.querySelector<HTMLElement>('[title="Bar"] .row-name')!;
+  await userEvent.click(bar);
+  await expect.poll(() => location.pathname).toContain("/view/online/");
+  expect(location.pathname).toContain("/department/bar/date/2026-12-07");
+});
+
+it("updates online names when the department list arrives after the month", async () => {
+  const { el, state, api, hold } = await mount({ show: "online" });
+  state.departments = DEPARTMENTS.filter((d) => d.id !== "bar");
+  api.rereadWatches();
+  await expect
+    .poll(() => picker(el)?.options.find((o) => o.value === "bar")?.label)
+    .not.toBe("Bar");
+  onlineCalendar(el);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  expect(text(monthRoot(el)?.querySelector(".key"))).not.toContain("Standard ()");
+  const release = hold("month");
+  state.departments = DEPARTMENTS.map((d) => (d.id === "bar" ? { ...d, name: "Lounge" } : d));
+  api.rereadWatches();
+  await expect
+    .poll(() => text(monthRoot(el)?.querySelector(".key")))
+    .toContain("Standard (Lounge)");
+  release();
+});
+
+it("names departments when different profiles share a colour", async () => {
+  const { el } = await mount({ show: "online" });
+  onlineCalendar(el, undefined, undefined, true);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Quiet (Bar)");
+});
+
+it("ignores booking hours returned after switching to all departments", async () => {
+  const { el } = await mount({ show: "online" });
+  let release!: (failed: boolean) => void;
+  const held = new Promise<boolean>((resolve) => (release = resolve));
+  const read = vi.fn(() => held);
+  onlineCalendar(el, read);
+  await expect.poll(() => read.mock.calls.length).toBe(2);
+  picker(el)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "all" } }));
+  await expect.poll(() => picker(el)?.value).toBe("all");
+  release(false);
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await el.updateComplete;
+  expect(text(monthRoot(el)?.querySelector(".key"))).not.toContain("Busy");
+});
+
+it("Week hides the opening hours key while online hours load and after a failed read", async () => {
+  await page.viewport(1280, 920);
+  const { el } = await mount({ show: "online", stations: [] });
+  let release!: (failed: boolean) => void;
+  const held = new Promise<boolean>((resolve) => (release = resolve));
+  onlineCalendar(el, () => held);
+  history.replaceState(null, "", "/opening-hours/view/week/show/online/week/2026-12-08");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  const week = () => el.shadowRoot!.querySelector("opening-hours-week")?.shadowRoot;
+  const show = () => week()?.querySelector("wt-combobox")?.value;
+  await expect.poll(show).toBe("show:online");
+  expect.soft(week()!.querySelector(".calendar-key")).toBeNull();
+  release(true);
+  await expect
+    .poll(() => alerts(el).map(text))
+    .toEqual(["Online booking hours could not be loaded."]);
+  expect(show()).toBe("show:online");
+  expect.soft(week()!.querySelector(".calendar-key")).toBeNull();
+});
+
+it("stops listening to booking changes when the same month shows Opening hours again", async () => {
+  const live = new LiveData();
+  const { el } = await mount({ show: "online" }, harness(live));
+  onlineCalendar(el);
+  const bookings = () =>
+    live.interests.map(({ type }) => type).filter((type) => type.startsWith("booking_"));
+  await expect.poll(bookings).toContain("booking_profiles");
+  picker(el)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "all" } }));
+  await expect.poll(() => picker(el)?.value).toBe("all");
+  expect(bookings()).toEqual([]);
+});

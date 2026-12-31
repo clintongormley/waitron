@@ -94,6 +94,30 @@ export type DashboardPanelRenderer = (
 
 /** An alternate view of the same week or special day in a contributed editor. */
 export interface DashboardCalendarPainter {
+  show?(
+    request: DashboardRequest,
+    departmentId: string,
+    days: readonly {
+      date: string;
+      open: readonly { startsAt: string; endsAt: string }[];
+      weekday: number;
+      dayCutover: string;
+      seasonId: string | null;
+      specialDay: { id: string; storedDate?: string } | null;
+    }[],
+  ): Promise<{
+    periods: readonly {
+      id: string;
+      name: string;
+      colour: import("@waitron/shared").CalendarColour;
+    }[];
+    ranges: readonly (readonly {
+      periodId: string;
+      startsAt: string;
+      endsAt: string;
+      detail?: string;
+    }[])[];
+  }>;
   order: number;
   id: string;
   labelKey: string;
@@ -103,6 +127,7 @@ export interface DashboardCalendarPainter {
     id: string;
     month: string;
     departmentId?: string;
+    date?: string;
   }): string;
 }
 

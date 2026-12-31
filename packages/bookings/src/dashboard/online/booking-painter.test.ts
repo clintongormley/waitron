@@ -316,6 +316,14 @@ test("Clear can opt out of an empty season day before the season gets hours", as
   expect(editor.shadowRoot!.querySelector("painter-day-list")!.rows[0]!.name).toBe(
     "Follows the season",
   );
+  const actions = editor.shadowRoot!.querySelectorAll<HTMLElement>("wt-row-actions wt-button");
+  actions[0]!.click();
+  await editor.updateComplete;
+  expect(frame.dirty).toBe(true);
+  expect(editor.shadowRoot!.querySelector("painter-day-list")!.rows[0]!.name).toBe("No bookings");
+  actions[1]!.click();
+  await editor.updateComplete;
+  expect(frame.dirty).toBe(false);
   editor.shadowRoot!.querySelector<HTMLElement>('[data-test="add-hours"]')!.click();
   await editor.updateComplete;
   expect(
