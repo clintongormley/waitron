@@ -46,11 +46,12 @@ import {
   sentRowControls,
   sentRowDrawn,
   openRowMore,
+  showRowSheet,
 } from "./sent-row-open.js";
 import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { unfoldArrow } from "./sent-row-unfold.js";
 import { sentOrderReminder } from "./sent-order-reminder.js";
-import { type HeldOrder, sentHeldActions } from "./sent-held-actions.js";
+import { type HeldOrder, sameHeldOrder, sentHeldActions } from "./sent-held-actions.js";
 import { HeldHeadingDrag } from "./sent-heading-drag.js";
 import { buildSentModel, type SentModel, sliceId } from "./sent-orders-model.js";
 import { sentOrdersStyles } from "./sent-orders-styles.js";
@@ -132,6 +133,7 @@ export class TillSentOrders extends LitElement {
   readonly #courseOpen = new Map<string, boolean>();
   readonly #open = new OpenSentRow();
   #sheetVisible = false;
+  #wasOpen = false;
   /** The unfolded row, by its portions as it stood when unfolded, for the bill and party shown: a
    * serve can move a row's first portion to another row. */
   #unfolded?: RowPortions;
@@ -287,6 +289,7 @@ export class TillSentOrders extends LitElement {
     super.disconnectedCallback();
   }
   protected override willUpdate(changed: ReadonlyMap<PropertyKey, unknown>): void {
+    if (changed.has("busy") && !this.busy) this.#toldOpen = "";
     if (changed.has("setMenus")) this.#setMenuDishes = sentMenuDishes(this.setMenus);
     const opening = JSON.stringify([this.scope, this.billId]);
     const changedOrder = opening !== this.#opening;
@@ -348,16 +351,16 @@ export class TillSentOrders extends LitElement {
     });
   }
   #drawn = false;
+  #toldOpen = "";
   protected override updated(): void {
     this.toggleAttribute("data-empty", !this.#drawn);
     const sheet = this.renderRoot.querySelector<WtRowActions>("[data-sent-more]");
     if (!sheet) this.#sheetVisible = false;
     else if (this.#sheetVisible && !sheet.hasAttribute("data-open"))
-      void sheet.updateComplete.then(() => {
-        if (this.#sheetVisible && sheet.hasAttribute("data-sent-more")) sheet.show();
-        this.#holdFocus();
-      });
+      void showRowSheet(sheet, this.#wasOpen, () => this.#sheetVisible).then(this.#holdFocus);
     this.#holdFocus();
+    const row = this.#rows().find((each) => this.#open.is(this.#opening, each.id));
+    if (row && sheet?.hasAttribute("data-open")) this.#info(row);
     clearTimeout(this.#reminderTimer);
     clearTimeout(this.#ageTimer);
     if (this.now !== undefined) return;
@@ -428,16 +431,7 @@ export class TillSentOrders extends LitElement {
     };
   }
   #canReorder(expected: HeldOrder): boolean {
-    if (!this.isConnected || this.busy) return false;
-    const current = this.#heldOrder();
-    return !(
-      current === undefined ||
-      current.scope !== expected.scope ||
-      current.billId !== expected.billId ||
-      current.revision !== expected.revision ||
-      current.ids.length !== expected.ids.length ||
-      current.ids.some((id, index) => id !== expected.ids[index])
-    );
+    return this.isConnected && !this.busy && sameHeldOrder(this.#heldOrder(), expected);
   }
   #reorder(expected: HeldOrder, groupId: string, to: number): void {
     if (!this.#canReorder(expected)) return;
@@ -559,7 +553,7 @@ export class TillSentOrders extends LitElement {
     this.#releasePointer();
   }
   /** While the Serve buttons are disabled, keep keyboard focus inside the sheet. */
-  #holdFocus(): void {
+  readonly #holdFocus = (): void => {
     const hold = this.#focusAfterServe;
     if (hold === undefined) return;
     const box = this.renderRoot.querySelector("li[data-open]");
@@ -593,7 +587,7 @@ export class TillSentOrders extends LitElement {
     const live = this.#rows().find((row) => this.#open.is(this.#opening, row.id));
     if (!this.busy && (live === undefined || sentRowDrawn(live, this.lines) !== hold.drawn))
       this.#focusAfterServe = undefined;
-  }
+  };
   /** Each `[data-sent-row]` button is one drawn row, in the order the drawn sections list them. */
   #focusRowHolding(portions: readonly string[]): void {
     const live = this.#model();
@@ -609,21 +603,24 @@ export class TillSentOrders extends LitElement {
     this.#keepingHold(() => button?.focus());
   }
   #info(row: SentRow): void {
-    if (!this.isConnected || this.busy) return;
     const members = infoMembers(row);
     const served = row.servedBeside ?? [];
     const slices = this.#model()?.slices;
     const found = [...members, ...served].map((member) => slices?.get(sliceId(member)));
     const slice = found[0];
-    if (slice && found.every((each) => each !== undefined))
-      this.#dispatch("sent-line-info", {
+    if (this.isConnected && slice && found.every((each) => each !== undefined)) {
+      const info = {
         lineId: slice.row.lineId,
         workingOrderId: slice.row.workingOrderId,
         kind: slice.kind,
         ...(members.length > 1 ? { lineIds: members.map((member) => member.row.lineId) } : {}),
         ...(served.length > 0 ? { servedLineIds: served.map((member) => member.row.lineId) } : {}),
-      } satisfies SentLineInfo);
-    this.#releasePointer();
+      } satisfies SentLineInfo;
+      const told = JSON.stringify(info);
+      if (told === this.#toldOpen) return;
+      this.#toldOpen = told;
+      this.#dispatch("sent-line-info", info);
+    }
   }
   #groupCommand(name: string, groupId: string): void {
     if (!this.isConnected || this.busy) return;
@@ -711,6 +708,7 @@ export class TillSentOrders extends LitElement {
     }
     if (!this.#open.is(opening, row.id)) this.#open.toggle(opening, row, portion);
     if (held) this.#sheetVisible = true;
+    this.#wasOpen = false;
     this.requestUpdate();
     this.#releasePointer();
     if (!this.#open.is(this.#opening, row.id)) return;
@@ -929,10 +927,12 @@ export class TillSentOrders extends LitElement {
             this.#serveRow(row, serve, drawn, groupId, shown, opening, event),
           toggle: (open) => {
             if (!this.#open.is(opening, row.id)) return;
-            this.#sheetVisible = open;
+            this.#sheetVisible = this.#wasOpen = open;
+            this.#toldOpen = "";
             this.requestUpdate();
-            if (!open) this.#dispatch("sent-line-closed", null);
-            else this.#info(row);
+            if (!open) return this.#dispatch("sent-line-closed", null);
+            this.#info(row);
+            this.#releasePointer();
           },
           sheet: (serves) => this.sheetFor?.(row, view.price, serves) ?? serves,
         }),

@@ -13,6 +13,14 @@ export interface HeldOrder {
   ids: string[];
 }
 
+export const sameHeldOrder = (current: HeldOrder | undefined, expected: HeldOrder): boolean =>
+  current !== undefined &&
+  current.scope === expected.scope &&
+  current.billId === expected.billId &&
+  current.revision === expected.revision &&
+  current.ids.length === expected.ids.length &&
+  current.ids.every((id, index) => id === expected.ids[index]);
+
 /** A held course heading's Fire, left to the reminder with `fireInReminder`, and, while `expected`
  * holds more than one course, its More menu moving it earlier or later. */
 export function sentHeldActions(

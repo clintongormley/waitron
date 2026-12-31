@@ -51,7 +51,7 @@ export interface SentChangeWhere {
 /** What Change… reads from, and asks of, the table screen. */
 export interface SentChangeScreen<Pending> {
   where(): SentChangeWhere;
-  /** The dish the open ⋮ sheet was opened on, kept while Change… or its window still needs it. */
+  /** The dish the open ⋮ sheet shows, kept while Change… or its window still needs it. */
   pending(): Pending | null;
   /** Whether the screen or the app's command is busy, so no step may start. */
   blocked(): boolean;

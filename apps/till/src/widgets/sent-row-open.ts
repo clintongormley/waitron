@@ -10,6 +10,7 @@ import {
   type WtRowActions,
   actionChoiceStyles,
 } from "@waitron/ui/src/components/wt-row-actions.js";
+import { menuLayerOf } from "@waitron/ui/src/components/menu-panel-placement.js";
 import { heldAsItLeaves } from "./leaving-sheet.js";
 import { dishSheetStyles } from "./sent-dish-sheet.js";
 
@@ -130,9 +131,10 @@ const opened = (opening: string, row: SentRow, unfolded: boolean, lands?: string
 /**
  * Which sent row is open in place, one at a time. A serve can join a portion to another row and
  * change which line a row starts with, so the open row is followed (`followRow`) by its portions as
- * it stood when opened or last served from. It closes when the bill or party changes, no row
- * qualifies, or once the last of it is served (`servedOut`). An open portion of an unfolded row
- * follows `keep`'s rules instead, and also closes once it is not drawn, as when its row folds.
+ * last drawn with any left to serve; one opened with none left, by those it had then. It closes
+ * when the bill or party changes, no row qualifies, or once the last of it is served (`servedOut`).
+ * An open portion of an unfolded row follows `keep`'s rules instead, and also closes once it is not
+ * drawn, as when its row folds.
  */
 export class OpenSentRow {
   #open?: Opened;
@@ -190,11 +192,12 @@ export class OpenSentRow {
       this.#open = { ...open, id: open.servedPortion, portion: open.servedPortion };
       return row;
     }
-    this.#open = row && { ...open, id: row.id };
+    const follows = open.left.length > 0 && row !== undefined && row.left.length > 0;
+    this.#open = row && { ...open, id: row.id, ...(follows && rowPortions(row)) };
   }
 
   /** Whether the open row, as followed into `rows` or `portions`, has nothing left to serve though
-   * it had when it was opened or last served from. */
+   * it had when it was opened, last served from or last drawn. */
   servedOut(rows: readonly SentRow[], portions: ReadonlyMap<string, SentRow>): boolean {
     const open = this.#open;
     if (open === undefined || open.left.length === 0) return false;
@@ -285,6 +288,23 @@ export function openRowMore(root: ParentNode, lineId: string): WtRowActions | nu
   return box?.querySelector("[data-sent-row]")?.getAttribute("data-sent-row") === lineId
     ? more
     : null;
+}
+
+/** Shows `sheet` once it is drawn, if it is still the open row's and `wanted`. With `inPlace` it
+ * takes the place of a sheet a redraw replaced, so it does not slide up again. */
+export function showRowSheet(
+  sheet: WtRowActions,
+  inPlace: boolean,
+  wanted: () => boolean,
+): Promise<void> {
+  return sheet.updateComplete.then(() => {
+    if (!wanted() || !sheet.hasAttribute("data-sent-more")) return;
+    sheet.show();
+    // Showing clears the mark, so it goes on after.
+    if (inPlace)
+      for (const each of [sheet.renderRoot.querySelector("wt-step-sheet"), menuLayerOf(sheet)])
+        each?.toggleAttribute("data-in-place", true);
+  });
 }
 
 export interface SentRowControls {

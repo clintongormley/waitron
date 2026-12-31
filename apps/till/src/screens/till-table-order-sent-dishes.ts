@@ -16,13 +16,7 @@ import { keyed } from "lit/directives/keyed.js";
 import type { SentLineInfo } from "../widgets/sent-orders.js";
 import { sentPanel, type SentSlice } from "../state/sent-panel.js";
 import { type SentWindowCount, partlyServed, sentWindowShare } from "../state/sent-window.js";
-import {
-  allowsChangeAfterSending,
-  compareDecimal,
-  decimal,
-  multiplyDecimal,
-  type BillSetMenuState,
-} from "@waitron/shared";
+import { compareDecimal, decimal, multiplyDecimal, type BillSetMenuState } from "@waitron/shared";
 import { t } from "../i18n/t.js";
 import { servedOfText, trimQuantity, wholePortions } from "../widgets/dish-format.js";
 import type { WorkingOrderStore, OrderLine } from "../state/working-order.js";
@@ -44,6 +38,7 @@ import type {
 } from "../widgets/modifier-picker.js";
 import { sameOptionSelections } from "../state/held-options.js";
 import { SentChangeFlow } from "./sent-change-flow.js";
+import { stationAllowsChange } from "./till-table-order-lines.js";
 import {
   type SentChangeSeed,
   sentChangeSeedOf,
@@ -62,15 +57,9 @@ import {
   sentSliceNotPrinted,
   sentRowPortionKey,
 } from "../state/portion-groups.js";
+import { groupingLines } from "../widgets/sent-orders-model.js";
 import { type SentRow, formsOneSentRow } from "../state/sent-sections.js";
 import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
-
-export function stationAllowsChange(row: TabLine): boolean {
-  return (
-    row.changesAfterSending === null ||
-    allowsChangeAfterSending(row.changesAfterSending, row.firedAt !== null)
-  );
-}
 
 export interface SentLinePending {
   info: SentLineInfo;
@@ -223,9 +212,16 @@ export class TableOrderSentDishes {
 
   lineInfo(event: CustomEvent<SentLineInfo>): void {
     event.stopPropagation();
-    if (!this.#host.isConnected || this.#host.busy || this.#host.groupCommandBusy) return;
+    if (!this.#host.isConnected) return;
+    const info = event.detail;
+    const shown = this.#sentLineInfo();
+    // The sheet's unfinished step belongs to this object: keep it while the row still holds this dish.
+    if (shown?.kind === info.kind && (info.lineIds ?? [info.lineId]).includes(shown.lineId)) {
+      this.options.sentLinePending!.info = info;
+      return this.#host.requestUpdate();
+    }
     this.options.sentLinePending = {
-      info: event.detail,
+      info,
       api: this.#host.api,
       partyId: this.#host.party?.id ?? null,
       billId: this.#host.orderId,
@@ -387,15 +383,16 @@ export class TableOrderSentDishes {
     return cached.dishes;
   }
 
-  /** {@link sentRowPortionKey} as the sent rows draw it once the bill's lines and current orders
-   * agree, with each portion's allergy, set menu and held discounts. */
+  /** {@link sentRowPortionKey} as the sent rows draw it, with each portion's allergy, set menu
+   * and held discounts. */
   sentPortionKey(): (slice: SentSlice) => SentRowPortionKey | null {
     const discounts = this.options.shownBill()?.discounts ?? [];
     const shown = sentPortionsApart(this.options.allergy(), this.#menuDishes(), discounts);
+    const lines = groupingLines(this.#host.currentOrders!, this.#host.lines);
     return (slice) =>
       sentRowPortionKey(
         slice,
-        this.#host.lines,
+        lines,
         shown(slice),
         sentSliceNotPrinted(slice, this.options.unprintedLineIds()),
       );

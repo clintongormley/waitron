@@ -74,6 +74,7 @@ import {
 } from "./staff-unit-names.js";
 import { readOrderGuest, type OrderGuest } from "./order-guest.js";
 import { type OrderRow, type OrderListFilter, listOrders } from "./orders-list.js";
+import { advancePlacesOf } from "./refund-drawers.js";
 import "./errors.js";
 
 export interface OrderLine extends Partial<StaffUnit> {
@@ -742,12 +743,18 @@ async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender
     .where(and(eq(refundRows.saleId, saleId), not(tipUsedSql(sql`${refundRows}`))))
     .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`);
   const orderRefundOf = await orderRefundMapper(tx, refunds);
+  const places = rows.some((tender) => tender.method === "other")
+    ? await advancePlacesOf(tx, [saleId], Date.now())
+    : undefined;
+  const place = places?.get(saleId)?.place;
+  const bookingMethod =
+    place === undefined ? "other" : place === "outside_waitron" ? place : "cash";
   return rows.map((tender) => {
     const own = refunds
       .filter((refund) => refund.tenderId === tender.id && !arrivedLate(refunds, refund))
       .map(orderRefundOf);
     return {
-      method: tender.method,
+      method: tender.method === "other" ? bookingMethod : tender.method,
       amount: centsToDecimal(tender.amount),
       tip: centsToDecimal(tender.tip),
       // What was given back from a tip used is listed with the payment the tip came from.

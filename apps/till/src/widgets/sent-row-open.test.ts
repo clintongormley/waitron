@@ -1,4 +1,4 @@
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, endSlideOf, slidIn, slideOf } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import { type LitElement, nothing } from "lit";
@@ -462,6 +462,127 @@ it("follows the open row with keyboard focus while it has dishes left, then focu
     { items: [{ lineId: "burger-2", quantity: "1" }] },
     { items: [{ lineId: "burger-3", quantity: "1" }] },
   ]);
+});
+
+/** Where the open dish's sheet and its veil are drawn now. */
+const drawnSheet = (el: Panel) => {
+  const { layer, sheet } = slideOf(openMenu(el)!);
+  return {
+    top: sheet.getBoundingClientRect().top,
+    veil: Number(getComputedStyle(layer, "::before").opacity),
+  };
+};
+/** Checks that the open dish's sheet is sliding up, ends the slide and returns where it stops. */
+async function slidesUp(el: Panel) {
+  const start = drawnSheet(el);
+  await endSlideOf(openMenu(el)!);
+  const end = drawnSheet(el);
+  expect(start.top).toBeGreaterThan(end.top + 20);
+  expect(start.veil).toBeLessThan(1);
+  expect(end.veil).toBe(1);
+  return end;
+}
+
+it("at 390 wide the sheet stays where it is after Serve 1 on two separate lines, and slides up when opened from the list", async () => {
+  await page.viewport(390, 844);
+  const el = await mount(sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2)]), {
+    lines: burgers.slice(0, 2),
+  });
+  el.style.setProperty("--wt-duration-move", "9s");
+  await tap(el, toggle("burger-1"));
+  const before = await slidesUp(el);
+  const old = openMenu(el);
+  await tap(el, "[data-sent-serve=one]");
+  await served(
+    el,
+    sentCurrent([
+      burgerDish("burger-1", 1, { servedQuantity: "1.000", servedAt: at(59) }),
+      burgerDish("burger-2", 2),
+    ]),
+    [{ ...burgers[0]!, servedAt: at(59) }, burgers[1]!],
+  );
+  expect(opened(el)).toEqual([["burger-2", null, ["Serve 1"]]]);
+  expect(openMenu(el)).not.toBe(old);
+  expect(drawnSheet(el)).toEqual(before);
+
+  const next = openMenu(el)!;
+  next.hide();
+  await endSlideOf(next);
+  await expect.poll(() => openMenu(el)).toBeNull();
+  await tap(el, toggle("burger-2"));
+  await slidesUp(el);
+});
+
+it("the sheet stays where it is when a second redraw replaces it before it has opened again", async () => {
+  await page.viewport(390, 844);
+  const el = await mount(
+    sentCurrent([burgerDish("burger-1", 1), burgerDish("burger-2", 2), burgerDish("burger-3", 3)]),
+    { lines: burgers },
+  );
+  el.style.setProperty("--wt-duration-move", "9s");
+  await tap(el, toggle("burger-1"));
+  const before = await slidesUp(el);
+  const shown: unknown[] = [];
+  root(el).addEventListener("wt-row-actions-toggle", (event) => {
+    const { open } = (event as CustomEvent<{ open: boolean }>).detail;
+    const row = (event.target as Element).querySelector<HTMLElement>("[data-sent-row]");
+    if (open) shown.push(row?.dataset.sentRow);
+  });
+  const done = { servedQuantity: "1.000", servedAt: at(59) };
+  const serve = (count: number) => {
+    el.snapshot = {
+      ...el.snapshot!,
+      current: sentCurrent(
+        burgers.map(({ id }, index) => burgerDish(id, index + 1, index < count ? done : {})),
+      ),
+    };
+    el.lines = burgers.map((line, index) => (index < count ? { ...line, servedAt: at(59) } : line));
+  };
+  const followed: unknown[] = [];
+  el.addController({
+    hostUpdated: () => {
+      followed.push(find(el, "li[data-open] [data-sent-row]")?.dataset.sentRow);
+      if (followed.length === 1) serve(2);
+    },
+  });
+  serve(1);
+  await expect.poll(() => openMenu(el)).not.toBeNull();
+  const after = drawnSheet(el);
+  expect(followed.slice(0, 2)).toEqual(["burger-2", "burger-3"]);
+  expect(shown).toEqual(["burger-3"]);
+  expect(after).toEqual(before);
+
+  const last = openMenu(el)!;
+  last.hide();
+  await endSlideOf(last);
+  await expect.poll(() => openMenu(el)).toBeNull();
+  await tap(el, toggle("burger-3"));
+  await slidesUp(el);
+});
+
+it("slides a dish's sheet up when a hold chooses it while another dish's sheet is open", async () => {
+  const el = await mount(sentCurrent([sentDish("bravas"), sentDish("water", { lineNo: 2 })]));
+  el.style.setProperty("--wt-duration-move", "9s");
+  await tap(el, toggle("bravas"));
+  await slidesUp(el);
+  pointer(find(el, toggle("water"))!, "pointerdown", 1);
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  pointer(window, "pointerup", 1);
+  await expect.poll(() => opened(el)[0]?.[0]).toBe("water");
+  await slidesUp(el);
+});
+
+it("slides a dish's sheet up when a hold opens it while busy", async () => {
+  const el = await mount(sentCurrent([sentDish("bravas")]), { busy: true });
+  el.style.setProperty("--wt-duration-move", "9s");
+  pointer(find(el, toggle("bravas"))!, "pointerdown", 1);
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  pointer(window, "pointerup", 1);
+  await expect.poll(() => openMenu(el)).not.toBeNull();
+  const top = () => slideOf(openMenu(el)!).sheet.getBoundingClientRect().top;
+  const start = top();
+  await endSlideOf(openMenu(el)!);
+  expect(start).toBeGreaterThan(top() + 20);
 });
 
 it("moves keyboard focus to the dish's row once nothing is left to serve", async () => {
