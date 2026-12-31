@@ -52,7 +52,7 @@ export async function refuseUncorrectableAdvance(tx: Transaction, saleId: string
   if (ticket === undefined) return;
   if (ticket.unpaidBillId === null) return refuseTakenOffAdvance(tx, saleId);
   await refuseUnreopenable(tx, ticket.unpaidBillId);
-  // Refunding it would file and close the bill with no departure standing.
+  // Staff reopen a bill left unpaid themselves first (owner, 2026-11-20).
   if (await isLeftUnpaid(tx, ticket.unpaidBillId)) return refuseTakenOffAdvance(tx, saleId);
 }
 
