@@ -666,17 +666,20 @@ describe("configuration transfer database path", () => {
     });
   });
 
-  it("refuses a format 79 file carrying the retired agreement table as outdated", () => {
-    const older = {
-      ...bundle,
-      version: 79,
-      tables: { ...bundle.tables, convenio_config: [{ id: 1 }] },
-    };
-    const file = encodeConfigurationBundle(older as ConfigurationBundle, "a strong passphrase");
-    expect(() => decodeConfigurationBundle(file, "a strong passphrase")).toThrowError(
-      expect.objectContaining({ code: "setup.configuration_outdated" }),
-    );
-  });
+  it.each([79, 80])(
+    "refuses a format %i file carrying the retired agreement table as outdated",
+    (version) => {
+      const older = {
+        ...bundle,
+        version,
+        tables: { ...bundle.tables, convenio_config: [{ id: 1 }] },
+      };
+      const file = encodeConfigurationBundle(older as ConfigurationBundle, "a strong passphrase");
+      expect(() => decodeConfigurationBundle(file, "a strong passphrase")).toThrowError(
+        expect.objectContaining({ code: "setup.configuration_outdated" }),
+      );
+    },
+  );
 
   it("rolls the new venue back when an imported row is invalid", async () => {
     const targetRequest = venue("B11111111");
