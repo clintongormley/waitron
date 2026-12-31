@@ -157,11 +157,14 @@ export class BookingDetails {
       );
     const area = place.zones.find((a) => a.id === zone);
     const guests = party === 1 ? t.guestOne : t.guestCount!.replace("{n}", String(party));
+    const evening = formatBusinessDate(slot.businessDay, language).replace(/\.$/, "");
+    const unavailable = (area ? t.areaFull! + "." : t.dayLimit!)
+      .replace("{guests}", guests!)
+      .replace("{date}", evening)
+      .replace("{area}", area?.name ?? "");
     const refusal =
       this.#error === "booking.too_many"
-        ? t
-            .dayLimit!.replace("{guests}", guests!)
-            .replace("{date}", formatBusinessDate(slot.date, language))
+        ? unavailable
         : this.#error === "booking.paused"
           ? t.bookPaused
           : ["booking.off", "booking.not_offered", "venue.unavailable"].includes(this.#error)
@@ -172,13 +175,13 @@ export class BookingDetails {
         this.#full = undefined;
         choose(time, id);
       };
-      const { times, zones } = this.#full;
+      const { times = [], zones = [] } = this.#full;
       const available = times.length || zones.length;
-      const message = available ? t.otherTimes! : t.noTableYet! + " " + t.dayLimit!;
+      const message = available
+        ? t.otherTimes!.replace("{guests}", guests!).replace("{date}", evening)
+        : t.noTableYet! + " " + unavailable;
       return html`<h2 tabindex="-1">${t.nowFull!.replace("{time}", slot.time)}</h2>
-        <p class="book-message">
-          ${message.replace("{guests}", guests!).replace("{date}", formatBusinessDate(slot.businessDay, language))}
-        </p>
+        <p class="book-message">${message}</p>
         ${
           times.length
             ? html`${area ? html`<h3>${area.name}</h3>` : nothing}
@@ -187,7 +190,7 @@ export class BookingDetails {
                 </div>`
             : nothing
         }
-        ${zones.map((a) => html`<wt-menu-row action label=${a.name} value=${slot.time} chevron @click=${() => pick(slot, a.id)}></wt-menu-row>`)}
+        ${zones.map((a) => html`<wt-menu-row action label=${a.name} value=${slot.date === slot.businessDay ? slot.time : formatBusinessDate(slot.date, language) + " " + slot.time} chevron @click=${() => pick(slot, a.id)}></wt-menu-row>`)}
         <footer>
           <wt-foot-button-bar
             ><wt-button variant="secondary" @click=${change}
@@ -322,7 +325,9 @@ export class BookingDetails {
               >${guests}${area ? " · " + area.name : ""}</span
             >
           </div>
-          <wt-button variant="secondary" @click=${change}>${t.change}</wt-button>
+          <wt-button variant="secondary" ?disabled=${!!this.#retry || this.#busy} @click=${change}
+            >${t.change}</wt-button
+          >
         </div>
         ${field("name", t.collectionName!)}${field("phone", t.bookPhone!, "tel")}${field("email", t.bookEmail!, "email")}
         ${this.allergies.questions(t, edited, this.#validate)}

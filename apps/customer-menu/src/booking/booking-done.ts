@@ -79,6 +79,7 @@ export function done(
       }
       .book-address a {
         margin-inline-start: auto;
+        justify-content: flex-end;
         display: flex;
         align-items: center;
         min-block-size: var(--wt-tap-min);

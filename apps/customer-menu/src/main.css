@@ -311,6 +311,20 @@ body {
 .booking .book-times + wt-menu-row {
   margin-top: var(--wt-space-3);
 }
+.booking [aria-invalid="true"] wt-choice-tile::part(button) {
+  border-color: var(--wt-color-danger);
+}
+.booking > wt-button[variant="link"] {
+  align-self: flex-start;
+}
+.booking .book-message + p.book-deadline {
+  margin-block-start: 0;
+}
+@media (min-width: 840px) {
+  .booking:not(:has(.book-columns)) wt-foot-button-bar::part(footer) {
+    padding-inline: 0;
+  }
+}
 .booking .allergen-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
 }

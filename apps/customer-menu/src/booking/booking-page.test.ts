@@ -861,13 +861,14 @@ it("waits for the running read and serves the last of three quick party changes"
   expect(peak).toBe(1);
 });
 
-async function details(slot = {}, privacyNoticeUrl?: string) {
+async function details(slot = {}, overrides = {}, area = "") {
   const root = open({ booking: "sol", front }, (url) => {
-    if (url.pathname.includes("/place/")) return { ...place, privacyNoticeUrl };
+    if (url.pathname.includes("/place/")) return { ...place, ...overrides };
     if (url.pathname.includes("/days/")) return { "2027-01-09": "open" };
     return [{ ...time, ...slot }];
   });
   await expect.poll(() => root.textContent).toContain("Dinner");
+  if (area) press(root, area);
   press(root, "21:00");
   press(root, "Continue");
   await expect.poll(() => root.textContent).toContain("Your details");
@@ -875,7 +876,7 @@ async function details(slot = {}, privacyNoticeUrl?: string) {
 }
 
 it("keeps contact details and allergy choices when changing the time", async () => {
-  const root = await details({}, "https://example.com/privacy");
+  const root = await details({}, { privacyNoticeUrl: "https://example.com/privacy" });
   expect(
     root.querySelector("a[href='https://example.com/privacy']")!.getBoundingClientRect().height,
   ).toBeGreaterThanOrEqual(44);
@@ -1146,17 +1147,7 @@ it("keeps the original booking through a lost reply, reload and rate limit", asy
 });
 
 it("uses the first offered language and keeps the number until a refused booking changes", async () => {
-  const root = open({ booking: "sol", front }, (url) =>
-    url.pathname.includes("/place/")
-      ? { ...place, languages: ["fr", "es"] }
-      : url.pathname.includes("/days/")
-        ? { "2027-01-09": "open" }
-        : [time],
-  );
-  await expect.poll(() => root.textContent).toContain("Dinner");
-  press(root, "21:00");
-  press(root, "Continue");
-  await expect.poll(() => root.textContent).toContain("Your details");
+  const root = await details({}, { languages: ["fr", "es"] });
   const input = fill(root);
   press(root, "No");
   const send = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
@@ -1198,31 +1189,38 @@ it("keeps a desktop request on one line and focuses the result after sending", a
   expect(document.activeElement === root.querySelector("h2")).toBe(true);
 });
 
-it("refreshes availability after a time fills up", async () => {
-  const root = await details();
-  fill(root);
-  press(root, "No");
-  vi.stubGlobal("fetch", async (url: string) =>
-    url.endsWith("/bookings")
-      ? Response.json(
-          { error: { code: "booking.full", params: { times: [], zones: [] } } },
-          { status: 409 },
-        )
-      : Response.json(
-          url.includes("/days/") ? { "2027-01-09": "open" } : [{ ...time, time: "22:00" }],
-        ),
-  );
-  press(root, "Book table");
-  await expect.poll(() => root.textContent).toContain("21:00 is now full");
-  expect.soft(document.activeElement === root.querySelector("h2")).toBe(true);
-  expect(root.textContent).toContain("There is no availability for 2 guests on Sat 9 Jan.");
-  expect(root.textContent).not.toContain("Free for");
-  press(root, "Choose another day");
-  await expect
-    .poll(() => root.querySelector(".book-times wt-choice-tile")?.getAttribute("label"))
-    .toBe("22:00");
-  expect(root.textContent).not.toContain("Continue");
-});
+it.each(["", "Terrace"])(
+  "refreshes availability after a time fills up with area %s",
+  async (area) => {
+    const root = await details({}, {}, area);
+    fill(root);
+    press(root, "No");
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.endsWith("/bookings")
+        ? Response.json(
+            { error: { code: "booking.full", params: { times: [], zones: [] } } },
+            { status: 409 },
+          )
+        : Response.json(
+            url.includes("/days/") ? { "2027-01-09": "open" } : [{ ...time, time: "22:00" }],
+          ),
+    );
+    press(root, "Book table");
+    await expect.poll(() => root.textContent).toContain("21:00 is now full");
+    expect.soft(document.activeElement === root.querySelector("h2")).toBe(true);
+    expect(root.textContent).toContain(
+      area
+        ? "Terrace: no availability for 2 guests on Sat 9 Jan."
+        : "There is no availability for 2 guests on Sat 9 Jan.",
+    );
+    expect(root.textContent).not.toContain("Free for");
+    press(root, "Choose another day");
+    await expect
+      .poll(() => root.querySelector(".book-times wt-choice-tile")?.getAttribute("label"))
+      .toBe("22:00");
+    expect(root.textContent).not.toContain("Continue");
+  },
+);
 
 it("marks missing answers only on first press and focuses the first invalid contact", async () => {
   const root = await details();
@@ -1233,6 +1231,9 @@ it("marks missing answers only on first press and focuses the first invalid cont
   press(root, "Book table");
   expect(document.activeElement).toBe(root.querySelector("[name=name]"));
   expect(root.querySelector("[aria-labelledby=party-allergies][aria-invalid=true]")).toBeTruthy();
+  const title = getComputedStyle(root.querySelector("#party-allergies")!).color;
+  for (const tile of root.querySelectorAll("[aria-invalid=true] wt-choice-tile"))
+    expect(getComputedStyle(tile.shadowRoot!.querySelector("button")!).borderTopColor).toBe(title);
   for (const field of root.querySelectorAll("wt-input")) {
     await expect
       .poll(() => field.shadowRoot!.querySelector("input")?.getAttribute("aria-invalid"))
