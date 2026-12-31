@@ -50,6 +50,7 @@ describe.each(["light", "dark"] as const)("Booking payment confirmations (%s)", 
     const el = document.createElement("dashboard-bookings-screen");
     el.api = {
       readPaymentDelivery: async () => ({ drawers: [] }),
+      listPauses: async () => [],
       listTables: async () => [],
       listBookings: async () => [booking],
     } as unknown as BookingApi;

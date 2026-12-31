@@ -72,6 +72,7 @@ const REFUNDED_S4: BookingPayment = {
 function stubApi(bookings: Booking[], overrides: Partial<BookingApi> = {}): BookingApi {
   return {
     readPaymentDelivery: async () => ({ drawers: [] }),
+    listPauses: async () => [],
     listTables: vi.fn().mockResolvedValue([]),
     listBookings: vi.fn().mockResolvedValue(bookings),
     refundBookingPayment: vi.fn().mockResolvedValue(NOTHING_EMAILED),

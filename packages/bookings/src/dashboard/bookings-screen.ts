@@ -59,6 +59,7 @@ import { paymentLineStyles, waitingForDrawer } from "@waitron/ui/src/booking-pay
 import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
 import { BookingActions, canComplete, onBookingDay } from "./booking-actions.js";
+import { BookingPause } from "./booking-pause.js";
 import { paymentLines } from "./booking-payment-row.js";
 import { tablesInNumberOrder } from "./booking-form.js";
 import type { Booking, BookingApi, TablesDay, DashboardTable } from "./client.js";
@@ -125,6 +126,7 @@ export class BookingsScreen extends LitElement {
   readonly #history = new DialogEntryHistory(this.#url, "booking");
   readonly #listRefusal = new ListRefusalActions(this, ".list", () => {
     this.linkRefusal = null;
+    this.#pause.clearRefusal();
     this.#actions.clearRefusal();
   });
   readonly #layout = new PhoneRowLayout(this, (focused) =>
@@ -142,8 +144,14 @@ export class BookingsScreen extends LitElement {
     formClosed: (id) => this.#formClosed(id),
     clearRefusal: () => {
       this.linkRefusal = null;
+      this.#pause.clearRefusal();
     },
     focusLost: () => this.#focusHeading({ preventScroll: true }),
+  });
+  readonly #pause: BookingPause = new BookingPause(this, {
+    api: () => this.api,
+    starting: () => this.#listRefusal.clear(),
+    focusLost: () => this.#focusHeading(),
   });
 
   override connectedCallback(): void {
@@ -449,17 +457,29 @@ export class BookingsScreen extends LitElement {
   #readPanel() {
     const day = this.#queries.failure("bookings");
     const tables = this.#queries.failure("tables");
-    const failure = day ?? tables;
+    const pauses = this.#pause.failure;
+    const failure = day ?? tables ?? pauses;
     if (!failure) return nothing;
     const { message, unreachable } = readFailure(
       failure.error,
-      t(day ? "booking.load_failed" : "booking.tables_load_failed"),
+      t(
+        day
+          ? "booking.load_failed"
+          : tables
+            ? "booking.tables_load_failed"
+            : "booking.pauses_load_failed",
+      ),
       "",
     );
     return firstReadNotice(
       unreachable ? "unreachable" : { failed: message },
       readStateCopy(currentLocale()),
-      () => Promise.all([day && this.#reload(), tables && this.#watchTables()]),
+      () =>
+        Promise.all([
+          day && this.#reload(),
+          tables && this.#watchTables(),
+          pauses && this.#pause.load(),
+        ]),
       true,
     );
   }
@@ -510,11 +530,13 @@ export class BookingsScreen extends LitElement {
       this.#layout.narrow || timeline
         ? ordered.find((b) => b.id === this.#actions.seatingId && !outside.includes(b))
         : undefined;
-    const refusal = linkRefusal ?? this.#actions.refusal(phoneSeating !== undefined);
+    const refusal =
+      linkRefusal ?? this.#pause.refusal ?? this.#actions.refusal(phoneSeating !== undefined);
     return html`
       ${phoneRowLayoutProbe}
       <div class="header">
         <h1 class="title" tabindex="-1">${t("booking.title")}</h1>
+        ${this.#pause.menu()}
         <wt-button
           variant="primary"
           data-test="add-booking"
@@ -522,6 +544,7 @@ export class BookingsScreen extends LitElement {
           >${t("booking.add")}</wt-button
         >
       </div>
+      ${this.#pause.strips()}
 
       <div class="toolbar">
         <wt-input

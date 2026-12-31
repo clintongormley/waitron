@@ -130,6 +130,7 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
       outcome: { kind: "kept" as const, on: "2026-12-14" },
     };
     const api = {
+      listPauses: async () => [],
       listTables: vi.fn().mockResolvedValue([]),
       listBookings: vi.fn().mockResolvedValue([{ ...ACME, payments: [...ACME.payments, kept] }]),
     } as unknown as BookingApi;

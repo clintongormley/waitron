@@ -67,6 +67,7 @@ async function mount(
         if (path === "/management-api/bookings") return { id: "created-one" } as T;
         return undefined as T;
       }
+      if (path.endsWith("/pauses")) return [] as T;
       if (path.includes("bookings")) {
         if (++reads > 1 && options.refreshFails) throw { code: "connection.failed" };
         return (options.bookings ?? [

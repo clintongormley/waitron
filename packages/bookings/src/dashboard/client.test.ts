@@ -41,6 +41,21 @@ describe("BookingApi — bookings", () => {
     });
   });
 
+  it("reads which departments' online bookings are paused, and pauses one", async () => {
+    const paused = [{ departmentId: "d-1", department: "Restaurant", paused: false }];
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(paused))
+      .mockResolvedValueOnce(jsonResponse({ enabled: true, paused: true }));
+    const client = api(fetchImpl as unknown as typeof fetch);
+    expect(await client.listPauses()).toEqual(paused);
+    expect(await client.setPause("d-1", true)).toEqual({ enabled: true, paused: true });
+    expect(fetchImpl.mock.calls.map(([url, init]) => [init.method, url, init.body])).toEqual([
+      ["GET", "/management-api/bookings/pauses", undefined],
+      ["POST", "/management-api/bookings/departments/d-1/pause", '{"paused":true}'],
+    ]);
+  });
+
   it("requests the room plan with bookings for the selected Tables day", async () => {
     const day = { bookings: [booking], timeZone: "Europe/Madrid", rooms: [] };
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(day));

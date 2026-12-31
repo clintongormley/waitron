@@ -221,6 +221,13 @@ export interface TablesDay {
   }[];
 }
 
+/** A department that takes online bookings, and whether they are paused for today. */
+export interface OnlineBookingPause {
+  departmentId: string;
+  department: string;
+  paused: boolean;
+}
+
 export class BookingApi {
   readonly #request: DashboardRequest;
 
@@ -251,6 +258,22 @@ export class BookingApi {
         passive: this.passive,
       },
     );
+  }
+
+  /** Only the departments that take online bookings, in the venue's order. */
+  listPauses(): Promise<OnlineBookingPause[]> {
+    return this.#request<OnlineBookingPause[]>(
+      "/management-api/bookings/pauses",
+      "GET",
+      undefined,
+      { passive: this.passive },
+    );
+  }
+
+  setPause(departmentId: string, paused: boolean): Promise<{ enabled: boolean; paused: boolean }> {
+    return this.#request(`/management-api/bookings/departments/${departmentId}/pause`, "POST", {
+      paused,
+    });
   }
 
   readBooking(id: string): Promise<Booking> {

@@ -40,6 +40,7 @@ async function openDialog(ways: PaymentDeliveryWays = paymentWays()) {
       writes.push(path);
       return { saleId: "sale-1" } as T;
     }
+    if (path.endsWith("/pauses")) return [] as T;
     if (path.endsWith("/payment-delivery")) return ways as T;
     return (path.includes("bookings") ? [acme] : []) as T;
   });

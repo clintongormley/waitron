@@ -70,6 +70,7 @@ async function flush(el: BookingsScreen): Promise<void> {
 function api(after: Booking, overrides: Partial<BookingApi> = {}): BookingApi {
   return {
     readPaymentDelivery: async () => ({ drawers: [] }),
+    listPauses: async () => [],
     listTables: vi.fn().mockResolvedValue([]),
     listBookings: vi.fn().mockResolvedValueOnce([ANA]).mockResolvedValue([after]),
     refundBookingPayment: vi.fn().mockResolvedValue(ANSWER),

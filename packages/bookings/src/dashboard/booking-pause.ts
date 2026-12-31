@@ -1,0 +1,155 @@
+import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
+import "@waitron/ui/src/components/wt-banner.js";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-row-actions.js";
+import { html, nothing, type LitElement, type ReactiveController } from "lit";
+import type { BookingApi, OnlineBookingPause } from "./client.js";
+import { QUERY_DEPENDENCIES } from "./live-queries.js";
+import { t } from "./strings.js";
+
+/** Pausing today's online bookings, whatever date the page shows: the ⋮ after its title, and a
+ * strip for each department paused. */
+export class BookingPause implements ReactiveController {
+  #departments: OnlineBookingPause[] = [];
+  #refused: string | null = null;
+  #busy = false;
+  #held = false;
+  readonly #queries: QueryController;
+
+  constructor(
+    private readonly host: LitElement,
+    private readonly page: {
+      api: () => BookingApi;
+      /** A press is about to be sent: the page takes away its other refusals. */
+      starting: () => void;
+      /** The control that held the keyboard has gone. */
+      focusLost: () => void;
+    },
+  ) {
+    this.#queries = new QueryController(
+      host,
+      () => page.api().liveData,
+      () => undefined,
+    );
+    host.addController(this);
+  }
+
+  hostConnected(): void {
+    void this.load();
+  }
+
+  hostUpdate(): void {
+    this.#held = this.#focused();
+  }
+
+  hostUpdated(): void {
+    if (this.#held && !this.host.shadowRoot!.activeElement) this.page.focusLost();
+  }
+
+  #focused(): boolean {
+    return !!this.host.shadowRoot?.activeElement?.matches("[data-online-pause]");
+  }
+
+  get failure(): { error: unknown } | undefined {
+    return this.#queries.failure("pauses");
+  }
+
+  get refusal(): string | null {
+    return this.#refused && codeMessage(this.#refused);
+  }
+
+  clearRefusal(): void {
+    if (this.#refused === null) return;
+    this.#refused = null;
+    this.host.requestUpdate();
+  }
+
+  load(): Promise<void> {
+    let initial = true;
+    return this.#queries
+      .watch(
+        "pauses",
+        {
+          key: "bookings:pauses",
+          dependencies: QUERY_DEPENDENCIES.pauses.map((type) => ({ type })),
+          // The end of the business day ends a pause without anything being written.
+          refreshMs: 60_000,
+          read: () => {
+            const api = this.page.api();
+            const reader = initial ? api : (api.background ?? api);
+            initial = false;
+            return reader.listPauses();
+          },
+        },
+        (departments) => this.#show(departments),
+      )
+      .catch(() => undefined);
+  }
+
+  #show(departments: OnlineBookingPause[]): void {
+    this.#departments = departments;
+    this.host.requestUpdate();
+  }
+
+  async #set({ departmentId, paused }: OnlineBookingPause): Promise<void> {
+    if (this.#busy) return;
+    this.#busy = true;
+    this.clearRefusal();
+    this.page.starting();
+    try {
+      const answer = await this.page.api().setPause(departmentId, !paused);
+      this.#show(
+        this.#departments.flatMap((d) =>
+          d.departmentId !== departmentId
+            ? [d]
+            : answer.enabled
+              ? [{ ...d, paused: answer.paused }]
+              : [],
+        ),
+      );
+      // A new observation, so a read sent before this change cannot bring the old answer back.
+      void this.load();
+    } catch (error) {
+      this.#refused = codeOf(error);
+      this.host.requestUpdate();
+    } finally {
+      this.#busy = false;
+    }
+  }
+
+  #named(department: OnlineBookingPause, words: string): string {
+    return this.#departments.length > 1 ? `${department.department} · ${words}` : words;
+  }
+
+  menu() {
+    if (this.#departments.length === 0) return nothing;
+    return html`<wt-row-actions
+      data-online-pause
+      align="start"
+      label=${t("booking.online_bookings")}
+    >
+      ${this.#departments.map(
+        (d) =>
+          html`<wt-button @click=${() => void this.#set(d)}
+            >${this.#named(d, t(d.paused ? "booking.resume" : "booking.pause"))}</wt-button
+          >`,
+      )}
+    </wt-row-actions>`;
+  }
+
+  strips() {
+    return this.#departments.map((d) =>
+      d.paused
+        ? html`<wt-banner
+            class="paused"
+            data-online-pause
+            tone="warning"
+            action-variant="secondary"
+            action-label=${t("booking.resume")}
+            @wt-banner-action=${() => void this.#set(d)}
+            ><span slot="message">${this.#named(d, t("booking.paused"))}</span></wt-banner
+          >`
+        : nothing,
+    );
+  }
+}

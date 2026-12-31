@@ -37,4 +37,13 @@ export const QUERY_DEPENDENCIES = {
     "table_merges",
   ],
   tables: ["dining_tables", "dining_tables.today", "floor_zones", "party_tables"],
+  pauses: [
+    "settings.online_booking_pause",
+    "settings.online_booking",
+    "departments",
+    "settings.business_day",
+    "settings.venue",
+    "day_cutover_changes",
+    "taxpayer",
+  ],
 } as const;

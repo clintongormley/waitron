@@ -9,13 +9,22 @@ export const bookingsScreenStyles = css`
   .header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: var(--wt-space-3);
     margin-bottom: var(--wt-space-4);
   }
   .title {
     margin: 0;
     color: var(--wt-color-text);
+  }
+  .header > wt-button {
+    margin-inline-start: auto;
+  }
+  .paused {
+    margin-bottom: var(--wt-space-4);
+    border-radius: var(--wt-radius-md);
+  }
+  .paused > span {
+    font-weight: var(--wt-font-weight-normal);
   }
   .toolbar {
     display: flex;
