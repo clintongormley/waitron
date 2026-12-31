@@ -20,6 +20,7 @@ export { BOOKINGS_BACKUP_VERIFICATION } from "./backup-verification.js";
 export { BOOKINGS_PERSONAL_DATA } from "./personal-data.js";
 export { BOOKINGS_SEARCH_SOURCE } from "./search-source.js";
 export { saveSeasonPaint, saveSpecialDayPaint } from "./online/paint.js";
+export { checkOffer, offerDay, offerDays } from "./online/read-offer.js";
 export { createProfile, deleteProfile } from "./online/profiles.js";
 export { ONLINE_BOOKING_SETTINGS } from "./online/settings.js";
 export { settleBookingDays } from "./settle-room.js";

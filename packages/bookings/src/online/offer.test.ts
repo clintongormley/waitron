@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { arrangeRoom, type RoomTable } from "../arrange/arrange-room.js";
+import { SAVE_STEPS } from "../settle-room.js";
 import { seeded } from "../testing/seeded.js";
 import {
+  OFFER_STEPS,
   offerAt,
   offerTimes,
   offerWord,
@@ -324,4 +326,8 @@ it("offers nothing that the save's steps do not find, on 200 evenings", () => {
     }
   }
   expect(Math.min(offered, full)).toBeGreaterThan(200);
+});
+
+it("the save searches at least as far as the offer", () => {
+  expect(SAVE_STEPS).toBeGreaterThanOrEqual(OFFER_STEPS);
 });

@@ -5,7 +5,7 @@ import type { BookingRoom } from "@waitron/module";
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { stayOn, usualStay } from "./stay.js";
 import { profileAt } from "./online/arrival-times.js";
-import { readPaintedDay } from "./online/painted-day.js";
+import { readPaintedDay, type DepartmentDay } from "./online/painted-day.js";
 import { arrangeRoom, tableZones, type RoomQuestion } from "./arrange/arrange-room.js";
 import { bookingsWhere, insertTables } from "./booking-rows.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
@@ -23,13 +23,14 @@ export function movesFrom(now: Date) {
 
 /**
  * What is booked and in use that day, as `arrangeRoom` takes it. `arrivals` are moments, by any
- * key, whose layout is wanted too.
+ * key, whose layout is wanted too. `painted` is the day, where the caller has read it.
  */
 export async function readRoom(
   tx: Transaction,
   room: BookingRoom,
   { departmentId, businessDay, now }: RoomDay,
   arrivals: Iterable<readonly [string, Date]> = [],
+  painted?: DepartmentDay,
 ) {
   const waiting = await bookingsWhere(
     tx,
@@ -53,7 +54,7 @@ export async function readRoom(
         .where(inArray(bookings.id, seated))
     ).map((b) => [b.id, b]),
   );
-  const day = await readPaintedDay(tx, departmentId, businessDay);
+  const day = painted ?? (await readPaintedDay(tx, departmentId, businessDay));
   function walkInUntil(since: Date) {
     if (!day || businessDayAt(day.clock, since) !== businessDay) return usualStay(since).untilAt;
     return stayOn(day, formatClockTime(since, day.clock.timeZone), since).untilAt;
@@ -89,6 +90,7 @@ export async function readRoom(
       zoneIds: b.wantedZoneId === null ? paintedZones(b) : [b.wantedZoneId],
       zoneLimits: null,
       held: b.tables.flatMap((t) => (t.id === null ? [] : [t.id])),
+      chosenBy: b.chosenBy,
       mayMove: b.chosenBy === "waitron" && Date.parse(b.arrivesAt) >= movesFrom(now).getTime(),
     })),
   };
