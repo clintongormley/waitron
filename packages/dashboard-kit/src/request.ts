@@ -27,8 +27,9 @@ export interface DownloadedFile {
  * Per-call options. `as: "blob"` resolves a 2xx to its body's bytes, undecoded, for a file download;
  * `as: "file"` resolves to a `DownloadedFile`, the bytes with the server's file name, plus the values
  * of any response `headers` the call names. A refusal is
- * decoded exactly as without either. Explicit deadlines apply to any method; ordinary reads
- * retain their default deadline. Cancellation bounds both fetch and response-body waits.
+ * decoded exactly as without either. Without its own `timeLimitMs` a request waits
+ * `READ_TIME_LIMIT_MS`; a send that returns or uploads a file waits `BOX_WORK_LIMIT_MS`, and a GET
+ * file download has no limit. Cancellation bounds both fetch and response-body waits.
  * `refusals: "envelope"` rejects a non-2xx whose body names no `{ error: { code } }` as
  * `connection.failed`, with no status: a gateway's own page says nothing of whether the server acted.
  */
@@ -50,7 +51,7 @@ function attachmentName(disposition: string | null): string | null {
   return disposition === null ? null : (ATTACHMENT_NAME.exec(disposition)?.[1] ?? null);
 }
 
-/** How long a read may take, response and body together, before it fails as `connection.timed_out`. */
+/** How long a read or an ordinary send may take, response and body together, before it fails as `connection.timed_out`. */
 export const READ_TIME_LIMIT_MS = 30_000;
 
 /** For a send the box answers only after longer work of its own, or calls to another service. */
@@ -124,7 +125,11 @@ export function createRequest(
     };
     const deadline =
       options?.timeLimitMs ??
-      (method === "GET" && options?.as === undefined ? READ_TIME_LIMIT_MS : undefined);
+      (options?.as === undefined && !(body instanceof FormData)
+        ? READ_TIME_LIMIT_MS
+        : method === "GET"
+          ? undefined
+          : BOX_WORK_LIMIT_MS);
     const limit =
       deadline !== undefined || options?.signal !== undefined ? new AbortController() : undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;

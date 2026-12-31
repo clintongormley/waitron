@@ -113,9 +113,9 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "backup.stream_request_failed": 502,
 };
 
-// The dashboard's stream-settings test and save set no time limit (the default in
-// `packages/dashboard-kit/src/request.ts` bounds GETs only), so nothing else ends a check whose
-// answer stalls after its headers. The minute was not measured.
+// Ends a check whose answer stalls after its headers before the dashboard stops waiting for its
+// stream-settings test or save (`BOX_WORK_LIMIT_MS` in `packages/dashboard-kit/src/request.ts`).
+// The minute was not measured.
 const PROBE_LIMIT_MS = 60_000;
 
 // Only Test and Save delete as the daily prune does: the copy's start retries a refused check

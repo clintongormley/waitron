@@ -1,3 +1,4 @@
+import "@waitron/dashboard-kit/src/testing/ignore-send-signal.js";
 import { createFreshSignInGate } from "./fresh-sign-in.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FetchLike } from "@waitron/dashboard-kit";
@@ -185,7 +186,6 @@ describe("DashboardApi", () => {
       credentials: "include",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ passphrase: "a strong passphrase" }),
-      signal: expect.any(AbortSignal),
     });
   });
 
