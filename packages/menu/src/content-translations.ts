@@ -183,7 +183,10 @@ export async function saveContentTranslations(
     }
   }
   if (!allFinal) {
-    await advanceCorrectionSources(tx, edits, settings);
+    const replacements = edits.filter(
+      (edit, i) => current[i]!.text !== null && current[i]!.text !== edit.text,
+    );
+    await advanceCorrectionSources(tx, replacements, settings);
     for (const { item, maps } of groups.values()) {
       const contribution = settings.contributions?.find(({ kind }) => kind === item.kind);
       if (!contribution) {
