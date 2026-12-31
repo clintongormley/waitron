@@ -142,7 +142,7 @@ function ofModule({
   words,
   phones,
   order,
-  place,
+  places,
   department,
   deposits,
 }: ModuleSearchSource): SearchSource {
@@ -158,10 +158,11 @@ function ofModule({
         where ${name(deposits.row)} in ${ids}`,
     // A row at no table has a null zone, which SQLite counts as "not in" an empty set.
     hidden: (ids, zones, ownDepartment) => sql`select m.id from ${name(table)} m
-      left join dining_tables dt on dt.id = m.${name(place)}
+      left join ${name(places.table)} p on p.${name(places.row)} = m.id and p.${name(places.place)} is not null
+      left join dining_tables dt on dt.id = p.${name(places.place)}
       where m.id in ${ids} and m.${name(order)} is null
         and ((dt.zone_id is not null and dt.zone_id not in ${zones})
-        or (m.${name(place)} is null and m.${name(department)} <> ${ownDepartment}))`,
+        or (p.${name(places.place)} is null and m.${name(department)} <> ${ownDepartment}))`,
   };
 }
 

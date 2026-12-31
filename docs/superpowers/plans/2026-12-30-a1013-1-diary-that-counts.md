@@ -704,6 +704,11 @@ files:
 - apps/server/src/customer-copy-api.test.ts
 - apps/server/src/customer-copy.ts
 - apps/server/src/customer-find-api.test.ts
+- apps/server/src/customer-search-sources.ts
+- apps/server/src/find-bill-bookings.test.ts
+- packages/module/src/search-source.ts
+- packages/bookings/src/search-source.ts
+- packages/bookings/src/search-source.test.ts
 - apps/server/src/customer-search-visits.test.ts
 - apps/server/src/find-bill-types.ts
 - apps/server/src/find-bill-upcoming.ts
