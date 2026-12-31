@@ -120,12 +120,14 @@ export async function seedWork(
   const data = await readWorkRules(tx);
   const workforce = new WorkforceBackend();
   const shifts: { day: string; personId: string; minutes: number }[] = [];
-  const holidays = (await readHolidayFacts(tx, first, addDay(month, -1))).map((h) => h.date);
+  const holidays = (await readHolidayFacts(tx, first, addDay(draft, -1))).map((h) => h.date);
   for (const [index, person] of work.people.entries()) {
     const personId = staff[index]!;
     const days = new Map<string, number>();
     for (let day = first; day < addDay(draft, 7); day = addDay(day, 1)) {
       if (leave.get(personId)?.includes(day)) continue;
+      if (person.contract && day.slice(0, 7) === today.slice(0, 7) && holidays.includes(day))
+        continue;
       const weekday = weekdayOf(day);
       if (person.weekdays.includes(weekday)) days.set(day, person.minutes);
       else if (day === addDay(draft, 5) && person.draftExtra) days.set(day, person.draftExtra);

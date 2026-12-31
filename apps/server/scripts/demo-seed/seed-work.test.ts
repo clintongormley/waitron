@@ -61,6 +61,12 @@ for (const [today, start, draft] of [
       expect(
         ids.map((id) => contracts.find((c) => c.personId === id)?.terms[0]?.minutesPerWeek),
       ).toEqual([1800, 2400, 1800, 2400, undefined]);
+      if (today === "2027-01-03") {
+        const published = await withTransaction(suite.db, (tx) => readRotaWeek(tx, "2026-12-28"));
+        expect(
+          published.shifts.filter((s) => s.businessDay === "2027-01-01").map((s) => s.personId),
+        ).toEqual([ids[4]]);
+      }
       const pay = await readContractPay(suite.db);
       expect
         .soft(
