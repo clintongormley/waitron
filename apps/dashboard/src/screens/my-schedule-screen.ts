@@ -703,7 +703,22 @@ export class MyScheduleScreen extends LitElement {
                         >${absenceKindName(absence.kind)} ·
                         ${formatDateRange(absence.startsOn, absence.endsOn, currentLocale())}</span
                       >
-                      <span class="meta">${absenceStatusName(absence.status)}</span>
+                      <span class="meta"
+                        >${absence.status === "cancelled" ? hoursText(currentLocale(), "hours.cancelled_leave") : absenceStatusName(absence.status)}</span
+                      >
+                      ${
+                        absence.previousEndsOn
+                          ? html`<span class="reason meta"
+                              >${hoursText(currentLocale(), "hours.leave_before", {
+                                dates: formatDateRange(
+                                  absence.startsOn,
+                                  absence.previousEndsOn,
+                                  currentLocale(),
+                                ),
+                              })}</span
+                            >`
+                          : nothing
+                      }
                       ${this.#declineReason(absence.declineReason)}
                     </li>`,
                 )}
