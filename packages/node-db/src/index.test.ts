@@ -14,6 +14,7 @@ describe("the public surface", () => {
         "advanceHandoverOperationTx",
         "appendHandoverEventTx",
         "beginHandoverOperationTx",
+        "clearEmergencyStopTx",
         "readHandoverEvent",
         "readHandoverEvents",
         "readHandoverOperation",
