@@ -1428,3 +1428,27 @@ test("the phone footer lists only headings below the window and jumps to the fir
   await actions.updateComplete;
   expect(jump()).toBeNull();
 });
+
+test.each(["window", "page"])("the language list follows a long jump in the %s", async (where) => {
+  const box = await mount(`<div>
+    <div style="${where === "window" ? "height:100px; overflow:auto" : ""}">
+      <section style="height:150vh"><h3>Spanish</h3></section>
+      <section style="height:150vh"><h3>English</h3></section>
+      <section style="height:150vh"><h3>French</h3></section>
+    </div>
+    <wt-form-actions><wt-button>Done</wt-button></wt-form-actions>
+  </div>`);
+  const actions = box.querySelector("wt-form-actions")!;
+  const root = where === "window" ? box.querySelector("div")! : document.scrollingElement!;
+  onTestFinished(() => {
+    root.scrollTop = 0;
+  });
+  actions.jumpTargets = [...box.querySelectorAll("h3")];
+  const jump = () => actions.shadowRoot!.querySelector("button");
+  root.scrollTop = 120;
+  await vi.waitFor(() => expect(jump()?.textContent?.trim()).toBe("English, French"));
+  root.scrollTop = root.scrollHeight;
+  await vi.waitFor(() => expect(jump()).toBeNull());
+  actions.jumpTargets[1]!.scrollIntoView();
+  await vi.waitFor(() => expect(jump()?.textContent?.trim()).toBe("French"));
+});

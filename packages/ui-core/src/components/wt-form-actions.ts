@@ -486,15 +486,22 @@ export class WtFormActions extends LitElement {
     while (root && !(root instanceof Element && scrollsOverflow(getComputedStyle(root)))) {
       root = flatParent(root);
     }
-    const body = root instanceof Element ? root : document.documentElement;
+    const body = root instanceof Element ? root : null;
     this.#targets = new IntersectionObserver(
       () => {
-        const bottom = body.getBoundingClientRect().top + body.clientTop + body.clientHeight;
+        const bottom = body
+          ? body.getBoundingClientRect().top + body.clientTop + body.clientHeight
+          : document.documentElement.clientHeight;
         this.unseen = this.jumpTargets.filter(
           (target) => target.getBoundingClientRect().top >= bottom,
         );
       },
-      { root: body, threshold: 0.001 },
+      {
+        root: body ?? document,
+        // A long scroll can skip a heading entirely. Count passed headings as intersecting too.
+        rootMargin: `${(body ?? document.documentElement).scrollHeight}px 0px 0px`,
+        threshold: 0.001,
+      },
     );
     for (const target of this.jumpTargets) this.#targets.observe(target);
   }
