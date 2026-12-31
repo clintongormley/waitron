@@ -15,8 +15,9 @@ export interface PeerUpgrade {
   /** The release the spare runs, or `null` for a build that is not one. */
   version: string | null;
   /**
-   * Its host was read lately and has no attempt open, whatever version it runs, and it is not
-   * about to restart; `false` also when that is not known or `version` is `null`.
+   * Its host was read lately and has no Waitron upgrade and no trial of its own system open, and it
+   * is not about to restart, whatever version it runs; `false` also when that is not known or
+   * `version` is `null`.
    */
   finished: boolean;
   /** The last upgrade its host reports; `null` also when that is not known. */
@@ -48,16 +49,17 @@ export function createUpgradeAnswer(
     const now = performance.now();
     if (!reading && now - startedAt >= HOST_READ_MS) void read(now);
     const status = last !== null && now - last.at <= HOST_STALE_MS ? last.status : null;
+    const busy = status?.installing || status?.trial || restarting();
     return {
       version,
-      finished: version !== null && status !== null && status.installing !== true && !restarting(),
+      finished: version !== null && status !== null && !busy,
       result: status?.result ?? null,
       ...systemDay(status?.system),
     };
   };
 }
 
-/** What a spare sent, or `null` for what this box cannot read; an unreadable result alone is dropped. */
+/** What a spare sent, or `null` for what this box cannot read; an unreadable result or system day is dropped. */
 export function readablePeerUpgrade(value: unknown): PeerUpgrade | null {
   if (!isRecord(value)) return null;
   const { version, finished, result, system } = value;

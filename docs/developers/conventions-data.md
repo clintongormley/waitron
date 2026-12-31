@@ -8367,8 +8367,8 @@ connects with `node:tls`.
 A new fact in the ordinary peer-status exchange goes in the answer, never in the question
 (2026-12-30, A950). An older box refuses a question holding a key it does not know (`parseQuery`,
 `apps/server/src/peer-status-api.ts`). An upgrade answer that is missing, or whose `version` or
-`finished` cannot be read, is read as not known, never as finished; an unreadable `result` alone is
-dropped. Messages signed before `upgrade` and `turn` existed are in
+`finished` cannot be read, is read as not known, never as finished; an unreadable `result` or `system` is
+dropped, and the rest is kept. Messages signed before `upgrade` and `turn` existed are in
 `apps/server/test/peer-status-before-upgrade-vector.json`. Guard:
 `apps/server/src/peer-status-upgrade.test.ts`, weaker than the rule: it holds that one earlier
 format, and sees only the keys `askPeerStatus` adds itself, not those a caller passes in `query`; it
@@ -8380,11 +8380,17 @@ A spare's upgrade answer carries `system`, the day of its own system (2026-12-31
 `upgrade.status` from the host (`/etc/waitron-system`, read by `deploy/box/waitron-box.sh`), so it is as fresh as
 `result` beside it. It is left out when it is not known: no such file, no recent reading of the host, or an older
 box. The main box raises `spare.system_behind` (`spareSystemAlertSource`, `apps/server/src/upgrade-alert.ts`)
-when that day is before the tested day in its own Waitron, the tested day is 14 days past, and the last upgrade
-the spare reports ended more than three days ago, or it reports none. Nothing is counted or kept for it. Guards:
+when that day is before the tested day in its own Waitron, the tested day is 14 days past, and the spare
+reports no Waitron version installed in the last three days; one that went back does not count. Nothing is counted or kept for it. Guards:
 the cases in `apps/server/src/upgrade-alert.test.ts` and the started main box in
 `apps/server/src/boot.box-system.test.ts`, weaker than the rule: the spare's answer is made up there, and no test
 runs two boxes.
+
+A spare that restarts into its own system must not close together with its main box. It answers
+`finished: false` from just before it asks its host for the restart, held in memory for five minutes, and then for as
+long as `upgrade.status` says `"trial":true`. Between the two marks it asks the main box again, and it drops the
+restart when that box is silent or names a version (`apps/server/src/spare-system.ts`). The main box's own
+system restart, pressed by a person, does not ask the spare. Nor does the main box's installer when it puts the old version back; the restarted main box no longer names the version, so the spare may be restarting then.
 
 ## The installer asks a running spare which version to install
 
@@ -8402,8 +8408,8 @@ by `mainBoxTurn` in the same `host.mjs`. The installer says `look`, or `name <ve
 trial of that version, test sale included, has passed on a copy; the server then tells its spare that
 version. The answer is `{"main":false}` or `{"main":true,"named":"1.2.3","ready":true}`: `named` is held
 in memory only, for three hours after the installer last said `name` (a spare that is plugged in later must not
-close for it in the middle of a day), and `ready` means that the spare, asked for this answer, has ended its own upgrade on
-that version and follows this box's sales. The installer asks last just before it closes the box, then
+close for it in the middle of a day), and `ready` means that the spare, asked for this answer, runs that
+version, has no upgrade open, is not restarting into its own updated system or trying it, and follows this box's sales. The installer asks last just before it closes the box, then
 reads the box's own role, chart and open handovers from its files. Without a matching `ready` answer the
 box stays open. So a main box whose version is from before this line refuses every upgrade beside a spare; the
 backlog has no restaurant with two boxes yet. Guard: the "on the main box of a pair" cases there, with the same limit.
@@ -8415,7 +8421,7 @@ to its answer once it counts its main box as silent. A main box is asked `spare`
 `{"main":true,"spare":{"version":"1.2.3","finished":true,"result":null}}`, or `"spare":null` for no
 answer from the spare. To a spare that has finished it then names the version that spare already runs,
 which installs nothing and tells it that this box may close. The person types `upgrade` to go on beside a silent
-box, and a main box is refused while its spare has not ended its own upgrade on the version to install.
+box, and a main box is refused while its spare does not run the version to install, has an upgrade open, or is restarting into its own updated system or trying it.
 A build without a release version, such as `main`, can never match, so a main box installs one only
 while its spare is silent. Guard: the "by hand" cases there, with the same limit.
 

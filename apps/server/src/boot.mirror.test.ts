@@ -1079,21 +1079,19 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
     }
   }, 60_000);
 
-  it("a started spare restarts into its own update only after its main box answered and only while it is the spare, and a silent host does not hold up the next question", async () => {
+  it("a started spare restarts into its own update only while its main box answers, also when asked again just before, and only while it is the spare, and a silent host does not hold up the next question", async () => {
     const roles = vi.spyOn(deployment, "createDeploymentHolders");
     onTestFinished(() => roles.mockRestore());
     const { main, seam } = scriptedMainBox();
     main.result = "unreachable";
-    const systemRead = vi.fn<NonNullable<BoxHostRequests["systemRead"]>>(async () => ({
+    const reading = {
       available: true,
       date: "2026-01-31",
       state: "ready",
-      step: null,
       target: TESTED_SYSTEM_DATE,
-      reason: null,
-      wentBack: false,
-      at: "2027-01-15T01:50:00.000Z",
-    }));
+      ...{ step: null, reason: null, wentBack: false, at: "2027-01-15T01:50:00.000Z" },
+    } as const;
+    const systemRead = vi.fn<NonNullable<BoxHostRequests["systemRead"]>>(async () => reading);
     const systemRestart = vi.fn(async () => ({ available: true }) as const);
     vi.useFakeTimers({ toFake: ["Date", "performance"], now: Date.parse("2027-01-15T02:00:00Z") });
     onTestFinished(() => void vi.useRealTimers());
@@ -1130,6 +1128,16 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
       await threeMoreAsks();
       expect(systemRead).not.toHaveBeenCalled();
       await vi.waitFor(() => expect(finished()).toBe(true));
+      systemRead.mockImplementationOnce(async () => {
+        main.result = "unreachable";
+        return reading;
+      });
+      main.result = "answered";
+      await vi.waitFor(() => expect(systemRead).toHaveBeenCalledTimes(1));
+      await threeMoreAsks();
+      expect(systemRestart).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(10 * 60_000);
+      await vi.waitFor(() => expect(finished()).toBe(true));
       main.result = "answered";
       await vi.waitFor(() => expect(systemRestart).toHaveBeenCalledTimes(1));
       expect(finished()).toBe(false);
@@ -1137,11 +1145,11 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
       mode.current = "primary";
       vi.advanceTimersByTime(10 * 60_000);
       await threeMoreAsks();
-      expect(systemRead).toHaveBeenCalledTimes(1);
+      expect(systemRead).toHaveBeenCalledTimes(2);
       mode.current = "mirror";
       systemRead.mockReturnValue(new Promise(() => {}));
       vi.advanceTimersByTime(10 * 60_000);
-      await vi.waitFor(() => expect(systemRead).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => expect(systemRead).toHaveBeenCalledTimes(3));
       await threeMoreAsks();
       expect(systemRestart).toHaveBeenCalledTimes(1);
     } finally {

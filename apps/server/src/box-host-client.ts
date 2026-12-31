@@ -59,6 +59,8 @@ export interface WaitingUpgrade {
 export interface UpgradeStatus {
   unread?: true;
   installing?: boolean;
+  /** Its own system is on trial. */
+  trial?: true;
   /** The day of the box's own system; absent when that is not known. */
   system?: string;
   result: LastOfferedUpgrade | null;
@@ -395,6 +397,7 @@ export function boxHostClient(
         result: lastOfferedUpgrade(response.reply.result),
         waiting: waitingUpgrade(response.reply.waiting, response.reply.permission),
         ...(response.reply.installing === true ? { installing: true } : {}),
+        ...(response.reply.trial === true ? { trial: true } : {}),
         ...systemDay(response.reply.system),
       };
     },

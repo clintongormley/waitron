@@ -6,6 +6,7 @@ import type { BoxHostRequests } from "./box-host-client.js";
 import { readStagedCopy } from "./handover-copy-selection.js";
 import type { Logger } from "./logger.js";
 import { localTimeOf } from "./menu-publication-time.js";
+import type { MainAskResult } from "./main-silence-watch.js";
 import type { PairTurn } from "./pair-turn.js";
 
 const LOOK_MS = 10 * 60_000;
@@ -22,6 +23,8 @@ export function createSpareSystem(deps: {
   isMirror: () => boolean;
   /** The Waitron version the main box names, or `null`. */
   turn: () => PairTurn | null;
+  /** Asks the main box now; its answer also sets `turn`. */
+  askMain: () => Promise<MainAskResult>;
   synchronised: () => Promise<boolean>;
   now: () => Date;
   log: Logger;
@@ -31,37 +34,45 @@ export function createSpareSystem(deps: {
   let nextLookAt = performance.now() + LOOK_MS;
   let restartAskedAt = -Infinity;
 
+  // `turn` first: silence heard while the rest is read would clear what the main box just named.
   const mayClose = async () =>
+    deps.turn() === null &&
     (await readStagedCopy(deps.stateDir)) === null &&
     (await readOpenHandoverOperation(deps.node, deps.nodeId)) === null &&
-    deps.isMirror() &&
-    deps.turn() === null;
+    deps.isMirror();
 
-  /** Every condition for a step is here. */
-  const nextStep = async () => {
-    const { timeZone } = await db.withWriteLock(() => readVenueClock(db));
-    const { date: today, time } = localTimeOf(deps.now(), timeZone);
-    if (time < "03:00" || time >= "05:00") return null;
+  const nextStep = async (timeZone: string) => {
     if (!(await mayClose()) || !(await deps.synchronised())) return null;
     const system = await host.systemRead?.(SERVER);
     if (!system?.available || system.date >= tested) return null;
+    const dayOf = (at: Date) => localTimeOf(at, timeZone).date;
     switch (system.state) {
       case "preparing":
       case "restarting":
       case "checking":
         return null;
       case "failed":
-        if (system.wentBack || localTimeOf(new Date(system.at), timeZone).date === today)
-          return null;
+        if (system.wentBack || dayOf(new Date(system.at)) === dayOf(deps.now())) return null;
     }
-    if (!(await mayClose())) return null;
     return system.state === "ready" && system.target === tested ? "restart" : "prepare";
   };
 
   const look = async () => {
-    const step = await nextStep();
+    const { timeZone } = await db.withWriteLock(() => readVenueClock(db));
+    // From 03:00 until 05:00.
+    const isNight = () => /^0[34]:/.test(localTimeOf(deps.now(), timeZone).time);
+    const step = isNight() ? await nextStep(timeZone) : null;
     if (step === null) return;
+    // Marked before the main box is asked: its night installer names the version before it asks this
+    // spare, so whichever asks second sees that the other is about to close.
     if (step === "restart") restartAskedAt = performance.now();
+    let may = false;
+    try {
+      may = (await deps.askMain()) === "answered" && (await mayClose()) && isNight();
+    } finally {
+      if (!may) restartAskedAt = -Infinity;
+    }
+    if (!may) return;
     const ask = step === "restart" ? host.systemRestart : host.systemPrepare;
     const answer = await ask?.({ date: tested }, SERVER);
     const refusal = answer?.available === false && "refusal" in answer ? answer.refusal : null;
@@ -73,12 +84,12 @@ export function createSpareSystem(deps: {
   return {
     /** The main box has just answered. Never rejects. */
     async answered() {
-      const now = performance.now();
-      if (now < nextLookAt) return;
-      nextLookAt = now + LOOK_MS;
+      if (performance.now() < nextLookAt) return;
+      nextLookAt = Infinity;
       await look().catch((error: unknown) =>
         log("warn", "spare_system.look_failed", { errorCode: codeOf(error) }),
       );
+      nextLookAt = performance.now() + LOOK_MS;
     },
     restarting: () => performance.now() - restartAskedAt < RESTART_MS,
   };

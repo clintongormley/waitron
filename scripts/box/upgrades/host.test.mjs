@@ -4505,6 +4505,7 @@ describe("a chosen version that does not open", () => {
     };
     const runs = (version, finished = true) => ({ version, finished, result: null });
     const older = "The spare box does not run this version yet.";
+    const unfinished = "The spare box has not finished updating.";
     const silent =
       "The spare box does not answer, so this box may wait for it before it sells again.";
 
@@ -4527,17 +4528,17 @@ describe("a chosen version that does not open", () => {
     });
 
     it.each([
-      ["runs an older version", runs("1.2.2")],
-      ["still installs", runs("1.2.3", false)],
-    ])("is refused by hand while its spare %s, before or after the download", async (_, spare) => {
+      ["runs an older version", runs("1.2.2"), older],
+      ["runs the version but is not finished", runs("1.2.3", false), unfinished],
+    ])("is refused by hand while its spare %s, before or after download", async (_, spare, why) => {
       const box = await mainBox();
       const state = byHand(box, spare);
       const confirm = vi.fn(() => true);
-      await expect(box.applyByHand(confirm)).rejects.toThrow(new Error(older));
+      await expect(box.applyByHand(confirm)).rejects.toThrow(new Error(why));
       expect(box.calls.some((args) => args.at(-1) === "trial")).toBe(false);
       state.spare = runs("1.2.3");
       box.docker.releaseCheck = () => (state.spare = spare);
-      await expect(box.applyByHand(confirm)).rejects.toThrow(new Error(older));
+      await expect(box.applyByHand(confirm)).rejects.toThrow(new Error(why));
       expect(confirm).not.toHaveBeenCalled();
       await untouched(box);
     });

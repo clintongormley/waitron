@@ -114,7 +114,8 @@ export function spareSystemAlertSource({
     async read({ now }) {
       const { system, result = null } = (await spare()) ?? {};
       if (system === undefined || system >= tested || !fourteenDaysPast(tested, now)) return [];
-      if (result && now.getTime() - Date.parse(result.finishedAt) <= 3 * DAY_MS) return [];
+      const installedAt = result?.status === "upgraded" ? Date.parse(result.finishedAt) : -Infinity;
+      if (now.getTime() - installedAt <= 3 * DAY_MS) return [];
       return [
         { key: code, code, severity: "warning", since: null, screen: "box-status", params: {} },
       ];

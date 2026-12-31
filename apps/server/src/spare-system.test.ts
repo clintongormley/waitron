@@ -8,6 +8,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { nodeHandoverOperations } from "@waitron/node-db";
 import type { BoxHostRequests, SystemReading } from "./box-host-client.js";
+import type { MainAskResult } from "./main-silence-watch.js";
 import type { PairTurn } from "./pair-turn.js";
 import { createSpareSystem } from "./spare-system.js";
 
@@ -18,12 +19,15 @@ const TURN: PairTurn = { kind: "waitron", version: "1.2.3" };
 const MINUTE = 60_000;
 const idle = { state: "idle", step: null, target: null, reason: null, at: null } as const;
 const ready = { ...idle, state: "ready", target: TESTED, at: "2026-12-29T01:50:00.000Z" } as const;
-const failedAt = (at: string) => ({ ...ready, state: "failed", reason: "fetch", at }) as const;
+const failedAt = (at: string) =>
+  ({ state: "failed", reason: "fetch", at: `2026-12-${at}:00.000Z` }) as const;
 type SystemHost = Required<Pick<BoxHostRequests, "systemRead" | "systemPrepare" | "systemRestart">>;
+const NO_ANSWER = { available: false, reason: "timeout" } as const;
+const seedZone = (timeZone: string) => seedBusinessDay(suite.db, { timeZone });
 
 beforeEach(async () => {
   await seedVenueSettings(suite.db, {});
-  await seedBusinessDay(suite.db, { timeZone: "Europe/Madrid" });
+  await seedZone("Europe/Madrid");
 });
 
 const openHandover = () =>
@@ -61,7 +65,7 @@ async function spare() {
     systemPrepare: vi.fn<SystemHost["systemPrepare"]>(async () => ({ available: true })),
     systemRestart: vi.fn<SystemHost["systemRestart"]>(async () => ({ available: true })),
   };
-  const log = vi.fn();
+  const askMain = vi.fn(async (): Promise<MainAskResult> => "answered");
   const system = createSpareSystem({
     db: suite.db,
     node: suite.node,
@@ -70,15 +74,16 @@ async function spare() {
     host,
     isMirror: () => box.mirror,
     turn: () => box.turn,
+    askMain,
     synchronised: async () => box.synchronised,
     now: () => new Date(box.now),
-    log,
+    log: vi.fn(),
     tested: TESTED,
   });
   return {
     box,
     host,
-    log,
+    askMain,
     system,
     async stageCopy() {
       await mkdir(join(stateDir, "pair-copy"));
@@ -96,6 +101,10 @@ async function spare() {
   };
 }
 type Spare = Awaited<ReturnType<typeof spare>>;
+const system =
+  (change: Partial<SystemReading>) =>
+  ({ box }: Spare) =>
+    (box.system = { ...box.system, ...change } as SystemReading);
 
 describe("the spare's own system", () => {
   it("is prepared, and at the next look ten minutes later restarted into", async () => {
@@ -123,47 +132,14 @@ describe("the spare's own system", () => {
     ["with a received copy that waits", ({ stageCopy }) => stageCopy(), []],
     ["while the main box names a version", ({ box }) => (box.turn = TURN), []],
     ["while its clock is not synchronised", ({ box }) => (box.synchronised = false), []],
-    [
-      "in an unknown time zone",
-      () => seedBusinessDay(suite.db, { timeZone: "Europe/Nowhere" }),
-      [],
-    ],
-    ["on the tested system", ({ box }) => (box.system = { ...box.system, date: TESTED }), []],
-    [
-      "with a copy prepared for another day",
-      ({ box }) => (box.system = { ...box.system, ...ready, target: "2026-12-01" }),
-      ["prepare"],
-    ],
-    [
-      "while it still prepares",
-      ({ box }) => (box.system = { ...box.system, ...ready, state: "preparing", step: "copy" }),
-      [],
-    ],
-    [
-      "after a preparation that failed the night before",
-      ({ box }) => (box.system = { ...box.system, ...failedAt("2026-12-28T03:30:00.000Z") }),
-      ["prepare"],
-    ],
-    [
-      "after a preparation that failed this night",
-      ({ box }) => (box.system = { ...box.system, ...failedAt("2026-12-29T02:00:00.000Z") }),
-      [],
-    ],
-    [
-      "after an update that went back",
-      ({ box }) =>
-        (box.system = {
-          ...box.system,
-          ...failedAt("2026-12-28T03:30:00.000Z"),
-          wentBack: true,
-        }),
-      [],
-    ],
-    [
-      "when its host does not answer",
-      ({ host }) => host.systemRead.mockResolvedValue({ available: false, reason: "timeout" }),
-      [],
-    ],
+    ["in an unknown time zone", () => seedZone("Europe/Nowhere"), []],
+    ["on the tested system", system({ date: TESTED }), []],
+    ["with a copy prepared for another day", system({ target: "2026-12-01" }), ["prepare"]],
+    ["while it still prepares", system({ state: "preparing", step: "copy" }), []],
+    ["after a preparation that failed the night before", system(failedAt("28T03:30")), ["prepare"]],
+    ["after a preparation that failed this night", system(failedAt("29T02:00")), []],
+    ["after an update that went back", system({ ...failedAt("28T03:30"), wentBack: true }), []],
+    ["when its host is silent", ({ host }) => host.systemRead.mockResolvedValue(NO_ANSWER), []],
   ])("%s", async (_name, change, asked) => {
     const started = await spare();
     await change(started);
@@ -175,6 +151,13 @@ describe("the spare's own system", () => {
     ["opens a handover", openHandover],
     ["receives a copy to place", ({ stageCopy }) => stageCopy()],
     ["hears a version named", ({ box }) => (box.turn = TURN)],
+    ["passes 05:00", ({ box }) => (box.now = "2026-12-29T04:00:00.000Z")],
+    ["finds its main box silent", ({ askMain }) => askMain.mockResolvedValue("unreachable")],
+    ["cannot ask its main box", ({ askMain }) => askMain.mockRejectedValue(new Error("closed"))],
+    [
+      "hears a version named when it asks its main box",
+      ({ box, askMain }) => askMain.mockImplementation(async () => ((box.turn = TURN), "answered")),
+    ],
   ])("does not restart when it %s while its host answers", async (_name, change) => {
     const started = await spare();
     started.host.systemRead.mockImplementation(async () => {
@@ -185,21 +168,36 @@ describe("the spare's own system", () => {
     expect(started.system.restarting()).toBe(false);
   });
 
+  it("starts no second look while one runs, nor for ten minutes after it", async () => {
+    const { box, host, system, answered } = await spare();
+    host.systemRead.mockImplementationOnce(async () => {
+      box.minute = 20;
+      await answered();
+      return { available: true, ...box.system };
+    });
+    host.systemRestart.mockResolvedValue({ available: false, reason: "refused", refusal: "busy" });
+    host.systemRestart.mockResolvedValueOnce({ available: true });
+    await answered();
+    box.minute = 24;
+    expect(await answered()).toEqual(["restart"]);
+    expect(system.restarting()).toBe(true);
+  });
+
   it.each([
     ["accepts", { available: true }, true],
     ["refuses", { available: false, reason: "refused", refusal: "not_running" }, false],
     ["fails", { available: false, reason: "refused", refusal: "host_failed" }, true],
-    ["does not answer", { available: false, reason: "timeout" }, true],
+    ["does not answer", NO_ANSWER, true],
   ] as const)(
-    "is restarting from before the request, and when the host %s it: %s",
+    "is restarting from before it asks its main box, and when the host %s it: %s",
     async (_name, answer, after) => {
-      const { box, host, system, answered } = await spare();
-      host.systemRestart.mockImplementation(async () => {
-        expect(system.restarting()).toBe(true);
-        return answer;
-      });
+      const { box, host, askMain, system, answered } = await spare();
+      const seen: boolean[] = [];
+      askMain.mockImplementation(async () => (seen.push(system.restarting()), "answered"));
+      host.systemRestart.mockImplementation(async () => (seen.push(system.restarting()), answer));
       expect(system.restarting()).toBe(false);
       expect(await answered()).toEqual(["restart"]);
+      expect(seen).toEqual([true, true]);
       box.minute = 14.9;
       await answered();
       expect(system.restarting()).toBe(after);

@@ -133,7 +133,8 @@ cd ~/workspace/worktrees/waitron-release-0.1.0
 - The day in [`tested-date.mjs`](../../scripts/box/system/tested-date.mjs) is one to which the
   emulator has updated a box
   ([how to run it](../../bench/box-installer/README.md#update-a-copy-of-the-system-and-try-it)).
-  Boxes with this release offer Debian's fixes up to that day. Move it on in a pull request of its
+  Boxes with this release offer Debian's fixes up to that day, and a spare box installs them by
+  itself at night. Move it on in a pull request of its
   own, about once a month, to a day that is over. If that pull request also changes the box's
   Docker, follow the steps below.
 

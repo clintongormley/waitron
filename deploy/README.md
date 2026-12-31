@@ -345,6 +345,8 @@ with `The main box is being upgraded.` if the main box fell silent within three 
 that the spare runs, which it does before its own upgrade, for up to an hour after its last answer. A main box that
 broke in that time gives the same message. The main box installs a version by hand only once
 its spare runs that version; before that it stops with `The spare box does not run this version yet.`
+It stops with `The spare box has not finished updating.` when the spare runs that version but has not finished
+that upgrade or an update of its own system.
 It compares numbered releases only. If the other box does not answer, type `upgrade` to go on without
 it. The main box may then wait for its spare before it sells. The installer looks for up to about four minutes, does not
 put the old version back for this, and says `This box waits for the spare box before it sells.` A
@@ -737,7 +739,7 @@ A deferred attempt exits with status 75, which the service does not count as a f
 tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night, unless the
 box shows the recovery page ([what it then skips](#rehearsing-an-offered-install)). In **System → Box status → Upgrades → Automatic upgrades**, set the hours in the venue’s
 local time. The default is 03:00–05:00. Turning off **Allow automatic installation** keeps the saved
-hours and installs nothing. Clearing both hours also stops installation.
+hours and installs no new version of Waitron. A spare box still updates its own system between 03:00 and 05:00. Clearing both hours also stops installation.
 
 If the box’s `/opt/waitron-host/waitron.sh` predates `waitron-upgrade-interrupted.service`, install the
 same version twice with it. The old script does not bring that service or switch the timer on; the

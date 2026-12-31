@@ -190,7 +190,7 @@ Si la fila indica que el disc es va obrir amb la clau mestra, apaga el servidor 
 
 Els responsables i els administradors poden preparar i instal·lar l’actualització, i la campana els avisa quan n’hi ha una.
 
-Si hi ha un servidor de reserva, este actualitza el seu propi sistema a soles entre les 03:00 i les 05:00, hora local, encara que les actualitzacions automàtiques estiguen desactivades. Només ho fa mentres els dos servidors estan engegats. El de reserva es reinicia mentres el principal continua venent. Les impressores connectades al de reserva esperen fins que torna a estar en marxa. Si l’actualització no funciona, el de reserva torna al sistema que tenia abans i només ho torna a intentar quan s’hi ha instal·lat una versió nova de Waitron.
+Si hi ha un servidor de reserva, este actualitza el seu propi sistema a soles entre les 03:00 i les 05:00, hora local, encara que les actualitzacions automàtiques estiguen desactivades. Només ho fa mentres els dos servidors estan encesos. Només es reinicia el de reserva. Les impressores que hi estan connectades esperen fins que torna a estar en marxa. Si el seu sistema nou no arrenca bé, el de reserva torna al que tenia abans i només ho torna a intentar quan s’hi ha instal·lat una versió nova de Waitron. La campana avisa quan al sistema del servidor de reserva li falten correccions de seguretat.
 
 ## Comprova la xarxa {#network}
 

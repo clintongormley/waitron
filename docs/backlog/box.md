@@ -82,7 +82,7 @@ installation to keep up with security updates."
 - **Update Debian and Docker on a second copy of the system**, so that a bad update can go back to the old one.
   Built: the disk has room for two systems, and starts through Debian's signed files;
   the box updates the second system, tries it once and returns to the old one if a check fails.
-  A manager starts it on Box status. On
+  On the main box a manager starts it on Box status. On
   2026-12-29 the emulator showed an update that is kept, from `a` to `b` and from `b` to a new `a`,
   one asked for through the box's socket as the server does it, and the return to the old system:
   when Waitron did not start, when the copy's key, disk entry or kernel was broken, and after a
@@ -110,6 +110,8 @@ installation to keep up with security updates."
 - **Update the main box's system by itself at night too**, in the hours and with the switch that automatic
   upgrades already have. A spare already does, between 03:00 and 05:00
   ([plan](../superpowers/plans/2026-12-30-a-a2412-spare.md)); no two real boxes have been tried.
+  The spare does so also with automatic upgrades off (watcher, 2026-12-31; not an owner decision). Open: after a
+  spare's update went back, the warning stays until its next Waitron version, with nothing to press.
 
 ## A2511. A box without a security chip
 

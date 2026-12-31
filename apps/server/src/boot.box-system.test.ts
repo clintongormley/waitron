@@ -22,12 +22,7 @@ vi.mock("../../../scripts/box/system/tested-date.mjs", () => ({
 
 vi.mock("./spare-follow.js", async (original) => {
   const real = await original<typeof import("./spare-follow.js")>();
-  const upgrade = async () => ({
-    version: "1.2.2",
-    finished: true,
-    result: null,
-    system: "2026-01-31",
-  });
+  const upgrade = async () => ({ system: "2026-01-31" });
   return {
     ...real,
     startSpareFollow: (...args: Parameters<typeof real.startSpareFollow>) => ({

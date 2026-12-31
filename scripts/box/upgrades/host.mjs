@@ -371,8 +371,9 @@ async function pairByHand(boxDirectory, state, run, version, confirmSilence) {
     await confirmSilence(
       "The spare box does not answer, so this box may wait for it before it sells again.",
     );
-  else if (spare.finished !== true || spare.version !== version)
+  else if (spare.version !== version)
     throw new Error("The spare box does not run this version yet.");
+  else if (spare.finished !== true) throw new Error("The spare box has not finished updating.");
   return "main";
 }
 

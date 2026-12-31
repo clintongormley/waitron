@@ -93,25 +93,20 @@ describe("systemUpdateAlertSource", () => {
 describe("spareSystemAlertSource", () => {
   const code = "spare.system_behind";
   const at = Date.parse("2026-12-25T00:00:00.000Z");
+  const behind = { version: "1.2.2", finished: true, system: "2026-12-09" };
   const ended = (ms: number) => ({
     result: { ...opened, finishedAt: new Date(at - 3 * DAY_MS - ms).toISOString() },
   });
   const read = (change: Partial<PeerUpgrade> | null = {}, now = at) =>
     spareSystemAlertSource({
-      spare: async () =>
-        change && {
-          version: "1.2.2",
-          finished: true,
-          system: "2026-12-09",
-          ...ended(DAY_MS),
-          ...change,
-        },
+      spare: async () => change && { ...behind, ...ended(DAY_MS), ...change },
       tested: "2026-12-10",
     }).read({ tx: {} as never, now: new Date(now) });
 
   it.each([
     ["an installation over three days ago", ended(1)],
     ["none", { result: null }],
+    ["one yesterday that went back", { result: { ...ended(0).result, status: "rolled-back" } }],
   ] as const)("says that the spare is behind when it reports %s", async (_what, change) => {
     expect(await read(change)).toEqual([
       { key: code, code, severity: "warning", since: null, screen: "box-status", params: {} },

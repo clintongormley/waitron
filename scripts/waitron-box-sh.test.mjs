@@ -11,6 +11,7 @@ import {
   mkdtempSync,
   readFileSync,
   renameSync,
+  rmdirSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -287,19 +288,17 @@ it("uses the configured retained driver and takes a separate lock only for saves
     permission: { version: "1.2.3", personId: "manager", at: expect.any(String) },
   });
   const attempt = sb.env.WAITRON_DIR + ".upgrades/night";
-  mkdirSync(attempt, { recursive: true });
+  mkdirSync(join(attempt, "attempt.json"), { recursive: true });
   expect(answer(sb, "upgrade.status")).not.toHaveProperty("installing");
+  rmdirSync(join(attempt, "attempt.json"));
   writeFileSync(join(attempt, "attempt.json"), "{}");
   expect(answer(sb, "upgrade.status")).toMatchObject({ installing: true });
   renameSync(attempt, sb.env.WAITRON_DIR + ".finished-night");
   const system = sb.env.WAITRON_DIR + ".system-update.json";
-  for (const [state, open] of [
-    ["ready", undefined],
-    ["trial", true],
-    ["updated", undefined],
-  ]) {
+  for (const [state, open] of [["ready"], ["trial", { trial: true }], ["updated"]]) {
     writeFileSync(system, JSON.stringify({ state }));
-    expect(answer(sb, "upgrade.status").installing, state).toBe(open);
+    const read = { ok: true, result: null, waiting, permission: expect.anything(), ...open };
+    expect(answer(sb, "upgrade.status"), state).toEqual(read);
   }
   const file = sb.env.WAITRON_DIR + ".upgrade-permission.json";
   writeFileSync(file, readFileSync(file, "utf8") + " ".repeat(600));

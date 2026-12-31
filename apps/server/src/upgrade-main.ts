@@ -7,9 +7,10 @@ import { listenForInstaller } from "./upgrade-backup.js";
 
 /**
  * The installer of a main box says `look`, or `name <version>` once its own trial of that version
- * has passed. `ready` means that the spare, asked just now, has ended its own upgrade on the version
- * named and follows this box's sales; every doubt is `false`. For a person at this box it says `spare`
- * and gets what the spare, asked just now, says of its upgrade, or `null` for none.
+ * has passed. `ready` means that the spare, asked just now, runs the version named, has no upgrade open,
+ * is not restarting into its own updated system or trying it, and follows this box's sales; every doubt
+ * is `false`. For a person at this box it says `spare` and gets what the spare, asked just now, says of
+ * its upgrade, or `null` for none.
  */
 export function listenForMainUpgrade(
   path: string,

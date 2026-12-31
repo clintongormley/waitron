@@ -66,7 +66,7 @@ export function boxSystem({
   places: HostPlaces;
   now: () => Date;
   venueClock: () => Promise<BusinessDayClock>;
-  /** False on a spare or a replaced box, which refuses both steps. */
+  /** False on a spare or a replaced box, whose Box status offers neither step. */
   serving: () => boolean;
   tested?: string;
 }) {

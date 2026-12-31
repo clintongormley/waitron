@@ -183,7 +183,7 @@ Se a fila indica que o disco se abriu coa chave mestra, apaga o servidor e volve
 
 Os responsables e os administradores poden preparar e instalar a actualización, e a campá avísaos cando hai unha.
 
-Se hai un servidor de reserva, este actualiza o seu propio sistema por si só entre as 03:00 e as 05:00, hora local, aínda que as actualizacións automáticas estean desactivadas. Só o fai mentres os dous servidores están acesos. O de reserva reiníciase mentres o principal segue vendendo. As impresoras conectadas ao de reserva agardan ata que volve arrancar. Se a actualización non funciona, o de reserva volve ao sistema que tiña antes e só o tenta de novo cando se instalou nel unha versión nova de Waitron.
+Se hai un servidor de reserva, este actualiza o seu propio sistema por si só entre as 03:00 e as 05:00, hora local, aínda que as actualizacións automáticas estean desactivadas. Só o fai mentres os dous servidores están acendidos. Só se reinicia o de reserva. As impresoras conectadas a el agardan ata que volve arrancar. Se o seu novo sistema non arranca ben, o de reserva volve ao que tiña antes e só o tenta de novo cando se instalou nel unha versión nova de Waitron. A campá avisa cando ao sistema do servidor de reserva lle faltan correccións de seguridade.
 
 ## Comproba a rede {#network}
 

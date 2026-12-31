@@ -175,7 +175,7 @@ If the row says that the disk was opened with the master key, shut the box down 
 
 Managers and Admins can prepare and install the update, and the bell tells them when there is one.
 
-With a spare box, the spare updates its own system by itself between 03:00 and 05:00, local time, even with automatic upgrades turned off. It does so only while both boxes are on. The spare restarts, while the main box keeps selling. Printers connected to the spare wait until it has started again. If the update does not work, the spare goes back to the system it had before and tries again only once a new version of Waitron has been installed on it.
+With a spare box, the spare updates its own system by itself between 03:00 and 05:00, local time, even with automatic upgrades turned off. It does so only while both boxes are on. Only the spare restarts. Printers connected to it wait until it has started again. If its new system does not start properly, the spare goes back to the one it had before and tries again only once a new version of Waitron has been installed on it. The bell says when the spare box's own system is missing security fixes.
 
 ## Check the network {#network}
 

@@ -1469,18 +1469,20 @@ async function bootServer(
   const mainTurn = createTurnMemory(2 * MAIN_ASK_INTERVAL_MS);
   const turnBeforeSilence = createTurnMemory(3_600_000);
   const askMainBox = createMainBoxAsk(peerDeps, config, seams.boxLookup, mainTurn.set);
+  const mainNodeId =
+    isMirror && heldMembership !== null ? servingPrimaryNodeId(heldMembership) : undefined;
+  const askMain = () => (seams.mainSilence?.ask ?? askMainBox)(mainNodeId ?? "");
   const spareSystem = createSpareSystem({
     ...peerDeps,
     stateDir: config.stateDir,
     host: localHost.requests,
     isMirror: () => holders.mode.current === "mirror" && !fenced,
     turn: mainTurn.current,
+    askMain,
     synchronised: timeServiceSynchronised,
     now,
     log,
   });
-  const mainNodeId =
-    isMirror && heldMembership !== null ? servingPrimaryNodeId(heldMembership) : undefined;
   // Set once the trading responder starts, which announces a silence found before then.
   const venueNameAnswers: { responder?: MdnsResponder } = {};
   const mainSilence: MainSilenceWatch | undefined =
@@ -1488,7 +1490,7 @@ async function bootServer(
       ? undefined
       : startMainSilenceWatch({
           ask: async () => {
-            const result = await (seams.mainSilence?.ask ?? askMainBox)(mainNodeId);
+            const result = await askMain();
             if (result === "answered") {
               turnBeforeSilence.set(mainTurn.current());
               void spareSystem.answered();
