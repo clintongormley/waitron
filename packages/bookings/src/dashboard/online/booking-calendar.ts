@@ -1,11 +1,7 @@
 import { seasonTints } from "@waitron/venue-service/dashboard/season-tint";
 import { html } from "lit";
 import { guard } from "lit/directives/guard.js";
-import { keyed } from "lit/directives/keyed.js";
-import { until } from "lit/directives/until.js";
 import {
-  codeMessage,
-  codeOf,
   type DashboardCalendarPainter,
   type DashboardCalendarView,
   type DashboardRequest,
@@ -30,6 +26,10 @@ import {
 import type { BookingProfile } from "../../online/profile.js";
 import { bookingHours } from "./booking-paint.js";
 import "./booking-painter.js";
+
+function bookingProfilePath(departmentId: string) {
+  return `/venue-operations/department/${encodeURIComponent(departmentId)}/view/online-booking/new`;
+}
 
 async function load(request: DashboardRequest, host: CalendarViewHost) {
   const { params } = host;
@@ -62,10 +62,10 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
     departments: active,
     department,
     zoneId: undefined,
-    pick: (value: string) =>
-      host.open("online", { [kind]: id, department: value }, { replace: true }),
+    pick: host.pickDepartment,
   };
   const base = {
+    addProfile: bookingProfilePath(department.id),
     views,
     pickers: (disabled: boolean, phone = false) => [
       kind === "season"
@@ -142,22 +142,11 @@ export const bookingCalendar: DashboardCalendarView & DashboardCalendarPainter =
       render() {
         const { params, canWrite } = host;
         const key = JSON.stringify([params.season, params["special-day"], params.department]);
-        return html`${guard([key, canWrite], () =>
-          keyed(
-            key,
-            until(
-              load(request, host).then(
-                (model) =>
-                  html`<booking-painter
-                    @painter-close=${host.closePainter}
-                    .model=${model}
-                    .readOnly=${!canWrite}
-                  ></booking-painter>`,
-                (error) => html`<p role="alert">${codeMessage(codeOf(error))}</p>`,
-              ),
-            ),
-          ),
-        )}`;
+        return html`<booking-painter
+          @painter-close=${host.closePainter}
+          .readOnly=${!canWrite}
+          .load=${guard([key], () => () => load(request, host))}
+        ></booking-painter>`;
       },
     };
   },

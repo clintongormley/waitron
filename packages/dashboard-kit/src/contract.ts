@@ -134,6 +134,8 @@ export interface DashboardFurtherScreen {
 
 /** What the Calendar hands a module's view. */
 export interface CalendarViewHost {
+  /** Keep the same editor and draft while changing department. */
+  pickDepartment(department: string): void;
   closePainter(): void;
   otherPainter(
     kind: "season" | "special-day",

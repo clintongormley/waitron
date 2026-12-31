@@ -2656,6 +2656,8 @@ describe("the Calendar's module views", () => {
       .toContain('{"week":"2026-11-30"}');
     expect(host.params).toEqual({ week: "2026-11-30" });
     expect(hostsSeen["staffing"]).toHaveLength(1);
+    host.pickDepartment("front/bar");
+    await expect.poll(() => host.params).toEqual({ week: "2026-11-30", department: "front/bar" });
     host.open("rota", { week: "2026-12-07" });
     await expect.poll(() => el.shadowRoot!.querySelector("[data-test=stub-rota]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=stub-staffing]")).toBeNull();

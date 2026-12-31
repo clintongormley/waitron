@@ -3085,6 +3085,8 @@ If the editor opens on a saved season or special day, set `painterOnly: true` on
 to keep it out of the heading and search. Register its path in `calendarPainter` with the same id.
 Use `host.otherPainter(kind, id, departmentId)` for the switch choices. Supply the Opening hours
 callback with `host.open` and pass `host.closePainter` to the frame’s `painter-close` event.
+Use `host.pickDepartment(id)` only when your editor keeps the draft for all departments.
+It replaces the department in the address without asking you to discard edits.
 
 Import `watchPainterPhone` and `phoneStyles` from `@waitron/venue-service/painter`.
 Use `watchPainterPhone(this, true).matches` to choose the day list below 720 px wide or 480 px high.

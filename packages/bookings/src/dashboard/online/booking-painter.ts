@@ -4,7 +4,10 @@ import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
-import { currentLocale, codeMessage, codeOf } from "@waitron/dashboard-kit";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { readFailure, currentLocale, codeMessage, codeOf } from "@waitron/dashboard-kit";
 import {
   painterViewSwitch,
   painterGridStyles,
@@ -14,7 +17,7 @@ import {
   type PainterAlternate,
 } from "@waitron/venue-service/dashboard/painter-parts";
 import { seasonTintStyles } from "@waitron/venue-service/dashboard/season-tint";
-import { draftScopeFor } from "@waitron/ui";
+import { draftScopeFor, navigationGuardFor } from "@waitron/ui";
 import {
   HoursEdit,
   joinPlacedRanges,
@@ -51,6 +54,7 @@ type Model = Pick<
   "target" | "cutover" | "columns" | "profiles" | "periods" | "underlay"
 > & {
   heading: string;
+  addProfile?: string;
   band?: HTMLElementTagNameMap["painter-frame"]["band"];
   pickers?: (disabled: boolean, phone?: boolean) => unknown;
   views?: PainterAlternate;
@@ -58,9 +62,12 @@ type Model = Pick<
   hours: Hours;
 };
 
+type Drafts = ReadonlyMap<string, { hours: Hours; source: Source; changes: BookingChanges }>;
+
 @customElement("booking-painter")
 export class BookingPainter extends LitElement {
   static override styles = [
+    FirstListRead.styles,
     addHoursStyles,
     painterGridStyles,
     phoneStyles,
@@ -78,8 +85,29 @@ export class BookingPainter extends LitElement {
   }
   @property({ attribute: false }) model!: Model;
   @property({ type: Boolean }) readOnly = false;
+  @property({ attribute: false }) load?: () => Promise<Model>;
+  @state() private pending = false;
+  @state() private failed?: ReturnType<typeof readFailure>;
+  private readonly reading = new FirstListRead(this, () => this.pending, { locale: currentLocale });
+  private async refresh() {
+    const load = this.load!;
+    this.pending = true;
+    this.failed = undefined;
+    this.closeHours();
+    try {
+      const model = await load();
+      if (load === this.load) this.model = model;
+    } catch (error) {
+      if (load === this.load) this.failed = readFailure(error);
+    } finally {
+      if (load === this.load) this.pending = false;
+    }
+  }
   @state() private chosen?: string | null;
-  @state() private changes: BookingChanges = new Map();
+  @state() private drafts: Drafts = new Map();
+  private get changes(): BookingChanges {
+    return this.drafts.get(this.model?.target)?.changes ?? new Map();
+  }
   @state() private busy = false;
   @state() private refusal = "";
   @state() private editing?: HoursEdit;
@@ -107,7 +135,7 @@ export class BookingPainter extends LitElement {
     );
   };
   private source: Source = [];
-  private leave?: ReturnType<typeof draftScopeFor<BookingChanges>>;
+  private leave?: ReturnType<typeof draftScopeFor<Drafts>>;
 
   override disconnectedCallback() {
     this.chooser.close(false);
@@ -118,12 +146,12 @@ export class BookingPainter extends LitElement {
   }
 
   protected override willUpdate(properties: PropertyValues<this>) {
+    if (properties.has("load") && this.load) void this.refresh();
     const previous = properties.get("model") as Model | undefined;
     if (properties.has("model") && previous?.target !== this.model.target) {
       this.closeHours();
-      this.source = this.model.source;
+      this.source = this.drafts.get(this.model.target)?.source ?? this.model.source;
       this.chosen = this.model.profiles[0]?.id ?? null;
-      this.changes = new Map();
       this.busy = false;
       this.refusal = "";
     } else if (previous && previous.source !== this.model.source && !this.changes.size) {
@@ -132,16 +160,16 @@ export class BookingPainter extends LitElement {
     if (!this.isConnected || this.leave) return;
     this.leave = draftScopeFor(this, {
       id: {},
-      current: () => this.changes,
+      current: () => this.drafts,
       snapshot: (value) => value,
       equal: (a, b) => a === b || (!a.size && !b.size),
       restore: (value) => {
-        this.changes = value;
+        this.drafts = value;
         this.refusal = "";
       },
     });
     this.leave.scope.commit(new Map());
-    if (this.changes.size) this.leave.scope.changed();
+    if (this.drafts.size) this.leave.scope.changed();
   }
 
   private edit(key: string, day: readonly Paint[] | null) {
@@ -151,22 +179,34 @@ export class BookingPainter extends LitElement {
     if (day === null ? following.has(key) : !following.has(key) && samePaint(days.get(key)!, day))
       next.delete(key);
     else next.set(key, day);
-    this.changes = next;
+    const drafts = new Map(this.drafts);
+    if (next.size)
+      drafts.set(this.model.target, {
+        hours: this.model.hours,
+        source: this.source,
+        changes: next,
+      });
+    else drafts.delete(this.model.target);
+    this.drafts = drafts;
     this.refusal = "";
     this.leave!.scope.changed();
   }
 
   private async save() {
-    if (this.readOnly || this.busy || !this.changes.size) return;
+    if (this.readOnly || this.busy || !this.drafts.size) return;
     const { model, leave } = this;
     this.busy = true;
     this.refusal = "";
     try {
-      const saved = await model.hours.save(this.source, this.changes);
-      if (model.target !== this.model.target || leave !== this.leave) return;
-      this.source = saved;
-      this.changes = new Map();
-      leave!.scope.commit(this.changes);
+      for (const [target, draft] of this.drafts) {
+        const saved = await draft.hours.save(draft.source, draft.changes);
+        if (model.target !== this.model.target || leave !== this.leave) return;
+        if (target === model.target) this.source = saved;
+        const remaining = new Map(this.drafts);
+        remaining.delete(target);
+        this.drafts = remaining;
+      }
+      leave!.scope.commit(this.drafts);
     } catch (error) {
       if (model.target === this.model.target && leave === this.leave)
         this.refusal = codeMessage(codeOf(error));
@@ -188,9 +228,9 @@ export class BookingPainter extends LitElement {
     return html`<wt-help-tooltip
       mode="help-mode"
       aria-label=${format("painter.help")}
-      guide-href=${guidePageHref({ page: "opening-hours", section: "booking-hours" }, currentLocale())}
+      guide-href=${guidePageHref({ page: "opening-hours" }, currentLocale())}
       guide-label=${format("painter.guide")}
-      >${t("booking.paint.help")}</wt-help-tooltip
+      >${t("booking.paint.help")}${this.source.some((day) => "dateId" in day) ? " " + t("booking.paint.special") : ""}</wt-help-tooltip
     >`;
   }
 
@@ -306,7 +346,11 @@ export class BookingPainter extends LitElement {
   }
 
   override render() {
-    const { profiles, heading, band } = this.model;
+    const waiting = this.pending || !!this.failed;
+    const { profiles, heading, band } = this.model ?? {
+      profiles: [],
+      heading: t("booking.paint.online"),
+    };
     const dates =
       band === "special"
         ? formatDateRuns(this.source.flatMap((day) => ("date" in day ? [day.date] : [])))
@@ -327,43 +371,65 @@ export class BookingPainter extends LitElement {
         .heading=${this.phone.matches && dates ? format("special.edit") : title}
         .scope=${this.leave?.scope}
         .coordinator=${this.leave?.coordinator}
-        .dirty=${this.changes.size > 0}
-        .readOnly=${this.readOnly}
+        .dirty=${this.drafts.size > 0}
+        .readOnly=${this.readOnly || waiting}
         .busy=${this.busy}
         .refusal=${this.refusal}
         @painter-save=${this.save}
       >
-        ${this.model.views ? painterViewSwitch(this.model.views, "online", this.busy) : nothing}
-        ${this.phone.matches ? nothing : this.model.pickers?.(this.busy)}
         ${
-          this.readOnly || this.phone.matches
-            ? nothing
-            : paintRow({
-                slot: "row",
-                help: this.help(),
-                pots: [...profiles, { id: null, name: t("booking.paint.none") }],
-                chosen: this.chosen ?? null,
-                choose: (id) => {
-                  this.chosen = id;
-                },
-                disabled: this.busy,
-              })
-        }
-        ${
-          this.phone.matches
-            ? this.phoneView(dates, paint)
-            : bookingGrid({
-                ...this.model,
-                ...paint,
-                changeHours: this.changeHours,
-                chosen: this.chosen,
-                readOnly: this.readOnly || this.busy,
-                edit: (key, day) => this.edit(key, day),
-                follow:
-                  this.source[0] && "dateId" in this.source[0]
-                    ? (key) => this.edit(key, null)
-                    : undefined,
-              })
+          this.failed
+            ? firstReadNotice(
+                this.failed.unreachable ? "unreachable" : { failed: this.failed.message },
+                readStateCopy(currentLocale()),
+                () => this.refresh(),
+                true,
+              )
+            : this.pending
+              ? this.reading.render()
+              : html`
+                  ${this.model.views ? painterViewSwitch(this.model.views, "online", this.busy) : nothing}
+                  ${this.phone.matches ? nothing : this.model.pickers?.(this.busy)}
+                  ${
+                    this.readOnly || this.phone.matches
+                      ? nothing
+                      : paintRow({
+                          slot: "row",
+                          help: this.help(),
+                          newPeriod: this.model.addProfile
+                            ? () => {
+                                const guard = navigationGuardFor(window);
+                                if (guard) void guard.write(this.model.addProfile!);
+                                else location.assign(this.model.addProfile!);
+                              }
+                            : undefined,
+                          newTestId: "add-profile",
+                          newLabel: t("booking.paint.add"),
+                          pots: [...profiles, { id: null, name: t("booking.paint.none") }],
+                          chosen: this.chosen ?? null,
+                          choose: (id) => {
+                            this.chosen = id;
+                          },
+                          disabled: this.busy,
+                        })
+                  }
+                  ${
+                    this.phone.matches
+                      ? this.phoneView(dates, paint)
+                      : bookingGrid({
+                          ...this.model,
+                          ...paint,
+                          changeHours: this.changeHours,
+                          chosen: this.chosen,
+                          readOnly: this.readOnly || this.busy,
+                          edit: (key, day) => this.edit(key, day),
+                          follow:
+                            this.source[0] && "dateId" in this.source[0]
+                              ? (key) => this.edit(key, null)
+                              : undefined,
+                        })
+                  }
+                `
         }
       </painter-frame>
       ${editing?.render(

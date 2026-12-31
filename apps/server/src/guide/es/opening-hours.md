@@ -99,12 +99,6 @@ Para añadir un periodo, pulsa **Añadir periodo** encima de la cuadrícula. En 
 
 Elige **+ Añadir temporada** para empezar una temporada con una copia del horario que ya se aplica en su fecha de inicio. Para quitar una temporada, elige **Eliminar** en su menú. Comprueba qué horarios se perderán y confirma con **Eliminar**.
 
-## Define el horario de reservas online {#booking-hours}
-
-En una temporada o un día especial, elige **Reservas online** y un departamento. Elige un perfil y pinta las horas en las que aceptas reservas. En el móvil, elige un día, pulsa **Añadir horas** y elige el perfil y las horas.
-
-Para abrir el restaurante sin aceptar reservas online en una fecha especial, elige **Vaciar** en el menú de esa fecha y guarda los cambios. Elige **Seguir la temporada** para recuperar el horario habitual.
-
 ## Planifica la dotación y abre el cuadrante {#staffing}
 
 En una temporada o un día especial, elige **Personal** y luego un departamento o una estación de preparación. En el móvil, elige un día y pulsa **Añadir personal**. Elige el rol, cuántas personas necesitas y el horario. Para crear un rol, elige **Añadir rol de personal** en la lista de roles.

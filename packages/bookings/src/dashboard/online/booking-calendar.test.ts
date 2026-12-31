@@ -1,4 +1,4 @@
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, NavigationGuard } from "@waitron/ui";
 import { page } from "vitest/browser";
 import { render } from "lit";
 import { expect, test, vi } from "vitest";
@@ -100,9 +100,12 @@ test("Calendar opens the requested department week, then shades the special date
     readPermission: "venue.view",
     requiresPermission: "venue.configure",
   });
+  let refuse = false;
   const request = createRequest({
     fetchImpl: async (url) =>
-      Response.json(replies.get(String(url).replace("/management-api/", ""))),
+      refuse
+        ? Response.json({}, { status: 500 })
+        : Response.json(replies.get(String(url).replace("/management-api/", ""))),
   });
   const host = {
     params: { season: "winter", department: "hall" } as Record<string, string>,
@@ -110,6 +113,7 @@ test("Calendar opens the requested department week, then shades the special date
     canWrite: false,
     open: vi.fn(),
     closePainter: vi.fn(),
+    pickDepartment: vi.fn(),
     otherPainter: () => [
       { id: "hours", label: "Opening hours" },
       { id: "online", label: "Online booking" },
@@ -122,8 +126,31 @@ test("Calendar opens the requested department week, then shades the special date
   onTestFinished(() => root.remove());
   const editor = () => root.querySelector("booking-painter");
   render(handle.render(true), root);
-  await expect.poll(() => editor()?.model.heading).toBe("Winter");
+  await Promise.resolve();
+  const currentFrame = () => editor()?.shadowRoot?.querySelector("painter-frame");
+  expect.soft(currentFrame()?.open).toBe(true);
+  await expect.poll(() => editor()?.model?.heading).toBe("Winter");
   expect(editor()!.readOnly).toBe(true);
+  host.canWrite = true;
+  render(handle.render(true), root);
+  await expect.poll(() => editor()?.readOnly).toBe(false);
+  const help = editor()!.shadowRoot!.querySelector("wt-help-tooltip")?.textContent;
+  expect.soft(help).toContain("Guests can book to arrive during these hours.");
+  expect.soft(help).not.toContain("special date");
+  const keep = vi.fn(async () => "kept" as const);
+  const guard = new NavigationGuard(window, { isDirty: () => true, request: keep });
+  const write = vi.spyOn(guard, "write");
+  try {
+    editor()!.shadowRoot!.querySelector<HTMLElement>('[data-test="add-profile"]')?.click();
+    expect(write).toHaveBeenCalledWith("/venue-operations/department/hall/view/online-booking/new");
+    expect(await write.mock.results[0]!.value).toBe("kept");
+    expect(keep).toHaveBeenCalledOnce();
+  } finally {
+    guard.dispose();
+  }
+  host.canWrite = false;
+  render(handle.render(true), root);
+  await expect.poll(() => editor()?.readOnly).toBe(true);
   expect(editor()!.model.columns.map((c) => c.key)).toEqual(["1", "2", "3", "4", "5", "6", "0"]);
   expect(editor()!.model.underlay.get("1")).toEqual([slot]);
   expect(
@@ -153,11 +180,8 @@ test("Calendar opens the requested department week, then shades the special date
   expect(department?.options.map((o) => o.value)).toEqual(["hall", "bar"]);
   expect(rootOfEditor.querySelector(".zone-choice")).toBeNull();
   department!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
-  expect(host.open).toHaveBeenLastCalledWith(
-    "online",
-    { season: "winter", department: "bar" },
-    { replace: true },
-  );
+  expect(host.pickDepartment).toHaveBeenCalledWith("bar");
+  host.pickDepartment.mockClear();
   rootOfEditor.querySelector<HTMLElement>('[data-test="next-season"]')?.click();
   expect(host.open).toHaveBeenLastCalledWith(
     "online",
@@ -190,16 +214,13 @@ test("Calendar opens the requested department week, then shades the special date
   await page.viewport(1280, 900);
   host.params = { "special-day": "fair" };
   render(handle.render(true), root);
-  await expect.poll(() => editor()?.model.heading).toBe("Fair");
+  await expect.poll(() => editor()?.model?.heading).toBe("Fair");
   expect(editor()!.shadowRoot!.querySelector('[data-test="next-season"]')).toBeNull();
   editor()!
     .shadowRoot!.querySelector('[name="department"]')
     ?.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
-  expect(host.open).toHaveBeenLastCalledWith(
-    "online",
-    { "special-day": "fair", department: "bar" },
-    { replace: true },
-  );
+  expect(host.pickDepartment).toHaveBeenCalledWith("bar");
+  host.pickDepartment.mockClear();
   expect(editor()!.model.columns).toMatchObject([{ key: "fri", cutover: "06:00" }, { key: "sat" }]);
   expect(editor()!.model.underlay.get("fri")).toEqual([{ ...slot, endsAt: "15:00" }]);
   expect(editor()!.shadowRoot!.querySelector("paint-grid")!.following.has("fri")).toBe(true);
@@ -224,10 +245,20 @@ test("Calendar opens the requested department week, then shades the special date
   await editor()!.updateComplete;
   expect.soft(special.querySelector(".day-heading")!.textContent).toContain("Closed");
   await page.viewport(1280, 900);
+  refuse = true;
+  host.params = { season: "winter", department: "hall" };
+  render(handle.render(true), root);
+  const retry = () => editor()?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(() => !!retry()).toBe(true);
+  expect(currentFrame()).toBe(frame);
+  refuse = false;
+  retry()!.click();
+  await expect.poll(() => editor()?.model?.heading).toBe("Winter");
+  expect(currentFrame()).toBe(frame);
   host.params = { season: "winter", department: "removed" };
   render(handle.render(true), root);
   await expect
-    .poll(() => root.querySelector('[role="alert"]')?.textContent ?? editor()?.model.heading)
+    .poll(() => editor()?.shadowRoot?.querySelector('[role="alert"]')?.textContent?.trim())
     .toBe("Request unsuccessful, please try again.");
-  expect(editor()).toBeNull();
+  expect(editor()?.shadowRoot?.querySelector("paint-grid")).toBeNull();
 });

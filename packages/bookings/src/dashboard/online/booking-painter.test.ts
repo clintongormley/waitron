@@ -54,7 +54,7 @@ async function mount(readOnly = false) {
   return { editor, frame: frame!, grid, writes };
 }
 
-test("Help links to booking hours beside the brushes and on a single date on a phone", async ({
+test("Help explains arrivals and links to Calendar on desktop and phone", async ({
   onTestFinished,
 }) => {
   const { editor } = await mount();
@@ -66,9 +66,12 @@ test("Help links to booking hours beside the brushes and on a single date on a p
     editor
       .shadowRoot!.querySelector(parent + ' wt-help-tooltip[mode="help-mode"]')
       ?.getAttribute("guide-href");
-  expect(help(".paint")).toBe("/help/en/opening-hours#booking-hours");
+  const copy = () => editor.shadowRoot!.querySelector("wt-help-tooltip")?.textContent;
+  expect.soft(copy()).toContain("Guests can book to arrive during these hours.");
+  expect.soft(copy()).toContain("special date");
+  expect(help(".paint")).toBe("/help/en/opening-hours");
   await page.viewport(390, 844);
-  await vi.waitFor(() => expect(help(".day-choices")).toBe("/help/en/opening-hours#booking-hours"));
+  await vi.waitFor(() => expect(help(".day-choices")).toBe("/help/en/opening-hours"));
 });
 
 test("undoing a clear makes Save quiet, a refused save keeps the empty date for retry", async ({
@@ -297,4 +300,36 @@ test("Clear can opt out of an empty season day before the season gets hours", as
   expect(editor.shadowRoot!.querySelector("painter-day-list")!.rows[0]!.name).toBe(
     "Follows the season",
   );
+});
+
+test("one save covers both departments and retries only the refused one", async ({
+  onTestFinished,
+}) => {
+  const { editor, frame, grid, writes } = await mount();
+  onTestFinished(() => editor.remove());
+  const bar = editor.model;
+  const hallSave = vi.fn(async () => [{ ...day, blocks: [] }]);
+  const hall = { ...bar, target: "hall", hours: { ...bar.hours, save: hallSave } };
+  const clear = async () => {
+    grid.dispatchEvent(new CustomEvent("paint-change", { detail: { key: "first", day: [] } }));
+    await editor.updateComplete;
+  };
+  editor.model = hall;
+  await editor.updateComplete;
+  await clear();
+  editor.model = bar;
+  await editor.updateComplete;
+  expect(grid.days.get("first")).toHaveLength(1);
+  await clear();
+  editor.model = hall;
+  await editor.updateComplete;
+  expect(grid.days.get("first")).toEqual([]);
+  const save = frame.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!;
+  save.click();
+  await expect.poll(() => frame.refusal).toBe("Request unsuccessful, please try again.");
+  expect(hallSave).toHaveBeenCalledWith([day], new Map([["first", []]]));
+  save.click();
+  await expect.poll(() => frame.dirty).toBe(false);
+  expect(hallSave).toHaveBeenCalledOnce();
+  expect(writes).toEqual(Array(2).fill({ days: [{ dateId: "first", blocks: [] }] }));
 });

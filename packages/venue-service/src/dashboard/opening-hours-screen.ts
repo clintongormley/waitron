@@ -457,6 +457,12 @@ export class OpeningHoursScreen extends LitElement {
     get canWrite() {
       return this.screen.calendarView(this.id)?.canWrite ?? false;
     }
+    readonly pickDepartment = (department: string) => {
+      if (!this.screen.isConnected || this.screen.moduleView?.id !== this.id) return;
+      this.screen.replaceAddress(
+        this.screen.calendarUrl(calendarViewPath(this.id, { ...this.params, department })),
+      );
+    };
     readonly closePainter = () => this.screen.closePainter();
     readonly otherPainter: CalendarViewHost["otherPainter"] = (kind, id, departmentId) =>
       this.screen.otherPainter(kind, id, departmentId);
