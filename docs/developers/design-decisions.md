@@ -623,6 +623,7 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 - The till's Seat window, every booking due in the next two hours (A2630 part 7, #8075): the warning before seating is in the spec `2026-12-29-online-booking-design.md`, approved by the owner on 30 Dec 2026. A strip in place of a second question: the watcher, 31 Dec 2026, 05:44 and 06:01.
 - The booking window's Table field, "Also booked" (A2536, #7543): its words, Seated and Try again, the watcher, 27 Dec 2026, 15:26 and 15:48; its look, lane P's read; not owner decisions.
 - The till's Change booking window, its Table field and a new date or time (#8075): the watcher, 31 Dec 2026, 10:10 and 10:47, from the A2708 walk; not an owner decision. "Waitron chooses: …" follows the Dashboard's approved picture 12.
+- The till's Change booking window, a time that has passed, and a deleted table in the Table field (A2720, A2721, #8102): that the till says it and still saves, as on the Dashboard, the watcher, 31 Dec 2026, 12:53; the order of the lines and of the list, lane P's read; a deleted table listed by date, lane N's build. Not owner decisions.
 - The till's Seat window and a walk-in's expected stay (A1013 stage 2, part 6a, #8099): the plan; "Waitron will choose the end time": lane P's read. Not owner decisions.
 - **Choosing a table on the till: a booked table** (no frame) — the time without the guest's name, so that names are not sent to every till: the watcher, 31 Dec 2026 10:15 (A2714, #8074); the joined tables: lane P's read; not owner decisions.
 
