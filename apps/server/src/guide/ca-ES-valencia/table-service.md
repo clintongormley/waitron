@@ -660,7 +660,7 @@ cancel·lar la primera sol·licitud. Si es completen les dos devolucions, el cli
 
 A **Comandes** del tauler, obri la comanda per a veure qui va donar la devolució per no feta i quan. Durant una setmana des que envies la sol·licitud, fixa’t en l’avís **Encara pot arribar.**
 
-En un compte obert, si SumUp confirma el resultat durant eixa setmana, obri **Comprova els pagaments amb targeta** i tria **Registra el resultat confirmat** al costat de la devolució.
+Si el pagament no tenia tiquet ni factura quan el vas retornar i SumUp confirma el resultat durant eixa setmana, obri **Comprova els pagaments amb targeta** i tria **Registra el resultat confirmat** al costat de la devolució.
 
 Si el proveïdor de la targeta encara no pot retornar el pagament, en este intent no s’han retornat
 diners. Pots tancar la finestra i començar una devolució nova més avant.
@@ -872,7 +872,7 @@ devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarr
 registre amb el seu PIN. Consulta
 [Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
 
-Si tries **Dona per no feta** a **Devolució**, la primera sol·licitud continua activa. Si tornes els diners de nou, el client els pot rebre dues vegades.
+Si tries **Dona per no feta** a **Devolució**, la primera sol·licitud continua activa. Si tornes els diners de nou, el client els pot rebre dos vegades.
 
 Quan una devolució a la targeta espera la companyia de la targeta, tria **Comprova-ho de nou** per a
 preguntar-li per eixa devolució, i **Retorna la resta** quan la finestra ho oferisca. Si no pots

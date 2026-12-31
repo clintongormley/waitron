@@ -724,7 +724,7 @@ a primeira solicitude. Se se completan as dúas devolucións, o cliente cobra d�
 
 En **Pedidos** do panel de control, abre o pedido para ver quen deu a devolución por non feita e cando. Durante unha semana desde que envías a solicitude, fíxate no aviso **Aínda pode chegar.**
 
-Nunha conta aberta, se SumUp confirma o resultado durante esa semana, abre **Comproba os pagamentos con tarxeta** e escolle **Rexistra o resultado confirmado** a carón da devolución.
+Se o pagamento non tiña tícket nin factura cando o devolviches e SumUp confirma o resultado durante esa semana, abre **Comproba os pagamentos con tarxeta** e escolle **Rexistra o resultado confirmado** a carón da devolución.
 
 Se o provedor da tarxeta aínda non pode devolver o pagamento, neste intento non se devolveu
 diñeiro. Podes pechar a xanela e iniciar outra devolución máis tarde.
