@@ -820,7 +820,7 @@ export class AttendanceCorrectionDialog extends LitElement {
           ${
             manager
               ? html`
-                  ${managerFacts(this.locale, manager)}
+                  ${managerFacts(this.#t.bind(this), manager)}
                   ${[...shifts].map(
                     ([shift, indices], i) =>
                       html`<fieldset class="shift" aria-labelledby=${`shift-title-${shift}`}>

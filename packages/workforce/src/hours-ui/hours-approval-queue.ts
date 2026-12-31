@@ -31,7 +31,6 @@ import type {
   AttendanceChange,
   AttendanceCommand,
   AttendanceDayView,
-  AttendanceDayApprovalTarget,
   AttendanceLookups,
   AttendanceManagerQueue,
   CorrectionItem,
@@ -264,30 +263,7 @@ export async function finishedDayCurrent(
   );
 }
 
-export function reviewDay(
-  queue: AttendanceManagerQueue | null,
-  lookups: AttendanceLookups | null,
-  personId: string,
-  date: string,
-) {
-  return lookups && canApproveDay(lookups.viewer.personId, lookups, personId)
-    ? queue?.finishedDays.find(
-        (day) =>
-          day.personId === personId &&
-          day.date === date &&
-          day.reviewDifferenceMinutes !== undefined,
-      )
-    : undefined;
-}
-
-export function approvalTargets(days: AttendanceDayApprovalTarget[], openedDay: boolean) {
-  return days.map(({ personId, date, digest }) => ({
-    personId,
-    date,
-    digest,
-    ...(openedDay && { openedDay }),
-  }));
-}
+export { approvalTargets, reviewDay, reviewView } from "./review-day.js";
 
 function reviewMark(locale: string, difference?: number) {
   return difference
@@ -295,14 +271,6 @@ function reviewMark(locale: string, difference?: number) {
         >${hoursDifferenceText(locale, { kind: difference < 0 ? "shorter" : "longer", minutes: Math.abs(difference) })}</wt-lozenge
       >`
     : nothing;
-}
-
-export function reviewView(view: AttendanceDayView, day: FinishedAttendanceDay) {
-  if (view.rotaShifts?.length) return view;
-  const rotaShifts = day.reviewShifts?.flatMap(({ rota, adjoining }) =>
-    rota ? [rota, ...(adjoining ?? [])] : [],
-  );
-  return rotaShifts?.length ? { ...view, rotaShifts } : view;
 }
 
 export function reviewManager(
