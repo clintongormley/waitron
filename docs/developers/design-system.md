@@ -1932,6 +1932,13 @@ A tree also answers `isExpanded(key)`, opens or closes a branch with `setExpande
 `filterValues(key)`, takes a filter choice with `chooseFilter(key, values)`, and lists the rows the
 search and filters show with `shownKeys()`.
 
+### Bookings by table
+
+On wide screens, pass the day's rooms and bookings to `wt-booking-timeline` as `day` and the
+list's menu actions as `actions`. Keep the service key from `onSelect` on the screen and pass
+it back as `selected` when you return from List. The timeline names other services with
+unassigned bookings below the service picker. On a phone, use List.
+
 ### Remembered, searchable, filterable tables
 
 The Filters panel puts Clear all and Close filters on separate rows when the buttons cannot fit

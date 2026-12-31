@@ -2577,3 +2577,442 @@ describe("the way to Find a customer", () => {
     }
   });
 });
+
+describe("Bookings by table", () => {
+  const guest = booking({
+    departmentId: "main",
+    arrivesAt: "2026-08-20T20:00:00Z",
+    untilAt: "2026-08-20T21:30:00Z",
+    diary: { department: "Main", period: "Dinner", timeZone: "UTC" },
+  });
+  const bench = { ids: ["b"], name: "Bench", seats: 4 };
+  const windowTable = { ids: ["a"], name: "Window", seats: 2 };
+  const day = {
+    timeZone: "UTC",
+    bookings: [guest],
+    rooms: [
+      {
+        id: "main",
+        name: "Main",
+        periods: [
+          {
+            name: "Lunch",
+            zones: [{ id: "z", name: "Garden", tables: [bench] }],
+            startsAt: "2026-08-20T12:00:00Z",
+            endsAt: "2026-08-20T14:00:00Z",
+          },
+          {
+            name: "Dinner",
+            zones: [{ id: "z", name: "Garden", tables: [windowTable] }],
+            startsAt: "2026-08-20T19:00:00Z",
+            endsAt: "2026-08-20T23:00:00Z",
+          },
+        ],
+        zones: [{ id: "z", name: "Garden", tables: [bench, windowTable] }],
+      },
+    ],
+  };
+  async function show(address: string, data = day) {
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-08-20T19:00:00Z"));
+    onTestFinished(() => {
+      now.mockRestore();
+    });
+    setLocale("en-GB");
+    startAt(address);
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi({ tablesDay: async () => ({ ...data }) }), { liveData });
+    const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    host.style.inlineSize = "1000px";
+    const root = el.shadowRoot!;
+    const timeline = () => root.querySelector("wt-booking-timeline")?.shadowRoot;
+    return { el, now, root, host, timeline, liveData };
+  }
+
+  it("shows a single service as text and skips a counter without tables or guests", async () => {
+    const data = structuredClone(day);
+    const room = data.rooms[0]!;
+    room.periods.shift();
+    data.rooms.push({
+      ...room,
+      id: "counter",
+      name: "Counter",
+      zones: [],
+      periods: [{ ...room.periods[0]!, zones: [] }],
+    });
+    const { timeline } = await show("/bookings/view/tables", data);
+    await expect.poll(() => timeline()?.textContent).toContain("Morgan");
+    expect(timeline()!.textContent).toContain("Dinner");
+    expect(timeline()!.querySelector("wt-segmented-control,wt-combobox")).toBeNull();
+    expect(timeline()!.textContent).not.toContain("Counter");
+  });
+
+  it("orders the service buttons by opening time even when Dinner comes first in the reply", async () => {
+    const data = structuredClone(day);
+    data.rooms[0]!.periods.reverse();
+    const { timeline } = await show("/bookings/view/tables", data);
+    await expect.poll(() => timeline()?.textContent).toContain("Morgan");
+    const picker = timeline()!.querySelector("wt-segmented-control")!;
+    expect(picker.options.map((o) => o.label)).toEqual(["Lunch", "Dinner"]);
+  });
+
+  it.each(["1 booking has no table", "2 bookings have no table"])(
+    "names the other service when %s",
+    async (message) => {
+      const unassigned = { ...guest, tables: [] };
+      const { timeline } = await show("/bookings/view/tables", {
+        ...day,
+        bookings: [
+          unassigned,
+          ...(message.startsWith("2") ? [{ ...unassigned, id: "second" }] : []),
+          { ...unassigned, id: "gone", status: "cancelled" },
+          { ...guest, id: "placed", tables: [{ id: "a", name: "Window" }] },
+        ],
+      });
+      await expect.poll(() => timeline()?.textContent).toContain("Morgan");
+      expect(timeline()!.textContent).not.toContain(message);
+      timeline()!
+        .querySelector("wt-segmented-control")!
+        .shadowRoot!.querySelector("button")!
+        .click();
+      await expect.poll(() => timeline()?.textContent).toContain("Bench");
+      expect(timeline()!.textContent).toContain("Dinner · " + message);
+    },
+  );
+
+  it("lists services by time in the open dropdown and distinguishes repeated names", async () => {
+    const data = structuredClone(day);
+    const room = data.rooms[0]!;
+    room.periods = [12, 14, 16, 18, 20].map((hour) => ({
+      ...room.periods[0]!,
+      name: hour === 20 ? "Dinner" : "Lunch",
+      startsAt: "2026-08-20T" + hour + ":00:00Z",
+      endsAt: "2026-08-20T" + (hour + 2) + ":00:00Z",
+    }));
+    const { timeline } = await show("/bookings/view/tables", data);
+    await expect.poll(() => timeline()?.textContent).toContain("Bench");
+    const picker = timeline()!.querySelector("wt-combobox")!;
+    const labels = ["Lunch · 12:00", "Lunch · 14:00", "Lunch · 16:00", "Lunch · 18:00", "Dinner"];
+    expect(picker.options.map((o) => o.label)).toEqual(labels);
+    const root = picker.shadowRoot!;
+    root.querySelector<HTMLButtonElement>('[role="combobox"]')!.click();
+    await picker.updateComplete;
+    expect(
+      Array.from(root.querySelectorAll('[role="option"]'), (row) => row.textContent.trim()),
+    ).toEqual(labels);
+  });
+
+  it("shows loading shapes and the wait notice when switching from List to a slow Tables read", async () => {
+    const { root, el, timeline } = await show("/bookings");
+    await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
+    let finish!: () => void;
+    el.api.tablesDay = () =>
+      new Promise((resolve) => {
+        finish = () => resolve(day);
+      });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      root
+        .querySelector("wt-segmented-control")!
+        .shadowRoot!.querySelector<HTMLButtonElement>('button[value="tables"]')!
+        .click();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect.soft(root.querySelector(".list wt-placeholder")).toBeTruthy();
+      expect(root.textContent).toContain("Still waiting for the box");
+    } finally {
+      vi.useRealTimers();
+      finish();
+    }
+    await expect.poll(() => timeline()?.textContent).toContain("Morgan");
+    expect(root.querySelector(".list wt-placeholder")).toBeNull();
+  });
+
+  it("squares the cut edge and keeps empty tables compact", async () => {
+    const { timeline } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [{ ...guest, untilAt: "2026-08-20T23:30:00Z" }],
+    });
+    await expect.poll(() => timeline()?.textContent).toContain("Morgan");
+    const style = getComputedStyle(timeline()!.querySelector('button[slot="opener"]')!);
+    expect.soft(style.borderTopLeftRadius).toBe("8px");
+    expect.soft(style.borderTopRightRadius).toBe("0px");
+    expect(timeline()!.querySelectorAll(".track")[1]!.clientHeight).toBe(42);
+  });
+
+  it("spans both tables when an earlier clash made the first row taller", async () => {
+    const data = structuredClone(day);
+    data.rooms[0]!.periods[1]!.zones[0]!.tables.push(bench);
+    const earlier = { ...guest, tables: [{ id: "a", name: "Window" }] };
+    data.bookings = [
+      earlier,
+      { ...earlier, id: "second" },
+      {
+        ...guest,
+        id: "joined",
+        contactName: "Robin",
+        arrivesAt: "2026-08-20T21:30:00Z",
+        untilAt: "2026-08-20T22:30:00Z",
+        tables: [...earlier.tables, { id: "b", name: "Bench" }],
+      },
+    ];
+    const { timeline } = await show("/bookings/view/tables", data);
+    await expect.poll(() => timeline()?.textContent).toContain("Robin");
+    const block = timeline()!.querySelector('button[aria-label^="Robin"]')!;
+    const bottom = timeline()!.querySelectorAll(".track")[1]!.getBoundingClientRect().bottom;
+    expect(block.getBoundingClientRect().bottom).toBeGreaterThan(bottom - 6);
+    expect(block.querySelector("strong")!.getBoundingClientRect().top).toBeLessThan(
+      block.getBoundingClientRect().top + 12,
+    );
+  });
+
+  it("keeps the table and hour in view across a long service in a full room", async () => {
+    const data = structuredClone(day);
+    const dinner = data.rooms[0]!.periods[1]!;
+    dinner.startsAt = "2026-08-20T11:00:00Z";
+    dinner.zones[0]!.tables = Array.from({ length: 40 }, (_, i) => ({
+      ids: [String(i)],
+      name: "Table " + i,
+      seats: 4,
+    }));
+    const { timeline, root } = await show("/bookings/view/tables", data);
+    await expect.poll(() => timeline()?.textContent).toContain("Table 39");
+    const grid = timeline()!.querySelector<HTMLElement>(".scroll")!;
+    const hour = grid.querySelector(".axis")!;
+    const table = grid.querySelectorAll(".name")[20]!;
+    const { top } = hour.getBoundingClientRect();
+    const { left } = table.getBoundingClientRect();
+    grid.querySelector<HTMLButtonElement>('button[slot="opener"]')!.focus();
+    await userEvent.tab({ shift: true });
+    expect.soft(grid.matches(":focus-visible")).toBe(true);
+    expect.soft(parseFloat(getComputedStyle(grid).outlineOffset)).toBeLessThan(0);
+    grid.scrollTo(500, 600);
+    for (const cell of [table, hour.previousElementSibling!]) {
+      expect.soft(parseFloat(getComputedStyle(cell).borderInlineEndWidth)).toBeGreaterThan(0);
+    }
+    expect.soft(grid.scrollTop).toBeGreaterThan(0);
+    expect.soft(grid.scrollLeft).toBeGreaterThan(0);
+    expect.soft(hour.getBoundingClientRect().top).toBe(top);
+    expect.soft(table.getBoundingClientRect().left).toBe(left);
+    const gap =
+      root.querySelector("wt-segmented-control")!.getBoundingClientRect().left -
+      root.querySelector(".picker")!.getBoundingClientRect().right;
+    expect(gap).toBeCloseTo(12, 0);
+  });
+
+  it("keeps a short stay's guest count on a separate line below a long name", async () => {
+    const { timeline } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [
+        { ...guest, contactName: "Alexandra Montgomery", arrivesAt: "2026-08-20T21:00:00Z" },
+      ],
+    });
+    await expect.poll(() => timeline()?.textContent).toContain("Alexandra");
+    const block = timeline()!.querySelector<HTMLButtonElement>('button[slot="opener"]')!;
+    expect(block.innerText.split("\n").map((line) => line.trim())).toContain("4 guests");
+    expect(block.scrollHeight).toBeLessThanOrEqual(block.clientHeight);
+  });
+
+  it.each([
+    ["booking.complete", "seated"],
+    ["booking.no_show", "booked"],
+    ["booking.cancel_booking", "booked"],
+  ] as const)("returns focus to the heading when %s removes the block", async (label, state) => {
+    const data = { ...day, bookings: [booking({ ...guest, status: state })] };
+    const { root, timeline } = await show("/bookings/view/tables", data);
+    await expect.poll(() => timeline()?.textContent).toContain("Morgan");
+    await userEvent.click(timeline()!.querySelector('button[slot="opener"]')!);
+    data.bookings = [];
+    await page.getByRole("button", { name: t(label), exact: true }).click();
+    await expect.poll(() => timeline()?.querySelector("wt-row-actions")).toBeNull();
+    await expect.poll(() => root.activeElement?.localName).toBe("h1");
+  });
+
+  it("keeps the open menu on Morgan when an earlier booking arrives", async () => {
+    const data = { ...day, bookings: [guest] };
+    const { timeline, liveData } = await show("/bookings/view/tables", data);
+    await expect.poll(() => timeline()?.textContent).toContain("Morgan");
+    const menu = timeline()!.querySelector("wt-row-actions")!;
+    menu.querySelector<HTMLButtonElement>("button")!.click();
+    await expect.poll(() => menu.shadowRoot!.querySelector(":popover-open")).toBeTruthy();
+    data.bookings = [
+      {
+        ...guest,
+        id: "earlier",
+        contactName: "Rosa",
+        arrivesAt: "2026-08-20T19:00:00Z",
+        untilAt: guest.arrivesAt,
+      },
+      guest,
+    ];
+    liveData.invalidate([{ type: "bookings", id: "earlier" }]);
+    await expect.poll(() => timeline()?.textContent).toContain("Rosa");
+    expect(menu.querySelector('[data-test="record-payment-bk-1"]')).toBeTruthy();
+    expect(menu.shadowRoot!.querySelector(":popover-open")).toBeTruthy();
+  });
+
+  it("removes Seat from a block when the business day ends", async () => {
+    const seatDay = { startAt: "2026-08-20T04:00:00Z", endAt: "2026-08-21T04:00:00Z" };
+    const { el, now, timeline } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [{ ...guest, seatDay }],
+    });
+    const seat = () => timeline()?.querySelector("[data-test=seat-bk-1]");
+    await expect.poll(seat).toBeTruthy();
+    now.mockReturnValue(Date.parse(seatDay.endAt));
+    el.requestUpdate();
+    await flush(el);
+    expect(seat()).toBeNull();
+  });
+
+  it("keeps a clash visible under the guest names on separate lanes", async () => {
+    const tables = [
+      { id: "a", name: "Window" },
+      { id: "b", name: "Outside terrace by the garden" },
+    ];
+    const { timeline } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [
+        { ...guest, tables },
+        { ...guest, id: "other", contactName: "Rosa Bravo", tables },
+      ],
+    });
+    await expect.poll(() => timeline()?.querySelectorAll('button[slot="opener"]').length).toBe(4);
+    const [saved, windowTrack] = timeline()!.querySelectorAll(".track");
+    const outside = saved!.querySelectorAll<HTMLButtonElement>('button[slot="opener"]');
+    expect(outside).toHaveLength(2);
+    for (const block of outside)
+      expect(block.textContent).toContain("Outside terrace by the garden is booked twice");
+    const [first, second] =
+      windowTrack!.querySelectorAll<HTMLButtonElement>('button[slot="opener"]');
+    expect(first!.getBoundingClientRect().bottom).toBeLessThan(second!.getBoundingClientRect().top);
+    for (const block of [first!, second!]) {
+      expect(block.textContent).toContain("Window is booked twice");
+      expect(block.scrollWidth).toBeLessThanOrEqual(block.clientWidth);
+      expect(block.scrollHeight).toBeLessThanOrEqual(block.clientHeight);
+    }
+  });
+
+  it("keeps the menu on the same table when an unassigned party adds a row", async () => {
+    const data = { ...day, bookings: [{ ...guest, tables: [{ id: "a", name: "Window" }] }] };
+    const { timeline, liveData } = await show("/bookings/view/tables", data);
+    await expect.poll(() => timeline()?.textContent).toContain("Morgan");
+    const menu = timeline()!.querySelector("wt-row-actions")!;
+    menu.querySelector<HTMLButtonElement>("button")!.click();
+    await expect.poll(() => menu.shadowRoot!.querySelector(":popover-open")).toBeTruthy();
+    data.bookings = [...data.bookings, { ...guest, id: "new", contactName: "Rosa", tables: [] }];
+    liveData.invalidate([{ type: "bookings", id: "new" }]);
+    await expect.poll(() => timeline()?.textContent).toContain("Rosa");
+    expect(menu.isConnected).toBe(true);
+    expect(menu.shadowRoot!.querySelector(":popover-open")).toBeTruthy();
+  });
+
+  it("shows active parties outside every service below the grid", async () => {
+    const early = {
+      ...guest,
+      id: "early",
+      contactName: "Jo",
+      arrivesAt: "2026-08-20T15:00:00Z",
+      untilAt: "2026-08-20T16:00:00Z",
+      diary: { department: "Main", period: null, timeZone: "UTC" },
+    };
+    const { root, timeline } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [guest, early, { ...early, id: "gone", contactName: "Alex", status: "cancelled" }],
+    });
+    await expect.poll(() => timeline()?.textContent).toContain("Morgan");
+    expect(root.querySelector("h2")?.textContent).toContain("Other times");
+    const list = root.querySelector("wt-data-table")!.shadowRoot!;
+    expect(list.textContent).toContain("Jo");
+    expect(list.textContent).not.toContain("Alex");
+    expect(list.textContent).not.toContain("Morgan");
+  });
+
+  it("names the department when only its bookings fall outside service hours", async () => {
+    const { root } = await show("/bookings/view/tables", {
+      ...day,
+      rooms: [...day.rooms, { ...day.rooms[0]!, id: "bar", name: "Bar" }],
+      bookings: [
+        guest,
+        {
+          ...guest,
+          id: "early",
+          departmentId: "bar",
+          arrivesAt: "2026-08-20T15:00:00Z",
+          untilAt: "2026-08-20T16:00:00Z",
+          diary: { department: "Bar", period: null, timeZone: "UTC" },
+        },
+      ],
+    });
+    await expect.poll(() => root.querySelector("h2")?.textContent).toContain("Other times");
+    expect(root.querySelector("h2")?.textContent).toContain("Bar · Other times");
+  });
+
+  it("keeps the bookings list available on days without service hours", async () => {
+    const { root } = await show("/bookings/view/tables", {
+      ...day,
+      rooms: day.rooms.map((room) => ({ ...room, periods: [] })),
+    });
+    await expect
+      .poll(() => root.querySelector("wt-data-table")?.shadowRoot?.textContent)
+      .toContain("Morgan");
+    expect(root.querySelector("wt-segmented-control")!.value).toBe("list");
+    const control = root.querySelector("wt-segmented-control")!.shadowRoot!;
+    control.querySelector<HTMLButtonElement>('button[value="tables"]')!.click();
+    await expect
+      .poll(() => control.querySelector('[aria-checked="true"]')?.textContent?.trim())
+      .toBe("List");
+  });
+
+  it("restores Tables, opens the guest menu by keyboard and keeps the list on a phone", async () => {
+    const { root, host, timeline } = await show("/bookings/view/tables");
+    await expect.poll(() => timeline()?.textContent).toContain("Window");
+    const block = timeline()!.querySelector<HTMLButtonElement>('button[slot="opener"]')!;
+    const label = block.getAttribute("aria-label")!;
+    for (const word of ["Morgan", "4 guests", "No table", "20:00", "21:30", "Booked"])
+      expect(label).toContain(word);
+    expect
+      .soft(timeline()!.querySelector('[role="region"]')?.getAttribute("aria-label"))
+      .toBe("Bookings by table");
+    expect.soft(block.getAttribute("aria-haspopup")).toBe("menu");
+    expect.soft(block.getAttribute("aria-expanded")).toBe("false");
+    block.focus();
+    await userEvent.keyboard("{Enter}");
+    const menu = block.closest("wt-row-actions")!;
+    await expect.poll(() => menu.shadowRoot!.querySelector(":popover-open")).toBeTruthy();
+    expect(menu.querySelector('[data-test="record-payment-bk-1"]')).toBeTruthy();
+    expect.soft(block.getAttribute("aria-expanded")).toBe("true");
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => block.getAttribute("aria-expanded"), { timeout: 500 }).toBe("false");
+    host.style.inlineSize = "390px";
+    await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
+    expect(root.querySelector("wt-segmented-control")).toBeNull();
+    expect(timeline()).toBeUndefined();
+  });
+
+  it("keeps the view in the address and shows free tables for a period with no guests", async () => {
+    const { root, timeline } = await show("/bookings");
+    const choice = (value: string) =>
+      root
+        .querySelector("wt-segmented-control")
+        ?.shadowRoot?.querySelector<HTMLButtonElement>(`button[value="${value}"]`);
+    await expect.poll(() => choice("tables")).toBeTruthy();
+    choice("tables")!.click();
+    await expect.poll(() => timeline()?.textContent).toContain("Morgan");
+    expect(location.pathname).toBe("/bookings/view/tables");
+    timeline()!
+      .querySelector("wt-segmented-control")!
+      .shadowRoot!.querySelector<HTMLButtonElement>("button")!
+      .click();
+    await expect.poll(() => timeline()?.textContent).toContain("12:30");
+    expect(timeline()!.textContent).toContain("Garden");
+    expect(timeline()!.textContent).toContain("Bench");
+    expect(timeline()!.textContent).not.toContain("Window");
+    expect(timeline()!.textContent).not.toContain("Morgan");
+    expect(timeline()!.textContent).not.toContain("No table");
+    choice("list")!.click();
+    await expect.poll(() => location.pathname).toBe("/bookings");
+    expect(root.querySelector("wt-data-table")).toBeTruthy();
+    choice("tables")!.click();
+    await expect.poll(() => timeline()?.querySelector(".track")).toBeTruthy();
+    expect(timeline()!.textContent).toContain("Bench");
+  });
+});

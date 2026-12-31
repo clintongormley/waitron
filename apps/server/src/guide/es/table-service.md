@@ -1362,6 +1362,10 @@ En **Reservas**, busca la reserva en el servicio de llegada o en **Otras horas**
 Si el estado es **Reservada**, **Sin mesa** indica que falta asignar una. Si una mesa tiene dos reservas a la vez,
 los horarios se solapan. **Sentar** solo aparece durante el día de trabajo de la reserva.
 
+Para ver a qué horas está reservada cada mesa, elige **Mesas** en una pantalla ancha.
+Si otro servicio tiene reservas sin mesa, elige ese servicio para verlas.
+Toca una reserva para abrir su menú.
+
 Para cambiar una reserva marcada como **Reservada**, toca la fila o elige **Editar…** en su menú.
 Para comparar reservas, abre sus enlaces de edición en pestañas separadas. En **Editar reserva**,
 elige **Cancelar** para salir sin guardar.

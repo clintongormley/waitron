@@ -267,11 +267,20 @@ it("shows both plans over the day, with the dinner join only at dinner", async (
     expect(day.periods).toEqual([
       {
         name: "Lunch",
+        zones: [
+          expect.objectContaining({
+            tables: [
+              expect.objectContaining({ name: "One" }),
+              expect.objectContaining({ name: "Two" }),
+            ],
+          }),
+        ],
         startsAt: new Date("2026-10-11T10:00Z"),
         endsAt: new Date("2026-10-11T13:00Z"),
       },
       {
         name: "Dinner",
+        zones: dinner.zones,
         startsAt: new Date("2026-10-11T18:00Z"),
         endsAt: new Date("2026-10-11T21:00Z"),
       },
@@ -428,7 +437,8 @@ it("links each arrival to its layout and counts a seated booking once across its
 it("ends a late service at the spring jump and at the second autumn 02:30", async () => {
   const venue = await setupPartyVenue(suite.db);
   const painted = new Date("2026-03-01T10:00Z");
-  const { departmentId, dinnerPeriod, lunchPeriod } = await setsDepartment(venue, painted);
+  const { departmentId, zoneId, dinnerPeriod, lunchPeriod } = await setsDepartment(venue, painted);
+  const zones = [{ id: zoneId, name: expect.any(String), tables: [] }];
   await inTx(venue, async (tx) => {
     await replaceMenuWeek(
       tx,
@@ -446,11 +456,13 @@ it("ends a late service at the spring jump and at the second autumn 02:30", asyn
     expect((await roomDay(tx, departmentId, painted, "2026-03-28")).periods).toEqual([
       {
         name: "Dinner",
+        zones,
         startsAt: new Date("2026-03-28T23:30Z"),
         endsAt: new Date("2026-03-29T01:00Z"),
       },
       {
         name: "Lunch",
+        zones,
         startsAt: new Date("2026-03-29T01:00Z"),
         endsAt: new Date("2026-03-29T01:30Z"),
       },
@@ -458,11 +470,13 @@ it("ends a late service at the spring jump and at the second autumn 02:30", asyn
     expect((await roomDay(tx, departmentId, painted, "2026-10-24")).periods).toEqual([
       {
         name: "Dinner",
+        zones,
         startsAt: new Date("2026-10-24T22:30Z"),
         endsAt: new Date("2026-10-25T01:30Z"),
       },
       {
         name: "Lunch",
+        zones,
         startsAt: new Date("2026-10-25T00:30Z"),
         endsAt: new Date("2026-10-25T02:30Z"),
       },

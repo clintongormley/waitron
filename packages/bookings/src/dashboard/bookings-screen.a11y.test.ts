@@ -22,6 +22,57 @@ const booking: Booking = {
 afterEach(cleanup);
 
 describe.each(["light", "dark"] as const)("Bookings (%s)", (theme) => {
+  it("names the timeline booking and its actions", async () => {
+    await page.viewport(1280, 900);
+    const host = await mountThemed("<div></div>", theme);
+    const el = document.createElement("dashboard-bookings-screen");
+    const start = "2026-12-14T13:30:00Z";
+    const end = "2026-12-14T15:00:00Z";
+    el.api = {
+      listTables: async () => [],
+      listBookings: async () => [booking],
+      tablesDay: async () => ({
+        timeZone: "UTC",
+        rooms: [
+          {
+            id: "room",
+            name: "Bar",
+            zones: [],
+            periods: [
+              {
+                name: "Lunch",
+                zones: [
+                  { id: "z", name: "Garden", tables: [{ ids: ["a"], name: "Window", seats: 2 }] },
+                ],
+                startsAt: start,
+                endsAt: end,
+              },
+            ],
+          },
+        ],
+        bookings: [
+          {
+            ...booking,
+            departmentId: "room",
+            arrivesAt: start,
+            untilAt: end,
+            diary: { period: "Lunch", department: "Bar", timeZone: "UTC" },
+          },
+        ],
+      }),
+    } as unknown as BookingApi;
+    host.append(el);
+    await page.getByText("Tables", { exact: true }).click();
+    const block = page.getByRole("button", { name: /Morgan.*No table/ });
+    await expect.element(block).toBeVisible();
+    await expectNoA11yViolations(host);
+    await block.click();
+    await expect
+      .element(page.getByRole("button", { name: "Record a payment…", exact: true }))
+      .toBeVisible();
+    await expectNoA11yViolations(host);
+  });
+
   it.each([390, 1280])("shows the named controls accessibly at %i px", async (width) => {
     await page.viewport(width, 900);
     const host = await mountThemed("<div></div>", theme);

@@ -366,7 +366,7 @@ export class BookingActions {
     this.busy = true;
     try {
       await op(id);
-      await this.page.changed();
+      await this.#headingIfFocusLost(this.page.changed());
     } catch (error) {
       this.errorKey = codeOf(error);
       this.#rereadIfBookingChanged(error);
@@ -478,12 +478,14 @@ export class BookingActions {
   menu(
     b: Booking,
     layout: "wide" | "phone" | "customer" = "customer",
+    opener?: TemplateResult,
   ): TemplateResult | typeof nothing {
     const wide = layout === "wide";
     if (b.status !== "booked" && (wide || !canComplete(b)) && b.payments.length === 0)
-      return nothing;
+      return opener ?? nothing;
     const payments = paymentMenuItems(b, this.#paymentHandlers(b));
     return html`<wt-row-actions label=${`${t("booking.actions")}: ${b.contactName}`}>
+      ${opener}
       ${
         b.status === "booked"
           ? html`${

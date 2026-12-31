@@ -324,22 +324,25 @@ export async function roomDay(
       clockChangesBetween(new Date(startAt), new Date(endAt), clock.timeZone)[0]!;
     return new Date(Math.min(instant.getTime(), Date.parse(endAt)));
   };
+  type Zone = Awaited<ReturnType<typeof roomAt>>["zones"][number];
   const periods = ranges
     .map((range) => ({
       name: guides.periods.find((p) => p.id === range.periodId)!.name,
+      zones: [] as Zone[],
       startsAt: boundary(range.startsAt, false),
       endsAt: boundary(range.endsAt, true),
     }))
     .filter((p) => p.startsAt < p.endsAt);
-  type Zone = Awaited<ReturnType<typeof roomAt>>["zones"][number];
   const zones = new Map<string, Zone>();
   const starts = periods.length ? periods.map((p) => p.startsAt) : [new Date(startAt)];
   const read = await reader(tx, departmentId, now, starts, true);
-  for (const at of starts) {
+  for (const [index, at] of starts.entries()) {
     const room = await read(at).build();
+    const period = periods[index];
+    if (period) period.zones = room.zones;
     for (const zone of room.zones) {
       const current = zones.get(zone.id);
-      if (!current) zones.set(zone.id, zone);
+      if (!current) zones.set(zone.id, { ...zone, tables: [...zone.tables] });
       else
         for (const row of zone.tables) {
           if (

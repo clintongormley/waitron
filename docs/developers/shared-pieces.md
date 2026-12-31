@@ -134,6 +134,7 @@ Use the existing hint for the name of the guest who already has the dish.
 
 ## Layout and navigation
 
+- Use [`wt-booking-timeline`](../../packages/bookings/src/dashboard/booking-timeline.ts) for the wide **Tables** view in Bookings. Pass the selected day as `day` and the list’s `BookingActions` as `actions` so each block opens the same menu as its list row on a phone. Pass the service key as `selected` and store the key from `onSelect` on the screen so it survives a switch to List. Keep the list on narrow screens.
 - The Dashboard and Cloud each draw their own navigation frame. A shared one was estimated to be larger than the code it would replace (D781, 26 December 2026), so the two stay separate permanently, as an exception to the one-of-each rule (A1795).
 - Use `boxLanguageRow` in the header of a standalone box page to show the languages by their own names. [Source](../../apps/server/src/guide-pages.ts) The page of a box that did not start shows them as a menu instead. [Source](../../apps/server/src/start-failure-page.ts)
 - Use [`administratorPasswordField`](../../apps/server/src/recovery-administrator.ts) for the administrator password on a failed-start page. It places the label inside the field and the wrong-password message below it.

@@ -1418,6 +1418,10 @@ En **Reservas**, busca a reserva no servizo de chegada ou en **Outras horas**.
 Se o estado é **Reservada**, **Sen mesa** indica que falta asignar unha. Se unha mesa ten dúas reservas á vez,
 os horarios solápanse. **Senta** só aparece durante a xornada da reserva.
 
+Para ver a que horas está reservada cada mesa, escolle **Mesas** nunha pantalla ampla.
+Se outro servizo ten reservas sen mesa, escolle ese servizo para velas.
+Toca unha reserva para abrir o seu menú.
+
 Para cambiar unha reserva marcada como **Reservada**, toca a fila ou escolle **Edita…** no menú da fila.
 Para comparar reservas
 en paralelo, abre as ligazóns de edición en lapelas distintas. En **Edita a reserva**, escolle

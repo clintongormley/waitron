@@ -1,4 +1,7 @@
 import { ref } from "lit/directives/ref.js";
+import { live } from "lit/directives/live.js";
+import { serviceRooms } from "./booking-timeline.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import { bookingPlaces, bookingTimeText } from "./booking-row.js";
 import { bookingDayGroups } from "./booking-day-groups.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -57,7 +60,7 @@ import { today } from "./date-utils.js";
 import { BookingActions, canComplete, onBookingDay } from "./booking-actions.js";
 import { paymentLines } from "./booking-payment-row.js";
 import { tablesInNumberOrder } from "./booking-form.js";
-import type { Booking, BookingApi, DashboardTable } from "./client.js";
+import type { Booking, BookingApi, TablesDay, DashboardTable } from "./client.js";
 
 type BookingLinkRefusal = "missing" | "unavailable";
 
@@ -104,6 +107,9 @@ export class BookingsScreen extends LitElement {
     },
   );
 
+  @state() private service?: string;
+  @state() private byTable = false;
+  @state() private roomDay?: TablesDay;
   @state() private bookings: Booking[] = [];
   @state() private bookingsDate?: string;
   @state() private firstRead: FirstReadView = "quiet";
@@ -181,28 +187,32 @@ export class BookingsScreen extends LitElement {
 
   async #reload(): Promise<void> {
     const date = this.date;
+    const tables = this.byTable;
     this.#clearFirstRead();
     const stop =
-      date !== this.bookingsDate ? watchFirstRead((stage) => (this.firstRead = stage)) : undefined;
+      date !== this.bookingsDate || (tables && !this.roomDay)
+        ? watchFirstRead((stage) => (this.firstRead = stage))
+        : undefined;
     this.#stopFirstRead = stop;
     let initial = true;
     await this.#queries
       .watch(
         "bookings",
         {
-          key: `bookings:${date}`,
+          key: tables ? `bookings:tables:${date}` : `bookings:${date}`,
           dependencies: QUERY_DEPENDENCIES.bookings.map((type) => ({ type })),
           refreshMs: 60_000,
           quietWhileConnected: true,
-          read: () => {
+          read: async () => {
             const api = initial ? this.api : (this.api.background ?? this.api);
             initial = false;
-            return api.listBookings(date);
+            return tables ? api.tablesDay(date) : api.listBookings(date);
           },
         },
         (value) => {
-          this.bookings = value;
-          if (value.some((booking) => booking.payments.some(waitingForDrawer)))
+          this.roomDay = Array.isArray(value) ? undefined : value;
+          this.bookings = Array.isArray(value) ? value : value.bookings;
+          if (this.bookings.some((booking) => booking.payments.some(waitingForDrawer)))
             this.#drawerCheck.start();
           else this.#drawerCheck.stop();
           this.bookingsDate = date;
@@ -234,6 +244,11 @@ export class BookingsScreen extends LitElement {
 
   #restoreAddress(): void {
     if (this.#url.read("dashboard") !== "bookings") return;
+    const tables = this.#url.read("view") === "tables";
+    if (tables !== this.byTable) {
+      this.byTable = tables;
+      if (this.#started) void this.#load();
+    }
     const id = this.#url.read("booking");
     const date = this.#url.read("date");
     if (id === null) {
@@ -434,6 +449,18 @@ export class BookingsScreen extends LitElement {
     );
   }
 
+  #groups(rows: Booking[], showDepartment: boolean) {
+    return repeat(
+      bookingDayGroups(rows, showDepartment),
+      (group) => group.key,
+      (group) =>
+        html`<section>
+          <h2>${group.title} <span>${group.counts}</span></h2>
+          ${this.#dayList(group.rows, group.title)}
+        </section>`,
+    );
+  }
+
   override render(): TemplateResult {
     const linkRefusal =
       this.linkRefusal === "missing"
@@ -443,9 +470,31 @@ export class BookingsScreen extends LitElement {
           : null;
     const answered = this.bookingsDate === this.date;
     const ordered = answered ? this.#ordered() : [];
-    const phoneSeating = this.#layout.narrow
-      ? ordered.find((b) => b.id === this.#actions.seatingId)
-      : undefined;
+    const rooms =
+      this.byTable && this.#layout.narrow === false && this.roomDay
+        ? serviceRooms(this.roomDay)
+        : [];
+    const timeline = rooms.length > 0;
+    const showDepartment = rooms.length > 1 || new Set(ordered.map((b) => b.departmentId)).size > 1;
+    const outside = timeline
+      ? ordered.filter(
+          (b) =>
+            (b.status === "booked" || b.status === "seated") &&
+            !this.roomDay!.rooms.some(
+              (room) =>
+                room.id === b.departmentId &&
+                room.periods.some(
+                  (p) =>
+                    Date.parse(b.arrivesAt!) < Date.parse(p.endsAt) &&
+                    Date.parse(b.untilAt!) > Date.parse(p.startsAt),
+                ),
+            ),
+        )
+      : [];
+    const phoneSeating =
+      this.#layout.narrow || timeline
+        ? ordered.find((b) => b.id === this.#actions.seatingId && !outside.includes(b))
+        : undefined;
     const refusal = linkRefusal ?? this.#actions.refusal(phoneSeating !== undefined);
     return html`
       ${phoneRowLayoutProbe}
@@ -468,6 +517,33 @@ export class BookingsScreen extends LitElement {
           .value=${this.date}
           @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDateChange(e)}
         ></wt-input>
+        ${
+          this.#layout.narrow === false
+            ? html`<wt-segmented-control
+                hide-label
+                label=${t("booking.title")}
+                .value=${live(this.byTable && (!answered || !this.roomDay || timeline) ? "tables" : "list")}
+                .options=${[
+                  { value: "list", label: t("booking.list") },
+                  { value: "tables", label: t("booking.tables") },
+                ]}
+                @wt-change=${async (e: CustomEvent<{ value: string }>) => {
+                  const tables = e.detail.value === "tables";
+                  if (tables === this.byTable) {
+                    this.requestUpdate();
+                    return;
+                  }
+                  if (this.#url.read("dashboard") === "bookings") {
+                    await this.#url.write({ view: tables ? "tables" : null });
+                    this.#restoreAddress();
+                  } else {
+                    this.byTable = tables;
+                    void this.#load();
+                  }
+                }}
+              ></wt-segmented-control>`
+            : nothing
+        }
         <a class="find-customer" href="/find" aria-label=${t("booking.find_customer")}>
           <wt-input
             inert
@@ -485,22 +561,28 @@ export class BookingsScreen extends LitElement {
         html`${this.#listRefusal.render(refusal, t("action.close"))}
           <div class="list">
             ${
-              answered
-                ? ordered.length > 0
-                  ? this.#layout.narrow === undefined
-                    ? nothing
-                    : repeat(
-                        bookingDayGroups(ordered),
-                        (group) => group.key,
-                        (group) =>
-                          html`<section>
-                            <h2>${group.title} <span>${group.counts}</span></h2>
-                            ${this.#dayList(group.rows, group.title)}
-                          </section>`,
-                      )
-                  : html`<wt-card data-test="no-bookings"
-                      >${emptyReadMessage(t("booking.empty"))}</wt-card
-                    >`
+              answered &&
+              !(
+                this.byTable &&
+                !this.roomDay &&
+                this.firstRead !== "quiet" &&
+                !this.#queries.failing("bookings")
+              )
+                ? timeline && this.roomDay
+                  ? html`<wt-booking-timeline
+                        .day=${this.roomDay}
+                        .selected=${this.service}
+                        .onSelect=${(value: string) => (this.service = value)}
+                        .actions=${this.#actions}
+                      ></wt-booking-timeline
+                      >${this.#groups(outside, showDepartment)}`
+                  : ordered.length > 0
+                    ? this.#layout.narrow === undefined
+                      ? nothing
+                      : this.#groups(ordered, showDepartment)
+                    : html`<wt-card data-test="no-bookings"
+                        >${emptyReadMessage(t("booking.empty"))}</wt-card
+                      >`
                 : this.#stopFirstRead && !this.#queries.failing("bookings")
                   ? html`<div class=${this.firstRead === "quiet" ? "" : "first-content-read"}>
                       ${this.firstRead === "quiet" ? nothing : listReadShapes()}
