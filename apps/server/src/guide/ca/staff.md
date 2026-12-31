@@ -530,7 +530,7 @@ pendents.
 
 Per comparar les hores de cada persona amb el seu contracte, obre **Hores** i tria **Totals** si veus les dues pestanyes. El mes actual, la diferència inclou els torns pendents del quadrant publicat. Si només has publicat la primera setmana, pot semblar que falten moltes hores.
 
-Per enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que tanquis el mes, el botó diu **fins avui**.
+Per enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que es tanqui el mes, el botó diu **fins avui**.
 
 A **Dies**, fes servir les fletxes al costat del mes per canviar de mes, i
 **Avui** per tornar al mes actual. Comprova la data de tancament i després revisa les hores pendents del mes seleccionat. Per a un torn

@@ -136,7 +136,9 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
     now = new Date(date + "T12:00:00Z");
     const response = await download(cookie);
     expect(response.status).toBe(200);
-    const rows = worksheetRows(worksheetText(new Uint8Array(await response.arrayBuffer())));
+    const xml = worksheetText(new Uint8Array(await response.arrayBuffer()));
+    const rows = worksheetRows(xml);
+    expect(xml).toContain('<c r="J4" t="n" s="0">');
     expect(rows).toHaveLength(4);
     expect(rows.flat().join(" ")).not.toMatch(/€|17[.,]39|1739/);
     expect(rows[1]).toHaveLength(15);
@@ -166,7 +168,7 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
     expect(rows[2]![1]).toBe("8.00");
     expect(rows[2]![14]).toBe("0.00");
     expect(rows[3]!.slice(0, 4)).toEqual(["Anna · " + w.ended + " 10 dic 2026", "", "", ""]);
-    expect(rows[3]!.slice(5, 10)).toEqual(["2.50", "0.00", "0.00", "0.00", "3.00"]);
+    expect(rows[3]!.slice(5, 10)).toEqual(["2.50", "0.00", "0.00", "0.00", "3"]);
     expect(rows[3]![14]).toBeFalsy();
   }
 });

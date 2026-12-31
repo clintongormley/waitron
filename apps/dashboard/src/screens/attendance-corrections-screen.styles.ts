@@ -18,6 +18,7 @@ export const attendanceCorrectionsStyles = css`
     grid-template-columns: minmax(0, 1fr);
   }
   .screen[data-totals] {
+    --wt-form-message-margin: 0;
     max-inline-size: none;
   }
   .hours-panel {

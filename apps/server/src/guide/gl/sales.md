@@ -86,7 +86,7 @@ Escolle **Desde / Ata** e introduce o primeiro e o último día do mes. Preme
 A folla **Propinas** amosa a repartición por persoa e departamento e as propinas sen
 repartir. Se corrixes fichaxes, volve descargar o ficheiro para incluír os cambios.
 
-Se ves **Totais** en **Horas**, a folla **Nóminas** abrangue os meses completos do intervalo ata o mes actual. Se o mes segue aberto, verás a data de descarga.
+Se ves **Totais** en **Horas**, a folla **Nóminas** inclúe os meses completos do intervalo ata o mes actual, aínda que só escollas uns días do mes. Se o mes segue aberto, verás a data de descarga.
 
 ## Busca e volve imprimir un peche de caixón {#drawer-close-history}
 

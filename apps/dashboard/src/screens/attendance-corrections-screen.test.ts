@@ -1140,6 +1140,8 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   await expect
     .poll(() => root.querySelector('[role="alert"]')?.textContent)
     .toContain("Request unsuccessful, please try again.");
+  const refusal = root.querySelector('[role="alert"]')!.getBoundingClientRect();
+  expect(refusal.top - root.querySelector(".heading")!.getBoundingClientRect().bottom).toBe(16);
   await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
 });
 

@@ -45,6 +45,7 @@ type Totals = Omit<Awaited<ReturnType<typeof monthlyTotals>>, "monthClose">;
 function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) {
   const { today, showTips, names, tips } = data;
   const w = payrollWords[language];
+  const days = (value: number): Cell => ({ number: decimal(String(value)), places: 0 });
   const day = formatAbsoluteDate(today, language);
   const heading = [
     w.name,
@@ -84,9 +85,9 @@ function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) 
         payroll ? hours(payroll.extra.fullTimeMinutes) : null,
         payroll ? hours(payroll.changes.partTimeMinutes) : null,
         payroll ? hours(payroll.changes.fullTimeMinutes) : null,
-        run ? numeric(String(run.payrollHolidayDays)) : null,
+        run ? days(run.payrollHolidayDays) : null,
         run?.owed.totalMinutes ? hours(run.owed.totalMinutes) : null,
-        run && run.holidays.unknown === null ? numeric(String(run.holidays.left)) : null,
+        run && run.holidays.unknown === null ? days(run.holidays.left) : null,
         first ? hours(figures.nightWorkedMinutes) : null,
         first ? hours(figures.publicHolidayWorkedMinutes) : null,
         ...(showTips && first ? [numeric(centsToDecimal(tips.get(personId) ?? 0))] : []),
