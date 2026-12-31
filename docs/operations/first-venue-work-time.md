@@ -5,4 +5,4 @@ From [step 2](../superpowers/plans/2026-12-30-a2692-contracts-page.md), you ente
 **Contracts** and choose a rule profile for each person's contract. You keep the profiles up to date.
 
 Your break rule applies across the venue. In Spain, the default rule gives no paid break.
-Set your own rule if you count a break as working time.
+From step 2, you can set your own rule in **Contracts** if you count a break as working time.

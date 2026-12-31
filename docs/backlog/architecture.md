@@ -811,9 +811,7 @@ the go-live deletion; future design commands are not current operating instructi
 
 **What slice 1 left (#490 and the preparation tasks):**
 
-- **Declined, with reasons:** writing `moneyNum` in the retired agreement reader as
-  `cents / 100` — it would put a second copy of the money scale outside `packages/shared/src/cents.ts`
-  and the files `packages/shared/src/conventions.test.ts` checks (P5, #531); and one constant for the
+- **Declined, with reasons:** one constant for the
   `10000` literals — four sit in check constraints, where only `sql.raw(String(n))` renders the
   number, and a constant that works only through `sql.raw` is a trap for the next tidy-up (P6,
   #529).
