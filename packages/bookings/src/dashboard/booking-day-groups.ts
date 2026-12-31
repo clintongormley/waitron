@@ -13,15 +13,15 @@ export function bookingDayGroups(ordered: Booking[]) {
     group.rows.push(b);
     groups.set(key, group);
   }
-  return [...groups.values()]
-    .sort((a, b) => Number(a.other) - Number(b.other))
-    .map(({ title, rows }) => {
+  return [...groups.entries()]
+    .sort(([, a], [, b]) => Number(a.other) - Number(b.other))
+    .map(([key, { title, rows }]) => {
       const counted = rows.filter((b) => b.status !== "cancelled");
       const count =
         counted.length === 1
           ? t("booking.count_one")
           : tf("booking.count_many", { count: String(counted.length) });
       const guests = guestsText({ partySize: counted.reduce((sum, b) => sum + b.partySize, 0) });
-      return { title, rows, counts: `${count}, ${guests}` };
+      return { key, title, rows, counts: `${count}, ${guests}` };
     });
 }

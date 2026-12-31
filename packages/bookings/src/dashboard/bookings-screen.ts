@@ -8,6 +8,7 @@ import {
   readFailure,
   type DashboardModuleContext,
 } from "@waitron/dashboard-kit";
+import { repeat } from "lit/directives/repeat.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -479,7 +480,9 @@ export class BookingsScreen extends LitElement {
                 ? ordered.length > 0
                   ? this.#layout.narrow === undefined
                     ? nothing
-                    : bookingDayGroups(ordered).map(
+                    : repeat(
+                        bookingDayGroups(ordered),
+                        (group) => group.key,
                         (group) =>
                           html`<section>
                             <h2>${group.title} <span>${group.counts}</span></h2>

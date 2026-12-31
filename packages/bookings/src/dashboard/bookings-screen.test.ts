@@ -180,6 +180,26 @@ describe("bookings-screen", () => {
     expect(groups[1]!.querySelector("h2")!.textContent).toContain("1 booking, 4 guests");
   });
 
+  it("keeps a dinner menu open when the first lunch booking arrives", async () => {
+    const diary = { department: "Bar", period: "Dinner", timeZone: "UTC" };
+    const dinner = booking({ diary });
+    const listBookings = vi.fn().mockResolvedValue([dinner]);
+    const liveData = new LiveData();
+    const api = Object.assign(stubApi({ listBookings }), { liveData });
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    const menu = bookingRows(el).querySelector("wt-row-actions")!.shadowRoot!;
+    await userEvent.click(menu.querySelector("button")!);
+    expect(menu.querySelector(":popover-open")).not.toBeNull();
+    listBookings.mockResolvedValue([
+      booking({ id: "lunch", bookingTime: "12:00", diary: { ...diary, period: "Lunch" } }),
+      dinner,
+    ]);
+    liveData.invalidate([{ type: "bookings" }]);
+    await expect.poll(() => el.shadowRoot!.querySelectorAll(".list section").length).toBe(2);
+    expect(menu.querySelector(":popover-open")).not.toBeNull();
+  });
+
   it("keeps the second Bar service after Lunch when both services have the same name", async () => {
     setLocale("en-GB");
     const arrival = (bookingTime: string, period: string, opening: string) =>
@@ -414,6 +434,30 @@ describe("bookings-screen", () => {
       expect(seat()).toBeNull();
     },
   );
+
+  it("closes the table chooser when the booking day ends", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      const startAt = new Date().toISOString();
+      const endAt = new Date(Date.now() + 60000).toISOString();
+      const list = BOOKINGS.map((row) => ({ ...row, seatDay: { startAt, endAt } }));
+      const api = stubApi({ listBookings: vi.fn().mockResolvedValue(list) });
+      const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+      await flush(el);
+      await click(el, "seat-bk-late");
+      const chooser = () => bookingRows(el).querySelector("wt-combobox[name=seat-table]");
+      expect(chooser()).not.toBeNull();
+      const oldSeat = bookingRows(el).querySelector<HTMLElement>("[data-test=seat-bk-early]")!;
+      await vi.advanceTimersByTimeAsync(60000);
+      await el.updateComplete;
+      expect.soft(chooser()).toBeNull();
+      oldSeat.click();
+      await flush(el);
+      expect(api.seatBooking).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 
   it("labels the wide columns and opens a booked party from its row", async () => {
     setLocale("en");

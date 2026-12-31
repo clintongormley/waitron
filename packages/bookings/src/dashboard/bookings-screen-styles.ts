@@ -25,8 +25,7 @@ export const bookingsScreenStyles = css`
     gap: var(--wt-space-3);
     margin-bottom: var(--wt-space-4);
   }
-  .picker,
-  .seat-prompt wt-combobox {
+  .picker {
     flex: 0 1 var(--wt-date-field-max-width);
   }
   .find-customer {
@@ -61,38 +60,38 @@ export const bookingsScreenStyles = css`
     white-space: nowrap;
   }
   wt-data-table::part(column-time) {
-    width: 7.5rem;
+    width: calc(var(--wt-space-4) * 7.5);
   }
   wt-data-table::part(column-guests) {
-    width: 6.25rem;
+    width: calc(var(--wt-space-4) * 6.25);
   }
   wt-data-table::part(column-table) {
-    width: 10.5rem;
+    width: calc(var(--wt-space-4) * 10.5);
   }
   wt-data-table::part(column-status) {
-    width: 6.75rem;
+    width: calc(var(--wt-space-4) * 6.75);
   }
   wt-data-table:lang(es)::part(column-table) {
-    width: 9.375rem;
+    width: calc(var(--wt-space-4) * 9.375);
   }
   wt-data-table::part(column-actions) {
-    width: 10rem;
+    width: calc(var(--wt-space-4) * 10);
   }
   wt-data-table:lang(es)::part(column-actions) {
-    width: 10.5rem;
+    width: calc(var(--wt-space-4) * 10.5);
   }
   wt-data-table:lang(ca)::part(column-actions) {
-    width: 12.25rem;
+    width: calc(var(--wt-space-4) * 12.25);
   }
   wt-data-table:lang(eu)::part(column-status) {
-    width: 7.25rem;
+    width: calc(var(--wt-space-4) * 7.25);
   }
   wt-data-table:lang(es)::part(column-status) {
-    width: 8rem;
+    width: calc(var(--wt-space-4) * 8);
   }
   wt-data-table:lang(ca)::part(column-status),
   wt-data-table:lang(gl)::part(column-status) {
-    width: 9.5rem;
+    width: calc(var(--wt-space-4) * 9.5);
   }
   wt-data-table::part(booking-clashes) {
     display: inline-flex;
