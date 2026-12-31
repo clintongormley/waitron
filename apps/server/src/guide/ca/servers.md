@@ -529,7 +529,7 @@ iniciar sessió a Waitron Cloud a la mateixa pestanya. Si l’has tancada i Wait
 que la sol·licitud anterior encara és activa, espera que caduqui abans de tornar-ho a provar.
 
 Si Waitron et demana revisar les dades de connexió, obre la configuració del local. Comprova el
-nom i l’adreça desats a **Local** i les dades fiscals a **Empresa**. Torna-ho a provar.
+nom i l’adreça desats a **Local** i les dades fiscals a **Negoci**. Torna-ho a provar.
 
 Inicia la prova gratuïta del local a **Facturació** per fer servir l’accés remot. **Serveis al núvol** indica quan cal
 la prova per accedir-hi a distància. Un cop iniciada, actualitza l’estat per comprovar
