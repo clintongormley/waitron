@@ -14,7 +14,7 @@ export type Place = {
   largestParty: number;
   today: string;
   furthest: string;
-  next: { at: string; from: string; to: string };
+  next: { at: string; from: string; to: string } | null;
 };
 export type Time = {
   businessDay: string;

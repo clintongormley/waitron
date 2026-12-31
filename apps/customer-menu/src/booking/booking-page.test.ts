@@ -402,6 +402,18 @@ it("keeps choices and shows an alert when reading new times fails", async () => 
   expect(root.querySelector(".party-count")).toBeTruthy();
 });
 
+it("shows the calendar and times without a scheduled release", async () => {
+  const original = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...original));
+  await page.viewport(1280, 900);
+  const root = open({ front }, (url) => {
+    if (url.pathname.includes("/place/")) return { ...place, next: null };
+    if (url.pathname.includes("/days/")) return { "2027-01-09": "open" };
+    return [time];
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  expect(root.textContent).toContain("January 2027");
+});
 it("opens the month beside times on a wide screen and keeps it after a choice", async () => {
   const original = [innerWidth, innerHeight] as const;
   onTestFinished(() => page.viewport(...original));

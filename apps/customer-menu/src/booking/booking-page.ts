@@ -161,8 +161,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     tooMany = false;
     void load(busy || failed, areaOnly);
   }
-  function release() {
-    const { from, to, at } = place.next;
+  function release({ from, to, at }: NonNullable<Place["next"]>) {
     const span =
       from.endsWith("-01") && addDay(to, 1).endsWith("-01") && from.slice(0, 7) === to.slice(0, 7)
         ? formatMonthName(Number(from.slice(5, 7)), language)
@@ -267,7 +266,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
               },
             })}
           </div>
-          ${calendar ? html`<p>${release()}</p>` : nothing}
+          ${calendar && place.next ? html`<p>${release(place.next)}</p>` : nothing}
           ${place.state === "paused" ? html`${t.bookPaused}${!tooMany && options.length && place.venue.phone ? html`<div class="paused-call">${callRestaurant(place.venue.phone, t.callRestaurant!, "secondary")}</div>` : nothing}` : nothing}
         </section>
         <section class=${month ? "month-open" : ""}>
