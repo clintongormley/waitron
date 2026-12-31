@@ -756,17 +756,20 @@ async function orderRefundMapper(tx: Transaction, refunds: RefundRow[]) {
     tx,
     refunds.flatMap((r) => [r.requestedBy, r.attestedBy]).filter((id) => id !== null),
   );
-  return (row: RefundRow): OrderRefund => ({
-    ...refundDecision(tx, row, names),
-    ...(row.requestedBy !== null && { by: names.get(row.requestedBy)! }),
-    method: row.method,
-    applied: centsToDecimal(row.appliedAmount),
-    tip: centsToDecimal(row.tipAmount),
-    state: row.state,
-    reason: row.reason,
-    ...(row.note && { note: row.note }),
-    createdAt: row.createdAt,
-  });
+  return (row: RefundRow): OrderRefund => {
+    const original = row.lateRefundOf ? refunds.find((r) => r.id === row.lateRefundOf) : undefined;
+    return {
+      ...refundDecision(tx, original ? { ...row, sentAt: original.sentAt } : row, names),
+      ...(row.requestedBy !== null && { by: names.get(row.requestedBy)! }),
+      method: row.method,
+      applied: centsToDecimal(row.appliedAmount),
+      tip: centsToDecimal(row.tipAmount),
+      state: row.state,
+      reason: row.reason,
+      ...(row.note && { note: row.note }),
+      createdAt: original?.createdAt ?? row.createdAt,
+    };
+  };
 }
 
 async function readBillPayments(

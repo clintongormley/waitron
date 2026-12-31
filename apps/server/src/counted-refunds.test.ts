@@ -1608,6 +1608,7 @@ it.each([true, false])(
   "lists the confirmed refund once on the Dashboard with cash %s",
   async (cash) => {
     const s = await lateAdvance();
+    const original = at.venue.db.select().from(refunds).get()!;
     if (cash) expect((await s.cash()).status).toBe(200);
     s.show();
     await s.recover();
@@ -1618,6 +1619,14 @@ it.each([true, false])(
       ...(cash ? [["cash", "completed"]] : []),
     ]);
     const receipt = await inTx(at.venue, (tx) => readOrderDetail(tx, s.sale, "all", false));
+    for (const payment of [detail.payments[0]!, receipt.tenders[0]!]) {
+      expect(payment.refunds?.[0]).toMatchObject({
+        by: "Anna",
+        createdAt: original.createdAt,
+        provider: "fake",
+        sentAt: original.sentAt,
+      });
+    }
     expect(receipt.tenders.flatMap((t) => t.refunds ?? []).map((r) => [r.method, r.state])).toEqual(
       [["card", "completed"], ...(cash ? [["cash", "completed"]] : [])],
     );
