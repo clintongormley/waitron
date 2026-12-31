@@ -137,8 +137,12 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   owner decision), and ends with "Add table type…", which opens the type's window over the editor and
   chooses the type once it is saved. An empty Type turns red without a sentence, as every required
   field does. The line under the editor's title reads "Tables are shared by every set. Adding,
-  editing or deleting one here does it in every set." The grey line under Moveable in picture 09 is
-  not built (A2630). Deleting a type that tables use
+  editing or deleting one here does it in every set." Under the row that holds Moveable, one grey
+  line says what the switch does. On: "For a bigger booking, Waitron can join this table to others in
+  this zone." Off: "This table stays where it is. For a bigger booking, Waitron can join moveable
+  tables to it." A screen reader hears it once, as the switch's description. A joined table, a table
+  inside one and a table that is not on the plan have no line, and a refusal of the switch replaces
+  it. Add tables shows the switch without the line. Deleting a type that tables use
   says only "10 tables use 'Table for 4'.", with Close (the watcher, 30 Dec 2026 01:43; not an owner
   decision). States with no picture, for all three entries: "States that are not drawn" in
   `design.md` beside the folder, except "Needs a type" and "Choose a department", which are not built,
@@ -358,6 +362,11 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   zones, how the rows line up and the short button words are lane P's drawings and reads, not owner
   decisions (#7664); what is held in view, lane P's reads 1 to 3, not an owner decision
   (#7600).
+  A department cannot be deleted while it has a Booked booking dated today or later, or a Seated one
+  from any day. Its Delete window gives them in one line, earliest first: "Bookings in this
+  department: Alex Martin · Sun 3 Jan 14:30, …". After four guests it ends "and 12 more". A zone's
+  Delete window gives each booking that stops it a line of its own, with the date written the same
+  way. A date never breaks over two lines.
 - **Periods and Floor plans in a department:** two of its tabs, no longer pages in the sidebar;
   Search pages finds both. Floor plans shows only when the department has a table zone. Add period
   and Add set stand beside the tab's sentence, at the right when wide and under it on a phone, not
