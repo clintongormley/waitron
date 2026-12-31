@@ -23,7 +23,7 @@ export async function hoursTotals(
   query: URLSearchParams,
   now: Date,
 ): Promise<HoursTotals> {
-  const { month, authority } = await totalsRequest(tx, token, query);
+  const { month, authority } = await totalsRequest(tx, token, query, now);
   const { rows, names, tips, showTips, today, monthClose } = await monthlyTotals(
     tx,
     authority,
@@ -86,10 +86,17 @@ export function canReadTotalsTips(authority: PersonAuthority) {
   return holds(authority, "report.view") && holds(authority, "report.export");
 }
 
-export async function totalsRequest(tx: Transaction, token: string, query: URLSearchParams) {
+export async function totalsRequest(
+  tx: Transaction,
+  token: string,
+  query: URLSearchParams,
+  now?: Date,
+) {
   const { authority, personId } = await resolveManagementSession(tx, token);
   if (!canReadTotals(authority))
     throw new AppError("authorization.not_permitted", { permission: "workforce.correct" });
+  if (now && !query.size)
+    return { authority, personId, month: businessDayAt(await readVenueClock(tx), now).slice(0, 7) };
   const month = query.get("month");
   if (!month || query.size !== 1)
     throw new AppError("management.request_invalid", { field: "month" });

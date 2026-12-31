@@ -39,7 +39,7 @@ export class HoursTabs {
 
   async #download() {
     if (!this.#data || this.#downloading || divertToPhone()) return;
-    const month = this.#month;
+    const month = this.#month ?? this.#data.today.slice(0, 7);
     const request = this.host.request;
     this.#downloading = true;
     this.#downloadFailure = undefined;

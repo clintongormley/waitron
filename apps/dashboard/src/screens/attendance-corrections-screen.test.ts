@@ -1068,6 +1068,13 @@ it("retries a failed first Totals read without guessing the venue month", async 
     .poll(() => root.querySelector("[data-hours-period]")?.textContent)
     .toContain("December 2025");
   expect(reads).toEqual(["/management-api/attendance/totals", "/management-api/attendance/totals"]);
+  const save = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  onTestFinished(() => save.mockRestore());
+  await click(root, "[data-payroll]");
+  expect(reads.at(-1)).toBe("/management-api/attendance/totals.xlsx?month=2025-12");
+  await expect
+    .poll(() => save.mock.contexts[0])
+    .toMatchObject({ download: "payroll-2025-12.xlsx" });
 });
 
 it("opens only Totals for a rota manager even at a Days address", async () => {
