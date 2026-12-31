@@ -352,7 +352,7 @@ describe("Bookings API (routes, gates and request screens)", () => {
     expect(calls).toEqual([{ departmentId: department!.id, businessDay: "2026-08-20" }]);
   });
 
-  it("keeps both automatic tables when the form echoes the first with a corrected phone", async () => {
+  it("keeps both automatic tables when an edit resends the first with a corrected phone", async () => {
     const { ctx, managerCookie, core } = await setupVenue();
     const app = mountApp(ctx);
     const tableId = await seedTable();

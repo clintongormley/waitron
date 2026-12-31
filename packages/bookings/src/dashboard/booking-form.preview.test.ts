@@ -704,11 +704,14 @@ it.each<[changed: string, fields: Record<string, string>, patch: BookingPatch]>(
   ["the time", { "booking-time": "22:15" }, { ...SLOT, bookingTime: "22:15" }],
   ["the date", { "booking-date": "2027-01-10" }, { ...SLOT, bookingDate: "2027-01-10" }],
   ["Until", { "booking-until": "23:45" }, { ...SLOT, until: "23:45" }],
-])("sends only what an edit changed: %s", async (_, fields, patch) => {
-  const el = await mount(answers(), { tables: [...TABLES, BAR] });
-  for (const [id, value] of Object.entries(fields)) await set(el, id, value);
-  expect(await patched(el)).toStrictEqual(patch);
-});
+])(
+  "sends only what an edit changed, date and time always together: %s",
+  async (_, fields, patch) => {
+    const el = await mount(answers(), { tables: [...TABLES, BAR] });
+    for (const [id, value] of Object.entries(fields)) await set(el, id, value);
+    expect(await patched(el)).toStrictEqual(patch);
+  },
+);
 
 it("sends only null for a cleared phone or cleared notes", async () => {
   const booking = { ...BOOKING, contactPhone: "600100200", notes: "Window" };

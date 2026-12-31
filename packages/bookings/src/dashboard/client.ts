@@ -115,7 +115,7 @@ export interface BookingPatch {
   contactPhone?: string | null;
   notes?: string | null;
   departmentId?: string;
-  /** Absent while the box works it out. */
+  /** Absent: the box keeps the saved end or works it out. */
   until?: string;
   untilFor?: string;
   /** Null: Waitron chooses. */

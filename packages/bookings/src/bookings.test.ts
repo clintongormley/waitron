@@ -580,7 +580,7 @@ describe("updateBooking", () => {
       return { id, window };
     }
 
-    it("takes the form's edit, which resends its own date and table", async () => {
+    it("takes an edit that resends the booking's own date and table", async () => {
       const { id, window } = await bookingAtOffFloorWindow();
       const { departmentId } = (await scoped((tx) => getBooking(tx, id)))!;
       await scoped((tx) =>

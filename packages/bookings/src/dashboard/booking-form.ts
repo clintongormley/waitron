@@ -304,7 +304,8 @@ export class BookingForm extends LitElement {
     return moved || !sameChoice(this.choice, saved?.choice ?? []) ? sentChoice(this.choice) : {};
   }
 
-  /** What saving may send of the booking's place: until and tables only where staff changed them. */
+  /** What saving may send of the booking's place: until only where staff typed it, tables only where
+   * staff changed them or the department. */
   #place() {
     return {
       bookingDate: this.date,
@@ -316,8 +317,8 @@ export class BookingForm extends LitElement {
     };
   }
 
-  /** An edit sends only what differs from the opening values, so it leaves a colleague's other
-   * changes alone. Until is a clock time after the arrival, so it never goes without it. */
+  /** An edit sends only what differs from the values this window opened with or last saved. Until
+   * is a clock time after the arrival, so it never goes without it. */
   #patch(body: BookingInput): BookingPatch {
     const saved = this.#baseline!;
     const now = this.#value();
