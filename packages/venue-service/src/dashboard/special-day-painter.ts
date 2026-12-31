@@ -287,7 +287,6 @@ export class SpecialDayPainter extends LitElement {
   @property({ attribute: false }) date: LocalDate | null = null;
   @property({ attribute: false }) lastDate: LocalDate | null = null;
   @property({ attribute: false }) initialDates: readonly LocalDate[] | null = null;
-  /** A date added to the stored day's draft, as an unsaved change; a change starts again from it. */
   @property({ attribute: false }) addDate: LocalDate | null = null;
   @property({ attribute: false }) holidays: readonly HolidayFact[] = [];
   @property({ type: Boolean }) readOnly = false;
@@ -653,12 +652,13 @@ export class SpecialDayPainter extends LitElement {
     const current = () => generation === this.generation && token === this.followToken;
     this.unanswered = () => void this.follow();
     const reading: Promise<boolean | undefined> = this.api.specialDays
-      .readSpecialDay(id, { passive: true })
+      .readSpecialDay(id, { passive: true }, this.occurrence)
       .then(
         (detail) => {
           if (this.rereading === reading) this.rereading = undefined;
           if (!current()) return undefined;
           this.unanswered = undefined;
+          this.shown = detail.shownDates ?? {};
           this.merge(detail);
           return true;
         },
@@ -1156,7 +1156,7 @@ export class SpecialDayPainter extends LitElement {
     }
     this.adding = true;
     const first = this.draft.dates[0]?.date ?? this.model.currentBusinessDay ?? browserToday();
-    this.showMonth(first.slice(0, 7));
+    this.showMonth(this.shownDate(first).slice(0, 7));
     if (this.phone.matches) {
       await this.updateComplete;
       await this.shadowRoot!.querySelector("wt-disclosure")?.whenSettled();
@@ -1165,7 +1165,7 @@ export class SpecialDayPainter extends LitElement {
   }
   private addDates(event: CustomEvent<AddDates>) {
     event.stopPropagation();
-    const held = new Set(this.draft.dates.map(({ date }) => date));
+    const held = new Set(this.draft.dates.flatMap(({ date }) => [date, this.shownDate(date)]));
     const fresh = [...new Set(event.detail.dates)].filter((date) => !held.has(date));
     if (!fresh.length) return;
     this.changeDetails({
@@ -1177,9 +1177,9 @@ export class SpecialDayPainter extends LitElement {
   }
   private removeChosen(event: CustomEvent<RemoveDates>) {
     event.stopPropagation();
-    for (const date of event.detail.dates) this.removeDates(date, date);
+    for (const { date } of this.draft.dates)
+      if (event.detail.dates.includes(this.shownDate(date))) this.removeDates(date, date);
   }
-  /** Removes the dates from `first` to `last`, with their paint. */
   private removeDates(first: LocalDate, last: LocalDate) {
     const gone = (date: LocalDate) => date >= first && date <= last;
     const paint = copyPaint(this.draft.paint);
@@ -1832,7 +1832,7 @@ export class SpecialDayPainter extends LitElement {
     }
     return html`<add-dates-calendar
       .month=${this.month}
-      .selected=${dates}
+      .selected=${dates.map(this.shownDate)}
       .taken=${taken}
       .today=${read?.today ?? this.model.currentBusinessDay ?? undefined}
       .holidays=${holidays}

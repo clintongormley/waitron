@@ -2545,3 +2545,22 @@ it("saves a closure on the original 6 January after pressing next year's 6 Janua
   await save(painter, writes);
   expect(writes[0]!.body).toMatchObject({ dates: [{ date: "2027-01-06", closedAllDay: true }] });
 });
+
+it("keeps the displayed year on refresh and in Add dates", async () => {
+  const sd1 = dated("2027-01-06");
+  sd1.repeatsYearly = true;
+  sd1.shownDates = { "2027-01-06": "2028-01-06" };
+  const { painter } = await mount({ occurrence: "2028-01-06", days: { sd1 } });
+  sd1.dates = dated("2027-01-06", "2027-01-07").dates;
+  sd1.shownDates["2027-01-07"] = "2028-01-07";
+  painter.model = painterModel();
+  await settle(painter);
+  expect.soft(grid(painter).columns[1]?.label).toBe("Fri 7 Jan");
+  await addDates(painter, ["2028-01-06"]);
+  expect.soft(chips(painter)).toEqual(["2027-01-06", "2027-01-07"]);
+  const calendar = painter.shadowRoot!.querySelector("add-dates-calendar")!;
+  expect.soft(calendar.selected).toEqual(["2028-01-06", "2028-01-07"]);
+  calendar.dispatchEvent(new CustomEvent("remove-dates", { detail: { dates: ["2028-01-07"] } }));
+  await settle(painter);
+  expect(chips(painter)).toEqual(["2027-01-06"]);
+});
