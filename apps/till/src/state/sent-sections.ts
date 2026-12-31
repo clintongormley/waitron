@@ -30,7 +30,8 @@ export interface SentRow {
 export interface SentSectionTitle {
   /** The course ids of its rows, in course order, those in no course left out. */
   courseIds: string[];
-  state: "fired" | "at_the_pass" | "held";
+  /** Null for a group never fired whose every dish was taken off. */
+  state: "fired" | "at_the_pass" | "held" | null;
   firedAt: string | null;
 }
 
@@ -298,7 +299,9 @@ export function sentSections(
           ? "held"
           : waiting.length > 0 && waiting.every((row) => row.state === "at_the_pass")
             ? "at_the_pass"
-            : "fired",
+            : rows.length === 0 && group?.state === "held"
+              ? null
+              : "fired",
         firedAt,
       },
       ...(off && { takenOff: off }),

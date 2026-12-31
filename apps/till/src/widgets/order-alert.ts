@@ -21,6 +21,7 @@ export function courseTitle(
 ) {
   const wait = orderAlert(waits, section);
   const { state, firedAt } = section.title;
+  if (state === null) return html`<span class="course-name">${name}</span>`;
   const separator = !wait && !waiting && state === "fired" ? " ·\u00a0" : "\u00a0· ";
   const timer = wait
     ? html`<wt-icon name="floor-timer" size="sm" aria-hidden="true"></wt-icon>`

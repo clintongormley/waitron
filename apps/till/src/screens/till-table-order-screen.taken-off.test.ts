@@ -144,6 +144,35 @@ it("keeps a course whose only dish was taken off, with nothing to serve", async 
   expect(course.querySelector("[data-serve-all]")).toBeNull();
 });
 
+it.each([
+  ["held, in a course", "held", "mains", "Mains"],
+  ["held, in no course", "held", null, "Group 2"],
+  ["fired, in a course", "fired", "mains", "Mains · Fired 25 min ago"],
+] as const)(
+  "heads a group %s, whose only dish was taken off, as fired only if it was",
+  async (_name, state, courseId, heading) => {
+    const { el } = await table({
+      groups: [orderGroup("g1", 1, "fired"), orderGroup("g2", 2, state)],
+      currentOrders: current({
+        groups: [
+          currentGroup("g1", 1, "fired", [waiting, ordered(steak)]),
+          currentGroup("g2", 2, state, [{ ...gone(ordered(wine, false)), courseId }]),
+        ],
+        retainedCourses: [{ id: "mains", name: "Mains", displayOrder: 1, fireNowZoneIds: [] }],
+        ungrouped: [],
+        reminder: null,
+      }),
+    });
+    const course = sent(el).shadowRoot!.querySelector('[data-sent-section="g2"]')!;
+    expect(course.querySelectorAll("[data-taken-off]")).toHaveLength(1);
+    await expect
+      .poll(() =>
+        course.querySelector("[data-section-title]")!.textContent.replace(/\s+/g, " ").trim(),
+      )
+      .toBe(heading);
+  },
+);
+
 it("draws nothing for a dish cancelled at no charge that the box does not list as taken off", async () => {
   const { el } = await table({ bills: [bill()] });
   expect(names(el)).toEqual(["Soup", "Steak"]);

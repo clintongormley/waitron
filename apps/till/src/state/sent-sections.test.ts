@@ -8,6 +8,7 @@ import type {
 import { sentRowPortionKey } from "./portion-groups.js";
 import { type SentRow, sentSections } from "./sent-sections.js";
 import { withRowRequestedAt } from "../../test/kitchen-stamps.js";
+import { takenWine } from "../../test/taken-off-fixtures.js";
 
 const at = (minute: number) => `2026-10-17T12:${String(minute).padStart(2, "0")}:00.000Z`;
 function row(id: string, over: Partial<CurrentOrderRow> = {}): CurrentOrderRow {
@@ -378,6 +379,25 @@ describe("sentSections (till redesign PR 8a)", () => {
     );
     expect(section!.title.state).toBe("fired");
   });
+
+  it.each([
+    ["held", null, null],
+    ["fired", "fired", at(0)],
+  ] as const)(
+    "gives a %s group whose only dish was taken off the state %s",
+    (state, title, firedAt) => {
+      const gone = { courseId: "mains", netAmount: "0.00", cancelledQuantity: "1.000" };
+      const [section] = sentSections(
+        current([group("g1", state, [row("paella", gone)])]),
+        "bill-1",
+        undefined,
+        undefined,
+        [{ ...takenWine, lineIds: ["paella"] }],
+      );
+      expect(section!.rows).toEqual([]);
+      expect(section!.title).toEqual({ courseIds: ["mains"], state: title, firedAt });
+    },
+  );
 
   it("separates the served and unserved quantities of one line without losing a cent", () => {
     const [section] = sentSections(

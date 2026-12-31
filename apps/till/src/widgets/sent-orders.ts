@@ -744,7 +744,8 @@ export class TillSentOrders extends LitElement {
   #sectionName(section: SentSection): string {
     const held = isHeld(section) ? this.heldNames.get(section.group!.id) : undefined;
     const names = this.#model()?.courseNames;
-    return held ?? courseNamesText(section.title.courseIds.map((id) => names?.get(id)));
+    const courses = held ?? courseNamesText(section.title.courseIds.map((id) => names?.get(id)));
+    return section.title.state === null ? courses || groupName(section.group!) : courses;
   }
   #title(section: SentSection): TemplateResult {
     return courseTitle(
