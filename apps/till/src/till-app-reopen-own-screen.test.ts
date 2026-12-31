@@ -1343,7 +1343,7 @@ describe("SumUp refund on the reopened bill", () => {
     expect(totals.querySelectorAll("[data-waiting-refund], [data-pay-refunding]")).toHaveLength(1);
     expect(totals.textContent).toContain("€8.50");
     expect(totals.textContent).not.toContain("Overpaid");
-    expect(inOwn(el, "[data-foot=refund], [data-keep-as-tip]")).toBeNull();
+    expect(inOwn(el, "[data-give-back], [data-keep-as-tip]")).toBeNull();
     const actions = () => inOwn(el, "till-refund-waiting")?.shadowRoot?.querySelector("wt-button");
     expect(actions()).toBeFalsy();
     vi.setSystemTime(new Date("2026-10-17T10:00:01Z"));
@@ -1406,7 +1406,7 @@ describe("SumUp refund on the reopened bill", () => {
     expect(notice()!.textContent).toContain("You can then refund the €8.50 again.");
     expect(notice()!.textContent).not.toContain("keep it as a tip");
     notice()!.querySelector<HTMLElement>("wt-form-actions wt-button[variant=primary]")!.click();
-    await expect.poll(() => inOwn(el, "[data-foot=refund]")).not.toBeNull();
+    await expect.poll(() => inOwn(el, "[data-give-back]")).not.toBeNull();
     expect(api.countBillRefund).toHaveBeenCalledExactlyOnceWith(ID, refund.id, undefined, {
       signal: expect.any(AbortSignal),
     });
