@@ -132,9 +132,11 @@ it("explains an empty rule after the first press of Done", async () => {
 });
 
 it("refuses a custom rule of more hours than a day holds", async () => {
-  const { press, ready, root, type } = await show();
+  const { press, ready, root, type, el } = await show();
   await press("[data-add-rule]");
   await ready();
+  change(root.querySelector("[name=rule]")!, "maxDayMinutes");
+  await el.updateComplete;
   await type("maxDayMinutes", "25");
   await press("[data-rule-done]");
   const field = root.querySelector('wt-number-stepper[name="maxDayMinutes"]')!;
