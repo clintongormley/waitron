@@ -515,3 +515,82 @@ describe("Translate all on the Translations page", () => {
     expect(accept()?.disabled).toBe(false);
   });
 });
+
+function offered(
+  id: string,
+  language = "es",
+  correction = false,
+): ContentSuggestionRead["suggestions"][number] {
+  return {
+    id,
+    kind: "product",
+    itemId: id,
+    item: { name: "Bread" },
+    language,
+    offered: true,
+    stale: false,
+    placeholder: false,
+    cell: { kind: "product", id, language, field: "name" },
+    expected: "before-" + id,
+    text: correction ? null : "Suggested",
+    fix: correction ? { field: language, wrong: "Bred", right: "Bread" } : null,
+  };
+}
+
+it("confirms offered names across pages, leaving both kinds of correction for review by default", async () => {
+  setLocale("en-GB");
+  const first = read({
+    run: run({ state: "done", waiting: 3 }),
+    suggestions: [offered("one"), { ...offered("hidden"), offered: false }],
+    next: "more",
+  });
+  const getContentSuggestions = vi.fn(async (query: { after?: string }) =>
+    query.after
+      ? read({ suggestions: [offered("two", "es", true), offered("three", "en", true)] })
+      : first,
+  );
+  const { el, api } = await mount({ getContentSuggestions });
+  const dialog = () => el.shadowRoot!.querySelector("dashboard-content-accept-dialog");
+  await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(3));
+  await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+  await vi.waitFor(() => expect(dialog()).not.toBeNull());
+  expect(getContentSuggestions).toHaveBeenCalledWith({
+    after: "more",
+    configuration: first.configuration,
+  });
+  const root = dialog()!.shadowRoot!;
+  expect(root.querySelector("li")!.textContent).toContain("Spanish: 1 name");
+  expect(root.querySelectorAll("wt-switch")).toHaveLength(2);
+  expect(api.saveContentTranslations).not.toHaveBeenCalled();
+  await userEvent.click(root.querySelector("wt-button:not([slot])")!);
+  await vi.waitFor(() => expect(dialog()).toBeNull());
+  expect(api.saveContentTranslations).toHaveBeenCalledWith({
+    edits: [{ ...offered("one").cell, expected: "before-one", text: "Suggested" }],
+  });
+  expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe("1 suggestion accepted.");
+  expect(el.shadowRoot!.querySelector("wt-toast")?.matches(":popover-open")).toBe(true);
+});
+
+it("reports confirmed names and the outstanding selection when the second save is refused", async () => {
+  setLocale("en-GB");
+  const first = read({
+    run: run({ state: "done", waiting: 102 }),
+    suggestions: Array.from({ length: 100 }, (_, i) => offered(String(i))),
+    next: "more",
+  });
+  const { el } = await mount({
+    getContentSuggestions: async (query: { after?: string }) =>
+      query.after ? read({ suggestions: [offered("a"), offered("b")] }) : first,
+    saveContentTranslations: vi
+      .fn()
+      .mockResolvedValueOnce({})
+      .mockRejectedValueOnce({ code: "content.translation_stale" }),
+  });
+  await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(102));
+  await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
+  const dialog = () => el.shadowRoot!.querySelector("dashboard-content-accept-dialog");
+  await vi.waitFor(() => expect(dialog()).not.toBeNull());
+  await userEvent.click(dialog()!.shadowRoot!.querySelector("wt-button:not([slot])")!);
+  await vi.waitFor(() => expect(bar(el).shadowRoot!.textContent).toContain("2 suggestions left."));
+  expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe("100 suggestions accepted.");
+});

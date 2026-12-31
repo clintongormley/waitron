@@ -100,7 +100,11 @@ you read the current names and decide each submitted field before preparing a di
 
 If your venue is connected to Waitron Cloud and Translate all is switched on for it there,
 **Translate all** at the top of the Translations page requests suggestions for missing names.
-Choose **Review suggestions** to open them in the editor. Suggestions fill empty fields as drafts marked **Suggested**, within the same 100-field
+Choose **Accept all** to see how many names you can fill in each language. Leave both
+switches off to fill only blanks, then choose **Accept**. Turn on a switch if you also want
+to replace existing translations or correct names in your main language.
+
+Choose **Review** to open them in the editor. Suggestions fill empty fields as drafts marked **Suggested**, within the same 100-field
 batch limit, and do not replace text you typed. Enter unit abbreviations and names for unnamed
 images yourself. Nothing is saved until you choose **Save changes**. **Discard suggestion**
 removes one you do not want; closing the dialog leaves unaccepted suggestions available for later.

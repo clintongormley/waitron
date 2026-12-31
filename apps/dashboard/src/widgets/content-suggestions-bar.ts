@@ -201,7 +201,7 @@ export class ContentSuggestionsBar extends LitElement {
                 data-test="accept-all"
                 variant="secondary"
                 ?disabled=${this.reviewDisabled}
-                @click=${() => this.dispatchEvent(new CustomEvent("accept-all", { bubbles: true, composed: true }))}
+                @click=${(event: Event) => this.dispatchEvent(new CustomEvent("accept-all", { detail: event.currentTarget, bubbles: true, composed: true }))}
                 >${t("suggestions.accept_all")}</wt-button
               >
               <wt-button
