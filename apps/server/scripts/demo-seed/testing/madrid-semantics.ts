@@ -231,6 +231,42 @@ export async function canonicalMadridSemantics(
     const parts = (...keys: string[]) => keys.map((key) => alias(row[key]!));
     let key: unknown[];
     switch (table) {
+      case "absences":
+        key = parts("person_id", "starts_on");
+        break;
+      case "attendance_days":
+        key = parts("business_day");
+        break;
+      case "employment_terms":
+        key = parts("employment_id", "starts_on");
+        break;
+      case "employments":
+        key = parts("person_id", "start_date");
+        break;
+      case "person_limits":
+        key = parts("person_id", "kind");
+        break;
+      case "roster_versions":
+        key = parts("period_start");
+        break;
+      case "rule_profile_versions":
+        key = parts("profile_id", "starts_on");
+        break;
+      case "rule_profiles":
+        key = parts("name");
+        break;
+      case "shifts":
+        key = parts("person_id", "starts_at");
+        break;
+      case "staffing_blocks":
+        key = parts("day_id", "staff_role_id", "starts_at");
+        break;
+      case "staffing_days":
+        key = parts("department_id", "season_id", "weekday");
+        break;
+      case "time_entries":
+        key = parts("node_id", "sequence_no");
+        break;
       case "locations": {
         const venue = snapshot.tables.settings?.rows.find((row) => row.module === "venue");
         key = [row.name ?? JSON.parse(String(venue?.doc ?? "{}")).name];
