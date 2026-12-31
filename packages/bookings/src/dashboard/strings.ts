@@ -14,6 +14,9 @@ import {
 const en = {
   ...seatingWords.en,
   ...bookingPaymentWords.en,
+  "booking.page": "Booking page",
+  "booking.message": "Message",
+  "booking.link": "Link",
   "booking.limits": "Time limits",
   "booking.book_until": "Last moment to book",
   "booking.change_until": "Last moment to change",
@@ -157,6 +160,9 @@ const en = {
 const es: Record<keyof typeof en, string> = {
   ...seatingWords.es,
   ...bookingPaymentWords.es,
+  "booking.page": "Página de reservas",
+  "booking.message": "Mensaje",
+  "booking.link": "Enlace",
   "booking.limits": "Plazos",
   "booking.book_until": "Reservar hasta",
   "booking.change_until": "Cambiar hasta",
@@ -300,6 +306,9 @@ const es: Record<keyof typeof en, string> = {
 const gl: Record<keyof typeof en, string> = {
   ...seatingWords.gl,
   ...bookingPaymentWords.gl,
+  "booking.page": "Páxina de reservas",
+  "booking.message": "Mensaxe",
+  "booking.link": "Ligazón",
   "booking.limits": "Prazos",
   "booking.book_until": "Reservar ata",
   "booking.change_until": "Cambiar ata",
@@ -443,6 +452,9 @@ const gl: Record<keyof typeof en, string> = {
 const eu: Record<keyof typeof en, string> = {
   ...seatingWords.eu,
   ...bookingPaymentWords.eu,
+  "booking.page": "Erreserba-orria",
+  "booking.message": "Mezua",
+  "booking.link": "Esteka",
   "booking.limits": "Epeak",
   "booking.book_until": "Erreserba egiteko azken unea",
   "booking.change_until": "Aldatzeko azken unea",
@@ -588,6 +600,9 @@ const eu: Record<keyof typeof en, string> = {
 const ca = {
   ...seatingWords.ca,
   ...bookingPaymentWords.ca,
+  "booking.page": "Pàgina de reserves",
+  "booking.message": "Missatge",
+  "booking.link": "Enllaç",
   "booking.limits": "Terminis",
   "booking.book_until": "Reservar fins a",
   "booking.change_until": "Canviar fins a",

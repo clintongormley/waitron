@@ -1,3 +1,4 @@
+import "./dashboard-app-booking-share.js";
 import { ApprovalCount } from "./approval-count.js";
 import * as safeMode from "./dashboard-app-safe-mode.js";
 import {
