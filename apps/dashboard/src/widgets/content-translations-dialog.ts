@@ -1,9 +1,11 @@
+import { translationDialogStyles } from "./content-translations-dialog-styles.js";
+import { openTranslationReview } from "./content-translations-review.js";
 import { dashboardReadNotice, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { installedContentLanguagePresentation } from "@waitron/country-packs";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
@@ -69,77 +71,14 @@ export class ContentTranslationsDialog extends LitElement {
     dashboardReadNoticeStyles,
     baseStyles,
     emptyReadMessageStyles,
-    css`
-      :host {
-        display: block;
-        min-inline-size: 0;
-      }
-      .filters,
-      .counts,
-      .pages {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-        margin-block: var(--wt-space-3);
-        align-items: center;
-      }
-      wt-modal[height="medium"] {
-        --wt-modal-medium-height: 660px;
-      }
-      .counts wt-switch {
-        margin-inline-end: auto;
-      }
-      @media (max-width: 600px) {
-        .filters [name="missing"] {
-          flex-basis: 100%;
-        }
-      }
-      .filters > * {
-        flex: 1;
-        min-inline-size: min(100%, 16ch);
-      }
-      .filters[data-regional] {
-        align-items: start;
-      }
-      .filters[data-regional] [name="kind"] {
-        flex: 0 1 min(42%, 220px);
-      }
-      .filters[data-regional] [name="search"] {
-        --wt-field-max-width: none;
-      }
-      .review {
-        overflow-wrap: anywhere;
-        margin-block: var(--wt-space-3);
-        padding-block: var(--wt-space-3);
-        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
-      }
-      .review a {
-        display: inline-flex;
-        align-items: center;
-        min-block-size: var(--wt-tap-min);
-        color: var(--wt-color-primary-text);
-      }
-      .review dd {
-        margin-inline: 0;
-        margin-block-end: var(--wt-space-3);
-      }
-      .review-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-        align-items: center;
-      }
-      .help {
-        color: var(--wt-color-text-muted);
-        overflow-wrap: anywhere;
-      }
-    `,
+    translationDialogStyles,
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) config: ContentLanguages | null = null;
   @property() language = "";
   @property({ type: Boolean }) allNames = false;
   @property({ type: Boolean }) languageView = false;
+  @property({ type: Boolean }) reviewNames = false;
   @property({ type: Boolean }) reviewFixesOnOpen = false;
   @property({ attribute: false }) opener: HTMLElement | null = null;
   @state() private showEveryLanguage = false;
@@ -245,7 +184,7 @@ export class ContentTranslationsDialog extends LitElement {
     if (this.open && this.reader && !this.#scope) {
       const { scope, coordinator } = draftScopeFor<Batch>(this, {
         id: this,
-        current: () => this.reader!.drafts.personalSubmission(),
+        current: () => this.#personalEdits(),
         snapshot: (value) => structuredClone(value),
         equal: sameValue,
         restore: () => {
@@ -283,6 +222,13 @@ export class ContentTranslationsDialog extends LitElement {
         this.language,
         () => this.#selection(),
       );
+      if (this.reviewNames) {
+        reader.review = await openTranslationReview(client, config, config.languages, this.api);
+        if (generation !== this.#generation || !this.open || !this.isConnected) return;
+        this.reader = reader;
+        await this.#read(() => reader.moveTo(0));
+        return;
+      }
       this.reader = reader;
       await reader.open({
         width: this.width,
@@ -393,9 +339,31 @@ export class ContentTranslationsDialog extends LitElement {
     this.#notifyDraft();
     this.requestUpdate();
   }
+  #personalEdits() {
+    const drafts = this.reader!.drafts;
+    return this.reviewNames
+      ? drafts.submission((_, origin) => origin === "personal")
+      : drafts.personalSubmission();
+  }
+  async #move(index: number) {
+    const reader = this.reader!;
+    if (
+      this.busy ||
+      this.reading ||
+      this.uncertain ||
+      !(await this.#beforeClose("navigation")) ||
+      reader !== this.reader
+    )
+      return;
+    this.refused = [];
+    this.actionError = "";
+    this.attempted = false;
+    this.batchReview = [];
+    await this.#read(() => reader.moveTo(index));
+  }
   #notifyDraft(): void {
     this.#window()?.requestUpdate();
-    const personal = JSON.stringify(this.reader?.drafts.personalSubmission());
+    const personal = JSON.stringify(this.#personalEdits());
     if (personal === this.#personal) return;
     this.#personal = personal;
     this.#scope?.changed();
@@ -465,7 +433,9 @@ export class ContentTranslationsDialog extends LitElement {
     this.actionError = "";
     this.refused = [];
     try {
-      const result = await this.api.saveContentTranslations(submitted);
+      const result = await (reader.review
+        ? reader.review.save(submitted)
+        : this.api.saveContentTranslations(submitted));
       if (generation !== this.#generation || !this.open || !this.isConnected) return;
       reader.drafts.commit(submitted, result.saved);
       this.#scope?.commit({ edits: [] });
@@ -473,6 +443,12 @@ export class ContentTranslationsDialog extends LitElement {
       if (reader.drafts.personalSubmission().edits.length || this.#count()) {
         this.#scope?.changed();
         this.requestUpdate();
+        return;
+      }
+      if (reader.review) {
+        this.dispatchEvent(new CustomEvent("translation-reviewed"));
+        this.attempted = false;
+        await this.#read(() => reader.moveTo(reader.index + 1));
         return;
       }
       this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
@@ -498,6 +474,10 @@ export class ContentTranslationsDialog extends LitElement {
           edit.language === params.language &&
           edit.field === params.field,
       );
+      if (reader.review && code === "content.translation_stale") {
+        await this.#read(() => reader.refresh());
+        return;
+      }
       if (cell) {
         this.refused = [{ cell, message }];
         this.busy = false;
@@ -840,6 +820,8 @@ export class ContentTranslationsDialog extends LitElement {
     const action = this.#state();
     const faults = this.#faults();
     const locked = this.busy || this.uncertain !== null;
+    const review = reader?.review;
+    const finished = review && reader.index === review.total;
     const pageButtons =
       !!reader?.canNext ||
       !!reader?.canPrevious ||
@@ -866,16 +848,39 @@ export class ContentTranslationsDialog extends LitElement {
       !this.search.trim() &&
       !this.staged;
     const closeOnly =
-      this.languageView &&
-      !this.#showChanged &&
-      complete &&
-      !this.loading &&
-      !this.readError &&
-      count === 0 &&
-      !reader?.suggestions?.run?.waiting &&
-      !reader?.suggestionError &&
-      !reader?.suggestions?.waitingFixes &&
-      !reader?.suggestions?.suggestions.length;
+      finished ||
+      (this.languageView &&
+        !this.#showChanged &&
+        complete &&
+        !this.loading &&
+        !this.readError &&
+        count === 0 &&
+        !reader?.suggestions?.run?.waiting &&
+        !reader?.suggestionError &&
+        !reader?.suggestions?.waitingFixes &&
+        !reader?.suggestions?.suggestions.length);
+    const fields =
+      reader && config
+        ? html`<dashboard-content-translation-window
+            .rows=${reader.page?.rows ?? []}
+            .languages=${config.languages}
+            .anchor=${this.anchor}
+            .main=${this.languageView && !this.showEveryLanguage ? config.defaultLanguage : ""}
+            .width=${this.width}
+            .drafts=${draft!}
+            .disabled=${locked || this.batchReview.length > 0}
+            .errors=${this.attempted ? faults : this.refused}
+            @translation-change=${this.#change}
+            @translation-open=${(event: CustomEvent<{ row: TranslationRef }>) => {
+              event.stopPropagation();
+              this.#openProduct(event.detail.row);
+            }}
+            @translation-focus=${(event: CustomEvent<{ cell: TranslationCellRef | null }>) => {
+              event.stopPropagation();
+              reader.focus(event.detail.cell);
+            }}
+          ></dashboard-content-translation-window>`
+        : nothing;
     return html`<wt-modal
       data-test="translations-dialog"
       size=${closeOnly ? "compact" : "wide"}
@@ -885,19 +890,32 @@ export class ContentTranslationsDialog extends LitElement {
       .beforeClose=${this.#beforeClose}
       heading=${this.languageView ? fill("translations.language_title", { language }) : t("content_languages.edit_translations")}
       @wt-close=${this.#closed}
-      @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
+      @keydown=${(event: KeyboardEvent) => !this.reviewNames && submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
     >
       ${
         closeOnly
           ? html`<div data-test="complete">
               ${emptyReadMessage(
-                fill("content_gaps.complete", { language: this.#name(this.missing, false) }),
+                finished
+                  ? t("translations.review_complete")
+                  : fill("content_gaps.complete", { language: this.#name(this.missing, false) }),
               )}
             </div>`
-          : html`<p class="help">${intro}</p>`
+          : review
+            ? html`<div class="pages">
+                <wt-button
+                  data-test="previous"
+                  variant="secondary"
+                  ?disabled=${locked || this.reading || !reader.index}
+                  @click=${() => void this.#move(reader.index - 1)}
+                  >${t("translations.previous")}</wt-button
+                >
+                ${fill("translations.position", { position: String(reader.index + 1), total: String(review.total) })}
+              </div>`
+            : html`<p class="help">${intro}</p>`
       }
       ${
-        closeOnly
+        closeOnly || this.reviewNames
           ? nothing
           : html` <dashboard-content-suggestions-bar
               reviewOnly
@@ -926,8 +944,9 @@ export class ContentTranslationsDialog extends LitElement {
             </div>`
           : nothing
       }
+      ${review && !finished ? html`${fields} ${this.#reviews()}` : nothing}
       ${
-        reader && config && !closeOnly
+        !review && reader && config && !closeOnly
           ? html` <div class="filters" ?data-regional=${regionalView && !this.showEveryLanguage}>
                 ${
                   regionalView && !this.showEveryLanguage
@@ -1040,26 +1059,7 @@ export class ContentTranslationsDialog extends LitElement {
               ${this.fixesFilter ? html`<p role="status" data-test="fixes-filter-notice">${t("suggestions.fixes_filter")}</p>` : nothing}
               ${count >= 100 ? html`<p role=${count > 100 ? "alert" : "status"}>${t(count > 100 ? "translations.capacity" : "translations.batch_full")}</p>` : nothing}
               ${draft!.waitingCount > 0 && draft!.suggestedCount > 0 ? html`<p data-test="suggestion-capacity" role="status">${fill("suggestions.capacity", { shown: String(draft!.suggestedCount) })}</p>` : nothing}
-              ${this.loading ? this.#firstRead.render() : nothing}
-              <dashboard-content-translation-window
-                .rows=${reader.page?.rows ?? []}
-                .languages=${config.languages}
-                .anchor=${this.anchor}
-                .main=${this.languageView && !this.showEveryLanguage ? config.defaultLanguage : ""}
-                .width=${this.width}
-                .drafts=${draft!}
-                .disabled=${locked || this.batchReview.length > 0}
-                .errors=${this.attempted ? faults : this.refused}
-                @translation-change=${this.#change}
-                @translation-open=${(event: CustomEvent<{ row: TranslationRef }>) => {
-                  event.stopPropagation();
-                  this.#openProduct(event.detail.row);
-                }}
-                @translation-focus=${(event: CustomEvent<{ cell: TranslationCellRef | null }>) => {
-                  event.stopPropagation();
-                  reader.focus(event.detail.cell);
-                }}
-              ></dashboard-content-translation-window>
+              ${this.loading ? this.#firstRead.render() : nothing} ${fields}
               <div class="counts">
                 ${
                   this.languageView
@@ -1176,6 +1176,7 @@ export class ContentTranslationsDialog extends LitElement {
               >`
             : nothing
         }
+        ${review && !finished ? html`<wt-button data-test="skip" slot="secondary" variant="secondary" ?disabled=${locked || this.reading} @click=${() => void this.#move(reader.index + 1)}>${t("add_to_menus.skip")}</wt-button>` : nothing}
         <wt-button
           data-test="close"
           slot="cancel"
@@ -1192,7 +1193,7 @@ export class ContentTranslationsDialog extends LitElement {
                 variant=${action.variant}
                 ?disabled=${action.unchanged || this.loading || this.busy || Boolean(this.suggestionAction) || this.reading || this.batchReview.length > 0 || count > 100 || Boolean(this.#window()?.hasRejectedEdits) || (!this.uncertain && this.attempted && faults.some((fault) => !this.refused.includes(fault)))}
                 @click=${() => void this.#save()}
-                >${t(this.uncertain ? "translations.retry_batch" : "translations.save")}</wt-button
+                >${t(this.uncertain ? "translations.retry_batch" : review ? "translations.save_next" : "translations.save")}</wt-button
               >`
         }
       </wt-form-actions>

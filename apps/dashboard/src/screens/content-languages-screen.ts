@@ -766,6 +766,8 @@ export class ContentLanguagesScreen extends LitElement {
                 .allNames=${this.allNames}
                 .opener=${this.opener}
                 .languageView=${this.review === null}
+                .reviewNames=${this.review === "suggestions"}
+                @translation-reviewed=${() => void this.#loadGaps()}
                 .reviewFixesOnOpen=${this.review === "fixes"}
                 @translations-closed=${(event: Event) => {
                   event.stopPropagation();

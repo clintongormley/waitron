@@ -1,3 +1,4 @@
+import type { openTranslationReview } from "./content-translations-review.js";
 import type { ContentLanguages } from "@waitron/shared";
 import {
   translationCellKey,
@@ -97,6 +98,25 @@ export class TranslationPages {
     null;
   readError: unknown = null;
   suggestionError: unknown = null;
+  review?: Awaited<ReturnType<typeof openTranslationReview>>;
+  index = 0;
+  async moveTo(index: number): Promise<void> {
+    const review = this.review!;
+    const sequence = ++this.#itemSequence;
+    this.readError = null;
+    this.index = index;
+    this.page = null;
+    this.drafts = new TranslationDrafts(this.#config, []);
+    if (index === review.total) return;
+    try {
+      const current = await review.read(index);
+      if (sequence !== this.#itemSequence) return;
+      this.page = current.page;
+      this.drafts = current.drafts;
+    } catch (error) {
+      if (sequence === this.#itemSequence) this.readError = error;
+    }
+  }
   #config: ContentLanguages;
   #selection: TranslationSelection;
   #active = false;
@@ -283,6 +303,16 @@ export class TranslationPages {
       await this.#readItems(this.#position - 1);
   }
   async refresh(): Promise<void> {
+    if (this.review) {
+      if (!this.page) return this.moveTo(this.index);
+      try {
+        this.receiveCells(await this.api.cells(this.drafts.staged()));
+        this.readError = null;
+      } catch (error) {
+        this.readError = error;
+      }
+      return;
+    }
     if (!this.#active) return;
     const sequence = this.#itemSequence + 1;
     await this.#readItems(this.#position);

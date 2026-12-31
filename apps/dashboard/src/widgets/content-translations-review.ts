@@ -23,6 +23,7 @@ export async function openTranslationReview(
     >,
   config: ContentLanguages,
   selected: string[],
+  writer: Pick<DashboardApi, "saveContentTranslations"> = api,
 ) {
   const languages = [
     config.defaultLanguage,
@@ -37,7 +38,7 @@ export async function openTranslationReview(
   return {
     total: refs.length,
     async save(batch: TranslationBatch) {
-      const result = await api.saveContentTranslations(batch);
+      const result = await writer.saveContentTranslations(batch);
       const dismissed = new Set(batch.edits.map((edit) => edit.suggestionId));
       offers = offers.filter((offer) => !dismissed.has(offer.id));
       return result;
@@ -51,7 +52,7 @@ export async function openTranslationReview(
         item.cells,
         offers.filter((offer) => offer.kind === target.kind && offer.itemId === target.id),
       );
-      return { item, drafts, required: page.required };
+      return { item, drafts, page, required: page.required };
     },
   };
 }

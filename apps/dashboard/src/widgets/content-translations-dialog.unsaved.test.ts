@@ -79,10 +79,12 @@ class TranslationLeaveApp extends LitElement {
     getContentTranslationCells: vi.fn(readCells),
     saveContentTranslations: vi.fn(save),
   } as unknown as DashboardApi;
+  reviewNames = false;
   open = true;
   closed = 0;
   override render() {
     return html`<dashboard-content-translations-dialog
+        .reviewNames=${this.reviewNames}
         .api=${this.api}
         .config=${config}
         language="es"
@@ -349,8 +351,11 @@ function suggestionApi(page: TranslationItemPage, suggestions: ContentSuggestion
     startContentSuggestions: vi.fn(async () => ({ run: null })),
   } as unknown as DashboardApi;
 }
-async function mountWith(api: DashboardApi) {
-  const { el: app } = await mountWidget<TranslationLeaveApp>("translation-leave-test-app", { api });
+async function mountWith(api: DashboardApi, reviewNames = false) {
+  const { el: app } = await mountWidget<TranslationLeaveApp>("translation-leave-test-app", {
+    api,
+    reviewNames,
+  });
   const form = app.shadowRoot!.querySelector("dashboard-content-translations-dialog")!;
   await vi.waitFor(() => expect(form.shadowRoot!.querySelector("[data-test=loading]")).toBeNull());
   await vi.waitFor(() =>
@@ -488,3 +493,93 @@ it("leaves both names of a dish blank when only one more suggestion fits", async
   expect(form["reader"]!.drafts.waitingCount).toBe(2);
   await closeUnasked(app, form);
 });
+
+function reviewApi() {
+  const rows = ["dish", "cake"].map((id) => ({ ...result.rows[0]!, id, cells: [savedCell(id)] }));
+  const api = suggestionApi({ ...result, rows }, [
+    soup("a", "dish", "Soup"),
+    soup("b", "cake", "Cake"),
+  ]);
+  api.getContentTranslationReferences = async () => rows.map(({ kind, id }) => ({ kind, id }));
+  return api;
+}
+
+it("reviews one item, prompts only for typing, and saves only on Save and next", async () => {
+  setLocale("en-GB");
+  const api = reviewApi();
+  const { app, form } = await mountWith(api, true);
+  const root = form.shadowRoot!;
+  const button = (name: string) =>
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test=${name}]`)!;
+  const current = () =>
+    root.querySelector("dashboard-content-translation-window")!.rows.map(({ id }) => id);
+  expect(current()).toEqual(["dish"]);
+  expect(button("previous").disabled).toBe(true);
+  expect(field(form).value).toBe("Soup");
+  await edit(form, "My soup");
+  await userEvent.keyboard("{Enter}");
+  button("skip").click();
+  const warning = await question(app);
+  warning.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await vi.waitFor(() => expect(warning.open).toBe(false));
+  expect(field(form).value).toBe("My soup");
+  field(form).querySelector("wt-icon-button")!.click();
+  await vi.waitFor(() => expect(field(form).value).toBe(""));
+  expect(app.leave.coordinator.isDirty()).toBe(false);
+  button("skip").click();
+  await vi.waitFor(() => expect(current()).toEqual(["cake"]));
+  button("previous").click();
+  await vi.waitFor(() => expect(field(form)?.value).toBe("Soup"));
+  expect(api.saveContentTranslations).not.toHaveBeenCalled();
+  expect(button("save").textContent?.trim()).toBe("Save and next");
+  button("save").click();
+  await vi.waitFor(() => expect(current()).toEqual(["cake"]));
+  expect(api.saveContentTranslations).toHaveBeenCalledWith({
+    edits: [expect.objectContaining({ id: "dish", text: "Soup" })],
+  });
+  button("save").click();
+  await vi.waitFor(() => expect(root.textContent).toContain("Nothing left to review"));
+  expect(api.saveContentTranslations).toHaveBeenCalledTimes(2);
+  await closeUnasked(app, form);
+});
+
+it("retries the next read without resending the saved name", async () => {
+  const api = reviewApi();
+  const { form } = await mountWith(api, true);
+  const root = form.shadowRoot!;
+  vi.mocked(api.getContentTranslationTargets).mockRejectedValueOnce({ code: "connection.failed" });
+  root.querySelector<HTMLElement>("wt-button[data-test=save]")!.click();
+  await vi.waitFor(() => expect(root.querySelector("[data-test=read-error]")).toBeTruthy());
+  root.querySelector<HTMLElement>("[data-test=read-error] wt-button")!.click();
+  await vi.waitFor(() =>
+    expect(root.querySelector("dashboard-content-translation-window")?.rows[0]?.id).toBe("cake"),
+  );
+  expect(api.saveContentTranslations).toHaveBeenCalledOnce();
+});
+
+it.each(["connection.failed", "content.translation_stale"])(
+  "reads the submitted item again after %s before choosing between edits",
+  async (code) => {
+    const api = suggestionApi(result, [soup("a", "dish", "Soup")]);
+    api.getContentTranslationReferences = async () => [{ kind: "product", id: "dish" }];
+    vi.mocked(api.getContentTranslationCells).mockResolvedValueOnce({
+      ...result,
+      cells: [{ ...savedCell("dish", "es", "Other name"), expected: "other" }],
+    });
+    vi.mocked(api.saveContentTranslations).mockRejectedValueOnce({
+      code,
+      params: { kind: "product", id: "dish", language: "es", field: "name" },
+    });
+    const { form } = await mountWith(api, true);
+    const root = form.shadowRoot!;
+    root.querySelector<HTMLElement>("wt-button[data-test=save]")!.click();
+    if (code === "connection.failed") {
+      await vi.waitFor(() => expect(root.querySelector("[data-test=review-batch]")).toBeTruthy());
+      root.querySelector<HTMLElement>("[data-test=review-batch]")!.click();
+    }
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-review]")?.textContent).toContain("Other name"),
+    );
+    expect(api.saveContentTranslations).toHaveBeenCalledOnce();
+  },
+);

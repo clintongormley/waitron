@@ -108,6 +108,9 @@ export const catalanLanguageSettings = {
   "units.abbreviation": "Abreviatura",
 
   "translations.save": "Desa els canvis",
+  "translations.save_next": "Desa i següent",
+  "translations.review_complete": "No queda res per revisar",
+  "translations.position": "{position} de {total}",
   "translations.changed": "Aquest nom ha canviat.",
   "translations.review": "El canvi de nom està pendent de revisió.",
   "translations.review_latest": "Revisa l’última versió",
@@ -248,6 +251,7 @@ export const valencianLanguageSettings = {
   "content_gaps.open": "Obri",
   "content_gaps.open_named": "Obri {name}",
   "translations.save": "Guarda els canvis",
+  "translations.save_next": "Guarda i següent",
   "translations.changed": "Este nom ha canviat.",
   "translations.replace": "Usa el nom actual",
   "translations.help":

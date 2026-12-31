@@ -95,6 +95,7 @@ async function mount(overrides: Record<string, unknown> = {}, liveData?: LiveDat
       requiredNote: null,
     })),
     getContentTranslationGaps: vi.fn(async () => [{ language: "es", count: 1 }]),
+    getContentTranslationReferences: vi.fn(async () => [{ kind: "product", id: "one" }]),
     getContentTranslationTargets: vi.fn(async () => translations()),
     saveContentTranslations: vi.fn(),
     getContentSuggestions: vi.fn(async () => read()),
@@ -447,21 +448,34 @@ describe("Translate all on the Translations page", () => {
       await vi.waitFor(() => expect(review()).not.toBeNull());
       await userEvent.click(review()!);
       const dialog = el.shadowRoot!.querySelector("dashboard-content-translations-dialog")!;
-      await vi.waitFor(() =>
-        expect(dialog.shadowRoot!.querySelector("[name=jump]")).not.toBeNull(),
-      );
       const fixes = mode === "fixes";
+      await vi.waitFor(() =>
+        expect(
+          dialog.shadowRoot!.querySelector(fixes ? "[name=jump]" : "[data-test=skip]"),
+        ).not.toBeNull(),
+      );
+      if (!fixes)
+        expect(api.getContentTranslationReferences).toHaveBeenCalledWith({
+          languages: ["en", "es"],
+          show: "review",
+        });
       expect(api.getContentTranslationTargets).toHaveBeenCalledWith({
         languages: ["en", "es"],
-        missing: { mode: "all" },
-        ...(fixes ? { waitingFixes: true } : {}),
+        ...(fixes
+          ? { missing: { mode: "all" }, waitingFixes: true }
+          : { targets: [{ kind: "product", id: "one" }] }),
       });
-      expect(api.getContentSuggestions).toHaveBeenCalledWith(fixes ? { fixesOnly: true } : {});
-      expect(
-        dialog
-          .shadowRoot!.querySelector("dashboard-content-suggestions-bar")
-          ?.shadowRoot!.querySelector("[data-test=translate-all]"),
-      ).toBeNull();
+      if (fixes) expect(api.getContentSuggestions).toHaveBeenCalledWith({ fixesOnly: true });
+      else expect(api.getContentSuggestions).toHaveBeenCalledWith();
+      expect(dialog.shadowRoot!.querySelector("[data-test=translate-all]")).toBeNull();
+      if (!fixes)
+        expect(dialog.shadowRoot!.querySelector("dashboard-content-suggestions-bar")).toBeNull();
+      else
+        expect(
+          dialog
+            .shadowRoot!.querySelector("dashboard-content-suggestions-bar")
+            ?.shadowRoot!.querySelector("[data-test=translate-all]"),
+        ).toBeNull();
     },
   );
 
