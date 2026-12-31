@@ -28,7 +28,7 @@ import {
   type RosterBreach,
   type WorkRulesData,
 } from "@waitron/workforce";
-import { weekStartOf } from "@waitron/workforce/roster-validation";
+import { weekStartOf, type PlannedShift } from "@waitron/workforce/roster-validation";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { readJsonBody } from "@waitron/server-kit";
 import { requireManagementSession } from "@waitron/server-kit";
@@ -111,19 +111,35 @@ function requireDecision(v: unknown): "approved" | "rejected" {
 async function readRosterBreaches(
   tx: Transaction,
   period: string,
-): Promise<{ breaches: RosterBreach[]; rules: WorkRulesData }> {
+): Promise<{ breaches: RosterBreach[]; rules: WorkRulesData; around: PlannedShift[] }> {
   const week = weekStartOf(period);
   const clock = await readVenueClock(tx);
-  const rows = [];
-  // The weeks around it hold the other side of a rest, and shifts whose business day is in it.
+  const shifts: PlannedShift[] = [];
+  const around: PlannedShift[] = [];
+  // A changed cutover can put a shift's business day outside its roster week.
   for (const offset of [-7, 0, 7]) {
-    rows.push(...(await backend.getRoster(tx, { period: addDay(week, offset) })).shifts);
+    const roster = await backend.getRoster(tx, { period: addDay(week, offset) });
+    for (const {
+      id: shiftId,
+      personId,
+      startsAt,
+      endsAt,
+      startsOffsetMinutes,
+      endsOffsetMinutes,
+    } of roster.shifts) {
+      const shift = {
+        shiftId,
+        personId,
+        startsAt,
+        endsAt,
+        startsOffsetMinutes,
+        endsOffsetMinutes,
+        businessDay: businessDayAt(clock, new Date(startsAt)),
+      };
+      shifts.push(shift);
+      if (offset !== 0) around.push(shift);
+    }
   }
-  const shifts = rows.map(({ id: shiftId, ...shift }) => ({
-    ...shift,
-    shiftId,
-    businessDay: businessDayAt(clock, new Date(shift.startsAt)),
-  }));
   const active = await tx
     .select({ id: persons.id })
     .from(persons)
@@ -132,7 +148,7 @@ async function readRosterBreaches(
     ...new Set([...active.map(({ id }) => id), ...shifts.map(({ personId }) => personId)]),
   ];
   const rules = await readWorkRules(tx, { personIds });
-  return { breaches: validateRoster(shifts, { data: rules, weeks: [week] }), rules };
+  return { breaches: validateRoster(shifts, { data: rules, weeks: [week] }), rules, around };
 }
 
 export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger): void {

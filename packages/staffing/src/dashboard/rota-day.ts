@@ -11,7 +11,7 @@ import {
   personDayShifts,
   personShiftCard,
   warnings,
-  weekBreaches,
+  weekHours,
 } from "./rota-cards.js";
 import { dateLabel } from "./format.js";
 import { hours } from "./rota-format.js";
@@ -127,9 +127,7 @@ export class RotaDay extends LitElement {
     const working = rows.filter((r) => r.shifts.length);
     const off = rows.filter((r) => !r.shifts.length);
     const row = ({ p, shifts }: (typeof rows)[number]) => {
-      const label = html`${p.name}<small class="hours"
-          >${tf("staffing.rota.this_week", { hours: hours(p) })}</small
-        >`;
+      const label = html`${p.name}${weekHours(tf("staffing.rota.this_week", { hours: hours(p) }), this.breaches, p.personId)}`;
       return html`<section data-person=${p.personId}>
         ${
           this.editable && this.canAdd
@@ -153,7 +151,6 @@ export class RotaDay extends LitElement {
               </button>`
             : html`<div class="person" data-test="person-name">${label}</div>`
         }
-        ${warnings(weekBreaches(this.breaches, p.personId))}
         ${shifts.map((s) => personShiftCard(this, s))}
         ${warnings(dailyBreaches(this.breaches, p.personId, day.businessDay))}
       </section>`;

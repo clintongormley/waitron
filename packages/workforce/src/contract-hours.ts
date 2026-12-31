@@ -188,6 +188,7 @@ export function contractHours(input: {
 export function plannedMinutes(
   shifts: readonly PlannedShift[],
   rule: CountryWorkRules["breakRule"],
+  breakAtEndOf?: Set<string>,
 ): Map<string, number> {
   const minutes = new Map<string, number>();
   const time = (at: string) => Date.parse(at) / 60_000;
@@ -204,7 +205,9 @@ export function plannedMinutes(
     const next = sorted[index + 1];
     if (next?.personId === shift.personId && time(next.startsAt) === time(shift.endsAt)) continue;
 
-    let left = !rule.counts && total > rule.overMinutes ? rule.minutes : 0;
+    const hasBreak = total > rule.overMinutes && rule.minutes > 0;
+    if (hasBreak) breakAtEndOf?.add(shift.shiftId);
+    let left = !rule.counts && hasBreak ? rule.minutes : 0;
     for (const shiftId of stretch) {
       const planned = minutes.get(shiftId)!;
       minutes.set(shiftId, Math.max(0, planned - left));

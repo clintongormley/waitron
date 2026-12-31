@@ -1,0 +1,88 @@
+import { html, noChange, nothing, type TemplateResult } from "lit";
+import type { RotaWeek } from "../staffing-types.js";
+import type { RotaWarnings } from "./client.js";
+import { warningList } from "./rota-warning-list.js";
+import type { Show } from "./rota-model.js";
+import { anyoneUnderContract } from "./rota-warnings.js";
+import { t, tf } from "./strings.js";
+
+export function warningSummary(read: RotaWeek, show: Show, warnings: RotaWarnings) {
+  const { count, list, shown } = warningList(read, warnings.breaches, show);
+  if (!count) {
+    const contracted = anyoneUnderContract(
+      { ...read, shifts: read.shifts.filter((s) => shown.has(s.personId)) },
+      warnings.rules,
+    );
+    return { count, list, title: contracted ? t("staffing.rota.no_warnings") : "" };
+  }
+  const title =
+    count === 1
+      ? t("staffing.rota.labour_one")
+      : tf("staffing.rota.labour_count", { count: String(count) });
+  return { count, list, title };
+}
+
+function labour(
+  summary: ReturnType<typeof warningSummary> | undefined,
+  open: boolean,
+  toggle: (open: boolean) => void,
+) {
+  if (!summary?.count && !open)
+    return summary?.title
+      ? html`<span class="summary" data-test="labour-count">${summary.title}</span>`
+      : nothing;
+  return html`${
+      summary
+        ? html`<button
+            type="button"
+            class="labour"
+            aria-haspopup="dialog"
+            @click=${() => toggle(true)}
+          >
+            <span data-test="labour-count"><span aria-hidden="true">⚠</span> ${summary.title}</span>
+          </button>`
+        : nothing
+    }
+    <wt-modal
+      size="compact"
+      data-test="warnings"
+      .open=${open}
+      heading=${summary?.title ?? noChange}
+      @wt-close=${() => toggle(false)}
+    >
+      ${open ? (summary?.list ?? noChange) : nothing}
+      <wt-form-actions slot="footer">
+        <wt-button slot="cancel" variant="secondary" @click=${() => toggle(false)}
+          >${t("staffing.role.close_notice")}</wt-button
+        >
+      </wt-form-actions>
+    </wt-modal>`;
+}
+
+export function rotaHead(
+  read: RotaWeek,
+  summary: ReturnType<typeof warningSummary> | undefined,
+  open: boolean,
+  toggle: (open: boolean) => void,
+  attention: TemplateResult | TemplateResult[],
+  action: TemplateResult | typeof nothing,
+) {
+  const published = read.version?.status === "published";
+  return html`<div class="end">
+    <wt-lozenge data-test="state" tone=${published ? "success" : "neutral"}
+      >${t(published ? "staffing.rota.published" : "staffing.rota.draft")}</wt-lozenge
+    >
+    ${
+      !published && read.version?.changedSincePublished
+        ? html`<span class="note" data-test="still-published"
+            >${t("staffing.rota.still_published")}</span
+          >`
+        : nothing
+    }
+    <span class="attention" data-test="attention">${attention}</span>
+    <span class="visually-hidden" role="status" data-test="warning-status"
+      >${summary?.title ?? ""}</span
+    >
+    ${labour(summary, open, toggle)} ${action}
+  </div>`;
+}

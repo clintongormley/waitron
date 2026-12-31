@@ -269,3 +269,19 @@ it("can start an empty week from every role when showing Everyone on a wide scre
     staffRoleId: "sous",
   });
 });
+
+it.each([390, 1280])("keeps a former person's warning in Everyone only at %i", async (width) => {
+  const week = rotaWeek();
+  week.people = week.people.filter((p) => p.personId !== "laia");
+  week.shifts.find((s) => s.shiftId === "over")!.inactiveName = "Laia";
+  week.absences[0]!.startsOn = "2026-12-03";
+  const root = await mount(week, width);
+  const card = () => root.querySelector("[data-kind=over]")!;
+  expect(card().querySelector("strong")?.textContent).toBe("Laia");
+  expect(card().textContent).toContain("on leave");
+  Object.assign(view, { params: { area: "station:kitchen" } });
+  await view.updateComplete;
+  await (root.host as LitElement).updateComplete;
+  expect(card().textContent).toContain("Laia");
+  expect(card().textContent).not.toContain("on leave");
+});

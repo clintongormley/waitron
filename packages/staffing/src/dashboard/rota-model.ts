@@ -344,7 +344,7 @@ export function slotInstants(read: RotaWeek, slot: Slot): { start: Date; end: Da
   return start && end ? { start, end } : null;
 }
 
-/** A slot's length in elapsed minutes, as a person's planned minutes count it; its clock length
+/** A slot's length in elapsed minutes before breaks; its clock length
  *  when the clock never shows one of its times, a slot the server refuses to fill. */
 export function slotMinutes(read: RotaWeek, slot: Slot): number {
   const at = slotInstants(read, slot);

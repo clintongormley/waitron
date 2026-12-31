@@ -13,6 +13,8 @@ const breach: RosterBreach = {
   previousShiftId: "previous",
   shiftId: "filled",
   businessDay: "2026-12-01",
+  startsAt: "2026-12-01T08:00:00Z",
+  startsOffsetMinutes: 60,
   restMinutes: 540,
   requiredMinutes: 720,
   source: barProfile,

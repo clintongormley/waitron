@@ -224,10 +224,11 @@ assignment names an area and a staff role; own schedules show module description
 when no module describes a shift. The old Team Rota screen and free-text shift/template role are
 retired in part 8. Reset pre-live venues for that contract change.
 
-In Person, you see weekly labour warnings under each name. In Role, the count includes them.
-It shows when there is a warning to count, or somebody shown has a shift and a contract that week.
-For one area the count covers the whole week for people with a shift there or a role needed there.
-Publish covers everyone (A2692, 2026-12-30). A rota day's header reads
+In Person, you see weekly labour warnings under each name. In Role, weekly warnings appear in the list.
+In either view, select the warning count to see the list by person. It includes leave and double bookings.
+With no warnings, you see "No warnings" only when somebody shown has a shift and a contract that week.
+For one area the count covers the whole week for current staff with a shift there or a role needed there.
+Warnings for former staff appear only in Everyone and Publish (A2692, 2026-12-30). A rota day's header reads
 "Closed" on a special day when the whole venue is closed. Week keeps assigned shifts and drops
 unfilled places on that day. On a day that is not a special day, the header reads "Closed"
 when no active department opens and the shown area (or Everyone) has no slot (`isClosed`, `packages/staffing/src/dashboard/rota-model.ts`; A763).

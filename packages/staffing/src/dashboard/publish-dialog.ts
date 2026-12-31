@@ -1,16 +1,16 @@
 import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { formatTimeRange } from "@waitron/shared";
-import { areaName, conflicts, otherShift, keepTimesTogether } from "./rota-conflicts.js";
+import { areaName, keepTimesTogether } from "./rota-conflicts.js";
 import { dateLabel } from "./format.js";
 import { shiftTime } from "./rota-format.js";
-import { shiftOf } from "./rota-cards.js";
+import { personName, shiftOf } from "./rota-cards.js";
 import { LitElement, html, css } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import type { RotaWeek } from "../staffing-types.js";
-import { breachText } from "./rota-warnings.js";
-import { t, tf, countWords } from "./strings.js";
+import { warningList, warningListStyles } from "./rota-warning-list.js";
+import { t, countWords } from "./strings.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -20,15 +20,14 @@ export function publishIssues(week: RotaWeek, breaches: RosterBreach[] = []) {
     partly: [],
     over: [],
   };
-  const name = (id: string) => week.people.find((p) => p.personId === id)?.name;
   for (const day of week.days)
     for (const { area, match } of day.areas) {
       const line = (role: string | null, times: string, person?: string) =>
         [
           dateLabel(day.businessDay),
+          times,
           areaName(week, area),
           week.staffRoles.find((r) => r.id === role)?.name,
-          times,
           person,
         ]
           .filter(Boolean)
@@ -37,13 +36,11 @@ export function publishIssues(week: RotaWeek, breaches: RosterBreach[] = []) {
         const times = formatTimeRange(slot.startsAt, slot.endsAt);
         if (status.kind === "unfilled") groups.unfilled.push(line(slot.staffRoleId, times));
         if (status.kind === "partly_uncovered")
-          groups.partly.push(
-            line(slot.staffRoleId, times, name(shiftOf(week, status.shiftId).personId)),
-          );
+          groups.partly.push(line(slot.staffRoleId, times, personName(week, status.shiftId)));
       }
       for (const id of match.over) {
         const shift = shiftOf(week, id);
-        groups.over.push(line(shift.staffRoleId, shiftTime(shift), name(shift.personId)));
+        groups.over.push(line(shift.staffRoleId, shiftTime(shift), personName(week, id)));
       }
     }
   const list = (lines: string[]) =>
@@ -57,21 +54,21 @@ export function publishIssues(week: RotaWeek, breaches: RosterBreach[] = []) {
         html`<h3>${countWords(k, groups[k].length)}</h3>
           ${list(groups[k])}`,
     );
-  const warnings: string[] = [];
-  for (const shift of week.shifts) {
-    const { leave, overlapping } = conflicts(week, shift.personId, shift);
-    const line = (words: string) =>
-      [dateLabel(shift.businessDay), name(shift.personId), otherShift(week, shift), words]
-        .filter(Boolean)
-        .join(" · ");
-    if (leave) warnings.push(line(t("staffing.rota.leave")));
-    for (const other of overlapping)
-      if (shift.shiftId < other.shiftId)
-        warnings.push(line(tf("staffing.rota.also", { times: otherShift(week, other) })));
+  issues.push(...warningList(week, breaches).list);
+  if (!issues.length) return issues;
+  const days = new Set(week.days.map((day) => day.businessDay));
+  const scheduled = new Set(
+    week.shifts.filter((shift) => days.has(shift.businessDay)).map((shift) => shift.personId),
+  );
+  for (const person of week.people) {
+    if (person.contractedMinutes === null && scheduled.has(person.personId))
+      issues.push(
+        html`<div class="person-warnings">
+          <strong>${person.name}</strong>
+          <div class="missing">${t("staffing.rota.no_contract")}</div>
+        </div>`,
+      );
   }
-  for (const b of breaches)
-    warnings.push([name(b.personId), breachText(b)].filter(Boolean).join(" · "));
-  if (warnings.length) issues.unshift(list(warnings));
   return issues;
 }
 
@@ -80,15 +77,22 @@ export class PublishDialog extends LitElement {
   static override styles = [
     baseStyles,
     firstReadNoticeStyles,
+    warningListStyles,
     css`
+      .missing {
+        margin-top: var(--wt-space-1);
+        color: var(--wt-color-text-muted);
+      }
       h3 {
-        margin: 0 0 var(--wt-space-2);
+        margin: 0 0 var(--wt-space-1);
         font-size: var(--wt-font-size-md);
         font-weight: var(--wt-font-weight-bold);
       }
-      ul {
-        margin: 0 0 var(--wt-space-3);
-        padding-inline-start: var(--wt-space-5);
+      h3 + ul {
+        margin: 0 0 var(--wt-space-4);
+        padding: 0;
+        list-style: none;
+        color: var(--wt-color-warning);
       }
       li {
         overflow-wrap: anywhere;

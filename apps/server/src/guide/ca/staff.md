@@ -364,6 +364,8 @@ També torna a l’inici de sessió al cap de 30 segons sense cap toc ni cap tec
 
 Obre **Equip** → **Quadrant**, o cerca **Personal**. A **Setmana** és on assignes les persones i publiques el quadrant. Fes servir **Mostra** per triar **Tothom** o una àrea. **Mes** mostra quantes persones necessita cada àrea. A sobre de cada setmana amb quadrant, comprova si hi diu **Publicat** o **Esborrany**. Selecciona una data per veure’n els rols i les hores, i tria **Quadrant d’aquesta setmana** per obrir aquella setmana. **Avui** et torna a la setmana o al mes actual.
 
+Selecciona el nombre d’avisos per veure què has de revisar de cada persona. El torn mostra la durada del descans en gris. Si el descans no compta com a feina, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.
+
 Tria **Rol** per veure qui cobreix cada lloc o **Persona** per revisar la setmana de cadascú. Si tries una àrea, **Persona** mostra qui hi té un torn o un rol que hi cal, amb els torns de les altres àrees. El navegador recorda totes dues opcions. Sempre publiques la setmana sencera.
 
 Per començar una setmana buida, tria **Copia la setmana anterior**. Tindràs un esborrany de totes les àrees, encara que només en vegis una. Es copien els torns publicats o, si no es van publicar, els de l’esborrany. Abans de publicar, revisa els buits per permisos aprovats, comptes inactius o horaris que no encaixen aquell dia.

@@ -376,6 +376,8 @@ La caja también vuelve al inicio de sesión tras 30 segundos sin tocar la panta
 
 Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas personas y publicas los turnos. En **Mostrar**, elige un área o míralas todas. En **Mes** ves cuántas personas necesita cada área. Encima de cada semana con turnos, comprueba si pone **Publicado** o **Borrador**. Elige una fecha para ver los roles y las horas, y selecciona **Turnos de esta semana** para abrir esa semana. **Hoy** te lleva a la semana o al mes actual.
 
+Selecciona el número de avisos para ver qué debes revisar de cada persona. El turno muestra la duración del descanso en gris. Si el descanso no cuenta como trabajo, un turno de 8 h 15 min con 15 min de descanso suma 8 h a la semana.
+
 Elige **Rol** para ver quién cubre cada puesto o **Persona** para revisar la semana de cada persona. Si eliges un área, **Persona** muestra a quienes tienen un turno allí o un rol necesario en esa área, incluidos sus turnos en otras áreas. El navegador recuerda ambas opciones. Siempre publicas la semana completa.
 
 Para empezar una semana vacía, elige **Copiar la semana anterior**. Obtendrás un borrador de todas las áreas, aunque solo estés viendo una. Se copian los turnos publicados o, si no se publicaron, los del borrador. Antes de publicar, revisa los huecos por permisos aprobados, cuentas inactivas u horarios que no encajan ese día.

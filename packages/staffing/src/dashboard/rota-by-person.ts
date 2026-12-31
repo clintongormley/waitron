@@ -11,7 +11,7 @@ import {
   personDayShifts,
   personShiftCard,
   warnings,
-  weekBreaches,
+  weekHours,
 } from "./rota-cards.js";
 import { t, tf } from "./strings.js";
 @customElement("rota-by-person")
@@ -50,13 +50,7 @@ export class RotaByPerson extends LitElement {
           ${peopleInOrder(this.week, this.show).map(
             (p) =>
               html`<tr data-person=${p.personId}>
-                <th
-                  scope="row"
-                  ?data-over-contract=${p.contractedMinutes !== null && p.plannedMinutes > p.contractedMinutes}
-                >
-                  ${p.name}<small class="hours">${hours(p)}</small
-                  >${warnings(weekBreaches(this.breaches, p.personId))}
-                </th>
+                <th scope="row">${p.name}${weekHours(hours(p), this.breaches, p.personId)}</th>
                 ${this.week.days.map((day) => {
                   const shifts = personDayShifts(this.week, p.personId, day);
                   return html`<td data-day=${day.businessDay}>

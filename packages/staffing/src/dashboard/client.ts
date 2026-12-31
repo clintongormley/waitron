@@ -1,4 +1,4 @@
-import type { RosterBreach } from "@waitron/workforce/roster-validation";
+import type { PlannedShift, RosterBreach } from "@waitron/workforce/roster-validation";
 import type { WorkRulesData } from "@waitron/workforce/work-rules";
 import type { DashboardRequest, LiveData, QueryController } from "@waitron/dashboard-kit";
 import type { AreaRef } from "../slots.js";
@@ -54,6 +54,7 @@ const specialDayPath = (specialDayId: string) =>
   `/management-api/staffing/special-days/${encodeURIComponent(specialDayId)}`;
 
 export interface RotaWarnings {
+  around: PlannedShift[];
   breaches: RosterBreach[];
   rules: WorkRulesData;
 }
