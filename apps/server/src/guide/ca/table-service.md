@@ -673,6 +673,8 @@ Tria **Imprimeix** per a la primera còpia. La pots reimprimir des de la **Cua d
 
 ## Cancel·la un plat en un compte desat del Taulell {#counter-cancel-item}
 
+Només pots cancel·lar les racions que encara no has servit.
+
 Toca el plat que encara no has enviat i tria **Treu**. Si veus una × al costat del plat, toca la ×.
 Toca la × al costat d’un plat enviat per obrir la finestra **Cancel·la**.
 La capçalera indica què cancel·laràs. Ofereix les mateixes opcions que en una taula, descrites a
@@ -698,6 +700,9 @@ has assignat als plats d’aquell compte. Quan el tornis a moure a una taula, co
 juntament amb els comensals que ja hi hagi.
 
 ## Cancel·la un plat enviat en una taula {#cancel-sent-dish}
+
+Només pots cancel·lar les racions que encara no has servit.
+Les racions servides es queden al compte. Si les vols oferir de franc, aplica un descompte del 100 %.
 
 Entre els plats enviats de la taula, toca el plat i tria **Cancel·la el plat**. Fes servir **−** a la finestra del plat
 per començar a cancel·lar una ració. A **Canvia el plat**, **Cancel·la el plat** obre la mateixa finestra
@@ -1587,7 +1592,7 @@ mateixos permisos. En les comandes per recollir, l’opció apareix després del
 - Per descomptar diners, toca un plat i tria **Aplica un descompte…**, o tria **⋮** → **Aplica un descompte al compte**.
   Toca la **×** al costat d’un descompte per treure’l. Si queda res per cobrar, tria **Cobra**.
   L’últim pagament tanca el compte.
-- **Per treure un plat,** toca’l, tria **Treu-lo del compte** i indica per què. Pot caldre el PIN d’algú amb
+- **Per treure un plat sense servir,** toca’l, tria **Treu-lo del compte** i indica per què. Pot caldre el PIN d’algú amb
   **Aprova descomptes**.
 - **Per desfer qualsevol dels dos canvis,** toca la **×** del costat. El que hi havia al tiquet es queda a la llista
   fins que es tanca el compte, ratllat i amb **Tret** o **Descompte tret**, i torna exactament com estava. Si no hi ha

@@ -26,7 +26,7 @@ export function dishCancellation(
   byId: ReadonlyMap<string, TabLine>,
 ) {
   const dishes = listedDishes(line, (id) => (id === undefined ? undefined : byId.get(id)));
-  if (!dishes?.some(partlyActive)) return undefined;
+  if (!dishes?.some((dish) => !dish.servedAt && partlyActive(dish))) return undefined;
   const name = lineProductName(line.product);
   return removeDish(
     name,
@@ -107,7 +107,14 @@ export function basketExtraActions(
   listing: StoredLines,
 ) {
   const dishes = listedDishes(line, byId);
-  if (dishes === null || !sent || dishes.length !== 1 || !partlyActive(dishes[0]!)) return nothing;
+  if (
+    dishes === null ||
+    !sent ||
+    dishes.length !== 1 ||
+    dishes[0]!.servedAt ||
+    !partlyActive(dishes[0]!)
+  )
+    return nothing;
   const name = fill(t("table.extra_of"), { extra: extra.name, dish: dishName });
   return removeDish(
     name,

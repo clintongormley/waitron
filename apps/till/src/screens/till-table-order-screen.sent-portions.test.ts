@@ -449,8 +449,8 @@ it("A803 portion grouping: a served row whose portions became ready at different
   });
   const el = await openGrouped("served", { currentOrders });
   const sheet = facts(el);
-  expect(sheet.getAttribute("heading")).toBe("Steak");
-  expect(sheet.querySelector("wt-stepper")!.value).toBe(2);
+  expect(sheet.getAttribute("heading")).toBe("Steak\u00a0×\u00a02");
+  expect(sheet.querySelector("wt-stepper")).toBeNull();
   const events = capture(el, "unserve-lines");
   await openMore(el);
   await userEvent.click(s(el, "[data-sent-line-unserve]"));
@@ -519,7 +519,7 @@ it("A803 portion grouping: a part-served row shows the remaining quantity and it
   expect(openedSentRowPrice(sheet)).toBe("€21.00");
   expect(sheet.subtitle).toContain("€10.50 each");
   expect(sheet.subtitle).toContain("1 of 3 served");
-  await userEvent.click(s(el, "[data-sent-line-void]"));
+  await userEvent.click(s(el, "[data-sent-line-comp]"));
   await expect.poll(() => s(el, '[data-sent-part="served"]')).not.toBeNull();
   expect(facts(el).getAttribute("caption")).toContain("by Luis");
   expect(text(facts(el))).toContain("1 of 3 served");
@@ -528,8 +528,8 @@ it("A803 portion grouping: a part-served row shows the remaining quantity and it
 
   const served = await openGrouped("served", {}, 3);
   const servedFacts = facts(served);
-  expect(servedFacts.getAttribute("heading")).toBe("Steak");
-  expect(servedFacts.querySelector("wt-stepper")!.value).toBe(3);
+  expect(servedFacts.getAttribute("heading")).toBe("Steak\u00a0×\u00a03");
+  expect(servedFacts.querySelector("wt-stepper")).toBeNull();
 });
 
 it("a dish's sheet still says what it said while it slides away, then empties", async () => {
@@ -587,10 +587,7 @@ it.each(["open", "settled"] as const)(
     await openMore(el);
     expect(s(el, "[data-sent-line-unserve]") === null).toBe(status === "settled");
     await userEvent.click(s(el, "[data-sent-line-void]"));
-    if (status === "open") {
-      await el.updateComplete;
-      await userEvent.click(s(el, '[data-sent-part="unserved"]'));
-    }
+    expect(parts(el)).toEqual([]);
     expect(events).toEqual([
       {
         lineId: "s-2",
@@ -600,12 +597,12 @@ it.each(["open", "settled"] as const)(
   },
 );
 
-it("A803 portion grouping: a part-served row's window voids and comps its served portion by itself", async () => {
+it("A803 portion grouping: a part-served row's window cancels the rest and discounts its served portion by itself", async () => {
   const el = await openPartServed();
   const cancels = capture(el, "cancel-item");
   await openMore(el);
-  await servedPart(el, "void");
-  expect(cancels).toEqual([{ lineId: "s-1" }]);
+  await userEvent.click(s(el, "[data-sent-line-void]"));
+  expect(cancels).toEqual([{ lineId: "s-2", lineIds: ["s-2", "s-3"] }]);
   expect(s(el, "li[data-open] [data-sent-facts]")).toBeNull();
   cleanupWidgets();
 
@@ -623,17 +620,13 @@ it("A803 portion grouping: a part-served row's window voids and comps its served
   expect((comps[0] as { target: object }).target).not.toHaveProperty("lineIds");
 });
 
-it("A803 portion grouping: two served portions of a part-served row are voided and comped together", async () => {
+it("A803 portion grouping: two served portions of a part-served row are discounted together", async () => {
   const el = await openPartServed({}, 2);
   const cancels = capture(el, "cancel-item");
   await openMore(el);
-  await servedPart(el, "void");
-  expect(cancels).toEqual([
-    {
-      lineId: "s-1",
-      lineIds: ["s-1", "s-2"],
-    },
-  ]);
+  await userEvent.click(s(el, "[data-sent-line-void]"));
+  expect(cancels).toEqual([{ lineId: "s-3" }]);
+  expect(s(el, "li[data-open] [data-sent-facts]")).toBeNull();
   cleanupWidgets();
 
   const again = await openPartServed({}, 2);
@@ -659,11 +652,12 @@ it("A803 portion grouping: a paid part-served row offers no Cancel dish or Disco
 });
 
 it.each(["paid", "another dish"] as const)(
-  "A803 portion grouping: a retained served Cancel dish or Discount… sends nothing once %s",
+  "A803 portion grouping: a retained served Discount… sends nothing once %s",
   async (change) => {
-    for (const action of ["void", "comp"] as const) {
+    {
+      const action = "comp";
       const el = await openPartServed();
-      const events = capture(el, action === "void" ? "cancel-item" : "adjust");
+      const events = capture(el, "adjust");
       await openMore(el);
       await userEvent.click(s(el, `[data-sent-line-${action}]`));
       await el.updateComplete;
@@ -793,18 +787,6 @@ const parts = (el: TillTableOrderScreen) =>
   ].map((part) => [part.dataset.sentPart, part.label, part.tone]);
 
 it.each([
-  ["void", "served", "cancel-item", [{ lineId: "s-1" }]],
-  [
-    "void",
-    "unserved",
-    "cancel-item",
-    [
-      {
-        lineId: "s-2",
-        lineIds: ["s-2", "s-3"],
-      },
-    ],
-  ],
   [
     "comp",
     "served",
@@ -842,8 +824,8 @@ it.each([
     await expect
       .poll(() => parts(el))
       .toEqual([
-        ["unserved", "2 not served yet", action === "void" ? "danger" : ""],
-        ["served", "1 served", action === "void" ? "danger" : ""],
+        ["unserved", "2 not served yet", ""],
+        ["served", "1 served", ""],
       ]);
     expect(sheetOpen(el)).toBe(true);
     expect(events).toEqual([]);
@@ -859,7 +841,7 @@ it.each([
 
 it("the which-part step draws both answers across the dish sheet", async () => {
   const el = await openPartServed();
-  const action = inSheet(el, "[data-sent-line-void]")!;
+  const action = inSheet(el, "[data-sent-line-comp]")!;
   const width = action.getBoundingClientRect().width;
   await userEvent.click(action);
   await expect.poll(() => inSheet(el, "[data-sent-part]")).not.toBeNull();
@@ -872,7 +854,7 @@ it("the which-part step draws both answers across the dish sheet", async () => {
 it("the which-part step says its counts in Spanish, one served portion in the singular", async () => {
   setLocale("es");
   const el = await openPartServed();
-  await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
+  await userEvent.click(inSheet(el, "[data-sent-line-comp]")!);
   await expect
     .poll(() => parts(el).map(([, label]) => label))
     .toEqual([es["table.part_unserved"].replace("{n}", "2"), es["table.part_served_one"]]);
@@ -930,11 +912,11 @@ it("a part-served row whose served part may not be cancelled cancels the rest wi
   expect(events).toEqual([{ lineId: "s-2", lineIds: ["s-2", "s-3"] }]);
 });
 
-it.each(["void", "comp"] as const)(
+it.each(["comp"] as const)(
   "the which-part step under %s… goes back to the dish's actions when the bill settles while it is open",
   async (action) => {
     const el = await openPartServed();
-    const events = capture(el, action === "void" ? "cancel-item" : "adjust");
+    const events = capture(el, "adjust");
     await userEvent.click(inSheet(el, `[data-sent-line-${action}]`)!);
     await expect.poll(() => parts(el)).toHaveLength(2);
     const answer = inSheet(el, '[data-sent-part="unserved"]')!;
@@ -945,10 +927,7 @@ it.each(["void", "comp"] as const)(
     expect(sheetOpen(el)).toBe(true);
     expect(events).toEqual([]);
     // Discount… is gone once the bill settles, so focus lands on the sheet's first action.
-    const landing = inSheet(
-      el,
-      action === "void" ? "[data-sent-line-void]" : "[data-sent-action]:not([disabled])",
-    )!;
+    const landing = inSheet(el, "[data-sent-action]:not([disabled])")!;
     expect(landing).not.toBeNull();
     await expect.poll(() => landing.matches(":focus")).toBe(true);
     el.bills = [bill];
@@ -958,21 +937,14 @@ it.each(["void", "comp"] as const)(
     expect(inSheet(el, `[data-sent-line-${action}]`)).not.toBeNull();
     el.bills = [{ ...bill, status: "settled" }];
     await el.updateComplete;
-    if (action === "comp") {
-      expect(inSheet(el, "[data-sent-line-comp]")).toBeNull();
-      return;
-    }
-    await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
-    await el.updateComplete;
-    expect(parts(el)).toEqual([]);
-    expect(events).toEqual([{ lineId: "s-2", lineIds: ["s-2", "s-3"] }]);
+    expect(inSheet(el, "[data-sent-line-comp]")).toBeNull();
   },
 );
 
 it("a retained which-part answer sends nothing once the sheet has closed", async () => {
   const el = await openPartServed();
-  const events = capture(el, "cancel-item");
-  await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
+  const events = capture(el, "adjust");
+  await userEvent.click(inSheet(el, "[data-sent-line-comp]")!);
   await expect.poll(() => parts(el)).toHaveLength(2);
   const served = inSheet(el, '[data-sent-part="served"]')!;
   await userEvent.keyboard("{Escape}");
@@ -983,10 +955,7 @@ it("a retained which-part answer sends nothing once the sheet has closed", async
   expect(events).toEqual([]);
 });
 
-it.each([
-  ["void", "cancel.one"],
-  ["comp", "comp.title"],
-] as const)(
+it.each([["comp", "comp.title"]] as const)(
   "the which-part step under %s… is headed by a Back to the dish's actions, first in tab order",
   async (action, words) => {
     const el = await openPartServed();
@@ -1048,7 +1017,7 @@ it("keeps the which-part step inside the order column at till width", async () =
     const column = q(el, "[data-draft-pane]").getBoundingClientRect();
     const first = sheet.getBoundingClientRect();
     expect(first.left).toBeGreaterThanOrEqual(column.left - 0.5);
-    await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
+    await userEvent.click(inSheet(el, "[data-sent-line-comp]")!);
     await expect.poll(() => parts(el)).toHaveLength(2);
     const next = sheet.getBoundingClientRect();
     expect(next.bottom).toBeCloseTo(first.bottom, 0);

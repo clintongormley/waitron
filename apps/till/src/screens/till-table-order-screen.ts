@@ -466,10 +466,10 @@ export class TillTableOrderScreen extends LitElement {
   /** The pending row whose sheet holds its choices while the app reads the stations for Move to
    * station…, until the step takes over from it or the app gives up. */
   @state() private sentStationAsking: TillTableOrderScreen["sentLinePending"] = null;
-  /** The pending row whose sheet asks which part Cancel… or Discount… takes. */
+  /** The pending row whose sheet asks which part Discount… takes. */
   @state() private sentPart: {
     pending: NonNullable<TillTableOrderScreen["sentLinePending"]>;
-    action: "void" | "comp";
+    action: "comp";
   } | null = null;
   /** What the open Sent window's fields last reported, for the row it was opened on. */
   @state() private sentChange: {

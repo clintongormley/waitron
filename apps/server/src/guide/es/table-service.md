@@ -703,6 +703,8 @@ Elige **Imprimir** para la primera copia. Puedes reimprimirla desde la **Cola de
 
 ## Cancela un plato de una cuenta guardada del mostrador {#counter-cancel-item}
 
+Solo puedes cancelar las porciones que aún no has servido.
+
 Toca el plato que aún no has enviado y pulsa **Quitar**. Si ves una × junto al plato, pulsa la × en su lugar.
 Toca la × junto a un plato enviado para abrir la hoja **Cancelar**.
 El título de la hoja indica qué vas a cancelar. Ofrece las mismas respuestas que en una
@@ -729,6 +731,9 @@ comensales que has asignado a platos de esa cuenta. Al moverla de nuevo a una me
 asignaciones junto con los comensales que ya están en la mesa.
 
 ## Cancelar un plato enviado en una mesa {#cancel-sent-dish}
+
+Solo puedes cancelar las porciones que aún no has servido.
+Las porciones servidas se quedan en la cuenta. Para no cobrarlas, aplica un descuento del 100 %.
 
 Entre los platos enviados de la mesa, toca el plato y elige **Cancelar plato**. Usa **−** en la hoja
 del plato para empezar a cancelar una porción. En **Cambiar plato**, **Cancelar plato** abre la misma
@@ -1648,7 +1653,7 @@ permisos. En los pedidos para recoger, **Reabrir cuenta** aparece después de la
 - Para descontar dinero, toca un plato y elige **Descuento…**, o elige **⋮** → **Descuento en la cuenta**.
   Toca la **×** junto a un descuento para quitarlo. Si queda algo por cobrar, elige **Cobrar**.
   El último pago cierra la cuenta.
-- **Para quitar un plato,** tócalo, elige **Quitarlo de la cuenta** e indica por qué. Puede hacer falta el PIN de
+- **Para quitar un plato sin servir,** tócalo, elige **Quitarlo de la cuenta** e indica por qué. Puede hacer falta el PIN de
   alguien con **Aprobar descuentos**.
 - **Para deshacer cualquiera de los dos,** toca la **×** que tiene al lado. Lo que estaba en el ticket sigue en la
   lista hasta que se cierra la cuenta, tachado y con **Quitado** o **Descuento quitado**, y vuelve exactamente como

@@ -100,9 +100,9 @@ export interface SentSheetChoice {
   words?: StringKey;
 }
 
-/** Which part of a partly served row Cancel dish or Discount… takes. */
+/** Which part of a partly served row Discount… takes. */
 export interface SentPartStep {
-  action: "void" | "comp";
+  action: "comp";
   unserved: string;
   served: string;
   pick: (served: boolean) => void;
@@ -305,25 +305,22 @@ function choice(view: SentDishSheetView, { action, act, keepOpen, ...given }: Se
 }
 
 function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
-  const tone = part.action === "void" ? "danger" : "";
   return html`<wt-answer-row
       data-sent-part="unserved"
       label=${part.unserved}
-      tone=${tone}
       ?disabled=${view.disabled}
       @click=${() => part.pick(false)}
     ></wt-answer-row
     ><wt-answer-row
       data-sent-part="served"
       label=${part.served}
-      tone=${tone}
       ?disabled=${view.disabled}
       @click=${() => part.pick(true)}
     ></wt-answer-row>`;
 }
 
 /** An opened sent row's More sheet: the dish's facts, then the actions the screen offers for it in
- * order, with Cancel dish last; or, where Cancel dish or Discount… may take either part
+ * order, with Cancel dish last; or, where Discount… may take either part
  * of a partly served row and is tapped, which part it takes; or, after Change… on a fired dish,
  * whether the kitchen has started it, or what it can do once it has. */
 export function sentDishSheet(view: SentDishSheetView): TemplateResult {
@@ -433,25 +430,15 @@ export interface SentOffers {
   comp: boolean;
   compServed: boolean;
   void: boolean;
-  voidServed: boolean;
 }
 
-export type SentLineAction = "station" | "void" | "comp" | "void-served" | "comp-served";
+export type SentLineAction = "station" | "void" | "comp" | "comp-served";
 
-/** The sheet's choices for `offers`. Cancel dish and Discount… go straight to their one part, or,
- * where both parts are offered, ask which (`ask`). */
 export function sentChoices(
   offers: SentOffers,
   act: (action: SentLineAction | "unserve" | "change") => void,
-  ask: (action: "void" | "comp") => void,
+  ask: (action: "comp") => void,
 ): SentSheetChoice[] {
-  const split = (action: "void" | "comp"): SentSheetChoice[] => {
-    const whole = offers[action];
-    const served = offers[action === "void" ? "voidServed" : "compServed"];
-    if (whole && served) return [{ action, act: () => ask(action), keepOpen: true }];
-    if (whole) return [{ action, act: () => act(action) }];
-    return served ? [{ action, act: () => act(`${action}-served`) }] : [];
-  };
   const plain = (["unserve", "change", "station"] as const)
     .filter((action) => offers[action])
     .map((action) => ({
@@ -459,7 +446,13 @@ export function sentChoices(
       act: () => act(action),
       keepOpen: action === "station" || action === "change",
     }));
-  return [...plain, ...split("comp"), ...split("void")];
+  const choices: SentSheetChoice[] = plain;
+  if (offers.comp && offers.compServed)
+    choices.push({ action: "comp", act: () => ask("comp"), keepOpen: true });
+  else if (offers.comp || offers.compServed)
+    choices.push({ action: "comp", act: () => act(offers.comp ? "comp" : "comp-served") });
+  if (offers.void) choices.push({ action: "void", act: () => act("void") });
+  return choices;
 }
 
 function sentSliceState(
@@ -484,7 +477,7 @@ function sentSliceState(
 
 /** The which-part step for `action`: `unserved` and `served` are the row's two parts. */
 export function sentPartStep(
-  action: "void" | "comp",
+  action: "comp",
   unserved: readonly SentSlice[],
   served: readonly SentSlice[],
   pick: (served: boolean) => void,

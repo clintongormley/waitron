@@ -109,7 +109,7 @@ interface SentDishesOptions {
   sentLinePending: SentLinePending | null;
   sentWindow: SentLinePending | null;
   sentStationAsking: SentLinePending | null;
-  sentPart: { pending: SentLinePending; action: "void" | "comp" } | null;
+  sentPart: { pending: SentLinePending; action: "comp" } | null;
   sentChange: { pending: SentLinePending; detail: ModifierChangeDetail } | null;
   sentChangeRefused: {
     pending: SentLinePending;
@@ -348,7 +348,7 @@ export class TableOrderSentDishes {
     return formsOneSentRow(members, this.sentPortionKey(), served) ? served : undefined;
   }
 
-  /** The served portions the sheet's row joins to other lines, for Cancel and Discount to take alone;
+  /** The served portions the sheet's row joins to other lines, for Discount to take alone;
    * `served` is {@link #sentTakeBack}'s answer for `members`. */
   #sentServedApart(
     members: readonly SentSlice[] | undefined,
@@ -595,10 +595,7 @@ export class TableOrderSentDishes {
     const bill = this.#host.bills.find((bill) => bill.workingOrderId === slice.row.workingOrderId);
     return (
       slice.kind !== "cancelled_charged" &&
-      !(
-        slice.kind === "served" &&
-        (slice.row.billStatus === "settled" || bill?.status === "settled")
-      ) &&
+      slice.kind !== "served" &&
       slice.row.billStatus !== "abandoned" &&
       bill?.status !== "abandoned" &&
       !locked &&
@@ -647,12 +644,12 @@ export class TableOrderSentDishes {
       this.#askSentChangeLeave(() => this.#actOnSentLine(pending, action, true));
       return;
     }
-    const apart = action === "void-served" || action === "comp-served";
+    const apart = action === "comp-served";
     const started = action === "void-kitchen-started";
     const own = this.#sentLineMembers();
     const members = apart ? this.#sentServedApart(own, this.#sentTakeBack(own)) : own;
     const slice = members?.[0];
-    if (apart) action = action === "void-served" ? "void" : "comp";
+    if (apart) action = "comp";
     else if (started) action = "void";
     if (
       members === undefined ||
@@ -718,10 +715,7 @@ export class TableOrderSentDishes {
     const recall = this.#change.of(pending);
     const asked =
       this.options.sentPart?.pending === pending ? this.options.sentPart.action : undefined;
-    const part =
-      asked !== undefined && offers[asked] && offers[asked === "void" ? "voidServed" : "compServed"]
-        ? asked
-        : undefined;
+    const part = asked !== undefined && offers[asked] && offers.compServed ? asked : undefined;
     const move = this.options.offerBillMove(row.slices);
     const add = this.#productToAdd(slice!);
     const count = hasWholePortions(lead) ? wholePortions(row.quantity) : null;
@@ -850,7 +844,6 @@ export class TableOrderSentDishes {
       comp: this.#sentCompTarget(members) !== undefined,
       compServed: apart !== undefined && this.#sentCompTarget(apart) !== undefined,
       void: this.#canVoidSent(members[0]!),
-      voidServed: apart !== undefined && this.#canVoidSent(apart[0]!),
     };
     return { offers, takeBack, apart };
   }
@@ -864,7 +857,7 @@ export class TableOrderSentDishes {
 
   #askSentPart(
     pending: SentLinePending,
-    action: "void" | "comp" | undefined,
+    action: "comp" | undefined,
     focus = "[data-sent-part]",
   ): void {
     if (pending !== this.options.sentLinePending || this.#host.busy || this.#host.groupCommandBusy)

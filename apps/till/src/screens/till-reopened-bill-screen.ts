@@ -222,6 +222,11 @@ export class TillReopenedBillScreen extends LitElement {
       tabLinePortionKey(dish, lines, tabLineHeldDiscountIds(dish, lines, discounts)),
     );
     const lineOf = ({ row }: SentSlice) => lines.find((line) => line.id === row.lineId);
+    const unserved = new Set(
+      sentPanel({ groups: [], ungrouped: bill.dishes }, this.billId, inMenu).fired.map(
+        ({ row }) => row.lineId,
+      ),
+    );
     const current = { groups: [], ungrouped: bill.dishes.map(ordinary) };
     const panel = sentPanel(current, this.billId, inMenu);
     const slices = [...panel.served, ...panel.fired].sort((a, b) => a.row.lineNo - b.row.lineNo);
@@ -248,12 +253,13 @@ export class TillReopenedBillScreen extends LitElement {
       const target = discountTarget(on, lines, dish.name, named, named, discounts ?? []);
       const free = Number(target.total) <= 0 || heldLinesFree(on, lines, discounts ?? []);
       const give = free ? undefined : change;
-      const ids = on.map(({ id }) => id);
+      const ids = on.map(({ id }) => id).filter((id) => unserved.has(id));
       const take =
+        ids.length > 0 &&
         takeOff &&
         (() => {
           const asked: CancelItemDetail = {
-            lineId: dish.lineId,
+            lineId: ids[0]!,
             ...(ids.length > 1 && { lineIds: ids }),
             offBill: true,
           };

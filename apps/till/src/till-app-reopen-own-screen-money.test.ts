@@ -987,6 +987,13 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
         .querySelectorAll("[data-sent-line-comp], [data-sent-line-void]"),
     ].map((row) => (row.hasAttribute("data-sent-line-void") ? "take off" : "discount"));
 
+  it("keeps the served dish on the reopened bill alongside an unserved one", async () => {
+    box.lines = [{ ...steak, servedAt: "2026-10-15T11:00:00Z" }, glass];
+    const { el } = await openFromBills(discounts());
+    expect(offers(el, "Steak")).toEqual(["discount"]);
+    expect(offers(el, "Red wine")).toEqual(["discount", "take off"]);
+  });
+
   it("leaves the focus where it is when another till makes a dish free", async () => {
     const stream = liveReadFixture();
     const { el } = await openFromBills({ readLiveEvents: stream.read });

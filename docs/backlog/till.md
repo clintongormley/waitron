@@ -1013,7 +1013,7 @@ through Correct invoice;
 2026-11-25: the two buttons became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md).)
 The paid-serving cases in `line-cancel.test.ts` and `line-cancel-api.test.ts` check
 fully and partly served dishes, prior cancellations, unchanged rows after refusal and completed
-replay after serving. The unpaid served-food case retains its separate cancellation behavior.
+replay after serving. On unpaid bills too, served portions stay on the bill. Staff can discount them by up to 100% (owner, 31 December 2026, A2715).
 
 Serve 1 sends one request per press and closes the sheet after the last serve.
 Undo served lets you choose how many to take back. Keep the standard 44 px targets.
