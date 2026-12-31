@@ -16,6 +16,7 @@ import { cancelledRefundAmount, itemsPayLines } from "../state/bill-payment.js";
 import {
   amountToPay,
   canCloseRefundedZeroBill,
+  closedOwes,
   mayClosePaid,
   tipOrFullyRefunded,
   overpaidOf,
@@ -123,6 +124,7 @@ export class TableOrderPaySummary {
   footControls(store: WorkingOrderStore | null) {
     return {
       pays: this.footPays(),
+      payAlone: this.footPays() && this.#closedOwes() && !this.billHasUnsent(),
       reopened: this.reopenedFoot(store),
       payOffered: () => this.payAndSendOffered(),
       payAmount: () => this.#draftBillDue(store) ?? this.#payEstimate(store),
@@ -348,8 +350,13 @@ export class TableOrderPaySummary {
 
   chargeable(): boolean {
     if (this.screen.paymentConfirmation !== undefined) return true;
-    if (this.options.shownBill !== undefined) return owing(this.options.shownBill);
+    if (this.options.shownBill !== undefined)
+      return owing(this.options.shownBill) || this.#closedOwes();
     return !this.screen.linesRead?.settled || this.screen.linesRead.billId !== this.screen.orderId;
+  }
+
+  #closedOwes(): boolean {
+    return closedOwes(this.options.shownBill, this.balanceShown());
   }
 
   payOffered(): boolean {
@@ -557,7 +564,7 @@ export class TableOrderPaySummary {
       return false;
     if (this.screen.paymentConfirmation !== undefined)
       return this.screen.handheld && shown?.status === "placed";
-    return shown === undefined || shown.status === "open" || shown.status === "placed";
+    return shown === undefined || owing(shown) || this.#closedOwes();
   }
 
   openPay(way: "items" | "whole" = "whole"): void {

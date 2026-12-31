@@ -17,6 +17,8 @@ export interface OrderFoot {
   readonly payAmountPending?: boolean;
   readonly payDisabled?: boolean;
   readonly payPrimary?: boolean;
+  /** Pay fills the foot. */
+  readonly payAlone?: boolean;
   /** Keep Send secondary without a count, before Pay when both are shown. */
   readonly preferPay?: boolean;
   /** Draws Pay greyed out but still tappable, so the screen can say why it cannot be paid now. */
@@ -144,6 +146,7 @@ export const orderFootStyles = css`
   .foot-bar [data-foot^="close-"],
   .foot-bar [data-foot="reopened-close"],
   .foot-bar [data-pay-and-send],
+  .foot-bar [data-pay-alone],
   [data-counter-order-foot]:not(:has([data-foot="send"])) [data-foot="pay"] {
     flex: 1 1 auto;
   }
@@ -329,6 +332,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
           data-pay-sheet
           ?data-counter-pay=${foot.counter}
           ?data-pay-and-send=${foot.payAndSend}
+          ?data-pay-alone=${foot.payAlone}
           variant=${
             (foot.payPrimary || foot.payAndSend) && (!payOff || foot.payLoading)
               ? "primary"

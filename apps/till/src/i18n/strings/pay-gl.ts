@@ -125,6 +125,7 @@ export const galicianPay = {
   "bill_pay.invoice_unanswered":
     "O servidor non respondeu. Non se puido confirmar o cambio da factura.",
   "bill_pay.items": "Pratos por cobrar",
+  "bill_pay.items_barred_closed": "A opción «Pratos» non está dispoñible nunha conta pechada.",
   "bill_pay.items_barred_counter_prepay":
     "Os pedidos do Mostrador nunha zona que cobra antes da preparación páganse con «Un importe», «Divide en partes iguais» ou «Conta enteira».",
   "bill_pay.items_barred_counter_receipt":

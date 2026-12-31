@@ -113,6 +113,12 @@ describe("itemsBarredReason", () => {
     expect(itemsBarredReason(at)).toBeNull();
   });
 
+  it("bars Items on a closed table bill with its own reason", () => {
+    expect(itemsBarredReason({ ...at, printed: true, status: "settled" })).toBe(
+      "bill_pay.items_barred_closed",
+    );
+  });
+
   it("bars Items from Find a bill with its own reason", () => {
     expect(itemsBarredReason({ ...at, found: true, printed: true, status: "placed" })).toBe(
       "bill_pay.items_barred_found",

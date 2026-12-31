@@ -1396,7 +1396,7 @@ When every bill with dishes is paid in full and closed, and there are no dishes 
 a wide till. The till opens an empty bill for the round.
 
 Otherwise, the foot keeps **Pay** and **Send**, or shows the
-[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. **Send** is grey when you have nothing to send. On a reopened bill, [**Close**](table-service.md#print-bill) then takes the place of **Send**.
+[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. **Send** is grey when you have nothing to send. On a reopened bill, [**Close**](table-service.md#print-bill) then takes the place of **Send**. A closed bill with money still to pay shows only **Pay**.
 **Pay** shows what this bill still owes,
 including dishes not yet sent, less any card payment still waiting for an answer. Without **Take payments**, **To pay** shows that amount instead of
 **Pay**. When more than one bill still has an amount to pay, look for **Still to pay at this table**. It includes
@@ -1640,7 +1640,7 @@ so.
 
 **Reopen bill** opens a window first when the guests left without paying and you recorded the bill as
 unpaid. The same window opens when you choose **Split equally** or **An amount** in **Pay** on a
-printed bill, unless it is still open after **Reopen bill**. Confirming it cancels the receipt or invoice and puts the dishes on
+printed bill, unless it is closed or still open after **Reopen bill**. Confirming it cancels the receipt or invoice and puts the dishes on
 a new bill. If this device can print receipts, a cancellation receipt prints: give it to the
 customer. Money already paid counts towards the new bill. Its discounts come back on it, and you can
 remove them before you print it. If the bill had a full invoice, the new bill starts as a full
@@ -2263,7 +2263,8 @@ Counter, enter how many people are still to pay, including this guest.
 On a printed table bill, **Split equally** and **An amount** ask you to confirm reopening the bill
 before they take you to the payment. A bill still open after **Reopen bill** goes straight to the
 payment, but only **Items** then gives each guest a receipt of their own. When you select only some dishes in **Items**, the review
-warns that the payment corrects the printed receipt or full invoice.
+warns that the payment corrects the printed receipt or full invoice. A closed bill with money still to pay also
+goes straight to the payment, but **Items** is not available.
 
 In **Pay**, choose **An amount** and enter what the guest is paying. Use the same keypad when the
 Counter’s reader takes less than the bill. In **Bills**, you also get this keypad
@@ -2300,7 +2301,7 @@ bill switcher.
 While their card is still out, the till that
 took it shows **Being paid on** and the number of their bill; do not charge those dishes again.
 On a printed bill, choose **Whole bill** to collect the amount as printed. For **Split equally**
-or **An amount**, confirm **Reopen bill** first, unless the bill is still open after **Reopen bill**. When you pay with **Items**, the bill reopens as you
+or **An amount**, confirm **Reopen bill** first, unless the bill is closed or still open after **Reopen bill**. When you pay with **Items**, which is not available on a closed bill, the bill reopens as you
 collect for the selected dishes. Confirming **Reopen bill** here cancels the old receipt or invoice; paying with
 **Items** corrects it. To make the printed
 receipt a full invoice, choose **Full invoice instead**.

@@ -90,6 +90,7 @@ interface TableOrderFootControls {
   closes: OrderFoot["closes"];
   reopened: OrderFoot["reopened"];
   pays: boolean;
+  payAlone: boolean;
   help: TemplateResult | undefined;
   selected(line: OrderLine): boolean;
   remove(draft: WorkingOrderStore): TemplateResult;
@@ -149,6 +150,7 @@ export function tableOrderFoot(
         : null,
     payAmountPending: controls.payAmountPending(),
     payPrimary: controls.payPrimary(),
+    payAlone: controls.payAlone,
     payUnavailable: !payAndSend && controls.payUnavailable(),
     payDisabled:
       screen.busy ||
@@ -157,7 +159,9 @@ export function tableOrderFoot(
           controls.draftActionsBusy(store) ||
           !store.lines.every(controls.sendable))),
     sendCount:
-      store === null || payAndSend ? null : newOrderItems(store.lines.filter(controls.sendable)),
+      store === null || payAndSend || controls.payAlone
+        ? null
+        : newOrderItems(store.lines.filter(controls.sendable)),
     sendDisabled: store !== null && controls.sendDisabled(store),
     sendLoading: store !== null && controls.sendLoading(store),
     reopened: controls.reopened,

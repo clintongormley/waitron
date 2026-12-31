@@ -1,0 +1,245 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TillApp } from "./till-app.js";
+import "./till-app.js";
+import type { PartyBill } from "./api/floor-api.js";
+import type { BillBalance, BillPaymentView } from "./api/payments-api.js";
+import { cleanupWidgets, mountWidget, resizeTestWindow } from "./widgets/test-helpers.js";
+import { pastFootChange } from "./widgets/early-press.test-helpers.js";
+import { liveReadFixture } from "../test/live-connection.js";
+import {
+  balanceOf,
+  billOf,
+  cardPaymentOf,
+  cash,
+  choosePayWay,
+  dialog,
+  emit,
+  flush,
+  heldTable,
+  inDialog,
+  invoiceOf,
+  openTable,
+  orderTakingTill,
+  resetBillPayDrafts,
+  stubApi,
+  tableOrder,
+  takeBillPaymentFromDialog,
+  takenOf,
+  text,
+  typeCash,
+} from "../test/bill-pay-app.js";
+
+beforeEach(async () => {
+  resetBillPayDrafts();
+  await resizeTestWindow(1180, 820);
+});
+
+afterEach(cleanupWidgets);
+
+type Refund = BillPaymentView["refunds"][number];
+const refundOf = (state: Refund["state"]): Refund => ({
+  id: "refund-1",
+  paymentId: "pay-1",
+  submissionId: "refund-submission",
+  appliedAmount: "5.00",
+  tipAmount: "0.00",
+  reason: "Cold",
+  state,
+  createdAt: "2026-09-30T20:10:00.000Z",
+  completedAt: state === "completed" ? "2026-09-30T20:11:00.000Z" : null,
+});
+const refunded = (state: Refund["state"]) =>
+  balanceOf({
+    status: "settled",
+    saleId: "sale-1",
+    received: "115.00",
+    outstanding: "5.00",
+    payments: [cardPaymentOf({ applied: "120.00", refunds: [refundOf(state)] })],
+  });
+
+/** A closed bill of €120.00 whose late €5.00 refund left it owing. */
+async function openClosed({
+  bill = {},
+  others = [],
+  balance = refunded("completed"),
+  api: over = {},
+}: {
+  bill?: Partial<PartyBill>;
+  others?: PartyBill[];
+  balance?: BillBalance;
+  api?: Record<string, unknown>;
+} = {}) {
+  const box = billOf({
+    status: "settled",
+    outstanding: "5.00",
+    hasPayments: true,
+    receiptAvailable: true,
+    invoiceNumber: "A/7",
+    ...bill,
+  });
+  const read = { balance };
+  const reopenBill = vi.fn();
+  const splitAfterPrint = vi.fn();
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue({ ...orderTakingTill, fullInvoices: true }),
+    getTablesState: vi.fn().mockResolvedValue([heldTable({ outstanding: "0.00" })]),
+    getPartyBills: vi.fn(async () => [{ ...box }, ...others]),
+    getBillBalance: vi.fn(async () => read.balance),
+    readCurrentOrders: vi.fn().mockResolvedValue({
+      revision: 3,
+      hasGroups: false,
+      nextDisplayNumber: 1,
+      retainedCourses: [],
+      reminder: null,
+      groups: [],
+      ungrouped: [],
+    }),
+    getTransactionReceipt: vi.fn().mockResolvedValue({ ...invoiceOf("120.00"), invoiceType: "F2" }),
+    previewFullInvoice: vi.fn().mockResolvedValue({}),
+    previewBillPayment: vi.fn().mockResolvedValue(cash("5.00", "0.00")),
+    takeBillPayment: vi.fn(async () => {
+      box.outstanding = "0.00";
+      read.balance = balanceOf({
+        status: "settled",
+        saleId: "sale-1",
+        received: "120.00",
+        outstanding: "0.00",
+      });
+      return takenOf({ applied: "5.00", tendered: "5.00" }, read.balance);
+    }),
+    reopenBill,
+    splitAfterPrint,
+    ...over,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el);
+  await expect
+    .poll(() => text(tableOrder(el).shadowRoot!.querySelector("[data-bill-totals]")))
+    .not.toBe("");
+  return { el, api, read, reopenBill, splitAfterPrint };
+}
+
+const foot = (el: TillApp) =>
+  [
+    ...tableOrder(el).shadowRoot!.querySelectorAll<HTMLElement>(
+      "[data-order-foot-bar] [data-foot]",
+    ),
+  ].map(text);
+const cancelWindow = (el: TillApp) => el.shadowRoot!.querySelector("till-cancel-credit-dialog");
+
+async function openPay(el: TillApp) {
+  await expect.poll(() => foot(el)).toEqual(["Pay €5.00"]);
+  pastFootChange();
+  tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+  await expect.poll(() => dialog(el)).toBeTruthy();
+  await flush(el);
+}
+
+describe("Pay on a closed table bill that still owes money", () => {
+  it("takes what is owed on the closed bill, then goes", async () => {
+    const { el, api, reopenBill, splitAfterPrint } = await openClosed();
+    await openPay(el);
+    await typeCash(el, "5");
+    await takeBillPaymentFromDialog(el);
+    await expect
+      .poll(() => vi.mocked(api.takeBillPayment).mock.calls)
+      .toEqual([
+        ["wo-4", expect.objectContaining({ applied: "5.00", method: "cash" }), expect.anything()],
+      ]);
+    await expect.poll(() => foot(el)).toEqual(["Finish table"]);
+    expect(reopenBill).not.toHaveBeenCalled();
+    expect(splitAfterPrint).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when staff leave Pay", async () => {
+    const { el, api, reopenBill, splitAfterPrint } = await openClosed();
+    await openPay(el);
+    emit(dialog(el)!, "bill-pay-close");
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(foot(el)).toEqual(["Pay €5.00"]);
+    for (const call of [api.takeBillPayment, reopenBill, splitAfterPrint])
+      expect(call).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["share", "till-split-equally"],
+    ["contribution", "[data-amount-pay]"],
+  ] as const)("goes straight to %s, without cancelling the receipt", async (way, shown) => {
+    const { el } = await openClosed();
+    await openPay(el);
+    await choosePayWay(el, way);
+    await expect.poll(() => inDialog(el, shown)).not.toBeNull();
+    expect(cancelWindow(el)).toBeNull();
+  });
+
+  it("greys Items and says why", async () => {
+    const { el } = await openClosed();
+    await openPay(el);
+    expect(inDialog(el, '[data-quiet-pay-way="items"]')!.disabled).toBe(true);
+    expect(text(inDialog(el, "[data-pay-items-reason]"))).toBe(
+      "Items is not available on a closed bill.",
+    );
+  });
+
+  it("opens the receipt to make it a full invoice", async () => {
+    const { el } = await openClosed();
+    await openPay(el);
+    inDialog(el, "[data-pay-invoice]")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-instead]")!
+      .click();
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-ticket-view")?.saleId)
+      .toBe("sale-1");
+    const ticket = el.shadowRoot!.querySelector("till-ticket-view")!.shadowRoot!;
+    const offer = () => ticket.querySelector("till-receipt-full-invoice")?.shadowRoot;
+    await expect.poll(() => offer()?.querySelector("[data-full-invoice-make]")).toBeTruthy();
+  });
+
+  it("waits for a card refund to finish", async () => {
+    const stream = liveReadFixture();
+    const { el, read } = await openClosed({
+      balance: refunded("pending"),
+      api: { readLiveEvents: stream.read },
+    });
+    stream.event("ready");
+    await flush(el, 6);
+    expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-totals]"))).toContain(
+      "Card refund in progress",
+    );
+    expect(foot(el)).not.toContain("Pay €5.00");
+    read.balance = refunded("completed");
+    stream.event("change", '[{"type":"bill_payments"}]');
+    await expect.poll(() => foot(el)).toEqual(["Pay €5.00"]);
+  });
+
+  it("still opens Pay to choose another way after a card gave no answer", async () => {
+    const card = cardPaymentOf({ id: "pay-2", applied: "5.00", state: "pending", canChoose: true });
+    const { el } = await openClosed({
+      bill: { reserved: "5.00" },
+      balance: {
+        ...refunded("completed"),
+        outstanding: "0.00",
+        reserved: "5.00",
+        payments: [card],
+      },
+    });
+    await expect.poll(() => foot(el)).toHaveLength(1);
+    expect(foot(el)[0]).toContain("Pay");
+    pastFootChange();
+    tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await expect.poll(() => dialog(el)).toBeTruthy();
+  });
+
+  it.each<[string, Partial<PartyBill>]>([
+    ["paid", { outstanding: "0.00" }],
+    ["closed as a deferred payment", { deferred: true }],
+    ["left unpaid", { leftUnpaid: true }],
+  ])("is not offered on a bill %s", async (_, bill) => {
+    // An unpaid bill keeps Finish table away, which would stand in Pay's place.
+    const others = [billOf({ workingOrderId: "wo-5", billNumber: 2 })];
+    const { el } = await openClosed({ bill, others });
+    await flush(el, 6);
+    expect(tableOrder(el).orderId).toBe("wo-4");
+    expect(foot(el).join()).not.toContain("Pay");
+  });
+});

@@ -1501,7 +1501,7 @@ nunha pantalla ancha, toca un prato. Ábrese unha conta baleira para a rolda.
 
 Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**, ou os
 [botóns para pechar a conta](table-service.md#close-paid-bill) se non queda nada por pagar. **Envía** aparece en gris se non
-tes nada que enviar. Nunha conta reaberta, [**Pecha**](table-service.md#print-bill) aparece entón no lugar de **Envía**. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
+tes nada que enviar. Nunha conta reaberta, [**Pecha**](table-service.md#print-bill) aparece entón no lugar de **Envía**. Unha conta pechada con diñeiro por pagar só amosa **Cobra**. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
 enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se máis dunha conta ten
 aínda un importe por pagar, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
 enviaches de calquera conta da mesa e desconta os pagamentos con tarxeta que aínda agardan
@@ -1753,7 +1753,7 @@ factura corrixidos, ou que non cambiou nada. Se o documento non se puido enviar,
 
 **Reabre a conta** abre antes unha xanela se os clientes marcharon sen pagar e rexistraches a conta como
 non pagada. A mesma xanela ábrese cando escolles **Divide en partes iguais** ou **Un importe** en
-**Cobra** nunha conta impresa, agás se segue aberta despois de **Reabre a conta**. Ao confirmala, anúlase o tícket ou a factura e os pratos
+**Cobra** nunha conta impresa, agás se está pechada ou segue aberta despois de **Reabre a conta**. Ao confirmala, anúlase o tícket ou a factura e os pratos
 pasan a unha conta nova. Se este dispositivo pode imprimir tíckets, imprime un tícket de anulación.
 Entrégallo ao cliente. O que xa pagaron conta para a conta nova. Recupéranse os descontos e podes
 quitalos antes de imprimila. Se a conta tiña factura completa, a nova comeza cunha factura completa a
@@ -2422,7 +2422,8 @@ mostrador, indica cantas persoas quedan por pagar, incluída esta.
 Nunha conta de mesa impresa, **Divide en partes iguais** e **Un importe** pídenche que confirmes
 que queres reabrir a conta antes de pasar ao pagamento. Unha conta que segue aberta despois de **Reabre a conta** pasa directamente ao pagamento,
 pero entón só **Pratos** lle dá a cada cliente o seu propio tícket. Se só escolles algúns pratos en **Pratos**,
-ao revisar verás un aviso de que o pagamento corrixe o tícket ou a factura completa que se imprimiu.
+ao revisar verás un aviso de que o pagamento corrixe o tícket ou a factura completa que se imprimiu. Unha conta pechada con diñeiro por
+pagar tamén pasa directamente ao pagamento, pero **Pratos** non está dispoñible.
 
 En **Cobra**, escolle **Un importe** e introduce o que paga o cliente. Usa o mesmo teclado cando
 cobres co lector do mostrador menos do que suma a conta. En **Contas**
@@ -2468,8 +2469,8 @@ punto de venda que o iniciou amosa **Está a cobrarse en** e o número da conta.
 eses pratos.
 
 Nunha conta impresa, escolle **Conta enteira** para cobrar o importe impreso. Para **Divide en
-partes iguais** ou **Un importe**, confirma primeiro **Reabre a conta**, agás que a conta siga aberta despois de
-**Reabre a conta**. Con **Pratos**, a conta
+partes iguais** ou **Un importe**, confirma primeiro **Reabre a conta**, agás que a conta estea pechada ou siga aberta despois de
+**Reabre a conta**. Con **Pratos**, que non está dispoñible nunha conta pechada, a conta
 reábrese cando cobras os pratos escollidos. Ao confirmar aquí **Reabre a conta** anúlase o tícket ou a factura
 anterior; con **Pratos**, corríxese. Para converter o tícket impreso en factura completa, escolle **Usa unha factura completa**.
 

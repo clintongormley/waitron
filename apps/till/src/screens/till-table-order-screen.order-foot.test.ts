@@ -475,6 +475,24 @@ describe("the order foot's Pay", () => {
     expect(started.flat()).toEqual([]);
   });
 
+  it("draws Pay alone, across the foot, on a closed bill that still owes", async () => {
+    const { el } = await mountFooter({
+      bills: [{ ...footerBill, status: "settled", outstanding: "3.00" }],
+    });
+    expect(foot(el, "send")).toBeNull();
+    const [pay, dock] = [foot(el, "pay")!, dockOf(el)].map((part) => part.getBoundingClientRect());
+    expect(pay!.width).toBeGreaterThan(dock!.width * 0.9);
+  });
+
+  it("keeps Send on a closed bill that still owes while a dish is unsent", async () => {
+    const { el } = await mountFooter({
+      bills: [{ ...footerBill, status: "settled", outstanding: "3.00" }],
+      draftStore: unsent(),
+    });
+    expect(foot(el, "pay")!.hasAttribute("unavailable")).toBe(true);
+    expect(foot(el, "send")).not.toBeNull();
+  });
+
   it("opens the sheet on an open bill, and asks for the presented sheet on a presented one", async () => {
     const { el } = await mountFooter();
     const asked = capture(el, "bill-pay");

@@ -75,6 +75,7 @@ export const catalanPay = {
   "bill_pay.invoice_unanswered":
     "El servidor no ha respost i no s’ha pogut confirmar el canvi de la factura.",
   "bill_pay.items": "Plats per cobrar",
+  "bill_pay.items_barred_closed": "L’opció «Plats» no està disponible en un compte tancat.",
   "bill_pay.items_barred_counter_prepay":
     "No es pot cobrar per plats una comanda del taulell en una zona on es cobra abans de preparar-la.",
   "bill_pay.items_barred_counter_receipt":

@@ -67,12 +67,15 @@ export function moneyMoves(balance: BillBalance | null): boolean {
   );
 }
 
+const refundWaits = (balance: BillBalance | null) =>
+  !!balance?.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending"));
+
 /** What Pay offers on a reopened bill's own screen: what is outstanding, else what the bill's cards
  * hold once the box lets staff choose about one that never answered. Null with neither, or while a
  * refund has no answer. */
 export function payOfferedAmount(balance: BillBalance): string | null {
   const { outstanding, payments } = balance;
-  if (payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending"))) return null;
+  if (refundWaits(balance)) return null;
   if (compareDecimal(decimal(outstanding), decimal("0")) > 0) return outstanding;
   return payments.some(({ state, canChoose }) => state === "pending" && canChoose)
     ? reservedOf(balance)
@@ -82,6 +85,21 @@ export function payOfferedAmount(balance: BillBalance): string | null {
 /** Open or placed; unlike `stillToPay`, counts an open bill with nothing outstanding. */
 export function owing(bill: Pick<PartyBill, "status">): boolean {
   return bill.status === "open" || bill.status === "placed";
+}
+
+/** A closed bill Pay can take money on. A card still waiting does not stop it: staff may choose
+ * another way to pay from Pay. */
+export function closedOwes(
+  bill: Pick<PartyBill, "status" | "outstanding" | "deferred" | "leftUnpaid"> | undefined,
+  balance: BillBalance | null,
+): boolean {
+  return (
+    bill?.status === "settled" &&
+    !bill.deferred &&
+    !bill.leftUnpaid &&
+    compareDecimal(decimal(bill.outstanding), decimal("0")) > 0 &&
+    !refundWaits(balance)
+  );
 }
 
 /** Open, or sent from a Counter with no receipt yet: `issued` names the receipt it has. */
@@ -247,17 +265,21 @@ export function paidInPart(bill: { status?: PartyBill["status"]; hasPayments: bo
   return bill.hasPayments && (bill.status === undefined || bill.status === "open");
 }
 
-/** A table's bill holding an issued receipt, not one already reopened, which can be paid in parts
- * as it is. */
+/** A table's bill holding an issued receipt, not one closed or already reopened, which can be paid
+ * in parts as it is. */
 export function issuedTableBill(
   open: Pick<BillPaying, "surface" | "printed" | "billId">,
-  bills: readonly Pick<PartyBill, "workingOrderId" | "receiptAvailable" | "reopened">[],
+  bills: readonly Pick<PartyBill, "workingOrderId" | "status" | "receiptAvailable" | "reopened">[],
 ): boolean {
   return (
     open.surface === "table" &&
     open.printed === true &&
     bills.some(
-      (bill) => bill.workingOrderId === open.billId && bill.receiptAvailable && !bill.reopened,
+      (bill) =>
+        bill.workingOrderId === open.billId &&
+        bill.status !== "settled" &&
+        bill.receiptAvailable &&
+        !bill.reopened,
     )
   );
 }

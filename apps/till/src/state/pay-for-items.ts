@@ -214,9 +214,9 @@ export function itemsAllocated(
 }
 
 /** Why the Pay window offers no Items, as Pay for items refuses: from Find a bill; on a Counter
- * order whose receipt is issued; on one sent to the kitchen in a mode that takes payment first; or
- * on a bill `placed` with no receipt at a table (a Counter order sent and then moved there); else
- * null. */
+ * order whose receipt is issued; on a closed bill; on one sent to the kitchen in a mode that takes
+ * payment first; or on a bill `placed` with no receipt at a table (a Counter order sent and then
+ * moved there); else null. */
 export function itemsBarredReason(open: {
   found: boolean;
   counter: boolean;
@@ -226,6 +226,7 @@ export function itemsBarredReason(open: {
 }): StringKey | null {
   if (open.found) return "bill_pay.items_barred_found";
   if (open.counter && open.printed) return "bill_pay.items_barred_counter_receipt";
+  if (open.status === "settled") return "bill_pay.items_barred_closed";
   if (open.status !== "placed" || open.printed) return null;
   if (!open.counter) return "bill_pay.items_barred_moved_to_table";
   return open.paysAfterSending ? null : "bill_pay.items_barred_counter_prepay";

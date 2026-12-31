@@ -245,7 +245,8 @@ it.each([
 ])("distinguishes Bills from the destination search in %s", (language, search) => {
   expect(t("floor.destination_bill_search", language)).toBe(search);
   const heading = t("floor.bills", language);
-  expect(t("bill_pay.items_barred_found", language)).toContain(t("bill_pay.way_items", language));
+  for (const key of ["bill_pay.items_barred_found", "bill_pay.items_barred_closed"] as const)
+    expect(t(key, language)).toContain(t("bill_pay.way_items", language));
   const reference = language.startsWith("ca-") ? `«${heading}»` : heading;
   const named = (text: string, from: string) => {
     expect.soft(text, from).toContain(reference);

@@ -2743,6 +2743,7 @@ export const en = {
   "bill_pay.items_barred_counter_prepay":
     "A Counter order in a zone paid before preparation is paid with An amount, Split equally or Whole bill.",
   "bill_pay.items_barred_found": "Items is not available from Bills.",
+  "bill_pay.items_barred_closed": "Items is not available on a closed bill.",
   "bill_pay.paying_portions": "Paying for",
   "bill_pay.amount": "Amount",
   "bill_pay.people": "People still to pay",
@@ -5972,6 +5973,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_barred_counter_prepay":
     "Un pedido de mostrador en una zona que se paga antes de preparar se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
   "bill_pay.items_barred_found": "«Artículos» no está disponible en «Cuentas».",
+  "bill_pay.items_barred_closed": "«Artículos» no está disponible en una cuenta cerrada.",
   "bill_pay.paying_portions": "Paga",
   "bill_pay.amount": "Importe",
   "bill_pay.people": "Personas que faltan por pagar",

@@ -323,6 +323,12 @@ describe("issuedTableBill", () => {
     expect(issuedTableBill(open, [bill({ status: "placed", receiptAvailable: true })])).toBe(true);
   });
 
+  it("a closed bill is not an issued table bill", () => {
+    expect(issuedTableBill(open, [bill({ status: "settled", receiptAvailable: true })])).toBe(
+      false,
+    );
+  });
+
   it("a reopened bill is not an issued table bill", () => {
     expect(issuedTableBill(open, [bill({ reopened: true, receiptAvailable: true })])).toBe(false);
   });

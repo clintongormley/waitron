@@ -483,6 +483,27 @@ it("offers Pay on a finished table when a counted refund goes through late", asy
   expect((await balanceOf(v, s.tabId)).json.outstanding).toBe("0.00");
 });
 
+it("files nothing when a closed bill at an open table pays back a refund that went through late", async () => {
+  const v = at.venue;
+  const s = await partialRefund();
+  await s.count();
+  await takeContribution(v, s.tabId, "10.00");
+  s.show();
+  await s.recover();
+  const bill = () => v.db.select().from(workingOrders).where(eq(workingOrders.id, s.tabId)).get()!;
+  const filed = () =>
+    v.db.get(sql`select (select count(*) from verifactu_records) as records,
+      (select count(*) from sales) as sales, (select count(*) from invoice_corrections) as corrections`);
+  const before = filed();
+  expect(before).toEqual({ records: 1, sales: 1, corrections: 0 });
+  expect(bill().status).toBe("settled");
+  expect((await balanceOf(v, s.tabId)).json.outstanding).toBe("5.00");
+  await takeContribution(v, s.tabId, "5.00");
+  expect((await balanceOf(v, s.tabId)).json.outstanding).toBe("0.00");
+  expect(bill().status).toBe("settled");
+  expect(filed()).toEqual(before);
+});
+
 it("counts a refund recorded outside Waitron just once when SumUp lists it", async () => {
   const v = at.venue;
   const s = await counted();
