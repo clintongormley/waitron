@@ -54,3 +54,5 @@ export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
     },
   },
 };
+
+export { bookingProfilePath } from "./online/booking-profile-path.js";

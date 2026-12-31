@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
 import { codeMessage, createRequest, t } from "@waitron/dashboard-kit";
-import { BOOKINGS_DASHBOARD } from "./index.js";
+import { BOOKINGS_DASHBOARD, bookingProfilePath } from "./index.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 
 const containers: HTMLElement[] = [];
@@ -10,6 +10,13 @@ afterEach(() => {
 });
 
 describe("BOOKINGS_DASHBOARD contribution", () => {
+  it("keeps new and existing online booking profiles under their department", () => {
+    const tab = "/venue-operations/department/bar%2Froom/view/online-booking";
+    expect(bookingProfilePath("bar/room")).toBe(`${tab}/new`);
+    expect(bookingProfilePath("bar/room", "new")).toBe(`${tab}/profile/new`);
+    expect(bookingProfilePath("bar/room", "..")).toBe(`${tab}/profile/~..`);
+  });
+
   it("declares the bookings screen's identity, nav placement and permission", () => {
     expect(BOOKINGS_DASHBOARD.module).toBe("bookings");
     expect(BOOKINGS_DASHBOARD.screen).toMatchObject({
