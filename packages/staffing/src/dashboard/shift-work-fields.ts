@@ -9,7 +9,7 @@ import { t, tf } from "./strings.js";
 export const shiftWorkStyles = css`
   .work-row {
     display: grid;
-    grid-template-columns: minmax(min(12rem, 60%), 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(min(13.25rem, 66%), 1fr) minmax(0, 1fr);
     gap: var(--wt-space-2);
   }
 `;

@@ -1523,26 +1523,35 @@ it("closes an edit when a refresh reorders the saved blocks or editing ends", as
   expect(byTest(painter, "delete-hours")).toBeNull();
 });
 
-it.each([360, 390])("shows the full inherited cleanup duration at %i px", async (width) => {
+it.each(
+  (["es-ES", "gl-ES", "ca-ES", "ca-ES-valencia"] as const).flatMap((locale) =>
+    [360, 390].map((width) => ({ locale, width })),
+  ),
+)("shows full inherited durations in $locale at $width px", async ({ locale, width }) => {
   const size = [innerWidth, innerHeight] as const;
   const font = document.body.style.font;
   try {
-    document.body.style.font = "14px system-ui";
+    document.body.style.font = "16px system-ui";
     await page.viewport(width, 844);
-    setLocale("es-ES");
+    setLocale(locale);
     const read = seasonStaffing();
+    read.areas[0]!.weekdays[2]![0]!.startsAt = "10:30";
     read.areas[0]!.weekdays[2]![0]!.endsAt = "17:30";
     const { painter } = await mount({ read: async () => read });
+    painter.style.setProperty("--wt-field-text-font-size-fine", "16px");
     const strip = root(painter).querySelector("painter-day-strip")!;
     strip.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
     await settle(painter);
     root(painter).querySelector("painter-day-list")!.shadowRoot!.querySelector("button")!.click();
     await settle(painter);
-    const field = root(painter).querySelector("wt-combobox[name=cleanupMinutes]")!;
-    const value = field.shadowRoot!.querySelector<HTMLElement>(".value")!;
     await document.fonts.ready;
-    expect(value.textContent).toContain("1 h 30 min");
-    expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+    for (const name of ["cleanupMinutes", "setupMinutes"]) {
+      const field = root(painter).querySelector(`wt-combobox[name=${name}]`)!;
+      const value = field.shadowRoot!.querySelector<HTMLElement>(".value")!;
+      expect(getComputedStyle(value).fontSize).toBe("16px");
+      expect(value.textContent).toContain("1 h 30 min");
+      expect.soft(value.scrollWidth, value.textContent!).toBeLessThanOrEqual(value.clientWidth);
+    }
   } finally {
     document.body.style.font = font;
     await page.viewport(...size);
