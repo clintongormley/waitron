@@ -1,3 +1,4 @@
+import { waitingLate } from "./late-deposit-refund.js";
 import { confineTo } from "./testing/session-holding.js";
 import { markIncidentHandled } from "@waitron/core";
 import { tenderRefundIsLive } from "./tender-refund-sends.js";
@@ -719,6 +720,16 @@ it.each(["down", "missing"] as const)(
   },
 );
 
+async function handleRefundAlert() {
+  const v = at.venue;
+  const { id } = v.db.get<{ id: string }>(
+    sql`select id from incidents where code='bill.refund_found'`,
+  )!;
+  await inTx(v, (tx) =>
+    markIncidentHandled(tx, { id, personId: v.adminId, handledAt: v.clock.now().instant }),
+  );
+}
+
 function alerts() {
   return at.venue.db
     .all<{ code: string }>(sql`select code from incidents where code like 'bill.%refund%'`)
@@ -1152,12 +1163,7 @@ it.each([false, true])(
       s.show();
       await s.recover();
       expect(alerts()).toEqual(["bill.refund_found"]);
-      const { id } = v.db.get<{ id: string }>(
-        sql`select id from incidents where code='bill.refund_found'`,
-      )!;
-      await inTx(v, (tx) =>
-        markIncidentHandled(tx, { id, personId: v.adminId, handledAt: v.clock.now().instant }),
-      );
+      await handleRefundAlert();
     } else {
       s.show();
       expect((await s.refund()).status).toBe(409);
@@ -1598,6 +1604,14 @@ it("retries a late refund after the records check recovers without giving cash a
     expect((await s.balance()).overpaid).toBe("0.00");
     s.down.add(s.reads.at(-1)!);
     expect((await s.cash()).status).toBe(409);
+    expect(alerts()).toEqual(["bill.refund_found"]);
+    await handleRefundAlert();
+    check.mockResolvedValueOnce({
+      ok: false,
+      checked: 1,
+      issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+    } as Awaited<ReturnType<typeof backend.checkIntegrity>>);
+    await s.recover(240000);
     expect(alerts()).toEqual(["bill.refund_found"]);
   } finally {
     check.mockRestore();
@@ -2189,4 +2203,73 @@ it("keeps the waiter’s refund approval when a table deposit refund arrives lat
   ).toBe(first.authorizedBy);
   await takeContribution(v, id, "155.00");
   expect((await onAdvance.balance(id)).outstanding).toBe("0.00");
+});
+
+it.each(["failed", "completed"] as const)(
+  "names the manager when SumUp still lists a pending refund recorded as %s",
+  async (outcome) => {
+    const s = await waitingToCount();
+    const v = at.venue;
+    expect((await s.countAt(60000)).status).toBe(200);
+    s.show();
+    s.events[0]!.status = "PENDING";
+    await s.recover(85000);
+    await attestBillCardRefund({ ...s.deps, clock: clockAtIso(s.when(90000)) }, s.row.id, outcome, {
+      attestedBy: v.adminId,
+      note: "Checked",
+    });
+    expect(v.db.select().from(refunds).get()).toMatchObject({
+      providerRefundRef: "first",
+      providerStatus: "pending",
+    });
+    expect((await balanceOf(v, s.tabId)).json).toMatchObject({
+      payments: [{ refunds: [{ recordedBy: "Administrator", recordedAt: s.when(90000) }] }],
+    });
+  },
+);
+
+it("reserves the one provider number for the manager-confirmed refund when the second asks first", async () => {
+  const s = await waitingToCount();
+  const v = at.venue;
+  expect((await s.countAt(60000)).status).toBe(200);
+  expect((await s.part(false, v.appAt(clockAtIso(s.when(70000))))).status).toBe(200);
+  await attestBillCardRefund(
+    { ...s.deps, clock: clockAtIso(s.when(90000)) },
+    s.row.id,
+    "completed",
+    { attestedBy: v.adminId, note: "Checked" },
+  );
+  s.show();
+  s.events[0]!.timestamp = s.when(75000);
+  const second = v.db
+    .select()
+    .from(refunds)
+    .all()
+    .find((r) => r.id !== s.row.id)!;
+  const result = await send(
+    v.appAt(clockAtIso(s.when(150000))),
+    v.cookie,
+    "POST",
+    `/api/working-orders/${s.tabId}/refunds/${second.id}/check`,
+    {},
+  );
+  expect(result.status).toBe(200);
+  expect(v.db.select().from(refunds).where(eq(refunds.id, second.id)).get()?.state).toBe("pending");
+  expect(v.db.select().from(paymentRefunds).all()).toMatchObject([{ amount: 500 }]);
+});
+
+it("leaves one alert and no correction to retry on an exhausted deposit", async () => {
+  const s = await lateAdvance();
+  expect((await s.cash()).status).toBe(200);
+  const on = dayCloseReopenedSteps(() => at);
+  await on.onAdvance.cancel(s.id, "Small plate");
+  await on.onAdvance.refundAdvance(s.id, s.sale, "5.00");
+  s.show();
+  s.events.push({ ...s.events[0]!, id: "second" });
+  await s.recover(240000);
+  await handleRefundAlert();
+  await s.recover(600000);
+  expect(s.totals()).toEqual([1000, -500, -500]);
+  expect.soft(alerts()).toEqual(["bill.refund_found"]);
+  expect(at.venue.db.select().from(refunds).where(waitingLate).all()).toEqual([]);
 });

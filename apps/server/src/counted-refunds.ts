@@ -218,11 +218,6 @@ export async function alertLateRefund(tx: Transaction, row: Row, now: Date, prov
     late.map((item) => item.person),
   );
   for (const { id, bill, person, returned, kept } of late) {
-    if (
-      tx.get(sql`select 1 from incidents where code='bill.refund_found'
-        and params ->> 'foundRefundId'=${id} and acknowledged_at is not null`)
-    )
-      continue;
     const [refund] = await tx.select().from(refunds).where(eq(refunds.id, id));
     const amount = refund!.appliedAmount + refund!.tipAmount;
     await raiseRefundFound(tx, refund!, bill, now, id === row.id ? providerTime : undefined, {

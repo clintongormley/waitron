@@ -131,6 +131,12 @@ export function raiseRefundFound(
   providerTime?: Date,
   counted?: { countedBy: string; lateOutcome?: "twice" | "tip" },
 ): Promise<boolean> {
+  if (
+    (counted || refund.lateRefundOf) &&
+    tx.get(sql`select 1 from incidents where code='bill.refund_found'
+        and params ->> 'foundRefundId'=${refund.id} and acknowledged_at is not null`)
+  )
+    return Promise.resolve(false);
   type Row = { order: number; code: string | null; number: number; receipt: number };
   const { order, code, number, receipt } = tx.get<Row>(sql`
     select o.order_number as "order", i.code, s.invoice_number as number,

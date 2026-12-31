@@ -505,7 +505,7 @@ export const paymentReturned = (tx: Transaction, provider: string | null, ref: s
 export function refundDecision(tx: Transaction, refund: RefundRow, names: Map<string, string>) {
   return {
     ...(refund.reviewedBy &&
-      !refund.providerRefundRef && {
+      (refund.providerStatus === null || refund.providerStatus === "pending") && {
         recordedBy: names.get(refund.reviewedBy)!,
         recordedAt: refund.reviewedAt!,
       }),
@@ -660,7 +660,10 @@ export function excessRefunds(tx: Transaction) {
     left join bill_advances a on a.advance_sale_id = s.id and p.id is null
     left join bill_payments advance on advance.id = a.bill_payment_id
     where r.state = 'completed'
-    group by t.id having excess > sum(case when r.failed_at is not null then r.applied_amount + r.tip_amount else 0 end)
+    group by t.id having excess > sum(case when (r.failed_at is not null or r.late_refund_of is not null)
+      and exists (select 1 from incidents i where i.code = 'bill.refund_found'
+        and i.params ->> 'foundRefundId' = r.id)
+      then r.applied_amount + r.tip_amount else 0 end)
     union all
     select p.id, s.id, i.code, s.invoice_number, s.working_order_id, s.counterparty_tax_id is null,
       sum(r.applied_amount + r.tip_amount) - ${receivedBeforeTip(sql`p`)} - p.tip

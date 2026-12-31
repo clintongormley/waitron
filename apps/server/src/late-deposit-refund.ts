@@ -4,7 +4,7 @@ import { raiseRefundFound } from "./bill-refund-alerts.js";
 import { fileAfterRefund } from "./invoice-correction-alerts.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { sql } from "drizzle-orm";
-import { refunds, withTransaction, type Transaction } from "@waitron/db";
+import { correctivesOf, refunds, withTransaction, type Transaction } from "@waitron/db";
 import { AppError, centsToDecimal, saleId, compareDecimal } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { billOfAdvance } from "./bill-advances.js";
@@ -88,7 +88,9 @@ export async function storeLateDepositRefund(
 
 export const waitingLate = sql`${refunds.lateRefundOf} is not null
   and not exists (select 1 from returned_rows where row_id=${refunds.id}) and not exists
-  (select 1 from invoice_correction_refunds l where l.tender_refund_id=${refunds.id})`;
+  (select 1 from invoice_correction_refunds l where l.tender_refund_id=${refunds.id})
+  and exists (select 1 from sales a where a.id=${refunds.saleId}
+    and a.total + coalesce((select sum(c.total) from sales c where ${correctivesOf(sql`c`, sql`a.id`)}),0)>0)`;
 
 export async function fileLate(deps: TenderRefundDeps, row: typeof refunds.$inferSelect) {
   try {
@@ -118,6 +120,7 @@ async function fileCorrection(deps: TenderRefundDeps, row: typeof refunds.$infer
     const authorizedBy = row.authorizedBy!;
     const personId = row.requestedBy!;
     const left = (await advanceOwnGroups(tx, [row.saleId!])).get(row.saleId!)!.gross;
+    if (left === "0.00") return;
     const back = centsToDecimal(row.appliedAmount);
     const gross = compareDecimal(left, back) < 0 ? left : back;
     const now = deps.clock.now().instant;
