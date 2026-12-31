@@ -181,8 +181,13 @@ it("recovers a completed switch to another business and group after losing the r
   f.patchReply({ ...business, registration });
   await f.tick();
   expect(f.actions()).toEqual(["status", "complete", "status"]);
-  expect((await createCloudConnection(f.options).status()).registration).toEqual(registration);
+  const client = createCloudConnection(f.options);
+  expect((await client.status()).registration).toEqual(registration);
   expect(f.finish).toHaveBeenCalledExactlyOnceWith(f.venueId, f.confirmedBy);
+
+  f.patchReply({ ...business, registration: { ...registration, installationId: randomUUID() } });
+  await expect(client.check()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect((await createCloudConnection(f.options).status()).registration).toEqual(registration);
 });
 
 it.each([
