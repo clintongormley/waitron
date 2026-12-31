@@ -4,7 +4,6 @@ import {
   invoiceDeliveries,
   orderGroups,
   ticketItems,
-  standingDeparture,
   unpaidDepartures,
   workingOrderLines,
   workingOrders,
@@ -46,6 +45,7 @@ import { readSettledTicket, refuseBillPaymentInFlight, settleIssuedOrder } from 
 import { readStaffDishUnits, type StaffUnit } from "./staff-unit-names.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { standingDepartureOf } from "./unpaid-departure-standing.js";
 import { markOrderPlaced } from "./working-order-counter.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
@@ -284,13 +284,7 @@ async function readFamilyBill(tx: Transaction, partyId: string, billId: string) 
       delivery: workingOrders.invoiceDelivery,
     })
     .from(workingOrders)
-    .leftJoin(
-      unpaidDepartures,
-      and(
-        eq(unpaidDepartures.workingOrderId, workingOrders.id),
-        standingDeparture(unpaidDepartures),
-      ),
-    )
+    .leftJoin(unpaidDepartures, standingDepartureOf(workingOrders.id))
     .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
     .where(
       and(

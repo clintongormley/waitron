@@ -252,7 +252,7 @@ it("closes a reopened bill at the day's end before it frees the table, once", as
   const bill = await tableBill();
   const rule = {
     dayStartedAt: new Date(Date.now() + 86_400_000),
-    venueClock: { timezone: "Europe/Madrid", dayCutover: "05:00" },
+    venueClock: { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
   };
   const due = () =>
     run(async (tx) => ({
