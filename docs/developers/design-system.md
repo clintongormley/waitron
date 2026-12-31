@@ -677,6 +677,10 @@ first. Its value is the empty string. Opening a day from the list keeps the disp
 A fresh visit reads the linked day’s period.
 For a declined request in `workforce-hours-day-dialog`, supply the manager’s text in `declineReason` and the employee’s in `reason`.
 
+Pass `manager.viewerId` and `manager.withdraw(item)` to offer **Withdraw change** on that manager’s
+own waiting proposals on the proposal’s date. Set `busy` while sending. For `withdrawn`, pass `requestedByName`
+and `changes` for the employee’s day. History uses `withdrawnAt` and keeps the original `reason`.
+
 For a manager’s day, set `dashboard` and pass `manager` with `name` and the selected
 day’s `comparison.shifts` (or an empty list). Pass `manager.dateLabel` to include the year
 when the day falls outside the period’s starting year. The dialog reads the rota from

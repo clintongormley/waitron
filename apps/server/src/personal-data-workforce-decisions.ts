@@ -10,7 +10,7 @@ import {
   ruleProfileVersions,
   shiftSwaps,
 } from "@waitron/workforce";
-import { and, eq, isNotNull, ne } from "drizzle-orm";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { byTime, readHistory } from "./personal-data-service-actions.js";
 
 const FILE = "workforce-decisions.json";
@@ -59,7 +59,7 @@ async function workforceDecisions(db: Database, personId: string) {
     db
       .select({
         id: attendanceAnswers.id,
-        action: attendanceAnswers.action,
+        action: sql<string>`case when json_extract(${attendanceAnswers.input}, '$.withdraw') then 'withdraw' else ${attendanceAnswers.action} end`,
         at: attendanceAnswers.createdAt,
       })
       .from(attendanceAnswers)

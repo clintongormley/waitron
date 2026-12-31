@@ -1160,3 +1160,76 @@ it("keeps the manager's earlier decision in Hours after an agreement", async () 
     "Hours kept as clocked by Marta Ruiz. A newer change replaced this request.",
   );
 });
+
+it("withdraws only my waiting change from the open day and keeps the reason in History", async () => {
+  const m = await mountManagerHours();
+  const hours = m.data.hours.people[0]!.hours;
+  const mine = {
+    ...hours.pending.items[0]!,
+    direction: "manager_proposal" as const,
+    requestedByPersonId: "manager",
+    date: "2026-01-05",
+    id: "mine",
+    status: "waiting-worker" as const,
+    reason: "Late finish",
+  };
+  hours.pending.items = [
+    { ...mine, id: "other", requestedByPersonId: "other", reason: "Early start" },
+    mine,
+    { ...mine, id: "also", reason: "Break" },
+    { ...mine, id: "dispute", status: "disputed", reason: "Question" },
+    { ...mine, id: "yesterday", date: "2026-01-04", reason: "Overnight" },
+  ];
+  const day = await openDay(m.root);
+  const buttons = day.querySelectorAll<HTMLElementTagNameMap["wt-button"]>("[data-withdraw]");
+  const pressed = buttons[0]!;
+  expect.soft(buttons).toHaveLength(2);
+  expect(pressed.closest("article")?.textContent).toContain("Late finish");
+  expect(pressed.textContent?.trim()).toBe("Withdraw change");
+  expect(getComputedStyle(pressed.parentElement!).marginBlockStart).toBe("12px");
+  hours.pending.items[1] = {
+    ...mine,
+    status: "withdrawn",
+    requestedByName: "Marta Ruiz",
+    withdrawnAt: "2026-01-06T09:00:00Z",
+    requestEntryIds: ["edit"],
+    history: [
+      attendanceEntry({ entryId: "edit", entryKind: "correction", correctionReason: mine.reason }),
+    ],
+  };
+  const save = deferred<void>();
+  m.hold("POST", save.promise);
+  pressed.focus();
+  await click(day, "[data-withdraw]");
+  await expect.poll(() => pressed.loading).toBe(true);
+  expect.soft(day.activeElement).toBe(pressed);
+  expect.soft(buttons[1]!.loading).toBe(false);
+  expect.soft(buttons[1]!.disabled).toBe(true);
+  const dialog = m.root.querySelector("workforce-hours-day-dialog")!;
+  dialog.busy = false;
+  await dialog.updateComplete;
+  dialog.busy = true;
+  await dialog.updateComplete;
+  expect.soft(pressed.loading).toBe(false);
+  save.resolve();
+  await expect
+    .poll(() => m.root.querySelector("wt-toast")?.message)
+    .toContain("Change withdrawn: Ana Worker");
+  expect(m.commands[0]).toMatchObject({
+    action: "propose",
+    withdraw: true,
+    replaces: "mine",
+    expectedRevision: "authoritative-day",
+    changes: [],
+    reason: "",
+  });
+  await expect.poll(() => m.root.querySelector("workforce-hours-day-dialog")).toBeNull();
+  const view = await record(m.root);
+  await expect
+    .poll(() => view.shadowRoot!.activeElement)
+    .toBe(view.shadowRoot!.querySelector('[data-day="2026-01-05"]'));
+  const list = (await openDay(m.root)).querySelector(".day-history")!;
+  const row = [...list.querySelectorAll("li")].find((li) => li.textContent?.includes("Withdrawn"))!;
+  expect(row.textContent).toMatch(/Late finish\s*Withdrawn.*Marta Ruiz/s);
+  expect(row.querySelector('time[datetime="2026-01-06T09:00:00Z"]')).not.toBeNull();
+});

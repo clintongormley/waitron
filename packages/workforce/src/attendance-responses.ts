@@ -115,21 +115,43 @@ export function projectCorrectionItems(
     if (isWorkerTime(time)) workerDays.add(`${time.personId}/${date}`);
     if (time.entryKind === "out") openDates.delete(time.personId);
   }
+  const withdrawn = new Map<string, string>();
+  const disputed = new Set<string>();
   const replacements = new Set<string>();
   const declines = new Map<string, string>();
   const approvals = new Map<string, AttendanceResponseReceipt>();
   const receipts = new Map(commands.map((command) => [command.id, command.input]));
   for (const command of commands) {
     const { input } = command;
-    if (input.action === "propose" && input.replaces) replacements.add(input.replaces);
+    if (input.action === "propose" && input.withdraw)
+      withdrawn.set(input.replaces!, command.createdAt);
+    if (input.action === "disagree") disputed.add(input.itemId);
     if (input.action === "decline" && input.reason) declines.set(input.itemId, input.reason);
     if (input.action === "approve") approvals.set(input.itemId, command);
+  }
+  // Earlier manager edits stay replaced. Stop at the employee's last unanswered decision.
+  for (const id of withdrawn.keys()) {
+    let edit = receipts.get(id);
+    while (edit?.action === "propose" && edit.replaces && !disputed.has(edit.replaces)) {
+      const previous = receipts.get(edit.replaces);
+      if (!previous && requestById.get(edit.replaces)?.extension?.direction === "manager_proposal")
+        replacements.add(edit.replaces);
+      if (previous?.action !== "propose") break;
+      replacements.add(edit.replaces);
+      edit = previous;
+    }
+  }
+  const retired = new Set([...withdrawn.keys(), ...replacements]);
+  for (const { id, input } of commands) {
+    if (input.action === "propose" && input.replaces && !input.withdraw && !retired.has(id))
+      replacements.add(input.replaces);
   }
   const assigned = new Set<string>();
   const groups: { id: string; requests: TimeEntryRecord[]; fullDay?: boolean }[] = [];
   for (const command of commands) {
     const fullDay = commandDate(command.input) !== undefined;
     if (
+      (command.input.action === "propose" && command.input.withdraw) ||
       (command.action !== "request" && command.action !== "propose") ||
       (!fullDay && command.entryIds.length !== 2) ||
       new Set(command.entryIds).size !== command.entryIds.length
@@ -197,8 +219,10 @@ export function projectCorrectionItems(
       requestEntryIds: group.requests.map((r) => r.entryId),
       personId: first.personId,
       direction: first.extension!.direction!,
-      status,
+      status: withdrawn.has(group.id) ? "withdrawn" : status,
+      ...(withdrawn.has(group.id) && { withdrawnAt: withdrawn.get(group.id) }),
       readyToApply:
+        !withdrawn.has(group.id) &&
         !lastAnswer &&
         !overtaken &&
         !replaced &&

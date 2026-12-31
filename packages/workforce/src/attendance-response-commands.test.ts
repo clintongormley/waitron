@@ -28,6 +28,7 @@ import { WorkforceBackend } from "./clocking.js";
 import * as responses from "./attendance-responses.js";
 import { upsertAttendanceQuestion } from "./attendance-questions.js";
 import { attendanceQuestions } from "./schema/attendance.js";
+import { projectCorrectionItems } from "./attendance-responses.js";
 import { readRecordedEntries } from "./record-reads.js";
 import {
   mergeAttendanceQuestions,
@@ -2202,6 +2203,12 @@ it.each(["request", "proposal"])(
   "only a later agreed %s clears a kept disagreement",
   async (route) => {
     const kept = await keepMissingShift();
+    const later = await eveningProposal();
+    await send(later, manager);
+    await send(await withdraw(later.commandId), manager);
+    const restored = await workDay();
+    expect(restored.items.find((item) => item.id === kept)?.status).toBe("kept");
+    expect(restored.items.find((item) => item.id === later.commandId)?.status).toBe("withdrawn");
     const period = { start: "2026-01-05", end: "2026-01-06" };
     const statuses = async () =>
       (
@@ -2327,5 +2334,105 @@ it.each([true, false])(
     expect(await prompts()).toHaveLength(till ? 2 : 1);
     await keepMissingShift();
     expect(await prompts()).toEqual([id]);
+  },
+);
+
+function withdraw(replaces: string) {
+  return command({
+    action: "propose",
+    personId,
+    date: "2026-01-05",
+    replaces,
+    withdraw: true,
+    changes: [],
+    reason: "",
+  });
+}
+
+it("only the sender can withdraw a missing finish, with no change to the clock or late answer", async () => {
+  await clock("2026-01-05T09:00:00Z");
+  const edit = await dayEdit(
+    [{ target: { missingKind: "out" }, at: "2026-01-05T18:00:00Z", offsetMinutes: 0 }],
+    "Stock count",
+  );
+  await send(edit, manager);
+  await setBuiltInRoleForTest(suite.db, other, "manager");
+  const undo = await withdraw(edit.commandId);
+  await refused(() => send(undo, other), "correction.not_pending");
+  if (undo.action !== "propose" || edit.action !== "propose") throw new Error("Expected proposals");
+  await refused(() => send({ ...undo, date: "2026-01-06" }, manager), "correction.not_pending");
+  await refused(() => send({ ...undo, changes: edit.changes }, manager), "correction.invalid");
+  const result = await send(undo, manager);
+  const receipts = await suite.db.select().from(attendanceAnswers);
+  const withdrawal = receipts.find((r) => r.id === undo.commandId)!;
+  const unordered = [withdrawal, ...receipts.filter((r) => r !== withdrawal)];
+  expect(
+    projectCorrectionItems(await readRecordedEntries(suite.db, { personId }), unordered).map(
+      (i) => i.id,
+    ),
+  ).toEqual([edit.commandId]);
+  expect(await send(undo, manager)).toEqual({ ...result, replayed: true });
+  const day = await workDay();
+  expect(day.items[0]).toMatchObject({
+    requestedByName: "Manager",
+    withdrawnAt: withdrawal.createdAt,
+  });
+  expect(day.items.map((i) => [i.status, i.reason, i.readyToApply])).toEqual([
+    ["withdrawn", "Stock count", false],
+  ]);
+  expect(day.record.entries.filter(({ entry }) => entry.entryKind === "out")).toHaveLength(0);
+  expect(
+    (await run((tx) => api.readAttendanceInbox(tx, personId))).prompts.filter(
+      (p) => p.kind === "proposal",
+    ),
+  ).toEqual([]);
+  await refused(
+    async () => send(await command({ action: "accept", itemId: edit.commandId })),
+    "correction.not_pending",
+  );
+  await intact();
+});
+
+it.each(["accept", "disagree"] as const)("an earlier %s beats withdrawal", async (action) => {
+  const { automaticEntryId } = await automaticQuestion();
+  const edit = await dayEdit([retime(automaticEntryId, "2026-01-05T18:00:00Z")], "Finish");
+  await send(edit, manager);
+  const undo = await withdraw(edit.commandId);
+  const itemId = edit.commandId;
+  await send(
+    await command(action === "accept" ? { action, itemId } : { action, itemId, reason: "Earlier" }),
+  );
+  await refused(() => send(undo, manager), "attendance.state_changed");
+  await refused(async () => send(await withdraw(itemId), manager), "correction.not_pending");
+});
+
+it.each(["waiting-manager", "disputed"] as const)(
+  "restores the %s decision through two manager edits",
+  async (status) => {
+    const { automaticEntryId, questionId } = await automaticQuestion();
+    const changes = [retime(automaticEntryId, "2026-01-05T18:00:00Z")];
+    let original: string;
+    if (status === "waiting-manager") {
+      original = (
+        await send(await command({ action: "request", questionId, changes, reason: "My finish" }))
+      ).entryIds[0]!;
+    } else {
+      original = (await send(await dayEdit(changes, "First"), manager)).commandId;
+      await send(await command({ action: "disagree", itemId: original, reason: "Earlier" }));
+    }
+    const first = await dayEdit(changes, "Reply", { replaces: original });
+    await send(first, manager);
+    const second = await dayEdit(changes, "Revision", { replaces: first.commandId });
+    await send(second, manager);
+    await send(await withdraw(second.commandId), manager);
+    expect(
+      (await run((tx) => api.readAttendanceManagerQueue(tx))).items.map((i) => [i.id, i.status]),
+    ).toEqual([[original, status]]);
+    expect((await workDay()).items.find((i) => i.id === first.commandId)?.status).toBe("overtaken");
+    const again = await dayEdit(changes, "New reply", { replaces: original });
+    await send(again, manager);
+    expect(
+      (await run((tx) => api.readAttendanceManagerQueue(tx))).items.map((i) => [i.id, i.status]),
+    ).toEqual([[again.commandId, "waiting-worker"]]);
   },
 );
