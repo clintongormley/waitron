@@ -1952,6 +1952,19 @@ describe("a failed read of one of the lists on Check card payments", () => {
         },
       );
 
+      it.each(["outcome", "note", "pin"])(
+        "clears the refusal when the %s changes",
+        async (part) => {
+          const { el, window } = await lose("listed");
+          expect(await window.refusal()).toBe(codeMessage("connection.timed_out"));
+          window
+            .field(part)
+            .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "4321" } }));
+          await flush(el);
+          expect((await window.refusal()) ?? "").toBe("");
+        },
+      );
+
       it("closes the window and claims no outcome when the row has gone", async () => {
         const { el, window } = await lose("gone");
         expect(window.dialog()).toBeNull();

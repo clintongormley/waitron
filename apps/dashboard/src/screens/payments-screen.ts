@@ -1736,7 +1736,8 @@ export class PaymentsScreen extends LitElement {
       else if (field === "note") this.heldNote = value;
       else this.heldPin = value;
       this.#heldScope?.changed();
-      if (this.heldRefusal?.field === field) this.#heldFeedback.dismiss("refusal");
+      if ([null, field].includes(this.heldRefusal?.field ?? null))
+        this.#heldFeedback.dismiss("refusal");
     };
     return html`<wt-dialog
       data-test="held-outcome-dialog"
@@ -1856,6 +1857,15 @@ export class PaymentsScreen extends LitElement {
     const invalid = Object.keys(checked).length > 0;
     const record = saveActionState(this.#billScope);
     const bottom = this.billFormError && !this.#billPinRefused() ? this.billFormErrorText : "";
+    const change = (field: HeldField, value: string) => {
+      if (!this.isConnected || this.billAction !== action) return;
+      if (field === "outcome") this.billOutcome = value;
+      else if (field === "note") this.billNote = value;
+      else this.billPin = value;
+      this.#billScope?.changed();
+      if (field === "pin" || !this.#billPinRefused())
+        this.billFormError = this.billFormErrorText = null;
+    };
     return html`<wt-dialog
       data-test="bill-attest-dialog"
       .open=${true}
@@ -1894,11 +1904,7 @@ export class PaymentsScreen extends LitElement {
         .value=${this.billOutcome}
         error=${errors.outcome ?? ""}
         ?disabled=${this.billBusy}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          if (!this.isConnected || this.billAction !== action) return;
-          this.billOutcome = event.detail.value;
-          this.#billScope?.changed();
-        }}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => change("outcome", event.detail.value)}
       ></wt-combobox>
       <wt-input
         name="note"
@@ -1908,11 +1914,7 @@ export class PaymentsScreen extends LitElement {
         .value=${this.billNote}
         .error=${errors.note ?? ""}
         ?disabled=${this.billBusy}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          if (!this.isConnected || this.billAction !== action) return;
-          this.billNote = event.detail.value;
-          this.#billScope?.changed();
-        }}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => change("note", event.detail.value)}
       ></wt-input>
       <wt-input
         name="pin"
@@ -1925,15 +1927,7 @@ export class PaymentsScreen extends LitElement {
         .value=${this.billPin}
         .error=${errors.pin ?? ""}
         ?disabled=${this.billBusy}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          if (!this.isConnected || this.billAction !== action) return;
-          this.billPin = event.detail.value;
-          this.#billScope?.changed();
-          if (this.#billPinRefused()) {
-            this.billFormError = null;
-            this.billFormErrorText = null;
-          }
-        }}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => change("pin", event.detail.value)}
       ></wt-input>
       <wt-form-actions slot="footer" .error=${bottom}>
         <wt-button
