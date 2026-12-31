@@ -110,7 +110,8 @@ installation to keep up with security updates."
   this change. The rehearsal, the fifth, ran on 31 December with two boxes as programs on one Mac, both built from the
   same code, the newer one with a made-up change to the data. Its five cases passed: no sale the main box had sent was
   missing on the spare, and the main box went back by itself when the new version could not reach the spare. Two real
-  boxes have not been tried: the host's restart, its disk and the installer closing and opening Waitron were stood in for.
+  boxes have not been tried: the run could not show the host's restart, its disk, or the installer closing and opening
+  Waitron.
 - **Update the main box's system by itself at night too**, in the hours and with the switch that automatic
   upgrades already have. A spare already does, between 03:00 and 05:00
   ([plan](../superpowers/plans/2026-12-30-a-a2412-spare.md)); no two real boxes have been tried.
