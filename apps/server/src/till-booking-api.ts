@@ -1,3 +1,4 @@
+import { arrangeAfterClosure } from "@waitron/bookings";
 import { VENUE_SERVICE } from "./modules.js";
 import type { Transaction } from "@waitron/db";
 import { withTransaction } from "@waitron/db";
@@ -185,12 +186,19 @@ export function mountTillBookingApi(
     ),
   );
   app.post("/api/bookings/:id/cancel", (c) =>
-    run(c, log, () =>
-      manage(
+    run(c, log, async () => {
+      const response = await manage(
         c,
         () => ({}),
         (tx, seat, id) => seat.cancel(tx, id, core),
-      ),
-    ),
+      );
+      await arrangeAfterClosure(
+        deps.db,
+        bookingRoomFor(() => deps.clock.now().instant, deps.customerBookings),
+        bookingId(c),
+        log,
+      );
+      return response;
+    }),
   );
 }

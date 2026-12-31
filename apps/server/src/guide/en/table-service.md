@@ -1281,7 +1281,7 @@ If **Save** warns about a booking, find its assigned table in **Bookings**. For 
 table of a joined table, separate the tables before the booking starts.
 
 If **Bookings** says a table is off the floor plan for your booking time, choose another table or
-change the date or time. You can also choose **No table** and assign one later.
+change the date or time. If you choose **No table**, Waitron looks for a table when you save.
 In **Bookings**, tap a booked row on a phone or choose **Edit**. To compare bookings
 side by side, open their Edit links in separate tabs. In **Edit booking**, choose **Cancel** to
 leave without saving.

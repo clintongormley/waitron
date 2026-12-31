@@ -95,6 +95,11 @@ export class FloorPlanTablePanel extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
+      .joining {
+        margin: 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
       .caption {
         position: absolute;
         inset-inline: var(--wt-space-2);
@@ -237,6 +242,10 @@ export class FloorPlanTablePanel extends LitElement {
     if (table === undefined) return nothing;
     const fixedError = this.#error("fixed");
     const joined = table.parts !== null;
+    const joining =
+      joined || table.placement === null || fixedError
+        ? ""
+        : t(table.fixed ? "floor_plan_editor.moveable_off" : "floor_plan_editor.moveable_on");
     return html`<div class="fields">
       <wt-input
         name="table-name"
@@ -288,7 +297,7 @@ export class FloorPlanTablePanel extends LitElement {
             name="moveable"
             label=${t("floor_plan_editor.moveable")}
             .checked=${!table.fixed}
-            .description=${fixedError}
+            .description=${fixedError || joining}
             @wt-change=${(e: CustomEvent<{ checked: boolean }>) => {
               e.stopPropagation();
               this.#patch({ fixed: !e.detail.checked });
@@ -296,6 +305,7 @@ export class FloorPlanTablePanel extends LitElement {
           ></wt-switch>
         </div>
       </div>
+      ${joining ? html`<p class="joining" aria-hidden="true">${joining}</p>` : nothing}
       ${joined ? this.#madeOf(table) : nothing}
       ${fixedError === "" ? nothing : html`<p class="error" data-error="fixed">${fixedError}</p>`}
     </div>`;

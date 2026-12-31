@@ -1,7 +1,8 @@
 import { seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { expect, it } from "vitest";
+import { zoneLayoutsOn } from "./floor-layout-due.js";
+import { expect, it, vi } from "vitest";
 import { moduleCoreServices } from "./parties.js";
 import { OPERATOR, seat, inTx, setupPartyVenue } from "./testing/party-venue.js";
 import { beside } from "./booking-room-beside.js";
@@ -459,5 +460,50 @@ it("leaves out a planned join until every member has a working id", async () => 
     const room = await roomAt(tx, departmentId, now, tomorrow);
     expect(room.layout.units).toEqual([]);
     expect(room.zones.flatMap((zone) => zone.tables.map((t) => t.name))).toEqual(["A", "B", "C"]);
+  });
+});
+
+it("reads plans once and matches the floor at each service and on a special day", async () => {
+  const venue = await setupPartyVenue(suite.db);
+  const { d } = await standardAndDinner(venue, now, [{ key: "a", label: "One" }], {
+    standard: { a: 0 },
+    dinner: { a: 10 },
+  });
+  const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now);
+  await inTx(venue, async (tx) => {
+    await saveSpecialDay(
+      tx,
+      null,
+      {
+        name: "Holiday",
+        repeatsYearly: false,
+        dates: [{ date: "2026-10-12", closedAllDay: true }],
+        paint: [],
+      },
+      now,
+      1,
+    );
+    const arrivals = new Map<string, Date>();
+    const expected = new Map<string, string>();
+    for (const day of ["2026-10-11", "2026-10-12"]) {
+      for (const time of ["12:00", "12:15", "19:00"]) {
+        const id = day + "T" + time + "Z";
+        const at = new Date(id);
+        arrivals.set(id, at);
+        const { rows } = await zoneLayoutsOn(tx, [d.zoneId], at, day);
+        expected.set(id, JSON.stringify([[d.zoneId, false, rows.get(d.zoneId)!.id]]));
+      }
+    }
+    expect(new Set(expected.values()).size).toBe(2);
+    const reads = vi.spyOn(tx, "select");
+    const read = () => bookingRoom.read(tx, { departmentId: d.departmentId, now, arrivals });
+    expect((await read()).layoutOf).toEqual(expected);
+    const count = reads.mock.calls.length;
+    reads.mockClear();
+    arrivals.set("same", new Date(tomorrow));
+    arrivals.set("later", new Date("2026-10-11T12:30Z"));
+    await read();
+    expect(reads.mock.calls).toHaveLength(count);
+    reads.mockRestore();
   });
 });

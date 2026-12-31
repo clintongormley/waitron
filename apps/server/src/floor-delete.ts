@@ -94,6 +94,7 @@ async function refusalsFor(
   removals: readonly TableRemoval[],
   tables: (typeof diningTables.$inferSelect)[],
   now: Date,
+  departmentId: string | null,
 ) {
   const ids = tables.map((table) => table.id);
   const held = await tx
@@ -151,22 +152,22 @@ async function refusalsFor(
       });
     }
   }
-  refusals.push(...(await tableDeleteRefusals(tx, removals, ids, now)));
+  refusals.push(...(await tableDeleteRefusals(tx, removals, ids, now, departmentId)));
   return refusals;
 }
 export function floorDeletionFor(removals: readonly TableRemoval[]): FloorDeletion {
   return {
     removeSets,
-    async readImpact(tx, zoneIds, now) {
+    async readImpact(tx, zoneIds, now, departmentId = null) {
       const floor = await inventory(tx, zoneIds);
       return {
-        refusals: await refusalsFor(tx, removals, floor.tables, now),
+        refusals: await refusalsFor(tx, removals, floor.tables, now, departmentId),
         removes: floor.removes,
       };
     },
     async clear(tx, zoneIds, now, departmentId) {
       const floor = await inventory(tx, zoneIds);
-      const [refusal] = await refusalsFor(tx, removals, floor.tables, now);
+      const [refusal] = await refusalsFor(tx, removals, floor.tables, now, departmentId);
       if (refusal)
         throw new AppError(refusal.code as ErrorCode, refusal.params as ErrorParams[ErrorCode]);
       await tx.delete(floorResetTables).where(inArray(floorResetTables.zoneId, floor.ids));

@@ -1,11 +1,22 @@
 import { and, asc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { diningTables } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
-import { AppError } from "@waitron/shared";
+import { AppError, type DeleteImpactRefusal } from "@waitron/shared";
 import "./errors.js";
 import { floorGraceStart } from "./floor.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
+
+function holdsTable(today: string, now: Date) {
+  return or(
+    eq(bookings.status, "seated"),
+    and(
+      eq(bookings.status, "booked"),
+      eq(bookings.chosenBy, "person"),
+      or(gte(bookings.bookingDate, today), gte(bookings.arrivesAt, floorGraceStart(now))),
+    ),
+  );
+}
 
 export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
   async moveZoneBookings(tx, zoneId, departmentId, now) {
@@ -64,8 +75,9 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
       );
     return rows.map((row) => ({ ...row, tableId: row.tableId!, time: row.time.slice(0, 5) }));
   },
-  async deleteRefusals(tx, tableIds) {
-    if (tableIds.length === 0) return [];
+  async deleteRefusals(tx, tableIds, now, departmentId = null) {
+    if (tableIds.length === 0 && departmentId === null) return [];
+    const { date } = await venueWallClockAt(tx, now);
     const rows = await tx
       .select({
         id: bookings.id,
@@ -76,18 +88,49 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
       })
       .from(bookings)
       .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
-      .where(
-        and(
-          inArray(bookingTables.tableId, [...tableIds]),
-          inArray(bookings.status, ["booked", "seated"]),
-        ),
-      )
+      .where(and(inArray(bookingTables.tableId, [...tableIds]), holdsTable(date, now)))
       .orderBy(asc(bookings.bookingDate), asc(bookings.bookingTime), asc(bookings.id));
-    return rows.map((row) => ({
+    const refusals: DeleteImpactRefusal[] = rows.map((row) => ({
       code: "table.booked",
       params: { tableId: row.tableId!, date: row.date, time: row.time.slice(0, 5) },
-      targets: [{ id: row.id, name: `${row.contactName} · ${row.date} ${row.time.slice(0, 5)}` }],
+      targets: [
+        {
+          id: row.id,
+          name: row.contactName,
+          booking: { date: row.date, time: row.time.slice(0, 5) },
+        },
+      ],
     }));
+    if (departmentId !== null) {
+      const covered = new Set(rows.map((row) => row.id));
+      const coming = await tx
+        .select({
+          id: bookings.id,
+          name: bookings.contactName,
+          date: bookings.bookingDate,
+          time: bookings.bookingTime,
+        })
+        .from(bookings)
+        .where(
+          and(
+            eq(bookings.departmentId, departmentId),
+            or(
+              eq(bookings.status, "seated"),
+              and(eq(bookings.status, "booked"), gte(bookings.bookingDate, date)),
+            ),
+          ),
+        );
+      const targets = coming
+        .filter((row) => !covered.has(row.id))
+        .map((row) => ({
+          id: row.id,
+          name: row.name,
+          booking: { date: row.date, time: row.time.slice(0, 5) },
+        }));
+      if (targets.length)
+        refusals.push({ code: "department.booked", params: { departmentId }, targets });
+    }
+    return refusals;
   },
   async refuse(tx, tableIds, now) {
     const refusals = new Map<string, AppError>();
@@ -100,13 +143,7 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
       })
       .from(bookings)
       .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
-      .where(
-        and(
-          inArray(bookingTables.tableId, [...tableIds]),
-          eq(bookings.status, "booked"),
-          or(gte(bookings.bookingDate, venueToday), gte(bookings.arrivesAt, floorGraceStart(now))),
-        ),
-      )
+      .where(and(inArray(bookingTables.tableId, [...tableIds]), holdsTable(venueToday, now)))
       .groupBy(bookingTables.tableId);
     for (const row of booked) {
       const tableId = row.tableId!;
@@ -120,6 +157,19 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
   },
 
   async release(tx, tableId, label) {
+    // A partial assignment would leave the party with too few seats.
+    const automatic = tx
+      .select({ id: bookings.id })
+      .from(bookings)
+      .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
+      .where(
+        and(
+          eq(bookingTables.tableId, tableId),
+          eq(bookings.status, "booked"),
+          eq(bookings.chosenBy, "waitron"),
+        ),
+      );
+    await tx.delete(bookingTables).where(inArray(bookingTables.bookingId, automatic));
     await tx
       .update(bookingTables)
       .set({ tableLabel: label, tableId: null })

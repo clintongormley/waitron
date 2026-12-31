@@ -1329,7 +1329,7 @@ Si **Guarda** avisa d’una reserva, busca la taula assignada en **Reserves**. P
 de les taules d’una taula unida, separa les taules abans que comence la reserva.
 
 Si **Reserves** diu que una taula no és en el plànol de sala a l’hora de la reserva, tria una altra
-taula o canvia la data o l’hora. També pots triar **Sense taula** i assignar-ne una més tard.
+taula o canvia la data o l’hora. Si tries **Sense taula**, Waitron busca una taula quan guardes la reserva.
 En **Reserves**, toca una fila reservada en un mòbil o tria **Edita**. Per a comparar reserves de
 costat, obri els seus enllaços d’edició en pestanyes separades. En **Edita la reserva**, tria
 **Cancel·la** per a eixir sense guardar.

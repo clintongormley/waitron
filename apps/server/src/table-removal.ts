@@ -109,13 +109,14 @@ export async function tableDeleteRefusals(
   removals: readonly TableRemoval[],
   tableIds: readonly string[],
   now: Date,
+  departmentId: string | null = null,
 ): Promise<DeleteImpactRefusal[]> {
-  if (tableIds.length === 0) return [];
+  if (tableIds.length === 0 && departmentId === null) return [];
   const result: DeleteImpactRefusal[] = [];
   let labels: Map<string, string> | undefined;
   for (const removal of removals) {
     if (removal.deleteRefusals) {
-      result.push(...(await removal.deleteRefusals(tx, tableIds, now)));
+      result.push(...(await removal.deleteRefusals(tx, tableIds, now, departmentId)));
     } else {
       const refusals = await removal.refuse(tx, tableIds, now);
       for (const id of tableIds) {

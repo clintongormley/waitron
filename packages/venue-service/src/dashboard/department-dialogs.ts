@@ -31,7 +31,12 @@ import { format } from "./hours-view.js";
 import { clockChangeConflictText } from "./clock-change-conflict.js";
 import { counterZoneRefusal, refusalOf } from "./refusal.js";
 import type { DeleteImpact } from "@waitron/shared";
-import { distinctRefusals, serviceDeleteCopy, serviceDeleteError } from "./service-delete-copy.js";
+import {
+  bookingRefusals,
+  distinctRefusals,
+  serviceDeleteCopy,
+  serviceDeleteError,
+} from "./service-delete-copy.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 
 export type DepartmentDialog =
@@ -221,7 +226,10 @@ export class DepartmentDialogs extends LitElement {
       accepted = true;
       this.impact = {
         ...impact,
-        refusals: distinctRefusals(department ? "department" : "zone", impact.refusals),
+        refusals: distinctRefusals(
+          department ? "department" : "zone",
+          bookingRefusals(impact.refusals, department),
+        ),
         removes: department
           ? impact.removes
           : impact.removes.filter(({ key }) => key === "collection_off"),

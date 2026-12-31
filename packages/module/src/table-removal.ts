@@ -24,6 +24,7 @@ export interface TableRemoval {
     tx: Transaction,
     tableIds: readonly string[],
     now: Date,
+    departmentId?: string | null,
   ): Promise<readonly DeleteImpactRefusal[]>;
   /**
    * The refusal for each of `tableIds` this module still needs; a table it lets go of has no entry.

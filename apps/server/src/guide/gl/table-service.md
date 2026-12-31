@@ -1387,7 +1387,7 @@ Se **Garda** te avisa dunha reserva, busca a mesa asignada en **Reservas**. Se a
 unha das mesas que xuntaches, separa as mesas antes de que empece a reserva.
 
 Se **Reservas** indica que unha mesa non está no plano á hora da reserva, escolle outra ou cambia
-a data ou a hora. Tamén podes escoller **Sen mesa** e asignar unha máis tarde.
+a data ou a hora. Se escolles **Sen mesa**, Waitron busca unha mesa cando gardas a reserva.
 En **Reservas**, toca a fila dunha reserva no móbil ou escolle **Edita**. Para comparar reservas
 en paralelo, abre as ligazóns de edición en lapelas distintas. En **Edita a reserva**, escolle
 **Cancela** para saír sen gardar.

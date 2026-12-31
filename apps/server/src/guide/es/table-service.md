@@ -1332,7 +1332,7 @@ Si **Guardar** avisa de una reserva, consulta la mesa asignada en **Reservas**. 
 para una de las mesas de una mesa unida, separa las mesas antes de que empiece.
 
 Si **Reservas** indica que una mesa no está en el plano a la hora de la reserva, elige otra mesa o
-cambia la fecha o la hora. También puedes elegir **Sin mesa** y asignarla más tarde.
+cambia la fecha o la hora. Si eliges **Sin mesa**, Waitron busca una mesa al guardar.
 En **Reservas**, toca una fila marcada como **Reservada** en el móvil o elige **Editar**. Para
 comparar reservas, abre sus enlaces de edición en pestañas separadas. En **Editar reserva**,
 elige **Cancelar** para salir sin guardar.

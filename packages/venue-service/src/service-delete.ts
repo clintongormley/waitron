@@ -86,7 +86,7 @@ async function selection(tx: Transaction, floor: FloorDeletion, kind: Kind, id: 
   const zones = ordered(linked);
   const zoneIds = zones.map((row) => row.id);
   const departmentId = kind === "department" ? id : null;
-  const floorImpact = await floor.readImpact(tx, zoneIds, now);
+  const floorImpact = await floor.readImpact(tx, zoneIds, now, departmentId);
   const settings = await readServiceDeleteSettings(tx, zoneIds, departmentId);
   const refusals: DeleteImpactRefusal[] = [];
 

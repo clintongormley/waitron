@@ -220,6 +220,22 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
     },
     bookingRoom: {
       ...unusedBookingRoom(),
+      async read(tx, { arrivals }) {
+        const rows = await tx
+          .select({ id: diningTables.id, zoneId: diningTables.zoneId })
+          .from(diningTables);
+        const units = rows.map(({ id, zoneId }, order) => ({
+          tableIds: [id],
+          zoneId,
+          order,
+          seats: 0,
+        }));
+        return {
+          layoutOf: new Map([...arrivals.keys()].map((id) => [id, "floor"])),
+          layouts: new Map([["floor", { units, tables: [] }]]),
+          inUse: [],
+        };
+      },
       arrival: async (_tx, { date, time }) => ({
         instant: new Date(`${date}T${time}Z`),
         businessDay: date,

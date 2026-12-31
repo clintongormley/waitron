@@ -1,9 +1,9 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi, onTestFinished } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { DeleteDialogCopy } from "@waitron/ui";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 afterEach(() => setLocale("en"));
-import { serviceDeleteCopy, serviceDeleteError } from "./service-delete-copy.js";
+import { bookingRefusals, serviceDeleteCopy, serviceDeleteError } from "./service-delete-copy.js";
 async function copy(kind: "zone" | "department", name = "Patio") {
   return serviceDeleteCopy(kind, name) as DeleteDialogCopy;
 }
@@ -84,6 +84,11 @@ it.each([
   }
 });
 it.each([
+  [
+    "department.booked",
+    "Bookings in this department: {names}.",
+    "Reservas en este departamento: {names}.",
+  ],
   [
     "department.last_active",
     "This is the last active department.",
@@ -509,4 +514,44 @@ it("names the waiting collections in a preview and the zone alone on a late refu
   expect(serviceDeleteError("zone", error)).toBe(
     "Counter has online orders that have not been collected.",
   );
+});
+
+it("lists a joined booking once and shows the earliest four guests in the department", () => {
+  vi.setSystemTime(new Date("2026-09-04T12:00Z"));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const guest = (name: string, time: string) => ({
+    id: name,
+    name,
+    booking: { date: "2026-09-07", time },
+  });
+  const joined = guest("Zoe", "14:30");
+  const rows = ["a", "b"].map((tableId) => ({
+    code: "table.booked",
+    params: { tableId },
+    targets: [joined],
+  }));
+  const zone = serviceDeleteCopy("zone", "Garden");
+  expect(bookingRefusals(rows, false).map(zone.refusal)).toEqual([
+    "This booking uses a table being deleted: Zoe · Mon\u00a07\u00a0Sep\u00a014:30.",
+  ]);
+  const dept = serviceDeleteCopy("department", "Garden");
+  const more = {
+    code: "department.booked",
+    params: { departmentId: "d" },
+    targets: [
+      guest("Ada", "19:00"),
+      guest("Ben", "18:00"),
+      guest("Cam", "17:00"),
+      guest("Dan", "16:00"),
+      guest("Eve", "15:00"),
+    ],
+  };
+  expect(bookingRefusals([...rows, more], true).map(dept.refusal)).toEqual([
+    "Bookings in this department: Zoe · Mon 7 Sep 14:30, Eve · Mon 7 Sep 15:00, Dan · Mon 7 Sep 16:00, Cam · Mon 7 Sep 17:00 and 2 more.".replaceAll(
+      /Mon 7 Sep (\d\d:\d\d)/g,
+      "Mon\u00a07\u00a0Sep\u00a0$1",
+    ),
+  ]);
 });

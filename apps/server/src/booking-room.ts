@@ -8,7 +8,9 @@ import {
   readVenueClock,
   diningTables,
   floorPlanTables,
+  floorPlans,
   floorZones,
+  tableInService,
   tableMerges,
   tableTypes,
   todayColumns,
@@ -16,11 +18,11 @@ import {
 } from "@waitron/db";
 import { businessDayAt, compareLabels, type JoinPlace } from "@waitron/shared";
 import { beside } from "./booking-room-beside.js";
-import { zoneLayoutsOn } from "./floor-layout-due.js";
 import { layoutTables, followersOf, placedAsRead } from "./floor-plan.js";
 import { placementOf } from "./floor-today-store.js";
 
 import {
+  readFloorLayouts,
   readDayPlan,
   resolveZoneClosedDays,
   serviceMomentAt,
@@ -39,11 +41,41 @@ export function bookingRoomFor(now: () => Date, customers?: CustomerBookings): B
     async read(tx, ask) {
       const layoutOf = new Map<string, string>();
       const layouts = new Map<string, RoomLayoutRead>();
-      const read = await reader(tx, ask.departmentId, ask.now, [...ask.arrivals.values()]);
-      for (const [id, at] of ask.arrivals) {
-        const { key, build } = await read(at);
-        layoutOf.set(id, key);
-        if (!layouts.has(key)) layouts.set(key, (await build()).layout);
+      const unplanned = await tx
+        .select({ id: diningTables.id, zoneId: diningTables.zoneId })
+        .from(diningTables)
+        .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+        .where(
+          and(
+            eq(floorZones.departmentId, ask.departmentId),
+            isNull(diningTables.planTableId),
+            tableInService(diningTables.id),
+          ),
+        );
+      const groups = groupBy([...ask.arrivals], ([, at]) => at.getTime());
+      const read = await reader(
+        tx,
+        ask.departmentId,
+        ask.now,
+        [...groups.values()].map((group) => group[0]![1]),
+      );
+      for (const group of groups.values()) {
+        const { key, build } = read(group[0]![1]);
+        for (const [id] of group) layoutOf.set(id, key);
+        if (layouts.has(key)) continue;
+        const { layout, zones } = await build();
+        const present = new Set(layout.tables.map((table) => table.id));
+        for (const unit of layout.units) for (const id of unit.tableIds) present.add(id);
+        // Zero seats preserve a staff choice without offering it to another booking.
+        function retain(id: string, zoneId: string) {
+          if (present.has(id)) return;
+          present.add(id);
+          layout.units.push({ tableIds: [id], zoneId, seats: 0, order: 0 });
+        }
+        for (const zone of zones)
+          for (const table of zone.tables) for (const id of table.ids) retain(id, zone.id);
+        for (const table of unplanned) retain(table.id, table.zoneId);
+        layouts.set(key, layout);
       }
       return { layouts, layoutOf, inUse: await occupied(tx, ask.departmentId, customers) };
     },
@@ -132,12 +164,19 @@ async function liveRows(tx: Transaction, zoneId: string) {
 
 export async function roomAt(tx: Transaction, departmentId: string, now: Date, at: Date) {
   const read = await reader(tx, departmentId, now, [at]);
-  return (await read(at)).build();
+  return read(at).build();
 }
 
-async function reader(tx: Transaction, departmentId: string, now: Date, arrivals: Date[]) {
+async function reader(
+  tx: Transaction,
+  departmentId: string,
+  now: Date,
+  arrivals: Date[],
+  diary = false,
+) {
   const clock = await readVenueClock(tx);
-  const days = [...new Set(arrivals.map((at) => businessDayAt(clock, at)))];
+  const byDay = groupBy(arrivals, (at) => businessDayAt(clock, at));
+  const days = [...byDay.keys()];
   const plan = await readDayPlan(tx, days);
   // A department closing for the day does not cancel the terrace's own seasonal closure.
   const special = new Map(
@@ -149,6 +188,7 @@ async function reader(tx: Transaction, departmentId: string, now: Date, arrivals
       name: floorZones.name,
       today: floorZones.todayBusinessDay,
       setId: floorZones.todaySetId,
+      occurrence: floorZones.todayOccurrence,
     })
     .from(floorZones)
     .where(
@@ -163,12 +203,34 @@ async function reader(tx: Transaction, departmentId: string, now: Date, arrivals
   const closures = await resolveZoneClosedDays(tx, ids, days, clock, { ...plan, special });
   const types = await tx.select().from(tableTypes).where(eq(tableTypes.departmentId, departmentId));
   const loss = new Map(types.map((t) => [t.id, t.lostPerSide]));
-  return async (at: Date, diary = false) => {
+  const plans = await tx
+    .select({ id: floorPlans.id, setId: floorPlans.setId, zoneId: floorPlans.zoneId })
+    .from(floorPlans)
+    .where(inArray(floorPlans.zoneId, ids));
+  const planOf = new Map(plans.map((row) => [row.setId + "/" + row.zoneId, row]));
+  const layouts = new Map<string, Awaited<ReturnType<typeof readFloorLayouts>>>();
+  for (const [day, times] of byDay) {
+    layouts.set(
+      day,
+      await readFloorLayouts(
+        tx,
+        areas.map((area) => ({
+          zoneId: area.id,
+          recordedOccurrence: !diary && area.today === day ? area.occurrence : null,
+        })),
+        times[0]!,
+        { clock, plan },
+      ),
+    );
+  }
+  const today = businessDayAt(clock, now);
+  return (at: Date) => {
     const day = businessDayAt(clock, at);
-    const minute = serviceMomentAt(at, clock)?.minute;
+    const moment = serviceMomentAt(at, clock);
+    const minute = moment?.minute;
     const context = serviceDayContext(clock, day);
     // The diary includes earlier services even when the till has moved on to dinner.
-    const { states, rows } = await zoneLayoutsOn(tx, ids, at, diary ? null : day);
+    const states = layouts.get(day)!(moment);
     const sources = areas.flatMap((area) => {
       const zoneId = area.id;
       const closed = closures.get(zoneId)?.get(day) ?? [];
@@ -182,11 +244,8 @@ async function reader(tx: Transaction, departmentId: string, now: Date, arrivals
       )
         return [];
       const { due } = states.get(zoneId)!;
-      const live =
-        day === businessDayAt(clock, now) &&
-        area.today === day &&
-        area.setId === (due?.setId ?? null);
-      return [{ area, live, plan: rows.get(zoneId) }];
+      const live = day === today && area.today === day && area.setId === (due?.setId ?? null);
+      return [{ area, live, plan: planOf.get(due.setId + "/" + zoneId) }];
     });
     const key = JSON.stringify(sources.map(({ area, live, plan }) => [area.id, live, plan?.id]));
     return { key, build: () => buildRoom(tx, sources, loss) };
@@ -274,9 +333,9 @@ export async function roomDay(
   type Zone = Awaited<ReturnType<typeof roomAt>>["zones"][number];
   const zones = new Map<string, Zone>();
   const starts = periods.length ? periods.map((p) => p.startsAt) : [new Date(startAt)];
-  const read = await reader(tx, departmentId, now, starts);
+  const read = await reader(tx, departmentId, now, starts, true);
   for (const at of starts) {
-    const room = await (await read(at, true)).build();
+    const room = await read(at).build();
     for (const zone of room.zones) {
       const current = zones.get(zone.id);
       if (!current) zones.set(zone.id, zone);

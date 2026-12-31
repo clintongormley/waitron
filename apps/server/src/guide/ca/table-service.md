@@ -1277,7 +1277,7 @@ Si **Desa** t’avisa d’una reserva, cerca la taula que té assignada a **Rese
 taula que està ajuntada amb altres, separa-les abans que comenci la reserva.
 
 Si **Reserves** diu que una taula queda fora del plànol de sala a l’hora de la reserva, tria una altra taula o
-canvia’n la data o l’hora. També pots triar **Sense taula** i assignar-ne una més tard.
+canvia’n la data o l’hora. Si tries **Sense taula**, Waitron busca una taula quan deses la reserva.
 A **Reserves**, toca la fila de la reserva en un mòbil o tria **Edita**. Per comparar reserves
 de costat, obre els enllaços Edita en pestanyes separades. A **Edita la reserva**, tria **Cancel·la** per
 sortir sense desar.

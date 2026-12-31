@@ -298,7 +298,7 @@ describe("the table name each listed booking carries", () => {
     return Object.fromEntries(listed.map((b) => [b.contactName, bookingTableNames(b.tables)]));
   }
 
-  it("lists two tables in position order and keeps a removed table in place", async () => {
+  it("lists two tables in position order and keeps a removed table in place after cancellation", async () => {
     const { createdBy } = await setupVenue();
     const six = await insertDiningTable("Table 6");
     const five = await insertDiningTable("Table 5");
@@ -310,10 +310,21 @@ describe("the table name each listed booking carries", () => {
       { bookingId: id, tableId: five, position: 0 },
     ]);
     expect(await listedNames()).toEqual({ Ana: "Table 5, Table 6", Bea: null });
+    await scoped((tx) => cancelBooking(tx, id, UNPAID_CLOSER));
     await scoped((tx) => BOOKINGS_TABLE_REMOVAL.release(tx, five, "Table 5"));
     expect((await scoped((tx) => getBooking(tx, id)))!.tables).toEqual([
       { id: null, name: "Table 5" },
       { id: six, name: "Table 6" },
+    ]);
+  });
+
+  it("checks and clears the surviving table when editing a live booking", async () => {
+    const { createdBy } = await setupVenue();
+    const six = await insertDiningTable("Table 6");
+    const id = await bookAt(createdBy, "Ana");
+    await db.insert(bookingTables).values([
+      { bookingId: id, tableId: null, tableLabel: "Table 5", position: 0 },
+      { bookingId: id, tableId: six, position: 1 },
     ]);
     await expect(
       scoped((tx) =>

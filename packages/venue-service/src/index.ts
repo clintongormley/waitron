@@ -160,6 +160,7 @@ export {
 } from "./floor-plan-set-store.js";
 export type { DueFloorLayout, FloorPlanSetSummary } from "@waitron/module";
 export {
+  readFloorLayouts,
   floorBookingWindows,
   seatBookingWindow,
   type FloorBookingWindow,

@@ -5,13 +5,19 @@ declare module "@waitron/shared" {
   interface ErrorParams {
     /** `bookingId` is the caller's own id, not a secret. */
     "booking.not_found": { bookingId: string };
-    "booking.invalid": { partySize: number } | { field: "contactName" | "bookingTime" };
+    "booking.invalid":
+      { partySize: number } | { field: "contactName" | "bookingTime" | "until" | "zoneId" };
     /** A lifecycle move the reservation's status does not allow. */
     "booking.invalid_transition": { bookingId: string };
     /** The waiting payments a No-show or Cancel credits, or the one Refund… gives back, are not as its
      * confirmation named them; or a payment waits when a till cancels the booking. */
     "booking.payments_changed": Record<string, never>;
     "booking.department_required": Record<string, never>;
+    "booking.tables_in_different_zones": {
+      field: "tableId";
+      firstTable: string;
+      secondTable: string;
+    };
     "booking.table_required": Record<string, never>;
     "booking.table_off_layout": { field: "tableId"; layoutName: string };
     /** A table cannot be removed while a booking from the venue's today on is booked at it; `date`

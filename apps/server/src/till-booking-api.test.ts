@@ -24,7 +24,7 @@ import * as pinCheck from "./pin-check-ahead.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
-import { createTable } from "./testing/live-table.js";
+import { createTable, switchOff } from "./testing/live-table.js";
 import { onlyCounter, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { SESSION_COOKIE } from "./till-session.js";
 
@@ -149,6 +149,26 @@ it("answers not found for an id that is no booking's, a payment's sale included"
     expect(await cancel(id)).toEqual(missing);
   }
   expect((await read("not-an-id")).status).toBe(400);
+});
+
+it("keeps an unplanned table for staff alone until it leaves service", async () => {
+  const id = await book({ tableId: null, chosenBy: "waitron" });
+  expect((await change(id, { partySize: 1, ...approve() })).status).toBe(204);
+  expect((await stored(id)).tableId).toBeNull();
+  expect((await change(id, { tableId: terrace, ...approve() })).status).toBe(204);
+  expect(await stored(id)).toMatchObject({ tableId: terrace, chosenBy: "person" });
+  await switchOff(suite, terrace);
+  const other = await book({ tableId: null });
+  expect((await change(other, { partySize: 2, ...approve() })).status).toBe(204);
+  expect((await stored(id)).tableId).toBeNull();
+});
+
+it("rechecks the remaining bookings on that day after a till cancellation", async () => {
+  const waiting = await book();
+  await switchOff(suite, terrace);
+  const id = await book({ tableId: null });
+  expect((await cancel(id)).status).toBe(204);
+  expect((await stored(waiting)).tableId).toBeNull();
 });
 
 it("without the permission, nothing changes until an approver's PIN", async () => {
@@ -310,7 +330,7 @@ it("changes only what was sent, a date and its time together", async () => {
       },
     ],
     [{ tableId: other }, { tableId: other }],
-    [{ tableId: null }, { tableId: null }],
+    [{ tableId: null }, { tableId: null, chosenBy: "waitron" }],
   ] as const) {
     expect(await change(id, { ...sent, ...approve() })).toMatchObject({ status: 204 });
     expect(await stored(id)).toEqual(Object.assign(before, written));
