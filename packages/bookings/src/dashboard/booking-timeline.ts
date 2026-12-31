@@ -24,8 +24,8 @@ export function serviceRooms({ rooms, bookings }: TablesDay) {
 @customElement("wt-booking-timeline")
 export class BookingTimeline extends LitElement {
   @property({ attribute: false }) day!: TablesDay;
-  // The screen refreshes the menu at the business-day boundary without replacing its actions.
-  @property({ attribute: false, hasChanged: () => true }) actions!: BookingActions;
+  @property({ attribute: false }) actions!: BookingActions;
+  readonly #openedAt = Date.now();
   @property({ attribute: false }) selected?: string;
   @property({ attribute: false }) onSelect!: (value: string) => void;
 
@@ -40,7 +40,9 @@ export class BookingTimeline extends LitElement {
         overflow: auto;
         max-block-size: 65dvh;
         isolation: isolate;
-        scroll-padding: 3rem 0 0 7.75rem;
+        --table-width: calc(var(--wt-font-size-md) * 124 / 14);
+        --lane-height: calc(var(--wt-font-size-md) * 52 / 14);
+        scroll-padding: calc(var(--wt-font-size-sm) * 4) 0 0 var(--table-width);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-surface);
@@ -56,7 +58,7 @@ export class BookingTimeline extends LitElement {
       }
       .row {
         display: grid;
-        grid-template-columns: 7.75rem 1fr;
+        grid-template-columns: var(--table-width) 1fr;
         border-top: 1px solid var(--wt-color-border);
       }
       .row:first-child {
@@ -165,7 +167,7 @@ export class BookingTimeline extends LitElement {
       button.warning {
         color: var(--wt-color-text);
         border-color: var(--wt-color-warning);
-        background: color-mix(in srgb, var(--wt-color-warning) 14%, var(--wt-color-surface));
+        background: var(--wt-color-notice-warning-tint);
       }
       button:focus-visible {
         outline: var(--wt-focus-ring);
@@ -191,7 +193,7 @@ export class BookingTimeline extends LitElement {
         choice.label += " · " + formatClockTime(new Date(choice.startsAt), timeZone);
     }
     const current =
-      choices.find((p) => p.value === this.selected) ?? openingPeriod(choices, Date.now());
+      choices.find((p) => p.value === this.selected) ?? openingPeriod(choices, this.#openedAt);
     if (!current) return nothing;
     const { room, startsAt, endsAt, value } = current;
     const start = Date.parse(startsAt);
@@ -246,7 +248,9 @@ export class BookingTimeline extends LitElement {
         return html`<div class="warning">${choice.label} · ${message}</div>`;
       })}
       <div class="scroll" tabindex="0" role="region" aria-label=${t("booking.by_table")}>
-        <div style=${styleMap({ "--ticks": String(ticks), minWidth: 7.75 + ticks * 4.5 + "rem" })}>
+        <div
+          style=${styleMap({ "--ticks": String(ticks), minWidth: "calc(var(--table-width) + var(--ticks) * var(--wt-font-size-sm) * 6)" })}
+        >
           <div class="row">
             <div></div>
             <div class="axis">${axis.map((time) => html`<span>${time}</span>`)}</div>
@@ -266,7 +270,7 @@ export class BookingTimeline extends LitElement {
                   </div>
                   <div
                     class="track"
-                    style=${styleMap({ height: blocks.some((block) => block.row <= i && i < block.row + block.span) ? lanes * 3.25 + "rem" : "2.625rem" })}
+                    style=${styleMap({ height: blocks.some((block) => block.row <= i && i < block.row + block.span) ? `calc(var(--lane-height) * ${lanes})` : "calc(var(--wt-font-size-md) * 3)" })}
                   >
                     ${axis.map(() => html`<span class="tick"></span>`)}
                     ${repeat(
@@ -319,8 +323,8 @@ export class BookingTimeline extends LitElement {
                             position: "absolute",
                             left: `calc(${(100 * start) / (ticks * 30)}% + 2px)`,
                             width: `calc(${(100 * (end - start)) / (ticks * 30)}% - 4px)`,
-                            top: `calc(${lane * 3.25}rem + 3px)`,
-                            height: `calc(${height * 3.25}rem + ${span - 1}px - 6px)`,
+                            top: `calc(var(--lane-height) * ${lane} + 3px)`,
+                            height: `calc(var(--lane-height) * ${height} + ${span - 1}px - 6px)`,
                           })}
                         >
                           ${this.actions.menu(b, "phone", opener)}

@@ -141,7 +141,7 @@ export class BookingsScreen extends LitElement {
     clearRefusal: () => {
       this.linkRefusal = null;
     },
-    focusLost: () => this.#focusHeading(),
+    focusLost: () => this.#focusHeading({ preventScroll: true }),
   });
 
   override connectedCallback(): void {
@@ -200,7 +200,9 @@ export class BookingsScreen extends LitElement {
         "bookings",
         {
           key: tables ? `bookings:tables:${date}` : `bookings:${date}`,
-          dependencies: QUERY_DEPENDENCIES.bookings.map((type) => ({ type })),
+          dependencies: QUERY_DEPENDENCIES[tables ? "bookingsByTable" : "bookings"].map((type) => ({
+            type,
+          })),
           refreshMs: 60_000,
           quietWhileConnected: true,
           read: async () => {
@@ -236,9 +238,10 @@ export class BookingsScreen extends LitElement {
     void this.#load();
   }
 
-  #focusHeading(): void {
+  #focusHeading(options?: FocusOptions): void {
     void this.updateComplete.then(() => {
-      if (this.isConnected && !this.#actions.formOpen) this.renderRoot.querySelector("h1")?.focus();
+      if (this.isConnected && !this.#actions.formOpen)
+        this.renderRoot.querySelector("h1")?.focus(options);
     });
   }
 

@@ -2628,6 +2628,16 @@ describe("Bookings by table", () => {
     return { el, now, root, host, timeline, liveData };
   }
 
+  it("refreshes the table rows when the till changes today's floor", async () => {
+    const data = structuredClone(day);
+    const { timeline, liveData } = await show("/bookings/view/tables", data);
+    await expect.poll(() => timeline()?.textContent).toContain("Window");
+    data.rooms = structuredClone(day.rooms);
+    data.rooms[0]!.periods[1]!.zones[0]!.tables = [bench];
+    liveData.invalidate([{ type: "dining_tables.today" }]);
+    await expect.poll(() => timeline()?.textContent).toContain("Bench");
+  });
+
   it("shows a single service as text and skips a counter without tables or guests", async () => {
     const data = structuredClone(day);
     const room = data.rooms[0]!;

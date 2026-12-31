@@ -482,7 +482,7 @@ export class BookingActions {
   ): TemplateResult | typeof nothing {
     const wide = layout === "wide";
     if (b.status !== "booked" && (wide || !canComplete(b)) && b.payments.length === 0)
-      return opener ?? nothing;
+      return nothing;
     const payments = paymentMenuItems(b, this.#paymentHandlers(b));
     return html`<wt-row-actions label=${`${t("booking.actions")}: ${b.contactName}`}>
       ${opener}
