@@ -38,17 +38,21 @@ export function arrivalsOn(
 const sooner = (at: Date, now: Date, minutes: number) =>
   at.getTime() - now.getTime() < minutes * 60_000;
 
+/** `asksLimit` is in guests for `partySize` and in hours for `notice`. */
 export function staffReason(
   accept: BookingProfile["accept"],
   party: number,
   at: Date,
   now: Date,
-): StaffReason | null {
-  if (accept.kind === "never") return null;
-  if (accept.kind === "always") return "always";
+): { asks: StaffReason | null; asksLimit: number | null } {
+  if (accept.kind === "never") return { asks: null, asksLimit: null };
+  if (accept.kind === "always") return { asks: "always", asksLimit: null };
   const { partiesOver, lessThanHours } = accept;
-  if (partiesOver !== null && party > partiesOver) return "partySize";
-  return lessThanHours !== null && sooner(at, now, lessThanHours * 60) ? "notice" : null;
+  if (partiesOver !== null && party > partiesOver)
+    return { asks: "partySize", asksLimit: partiesOver };
+  if (lessThanHours !== null && sooner(at, now, lessThanHours * 60))
+    return { asks: "notice", asksLimit: lessThanHours };
+  return { asks: null, asksLimit: null };
 }
 
 /**
@@ -82,7 +86,7 @@ export function refusalOf(
   const most = profile.arrivals.kind === "any" ? profile.arrivals.guestsPerTime : null;
   if (most !== null && party > most) return "too_many";
   if (most !== null && guestsThen + party > most) return "full";
-  if (changing !== undefined && staffReason(profile.accept, party, at, now) !== null)
+  if (changing !== undefined && staffReason(profile.accept, party, at, now).asks !== null)
     return "asks_staff";
   return null;
 }

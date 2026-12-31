@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STANDARD_PROFILE, type BookingProfile } from "./profile.js";
-import { arrivalsOn, refusalOf, staffReason, type Arrival } from "./refusals.js";
+import { arrivalsOn, refusalOf, staffReason, type Arrival, type StaffReason } from "./refusals.js";
 
 const profile = (over: Partial<BookingProfile> = {}): BookingProfile => ({
   ...STANDARD_PROFILE,
@@ -69,16 +69,16 @@ const sometimes = (partiesOver: number | null, lessThanHours: number | null) =>
   ({ kind: "sometimes", partiesOver, lessThanHours }) as const;
 
 describe("staffReason", () => {
-  it.each<[string, BookingProfile["accept"], number, Date, ReturnType<typeof staffReason>]>([
-    ["never", { kind: "never" }, 20, before(0), null],
-    ["always", { kind: "always" }, 1, before(9999), "always"],
-    ["as many guests as the limit", sometimes(6, null), 6, before(0), null],
-    ["one guest more", sometimes(6, null), 7, before(9999), "partySize"],
-    ["exactly the notice", sometimes(null, 24), 20, before(24 * 60), null],
-    ["one minute less", sometimes(null, 24), 1, before(24 * 60 - 1), "notice"],
-    ["both", sometimes(6, 24), 7, before(60), "partySize"],
-  ])("%s", (_, accept, party, now, reason) => {
-    expect(staffReason(accept, party, AT, now)).toBe(reason);
+  it.each<[string, BookingProfile["accept"], number, Date, StaffReason | null, number | null]>([
+    ["never", { kind: "never" }, 20, before(0), null, null],
+    ["always", { kind: "always" }, 1, before(9999), "always", null],
+    ["as many guests as the limit", sometimes(6, null), 6, before(0), null, null],
+    ["one guest more", sometimes(6, null), 7, before(9999), "partySize", 6],
+    ["exactly the notice", sometimes(null, 24), 20, before(24 * 60), null, null],
+    ["one minute less", sometimes(null, 24), 1, before(24 * 60 - 1), "notice", 24],
+    ["both", sometimes(6, 24), 7, before(60), "partySize", 6],
+  ])("%s", (_, accept, party, now, asks, asksLimit) => {
+    expect(staffReason(accept, party, AT, now)).toEqual({ asks, asksLimit });
   });
 });
 
