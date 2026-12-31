@@ -7,6 +7,7 @@ import type { TableState } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { countText, fill, t } from "../i18n/t.js";
 import { asRefusal } from "../state/draft-sync.js";
+import { withJoinedBookings } from "../state/floor-look.js";
 import { shownName } from "../state/floor-today.js";
 import { floorMoveConfirm, floorMoveTargets } from "./floor-move-steps.js";
 import { tableTarget } from "./table-targets.js";
@@ -88,7 +89,7 @@ export class FloorDeliveryMove {
     const move = this.#move;
     if (move === undefined || !this.#current(move)) return nothing;
     const { source, order, target } = move;
-    const targets = this.host.tables.filter(
+    const targets = withJoinedBookings(this.host.tables).filter(
       (table) =>
         table.id !== source.id && table.zoneId === source.zoneId && table.today?.takenOff !== true,
     );

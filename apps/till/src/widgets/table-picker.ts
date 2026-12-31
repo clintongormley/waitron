@@ -3,6 +3,7 @@ import { searchBy } from "@waitron/shared";
 import { inNumberOrder } from "@waitron/ui";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { t } from "../i18n/t.js";
+import { withJoinedBookings } from "../state/floor-look.js";
 import { needsMovingToday, seatsGuests, shownName } from "../state/floor-today.js";
 import { tableChoice, tableTarget } from "./table-targets.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
@@ -40,7 +41,7 @@ export interface TablePickerOptions {
   newOrder?: { ownZoneId: string; query: string } | undefined;
   /** The one sentence shown when there is no table. */
   empty: string;
-  /** The floor's zones: a table in a closed one reads "Free · Closed". */
+  /** The floor's zones: a table in a closed one has "Closed" after its state. */
   zones?: readonly FloorZone[] | undefined;
   /** The acting party, whose tables read as theirs. */
   ownPartyId?: string | undefined;
@@ -96,12 +97,13 @@ export function tablePicker(
 
 /** The tables a bill may be taken to: every seated table, and a free one only in a zone that seats
  * guests; the rooms in `zones`' order, which is the floor's, each room's tables in number order,
- * and a table in no known room last. */
+ * and a table in no known room last; each with its joined tables' soonest booking. */
 export function pickableTables(
   tables: readonly TableState[],
   zones: readonly FloorZone[],
   newOrder?: TablePickerOptions["newOrder"],
 ): TableState[] {
+  tables = withJoinedBookings(tables);
   if (newOrder) {
     const free = tables.filter(
       (table) =>

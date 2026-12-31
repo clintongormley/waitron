@@ -4055,8 +4055,10 @@ party's tables read as theirs. `pick` is never called for a table that needs cle
 `counter: { closed, pick }` draws The counter above the tables, and above the empty sentence when
 there are none, through `counterTarget(closed, pick)`, which a list drawing its own table rows
 (Move this bill) calls directly. Each tile names a table by its own name alone ("2", "B1"), with
-no word in front; a table held by another party with no name of its own reads "Seated". Tests:
-`table-picker.test.ts`.
+no word in front; a table held by another party with no name of its own reads "Seated", and a free table with a booking still due today "Booked for 21:00". `pickableTables` gives each
+table the soonest booking of any table it is joined to today, so pass it every table of each join; a list that does
+not use it (Move a delivery, a transfer's Destination) calls `withJoinedBookings(tables)`
+(`apps/till/src/state/floor-look.ts`). Tests: `table-picker.test.ts`.
 
 ### Other card machine (till)
 

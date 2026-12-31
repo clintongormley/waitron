@@ -14,6 +14,7 @@ import type { ComboboxOption } from "@waitron/ui/src/components/wt-combobox.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { ServiceZoneSummary } from "../api/menu-api.js";
 import { countText, fill, t } from "../i18n/t.js";
+import { withJoinedBookings } from "../state/floor-look.js";
 import { needsMovingToday, shownName } from "../state/floor-today.js";
 import { tableTargetHint } from "./table-targets.js";
 
@@ -95,13 +96,14 @@ export function transferDestinations(
         });
     }
   }
+  const listed = withJoinedBookings(tables);
   const order = new Map(floor.map((zone, index) => [zone.id, index]));
   const areas = zones
     .filter((zone) => zone.serviceMode === "table_tab")
     .sort((a, b) => (order.get(a.id) ?? floor.length) - (order.get(b.id) ?? floor.length));
   for (const zone of areas) {
     const group = closed(zone.id) ? `${zone.name} · ${t("floor.closed")}` : zone.name;
-    for (const table of tables
+    for (const table of listed
       .filter((row) => row.zoneId === zone.id)
       .sort((a, b) => inNumberOrder(shownName(a), shownName(b)))) {
       options.push({

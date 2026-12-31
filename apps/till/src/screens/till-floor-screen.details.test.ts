@@ -310,6 +310,40 @@ describe("till-floor-screen's details sheet", () => {
       .toBeVisible();
   });
 
+  it("gives a free table the booking of a table it is joined to in a delivery move", async () => {
+    const el = await mount([
+      table("t2", {
+        label: "2",
+        today: joined,
+        nextReservation: { time: "21:00" },
+        state: "delivery-pending",
+        pendingDeliveries: 1,
+        movableDeliveries: [{ id: "order-20", orderNumber: 20, dish: null, paid: false }],
+      }),
+      table("t3", { label: "3", today: joined }),
+      table("t5", { label: "5" }),
+    ]);
+    Object.assign(el, { canChangeToday: true, api: { moveDelivery: vi.fn() } });
+    await askDetails(el, "t2");
+    await page.getByRole("button", { name: "Move delivery", exact: true }).click({ timeout: 2000 });
+    await page
+      .getByRole("button", { name: "Order #20 Unpaid", exact: true })
+      .click({ timeout: 2000 });
+    await expect
+      .element(page.getByRole("dialog", { name: "Choose a table" }), { timeout: 2000 })
+      .toBeVisible();
+
+    const tiles = [
+      ...el.shadowRoot!.querySelectorAll<HTMLElement & { label: string; hint: string }>(
+        "wt-step-sheet wt-choice-tile",
+      ),
+    ];
+    expect(tiles.map((tile) => [tile.label, tile.hint])).toEqual([
+      ["3", "Booked for 21:00"],
+      ["5", "Free"],
+    ]);
+  });
+
   it("shows the shared empty status when a delivery has no other table in its zone", async () => {
     const el = await mount([
       table("t4", {

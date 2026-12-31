@@ -7,7 +7,7 @@ import { mountWidget, cleanupWidgets, sizeActionsAsTheTill } from "./test-helper
 import { TillApi } from "../api/client.js";
 import { TillDepartmentTransfers } from "./department-transfers.js";
 import type { DepartmentTransferDetail } from "../api/department-transfers-api.js";
-import type { TableState } from "../api/floor-api.js";
+import type { TableState, TableToday } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -998,6 +998,55 @@ it("titles tables named by digits alone and keeps them in their own names' numbe
     { value: "t10", label: "10", group: "Terrace", trailing: t("floor.free"), disabled: false },
     { value: "t12a", label: "12A", group: "Terrace", trailing: t("floor.free"), disabled: false },
     { value: "zone:terrace", label: "Terrace, no table", group: "Terrace" },
+  ]);
+});
+
+it("gives a free Destination table the booking of a table it is joined to", async () => {
+  const listed = (label: string, joinId: string | null, time?: string): TableState => {
+    const today: TableToday = {
+      placement: null,
+      seats: 4,
+      fixed: false,
+      takenOff: false,
+      joinId,
+      joinSeats: joinId === null ? null : 6,
+      zoneRevision: 0,
+    };
+    return {
+      id: `t${label}`,
+      label,
+      shortName: label,
+      zoneId: "terrace",
+      state: "free",
+      hasOpenTab: false,
+      condition: "free",
+      pendingDeliveries: 0,
+      pendingToServe: 0,
+      readyToServe: 0,
+      timingBand: "fresh",
+      nextReservation: time === undefined ? null : { time },
+      today,
+      party: null,
+      signals: [],
+    };
+  };
+  const { el } = await mount(undefined, [
+    listed("2", "j1", "21:00"),
+    listed("3", "j1"),
+    listed("5", null),
+  ]);
+  const trailings = () =>
+    el
+      .shadowRoot!.querySelector<HTMLElement & { options: { label: string; trailing?: string }[] }>(
+        "[name=destination]",
+      )!
+      .options.map((option) => [option.label, option.trailing]);
+  await vi.waitFor(() => expect(trailings()).toHaveLength(4));
+  expect(trailings()).toEqual([
+    ["2", "Booked for 21:00"],
+    ["3", "Booked for 21:00"],
+    ["5", "Free"],
+    ["Terrace, no table", undefined],
   ]);
 });
 

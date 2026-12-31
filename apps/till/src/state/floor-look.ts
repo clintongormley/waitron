@@ -11,7 +11,7 @@ import type { TableState } from "../api/floor-api.js";
 import { countText, elapsedAgo, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { heldChip, seatingText } from "../widgets/signal-chips.js";
-import { needsMovingToday } from "./floor-today.js";
+import { joinMembersById, needsMovingToday } from "./floor-today.js";
 import {
   fireWarningAge,
   fireWarningWords,
@@ -204,9 +204,20 @@ export function compareReservations(a: TableState, b: TableState) {
     Number(!!first.nextDay) - Number(!!second.nextDay) || first.time.localeCompare(second.time)
   );
 }
-function soonestBooking(members: readonly TableState[]): string {
-  return members.filter((m) => m.nextReservation).sort(compareReservations)[0]!.nextReservation!
-    .time;
+export function soonestBooking(members: readonly TableState[]): TableState["nextReservation"] {
+  return (
+    members.filter((m) => m.nextReservation).sort(compareReservations)[0]?.nextReservation ?? null
+  );
+}
+
+/** Each table with the soonest booking of its join today, since seating one of them seats them all;
+ * a table in no join as it is. `tables` must hold every table of each join. */
+export function withJoinedBookings(tables: readonly TableState[]): TableState[] {
+  const joins = joinMembersById(tables);
+  return tables.map((table) => {
+    const members = joins.get(table.today?.joinId ?? "");
+    return members === undefined ? table : { ...table, nextReservation: soonestBooking(members) };
+  });
 }
 
 function unavailableDishes(members: readonly TableState[]): string {
@@ -249,7 +260,7 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
       return heldChip(member.signals, dueAt, now)!.text;
     }
     default:
-      return `${t("floor.reserved")} ${soonestBooking(members)}`;
+      return `${t("floor.reserved")} ${soonestBooking(members)!.time}`;
   }
 }
 
@@ -290,7 +301,7 @@ export function kindCue(
     case "nothing-needed":
       return { icon: "floor-check", text: "" };
     case "reserved":
-      return { icon: null, text: soonestBooking(members) };
+      return { icon: null, text: soonestBooking(members)!.time };
     default:
       return null;
   }
@@ -464,7 +475,7 @@ export function floorJob(
           };
     }
     case "reserved": {
-      const time = soonestBooking(members);
+      const time = soonestBooking(members)!.time;
       return { text: t("floor.reserved"), time, compact: time };
     }
     case "moving":

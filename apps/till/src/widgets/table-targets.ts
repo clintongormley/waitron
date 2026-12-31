@@ -90,7 +90,10 @@ export function tableTargetHint(
   if (awaitingClearing(table)) return t("floor.needs_clearing");
   if (needsMovingToday(table)) return t("floor.needs_moving");
   const held = table.party;
-  if (held === null) return t("floor.free");
+  if (held === null)
+    return table.nextReservation === null
+      ? t("floor.free")
+      : fill(t("seat.booked_for"), { time: table.nextReservation.time });
   if (held.id === ownPartyId) return t("table.this_party");
   return (
     occupiedHint ??

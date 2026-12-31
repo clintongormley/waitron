@@ -146,6 +146,22 @@ it.each([
     ).toBe(line.replace("{tableName}", "4").replace("{names}", "Patio"));
   }
 });
+it.each(["en", "es"] as const)(
+  "names the department, not a zone, for an order open in one of its zones in %s",
+  async (locale) => {
+    setLocale(locale);
+    const c = await copy("department");
+    const [inZone, inDepartment] = ["zone.order_in_progress", "department.order_in_progress"].map(
+      (code) => c.refusal({ code, params: {}, targets: [] }),
+    );
+    expect(inZone).toBe(
+      locale === "en"
+        ? "An order is still open or placed in this department."
+        : VENUE_SERVICE_STRINGS.es["venue.delete_refusal_department_order_in_progress"],
+    );
+    expect(inDepartment).toBe(inZone);
+  },
+);
 it.each([
   [
     "en",
