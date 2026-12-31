@@ -35,6 +35,7 @@ async function mount(
   weekRead = rotaWeek,
   locale = "en",
   calendarPainter?: readonly DashboardCalendarPainter[],
+  yearData?: { hasContracts: boolean; required: number; contracted: number },
 ) {
   setLocale(locale);
   history.replaceState(null, "", path);
@@ -66,21 +67,22 @@ async function mount(
       };
     if (url.pathname.endsWith("/staffing/year"))
       return {
+        hasContracts: yearData?.hasContracts ?? true,
         roles: [{ id: "cook", name: "Kitchen" }],
         seasons: [
           {
             name: "Summer",
             start: "2027-06-01",
             end: "2027-08-31",
-            required: { cook: 600 },
-            contracted: { cook: 480 },
+            required: yearData?.required === 0 ? {} : { cook: 600 },
+            contracted: yearData?.contracted === 0 ? {} : { cook: 480 },
           },
           {
             name: "Winter",
             start: "2027-09-01",
             end: "2027-12-31",
-            required: { cook: 60 },
-            contracted: { cook: 240 },
+            required: yearData?.required === 0 ? {} : { cook: 60 },
+            contracted: yearData?.contracted === 0 ? {} : { cook: 240 },
           },
         ],
       };
@@ -1107,10 +1109,42 @@ it("gives each season and the total their own table on a phone", async () => {
     screen.renderRoot.querySelector("staffing-year")?.shadowRoot?.querySelectorAll("table");
   await expect.poll(() => tables()?.length).toBe(3);
   const [summer, winter, total] = Array.from(tables()!);
+  expect(summer!.tHead!.innerText).toContain("Required");
+  expect(summer!.tBodies[0]!.rows[0]!.innerText).toContain("2 h short");
   expect(summer!.innerText).toContain("2 h short");
   expect(winter!.innerText).toContain("3 h spare");
   expect(total!.innerText).toContain("1 h spare");
   expect(screen.scrollWidth).toBeLessThanOrEqual(390);
   screen.style.width = "1280px";
   await expect.poll(() => tables()?.length).toBe(1);
+});
+
+it.each([
+  { hasContracts: false, required: 600, contracted: 0, link: "/contracts", figure: "10 h" },
+  {
+    hasContracts: true,
+    required: 0,
+    contracted: 480,
+    link: "/rota/view/month/month/2026-12/painter/season/season/autumn",
+    figure: "8 h",
+  },
+  { hasContracts: true, required: 600, contracted: 0, link: undefined, figure: "10 h short" },
+])("shows the available hours and only the missing setup link for $figure", async (data) => {
+  const { screen } = await mount(
+    "/rota/view/year/year/2027",
+    managers,
+    rotaWeek,
+    "en",
+    undefined,
+    data,
+  );
+  const root = () => screen.renderRoot.querySelector("staffing-year")?.shadowRoot;
+  await expect.poll(() => root()?.querySelector("table")?.innerText).toContain(data.figure);
+  expect(Array.from(root()!.querySelectorAll("a"), (a) => a.pathname)).toEqual(
+    data.link ? [data.link] : [],
+  );
+  if (data.link) {
+    expect(root()!.querySelector("table")!.innerText).toContain("—");
+    expect(root()!.textContent).not.toMatch(/short|spare/);
+  }
 });

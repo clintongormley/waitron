@@ -1,3 +1,4 @@
+import { contractsHref } from "@waitron/workforce/dashboard/contracts-address";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { currentLocale, QueryController, readFailure } from "@waitron/dashboard-kit";
@@ -44,8 +45,27 @@ export class RotaYear extends LitElement {
       th:first-child {
         text-align: start;
       }
-      td:last-child,
-      th:last-child {
+      a {
+        color: var(--wt-color-primary-text);
+      }
+      h3 {
+        margin: var(--wt-space-2) var(--wt-space-3);
+        font-size: inherit;
+      }
+      h3 small {
+        display: inline;
+      }
+      .phone thead {
+        border-top: 1px solid var(--wt-color-border);
+      }
+      .phone :is(td, th) {
+        padding: var(--wt-space-1);
+        vertical-align: bottom;
+      }
+      .phone tbody:not(:last-child) + tbody:not(:last-child) {
+        border: 0;
+      }
+      .sheet:not(.phone) :is(td, th):last-child {
         border-inline-start: 1px solid var(--wt-color-border);
       }
       tbody {
@@ -84,6 +104,7 @@ export class RotaYear extends LitElement {
     `,
   ];
   @property({ attribute: false }) api!: StaffingApi;
+  @property() needsHref?: string;
   @property() year = "";
   @property() today = "";
   @property({ attribute: false }) go!: (year: string) => void;
@@ -148,64 +169,108 @@ export class RotaYear extends LitElement {
     })}
     ${error ? firstReadNotice(error.unreachable ? "unreachable" : { failed: error.message }, readStateCopy(locale), () => this.watch(), true) : this.read ? this.table(this.read) : firstReadNotice(this.stage, readStateCopy(locale))}`;
   }
-  private table({ seasons, roles }: StaffingYear) {
+  private table({ seasons, roles, hasContracts }: StaffingYear) {
     if (!seasons.length) return nothing;
     const locale = currentLocale();
     const total = t("staffing.year.total");
     const all = [...seasons, { name: total, start: seasons[0]!.start, end: seasons.at(-1)!.end }];
     const hours = (minutes: number) => formatDayLength(minutes, locale);
-    const sheet = (index?: number) => {
-      const columns = index === undefined ? all : [all[index]!];
-      return html` <div class="sheet">
-        <table>
-          <thead>
-            <tr>
-              <th></th>
-              ${columns.map((c) => html`<th scope="col">${c.name}<small>${formatDateRange(c.start, c.end, locale, false)}</small></th>`)}
-            </tr>
-          </thead>
-          ${[...roles, { id: null, name: total }].map(({ id, name }) => {
-            const amounts = (kind: "required" | "contracted") => {
-              const values = seasons.map((s) =>
-                id === null
-                  ? Object.values(s[kind]).reduce((a, b) => a + b, 0)
-                  : (s[kind][id] ?? 0),
-              );
-              values.push(values.reduce((a, b) => a + b, 0));
-              return index === undefined ? values : [values[index]!];
-            };
-            const required = amounts("required"),
-              contracted = amounts("contracted");
-            return html`<tbody>
-              <tr>
-                <th scope="rowgroup">${name}</th>
-                ${columns.map(() => html`<td></td>`)}
-              </tr>
-              <tr>
-                <th scope="row">${t("staffing.year.required")}</th>
-                ${required.map((value) => html`<td>${hours(value)}</td>`)}
-              </tr>
-              <tr>
-                <th scope="row">
-                  ${t("staffing.year.contracted")}<small>${t("staffing.year.less")}</small>
-                </th>
-                ${contracted.map((value) => html`<td>${hours(value)}</td>`)}
-              </tr>
-              <tr class="difference">
-                <th></th>
-                ${required.map((value, i) => {
-                  const gap = value - contracted[i]!;
-                  return html`<td class=${gap > 0 ? "short" : ""}>
-                    ${gap ? tf(gap > 0 ? "staffing.year.short" : "staffing.year.spare", { time: hours(Math.abs(gap)) }) : "—"}
-                  </td>`;
-                })}
-              </tr>
-            </tbody>`;
-          })}
-        </table>
-      </div>`;
-    };
-    return html`<h2>${t("staffing.year.title")}</h2>
-      ${this.phone ? all.map((_, i) => sheet(i)) : sheet()}`;
+    const painted = seasons.some((s) => Object.keys(s.required).length);
+    const compare = painted && hasContracts;
+    const required = t("staffing.year.required");
+    const contracted = html`${t("staffing.year.contracted")}<small
+        >${t("staffing.year.less")}</small
+      >`;
+    const dates = (c: (typeof all)[number]) =>
+      html`<small>${formatDateRange(c.start, c.end, locale, false)}</small>`;
+    const difference = (gap: number) =>
+      html`<td class=${gap > 0 ? "short" : "difference"}>
+        ${gap ? tf(gap > 0 ? "staffing.year.short" : "staffing.year.spare", { time: hours(Math.abs(gap)) }) : t("staffing.year.even")}
+      </td>`;
+    const rows = [...roles, { id: null, name: total }].map(({ id, name }) => {
+      const amounts = (kind: "required" | "contracted") => {
+        const values = seasons.map((s) =>
+          id === null ? Object.values(s[kind]).reduce((a, b) => a + b, 0) : (s[kind][id] ?? 0),
+        );
+        return [...values, values.reduce((a, b) => a + b, 0)];
+      };
+      const need = amounts("required"),
+        have = amounts("contracted");
+      return {
+        name,
+        cells: need.map((value, i) => ({
+          required: html`<td>${painted ? hours(value) : "—"}</td>`,
+          contracted: html`<td>${hasContracts ? hours(have[i]!) : "—"}</td>`,
+          gap: compare ? difference(value - have[i]!) : nothing,
+        })),
+      };
+    });
+    const data = { year: this.year };
+    return html` ${painted ? nothing : html`<p>${tf("staffing.year.unpainted", data)} ${this.needsHref ? html`<a href=${this.needsHref}>${t("staffing.rota.needs")}</a>` : nothing}</p>`}
+      ${hasContracts ? nothing : html`<p>${tf("staffing.year.missing", data)} <a href=${contractsHref}>${t("staffing.year.contracts")}</a></p>`}
+      <h2>${t("staffing.year.title")}</h2>
+      ${
+        this.phone
+          ? all.map(
+              (c, i) =>
+                html`<div class="sheet phone">
+                  <h3>${c.name} ${dates(c)}</h3>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th></th>
+                        <th>${required}</th>
+                        <th>${contracted}</th>
+                        ${compare ? html`<th></th>` : nothing}
+                      </tr>
+                    </thead>
+                    ${rows.map(
+                      ({ name, cells }) =>
+                        html`<tbody>
+                          <tr>
+                            <th scope="row">${name}</th>
+                            ${cells[i]!.required}${cells[i]!.contracted}${cells[i]!.gap}
+                          </tr>
+                        </tbody>`,
+                    )}
+                  </table>
+                </div>`,
+            )
+          : html`<div class="sheet">
+              <table>
+                <thead>
+                  <tr>
+                    <th></th>
+                    ${all.map((c) => html`<th scope="col">${c.name}${dates(c)}</th>`)}
+                  </tr>
+                </thead>
+                ${rows.map(
+                  ({ name, cells }) =>
+                    html`<tbody>
+                      <tr>
+                        <th scope="rowgroup">${name}</th>
+                        ${cells.map(() => html`<td></td>`)}
+                      </tr>
+                      <tr>
+                        <th scope="row">${required}</th>
+                        ${cells.map((c) => c.required)}
+                      </tr>
+                      <tr>
+                        <th scope="row">${contracted}</th>
+                        ${cells.map((c) => c.contracted)}
+                      </tr>
+                      ${
+                        compare
+                          ? html`<tr>
+                              <th></th>
+                              ${cells.map((c) => c.gap)}
+                            </tr>`
+                          : nothing
+                      }
+                    </tbody>`,
+                )}
+              </table>
+            </div>`
+      }`;
   }
 }

@@ -29,7 +29,7 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
     days.push(day);
 
   const seasons: SeasonHours[] = [];
-  if (!days.length) return { seasons, roles: [] };
+  if (!days.length) return { seasons, hasContracts: false, roles: [] };
   const calendar = await readSeasons(tx);
   const plan = await readDayPlan(tx, days, calendar);
   const paint = await resolveStaffing(tx, days, { plan, cutover: clock.dayCutover });
@@ -74,7 +74,8 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
     }
   }
   const roles = await listStaffRoles(tx);
-  const people = (await readSeasonContracts(tx, year, at, seasons))
+  const contracts = await readSeasonContracts(tx, year, at, seasons);
+  const people = contracts
     .map(({ personId, seasons: availability, unbooked }) => ({
       availability,
       unbooked,
@@ -142,5 +143,9 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
       if (left > 0) contracted[ids[0]!] = (contracted[ids[0]!] ?? 0) + left;
     }
   }
-  return { seasons, roles: roles.map(({ id, name }) => ({ id, name })) };
+  return {
+    seasons,
+    hasContracts: contracts.length > 0,
+    roles: roles.map(({ id, name }) => ({ id, name })),
+  };
 }

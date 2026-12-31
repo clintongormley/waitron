@@ -1088,6 +1088,7 @@ describe("the staffing year route", () => {
       try {
         await client.watchYear(queries, 2026, apply);
         expect(apply).toHaveBeenCalledWith({
+          hasContracts: false,
           roles: [{ id: p.waiter, name: "Waiter" }],
           seasons: [
             {

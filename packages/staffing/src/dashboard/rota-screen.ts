@@ -445,6 +445,15 @@ export class RotaScreen extends LitElement {
           : "staffing.rota.special_unavailable",
       );
     };
+    const needs =
+      this.canMonth && this.currentSeason
+        ? {
+            ...params,
+            month: this.todayDate.slice(0, 7),
+            painter: "season",
+            season: this.currentSeason,
+          }
+        : undefined;
     const notice = this.notices.render(this.refusal, t("staffing.role.close_notice"));
     return html`<header>
         <h1 tabindex="-1">${t("staffing.rota.tab")}</h1>
@@ -472,14 +481,9 @@ export class RotaScreen extends LitElement {
             : nothing
         }
         ${
-          this.canMonth && this.currentSeason
+          needs
             ? staffingLink(
-                {
-                  ...params,
-                  month: this.todayDate.slice(0, 7),
-                  painter: "season",
-                  season: this.currentSeason,
-                },
+                needs,
                 this.open,
                 t("staffing.rota.needs"),
                 "secondary",
@@ -533,6 +537,7 @@ export class RotaScreen extends LitElement {
         view === "year" && month
           ? html`<staffing-year
               .api=${this.api}
+              .needsHref=${needs ? rotaPath("month", needs) : undefined}
               .year=${month.slice(0, 4)}
               .today=${this.todayDate.slice(0, 4)}
               .go=${(year: string) => this.write(rotaPath("year", { year, ...params }))}

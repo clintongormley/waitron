@@ -129,6 +129,7 @@ it("splits a May hire by day and uses the same hours only once across two roles"
   expect(
     result.seasons.map((s) => Object.values(s.contracted ?? {}).reduce((a, b) => a + b, 0)),
   ).toEqual([0, 720, 480]);
+  expect(result.hasContracts).toBe(true);
   expect(result.seasons[2]!.contracted).toEqual({ [chef!]: 120, [server!]: 360 });
 });
 
