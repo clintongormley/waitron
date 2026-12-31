@@ -426,6 +426,17 @@ describe("which product the correction names", () => {
     await expectOneSlip(before);
   });
 
+  it("warns on reopening the parent when only a variant's allergens changed", async () => {
+    await declareMilk(await doubleBurgerSent());
+    const read = await mountApp().request(
+      `/management-api/products/${v.productId("Burger")}/editor`,
+      { headers: { cookie } },
+    );
+    expect(await read.json()).toMatchObject({
+      declarationMenus: [{ menuId: v.tables.menuId, live: true, queued: [] }],
+    });
+  });
+
   it("a variant of the corrected product gets the slip", async () => {
     await doubleBurgerSent();
     await declareMilk();

@@ -1155,7 +1155,7 @@ Os alérxenos e as indicacións dietéticas proceden da carta publicada. No punt
 detalles dun prato enviado conservan os datos do momento do envío. As pantallas de cociña e a
 comprobación de alerxias da mesa amosan as correccións publicadas desde entón. Se engades ou
 quitas un alérxeno nun prato enviado e aínda sen servir, marcado para un comensal con esa alerxia,
-**Actualiza agora** tamén imprime un aviso coa corrección. Unha publicación normal non o imprime.
+**Actualiza agora** en **Edita o produto** tamén imprime un aviso coa corrección. Unha publicación normal non o imprime.
 
 Para saber quen tomou nota, toca un prato enviado e busca **Pedido tomado por** baixo o nome.
 Se o cliente o pediu desde o móbil, verás **En liña** no seu lugar.

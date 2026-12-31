@@ -1094,7 +1094,7 @@ Usa **Marchar** en el encabezado del grupo en espera para enviar ese grupo a coc
 
 Los alérgenos y las etiquetas dietéticas vienen de la carta publicada. Los detalles de un plato
 enviado conservan, en la caja, los que tenía al enviarlo; las pantallas de cocina y la comprobación
-de alergias de la mesa muestran cualquier corrección publicada desde entonces. **Actualizar ahora** también imprime un aviso de corrección cuando la corrección añade o quita un alérgeno
+de alergias de la mesa muestran cualquier corrección publicada desde entonces. **Actualizar ahora** en **Editar producto** también imprime un aviso de corrección cuando la corrección añade o quita un alérgeno
 en un plato enviado y aún no servido, marcado para un comensal con esa alergia; una publicación
 normal no imprime ninguno.
 

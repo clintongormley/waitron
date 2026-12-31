@@ -1058,7 +1058,7 @@ per enviar-lo a la cuina.
 
 Els al·lèrgens i les indicacions dietètiques venen de la carta publicada. A la caixa, els detalls d’un plat enviat conserven les dades
 amb què es va enviar. Les pantalles de cuina i la comprovació d’al·lèrgies de la taula mostren qualsevol correcció publicada
-després. **Actualitza ara** també imprimeix un avís de correcció quan la correcció afegeix o treu un
+després. **Actualitza ara** a **Edita el producte** també imprimeix un avís de correcció quan la correcció afegeix o treu un
 al·lergen d’un plat enviat i encara no servit, marcat per a un comensal amb aquella al·lèrgia. Una publicació
 ordinària no imprimeix cap avís.
 

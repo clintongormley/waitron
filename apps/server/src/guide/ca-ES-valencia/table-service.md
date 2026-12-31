@@ -1086,7 +1086,7 @@ ara** en la capçalera del grup en espera per a enviar eixe grup a la cuina.
 
 Els al·lèrgens i les etiquetes de dieta vénen de la carta publicada. Els detalls d’un plat enviat en
 la caixa conserven els que tenia quan es va enviar; les pantalles de cuina i la comprovació
-d’al·lèrgies de la taula mostren qualsevol correcció publicada des d’aleshores. **Actualitza ara** també imprimix un avís de correcció quan la correcció afig o lleva un al·lergen d’un
+d’al·lèrgies de la taula mostren qualsevol correcció publicada des d’aleshores. **Actualitza ara** a **Edita el producte** també imprimix un avís de correcció quan la correcció afig o lleva un al·lergen d’un
 plat enviat i encara no servit, marcat per a un comensal amb eixa al·lèrgia; una publicació normal
 no n’imprimix cap.
 

@@ -2151,6 +2151,7 @@ describe("menu-screen", () => {
       await expect
         .element(page.getByText("This browser could not connect to Waitron."))
         .toBeVisible();
+      expect(update().element().matches(":focus")).toBe(true);
       read.mockResolvedValueOnce({ ...value, declarationMenus: [{ ...lunch, live: false }] });
       await update().click();
       await expect.poll(() => root.querySelector("wt-banner")).toBeNull();
@@ -4675,6 +4676,20 @@ describe("menu-screen", () => {
           .fn()
           .mockImplementation((id: string) => Promise.resolve(id === "v1" ? variantValue : value)),
       });
+
+    it("keeps the warning out of the variant's own editor even if its live copy differs", async () => {
+      const api = variantApi();
+      vi.mocked(api.getProductEditor).mockResolvedValueOnce({
+        ...variantValue,
+        declarationMenus: [{ menuId: "lunch", name: "Lunch", live: true, queued: [] }],
+      });
+      const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+      await flush(el);
+      emit(list(el), "edit-product", { productId: "v1" });
+      await expect.poll(() => editor(el).value?.id).toBe("v1");
+      await editor(el).updateComplete;
+      expect(editor(el).shadowRoot!.querySelector("wt-banner")).toBeNull();
+    });
 
     it.each(["save", "cancel"] as const)(
       "returns from a nested variant to its product on %s, then to the Products list",

@@ -68,7 +68,7 @@ you receive an **Allergy changed** notice with the new block. If you remove an a
 You receive **Allergy removed** when no warning remains. Configured station
 printers receive a correction slip as well.
 
-Adding or removing an extra, or correcting a dish's allergens with **Update now**, can change a
+Adding or removing an extra, or correcting a dish's allergens with **Update now** in **Edit product**, can change a
 dish's clash warning too. If the warning changes for work
 your station still holds, you receive a correction while the original copy stays with the dish.
 
