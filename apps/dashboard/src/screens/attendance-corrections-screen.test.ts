@@ -508,6 +508,11 @@ describe("dashboard attendance corrections", () => {
     },
   );
   it("shows a request once on its day and reads its history passively", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(new Date("2026-10-20T08:00:00Z"));
     const m = await mount();
     await change(m.root, "attendancePerson", "");
     const list = m.root.querySelector("workforce-hours-view")!.shadowRoot!;
