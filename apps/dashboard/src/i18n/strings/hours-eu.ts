@@ -31,7 +31,7 @@ export const basqueHours = {
   "hours.search_names": "Bilatu izenak",
   "hours.empty_totals": "Ez dago ordurik edo kontraturik hilabete honetan.",
   "hours.make_up": "{hours} berreskuratzeko",
-  "hours.off_due": "{hours} atseden hartzeko {date} arte",
+  "hours.off_due": "{hours} libre hartzeko {date} arte",
   "hours.make_up_due": "{hours} berreskuratzeko {date} arte",
   "hours.year_over": "{year}(e)an {hours} gehiago",
   "hours.year_under": "{year}(e)an {hours} gutxiago",

@@ -32,7 +32,7 @@ export const galicianHours = {
   "hours.search_names": "Buscar nomes",
   "hours.empty_totals": "Non hai horas nin contratos este mes.",
   "hours.make_up": "{hours} por recuperar",
-  "hours.off_due": "{hours} de descanso pendentes ata o {date}",
+  "hours.off_due": "{hours} para librar ata o {date}",
   "hours.make_up_due": "{hours} por recuperar ata o {date}",
   "hours.year_over": "{hours} de máis en {year}",
   "hours.year_under": "{hours} de menos en {year}",

@@ -544,6 +544,8 @@ aprobación o el desacuerdo estén pendientes.
 
 ## Cerrar las horas del mes {#monthly-hours-close}
 
+Para comparar las horas de cada persona con su contrato, abre **Horas** y elige **Totales** si ves las dos pestañas. En el mes actual, la diferencia incluye los turnos pendientes del cuadrante publicado. Si solo has publicado la primera semana, puede parecer que faltan muchas horas.
+
 Abre **Horas** en el panel. Usa las flechas junto al mes para cambiar de mes y **Hoy** para volver al actual.
 Consulta la fecha de cierre y revisa las horas pendientes del mes seleccionado. Si un turno
 termina al día siguiente, búscalo en el mes en que empezó.
