@@ -45,35 +45,80 @@ it.each([
   }
 });
 
-function galicianNotice(venue: string, record: boolean, contacts: string) {
-  const filing = record
-    ? ", entre elas enviar á Axencia Tributaria un rexistro da factura co teu nome e número fiscal"
-    : "";
-  return [
-    `Protección de datos. ${venue} usa o teu nome, número fiscal e domicilio para emitir esta factura e cumprir as súas obrigas fiscais${filing}.`,
-    "Se estaban activadas as suxestións de enderezos, é posible que Waitron Cloud enviase a Google Maps o enderezo que escribiu o persoal e a suxestión que escollese, de ser o caso.",
-    "Dereitos e máis información en " + contacts,
-  ].join("\n");
+const privacyWords = {
+  "en-GB": {
+    use: "Data protection. {venue} uses your name, tax number and address to issue this invoice and meet its tax duties",
+    filing: ", including sending the Tax Agency a record of it with your name and tax number",
+    address:
+      "If address suggestions were on, Waitron Cloud may have sent the street address staff typed, and any suggestion they chose, to Google Maps.",
+    contact: "Your rights and more information: ",
+  },
+  "es-ES": {
+    use: "Protección de datos. {venue} trata su nombre, NIF y dirección para emitir esta factura y cumplir sus obligaciones fiscales",
+    filing:
+      ", incluida la remisión a la Agencia Tributaria de un registro de la factura con su nombre y su NIF",
+    address:
+      "Si las sugerencias de dirección estaban activadas, Waitron Cloud pudo enviar a Google Maps la dirección que escribió el personal y la sugerencia que eligió, si eligió alguna.",
+    contact: "Derechos y más información: ",
+  },
+  "ca-ES": {
+    use: "Protecció de dades. {venue} tracta el vostre nom, el vostre NIF i la vostra adreça per emetre aquesta factura i complir les obligacions fiscals",
+    filing:
+      ", inclòs l’enviament a l’Agència Tributària d’un registre de la factura amb el vostre nom i NIF",
+    address:
+      "Si els suggeriments d’adreces estaven activats, és possible que Waitron Cloud enviés a Google Maps l’adreça que va escriure el personal i el suggeriment que va triar, si en va triar cap.",
+    contact: "Drets i més informació: ",
+  },
+  "ca-ES-valencia": {
+    use: "Protecció de dades. {venue} tracta el vostre nom, el vostre NIF i la vostra adreça per emetre esta factura i complir les obligacions fiscals",
+    filing:
+      ", inclòs l’enviament a l’Agència Tributària d’un registre de la factura amb el vostre nom i NIF",
+    address:
+      "Si els suggeriments d’adreces estaven activats, és possible que Waitron Cloud enviara a Google Maps l’adreça que va escriure el personal i el suggeriment que va triar, si en va triar cap.",
+    contact: "Drets i més informació: ",
+  },
+  "gl-ES": {
+    use: "Protección de datos. {venue} usa o teu nome, número fiscal e domicilio para emitir esta factura e cumprir as súas obrigas fiscais",
+    filing:
+      ", entre elas enviar á Axencia Tributaria un rexistro da factura co teu nome e número fiscal",
+    address:
+      "Se estaban activadas as suxestións de enderezos, é posible que Waitron Cloud enviase a Google Maps o enderezo que escribiu o persoal e a suxestión que escollese, de ser o caso.",
+    contact: "Dereitos e máis información en ",
+  },
+};
+type NoticeLocale = keyof typeof privacyWords;
+
+function privacyNotice(locale: NoticeLocale, venue: string, record: boolean, contacts: string) {
+  const { use, filing, address, contact } = privacyWords[locale];
+  const purpose = use.replace("{venue}", venue) + (record ? filing : "") + ".";
+  return [purpose, address, contact + contacts].join("\n");
 }
 
-it.each([true, false])("uses Galician throughout the notice with tax record %s", (taxRecord) => {
+it.each(
+  (Object.keys(privacyWords) as NoticeLocale[]).flatMap((locale) => [
+    [locale, true] as const,
+    [locale, false] as const,
+  ]),
+)("uses %s throughout the notice with tax record %s", (locale, taxRecord) => {
   const venue = "Charcutería La Buena SL";
   const email = "privacy@example.com";
   const page = "https://example.com/privacy";
   const message = invoiceEmail(WAITRON_DEFAULTS, {
     sender: venue,
-    locale: "gl-ES",
+    locale,
     invoiceNumber: "FF/1",
     invoiceType: "F1",
     total: "19.69",
-    notice: invoicePrivacyNotice("gl-ES", venue, {
+    notice: invoicePrivacyNotice(locale, venue, {
       privacyEmail: email,
       privacyNoticeUrl: page,
       taxRecord,
     }),
   });
-  expect(message.html).toContain('<div lang="gl-ES"');
-  expect(message.text).toContain(galicianNotice(venue, taxRecord, email + ", " + page));
+  const language = locale === "en-GB" || locale === "es-ES" ? locale.slice(0, 2) : locale;
+  expect(message.html).toContain(`<div lang="${language}"`);
+  expect(message.html).toContain(`href="${page}"`);
+  expect(message.text).toContain(privacyNotice(locale, venue, taxRecord, email + ", " + page));
 });
 
 it("puts the card refund before a corrective receipt and keeps the order link", () => {

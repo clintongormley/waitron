@@ -43,6 +43,7 @@ function messages(locale: (typeof locales)[number]) {
     hours: mail.monthlyHoursEmail(language, date, at, timeZone, 1),
     today: due(0),
     tomorrow: due(1),
+    fortnight: due(14),
     expired: mail.certificateReminderEmail(language, { stage: "expired", date }),
     filing: mail.boxEmailMessage("fiscal.filing_warning", language, sender),
     replaced: mail.boxEmailMessage("start.replaced", language, sender),
@@ -140,6 +141,32 @@ it.each([
     ],
     notice: [check],
   });
+});
+
+it.each([
+  ["password_changed", "Ha canviat la teva contrasenya."],
+  ["passkey_added", "S’ha afegit una clau d’accés al teu compte."],
+  ["passkey_removed", "S’ha eliminat una clau d’accés del teu compte."],
+  ["authenticator_set_up", "S’ha configurat un autenticador per al teu compte."],
+  ["authenticator_removed", "S’ha eliminat l’autenticador del teu compte."],
+  ["recovery_codes_regenerated", "S’han regenerat els teus codis de recuperació."],
+  ["email_changed", "Ha canviat la teva adreça de correu d’accés."],
+  ["google_connected", "S’ha connectat l’accés amb Google al teu compte."],
+  ["google_disconnected", "S’ha desconnectat l’accés amb Google del teu compte."],
+] as const)("says in Catalan what %s changed", (change, sentence) => {
+  const at = "2026-10-12T12:00:00Z";
+  expect(mail.securityChangeEmail("ca-ES", "Bistro", at, "UTC", { change }).text).toContain(
+    `Bistro: ${sentence} Canvi fet el 12 d’oct. 2026 12:00 UTC.`,
+  );
+});
+
+it.each([
+  ["ca-ES", "Corregeix les hores quan tornis a fitxar l’entrada."],
+  ["ca-ES-valencia", "Corregix les hores quan tornes a fitxar l’entrada."],
+] as const)("elides the article before the first of the month in %s", (language, fix) => {
+  expect(mail.attendanceEmail(language, "2026-10-01", "Bistro", "in").text).toBe(
+    "A Bistro, l’1 d’oct. 2026 no vas fitxar l’entrada. " + fix,
+  );
 });
 
 const expected = {
@@ -240,6 +267,13 @@ const expected = {
     "El certificat de l’AEAT caduca el 12 d’oct. 2026\nEl certificat de l’AEAT caduca el 12 d’oct. 2026, d’aquí a 1 dia. Instal·la el nou certificat a «Ajustos del local» abans d’aquesta data o els registres fiscals quedaran en espera.",
     "El certificat de l’AEAT caduca el 12 d’oct. 2026\nEl certificat de l’AEAT caduca el 12 d’oct. 2026, d’ací a 1 dia. Instal·la el nou certificat a «Ajustos del local» abans d’esta data o els registres fiscals quedaran en espera.",
     "O certificado da AEAT caduca o 12 out. 2026\nO certificado da AEAT caduca o 12 out. 2026, dentro de 1 día. Instala o novo certificado en «Axustes do local» antes desa data ou os rexistros fiscais quedarán en espera.",
+  ],
+  fortnight: [
+    "AEAT certificate expires on 12 Oct 2026\nThe AEAT certificate expires on 12 Oct 2026, in 14 days. Install the new one in Venue settings before then, or fiscal records will wait.",
+    "El certificado de la AEAT caduca el 12 oct 2026\nEl certificado de la AEAT caduca el 12 oct 2026, dentro de 14 días. Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.",
+    "El certificat de l’AEAT caduca el 12 d’oct. 2026\nEl certificat de l’AEAT caduca el 12 d’oct. 2026, d’aquí a 14 dies. Instal·la el nou certificat a «Ajustos del local» abans d’aquesta data o els registres fiscals quedaran en espera.",
+    "El certificat de l’AEAT caduca el 12 d’oct. 2026\nEl certificat de l’AEAT caduca el 12 d’oct. 2026, d’ací a 14 dies. Instal·la el nou certificat a «Ajustos del local» abans d’esta data o els registres fiscals quedaran en espera.",
+    "O certificado da AEAT caduca o 12 out. 2026\nO certificado da AEAT caduca o 12 out. 2026, dentro de 14 días. Instala o novo certificado en «Axustes do local» antes desa data ou os rexistros fiscais quedarán en espera.",
   ],
   expired: [
     "AEAT certificate expired on 12 Oct 2026\nThe AEAT certificate expired on 12 Oct 2026. Sales continue, but fiscal records wait until you install a new one in Venue settings.",
