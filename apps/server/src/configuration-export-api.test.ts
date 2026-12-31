@@ -1,3 +1,5 @@
+import { unzipSync } from "fflate";
+import { mountPersonalDataExportApi, personalDataServerParts } from "./personal-data-export-api.js";
 import { withInvoiceSeriesGuardDropped } from "@waitron/db/testing/seed.js";
 import {
   openFreshManagementSession,
@@ -647,9 +649,6 @@ it("includes pay and the venue rate only for an exporter who holds pay access", 
       .values({
         personId,
         startDate,
-        contractedMinutesPerWeek: 2400,
-        contractType: "full_time",
-        payRate: 0,
       })
       .returning();
     await tx.insert(employmentTerms).values({
@@ -688,4 +687,24 @@ it("includes pay and the venue rate only for an exporter who holds pay access", 
     { pay_amount: null, minutes_per_week: 2400 },
   ]);
   expect(limited.settings.workforce!.doc).toMatchObject({ socialSecurityBasisPoints: null });
+  const personal = new Hono();
+  mountPersonalDataExportApi(
+    personal,
+    {
+      db: suite.db,
+      modules: ALL_MODULES,
+      serverParts: personalDataServerParts(ALL_MODULES, suite.db),
+      venueLocale: "en-GB",
+    },
+    noopLog,
+  );
+  const response = await personal.request("/management-api/me/personal-data/export", {
+    headers: { cookie: `${MANAGEMENT_COOKIE}=${token}` },
+  });
+  expect(response.status).toBe(200);
+  const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+  const employment = new TextDecoder().decode(files["employment.json"]!);
+  expect(employment).toContain("1500.00");
+  for (const data of [JSON.stringify(full), JSON.stringify(limited), employment])
+    expect(data).not.toMatch(/"pay_?rate"/i);
 });
