@@ -86,15 +86,29 @@ the labour advisor to confirm: a collective agreement can change each of them.
   menos». So annual holiday can be planned into quiet seasons, but not moved shift by shift the way
   time off for overtime can.
 
-## A588. A solver drafts the rota, as a paid Waitron Cloud feature (owner, 2026-10-22)
+## A2737. Setup time and cleanup time
 
-Fills
-A585's open slots from each person's staff roles, contract terms (A586), availability and
-preferences, for the manager to adjust. It runs in Waitron Cloud, not on the box; the
-owner's choice of engine is Google's OR-Tools (its CP-SAT solver, Apache 2.0 licence), which
-takes rules that must hold and preferences to honour where it can. What the box sends is staff
-personal data, so it belongs in A980's data map. Waitron Cloud's backlog needs the matching
-entry.
+A painted shift says how much of it is setup or cleanup, with a note. The length starts from last
+orders or closing time and can be changed. Staff see the note on the Rota and on their own shifts.
+Approved design: [the rota planner and the year](../superpowers/specs/2026-12-31-rota-planner-design.md#setup-and-cleanup-time).
+
+## A2738. The year on the Rota
+
+Year stands beside Week and Month: hours required and contracted for each season ahead, and for each
+person the contract hours worked, extra hours, time off owed and holidays booked. With it come the
+yearly allowance of extra hours given back as time off, the limits on paid and part-time extra hours,
+the two dates by which time is given back, "On leave" on the Rota, and the new words for broken rules
+and wishes. It changes what A2691 and A2696 built. Labour questions L10 and L11 do not hold it up.
+Approved design: [the rota planner and the year](../superpowers/specs/2026-12-31-rota-planner-design.md#the-year).
+
+## A588. The rota planner
+
+Drafts the rota for 1 to 12 weeks in up to three versions, with the cost of each wish, and works out
+each person's weekly hours over the year. It runs in Waitron Cloud with Google's OR-Tools; the box
+checks and prices every version itself. The job carries no names, but it is staff personal data, so
+A980's data map and Cloud's register get an entry before it is switched on. Waitron Cloud's backlog
+needs the matching entry. Approved design:
+[the rota planner and the year](../superpowers/specs/2026-12-31-rota-planner-design.md), "Order of building".
 
 ## Wages / labour cost (SP16)
 

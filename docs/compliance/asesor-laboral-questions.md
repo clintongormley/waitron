@@ -314,8 +314,9 @@ decided meanwhile: twelve months for the 182 hours, four for extra hours given b
 ### L11. Telling the staff how the rota is planned (added 2026-12-31)
 
 **Why it matters.** Waitron's planner drafts a rota that a manager checks, changes and publishes. Since
-September 2026 the employer must tell staff in writing when an automatic system helps decide their hours,
-with its criteria and rules (Real Decreto 723/2026, article 3.2.k). The restaurant gets a page for that,
+5 October 2026 the employer must tell staff in writing when an automatic system helps decide their hours,
+with its criteria and rules (Real Decreto 723/2026, article 3.2.k and its fourth final provision, read in
+[the BOE](https://www.boe.es/buscar/act.php?id=BOE-A-2026-19200) on 2026-12-31). The restaurant gets a page for that,
 "How we plan the rota", with one text for everybody
 ([design](../superpowers/specs/2026-12-31-rota-planner-design.md), "Telling the staff").
 

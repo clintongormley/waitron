@@ -530,6 +530,8 @@ Step 1 touches the frozen working-time record and the database, so it gets the f
 
 ## Left ready for the planner
 
+**2026-12-31:** the planner's design is approved: [the rota planner and the year](2026-12-31-rota-planner-design.md). It changes parts of this one: the Rota's weekly check and its words, the sum of hours owed, the window behind a person's hours, and the profile's Hours card.
+
 - What each person is owed and by when, and the hours left in their month and year.
 - Extra hours marked as paid or given back, with the rate, and full or part time on each contract: Spain treats a part-timer's extra hours as a separate kind from overtime.
 - Each rule can say its source and the amount it is broken by. The planner needs both to explain itself.

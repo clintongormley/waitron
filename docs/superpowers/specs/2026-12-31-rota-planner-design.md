@@ -406,7 +406,7 @@ These are invented staff on one laptop. Real figures come from the first build s
 
 ## Telling the staff
 
-Since September 2026 an employer must tell staff in writing when an automatic system helps decide their hours, with its criteria and rules (Real Decreto 723/2026, article 3.2.k). **How we plan the rota**, a link in the Plan window, opens a page to print or save as a PDF. It is written as the restaurant talking to its staff, in short plain sentences, and in each language afresh, not translated word for word (owner, 31 December, on a first version: "The text is very LLM … plus including stuff that we don't care about"; on this one: "y"). It names nobody and says nothing about Cloud. The labour adviser confirms it; the question is added to `docs/compliance/asesor-laboral-questions.md`.
+Since 5 October 2026 an employer must tell staff in writing when an automatic system helps decide their hours, with its criteria and rules (Real Decreto 723/2026, article 3.2.k). **How we plan the rota**, a link in the Plan window, opens a page to print or save as a PDF. It is written as the restaurant talking to its staff, in short plain sentences, and in each language afresh, not translated word for word (owner, 31 December, on a first version: "The text is very LLM … plus including stuff that we don't care about"; on this one: "y"). It names nobody and says nothing about Cloud. The labour adviser confirms it; the question is added to `docs/compliance/asesor-laboral-questions.md`.
 
 > **How we plan the rota**
 >
