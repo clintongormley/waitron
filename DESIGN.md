@@ -1453,7 +1453,7 @@ of their screens:
 - [till-staff.md](docs/design/till-staff.md): "PIN and approval steps (till)".
 - [kitchen.md](docs/design/kitchen.md): "The kitchen device header (Station, Pass and Pass display)"; "The kitchen column heading (Station, Pass and Pass display)"; "The kitchen card (Station, Pass and Pass display)"; "The kitchen ticket (paper)".
 - [dashboard-money.md](docs/design/dashboard-money.md): "A booking's payments (Dashboard)"; "A closed bill's money (Dashboard)"; "Fiscal filing (Dashboard)"; "The AEAT certificate (Dashboard)"; "Fiscal filing in Demo and Preparation (Dashboard)".
-- [dashboard.md](docs/design/dashboard.md): "Signing in for one action, in place (Dashboard)"; "The Rota (Dashboard)".
+- [dashboard.md](docs/design/dashboard.md): "Signing in for one action, in place (Dashboard)"; "The contract after Add user (Dashboard)"; "The Rota (Dashboard)".
 - [guest-ordering.md](docs/design/guest-ordering.md): "Emails".
 - [box-plain-pages.md](docs/design/box-plain-pages.md): "The box's plain pages".
 - [setup.md](docs/design/setup.md): "Open on your phone (the box's own screen)"; "A restaurant that cannot be opened (setup)"; "Main box or spare (setup)"; "Safe mode"; "Join or recover (setup)"; "Setup's restore pages: Review and the confirmations"; "The restore check page (setup)"; "The finish page after a restore (setup)"; "A box that does not join (setup)"; "Going live on the same box".
