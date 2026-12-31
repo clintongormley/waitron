@@ -471,7 +471,10 @@ and waits for manual entry. An image name save advances its image revision.
 
 On Translations, choose a missing count to open the editor for that language, or Edit all to
 include names that already have text. The editor puts your main-language names alongside the
-chosen language. Show every language opens the wider view. Each field saves independently.
+chosen language. Save includes your edits and accepted fixes for that language across pages.
+With Show every language on, it includes your edits across languages too. In either view it
+accepts suggestions only in the editable fields shown on the page. Review suggestions keeps
+its batch of up to 100 fields.
 
 The Translations page reads count summaries through
 `GET /management-api/content-translation-gaps`. The editor reads up to 50 items and the viewed
@@ -494,7 +497,13 @@ submitted fields for explicit per-field decisions before a different request can
 Translate all at the head of the Translations page asks Waitron Cloud for every enabled main
 language in which an item has no customer-facing text, the default language included. Its
 results are suggestions: they fill empty fields as drafts and reach no diner until someone saves
-them. A venue's own units receive suggestions for their names; abbreviations remain manual. Use fix rechecks
+them. Translate all asks again for missing names when you change a dish’s staff name
+or a nonblank main name used for the suggestion. That includes spelling corrections.
+Changing the main language alone leaves the suggestions current. The comparison still uses
+the original language. If its name was blank when sent, neither filling it nor later editing it
+invalidates those suggestions.
+Suggestions saved without a record of the staff name are requested again on the next run.
+A venue's own units receive suggestions for their names; abbreviations remain manual. Use fix rechecks
 the saved cell before staging a language-name correction; staff-name corrections link to the
 ordinary editor. All names makes corrections visible on otherwise complete rows. Before starting
 a run, the box refuses more than 20 enabled main content languages. The page reads progress through `GET /management-api/content-suggestions?preview=1`. Opening

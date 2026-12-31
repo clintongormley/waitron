@@ -25,6 +25,7 @@ interface Draft {
   suggestionId?: string;
   revision: number;
 }
+export type DraftSelection = (cell: TranslationCellRef, origin: DraftOrigin) => boolean;
 interface Input {
   value: string;
   revision: number;
@@ -104,8 +105,8 @@ export class TranslationDrafts {
         !sameValue(draft.base.owners, latest.owners))
     );
   }
-  staged(): readonly TranslationCellRef[] {
-    return [...this.#drafts.values()].map((draft) => reference(draft.base));
+  staged(select?: DraftSelection): readonly TranslationCellRef[] {
+    return this.#selected(select).map((draft) => reference(draft.base));
   }
   get suggestedCount(): number {
     return [...this.#drafts.values()].filter((draft) => draft.origin === "suggested").length;
@@ -212,10 +213,17 @@ export class TranslationDrafts {
       revision: ++this.#revision,
     });
   }
-  suggest(views: readonly ContentSuggestionView[]): void {
+  suggest(views: readonly ContentSuggestionView[], select?: DraftSelection): void {
+    if (select) {
+      this.#waiting.clear();
+      for (const [key, draft] of this.#drafts) {
+        if (draft.origin === "suggested" && !select(draft.base, draft.origin))
+          this.#drafts.delete(key);
+      }
+    }
     const dishes = new Map<string, [ContentSuggestionView, TranslationCell][]>();
     for (const view of views) {
-      if (!view.cell) continue;
+      if (!view.cell || (select && !select(view.cell, "suggested"))) continue;
       const key = translationCellKey(view.cell),
         current = this.#current.get(key),
         previous = this.#drafts.get(key);
@@ -320,14 +328,17 @@ export class TranslationDrafts {
       if (draft.origin === "suggested" && draft.suggestionId === id) this.#drafts.delete(key);
     }
   }
-  #batch(personal: boolean): Batch {
-    const edits = [...this.#drafts.values()]
-      .filter((draft) => !personal || draft.origin !== "suggested")
-      .map((draft) => ({
-        ...reference(draft.base),
-        expected: draft.base.expected,
-        text: normalized(draft.value),
-      }));
+  #selected(select?: DraftSelection) {
+    return [...this.#drafts.values()].filter(
+      (draft) => !select || select(draft.base, draft.origin),
+    );
+  }
+  submission(select?: DraftSelection): Batch {
+    const edits = this.#selected(select).map((draft) => ({
+      ...reference(draft.base),
+      expected: draft.base.expected,
+      text: normalized(draft.value),
+    }));
     const batch = { edits };
     this.#submitted.set(
       batch,
@@ -340,11 +351,8 @@ export class TranslationDrafts {
     );
     return batch;
   }
-  submission(): Batch {
-    return this.#batch(false);
-  }
   personalSubmission(): Batch {
-    return this.#batch(true);
+    return this.submission((_, origin) => origin !== "suggested");
   }
   beginReview(submitted: Batch): boolean {
     const snapshots = this.#submitted.get(submitted);
@@ -359,18 +367,18 @@ export class TranslationDrafts {
     this.#makeRoom();
     return true;
   }
-  validate(): FieldFault[] {
+  validate(select?: DraftSelection): FieldFault[] {
     const faults: FieldFault[] = [];
-    for (const [index, draft] of [...this.#drafts.values()].entries()) {
+    for (const [index, draft] of this.#selected(select).entries()) {
       const cell = reference(draft.base);
       if (this.changed(cell)) faults.push({ cell, message: "review" });
       if (index >= 100) faults.push({ cell, message: "capacity" });
       if (new TextEncoder().encode(draft.value.trim()).length > 4096)
         faults.push({ cell, message: "name_bytes" });
     }
-    if (new TextEncoder().encode(JSON.stringify(this.submission())).length > 262144) {
-      const first = this.staged()[0];
-      if (first) faults.push({ cell: first, message: "batch_bytes" });
+    if (new TextEncoder().encode(JSON.stringify(this.submission(select))).length > 262144) {
+      const first = this.#selected(select)[0]?.base;
+      if (first) faults.push({ cell: reference(first), message: "batch_bytes" });
     }
     return faults;
   }

@@ -751,6 +751,17 @@ it("sends named images and reasons and keeps other suggestions when Cloud fails 
       { kind: "image", itemId: image.id },
       { kind: "product", itemId: product },
     ]);
+    await inTx(async (tx) => {
+      await tx
+        .update(mediaImages)
+        .set({ names: { es: "Cake" } })
+        .where(eq(mediaImages.id, image.id));
+      await startSuggestionRun(tx, context);
+    });
+    await runToIdle(createContentSuggestionRunner(deps(f, { context })));
+    expect((JSON.parse(f.submissions[1]!.body) as FakeJobBody).items).toContainEqual(
+      expect.objectContaining({ ref: `image:${image.id}`, staffName: "Cake", missing: ["en"] }),
+    );
   } finally {
     await f.close();
   }

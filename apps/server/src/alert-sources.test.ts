@@ -1,3 +1,4 @@
+import { suggestionEvidence } from "@waitron/menu/test/suggestion-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -2042,7 +2043,7 @@ async function seedWaiting(jobId: string, count: number): Promise<void> {
         itemId: `p${i}`,
         language: "en",
         text: `CLIENT-en ${i}`,
-        expected: cells[0]!.expected,
+        expected: suggestionEvidence(cells[0]!, "en"),
       });
     }
   });

@@ -24,6 +24,8 @@ import {
 import type { ContentSuggestionQuery, ContentSuggestionView } from "./content-suggestion-types.js";
 import {
   addPlainProducts,
+  allJobs,
+  missingSent,
   context,
   inOrder,
   ref,
@@ -225,6 +227,81 @@ it("a language added after the job leaves the suggestions current", async () => 
     stale: false,
   });
   expect(suggestions.filter((view) => view.text !== null).every((view) => !view.stale)).toBe(true);
+});
+
+it("tracks the original main name across a change of main language", async () => {
+  const { bread } = await storedVenue();
+  await app((tx) =>
+    writeContentLanguages(tx, { defaultLanguage: "es", languages: ["ca", "es", "en"] }),
+  );
+  expect((await page()).run?.waiting).toBe(6);
+  expect(await app((tx) => startSuggestionRun(tx, context))).toBeNull();
+  await app((tx) =>
+    tx
+      .update(products)
+      .set({ customerName: { ca: "New bread" } })
+      .where(eq(products.id, bread)),
+  );
+  expect((await page()).run?.waiting).toBe(4);
+  await app((tx) => startSuggestionRun(tx, context));
+  expect(missingSent((await app(allJobs))[0]!.sent)).toEqual({ [ref(bread)]: ["es", "en"] });
+});
+
+it.each(["staff", "main", "older suggestion"])(
+  "requests fresh names after a change to the source: %s",
+  async (change) => {
+    const { bread } = await storedVenue();
+    await app(async (tx) => {
+      if (change === "older suggestion") {
+        const rows = await tx.select().from(contentSuggestions);
+        for (const row of rows.filter((row) => row.itemId === bread && row.text)) {
+          const evidence = JSON.parse(row.expected!) as Record<string, unknown>;
+          delete evidence.staffName;
+          await tx
+            .update(contentSuggestions)
+            .set({ expected: JSON.stringify(evidence) })
+            .where(eq(contentSuggestions.id, row.id));
+        }
+      } else
+        await tx
+          .update(products)
+          .set(
+            change === "staff" ? { name: "STAFF Roll" } : { customerName: { ca: "CLIENT Roll" } },
+          )
+          .where(eq(products.id, bread));
+    });
+    const listed = await page();
+    expect(
+      listed.suggestions
+        .filter((view) => view.itemId === bread && view.text)
+        .map((view) => view.stale),
+    ).toEqual([true, true]);
+    expect(listed.run?.waiting).toBe(4);
+    await app((tx) => startSuggestionRun(tx, context));
+    expect(missingSent((await app(allJobs))[0]!.sent)).toEqual({ [ref(bread)]: ["es", "en"] });
+  },
+);
+
+it("keeps sibling suggestions when a blank main name is filled and leaves typed names alone", async () => {
+  const { wine } = await storedVenue();
+  await app((tx) =>
+    tx
+      .update(products)
+      .set({ customerName: { ca: "New main", en: "Typed" } })
+      .where(eq(products.id, wine)),
+  );
+  expect(
+    (await page()).suggestions.find((view) => view.itemId === wine && view.language === "es")
+      ?.stale,
+  ).toBe(false);
+  await app((tx) =>
+    tx.update(products).set({ name: "STAFF Red wine" }).where(eq(products.id, wine)),
+  );
+  await app((tx) => startSuggestionRun(tx, context));
+  expect(missingSent((await app(allJobs))[0]!.sent)).toEqual({ [ref(wine)]: ["es"] });
+  expect(
+    (await suite.db.select().from(products).where(eq(products.id, wine)))[0]!.customerName,
+  ).toEqual({ ca: "New main", en: "Typed" });
 });
 
 it("marks a suggestion stale once that item's text in that language changes, and only then", async () => {

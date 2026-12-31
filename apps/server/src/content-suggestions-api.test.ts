@@ -1,3 +1,4 @@
+import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { createStaffApp } from "./cloud-remote.js";
@@ -35,7 +36,7 @@ const suite = useVenueDb({
 });
 const inTx = <T>(fn: (tx: Transaction) => Promise<T>) => withTransaction(suite.db, fn);
 const context: TranslationContext = { fallbackLanguage: "es-ES", required: [] };
-const ORIGIN = "https://dashboard.example";
+const ORIGIN = "https://waitron.local";
 const CLOUD = "https://cloud.example";
 const JOBS = "/management-api/content-suggestions/jobs";
 const LIST = "/management-api/content-suggestions";
@@ -67,6 +68,13 @@ beforeEach(async () => {
 
 function mount(overrides: Partial<ContentSuggestionsApiDeps> = {}): Hono {
   const http = new Hono();
+  http.use(
+    "*",
+    requireManagementChangeFromOwnPage(
+      async (origin) => origin === ORIGIN,
+      () => {},
+    ),
+  );
   mountContentSuggestionsApi(
     http,
     {
@@ -74,7 +82,6 @@ function mount(overrides: Partial<ContentSuggestionsApiDeps> = {}): Hono {
       connection: { translationService: async () => "on" },
       cloudOrigin: CLOUD,
       context,
-      managementOrigin: ORIGIN,
       isPrimary: () => true,
       wake,
       ...overrides,
@@ -226,15 +233,18 @@ it("answers no run and wakes nothing when nothing is missing", async () => {
   expect(await jobRows()).toEqual([]);
 });
 
-it("refuses a start from another origin with authorization.not_permitted", async () => {
-  await bread();
-  await refused(
-    await send(mount(), "POST", JOBS, { body: "{}", origin: "https://elsewhere.example" }),
-    403,
-    "authorization.not_permitted",
-  );
-  expect(await jobRows()).toEqual([]);
-});
+it.each([ORIGIN, "https://192.168.10.135"])(
+  "starts from %s but refuses a different port",
+  async (address) => {
+    await bread();
+    const http = mount();
+    const start = (origin: string) => send(http, "POST", address + JOBS, { body: "{}", origin });
+    await refused(await start(address + ":444"), 403, "management.origin_refused");
+    expect(await jobRows()).toEqual([]);
+    expect((await start(address)).status).toBe(200);
+    expect(await jobRows()).toHaveLength(1);
+  },
+);
 
 it.each([
   ["POST", JOBS, "{}"],

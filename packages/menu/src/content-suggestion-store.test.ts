@@ -30,6 +30,7 @@ import {
   ref,
   result,
   runningJob,
+  productEvidence,
   seedSuggestionVenue,
   sortedSent,
   startedJob,
@@ -88,7 +89,11 @@ it("stores each name with the token of the item it was made from", async () => {
       );
       expect(row).toMatchObject({
         jobId: job.id,
-        expected: cells[0]!.expected,
+        expected: JSON.stringify({
+          staffName: cells[0]!.staffText,
+          sourceLanguage: "ca",
+          ...(JSON.parse(cells[0]!.expected) as Record<string, unknown>),
+        }),
         createdAt: at.toISOString(),
       });
     }
@@ -311,13 +316,13 @@ it("keeps a placeholder and an internal spelling fix on the item's own row, and 
 
 it("drops a fix to a missing or unentered language, a fix that changes nothing, and a second fix for one row", async () => {
   const venue = await seedSuggestionVenue(suite.db, { ca: "CLIENT-CA Bread" });
-  await app((tx) =>
+  await app(async (tx) =>
     tx.insert(contentSuggestions).values({
       kind: "product",
       itemId: venue.wine,
       language: "es",
       text: "CLIENT-ES Vino esperando",
-      expected: "{}",
+      expected: await productEvidence(tx, venue.wine, "es"),
     }),
   );
   const job = await runningJob(suite.db);

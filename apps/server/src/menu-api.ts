@@ -205,7 +205,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
   );
   mountMenuHomeRoutes(app, gated, log);
   mountSetMenuRoutes(app, gated, log);
-  mountContentTranslationsApi(app, gated, log, translationContextFor(deps), deps.managementOrigin);
+  mountContentTranslationsApi(app, gated, log, translationContextFor(deps));
 
   mountMenuLanguageRoutes(app, deps, gated, log);
 

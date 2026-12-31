@@ -83,12 +83,54 @@ export function effectiveNames(entry: LiveTarget): Record<string, string> {
   return { ...entry.inheritedNames, ...entry.names };
 }
 
-export function suggestionSource(entry: LiveTarget): string {
+function suggestionSource(entry: LiveTarget, sourceLanguage: string): string {
   return JSON.stringify({
+    sourceLanguage,
     staffName: entry.target.name,
+    effectiveDefaultText: entry.target.effectiveDefaultText,
     owners: entry.target.owners,
     structure: entry.structure,
   });
+}
+
+export interface NameSource {
+  staffName: string;
+  sourceLanguage: string;
+  effectiveDefaultText: string | null;
+}
+
+export function sameNameSource(
+  before: NameSource,
+  entry: LiveTarget,
+  settings: TranslationSettings,
+): boolean {
+  const ownSource = settings.contributions?.some(
+    (c) => c.kind === entry.target.kind && c.suggestionSource,
+  );
+  return (
+    before.staffName !== undefined &&
+    (ownSource || before.staffName === entry.target.name) &&
+    before.effectiveDefaultText !== undefined &&
+    (blankName(before.effectiveDefaultText) ||
+      before.effectiveDefaultText === effectiveNames(entry)[before.sourceLanguage])
+  );
+}
+
+export function storedNameBaseline(
+  expected: string,
+  entry: LiveTarget,
+  settings: TranslationSettings,
+): string | null {
+  try {
+    const source = JSON.parse(expected) as NameSource;
+    if (!sameNameSource(source, entry, settings)) return null;
+    const baseline: Partial<NameSource> = source;
+    delete baseline.staffName;
+    delete baseline.sourceLanguage;
+    return JSON.stringify(baseline);
+  } catch {
+    return null;
+  }
 }
 
 /** The live items among `refs`, keyed by ref. */
@@ -406,7 +448,10 @@ export async function buildSuggestionJob(
       job.items.push(entry);
       inJob.add(entry.ref);
     }
-    sent[item.ref] = { missing: item.missing, source: suggestionSource(gaps.get(item.ref)!.entry) };
+    sent[item.ref] = {
+      missing: item.missing,
+      source: suggestionSource(gaps.get(item.ref)!.entry, config.defaultLanguage),
+    };
     headCount += adding.length - 1;
     bytes += size;
   }
@@ -463,7 +508,12 @@ export async function pruneSuggestions(
         }
         return false;
       }
-      return !gap || !gap.missing.has(row.language!);
+      return (
+        !gap ||
+        !gap.missing.has(row.language!) ||
+        !row.expected ||
+        !storedNameBaseline(row.expected, gap.entry, gaps.settings)
+      );
     })
     .map((row) => row.id);
   for (const batch of batches(gone))

@@ -37,7 +37,11 @@ it("returns every language with fresh name-cell identity and the current Save to
         itemId: cell.id,
         language: cell.language,
         text: `CLIENT ${cell.language}`,
-        expected: cell.expected,
+        expected: JSON.stringify({
+          staffName: cell.staffText,
+          sourceLanguage: "ca",
+          ...(JSON.parse(cell.expected) as Record<string, unknown>),
+        }),
       })),
     ),
   );

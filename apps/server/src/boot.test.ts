@@ -1,3 +1,4 @@
+import { suggestionEvidence } from "@waitron/menu/test/suggestion-fixture.js";
 import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import * as verificationRuntime from "./backup-verification-target.js";
@@ -4122,7 +4123,7 @@ describe("startServer — what a trading boot wires behind its management routes
         itemId: productId,
         language,
         text: "CLIENT-en Bread",
-        expected: cells[0]!.expected,
+        expected: suggestionEvidence(cells[0]!, language),
       });
     });
     try {

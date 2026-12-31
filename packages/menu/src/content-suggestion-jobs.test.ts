@@ -25,6 +25,7 @@ import {
   ref,
   result,
   runningJob,
+  productEvidence,
   seedSuggestionVenue,
   sortedSent,
   missingSent,
@@ -237,7 +238,7 @@ it("starting a run removes the last run's jobs and keeps its suggestions", async
         itemId: venue.bread,
         language: "es",
         text: "CLIENT-ES Pan sugerido",
-        expected: "{}",
+        expected: await productEvidence(tx, venue.bread, "es"),
       },
       {
         jobId: first.id,

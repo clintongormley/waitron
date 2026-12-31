@@ -43,11 +43,16 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { leftToBrowser, requestProductEdit } from "../navigation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { sameValue } from "./product-editor-model.js";
-import { TranslationDrafts, type ReviewChoice } from "./content-translations-model.js";
+import {
+  TranslationDrafts,
+  type DraftSelection,
+  type ReviewChoice,
+} from "./content-translations-model.js";
 import { TranslationPages, type TranslationSelection } from "./content-translations-pages.js";
 import {
   ContentTranslationWindow,
   translationEditorHref,
+  translationColumns,
   type TranslationWindowChange,
 } from "./content-translations-window.js";
 import "./content-suggestions-bar.js";
@@ -249,7 +254,7 @@ export class ContentTranslationsDialog extends LitElement {
             reader.page?.config ?? this.config!,
             reader.page?.rows.flatMap((row) => row.cells) ?? [],
           );
-          reader.drafts.suggest(reader.suggestions?.suggestions ?? []);
+          reader.drafts.suggest(reader.suggestions?.suggestions ?? [], this.#selection());
           this.refused = [];
           this.attempted = false;
           this.uncertain = null;
@@ -276,6 +281,7 @@ export class ContentTranslationsDialog extends LitElement {
         },
         config,
         this.language,
+        () => this.#selection(),
       );
       this.reader = reader;
       await reader.open({
@@ -397,16 +403,37 @@ export class ContentTranslationsDialog extends LitElement {
   #window(): ContentTranslationWindow | null {
     return this.shadowRoot?.querySelector("dashboard-content-translation-window") ?? null;
   }
+  #selection(): DraftSelection | undefined {
+    if (!this.languageView) return;
+    const page = this.reader?.page;
+    const languages = this.showEveryLanguage
+      ? translationColumns(page?.config.languages ?? [], this.anchor, this.width, null, undefined)
+      : [this.anchor];
+    const visible = new Set(
+      page?.rows.flatMap((row) =>
+        row.cells
+          .filter((cell) => cell.eligible && languages.includes(cell.language))
+          .map(translationCellKey),
+      ),
+    );
+    return (cell, origin) =>
+      origin === "suggested"
+        ? visible.has(translationCellKey(cell))
+        : this.showEveryLanguage || cell.language === this.anchor;
+  }
+  #count() {
+    return this.reader?.drafts.staged(this.#selection()).length ?? 0;
+  }
   #state() {
-    return saveActionState(this.#scope, {
-      savableAtOpen: (this.reader?.drafts.suggestedCount ?? 0) > 0 || this.uncertain !== null,
+    return saveActionState(undefined, {
+      savableAtOpen: this.#count() > 0 || this.uncertain !== null,
     });
   }
   #faults(): Refusal[] {
     return [
       ...this.refused,
       ...this.batchReview.map((cell) => ({ cell, message: t("translations.batch_review") })),
-      ...(this.reader?.drafts.validate() ?? []).map((fault) => ({
+      ...(this.reader?.drafts.validate(this.#selection()) ?? []).map((fault) => ({
         cell: fault.cell,
         message: t(`translations.${fault.message}`),
       })),
@@ -426,12 +453,12 @@ export class ContentTranslationsDialog extends LitElement {
     )
       return;
     this.attempted = true;
-    const invalid = !this.uncertain && reader.drafts.validate()[0];
+    const invalid = !this.uncertain && reader.drafts.validate(this.#selection())[0];
     if (invalid) {
       await this.#reveal(invalid.cell);
       return;
     }
-    const submitted = this.uncertain ?? reader.drafts.submission();
+    const submitted = this.uncertain ?? reader.drafts.submission(this.#selection());
     if (!submitted.edits.length) return;
     const generation = this.#generation;
     this.busy = true;
@@ -443,7 +470,7 @@ export class ContentTranslationsDialog extends LitElement {
       reader.drafts.commit(submitted, result.saved);
       this.#scope?.commit({ edits: [] });
       this.uncertain = null;
-      if (reader.drafts.staged().length) {
+      if (reader.drafts.personalSubmission().edits.length || this.#count()) {
         this.#scope?.changed();
         this.requestUpdate();
         return;
@@ -642,6 +669,13 @@ export class ContentTranslationsDialog extends LitElement {
       }
       reader.receiveCells(page);
       const outcome = reader.drafts.useFix(checked, fresh);
+      if (
+        outcome === "staged" &&
+        this.languageView &&
+        !this.showEveryLanguage &&
+        fresh.language !== this.anchor
+      )
+        await this.#reveal(fresh);
       if (outcome === "stale") this.staleSuggestions = new Set([...this.staleSuggestions, view.id]);
       if (outcome === "full") this.suggestionError = t("suggestions.fix_capacity");
       this.#notifyDraft();
@@ -802,7 +836,7 @@ export class ContentTranslationsDialog extends LitElement {
     const reader = this.reader,
       draft = reader?.drafts;
     const config = reader?.page?.config ?? this.config;
-    const count = draft?.staged().length ?? 0;
+    const count = this.#count();
     const action = this.#state();
     const faults = this.#faults();
     const locked = this.busy || this.uncertain !== null;

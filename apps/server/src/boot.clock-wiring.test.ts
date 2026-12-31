@@ -387,13 +387,13 @@ describe("boot with internet time confirmed", () => {
           }),
         });
       const refused = await saveTranslation(
-        `http://127.0.0.1:${httpPort()}`,
+        "http://127.0.0.1:1",
         originalCell.expected,
         "Wrong origin",
       );
       expect(refused.status).toBe(403);
       expect(await refused.json()).toEqual({
-        error: { code: "authorization.not_permitted", params: {} },
+        error: { code: "management.origin_refused", params: {} },
       });
       expect((await readTranslations()).rows[0]!.cells[0]!).toEqual(originalCell);
       const translated = await saveTranslation(

@@ -1,3 +1,4 @@
+import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
 import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
 import {
@@ -84,6 +85,13 @@ beforeEach(async () => {
     await writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "en", "ca"] });
   });
   http = new Hono();
+  http.use(
+    "*",
+    requireManagementChangeFromOwnPage(
+      async (origin) => origin === "https://waitron.local",
+      () => {},
+    ),
+  );
   http.use("/management-api/*", (c, next) =>
     c.req.method === "GET" && c.req.header("x-waitron-live") === "1"
       ? withPassiveManagementRead(next)
@@ -1236,22 +1244,33 @@ describe("bounded multilingual translation HTTP contract", () => {
       error: { code: "content.translation_stale", params: { scope: "configuration" } },
     });
   });
-  it.each([null, "https://unrelated.example"])(
-    "refuses a write from origin %s without changing a map",
-    async (origin) => {
-      const input = await batch(await many(1));
-      await error(
-        await http.request(path, {
+  it.each(["https://waitron.local", "https://192.168.10.135"])(
+    "saves from %s but refuses a different port",
+    async (address) => {
+      const body = JSON.stringify(await batch(await many(1)));
+      const write = (origin: string) =>
+        http.request(address + path, {
           method: "PUT",
-          headers: { cookie: managerCookie, ...(origin === null ? {} : { origin }) },
-          body: JSON.stringify(input),
-        }),
-        403,
-        "authorization.not_permitted",
-      );
+          headers: { cookie: managerCookie, origin },
+          body,
+        });
+      await error(await write(address + ":444"), 403, "management.origin_refused");
       expect((await suite.db.select().from(units))[0]!.name).toEqual({ es: "Unit 0" });
+      expect((await write(address)).status).toBe(200);
+      expect((await suite.db.select().from(units))[0]!.name).toEqual({
+        es: "Unit 0",
+        en: "CLIENT English unit",
+      });
     },
   );
+  it("accepts a tool without browser headers", async () => {
+    const response = await http.request(path, {
+      method: "PUT",
+      headers: { cookie: managerCookie },
+      body: JSON.stringify(await batch(await many(1))),
+    });
+    expect(response.status).toBe(200);
+  });
   it("page/cell/count background GETs do not renew the management session, and a successful Save does", async () => {
     const [unit] = await many(1);
     const input = await batch([unit!]);
@@ -1360,6 +1379,13 @@ describe("bounded multilingual translation HTTP contract", () => {
 it("uses the configured dashboard origin when a development proxy serves HTTP over a TLS upstream", async () => {
   const input = await batch(await many(1));
   const upstream = new Hono();
+  upstream.use(
+    "*",
+    requireManagementChangeFromOwnPage(
+      async (origin) => origin === "http://localhost:5191",
+      () => {},
+    ),
+  );
   mountMenuApi(
     upstream,
     {
@@ -1367,7 +1393,6 @@ it("uses the configured dashboard origin when a development proxy serves HTTP ov
       clockUnconfirmed: () => false,
       db: suite.db,
       venueLocale: "es-ES",
-      managementOrigin: "http://localhost:5191",
       contentLanguageRules: { required: ["es", "ca"], official: [] },
     },
     () => {},
@@ -1379,7 +1404,7 @@ it("uses the configured dashboard origin when a development proxy serves HTTP ov
       headers: { cookie: managerCookie, origin },
       body: JSON.stringify(input),
     });
-  await error(await request("https://localhost:5191"), 403, "authorization.not_permitted");
+  await error(await request("https://localhost:5192"), 403, "management.origin_refused");
   const accepted = await request("http://localhost:5191");
   expect(accepted.status).toBe(200);
   expect((await suite.db.select().from(units))[0]!.name).toEqual({
@@ -1436,6 +1461,13 @@ it("projects eight languages and refuses nine without reducing the enabled langu
 it("uses the staff origin for remote translation saves and refuses another origin", async () => {
   const input = await batch(await many(1));
   const local = new Hono();
+  local.use(
+    "*",
+    requireManagementChangeFromOwnPage(
+      async (origin) => origin === "https://venue.test",
+      () => {},
+    ),
+  );
   mountMenuApi(
     local,
     {
@@ -1443,7 +1475,6 @@ it("uses the staff origin for remote translation saves and refuses another origi
       clockUnconfirmed: () => false,
       db: suite.db,
       venueLocale: "es-ES",
-      managementOrigin: "https://venue.test",
       contentLanguageRules: { required: ["es", "ca"], official: [] },
     },
     () => {},
@@ -1456,7 +1487,7 @@ it("uses the staff origin for remote translation saves and refuses another origi
       headers: { cookie, origin },
       body: JSON.stringify(input),
     });
-  await error(await request("https://attacker.test"), 403, "authorization.not_permitted");
+  await error(await request("https://attacker.test"), 403, "management.origin_refused");
   expect((await request("https://staff.example.test")).status).toBe(200);
   expect((await suite.db.select().from(units))[0]!.name).toEqual({
     es: "Unit 0",
