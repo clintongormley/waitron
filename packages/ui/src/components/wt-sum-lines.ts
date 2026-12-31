@@ -33,9 +33,25 @@ export class WtSumLines extends LitElement {
         overflow-wrap: anywhere;
       }
 
+      dt:has(wt-button) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: var(--wt-space-4);
+      }
+
+      dt:has(wt-button) small {
+        flex-basis: 100%;
+      }
+
+      /* Adjacent actions need separate 44px press areas. */
+      dt:has(wt-button) + dd + dt:has(wt-button) {
+        padding-block-start: var(--wt-space-4);
+      }
+
       dt wt-button {
+        position: relative;
         margin-block: calc(-1 * var(--wt-space-3));
-        margin-inline-start: var(--wt-space-4);
       }
 
       dd {

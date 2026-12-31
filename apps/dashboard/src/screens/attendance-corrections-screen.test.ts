@@ -93,6 +93,7 @@ async function mount(
     daysOnly?: boolean;
     owedMinutes?: number;
     removed?: string[];
+    splitPayment?: boolean;
     keep?: { separate?: boolean; payroll?: boolean; reduced: boolean; requests: unknown[] };
     prices?: { extraHourCents: number | null; holidayDayCents: number | null };
     totalsToday?: string;
@@ -202,7 +203,15 @@ async function mount(
               removable:
                 options.removed &&
                 [
-                  { id: "extra", month: "2026-10", minutes: 150, days: null },
+                  ...(options.splitPayment
+                    ? [{ id: "first", month: "2026-10", minutes: 60, days: null }]
+                    : []),
+                  {
+                    id: "extra",
+                    month: "2026-10",
+                    minutes: options.splitPayment ? 90 : 150,
+                    days: null,
+                  },
                   { id: "leave", month: "2026-10", minutes: null, days: 3, holidayYear: 2026 },
                 ].filter((row) => !options.removed!.some((url) => url.endsWith("/" + row.id))),
               prices: options.keep?.payroll
@@ -249,8 +258,18 @@ async function mount(
                 lines: options.removed
                   ? [
                       { kind: "month", month: "2026-09", minutes: 495 },
+                      ...(options.splitPayment
+                        ? [{ kind: "payroll", id: "first", month: "2026-10", minutes: -90 }]
+                        : []),
                       ...(extra
-                        ? [{ kind: "payroll", id: "extra", month: "2026-10", minutes: -225 }]
+                        ? [
+                            {
+                              kind: "payroll",
+                              id: "extra",
+                              month: "2026-10",
+                              minutes: options.splitPayment ? -135 : -225,
+                            },
+                          ]
                         : []),
                     ]
                   : [],
@@ -1852,4 +1871,19 @@ it("removes the selected payroll entry on its own card and reloads the person", 
       (sum) => sum.total,
     ),
   ).toEqual(expect.arrayContaining(["8 h 15 min", "8 days"]));
+});
+
+it("keeps adjacent payroll Remove buttons apart on a phone", async () => {
+  const previous = { width: innerWidth, height: innerHeight };
+  onTestFinished(() => page.viewport(previous.width, previous.height));
+  await page.viewport(390, 1050);
+  setLocale("es-ES");
+  const { root } = await endedTotals({ removed: [], splitPayment: true });
+  const buttons = () =>
+    Array.from(root.querySelectorAll("[data-person-totals] wt-sum-lines"), (sum) =>
+      sum.shadowRoot!.querySelectorAll("wt-button"),
+    ).find((group) => group.length === 2);
+  await expect.poll(() => buttons()?.length).toBe(2);
+  const [first, second] = [...buttons()!].map((button) => button.getBoundingClientRect());
+  expect(second!.top).toBeGreaterThanOrEqual(first!.bottom);
 });

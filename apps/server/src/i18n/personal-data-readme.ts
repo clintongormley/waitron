@@ -738,7 +738,8 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         use: "El local usa estes dates per a calcular la teua part de les propines.",
       },
       "workforce-decisions.json": {
-        ...ca["workforce-decisions.json"]!,
+        holds:
+          "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer. De les condicions de contracte i dels dies i les hores en què no poden treballar o tenen preferència que vas registrar per a altres persones, i de les xifres de perfils de regles que vas registrar, dona les referències dels registres i les dates i hores. També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per a compensar amb temps lliure.",
         use: "Servix per a justificar les decisions sobre el personal del local.",
       },
       "department-transfers.json": {
