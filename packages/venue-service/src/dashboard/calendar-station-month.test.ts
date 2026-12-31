@@ -1043,6 +1043,11 @@ it.each(["month", "week"])(
         timeout: 1000,
       })
       .toBe("2026-12-08");
+    if (view === "month") {
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => location.pathname).toContain("/view/online/");
+      expect(location.pathname).toContain("/date/2026-12-08");
+    }
   },
 );
 

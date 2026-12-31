@@ -427,7 +427,12 @@ export class OpeningHoursMonthView extends LitElement {
             : undefined,
       }),
     open: (date, _run, _trigger, dates) =>
-      this.#emit<CalendarDaysOpen>("calendar-days-open", { date, dates }),
+      this.show === "online" && dates.length === 1
+        ? this.#emit<CalendarDayOpen>("calendar-day-open", {
+            date,
+            returnTo: () => this.#dayButton(date),
+          })
+        : this.#emit<CalendarDaysOpen>("calendar-days-open", { date, dates }),
   });
 
   override connectedCallback(): void {

@@ -1,8 +1,4 @@
-import {
-  readFailure,
-  type DashboardCalendarPainter,
-  type DashboardRequest,
-} from "@waitron/dashboard-kit";
+import { readFailure, type DashboardModuleContext } from "@waitron/dashboard-kit";
 import { weekdayOf } from "../hours-rules.js";
 import { joinPlacedRanges, placeOnDay } from "../zone-own-hours.js";
 import type { MonthDepartment } from "./opening-hours-month.js";
@@ -110,20 +106,19 @@ export class CalendarPaint {
   constructor(private readonly redraw: () => void) {}
   follow(
     source?: OpeningHoursMonth,
-    ctx?: { request: DashboardRequest; calendarPainter?: readonly DashboardCalendarPainter[] },
+    ctx?: Pick<DashboardModuleContext, "request" | "calendarPainter">,
     departments: readonly MonthDepartment[] = [],
   ) {
     if (source === this.#source) return;
     this.#source = source;
     if (this.result?.model.month !== source?.month) this.result = undefined;
     this.failure = undefined;
-    const painter = ctx?.calendarPainter?.find((p) => p.show);
-    const show = painter?.show;
+    const show = ctx?.calendarPainter?.find((p) => p.show)?.show;
     if (!source || !show || !ctx) return;
 
     void Promise.all(
       source.days[0]!.departments.map(async ({ departmentId }) => {
-        const department = departments.find((d) => d.id === departmentId)!;
+        const { name } = departments.find((d) => d.id === departmentId)!;
         const days = source.days.map((day) => ({
           ...day,
           weekday: weekdayOf(day.date),
@@ -136,10 +131,7 @@ export class CalendarPaint {
               ),
         }));
         const { periods, ranges } = await show(ctx.request, departmentId, days);
-        return {
-          department: { id: departmentId, name: department.name, zones: [], periods },
-          ranges,
-        };
+        return { department: { id: departmentId, name, zones: [], periods }, ranges };
       }),
     ).then(
       (parts) => {
