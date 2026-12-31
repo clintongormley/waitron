@@ -240,6 +240,97 @@ Source for (i): the Court's press release 165/18 of 6 November 2018
 the provision of adequate information, to take the leave days at issue in good time, which the employer must
 prove he has done." Article 38 was read in the BOE's consolidated text the same day. The judgments were not read.
 
+### L10. Busy and quiet weeks, paid extra hours, and time off: how the three fit together (added 2026-12-31)
+
+**Why it matters.** The rota planner will let somebody work more than their contract in busy months and
+less in quiet ones, up to 10% of the year's hours (182 for 40 hours a week), all of it given back as time
+off and none of it paid as extra ([design](../superpowers/specs/2026-12-31-rota-planner-design.md), "The
+year"). The law has two sets of rules for hours above the contract, with different dates and limits, and
+Waitron must know which one an hour falls under. The owner asked for this question on 2026-12-31 and
+decided meanwhile: twelve months for the 182 hours, four for extra hours given back.
+
+> Un restaurante sin acuerdo de distribución irregular quiere que su personal trabaje más en verano y menos
+> en invierno, de modo que el año cuadre con la jornada del contrato. Entendemos que hay tres vías:
+>
+> 1. **Distribución irregular** (art. 34.2 ET): hasta el 10 % de la jornada, preaviso de cinco días y
+>    compensación en doce meses. Serían horas ordinarias.
+> 2. **Horas extraordinarias pagadas** (art. 35 ET): como máximo 80 al año.
+> 3. **Horas extraordinarias compensadas con descanso** en los cuatro meses siguientes: no cuentan para las 80.
+>
+> **(a)** ¿Es correcto que las horas de la vía 1 no son extraordinarias, no se pagan aparte, no cuentan para
+> las 80 y tienen doce meses para compensarse, no cuatro?
+>
+> **(b)** ¿Cómo se sabe por qué vía va cada hora? Si alguien con 40 horas de contrato trabaja 45 una semana,
+> ¿basta con que el cuadrante esté publicado con cinco días de antelación para que las 5 sean de la vía 1? ¿Y
+> si se queda una hora más sin preaviso? Nuestra idea es contar primero en la vía 1 todas las horas de más,
+> hasta agotar el 10 % del año, y tratar como extraordinarias solo las que pasen de ahí. ¿Es válido?
+>
+> **(c)** ¿Se pueden usar las tres en el mismo año y con la misma persona: 182 horas de la vía 1, 80 pagadas,
+> y además otras compensadas en cuatro meses? ¿Hay que agotar una antes de usar otra? ¿Y se pueden pagar 80 de
+> las 182 y compensar con descanso las otras 102?
+>
+> **(d)** ¿Cómo se cuenta el 10 %? Si alguien trabaja 100 horas de más en verano y 100 de menos en invierno,
+> ¿ha usado 100 horas o 200? ¿La base es la jornada anual del convenio o la del contrato (1.821 horas en
+> nuestro cálculo para 40 semanales)?
+>
+> **(e)** Si pasan los doce meses, o termina el contrato, y quedan horas sin compensar, ¿se pagan como
+> extraordinarias? ¿Cuentan entonces para las 80, y de qué año? Si con ellas se superan las 80, ¿hay que
+> pagarlas igualmente, y se arriesga la empresa a una sanción (art. 7.5 LISOS)? ¿Se pueden pagar antes de los
+> doce meses si ya se ve que no se podrán compensar?
+>
+> **(f)** ¿Se puede empezar por las horas de menos (un enero flojo) y recuperarlas en verano? Si no se
+> recuperan a tiempo, ¿se pierden para la empresa?
+>
+> **(g)** ¿Se puede aplicar la vía 1 a un trabajador a tiempo parcial, o solo caben las horas complementarias? El
+> límite del 30 % (art. 12.5.c ET), ¿se mide por semana, por mes o por año? ¿Y cuándo se entiende que ha llegado a
+> la jornada completa (art. 12.4.c): en una semana, en un mes o en el año? Pensamos medir el 30 % por año y la
+> jornada completa por mes.
+>
+> **(h)** ¿Qué dice nuestro convenio de hostelería sobre las tres: otro porcentaje, otro plazo, otro preaviso,
+> un tope semanal o un recargo?
+
+**What we found on 2026-12-31.** Articles 34 and 35 were read in the
+[BOE's consolidated text](https://www.boe.es/buscar/act.php?id=BOE-A-2015-11430).
+
+- Article 35.1 calls extra hours those worked «sobre la duración máxima de la jornada ordinaria de trabajo,
+  fijada de acuerdo con el artículo anterior», and article 34.1 sets that maximum at 40 hours a week «de
+  promedio en cómputo anual». That supports (a), but neither article says it in so many words.
+- The Supreme Court, 414/2026 of 16 April
+  ([text](https://www.laboral-social.com/sites/laboral-social.com/files/128-2025-1.pdf)), describes an uneven
+  year as working more in some periods and less in others, «compensándolos entre sí dentro de un lapso
+  temporal determinado, para no alterar la duración total de la prestación comprometida». The case was about
+  something else.
+- For (e), the Supreme Court, 25 February 2008, rec. 1058/2007
+  ([text](https://www.iustel.com/diario_del_derecho/noticia.asp?ref_iustel=1030565)): a contract ended before
+  42 hours could be balanced, and they had to be paid as extra hours. It applied an agreement's own calendar.
+  We found no ruling on what happens when the twelve months simply run out. According to a
+  [web article](https://peritinformatic.com/blog/bolsa-de-horas/), the Basque high court awarded 291.27 hours
+  in July 2023 to somebody whose hours had not been balanced, far more than 80; we have not read that ruling.
+  Breaking the limits on extra hours is a serious offence, 751 to 7,500 euros
+  ([LISOS](https://www.boe.es/buscar/act.php?id=BOE-A-2000-15060), articles 7.5 and 40.1.b).
+- For (b), (c), (d) and (g) we found no ruling and no criterion from the Labour Inspectorate. Web guides,
+  most of them by sellers of time-clock software, agree with (a).
+
+### L11. Telling the staff how the rota is planned (added 2026-12-31)
+
+**Why it matters.** Waitron's planner drafts a rota that a manager checks, changes and publishes. Since
+September 2026 the employer must tell staff in writing when an automatic system helps decide their hours,
+with its criteria and rules (Real Decreto 723/2026, article 3.2.k). The restaurant gets a page for that,
+"How we plan the rota", with one text for everybody
+([design](../superpowers/specs/2026-12-31-rota-planner-design.md), "Telling the staff").
+
+> Le enviaremos el texto en español cuando esté terminado. Dice qué se tiene en cuenta y en qué orden, qué
+> datos de cada persona usa el programa y qué reglas se aplican (horas al día, descansos, horas de más).
+>
+> **(a)** ¿Basta con ese contenido para cumplir el artículo 3.2.k, o falta algo?
+>
+> **(b)** ¿Hay que entregarlo a cada persona y guardar constancia, o basta con publicarlo en el centro?
+>
+> **(c)** ¿Hay que decir también que el programa se ejecuta en un servicio externo, aunque no reciba nombres,
+> en esta información o en la de protección de datos?
+>
+> **(d)** ¿Hay que informar antes a la representación de los trabajadores (art. 64.4.d ET)?
+
 ---
 
 ## BEFORE D3 (payroll export) — the one build dependency
