@@ -1,6 +1,16 @@
+import {
+  baseStyles,
+  formMessageStyles,
+  ListRefusalActions,
+  pageTitleStyles,
+  periodStepperStyles,
+} from "@waitron/ui";
+import { totalsStyles } from "@waitron/dashboard-modules/hours-ui";
+import { dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
+import { pageToastStyles } from "../widgets/page-toast.js";
 import { css } from "lit";
 
-export const attendanceCorrectionsStyles = css`
+const screenStyles = css`
   :host {
     display: block;
     color: var(--wt-color-text);
@@ -78,3 +88,15 @@ export const attendanceCorrectionsStyles = css`
     align-items: center;
   }
 `;
+
+export const attendanceCorrectionsStyles = [
+  baseStyles,
+  formMessageStyles,
+  pageTitleStyles,
+  periodStepperStyles,
+  screenStyles,
+  dashboardReadNoticeStyles,
+  ListRefusalActions.styles,
+  pageToastStyles,
+  totalsStyles,
+];

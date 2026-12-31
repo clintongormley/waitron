@@ -1,10 +1,10 @@
 import "../widgets/hours-balance.js";
 import { monthlyClose } from "./attendance-corrections-screen-close.js";
 import { HoursTabs } from "./hours-totals-tabs.js";
-import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
+import { pageToast, syncPageToast } from "../widgets/page-toast.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { dashboardReadError, dashboardReadNoticeStyles } from "../widgets/dashboard-read-notice.js";
+import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 import {
   DialogEntryHistory,
   encodePathSegment,
@@ -29,15 +29,7 @@ import type {
   ManagerHours,
   PersonHours,
 } from "@waitron/dashboard-modules";
-import {
-  baseStyles,
-  formMessageStyles,
-  ChangeObserver,
-  pageTitleStyles,
-  periodStepper,
-  periodStepperStyles,
-  periodTitlePlaceholder,
-} from "@waitron/ui";
+import { ChangeObserver, periodStepper, periodTitlePlaceholder } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import { AttendanceExportApi } from "../api/attendance-export.js";
@@ -80,12 +72,7 @@ import {
   wholeMonth,
 } from "../hours-format.js";
 import { managerDayHistory } from "../widgets/attendance-history.js";
-import {
-  firstName,
-  personName,
-  hoursText,
-  totalsStyles,
-} from "@waitron/dashboard-modules/hours-ui";
+import { firstName, personName, hoursText } from "@waitron/dashboard-modules/hours-ui";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-button.js";
 
@@ -96,17 +83,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     new ChangeObserver(this, subscribeLocalDay);
     new LocaleChangeController(this);
   }
-  static override styles = [
-    baseStyles,
-    formMessageStyles,
-    pageTitleStyles,
-    periodStepperStyles,
-    attendanceCorrectionsStyles,
-    dashboardReadNoticeStyles,
-    ListRefusalActions.styles,
-    pageToastStyles,
-    totalsStyles,
-  ];
+  static override styles = attendanceCorrectionsStyles;
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;
   @property({ attribute: false }) totalsOnly = false;
