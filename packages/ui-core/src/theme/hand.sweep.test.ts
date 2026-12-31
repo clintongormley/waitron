@@ -91,7 +91,7 @@ for (const mode of MODES) {
 test("the one-colour sweep's totals match the field palette", () => {
   expect(single).toEqual({
     light: { cases: 184, noWarning: 85, handWarned: 99 },
-    dark: { cases: 184, noWarning: 85, handWarned: 99 },
+    dark: { cases: 184, noWarning: 84, handWarned: 100 },
     noFix: 0,
     unexplained: 0,
     failingAfterFixAll: 0,

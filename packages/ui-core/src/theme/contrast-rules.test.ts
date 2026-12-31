@@ -20,7 +20,7 @@ const SIZES: Record<ContrastGroupId, readonly [light: number, dark: number]> = {
   "lifted-surface": [6, 6],
   "sunken-surface": [1, 1],
   "bar-track": [3, 3],
-  field: [15, 15],
+  field: [17, 17],
   "primary-text": [4, 4],
   "search-highlight": [2, 2],
   "hover-text": [2, 2],
@@ -75,8 +75,8 @@ describe("the rule groups", () => {
   }
 
   test("all the rules, in table order", () => {
-    expect(allRules("light")).toHaveLength(417);
-    expect(allRules("dark")).toHaveLength(426);
+    expect(allRules("light")).toHaveLength(419);
+    expect(allRules("dark")).toHaveLength(428);
     expect(allRules("dark")).toEqual(CONTRAST_GROUPS.flatMap((group) => rulesIn(group.id, "dark")));
   });
 
@@ -174,8 +174,8 @@ describe.each(MODES)("Waitron's own palette (%s)", (mode) => {
 describe("the rules naming a colour the theme writes", () => {
   const themeTokens = new Set<string>(THEME_COLOURS.map(colourToken));
   test.each([
-    ["light", 120],
-    ["dark", 128],
+    ["light", 121],
+    ["dark", 129],
   ] as const)("%s", (mode, count) => {
     expect(THEME_RULES[mode]).toEqual(
       allRules(mode).filter((rule) => themeTokens.has(rule.a) || themeTokens.has(rule.b)),
@@ -253,6 +253,10 @@ test.each(MODES)("suggestions keep the focused label and bottom line legible in 
   const surface = hexToRgb(colour("--wt-color-surface"));
   const purple = hexToRgb(colour("--wt-color-station-purple"));
   const fill = colour("--wt-color-suggestion-fill");
+  expect(rulesIn("field", mode).filter((rule) => rule.b === "--wt-color-suggestion-fill")).toEqual([
+    expect.objectContaining({ a: "--wt-color-suggestion-line", kind: "at-least", need: 3 }),
+    expect.objectContaining({ a: "--wt-color-field-label-focus", kind: "at-least", need: 4.5 }),
+  ]);
   const line = colour("--wt-color-suggestion-line");
   const tint = Uint8ClampedArray.from(
     purple,
