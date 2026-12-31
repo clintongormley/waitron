@@ -139,6 +139,12 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   meets this card once Waitron Cloud has switched on going live while connected (A2581). The
   buttons for the plan, the watcher, 28 Dec 2026 23:21; naming the missing owner and the backups,
   the watcher, 23:50; the words and places, lanes J's and P's; not owner decisions (A2581, #7723).
+- **A Prepare box refused for a pending transfer offer (Cloud services):** the "Not connected" card
+  shows "This business has a pending transfer offer." («Este negocio tiene una oferta de traspaso
+  pendiente.») as the red line above the state line, both after a press and on return from Cloud's
+  sign-in. **Sign in to Waitron Cloud** stays filled, with **Open Waitron Cloud** outlined beside it
+  while the line shows; never Start again. Setup's last page, which needs no sign-in, says only
+  whether the box connected.
 - **The old box after the restaurant goes live on another one (Cloud services):**
   `mockups/2026-12-23-practice-to-live/` `2-old-box-ended-*`. It says that the restaurant sells on
   another box and that Cloud access has ended, with no way to connect again. Shown to the owner in
