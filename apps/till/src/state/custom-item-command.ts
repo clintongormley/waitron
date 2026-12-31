@@ -1,3 +1,4 @@
+import { mayHaveSaved } from "./bill-payment.js";
 import type { TillApp } from "../till-app.js";
 import type { TableEntry } from "../screens/custom-item-entry.js";
 import type { WorkingOrderStore } from "./working-order.js";
@@ -22,6 +23,7 @@ export function tableEntry(
           : t("basket.edits_paused");
       }
       const result = await sync.runCommand(({ expectedEdit }, { signal }) => {
+        let unanswered = attempt.request !== undefined;
         attempt.request ??= {
           billId: sync.billId,
           expectedEdit,
@@ -37,7 +39,17 @@ export function tableEntry(
           (signal) => options.app.api.addDraftCustomItem(sync.partyId, command, { signal }),
           signal,
           () => options.draftSync === sync,
-        );
+          () => {
+            unanswered = true;
+          },
+        ).catch((error: unknown) => {
+          // Approval is checked before the box looks up a previous Add with this id.
+          const denied =
+            (error as { code?: string } | null)?.code === "authorization.not_permitted";
+          if (!mayHaveSaved(error, unanswered) && !(unanswered && denied))
+            attempt.request = undefined;
+          throw error;
+        });
       });
       if (typeof result === "object") {
         if ("applied" in result) {
@@ -45,7 +57,6 @@ export function tableEntry(
           if (id) sync.store.markDraftAddition(id);
           return "";
         }
-        attempt.request = undefined;
         if (result.refused === "draft.out_of_date") return t("table.draft_changed_elsewhere");
         if (codeHasWords(result.refused)) return codeMessage(result.refused);
       }

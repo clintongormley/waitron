@@ -350,10 +350,8 @@ export class TillTableOrderScreen extends LitElement {
   /** Owned by the app; a switcher pick bubbles up as `menu-selected`. */
   @property() selectedMenuId = "";
   @property({ type: Boolean }) menuSelectionRequired = false;
-  /** The venue's ACTIVE kitchen courses, in `displayOrder`. */
   @property({ attribute: false }) courses: TillCourse[] = [];
   @property({ attribute: false }) stations: Station[] = [];
-  /** The party's order groups, read with {@link lines}. */
   @property({ attribute: false }) groups: OrderGroup[] = [];
   @property({ attribute: false }) currentOrders: CurrentOrders | null = null;
   @property({ type: Boolean }) currentOrdersUnread = false;
@@ -981,8 +979,10 @@ export class TillTableOrderScreen extends LitElement {
 
   get #draftStore(): WorkingOrderStore | null {
     const store = this.draftStore === undefined ? this.#ownDraft : this.draftStore;
-    if (store !== null)
+    if (store !== null) {
       store.canSelectProduct = (product, setMenuId) => this.#canSelect(product, setMenuId);
+      store.canAddCustomItem = () => this.orderingAllowed;
+    }
     return store;
   }
 

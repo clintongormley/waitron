@@ -230,6 +230,12 @@ describe("moving new dishes", () => {
     const subtitle = el.shadowRoot!.querySelector("wt-dish-facts")!.subtitle;
     const sheet = basket.shadowRoot!.querySelector('[data-draft-dish-sheet="0"]')!;
     await slidIn(actionSheetPart(sheet.shadowRoot!));
+    if (changes.custom) {
+      const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-stepper"]>(
+        "[data-draft-open] wt-stepper",
+      )!;
+      expect(quantityButton(control).disabled).toBe(false);
+    }
     await userEvent.click(move()!);
     await el.updateComplete;
     return { el, draftStore, move, subtitle };

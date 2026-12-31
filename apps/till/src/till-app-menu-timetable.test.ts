@@ -1632,11 +1632,34 @@ describe("an open table's order", () => {
     } finally {
       unlock();
     }
+    const snapshot = await drafts.listDrafts("party-a");
+    const edit = snapshot.billEdits.find((bill) => bill.billId === "wo-7")!;
+    Object.assign(edit, {
+      editorId: "p2",
+      editorName: "Luis",
+      editorVersion: edit.editorVersion + 1,
+    });
+    drafts.listDrafts.mockResolvedValue(snapshot);
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(screen.draftStore!.editsLocked).toBe(true));
+    emit(dialog, "custom-item-add", {
+      name: "Flowers",
+      unitPriceGross: "5.00",
+      makeAt: null,
+      takeawayRateBp: null,
+    });
+    await flush(el);
+    expect(dialog.refusal).toBe("This order belongs to someone else.");
   });
 
-  it.each([1, 3])(
-    "retries one table Add after last orders with %i lost answers and sends the saved item",
-    async (lost) => {
+  it.each([
+    { lost: 1, code: undefined },
+    { lost: 3, code: undefined },
+    { lost: 2, code: "server.waiting_sales" },
+    { lost: 2, code: "authorization.not_permitted" },
+  ])(
+    "retries one table Add after last orders with $lost missing replies ($code) and sends the saved item",
+    async ({ lost, code }) => {
       const ended = { ...closedRoom, service: runningTable().service };
       const custom = { name: "Minimum spend as agreed", unitPriceGross: "20.00" };
       const addDraftCustomItem = vi
@@ -1669,6 +1692,8 @@ describe("an open table's order", () => {
           throw new TypeError("Failed to fetch");
         })
         .mockImplementation(async () => {
+          if (code && addDraftCustomItem.mock.calls.length === 2)
+            throw { code, status: code === "server.waiting_sales" ? 503 : 403 };
           if (addDraftCustomItem.mock.calls.length <= lost) throw new TypeError("Failed to fetch");
           return drafts.snapshot(drafts.drafts[0]!);
         });
@@ -1684,7 +1709,7 @@ describe("an open table's order", () => {
       emit(dialog, "custom-item-add", { ...custom, makeAt: null, takeawayRateBp: null });
       await flush(el);
       expect(root.querySelector("till-custom-item-dialog")).toBe(dialog);
-      if (lost === 3) {
+      if (lost > 1) {
         await vi.waitFor(() => expect(dialog.refusal).not.toBe(""), { timeout: 3500 });
         expect(screen.draftStore!.lines).toHaveLength(1);
         expect(dialog.shadowRoot!.querySelector(".layout")).toMatchObject({ inert: true });
@@ -1713,6 +1738,10 @@ describe("an open table's order", () => {
       if (lost === 1) {
         increase.click();
         await flush(el);
+        expect(store.lines[0]!.quantity).toBe("2");
+        screen.orderingAllowed = false;
+        await screen.updateComplete;
+        store.setLineQuantity(0, "3");
         expect(store.lines[0]!.quantity).toBe("2");
       }
       expect(store.lines).toMatchObject([{ product: { name: custom.name, unitPrice: "20.00" } }]);
