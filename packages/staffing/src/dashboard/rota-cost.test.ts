@@ -152,6 +152,7 @@ it.each([true, false])(
     const trigger = menu.shadowRoot!.querySelector<HTMLButtonElement>('[part="trigger"]')!;
     await userEvent.click(trigger);
     const action = menu.firstElementChild!;
+    expect(action.querySelector('wt-icon[name="menu-hours"]')).toBeTruthy();
     expect(action.textContent?.trim()).toBe(pay ? "Hours and cost this week…" : "Hours this week…");
     await userEvent.click(action);
     const popup = grid.shadowRoot!.querySelector("rota-popup")!;

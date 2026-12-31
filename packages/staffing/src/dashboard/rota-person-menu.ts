@@ -83,7 +83,8 @@ export function personMenu(person: Person, grid: Grid, align: "start" | "end" = 
         );
       }}
     >
-      ${t(grid.canSeePay ? "staffing.cost.week_both" : "staffing.cost.week_hours")}
+      <wt-icon name="menu-hours" size="lg"></wt-icon
+      >${t(grid.canSeePay ? "staffing.cost.week_both" : "staffing.cost.week_hours")}
     </button>
     <a href=${contractHref(person.personId)}
       ><wt-icon name="menu-contract" size="lg"></wt-icon>${t("staffing.rota.open_contract")}</a
