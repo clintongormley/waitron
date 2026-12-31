@@ -1299,8 +1299,8 @@ switch, or has no sent time. What is still wrong:
   leaves 30.00 filed, and Pay asks 20.00 (run). What is still wrong with it (all run):
   - On a 35.00 bill, a 10.00 wine the old box took off and nobody here did is filed and charged again by the refund, as
     **Reopen bill** and **Print** do: Pay asks 25.00 where 15.00 is right. The refund window does not say so; an alert comes
-    afterwards. Taking the wine off here, or discounting it in full once it is served, and pressing **Print** before the
-    refund gives the right amounts.
+    afterwards. Taking the wine off here, or discounting it in full once it is served, and pressing **Print** gives
+    the right amounts, before the refund or after it.
   - Once the bill is paid and closed, the refund is refused, from the payment and from the bill's own receipt. A box that
     never switched gives it back from the bill's receipt.
 - Both boxes took a 20.00 salad off, and a 14.00 set menu was sold here: Pay says 20.00 over where 6.00 is right, until

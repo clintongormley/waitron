@@ -26,7 +26,8 @@ import {
 import { refundAsManager } from "./testing/bill-venue.js";
 import { clearOldActivityLog } from "./housekeeping.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
-import { holdTenPercent } from "./testing/bill-discounts.js";
+import { lineIdOf } from "./testing/adjustment-venue.js";
+import { holdDiscount, holdTenPercent } from "./testing/bill-discounts.js";
 import * as cancel from "./testing/cancel-line.js";
 import * as sale from "./testing/full-invoice-give-back.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
@@ -113,6 +114,16 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
   async function takeOff(box: BillVenue, billId: string, line = 2) {
     ok(await reopenInPlace(box, billId));
     await cancelLine(box, billId, line);
+  }
+  /** Gives dish `line` of a printed bill free, as staff do for one already served. */
+  async function discountInFull(box: BillVenue, billId: string, line = 2) {
+    ok(await reopenInPlace(box, billId));
+    const lineId = await lineIdOf(box, billId, line);
+    await inTx(box, async (tx) => {
+      const complaint = await cancel.reasonIdOf(tx, cancel.COMP_BILL_REASON);
+      const giver = { reasonId: { complaint }, staffId: box.operatorId };
+      await holdDiscount(tx, giver, { lineId, percentBp: 10_000 });
+    });
   }
   const giveBack = async ({ venue, billId, paid }: Bill, amount = "12.00") =>
     ok(await refundAsManager(venue, billId, paid, amount, { overpaid: true }));
@@ -649,18 +660,28 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       expect(await money(spare, billId)).toBe("settled 20.00 23.00 -3.00 5.00");
     });
 
-    it("files its own dishes again when a deposit's money is given back once the old box had taken one off", async () => {
-      const { bill, deposit } = await withDeposit("printed, unpaid");
-      const spare = await switched(bill, async () => {
-        await takeOff(bill.venue, bill.billId);
-        await printIfOpen(bill.venue, bill.billId);
-      });
-      await comesBack(bill.venue, spare);
-      await answerNotPaid(spare, bill.billId);
-      ok(await askRefund(spare, deposit, "3.00"));
-      expect(corrections(spare)).toEqual(["old -11.00", "new -3.00", "new 14.00"]);
-      expect(await money(spare, bill.billId)).toBe("placed 71.50 19.00 52.50 0.00");
-    });
+    it.each([
+      ["taken off", takeOff],
+      ["served, and discounted in full", discountInFull],
+    ])(
+      "files its own dishes again when a deposit's money is given back once the old box had taken one off, until it is %s here",
+      async (_, removed) => {
+        const { bill, deposit } = await withDeposit("printed, unpaid");
+        const spare = await switched(bill, async () => {
+          await takeOff(bill.venue, bill.billId);
+          await printIfOpen(bill.venue, bill.billId);
+        });
+        await comesBack(bill.venue, spare);
+        await answerNotPaid(spare, bill.billId);
+        ok(await askRefund(spare, deposit, "3.00"));
+        expect(corrections(spare)).toEqual(["old -11.00", "new -3.00", "new 14.00"]);
+        expect(await money(spare, bill.billId)).toBe("placed 71.50 19.00 52.50 0.00");
+        await removed(spare, bill.billId);
+        ok(await printReopened(spare, bill.billId));
+        expect(corrections(spare).slice(3)).toEqual(["new -11.00"]);
+        expect(await money(spare, bill.billId)).toBe("placed 60.50 19.00 41.50 0.00");
+      },
+    );
 
     it.each(["nothing", "a beer it had sold, and corrected, before the copy"])(
       "files its own correction when the old box left the bill open: before it, %s",
