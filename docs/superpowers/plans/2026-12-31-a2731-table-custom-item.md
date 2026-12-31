@@ -15,7 +15,7 @@
 - Till `widgets/{order-menu-browser,menu-browser,menu-tiles,service-period}.ts` for Home, tile and notice. `packages/ui/src/menu-tiles.ts` for the late grid.
 - Share `screens/till-counter-screen.ts`’s flow via `screens/custom-item-entry.ts`. Keep `widgets/{supervisor-override-dialog,custom-item-dialog,till-amount-entry}.ts` for PIN, fields, keypad, errors and buttons, `basket.ts` and `sent-orders.ts` for rows.
 
-## One PR · tests first (watcher revision, 31 December 16:26)
+## Two PRs · tests first (watcher revision, 31 December 16:26)
 
 Run each file alone, observe the failure, implement and rerun. Use `pnpm --filter @waitron/server exec vitest run --maxWorkers=2 src/<file>` or `@waitron/till` for browser tests.
 
@@ -27,29 +27,46 @@ Run each file alone, observe the failure, implement and rerun. Use `pnpm --filte
 
 **Limits.** Date the change in the November spec. Keep guest ordering, payments and VAT unchanged. No adviser question. **Stop for the watcher if filing must change.** Estimate 350 server and shared lines plus 200 till lines within three hours. Split server and Send from till and guide if the estimate exceeds 600 lines or three hours. Estimates exclude generated migration and epoch lines. Report these separately and in the total.
 
+## Part 1 · Server draft and Send
+
+31 December, applying the watcher’s 16:26 split. Steps 1, 2 and 4 plus reading saved items on the till. The Counter entry alone spans about 160 lines to share before wiring the command and both layouts, taking the combined estimate over 600 added lines. Staff still need part 2 to add an item at a table.
+
 ```
 Land-check:
-product: 400-600
-tests: 250-480
+product: 280-360
+tests: 380-450
 files:
 - docs/superpowers/plans/2026-12-31-a2731-table-custom-item.md
+- packages/db/src/schema/order-drafts.ts
+- packages/db/drizzle/*
+- packages/shared/src/draft-merge*.ts
+- scripts/migration-baseline-epoch.json
+- apps/server/src/*draft*.ts
+- apps/server/src/custom-item.ts
+- apps/server/src/booking-advance-take-off.test.ts
+- apps/server/src/party-allergy.ts
+- apps/server/src/station-delete.ts
+- apps/server/src/set-menu-grouping-line.ts
+- apps/server/src/close-without-paying.ts
+- apps/till/src/api/drafts-api.ts
+- apps/till/src/state/draft-lines*.ts
+- apps/till/src/state/order-line.ts
+- apps/till/src/state/held-order.ts
+- apps/till/src/state/working-order.ts
+```
+
+## Part 2 · Table entry and guide
+
+Steps 3 and 5, including the picture read.
+
+```
+Land-check:
+product: 250-400
+tests: 80-180
+files:
 - docs/superpowers/specs/2026-11-21-counter-custom-item-design.md
 - docs/backlog/till.md
 - apps/server/src/guide/*/table-service.md
-- packages/db/src/schema/order-drafts*.ts
-- packages/db/drizzle/*
-- scripts/migration-baseline-epoch.json
-- packages/shared/src/draft-merge*.ts
-- apps/server/src/*draft*.ts
-- apps/server/src/party-allergy*.ts
-- apps/server/src/placement-lines.ts
-- apps/server/src/line-recall.ts
-- apps/server/src/custom-item*.ts
-- apps/server/src/working-order-open.ts
-- apps/server/src/order-group-submission.ts
-- apps/server/src/station-delete*.ts
-- apps/server/src/guest-send.test.ts
-- apps/server/src/booking-advance-take-off.test.ts
 - apps/till/src/till-screen-bodies.ts
 - apps/till/src/till-app-*custom-item*.test.ts
 - apps/till/src/till-app-menu-timetable.test.ts
