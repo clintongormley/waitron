@@ -96,6 +96,45 @@ function correctionDetail(row: NonNullable<Run["corrections"]>[number]) {
   return [row.reason, row.by].filter(Boolean).join(" · ");
 }
 
+function bookingDates(from: string, through: string, locale: string) {
+  return formatDateRange(from, through, locale)
+    .replace("– ", "–\u00a0")
+    .replace(/–(?=\d)/, "–\u2060");
+}
+
+export function holidayPreview(
+  parts: readonly {
+    year: number;
+    from: string;
+    through: string;
+    days: number;
+    before: number | null;
+    after: number | null;
+  }[],
+  cardYear: number,
+  locale: string,
+  todayLabel: string,
+) {
+  const days = holidayDaysText.bind(null, locale);
+  const balance = (n: number | null) => (n === null ? "—" : days(n));
+  const left = hoursText(locale, "hours.holidays_left");
+  return parts.map((part) => {
+    const counted = part.year === cardYear;
+    const label = hoursText(locale, "hours.leave_released", {
+      dates: bookingDates(part.from, part.through, locale),
+    });
+    const lines: SumLine[] = [];
+    if (counted) lines.push({ label: todayLabel, value: balance(part.before) });
+    lines.push({ label, value: days(part.days, counted) });
+    return html`<wt-sum-lines
+      .label=${hoursText(locale, "hours.holiday_title", { year: String(part.year) })}
+      .lines=${lines}
+      .totalLabel=${left}
+      .total=${counted ? balance(part.after) : ""}
+    ></wt-sum-lines>`;
+  });
+}
+
 export function holidayCard(
   h: RunHolidays,
   countFrom: string,
@@ -163,12 +202,7 @@ export function holidayCard(
       const partYear = row.from.slice(0, 4);
       const dates = formatDateRange(row.startsOn, row.endsOn, locale);
       const line = {
-        label:
-          t("hours.holiday_booked") +
-          " " +
-          formatDateRange(row.from, row.through, locale)
-            .replace("– ", "–\u00a0")
-            .replace(/–(?=\d)/, "–\u2060"),
+        label: t("hours.holiday_booked") + " " + bookingDates(row.from, row.through, locale),
         value: days(partYear === year ? -row.days : row.days),
         action: html`<wt-button
           variant="link"

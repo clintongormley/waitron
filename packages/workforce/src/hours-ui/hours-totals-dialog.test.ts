@@ -2,7 +2,14 @@ import type { YearHours } from "../hours-year.js";
 import { render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import type { PersonMonth, RunHolidays } from "../hours-totals-types.js";
-import { owedCard, holidayCard, monthCard, yearCard, totalsStyles } from "./hours-totals-dialog.js";
+import {
+  holidayPreview,
+  owedCard,
+  holidayCard,
+  monthCard,
+  yearCard,
+  totalsStyles,
+} from "./hours-totals-dialog.js";
 
 import { cleanup, mount } from "@waitron/ui/src/test-helpers.js";
 import { hoursText } from "./strings.js";
@@ -820,4 +827,59 @@ it("pairs each time adjustment with its own date, reason and author without a re
     "2 h",
   ]);
   expect(sum.shadowRoot!.querySelector("wt-button")).toBeNull();
+});
+
+it("shows only the card year's balance when cancelling across New Year", async () => {
+  const root = await mount("<div></div>");
+  const winter = [
+    { year: 2027, from: "2027-12-27", through: "2027-12-31", days: 5, before: 6, after: 11 },
+    { year: 2028, from: "2028-01-01", through: "2028-01-05", days: 5, before: 25, after: 30 },
+  ];
+  render(holidayPreview(winter, 2027, "en-GB", "Holidays left today"), root);
+  const figures = await Promise.all(
+    Array.from(root.querySelectorAll("wt-sum-lines"), async (list) => {
+      await list.updateComplete;
+      return Array.from(list.shadowRoot!.querySelectorAll("dt,dd"), (node) =>
+        node.textContent.replace(/\s+/g, " ").trim(),
+      );
+    }),
+  );
+  expect(figures).toEqual([
+    [
+      "Holidays left today",
+      "6 days",
+      "No longer on leave: 27 – 31 Dec 2027",
+      "+5 days",
+      "Holidays left",
+      "11 days",
+    ],
+    ["No longer on leave: 1 – 5 Jan 2028", "5 days"],
+  ]);
+});
+
+it("shows the day released even when the remaining holiday is unknown", async () => {
+  const root = await mount("<div></div>");
+  render(
+    holidayPreview(
+      [
+        {
+          year: 2027,
+          from: "2027-08-09",
+          through: "2027-08-09",
+          days: 1,
+          before: null,
+          after: null,
+        },
+      ],
+      2027,
+      "en-GB",
+      "Holidays left today",
+    ),
+    root,
+  );
+  const sum = root.querySelector("wt-sum-lines")!;
+  await sum.updateComplete;
+  expect(
+    Array.from(sum.shadowRoot!.querySelectorAll("dd"), (node) => node.textContent.trim()),
+  ).toEqual(["—", "+1 day", "—"]);
 });

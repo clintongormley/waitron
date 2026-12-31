@@ -204,6 +204,8 @@ export const hoursViewEnglish = {
   "hours.holiday_corrected": "Corrected",
   "hours.holiday_adjustment": "Correction for {year}",
   "hours.holiday_left": "Left",
+  "hours.holidays_left": "Holidays left",
+  "hours.leave_released": "No longer on leave: {dates}",
   "hours.holiday_earlier": "Of which from {year}, {days}",
   "hours.holiday_by": "To be taken by {date}",
   "hours.holiday_unknown": "Days left of {year} not known: holiday taken before {date} not entered",
@@ -526,6 +528,8 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.holiday_corrected": "Corrección",
   "hours.holiday_adjustment": "Corrección de {year}",
   "hours.holiday_left": "Pendientes",
+  "hours.holidays_left": "Vacaciones pendientes",
+  "hours.leave_released": "Ya no está ausente: {dates}",
   "hours.holiday_earlier": "De ellas, {days} de {year}",
   "hours.holiday_by": "Para coger hasta el {date}",
   "hours.holiday_unknown":
@@ -851,6 +855,8 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.holiday_corrected": "Correcció",
   "hours.holiday_adjustment": "Correcció de {year}",
   "hours.holiday_left": "Pendents",
+  "hours.holidays_left": "Vacances pendents",
+  "hours.leave_released": "Ja no és absent: {dates}",
   "hours.holiday_earlier": "Dels quals, {days} de {year}",
   "hours.holiday_by": "Per fer fins al {date}",
   "hours.holiday_unknown":
@@ -1270,6 +1276,8 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
   "hours.holiday_corrected": "Corrección",
   "hours.holiday_adjustment": "Corrección de {year}",
   "hours.holiday_left": "Pendentes",
+  "hours.holidays_left": "Vacacións pendentes",
+  "hours.leave_released": "Xa non está ausente: {dates}",
   "hours.holiday_earlier": "Deles, {days} de {year}",
   "hours.holiday_by": "Para gozar ata o {date}",
   "hours.holiday_unknown":
@@ -1629,6 +1637,8 @@ export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.holiday_corrected": "Zuzenketa",
   "hours.holiday_adjustment": "{year}(e)ko zuzenketa",
   "hours.holiday_left": "Geratzen direnak",
+  "hours.holidays_left": "Geratzen diren oporrak",
+  "hours.leave_released": "Jada ez dago baimenean: {dates}",
   "hours.holiday_earlier": "Horietatik {days} {year}(e)koak",
   "hours.holiday_by": "Hartzeko azken eguna: {date}",
   "hours.holiday_unknown":
