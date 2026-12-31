@@ -1,5 +1,7 @@
 # A1154 changed test checks
 
+_2026-12-31, A2598: `certificate-install.default-transport.test.ts` was deleted with the one-step install request, and `certificate-install.test.ts` keeps only its time zone case; both are readable as they were at commit c35324cd28._
+
 _2026-11-29, full-invoice plan PR 1b: `substitution-path.e2e.test.ts` was deleted with the F3 writer; readable at commit 4701f3584e._
 
 _2026-11-24, A974: `served-at-huella.test.ts` moved to `served-at-fiscal-hash.test.ts`. The row below keeps the historical name and links to its current location._

@@ -37,7 +37,11 @@ async function serve(answer: Parameters<typeof startAnsweringServer>[1]): Promis
   return server;
 }
 
-function transportTo(origin: string, sentBodies: string[] = []): CheckTransport {
+function transportTo(
+  origin: string,
+  sentBodies: string[] = [],
+  signals: AbortSignal[] = [],
+): CheckTransport {
   return {
     endpointFor: () => origin,
     fetchFor: (material) => {
@@ -45,6 +49,7 @@ function transportTo(origin: string, sentBodies: string[] = []): CheckTransport 
       return {
         fetch: ((input, init) => {
           if (typeof init?.body === "string") sentBodies.push(init.body);
+          if (init?.signal) signals.push(init.signal);
           return real.fetch(input, init);
         }) as typeof globalThis.fetch,
         close: real.close,
@@ -70,17 +75,13 @@ function noCertificateTransportTo(origin: string): CheckTransport {
   };
 }
 
-function check(
-  transport: CheckTransport,
-  extra: { now?: Date; timeoutMs?: number; signal?: AbortSignal } = {},
-) {
+function check(transport: CheckTransport, extra: { now?: Date; signal?: AbortSignal } = {}) {
   return checkWithAuthority({
     material: materialOf(candidate),
     taxpayer,
     timeZone: "Europe/Madrid",
     now: extra.now ?? NOW,
     transport,
-    ...(extra.timeoutMs === undefined ? {} : { timeoutMs: extra.timeoutMs }),
     ...(extra.signal === undefined ? {} : { signal: extra.signal }),
   });
 }
@@ -189,18 +190,28 @@ describe("checkWithAuthority", () => {
     await expect(check(transport)).resolves.toEqual({ ok: false, reason: "unreachable" });
   });
 
-  it("reports unreachable when AEAT does not answer within the timer", async () => {
+  it("reports unreachable when AEAT does not answer within 30 seconds", async () => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const server = await serve({ status: 200, body: SIN_DATOS_BODY, hold });
+    let arrived!: () => void;
+    const request = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
+    const server = await serve({ status: 200, body: SIN_DATOS_BODY, hold, onRequest: arrived });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
-      await expect(check(transportTo(server.origin), { timeoutMs: 200 })).resolves.toEqual({
-        ok: false,
-        reason: "unreachable",
-      });
+      const signals: AbortSignal[] = [];
+      const answer = check(transportTo(server.origin, [], signals));
+      await Promise.race([request, answer]);
+      vi.advanceTimersByTime(29_999);
+      expect(signals.map((signal) => signal.aborted)).toEqual([false]);
+      vi.advanceTimersByTime(1);
+      expect(signals.map((signal) => signal.aborted)).toEqual([true]);
+      await expect(answer).resolves.toEqual({ ok: false, reason: "unreachable" });
     } finally {
+      vi.useRealTimers();
       release();
     }
   });
@@ -302,16 +313,20 @@ describe("checkWithAuthority", () => {
                     }),
                   }),
                 ),
-              100,
+              30_001,
             ),
           )) as typeof globalThis.fetch,
         close: () => Promise.resolve(),
       }),
     };
-    await expect(check(transport, { timeoutMs: 10 })).resolves.toEqual({
-      ok: false,
-      reason: "not_accepted",
-    });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const answer = check(transport);
+      await vi.advanceTimersByTimeAsync(30_001);
+      await expect(answer).resolves.toEqual({ ok: false, reason: "not_accepted" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("reports aeat_http with the status for a redirect to any other page", async () => {

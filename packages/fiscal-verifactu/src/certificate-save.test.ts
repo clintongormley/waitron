@@ -266,8 +266,11 @@ describe("prepareCertificateSave", () => {
     });
   });
 
-  it("refuses a malformed certificate, naming its field", async () => {
-    await expect(prepare({ ...bodyOf(file), expectedRevision: 7 })).rejects.toMatchObject({
+  it.each([
+    ["is a number", 7],
+    ["is missing", undefined],
+  ])("refuses a certificate whose expected revision %s", async (_name, expectedRevision) => {
+    await expect(prepare({ ...bodyOf(file), expectedRevision })).rejects.toMatchObject({
       code: "fiscal.certificate_request_invalid",
       params: { field: "expectedRevision" },
     });

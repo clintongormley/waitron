@@ -23,7 +23,7 @@ import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js"
 //   release check or internet clock; it is provisioning's, not the setup page's.
 // - Neither box has backup settings, which the offer compares.
 // - The dashboard session is minted; the password it then signs in with is checked for real.
-// - M1's certificate is sealed as setup seals one, not through the dashboard's install route.
+// - M1's certificate is sealed as setup seals one, not checked and saved through the dashboard.
 // - The test calls `startServer`, so production's entry steps before it never run.
 // - The start timings set how often its duties run.
 //

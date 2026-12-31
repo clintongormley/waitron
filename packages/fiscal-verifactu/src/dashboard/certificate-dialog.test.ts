@@ -17,7 +17,12 @@ import {
 } from "@waitron/dashboard-kit";
 import { t } from "./strings.js";
 import { VERIFACTU_DASHBOARD } from "./index.js";
-import type { CertificateCardView, InstallAnswerView, InstallBody } from "./client.js";
+import type {
+  CertificateCardView,
+  CertificateRead,
+  InstallAnswerView,
+  InstallBody,
+} from "./client.js";
 import type { AeatCertificateCard } from "./certificate-card.js";
 import type { AeatCertificateDialog } from "./certificate-dialog.js";
 
@@ -52,7 +57,7 @@ function view(over: Partial<CertificateCardView> = {}): CertificateCardView {
 }
 
 type Reads = Array<() => Promise<CertificateCardView>>;
-type Settle = { resolve(answer: InstallAnswerView): void; reject(reason: unknown): void };
+type Settle = { resolve(answer: CertificateRead): void; reject(reason: unknown): void };
 
 const hosts: HTMLElement[] = [];
 let locale = "";
@@ -73,12 +78,10 @@ async function open(options: {
   details?: boolean;
   taxId?: string;
   reads?: Reads;
-  install?: (body: InstallBody) => Promise<InstallAnswerView>;
+  install?: (body: InstallBody) => Promise<CertificateRead>;
 }) {
   const reads = options.reads ?? [async () => view()];
-  const install = vi.fn(
-    options.install ?? (async () => ({ outcome: "installed", reason: "installed" }) as const),
-  );
+  const install = vi.fn(options.install ?? (async () => openedFile));
   let readCount = 0;
   const request = vi.fn<(...args: Parameters<DashboardRequest>) => Promise<unknown>>(
     (_path, method, body) => {
@@ -1353,15 +1356,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
   });
 
   it.each([
-    [
-      "answers",
-      (settle: Settle) =>
-        settle.resolve({
-          outcome: "installed",
-          reason: "installed",
-          details: { checkedAt: "2026-10-18T11:05:00.000Z" },
-        }),
-    ],
+    ["answers", (settle: Settle) => settle.resolve(openedFile)],
     ["fails", (settle: Settle) => settle.reject({ code: "connection.failed" })],
   ])("drops a request that %s after the dialog left the page", async (_name, finish) => {
     let settle!: Settle;

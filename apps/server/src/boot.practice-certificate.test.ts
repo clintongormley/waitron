@@ -17,6 +17,7 @@ import {
   CERTIFICATE_CARD as CARD,
   aeatNetwork as network,
   expectOnlyTheSampleInvoice,
+  expectOnlyTheSamplesDrain,
   firstCertificate,
   sendingRun,
   standInForAeat,
@@ -139,14 +140,6 @@ async function install() {
   expect(installed).toMatchObject({ source: "dashboard", taxId: taxpayer.taxId });
 }
 
-/** The check's sample invoice is sent by the module's own `drain`: the only call so far. */
-function expectOnlyTheSamplesDrain(): void {
-  expect(drain.mock.calls).toEqual([
-    [expect.objectContaining({ setupSample: expect.anything() }), expect.any(Date)],
-  ]);
-  drain.mockClear();
-}
-
 /** Sells once the sending job has run, then waits until it has run again. */
 async function sellAndLetSendingRun(server: StartedServer): Promise<void> {
   const before = await sendingRun(server);
@@ -187,7 +180,7 @@ describe("a practice sale is never sent to AEAT", () => {
     await serving({ set: PREPARATION }, async (server) => {
       expect((await ask(CARD, manager)).json).toMatchObject({ filing: true, practice: true });
       await install();
-      expectOnlyTheSamplesDrain();
+      expectOnlyTheSamplesDrain(drain);
       await sellAndLetSendingRun(server);
       expect(drain).not.toHaveBeenCalled();
     });
@@ -206,7 +199,7 @@ describe("a practice sale is never sent to AEAT", () => {
         await serving({ set: PREPARATION }, async () => {
           await install();
         });
-        expectOnlyTheSamplesDrain();
+        expectOnlyTheSamplesDrain(drain);
         expectOnlyTheSampleInvoice();
         network.asked = [];
       }

@@ -60,7 +60,6 @@ export async function checkWithAuthority(input: {
   timeZone: string;
   now: Date;
   transport: CheckTransport;
-  timeoutMs?: number;
   signal?: AbortSignal;
 }): Promise<CheckResult> {
   input.signal?.throwIfAborted();
@@ -73,7 +72,7 @@ export async function checkWithAuthority(input: {
   const timer = setTimeout(() => {
     timedOut = true;
     controller.abort();
-  }, input.timeoutMs ?? 30_000);
+  }, 30_000);
   const fetch = ((request, init) =>
     transport.fetch(request, { ...init, signal: controller.signal })) as typeof globalThis.fetch;
   const [year, month] = localDate(input.now, input.timeZone).split("-");

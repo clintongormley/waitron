@@ -46,6 +46,7 @@ import {
   SENDING_RUN_MS,
   aeatNetwork,
   expectOnlyTheSampleInvoice,
+  expectOnlyTheSamplesDrain,
   firstCertificate,
   sendingRun,
   standInForAeat,
@@ -362,11 +363,7 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
       let checkedAt: unknown;
       if (mode === "prepare") {
         await installCertificate(boxM);
-        // The check's sample invoice is sent by the module's own `drain`: the only call so far.
-        expect(drain.mock.calls).toEqual([
-          [expect.objectContaining({ setupSample: expect.anything() }), expect.any(Date)],
-        ]);
-        drain.mockClear();
+        expectOnlyTheSamplesDrain(drain);
         const { installed } = await manage(boxM, CERTIFICATE_CARD);
         expect(installed).toMatchObject({ source: "dashboard", checkedAt: expect.any(String) });
         checkedAt = (installed as Record<string, unknown>).checkedAt;

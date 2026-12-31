@@ -2,8 +2,9 @@ import {
   makeAuthority,
   personalSubject,
 } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
+import type { FiscalContribution } from "@waitron/fiscal";
 import { createFakeAeat, type FakeAeat } from "@waitron/verifactu/testing";
-import { expect, vi } from "vitest";
+import { expect, vi, type MockInstance } from "vitest";
 import type { StartedServer } from "../boot.js";
 
 const TEST_SERVICE = "https://prewww10.aeat.es/wlpl/TIKE-CONT/ws/SistemaFacturacion/VerifactuSOAP";
@@ -60,6 +61,14 @@ export function expectOnlyTheSampleInvoice(): void {
   expect(aeatNetwork.asked).toEqual([{ address: TEST_SERVICE, body: expect.any(String) }]);
   expect(aeatNetwork.asked[0]!.body).toContain(SUBMISSION);
   expect(aeatNetwork.asked[0]!.body).toMatch(/>T[0-9a-f]{12}-[^<]+</i);
+}
+
+/** The check's sample invoice is sent by the module's own `drain`: the only call so far. */
+export function expectOnlyTheSamplesDrain(drain: MockInstance<FiscalContribution["drain"]>): void {
+  expect(drain.mock.calls).toEqual([
+    [expect.objectContaining({ setupSample: expect.anything() }), expect.any(Date)],
+  ]);
+  drain.mockClear();
 }
 
 /** What a save sends to install a first certificate, issued to `taxId`, or to a person when null. */
