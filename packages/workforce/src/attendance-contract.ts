@@ -13,6 +13,7 @@ import type { HolidayYear } from "./hours-year.js";
 import type { HoursOwed } from "./hours-owed.js";
 
 export interface HoursTotals {
+  monthClose?: ManagerHours["monthClose"];
   today: string;
   people: {
     personId: string;

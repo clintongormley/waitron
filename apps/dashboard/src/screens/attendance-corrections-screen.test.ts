@@ -1048,12 +1048,25 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   const prior = location.href;
   onTestFinished(() => history.replaceState(null, "", prior));
   history.replaceState(null, "", "/hours/month/2026-12");
+  const november = deferred<Response>();
   const reads: string[] = [];
   const request = createRequest({
     fetchImpl: async (path) => {
       reads.push(path);
+      if (path.endsWith("month=2026-11")) return november.promise;
       if (!path.includes("/totals?")) return new Response("", { status: 403 });
-      return Response.json({ today: "2026-12-30", people: [] });
+      return Response.json({
+        today: "2026-12-30",
+        people: [],
+        monthClose: {
+          timeZone: "Europe/Madrid",
+          scheduledCloseAt: "2027-01-08T04:00:00.000Z",
+          canEdit: false,
+          closedAt: null,
+          holidayCoverageComplete: true,
+          graceDays: 3,
+        },
+      });
     },
   });
   const { el } = await mountWidget<Screen & { totalsOnly: boolean }>(
@@ -1064,6 +1077,15 @@ it("opens only Totals for a rota manager even at a Days address", async () => {
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
   expect(root.querySelector("wt-tabs, [data-export], workforce-hours-view")).toBeNull();
+  expect(root.querySelector("[data-month-close]")?.textContent).toContain("Month closes 8 Jan");
+  expect(root.querySelector("[data-month-close] [href]")).toBeNull();
+  await click(root, "[data-step=previous]");
+  await expect.poll(() => reads.at(-1)).toContain("month=2026-11");
+  expect(root.querySelector("[data-month-close]")).toBeNull();
+  expect(root.querySelector("[data-step=today]")?.hasAttribute("disabled")).toBe(false);
+  expect(root.querySelector("[data-step=next]")?.hasAttribute("disabled")).toBe(false);
+  november.resolve(Response.json({ today: "2026-12-30", people: [] }));
+  await expect.poll(() => root.querySelector("wt-data-table")).toBeTruthy();
 });
 
 it("takes the month from Days to Totals and back after stepping", async () => {

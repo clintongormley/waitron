@@ -1,3 +1,4 @@
+import { monthlyClose } from "./attendance-corrections-screen-close.js";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { QueryController, type LiveData } from "@waitron/dashboard-kit";
 import type { HoursTotals, ManagerHours } from "@waitron/dashboard-modules";
@@ -14,6 +15,7 @@ import { totalsTable } from "./hours-totals.js";
 
 export class HoursTabs {
   #month = "";
+  #today?: string;
   #data?: HoursTotals;
   #queries: QueryController;
   #loading: FirstListRead;
@@ -62,6 +64,7 @@ export class HoursTabs {
     void this.#queries
       .watch("totals", this.#api!.totalsQuery(this.#month), (data) => {
         this.#data = data;
+        this.#today = data.today.slice(0, 7);
         this.host.requestUpdate();
       })
       .catch(() => undefined);
@@ -101,7 +104,7 @@ export class HoursTabs {
   #totals() {
     const month = this.#month;
     const failure = this.#queries.failure("totals");
-    const today = this.#data?.today.slice(0, 7);
+    const today = this.#today;
     return html`<div class="actions period" role="group" aria-label=${t("hours.window")}>
         ${periodStepper({
           title: html`<span data-hours-period aria-live="polite"
@@ -121,6 +124,7 @@ export class HoursTabs {
           onToday: () => this.#go("totals", today!),
         })}
       </div>
+      ${monthlyClose(this.#data?.monthClose)}
       ${failure ? dashboardReadNotice(failure.error, () => this.#read(), t("attendance.corrections_load_failed")) : nothing}
       ${this.#data ? totalsTable(this.#data, month) : this.#loading.render("loading", !failure)}`;
   }

@@ -730,6 +730,7 @@ it.each(["workforce.correct", "schedule.manage"])(
     expect(body).not.toContain('"tips"');
     expect(JSON.parse(body)).toMatchObject({
       today: "2026-10-31",
+      monthClose: { canEdit: false, scheduledCloseAt: "2026-02-05T04:00:00.000Z" },
       people: [
         {
           personId: venue.personId,
@@ -746,7 +747,10 @@ it("requires a workforce right even for someone who can see tips", async () => {
   const { cookie } = await sessionHolding(suite.db, ["report.view"]);
   expect((await ask(totals, undefined, cookie)).status).toBe(403);
   const response = await ask(totals, undefined, ownerCookie);
-  expect(await response.json()).toMatchObject({ people: [{ personId: venue.personId, tips: 0 }] });
+  expect(await response.json()).toMatchObject({
+    monthClose: { canEdit: true },
+    people: [{ personId: venue.personId, tips: 0 }],
+  });
 });
 it("refuses an invalid month or a second month", async () => {
   for (const suffix of ["3", "&month=2026-02"]) {

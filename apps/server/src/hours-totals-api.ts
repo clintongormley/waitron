@@ -2,13 +2,19 @@ import { inArray } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
 import { holds, persons, resolveManagementSession } from "@waitron/identity";
 import { requirePeriod } from "@waitron/server-kit";
-import { addDay, AppError, businessDayAt } from "@waitron/shared";
+import { addDay, AppError, businessDayAt, type BusinessDayClock } from "@waitron/shared";
 import {
   type HoursTotals,
+  type Period,
+  type PayPeriodClosure,
+  readNextMonthlyPayPeriod,
+  readPayPeriodCloseGraceDays,
+  readPayPeriodClosures,
   readHoursTotals,
   readPaidBreakPolicy,
   resolvePayPeriod,
 } from "@waitron/workforce";
+import { monthlyHoursCloseSchedule } from "./monthly-hours-close.js";
 import { readDailyTips, tipTotals } from "./tip-shares.js";
 
 export async function hoursTotals(
@@ -42,15 +48,27 @@ export async function hoursTotals(
   );
   const showTips = holds(authority, "report.view");
   const tips = new Map<string, number>();
+  const period = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
   if (showTips) {
-    const { end } = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
-    const daily = await readDailyTips(tx, { ...clock, businessDay }, policy, addDay(end, -1));
+    const daily = await readDailyTips(
+      tx,
+      { ...clock, businessDay },
+      policy,
+      addDay(period.end, -1),
+    );
     for (const { personId, cents } of tipTotals(daily)) {
       if (personId !== null) tips.set(personId, (tips.get(personId) ?? 0) + cents);
     }
   }
   return {
     today: businessDayAt(clock, now),
+    monthClose: await hoursMonthClose(
+      tx,
+      clock,
+      period,
+      await readPayPeriodClosures(tx, { period }),
+      holds(authority, "system.manage"),
+    ),
     people: rows.map(({ personId, hasContract, month: figures, runs }) => {
       const run = runs[0];
       const extra = run?.owed.extraByMonth.get(month);
@@ -88,5 +106,33 @@ export async function hoursTotals(
         ...(showTips ? { tips: tips.get(personId) ?? 0 } : {}),
       };
     }),
+  };
+}
+
+export async function hoursMonthClose(
+  tx: Transaction,
+  clock: BusinessDayClock,
+  period: Period,
+  closures: Pick<PayPeriodClosure, "period" | "clock" | "closedAt" | "scheduledCloseAt">[],
+  canEdit: boolean,
+) {
+  const graceDays = await readPayPeriodCloseGraceDays(tx);
+  const closed = closures.find(
+    (closure) => closure.period.start === period.start && closure.period.end === period.end,
+  );
+  const next = closed ? null : await readNextMonthlyPayPeriod(tx);
+  const schedule =
+    next !== null && next.start <= period.start
+      ? await monthlyHoursCloseSchedule(tx, clock, period.end, graceDays)
+      : {
+          scheduledCloseAt: closed?.scheduledCloseAt ?? null,
+          holidayCoverageComplete: true,
+        };
+  return {
+    ...schedule,
+    graceDays,
+    canEdit,
+    closedAt: closed?.closedAt ?? null,
+    timeZone: closed?.clock.timeZone ?? clock.timeZone,
   };
 }
