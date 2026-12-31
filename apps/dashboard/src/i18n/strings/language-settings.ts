@@ -109,6 +109,7 @@ export const catalanLanguageSettings = {
 
   "translations.save": "Desa els canvis",
   "translations.save_next": "Desa i següent",
+  "translations.review_title": "Revisar traduccions",
   "translations.review_complete": "No queda res per revisar",
   "translations.languages_all": "Tots",
   "translations.languages_none": "Cap",

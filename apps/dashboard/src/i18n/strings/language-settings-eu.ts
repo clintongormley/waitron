@@ -130,6 +130,7 @@ export const basqueLanguageSettings = {
   "content_gaps.kind_unit": "Unitatea",
   "translations.save": "Gorde aldaketak",
   "translations.save_next": "Gorde eta hurrengoa",
+  "translations.review_title": "Berrikusi itzulpenak",
   "translations.review_complete": "Ez dago ezer berrikusteko",
   "translations.languages_all": "Guztiak",
   "translations.languages_none": "Bat ere ez",

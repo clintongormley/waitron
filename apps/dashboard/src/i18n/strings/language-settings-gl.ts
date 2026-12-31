@@ -124,6 +124,7 @@ export const galicianLanguageSettings = {
   "content_gaps.kind_unit": "Unidade",
   "translations.save": "Garda os cambios",
   "translations.save_next": "Gardar e seguinte",
+  "translations.review_title": "Revisar traducións",
   "translations.review_complete": "Non queda nada por revisar",
   "translations.languages_all": "Todos",
   "translations.languages_none": "Ningún",

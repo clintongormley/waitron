@@ -1083,3 +1083,49 @@ it("shows every review language in pairs on desktop and a single column on a pho
   expect(phone[1]).toBeGreaterThan(phone[0]!);
   expect(phone[2]).toBeGreaterThan(phone[1]!);
 });
+
+it("jumps to the first review language below the phone viewport and clears the line at the end", async () => {
+  setLocale("en-GB");
+  await page.viewport(390, 650);
+  const languages = ["en", "es", "fr", "it", "de", "pt", "nl"];
+  const settings = { ...config, languages };
+  const { el } = await mountWidget<ContentTranslationsDialog>(
+    "dashboard-content-translations-dialog",
+    {
+      open: true,
+      language: "es",
+      config: settings,
+      reviewNames: true,
+      api: {
+        getContentTranslationReferences: async () => [{ kind: "product", id: "001" }],
+        getContentSuggestions: async () => ({ ...suggestions(), config: settings, next: null }),
+        getContentTranslationTargets: async () => ({
+          ...result([row("001", languages)]),
+          config: settings,
+        }),
+      } as unknown as DashboardApi,
+    },
+  );
+  const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
+  await vi.waitFor(() =>
+    expect(
+      el.shadowRoot!.querySelector("wt-icon-button[data-test=previous]")?.getAttribute("icon"),
+    ).toBe("chevron-left"),
+  );
+  expect.soft(el.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Review translations");
+  expect
+    .soft(
+      windowFor(el)
+        .shadowRoot!.querySelector('[role="group"][aria-label="English (main)"] wt-input')
+        ?.getAttribute("label"),
+    )
+    .toBe("Customer-facing name");
+  const jump = () => actions.shadowRoot!.querySelector("button");
+  await vi.waitFor(() => expect(jump()?.textContent).toContain("Dutch"));
+  expect(jump()!.textContent).not.toContain("English");
+  const first = jump()!.textContent.trim().split(", ")[0];
+  await userEvent.click(jump()!);
+  expect(windowFor(el).shadowRoot!.activeElement?.textContent.trim()).toBe(first);
+  await vi.waitFor(() => expect(jump()).toBeNull());
+  await page.viewport(1280, 900);
+});

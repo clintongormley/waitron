@@ -903,6 +903,7 @@ export class ContentTranslationsDialog extends LitElement {
       reader && config
         ? html`<dashboard-content-translation-window
             .rows=${reader.page?.rows ?? []}
+            .actions=${review ? this.shadowRoot?.querySelector("wt-form-actions") : null}
             .languages=${review?.languages ?? config.languages}
             .anchor=${this.anchor}
             .main=${this.languageView && !this.showEveryLanguage ? config.defaultLanguage : ""}
@@ -928,7 +929,7 @@ export class ContentTranslationsDialog extends LitElement {
       .open=${this.open}
       .opener=${this.opener}
       .beforeClose=${this.#beforeClose}
-      heading=${this.languageView ? fill("translations.language_title", { language }) : t("content_languages.edit_translations")}
+      heading=${this.reviewNames ? t("translations.review_title") : this.languageView ? fill("translations.language_title", { language }) : t("content_languages.edit_translations")}
       @wt-close=${this.#closed}
       @keydown=${(event: KeyboardEvent) => !this.reviewNames && submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
     >
@@ -944,13 +945,13 @@ export class ContentTranslationsDialog extends LitElement {
             </div>`
           : review
             ? html`<div class="pages">
-                <wt-button
+                <wt-icon-button
                   data-test="previous"
-                  variant="secondary"
+                  icon="chevron-left"
+                  label=${t("translations.previous")}
                   ?disabled=${locked || this.reading || !reader.index}
                   @click=${() => void this.#move(reader.index - 1)}
-                  >${t("translations.previous")}</wt-button
-                >
+                ></wt-icon-button>
                 ${fill("translations.position", { position: String(reader.index + 1), total: String(review.total) })}
               </div>`
             : html`<p class="help">${intro}</p>`

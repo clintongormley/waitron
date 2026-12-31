@@ -191,6 +191,7 @@ export class ContentTranslationWindow extends LitElement {
   ];
   @property({ attribute: false }) rows: readonly TranslationItem[] = [];
   @property({ attribute: false }) languages: readonly string[] = [];
+  @property({ attribute: false }) actions?: HTMLElementTagNameMap["wt-form-actions"] | null;
   @property() anchor = "";
   @property({ reflect: true }) main = "";
   @property({ reflect: true }) width: "phone" | "desktop" = "desktop";
@@ -232,8 +233,24 @@ export class ContentTranslationWindow extends LitElement {
   get hasRejectedEdits(): boolean {
     return this.rejected.size > 0;
   }
+  override disconnectedCallback(): void {
+    if (this.actions) this.actions.jumpTargets = [];
+    super.disconnectedCallback();
+  }
   protected override updated(changed: PropertyValues): void {
     super.updated(changed);
+    if (
+      this.actions &&
+      (changed.has("rows") ||
+        changed.has("width") ||
+        changed.has("languages") ||
+        changed.has("actions"))
+    ) {
+      this.actions.jumpTargets =
+        this.width === "phone"
+          ? [...this.renderRoot.querySelectorAll<HTMLElement>(".language > strong")]
+          : [];
+    }
     const held = this.#selection;
     this.#selection = undefined;
     if (held?.node.isConnected && held.node.getRootNode() instanceof ShadowRoot) {
@@ -336,6 +353,10 @@ export class ContentTranslationWindow extends LitElement {
         installedContentLanguagePresentation(),
         standalone,
       );
+    const heading = (language: string) =>
+      language === this.drafts.defaultLanguage
+        ? fill("translations.main_heading", { language: columnName(language) })
+        : columnName(language);
     const mainName = columnName(this.drafts.defaultLanguage, false);
     const regionalBases = new Map(
       languages
@@ -400,7 +421,13 @@ export class ContentTranslationWindow extends LitElement {
               languages,
               (language) => language,
               (language) =>
-                html`<div class="language" lang=${language}>
+                html`<div
+                  class="language"
+                  lang=${language}
+                  role=${this.drafts.reviewing ? "group" : nothing}
+                  aria-label=${this.drafts.reviewing ? heading(language) : nothing}
+                >
+                  ${this.drafts.reviewing ? html`<strong tabindex="-1" lang=${currentLocale()}>${heading(language)}</strong>` : nothing}
                   ${
                     language === this.main && this.anchor !== this.main
                       ? html`<div class="main-reference">
@@ -436,6 +463,10 @@ export class ContentTranslationWindow extends LitElement {
                             const secondaryLanguage = this.main && language !== this.main;
                             const base = regionalBases.get(language);
                             const baseName = base && columnName(base, false);
+                            const fieldName =
+                              row.kind === "unit"
+                                ? t(cell.field === "name" ? "units.name" : "units.abbreviation")
+                                : t("editor.customer_name");
                             const hideLabel =
                               Boolean(this.main) && this.width === "desktop" && row.kind !== "unit";
                             const needsMainImageName = secondaryLanguage && unnamedImage;
@@ -475,7 +506,7 @@ export class ContentTranslationWindow extends LitElement {
                                   name=${`translation-${cell.kind}-${cell.id}-${cell.language}-${cell.field}`}
                                   lang=${language}
                                   ?hide-label=${hideLabel}
-                                  label=${`${columnName(language)}${row.kind === "unit" ? ` · ${t(cell.field === "name" ? "units.name" : "units.abbreviation")}` : ""}`}
+                                  label=${this.drafts.reviewing ? fieldName : `${columnName(language)}${row.kind === "unit" ? ` · ${fieldName}` : ""}`}
                                   placeholder=${inherited ? "" : placeholder}
                                   .suggestion=${undo && (origin === "suggested" || origin === "fix") ? t("suggestions.suggested") : ""}
                                   .inherited=${inherited}
