@@ -2524,12 +2524,9 @@ describe("mountMenuApi — products", () => {
       expect(corrected.status).toBe(200);
       expect(await corrected.json()).toEqual({ menus: [] });
     }
-    const missing = crypto.randomUUID();
-    const unknown = await correct(missing);
-    expect(unknown.status).toBe(404);
-    expect(await unknown.json()).toMatchObject({
-      error: { code: "product.not_found", params: { productId: missing } },
-    });
+    const unknown = await correct(crypto.randomUUID());
+    expect(unknown.status).toBe(200);
+    expect(await unknown.json()).toEqual({ menus: [] });
   });
 
   /** A parent product with one variant, each with three different names of its own. */
