@@ -121,7 +121,7 @@ it("explains an empty rule after the first press of Done", async () => {
 });
 
 it("keeps Save disabled after restoring the same two rules in reverse order", async () => {
-  const { press, ready, root, button, el } = await show([
+  const { press, ready, root, button, el, type, save, request } = await show([
     {
       ...original,
       terms: [{ ...first, differences: { minRestMinutes: 600, maxDayMinutes: null } }],
@@ -136,6 +136,9 @@ it("keeps Save disabled after restoring the same two rules in reverse order", as
   await press("[data-rule-done]");
   expect(root.textContent).toContain("Rest between working days: 10 h");
   expect(button.disabled).toBe(true);
+  await type("ends", "2026-03-31");
+  await save();
+  expect(request).toHaveBeenCalledOnce();
 });
 
 it("shows the profile figure in force on the start of a future contract", async () => {
@@ -148,4 +151,32 @@ it("shows the profile figure in force on the start of a future contract", async 
   });
   await type("starts", "2026-03-01");
   expect(root.textContent).toContain("Floor: 13 h");
+});
+
+it("keeps a correction unchanged after restoring its first rule", async () => {
+  const { press, ready, root, el } = await show([
+    {
+      ...original,
+      terms: [first, { ...planned, differences: { minRestMinutes: 600, maxDayMinutes: null } }],
+    },
+  ]);
+  await press("wt-menu-row");
+  await ready();
+  const done = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-done]")!;
+  const modal = done.closest("wt-modal")!;
+  modal.querySelector<HTMLElement>("[data-remove-rule]")!.click();
+  await el.updateComplete;
+  expect(done.disabled).toBe(false);
+  modal.querySelector<HTMLElement>("[data-add-rule]")!.click();
+  await ready();
+  change(
+    root
+      .querySelector("[data-rule-done]")!
+      .closest("wt-modal")!
+      .querySelector("wt-number-stepper")!,
+    "10",
+  );
+  await el.updateComplete;
+  await press("[data-rule-done]");
+  expect(done.disabled).toBe(true);
 });

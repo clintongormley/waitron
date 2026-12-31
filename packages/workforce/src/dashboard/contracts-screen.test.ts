@@ -184,6 +184,21 @@ it("keeps the typed name when a refresh drops the open profile", async () => {
       ?.shadowRoot?.querySelector("input");
   name()!.value = "Terrace";
   name()!.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await dropProfile(fetchImpl, liveData);
+  expect(name()?.value).toBe("Terrace");
+});
+
+it("returns a missing profile address to the list with a notice", async () => {
+  const { show, el } = mount("/contracts/view/profiles/profile/gone");
+  show();
+  await expect.poll(() => location.pathname).toBe("/contracts/view/profiles");
+  await expect.element(page.getByText("This rule profile could not be opened.")).toBeVisible();
+  await page.getByRole("link", { name: "Floor", exact: true }).first().click({ timeout: 1800 });
+  await expect.element(page.getByText("Edit profile")).toBeVisible();
+  expect(el.shadowRoot!.querySelector(".list-refusal")).toBeNull();
+});
+
+async function dropProfile(fetchImpl: ReturnType<typeof mount>["fetchImpl"], liveData: LiveData) {
   fetchImpl.mockResolvedValueOnce(
     Response.json({
       today,
@@ -194,12 +209,24 @@ it("keeps the typed name when a refresh drops the open profile", async () => {
   );
   liveData.refresh();
   await expect.element(page.getByText("No rule profiles yet.")).toBeVisible();
-  expect(name()?.value).toBe("Terrace");
-});
+}
 
-it("returns a missing profile address to the list with a notice", async () => {
-  const { show } = mount("/contracts/view/profiles/profile/gone");
+it("replaces a deleted profile on Forward without a second Back", async () => {
+  const { show, fetchImpl, liveData } = mount("/contracts/view/profiles");
   show();
+  await page.getByRole("link", { name: "Floor", exact: true }).first().click({ timeout: 1800 });
+  await page.getByRole("button", { name: "Cancel" }).click({ timeout: 1800 });
   await expect.poll(() => location.pathname).toBe("/contracts/view/profiles");
+  await dropProfile(fetchImpl, liveData);
+  // A synchronous fallback stops a repeated Back from starving the browser's history event.
+  const back = vi
+    .spyOn(history, "back")
+    .mockImplementation(() => history.replaceState(null, "", "/contracts/view/profiles"));
+  onTestFinished(() => {
+    back.mockRestore();
+  });
+  history.forward();
   await expect.element(page.getByText("This rule profile could not be opened.")).toBeVisible();
+  expect(back).not.toHaveBeenCalled();
+  expect(location.pathname).toBe("/contracts/view/profiles");
 });

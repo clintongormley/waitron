@@ -137,9 +137,10 @@ export class ContractsScreen extends LitElement {
     }
     if (!this.rules || this.profile?.id === id) return;
     this.profile = this.rules.profiles.find((row) => row.id === id);
-    if (!this.profile) {
+    if (this.profile) this.notice = "";
+    else {
       this.notice = t("profileUnavailable");
-      void this.closeProfile();
+      void this.url.write({ profile: null }, true);
     }
   }
 
