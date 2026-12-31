@@ -21,7 +21,7 @@ export function bookingDays(options: {
   function dayButton(day: string, label: string) {
     return html`<button
       type="button"
-      aria-label=${formatSpokenDate(day, locale)}
+      aria-label=${(day === today ? words.today + ", " : "") + formatSpokenDate(day, locale)}
       aria-pressed=${day === selected}
       ?disabled=${!available.includes(day)}
       @click=${() => choose(day)}
@@ -31,7 +31,11 @@ export function bookingDays(options: {
   }
   if (!month) {
     const days = available.slice(0, 7);
-    if (available.indexOf(selected) >= 7) days[6] = selected;
+    if (!days.includes(selected)) {
+      if (days.length === 7) days.pop();
+      days.push(selected);
+      days.sort();
+    }
     return html`<div class="booking-days">
       ${days.map((day) => dayButton(day, day === today ? words.today : formatWeekday(day, locale, "short") + " " + formatDayNumber(day, locale)))}
       <button type="button" @click=${() => show((selected || today).slice(0, 7))}>

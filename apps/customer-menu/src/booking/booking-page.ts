@@ -1,3 +1,5 @@
+import { watchFirstRead } from "@waitron/ui/src/first-read.js";
+import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import {
   addDay,
   calendarDateKey,
@@ -29,8 +31,8 @@ export function bookingPath(language: string, address: string) {
 }
 
 export function bookingPage(main: HTMLElement, front: MenuFront, address: string) {
-  const { language, defaultLanguage } = front;
-  const { text: t } = guestMenuWords(language, defaultLanguage);
+  const { defaultLanguage } = front;
+  const { text: t, language } = guestMenuWords(front.language, defaultLanguage);
   const doc = main.ownerDocument;
   if (!doc.documentElement.hasAttribute("data-wt-theme-root")) applyTokens(doc.documentElement);
   doc.documentElement.lang = language;
@@ -40,7 +42,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     front.languages.length > 1
       ? menuLanguages(doc, front, defaultLanguage, (l) => bookingPath(l, address))
       : nothing;
-  const api = bookingApi(address, language);
+  const api = bookingApi(address, front.language);
   const date = (day: string) => formatBusinessDate(day, language);
   let place: Place,
     party = 2,
@@ -55,59 +57,88 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
   let failed = false,
     busy = false,
     tooMany = false;
-  async function load(refreshDays = true) {
+  let revision = 0,
+    pending = false;
+  async function load(refreshDays = true, areaOnly = false) {
+    const version = ++revision;
+    pending = false;
+    const stop = watchFirstRead(() => {
+      if (version === revision) {
+        pending = true;
+        draw();
+      }
+    });
     failed = false;
     busy = true;
-    selected = undefined;
     month = undefined;
     nearby = [];
-    times = [];
-    areas = [];
     draw();
     try {
-      place ??= await api.place();
+      if (!place) {
+        place = await api.place();
+        party = Math.min(2, place.largestParty);
+      }
       if (place.state === "off") return;
       if (refreshDays) {
         const states = await api.days(place, party);
+        if (version !== revision) return;
         const open = Object.keys(states)
           .filter((d) => states[d] === "open" && !(d === place.today && place.state === "paused"))
           .sort();
         day ||= open[0] ?? place.today;
         tooMany = party > place.largestParty || states[day] === "too_many";
         if (open.length || !tooMany) days = open;
-        if (!tooMany && !days.includes(day)) day = days[0] ?? place.today;
       }
-      if (tooMany || !days.length) return;
-      times = await api.times(day, party);
-      areas = [];
-      for (const area of place.zones) {
-        if (
-          times.some((time) => time.zoneIds.includes(area.id)) ||
-          (await api.days({ ...place, today: day, furthest: day }, party, area.id))[day] === "full"
-        )
-          areas.push(area);
+      if (tooMany || !days.includes(day)) {
+        times = [];
+        areas = [];
+        selected = undefined;
+        return;
+      }
+      if (!areaOnly) {
+        const slots = await api.times(day, party);
+        if (version !== revision) return;
+        const available = [];
+        for (const area of place.zones) {
+          if (
+            slots.some((time) => time.zoneIds.includes(area.id)) ||
+            (await api.days({ ...place, today: day, furthest: day }, party, area.id))[day] ===
+              "full"
+          )
+            available.push(area);
+          if (version !== revision) return;
+        }
+        times = slots;
+        areas = available;
       }
       if (!areas.some((a) => a.id === zone)) zone = "";
+      selected = matching().find((i) => i.date === selected?.date && i.time === selected.time);
       if (zone && !matching().length) {
         const free = await api.days(place, party, zone);
+        if (version !== revision) return;
         const distance = (d: string) => Math.abs(Date.parse(d) - Date.parse(day));
         for (const d of days
           .filter((d) => free[d] === "open" && d !== day)
           .sort((a, b) => distance(a) - distance(b))
           .slice(0, 2)) {
           const options = (await api.times(d, party)).filter((time) => time.zoneIds.includes(zone));
+          if (version !== revision) return;
           if (options.length) nearby.push(options);
         }
       }
     } catch {
-      failed = true;
+      if (version === revision) failed = true;
     } finally {
-      busy = false;
-      draw();
+      stop();
+      if (version === revision) {
+        busy = false;
+        draw();
+      }
     }
   }
   const matching = () => times.filter((time) => !zone || time.zoneIds.includes(zone));
   function pick(d: string, z: string) {
+    const areaOnly = day === d && !busy && !failed;
     day = d;
     zone = z;
     if (party > place.largestParty) {
@@ -116,7 +147,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       return;
     }
     tooMany = false;
-    void load(false);
+    void load(busy || failed, areaOnly);
   }
   function release() {
     const { from, to, at } = place.next;
@@ -129,15 +160,40 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       .replace("{date}", date(calendarDateKey(at, place.venue.timeZone)))
       .replace("{time}", formatClockTime(at, place.venue.timeZone, language));
   }
+  function notice() {
+    return failed
+      ? html`<style>
+            ${formMessageStyles.cssText}</style
+          >${formMessage(t.checkFailed!)}<wt-button @click=${() => void load()}
+            >${t.tryAgain}</wt-button
+          >`
+      : pending
+        ? html`<wt-placeholder style="height: 2rem; width: 70%"></wt-placeholder>`
+        : nothing;
+  }
   function choices() {
     const call = html`<footer>${callRestaurant(place.venue.phone, t.callRestaurant!)}</footer>`;
     if (place.state === "off") return html`${t.bookOff}${call}`;
+    const calendar =
+      month ?? (matchMedia("(min-width: 840px)").matches ? day.slice(0, 7) : undefined);
+    const guests = party === 1 ? t.guestOne! : t.guestCount!.replace("{n}", String(party));
     const area = areas.find((a) => a.id === zone);
+    const unavailable = (party > place.largestParty ? t.tooMany : area ? t.areaFull : t.dayLimit)!
+      .replace("{guests}", guests)
+      .replace("{n}", String(party))
+      .replace("{date}", date(day))
+      .replace("{area}", area?.name ?? "");
     const options = matching();
     function alternative(label: string, items: Time[], id: string) {
       return html`<wt-menu-row
+        action
         label=${label}
-        description=${items.map((i) => i.time).join(", ")}
+        value=${
+          items
+            .slice(0, 3)
+            .map((i) => i.time)
+            .join(", ") + (items.length > 3 ? "…" : "")
+        }
         chevron
         @click=${() => pick(items[0]!.businessDay, id)}
       ></wt-menu-row>`;
@@ -148,8 +204,8 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     return html`<div>${place.message}</div>
       <div class="book-columns">
         <section>
-          <h3>${t.partyCount}</h3>
-          <div class="party-count">
+          <h3 id="party-count">${t.partyCount}</h3>
+          <div class="party-count" role="group" aria-labelledby="party-count">
             ${guestTiles(
               party,
               (n) => {
@@ -159,105 +215,101 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
               place.largestParty + 1,
             )}
           </div>
-          <h3>${t.whichDay}</h3>
-          ${bookingDays({
-            today: place.today,
-            selected: day,
-            available: days,
-            locale: language,
-            month,
-            words: { today: t.today!, previous: t.previous!, next: t.next!, more: t.more! },
-            show: (m) => {
-              month = m;
-              draw();
-            },
-            choose: (d) => pick(d, zone),
-          })}
-          ${month ? html`<p>${release()}</p>` : nothing}
-          ${place.state === "paused" ? t.bookPaused : nothing}
+          <h3 id="book-day">${t.whichDay}</h3>
+          <div role="group" aria-labelledby="book-day">
+            ${bookingDays({
+              today: place.today,
+              selected: day,
+              available: days,
+              locale: language,
+              month: calendar,
+              words: { today: t.today!, previous: t.previous!, next: t.next!, more: t.more! },
+              show: (m) => {
+                month = m;
+                draw();
+              },
+              choose: (d) => pick(d, zone),
+            })}
+          </div>
+          ${calendar ? html`<p>${release()}</p>` : nothing}
+          ${place.state === "paused" ? html`${t.bookPaused}${!tooMany && options.length ? call : nothing}` : nothing}
         </section>
         <section class=${month ? "month-open" : ""}>
           ${
-            tooMany
-              ? html`${(party > place.largestParty ? t.tooMany : t.dayLimit)!.replace("{n}", String(party)).replace("{date}", date(day))}${call}`
-              : html`
-                  ${
-                    areas.length > 1
-                      ? html`<h3>${t.whereBook}</h3>
-                          <div class="book-areas">
-                            ${[{ id: "", name: t.anywhere }, ...areas].map((a) => html`<button aria-pressed=${zone === a.id} @click=${() => pick(day, a.id)}>${a.name}</button>`)}
-                          </div>`
-                      : nothing
-                  }
-                  ${
-                    !days.length || !options.length
-                      ? html`<h3>
-                            ${t
-                              .areaFull!.replace("{area}", area?.name ?? t.anywhere!)
-                              .replace("{n}", String(party))
-                              .replace("{date}", date(day))}
-                          </h3>
-                          ${areas.map((a) => {
-                            const items = times.filter((i) => i.zoneIds.includes(a.id));
-                            return items.length ? alternative(a.name, items, a.id) : nothing;
-                          })}
-                          ${nearby.map((items) => alternative(date(items[0]!.businessDay) + " · " + area!.name, items, zone))}${call}`
-                      : nothing
-                  }
-                  ${Array.from(
-                    periods,
-                    ([name, items]) =>
-                      html`<h3>${name}</h3>
-                        <div class="book-times">
-                          ${items.map(
-                            (i) =>
-                              html`<button
-                                class=${i.sitting ? "sitting" : ""}
-                                aria-pressed=${selected === i}
-                                @click=${() => {
-                                  selected = i;
-                                  draw();
-                                }}
+            areas.length > 1
+              ? html`<h3 id="book-areas">${t.whereBook}</h3>
+                  <div class="book-areas" role="group" aria-labelledby="book-areas">
+                    ${[{ id: "", name: t.anywhere }, ...areas].map((a) => html`<button aria-pressed=${zone === a.id} @click=${() => pick(day, a.id)}>${a.name}</button>`)}
+                  </div>`
+              : nothing
+          }
+          ${
+            busy || failed
+              ? notice()
+              : tooMany
+                ? html`<span role="status">${unavailable}</span>${call}`
+                : html`
+                    ${
+                      !days.length || !options.length
+                        ? html`<h3 role="status">${unavailable}</h3>
+                            ${areas.map((a) => {
+                              const items = times.filter((i) => i.zoneIds.includes(a.id));
+                              return items.length ? alternative(a.name, items, a.id) : nothing;
+                            })}
+                            ${nearby.map((items) => alternative(date(items[0]!.businessDay) + " · " + area!.name, items, zone))}${call}`
+                        : nothing
+                    }
+                    ${Array.from(
+                      periods,
+                      ([name, items], index) =>
+                        html`<h3 id=${"period-" + index}>${name}</h3>
+                          <div class="book-times" role="group" aria-labelledby=${"period-" + index}>
+                            ${items.map(
+                              (i) =>
+                                html`<button
+                                  class=${i.sitting ? "sitting" : ""}
+                                  aria-pressed=${selected === i}
+                                  @click=${() => {
+                                    selected = i;
+                                    draw();
+                                  }}
+                                >
+                                  ${i.time}${i.date !== day ? html`<small>${date(i.date)}</small>` : nothing}${i.sitting ? html`<small>${end(i)}</small>` : nothing}
+                                </button>`,
+                            )}
+                          </div>`,
+                    )}
+                    ${
+                      selected
+                        ? html`${!selected.sitting && selected.until ? html`<p>${t.yoursUntil!.replace("{time}", selected.until)}</p>` : nothing}
+                            <footer>
+                              ${date(selected.date)} ${selected.time} ·
+                              ${guests}${area ? " · " + area.name : ""}<wt-button
+                                variant="primary"
+                                disabled
+                                >${t.continue}</wt-button
                               >
-                                ${i.time}${i.date !== day ? html`<small>${date(i.date)}</small>` : nothing}${i.sitting ? html`<small>${end(i)}</small>` : nothing}
-                              </button>`,
-                          )}
-                        </div>`,
-                  )}
-                  ${
-                    selected
-                      ? html`${!selected.sitting && selected.until ? html`<p>${t.yoursUntil!.replace("{time}", selected.until)}</p>` : nothing}
-                          <footer>
-                            ${date(selected.date)} ${selected.time} ·
-                            ${party === 1 ? t.guestOne : t.guestCount!.replace("{n}", String(party))}${area ? " · " + area.name : ""}<wt-button
-                              variant="primary"
-                              disabled
-                              >${t.continue}</wt-button
-                            >
-                          </footer>`
-                      : nothing
-                  }
-                `
+                            </footer>`
+                        : nothing
+                    }
+                  `
           }
         </section>
       </div>`;
   }
   function draw() {
     render(
-      html`<article class="menu-front booking" style=${styleMap(appearance?.tokens ?? {})}>
+      html`<article
+        lang=${language}
+        class="menu-front booking"
+        style=${styleMap(appearance?.tokens ?? {})}
+      >
         <header>
           <h1>${front.name}</h1>
           ${languages}
         </header>
         <h2>${t.bookTable}</h2>
-        ${
-          failed
-            ? html`<div role="alert">${t.checkFailed}</div>
-                <wt-button @click=${() => void load()}>${t.tryAgain}</wt-button>`
-            : busy
-              ? html`<progress></progress>`
-              : choices()
-        }
+        ${place && (day || place.state === "off") ? choices() : notice()}
       </article>`,
       main,
     );

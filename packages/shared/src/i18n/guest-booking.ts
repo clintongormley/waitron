@@ -10,12 +10,12 @@ more|More…|Más…|Més…|Máis…
 today|Today|Hoy|Avui|Hoxe
 release|{days} opens for booking on {date} at {time}.|Se puede reservar para {days} a partir del {date} a las {time}.|Es pot reservar per a {days} a partir del {date} a les {time}.|Pódese reservar para {days} a partir do {date} ás {time}.
 tableUntil|Table until {time}|Mesa hasta las {time}|Taula fins a les {time}|Mesa ata as {time}
-yoursUntil|The table is yours until {time}.|La mesa es vuestra hasta las {time}.|La taula és vostra fins a les {time}.|A mesa é vosa ata as {time}.
+yoursUntil|The table is yours until {time}.|La mesa es tuya hasta las {time}.|La taula és teva fins a les {time}.|A mesa é túa ata as {time}.
 afternoon|Table for the rest of the afternoon|Mesa para el resto de la tarde|Taula per a la resta de la tarda|Mesa para o resto da tarde
 evening|Table for the rest of the evening|Mesa para el resto de la noche|Taula per a la resta de la nit|Mesa para o resto da noite
-dayLimit|There is no availability for {n} guests on {date}.|No hay disponibilidad para {n} comensales el {date}.|No hi ha disponibilitat per a {n} comensals el {date}.|Non hai dispoñibilidade para {n} comensais o {date}.
+dayLimit|There is no availability for {guests} on {date}.|No hay disponibilidad para {guests} el {date}.|No hi ha disponibilitat per a {guests} el {date}.|Non hai dispoñibilidade para {guests} o {date}.
 tooMany|There is no availability for {n} or more guests on {date}.|No hay disponibilidad para {n} o más comensales el {date}.|No hi ha disponibilitat per a {n} o més comensals el {date}.|Non hai dispoñibilidade para {n} ou máis comensais o {date}.
-areaFull|{area}: no availability for {n} guests on {date}|{area}: sin disponibilidad para {n} comensales el {date}|{area}: sense disponibilitat per a {n} comensals el {date}|{area}: sen dispoñibilidade para {n} comensais o {date}
+areaFull|{area}: no availability for {guests} on {date}|{area}: sin disponibilidad para {guests} el {date}|{area}: sense disponibilitat per a {guests} el {date}|{area}: sen dispoñibilidade para {guests} o {date}
 bookOff|No online bookings right now.|Ahora no se aceptan reservas en línea.|Ara no s’accepten reserves en línia.|Agora non se aceptan reservas en liña.
 bookPaused|No online bookings today.|Hoy no se aceptan reservas en línea.|Avui no s’accepten reserves en línia.|Hoxe non se aceptan reservas en liña.
 guestOne|1 guest|1 comensal|1 comensal|1 comensal

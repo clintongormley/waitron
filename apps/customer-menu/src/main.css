@@ -287,6 +287,14 @@ body {
 .booking {
   padding-inline: max(var(--wt-space-4), (100% - 1040px)/2);
 }
+.booking wt-menu-row {
+  --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
+  margin-block: var(--wt-space-1);
+}
+.booking:not(:has(.book-columns)) {
+  max-width: 440px;
+  padding-inline: var(--wt-space-4);
+}
 .booking h3 {
   font: var(--wt-menu-heading-weight, 700) var(--wt-font-size-lg)/1.3
     var(--wt-menu-heading-font, var(--wt-font-family));
@@ -335,10 +343,14 @@ body {
   min-width: 0;
 }
 .booking button:disabled {
+  font-weight: 400;
   cursor: default;
   color: var(--wt-color-text-muted);
   background: none;
   border-color: transparent;
+}
+.booking .booking-month button:disabled {
+  border-color: var(--wt-color-border);
 }
 .booking-month,
 .booking .sitting,
@@ -363,6 +375,7 @@ body {
   padding-inline: var(--wt-space-4);
 }
 .booking small {
+  color: var(--wt-color-text-muted);
   display: block;
   font-size: var(--wt-font-size-sm);
   font-weight: 400;
@@ -416,5 +429,11 @@ body {
     margin-top: auto;
     margin-inline: calc(-1 * var(--wt-space-4));
     border-top: 1px solid var(--wt-color-border);
+  }
+}
+@media (max-width: 364px) {
+  .booking .booking-calendar {
+    gap: 0;
+    margin-inline: calc(-1 * var(--wt-space-3));
   }
 }

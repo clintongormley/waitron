@@ -47,6 +47,7 @@ function chooser() {
 
 it("offers seven available days, skipping Monday, then returns from the month with the later choice visible", () => {
   const { root, buttons, press, choose } = chooser();
+  expect(buttons()[0]?.getAttribute("aria-label")).toContain("Today");
   expect(buttons().map((b) => b.textContent.trim())).toEqual([
     "Today",
     "Sun 10",
