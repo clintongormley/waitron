@@ -1,3 +1,4 @@
+import { unusedBookingRoom } from "@waitron/module/src/testing/booking-room.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
@@ -154,7 +155,7 @@ async function fixture(
       ),
       core: {
         bookingAdvances: unusedBookingAdvances(),
-        bookingRoom: { arrival: async () => null },
+        bookingRoom: unusedBookingRoom(),
         bookingTableOffLayout: async () => undefined,
         seatTable: () => Promise.reject(new Error("route fixture: seating needs the server seat")),
         floorPlanSets: {

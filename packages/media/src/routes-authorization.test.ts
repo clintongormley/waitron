@@ -1,3 +1,4 @@
+import { unusedBookingRoom } from "@waitron/module/src/testing/booking-room.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
@@ -72,7 +73,7 @@ function mount(db: Database): Hono {
             throw new Error("unused floor deletion");
           },
         },
-        bookingRoom: { arrival: async () => null },
+        bookingRoom: unusedBookingRoom(),
         bookingTableOffLayout: async () => undefined,
         seatTable: async () => {
           throw new Error("unused");
