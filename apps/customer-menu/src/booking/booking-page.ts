@@ -72,6 +72,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
   let revision = 0;
   let pending: FirstReadStage | undefined;
   let through = "";
+  let turning: string | undefined;
   function monthEnd(m: string) {
     const next = addDay(m + "-01", 31).slice(0, 7);
     return addDay(next + "-01", -1);
@@ -81,6 +82,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
   }
   async function load(refreshDays = true, areaOnly = false, turn?: string) {
     const version = ++revision;
+    turning = turn;
     pending = undefined;
     const stop = watchFirstRead((stage) => {
       if (version === revision) {
@@ -102,25 +104,35 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       }
       if (place.state === "off") return;
       if (refreshDays) {
-        const first = limit(addDay(place.today, 30));
-        const end = turn
-          ? limit(monthEnd(turn))
-          : day > first
-            ? limit(monthEnd(day.slice(0, 7)))
-            : first;
+        let end = limit(turn ? monthEnd(turn) : addDay(place.today, 30));
         const today = turn ? addDay(through, 1) : place.today;
         const states = await api.days({ ...place, today, furthest: end }, party);
         if (version !== revision) return;
-        const open = Object.keys(states)
-          .filter((d) => states[d] === "open" && !(d === place.today && place.state === "paused"))
-          .sort();
+        const availableDays = () =>
+          Object.keys(states)
+            .filter((d) => states[d] === "open" && !(d === place.today && place.state === "paused"))
+            .sort();
+        if (!turn) {
+          const chosen = day || availableDays()[0] || place.today;
+          const last = limit(monthEnd(chosen.slice(0, 7)));
+          if (last > end) {
+            Object.assign(
+              states,
+              await api.days({ ...place, today: addDay(end, 1), furthest: last }, party),
+            );
+            if (version !== revision) return;
+            end = last;
+          }
+          day = chosen;
+        }
+        const open = availableDays();
         through = end;
         if (turn) {
           days.push(...open);
           month = turn;
+          turning = undefined;
           return;
         }
-        day ||= open[0] ?? place.today;
         tooMany = party > place.largestParty || states[day] === "too_many";
         if (open.length || !tooMany) days = open;
       }
@@ -149,14 +161,16 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       if (!areas.some((a) => a.id === zone)) zone = "";
       selected = matching().find((i) => i.date === selected?.date && i.time === selected.time);
       if (zone && !matching().length) {
+        const start = addDay(day, -15);
+        const today = start < place.today ? place.today : start;
         const free = await api.days(
-          { ...place, furthest: limit(addDay(place.today, 30)) },
+          { ...place, today, furthest: limit(addDay(today, 30)) },
           party,
           zone,
         );
         if (version !== revision) return;
         const distance = (d: string) => Math.abs(Date.parse(d) - Date.parse(day));
-        for (const d of days
+        for (const d of Object.keys(free)
           .filter((d) => free[d] === "open" && d !== day)
           .sort((a, b) => distance(a) - distance(b))
           .slice(0, 2)) {
@@ -186,7 +200,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       return;
     }
     tooMany = false;
-    void load(busy || failed, areaOnly);
+    void load(busy || failed || day > through, areaOnly);
   }
   function release({ from, to, at }: NonNullable<Place["next"]>) {
     const span =
@@ -202,21 +216,27 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     return failed
       ? html`<style>
             ${formMessageStyles.cssText}</style
-          >${formMessage(t.checkFailed!)}<wt-button @click=${() => void load()}
+          >${formMessage(t.checkFailed!)}<wt-button @click=${() => void load(true, false, turning)}
             >${t.tryAgain}</wt-button
           >`
-      : pending
-        ? html`<style>
-              ${firstReadNoticeStyles.cssText}
-            </style>
-            <div class="book-loading">
-              <wt-placeholder style="height: 1.5rem; width: 40%"></wt-placeholder>
-              <div class="book-times">
-                ${Array.from({ length: wide.matches ? 6 : 4 }, () => html`<wt-placeholder style="height: 3.5rem"></wt-placeholder>`)}
-              </div>
-              ${pending === "waiting" ? firstReadNotice(pending, readStateCopy(language)) : nothing}
-            </div>`
-        : nothing;
+      : turning
+        ? pending === "waiting"
+          ? html`<style>
+                ${firstReadNoticeStyles.cssText}</style
+              >${firstReadNotice(pending, readStateCopy(language))}`
+          : nothing
+        : pending
+          ? html`<style>
+                ${firstReadNoticeStyles.cssText}
+              </style>
+              <div class="book-loading">
+                <wt-placeholder style="height: 1.5rem; width: 40%"></wt-placeholder>
+                <div class="book-times">
+                  ${Array.from({ length: wide.matches ? 6 : 4 }, () => html`<wt-placeholder style="height: 3.5rem"></wt-placeholder>`)}
+                </div>
+                ${pending === "waiting" ? firstReadNotice(pending, readStateCopy(language)) : nothing}
+              </div>`
+          : nothing;
   }
   function choices() {
     const call = place.venue.phone
@@ -228,10 +248,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       : nothing;
     if (place.state === "off") return html`${t.bookOff}${call}`;
     const chosenMonth = day.slice(0, 7);
-    // Keep the forward arrow to a partially read month when its first table is selected automatically.
-    const knownMonth =
-      limit(monthEnd(chosenMonth)) <= through ? chosenMonth : place.today.slice(0, 7);
-    const calendar = month ?? (wide.matches ? knownMonth : undefined);
+    const calendar = month ?? (wide.matches ? chosenMonth : undefined);
     const guests = party === 1 ? t.guestOne! : t.guestCount!.replace("{n}", String(party));
     const area = areas.find((a) => a.id === zone);
     const unavailable = (party > place.largestParty ? t.tooMany : area ? t.areaFull : t.dayLimit)!
@@ -302,86 +319,75 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
               },
             })}
           </div>
+          ${turning ? notice() : nothing}
           ${calendar && place.next ? html`<p>${release(place.next)}</p>` : nothing}
           ${place.state === "paused" ? html`${t.bookPaused}${!tooMany && options.length && place.venue.phone ? html`<div class="paused-call">${callRestaurant(place.venue.phone, t.callRestaurant!, "secondary")}</div>` : nothing}` : nothing}
         </section>
-        ${
-          calendar && calendar !== chosenMonth && !busy && !failed
-            ? nothing
-            : html`<section class=${month ? "month-open" : ""}>
-                ${
-                  areas.length > 1
-                    ? html`<h3 id="book-areas">${t.whereBook}</h3>
-                        <div class="book-areas" role="group" aria-labelledby="book-areas">
-                          ${[{ id: "", name: t.anywhere }, ...areas].map((a) => html`<wt-choice-tile centered check-position="hidden" label=${a.name} ?selected=${zone === a.id} @click=${() => pick(day, a.id)}></wt-choice-tile>`)}
-                        </div>`
-                    : nothing
-                }
-                ${
-                  busy || failed
-                    ? notice()
-                    : tooMany
-                      ? html`<span class="party-limit" role="status">${unavailable}</span>${call}`
-                      : html`
-                          ${
-                            !days.length || !options.length
-                              ? html`<h3 role="status">${unavailable}</h3>
-                                  ${areas.map((a) => {
-                                    const items = times.filter((i) => i.zoneIds.includes(a.id));
-                                    return items.length
-                                      ? alternative(a.name, items, a.id)
-                                      : nothing;
-                                  })}
-                                  ${nearby.map((items) => alternative(date(items[0]!.businessDay) + " · " + area!.name, items, zone))}${call}`
-                              : nothing
-                          }
-                          ${Array.from(
-                            periods,
-                            ([name, items], index) =>
-                              html`<h3 id=${"period-" + index}>${name}</h3>
-                                <div
-                                  class="book-times"
-                                  role="group"
-                                  aria-labelledby=${"period-" + index}
+        <section class=${month ? "month-open" : ""}>
+          ${
+            areas.length > 1
+              ? html`<h3 id="book-areas">${t.whereBook}</h3>
+                  <div class="book-areas" role="group" aria-labelledby="book-areas">
+                    ${[{ id: "", name: t.anywhere }, ...areas].map((a) => html`<wt-choice-tile centered check-position="hidden" label=${a.name} ?selected=${zone === a.id} @click=${() => pick(day, a.id)}></wt-choice-tile>`)}
+                  </div>`
+              : nothing
+          }
+          ${
+            !turning && (busy || failed)
+              ? notice()
+              : tooMany
+                ? html`<span class="party-limit" role="status">${unavailable}</span>${call}`
+                : html`
+                    ${
+                      !days.length || !options.length
+                        ? html`<h3 role="status">${unavailable}</h3>
+                            ${areas.map((a) => {
+                              const items = times.filter((i) => i.zoneIds.includes(a.id));
+                              return items.length ? alternative(a.name, items, a.id) : nothing;
+                            })}
+                            ${nearby.map((items) => alternative(date(items[0]!.businessDay) + " · " + area!.name, items, zone))}${call}`
+                        : nothing
+                    }
+                    ${Array.from(
+                      periods,
+                      ([name, items], index) =>
+                        html`<h3 id=${"period-" + index}>${name}</h3>
+                          <div class="book-times" role="group" aria-labelledby=${"period-" + index}>
+                            ${items.map(
+                              (i) =>
+                                html`<wt-choice-tile
+                                  check-position="hidden"
+                                  ?centered=${!i.sitting}
+                                  label=${i.time}
+                                  hint=${i.sitting ? end(i) : ""}
+                                  class=${i.sitting ? "sitting" : ""}
+                                  ?selected=${selected === i}
+                                  @click=${() => {
+                                    selected = i;
+                                    draw();
+                                  }}
                                 >
-                                  ${items.map(
-                                    (i) =>
-                                      html`<wt-choice-tile
-                                        check-position="hidden"
-                                        ?centered=${!i.sitting}
-                                        label=${i.time}
-                                        hint=${i.sitting ? end(i) : ""}
-                                        class=${i.sitting ? "sitting" : ""}
-                                        ?selected=${selected === i}
-                                        @click=${() => {
-                                          selected = i;
-                                          draw();
-                                        }}
-                                      >
-                                        ${i.date !== day ? html`<small slot="detail">${date(i.date)}</small>` : nothing}
-                                      </wt-choice-tile>`,
-                                  )}
-                                </div>`,
-                          )}
-                          ${
-                            selected
-                              ? html`${!selected.sitting && selected.until ? html`<p>${t.yoursUntil!.replace("{time}", selected.until)}</p>` : nothing}
-                                  <footer>
-                                    <wt-foot-button-bar
-                                      ><span slot="message">
-                                        ${date(selected.date)} ${selected.time} ·
-                                        ${guests}${area ? " · " + area.name : ""}</span
-                                      ><wt-button variant="primary" disabled
-                                        >${t.continue}</wt-button
-                                      >
-                                    </wt-foot-button-bar>
-                                  </footer>`
-                              : nothing
-                          }
-                        `
-                }
-              </section>`
-        }
+                                  ${i.date !== day ? html`<small slot="detail">${date(i.date)}</small>` : nothing}
+                                </wt-choice-tile>`,
+                            )}
+                          </div>`,
+                    )}
+                    ${
+                      selected
+                        ? html`${!selected.sitting && selected.until ? html`<p>${t.yoursUntil!.replace("{time}", selected.until)}</p>` : nothing}
+                            <footer>
+                              <wt-foot-button-bar
+                                ><span slot="message">
+                                  ${date(selected.date)} ${selected.time} ·
+                                  ${guests}${area ? " · " + area.name : ""}</span
+                                ><wt-button variant="primary" disabled>${t.continue}</wt-button>
+                              </wt-foot-button-bar>
+                            </footer>`
+                        : nothing
+                    }
+                  `
+          }
+        </section>
       </div>`;
   }
   function draw() {

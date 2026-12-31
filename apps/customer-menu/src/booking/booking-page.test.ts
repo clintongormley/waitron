@@ -475,7 +475,7 @@ it.each([390, 1280])("reads only new dates past a full month at %i", async (widt
       const from = url.searchParams.get("from");
       reads.push(from + "/" + url.searchParams.get("to"));
       if (from === "2027-02-09") return { "2027-02-20": "open" };
-      return width === 390 ? { "2027-01-09": "full" } : { "2027-02-01": "open" };
+      return { "2027-01-09": "full" };
     }
     const date = url.searchParams.get("day");
     return [{ ...time, businessDay: date, date }];
@@ -492,4 +492,101 @@ it.each([390, 1280])("reads only new dates past a full month at %i", async (widt
   press(root, "20");
   await expect.poll(() => root.textContent).toContain("Dinner");
   expect(reads).toEqual(["2027-01-09/2027-02-08", "2027-02-09/2027-02-28"]);
+});
+
+it("opens the first free month and keeps 5 February when four guests come", async () => {
+  const original = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...original));
+  await page.viewport(1280, 900);
+  const root = open({ front }, (url) => {
+    if (url.pathname.includes("/place/")) return place;
+    if (url.pathname.includes("/days/"))
+      return url.searchParams.get("from") === "2027-02-09"
+        ? { "2027-02-28": "open" }
+        : { "2027-02-01": "open", "2027-02-05": "open" };
+    const date = url.searchParams.get("day");
+    return [{ ...time, businessDay: date, date }];
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  expect(root.textContent).toContain("February 2027");
+  expect(root.querySelector('.booking-calendar [label="28"]:not([disabled])')).toBeTruthy();
+  root.querySelector<HTMLElement>('.booking-calendar [label="5"]')!.click();
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "21:00");
+  root.querySelectorAll<HTMLElement>(".party-count wt-choice-tile")[3]!.click();
+  await expect.poll(() => root.textContent).toContain("4 guests");
+  expect(root.querySelector(".booking-calendar [selected]")?.getAttribute("label")).toBe("5");
+  expect(root.textContent).toContain("Fri 5 Feb");
+});
+
+it.each([390, 1280])("keeps times and retries a failed calendar turn at %i", async (width) => {
+  const original = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...original));
+  await page.viewport(width, 844);
+  let fail!: () => void;
+  let attempts = 0;
+  const root = open({ front }, (url) => {
+    if (url.pathname.includes("/place/")) return place;
+    if (!url.pathname.includes("/days/")) return [time];
+    if (url.searchParams.get("from") !== "2027-02-09") return { "2027-01-09": "open" };
+    if (++attempts === 1)
+      return new Promise((_, reject) => {
+        fail = reject;
+      });
+    return { "2027-02-20": "open" };
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  if (width === 390) press(root, "More…");
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    press(root, "›");
+    vi.advanceTimersByTime(5000);
+    expect
+      .soft(root.querySelector(".book-columns section")?.textContent)
+      .toContain("Still waiting for the box…");
+    expect.soft(root.textContent).toContain("Dinner");
+  } finally {
+    vi.useRealTimers();
+  }
+  fail();
+  await expect.poll(() => root.querySelector("wt-button")).toBeTruthy();
+  const retry = root.querySelector<HTMLElement>("wt-button")!;
+  expect.soft(retry.getBoundingClientRect().width).toBeGreaterThan(0);
+  expect.soft(root.textContent).toContain("Dinner");
+  retry.click();
+  await expect.poll(() => root.textContent).toContain("February 2027");
+  expect(root.textContent).toContain("Dinner");
+});
+
+it("offers the nearest terrace dates around 20 February", async () => {
+  const root = open({ front }, (url) => {
+    if (url.pathname.includes("/place/")) return place;
+    const day = url.searchParams.get("day");
+    if (day)
+      return [
+        {
+          ...time,
+          businessDay: day,
+          date: day,
+          zoneIds: day === "2027-02-20" ? ["room"] : ["room", "terrace"],
+        },
+      ];
+    const from = url.searchParams.get("from");
+    if (!url.searchParams.has("zone"))
+      return from === place.today
+        ? { [place.today]: "open" }
+        : { "2027-02-19": "open", "2027-02-20": "open", "2027-02-21": "open" };
+    if (from === "2027-02-05") return { "2027-02-19": "open", "2027-02-21": "open" };
+    return { "2027-02-20": "full" };
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  if (!root.querySelector(".booking-calendar")) press(root, "More…");
+  press(root, "›");
+  await expect.poll(() => root.textContent).toContain("February 2027");
+  press(root, "20");
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "Terrace");
+  await expect.poll(() => root.querySelectorAll("wt-menu-row").length).toBe(3);
+  expect(root.querySelectorAll("wt-menu-row")[1]?.getAttribute("label")).toContain("Fri 19 Feb");
+  expect(root.querySelectorAll("wt-menu-row")[2]?.getAttribute("label")).toContain("Sun 21 Feb");
 });
