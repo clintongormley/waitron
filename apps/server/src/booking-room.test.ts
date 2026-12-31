@@ -268,6 +268,33 @@ it("shows both plans over the day, with the dinner join only at dinner", async (
   });
 });
 
+it("keeps every diary row when the zone is closed for the whole business day", async () => {
+  const { venue, zoneId, departmentId, id } = await plannedRoom();
+  await inTx(venue, async (tx) => {
+    await replaceZoneClosedWeek(
+      tx,
+      zoneId,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        ranges: [{ startsAt: "05:00", endsAt: "05:00" }],
+      })),
+      1,
+      now,
+    );
+    expect((await roomAt(tx, departmentId, now, tomorrow)).layout).toEqual({
+      tables: [],
+      units: [],
+    });
+    const day = await roomDay(tx, departmentId, now, "2026-10-11");
+    expect(day.zones.find((zone) => zone.id === zoneId)?.tables.map((row) => row.ids)).toEqual([
+      [id("A")],
+      [id("B")],
+      [id("C")],
+      [id("D"), id("E")],
+    ]);
+  });
+});
+
 it("keeps tables on a closed special day but excludes a zone during its own closure", async () => {
   const { venue, zoneId, departmentId } = await plannedRoom();
   await inTx(venue, async (tx) => {
