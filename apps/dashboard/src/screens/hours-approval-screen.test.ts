@@ -933,6 +933,33 @@ it("a changed live day preserves an edited proposal, blocks its stale submission
   expect(m.commands).toEqual([]);
 });
 
+it.each([
+  ["succeeds", "This request has changed: Ana Worker, Wed 14 Oct."],
+  ["fails", "The attendance record changed."],
+])(
+  "an approval refused as out of date shows nothing until the day has been read again, when that read %s",
+  async (outcome, message) => {
+    const m = await mount();
+    m.refuse("attendance.state_changed");
+    const first = deferred<unknown>();
+    const second = deferred<unknown>();
+    const dayReads = () => m.reads.filter((r) => r.path.includes("/day?")).length;
+    m.hold("/day?", first.promise);
+    await press(m.view, "Approve");
+    await expect.poll(dayReads).toBe(1);
+    m.hold("/day?", second.promise);
+    first.resolve(day);
+    await expect.poll(dayReads).toBe(2);
+    expect(m.commands).toHaveLength(1);
+    await m.el.updateComplete;
+    await m.queue.updateComplete;
+    expect(rowMessage(m)).toBe("");
+    if (outcome === "succeeds") second.resolve(day);
+    else second.reject(new Error("offline"));
+    await expect.poll(() => rowMessage(m)).toBe(message);
+  },
+);
+
 it("a refusal survives a later successful passive read", async () => {
   const m = await mount({ live: true });
   m.host.style.cssText = "height:100px;overflow:auto";
