@@ -89,6 +89,14 @@ it("refuses too much, zero and empty amounts and uses a valid part once without 
   await el.updateComplete;
   expect(root.querySelector("wt-price-input")?.error).toBe(refundAmountInvalid("1.00"));
   await type("1");
+  el.boxOffline = true;
+  await el.updateComplete;
+  expect(submit.disabled).toBe(true);
+  enter();
+  expect(sent).toEqual([]);
+  el.boxOffline = false;
+  await el.updateComplete;
+  expect(submit.disabled).toBe(false);
   enter();
   expect(sent).toEqual(["1.00"]);
 });

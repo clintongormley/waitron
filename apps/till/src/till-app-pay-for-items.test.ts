@@ -61,7 +61,7 @@ import {
   OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
-import { deferred } from "../test/clock-app.js";
+import { deferred, holdNext } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { daily } from "../test/set-menu-widgets.js";
 import {
@@ -308,11 +308,18 @@ describe("till-app: Pay for items on a bill of their own", () => {
       method: "booking_advance",
       applied: "5.00",
       tip: "5.00",
+      keptTip: "5.00",
       tendered: null,
       change: null,
     });
     const tip = tipPayment(
-      balanceOf({ total: "10.00", received: "5.00", outstanding: "5.00", payments: [deposit] }),
+      balanceOf({
+        total: "10.00",
+        received: "5.00",
+        outstanding: "5.00",
+        payments: [deposit],
+        keeps: [{ by: "Mia", at: deposit.createdAt, amount: "5.00" }],
+      }),
       "10.00",
       "0.00",
       "5.00",
@@ -363,12 +370,15 @@ describe("till-app: Pay for items on a bill of their own", () => {
         tips: "1.00",
         tipAvailable: "1.00",
         tipToUse: "1.00",
+        tipsUsed: [{ id: request.submissionId, at: payment.createdAt, by: "Alex", amount: "2.00" }],
         payments: [...bill.payments, payment],
       });
     });
     const { el } = await mountApp({
       getBillBalance: vi.fn().mockResolvedValue(bill),
-      previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
+      previewBillPayment: vi.fn<TillApi["previewBillPayment"]>(async (_, ask) =>
+        cash(ask.amount ?? (useTip.mock.calls.length ? "3.00" : "5.00"), "0.00"),
+      ),
       useTip,
     });
     await openTip(el);
@@ -396,6 +406,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await expect
       .poll(() => inDialog(el, "[data-quiet-pay-use-tip]")?.textContent)
       .toContain("€1.00 available");
+    await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("3.00"));
   });
 
   it("a lost tip reply locks other methods and checks the same amount and id again", async () => {
@@ -431,9 +442,22 @@ describe("till-app: Pay for items on a bill of their own", () => {
       previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
       useTip,
     });
+    const reply = holdNext(useTip);
     await openTip(el);
     pastEarlyPress();
     await press(el, "[data-amount-continue]");
+    await reply.asked;
+    try {
+      await flush(el);
+      expect(
+        dialog(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+          "[data-amount-continue]",
+        )?.loading,
+      ).toBe(true);
+      expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+    } finally {
+      reply.release();
+    }
     await expect
       .poll(() => inDialog(el, "[data-pay-confirm]")?.textContent?.trim(), { timeout: 10000 })
       .toBe(t("bill_pay.recheck"));

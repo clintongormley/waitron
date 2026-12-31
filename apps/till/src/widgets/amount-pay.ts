@@ -105,6 +105,7 @@ interface AmountPaySource extends OwnReceiptView {
   billName: string;
   ownReceiptOffered: boolean;
   confirmationLocked: boolean;
+  boxOffline: boolean;
 }
 
 interface AmountPay {
@@ -159,6 +160,7 @@ export function amountPay(
   const disabled = source.busy || source.confirmationLocked;
   const blocked =
     disabled ||
+    (tip && source.boxOffline) ||
     outstanding === undefined ||
     compareDecimal(decimal(outstanding), decimal("0")) <= 0 ||
     !!error;
@@ -255,6 +257,7 @@ export function amountPay(
         >${screen.feedback}<wt-button
           data-amount-continue
           variant="primary"
+          .loading=${tip && source.busy}
           .disabled=${blocked}
           @click=${review}
           >${payable ? fill(t(tip ? "use_tip.submit" : "bill_pay.amount_pay"), { amount: money(amount) }) : t(tip ? "use_tip.title" : "action.pay")}</wt-button
