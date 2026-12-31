@@ -1,9 +1,10 @@
+import { bookingReply, type BookingView } from "./booking-public/routes.js";
+import { menuShell, previewTags } from "./customer-menu-public-shell.js";
 import * as landing from "./customer-menu-front.js";
 import type { DishSelection } from "./guest-payment-items.js";
 import { createHash } from "node:crypto";
 import { MONEY } from "./bill-allocation.js";
 import { splitPress } from "./guest-split.js";
-import { readdirSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { TLSSocket } from "node:tls";
@@ -29,15 +30,11 @@ import {
   sharedRead,
   type createPublicMenuView,
 } from "./customer-menu-public-view.js";
-import { escapeHtml } from "./html-page.js";
 import type { Logger } from "./logger.js";
 
 const VISITS = "/_order/api/visits";
 const TABLE_CODE = /^[A-Za-z0-9_-]{22,43}$/;
 const BILL_LINK = /^[A-Za-z0-9_-]{88}\.[A-Za-z0-9_-]{43}$/;
-const PREFIX = "/_customer-menu/";
-const SLOT = '<script type="application/json" id="customer-menu-data">';
-const ICONS = new Set(["favicon.ico", "favicon.svg", "apple-touch-icon.png"]);
 const SHORT_CACHE = "public, max-age=60";
 const LONG_CACHE = "public, max-age=31536000, immutable";
 const MAX_REPLY_BYTES = 2 * 1024 * 1024;
@@ -207,6 +204,7 @@ type PublicView = Pick<
   ReturnType<typeof createPublicMenuView>,
   "read" | "readPhoto" | "readFont"
 > & {
+  booking?: BookingView;
   returnPayment?: (paymentId: string) => Promise<PaymentStatus | null>;
   readPayment?: (paymentId: string) => Promise<PaymentStatus | null>;
   cancelOrder?: (
@@ -256,28 +254,6 @@ type PublicView = Pick<
   };
 };
 
-function previewTags(
-  title: string,
-  description: string,
-  venueName: string,
-  url: string | undefined,
-  image: string | undefined,
-) {
-  const tags = [
-    ["title", title],
-    ["type", "website"],
-    ["site_name", venueName],
-    ["description", description],
-    ["url", url],
-    ["image", image],
-  ];
-  return tags
-    .map(([property, value]) =>
-      value ? `<meta property="og:${property}" content="${escapeHtml(value)}">` : "",
-    )
-    .join("");
-}
-
 export function createCustomerMenuApp(
   root: string,
   view: PublicView,
@@ -287,19 +263,7 @@ export function createCustomerMenuApp(
   publicOrigin?: (orderOrigin?: string) => Promise<string | undefined>,
   cloudOrigin?: string,
 ) {
-  const index = readFileSync(join(root, "index.html"), "utf8");
-  if (!index.includes(SLOT)) throw new Error("Customer menu snapshot slot missing");
-  const assets = new Map<string, string>();
-  for (const entry of readdirSync(root, { withFileTypes: true }))
-    if (entry.isFile() && ICONS.has(entry.name)) assets.set(PREFIX + entry.name, entry.name);
-  for (const entry of readdirSync(join(root, "assets"), { withFileTypes: true }))
-    if (entry.isFile()) assets.set(PREFIX + "assets/" + entry.name, "assets/" + entry.name);
-
-  const renderMenu = (language: string, title: string, tags: string, data: object) =>
-    index
-      .replace('<html lang="en">', () => `<html lang="${language}">`)
-      .replace("<title>Menu</title>", () => `<title>${escapeHtml(title)}</title>${tags}`)
-      .replace(SLOT, () => SLOT + JSON.stringify(data).replaceAll("<", "\\u003c"));
+  const { assets, renderMenu } = menuShell(root);
   const app = new Hono();
   const presses = new Map<string, number>();
   let resetAt = 0;
@@ -318,6 +282,7 @@ export function createCustomerMenuApp(
   }
   const browsing = { active: 0, count: 0, windowUntil: 0 };
   const ordering = { ...browsing };
+  const bookings = { ...browsing };
   const scripts = { ...browsing };
   const collectionChecks = { ...browsing };
   const collectionOrders = { ...browsing };
@@ -340,6 +305,9 @@ export function createCustomerMenuApp(
     const { method, url } = c.req.raw;
     const { pathname } = new URL(url);
     c.header("Cache-Control", "no-store");
+    const page = parseCustomerMenuPath(pathname);
+    const booking = page?.booking || pathname.startsWith("/_book/");
+    if (booking && (!view.booking || method !== "GET")) return c.notFound();
     const returning =
       method === "GET" &&
       view.returnPayment &&
@@ -367,7 +335,7 @@ export function createCustomerMenuApp(
     const checking = (collection || tableOrder) && pathname === "/_order/api/check";
     const withoutPass = order || lineId || orders || checking;
     const unavailable = () => {
-      if (!paymentRoute && !withoutPass) return c.body(null, 503);
+      if (!booking && !paymentRoute && !withoutPass) return c.body(null, 503);
       c.header("Retry-After", "1");
       return c.json({ error: { code: "venue.unavailable", params: {} } }, 503);
     };
@@ -396,7 +364,6 @@ export function createCustomerMenuApp(
         ? /^\/_order\/api\/menu\/([a-f0-9-]{36})\/([a-zA-Z0-9-]{2,35})$/.exec(pathname)
         : null;
     const orderLink = /^\/_order\/o\/[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/.test(pathname);
-    const page = parseCustomerMenuPath(pathname);
     const collect =
       !!page?.ordering || pathname === "/_order/collect" || (!!collection && orderLink);
     const table =
@@ -431,15 +398,18 @@ export function createCustomerMenuApp(
       orderMenu ||
       collect ||
       table;
-    if (!orderRequest && !page && asset === undefined && !photo && !font) return c.notFound();
+    if (!booking && !orderRequest && !page && asset === undefined && !photo && !font)
+      return c.notFound();
     const query = url.includes("?");
-    if (query && !orderRequest && !page) return c.notFound();
+    if (query && !booking && !orderRequest && !page) return c.notFound();
 
-    const limits = orderRequest
-      ? ordering
-      : view.ordering && asset?.endsWith(".js")
-        ? scripts
-        : browsing;
+    const limits = booking
+      ? bookings
+      : orderRequest
+        ? ordering
+        : view.ordering && asset?.endsWith(".js")
+          ? scripts
+          : browsing;
     const now = performance.now();
     if (now >= limits.windowUntil) {
       limits.windowUntil = now + 1000;
@@ -451,8 +421,11 @@ export function createCustomerMenuApp(
       });
     // Leave room for new menu visits even when several guests scroll through photos together.
     const share = photo ? 0.75 : 1;
+    if (booking && limits.active >= 2) return busy();
     if (limits.active >= MAX_ACTIVE * share || limits.count >= MAX_PER_SECOND * share)
-      return paymentRoute || withoutPass ? busy() : c.body(null, 429, { "Retry-After": "1" });
+      return booking || paymentRoute || withoutPass
+        ? busy()
+        : c.body(null, 429, { "Retry-After": "1" });
     limits.count++;
     limits.active++;
 
@@ -469,8 +442,13 @@ export function createCustomerMenuApp(
           "Content-Type": contentType,
           "Cache-Control": cache,
           "X-Content-Type-Options": "nosniff",
-          ...((table || collect || returning || orderLink || (front && availability)) && {
-            ...((table || returning || orderLink) && { "X-Robots-Tag": "noindex" }),
+          ...((booking ||
+            table ||
+            collect ||
+            returning ||
+            orderLink ||
+            (front && availability)) && {
+            ...((booking || table || returning || orderLink) && { "X-Robots-Tag": "noindex" }),
             "Referrer-Policy": "no-referrer",
             "Content-Security-Policy":
               "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -517,6 +495,16 @@ export function createCustomerMenuApp(
     const send = async () => {
       if (!(await allowed(c.req.raw))) return c.notFound();
       if (!serving()) return unavailable();
+      if (booking && view.booking)
+        return bookingReply(
+          c,
+          view.booking,
+          page,
+          renderMenu,
+          async () => (await view.read()).frontStyle,
+          reply,
+          unavailable,
+        );
       signal = !!front || !!page?.ordering || pathname === "/_order/collect";
       if ((signal || orderLink) && collection) {
         const live = (await collection.live()) as typeof availability | landing.CollectionLive[];
