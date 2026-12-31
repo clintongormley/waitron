@@ -114,7 +114,7 @@ async function workforceDecisions(db: Database, personId: string) {
     attendance: attendance.sort(byTime),
     contractTerms: contractTerms.sort(byTime),
     ruleProfileVersions: profileVersions.sort(byTime),
-    ...(limits.length > 0 && { personLimits: limits.sort(byTime) }),
+    personLimits: limits.sort(byTime),
   };
 }
 
