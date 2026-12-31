@@ -169,6 +169,67 @@ it("sends one request for a double press", async () => {
   finish({ enabled: true, paused: false });
 });
 
+/** The press waits until the test answers it. */
+function held() {
+  const answers: {
+    resolve: (v: { enabled: boolean; paused: boolean }) => void;
+    reject: (e: unknown) => void;
+  }[] = [];
+  const setPause = vi.fn(
+    () =>
+      new Promise<{ enabled: boolean; paused: boolean }>((resolve, reject) =>
+        answers.push({ resolve, reject }),
+      ),
+  );
+  return { setPause, answers };
+}
+const sending = (el: BookingsScreen) => ({
+  menu: !!menu(el)!.querySelector('wt-spinner[slot="trigger"]'),
+  lines: [...menu(el)!.querySelectorAll("wt-button")].map((b) => b.loading),
+  strips: [...el.shadowRoot!.querySelectorAll<WtBanner>('wt-banner[tone="warning"]')].map(
+    (b) => b.actionLoading,
+  ),
+});
+
+it("shows a spinner on the pressed strip alone until the box answers", async () => {
+  const { setPause, answers } = held();
+  const { el } = await open([restaurant(true), terrace(true)], { setPause });
+  await expect.poll(() => strips(el)).toHaveLength(2);
+  await page.getByRole("button", { name: RESUME, exact: true }).nth(1).click();
+  const quiet = { menu: false, lines: [false, false], strips: [false, false] };
+  await expect.poll(() => sending(el)).toEqual({ ...quiet, strips: [false, true] });
+  answers[0]!.reject({ code: "booking.not_found" });
+  await expect.poll(() => sending(el)).toEqual(quiet);
+});
+
+it("shows a spinner in place of the dots, and beside the pressed choice, until the box answers", async () => {
+  const { setPause, answers } = held();
+  const { el } = await open([restaurant(), terrace()], { setPause });
+  await openMenu();
+  await press(`Terrace · ${PAUSE}`);
+  await expect.poll(() => sending(el)).toEqual({ menu: true, lines: [false, true], strips: [] });
+  expect(lines(el)).toEqual([`Restaurant · ${PAUSE}`, `Terrace · ${PAUSE}`]);
+  answers[0]!.resolve({ enabled: true, paused: true });
+  await expect
+    .poll(() => sending(el))
+    .toEqual({ menu: false, lines: [false, false], strips: [false] });
+});
+
+it("reads the pauses again at once when the answer to a press is lost", async () => {
+  const { setPause, answers } = held();
+  const listPauses = vi
+    .fn()
+    .mockResolvedValueOnce([restaurant(true)])
+    .mockResolvedValue([restaurant()]);
+  const { el } = await open([], { setPause, listPauses });
+  await press(RESUME);
+  await expect.poll(() => answers.length).toBe(1);
+  answers[0]!.reject(new TypeError("Failed to fetch"));
+  await expect.poll(() => strips(el)).toEqual([]);
+  expect(listPauses).toHaveBeenCalledTimes(2);
+  expect(page.getByRole("alert").elements()).toHaveLength(1);
+});
+
 it("says why a press was refused, over the list, until the next press", async () => {
   const setPause = vi
     .fn()

@@ -2,6 +2,7 @@ import { QueryController, codeMessage, codeOf } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-banner.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
+import "@waitron/ui/src/components/wt-spinner.js";
 import { html, nothing, type LitElement, type ReactiveController } from "lit";
 import type { BookingApi, OnlineBookingPause } from "./client.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -12,7 +13,8 @@ import { t } from "./strings.js";
 export class BookingPause implements ReactiveController {
   #departments: OnlineBookingPause[] = [];
   #refused: string | null = null;
-  #busy = false;
+  /** The press the box has not answered yet. */
+  #sending: { departmentId: string; from: "menu" | "strip" } | null = null;
   #held = false;
   readonly #queries: QueryController;
 
@@ -91,9 +93,10 @@ export class BookingPause implements ReactiveController {
     this.host.requestUpdate();
   }
 
-  async #set({ departmentId, paused }: OnlineBookingPause): Promise<void> {
-    if (this.#busy) return;
-    this.#busy = true;
+  async #set({ departmentId, paused }: OnlineBookingPause, from: "menu" | "strip"): Promise<void> {
+    if (this.#sending) return;
+    this.#sending = { departmentId, from };
+    this.host.requestUpdate();
     this.clearRefusal();
     this.page.starting();
     try {
@@ -107,14 +110,19 @@ export class BookingPause implements ReactiveController {
               : [],
         ),
       );
-      // A new observation, so a read sent before this change cannot bring the old answer back.
-      void this.load();
     } catch (error) {
       this.#refused = codeOf(error);
-      this.host.requestUpdate();
     } finally {
-      this.#busy = false;
+      this.#sending = null;
+      this.host.requestUpdate();
+      // A new observation, so a read sent before this change cannot bring the old answer back. After
+      // a failure the box may still have made the change.
+      if (this.host.isConnected) void this.load();
     }
+  }
+
+  #isSending(from: "menu" | "strip", { departmentId }: OnlineBookingPause): boolean {
+    return this.#sending?.from === from && this.#sending.departmentId === departmentId;
   }
 
   #named(department: OnlineBookingPause, words: string): string {
@@ -128,9 +136,16 @@ export class BookingPause implements ReactiveController {
       align="start"
       label=${t("booking.online_bookings")}
     >
+      ${
+        this.#sending?.from === "menu"
+          ? html`<wt-spinner slot="trigger" size="lg" decorative></wt-spinner>`
+          : nothing
+      }
       ${this.#departments.map(
         (d) =>
-          html`<wt-button @click=${() => void this.#set(d)}
+          html`<wt-button
+            .loading=${this.#isSending("menu", d)}
+            @click=${() => void this.#set(d, "menu")}
             >${this.#named(d, t(d.paused ? "booking.resume" : "booking.pause"))}</wt-button
           >`,
       )}
@@ -146,7 +161,8 @@ export class BookingPause implements ReactiveController {
             tone="warning"
             action-variant="secondary"
             action-label=${t("booking.resume")}
-            @wt-banner-action=${() => void this.#set(d)}
+            .actionLoading=${this.#isSending("strip", d)}
+            @wt-banner-action=${() => void this.#set(d, "strip")}
             ><span slot="message">${this.#named(d, t("booking.paused"))}</span></wt-banner
           >`
         : nothing,

@@ -19,6 +19,10 @@ export const bookingsScreenStyles = css`
   .header > wt-button {
     margin-inline-start: auto;
   }
+  .header wt-spinner {
+    --wt-spinner-arc: currentColor;
+    --wt-spinner-track: var(--wt-color-spinner-track);
+  }
   .paused {
     margin-bottom: var(--wt-space-4);
     border-radius: var(--wt-radius-md);
