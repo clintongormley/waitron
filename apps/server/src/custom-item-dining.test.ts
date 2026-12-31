@@ -18,6 +18,7 @@ import {
 } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { chooseCustomItemRates } from "./custom-item.js";
+import { stringifyMasked } from "./log-personal-data.js";
 import { seatTable } from "./parties.js";
 import { billActionBody } from "./testing/bill-action-fixture.js";
 import { writeGroupedLines } from "./testing/grouped-counter-order.js";
@@ -151,6 +152,52 @@ function filedBands(v: Venue, workingOrderId: string) {
 const refusedField = { code: "management.request_invalid", params: { field: "customItemRates" } };
 
 describe("switching an order with custom items to takeaway", () => {
+  it("asks for the rate of an unsent custom item moved from a table to Counter", async () => {
+    const v = await counterVenue();
+    const { app, cookie, db, cfg, operatorId } = v.venue;
+    const { partyId, tabId } = await inTx(v.venue, async (tx) => {
+      const tables = await offerProducts(tx, { zone: "tables" });
+      const table = await createTable(tx, { label: "Lunch", zoneId: tables.zoneId });
+      return seatTable(tx, cfg, { tableId: table.id, guestCount: null, operatorId });
+    });
+    const added = await send(app, cookie, "POST", `/api/parties/${partyId}/drafts/custom-item`, {
+      billId: tabId,
+      submissionId: randomUUID(),
+      expectedEdit: await inTx(v.venue, (tx) => readBillEditState(tx, tabId)),
+      custom: custom().custom,
+      makeAt: null,
+    });
+    expect(added.status, JSON.stringify(added.json)).toBe(200);
+    const lineId = (added.json.draft as { lines: { id: string }[] }).lines[0]!.id;
+    const path = `/api/bills/${tabId}/move`;
+    const moved = await send(
+      app,
+      cookie,
+      "POST",
+      path,
+      await observedMoveBillBody(db, path, {
+        partyId,
+        expectedPartyRevision: await partyRevisionOf(v.venue, tabId),
+        to: { counter: { zoneId: v.counter.zoneId } },
+      }),
+    );
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    const asked = await switchTo(v, tabId, "takeaway");
+    expect(stringifyMasked(asked.json)).not.toContain("Bottle of Albarino");
+    expect(asked.json).toMatchObject({
+      code: "order.custom_item_rate_required",
+      params: {
+        lineIds: [lineId],
+        draftItems: [{ lineId, displayName: "Bottle of Albarino", price: "24.50" }],
+      },
+    });
+    const rated = await switchTo(v, tabId, "takeaway", [{ lineId, takeawayRateBp: 2100 }]);
+    expect(rated.status, JSON.stringify(rated.json)).toBe(200);
+    expect(
+      db.all(sql`select custom_product_id from order_draft_lines where id = ${lineId}`),
+    ).toEqual([{ custom_product_id: await customProduct(v, "2100") }]);
+  });
+
   it("switching asks for the unchosen items", async () => {
     const v = await counterVenue();
     const id = await park(v, [custom(), { menuItemId: v.torte, quantity: "1" }, custom("Cava")]);

@@ -9,6 +9,7 @@ import {
   id,
   json,
   label,
+  money,
   newId,
   nowIso,
   quantity,
@@ -19,7 +20,7 @@ import { persons } from "./identity/persons.js";
 import { kitchenCourses } from "./kitchen-courses.js";
 import { kitchenStations } from "./kitchen-stations.js";
 import { menuItems } from "./menu/menu.js";
-import { menus } from "./menus.js";
+import { menus, products } from "./menus.js";
 import { orderGroups } from "./order-groups.js";
 import { workingOrders } from "./orders.js";
 import { parties } from "./parties.js";
@@ -70,7 +71,10 @@ export const orderDraftLines = table(
     draftId: id("draft_id").notNull(),
     addedAt: tsString("added_at").notNull().$defaultFn(nowIso),
     position: count("position").notNull(),
-    menuItemId: id("menu_item_id").notNull(),
+    menuItemId: id("menu_item_id"),
+    customProductId: id("custom_product_id").references(() => products.id),
+    customName: label("custom_name"),
+    customPrice: money("custom_price"),
     variantId: id("variant_id"),
     menuVersionId: id("menu_version_id"),
     options: json<OptionSelection[]>("options").notNull(),
@@ -132,6 +136,12 @@ export const orderDraftLines = table(
     }),
     index("order_draft_lines_draft_idx").on(t.draftId),
     index("order_draft_lines_course_idx").on(t.courseId),
+    check(
+      "order_draft_lines_custom_ck",
+      sql`
+      (${t.menuItemId} is not null and ${t.customProductId} is null and ${t.customName} is null and ${t.customPrice} is null)
+      or (${t.menuItemId} is null and ${t.customProductId} is not null and ${t.customName} is not null and ${t.customPrice} is not null and ${t.customPrice} > 0)`,
+    ),
     check("order_draft_lines_quantity_ck", sql`${t.quantity} > 0`),
     check("order_draft_lines_slot_ck", sql`${t.slot} >= 0`),
     check("order_draft_lines_place_ck", sql`${t.joinGroupId} is null or ${t.slot} = 0`),

@@ -51,6 +51,7 @@ export interface SubmittedGroups {
 }
 
 export interface FreshDraftLine {
+  custom?: { name: string; unitPriceGross: string };
   setMenuId?: string;
   sourceLineId: null;
   source: null;

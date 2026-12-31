@@ -1,7 +1,15 @@
 import type { AreaVatRates } from "@waitron/country-packs";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { newId, products, recordActivity, workingOrderLines, type Transaction } from "@waitron/db";
+import {
+  newId,
+  orderDrafts,
+  orderDraftLines,
+  products,
+  recordActivity,
+  workingOrderLines,
+  type Transaction,
+} from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
 import {
   classifyLine,
@@ -99,13 +107,11 @@ export function isCustomLine<L extends object>(line: L | CustomOrderLine): line 
   return Object.hasOwn(line, "custom");
 }
 
-/**
- * Marks units added to a stored custom line: priced at its stored product, name and price, and
- * needing no confirmation, since nothing about it is new. A symbol, so no JSON body can set it.
- */
+/** Only the box may supply an approved price. A JSON request cannot set a symbol. */
 export const STORED_CUSTOM = Symbol("storedCustom");
 
 export interface StoredCustomRise {
+  courseId?: string;
   [STORED_CUSTOM]: { productId: string; name: string; unitPriceGross: Decimal };
   quantity: string;
   makeAt: string | null;
@@ -154,6 +160,7 @@ export function assertStoredCustomShape(line: StoredCustomOrderLine): void {
 }
 
 interface ScreenedLine {
+  courseId?: string;
   name: string;
   cents: number;
   quantity: string;
@@ -235,10 +242,11 @@ export async function priceCustomBasket<L extends object>(
     const stored = line[STORED_CUSTOM];
     return {
       name: stored.name,
+      courseId: line.courseId,
       cents: decimalToCents(stored.unitPriceGross),
       quantity: String(stringToThousandths(line.quantity) / 1000),
       makeAt: line.makeAt,
-      note: line.note,
+      note: line.note ?? null,
       takeawayRateBp: null,
       productId: stored.productId,
     };
@@ -254,7 +262,7 @@ export async function priceCustomBasket<L extends object>(
   if (zone.zoneId === undefined)
     throw new AppError("order.service_context_missing", { workingOrderId: zone.workingOrderId });
   const context = await VENUE_SERVICE.resolveZoneContext(tx, zone.zoneId);
-  // A new custom item is the Counter's alone, whoever asks.
+  // Table rounds take only custom items already approved on the draft.
   if (fresh && context.serviceMode === "table_tab") throw invalid("lines");
   const authorizedBy = fresh ? await customItems!.confirmation.confirm(tx) : null;
   const productOf = new Map<number | null, string>();
@@ -315,7 +323,7 @@ export async function priceCustomBasket<L extends object>(
         countsAsCourseId: null,
         lineTotal: decimalToCents(gross[index]!.lineGross),
         category: null,
-        courseId: null,
+        courseId: line.courseId ?? null,
         note: line.note,
         makeAtStationId: line.makeAt,
         extraListId: null,
@@ -450,11 +458,23 @@ export function requireCustomItemRates(value: unknown): CustomItemRate[] {
   });
 }
 
-/** The ids of the order's custom lines whose takeaway rate nobody chose, in line order. */
-export async function unchosenCustomLines(
-  tx: Transaction,
-  workingOrderId: string,
-): Promise<string[]> {
+function draftCustomRates(tx: Transaction, billId: string) {
+  return tx
+    .select({
+      id: orderDraftLines.id,
+      customItemKey: products.customItemKey,
+      name: orderDraftLines.customName,
+      price: orderDraftLines.customPrice,
+    })
+    .from(orderDrafts)
+    .innerJoin(orderDraftLines, eq(orderDraftLines.draftId, orderDrafts.id))
+    .innerJoin(products, eq(products.id, orderDraftLines.customProductId))
+    .where(and(eq(orderDrafts.billId, billId), eq(orderDrafts.state, "open")))
+    .orderBy(asc(orderDraftLines.position), asc(orderDraftLines.id));
+}
+
+/** Stored items first, then the open draft. */
+export async function unchosenCustomLines(tx: Transaction, workingOrderId: string) {
   const rows = await tx
     .select({ id: workingOrderLines.id })
     .from(workingOrderLines)
@@ -466,7 +486,18 @@ export async function unchosenCustomLines(
       ),
     )
     .orderBy(asc(workingOrderLines.lineNo));
-  return rows.map((row) => row.id);
+  const draft = await draftCustomRates(tx, workingOrderId);
+  const draftItems = draft
+    .filter((row) => row.customItemKey === UNCHOSEN_KEY)
+    .map((row) => ({
+      lineId: row.id,
+      displayName: row.name!,
+      price: centsToDecimal(row.price!),
+    }));
+  return {
+    lineIds: [...rows.map((row) => row.id), ...draftItems.map((item) => item.lineId)],
+    ...(draftItems.length && { draftItems }),
+  };
 }
 
 /**
@@ -498,6 +529,10 @@ export async function checkCustomItemRates(
   const own = new Map(
     rows.flatMap((row) => (row.workingOrderId === workingOrderId ? [[row.id, row]] : [])),
   );
+  if (own.size < ids.length) {
+    for (const row of await draftCustomRates(tx, workingOrderId))
+      own.set(row.id, { ...row, workingOrderId, cohortId: null });
+  }
   const { pickable } = areaRates ?? (await readVenueVatRates(tx));
   const offered = new Set(pickable.map((rate) => stringToBasisPoints(rate)));
   const cohortRates = new Map<string, number>();
@@ -528,9 +563,21 @@ export async function chooseCustomItemRates(
 ): Promise<void> {
   if (rates.length === 0) return;
   const areaRates = await readVenueVatRates(tx);
-  for (const [rate, lineIds] of await checkCustomItemRates(tx, workingOrderId, rates, areaRates))
-    await tx
-      .update(workingOrderLines)
-      .set({ productId: await customItemProduct(tx, rate, areaRates) })
-      .where(inArray(workingOrderLines.id, lineIds));
+  const changes = await checkCustomItemRates(tx, workingOrderId, rates, areaRates);
+  const draftIds = new Set((await draftCustomRates(tx, workingOrderId)).map((row) => row.id));
+  for (const [rate, lineIds] of changes) {
+    const productId = await customItemProduct(tx, rate, areaRates);
+    const draft = lineIds.filter((id) => draftIds.has(id));
+    const stored = lineIds.filter((id) => !draftIds.has(id));
+    if (draft.length)
+      await tx
+        .update(orderDraftLines)
+        .set({ customProductId: productId })
+        .where(inArray(orderDraftLines.id, draft));
+    if (stored.length)
+      await tx
+        .update(workingOrderLines)
+        .set({ productId })
+        .where(inArray(workingOrderLines.id, stored));
+  }
 }

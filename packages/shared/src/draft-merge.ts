@@ -34,6 +34,7 @@ export interface MergeableDraftLine {
 
 export function draftLineMergeKey(line: MergeableDraftLine): string | null {
   if (
+    line.menuItemId === "" ||
     line.noMerge ||
     line.setMenuId !== undefined ||
     stringToThousandths(line.quantity) % 1000 !== 0

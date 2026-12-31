@@ -1,7 +1,9 @@
+import { splitsIntoPortions } from "../widgets/draft-portions.js";
 import { describe, expect, it } from "vitest";
 import type { DietaryLabel } from "@waitron/shared";
 import {
   fromDraftLine,
+  sameLines,
   orderLineMergeKey,
   rebuildReturned,
   toDraftLineInput as draftInput,
@@ -194,6 +196,19 @@ describe("fresh draft row identity", () => {
     const returned = rebuildReturned([missing], offers, new Map([["dinner", VERSION]])).get(0)!;
     expect(returned).toHaveProperty("draftLineId", "saved-row");
     expect(toDraftLineInput(returned)).toHaveProperty("id", "saved-row");
+  });
+
+  it("keeps an approved custom quantity on the one row that carries its approval", () => {
+    const store = new WorkingOrderStore();
+    const row = {
+      ...saved(toDraftLineInput({ product: menuOfferToTillProduct(fish), quantity: "2" }), "2.000"),
+      menuItemId: "",
+      custom: { name: "Flowers", unitPriceGross: "5.00" },
+    };
+    store.loadFrom("draft", [fromDraftLine(row, new Map())]);
+    expect.soft(splitsIntoPortions(store.lines[0]!)).toBe(false);
+    store.splitLine(0);
+    expect(store.lines.map(toDraftLineInput)).toMatchObject([{ id: "dl-1", quantity: "2" }]);
   });
 
   it("keeps only the original row's ID when splitting a saved quantity", () => {
@@ -399,6 +414,35 @@ describe("toDraftLineInput", () => {
 });
 
 describe("fromDraftLine", () => {
+  it("keeps a custom item editable without a menu and distinguishes its name and price on reload", () => {
+    const custom = { productId: "hidden", name: "Minimum spend", unitPriceGross: "20.00" };
+    const row = {
+      ...saved(toDraftLineInput({ product: menuOfferToTillProduct(fish), quantity: "1" }), "1.000"),
+      menuItemId: "",
+      custom,
+      note: "as agreed",
+      makeAt: "station",
+    };
+    const line = fromDraftLine(row, new Map());
+    expect(line).toMatchObject({
+      product: { name: "Minimum spend", unitPrice: "20.00" },
+      quantity: "1",
+      custom: true,
+      note: "as agreed",
+      makeAt: "station",
+    });
+    expect(line.blocked).toBeUndefined();
+    expect(line.notOffered).toBeUndefined();
+    expect(orderLineMergeKey(line)).toBeNull();
+    const input = toDraftLineInput(line);
+    expect(input).toMatchObject({ id: "dl-1", menuItemId: "" });
+    expect(sameLines([input], [row])).toBe(true);
+    expect(sameLines([input], [{ ...row, custom: { ...custom, name: "Flowers" } }])).toBe(false);
+    expect(sameLines([input], [{ ...row, custom: { ...custom, unitPriceGross: "5.00" } }])).toBe(
+      false,
+    );
+  });
+
   it("keeps matching read course metadata locally and omits it from every save", () => {
     const input = toDraftLineInput(burgerLine());
     const course = {

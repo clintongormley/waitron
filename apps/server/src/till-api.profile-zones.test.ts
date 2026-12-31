@@ -225,6 +225,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/parties/:id/served, /unserved                 | party                  | refuses POST /api/parties/:id/<served|unserved>      |
  * | PUT  /api/parties/:id/groups/order                      | party                  | refuses PUT /api/parties/:id/groups/order            |
  * | POST /api/parties/:id/groups/move, /groups/split-line, /groups/fire-line | party                  | refuses POST /api/parties/:id/groups/<move|split-line> |
+ * | POST /api/parties/:id/drafts/custom-item | party | refuses POST /api/parties/:id/drafts/custom-item |
  * | PUT  /api/parties/:id/drafts                            | party                  | refuses PUT /api/parties/:id/drafts                  |
  * | GET  /api/parties/:id/split-sources                     | party                  | refuses GET /api/parties/:id/split-sources           |
  * | GET  /api/parties/:id/bills/:billId/draft-preview       | party                  | refuses GET /api/parties/:id/bills/:billId/draft-preview |
@@ -1244,6 +1245,19 @@ const ROUTES: readonly Row[] = [
     "POST",
     (x) => `/api/parties/${x.deliParty}/groups/move`,
     () => ({ submissionId: randomUUID(), expectedPartyRevision: 0, moves: [], target: "new" }),
+    deliTableZone,
+  ],
+  [
+    "POST /api/parties/:id/drafts/custom-item",
+    "POST",
+    (x) => `/api/parties/${x.deliParty}/drafts/custom-item`,
+    (x) => ({
+      billId: x.deliTab,
+      submissionId: randomUUID(),
+      expectedEdit: { billId: x.deliTab, editorVersion: 0, draftId: null, draftRevision: null },
+      custom: { name: "Flowers", unitPriceGross: "5.00", takeawayRateBp: null },
+      makeAt: null,
+    }),
     deliTableZone,
   ],
   [

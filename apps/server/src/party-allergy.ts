@@ -190,7 +190,7 @@ async function readAllergyState(tx: Transaction, requestedPartyId: string) {
         line: { kind: "draft", id: line.id },
         billId: draft.billId,
         name: staffPresentationName({
-          name: offer?.name ?? "",
+          name: line.custom?.name ?? offer?.name ?? "",
           variantName: variant?.name ?? null,
         }),
         quantity: line.quantity,

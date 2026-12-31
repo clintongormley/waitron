@@ -8,7 +8,8 @@ import { coursePriceText } from "./set-menu-presentation.js";
 import { t } from "../i18n/t.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { draftPortionKey } from "../state/draft-lines.js";
-import { takesExtras } from "../state/order-line.js";
+import { splitsIntoPortions } from "../state/order-line.js";
+export { splitsIntoPortions };
 import { portionGroups } from "../state/portion-groups.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { dishQuantityText, offeredExtraNutrition, orderExtraLabel } from "./dish-format.js";
@@ -41,15 +42,6 @@ export function groupDraftPortions(
     ({ key }) => (splitKeys.has(key) ? key : null),
     ({ position }) => position,
   ).map((group) => group.map(({ index }) => index));
-}
-
-/** A dish taking extras, in a whole count above one, can be split into portions of one. */
-export function splitsIntoPortions(line: OrderLine): boolean {
-  return (
-    takesExtras(line.product) &&
-    Number.isInteger(Number(line.quantity)) &&
-    Number(line.quantity) > 1
-  );
 }
 
 export function portionNeedsOwnRow(line: OrderLine): boolean {

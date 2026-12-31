@@ -27,7 +27,10 @@ import {
 } from "@waitron/db";
 import { bookings } from "@waitron/bookings";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  filedInvoiceXml,
+  filedInvoicesOf,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
 import { AppError, businessDayAt, saleId as brandSaleId } from "@waitron/shared";
@@ -87,6 +90,7 @@ afterEach(() => {
 
 const {
   backOutFiled,
+  correctivesAgainst,
   caption,
   readTicket,
   giveBack,
@@ -308,6 +312,103 @@ describe("Take off a booking's payment", () => {
       ]);
     }
   });
+
+  it("closes a €100 booking with €80 of dishes and a €20 minimum spend sent nowhere", async () => {
+    const { billId, advanceSaleId } = await bookedPartyAt(
+      { venue, offerFor: venue.offerFor },
+      "Group menu",
+      { amount: "100.00", dishes: ["Octopus", "Octopus", "Octopus", "Octopus"] },
+    );
+    const invoice = filedInvoiceXml(venue.db, advanceSaleId);
+    expect(invoice).toBeTruthy();
+    expect((await takeOff(billId, advanceSaleId)).status).toBe(200);
+    const sent = await sendMinimumSpend(billId);
+    await expectClosedByButton(venue, venue.cookie, billId, sent);
+    const receipt = (await restOf(billId))!;
+    expect(filedRecord(receipt.id).total).toBe("0.00");
+    const lines = venue.db.select().from(saleLines).where(eq(saleLines.saleId, receipt.id)).all();
+    expect(lines).toContainEqual(
+      expect.objectContaining({ name: "Minimum spend as agreed", lineGross: 2000 }),
+    );
+    expect(lines.filter((line) => line.advanceRole === "deduction")).toMatchObject([
+      { deductsSaleId: advanceSaleId, lineGross: -10000 },
+    ]);
+    expect(filedInvoiceXml(venue.db, advanceSaleId)).toEqual(invoice);
+  });
+
+  it("keeps the €100 advance intact when staff reopen, discount and send a €20 minimum spend", async () => {
+    const { billId, advanceSaleId } = await bookedPartyAt(
+      { venue, offerFor: venue.offerFor },
+      "Group menu",
+      { amount: "100.00", dishes: ["Octopus", "Octopus", "Octopus", "Octopus", "Octopus"] },
+    );
+    const invoice = filedInvoiceXml(venue.db, advanceSaleId);
+    expect(invoice).toBeTruthy();
+    await expectClosedByButton(venue, venue.cookie, billId, await takeOff(billId, advanceSaleId));
+    const original = (await restOf(billId))!;
+    expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    const discounted = await steps.discountDish(billId, "Octopus", "20.00");
+    expect(discounted.status, JSON.stringify(discounted.json)).toBe(200);
+    await sendMinimumSpend(billId);
+    const closed = await pressClose(venue, venue.cookie, billId);
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    expect(await statusOf(billId)).toBe("settled");
+    expect(filedInvoiceXml(venue.db, advanceSaleId)).toEqual(invoice);
+    const [correction] = await correctivesAgainst(original.id);
+    const lines = printed(await readTicket(correction!.id));
+    expect(lines).toContain("Minimum spend as agreed 20,00");
+    const deduction = await caption(advanceSaleId);
+    const first = printed(await readTicket(original.id));
+    expect(first.filter((line) => line.includes(deduction))).toEqual([`${deduction} -100,00`]);
+    expect(lines.join(" ")).not.toContain(deduction);
+    expect(await backOutFiled(original.id, [advanceSaleId])).toEqual({
+      table: [{ kind: "R5 I", total: "0.00", names: [await numberOf(original.id)] }],
+      advances: [[]],
+    });
+    expect(keptAndDeclared(billId)).toEqual({ kept: 10000, declared: 10000 });
+  });
+
+  async function sendMinimumSpend(billId: string) {
+    const balance = () => getBillBalance(venue, billId, { now: new Date() });
+    expect(await balance()).toMatchObject({ total: "80.00", overpaid: "20.00" });
+    const partyId = venue.db.select().from(workingOrders).where(eq(workingOrders.id, billId)).get()!
+      .partyId!;
+    const tickets = () =>
+      venue.db.all(
+        sql`select t.id from ticket_items t join working_order_lines l on t.working_order_line_id=l.id where l.working_order_id=${billId} order by t.id`,
+      );
+    const before = tickets();
+    const name = "Minimum spend as agreed";
+    const drafts = `/api/parties/${partyId}/drafts`;
+    const added = await send(venue.app, venue.cookie, "POST", `${drafts}/custom-item`, {
+      billId,
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      submissionId: randomUUID(),
+      customItemApproval: { override: { personId: venue.adminId, pin: "1234" } },
+      custom: { name, unitPriceGross: "20.00", takeawayRateBp: null },
+      makeAt: null,
+    });
+    expect(added.status, JSON.stringify(added.json)).toBe(200);
+    const draft = added.json.draft as { id: string; revision: number; lines: { id: string }[] };
+    const sent = await send(venue.app, venue.cookie, "POST", `${drafts}/${draft.id}/submit`, {
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      submissionId: randomUUID(),
+      expectedPartyRevision: revisionOf(venue, partyId),
+      draftRevision: draft.revision,
+      dining: "eat_in",
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+      groups: [{ lineIds: draft.lines.map(({ id }) => id), release: "fire" }],
+    });
+    expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+    expect(tickets()).toEqual(before);
+    expect(await balance()).toMatchObject({
+      status: "open",
+      total: "100.00",
+      outstanding: "0.00",
+      overpaid: "0.00",
+    });
+    return sent;
+  }
 
   it("E3: an exact booking payment leaves the €0.00 receipt for staff to issue", async () => {
     const { billId, advanceSaleId } = await bookedParty("Group menu");

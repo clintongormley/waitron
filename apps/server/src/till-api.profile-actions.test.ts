@@ -500,6 +500,7 @@ const ROUTES: readonly Row[] = [
   handingOver("POST", `/api/parties/${id}/served`),
   handingOver("POST", `/api/parties/${id}/unserved`),
   ordering("PUT", `/api/parties/${id}/drafts`),
+  ordering("POST", `/api/parties/${id}/drafts/custom-item`),
   ordering("POST", `/api/parties/${id}/drafts/${id}/take-over`),
   ordering("POST", `/api/parties/${id}/drafts/${id}/submit`),
   ordering("POST", `/api/parties/${id}/drafts/${id}/discard`),

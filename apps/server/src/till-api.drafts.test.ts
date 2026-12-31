@@ -1,3 +1,13 @@
+import { createCourse } from "./kitchen.js";
+import { setDining } from "./testing/takeaway-menu.js";
+import { getBillBalance } from "./bill-balance.js";
+import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
+import { serveLine } from "./testing/serve-line.js";
+import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { parseDraftLines } from "./order-drafts.js";
+import { deleteStation } from "./station-delete.js";
+import { readPartyAllergyView } from "./party-allergy.js";
+import { discardDayCloseDraft } from "./day-close-draft.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { createProduct } from "@waitron/menu";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -10,6 +20,7 @@ import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import {
+  activityLog,
   billPayments,
   devices,
   kitchenStations,
@@ -79,7 +90,12 @@ interface DraftAnswer {
   ownerId: string;
   ownerName: string;
   revision: number;
-  lines: { id: string; menuItemId: string; quantity: string }[];
+  lines: {
+    id: string;
+    menuItemId: string;
+    quantity: string;
+    custom?: { name: string; unitPriceGross: string; productId: string };
+  }[];
 }
 
 async function seated(): Promise<Seated> {
@@ -785,6 +801,308 @@ describe("PUT /api/parties/:id/drafts", () => {
     expect(submitted.status).toBe(409);
     expect(submitted.json).toEqual(taken);
     expect(await snapshot()).toEqual(before);
+  });
+});
+
+describe("custom items at a table", () => {
+  async function basket() {
+    const { partyId } = await seated();
+    const draft = await newDraft(anna, partyId, [dish(TORTE)]);
+    const url = `/api/parties/${partyId}/drafts`;
+    const billId = draft.billId;
+    async function add(name: string, unitPriceGross: string, makeAt: string | null = null) {
+      const body = {
+        billId,
+        submissionId: randomUUID(),
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+        custom: { name, unitPriceGross, takeawayRateBp: null },
+        makeAt,
+      };
+      const post = (approval = true) =>
+        anna(
+          "POST",
+          url + "/custom-item",
+          approval
+            ? {
+                ...body,
+                customItemApproval: { override: { personId: venue.adminId, pin: "1234" } },
+              }
+            : body,
+        );
+      return post;
+    }
+    return { partyId, billId, draft, url, add };
+  }
+
+  it("keeps an empty menu ID out of the parked order placement parser", () => {
+    expect(() => parseDraftLines([{ menuItemId: "", quantity: "1" }])).toThrow(
+      expect.objectContaining({
+        code: "management.request_invalid",
+        params: { field: "lines.0.menuItemId" },
+      }),
+    );
+  });
+
+  it("refuses fractional custom items in both the quote and the save", async () => {
+    const { partyId, billId, url, add } = await basket();
+    const accepted = await (await add("Flowers", "5.00"))();
+    const draft = accepted.json.draft as DraftAnswer;
+    const lines = [{ id: draft.lines[1]!.id, menuItemId: "", quantity: "0.5" }];
+    const refusal = {
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "quantity" } },
+    };
+    expect(
+      await anna("POST", `/api/parties/${partyId}/bills/${billId}/draft-preview`, { lines }),
+    ).toMatchObject(refusal);
+    expect(
+      await anna("PUT", url, { billId, draftId: draft.id, revision: draft.revision, lines }),
+    ).toMatchObject(refusal);
+  });
+
+  it("keeps a custom item out of a bill with a different dining choice", async () => {
+    const { partyId, billId, url, add } = await basket();
+    const accepted = await (await add("Flowers", "5.00"))();
+    const draft = accepted.json.draft as DraftAnswer;
+    const target = randomUUID();
+    await inTx(venue, async (tx) => {
+      await createOpenOrder(tx, venue.cfg, target, [], null, {
+        partyId,
+        existingService: true,
+        copyServiceContextFrom: billId,
+      });
+      await setDining(tx, target, "takeaway");
+    });
+    const move = async () =>
+      anna("POST", url + "/" + draft.id + "/split", {
+        expectedPartyRevision: await revisionOf(partyId),
+        submissionId: randomUUID(),
+        expectedEdit: accepted.json.edit,
+        destinationEdit: await inTx(venue, (tx) => readBillEditState(tx, target)),
+        lineIds: [draft.lines[1]!.id],
+      });
+    const moved = await move();
+    expect(moved.json).toMatchObject({
+      code: "order.dining_differs",
+      params: { fromOrderId: billId, toOrderId: target },
+    });
+    await inTx(venue, (tx) => setDining(tx, target, "eat_in"));
+    const allowed = await move();
+    expect(allowed.status, JSON.stringify(allowed.json)).toBe(200);
+    const original = draft.lines[1]!.custom;
+    expect(original).toMatchObject({
+      name: "Flowers",
+      unitPriceGross: "5.00",
+      productId: expect.any(String),
+    });
+    expect((await anna("GET", url)).json.drafts).toContainEqual(
+      expect.objectContaining({
+        billId: target,
+        lines: [expect.objectContaining({ custom: original })],
+      }),
+    );
+  });
+
+  it("requires permission and records each approved Add once across retries, edits and Send", async () => {
+    const { partyId, billId, draft, url, add } = await basket();
+    const first = await add("Minimum spend", "20.00");
+    expect(await first(false)).toMatchObject({
+      status: 403,
+      json: { code: "authorization.not_permitted" },
+    });
+    const accepted = await first();
+    expect(accepted.status, JSON.stringify(accepted.json)).toBe(200);
+    expect(await first(false)).toMatchObject({ status: 200, json: accepted.json });
+    const second = await (await add("Flowers", "5.00"))();
+    expect(second.status).toBe(200);
+    const saved = second.json.draft as DraftAnswer;
+    const course = await inTx(venue, (tx) => createCourse(tx, { name: "After dinner" }));
+    const lines = saved.lines.map(({ id, menuItemId, quantity }, index) => ({
+      id,
+      menuItemId,
+      quantity,
+      courseId: index === 2 ? course.id : null,
+    }));
+    const edit = await anna("PUT", url, {
+      billId,
+      draftId: draft.id,
+      revision: saved.revision,
+      lines,
+    });
+    expect(edit.status, JSON.stringify(edit.json)).toBe(200);
+    const current = edit.json.draft as DraftAnswer;
+    expect((await anna("GET", url)).json).toMatchObject({
+      drafts: [
+        {
+          lines: [
+            { menuItemId: venue.offerFor(TORTE) },
+            { custom: { name: "Minimum spend", unitPriceGross: "20.00" }, unavailable: false },
+            { custom: { name: "Flowers", unitPriceGross: "5.00" }, unavailable: false },
+          ],
+        },
+      ],
+    });
+    const preview = await anna("POST", `/api/parties/${partyId}/bills/${billId}/draft-preview`, {
+      lines,
+    });
+    expect(preview.json).toMatchObject({
+      lines: [
+        { draftLineId: lines[0]!.id },
+        { draftLineId: lines[1]!.id, charge: "20.00" },
+        { draftLineId: lines[2]!.id, charge: "5.00" },
+      ],
+    });
+    const sent = await anna(
+      "POST",
+      url + "/" + draft.id + "/submit",
+      await submitBody(partyId, current),
+    );
+    expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+    expect(
+      venue.db
+        .select()
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, billId))
+        .orderBy(workingOrderLines.lineNo)
+        .all(),
+    ).toMatchObject([
+      { name: TORTE },
+      { name: "Minimum spend", unitPriceGross: 2000 },
+      { name: "Flowers", unitPriceGross: 500, courseId: course.id },
+    ]);
+    expect(
+      venue.db
+        .select()
+        .from(activityLog)
+        .where(eq(activityLog.kind, "order.custom_item_added"))
+        .all()
+        .filter((row) => row.subjectId === billId),
+    ).toMatchObject(
+      lines.slice(1).map(({ id }) => ({
+        personId: venue.operatorId,
+        data: { authorizedBy: venue.adminId, lineId: id },
+      })),
+    );
+  });
+
+  it("shows the typed name and unknown allergens before sending", async () => {
+    const { partyId, add } = await basket();
+    expect((await (await add("Flowers", "5.00"))()).status).toBe(200);
+    const view = await inTx(venue, (tx) => readPartyAllergyView(tx, partyId));
+    expect(view.dishes).toMatchObject([{ name: TORTE }, { name: "Flowers", allergens: null }]);
+  });
+
+  it("sends two cakes with their note to the chosen station and only cancels before service", async () => {
+    const { partyId, billId, url, add } = await basket();
+    const [bar] = await venue.db
+      .insert(kitchenStations)
+      .values({ name: "Bar " + randomUUID() })
+      .returning();
+    const saved = (await (await add("Cake", "8.00", bar!.id))()).json.draft as DraftAnswer;
+    const edit = await anna("PUT", url, {
+      billId,
+      draftId: saved.id,
+      revision: saved.revision,
+      lines: saved.lines.map(({ id, menuItemId, quantity }) =>
+        menuItemId === ""
+          ? { id, menuItemId, quantity: "2", note: "Candles", makeAt: bar!.id }
+          : { id, menuItemId, quantity },
+      ),
+    });
+    expect(edit.status, JSON.stringify(edit.json)).toBe(200);
+    const sent = await anna(
+      "POST",
+      url + "/" + saved.id + "/submit",
+      await submitBody(partyId, edit.json.draft as DraftAnswer),
+    );
+    expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+    const cakes = venue.db
+      .select({
+        lineNo: workingOrderLines.lineNo,
+        name: workingOrderLines.name,
+        note: ticketItems.note,
+        quantity: ticketItems.quantity,
+      })
+      .from(ticketItems)
+      .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
+      .where(eq(ticketItems.stationId, bar!.id))
+      .orderBy(workingOrderLines.lineNo)
+      .all();
+    expect(cakes).toMatchObject([
+      { name: "Cake", note: "Candles", quantity: 1000 },
+      { name: "Cake", note: "Candles", quantity: 1000 },
+    ]);
+    const total = async () =>
+      Number((await getBillBalance(venue, billId, { now: new Date() })).total);
+    const before = await total();
+    const discounted = await settledBillSteps(() => venue).discountDish(billId, "Cake", "1.00");
+    expect(discounted.status, JSON.stringify(discounted.json)).toBe(200);
+    expect(await total()).toBe(before - 1);
+    const reasonId = await inTx(venue, cancelReasonId);
+    const cancel = (line: number) =>
+      cancelItemHttp(venue.db, venue.app, venue.cookie, billId, line, "1", {
+        reasonId,
+        approver: { personId: venue.adminId, pin: "1234" },
+      });
+    expect(await cancel(cakes[1]!.lineNo)).toMatchObject({ status: 200 });
+    expect(await total()).toBe(before - 9);
+    await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, cakes[0]!.lineNo));
+    expect(await cancel(cakes[0]!.lineNo)).toMatchObject({
+      json: { code: "ticket.already_served" },
+    });
+  });
+
+  it("names a custom item at a closed station and skips one sent nowhere", async () => {
+    const { partyId, draft, add } = await basket();
+    const [bar] = await venue.db
+      .insert(kitchenStations)
+      .values({ name: "Bar " + randomUUID() })
+      .returning();
+    const [pastry] = await venue.db
+      .insert(kitchenStations)
+      .values({ name: "Pastry " + randomUUID() })
+      .returning();
+    expect((await (await add("Flowers", "5.00"))()).status).toBe(200);
+    const result = await (await add("Cake", "8.00", pastry!.id))();
+    expect(result.status).toBe(200);
+    const saved = result.json.draft as DraftAnswer;
+    await inTx(venue, (tx) => deleteStation(tx, pastry!.id));
+    const cell = { row: { kind: "all" as const }, zoneId: venue.zoneId };
+    const fallback = eq(kitchenStations.isDefault, true);
+    await inTx(venue, async (tx) => {
+      await setRoutingCell(tx, cell, { kind: "station", stationId: bar!.id });
+      await setStationToday(tx, bar!.id, "closed", new Date(), await seedActivityActor(tx));
+      await tx.update(kitchenStations).set({ active: false }).where(fallback);
+    });
+    try {
+      const answer = await anna("POST", "/api/dead-ends/draft", {
+        partyId,
+        draftId: draft.id,
+        lineIds: saved.lines.slice(1).map((l) => l.id),
+      });
+      expect(answer.json).toMatchObject({ deadEnds: [{ name: "Cake", stationId: bar!.id }] });
+      expect(
+        venue.db
+          .select()
+          .from(orderDraftLines)
+          .where(eq(orderDraftLines.id, saved.lines[2]!.id))
+          .get()?.makeAtStationId,
+      ).toBe(pastry!.id);
+    } finally {
+      await inTx(venue, async (tx) => {
+        await tx.update(kitchenStations).set({ active: true }).where(fallback);
+        await clearRoutingCell(tx, cell);
+      });
+    }
+  });
+
+  it("names the unsent custom item at day close without charging it", async () => {
+    const { billId, add } = await basket();
+    expect((await (await add("Flowers", "5.00"))()).status).toBe(200);
+    expect(await inTx(venue, (tx) => discardDayCloseDraft(tx, billId))).toMatchObject([
+      { name: TORTE },
+      { name: "Flowers", total: null },
+    ]);
   });
 });
 

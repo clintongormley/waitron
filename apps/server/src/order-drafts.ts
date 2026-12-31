@@ -21,6 +21,8 @@ import { readDraftSummaries } from "./order-state-counts.js";
 import type { AllergyPatch, ZoneMenu, ZoneMenuOffer } from "@waitron/module";
 import {
   AppError,
+  centsToDecimal,
+  decimalToCents,
   draftLineMergeKey,
   isUuid,
   normaliseDraftLines,
@@ -32,7 +34,7 @@ import { requireOrderDining } from "./order-dining.js";
 import { invalid } from "./bill-allocation.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { placeGroups } from "./order-group-submission.js";
-import type { GroupLine, SubmittedGroups } from "./order-group-submission.js";
+import type { SubmittedGroups } from "./order-group-submission.js";
 import type { GroupRelease, PartyCommandArgs } from "./order-group-records.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import {
@@ -64,7 +66,8 @@ import {
   requireLiveCourse,
   readCourseFireNowZones,
 } from "./kitchen.js";
-import { RETAINED_COURSE } from "./retained-course.js";
+import { draftPricingLine } from "./draft-pricing.js";
+export { draftPricingLine };
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import {
   acquireBillEditor,
@@ -76,7 +79,7 @@ import {
   requireBillEditor,
   transferBillEditor,
 } from "./bill-editing.js";
-import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
+import { assertCustomQuantity, type StoredCustomRise, STORED_CUSTOM } from "./custom-item.js";
 import {
   assertSetMenuPortion,
   setMenuOfferLookup,
@@ -93,6 +96,7 @@ import {
 } from "./party-allergy.js";
 
 export interface FreshDraftLine {
+  custom?: StoredCustomRise[typeof STORED_CUSTOM];
   sourceLineId: null;
   source: null;
   id: string;
@@ -194,7 +198,7 @@ export async function splitDraft(
       const selected = lines.filter((line) => lineIds.includes(line.id));
       if (selected.length !== lineIds.length) throw invalid("lineIds");
       const revision = await checkAndBumpParty(tx, partyId, input.expectedPartyRevision, "open");
-      const target = await splitTarget(tx, cfg, partyId, billId, input.operatorId, destinationEdit);
+      const target = await splitTarget(tx, cfg, partyId, billId, input, selected);
       const { id: newDraftId, billId: newBillId } = target;
       if (target.revision !== null)
         await appendDraftLines(tx, id, { id: newDraftId, revision: target.revision }, lineIds);
@@ -318,7 +322,7 @@ export async function readGivenDraftRound(
   billId: string,
   value: unknown,
 ) {
-  const parsed = parseDraftLines(value);
+  const parsed = parseDraftLines(value, true);
   const draft = await openBillDraft(tx, partyId, billId);
   const previous =
     draft === null ? [] : (await storedLines(tx, [draft.id])).map(({ line }) => line);
@@ -424,9 +428,10 @@ export async function saveDraft(
   input: SaveDraftInput,
   attendance?: AttendanceRecorder,
   appendOnly = false,
+  approved?: DraftLine["custom"],
 ): Promise<BillDraftSnapshot> {
   const at = nowIso();
-  const parsed = parseDraftLines(input.lines);
+  const parsed = parseDraftLines(input.lines, true);
   await requireOpenParty(tx, partyId);
   const billId = uuid(input.billId, "billId");
   const expected = parseBillEditExpected(input.expectedEdit);
@@ -457,9 +462,22 @@ export async function saveDraft(
   }
   const lines = parsed.map((line) => {
     const stored = line.id === undefined ? undefined : owned.get(line.id);
+    const custom = stored?.custom ?? approved;
+    if ((line.menuItemId === "") !== (custom !== undefined)) throw invalid("lines");
+    if (custom) {
+      if (
+        line.setMenuId ||
+        line.variantId ||
+        line.menuVersionId ||
+        line.options.length ||
+        line.extras.length
+      )
+        throw invalid("lines");
+    }
     const setMenuId = line.setMenuId ?? stored?.setMenuId;
     return {
       ...line,
+      custom,
       setMenuId,
       allowStale:
         setMenuId !== undefined &&
@@ -479,7 +497,7 @@ export async function saveDraft(
   const setMenuLines = lines.filter(hasSetMenu);
   const setMenus = await setMenuOfferLookup(tx, billId, setMenuLines, zone.menus);
   const outsideZone = lines
-    .filter((line) => !hasSetMenu(line) && !zone.offers.has(line.menuItemId))
+    .filter((line) => !line.custom && !hasSetMenu(line) && !zone.offers.has(line.menuItemId))
     .map((line) => line.menuItemId);
   if (outsideZone.length > 0) {
     const rows = await tx
@@ -491,7 +509,10 @@ export async function saveDraft(
     const existing = new Set(rows.map((row) => row.id));
     const missing = lines.findIndex(
       (line) =>
-        !hasSetMenu(line) && !zone.offers.has(line.menuItemId) && !existing.has(line.menuItemId),
+        !line.custom &&
+        !hasSetMenu(line) &&
+        !zone.offers.has(line.menuItemId) &&
+        !existing.has(line.menuItemId),
     );
     if (missing !== -1) throw invalid(`lines.${missing}.menuItemId`);
   }
@@ -1179,36 +1200,7 @@ function foldIfUuid(id: string): string {
   return isUuid(id) ? id.toLowerCase() : id;
 }
 
-/** A draft line as pricing takes a basket line, with each null field left out. */
-export function draftPricingLine(line: DraftLine, position: number): GroupLine {
-  return {
-    [RETAINED_COURSE]: true,
-    ...(line.setMenuId === undefined
-      ? {}
-      : {
-          [SET_MENU_DRAFT_LINE]: {
-            draftLineId: line.id,
-            position,
-            setMenuId: line.setMenuId,
-          },
-        }),
-    menuItemId: line.menuItemId,
-    quantity: line.quantity,
-    options: line.options,
-    extras: line.extras,
-    ...(line.variantId === null ? {} : { variantId: line.variantId }),
-    ...(line.menuVersionId === null ? {} : { menuVersionId: line.menuVersionId }),
-    ...(line.courseId === null ? {} : { courseId: line.courseId }),
-    ...(line.makeAt == null ? {} : { makeAt: line.makeAt }),
-    ...(line.note === null ? {} : { note: line.note }),
-  };
-}
-
-/**
- * Screen every line before anything is written. A quantity is a positive decimal of at most three
- * places, so the row holds exactly what was sent.
- */
-export function parseDraftLines(value: unknown): DraftLineInput[] {
+export function parseDraftLines(value: unknown, allowCustom = false): DraftLineInput[] {
   if (!Array.isArray(value)) throw invalid("lines");
   return value.map((entry: unknown, index): DraftLineInput => {
     const field = (name: string) => `lines.${index}.${name}`;
@@ -1244,12 +1236,14 @@ export function parseDraftLines(value: unknown): DraftLineInput[] {
       throw invalid(field("releaseOverride"));
     if (entry.sourceLineId !== undefined && entry.sourceLineId !== null)
       throw invalid(field("sourceLineId"));
+    const custom = allowCustom && entry.menuItemId === "";
+    if (custom) assertCustomQuantity(quantity);
     const setMenuId = optionalId(entry.setMenuId, field("setMenuId"));
     return {
       ...(entry.id === undefined ? {} : { id: uuid(entry.id, field("id")) }),
       ...(setMenuId === null ? {} : { setMenuId }),
       sourceLineId: null,
-      menuItemId: uuid(entry.menuItemId, field("menuItemId")),
+      menuItemId: custom ? "" : uuid(entry.menuItemId, field("menuItemId")),
       variantId: optionalId(entry.variantId, field("variantId")),
       menuVersionId: optionalId(entry.menuVersionId, field("menuVersionId")),
       options: entry.options === undefined ? [] : readOptionSelections(entry.options),
@@ -1459,7 +1453,16 @@ async function storedLines(
           sourceLineId: null,
           source: null,
           id: row.id,
-          menuItemId: row.menuItemId,
+          menuItemId: row.menuItemId ?? "",
+          ...(row.customProductId === null
+            ? {}
+            : {
+                custom: {
+                  productId: row.customProductId,
+                  name: row.customName!,
+                  unitPriceGross: centsToDecimal(row.customPrice!),
+                },
+              }),
           variantId: row.variantId,
           menuVersionId: row.menuVersionId,
           options: row.options,
@@ -1510,7 +1513,10 @@ async function replaceLines(
     draftId: intoDraftId,
     addedAt: line.addedAt,
     position,
-    menuItemId: line.menuItemId,
+    menuItemId: line.menuItemId || null,
+    customProductId: line.custom?.productId,
+    customPrice: line.custom && decimalToCents(line.custom.unitPriceGross),
+    customName: line.custom?.name,
     variantId: line.variantId,
     menuVersionId: line.menuVersionId,
     options: line.options,
@@ -1633,11 +1639,13 @@ async function readOpenDrafts(
       takenOverFrom: takenFrom.get(draft.id) ?? null,
       lines: draftLines.map((line) => ({
         ...line,
-        unavailable: unavailable(
-          line,
-          hasSetMenu(line) ? setMenus.offerFor(line)?.offer : offers.offers.get(line.menuItemId),
-          hasSetMenu(line),
-        ),
+        unavailable:
+          !line.custom &&
+          unavailable(
+            line,
+            hasSetMenu(line) ? setMenus.offerFor(line)?.offer : offers.offers.get(line.menuItemId),
+            hasSetMenu(line),
+          ),
       })),
     });
   }

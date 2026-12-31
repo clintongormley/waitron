@@ -1,3 +1,4 @@
+import { isStoredCustomRise, STORED_CUSTOM } from "./custom-item.js";
 import {
   draftDishUnits,
   readStaffDishUnits,
@@ -120,7 +121,6 @@ import { refusePendingItemsPayment } from "./working-order-edit-state.js";
 import { holdCancellations } from "./working-order-removal.js";
 import "./errors.js";
 
-/** An unserved dish coming off a bill. */
 export interface DishComingOff extends UnservedBillDish {
   /** What the bill falls by for it, its extras included: a set menu's price is on the menu's first
    * dish. */
@@ -161,7 +161,6 @@ function isSpread({ stored, filed }: BillFiling, removed: ReadonlySet<string>): 
   );
 }
 
-/** What closing the bill without payment takes off its receipt `saleId`, the sale the bill issued. */
 export async function comingOffReceipt(
   tx: Transaction,
   billId: string,
@@ -246,7 +245,6 @@ export type CloseRight = "sale.void" | "sale.rectify";
 export type CloseRefusal =
   "bill.served_dishes_paid" | "bill.receipt_not_reducible" | "bill.payments_received";
 
-/** What the Close without paying window shows. */
 export interface CloseWithoutPayingView {
   /** `cancel` when nothing on the bill counts as served. */
   ending: "unpaid" | "cancel";
@@ -450,7 +448,6 @@ export async function prepareCloseWithoutPaying(
   };
 }
 
-/** Only reads. */
 async function workOutOnReceipt(
   tx: Transaction,
   deps: CloseDeps,
@@ -682,10 +679,14 @@ async function savedDishes(tx: Transaction, billId: string): Promise<CloseDish[]
   }));
 }
 
-/** What each unsent line is called, with its amount; working out no price, it refuses none. */
 export async function nameDraftDishes(
   tx: Transaction,
-  lines: readonly { menuItemId: string; variantId?: string | null; quantity: string }[],
+  lines: readonly {
+    menuItemId: string | null;
+    customName?: string | null;
+    variantId?: string | null;
+    quantity: string;
+  }[],
 ) {
   if (lines.length === 0) return [];
   const draftDishUnit = await draftDishUnits(tx);
@@ -696,7 +697,9 @@ export async function nameDraftDishes(
         .from(menuItems)
         .innerJoin(products, eq(products.id, menuItems.productId))
         .leftJoin(units, eq(units.id, products.unitId))
-        .where(inArray(menuItems.id, [...new Set(lines.map(({ menuItemId }) => menuItemId))]))
+        .where(
+          inArray(menuItems.id, [...new Set(lines.flatMap(({ menuItemId }) => menuItemId || []))]),
+        )
     ).map((row) => [row.id, row]),
   );
   const variantIds = [...new Set(lines.flatMap(({ variantId }) => variantId ?? []))];
@@ -711,9 +714,11 @@ export async function nameDraftDishes(
         ).map((row) => [row.id, row]),
   );
   return lines.map((line) => ({
-    name: offers.get(line.menuItemId)!.name,
+    name: isStoredCustomRise(line)
+      ? line[STORED_CUSTOM].name
+      : (line.customName ?? offers.get(line.menuItemId!)!.name),
     variantName: variants.get(line.variantId ?? "")?.name ?? null,
-    ...draftDishUnit(offers.get(line.menuItemId)!.unit),
+    ...draftDishUnit(offers.get(line.menuItemId ?? "")?.unit),
     quantity: thousandthsToDecimal(decimalToThousandths(decimal(line.quantity))),
   }));
 }

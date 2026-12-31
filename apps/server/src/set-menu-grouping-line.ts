@@ -8,18 +8,19 @@ export function groupingLine(
   creditedTo: string | null,
 ): GroupingLine {
   const offer = context.setMenuOffer?.offer ?? offers.get(context.menuItemId)!;
-  const parent = row.parentLineId == null;
+  const menuParent = row.parentLineId == null && !context.custom;
   const productId = row.productId ?? null;
   return {
     id: row.id!,
     lineNo: row.lineNo,
     parentLineId: row.parentLineId ?? null,
-    listedProductId: parent ? offer.productId : productId,
-    listedVariantId: parent && productId !== offer.productId ? productId : null,
+    listedProductId: menuParent ? offer.productId : productId,
+    listedVariantId: menuParent && productId !== offer.productId ? productId : null,
     countsAsCourseId: row.countsAsCourseId ?? null,
     menuItemId: context.menuItemId,
     soldByMeasure:
-      parent && (offer.variants.find(({ id }) => id === productId) ?? offer).unit.measure === true,
+      menuParent &&
+      (offer.variants.find(({ id }) => id === productId) ?? offer).unit.measure === true,
     quantity: row.quantity,
     listUnitPriceGross: null,
     unitPriceGross: row.unitPriceGross,

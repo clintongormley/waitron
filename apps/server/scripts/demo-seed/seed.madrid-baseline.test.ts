@@ -2395,6 +2395,15 @@ for (const locale of ["en", "es"] as const) {
         pk: 0,
       });
       for (const row of Object.values(draftLines.rows)) row.set_menu_id = null;
+      const menuItem = draftLines.columns.findIndex(({ name }) => name === "menu_item_id");
+      draftLines.columns[menuItem]!.notnull = 0;
+      draftLines.columns.splice(
+        menuItem + 1,
+        0,
+        { name: "custom_product_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "custom_name", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "custom_price", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
+      );
       const draftLineKeys = draftLines.foreignKeys;
       draftLineKeys.splice(
         4,
@@ -2433,6 +2442,7 @@ for (const locale of ["en", "es"] as const) {
           match: "NONE",
         },
         ...draftLineKeys.map((key) => ({ ...key, id: key.id + 2 })),
+        { ...draftLineKeys[4]!, id: 8, table: "products", from: "custom_product_id" },
       ];
       const invoiceChoiceTable = expected[phase].tables.devices!;
       invoiceChoiceTable.columns = invoiceChoiceTable.columns.filter(

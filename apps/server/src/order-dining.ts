@@ -138,9 +138,9 @@ export async function switchOrderDining(
   if (locked !== null) throw new AppError("order.dining_locked", { reason: locked });
   if (dining === "takeaway") {
     await chooseCustomItemRates(tx, workingOrderId, customItemRates);
-    const lineIds = await unchosenCustomLines(tx, workingOrderId);
-    if (lineIds.length > 0)
-      throw new AppError("order.custom_item_rate_required", { workingOrderId, lineIds });
+    const missing = await unchosenCustomLines(tx, workingOrderId);
+    if (missing.lineIds.length > 0)
+      throw new AppError("order.custom_item_rate_required", { workingOrderId, ...missing });
   }
   await tx
     .update(workingOrders)
