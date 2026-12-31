@@ -2,6 +2,7 @@ import { readVenueClock, type Transaction } from "@waitron/db";
 import { AppError, businessDayAt, foldForUniqueness, isCalendarDate } from "@waitron/shared";
 import { notInArray } from "drizzle-orm";
 import { refuseOverlaps, type ContractDates } from "./contract-overlaps.js";
+import { parsePay } from "./contract-pay.js";
 import "./errors.js";
 import { parseLimit } from "./person-limits.js";
 import { employments } from "./schema/employments.js";
@@ -56,6 +57,30 @@ function isWholeNumber(value: unknown, from: number, to: number): boolean {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= from && value <= to;
 }
 
+function checkPay(term: Row): void {
+  const pay = {
+    unit: term.pay_unit,
+    amountCents: term.pay_amount,
+    paymentsPerYear: term.payments_per_year,
+    extraHourCents: term.extra_hour_pay,
+    socialSecurityBasisPoints: term.social_security_rate,
+  };
+  if (Object.values(pay).some((value) => value !== null)) {
+    try {
+      parsePay(pay);
+    } catch (error) {
+      if (error instanceof AppError && error.code === "contract.invalid")
+        refuse("employment_terms.pay");
+      throw error;
+    }
+  }
+  if (
+    term.pay_to_check !== 0 &&
+    !(term.pay_to_check === 1 && (pay.unit === "month" || pay.unit === "year"))
+  )
+    refuse("employment_terms.pay_to_check");
+}
+
 function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): void {
   const profiles = tables.rule_profiles ?? [];
   for (const { name, name_folded: folded, revision } of profiles) {
@@ -106,6 +131,7 @@ function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): vo
     if (term.profile_id !== null && !profileIds.has(term.profile_id))
       refuse("employment_terms.profile_id");
     checkRules("employment_terms", "differences", term.differences, parseRuleDifferences);
+    checkPay(term);
     const first = firstTerms.get(contract);
     if (first === undefined || startsOn < first) firstTerms.set(contract, startsOn);
   }

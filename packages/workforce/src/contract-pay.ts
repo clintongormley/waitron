@@ -68,7 +68,7 @@ function invalid(): never {
 const whole = (value: unknown, min: number, max = Number.MAX_SAFE_INTEGER): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
 
-function parsePay(value: unknown): PayTerms | null {
+export function parsePay(value: unknown): PayTerms | null {
   if (value === null) return null;
   if (typeof value !== "object" || Array.isArray(value)) invalid();
   const {

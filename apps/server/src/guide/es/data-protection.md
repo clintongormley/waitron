@@ -470,7 +470,7 @@ configuración para poner en marcha otro local.
   configuración.
 - Datos: la copia en directo, cada copia programada y cada copia que descargues contienen toda la base de datos. La exportación
   de la configuración contiene a cada persona de la lista del personal con su nombre, correo,
-  teléfono, rol y estado, y sus datos de contrato y los días y las horas en que no puede trabajar o que prefiere. También contiene la cuenta bancaria del negocio, si la has indicado. Indica quién publicó cada versión de las cartas que está a la venta, quién programó cada una de las pendientes, y cuándo. Nunca
+  teléfono, rol y estado, y sus datos de contrato y los días y las horas en que no puede trabajar o que prefiere. La exportación solo incluye los salarios si quien la descargó tenía permiso para verlos. También contiene la cuenta bancaria del negocio, si la has indicado. Indica quién publicó cada versión de las cartas que está a la venta, quién programó cada una de las pendientes, y cuándo. Nunca
   contiene un PIN, una contraseña, una llave de acceso, un secreto de verificación en dos pasos, un
   código de recuperación ni un vínculo con Google.
 - Destinatarios: tu proveedor de almacenamiento de copias de seguridad, el proveedor de cualquier
@@ -661,7 +661,7 @@ anterior sigue haciendo falta la antigua.
 
 **Una exportación de la configuración filtrada.** El archivo contiene a cada persona de tu lista del
 personal, también a quien ya no trabaja en el local, con su nombre, correo, teléfono, rol y estado,
-y sus datos de contrato y los días y las horas en que no puede trabajar o que prefiere. También contiene la cuenta bancaria del negocio, si la has indicado. Indica quién publicó cada versión de las cartas que está a la venta, quién programó cada una de las pendientes, y cuándo. Nunca contiene un PIN, una
+y sus datos de contrato y los días y las horas en que no puede trabajar o que prefiere. La exportación solo incluye los salarios si quien la descargó tenía permiso para verlos. También contiene la cuenta bancaria del negocio, si la has indicado. Indica quién publicó cada versión de las cartas que está a la venta, quién programó cada una de las pendientes, y cuándo. Nunca contiene un PIN, una
 contraseña, una llave de acceso, un secreto de verificación en dos pasos, un código de
 recuperación ni un vínculo con Google. Va cifrado con la
 frase de paso que se eligió al descargarlo, que tiene al menos 12 caracteres, así que lo expuestos
