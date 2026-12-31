@@ -1,3 +1,4 @@
+import type { PaintedWhere } from "./booking-settings.js";
 import { and, asc, eq } from "drizzle-orm";
 import { starterName } from "@waitron/country-packs";
 import {
@@ -132,12 +133,6 @@ export async function saveProfile(
   const write = async () =>
     tx.update(bookingProfiles).set(input).where(eq(bookingProfiles.id, profileId)).returning();
   return writeProfile(tx, departmentId, input, write, zones?.length === 0);
-}
-
-export interface PaintedWhere {
-  seasons: string[];
-  specialDays: string[];
-  dates: string[];
 }
 
 /** Where each painted profile still counts: seasons in calendar order, coming dates, and the names

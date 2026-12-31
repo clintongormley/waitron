@@ -9,7 +9,7 @@ import { stepAt, stepMinuteAt } from "../paint-model.js";
 import { clockAt } from "../day-paint.js";
 import { periodColourStyles } from "./period-colour-styles.js";
 import { paintRowStyles } from "./paint-row.js";
-import { seasonLastDay } from "../season-rules.js";
+import { byStart, seasonLastDay, seasonOnSorted } from "../season-rules.js";
 import {
   ColumnStroke,
   CopyChooser,
@@ -45,6 +45,8 @@ describe("@waitron/venue-service/painter", () => {
       periodColourStyles,
       paintRowStyles,
       seasonLastDay,
+      byStart,
+      seasonOnSorted,
       ROWS,
       hourMarks,
       timeRuler,

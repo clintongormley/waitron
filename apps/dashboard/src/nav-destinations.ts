@@ -27,6 +27,7 @@ const coreDestinations: readonly DashboardSearchDestination[] = [
 
 export function collectSearchDestinations(input: {
   pages: readonly { screen: string; label: string; heading: string }[];
+  guestBooking?: boolean;
   declarations: readonly (DashboardSearchDestination | DashboardSettingSearchDestination)[];
   calendarViews: readonly CalendarViewEntry[];
   settingsTabs: readonly { id: string; label: string }[];
@@ -45,6 +46,7 @@ export function collectSearchDestinations(input: {
       destinations.push({ id, screen, label, pageLabel: page.label, heading: page.heading, href });
   };
   for (const item of input.declarations) {
+    if (item.kind === "setting" && item.requiresGuestBooking && !input.guestBooking) continue;
     if (
       !input.knownScreens.includes(item.screen) ||
       (item.kind !== "setting" && !validSearchDestinationPath(item.screen, item.path))

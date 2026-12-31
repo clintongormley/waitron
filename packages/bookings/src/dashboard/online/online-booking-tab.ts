@@ -21,8 +21,8 @@ import {
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import type { OnlineBookingSettings } from "../../online/settings.js";
-import type { readProfileList } from "../../online/profiles.js";
+import type { OnlineBookingSettings } from "../../online/booking-settings.js";
+import type { PaintedWhere } from "../../online/booking-settings.js";
 import { t } from "../strings.js";
 import { bookingPageCard } from "./booking-page-card.js";
 import { opensCard } from "./opens-card.js";
@@ -35,7 +35,9 @@ type Hours = {
   businessDayClock: Parameters<typeof opensCard>[2];
   seasons: Parameters<typeof seasonWarnings>[0];
 };
-type Profiles = Awaited<ReturnType<typeof readProfileList>>;
+type Profiles = {
+  profiles: (Parameters<typeof profileList>[0][number] & { painted: PaintedWhere | null })[];
+};
 type Draft = {
   doc: OnlineBookingSettings;
   opening: Parameters<typeof opensCard>[5];

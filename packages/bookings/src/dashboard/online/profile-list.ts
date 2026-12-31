@@ -66,8 +66,8 @@ export const profileListStyles = css`
   }
   .profiles strong span {
     display: inline-block;
-    width: 1em;
-    height: 1em;
+    width: var(--wt-font-size-md);
+    height: var(--wt-font-size-md);
     vertical-align: middle;
     margin-inline-end: var(--wt-space-2);
     border-radius: var(--wt-radius-sm);

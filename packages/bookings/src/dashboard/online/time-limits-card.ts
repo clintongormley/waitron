@@ -3,7 +3,7 @@ import { numberError } from "./opens-card.js";
 import { html } from "lit";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import type { OnlineBookingSettings } from "../../online/settings.js";
+import type { OnlineBookingSettings } from "../../online/booking-settings.js";
 import { t, tf } from "../strings.js";
 
 type Limit = "lastBookingMinutes" | "lastChangeMinutes" | "lateMinutes";
