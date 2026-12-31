@@ -59,6 +59,7 @@ function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) 
     w.changes + " · " + w.full,
     w.days,
     w.owed + " · " + day,
+    w.makeUp + " · " + day,
     w.left + " · " + day,
     w.night,
     w.public,
@@ -73,6 +74,7 @@ function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) 
     for (const run of [current, ...previous.filter((r) => hasToSettle(r, today))]) {
       const first = run === current;
       const payroll = run?.payroll;
+      const balance = run?.owed.totalMinutes ?? 0;
       rows.push([
         !first && run?.ending
           ? names.get(personId) + " · " + w.ended + " " + formatAbsoluteDate(run.ending, language)
@@ -86,7 +88,8 @@ function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) 
         payroll ? hours(payroll.changes.partTimeMinutes) : null,
         payroll ? hours(payroll.changes.fullTimeMinutes) : null,
         run ? days(run.payrollHolidayDays) : null,
-        run?.owed.totalMinutes ? hours(run.owed.totalMinutes) : null,
+        balance > 0 ? hours(balance) : null,
+        balance < 0 ? hours(-balance) : null,
         run && run.holidays.unknown === null ? days(run.holidays.left) : null,
         first ? hours(figures.nightWorkedMinutes) : null,
         first ? hours(figures.publicHolidayWorkedMinutes) : null,

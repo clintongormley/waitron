@@ -316,7 +316,7 @@ working hours the law requires.
   who missed a clock-in or clock-out. The law says the record stays available to the workers, their
   legal representatives and the Labour Inspectorate.
   If you share **Download for accountant (XLSX)** from **Sales & takings** with your accountant, the **Tips** sheet includes staff names, tip amounts and the hours used to share tips.
-  The **Payroll** sheet and **Download for payroll (XLSX)** in **Hours** include names, hours worked, time off owed and holidays left. They include tips if you can view and export reports.
+  The **Payroll** sheet and **Download for payroll (XLSX)** in **Hours** include names, hours worked, time off owed, hours to make up and holidays left. They include tips if you can view and export reports.
 - How long: four years, which the law sets.
 - Security: Waitron refuses to change or delete an entry once it is written. Each person's copy of
   their own data includes their working-time record as a PDF and an Excel spreadsheet when the

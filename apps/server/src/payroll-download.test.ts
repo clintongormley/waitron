@@ -14,6 +14,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { jobOrigin } from "@waitron/shared";
 import {
+  beforeWaitron,
   closePayPeriod,
   recordPayrollMonth,
   timeEntries,
@@ -63,8 +64,8 @@ it("exports 12 h 20 as decimal hours without tips and records the requester and 
   const xml = worksheetText(new Uint8Array(await response.arrayBuffer()));
   expect(xml).toContain('<c r="B3" t="n" s="1"><v>12.33</v>');
   const rows = worksheetRows(xml);
-  expect(rows[1]).toHaveLength(14);
-  expect(rows[2]).toHaveLength(14);
+  expect(rows[1]).toHaveLength(15);
+  expect(rows[2]).toHaveLength(15);
   expect(rows[2]!.slice(0, 4)).toEqual(["Anna", "12.33", "", ""]);
   expect(
     await suite.db
@@ -88,8 +89,8 @@ it.each(["supervisor", "manager"] as const)(
     expect(response.status).toBe(200);
     const rows = worksheetRows(worksheetText(new Uint8Array(await response.arrayBuffer())));
     expect(rows[2]!.slice(0, 2)).toEqual(["Anna", "8.00"]);
-    expect(rows[1]!.slice(14)).toEqual(role === "manager" ? [tipSheetWords.es.amount] : []);
-    expect(rows[2]!.slice(14)).toEqual(role === "manager" ? ["0.00"] : []);
+    expect(rows[1]!.slice(15)).toEqual(role === "manager" ? [tipSheetWords.es.amount] : []);
+    expect(rows[2]!.slice(15)).toEqual(role === "manager" ? ["0.00"] : []);
   },
 );
 
@@ -158,7 +159,7 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
     expect(xml).toContain('<c r="J4" t="n" s="0">');
     expect(rows).toHaveLength(4);
     expect(rows.flat().join(" ")).not.toMatch(/€|17[.,]39|1739/);
-    expect(rows[1]).toHaveLength(15);
+    expect(rows[1]).toHaveLength(16);
     const w = payrollWords.es;
     if (date === "2026-12-30")
       expect(rows[1]).toEqual([
@@ -173,6 +174,7 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
         w.changes + " · " + w.full,
         w.days,
         w.owed + " · 30 dic 2026",
+        w.makeUp + " · 30 dic 2026",
         w.left + " · 30 dic 2026",
         w.night,
         w.public,
@@ -183,10 +185,10 @@ it("keeps a leaver's hours and holiday days separate from a new contract without
     if (date === "2027-01-06") expect(title).not.toContain("2027");
     else expect(title).toContain(date.endsWith("30") ? "30" : "2027");
     expect(rows[2]![1]).toBe("8.00");
-    expect(rows[2]![14]).toBe("0.00");
+    expect(rows[2]![15]).toBe("0.00");
     expect(rows[3]!.slice(0, 4)).toEqual(["Anna · " + w.ended + " 10 dic 2026", "", "", ""]);
     expect(rows[3]!.slice(5, 10)).toEqual(["2.50", "0.00", "0.00", "0.00", "3"]);
-    expect(rows[3]![14]).toBeFalsy();
+    expect(rows[3]![15]).toBeFalsy();
   }
 });
 
@@ -211,11 +213,11 @@ it("includes each month touched by the accountant range only for a Totals reader
   const sheet = await accountant(["schedule.manage"]);
   expect(sheet).toBeDefined();
   const rows = worksheetRows(sheet!);
-  expect(rows[0]).toHaveLength(15);
+  expect(rows[0]).toHaveLength(16);
   expect(rows[0]![4]).toBe("Difference at month end, with the rota");
   expect(rows[1]!.slice(2, 5)).toEqual(["0.00", "", ""]);
   expect(rows[3]![2]).toBe("8.00");
-  expect(rows[3]![11]).toBe("");
+  expect(rows[3]!.slice(11, 13)).toEqual(["", ""]);
   expect(rows.slice(1).map((row) => row.slice(0, 2))).toEqual([
     ["October 2026, still open on 30 Dec 2026", "Anna"],
     ["November 2026, still open on 30 Dec 2026", "Anna"],
@@ -236,6 +238,39 @@ async function closeMonth(start: string, end: string, day: string) {
     }),
   );
 }
+
+it("shows a short November as positive hours to make up beside empty time off", async () => {
+  const { personId } = venue;
+  const [contract] = await suite.db
+    .insert(employments)
+    .values({ personId, startDate: "2026-11-30" })
+    .returning();
+  await suite.db.insert(employmentTerms).values({
+    employmentId: contract!.id,
+    startsOn: "2026-11-30",
+    fullTime: true,
+    minutesPerWeek: 3360,
+  });
+  await shift(personId, "2026-11-30", "10:00");
+  const [other] = await seedPersons(suite.db, { displayName: "Ben" });
+  const [second] = await suite.db
+    .insert(employments)
+    .values({ personId: other!.id, startDate: "2026-12-01" })
+    .returning();
+  await suite.db.insert(beforeWaitron).values({
+    employmentId: second!.id,
+    countFrom: "2026-12-01",
+    owedMinutes: 150,
+    owedBy: "2027-01-31",
+    createdAt: "2026-12-02T10:00:00.000Z",
+  });
+  await closeMonth("2026-11-01", "2026-12-01", "2026-12-04");
+  const { cookie } = await sessionHolding(suite.db, ["workforce.correct"]);
+  const response = await download(cookie);
+  const rows = worksheetRows(worksheetText(new Uint8Array(await response.arrayBuffer())));
+  expect(rows[2]!.slice(10, 12)).toEqual(["", "6.00"]);
+  expect(rows[3]!.slice(10, 12)).toEqual(["2.50", ""]);
+});
 
 it("keeps the paid part-time hours in November and puts the correction on December alone", async () => {
   const { personId, cfg } = venue;
@@ -353,8 +388,8 @@ it("matches the monthly files for a night shift before a future contract and a c
   const sheet = sheetNamed(unzipSync(new Uint8Array(await response.arrayBuffer())), "Payroll")!;
   const rows = worksheetRows(sheet);
   expect(rows[1]![0]).toBe("November 2026");
-  expect(rows[1]!.slice(13)).toEqual(["2.00", "15.00", "3.45"]);
-  expect(rows[2]!.slice(13)).toEqual(["0.00", "0.00", "0.00"]);
+  expect(rows[1]!.slice(14)).toEqual(["2.00", "15.00", "3.45"]);
+  expect(rows[2]!.slice(14)).toEqual(["0.00", "0.00", "0.00"]);
   for (const [index, month] of ["2026-11", "2026-12"].entries()) {
     const single = await download(cookie, month);
     const monthly = worksheetRows(worksheetText(new Uint8Array(await single.arrayBuffer())));

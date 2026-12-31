@@ -340,7 +340,7 @@ registro diario de jornada que exige la ley.
   personas trabajadoras, de sus representantes legales y de la Inspección de Trabajo y Seguridad
   Social.
   Si compartes con tu gestor el archivo de **Descargar para tu gestor (XLSX)** de **Ventas y recaudación**, la hoja **Propinas** incluye los nombres del personal, las propinas y las horas que cuentan para el reparto.
-  La hoja **Nóminas** y **Descargar para nóminas (XLSX)** en **Horas** incluyen nombres, horas trabajadas, horas pendientes de librar y vacaciones pendientes. Incluyen las propinas si puedes ver y exportar los informes.
+  La hoja **Nóminas** y **Descargar para nóminas (XLSX)** en **Horas** incluyen nombres, horas trabajadas, horas pendientes de librar, horas por recuperar y vacaciones pendientes. Incluyen las propinas si puedes ver y exportar los informes.
 - Plazo de conservación: cuatro años, que fija la ley.
 - Seguridad: Waitron se niega a cambiar o borrar un fichaje una vez escrito. La copia de los propios
   datos de cada persona incluye su registro de jornada en PDF y Excel cuando está activado el
