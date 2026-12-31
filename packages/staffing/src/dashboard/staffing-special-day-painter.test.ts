@@ -492,7 +492,7 @@ it("opens Opening hours for the same stored special day", async () => {
   await page.getByRole("radio", { name: "Opening hours", exact: true }).click();
   expect(open).toHaveBeenCalledWith(
     "special-day",
-    { "special-day": painter.specialDayId },
+    { "special-day": painter.specialDayId, department: "dep-restaurant" },
     { replace: true },
   );
 });

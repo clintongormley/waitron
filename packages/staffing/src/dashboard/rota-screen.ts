@@ -235,6 +235,7 @@ export class RotaScreen extends LitElement {
             })
           : specialDayPainterPath({
               specialDayId: params["special-day"] ?? null,
+              departmentId: params.department,
               month: this.shownMonth,
             });
       this.write(keepPainterOrigin(new URL(path, current), origin), true);

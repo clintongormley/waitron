@@ -143,8 +143,7 @@ export abstract class StaffingPainterBase<
         {
           id: "hours",
           label: format("opening.title"),
-          open: () =>
-            this.open(kind, kind === "season" ? params : { "special-day": id }, { replace: true }),
+          open: () => this.open(kind, params, { replace: true }),
         },
         { id: "staffing", label: t("staffing.view.tab") },
         ...this.painters

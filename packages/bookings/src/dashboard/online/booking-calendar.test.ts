@@ -104,11 +104,17 @@ test("Calendar opens the requested department week, then shades the special date
     requiresPermission: "venue.configure",
   });
   let refuse = false;
+  let release!: () => void;
+  const reading = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   const request = createRequest({
-    fetchImpl: async (url) =>
-      refuse
+    fetchImpl: async (url) => {
+      if (refuse) await reading;
+      return refuse
         ? Response.json({}, { status: 500 })
-        : Response.json(replies.get(String(url).replace("/management-api/", ""))),
+        : Response.json(replies.get(String(url).replace("/management-api/", "")));
+    },
   });
   const host = {
     params: { season: "winter", department: "hall" } as Record<string, string>,
@@ -149,6 +155,15 @@ test("Calendar opens the requested department week, then shades the special date
     expect(write).toHaveBeenCalledWith("/venue-operations/department/hall/view/online-booking/new");
     expect(await write.mock.results[0]!.value).toBe("kept");
     expect(keep).toHaveBeenCalledOnce();
+    await page.viewport(390, 844);
+    await expect.poll(() => !!editor()!.shadowRoot!.querySelector("painter-day-list")).toBe(true);
+    write.mockClear();
+    editor()!.shadowRoot!.querySelector<HTMLElement>('[data-test="add-profile"]')?.click();
+    expect
+      .soft(write)
+      .toHaveBeenCalledWith("/venue-operations/department/hall/view/online-booking/new");
+    await page.viewport(1280, 900);
+    await expect.poll(() => !!editor()!.shadowRoot!.querySelector("paint-grid")).toBe(true);
   } finally {
     guard.dispose();
   }
@@ -276,9 +291,30 @@ test("Calendar opens the requested department week, then shades the special date
   refuse = true;
   host.params = { "special-day": "fair", department: "bar" };
   render(handle.render(true), root);
+  await expect.poll(() => !!special.querySelector("paint-grid")).toBe(false);
+  expect.soft(special.querySelector('[name="department"]')).toBeTruthy();
+  expect.soft(special.querySelector('[name="calendarView"]')).toBeTruthy();
+  release();
   const retry = () => editor()?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(() => !!retry()).toBe(true);
   const notice = editor()!.shadowRoot!.querySelector("[data-first-read-failed]")!;
+  const switcher =
+    special.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>('[name="calendarView"]');
+  if (switcher) {
+    switcher.value = "hours";
+    switcher.dispatchEvent(new CustomEvent("wt-change"));
+  }
+  expect
+    .soft(host.open)
+    .toHaveBeenLastCalledWith(
+      "special-day",
+      { "special-day": "fair", department: "bar" },
+      { replace: true },
+    );
+  const departmentBottom = special
+    .querySelector('[name="department"]')!
+    .getBoundingClientRect().bottom;
+  expect.soft(notice.getBoundingClientRect().top - departmentBottom).toBeGreaterThanOrEqual(12);
   expect(notice.getBoundingClientRect().height).toBeLessThan(window.innerHeight / 2);
   expect(retry()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
   expect(currentFrame()).toBe(frame);
@@ -298,6 +334,12 @@ test("Calendar opens the requested department week, then shades the special date
     .querySelector('[name="department"]')
     ?.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "hall" } }));
   expect.soft(host.pickDepartment).toHaveBeenCalledWith("hall");
+  refuse = false;
+  host.params = { "special-day": "fair", department: "hall" };
+  render(handle.render(true), root);
+  await expect.poll(() => special.querySelector("paint-grid")?.following.has("fri")).toBe(false);
+  expect(frame.dirty).toBe(true);
+  refuse = true;
   host.params = { season: "winter", department: "hall" };
   render(handle.render(true), root);
   await editor()!.updateComplete;
@@ -310,6 +352,7 @@ test("Calendar opens the requested department week, then shades the special date
   host.params = { season: "spring", department: "hall" };
   render(handle.render(true), root);
   await expect.poll(() => !!retry()).toBe(true);
+  expect.soft(frame.heading).toBe("Spring: standard week");
   host.open.mockClear();
   special.querySelector<HTMLElement>('[data-test="next-season"]')!.click();
   expect(host.open).toHaveBeenCalledWith(

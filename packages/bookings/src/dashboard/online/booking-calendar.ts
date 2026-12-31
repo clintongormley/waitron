@@ -43,17 +43,22 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
   ]);
   const underlay = new Map<string, readonly Paint[]>();
   const columns: PaintColumn[] = [];
-  const views = host.otherPainter(kind, id, department.id)?.map((view) =>
-    view.id === "hours"
-      ? {
-          ...view,
-          open: () => host.open(kind, { [kind]: id, department: department.id }, { replace: true }),
-        }
-      : view,
-  );
+  const currentDepartment = () => active.find((d) => d.id === host.params.department) ?? department;
+  const views = () => {
+    const current = host.params[kind] ?? id;
+    const department = currentDepartment().id;
+    return host.otherPainter(kind, current, department)?.map((view) =>
+      view.id === "hours"
+        ? {
+            ...view,
+            open: () => host.open(kind, { [kind]: current, department }, { replace: true }),
+          }
+        : view,
+    );
+  };
   const picker = (disabled: boolean) => ({
     departments: active,
-    department: active.find((d) => d.id === host.params.department) ?? department,
+    department: currentDepartment(),
     disabled,
     zoneId: undefined,
     pick: host.pickDepartment,
@@ -68,7 +73,11 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
             const seasons = model.seasons;
             const at = seasons.findIndex((s) => s.id === (host.params.season ?? id));
             const next = seasons[(at + by + seasons.length) % seasons.length]!;
-            host.open("online", { season: next.id, department: department.id }, { replace: true });
+            host.open(
+              "online",
+              { season: next.id, department: currentDepartment().id },
+              { replace: true },
+            );
           })
         : null,
       phone ? phoneArea(picker(disabled)) : painterZonePicker({ ...picker(disabled), slot: "row" }),
@@ -91,7 +100,9 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
       underlay.set(String(day.weekday), day.slots);
     return {
       ...base,
-      heading: season.name,
+      get heading() {
+        return model.seasons.find((s) => s.id === host.params.season)?.name ?? season.name;
+      },
       initialDay: params.date ? String(new Date(params.date).getUTCDay()) : undefined,
       band: seasonTints(model.seasons).get(id) ?? ("grey" as const),
     };
