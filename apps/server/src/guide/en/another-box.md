@@ -18,7 +18,7 @@ Keep this page open. Once the old box is off, you cannot open it again.
 3. Remove the USB stick when the screen says so.
 4. Wait until the screen says "Set up this box from a phone or computer" and shows a QR code.
 
-If you are adding a spare box, stop here and follow **Add a spare box** in the guide, on the **Servers** page.
+If you are adding a spare box, stop here and follow **Add a spare box** in the guide, on the **Servers** page. If this box said **This box cannot join** before, first open **System → Servers** on the main box and choose **Remove from venue**, then **Clear from list**, on its old row.
 
 ## Recover the restaurant {#recover}
 

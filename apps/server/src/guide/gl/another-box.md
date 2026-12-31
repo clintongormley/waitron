@@ -18,7 +18,7 @@ Non peches esta páxina. Cando o servidor antigo estea apagado, non poderás vol
 3. Retira a memoria USB cando o indique a pantalla.
 4. Agarda a que a pantalla diga «Configura este servidor desde un teléfono ou un ordenador» e amose un código QR.
 
-Se estás engadindo un servidor de reserva, detente aquí e segue **Engade un servidor de reserva** na páxina Servidores da guía.
+Se estás engadindo un servidor de reserva, detente aquí e segue **Engade un servidor de reserva** na páxina Servidores da guía. Se este servidor indicaba antes **Este servidor non se pode incorporar**, abre primeiro **Sistema → Servidores** no principal e escolle **Retira do local** e despois **Quita da lista** na súa fila antiga.
 
 ## Recupera o restaurante {#recover}
 

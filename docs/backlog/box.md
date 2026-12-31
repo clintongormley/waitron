@@ -546,7 +546,9 @@ and eMMC partition names. The [memory installer](../superpowers/plans/2026-12-27
 packages the survey and runs it separately because checking a blank drive can take minutes.
 Connecting the reinstall screen and checking a physical stick remain open. Until the screen is
 connected, a new spare with an older version cannot be reinstalled from a stick, although the guide's
-Servers page says to do so (A950).
+Servers page says to do so (A950). When it is connected, the guide's Install Waitron steps must also say
+that a box that already has Waitron starts it again unless a key is pressed, and how to confirm the
+reinstall.
 For the restart step, allow for an unformatted USB drive left plugged in. Without a filesystem
 identifier, the installer treats it as a possible return of the stick and keeps waiting.
 For row 13, keep unattended erase limited to blank drives and Windows (including BitLocker).

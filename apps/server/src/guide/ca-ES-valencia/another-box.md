@@ -18,7 +18,7 @@ No tanques esta pàgina. Quan el servidor antic estiga apagat, no podràs tornar
 3. Trau la memòria USB quan ho indique la pantalla.
 4. Espera que la pantalla diga «Configura este servidor des d’un telèfon o un ordinador» i mostre un codi QR.
 
-Si afiges un servidor de reserva, para ací i seguix **Afig un servidor de reserva** en la pàgina Servidors de la guia.
+Si afiges un servidor de reserva, para ací i seguix **Afig un servidor de reserva** en la pàgina Servidors de la guia. Si abans este servidor deia **Este servidor no es pot incorporar**, obri primer **Sistema → Servidors** al principal i tria **Trau del local** i després **Trau de la llista** a la seua fila antiga.
 
 ## Recupera el restaurant {#recover}
 

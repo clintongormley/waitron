@@ -146,7 +146,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 
 - **Use:** `apps/setup/src/screens/done-screen.ts` and `done-join-ended.ts`. The heading says what happened. Under it stands the one task, Join the restaurant, with the dash in a ring and "Ended" («Terminado»), then the cause in the status line's grey, then the links, 12 px apart. No red line and no button.
 - **Removed on the main box:** "The main box removed this box" («El servidor principal ha retirado este servidor»), with "Open the Servers page on the main box." and Start again.
-- **An older version than the main box:** "This box cannot join" («Este servidor no se puede unir»), "This box has an older version of Waitron than the main box." («Este servidor tiene una versión de Waitron más antigua que la del servidor principal.»), and one link, to the part "Install Waitron" of the guide "Set up Waitron on another box". The link says How to set up Waitron («Cómo instalar Waitron»), as on the box's plain pages. The page keeps checking, and goes back to "This box is joining" by itself when a copy can be used. Cleared by the watcher on 31 Dec 2026 without a drawing, not an owner decision (A950).
+- **An older version than the main box:** "This box cannot join" («Este servidor no se puede unir»), "This box has an older version of Waitron than the main box." («Este servidor tiene una versión de Waitron más antigua que la del servidor principal.»), and one link, to the part "Install Waitron" of the guide "Set up Waitron on another box". The link says How to set up Waitron («Cómo instalar Waitron»), as on the box's plain pages. The page keeps checking, and goes back to "This box is joining" by itself when a copy can be used.
 
 ### Going live on the same box
 
