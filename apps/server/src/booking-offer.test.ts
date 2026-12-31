@@ -266,6 +266,17 @@ it("keeps the table a person chose on another day too, and knows only the depart
   expect(await r.check(change, "23:00", saturday)).toMatchObject({ asks: "always" });
 });
 
+it("takes a cancelled booking's id for that of a new booking", async () => {
+  const r = await restaurant({ inside: [2, 4], terrace: [] });
+  await r.paint(friday, { zones: [{ zoneId: r.inside, sizes: [null, 1], walkInTables: 0 }] });
+  await r.book(2, "21:00", r.table("A1"));
+  const ours = await r.book(2, "21:00", r.table("A2"));
+  const change = { party: 2, changing: ours };
+  expect(await r.check(change, "21:00")).toMatchObject({ zoneIds: [r.inside] });
+  await suite.db.update(bookings).set({ status: "cancelled" }).where(eq(bookings.id, ours));
+  expect(await r.check(change, "21:00")).toBe("full");
+});
+
 it("accepts every time it offers, on 200 evenings", async () => {
   const r = await restaurant({ inside: [2, 4, 4, 2], terrace: [4, 2, 4] });
   const saturday = "2026-10-17";

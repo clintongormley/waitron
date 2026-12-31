@@ -159,17 +159,14 @@ export async function offerTimes(day: BookingDay, ask: GuestAsk): Promise<Offere
  * The first of these that holds for any arrival. "open": it is offered. "full": it is not, but
  * would be in an empty room. "too_many": guests can still arrive then. Otherwise "closed".
  */
-export async function offerWord(
-  day: BookingDay,
-  { party, zoneId, changing }: GuestAsk,
-): Promise<DayWord> {
+export async function offerWord(day: BookingDay, ask: GuestAsk): Promise<DayWord> {
   const empty = { ...day, bookings: [], busy: [] };
   let word: DayWord = "closed";
-  for await (const { arrival, answer } of answers(day, { party, zoneId, changing })) {
+  for await (const { arrival, answer } of answers(day, ask)) {
     if (typeof answer !== "string") return "open";
     if (word === "full" || answer === "off" || answer === "not_open" || answer === "too_late")
       continue;
-    const alone = answer === "too_many" ? answer : offerAt(empty, { party, zoneId }, arrival);
+    const alone = answer === "too_many" ? answer : offerAt(empty, ask, arrival);
     word = typeof alone === "string" ? "too_many" : "full";
   }
   return word;

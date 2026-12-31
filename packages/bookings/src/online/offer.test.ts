@@ -275,6 +275,9 @@ describe("offerWord", () => {
   const terrace4 = { party: 4, zoneId: "terrace" };
   const always = { accept: { kind: "always" } } as const;
   const tooLate = (time: string) => ({ now: new Date(at(time)) });
+  // Neither table can be moved, so only staff can join them.
+  const joined = booking("6 at 21:00 on 1+2");
+  const pair = evening(tables(["inside 4", "inside 4"], false), inUse("23:59"));
 
   it.each<[string, string, BookingDay, Partial<GuestAsk>?]>([
     ["open", "a time is free", evening(one, inUse("21:00"))],
@@ -283,6 +286,8 @@ describe("offerWord", () => {
     ["full", "only some times could take the party", evening(one, taken, {}, noCouples)],
     ["full", "the first times could not take the party", evening(one, taken, noCouples, {})],
     ["open", "staff must accept any change", evening(one, {}, always), { changing: ours }],
+    ["full", "one of its joined tables is in use", pair, { party: 6, changing: joined }],
+    ["too_many", "only staff could join tables for a new booking", pair, { party: 6 }],
     ["too_many", "no table is big enough", evening(one, taken), { party: 5 }],
     ["too_many", "no zone takes the party", evening(one, {}, noCouples)],
     ["too_many", "that area is too small", evening(tables(["inside 4", "terrace 2"])), terrace4],
