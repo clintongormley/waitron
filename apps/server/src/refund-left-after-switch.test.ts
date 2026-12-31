@@ -138,7 +138,7 @@ it.each(WAYS)(
 );
 
 const pay =
-  (amount: string, how: object = {}): Step =>
+  (amount: string, how?: Record<string, unknown>): Step =>
   async (box, billId) =>
     on(box).ok(await on(box).advances.cash(billId, amount, how));
 /** Gives `amount`, and `tip`, of the bill's first payment back, whatever the bill then owes. */
