@@ -234,7 +234,7 @@ alertes que vas atendre, l’activitat registrada, els correus relacionats amb t
 lliurar i els ajustos que vas guardar per última vegada.
 Si vas decidir absències, canvis de torn o respostes d’assistència d’altres persones, o vas publicar
 un quadrant, mira `workforce-decisions.json` per a les referències dels registres i les dates.
-Si vas registrar condicions de contracte per a altres persones, els dies i les hores en què no poden
+Si vas registrar condicions de contracte per a altres persones, les xifres d’abans de Waitron, els dies i les hores en què no poden
 treballar o que preferixen, o xifres de perfils de regles, este fitxer també en dona les referències
 i les dates.
 També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per a compensar amb temps lliure. Si vas corregir el saldo d’hores o de vacances d’una altra persona, només veus la referència i la data de la correcció.

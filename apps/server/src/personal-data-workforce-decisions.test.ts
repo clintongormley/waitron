@@ -10,6 +10,7 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import {
   absences,
   balanceCorrections,
+  beforeWaitron,
   employments,
   employmentTerms,
   payrollAdditions,
@@ -166,6 +167,7 @@ it("exports only decisions made for other staff after the initial write turn", a
       { id: "answer", action: "approve", at: AT },
       { id: "withdrawal", action: "withdraw", at: AT },
     ],
+    beforeWaitron: [],
     contractTerms: [],
     balanceCorrections: [],
     payrollAdditions: [],
@@ -234,6 +236,13 @@ it("lists contract and payroll decisions for others and the manager’s rule pro
       { ...correction, id: "another", createdByPersonId: "clara" },
     ]);
     const earlier = "2026-11-20T19:00:00.000Z";
+    const balance = { ...recorded, employmentId: "bea-contract", holidayDays: 3 };
+    await tx.insert(beforeWaitron).values([
+      { ...balance, id: "revised", holidayDays: 5 },
+      { ...balance, id: "original", createdAt: earlier },
+      { ...balance, id: "own", employmentId: "ana-contract" },
+      { ...balance, id: "other", createdByPersonId: "clara" },
+    ]);
     const version = { ...recorded, profileId: "floor", figures: NEUTRAL_WORK_RULES.profileStart };
     await tx.insert(ruleProfileVersions).values([
       { ...version, id: "second-version", startsOn: "2026-12-01" },
@@ -286,6 +295,10 @@ it("lists contract and payroll decisions for others and the manager’s rule pro
     payrollAdditions: [{ id: "added", at: AT }],
     payrollRemovals: [{ id: "removed", at: "2026-11-22T19:00:00.000Z" }],
     keptAsTimeOff: [{ id: "kept", at: AT }],
+    beforeWaitron: [
+      { id: "original", at: "2026-11-20T19:00:00.000Z" },
+      { id: "revised", at: AT },
+    ],
     contractTerms: [
       { id: "first-terms", at: "2026-11-20T19:00:00.000Z" },
       { id: "second-terms", at: AT },
@@ -395,6 +408,7 @@ it("names whoever last changed contract terms or a profile's figures, in both pe
   ]);
   const nothingElse = {
     balanceCorrections: [],
+    beforeWaitron: [],
     payrollAdditions: [],
     payrollRemovals: [],
     keptAsTimeOff: [],

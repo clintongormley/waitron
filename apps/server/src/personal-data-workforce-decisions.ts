@@ -4,6 +4,7 @@ import {
   absences,
   attendanceAnswers,
   balanceCorrections,
+  beforeWaitron,
   employments,
   employmentTerms,
   payrollAdditions,
@@ -78,6 +79,7 @@ async function workforceDecisions(db: Database, personId: string) {
   const contractDecisions = (
     table:
       | typeof balanceCorrections
+      | typeof beforeWaitron
       | typeof employmentTerms
       | typeof payrollAdditions
       | typeof timeOffChoices,
@@ -120,6 +122,7 @@ async function workforceDecisions(db: Database, personId: string) {
     attendance: attendance.sort(byTime),
     contractTerms: (await contractDecisions(employmentTerms)).sort(byTime),
     balanceCorrections: (await contractDecisions(balanceCorrections)).sort(byTime),
+    beforeWaitron: (await contractDecisions(beforeWaitron)).sort(byTime),
     payrollAdditions: (await contractDecisions(payrollAdditions)).sort(byTime),
     payrollRemovals: (
       await contractDecisions(

@@ -45,8 +45,6 @@ const CLASSIFIED: Record<string, Classification> = {
     out: ["id", "profile_id", "starts_on", "figures", "created_by_person_id", "created_at"],
   },
   contract_revisions: { in: [], out: ["person_id", "revision"] },
-  // A row of the tables for hours owed that somebody typed or removed for another person is not yet
-  // in the own copy of whoever did it.
   before_waitron: {
     in: [
       "count_from",
@@ -79,6 +77,7 @@ const CLASSIFIED: Record<string, Classification> = {
     in: [],
     out: ["id", "employment_id", "month", "created_by_person_id", "created_at"],
   },
+  // The recorder’s own copy still lacks balance corrections for others.
   balance_corrections: {
     in: [
       "side",

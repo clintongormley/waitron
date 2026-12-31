@@ -228,7 +228,7 @@ recorded activity, mail related to you, receipts you handed over and settings yo
 You also see when you created a master key.
 If you decided absences, swaps or attendance answers for other staff, or published a rota,
 look in `workforce-decisions.json` for the record references and dates.
-If you recorded contract terms for other staff, the days and times they cannot work or prefer, or
+If you recorded contract terms for other staff, their figures from before Waitron, the days and times they cannot work or prefer, or
 rule profile figures, that file gives their record references and dates too.
 It also lists the references and dates for hours or holiday days you added to or removed from payroll for other staff and hours you kept as time off for them. For corrections you made to other people’s hours or holiday balances, you see only the record reference and date.
 
