@@ -418,10 +418,14 @@ export class BookingPainter extends LitElement {
         @painter-save=${this.save}
       >
         ${views ? painterViewSwitch(views, "online", this.busy) : nothing}
+        ${this.phone.matches ? nothing : this.model?.pickers?.(this.busy)}
         ${
           waiting
-            ? html`<div slot="row" style="display:grid; gap:var(--wt-space-3)">
-                ${this.model?.pickers?.(this.busy, this.phone.matches)}
+            ? html`<div
+                slot="row"
+                style="display:grid; gap:var(--wt-space-3); padding-top:${this.phone.matches ? 0 : "var(--wt-space-3)"}"
+              >
+                ${this.phone.matches ? this.model?.pickers?.(this.busy, true) : nothing}
                 ${
                   this.failed
                     ? firstReadNotice(
@@ -434,7 +438,6 @@ export class BookingPainter extends LitElement {
                 }
               </div>`
             : html`
-                ${this.phone.matches ? nothing : this.model.pickers?.(this.busy)}
                 ${
                   this.readOnly || this.phone.matches || !this.model.columns.length
                     ? nothing

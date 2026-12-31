@@ -348,10 +348,19 @@ test("Calendar opens the requested department week, then shades the special date
   retry()!.click();
   await expect.poll(() => editor()?.model?.heading).toBe("Winter");
   expect(currentFrame()).toBe(frame);
+  const next = () => special.querySelector<HTMLElement>('[data-test="next-season"]')!;
+  const positions = () =>
+    [next(), special.querySelector('[name="department"]')!].map(
+      (control) => control.getBoundingClientRect().top,
+    );
+  const before = positions();
+  next().shadowRoot!.querySelector("button")!.focus();
   refuse = true;
   host.params = { season: "spring", department: "hall" };
   render(handle.render(true), root);
   await expect.poll(() => !!retry()).toBe(true);
+  expect.soft(positions()).toEqual(before);
+  expect.soft(special.activeElement === next()).toBe(true);
   expect.soft(frame.heading).toBe("Spring: standard week");
   expect.soft(frame.band).toBe("green");
   host.open.mockClear();
