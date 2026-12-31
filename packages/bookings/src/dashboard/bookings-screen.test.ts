@@ -2628,13 +2628,13 @@ describe("Bookings by table", () => {
     return { el, now, root, host, timeline, liveData };
   }
 
-  it("refreshes the table rows when the till changes today's floor", async () => {
+  it.each(["dining_tables.today", "floor_zones.today"])("refreshes on %s", async (type) => {
     const data = structuredClone(day);
     const { timeline, liveData } = await show("/bookings/view/tables", data);
     await expect.poll(() => timeline()?.textContent).toContain("Window");
     data.rooms = structuredClone(day.rooms);
     data.rooms[0]!.periods[1]!.zones[0]!.tables = [bench];
-    liveData.invalidate([{ type: "dining_tables.today" }]);
+    liveData.invalidate([{ type }]);
     await expect.poll(() => timeline()?.textContent).toContain("Bench");
   });
 

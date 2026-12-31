@@ -27,6 +27,7 @@ export const QUERY_DEPENDENCIES = {
     ...bookings,
     "dining_tables.today",
     "floor_zones",
+    "floor_zones.today",
     "floor_plans",
     "floor_plan_sets",
     "floor_plan_tables",
