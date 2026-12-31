@@ -887,7 +887,7 @@ export class FoundBillOpening {
       .fullInvoiceLineParts=${this.reopen.parts(h.fullInvoice().lineFor(h.historicalReceipt) ? h.fullInvoice().partsFor(h.historicalReceipt) : h.customerChange().partsFor(h.historicalReceipt))}
       .reopen=${this.reopen.row()}
       .fullInvoiceMade=${h.fullInvoice().madeFrom(h.historicalReceipt?.saleId)}
-      @full-invoice-open=${(event: CustomEvent<FullInvoiceOpen>) => void h.fullInvoice().start(event.detail, h.result()?.invoiceNumber ?? "", h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.workingOrderId : null)}
+      @full-invoice-open=${(event: CustomEvent<FullInvoiceOpen>) => void h.fullInvoice().start(event.detail, h.result()?.invoiceNumber ?? "", h.historicalReceipt?.kind === "invoice" ? (h.historicalReceipt.workingOrderId ?? h.result()?.workingOrderId ?? h.result()?.billId ?? null) : null)}
       @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.openReplacement(event.detail.saleId)}
       .historical=${h.historicalReceipt !== null}
       .receiptCopiesOnly=${h.documentDelivery().ticketDeliveryTarget()?.transaction === true}

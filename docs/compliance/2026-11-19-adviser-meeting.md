@@ -408,6 +408,13 @@ Unless an example names the document it starts from, it starts from one ticket, 
     3. F/12, F1, issued 5 April, date of operation 20 March, to Acme SL (NIF B12345674): €9.00 (base €8.18, VAT €0.82), its paper worded as above.
   - The beer is then given back on 10 April, after the full invoice of 5 April:
     4. FR/3, R1 "S", issued 10 April, date of operation 20 March, to Acme SL (NIF B12345674): €6.00 (base €5.45, VAT €0.55), the 2 portions of chips. Names F/12; states as replaced base €8.18, VAT €0.82. Its paper also shows the change, −€3.00.
+  - *Added on 31 December (our best guess).* A ticket already corrected. A table pays €12.00 and gets A/1. A €4.00 dish then comes off, €4.00 is given back, and the guest gets a corrected ticket, R/1, for €8.00. The guest then asks for a full invoice in the name of Acme SL. All on one day:
+    1. A/1, F2: €12.00 (base €10.91, VAT €1.09).
+    2. R/1, R5 "S": €8.00 (base €7.27, VAT €0.73). Names A/1; states as replaced base €10.91, VAT €1.09.
+    3. A/2, F2: −€8.00 (base −€7.27, VAT −€0.73), the credit. Its record names no other invoice.
+    4. F/1, F1, to Acme SL (NIF B12345674): €8.00 (base €7.27, VAT €0.73). Its record names no other invoice.
+
+    The papers of A/2 and F/1 name A/1, the first ticket, although their amount is R/1's and the ticket the guest holds may be R/1. *May they name A/1, or must they name R/1, or both?*
   - A ticket for a payment on account (added 2 December). On 19 March a table paid €30.00 on account and took its own ticket, S/90, which describes the operation as «Pago a cuenta — consumo en mesa 7». On 20 March they ask for it in Acme SL's name:
     1. S/91, F2, issued 20 March, date of operation 19 March: −€30.00 (base −€27.27, VAT −€2.73), the credit.
     2. F/13, F1, issued 20 March, date of operation 19 March, to Acme SL (NIF B12345674): €30.00 (base €27.27, VAT €2.73).
@@ -773,6 +780,13 @@ Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique
     3. F/12, F1, expedida el 5 de abril, fecha de operación 20 de marzo, a Acme SL (NIF B12345674): 9,00 € (base 8,18 €, cuota 0,82 €), con el papel redactado como arriba.
   - Después, el 10 de abril, se devuelve la cerveza, tras la factura completa del 5 de abril:
     4. FR/3, R1 "S", expedida el 10 de abril, fecha de operación 20 de marzo, a Acme SL (NIF B12345674): 6,00 € (base 5,45 €, cuota 0,55 €), las 2 raciones de patatas. Identifica F/12; importes sustituidos: base 8,18 €, cuota 0,82 €. Su papel muestra también el cambio, −3,00 €.
+  - *Añadido el 31 de diciembre (nuestra mejor interpretación).* Un tique ya rectificado. Una mesa paga 12,00 € y recibe A/1. Después se quita un plato de 4,00 €, se devuelven 4,00 € y el cliente recibe un tique rectificado, R/1, de 8,00 €. El cliente pide entonces una factura completa a nombre de Acme SL. Todo en el mismo día:
+    1. A/1, F2: 12,00 € (base 10,91 €, cuota 1,09 €).
+    2. R/1, R5 "S": 8,00 € (base 7,27 €, cuota 0,73 €). Identifica A/1; importes sustituidos: base 10,91 €, cuota 1,09 €.
+    3. A/2, F2: −8,00 € (base −7,27 €, cuota −0,73 €), el abono. Su registro no identifica ninguna otra factura.
+    4. F/1, F1, a Acme SL (NIF B12345674): 8,00 € (base 7,27 €, cuota 0,73 €). Su registro no identifica ninguna otra factura.
+
+    Los papeles de A/2 y F/1 identifican A/1, el primer tique, aunque su importe es el de R/1 y el tique que tiene el cliente puede ser R/1. *¿Pueden identificar A/1, o deben identificar R/1, o ambos?*
   - Un tique de un pago a cuenta (añadido el 2 de diciembre). El 19 de marzo una mesa paga 30,00 € a cuenta y se lleva su propio tique, S/90, que describe la operación como «Pago a cuenta — consumo en mesa 7». El 20 de marzo lo piden a nombre de Acme SL:
     1. S/91, F2, expedida el 20 de marzo, fecha de operación 19 de marzo: −30,00 € (base −27,27 €, cuota −2,73 €), el abono.
     2. F/13, F1, expedida el 20 de marzo, fecha de operación 19 de marzo, a Acme SL (NIF B12345674): 30,00 € (base 27,27 €, cuota 2,73 €).
@@ -1161,3 +1175,8 @@ to another customer more than once, or back to the first (A2572,
 [plan](../superpowers/plans/2026-11-28-substitution-2-full-invoice-changes.md)). The line above it now says
 that a booking's payment on account issued as a full invoice from the start can be moved once, until it is
 taken off. Copy both into the shared Google Doc before sending.
+
+On 31 December we added a ticket already corrected to question 15's point on a full invoice for a past
+ticket, in both languages (A2603): Waitron now offers the full invoice on the corrected ticket too. Its
+figures come from Waitron's own test of that bill (`apps/server/src/full-invoice-reissue-api.test.ts`); the
+tax agency's test service has not been asked. Copy it into the shared Google Doc before sending.

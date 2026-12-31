@@ -1,7 +1,7 @@
 import { enqueuePrintJob, MAX_DELIVERY_ATTEMPTS, PRINT_RETRY_MAX_WAIT_MS } from "@waitron/printing";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   previewCorrectionAmounts,
   recordCorrection,
@@ -32,6 +32,7 @@ import {
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
 import type { ProfileAction } from "@waitron/layouts";
+import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   decimal,
@@ -60,7 +61,17 @@ import {
 import { printOwedTickets } from "./owed-receipts.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
-import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import {
+  inTx,
+  provisionBillVenue,
+  refundAsManager,
+  seatedWith,
+  send,
+  tabWith,
+  takeContribution,
+  type BillVenue,
+} from "./testing/bill-venue.js";
+import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
@@ -72,8 +83,10 @@ import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
-import { changeThenPress } from "./testing/exactly-paid-fixture.js";
+import { changeThenPress, pressClose } from "./testing/exactly-paid-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { setDining } from "./testing/takeaway-menu.js";
+import { offerProducts } from "./testing/zone-offers.js";
 
 let venue: BillVenue;
 /** The administrator, holding every right, signed in on the first till. */
@@ -340,6 +353,25 @@ async function tenderOf(saleId: string) {
   return row!;
 }
 
+/** A refund of 3.00 of the receipt `saleId`, not yet answered. */
+async function pendingRefundOf(saleId: SaleId): Promise<typeof refunds.$inferInsert> {
+  return {
+    saleId,
+    tenderId: (await tenderOf(saleId)).id,
+    submissionId: randomUUID(),
+    fingerprint: "refund",
+    appliedAmount: 300,
+    reason: "Goodwill",
+    authorizedBy: venue.adminId,
+    requestedBy: venue.adminId,
+    source: "device",
+    deviceId: venue.deviceId,
+    nodeId: venue.cfg.nodeId,
+    method: "cash",
+    state: "pending",
+  };
+}
+
 /** Refusal reasons, each with the sale whose press meets it. */
 const REFUSALS: [reason: string, make: () => Promise<SaleId>][] = [
   [
@@ -388,21 +420,7 @@ const REFUSALS: [reason: string, make: () => Promise<SaleId>][] = [
     "refund_pending",
     async () => {
       const { saleId } = await receipt();
-      await venue.db.insert(refunds).values({
-        saleId,
-        tenderId: (await tenderOf(saleId)).id,
-        submissionId: randomUUID(),
-        fingerprint: "refund",
-        appliedAmount: 300,
-        reason: "Goodwill",
-        authorizedBy: venue.adminId,
-        requestedBy: venue.adminId,
-        source: "device",
-        deviceId: venue.deviceId,
-        nodeId: venue.cfg.nodeId,
-        method: "cash",
-        state: "pending",
-      });
+      await venue.db.insert(refunds).values(await pendingRefundOf(saleId));
       return saleId;
     },
   ],
@@ -1856,5 +1874,256 @@ describe("Make it a full invoice on a receipt whose reopened bill is now paid ov
       records: before.records + 3,
     });
     await settled.expectHeldOverpaid(billId, "1.00");
+  });
+});
+
+describe("Make it a full invoice on a corrected receipt", () => {
+  /** Each dish's offer, by name. */
+  const offers = new Map<string, string>();
+
+  beforeAll(() =>
+    inTx(venue, async (tx) => {
+      const ids = new Map<string, string>();
+      for (const [name, unitPrice, takeawayVatRate] of [
+        ["Stew", "8.00", "10.00"],
+        ["Toast", "4.00", "10.00"],
+        ["Soup", "3.00", "10.00"],
+        ["Cola", "6.05", "21.00"],
+      ] as const) {
+        const dish = {
+          categoryId: null,
+          name,
+          pricingUnit: "each" as const,
+          unitPrice,
+          takeawayVatRate,
+        };
+        ids.set(name, (await createProduct(tx, dish)).id);
+      }
+      const { offerFor } = await offerProducts(tx, { zone: "tables" });
+      for (const [name, id] of ids) offers.set(name, offerFor(id));
+    }),
+  );
+
+  /** A table's bill of one of each dish named, paid by card. */
+  async function paid(names: string[], amount: string, dining: "eat_in" | "takeaway" = "eat_in") {
+    const { tabId: billId } = await seatedWith(venue);
+    await inTx(venue, async (tx) => {
+      await setDining(tx, billId, dining);
+      await addTabRound(
+        tx,
+        venue.cfg,
+        billId,
+        names.map((name) => ({ menuItemId: offers.get(name)!, quantity: "1" })),
+      );
+    });
+    const paymentId = await takeContribution(venue, billId, amount, { method: "card" });
+    return { billId, paymentId, saleId: brandSaleId(await fixture.saleOf(venue, billId)) };
+  }
+
+  /** Reopens the bill, takes each dish off, refunding it, and closes: the receipt that issued. */
+  async function corrected(bill: { billId: string; paymentId: string }, off: [string, string][]) {
+    expect((await reopenInPlace(venue, bill.billId)).status).toBe(200);
+    for (const [name, amount] of off) {
+      const [line] = venue.db.all<{ n: number }>(
+        sql`select line_no as n from working_order_lines
+            where working_order_id = ${bill.billId} and name = ${name} order by line_no desc`,
+      );
+      const why = {
+        reasonId: await inTx(venue, cancelReasonId),
+        approver: { personId: venue.adminId, pin: "1234" },
+      };
+      const { db, app, cookie } = venue;
+      const cancelled = await cancelItemHttp(db, app, cookie, bill.billId, line!.n, "1", why);
+      expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+      const refunded = await refundAsManager(venue, bill.billId, bill.paymentId, amount, {
+        overpaid: true,
+      });
+      expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+    }
+    const closed = await pressClose(venue, venue.cookie, bill.billId);
+    expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+    const [last] = venue.db.all<{ id: string }>(
+      sql`select id from sales order by rowid desc limit 1`,
+    );
+    return brandSaleId(last!.id);
+  }
+
+  /** A receipt of 12.00 corrected to 8.00. */
+  async function correctedToEight() {
+    const bill = await paid(["Stew", "Toast"], "12.00");
+    return { ...bill, correctedId: await corrected(bill, [["Toast", "4.00"]]) };
+  }
+
+  /** The receipt and every document filed after it, in order. */
+  function filed(saleId: string) {
+    return venue.db
+      .all<{ id: string }>(
+        sql`select id from sales
+            where rowid >= (select rowid from sales where id = ${saleId}) order by rowid`,
+      )
+      .map(({ id }) => filedInvoiceOf(venue.db, id));
+  }
+
+  /** Each one's kind, total and VAT lines, then what a substitution says it replaces. */
+  const amounts = (saleId: string) =>
+    filed(saleId).map(({ kind, total, breakdown, rectifiedAmount: was }) => [
+      kind,
+      total,
+      ...breakdown.map(({ rate, base, vat }) => [rate, base, vat]),
+      ...(was ? [["replaces", was.base, was.vat]] : []),
+    ]);
+
+  const EIGHT_FILED = [
+    ["F2", "12.00", ["10.00", "10.91", "1.09"]],
+    ["R5", "8.00", ["10.00", "7.27", "0.73"], ["replaces", "10.91", "1.09"]],
+    ["F2", "-8.00", ["10.00", "-7.27", "-0.73"]],
+    ["F1", "8.00", ["10.00", "7.27", "0.73"]],
+  ];
+
+  it("files a credit of -8.00 and a full invoice of 8.00 for a 12.00 receipt corrected to 8.00", async () => {
+    const { saleId, correctedId } = await correctedToEight();
+    const before = written();
+
+    // A till that does not serve the bill's zone learns only that.
+    const notServed = {
+      status: 403,
+      json: { code: "service_zone.not_allowed", params: { zoneId: venue.zoneId } },
+    };
+    expect(await preview(correctedId, zonedTill)).toEqual(notServed);
+    expect(await write(correctedId, request(), zonedTill)).toEqual(notServed);
+    expect(await preview(correctedId)).toMatchObject({ status: 200, json: { total: "8.00" } });
+    expect(written()).toEqual(before);
+    const made = await write(correctedId, request({ medium: "receipt" }));
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = made.json as Record<string, string>;
+    const paperOf = async (id: string) =>
+      (await send(venue.app, adminCookie, "GET", `/api/transactions/${id}/receipt`)).json;
+    const first = expect.objectContaining({ invoiceNumber: filed(saleId)[0]!.number });
+    expect(await paperOf(invoiceSaleId!)).toMatchObject({
+      total: "8.00",
+      replaces: first,
+      lines: [expect.objectContaining({ gross: "8.00" })],
+    });
+    expect(await paperOf(creditSaleId!)).toMatchObject({ total: "-8.00", credits: first });
+    expect(amounts(saleId)).toEqual(EIGHT_FILED);
+  });
+
+  it.each(["older", "newer"])(
+    "gives what stands now, once only, from the %s of two corrected receipts",
+    async (which) => {
+      const bill = await paid(["Stew", "Toast", "Soup"], "15.00");
+      const older = await corrected(bill, [["Toast", "4.00"]]);
+      const newer = await corrected(bill, [["Soup", "3.00"]]);
+      const [asked, other] = which === "older" ? [older, newer] : [newer, older];
+
+      const made = await write(asked, request({ medium: "receipt" }));
+
+      expect(made.status, JSON.stringify(made.json)).toBe(200);
+      const { invoiceSaleId } = made.json as Record<string, string>;
+      expect(amounts(bill.saleId).slice(-2)).toEqual(EIGHT_FILED.slice(-2));
+      const before = written();
+      for (const again of [asked, other])
+        expect(await write(again, request({ medium: "receipt" }))).toMatchObject({
+          status: 409,
+          json: {
+            code: "sale.reissue_not_admitted",
+            params: { reason: "already_reissued", invoiceSaleId },
+          },
+        });
+      expect(written()).toEqual(before);
+    },
+  );
+
+  it("gives what stands now for a receipt the agency refused, asked from its replacement or correction", async () => {
+    const bill = await paid(["Stew", "Toast"], "12.00");
+    const replacement = await replacementOf(bill.saleId);
+    expect(await preview(replacement)).toMatchObject({ status: 200, json: { total: "12.00" } });
+    const correctedId = await corrected(bill, [["Toast", "4.00"]]);
+
+    const made = await write(correctedId, request({ medium: "receipt" }));
+
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    expect(amounts(bill.saleId).slice(-2)).toEqual(EIGHT_FILED.slice(-2));
+  });
+
+  it("waits while the bill is reopened again, can be taken back, and files at the close", async () => {
+    const { saleId, billId, correctedId } = await correctedToEight();
+    expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    const before = written();
+    expect((await preview(correctedId)).json).toMatchObject({ total: "8.00", reopened: true });
+    const asking = { ...request({ medium: "receipt" }), reopened: true };
+
+    await changeThenPress(venue, billId, async () => {
+      expect((await write(correctedId, asking)).json).toEqual({ kind: "waiting" });
+      expect((await preview(correctedId)).json).toMatchObject({
+        waiting: { customer: { legalName: "Acme SL" } },
+      });
+      expect((await write(correctedId, { recipient: null, reopened: true })).json).toEqual({
+        kind: "changed_back",
+      });
+      expect((await preview(correctedId)).json).not.toHaveProperty("waiting");
+      expect((await write(correctedId, asking)).json).toEqual({ kind: "waiting" });
+      expect(written()).toEqual(before);
+    });
+
+    expect(amounts(saleId)).toEqual(EIGHT_FILED);
+  });
+
+  it.each<[reason: string, make: () => Promise<SaleId>]>([
+    [
+      "nothing_left",
+      async () =>
+        corrected(await paid(["Stew", "Toast"], "12.00"), [
+          ["Toast", "4.00"],
+          ["Stew", "8.00"],
+        ]),
+    ],
+    [
+      "not_simplified",
+      async () => {
+        const bill = await paid(["Stew", "Toast"], "12.00");
+        await fixture.makeFullInvoice(venue.app, adminCookie, bill.saleId);
+        return corrected(bill, [["Toast", "4.00"]]);
+      },
+    ],
+    [
+      "refund_pending",
+      async () => {
+        const { saleId, correctedId } = await correctedToEight();
+        await venue.db.insert(refunds).values(await pendingRefundOf(saleId));
+        return correctedId;
+      },
+    ],
+  ])("still refuses %s, writing nothing", async (reason, make) => {
+    const asked = await make();
+    const before = written();
+    const refusal = {
+      status: 409,
+      json: { code: "sale.reissue_not_admitted", params: { reason } },
+    };
+    expect(await preview(asked)).toMatchObject(refusal);
+    expect(await write(asked, request({ medium: "receipt" }))).toMatchObject(refusal);
+    expect(written()).toEqual(before);
+  });
+
+  it("credits and repeats what still stands at each of two VAT rates", async () => {
+    const bill = await paid(["Stew", "Toast", "Cola"], "18.05", "takeaway");
+    const correctedId = await corrected(bill, [["Toast", "4.00"]]);
+
+    const made = await write(correctedId, request({ medium: "receipt" }));
+
+    expect(made.status, JSON.stringify(made.json)).toBe(200);
+    expect(amounts(bill.saleId)).toEqual([
+      ["F2", "18.05", ["10.00", "10.91", "1.09"], ["21.00", "5.00", "1.05"]],
+      [
+        "R5",
+        "14.05",
+        ["10.00", "7.27", "0.73"],
+        ["21.00", "5.00", "1.05"],
+        ["replaces", "15.91", "2.14"],
+      ],
+      ["F2", "-14.05", ["10.00", "-7.27", "-0.73"], ["21.00", "-5.00", "-1.05"]],
+      ["F1", "14.05", ["10.00", "7.27", "0.73"], ["21.00", "5.00", "1.05"]],
+    ]);
   });
 });

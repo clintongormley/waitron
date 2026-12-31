@@ -1117,6 +1117,7 @@ ordinary orderless F1 is still refused `invoice_delivery.corrective_only`.
   and whose `credits` is undefined (`transaction-receipt.ts:249`); a full invoice, a corrective or a
   credit asks for no preview. The ticket view has no API or sale id today (`:167-207`): `till-app.ts`
   (`:24038-24075`) passes them.
+  _2026-12-31 (A2603): a corrected receipt (R5) whose total is above zero now asks for the preview too._
 - Tests: the request paths and bodies written literally in
   `apps/till/src/full-invoice-reissue-requests.test.ts` (a later change to them goes to the owner);
   the button on an answer; a refusal's own reason words and no button; Open the full invoice on

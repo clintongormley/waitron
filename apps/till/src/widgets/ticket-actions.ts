@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import { compareDecimal, decimal } from "@waitron/shared";
 import type { closedBillHistory } from "./bill-payments-list.js";
 import { refundRow, reopenRow } from "../screens/till-receipt-screen.js";
 import "../screens/till-receipt-full-invoice.js";
@@ -33,9 +34,13 @@ export function ticketActions(
   const r = a.result;
   const giveBack = () =>
     a.dispatchEvent(new CustomEvent("give-back-open", { bubbles: true, composed: true }));
+  const standingReceipt =
+    r.invoiceType === "F2"
+      ? r.credits === undefined
+      : r.invoiceType === "R5" && compareDecimal(decimal(r.total), decimal("0")) > 0;
   return html`${printActions} ${printAgain}
   ${
-    r.invoiceType === "F2" && r.credits === undefined
+    standingReceipt
       ? html`<till-receipt-full-invoice
           .api=${a.fullInvoiceApi}
           .saleId=${a.saleId}
