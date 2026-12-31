@@ -12,6 +12,7 @@ import {
 } from "@waitron/db";
 import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import type { BookingRoom } from "@waitron/module";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { createBooking, getBooking, updateBooking } from "./bookings.js";
 import { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
