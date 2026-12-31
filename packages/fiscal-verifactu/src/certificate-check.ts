@@ -32,7 +32,7 @@ const UNREACHABLE_CODES = new Set([
   "UND_ERR_CONNECT_TIMEOUT",
 ]);
 
-function classify(error: unknown, timedOut: boolean): CheckRefusal {
+export function classify(error: unknown, timedOut: boolean): CheckRefusal {
   if (!(error instanceof VerifactuTransportError)) return { reason: "check_failed" };
   if (error.kind === "soap") {
     if (REFUSED_FAULT.test(error.faultReason ?? "")) return { reason: "aeat_refused" };

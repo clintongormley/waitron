@@ -31,6 +31,7 @@ import {
 } from "./first-fiscal-activation.js";
 import { errnoOf } from "./errno.js";
 import { createFiscalReadinessChecks } from "./fiscal-readiness-checks.js";
+import { sampleSeriesCode } from "./fiscal-readiness-runner.js";
 import { carriedSettings } from "./go-live-carried.js";
 import { checkLive } from "./go-live-check.js";
 import { assertHoursMove, copyVenueForGoLive } from "./go-live-copy.js";
@@ -320,9 +321,10 @@ export async function prepareLive(
     const { contribution, aeatCert } = early;
     const copy = copyOf(deps, nodeId, request.sessionId, provision.venue.timeZone);
     await assertHoursMove(practice, copy, provision.venue.dayCutover);
-    // Each try makes a new sample, whose number would otherwise repeat within a minute.
-    const seriesCode = `T${randomBytes(6).toString("hex")}`;
-    const sample = { ...provision, venue: { ...provision.venue, seriesCode } };
+    const sample = {
+      ...provision,
+      venue: { ...provision.venue, seriesCode: sampleSeriesCode() },
+    };
     signal.throwIfAborted();
     const test = await setup.runFiscalTest({ request: sample, contribution, secret: aeatCert });
     const { status } = test;

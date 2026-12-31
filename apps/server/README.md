@@ -364,7 +364,7 @@ The environment selects the fiscal endpoints and the card credential mode. At st
 checks it against the database. A build without a numbered release version refuses a production
 start with `server.unreleased_build`. See [The venue directory](#the-venue-directory).
 
-Preproduction fiscal submission is off by default. A dedicated integration target can set
+In preproduction a box does not send its own sales by default. A dedicated integration target can set
 `WAITRON_FISCAL_TEST_SUBMISSIONS=enabled`; a Demo or Prepare installation still refuses to drain even
 with that switch present. Production always runs the fiscal drain. On a Demo or Prepare box, or a
 preproduction box without that switch, the dashboard leaves out the records-waiting alert
@@ -487,12 +487,20 @@ holder's name with the saved legal name, ignoring capitals, accents, dots, comma
 another company's file is read. A refused file that could be opened still answers `holder` and
 `validUntil`.
 
-`POST /management-api/fiscal-certificate/check` sends AEAT a read-only question with a certificate,
-for a name and tax ID that need not be the saved ones (`checkCertificate`,
-`packages/fiscal-verifactu/src/certificate-check-file.ts`). It sends no invoice; a sample invoice in
-Preparation comes later. The body carries
-`legalName` and `taxId`, and `pfxBase64` and `passphrase`; without those two it checks the installed
-certificate. It has the same permission, sign-in and box rules as `read`. It saves nothing.
+`POST /management-api/fiscal-certificate/check` asks AEAT about a certificate, for a name and tax ID
+that need not be the saved ones (`checkCertificate`,
+`packages/fiscal-verifactu/src/certificate-check-file.ts`). In Preparation it sends one €1.00 sample
+invoice to AEAT's test service (`certificate-sample.ts`). The sample has a database and a random
+series of its own, so it uses none of the venue's invoice numbers. Its folder under `scratch` is
+deleted when the sample ends, or at the box's next start if that fails. A sample that has not ended
+after 60 seconds is answered `unreachable`. When the browser goes away the check stops and remembers
+nothing, but a sample already begun runs to its end. Any other box that may use a certificate sends
+a read-only question and no invoice.
+
+The body carries `legalName` and `taxId`, and `pfxBase64` and `passphrase`; without those two it
+checks the installed certificate. It has the same permission, sign-in and box rules as `read`. It
+saves no name, tax ID or certificate. In Preparation, a `valid` answer for the installed certificate
+and the saved tax ID ends an earlier refusal of it, as **Validate certificate** does.
 
 A bad name or tax ID is refused with `venue.detail_invalid`, naming the field. In production, a tax
 ID other than the saved one is refused with `sif.identity_change_waiting`, reason `live`. Both come

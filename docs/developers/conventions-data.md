@@ -3794,7 +3794,8 @@ dies leaves its file behind; the next holder overwrites it.
 that lock fails for another reason.** `freeSpaceAtStart` in the box's entry and `emptyScratch` in
 `bootServer` delete every entry in `<state>/scratch/`, keeping the root. Backup staging is
 `scratch/backup`; restore staging is `scratch/restore`. Stream restores, staged-restore entries,
-setup holdings copies, node copies and an unfinished live restaurant also live below scratch,
+setup holdings copies, node copies, a certificate check's sample invoice and an unfinished live
+restaurant also live below scratch,
 except a spare's first copy, an
 admitted mirror's selected handover backup and a spare's followed copy taken for an emergency
 switch, which wait in `<state>/pair-copy/` across the restart that places them (`spare-copy.ts`,

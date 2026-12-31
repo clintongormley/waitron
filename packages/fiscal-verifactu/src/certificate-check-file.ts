@@ -1,10 +1,10 @@
 import { credentialRevision } from "@waitron/credentials";
 import { readTaxpayer } from "@waitron/db";
-import type { FiscalCertificateSeat } from "@waitron/fiscal";
+import type { FiscalCertificateSeat, FiscalSampleFailure } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
 import { aeatEndpointFor, mtlsFetch, type CertMaterial } from "./aeat-transport.js";
 import { dateFault, invalid, parseCandidate, taxpayerFault } from "./certificate-candidate.js";
-import { checkWithAuthority, type CheckResult, type CheckTransport } from "./certificate-check.js";
+import { checkWithAuthority, type CheckTransport } from "./certificate-check.js";
 import { normaliseTaxId } from "./certificate-file.js";
 import { checkLocally, venueTimeZone } from "./certificate-install.js";
 import { latestInstall } from "./certificate-record.js";
@@ -14,6 +14,7 @@ import "./errors.js";
 
 type Check = NonNullable<FiscalCertificateSeat["check"]>;
 export type CheckDeps = Parameters<Check>[0] & { transport?: CheckTransport };
+type Sample = NonNullable<CheckDeps["sample"]>;
 
 /** AEAT's numbers for a tax ID it does not know. */
 const UNKNOWN_TAX_ID = /^Codigo\[(4104|4107|1109)\]\./;
@@ -24,10 +25,24 @@ function parseFile(raw: unknown) {
   return "pfxBase64" in raw || "passphrase" in raw ? parseCandidate(raw) : null;
 }
 
-function refusal(checked: Exclude<CheckResult, { ok: true }>) {
-  if (checked.reason === "aeat_fault" && UNKNOWN_TAX_ID.test(checked.details.faultReason))
+function refusal({ reason, details }: FiscalSampleFailure) {
+  if (reason === "aeat_fault" && UNKNOWN_TAX_ID.test(String(details?.faultReason)))
     return { reason: "tax_id_unknown", field: "taxId" } as const;
-  return { reason: checked.reason };
+  return { reason };
+}
+
+function sampleRefusal(sent: Awaited<ReturnType<Sample>>): FiscalSampleFailure {
+  if (sent.failure) return sent.failure;
+  if (sent.status === "uncertain") return { reason: "check_failed" };
+  return { reason: "aeat_fault", details: { faultReason: `Codigo[${sent.rejectionCode}].` } };
+}
+
+/** Rejects once `signal` aborts; the work itself goes on, and nobody is told how it ends. */
+function unlessAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason as Error), { once: true });
+    work.then(resolve, reject);
+  });
 }
 
 async function openFile(...asked: Parameters<typeof checkLocally>) {
@@ -54,7 +69,8 @@ async function openInstalled(
 }
 
 /** Asks AEAT about a file, or the installed certificate, for a name and tax ID that need not be the
- * saved ones. It writes nothing itself; a valid answer is remembered for the person. */
+ * saved ones: with the host's sample invoice where the host gives one, outside production, else with
+ * a read-only question. It writes nothing itself; a valid answer is remembered for the person. */
 export async function checkCertificate(
   deps: CheckDeps,
   rawBody: unknown,
@@ -87,33 +103,30 @@ export async function checkCertificate(
   signal.throwIfAborted();
   if (!opened.ok) return opened.answer;
 
-  const checked = await checkWithAuthority({
-    material: opened.material,
-    taxpayer: { legalName, taxId },
-    timeZone,
-    now,
-    signal,
-    transport: deps.transport ?? {
-      endpointFor: aeatEndpointFor(environment),
-      fetchFor: mtlsFetch,
-    },
-  });
-  signal.throwIfAborted();
-  if (!checked.ok) return refusal(checked);
+  const { material } = opened;
+  const transport = deps.transport ?? {
+    endpointFor: aeatEndpointFor(environment),
+    fetchFor: mtlsFetch,
+  };
+  let checkedEndpoint: string;
+  if (deps.sample && environment === "preproduction") {
+    const { pfx, ...rest } = material;
+    const secret = { ...rest, pfxBase64: pfx.toString("base64") };
+    const sent = await unlessAborted(deps.sample({ legalName, taxId, secret }), signal);
+    if (sent.status !== "accepted") return refusal(sampleRefusal(sent));
+    checkedEndpoint = transport.endpointFor(material.certKind);
+  } else {
+    const taxpayer = { legalName, taxId };
+    const asking = { material, taxpayer, timeZone, now, signal, transport };
+    const checked = await checkWithAuthority(asking);
+    signal.throwIfAborted();
+    if (!checked.ok) return refusal(checked);
+    checkedEndpoint = checked.endpoint;
+  }
   const checkedAt = deps.clock();
   const tooLate = dateFault(opened.details, timeZone, checkedAt);
   if (tooLate !== null) return tooLate;
 
-  const nameBound = environment !== "production";
-  rememberValidAnswer(read.kept, {
-    certificate: opened.certificate,
-    taxId,
-    ...(nameBound ? { boundName: legalName } : {}),
-    checkedAt,
-    checkedEndpoint: checked.endpoint,
-    validFrom: opened.details.validFrom,
-    validUntil: opened.details.validUntil,
-  });
   if (file === null && deps.accepted)
     await db.withWriteLock(async () => {
       const revision = await credentialRevision(db, { purpose: "fiscal.aeat" });
@@ -121,5 +134,16 @@ export async function checkCertificate(
       if (revision === read.revision && normaliseTaxId(saved) === taxId)
         await deps.accepted!(db, { revision, taxId: saved });
     });
+  const nameBound = environment !== "production";
+  signal.throwIfAborted();
+  rememberValidAnswer(read.kept, {
+    certificate: opened.certificate,
+    taxId,
+    ...(nameBound ? { boundName: legalName } : {}),
+    checkedAt,
+    checkedEndpoint,
+    validFrom: opened.details.validFrom,
+    validUntil: opened.details.validUntil,
+  });
   return { reason: "valid", ...(nameBound ? { nameBound } : {}) };
 }

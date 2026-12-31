@@ -28,6 +28,7 @@ export type {
   FiscalDeclarationsSeat,
   FiscalDutyDeps,
   FiscalDutyLog,
+  FiscalSampleFailure,
   UnreadableReply,
 } from "./contribution.js";
 export { emptyDrainResult, IssuanceRefusedError } from "./backend.js";

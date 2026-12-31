@@ -38,6 +38,10 @@ export interface FiscalDutyDeps {
   readonly setupSample?: {
     unavailable: () => void;
     refused: (code: string, message: string | null) => void;
+    /** Told why the send gave no answer about the invoice itself, also beside the two above. */
+    failed?: (failure: FiscalSampleFailure) => void;
+    /** Once aborted, a send still waiting for its answer is given up. */
+    signal?: AbortSignal;
   };
   readonly observeTestReply?: (reply: { status: number; receivedAt: string; body: string }) => void;
   readonly log?: FiscalDutyLog;
@@ -47,6 +51,8 @@ export interface FiscalDutyDeps {
   /** Once aborted, a running drain claims no further batch. */
   readonly signal?: AbortSignal;
 }
+
+export type FiscalSampleFailure = Pick<FiscalCertificateAnswer, "reason" | "details">;
 
 export interface FiscalCertificateAnswer {
   readonly outcome: "installed" | "refused";
@@ -138,7 +144,9 @@ export interface FiscalCertificateSeat {
   /** Asks the authority whether a file, or the installed certificate when the body carries none, may
    * file for a name and tax ID that need not be the saved ones. It writes nothing itself; an accepted
    * answer is kept in memory for that person, for 15 minutes. `authorize` runs before the file is
-   * opened, and answers the tidied, checked name and tax ID. Aborting `signal` rejects. */
+   * opened, and answers the tidied, checked name and tax ID. Aborting `signal` rejects.
+   * With `sample`, outside production, the question is a trial document the host files with the
+   * authority's test service from a database of its own; aborting `signal` does not end it. */
   check?(
     deps: {
       db: Database;
@@ -149,6 +157,16 @@ export interface FiscalCertificateSeat {
       authorize(tx: Transaction): Promise<{ personId: string; legalName: string; taxId: string }>;
       clock(): Date;
       accepted?: CertificateAccepted;
+      sample?(asked: {
+        legalName: string;
+        taxId: string;
+        /** As `provisioningSecret` takes it. */
+        secret: unknown;
+      }): Promise<{
+        status: "accepted" | "rejected" | "uncertain";
+        rejectionCode?: string | null;
+        failure?: FiscalSampleFailure;
+      }>;
     },
     body: unknown,
     now: Date,

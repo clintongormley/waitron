@@ -1,14 +1,23 @@
+import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Hono } from "hono";
 import { loadKeyRing } from "@waitron/credentials";
-import { withTransaction } from "@waitron/db";
+import { dayCutoverChanges, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
 import { FISCAL_SLOT } from "@waitron/fiscal-verifactu";
+import { readValidAnswer } from "@waitron/fiscal-verifactu/src/certificate-valid-answer.js";
 import { SOAP_FAULT_BODY } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
 import { dashboardSessions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { beforeEach, expect, it, vi } from "vitest";
+import { SCRATCH_DIR } from "@waitron/store";
+import { SOAP_ENDPOINTS_SELLO } from "@waitron/verifactu";
+import { sql } from "drizzle-orm";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { certificateSample, type CertificateSample } from "./certificate-sample.js";
 import { outsideManagement } from "./cloud-remote-management.js";
+import { submitFiscalReadiness } from "./fiscal-readiness-runner.js";
 import type { Logger } from "./logger.js";
 import { mountTaxDetailsApi, type TaxDetailsApiDeps } from "./tax-details-api.js";
 import { aeatNetwork, firstCertificate, standInForAeat } from "./testing/aeat-stand-in.js";
@@ -18,6 +27,7 @@ import { setupVenue, type Venue } from "./testing/venue-fixtures.js";
 vi.mock("undici", async (original) =>
   (await import("./testing/aeat-stand-in.js")).undiciWithoutNetwork(original),
 );
+vi.mock("./fiscal-readiness-runner.js", { spy: true });
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const path = "/management-api/fiscal-certificate/check";
@@ -48,7 +58,12 @@ function seat(open: (admitted: Admitted, signal: AbortSignal) => void = () => {}
 
 function mount(
   check: Check | undefined,
-  over: { allowed?: boolean; log?: Logger; environment?: TaxDetailsApiDeps["environment"] } = {},
+  over: {
+    allowed?: boolean;
+    log?: Logger;
+    environment?: TaxDetailsApiDeps["environment"];
+    sample?: CertificateSample;
+  } = {},
 ) {
   const app = new Hono();
   mountTaxDetailsApi(
@@ -61,6 +76,7 @@ function mount(
       environment: over.environment ?? "preproduction",
       mayUseCertificate: () => over.allowed ?? true,
       now: () => NOW,
+      sample: over.sample,
     },
     over.log ?? (() => {}),
   );
@@ -187,4 +203,147 @@ it("with the real module, asks the test service and logs no file, passphrase, na
 
 it("is absent where the fiscal module checks no certificate", async () => {
   expect((await mount(undefined).request(path, request())).status).toBe(404);
+});
+
+describe("the sample invoice of a box in Preparation", () => {
+  let stateDir: string;
+  beforeEach(async () => {
+    standInForAeat();
+    stateDir = await mkdtemp(join(tmpdir(), "certificate-sample-"));
+  });
+  afterEach(async () => {
+    aeatNetwork.aeat = undefined;
+    vi.restoreAllMocks();
+    await rm(stateDir, { recursive: true, force: true });
+  });
+  const samples = () => readdir(join(stateDir, SCRATCH_DIR));
+  const writes = () => suite.db.all(sql`select total_changes() as n`);
+  function preparing(migrationsRoot?: string) {
+    const log = vi.fn();
+    const sample = certificateSample({
+      ...{ db: suite.db, log },
+      config: { stateDir, migrationsRoot },
+    });
+    const app = mount(FISCAL_SLOT.certificate!.check!, { log, sample });
+    return { app, log, check: async () => (await app.request(path, request())).json() };
+  }
+
+  it("goes to the test service alone and changes nothing on the box, also while a new start of the day waits", async () => {
+    const waiting = { effectiveBusinessDay: "2099-02-01", dayCutover: "05:30:00" };
+    await suite.db.insert(dayCutoverChanges).values(waiting);
+    const before = writes();
+    expect(await preparing().check()).toEqual({ reason: "valid", nameBound: true });
+    expect(readValidAnswer(suite.db, venue.managerId)).not.toBeNull();
+    expect(writes()).toEqual(before);
+    expect(await readdir(stateDir)).toEqual([SCRATCH_DIR]);
+    expect(await samples()).toEqual([]);
+    const address = SOAP_ENDPOINTS_SELLO.preproduction;
+    expect(aeatNetwork.asked).toEqual([{ address, body: expect.any(String) }]);
+    const { body } = aeatNetwork.asked[0]!;
+    expect(body.match(/>T[0-9a-f]{12}-[^<]+</gi)).toHaveLength(1);
+    expect(body).toMatch(/Santet Deli Co SL.*B12345674/s);
+  });
+
+  it("tells that AEAT refused the invoice or stayed silent for 60 seconds, and leaves no folder", async () => {
+    const { log, check } = preparing();
+    const aeat = standInForAeat();
+    aeatNetwork.aeat = async (address, init) => {
+      const sent = />(T[0-9a-f]{12}-[^<]+)<.*?>(\d\d-\d\d-\d{4})</is;
+      const [, number, day] = sent.exec(String(init!.body))!;
+      aeat.reject(`${TAX_ID}|${number}|${day}`, 1109, "Refused");
+      return aeat.fetch(address, init);
+    };
+    expect(await check()).toEqual({ reason: "tax_id_unknown", field: "taxId" });
+    expect(await samples()).toEqual([]);
+
+    const time = new AbortController();
+    const limit = vi.spyOn(AbortSignal, "timeout").mockReturnValue(time.signal);
+    aeatNetwork.aeat = (_address, init) =>
+      new Promise((_resolve, reject) => {
+        init!.signal!.addEventListener("abort", () => reject(init!.signal!.reason as Error));
+        time.abort();
+      });
+    expect(await check()).toEqual({ reason: "unreachable" });
+    expect(limit.mock.calls).toEqual([[60_000]]);
+    await vi.waitFor(async () => expect(await samples()).toEqual([]));
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  function limited() {
+    const time = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(time.signal);
+    return time;
+  }
+
+  it("is unreachable when AEAT accepts it after its time is up, and nothing is remembered", async () => {
+    const time = limited();
+    const aeat = standInForAeat();
+    aeatNetwork.aeat = (address, init) => {
+      time.abort();
+      return aeat.fetch(address, init);
+    };
+    expect(await preparing().check()).toEqual({ reason: "unreachable" });
+    await vi.waitFor(async () => expect(await samples()).toEqual([]));
+    expect(aeatNetwork.asked).toHaveLength(1);
+    expect(readValidAnswer(suite.db, venue.managerId)).toBeNull();
+  });
+
+  it("is unreachable as soon as its time is up while it is being built; then its folder goes", async () => {
+    const time = limited();
+    let built!: () => void;
+    vi.mocked(submitFiscalReadiness).mockImplementationOnce(async () => {
+      time.abort();
+      await new Promise<void>((resolve) => (built = resolve));
+      return { status: "accepted" };
+    });
+    expect(await preparing().check()).toEqual({ reason: "unreachable" });
+    expect(await samples()).toHaveLength(1);
+    built();
+    await vi.waitFor(async () => expect(await samples()).toEqual([]));
+    expect(readValidAnswer(suite.db, venue.managerId)).toBeNull();
+  });
+
+  it("seals the certificate with a key of its own each time, never the box's", async () => {
+    const { check } = preparing();
+    await check();
+    await check();
+    const used = vi.mocked(submitFiscalReadiness).mock.calls.slice(-2);
+    const keys = [ring, ...used.map(([args]) => args.ring)].map(({ current }) => current.key);
+    expect(new Set(keys.map((key) => key.toString("hex"))).size).toBe(3);
+  });
+
+  it("that cannot be made is a failed check, with one log line that names nobody", async () => {
+    const broken = preparing(join(stateDir, "missing"));
+    expect(await broken.check()).toEqual({ reason: "check_failed" });
+    expect(await samples()).toEqual([]);
+    expect(aeatNetwork.asked).toEqual([]);
+    const line = ["warn", "fiscal.certificate_sample_failed", { errorCode: expect.any(String) }];
+    expect(broken.log.mock.calls).toEqual([line]);
+    for (const secret of Object.values(asked))
+      expect(JSON.stringify(broken.log.mock.calls)).not.toContain(secret);
+
+    vi.mocked(submitFiscalReadiness).mockResolvedValueOnce({ status: "uncertain" });
+    const { log, check } = preparing();
+    expect(await check()).toEqual({ reason: "check_failed" });
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it("ends by itself when the browser leaves; then its folder goes and nothing is remembered", async () => {
+    const browser = new AbortController();
+    const aeat = standInForAeat();
+    let answer!: () => void;
+    aeatNetwork.aeat = async (address, init) => {
+      browser.abort();
+      await new Promise<void>((resolve) => (answer = resolve));
+      return aeat.fetch(address, init);
+    };
+    const { app, log } = preparing();
+    const response = await app.request(path, { ...request(), signal: browser.signal });
+    expect(response.status).toBe(499);
+    expect(await samples()).toHaveLength(1);
+    answer();
+    await vi.waitFor(async () => expect(await samples()).toEqual([]));
+    expect(readValidAnswer(suite.db, venue.managerId)).toBeNull();
+    expect(log).not.toHaveBeenCalled();
+  });
 });

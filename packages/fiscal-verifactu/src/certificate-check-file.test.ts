@@ -308,6 +308,16 @@ describe("checkCertificate", () => {
     expect(f.server.requests()).toBe(1);
   }, 10_000);
 
+  it("remembers nothing when the browser leaves while an accepted certificate is told of", async () => {
+    const f = await fixture();
+    await store(companyFile);
+    await withTransaction(suite.db, (tx) => tx.update(taxpayer).set({ taxId: COMPANY.taxId }));
+    const accepted = vi.fn(async () => f.browser.abort());
+    await expect(f.check(null, { accepted })).rejects.toMatchObject({ name: "AbortError" });
+    expect(accepted).toHaveBeenCalledOnce();
+    expect(remembered()).toBeNull();
+  });
+
   it("opens no file for somebody who is not allowed", async () => {
     const f = await fixture();
     vi.mocked(openCertificate).mockClear();
@@ -325,6 +335,55 @@ describe("checkCertificate", () => {
     await expect(checkCertificate(f.deps, body, NOW)).rejects.toMatchObject({
       code: "fiscal.certificate_request_invalid",
       params: { field },
+    });
+  });
+
+  describe("with the host's sample invoice", () => {
+    type Sample = NonNullable<CheckDeps["sample"]>;
+    type Sent = Awaited<ReturnType<Sample>>;
+    const sampleOf = (sent: Sent) => vi.fn<Sample>(async () => sent);
+    const rejected = (rejectionCode: string): Sent => ({ status: "rejected", rejectionCode });
+    const fault = { reason: "aeat_fault", details: { faultReason: "Codigo[1109].Refused" } };
+
+    it.each<[string, Sent, object]>([
+      ["valid", { status: "accepted" }, { nameBound: true }],
+      ["tax_id_unknown", rejected("4104"), { field: "taxId" }],
+      ["tax_id_unknown", rejected("4107"), { field: "taxId" }],
+      ["tax_id_unknown", rejected("1109"), { field: "taxId" }],
+      ["tax_id_unknown", { status: "rejected", failure: fault }, { field: "taxId" }],
+      ["aeat_fault", rejected("1110"), {}],
+      ["aeat_refused", { ...rejected("4112"), failure: { reason: "aeat_refused" } }, {}],
+      ["not_accepted", { status: "rejected", failure: { reason: "not_accepted" } }, {}],
+      ["unreachable", { status: "uncertain", failure: { reason: "unreachable" } }, {}],
+      ["check_failed", { status: "uncertain" }, {}],
+    ])("while preparing, answers %s for %j and asks nothing else", async (reason, sent, more) => {
+      const f = await fixture();
+      const sample = sampleOf(sent);
+      await expect(f.check(companyFile, { sample })).resolves.toEqual({ reason, ...more });
+      const secret = { ...bodyOf(companyFile), certKind: "representante" };
+      const { legalName, taxId } = COMPANY;
+      expect(sample.mock.calls).toEqual([[{ legalName, taxId, secret }]]);
+      expect(f.server.requests()).toBe(0);
+      expect(remembered()?.checkedEndpoint).toBe(reason === "valid" ? f.server.origin : undefined);
+    });
+
+    it("sends the installed certificate, and none that its own checks refuse", async () => {
+      const f = await fixture();
+      const sample = sampleOf({ status: "accepted" });
+      await store(companyFile);
+      await expect(f.check(null, { sample })).resolves.toEqual(VALID);
+      expect(sample.mock.calls[0]![0].secret).toMatchObject(bodyOf(companyFile));
+      await expect(f.check(personFile, { sample })).resolves.toEqual({ reason: "other_taxpayer" });
+      expect(sample).toHaveBeenCalledOnce();
+    });
+
+    it("on live never sends one", async () => {
+      const f = await fixture();
+      const sample = sampleOf({ status: "accepted" });
+      const live = { environment: "production", authorize: async () => PERSON } as const;
+      await expect(f.check(personFile, { ...live, sample })).resolves.toEqual({ reason: "valid" });
+      expect(sample).not.toHaveBeenCalled();
+      expect(f.server.requests()).toBe(1);
     });
   });
 });
