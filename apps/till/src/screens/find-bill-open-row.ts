@@ -1,7 +1,7 @@
 import { latenessJob, mapLook, TAB_KINDS } from "../state/floor-look.js";
 import { counterDishSummary, counterBalance } from "../widgets/counter-floor-row.js";
 import { counterPreparationAlert, readyToHandOver } from "../state/counter-ready.js";
-import type { BillSnapshot } from "./find-bill-open.js";
+import type { BillListSnapshot } from "./find-bill-open.js";
 import { html, nothing } from "lit";
 import { addDecimal, compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import type { BillRow, OpenRow } from "../api/find-bill-types.js";
@@ -33,8 +33,9 @@ export function openRow(
   row: OpenRow,
   timeZone: string,
   disabled: boolean,
-  snapshot: BillSnapshot | undefined,
+  snapshot: BillListSnapshot | undefined,
   emit: (name: string, detail: unknown) => void,
+  waiting = false,
 ) {
   const money = (amount: string) => formatMoney(amount, currentLocale());
   if (!("bill" in row)) {
@@ -79,7 +80,7 @@ export function openRow(
   const now = Date.now();
   const look = members?.length ? mapLook(members, now) : null;
   const job = look?.job;
-  const order = !b.partyId ? snapshot?.orders.find((o) => o.id === b.workingOrderId) : undefined;
+  const order = !b.partyId ? snapshot?.orders?.find((o) => o.id === b.workingOrderId) : undefined;
   const ready = order && readyToHandOver(order);
   function state() {
     if (b.offTable) return html`<span data-mark="reopened">${t("table.bill_reopened")}</span>`;
@@ -112,7 +113,7 @@ export function openRow(
       direct &&
       !b.offTable &&
       b.zoneId &&
-      snapshot?.canOpen(b.zoneId, b.workingOrderId) !== false &&
+      snapshot?.canOpen?.(b.zoneId, b.workingOrderId) !== false &&
       !b.partyId &&
       !b.copiedCollection &&
       !b.collectionStatus &&
@@ -143,10 +144,13 @@ export function openRow(
     class="sale"
     data-bill=${b.workingOrderId}
     data-transaction=${row.transactionId}
-    ?disabled=${disabled}
+    ?disabled=${disabled && !waiting}
+    aria-busy=${waiting || nothing}
     @click=${openBill}
   >
-    <span class="time">${rowTime(row.issuedAt, timeZone)}</span>
+    <span class="time"
+      >${waiting ? html`<wt-spinner decorative></wt-spinner>` : rowTime(row.issuedAt, timeZone)}</span
+    >
     <span class="place"
       >${place}${guest && guest !== place ? html`<span class="guest"> · ${guest}</span>` : nothing}</span
     >

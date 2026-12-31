@@ -7,7 +7,11 @@ import type { TableState } from "../api/floor-api.js";
 import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 
+export type BillListSnapshot = Pick<BillSnapshot, "tables" | "zones" | "live"> &
+  Partial<Pick<BillSnapshot, "orders" | "canOpen" | "refresh">>;
+
 export interface BillSnapshot {
+  zones?: readonly import("../api/floor-api.js").FloorZone[];
   tables: readonly TableState[];
   orders: (CounterWaitingOrder | HeldOrderSummary)[];
   live?: TillLiveConnection | undefined;
@@ -68,6 +72,7 @@ export function billSnapshot(
   [live, waiting, held, refunds, refreshCounter, canOpen]: BillSources,
 ): BillSnapshot {
   return {
+    zones: h.zones(),
     tables: h.opening.tables(),
     orders: [...waiting, ...held],
     live,
@@ -147,7 +152,7 @@ export function openReadyOrder(h: FoundBillOpeningHost, row: BillRow) {
 
 function openCounterOrder(h: FoundBillOpeningHost, row: BillRow, readyOnly: boolean) {
   const view = h.renderRoot().querySelector("till-find-bill-screen");
-  const order = view?.snapshot?.orders.find((o) => o.id === row.workingOrderId);
+  const order = view?.snapshot?.orders?.find((o) => o.id === row.workingOrderId);
   if (!view || !order || !row.zoneId) return false;
   const ready = readyToHandOver(order);
   if (readyOnly && !ready) return false;
@@ -156,7 +161,7 @@ function openCounterOrder(h: FoundBillOpeningHost, row: BillRow, readyOnly: bool
     !("status" in order && order.status === "placed" && order.zoneId === row.zoneId)
   )
     return false;
-  if (!view.snapshot?.canOpen(row.zoneId, order.id)) return false;
+  if (!view.snapshot?.canOpen?.(row.zoneId, order.id)) return false;
   view.dispatchEvent(
     new CustomEvent("open-parked", {
       bubbles: true,

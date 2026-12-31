@@ -1,3 +1,4 @@
+import { advancesLeftWaiting } from "./booking-advance-left.js";
 import { leftUnpaidPartyClosed } from "./bill-reopen-state.js";
 import { partyOfOrder } from "./parties.js";
 import { releaseCollection } from "./collection-release.js";
@@ -570,7 +571,11 @@ export async function completePrepaidBooking(tx: Transaction, billId: string) {
     .get();
   if (payment)
     for (const seat of enabledBookingPayments(ALL_MODULES))
-      await seat.completeSeatedBill(tx, billId);
+      await seat.completeSeatedBill(
+        tx,
+        billId,
+        async (ids) => (await advancesLeftWaiting(tx, ids)).size > 0,
+      );
 }
 
 export async function recordTableSettlement(tx: Transaction, billId: string) {

@@ -203,7 +203,11 @@ export interface WaitingBookingPayment {
 }
 
 export interface BookingPayments {
-  completeSeatedBill(tx: Transaction, billId: string): Promise<void>;
+  completeSeatedBill(
+    tx: Transaction,
+    billId: string,
+    stillWaiting: (saleIds: readonly string[]) => Promise<boolean>,
+  ): Promise<void>;
   /**
    * The payments of bookings dated the venue's day at `now` or the day before that are booked or
    * seated, whether or not a bill has taken them off since.
@@ -242,6 +246,19 @@ export type CustomerBookingPayment = DescribedAdvance;
 
 export interface CustomerBookings {
   refreshBusinessDays(tx: Transaction, now: Date): Promise<void>;
+  unlinkSeatedBooking(
+    tx: Transaction,
+    id: string,
+    tabId: string,
+    keepTables: boolean,
+  ): Promise<void>;
+  /** A null table keeps the tables already reserved for this party. */
+  linkSeatedBooking(
+    tx: Transaction,
+    id: string,
+    tableId: string | null,
+    tabId: string,
+  ): Promise<void>;
   /**
    * The bookings whose guests were seated on exactly these orders, the earliest first. It checks no
    * permission and follows no link between orders.
@@ -267,7 +284,8 @@ export interface CustomerBookings {
   }>;
   /**
    * Those `ids` name, as {@link find} reads them, that are still booked for the venue day `from`
-   * (`YYYY-MM-DD`) or later, the earliest first. It checks no permission.
+   * (`YYYY-MM-DD`) or later, plus booked, seated or completed bookings with payment links
+   * on that day or the previous day, earliest first. The caller checks payment state and access.
    */
   upcoming(
     tx: Transaction,

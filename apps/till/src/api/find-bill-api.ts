@@ -9,6 +9,7 @@ import type {
   FindBillOptions,
   FoundBooking,
   BookingChange,
+  BookingDestination,
 } from "./find-bill-types.js";
 import type {
   GiveBackView,
@@ -33,7 +34,13 @@ import type {
   TenderRefundView,
   TenderRefundAcknowledgment,
 } from "./tender-refund-types.js";
-import { TABLE_REQUEST_LIMIT_MS, type TillRequest, type ReadOptions } from "./till-request.js";
+import {
+  limited,
+  READ_LIMIT_MS,
+  TABLE_REQUEST_LIMIT_MS,
+  type TillRequest,
+  type ReadOptions,
+} from "./till-request.js";
 
 /** What a close as a deferred payment reads of a bill: of one not yet invoiced, the invoice the
  * close would issue. Find a bill's single bill read sends it only for a bill it shows for
@@ -146,6 +153,34 @@ export class FindBillApi extends DrawerApi {
   /** `authorizers` are who may approve a change by PIN. */
   getBooking(id: string): Promise<{ booking: FoundBooking; authorizers: StaffMember[] }> {
     return this.#request(`/api/bookings/${encodeURIComponent(id)}`, "GET");
+  }
+  async assignBookingPayments(
+    booking: FoundBooking | { id: string },
+    destination: BookingDestination,
+    submissionId: string,
+  ): Promise<{ workingOrderId: string }> {
+    const limit =
+      "reopen" in destination && destination.reopen ? limited(READ_LIMIT_MS) : undefined;
+    try {
+      return await this.#request<{ workingOrderId: string }>(
+        `/api/bookings/${encodeURIComponent(booking.id)}/assign`,
+        "POST",
+        {
+          ...destination,
+          submissionId,
+          ...(!("payments" in booking)
+            ? {}
+            : (booking.move ?? {
+                payments: booking.payments
+                  .filter((payment) => payment.waiting)
+                  .map(({ saleId, left }) => ({ saleId, left })),
+              })),
+        },
+        limit?.signal,
+      );
+    } finally {
+      limit?.done();
+    }
   }
   alsoBooked(id: string, tableId: string, date: string, single: boolean): Promise<TableBooking[]> {
     return this.#request(

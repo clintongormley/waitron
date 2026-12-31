@@ -1343,6 +1343,28 @@ describe("till-bill-refund-dialog: how much and why", () => {
     expect(field(el, "reason")!.value).toBe("");
   });
 
+  it("retries reasons, receipt options and cash drawers from one offline panel", async () => {
+    const refundDrawers = vi
+      .fn()
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue([{ id: "bar", name: "Bar" }]);
+    const el = await mount({
+      reasons: null,
+      reasonsFailure: "box-unreachable",
+      drawerApi: { refundDrawers },
+    });
+    const retry = vi.fn(async () => {});
+    el.deliveryWait = () => ({ failure: "box-unreachable", retry, loading: false });
+    el.retryReasons = vi.fn(async () => {});
+    await el.updateComplete;
+    expect(root(el).querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
+    expect.soft(actions(el).error).toBe("");
+    await click(el, "[data-first-read-retry]");
+    expect(field(el, "drawer")?.value).toBe("bar");
+    expect(retry).toHaveBeenCalledOnce();
+    expect(el.retryReasons).toHaveBeenCalledOnce();
+  });
+
   it("a keyboard Try again on the failed reasons read hands focus to the window's heading once they load", async () => {
     const el = await mount({ reasons: null, reasonsFailure: { failed: "adjust.reasons_error" } });
     el.retryReasons = async () => {

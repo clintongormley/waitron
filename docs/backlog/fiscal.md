@@ -244,8 +244,10 @@ it in `booking_advances`. Choose the drawer that received the cash or Outside Wa
 For a payment received today, Waitron queues a drawer opening only for the chosen drawer.
 For an earlier payment, it adds cash if the drawer has no saved count or if the last count,
 recount or finish in drawer sequence falls before that business day ([payment place](../superpowers/plans/2026-12-27-a2402-payment-place.md)).
-In Pay, add the whole booking payment to the bill. The box records it as a received
-`booking_advance` payment (`POST /api/working-orders/:id/booking-payments`). No money moves.
+From the booking in **Bills** or **Seat**, add its waiting payments to a seated table’s bill
+or an open Counter order (`POST /api/bookings/:id/assign`). From the table menu, choose
+**Booking** to put them on the bill on screen. The box records each as a received
+`booking_advance` payment. No money moves.
 If it covers the bill exactly, close the bill by hand to issue the €0.00 receipt.
 
 If the meal costs less, use **Refund** or **Keep as tip** on the overpaid bill.
@@ -254,7 +256,8 @@ leaves €1 over. Refund the last €1 and the invoice comes to €6. Keeping th
 as a tip also corrects the invoice to €6. In either case, close the bill by hand
 to issue the €0.00 receipt.
 
-Adding the payment is final. You can refund it in cash or outside Waitron while the bill
+If you chose the wrong bill, open the booking in **Bills** and choose **Move** when offered.
+You can refund it in cash or outside Waitron while the bill
 is open or reopened. On a closed bill you can return the excess
 ([A2395 plan](../superpowers/plans/2026-12-25-c-a2395-booking-refund.md)).
 When a booking alone paid a bill that is reopened, cut and refunded, the close sends the booking's

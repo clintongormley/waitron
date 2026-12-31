@@ -1,6 +1,4 @@
 import { payConnectionNotice } from "./widgets/main-server-notice.js";
-import { mayHaveSaved } from "./state/bill-payment.js";
-import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
 import { refundActions } from "./screens/bill-money-notice.js";
@@ -61,21 +59,6 @@ export class TillPayViews {
           : undefined,
       print: () => void this.options.printPaymentSlip(orderId, paymentId),
     };
-  }
-
-  #takeOffSent?: { key: string; id: string };
-
-  #bookingKey(open: BillPaying, saleId: string) {
-    return JSON.stringify([open.id, open.billId, saleId]);
-  }
-
-  async #bookingApplied(open: BillPaying, balance: BillBalance) {
-    const { app, placement } = this.options;
-    const session = placement.operatorSession();
-    this.#takeOffSent = undefined;
-    if (compareDecimal(decimal(balance.outstanding), decimal("0")) > 0) return;
-    await this.options.paymentChecks().rereadPayingOrder(open, balance);
-    if (app.isConnected && session === placement.operatorSession()) this.#dismissPay(open);
   }
 
   #offer?: {
@@ -259,18 +242,6 @@ export class TillPayViews {
           open.refusal?.balanceRead && !open.refunding && !open.asked
             ? async () => {
                 await this.options.paymentChecks().retryBalance(open);
-                const now = this.options.bill.billPayingNow(open.id);
-                const pending = this.#takeOffSent;
-                if (
-                  pending &&
-                  now?.balance?.payments.some(
-                    (p) =>
-                      p.method === "booking_advance" &&
-                      p.saleId !== undefined &&
-                      pending.key === this.#bookingKey(open, p.saleId),
-                  )
-                )
-                  await this.#bookingApplied(open, now.balance);
               }
             : undefined
         }
@@ -333,38 +304,6 @@ export class TillPayViews {
             this.options.billPaying = { ...this.options.billPaying, guestHandedBack: true };
         }}
         .rereadBalance=${() => results.rereadBillPaying(open.id, open.billId)}
-        .takeOff=${async (saleId: string) => {
-          const { id, billId } = open;
-          const { app, bill, placement } = this.options;
-          const key = this.#bookingKey(open, saleId);
-          if (this.#takeOffSent?.key !== key) this.#takeOffSent = { key, id: crypto.randomUUID() };
-          const sent = this.#takeOffSent.id;
-          const session = placement.operatorSession();
-          const current = () =>
-            app.isConnected &&
-            session === placement.operatorSession() &&
-            bill.billPayingNow(id)?.billId === billId;
-          let taken: BillBalance | null;
-          try {
-            taken = await payWholeAfterAnswer(this.options.tableAllergy(), billId, current, () =>
-              app.api.takeOffBookingPayment(billId, sent, saleId),
-            );
-            if (!taken) return;
-          } catch (error) {
-            if (!mayHaveSaved(error, false) || !current()) throw error;
-            const refreshed = await results.rereadBillPaying(id, billId);
-            if (
-              !refreshed?.payments.some(
-                (p) => p.method === "booking_advance" && p.saleId === saleId,
-              )
-            )
-              throw error;
-            if (current()) await this.#bookingApplied(open, refreshed);
-            return;
-          }
-          await results.showBillPayingBalance(id, billId, taken, results.nextTick());
-          if (current()) await this.#bookingApplied(open, taken);
-        }}
         .zeroClose=${counterZeroPay(
           open,
           () =>

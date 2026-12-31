@@ -9,6 +9,7 @@ export const galicianCorrections = {
   "adjust.note_required": "Este motivo precisa unha nota.",
   "adjust.reason": "Motivo",
   "adjust.reason_required": "Escolle un motivo",
+  "bill_refund.options_error": "Non se puideron cargar as opcións do tícket.",
   "adjust.reasons_error": "Non se puideron cargar os motivos.",
   "adjust.unconfirmed":
     "O servidor non respondeu. Pode que se gardase o cambio. Volveuse ler a conta.",

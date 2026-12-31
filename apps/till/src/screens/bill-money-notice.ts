@@ -67,20 +67,6 @@ export function beingPaidNotice(balance: BillBalance | null): TemplateResult | t
   </p>`;
 }
 
-/** "Booking payment waiting: €1,000.00" while a booking's payment waits at the bill's tables. */
-export function bookingPaymentNotice(balance: BillBalance | null): TemplateResult | typeof nothing {
-  const here = balance?.bookingPaymentsWaiting?.filter((payment) => payment.atThisTable) ?? [];
-  if (here.length === 0) return nothing;
-  return html`${here.map(
-    (payment) =>
-      html`<p class="bill-money-notice" role="status" data-booking-payment-waiting>
-        ${fill(t("table.booking_payment_waiting"), {
-          amount: formatMoney(payment.left, currentLocale()),
-        })}
-      </p>`,
-  )}`;
-}
-
 export function refundActions(
   balance: BillBalance,
   r: BillRefundView,

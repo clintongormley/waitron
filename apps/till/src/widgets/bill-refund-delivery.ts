@@ -1,3 +1,4 @@
+import { firstReadNotice } from "./first-read-notice.js";
 import { deliveryEmailError } from "./delivery-email-error.js";
 import { compareDecimal, decimal, isValidEmail, isZeroDecimal } from "@waitron/shared";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
@@ -14,6 +15,10 @@ import { NO_WAY, documentDue } from "../state/close-paid-bill.js";
 import { payHeldInvoice } from "../state/pay-invoice-choice.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { needsReceiptChoice, revealDeliveryAddress } from "./pay-delivery.js";
+
+export type DeliveryWait = NonNullable<BillRefunding["deliveryRead"]> & {
+  retry: () => Promise<void>;
+};
 
 export interface RefundReceiptOffer {
   extra: string;
@@ -208,7 +213,9 @@ export class BillRefundDelivery {
     this.changed();
   }
 
-  render() {
+  render(wait?: DeliveryWait) {
+    if (wait?.failure) return firstReadNotice(wait.failure, wait.retry, true, wait.loading);
+    if (wait?.waiting) return firstReadNotice("waiting", undefined, true);
     const mode = this.#mode;
     if (mode === "hidden") return nothing;
     const document = documentDue(this.host.receiptOffer!.correctionDue);

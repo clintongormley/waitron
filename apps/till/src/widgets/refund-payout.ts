@@ -164,6 +164,10 @@ export class RefundDrawer {
       : "";
   }
 
+  async retryWith(api: DrawerRead | undefined, read?: Promise<void>) {
+    await Promise.all([read, this.failed && this.load(api, this.unavailable)]);
+  }
+
   valid(api?: DrawerRead) {
     if (this.failed) void this.load(api, this.unavailable);
     if (this.#unchosen) {

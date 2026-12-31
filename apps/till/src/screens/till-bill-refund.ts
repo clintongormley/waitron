@@ -7,7 +7,7 @@ import { focusAfterRefundApproval, focusAfterRefundView } from "./bill-refund-fo
 import { errorText } from "../widgets/counter-error-message.js";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
-import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { watchFirstRead, failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { unknownAfterRefusalBeforeRoute } from "../state/sale-refusals.js";
 import { html, nothing } from "lit";
 import { compareDecimal, decimal, isZeroDecimal, subtractDecimal, toScale } from "@waitron/shared";
@@ -216,6 +216,7 @@ type RefundingView = ReturnType<typeof unansweredOf> & {
   approverError: ApproverRefusal | null;
   choose: (payment: BillPaymentView) => void;
   retryReasons: () => Promise<void>;
+  retryDelivery: () => Promise<void>;
   ask: (event: Event) => void;
   close: () => void;
   approve: (event: Event) => void;
@@ -262,6 +263,16 @@ export function renderBillRefunding(view: RefundingView) {
       .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
       .noDrawer=${view.noDrawer}
+      .deliveryWait=${(asked: RefundAsk) => {
+        if (
+          !open.deliveryRead ||
+          !repaidParts({ ...open, asked }).some(
+            ({ payment }) => payment.method === "booking_advance",
+          )
+        )
+          return;
+        return { ...open.deliveryRead, retry: view.retryDelivery };
+      }}
       .receiptFor=${(asked: RefundAsk) => refundReceiptOffer(view, () => repaidParts({ ...open, asked }), asked.appliedAmount)}
       .devices=${view.deviceSheet.devices(overpaid ? 0 : view.panelInset)}
       @pay-equipment-pick=${view.deviceSheet.pick}
@@ -395,6 +406,7 @@ export class BillRefunds {
             chooseRefundPayment(this.#billRefundingNow(open.id), payment) ?? this.app.billRefunding;
         },
         retryReasons: () => this.#loadBillRefundReasons(open.id),
+        retryDelivery: () => this.#loadDeliveryOptions(open.id),
         ask: (event) => void this.#onRefundContinue(event, payment),
         close: () =>
           void this.app.navigation.backFromPayChild("refund", () => this.closeBillRefunding(true)),
@@ -603,7 +615,8 @@ export class BillRefunds {
   }
 
   async #loadDeliveryOptions(id: number): Promise<void> {
-    const open = this.app.billRefunding!;
+    const open = this.#billRefundingNow(id);
+    if (!open || open.deliveryRead?.loading) return;
     const balance = refundBalance(open, this.app.billPaying);
     this.#unansweredRefund = stillUnanswered(this.#unansweredRefund, balance);
     if (!balance || balance.cancelled || !owing(balance)) return;
@@ -612,11 +625,25 @@ export class BillRefunds {
     );
     if (!booked) return;
     const api = this.actions.api;
-    const read = () => readInvoiceDeliveryOptions(api, open.billId, true);
+    const deliveryRead = { loading: true, failure: open.deliveryRead?.failure };
+    this.app.billRefunding = { ...open, deliveryRead };
+    const stop = watchFirstRead((stage) => {
+      const current = this.#billRefundingNow(id);
+      if (stage === "waiting" && current && !deliveryRead.failure)
+        this.app.billRefunding = { ...current, deliveryRead: { ...deliveryRead, waiting: true } };
+    });
+    let failure: FailedReadView = "box-unreachable";
+    const read = () =>
+      readInvoiceDeliveryOptions(api, open.billId, (error) => {
+        failure = failedTillRead(error, "bill_refund.options_error");
+      });
     const deliveryOptions = (await read()) ?? (this.#billRefundingNow(id) && (await read()));
+    stop();
     const now = this.#billRefundingNow(id);
-    if (now && deliveryOptions && this.actions.api === api)
-      this.app.billRefunding = { ...now, deliveryOptions };
+    if (now && this.actions.api === api)
+      this.app.billRefunding = deliveryOptions
+        ? { ...now, deliveryOptions, deliveryRead: undefined }
+        : { ...now, deliveryRead: { loading: false, failure } };
   }
 
   #billRefundingNow(id: number): BillRefunding | null {

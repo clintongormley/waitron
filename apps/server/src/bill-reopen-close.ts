@@ -82,7 +82,7 @@ import { storedActingConfig } from "./request-config.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { billCopiesOf, receiptDocumentsOf } from "./receipt-version.js";
 import { correctionPrints } from "./restated-receipt-lines.js";
-import type { TillSaleResult } from "./till-sale.js";
+import { completePrepaidBooking, type TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import {
   isDeviceConfig,
@@ -230,7 +230,7 @@ export async function closeReopenedBill(
         closeZero: true,
       });
     else await settleClosedWithNoTill(tx, deps, cfg, billId, reopening.countsAt);
-  }
+  } else await completePrepaidBooking(tx, billId);
   if (customer !== undefined) {
     const sending = { ...operator, unsent: sources.unsent, reopeningId: reopening.id, filed };
     await fileWaitingCustomer(tx, deps, cfg, billId, customer, sending);

@@ -9,6 +9,7 @@ import {
   advancePlaces,
   billAdvances,
   billPayments,
+  deferredClosures,
   diningTables,
   orderTableLabels,
   refunds,
@@ -29,6 +30,9 @@ import {
   AppError,
   centsToDecimal,
   decimalToCents,
+  addDay,
+  calendarDateKey,
+  formatClockTime,
   jobOrigin,
   localCalendarDate,
   saleId as brandSaleId,
@@ -63,7 +67,10 @@ import { printOnVenueInvoicePrinter, printOnVenueReceiptPrinter } from "./venue-
 import { readVenuePrinters } from "./venue-printers.js";
 import { recipientColumns } from "./working-order-invoice.js";
 
+import { venueTimeZoneIn } from "./venue-time-zone.js";
+
 export interface BookingAdvanceDeps {
+  includePaidTime?: boolean;
   admission: TradingAdmission;
   backend: FiscalBackend;
   clock: TrustedClock;
@@ -284,6 +291,8 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
     .select({
       saleId: billAdvances.advanceSaleId,
       id: workingOrders.id,
+      settledAt: workingOrders.settledAt,
+      deferred: deferredClosures.id,
       status: workingOrders.status,
       partyId: workingOrders.partyId,
       deliveryTableId: workingOrders.deliveryTableId,
@@ -294,6 +303,7 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
     .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
+    .leftJoin(deferredClosures, eq(deferredClosures.workingOrderId, workingOrders.id))
     .where(inArray(billAdvances.advanceSaleId, [...saleIds]));
   const open = rows.filter((row) => !row.issued);
   const labels = open.length === 0 ? new Map() : await orderTableLabels(tx, open);
@@ -302,6 +312,7 @@ async function billTablesOf(tx: Transaction, saleIds: readonly string[]) {
       row.saleId,
       {
         table: row.issued ? row.label || null : (labels.get(row.id) ?? null),
+        settledAt: row.deferred ? null : row.settledAt,
         open: row.status === "open" || row.status === "placed",
       },
     ]),
@@ -324,8 +335,11 @@ export async function describeAdvances(
   const billTables = await billTablesOf(tx, saleIds);
   for (const id of await advancesUsedElsewhere(tx, saleIds)) {
     waiting.delete(id);
-    if (!billTables.has(id) && !outcomes.has(id)) billTables.set(id, { table: null, open: false });
+    if (!billTables.has(id) && !outcomes.has(id))
+      billTables.set(id, { table: null, open: false, settledAt: null });
   }
+  const zone = deps.includePaidTime ? await venueTimeZoneIn(tx) : undefined;
+  const today = zone && calendarDateKey(deps.clock.now().instant, zone);
   const refunded = await refundedOf(tx, [...billTables.keys()]);
   const targets = await correctionTargetsFor(
     tx,
@@ -338,6 +352,7 @@ export async function describeAdvances(
     const left = waiting.get(saleId) ?? null;
     const target = targets.get(brandSaleId(saleId));
     const used = billTables.get(saleId);
+    const paid = zone && used?.settledAt && calendarDateKey(used.settledAt, zone);
     const back = refunded.get(saleId);
     const returned =
       decimalToCents(back?.refunded ?? ZERO) + decimalToCents(back?.refundedOutside ?? ZERO);
@@ -359,6 +374,10 @@ export async function describeAdvances(
       usedOn: used
         ? {
             table: used.table,
+            ...(zone && used.settledAt && { paidTime: formatClockTime(used.settledAt, zone) }),
+            ...(paid &&
+              today &&
+              paid !== today && { paidDay: paid === addDay(today, -1) ? "yesterday" : paid }),
             ...back,
             ...(used.open && returned < row.total && { countsOnOpenBill: true as const }),
           }

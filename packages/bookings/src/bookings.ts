@@ -21,6 +21,8 @@ import {
   addDay,
   bookingPartyName,
   businessDayBounds,
+  businessDayAt,
+  businessDayOfLocal,
   isValidGuestCount,
   type BusinessDayClock,
   type BusinessDayBounds,
@@ -44,7 +46,7 @@ export type BookingPayment = DescribedAdvance;
 
 export type ListedBooking = Booking & { payments: BookingPayment[]; seatDay?: BusinessDayBounds };
 
-async function assignTables(tx: Transaction, bookingId: string, ids: string[]) {
+export async function assignTables(tx: Transaction, bookingId: string, ids: string[]) {
   await tx.delete(bookingTables).where(eq(bookingTables.bookingId, bookingId));
   await insertTables(tx, bookingId, ids);
 }
@@ -695,7 +697,7 @@ function outcomeOf(by: BookingCloser): "kept" | "given_back" {
 /** Every status Cancel closes from, which includes No-show's. */
 const CANCELLABLE: readonly (typeof bookings.$inferSelect)["status"][] = ["booked", "seated"];
 
-function linkedPayment(tx: Transaction, currentBillId?: string) {
+function linkedPayment(tx: Transaction) {
   return exists(
     tx
       .select({ id: bookingAdvances.id })
@@ -707,17 +709,36 @@ function linkedPayment(tx: Transaction, currentBillId?: string) {
           eq(bookingAdvances.bookingId, bookings.id),
           // Reopening moves the payment but leaves the booking and advance on the printed bill.
           eq(billAdvances.workingOrderId, bookings.tabId),
-          currentBillId === undefined ? undefined : eq(billPayments.workingOrderId, currentBillId),
         ),
       ),
   );
 }
 
-export async function completeSeatedBill(tx: Transaction, billId: string): Promise<void> {
-  await tx
-    .update(bookings)
-    .set({ status: "completed" })
-    .where(and(eq(bookings.status, "seated"), linkedPayment(tx, billId)));
+export async function completeSeatedBill(
+  tx: Transaction,
+  billId: string,
+  stillWaiting: (saleIds: readonly string[]) => Promise<boolean>,
+): Promise<void> {
+  const clock = await readVenueClock(tx);
+  const today = businessDayAt(clock, new Date());
+  const paying = await tx
+    .selectDistinct({
+      id: bookings.id,
+      status: bookings.status,
+      date: bookings.bookingDate,
+      time: bookings.bookingTime,
+    })
+    .from(billPayments)
+    .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
+    .innerJoin(bookingAdvances, eq(bookingAdvances.advanceSaleId, billAdvances.advanceSaleId))
+    .innerJoin(bookings, eq(bookings.id, bookingAdvances.bookingId))
+    .where(
+      and(eq(billPayments.workingOrderId, billId), inArray(bookings.status, ["booked", "seated"])),
+    );
+  for (const { id, status, date, time } of paying) {
+    if (status === "booked" && businessDayOfLocal(clock, date, time) > today) continue;
+    if (!(await stillWaiting(await bookingSaleIds(tx, id)))) await completeAfterUse(tx, id);
+  }
 }
 
 export async function cancelBooking(
@@ -826,11 +847,11 @@ export async function seatBooking(
 export async function linkSeatedBooking(
   tx: Transaction,
   id: string,
-  tableId: string,
+  tableId: string | null,
   tabId: string,
 ): Promise<void> {
   await markSeated(tx, id, tabId);
-  await assignTables(tx, id, [tableId]);
+  if (tableId !== null) await assignTables(tx, id, [tableId]);
 }
 
 export async function markSeated(tx: Transaction, id: string, tabId: string): Promise<void> {

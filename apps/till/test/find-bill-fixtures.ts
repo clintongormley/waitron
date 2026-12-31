@@ -110,6 +110,7 @@ export const upcomingBooking = (patch: Partial<UpcomingBooking> = {}): UpcomingB
 export const foundBooking = (patch: Partial<FoundBooking> = {}): FoundBooking => ({
   ...upcomingBooking(),
   chosenBy: "person",
+  paymentDay: true,
   contactPhone: "655 010 203",
   notes: "Birthday",
   status: "booked",
@@ -117,6 +118,7 @@ export const foundBooking = (patch: Partial<FoundBooking> = {}): FoundBooking =>
   ...patch,
 });
 export const waitingDeposit = (patch: Partial<FoundBookingPayment> = {}): FoundBookingPayment => ({
+  saleId: "sale-4",
   invoiceNumber: "S/4",
   issuedOn: "2026-12-07",
   total: "40.00",

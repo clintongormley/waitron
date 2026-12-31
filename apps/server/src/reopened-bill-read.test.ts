@@ -13,6 +13,7 @@ import { setRoutingCell, setProfileServiceAccess } from "@waitron/venue-service"
 import { readBillEditState } from "./bill-editing.js";
 import {
   fiscalRecordCount,
+  partyRevisionOf,
   inTx,
   seatedWith,
   send,
@@ -188,6 +189,9 @@ describe("GET /api/working-orders/:id/reopening on a closed bill", () => {
       reopened: false,
       revision,
       mayReopen: true,
+      partyId: bill.partyId,
+      expectedPartyRevision: await partyRevisionOf(venue, bill.tabId),
+      settlement: { at: settledAt(bill.tabId), timeZone: "Europe/Madrid" },
       receipt: { saleId: saleOf(bill.tabId), workingOrderId: bill.tabId },
     });
 
@@ -236,7 +240,7 @@ describe("GET /api/working-orders/:id/reopening on a closed bill", () => {
   it("does not offer a bill left unpaid", async () => {
     const party = await seatedWith(venue, TORTE);
     ok(await steps.leaveUnpaid(party.partyId, party.tabId));
-    expect(ok(await reopening(party.tabId))).toMatchObject({ mayReopen: false });
+    expect(ok(await reopening(party.tabId))).toMatchObject({ mayReopen: false, leftUnpaid: true });
   });
 
   it.each(["paid", "refused"])(

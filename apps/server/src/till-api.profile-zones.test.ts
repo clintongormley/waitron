@@ -187,6 +187,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET  /api/tables/state, /api/zones                      | list, by table or zone | "lists only the profile's zones, tables and orders"  |
  * | GET  /api/tables/:id/seat-booking                       | table                  | refuses a seating booking read outside the profile's zones |
  * | GET and POST /api/tables/:id/move-booking              | source and target      | refuses to read or move a booking outside the profile's zones |
+ * | POST /api/bookings/:id/assign | booking, source and destination | till-booking-api.test.ts checks restricted zones |
  * | GET /api/bookings/:id/also-booked | booking and chosen table | till-booking-api.test.ts checks each zone separately |
  * | GET and PATCH /api/bookings/:id, POST /api/bookings/:id/cancel | the booking's table; body table | refuses to read, change or cancel a booking at a table outside the profile's zones; allowed, and one at no table: till-booking-api.test.ts "refuses a table outside the zones, now or chosen" |
  * | POST /api/tables/:id/seat                               | table                  | refuses POST /api/tables/:id/seat                    |

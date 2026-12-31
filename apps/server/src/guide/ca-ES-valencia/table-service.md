@@ -413,9 +413,10 @@ factura que no s’haja enviat per correu i tria **Envia per correu electrònic*
 
 ## Busca, canvia o cancel·la una reserva {#find-booking}
 
-Quan un client telefone per una reserva, obri **Comptes** i escriu el seu nom o el telèfon. Les
-reserves de hui en avant ixen les primeres, davall de **Pròximes** si la busca també troba visites
-anteriors. Prem la reserva per a veure’n les dades.
+Quan un client telefone per una reserva, obri **Comptes** i escriu el seu nom o el telèfon.
+Si també trobes visites anteriors, en **Pròximes** veuràs les reserves de hui en avant dels clients que encara no s’han assegut.
+Prem la reserva per a veure’n les dades.
+També pots buscar les reserves d’ahir amb un pagament pendent o ja afegit a un compte.
 
 Tria **Canvia la reserva** per a canviar els comensals, la data, l’hora o la taula i després **Guarda**.
 Tria **Cancel·la la reserva** per a cancel·lar-la al moment. Si no tens **Gestiona les reserves**, la
@@ -2020,6 +2021,9 @@ reserva, toca el botó d’arribada per a obrir la comanda amb el nom i el nombr
 reserva. També pots fer seure un grup sense reserva davall de la targeta de la reserva. La reserva
 continua assignada a la taula.
 
+Toca **Tenen reserva** o **Una altra reserva** per a buscar per nom, telèfon, taula o hora.
+Si tries una reserva d’una altra taula, eixa taula quedarà lliure quan confirmes l’arribada del grup.
+
 Quan fas seure clients en taules unides, el títol mostra cada taula pel nom complet guardat.
 
 Abans de fer seure un grup, comprova les hores de les reserves damunt del nombre de comensals. Si les
@@ -2708,15 +2712,17 @@ Abans d’asseure el grup des de la reserva, comprova quant ha pagat. Waitron af
 
 Una empresa va acordar un consum mínim de 100,00 € i el va pagar en reservar. Els plats sumen 80,00 €. A la taula, afig un [article fora de carta](table-service.md#counter-custom-item) amb el nom **Consum mínim acordat** per 20,00 €. Tria **Enlloc** perquè no arribe a la cuina. Envia la comanda i tanca el compte. La bestreta cobrix els 100,00 €.
 
-Mentre el pagament d’una reserva espera, **Cobra** mostra **Posa el pagament d’una reserva en este compte** a la part de
-dalt. Hi apareixen els pagaments de les reserves de hui i d’ahir que estan reservades o assegudes i
-que cap compte ha usat encara, primer els de les taules d’este compte. Cada un mostra el número
-de factura, qui ha pagat, la data i el nombre de comensals de la reserva, i l’import. No hi apareix el
-pagament d’una reserva cancel·lada ni el d’uns clients que no s’han presentat. La pantalla de la
-taula també indica quan hi ha el pagament d’una reserva esperant per a alguna de les seues taules.
+Si els clients ja estan asseguts, obri la reserva en **Comptes**. També pots fer servir la fitxa de la reserva en asseure el grup. Tria **Posa 10,00 € en un compte** → **Una taula**. Només veus taules amb clients asseguts. Tria el compte que té els seus plats. Si està tancat, comprova el saldo abans de triar **Reobri el compte**. Waitron aplica tots els pagaments pendents alhora. Un cop reobert el compte així, ja no els pots passar a un altre.
 
-Comprova qui ha pagat, la data i l’import abans de triar el pagament. Amb un toc afiges tot
-el pagament a este compte. No el pots passar a un altre. Si cal pagar els plats abans que vagen
+Si has triat un compte equivocat, obri la reserva en **Comptes**. Quan aparega **Mou 10,00 € a un altre compte**, prem esta opció i tria la taula i el compte correctes. Pots moure el pagament fins que el compte tinga un altre pagament, s’imprimisca o es tanque, o se’n torne una part o es deixe de propina.
+
+Per a una comanda del Taulell, tria **Busca un compte** i selecciona el compte pel nom o el número de comanda. Si tries una taula amb diversos comptes, selecciona el que té els plats dels clients.
+
+Si el pagament es va facturar a un altre client, tria un compte al seu nom o fes servir **Retornar…** en **Reserves** del tauler i cobra el menjar a part. Si el tiquet no porta nom i el client vol el pagament al seu nom, obri el tiquet en **Comptes** i tria **Passa a factura completa** si tens l’opció abans de tancar el compte.
+
+En el menú de la taula, tria **Reserva** i comprova el nom i l’import. El pagament s’aplica al compte que veus. Des de **Taules**, s’aplica al primer compte obert. Tria **Sense reserva** per tornar la reserva a la llista sense taula. El pagament de la reserva també es retira del compte.
+
+Si cal pagar els plats abans que vagen
 a la cuina, Waitron et pregunta primer per les al·lèrgies si encara no has respost per a este grup.
 
 Si el pagament cobrix el compte, Waitron envia de seguida a la cuina els plats pendents de pagament. El compte continua obert.

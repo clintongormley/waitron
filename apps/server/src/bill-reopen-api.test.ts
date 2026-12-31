@@ -178,6 +178,17 @@ describe("POST /api/working-orders/:id/reopen", () => {
     expect(revisionOf(venue, party.partyId)).toBe(before.party + 1);
   });
 
+  it("gives the table chooser the payment time in the venue zone, distinct from printing", async () => {
+    const party = await printedTableBill();
+    const printed = await partyReadOf(party);
+    expect(printed).not.toHaveProperty("settlement");
+    const clock = await clockDayAfter(venue, party.tabId);
+    await payInCash({ ...venue, app: venue.appAt(clock) }, party.tabId, "18.00");
+    expect(await partyReadOf(party)).toMatchObject({
+      settlement: { at: clock.now().instant.toISOString(), timeZone: "Europe/Madrid" },
+    });
+  });
+
   it("reopens a paid table bill, keeping its payments and its settled time on the reopening", async () => {
     const party = await printedTableBill();
     const paymentId = await payInCash(venue, party.tabId, "18.00");

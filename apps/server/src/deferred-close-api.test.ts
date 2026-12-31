@@ -218,6 +218,28 @@ describe("POST /api/working-orders/:id/close-deferred, allowed", () => {
     const counter = await counterBill();
 
     const table = await expectClosed(allowed.cookie, party.tabId, bodyOf(seated));
+    const read = await send(
+      t.venue.app,
+      allowed.cookie,
+      "GET",
+      `/api/parties/${party.partyId}/bills`,
+    );
+    expect
+      .soft(read.json)
+      .toMatchObject([{ workingOrderId: party.tabId, deferred: true, deferredOwed: "12.00" }]);
+    expect(
+      (
+        await send(
+          t.venue.app,
+          allowed.cookie,
+          "GET",
+          `/api/working-orders/${party.tabId}/reopening`,
+        )
+      ).json,
+    ).toMatchObject({ deferredOwed: "12.00" });
+    expect(read.json).not.toContainEqual(
+      expect.objectContaining({ settlement: expect.anything() }),
+    );
     const atCounter = await expectClosed(allowed.cookie, counter.billId, counter.body);
 
     const shape = {

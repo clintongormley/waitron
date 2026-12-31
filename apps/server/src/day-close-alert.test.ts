@@ -1,10 +1,15 @@
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { listOpenIncidents, markIncidentHandled } from "@waitron/core";
-import { readVenueClock } from "@waitron/db";
+import { orderEvents, readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDay, businessDayAt, businessDayBounds } from "@waitron/shared";
+import { BOOKINGS_CUSTOMERS } from "@waitron/bookings";
+import { bookingAdvanceServices } from "./booking-advance.js";
+import { bookingReleaseDetail } from "./booking-release.js";
+import { bookedParty } from "./testing/booked-party.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { keptClosedByBox } from "./closed-by-box.js";
@@ -262,6 +267,30 @@ describe("the bills the day close closed", () => {
 
   it.each<[string, () => Promise<string>]>([
     ["nobody ordered at", async () => (await seatedWith(venue())).tabId],
+    [
+      "where staff only released a booking payment",
+      async () => {
+        const { billId, bookingId, advanceSaleId } = await bookedParty(advanceVenue, "Set dinner", {
+          dishes: [],
+          amount: "10.00",
+          invoice: "ticket",
+        });
+        const services = bookingAdvanceServices(venue().cfg, {
+          ...venue(),
+          admission: testTradingAdmission(),
+        });
+        await inTx(venue(), async (tx) => {
+          await services.applySeatedAdvances(tx, billId, venue().adminId, [advanceSaleId]);
+          await tx.insert(orderEvents).values({
+            kind: "booking.released",
+            fromOrderId: billId,
+            actorId: venue().operatorId,
+            detail: await bookingReleaseDetail(tx, BOOKINGS_CUSTOMERS, billId, bookingId),
+          });
+        });
+        return billId;
+      },
+    ],
     ["whose bill staff closed", async () => (await settled.settledCardBill()).tabId],
   ])("leave out a table %s, which is only freed", async (_, setUp) => {
     const billId = await setUp();

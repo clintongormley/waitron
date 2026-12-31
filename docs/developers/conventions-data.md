@@ -1152,8 +1152,10 @@ that would refuse the write anyway.
 `packages/db/src/activity-log.ts` (`recordActivity`, or `recordActivities` for many entries). `invoice_corrections` is written only in
 `apps/server/src/invoice-corrections.ts`. `invoice_correction_refunds` is written only in
 `apps/server/src/invoice-correction-legs.ts`, where `linkRefundToCorrection` links a refund to its
-correction; `reserveTenderRefund` calls it. `bill_advances` is written only in
-`apps/server/src/bill-advances.ts`. `booking_advances` is written only in
+correction; `reserveTenderRefund` calls it. The server inserts `bill_advances` in
+`apps/server/src/bill-advances.ts`. Outside the guard, the `booking_release` trigger in
+`packages/db/triggers/core.sql` removes the links and payments together when the bill’s
+`booking.released` event records the original choices. `booking_advances` is written only in
 `packages/bookings/src/bookings.ts`. `product_takeaway_vat_rates` is written in
 `packages/menu/src/takeaway-vat-rates.ts` and by the configuration import's table-by-table copy in
 `packages/provisioning/src/configuration-transfer.ts`, which builds the table's name at run time

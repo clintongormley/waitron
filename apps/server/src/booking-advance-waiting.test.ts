@@ -16,6 +16,10 @@ import { saleId as brandSaleId } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { recipientColumns } from "./working-order-invoice.js";
+import { currentDocuments } from "./booking-advance-left.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import { formatMoney } from "./receipt-money.js";
 import { advanceBills, printed, type AdvanceVenue } from "./testing/advance-bills.js";
@@ -285,6 +289,72 @@ describe("Booking payments waiting on the bill balance", () => {
     expect(lines.some((line) => line.includes(ticketNumber))).toBe(false);
     const words = await caption(reissue.invoiceSaleId);
     expect(lines.filter((line) => line.includes(words))).toHaveLength(1);
+  });
+
+  it("checks the passport issuing country on replacement invoices before applying both payments", async () => {
+    const party = await bookedParty(at, "Set dinner", { invoice: "ticket", amount: "10.00" });
+    const second = await issueBookingPayment(
+      at,
+      { ...party, day: venueToday() },
+      {
+        invoice: "ticket",
+        amount: "5.00",
+      },
+    );
+    const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
+    const identity = { taxId: "AB12345", identifierType: "passport", identifierCountryCode: "FR" };
+    const recipient = {
+      ...identity,
+      legalName: "Customer",
+      countryCode: "ES",
+      address: "2 Main Street, 28013 Madrid, Madrid",
+    };
+    const ids = [party.advanceSaleId, second];
+    for (const id of ids) {
+      const answer = await send(
+        venue().app,
+        cookie,
+        "POST",
+        `/api/transactions/${id}/full-invoice`,
+        { recipient },
+      );
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    }
+    const documents = await inTx(venue(), (tx) => currentDocuments(tx, ids));
+    expect(documents.get(party.advanceSaleId)).toMatchObject(identity);
+
+    const services = bookingAdvanceServices(venue().cfg, {
+      ...venue(),
+      admission: testTradingAdmission(),
+    });
+    const assign = () =>
+      inTx(venue(), (tx) => services.applySeatedAdvances(tx, party.billId, venue().adminId, ids));
+    const nameBill = (identifierCountryCode: string) =>
+      inTx(venue(), (tx) =>
+        tx
+          .update(workingOrders)
+          .set({
+            invoiceType: "F1",
+            ...recipientColumns({ ...recipient, legalName: "Customer Ltd", identifierCountryCode }),
+          })
+          .where(eq(workingOrders.id, party.billId)),
+      );
+    await nameBill("DE");
+    await expect(assign()).rejects.toMatchObject({
+      code: "advance.customer_different",
+      params: { legalName: "Customer Ltd" },
+    });
+    expect((await waitingOn(party.billId)).map((p) => p.saleId)).toEqual(
+      expect.arrayContaining(ids),
+    );
+    await nameBill("FR");
+    await assign();
+    expect((await balanceOf(party.billId)).payments).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ applied: "10.00" }),
+        expect.objectContaining({ applied: "5.00" }),
+      ]),
+    );
   });
 
   it("a cancelled booking's payment is not listed", async () => {

@@ -399,6 +399,21 @@ export const basqueSettlement = {
   "found_booking.notes": "Oharrak",
   "found_booking.change": "Aldatu erreserba",
   "found_booking.cancel": "Utzi erreserba bertan behera",
+  "found_booking.which_table": "Zein mahai?",
+  "found_booking.which_bill": "Zein kontu?",
+  "found_booking.paid_at": "ordainduta {time}",
+  "found_booking.paid_yesterday": "atzo {time} ordainduta",
+  "found_booking.paid_earlier": "{date}, {time} ordainduta",
+  "found_booking.not_paid": "ordaindu gabe",
+  "found_booking.reopen_over":
+    "{place}, {total}, {when}. Berriro irekitzean, {name}: {amount} gehituko zaizkio, eta {over} gehiegi ordainduta egongo da. Gero ezingo dira {amount} beste kontu batera eraman.",
+  "found_booking.reopen_exact":
+    "{place}, {total}, {when}. Berriro irekitzean, {name}: {amount} gehituko zaizkio, eta ez da ezer geratuko ordaintzeko. Gero ezingo dira {amount} beste kontu batera eraman.",
+  "found_booking.reopen_left":
+    "{place}, {total}, {when}. Berriro irekitzean, {name}: {amount} gehituko zaizkio, eta {left} geratuko dira ordaintzeko. Gero ezingo dira {amount} beste kontu batera eraman.",
+  "found_booking.no_seated": "Ez dago mahai beterik.",
+  "found_booking.put": "Jarri {amount} kontu batean",
+  "found_booking.move": "Eraman {amount} beste kontu batera",
   "found_booking.has_advance": "Erreserba honetan {amount} ordaindu dira aldez aurretik.",
   "found_booking.closed": "Ezin da jada erreserba hau aldatu.",
   "found_booking.load_failed": "Ezin izan da erreserba kargatu.",

@@ -314,6 +314,11 @@ export type BillReopening =
       reopened: false;
       revision: number;
       mayReopen: boolean;
+      leftUnpaid?: true;
+      partyId: string | null;
+      expectedPartyRevision?: number;
+      settlement?: { at: string; timeZone: string };
+      deferredOwed?: string;
       closedAt?: string;
       correction?: ClosingCorrection;
       receipt?: NewestReceipt;

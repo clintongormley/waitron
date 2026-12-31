@@ -100,6 +100,7 @@ export class FloorTableDialogs {
     seat: { heading: string; withTableIds: string[] } | null = null,
     seatingRefusal?: string,
     job?: FloorOrderOpen,
+    bookingChanged = false,
   ): void {
     const { host } = this.options;
     if (host.offlineAt !== undefined || !host.tables.some(({ id }) => id === table.id)) return;
@@ -140,7 +141,12 @@ export class FloorTableDialogs {
       }
       const seating =
         seat === null
-          ? { table, ...seatHeading(table, this.#mergeOf(table)), booking: undefined }
+          ? {
+              table,
+              ...seatHeading(table, this.#mergeOf(table)),
+              bookingChanged,
+              booking: undefined,
+            }
           : { table, ...seat, booking: undefined };
       this.options.setSeating(seating);
       void this.#readSeatBooking(seating);
@@ -153,13 +159,22 @@ export class FloorTableDialogs {
     const { host } = this.options;
     const { api, operatorSession } = host;
     const result = await readSeatBooking(api, seating);
-    if (
+    const current = () =>
       host.isConnected &&
       this.options.seating() === seating &&
       host.api === api &&
-      host.operatorSession === operatorSession
-    )
-      this.options.setSeating({ ...seating, ...result });
+      host.operatorSession === operatorSession;
+    if (!current()) return;
+    if (api && !seating.withTableIds?.length && !("failed" in result)) {
+      try {
+        const list = await api.getSeatBooking(seating.table.id, [], "choices");
+        if (current()) this.options.setSeating({ ...seating, ...result, choices: list?.choices });
+      } catch {
+        if (current()) this.options.setSeating({ ...seating, ...result, failed: true });
+      }
+      return;
+    }
+    this.options.setSeating({ ...seating, ...result });
   }
 
   #onSeatConfirm(detail: SeatConfirmDetail, seating: FloorSeating): void {
@@ -476,8 +491,7 @@ export class FloorTableDialogs {
     const { host, layoutEdits, deliveryMove } = this.options;
     return html`${floorSeatDialog(
       this.options.seating(),
-      host.tables,
-      host.zones,
+      host,
       (detail, seating) => this.#onSeatConfirm(detail, seating),
       (seat) => {
         const pending = { ...seat, booking: undefined, failed: false };

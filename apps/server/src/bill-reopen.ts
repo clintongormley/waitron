@@ -41,6 +41,7 @@ export interface ReopenOperator {
   attempts?: PinAttempts;
   /** Permission required to reopen a bill closed on the current trading day. */
   sameDay?: Permission;
+  requireHandover?: boolean;
 }
 
 /**
@@ -82,6 +83,8 @@ export async function reopenBill(
   // An unconfirmed clock could date an earlier day's bill as today's.
   await deps.backend.refuseUntilRecordable(tx, now);
   const bill = await checkReopening(tx, billId, expectedRevision);
+  if (operator.requireHandover && !clearOfHandover(bill))
+    throw new AppError("working_order.not_handed_over", { workingOrderId: billId });
   const earlier = await receivedOnEarlierDay(tx, bill.sale.issuedAt, now.instant);
   const permission = earlier ? "sale.rectify" : operator.sameDay;
   const authorizedBy =
@@ -210,11 +213,26 @@ export async function reopenWantsRectify(
   return !holds(await readPersonAuthority(tx, await signedInPerson(tx, sessionId)), "sale.rectify");
 }
 
-interface ClosedBill {
+interface Handover {
+  partyId: string | null;
+  status: string;
+  collectedAt: string | null;
+  kitchenTicketed: boolean;
+  scheduled: string | null;
+}
+
+export function clearOfHandover(bill: Handover) {
+  return (
+    bill.partyId !== null ||
+    (bill.status === "settled" &&
+      (bill.collectedAt !== null || (!bill.kitchenTicketed && bill.scheduled === null)))
+  );
+}
+
+interface ClosedBill extends Handover {
   status: "placed" | "settled";
   settledAt: string | null;
   revision: number;
-  partyId: string | null;
   sale: { id: string; issuedAt: string; total: number };
 }
 
@@ -229,6 +247,9 @@ async function refuseUnlessClosed(tx: Transaction, billId: string): Promise<Clos
       partyId: workingOrders.partyId,
       sale: { id: sales.id, issuedAt: sales.issuedAt, total: sales.total },
       reopeningId: billReopenings.id,
+      collectedAt: workingOrders.collectedAt,
+      kitchenTicketed: workingOrders.kitchenTicketed,
+      scheduled: collectionSchedule.orderId,
       cancelledAt: collectionSchedule.cancelledAt,
     })
     .from(workingOrders)

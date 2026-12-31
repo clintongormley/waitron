@@ -142,16 +142,13 @@ export type TransactionsPage = FindBillPage<TransactionRow> & {
   dates: DateWindow;
   /** More rows match than `total` counts: only the newest were kept. */
   more?: true;
-  /** The bookings still to come among those the words find, the soonest first. Absent when they were
-   * not asked for: a later page, no words, or a kind, a member of staff or a past date chosen; and
-   * while the list of customers cannot answer or no module takes bookings. */
   upcoming?: UpcomingBooking[];
 };
 
 export type UpcomingBooking = Pick<
   CustomerBooking,
   "id" | "bookingDate" | "bookingTime" | "partySize" | "contactName" | "tables"
->;
+> & { past?: true };
 
 /** Where an invoice's sale was, as Find a bill's list of sales names it. */
 export type SalePlace = Pick<

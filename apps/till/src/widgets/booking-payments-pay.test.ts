@@ -1,5 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -65,114 +64,10 @@ const root = (el: TillBillPayDialog) => el.shadowRoot!;
 const text = (node: Element | ShadowRoot | null | undefined) =>
   (node?.textContent ?? "").replace(/\s+/g, " ").trim();
 const money = (amount: string) => formatMoney(amount, currentLocale());
-const rows = (el: TillBillPayDialog) =>
-  [...root(el).querySelectorAll("[data-booking-payment]")] as (HTMLElement & {
-    label: string;
-    description: string;
-    amount: string;
-    opens: boolean;
-  })[];
-describe("Pay's booking payments", () => {
-  it("lists each waiting booking payment above what is to pay, this table's first, naming its kind, number, payer, booking day, guests and amount", async () => {
-    const el = await mount();
-
-    const section = root(el).querySelector("[data-booking-payments]")!;
-    expect(text(section.querySelector("h3"))).toBe("Put a booking payment on this bill");
-    expect(
-      section.compareDocumentPosition(root(el).querySelector("[data-quiet-pay-amount]")!) &
-        Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-    const day = formatAbsoluteDate("2026-12-14", "en");
-    expect(rows(el).map((row) => [row.label, row.description, row.amount, row.opens])).toEqual([
-      [
-        "Full invoice F/3 · Acme\u00a0SL",
-        `Booking for ${day} · 40\u00a0guests`,
-        money("1000.00"),
-        false,
-      ],
-      [
-        "Receipt S/9 · Marta\u00a0Ruiz",
-        `Booking for ${day} · 1\u00a0guest`,
-        money("300.00"),
-        false,
-      ],
-    ]);
-  });
-
-  it("words the list in Spanish", async () => {
-    setLocale("es");
-    try {
-      const el = await mount();
-      expect(text(root(el).querySelector("[data-booking-payments] h3"))).toBe(
-        es["bill_pay.booking_payments"],
-      );
-      expect([rows(el)[0]!.label, rows(el)[0]!.description]).toEqual([
-        `${es["bill_pay.kind_full"]} F/3 · Acme\u00a0SL`,
-        `Reserva del ${formatAbsoluteDate("2026-12-14", "es")} · 40\u00a0comensales`,
-      ]);
-    } finally {
-      setLocale("en");
-    }
-  });
-
-  it("shows no list when none waits", async () => {
-    const el = await mount({ balance: balanceOf({ bookingPaymentsWaiting: [] }) });
-    expect(root(el).querySelector("[data-booking-payments]")).toBeNull();
-  });
-});
-
-it.each([
-  [{ code: "advance.not_waiting", status: 409 }, "This booking's payment is no longer waiting."],
-  [new Error("boom"), "Request unsuccessful, please try again."],
-] as const)("shows a refused booking payment beside the list", async (error, message) => {
-  const el = await mount({ takeOff: vi.fn().mockRejectedValue(error) });
-  await userEvent.click(rows(el)[0]!);
-  await expect
-    .poll(() => text(root(el).querySelector("[data-booking-payments] [role=alert]")))
-    .toBe(message);
-});
-
-it.each([false, true])(
-  "keeps the refusal under the used payment after refresh, another waiting %s",
-  async (another) => {
-    const refreshed = balanceOf({ bookingPaymentsWaiting: another ? [ruiz] : [] });
-    const el = await mount({
-      balance: balanceOf({ bookingPaymentsWaiting: another ? [acme, ruiz] : [acme] }),
-      takeOff: vi.fn().mockRejectedValueOnce({ code: "advance.not_waiting", status: 409 }),
-      rereadBalance: async () => {
-        el.balance = refreshed;
-        return refreshed;
-      },
-    });
-    await userEvent.click(rows(el)[0]!);
-    await expect.poll(() => el.balance).toBe(refreshed);
-    const used = root(el).querySelector('[data-booking-payment="sale-f3"]');
-    expect(used).toHaveProperty("disabled", true);
-    expect(text(used!.nextElementSibling)).toBe("This booking's payment is no longer waiting.");
-    if (another) {
-      await userEvent.click(rows(el).find((row) => row.dataset.bookingPayment === ruiz.saleId)!);
-      await expect
-        .poll(() => rows(el).map((row) => row.dataset.bookingPayment))
-        .toEqual([ruiz.saleId]);
-      expect(root(el).querySelector("[role=alert]")).toBeNull();
-    }
-  },
-);
-
-it("applies the selected payment only once while waiting for the box", async () => {
-  let answer!: () => void;
-  const takeOff = vi.fn(() => new Promise<void>((resolve) => (answer = resolve)));
-  const el = await mount({ takeOff });
-  rows(el)[0]!.click();
-  rows(el)[1]!.click();
-  await el.updateComplete;
-  expect(takeOff).toHaveBeenCalledExactlyOnceWith("sale-f3");
-  expect(rows(el)[0]).toHaveProperty("disabled", true);
-  expect(rows(el)[0]).toHaveProperty("busy", true);
-  expect(rows(el)[1]).toHaveProperty("busy", false);
-  expect(root(el).querySelector("[data-quiet-pay-card]")).toHaveProperty("disabled", true);
-  answer();
-  await expect.poll(() => rows(el)[0]).toHaveProperty("disabled", false);
+it("keeps waiting payments from this table and other tables out of Pay", async () => {
+  const el = await mount();
+  expect(root(el).querySelector("[data-quiet-pay-card]")).not.toBeNull();
+  expect(root(el).querySelector("[data-booking-payment]")).toBeNull();
 });
 
 describe("a booking payment in the payments list", () => {

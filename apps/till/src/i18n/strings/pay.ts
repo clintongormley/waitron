@@ -39,10 +39,6 @@ export const catalanPay = {
   "bill_pay.amount_subtitle": "{bill} · {amount} per pagar",
   "bill_pay.applied": "Descomptat del compte",
   "bill_pay.balance_unavailable": "No s’han pogut carregar els pagaments del compte.",
-  "bill_pay.booking_for": "Reserva per al {date} · {guests}",
-  "bill_pay.booking_guest_one": "1\u00a0persona",
-  "bill_pay.booking_guests": "{n}\u00a0persones",
-  "bill_pay.booking_payments": "Posa el pagament d’una reserva en aquest compte",
   "bill_pay.cancel_reader": "Cancel·la el pagament",
   "bill_pay.card_declined": "S’ha rebutjat la targeta.",
   "bill_pay.card_in_progress_ask":
@@ -523,7 +519,6 @@ export const valencianPay = {
   "refund_waiting.possible": "Pot ser que la devolució s’haja fet.",
   "refund_waiting.twice":
     "Si els retornes una altra vegada i la primera devolució també es fa, el client rebrà {amount} dos vegades.",
-  "bill_pay.booking_payments": "Posa el pagament d’una reserva en este compte",
   "bill_pay.online_held": "Este compte s’està pagant en línia.",
   "payment.print_invoice": "Imprimix la factura",
   "close_paid.print_corrected_receipt": "Imprimix el tiquet corregit",

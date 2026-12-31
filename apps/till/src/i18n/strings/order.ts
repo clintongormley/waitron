@@ -377,7 +377,6 @@ export const catalanOrderEntry = {
   "table.bills_served_differently":
     "Aquests comptes tenen modalitats de servei diferents i no s’hi poden traspassar plats",
   "table.bills_title": "Comptes",
-  "table.booking_payment_waiting": "Pagament de la reserva pendent: {amount}",
   "table.cancel_extra_told": "Es treu del compte i s’avisa l’estació.",
   "table.cancel_line": "Cancel·la",
   "table.cancel_sent": "Es treu del compte.",

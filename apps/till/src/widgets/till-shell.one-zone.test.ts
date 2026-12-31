@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from "vitest";
+import { saleResult } from "../../test/till-app-fixture.js";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { counterReadyZones } from "../state/counter-ready.js";
@@ -133,9 +134,9 @@ it.each([
     drillMenu: true,
     operatorName: "Ana",
   });
-  // Not registered here: only what the app sets on it is read.
   const ticket = Object.assign(document.createElement(tag), {
     slot: "drill",
+    ...(tag === "till-ticket-view" ? { result: saleResult } : {}),
     backKey: "floor.bills",
     historical: false,
     ...props,

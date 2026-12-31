@@ -299,7 +299,7 @@ async function finishPaidBill(
 function everOrdered(tx: Transaction, billId: string): boolean {
   return (
     tx.get<{ ordered: number }>(sql`select
-    exists (select 1 from order_events where from_order_id = ${billId})
+    exists (select 1 from order_events where from_order_id = ${billId} and kind <> 'booking.released')
     or exists (select 1 from order_amendments where working_order_id = ${billId})
     or exists (select 1 from working_orders w join order_drafts d on d.party_id = w.party_id
       where w.id = ${billId} and d.bill_id = w.id) as ordered`)!.ordered === 1

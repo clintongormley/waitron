@@ -132,6 +132,21 @@ export const galicianFindBill = {
   "found_booking.notes": "Notas",
   "found_booking.change": "Cambia a reserva",
   "found_booking.cancel": "Cancela a reserva",
+  "found_booking.which_table": "Que mesa?",
+  "found_booking.which_bill": "Que conta?",
+  "found_booking.paid_at": "pagada ás {time}",
+  "found_booking.paid_yesterday": "pagada onte ás {time}",
+  "found_booking.paid_earlier": "pagada o {date} ás {time}",
+  "found_booking.not_paid": "sen pagar",
+  "found_booking.reopen_over":
+    "{place}, {total}, {when}. Ao reabrila, engádenselle os {amount} de {name}, e quedará pagada de máis en {over}. Despois non se poderán pasar os {amount} a outra conta.",
+  "found_booking.reopen_exact":
+    "{place}, {total}, {when}. Ao reabrila, engádenselle os {amount} de {name}, e non quedará nada por pagar. Despois non se poderán pasar os {amount} a outra conta.",
+  "found_booking.reopen_left":
+    "{place}, {total}, {when}. Ao reabrila, engádenselle os {amount} de {name}, e quedarán {left} por pagar. Despois non se poderán pasar os {amount} a outra conta.",
+  "found_booking.no_seated": "Non hai mesas ocupadas.",
+  "found_booking.put": "Poñer {amount} nunha conta",
+  "found_booking.move": "Mover {amount} a outra conta",
   "found_booking.has_advance": "Esta reserva ten un pagamento a conta de {amount}.",
   "found_booking.closed": "Xa non se pode cambiar esta reserva.",
   "found_booking.load_failed": "Non se puido cargar a reserva.",

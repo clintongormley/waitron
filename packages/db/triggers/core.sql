@@ -273,11 +273,81 @@ BEGIN
       OR (new.invoice_type IS 'F2' AND new.recipient_tax_id IS NULL));
 END;
 --> statement-breakpoint
+CREATE TRIGGER bill_advances_no_update
+BEFORE UPDATE ON bill_advances
+FOR EACH ROW
+BEGIN
+  SELECT raise(abort, 'bill_advances is append-only');
+END;
+--> statement-breakpoint
+CREATE TRIGGER bill_advances_no_delete
+BEFORE DELETE ON bill_advances
+FOR EACH ROW
+WHEN NOT EXISTS (
+  SELECT 1 FROM order_events e, json_each(e.detail, '$.payments') j
+  WHERE e.rowid = last_insert_rowid() AND e.kind = 'booking.released'
+    AND e.from_order_id = old.working_order_id AND j.value ->> '$.billPaymentId' = old.bill_payment_id
+)
+BEGIN
+  SELECT raise(abort, 'bill_advances is append-only');
+END;
+--> statement-breakpoint
 CREATE TRIGGER bill_payments_no_delete
 BEFORE DELETE ON bill_payments
 FOR EACH ROW
+WHEN NOT EXISTS (
+  SELECT 1 FROM order_events e, json_each(e.detail, '$.payments') j
+  WHERE e.rowid = last_insert_rowid() AND e.kind = 'booking.released'
+    AND e.from_order_id = old.working_order_id AND j.value ->> '$.billPaymentId' = old.id
+)
 BEGIN
   SELECT raise(abort, 'a bill payment is never deleted');
+END;
+--> statement-breakpoint
+CREATE TRIGGER booking_release
+AFTER INSERT ON order_events
+FOR EACH ROW
+WHEN new.kind = 'booking.released'
+BEGIN
+  SELECT raise(abort, 'booking release refused')
+  WHERE NOT EXISTS (SELECT 1 FROM working_orders WHERE id = new.from_order_id
+    AND status = 'open' AND before_restore = 0 AND reopened_from IS NULL)
+    OR EXISTS (SELECT 1 FROM bill_reopenings WHERE working_order_id = new.from_order_id)
+    OR EXISTS (SELECT 1 FROM sales WHERE working_order_id = new.from_order_id)
+    OR json_type(new.detail, '$.bookingId') IS NOT 'text'
+    OR json_type(new.detail, '$.payments') IS NOT 'array'
+    OR json_array_length(new.detail, '$.payments') = 0
+    OR json_array_length(new.detail, '$.payments') <> (
+      SELECT count(*) FROM bill_payments WHERE working_order_id = new.from_order_id
+        AND id IN (SELECT value ->> '$.billPaymentId' FROM json_each(new.detail, '$.payments')))
+    OR EXISTS (SELECT 1 FROM bill_payments WHERE working_order_id = new.from_order_id
+      AND state IN ('pending', 'received') AND method <> 'booking_advance')
+    OR EXISTS (
+      SELECT 1 FROM bill_payments p LEFT JOIN bill_advances a ON a.bill_payment_id = p.id
+      LEFT JOIN sale_reissues r ON r.original_sale_id = a.advance_sale_id
+      WHERE p.working_order_id = new.from_order_id
+        AND p.id IN (SELECT value ->> '$.billPaymentId' FROM json_each(new.detail, '$.payments'))
+        AND (p.method <> 'booking_advance' OR p.state <> 'received' OR p.tip <> 0 OR p.held <> 0
+          OR a.working_order_id IS NOT new.from_order_id
+          OR NOT EXISTS (SELECT 1 FROM json_each(new.detail, '$.payments') j
+            WHERE j.value ->> '$.billPaymentId' = p.id AND j.value ->> '$.advanceSaleId' = a.advance_sale_id
+              AND j.value ->> '$.applied' IS p.applied AND j.value ->> '$.requestedBy' IS p.requested_by
+              AND j.value ->> '$.receivedAt' IS p.received_at AND j.value ->> '$.source' IS p.source
+              AND j.value ->> '$.deviceId' IS p.device_id)
+          OR EXISTS (SELECT 1 FROM refunds WHERE bill_payment_id = p.id
+            OR (sale_id IN (a.advance_sale_id, r.invoice_sale_id) AND state = 'pending'))
+          OR EXISTS (SELECT 1 FROM invoice_corrections WHERE original_sale_id IN (a.advance_sale_id, r.invoice_sale_id) AND state = 'open')
+          OR EXISTS (SELECT 1 FROM sale_lines WHERE deducts_sale_id = a.advance_sale_id)
+          OR p.applied <> (SELECT total FROM sales WHERE id = a.advance_sale_id)
+            + (SELECT coalesce(sum(c.total), 0) FROM sales c
+              WHERE c.replaces_original = 0 AND c.id IS NOT r.credit_sale_id
+                AND (c.corrects_sale_id IN (a.advance_sale_id, r.invoice_sale_id)
+                OR c.corrects_sale_id IN (SELECT id FROM sales WHERE corrects_sale_id IN (a.advance_sale_id, r.invoice_sale_id)
+                  AND replaces_original = 1)))));
+  DELETE FROM bill_advances WHERE bill_payment_id IN
+    (SELECT value ->> '$.billPaymentId' FROM json_each(new.detail, '$.payments'));
+  DELETE FROM bill_payments WHERE id IN
+    (SELECT value ->> '$.billPaymentId' FROM json_each(new.detail, '$.payments'));
 END;
 --> statement-breakpoint
 CREATE TRIGGER waiter_floats_guard_update

@@ -1,3 +1,4 @@
+import { foundBooking, waitingDeposit } from "../../test/find-bill-fixtures.js";
 import { describe, expect, it, vi } from "vitest";
 import { TillApi } from "./client.js";
 import type { BillRow, BillsQuery, TransactionsQuery } from "./find-bill-types.js";
@@ -315,4 +316,88 @@ it("reads, changes and cancels a booking, naming an approver only when there is 
     ["POST", "/api/bookings/b%201/cancel", {}],
     ["POST", "/api/bookings/b%201/cancel", { override }],
   ]);
+});
+
+it("puts just the waiting amounts on the chosen bill in one request", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response({ workingOrderId: "bill" }));
+  const booking = foundBooking({
+    id: "b 1",
+    payments: [
+      waitingDeposit({ saleId: "first", left: "7.00" }),
+      waitingDeposit({ saleId: "spent", waiting: false, left: null, usedOn: { table: "Bar" } }),
+      waitingDeposit({ saleId: "second" }),
+    ],
+  });
+  const target = {
+    partyId: "party",
+    expectedPartyRevision: 4,
+    workingOrderId: "bill",
+    revision: 3,
+  };
+  expect(await new TillApi("", fetcher).assignBookingPayments(booking, target, "submit")).toEqual({
+    workingOrderId: "bill",
+  });
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  const [url, init] = fetcher.mock.calls[0]!;
+  expect([url, init?.method]).toEqual(["/api/bookings/b%201/assign", "POST"]);
+  expect(JSON.parse(String(init?.body))).toEqual({
+    ...target,
+    submissionId: "submit",
+    payments: [
+      { saleId: "first", left: "7.00" },
+      { saleId: "second", left: "40.00" },
+    ],
+  });
+});
+
+it("sends the source revision and corrected group when moving", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response({ workingOrderId: "bill" }));
+  const move = { fromOrderId: "old", fromRevision: 3, payments: [{ saleId: "s", left: "6.00" }] };
+  const party = { partyId: "p", expectedPartyRevision: 1 };
+  await new TillApi("", fetcher).assignBookingPayments(foundBooking({ move }), party, "s");
+  expect(JSON.parse(String(fetcher.mock.calls[0]![1]?.body))).toEqual({
+    ...party,
+    ...move,
+    submissionId: "s",
+  });
+});
+
+it("sends a table choice without inventing a list of waiting payments", async () => {
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(response({ workingOrderId: "bill" }));
+  const target = {
+    partyId: "party",
+    expectedPartyRevision: 4,
+    previousBookingId: "old",
+    fromTableIds: ["t9"],
+    paid: null,
+  };
+  await new TillApi("", fetcher).assignBookingPayments({ id: "next" }, target, "submit");
+  expect(JSON.parse(String(fetcher.mock.calls[0]![1]?.body))).toEqual({
+    ...target,
+    submissionId: "submit",
+  });
+});
+
+it("stops waiting for a silent booking assignment", async () => {
+  vi.useFakeTimers();
+  try {
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        }),
+    );
+    const destination = { workingOrderId: "bill", revision: 3, reopen: true } as const;
+    const result = new TillApi("", fetcher)
+      .assignBookingPayments(foundBooking(), destination, "submit")
+      .catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(fetcher.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    const error = await result;
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).toMatchObject({ cause: { name: "AbortError" } });
+    expect(error).not.toHaveProperty("code");
+  } finally {
+    vi.useRealTimers();
+  }
 });

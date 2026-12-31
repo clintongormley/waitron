@@ -51,6 +51,7 @@ import { startManagementSession, loginWithPin, registerModulePermissions } from 
 import {
   ALL_MODULES,
   ALL_MODULE_PERMISSIONS,
+  enabledCustomerBookings,
   enabledFloorAnnotators,
   enabledTableRemovals,
 } from "./modules.js";
@@ -112,6 +113,7 @@ function mountedApi(floorAnnotators = enabledFloorAnnotators(ALL_MODULES), insta
       cfg: v.cfg,
       tableRemovals: REMOVALS,
       floorAnnotators,
+      customerBookings: enabledCustomerBookings(ALL_MODULES),
       secureCookies: false,
       venueLocale: v.cfg.locale,
     },
@@ -651,7 +653,7 @@ it("names both tables on arrival and warns about a later guest on the other one"
       headers: { cookie },
     });
     expect(await answer.json()).toMatchObject({
-      booking: { id: bookingId, tableLabels },
+      booking: { id: bookingId, tableLabels, tableIds: [a, b] },
       warnings: [{ guestName: "Jones", time: "20:00", tableLabel: tableLabels[1] }],
     });
   }
@@ -705,6 +707,26 @@ it("moves a booking from its occupied second table onto its own free first table
   });
   expect(answer.status, await answer.clone().text()).toBe(204);
   expect(await assignedTables(bookingId)).toEqual([{ tableId: a }]);
+});
+
+it("refuses a stale second table before seating a chosen booking", async () => {
+  const { a, b, c, bookingId } = await bookPair();
+  const seat = (fromTableIds: string[]) =>
+    post(`/api/tables/${a}/seat`, { bookingId, fromTableIds });
+  expect(await refusal(seat([a, c]))).toMatchObject({
+    body: { error: { code: "booking.invalid_transition" } },
+  });
+  expect(await holders(a, b)).toEqual([null, null]);
+  const response = await app.request(`/api/tables/${a}/seat-booking?choices=1`, {
+    headers: { cookie },
+  });
+  expect((await response.json()).choices).toContainEqual(
+    expect.objectContaining({ id: bookingId, tableIds: [a, b] }),
+  );
+  const answer = await seat([a, b]);
+  expect(answer.status).toBe(200);
+  const { partyId } = await answer.json();
+  expect(await holders(a, b)).toEqual([partyId, partyId]);
 });
 
 it("offers the same booking at both tables and seats one party from the second", async () => {
@@ -1103,6 +1125,82 @@ it("keeps an unused booking payment visible in Pay after Finish frees the table"
   });
 });
 
+it("offers late arrivals until the day changes and seats an unassigned guest after midnight", async () => {
+  const { a, bookingId } = await prepaidTable("22:30");
+  const { b, c } = await threeTables();
+  const late = await book(b, "Rae", "21:00");
+  await v.db.delete(bookingTables).where(eq(bookingTables.bookingId, late));
+  const read = async (api: Hono) => {
+    const response = await api.request(`/api/tables/${c}/seat-booking?choices=1`, {
+      headers: { cookie },
+    });
+    return (await response.json())?.choices as { id: string }[];
+  };
+  const early = mountedApi(undefined, new Date("2026-10-11T02:59:00Z"));
+  const choices = await read(early);
+  expect(choices).toBeDefined();
+  expect(choices.filter((row) => [late, bookingId].includes(row.id))).toMatchObject([
+    { id: late, name: "Rae", time: "21:00", tableIds: [], phone: "000000000" },
+    { id: bookingId, name: "Mia", time: "22:30", tableIds: [a], partySize: 4, paid: "10.00" },
+  ]);
+  const seat = (api: Hono) =>
+    api.request(`/api/tables/${c}/seat`, {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ bookingId: late, fromTableIds: [] }),
+    });
+  const next = mountedApi(undefined, new Date("2026-10-11T03:00:00Z"));
+  expect((await read(next)).some((row) => row.id === late)).toBe(false);
+  expect((await seat(next)).status).toBe(409);
+  expect((await seat(early)).status).toBe(200);
+  expect((await read(early)).some((row) => row.id === late)).toBe(false);
+});
+
+it("keeps the seated booking name on the floor when staff rename the party", async () => {
+  const { a } = await threeTables();
+  const bookingId = await book(a, "Mia");
+  const answer = await post(`/api/tables/${a}/seat`, { bookingId });
+  expect(answer.status).toBe(200);
+  const { partyId } = await answer.json();
+  await inTx(v, (tx) => tx.update(parties).set({ name: "Ana" }).where(eq(parties.id, partyId)));
+  const floor = await app.request("/api/tables/state", { headers: { cookie } });
+  expect(await floor.json()).toContainEqual(
+    expect.objectContaining({
+      id: a,
+      party: expect.objectContaining({ name: "Ana", bookingName: "Mia" }),
+    }),
+  );
+});
+
+it("moves the chosen booking and its payments only from the table staff saw", async () => {
+  const { a, bookingId } = await prepaidTable();
+  const { b, c } = await threeTables();
+  const seat = (fromTableId: string | null) =>
+    post(`/api/tables/${b}/seat`, { bookingId, fromTableIds: fromTableId ? [fromTableId] : [] });
+  for (const stale of [null, c]) {
+    expect(await refusal(seat(stale))).toMatchObject({
+      body: { error: { code: "booking.invalid_transition" } },
+    });
+    expect(await heldRows(b)).toBe(0);
+  }
+  const answer = await seat(a);
+  expect(answer.status, await answer.clone().text()).toBe(200);
+  const { tabId } = await answer.json();
+  expect(await v.db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
+    status: "seated",
+    tabId,
+  });
+  expect(await assignedTables(bookingId)).toEqual([{ tableId: b }]);
+  expect(
+    await v.db
+      .select({ applied: billPayments.applied })
+      .from(billPayments)
+      .where(eq(billPayments.workingOrderId, tabId))
+      .orderBy(billPayments.applied),
+  ).toEqual([{ applied: 400 }, { applied: 600 }]);
+  expect(await heldRows(a)).toBe(0);
+});
+
 it("seats a booking with both payments on its open bill exactly once", async () => {
   const { a, bookingId, first, second } = await prepaidTable();
   expect(await (await readSeatBooking(a)).json()).toMatchObject({
@@ -1312,6 +1410,25 @@ it("leaves a booking and table untouched when Bookings is switched off", async (
     body: JSON.stringify({ bookingId }),
   });
   expect(answer.status).toBe(409);
+  expect(await heldRows(a)).toBe(0);
+});
+
+it("limits booking choices and seating from another table to the device's zones", async () => {
+  const { zoneId, a, b, c } = await threeTables();
+  const { a: outside } = await threeTables();
+  const near = await book(b, "Rae", "12:00");
+  const far = await book(outside, "Ellis", "13:00");
+  const free = await book(c, "Mia", "14:00");
+  await v.db.delete(bookingTables).where(eq(bookingTables.bookingId, free));
+  const headers = { cookie: await cookieForZone(zoneId), "content-type": "application/json" };
+  const read = await app.request(`/api/tables/${a}/seat-booking?choices=1`, { headers });
+  expect.soft(await read.json()).toMatchObject({ choices: [{ id: near }, { id: free }] });
+  const result = await app.request(`/api/tables/${a}/seat`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ bookingId: far, fromTableIds: [outside] }),
+  });
+  expect(await result.json()).toMatchObject({ error: { code: "service_zone.not_allowed" } });
   expect(await heldRows(a)).toBe(0);
 });
 

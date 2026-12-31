@@ -23,6 +23,7 @@ export const catalanCorrections = {
   "adjust.note_required": "Aquest motiu requereix una nota.",
   "adjust.reason": "Motiu",
   "adjust.reason_required": "Tria un motiu",
+  "bill_refund.options_error": "No s’han pogut carregar les opcions del tiquet.",
   "adjust.reasons_error": "No s’han pogut carregar els motius.",
   "deferred_close.bill": "Compte",
   "deferred_close.final":

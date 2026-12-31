@@ -20,6 +20,7 @@ import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 /** Someone else's approval a sheet asks for as one of its steps. */
 export interface ApprovalAsked {
   authorizers: StaffMember[];
+  initialPersonId?: string;
   error: ApproverRefusal | null;
   /** Why the approval is needed, under what is being approved. */
   reason?: string;
@@ -57,6 +58,7 @@ export function approvalStep({ approval, what, busy }: ApprovalStepView): Templa
       data-sheet-start
       data-sheet-keep
       .authorizers=${approval.authorizers}
+      .initialPersonId=${approval.initialPersonId}
       .error=${approval.error}
       .reason=${approval.reason}
       .busy=${busy}

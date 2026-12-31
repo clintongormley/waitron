@@ -42,6 +42,29 @@ import {
 import { zoneOfTable } from "./floor-today-table.js";
 import "./errors.js";
 
+interface JoinMerge {
+  moving: string;
+  target: string;
+  side: JoinSide;
+  seats: number | null;
+}
+export function requireMerge(value: unknown, tableId: string): JoinMerge | null {
+  if (value === undefined) return null;
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw invalid("merge");
+  const { moving, target, side, seats } = value as Record<string, unknown>;
+  const movingId = requireTargetTable(moving, "merge.moving");
+  const targetId = requireTargetTable(target, "merge.target");
+  if (!JOIN_SIDES.includes(side as JoinSide)) throw invalid("merge.side");
+  const merge = {
+    moving: movingId,
+    target: targetId,
+    side: side as JoinSide,
+    seats: seats === undefined ? null : whole(seats, "merge.seats", 1, 999),
+  };
+  if ((merge.moving === tableId) === (merge.target === tableId)) throw invalid("merge");
+  return merge;
+}
+
 export function whole(value: unknown, field: string, low: number, high: number): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < low || value > high)
     throw invalid(field);

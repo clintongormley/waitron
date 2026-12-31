@@ -2,11 +2,13 @@ import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
 import {
   billReopenings,
+  deferredClosures,
   invoiceDeliveries,
   invoiceSeries,
   printJobs,
   readVenueClock,
   sales,
+  workingOrders,
   type Transaction,
 } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
@@ -18,7 +20,7 @@ import {
   saleId as brandSaleId,
 } from "@waitron/shared";
 import { money } from "./bill-allocation.js";
-import { wholeOverpaidSql } from "./closed-bill-money.js";
+import { overpaidBeforeHeldSql, wholeOverpaidSql } from "./closed-bill-money.js";
 import { closedMoneyCountedOnce } from "./closed-money-counted-once.js";
 import { newestDocumentsOf } from "./receipt-version.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
@@ -26,6 +28,8 @@ import { reopenedBillMoney } from "./reopened-bill-money.js";
 export interface PartyBillReopen {
   /** The bill was reopened and has not closed again. */
   reopened: boolean;
+  settlement?: { at: string; timeZone: string };
+  deferredOwed?: string;
   /** The newest document filed for the bill: its receipt or full invoice, or the latest
    * correction of it; absent while none is filed. */
   closedReceipt?: {
@@ -55,8 +59,18 @@ export async function readPartyBillReopen(
     .from(billReopenings)
     .where(inArray(billReopenings.workingOrderId, [...billIds]));
   const own = await tx
-    .select({ id: sales.id, billId: sales.workingOrderId, issuedAt: sales.issuedAt })
+    .select({
+      id: sales.id,
+      billId: sales.workingOrderId,
+      issuedAt: sales.issuedAt,
+      settledAt: workingOrders.settledAt,
+      deferredOwed: sql<
+        number | null
+      >`case when ${deferredClosures.id} is not null then -(${overpaidBeforeHeldSql(sql`${sales.id}`, sql`${sales.workingOrderId}`)}) end`,
+    })
     .from(sales)
+    .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+    .leftJoin(deferredClosures, eq(deferredClosures.workingOrderId, workingOrders.id))
     .where(inArray(sales.workingOrderId, [...billIds]));
   const versions = await newestDocumentsOf(
     tx,
@@ -84,10 +98,8 @@ export async function readPartyBillReopen(
               [...versions.values()].map(({ newest }) => newest),
             ),
           );
-  const earlier =
-    own.length === 0
-      ? null
-      : earlierBusinessDayCheck(await readVenueClock(tx), clock.now().instant);
+  const venue = own.length ? await readVenueClock(tx) : null;
+  const earlier = venue && earlierBusinessDayCheck(venue, clock.now().instant);
 
   const answers = new Map<string, PartyBillReopen>();
   for (const billId of billIds) {
@@ -97,6 +109,11 @@ export async function readPartyBillReopen(
     const newest = documents.find((doc) => doc.id === version?.newest);
     answers.set(billId, {
       reopened,
+      ...(sale?.deferredOwed != null && { deferredOwed: money(centsToDecimal(sale.deferredOwed)) }),
+      ...(sale?.settledAt &&
+        (sale.deferredOwed ?? 0) <= 0 && {
+          settlement: { at: sale.settledAt, timeZone: venue!.timeZone },
+        }),
       ...(newest === undefined
         ? {}
         : {

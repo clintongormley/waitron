@@ -316,6 +316,7 @@ export interface BillRefunding extends PayingOrder {
   asked: RefundAsk | null;
   receipt?: RefundReceiptAnswer;
   deliveryOptions?: InvoiceDeliveryOptions;
+  deliveryRead?: { loading: boolean; failure?: FailedReadView; waiting?: boolean };
   refusal: DialogRefusal | null;
   busy: boolean;
   reasons: AdjustmentReason[] | null;

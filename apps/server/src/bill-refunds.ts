@@ -1,6 +1,6 @@
 import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { checkBeforeRefund } from "./counted-refunds.js";
-import { checkGuestRefund } from "./guest-advance-refund.js";
+import { bookingAddedOnReopening, checkGuestRefund } from "./guest-advance-refund.js";
 import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { type CorrectionRead, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
@@ -336,11 +336,7 @@ async function readRefundSubject(
   return { found, provided, print, earlier, permission, advanceCorrectionId };
 }
 
-/**
- * Cash and staff-confirmed standalone-terminal refunds are completed in this transaction. A
- * connected card refund is written `pending` before its provider is asked (design §6b), and the
- * bill is locked until the evidence settles it.
- */
+/** A connected card refund locks the bill until the provider settles it. */
 export async function refundPayment(
   deps: BillRefundDeps,
   cfg: ActingConfig,
@@ -598,7 +594,12 @@ export async function refundPayment(
             ? { kind: "payment" as const }
             : await refundParentOf(tx, paymentId, req.keptTip);
         if (parent.kind === "tender") {
-          const booking = guestAdvance && payment.method === "booking_advance";
+          const booking =
+            payment.method === "booking_advance" &&
+            (guestAdvance ||
+              (reopenedAdvance &&
+                !dashboard &&
+                bookingAddedOnReopening(tx, workingOrderId, payment.receivedAt, advanceSaleId)));
           const choice = cfg.receiptWay?.billId === workingOrderId ? cfg.receiptWay : null;
           if (booking && choice && bookingRefunded) throw invalid("receipt");
           if (booking) bookingRefunded = true;
@@ -632,11 +633,12 @@ export async function refundPayment(
               reading,
             },
             backedOutExcess,
-            // A booking may have paid by any means, so as with a card this till's drawer never held it.
+            // A booking may have paid by any means, so this drawer need not have held the money.
             cashInstead || payment.method === "booking_advance",
             correction,
           );
-          const correctionId = guestAdvance || closedExcess ? correction?.correction.id : undefined;
+          const correctionId =
+            guestAdvance || booking || closedExcess ? correction?.correction.id : undefined;
           if (refund.state === "completed") {
             if (correctionId !== undefined)
               await fileCorrectionIn(
@@ -647,8 +649,10 @@ export async function refundPayment(
                 { advanceCorrectionId: correctionId, billPaymentId: paymentId },
                 operator.personId,
                 isDeviceConfig(cfg) ? cfg.origin : null,
+                undefined,
+                correction?.refundDelivery,
               );
-            if (booking && isDeviceConfig(cfg))
+            if (booking && guestAdvance && isDeviceConfig(cfg))
               await releaseWhenNothingOwed(tx, deps, cfg, workingOrderId);
             if (isDeviceConfig(cfg) && (await isReopenedIn(tx, null, workingOrderId)))
               await issueIfFullyPaid(tx, deps, cfg, workingOrderId, operator.personId, {
@@ -913,11 +917,7 @@ function overpaidOf(balance: BillBalance, inAdvance?: number) {
   return decimalToCents(overpaid) > 0 ? overpaid : undefined;
 }
 
-/**
- * Reserves a refund of a settled bill's payment against the tender it became, as the receipt's
- * refund does, except that it may leave the bill owing (O14); a cash or hand-keyed one is completed
- * here. Answers the reservation, pending for a connected card, and whether an earlier send made it.
- */
+// Unlike a receipt refund, this can leave the bill owing money (O14).
 async function refundThroughTender(
   tx: Transaction,
   deps: BillRefundDeps,

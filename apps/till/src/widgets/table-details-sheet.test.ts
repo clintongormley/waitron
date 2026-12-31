@@ -97,6 +97,24 @@ describe("till-table-details-sheet", () => {
     },
   );
 
+  it("omits Booking when two bookings are seated together", async () => {
+    const el = await mount({
+      table: table({ ...seated, party: party({ multipleBookings: true }) }),
+      primary: { label: "floor.menu_open", run: () => undefined },
+      actions: true,
+    });
+    expect(find(el, '[data-action="booking"]')).toBeNull();
+  });
+
+  it("shows the booking name beside Booking on the floor", async () => {
+    const el = await mount({
+      table: table({ ...seated, party: party({ name: "Ana", bookingName: "Mia" }) }),
+      primary: { label: "floor.menu_open", run: () => undefined },
+      actions: true,
+    });
+    expect(find(el, '[data-action="booking"] wt-menu-row')).toHaveProperty("value", "Mia");
+  });
+
   it("ends the occupied Floor table's actions without a divider above Finish table", async () => {
     const el = await mount({
       table: table({ ...seated, party: party() }),

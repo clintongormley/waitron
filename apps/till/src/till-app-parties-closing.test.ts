@@ -2760,7 +2760,19 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         ["outside_waitron", "outside Waitron", []],
       ])("starts outside Waitron and gives 8.00 back by %s", async (way, said, may) => {
         const rights = ["payment.take", "sale.refund"];
-        const { el } = await finished(oneBill([booking], 800), { rights, may });
+        const { el } = await finished(oneBill([booking], 800), {
+          rights,
+          may,
+          getInvoiceDeliveryOptions: async () => ({
+            printers: [],
+            emailAvailable: false,
+            emailNeedsReceiptContact: false,
+            bookingCorrections: {
+              booking: { fullInvoice: true, emailAvailable: true, emailedTo: "acme@example.com" },
+            },
+          }),
+          requestEmailDelivery: async () => ({ status: "sent" }),
+        });
         expect(finishDialog(el)!.refunds).toEqual({ "line-1": "8.00" });
         expect(answersOn(el)).not.toContain("cancel.paid_still_charge");
         await refundFromOrder(el);

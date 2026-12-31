@@ -1,3 +1,4 @@
+import { isLeftUnpaid } from "./bill-reopen-state.js";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   billReopenings,
@@ -9,7 +10,7 @@ import {
 import { AppError, isAppError } from "@waitron/shared";
 import { holdsPayment } from "./bill-payment-rows.js";
 import { readBillEditState } from "./bill-editing.js";
-import { refuseUnreopenable } from "./bill-reopen.js";
+import { clearOfHandover, refuseUnreopenable } from "./bill-reopen.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { paidUncorrected } from "./day-close-reopened.js";
 import type { BillRow } from "./find-bill-types.js";
@@ -38,6 +39,11 @@ export type BillReopening =
       reopened: false;
       revision: number;
       mayReopen: boolean;
+      leftUnpaid?: true;
+      partyId: string | null;
+      expectedPartyRevision?: number;
+      settlement?: { at: string; timeZone: string };
+      deferredOwed?: string;
       closedAt?: string;
       receipt?: NewestReceipt;
     }
@@ -74,6 +80,7 @@ export async function readBillReopening(
       scheduled: collectionSchedule.orderId,
       partyId: workingOrders.partyId,
       partyState: parties.state,
+      partyRevision: parties.revision,
       tableNames: parties.tableNames,
       closedAt: sql<string | null>`(select case when r.closed_by is not null then r.closed_at end
         from bill_reopenings r where r.working_order_id = ${workingOrders.id}
@@ -94,15 +101,19 @@ export async function readBillReopening(
   const { revision, partyId, reopenedAt, paidAt } = found;
   const receipt = await newestReceipt(tx, billId);
   if (reopenedAt === null) {
-    const clearOfHandover =
-      partyId !== null ||
-      (found.status === "settled" &&
-        (found.collectedAt !== null || (!found.kitchenTicketed && found.scheduled === null)));
-    const mayReopen = clearOfHandover && (await reopenable(tx, billId));
+    const { settlement, deferredOwed } = (await readPartyBillReopen(tx, deps.clock, [billId])).get(
+      billId,
+    )!;
+    const mayReopen = clearOfHandover(found) && (await reopenable(tx, billId));
     return {
       reopened: false,
       revision,
       mayReopen,
+      ...(!mayReopen && (await isLeftUnpaid(tx, billId)) && { leftUnpaid: true as const }),
+      partyId,
+      ...(found.partyRevision !== null && { expectedPartyRevision: found.partyRevision }),
+      settlement,
+      deferredOwed,
       ...receipt,
       ...(found.closedAt && { closedAt: found.closedAt }),
     };

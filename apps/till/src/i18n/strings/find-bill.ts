@@ -133,6 +133,21 @@ export const catalanFindBill = {
   "found_booking.notes": "Notes",
   "found_booking.change": "Canvia la reserva",
   "found_booking.cancel": "Cancel·la la reserva",
+  "found_booking.which_table": "Quina taula?",
+  "found_booking.which_bill": "Quin compte?",
+  "found_booking.paid_at": "pagat a les {time}",
+  "found_booking.paid_yesterday": "pagat ahir a les {time}",
+  "found_booking.paid_earlier": "pagat el {date} a les {time}",
+  "found_booking.not_paid": "sense pagar",
+  "found_booking.reopen_over":
+    "{place}, {total}, {when}. En reobrir-lo, s’hi afegeixen els {amount} de {name}, i quedarà pagat de més en {over}. Després no es podran passar a un altre compte.",
+  "found_booking.reopen_exact":
+    "{place}, {total}, {when}. En reobrir-lo, s’hi afegeixen els {amount} de {name}, i no quedarà res per pagar. Després no es podran passar a un altre compte.",
+  "found_booking.reopen_left":
+    "{place}, {total}, {when}. En reobrir-lo, s’hi afegeixen els {amount} de {name}, i quedaran {left} per pagar. Després no es podran passar a un altre compte.",
+  "found_booking.no_seated": "No hi ha taules ocupades.",
+  "found_booking.put": "Posa {amount} en un compte",
+  "found_booking.move": "Mou {amount} a un altre compte",
   "found_booking.has_advance": "Aquesta reserva té un pagament a compte de {amount}.",
   "found_booking.closed": "Aquesta reserva ja no es pot canviar.",
   "found_booking.load_failed": "No s’ha pogut carregar la reserva.",
@@ -232,6 +247,21 @@ export const catalanFindBill = {
 
 export const valencianFindBill = {
   "find_page.coming_up": "Pròximes",
+  "found_booking.which_table": "Quina taula?",
+  "found_booking.which_bill": "Quin compte?",
+  "found_booking.paid_at": "pagat a les {time}",
+  "found_booking.paid_yesterday": "pagat ahir a les {time}",
+  "found_booking.paid_earlier": "pagat el {date} a les {time}",
+  "found_booking.not_paid": "sense pagar",
+  "found_booking.reopen_over":
+    "{place}, {total}, {when}. En reobrir-lo, s’hi afegeixen els {amount} de {name}, i quedarà pagat de més en {over}. Després no es podran passar a un altre compte.",
+  "found_booking.reopen_exact":
+    "{place}, {total}, {when}. En reobrir-lo, s’hi afegeixen els {amount} de {name}, i no quedarà res per pagar. Després no es podran passar a un altre compte.",
+  "found_booking.reopen_left":
+    "{place}, {total}, {when}. En reobrir-lo, s’hi afegeixen els {amount} de {name}, i quedaran {left} per pagar. Després no es podran passar a un altre compte.",
+  "found_booking.no_seated": "No hi ha taules ocupades.",
+  "found_booking.put": "Posa {amount} en un compte",
+  "found_booking.move": "Mou {amount} a un altre compte",
   "found_booking.has_advance": "Esta reserva té un pagament a compte de {amount}.",
   "found_booking.closed": "Esta reserva ja no es pot canviar.",
   "find_bill.receipt_gone": "Este tiquet ja no està disponible.",

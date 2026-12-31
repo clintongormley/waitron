@@ -242,6 +242,7 @@ export class ReopenedBillNavigation {
     const stillCurrent = () => this.session === session;
     // The read alone opens the receipt, unless its document needs a window of its own.
     const refunded: NonNullable<PayingOrder["found"]>["refunded"] = async (sent, did) => {
+      if (stillCurrent()) this.#reopenedHere = undefined;
       this.#refunded = true;
       try {
         const { show, why } = await sent;

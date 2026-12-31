@@ -417,9 +417,10 @@ invoice correction that was not emailed and choose **Send by email**.
 
 ## Find, change or cancel a booking {#find-booking}
 
-When a guest rings about a booking, open **Bills** and type their name or phone number. Bookings
-from today on come first in the results, under **Coming up** when the search finds past visits too.
+When a guest rings about a booking, open **Bills** and type their name or phone number.
+If the search also finds past visits, **Coming up** lists bookings for today or later whose guests haven’t been seated yet.
 Press the booking to see its details.
+You can also find yesterday’s bookings with a waiting payment or one already on a bill.
 
 Choose **Change booking** to change the guests, date, time or table, then **Save**. Choose **Cancel
 booking** to cancel it at once. If you don't have **Manage bookings**, the till asks for the PIN of
@@ -1922,6 +1923,9 @@ Tap a free table to seat a party. When the seating screen shows a booking, tap i
 to open the order with the name and guest count from the booking. You can also seat a walk-in below
 the booking card. The booking stays assigned to the table.
 
+Tap **They have a booking** or **Another booking** to search by name, phone number, table or time.
+If you choose a booking for another table, that table becomes free when you confirm the guests’ arrival.
+
 When you seat guests at joined tables, the title lists each table by its saved full name.
 
 Before you seat a party, check the booking times above the guest count. If tables 4 and 6
@@ -2549,14 +2553,17 @@ Before you seat the party from its booking, check the amount already paid. Waitr
 
 A company agreed to a €100.00 minimum spend and paid it when booking. The dishes come to €80.00. At the table, add a [custom item](table-service.md#counter-custom-item) called **Minimum spend as agreed** for €20.00. Choose **Nowhere** so it stays out of the kitchen. Send the order and close the bill. The advance covers the full €100.00.
 
-While a booking's payment is waiting, **Pay** shows **Put a booking payment on this bill** at the top. It lists the
-payments of today's and yesterday's bookings that are booked or seated and that no bill has used
-yet, those for this bill's tables first. Each shows its invoice number, who paid, the booking's
-date and number of guests, and the amount. A cancelled booking's payment, or a no-show's, is not
-listed. The table's screen also says when a booking's payment is waiting for one of its tables.
+If the guests are already seated, open their booking in **Bills**. You can also use the booking card when seating guests. Choose **Put €10.00 on a bill** → **A table**. You see only tables with seated guests. Choose the bill with their dishes. If it’s closed, check the balance before you choose **Reopen bill**. Waitron applies all the waiting payments together. Once you reopen the bill this way, you can’t move them to another bill.
 
-Check the payer, date and amount before you choose a payment. One tap adds the full payment to
-this bill. You can’t move it to another bill. If dishes need to be paid for before they go to
+If you chose the wrong bill, open the booking in **Bills**. When **Move €10.00 to another bill** appears, choose it and select the correct table and bill. You can move the payment until the bill has another payment, is printed or is closed, or part of the payment is refunded or kept as a tip.
+
+For a Counter order, choose **Find a bill** and select the bill by name or order number. If you choose a table with several bills, select the one with the guests’ dishes.
+
+If the payment was invoiced to another customer, choose a bill in their name or use **Refund…** in **Bookings** on the dashboard and charge the meal separately. If the receipt has no name and the guest wants the payment in their name, open the receipt in **Bills** and choose **Make it a full invoice** when available before closing the bill.
+
+From the table menu, choose **Booking** and check the guest and amount. The payment goes on the bill on screen. From **Tables**, it goes on the first open bill. Choose **No booking** to return the booking to the list without a table. This also takes the booking payment off the bill.
+
+If dishes need to be paid for before they go to
 the kitchen, Waitron asks about allergies first unless you’ve already answered for this party.
 
 If the payment covers the bill, Waitron sends the dishes waiting for payment to the kitchen straight away. The bill stays open.

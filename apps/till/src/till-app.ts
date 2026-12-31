@@ -152,6 +152,7 @@ import { PartyKitchenNote } from "./screens/till-party-kitchen-note.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppSheets } from "./till-app-styles.js";
 import type { FindBillCloseDetail, FindBillPayDetail } from "./widgets/find-bill-dialog.js";
+import { TableBookingPicker } from "./widgets/table-booking-picker.js";
 import { payWholeAfterAnswer } from "./state/payment-allergy.js";
 import { sendWholePayment } from "./state/whole-payment.js";
 import { WholeBillPay } from "./state/whole-bill-pay.js";
@@ -290,7 +291,7 @@ import "./screens/order-destination.js";
 import { CounterListRefresh } from "./screens/counter-list-refresh.js";
 import { DifferentPeopleAsk } from "./screens/different-people-ask.js";
 import { renderBillQuestion } from "./screens/table-bill-confirmations.js";
-import { billName, shownBills, stillToPay, storedInvoiceOf } from "./state/bill-state.js";
+import { billName, shownBills, storedInvoiceOf } from "./state/bill-state.js";
 
 import type { CarriedRevision } from "./state/floor-today.js";
 import type { BillLookupRow } from "./api/find-bill-api.js";
@@ -1280,6 +1281,7 @@ export class TillApp extends TillStartup {
     presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
     chooseBill: (billId) => this.#tableReads.chooseBill(billId),
     refreshFloor: () => this.#floorRead.refresh(),
+    retrySeating: (id) => this.renderRoot.querySelector("till-floor-screen")?.retrySeating(id),
     reloadOrder: () => this.#tableReads.reloadOrder(),
     loadStations: () => this.#stationChoices.loadStations(),
     openingTableId: () => this.openingTableId,
@@ -2792,6 +2794,12 @@ export class TillApp extends TillStartup {
           this.errorKey = undefined;
         if (this.activeTabKey !== "counter" || this.drill !== undefined)
           this.#onTabSelect("counter", fromHistory, fromHistory, floor);
+        if (
+          order instanceof CustomEvent &&
+          order.type === "open-parked" &&
+          !this.#counterOrderInFlight()
+        )
+          void this.#loading.openFromFloor(order);
         return;
       }
       this.errorKey = hasItems ? "service_zone.basket_active" : "service_zone.order_in_progress";
@@ -3902,17 +3910,7 @@ export class TillApp extends TillStartup {
         this.#returnToFloor();
       return;
     }
-    await this.updateComplete;
-    if (!current()) return;
-    const order = this.renderRoot.querySelector<TillTableOrderScreen>("till-table-order-screen");
-    if (action.kind !== "pay") {
-      await order?.updateComplete;
-      if (current()) order?.openFloorPartyAction(action.kind);
-      return;
-    }
-    const bill = this.partyBills.find((bill) => bill.workingOrderId === action.billId);
-    if (this.activeTabId === action.billId && bill !== undefined && stillToPay(bill))
-      order?.openPay();
+    await this.#billNavigation.openFloorAction(action, current);
   }
 
   #draftPlacementContext(lines: readonly OrderLine[]) {
@@ -4934,7 +4932,6 @@ export class TillApp extends TillStartup {
 
   readonly #tillAdjustments = this.#createTillAdjustments(this);
 
-  /** The bill on a reopened bill's own screen, which discounts then act on in the table's place. */
   get #ownBill() {
     return this.#bodies.reopenedBill.session;
   }
@@ -5937,6 +5934,7 @@ export class TillApp extends TillStartup {
       tipsEnabled: () => this.tipsEnabled,
     };
   }
+  readonly #bookingPicker = new TableBookingPicker(this.viewOptions);
   readonly #payViews = new TillPayViews(this.viewOptions, () => this.#bodies.counterPaidBill);
   readonly #bodies = new TillScreenBodies(this.viewOptions, this.#payViews);
   #canChooseKitchenDevice(): boolean {
@@ -6175,7 +6173,7 @@ export class TillApp extends TillStartup {
       ${this.leave.confirmation()} ${this.#transfers.renderCopy()}
       ${this.#waitingKitchenNote.renderWaitingKitchenNote()}
       ${this.#ownTime.renderAttendanceEditors()} ${this.#ownTime.renderClockOut()}
-      ${this.#tableAllergy.render()} ${this.#heldOrderMove.render()}
+      ${this.#bookingPicker.render()} ${this.#tableAllergy.render()} ${this.#heldOrderMove.render()}
       ${
         conflicts !== null && conflicts.current()
           ? keyed(
@@ -6248,6 +6246,7 @@ export class TillApp extends TillStartup {
         @show-expo=${(event: Event) => this.#requestLeave(() => this.#onShowKitchen("expo", event))}
         @park-order=${(event: Event) => void this.#counterPlacement.hold(event)}
         @open-settled-counter=${(event: CustomEvent<{ zoneId: string }>) => this.#replaceBasket(() => this.#selectCounterZone(event.detail.zoneId, true, false, event))}
+        @open-reopened-bill=${(event: CustomEvent<string>) => this.#bodies.reopenedBill.open(event.detail)}
         @open-parked=${(event: CustomEvent<{ zoneId: string }>) => this.#replaceBasket(() => this.#selectCounterZone(event.detail.zoneId, false, false, event))}
         @retrieve-order=${(event: Event) => this.#replaceBasket(() => this.#loading.onRetrieveOrder(event))}
         @discard-order=${(event: Event) => void this.#loading.onDiscardOrder(event)}
@@ -6371,6 +6370,7 @@ export class TillApp extends TillStartup {
         @split-table-leave=${() => this.#tableSplit.leaveSplitRead()}
         @split-table=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableSplit.onSplitTable(event))}
         @split-refusal-declined=${(event: Event) => this.#tableSplit.onSplitRefusalDeclined(event)}
+        @choose-booking=${() => this.#bookingPicker.open()}
         @name-party=${(event: Event) => void this.#tableBillActions.onNameParty(event)}
         @name-bill=${(event: Event) => void this.#tableBillActions.onNameBill(event)}
         @guests-party=${(event: Event) => void this.#tableBillActions.onGuestsParty(event)}
