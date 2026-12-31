@@ -185,6 +185,7 @@ export const catalanLanguageSettings = {
     "Waitron Cloud pot suggerir tots els noms per als clients que falten, en cada idioma. Els clients només els veuen quan els deses.",
   "suggestions.connect": "Connecta’t a Waitron Cloud",
   "suggestions.off": "«Tradueix-ho tot» està desactivat per a aquest local a Waitron Cloud.",
+  "suggestions.leave": "Pots sortir d’aquesta pàgina.",
   "suggestions.sending": "S’estan enviant els noms a Waitron Cloud…",
   "suggestions.progress": "S’està traduint… {progress} de {total}",
   "suggestions.waiting": "Hi ha {count} elements pendents de revisar.",

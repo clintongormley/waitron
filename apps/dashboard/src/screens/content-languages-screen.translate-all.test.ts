@@ -597,3 +597,12 @@ it("reports confirmed names and the outstanding selection when the second save i
   await vi.waitFor(() => expect(bar(el).shadowRoot!.textContent).toContain("2 suggestions left."));
   expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe("100 suggestions accepted.");
 });
+
+it.each([SENDING, run()])("says staff can leave the page while $state", async (active) => {
+  setLocale("en-GB");
+  const { el } = await mount({ getContentSuggestions: async () => read({ run: active }) });
+  await vi.waitFor(() => expect(bar(el).run?.state).toBe(active.state));
+  expect(bar(el).shadowRoot!.querySelector('[role="status"]')?.textContent).toContain(
+    "You can leave this page.",
+  );
+});

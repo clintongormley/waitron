@@ -200,6 +200,7 @@ export const galicianLanguageSettings = {
     "Waitron Cloud pode suxerir os nomes que lle faltan á carta en todos os idiomas. A clientela só os ve cando os gardas.",
   "suggestions.connect": "Conecta con Waitron Cloud",
   "suggestions.off": "«Traduce todo» está desactivado para este local en Waitron Cloud.",
+  "suggestions.leave": "Podes saír desta páxina.",
   "suggestions.sending": "Enviando os nomes a Waitron Cloud…",
   "suggestions.progress": "Traducindo… {progress} de {total}",
   "suggestions.waiting": "Hai {count} elementos por revisar.",

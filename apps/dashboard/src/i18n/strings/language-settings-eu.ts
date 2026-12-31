@@ -208,6 +208,7 @@ export const basqueLanguageSettings = {
     "Waitron Cloudek bezeroentzako izenen falta diren itzulpen guztiak iradoki ditzake, hizkuntza guztietan. Bezeroek zuk gorde ondoren bakarrik ikusiko dituzte.",
   "suggestions.connect": "Konektatu Waitron Cloud zerbitzura",
   "suggestions.off": "«Itzuli dena» desaktibatuta dago lokal honetarako Waitron Cloud zerbitzuan.",
+  "suggestions.leave": "Orri honetatik irten zaitezke.",
   "suggestions.sending": "Izenak Waitron Cloud zerbitzura bidaltzen…",
   "suggestions.progress": "Itzultzen… {progress} / {total}",
   "suggestions.waiting": "{count} elementu daude berrikusteko.",

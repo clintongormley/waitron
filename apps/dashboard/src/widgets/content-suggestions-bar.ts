@@ -144,11 +144,14 @@ export class ContentSuggestionsBar extends LitElement {
         </p>`,
       ];
     if (this.service === "off") return [html`<p>${t("suggestions.off")}</p>`];
-    if (run?.state === "sending") return [html`<p role="status">${t("suggestions.sending")}</p>`];
+    const leave = this.page ? t("suggestions.leave") : nothing;
+    if (run?.state === "sending")
+      return [html`<p role="status">${t("suggestions.sending")} ${leave}</p>`];
     if (run?.state === "running")
       return [
         html`<p role="status">
           ${fill("suggestions.progress", { progress: String(run.progress), total: String(run.total) })}
+          ${leave}
         </p>`,
       ];
     if (this.nothing) return [html`<p role="status">${t("suggestions.nothing")}</p>`];
