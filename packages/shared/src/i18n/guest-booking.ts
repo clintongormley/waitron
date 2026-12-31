@@ -38,7 +38,7 @@ noTableYet|You don’t have a table yet.|Aún no tienes mesa.|Encara no tens tau
 nowFull|{time} is now full|Ya no hay mesa a las {time}|Ja no hi ha taula a les {time}|Xa non hai mesa ás {time}
 otherTimes|You don’t have a table yet. Free for {guests} on {date}:|Aún no tienes mesa. Disponible para {guests} el {date}:|Encara no tens taula. Disponible per a {guests} el {date}:|Aínda non tes mesa. Dispoñible para {guests} o {date}:
 anotherDay|Choose another day|Elegir otro día|Tria un altre dia|Escoller outro día
-bookOffline|No connection. Trying again sends the same booking.|Sin conexión. Al reintentar se envía la misma reserva.|Sense connexió. Si ho tornes a provar, s’envia la mateixa reserva.|Sen conexión. Ao tentalo de novo envíase a mesma reserva.
+bookOffline|We could not confirm your booking.|No hemos podido confirmar tu reserva.|No hem pogut confirmar la teva reserva.|Non puidemos confirmar a túa reserva.
 tableBooked|Your table is booked|Tu mesa está reservada|La teva taula està reservada|A túa mesa está reservada
 requestSent|Request sent|Solicitud enviada|Sol·licitud enviada|Solicitude enviada
 bookWhen|When|Cuándo|Quan|Cando

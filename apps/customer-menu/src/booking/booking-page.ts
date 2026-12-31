@@ -26,18 +26,29 @@ import { bookingApi, type Time, type Place } from "./booking-api.js";
 
 export function bookingPage(main: HTMLElement, front: MenuFront, address: string) {
   const { defaultLanguage } = front;
-  const { text: t, language } = guestMenuWords(front.language, defaultLanguage);
+  let { text: t, language } = guestMenuWords(front.language, defaultLanguage);
   const doc = main.ownerDocument;
   if (!doc.documentElement.hasAttribute("data-wt-theme-root")) applyTokens(doc.documentElement);
   doc.documentElement.lang = language;
   doc.title = front.name;
   const appearance = applyMenuAppearance(doc, front);
-  const languages =
-    front.languages.length > 1
-      ? menuLanguages(doc, front, defaultLanguage, (l) =>
-          customerBookingPath(defaultLanguage, l, address),
-        )
-      : nothing;
+  function chooser() {
+    if (front.languages.length < 2) return nothing;
+    const menu = menuLanguages(doc, { ...front, language }, defaultLanguage, (l) =>
+      customerBookingPath(defaultLanguage, l, address),
+    );
+    menu.addEventListener("click", (event) => {
+      const link = (event.target as Element).closest("a");
+      if (!link || !details.confirmed) return;
+      event.preventDefault();
+      ({ text: t, language } = guestMenuWords(link.hreflang, defaultLanguage));
+      doc.documentElement.lang = language;
+      languages = chooser();
+      draw();
+    });
+    return menu;
+  }
+  let languages = chooser();
   const api = bookingApi(address, front.language);
   const date = (day: string) => formatBusinessDate(day, language);
   let place: Place,
@@ -127,13 +138,13 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       if (refreshDays && !turn) {
         const current = await api.place();
         if (version !== revision) return;
-        const saved = !place && details.restore();
+        const saved = place || current.state === "off" ? undefined : details.restore(current);
         party = place
           ? Math.min(party, current.largestParty + 1)
           : Math.min(2, current.largestParty);
         place = current;
         if (day < place.today || day > place.furthest) day = "";
-        if (saved) {
+        if (saved && (!details.canChange || bookable(saved.slot.businessDay))) {
           selected = saved.slot;
           day = selected.businessDay;
           party = saved.party;

@@ -1,3 +1,4 @@
+import { requiredMarker } from "@waitron/ui-core/field-styles";
 import { html, nothing } from "lit";
 export function guestTiles(selected: number | undefined, count: (n: number) => void, last = 10) {
   return Array.from(
@@ -36,12 +37,14 @@ export class GuestAllergies {
     return this.#answer === "none" ? [] : this.#codes.size ? [...this.#codes] : null;
   }
 
-  questions(text: Record<string, string>, refresh: () => void, validate = false) {
+  questions(text: Record<string, string>, refresh: () => void, validate = false, required = false) {
     const answer = (value: "none" | "allergies") => {
       this.#answer = value;
       refresh();
     };
-    return html` <h3 class="section-title" id="party-allergies">${text.anyAllergies}</h3>
+    return html` <h3 class="section-title" id="party-allergies">
+        ${text.anyAllergies}${requiredMarker(required)}
+      </h3>
       <div
         role="group"
         aria-invalid=${validate && !this.#answer ? "true" : nothing}
@@ -57,7 +60,9 @@ export class GuestAllergies {
       </div>
       ${
         this.#answer === "allergies"
-          ? html`<h3 class="section-title" id="allergic-to">${text.allergicTo}</h3>
+          ? html`<h3 class="section-title" id="allergic-to">
+                ${text.allergicTo}${requiredMarker(required)}
+              </h3>
               <div
                 class="allergen-grid"
                 role="group"

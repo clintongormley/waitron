@@ -1,7 +1,10 @@
+import { callRestaurant } from "../call-restaurant.js";
+import { submitOnEnter } from "@waitron/ui-core/submit-on-enter";
+import { formatInvalidFieldsMessage } from "@waitron/shared";
 import { collectionValue, saveCollectionValue } from "../collection-send.js";
 import type { AllergenCode } from "@waitron/shared";
 import { done, type Confirmation } from "./booking-done.js";
-import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
+import { EMPTY_REQUIRED, fieldFeedbackStyles } from "@waitron/ui-core/field-styles";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import "@waitron/ui-core/components/wt-textarea";
 import { formatBusinessDate, isValidTelephone, isValidEmail } from "@waitron/shared";
@@ -57,7 +60,10 @@ export class BookingDetails {
       }),
     );
   }
-  restore() {
+  get confirmed() {
+    return !!this.#sent;
+  }
+  restore(place: Place) {
     const saved = collectionValue(this.#key);
     if (!saved) return;
     const data = JSON.parse(saved) as {
@@ -71,10 +77,14 @@ export class BookingDetails {
       allergens: AllergenCode[] | null;
     };
     const { body, slot, locked } = data;
-    this.#previous = body;
+    this.#previous =
+      body && !place.privacyNoticeUrl
+        ? JSON.stringify({ ...JSON.parse(body), allergens: [] })
+        : body;
     this.contact = data.contact;
-    if (data.answer) this.allergies.restore(data.allergens ?? [], data.answer);
-    if (locked) this.#retry = body;
+    if (place.privacyNoticeUrl && data.answer)
+      this.allergies.restore(data.allergens ?? [], data.answer);
+    if (locked) this.#retry = this.#previous;
     return { slot, party: data.party, zone: data.zone };
   }
   async send(
@@ -111,10 +121,22 @@ export class BookingDetails {
         this.#retry = "";
       } else {
         const { error } = (await response.json()) as {
-          error: { code: string; params: { field?: string; times: Time[]; zones: Place["zones"] } };
+          error: {
+            code: string;
+            params: {
+              asks: Time["asks"];
+              asksLimit: number | null;
+              field?: string;
+              times: Time[];
+              zones: Place["zones"];
+            };
+          };
         };
         if (error.code === "booking.full") this.#full = error.params;
-        else if (error.code === "request.invalid") {
+        else if (error.code === "booking.asks_staff") {
+          slot.asks = error.params.asks;
+          slot.asksLimit = error.params.asksLimit;
+        } else if (error.code === "request.invalid") {
           const field = error.params?.field;
           this.#field = field && Object.hasOwn(this.contact, field) ? field : undefined;
           this.#error =
@@ -156,14 +178,21 @@ export class BookingDetails {
       .replace("{guests}", guests!)
       .replace("{date}", evening)
       .replace("{area}", area?.name ?? "");
+    const paused = this.#error === "booking.paused";
+    if (paused || this.#error === "booking.off")
+      return html`<h2 tabindex="-1">${paused ? t.bookPaused : t.bookOff}</h2>
+        <footer>
+          <wt-foot-button-bar>
+            ${paused ? html`<wt-button variant="secondary" @click=${change}>${t.change}</wt-button>` : nothing}
+            ${callRestaurant(place.venue.phone, t.callRestaurant!)}
+          </wt-foot-button-bar>
+        </footer>`;
     const refusal =
       this.#error === "booking.too_many"
         ? unavailable
-        : this.#error === "booking.paused"
-          ? t.bookPaused
-          : ["booking.off", "booking.not_offered", "venue.unavailable"].includes(this.#error)
-            ? t.bookOff
-            : (t[this.#error] ?? t.checkFailed);
+        : ["booking.not_offered", "venue.unavailable"].includes(this.#error)
+          ? t.bookOff
+          : (t[this.#error] ?? t.checkFailed);
     if (this.#full) {
       const pick = (time: Time, id: string) => {
         this.#full = undefined;
@@ -237,6 +266,10 @@ export class BookingDetails {
     )!.replace("{n}", String(slot.asksLimit));
     const invalid = Object.entries(errors).find(([, error]) => error)?.[0];
     const valid = !invalid && allergens;
+    const count =
+      Object.entries(errors).filter(
+        ([key, error]) => key === this.#field || (this.#validate && error),
+      ).length + Number(this.#validate && !allergens);
     const submit = (event: Event) => {
       if (this.#busy) return;
       if (!valid || this.#field) {
@@ -255,6 +288,7 @@ export class BookingDetails {
       const makeBody = (submissionId: string) =>
         JSON.stringify({
           submissionId,
+          kind: slot.asks ? "request" : "booking",
           address,
           party,
           zone: zone || undefined,
@@ -280,7 +314,10 @@ export class BookingDetails {
     };
     return html` <h2 tabindex="-1">${t.yourDetails}</h2>
       <style>
-        ${formMessageStyles.cssText} .booking h3:has(+ [aria-invalid="true"]) {
+        ${formMessageStyles.cssText}
+          ${fieldFeedbackStyles.cssText}
+          .booking
+          h3:has(+ [aria-invalid="true"]) {
           color: var(--wt-color-danger);
         }
         ${togglePillStyles.cssText}${allergenGridStyles.cssText} .booking a.book-privacy {
@@ -311,7 +348,10 @@ export class BookingDetails {
           margin-top: var(--wt-space-3);
         }
       </style>
-      <div ?inert=${this.#busy || !!this.#retry}>
+      <div
+        @keydown=${(event: KeyboardEvent) => submitOnEnter(event, (event.currentTarget as HTMLElement).nextElementSibling?.querySelector("wt-button") ?? null)}
+        ?inert=${this.#busy || !!this.#retry}
+      >
         <div class="book-summary">
           <div>
             <strong>${formatBusinessDate(slot.date, language)} ${slot.time}</strong><br /><span
@@ -324,7 +364,7 @@ export class BookingDetails {
           >
         </div>
         ${field("name", t.collectionName!)}${field("phone", t.bookPhone!, "tel")}${field("email", t.bookEmail!, "email")}
-        ${place.privacyNoticeUrl ? this.allergies.questions(t, edited, this.#validate) : nothing}
+        ${place.privacyNoticeUrl ? this.allergies.questions(t, edited, this.#validate, true) : nothing}
         <wt-textarea
           name="note"
           label=${t.bookNote}
@@ -338,7 +378,7 @@ export class BookingDetails {
       <footer>
         <wt-foot-button-bar>
           ${slot.asks ? html`<span slot="message">${t.askStaff!.replace("{bookings}", reason)}</span>` : nothing}
-          ${!this.#field && (this.#retry || this.#error) ? formMessage((this.#error ? refusal : t.bookOffline)!, "message") : nothing}
+          ${count ? formMessage(formatInvalidFieldsMessage(count, language), "message") : this.#retry || this.#error ? formMessage((this.#error ? refusal : t.bookOffline)!, "message") : nothing}
           <wt-button
             variant="primary"
             ?disabled=${this.#validate && !valid}
