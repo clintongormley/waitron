@@ -43,7 +43,9 @@ export function approvalOrRetry(
   retry?: () => Promise<void>,
 ) {
   if (approval) return approvalStep({ approval, what, busy });
-  return retry ? firstReadNotice("box-unreachable", retry, true) : null;
+  return retry
+    ? html`<div data-sheet-message>${firstReadNotice("box-unreachable", retry, true, busy)}</div>`
+    : null;
 }
 
 /** What is being approved, as one muted line, then Who approves, the PIN and the buttons. The host

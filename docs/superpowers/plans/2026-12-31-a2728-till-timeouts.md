@@ -33,6 +33,8 @@ In `client.ts#request` default every verb to 25 s through both body reads. Repor
 
 **Tests** · `api/client.test.ts` covers other verbs, stalled 200/409 bodies, cancellation, cleanup, shorter and longer limits, answered refusals and no numeric code on swap expiry. `state/bill-discounts-controller.test.ts` checks that removing a discount at the caller’s 150 s limit still says it may have gone through. In new `state/pay-email.test.ts` and `state/draft-request.test.ts`, check the same key on email retry and no repeat after draft expiry. `till-app-split-table.test.ts` finds a completed split after expiry. `till-app-bill-payments.test.ts` and `till-app-handheld-pay-unanswered-card.test.ts` prove same-ID recovery and closure without double charge. `till-app-adjustments.test.ts` and `till-app-cancel-sheet.test.ts` prove Back and preview-only retry.
 
+**31 December update** · The watcher’s 19:00 notes in lane F’s questions.md supersede the original estimates below. PR 1 allows 230 product and 480 test lines, PR 2 allows 95 and 110. PR 1 also uses `widgets/approval-step.ts`, `till-app.notices.test.ts` and `till-app-counter-adjustments.test.ts`. Keep the retry visible and spinning inside the sheet margins, with the Counter dish name. PR 2 covers a missing manager list and checks for existing wording for an unanswered email.
+
 Land-check:
 product: 100-155
 tests: 180-290

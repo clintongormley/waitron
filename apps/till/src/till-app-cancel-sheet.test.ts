@@ -1194,6 +1194,37 @@ describe("a table's sent dish cancels in a step sheet", () => {
     },
   );
 
+  it("spins on retry, keeps it while no box takes sales and clears the old reason on another choice", async () => {
+    let reject!: (error: unknown) => void;
+    const wait = new Promise<never>((_, fail) => {
+      reject = fail;
+    });
+    const previewAdjustment = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError())
+      .mockReturnValueOnce(wait)
+      .mockResolvedValueOnce({ needsApproval: null, reduction: "5.00" })
+      .mockRejectedValue({ code: "order.not_open" });
+    const el = await tableWithSentWine({
+      previewAdjustment,
+      listAdjustmentReasons: vi
+        .fn()
+        .mockResolvedValue([cancelReason, { ...cancelReason, id: "r-second", name: "Other" }]),
+    });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
+    const root = cancelSheet(el)!.shadowRoot!;
+    await tapInSheet(el, "[data-first-read-retry]");
+    expect.soft(root.querySelector("[data-first-read-retry][loading]")).not.toBeNull();
+    reject({ code: "server.waiting_sales" });
+    await flush(el);
+    await tapInSheet(el, "[data-first-read-retry]");
+    await tapInSheet(el, '[data-reason="r-second"]');
+    expect(root.querySelector(`[data-reason="${cancelReason.id}"][current]`)).toBeNull();
+    expect(previewAdjustment.mock.calls.at(-1)![1].reasonId).toBe("r-second");
+  });
+
   it("retries only the lost cancellation preview and keeps the reason", async () => {
     const previewAdjustment = vi
       .fn()

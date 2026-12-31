@@ -1,7 +1,7 @@
 import { nothing, type TemplateResult } from "lit";
 import { MONEY_SCALE, compareDecimal, decimal, toScale } from "@waitron/shared";
 import { deepActiveElement, focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import { isBoxUnreachable, isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { HeldOrderSummary } from "../api/orders-api.js";
@@ -452,6 +452,7 @@ export class TillAdjustments {
     this.host.adjusting = {
       ...open,
       busy: false,
+      retryPreview: undefined,
       refusal: "draft.out_of_date",
       refusalBill: undefined,
       preview: null,
@@ -472,7 +473,6 @@ export class TillAdjustments {
     this.host.adjusting = {
       ...open,
       choice,
-      retryPreview: undefined,
       refusal: null,
       busy: true,
       stop: false,
@@ -511,6 +511,7 @@ export class TillAdjustments {
       }
       this.host.adjusting = {
         ...now,
+        retryPreview: undefined,
         preview,
         busy: false,
         stop: cancel && !atOnce,
@@ -520,13 +521,16 @@ export class TillAdjustments {
     } catch (error) {
       const now = this.#adjustingNow(open.id);
       if (now === null) return;
-      if (isNetworkFailure(error)) {
+      if (isBoxUnreachable(error) || isNetworkFailure(error)) {
         this.host.adjusting = {
           ...now,
           busy: false,
           retryPreview: () => this.#onAdjustPreview(detail, true),
         };
-      } else await this.#onAdjustRefused(error, "preview");
+      } else {
+        this.host.adjusting = { ...now, retryPreview: undefined };
+        await this.#onAdjustRefused(error, "preview");
+      }
     }
   }
 

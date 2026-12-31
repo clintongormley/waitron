@@ -12,10 +12,14 @@ export const TABLE_REQUEST_LIMIT_MS = 150_000;
 // says nothing about whether the caller has set a deadline.
 const timed = new WeakSet<AbortSignal>();
 
-const expired = new WeakSet<AbortSignal>();
+// AbortSignal.any forwards the winning reason through nested deadlines.
+const expired = new WeakSet<DOMException>();
 
 export function requestExpired(signal: AbortSignal): boolean {
-  return expired.has(signal);
+  return (
+    signal.reason instanceof DOMException &&
+    (signal.reason.name === "TimeoutError" || expired.has(signal.reason))
+  );
 }
 
 export function limited(ms: number, also?: AbortSignal): { signal: AbortSignal; done: () => void } {
@@ -23,8 +27,9 @@ export function limited(ms: number, also?: AbortSignal): { signal: AbortSignal; 
   const signal = also === undefined ? own.signal : AbortSignal.any([own.signal, also]);
   const timer = setTimeout(() => {
     if (!signal.aborted) {
-      expired.add(signal);
-      own.abort();
+      const reason = new DOMException("The operation was aborted.", "AbortError");
+      expired.add(reason);
+      own.abort(reason);
     }
   }, ms);
   timed.add(signal);

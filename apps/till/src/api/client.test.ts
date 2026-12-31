@@ -3013,6 +3013,30 @@ describe("TillApi", () => {
   it.each([
     ["check", (api: TillApi) => api.checkBillReaderPayment("b", "s")],
     ["stop", (api: TillApi) => api.cancelBillReaderPayment("b", "s")],
+    [
+      "transaction",
+      (api: TillApi) =>
+        api.refundTransaction("s", {
+          submissionId: "a",
+          tenderId: "t",
+          appliedAmount: "5.00",
+          tipAmount: "0.00",
+          reason: "Returned",
+          manualConfirmed: false,
+        }),
+    ],
+    [
+      "give back",
+      (api: TillApi) =>
+        api.giveBack("s", {
+          request: { purpose: "goodwill", amount: "5.00", extra: "0.00", way: "cash" },
+          reasonId: "r",
+          note: null,
+          expected: [],
+          refundsSeen: [],
+          submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
+        }),
+    ],
     ["refund", (api: TillApi) => api.retryTenderRefund("r")],
     ["guest", (api: TillApi) => api.answerGuestJob("t", { kind: "accept", submissionId: "s" })],
     [
@@ -3061,6 +3085,21 @@ describe("TillApi", () => {
     } finally {
       limit.done();
       vi.useRealTimers();
+    }
+  });
+
+  it.each(["native", "outer"])("reports a %s deadline as a lost reply", async (kind) => {
+    const outer = kind === "outer" ? limited(10) : undefined;
+    const source = outer?.signal ?? AbortSignal.timeout(10);
+    const inner = limited(1000, source);
+    try {
+      await expect(
+        stalledBox().api.reportBattery({ level: 50, charging: true }, inner),
+      ).rejects.toBeInstanceOf(TypeError);
+      expect(inner.signal.reason).toBe(source.reason);
+    } finally {
+      inner.done();
+      outer?.done();
     }
   });
 

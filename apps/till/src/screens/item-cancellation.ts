@@ -8,7 +8,7 @@ import {
 } from "./cancel-selected.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import { isBoxUnreachable, isNetworkFailure, type TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CurrentOrders, TabLine } from "../api/kitchen-api.js";
@@ -352,8 +352,13 @@ export class ItemCancellation {
     retry = false,
   ): Promise<void> {
     if (retry && !this.#cancellationReady(open)) return;
-    if (open.retryPreview) open = { ...open, retryPreview: undefined };
-    this.host.cancellingItem = { ...open, busy: true, refusal: "", refusalField: null };
+    this.host.cancellingItem = {
+      ...open,
+      busy: true,
+      refusal: "",
+      refusalField: null,
+      retryPreview: this.host.cancellingItem?.retryPreview,
+    };
     let readingPreview = true;
     try {
       const preview = await open.api.previewAdjustment(open.billId, {
@@ -400,7 +405,7 @@ export class ItemCancellation {
       };
     } catch (error) {
       if (!this.itemCancellationShown(open)) return;
-      if (readingPreview && isNetworkFailure(error)) {
+      if (readingPreview && (isBoxUnreachable(error) || isNetworkFailure(error))) {
         this.host.cancellingItem = {
           ...open,
           busy: false,

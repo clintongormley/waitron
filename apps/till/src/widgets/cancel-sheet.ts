@@ -240,6 +240,7 @@ export class TillCancelSheet extends LitElement {
     if (this.#busy()) return;
     this.sending = true;
     this.tapped = row;
+    this.retriedReason = undefined;
     this.#sent = { answer, ...(reason === undefined ? {} : { reason }) };
     this.#clearRefusal();
     this.dispatchEvent(

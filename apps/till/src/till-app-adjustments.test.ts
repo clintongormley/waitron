@@ -4354,6 +4354,22 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     expect(sheet(el)!.backLabel).toBe("Wine");
   });
 
+  it("replaces a lost preview with the changed bill refusal", async () => {
+    const previewAdjustment = vi.fn().mockRejectedValue(new TypeError());
+    const el = await openSentDiscount({ previewAdjustment });
+    await tap(el, '[data-reason="r-house"]');
+    vi.mocked(api.listDrafts).mockResolvedValue({
+      drafts: [],
+      billEdits: [{ ...billEdit, editorVersion: 2, editorId: null, editorName: null }],
+    });
+    window.dispatchEvent(new Event("focus"));
+    await flush(el, 6);
+    await tap(el, "[data-first-read-retry]");
+    expect(inSheet(el, "[data-first-read-retry]")).toBeNull();
+    expect(sheetMessage(el)).toBe(codeMessage("draft.out_of_date"));
+    expect(previewAdjustment).toHaveBeenCalledTimes(1);
+  });
+
   it("retries only the lost Free preview and leaves the choice ready to confirm", async () => {
     const previewAdjustment = vi
       .fn()

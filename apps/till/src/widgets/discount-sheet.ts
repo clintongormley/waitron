@@ -456,8 +456,6 @@ export class TillDiscountSheet extends LitElement {
     const target = this.target!;
     const quantity = Number(target.quantity);
     return html`${
-      this.backLabel === "" ? html`<p data-discount-title>${target.name}</p>` : nothing
-    }${
       this.#counted() && quantity > 1
         ? html`<wt-count-row
             .label=${t("adjust.quantity")}
@@ -679,6 +677,10 @@ export class TillDiscountSheet extends LitElement {
         this.#dismiss(event.detail.reason);
       }}
       >${
+        approval === null && this.backLabel === "" && (step === "reasons" || this.retryPreview)
+          ? html`<p data-discount-title>${this.target.name}</p>`
+          : nothing
+      }${
         alternate
           ? alternate
           : step === "reasons"
