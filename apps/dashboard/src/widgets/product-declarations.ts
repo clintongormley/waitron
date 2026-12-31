@@ -9,6 +9,7 @@ import { nutritionAllergensForComparison } from "./product-nutrition.js";
 export interface ProductDeclarations {
   menus: DeclarationMenu[];
   refreshing: boolean;
+  error: string;
   update: () => void;
 }
 

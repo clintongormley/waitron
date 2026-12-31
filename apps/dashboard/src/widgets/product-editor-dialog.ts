@@ -97,6 +97,7 @@ export class ProductEditorDialog implements ReactiveController {
   #closingCourses: number | null = null;
   #menus: LiveDeclarationQuestion["menus"] = [];
   #refreshing = false;
+  #refreshError = "";
   #pendingDeclarations: LiveDeclarationQuestion | null = null;
   #declarationQuestion: LiveDeclarationQuestion | null = null;
   readonly #child: ProductChildCreate;
@@ -145,6 +146,7 @@ export class ProductEditorDialog implements ReactiveController {
     this.#declarationQuestion = null;
     this.#child.reset();
     this.#editingList = null;
+    this.#refreshError = "";
     this.#fieldErrors = {};
     this.#addedCourse = null;
     this.#newCategoryId = null;
@@ -236,6 +238,7 @@ export class ProductEditorDialog implements ReactiveController {
     if (this.busy || !this.open) return;
     this.busy = true;
     this.effects.clearError();
+    this.#refreshError = "";
     this.#fieldErrors = {};
     this.host.requestUpdate();
     const editing = this.value;
@@ -317,10 +320,7 @@ export class ProductEditorDialog implements ReactiveController {
     const generation = this.#editorGeneration;
     const id = this.value.id;
     this.#refreshing = true;
-    if (this.#fieldErrors._form) {
-      this.#fieldErrors = { ...this.#fieldErrors };
-      delete this.#fieldErrors._form;
-    }
+    this.#refreshError = "";
     this.host.requestUpdate();
     try {
       const { declarationMenus } = await this.#api.getProductEditor(id);
@@ -334,8 +334,7 @@ export class ProductEditorDialog implements ReactiveController {
         if (generation === this.#editorGeneration) void this.#editor()?.focusField("name");
       }
     } catch (error) {
-      if (generation === this.#editorGeneration)
-        this.#fieldErrors = { ...this.#fieldErrors, _form: codeMessage(codeOf(error)) };
+      if (generation === this.#editorGeneration) this.#refreshError = codeMessage(codeOf(error));
     } finally {
       if (generation === this.#editorGeneration) {
         this.#refreshing = false;
@@ -564,7 +563,7 @@ export class ProductEditorDialog implements ReactiveController {
         .canReadCourses=${this.effects.canReadCourses?.() ?? true}
         .busy=${busy}
         .childOpen=${this.#child.kind !== null || this.#refreshing}
-        .declarations=${{ menus: this.#menus, refreshing: this.#refreshing, update: this.#askDeclarations }}
+        .declarations=${{ menus: this.#menus, error: this.#refreshError, refreshing: this.#refreshing, update: this.#askDeclarations }}
         .locales=${locales}
         .value=${this.value}
         .initialField=${this.#initialField}

@@ -678,8 +678,8 @@ export class ProductEditor extends LitElement {
     const rows = this.variantRows(local);
     const shown = this.shownFields();
     const fieldKeys = Object.keys(errors).filter((key) => shown.has(key));
-    const bottom = this.feedback.message(errors, shown);
-    return { errors, fieldKeys, rows, bottom };
+    const messages = [this.feedback.message(errors, shown), this.declarations?.error];
+    return { errors, fieldKeys, rows, bottom: messages.filter(Boolean).join(" ") };
   }
   /**
    * The reported problems that belong to a variant ROW, against the variant OBJECT rather than its

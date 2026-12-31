@@ -2126,7 +2126,7 @@ describe("menu-screen", () => {
     });
 
     it("keeps a rejected name marked when refreshing the menus", async () => {
-      const { el, api } = await open();
+      const { el, api, read, root } = await open();
       vi.mocked(api.updateProductEditor).mockRejectedValueOnce({
         code: "product.name_taken",
         params: { field: "name", name: value.name },
@@ -2139,6 +2139,18 @@ describe("menu-screen", () => {
       await update().click();
       await page.getByRole("button", { name: "Not now" }).click();
       expect(editor(el).fieldErrors.name).toBe(rejected);
+      const name = root.querySelector("wt-input[name=name]") as HTMLElement & { error: string };
+      expect(name.error).toBe(rejected);
+      emit(name, "wt-change", { value: "A new name" });
+      await editor(el).updateComplete;
+      expect(name.error).toBe("");
+      read.mockRejectedValueOnce({ code: "connection.failed" });
+      await update().click();
+      await expect
+        .element(page.getByText("This browser could not connect to Waitron."))
+        .toBeVisible();
+      expect.soft(name.error).toBe("");
+      expect(update().element().matches(":focus")).toBe(true);
     });
 
     it("keeps the count on a failed read and removes it when only a schedule differs", async () => {
