@@ -9,6 +9,7 @@ import {
   orderGroups,
   parties,
   partyTableLabels,
+  standingDeparture,
   unpaidDepartures,
   workingOrderLines,
   workingOrders,
@@ -506,7 +507,12 @@ async function moveBillOnce(
             tx
               .select({ id: unpaidDepartures.id })
               .from(unpaidDepartures)
-              .where(eq(unpaidDepartures.workingOrderId, billId)),
+              .where(
+                and(
+                  eq(unpaidDepartures.workingOrderId, billId),
+                  standingDeparture(unpaidDepartures),
+                ),
+              ),
           ),
         ),
       );

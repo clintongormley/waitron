@@ -3,6 +3,7 @@ import {
   type Transaction,
   workingOrderLines,
   workingOrders,
+  standingDeparture,
   unpaidDepartures,
   orderGroups,
 } from "@waitron/db";
@@ -141,7 +142,13 @@ export async function fireHeldLine(
         .from(workingOrderLines)
         .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
         .innerJoin(orderGroups, eq(orderGroups.id, workingOrderLines.groupId))
-        .leftJoin(unpaidDepartures, eq(unpaidDepartures.workingOrderId, workingOrders.id))
+        .leftJoin(
+          unpaidDepartures,
+          and(
+            eq(unpaidDepartures.workingOrderId, workingOrders.id),
+            standingDeparture(unpaidDepartures),
+          ),
+        )
         .where(
           and(
             inArray(workingOrderLines.id, lineIds),

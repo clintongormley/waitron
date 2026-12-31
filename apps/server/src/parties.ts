@@ -16,6 +16,7 @@ import {
   partyFamilies,
   partyTables,
   parties,
+  standingDeparture,
   unpaidDepartures,
   workingOrderLines,
   workingOrders,
@@ -824,7 +825,13 @@ async function readFamilyBills(
       lines: sql<number>`count(${workingOrderLines.id})`,
     })
     .from(workingOrders)
-    .leftJoin(unpaidDepartures, eq(unpaidDepartures.workingOrderId, workingOrders.id))
+    .leftJoin(
+      unpaidDepartures,
+      and(
+        eq(unpaidDepartures.workingOrderId, workingOrders.id),
+        standingDeparture(unpaidDepartures),
+      ),
+    )
     .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
     .where(inArray(workingOrders.partyId, members))
     .groupBy(workingOrders.id)

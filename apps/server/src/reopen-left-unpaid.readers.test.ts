@@ -1,14 +1,20 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { billReopenings, sales, workingOrders } from "@waitron/db";
+import { billReopenings, parties, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { isLeftUnpaid, leftUnpaidPartyClosed } from "./bill-reopen-state.js";
+import { readCounterBill } from "./close-without-paying-counter.js";
+import { dueTables, dueUnpaid } from "./day-close-finish.js";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery } from "./find-bill-query.js";
+import { leftUnservedByDayClose } from "./left-by-day-close.js";
 import { readCurrentOrders } from "./order-group-reads.js";
+import { fireHeldLine } from "./order-group-release.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { listOrders } from "./orders-list.js";
+import { readBillsOfParties } from "./parties.js";
 import { readFamilyBills } from "./party-close.js";
 import {
   closeBillHelpers,
@@ -17,10 +23,12 @@ import {
   type CloseVenue,
 } from "./testing/close-without-paying-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
-import { counterOrder, inTx } from "./testing/party-venue.js";
+import { moveBill } from "./testing/move-bill-fixture.js";
+import { commandFor, counterOrder, inTx } from "./testing/party-venue.js";
 import { specDeps } from "./testing/set-menu-spec-fixture.js";
 import { insertDeparture } from "./unpaid-departure.js";
 import { listCounterWaiting } from "./working-order-counter.js";
+import { listTablesWithState } from "./working-order-table-state.js";
 
 let at: CloseVenue;
 useVenueDb({
@@ -31,7 +39,7 @@ useVenueDb({
     at = await setupCloseVenue(db);
   },
 });
-const { print, seated, sendDishes } = closeBillHelpers(() => at);
+const { print, rowNamed, seated, sendDishes } = closeBillHelpers(() => at);
 const run = <T>(fn: Parameters<typeof inTx<T>>[1]) => inTx(at.spec.venue, fn);
 
 /** What happens to the printed bill `billId` once its guests have gone. */
@@ -41,14 +49,14 @@ function printedBill(billId: string, partyId: string | null, saleId: SaleId) {
     run((tx) => tx.update(workingOrders).set({ status }).where(eq(workingOrders.id, billId)));
   return {
     billId,
-    leave: (reason: string) =>
+    leave: (reason: string, byDayClose = false) =>
       run((tx) =>
         insertDeparture(tx, billId, saleId, decimal("12.00"), {
           partyId,
           reason,
-          recordedBy: by,
-          authorizedBy: by,
-          source: "dashboard",
+          recordedBy: byDayClose ? null : by,
+          authorizedBy: byDayClose ? null : by,
+          source: byDayClose ? "business_day_close" : "dashboard",
           deviceId: null,
         }),
       ),
@@ -77,9 +85,9 @@ function printedBill(billId: string, partyId: string | null, saleId: SaleId) {
   };
 }
 
-async function tableBill() {
+async function tableBill(release: "fire" | "hold" = "fire", dishes = [{ name: "Burger" }]) {
   const bill: CloseBill = await seated();
-  await sendDishes(bill, [{ name: "Burger" }]);
+  await sendDishes(bill, dishes, release);
   return { ...bill, ...printedBill(bill.tabId, bill.partyId, await print(bill)) };
 }
 
@@ -192,4 +200,153 @@ it("reads a reopened bill among its party's as not left, and one left twice once
   await bill.closeAgain();
   await bill.leave("second");
   expect(await family()).toEqual([{ ...row, status: "placed", leftUnpaid: true }]);
+});
+
+it("sends a reopened bill's held dish to the kitchen, and refuses one left again", async () => {
+  const { venue } = at.spec;
+  const bill = await tableBill("hold", [{ name: "Burger" }, { name: "Red wine bottle" }]);
+  const fire = async (name: string) => {
+    const { id } = await rowNamed(bill, name);
+    const command = await commandFor(venue, bill.partyId);
+    await run((tx) =>
+      fireHeldLine(tx, venue.cfg, bill.partyId, id, {
+        ...command,
+        submissionId: crypto.randomUUID(),
+      }),
+    );
+  };
+  const refusal = { code: "tab.not_open", params: { tabId: bill.billId } };
+  await bill.leave("first");
+  await expect(fire("Burger")).rejects.toMatchObject(refusal);
+  await bill.reopen();
+  await fire("Burger");
+  await bill.closeAgain();
+  await bill.leave("second");
+  await expect(fire("Red wine bottle")).rejects.toMatchObject(refusal);
+});
+
+it("answers a reopened bill as not left unpaid, its party open or closed", async () => {
+  const bill = await tableBill();
+  await run((tx) =>
+    tx
+      .update(parties)
+      .set({ state: "closed", closedAt: new Date().toISOString() })
+      .where(eq(parties.id, bill.partyId)),
+  );
+  const answers = () =>
+    run(async (tx) => ({
+      left: await isLeftUnpaid(tx, bill.billId),
+      partyClosed: await leftUnpaidPartyClosed(tx, bill.billId, bill.partyId),
+    }));
+  await bill.leave("first");
+  expect(await answers()).toEqual({ left: true, partyClosed: true });
+  await bill.reopen();
+  expect(await answers()).toEqual({ left: false, partyClosed: false });
+  await bill.closeAgain();
+  await bill.leave("second");
+  expect(await answers()).toEqual({ left: true, partyClosed: true });
+});
+
+it("closes a reopened bill at the day's end before it frees the table, once", async () => {
+  const bill = await tableBill();
+  const rule = {
+    dayStartedAt: new Date(Date.now() + 86_400_000),
+    venueClock: { timezone: "Europe/Madrid", dayCutover: "05:00" },
+  };
+  const due = () =>
+    run(async (tx) => ({
+      bills: (await dueUnpaid(tx, rule, at.spec.venue.cfg.nodeId, bill.billId)).map(({ id }) => id),
+      tables: dueTables(tx, rule, bill.partyId),
+    }));
+  await bill.leave("first");
+  expect(await due()).toEqual({ bills: [], tables: [bill.partyId] });
+  await bill.reopen();
+  await bill.closeAgain();
+  expect(await due()).toEqual({ bills: [bill.billId], tables: [] });
+  await bill.leave("second");
+  expect(await due()).toEqual({ bills: [], tables: [bill.partyId] });
+});
+
+it("hands over a bill moved to the Counter only while it is left", async () => {
+  const { venue } = at.spec;
+  const handedOverOnMove = async (bill: Awaited<ReturnType<typeof tableBill>>) => {
+    const { expectedPartyRevision, operatorId } = await commandFor(venue, bill.partyId);
+    const to = { counter: { zoneId: venue.counter.zoneId } };
+    const options = { partyId: bill.partyId, expectedPartyRevision, operatorId };
+    await run((tx) => moveBill(tx, venue.cfg, bill.billId, to, options));
+    const [row] = await run((tx) =>
+      tx
+        .select({ collectedAt: workingOrders.collectedAt })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, bill.billId)),
+    );
+    return row!.collectedAt !== null;
+  };
+  const [left, reopened, leftAgain] = [await tableBill(), await tableBill(), await tableBill()];
+  for (const bill of [left, reopened, leftAgain]) await bill.leave("first");
+  for (const bill of [reopened, leftAgain]) {
+    await bill.reopen();
+    await bill.closeAgain();
+  }
+  await leftAgain.leave("second");
+  expect(await handedOverOnMove(left)).toBe(true);
+  expect(await handedOverOnMove(reopened)).toBe(false);
+  expect(await handedOverOnMove(leftAgain)).toBe(true);
+});
+
+it("answers for the day's end only while its departure stands", async () => {
+  const bill = await tableBill();
+  const byDayClose = () =>
+    run((tx) => leftUnservedByDayClose(tx, bill.billId, at.spec.venue.cfg.nodeId));
+  await bill.leave("first", true);
+  expect(await byDayClose()).toBe(true);
+  await bill.reopen();
+  expect(await byDayClose()).toBe(false);
+  await bill.closeAgain();
+  await bill.leave("second");
+  expect(await byDayClose()).toBe(false);
+});
+
+it("reads a reopened Counter order as not left, and one left twice once", async () => {
+  const bill = await counterBill();
+  const read = async () => {
+    const { leftUnpaid, lines } = await run((tx) => readCounterBill(tx, bill.billId));
+    return { leftUnpaid, lines };
+  };
+  await bill.leave("first");
+  expect(await read()).toEqual({ leftUnpaid: true, lines: 1 });
+  await bill.reopen();
+  expect(await read()).toEqual({ leftUnpaid: false, lines: 1 });
+  await bill.closeAgain();
+  await bill.leave("second");
+  expect(await read()).toEqual({ leftUnpaid: true, lines: 1 });
+});
+
+it("counts a reopened bill's dishes on its table", async () => {
+  const bill = await tableBill();
+  const lines = async () =>
+    (await run((tx) => listTablesWithState(tx))).find(({ party }) => party?.id === bill.partyId)!
+      .tabLineCount;
+  await bill.leave("first");
+  expect(await lines()).toBeUndefined();
+  await bill.reopen();
+  expect(await lines()).toBe(1);
+  await bill.closeAgain();
+  await bill.leave("second");
+  expect(await lines()).toBeUndefined();
+});
+
+it("shows a reopened bill at its table as not left, and one left twice once", async () => {
+  const bill = await tableBill();
+  const shown = async () =>
+    (await run((tx) => readBillsOfParties(tx, [bill.partyId])))
+      .get(bill.partyId)!
+      .map(({ leftUnpaid, lines }) => ({ leftUnpaid, lines }));
+  await bill.leave("first");
+  expect(await shown()).toEqual([{ leftUnpaid: true, lines: 1 }]);
+  await bill.reopen();
+  expect(await shown()).toEqual([{ leftUnpaid: false, lines: 1 }]);
+  await bill.closeAgain();
+  await bill.leave("second");
+  expect(await shown()).toEqual([{ leftUnpaid: true, lines: 1 }]);
 });

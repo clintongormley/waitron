@@ -4,6 +4,7 @@ import {
   billReopenings,
   parties,
   sales,
+  standingDeparture,
   unpaidDepartures,
   workingOrders,
   type Transaction,
@@ -53,16 +54,18 @@ export async function leftUnpaidPartyClosed(
     .select({ partyState: parties.state })
     .from(unpaidDepartures)
     .innerJoin(parties, eq(parties.id, partyId))
-    .where(eq(unpaidDepartures.workingOrderId, workingOrderId));
+    .where(
+      and(eq(unpaidDepartures.workingOrderId, workingOrderId), standingDeparture(unpaidDepartures)),
+    );
   return departure !== undefined && departure.partyState !== "open";
 }
 
-/** Whether an unpaid departure was recorded for the bill. */
+/** Whether the bill is left unpaid ({@link standingDeparture}). */
 export async function isLeftUnpaid(tx: Transaction, billId: string): Promise<boolean> {
   const [departure] = await tx
     .select({ id: unpaidDepartures.id })
     .from(unpaidDepartures)
-    .where(eq(unpaidDepartures.workingOrderId, billId));
+    .where(and(eq(unpaidDepartures.workingOrderId, billId), standingDeparture(unpaidDepartures)));
   return departure !== undefined;
 }
 
