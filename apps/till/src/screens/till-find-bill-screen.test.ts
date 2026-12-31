@@ -3992,7 +3992,8 @@ it.each(
       await vi.waitFor(() => expect(find(fieldOf[chosen])).toBeTruthy());
       await slidIn(slideOf(sheet()).sheet);
       await measured();
-      // DialogKeysFit sets this height only after its last change of key size or spacing;      // it may still adjust it slightly.
+      // DialogKeysFit sets this height only after its last change of key size or spacing;
+      // it may still adjust it slightly.
       const pad = find("till-numeric-pad")!;
       await vi.waitFor(() => expect(pad.parentElement!.style.minBlockSize).not.toBe(""));
       const body = sheet().shadowRoot!.querySelector("[part=rows]")!;
