@@ -1086,10 +1086,6 @@ async function bootServer(
     });
 
   if (config.node === undefined) {
-    // SETUP MODE — this box is bound to no venue. Beyond the routes mounted above, it serves
-    // `/health` and the unauthenticated setup surface, and runs no background work: there is
-    // nothing to submit yet.
-    //
     // `ensureBoxSecrets` runs regardless of `config.tls`: the box's own vault key must exist whichever
     // front-door cert is served. An operator's `WAITRON_TLS_*` pair still wins as the served cert.
     const ensured = await ensureBoxSecrets({
@@ -1146,8 +1142,6 @@ async function bootServer(
     );
   }
 
-  // TRADING MODE — a venue is bound.
-  //
   // Logged rather than thrown: a certificate folder left readable is no reason to stop selling.
   try {
     await tightenTlsDir(config.stateDir);
@@ -1159,9 +1153,6 @@ async function bootServer(
   // validation. Loaded here rather than in the shared prefix, so an unprovisioned box needs no key.
   const ring = loadKeyRing(env);
 
-  // Joining start: while the adoption latch exists, each start tries to finish joining
-  // (`runFinishAdoption`). In this mode boot serves `/health` and a minimal
-  // `/api/box/status`. The saved chart can end a spare’s join before its first copy.
   const ownHostname = boxHostnameFor(config.node.nodeId);
   const ownNameOnly: readonly string[] = [ownHostname];
   const ownAndVenueNames: readonly string[] = [ownHostname, BOX_HOSTNAME];
