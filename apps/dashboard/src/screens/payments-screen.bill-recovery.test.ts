@@ -567,9 +567,30 @@ describe("bill payment recovery on the Payments screen", () => {
     await flush(el);
     expect(q(el, "[data-test=bill-check-dialog]")).toBeNull();
 
+    const rows = await api.listStuckBillPayments();
+    let answerReread!: (value: typeof rows) => void;
+    vi.mocked(api.listStuckBillPayments).mockReturnValueOnce(
+      new Promise((resolve) => (answerReread = resolve)),
+    );
+    const buttons = () =>
+      ["check-bill-payment-bp-1", "attest-bill-payment-bp-1", "refresh-bill-recovery"].map(
+        (name) => {
+          const { disabled, loading } = q(
+            el,
+            `[data-test=${name}]`,
+          ) as HTMLElementTagNameMap["wt-button"];
+          return { disabled, loading };
+        },
+      );
+    const greyed = { disabled: true, loading: false };
+    const usable = { disabled: false, loading: false };
     finishCheck({ outcome: "not_charged" });
     await flush(el);
     expect(api.resolveStuckBillPayment).toHaveBeenCalledExactlyOnceWith("bp-1");
+    expect(buttons()).toEqual([greyed, greyed, { disabled: false, loading: true }]);
+    answerReread(rows);
+    await flush(el);
+    expect(buttons()).toEqual([usable, usable, usable]);
     expect(otherCheck.hasAttribute("disabled")).toBe(false);
   });
 

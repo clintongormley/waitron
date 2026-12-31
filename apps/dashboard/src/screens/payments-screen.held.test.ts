@@ -739,6 +739,9 @@ describe("partly refunded charges", () => {
       "The provider could not confirm a full refund. The payment stays held.",
     );
     expect(q(el, "[data-test=load-error-listStuckBillPayments]")).not.toBeNull();
+    expect(refusalBox(el)!.parentElement!.previousElementSibling).toBe(
+      q(el, "[data-test=load-error-listStuckBillPayments]"),
+    );
   });
 
   it.each([

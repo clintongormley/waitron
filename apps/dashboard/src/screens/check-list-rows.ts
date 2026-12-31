@@ -53,7 +53,7 @@ export function pressedCheck(list: CheckList, row: CheckRow): PressedCheck {
   const index = (list.rows as readonly CheckRow[]).findIndex(
     (other) => checkRowId(other) === checkRowId(row),
   );
-  return { list: list.name, row, index };
+  return { list: list.name, row, index: Math.max(0, index) };
 }
 
 const UNCONFIRMED_REFUND = [

@@ -365,7 +365,7 @@ export class PaymentsScreen extends LitElement {
     permission?: string;
     recording?: true;
   } | null = null;
-  /** The list a billResult is about, set as its window opens. */
+  /** The list a billResult is about. */
   #resultList?: CheckListRead["name"];
   @state() private billAction: { target: BillTarget; mode: "check" | "attest" } | null = null;
   @state() private billBusy = false;
@@ -1222,9 +1222,9 @@ export class PaymentsScreen extends LitElement {
       };
       this.pressedCheck = keptAfterCheck(pressed, error);
     }
-    this.#billOperation = undefined;
-    this.billBusy = false;
+    if (this.billResult.refused) this.billBusy = false;
     await this.#refresh(true);
+    if (current()) this.billBusy = false;
   }
 
   async #attestBill(): Promise<void> {
@@ -1601,7 +1601,7 @@ export class PaymentsScreen extends LitElement {
         : nothing;
     const ownFailure = list.unreachable ? null : list.failure;
     if (content === nothing && !list.failure) return nothing;
-    return html`${drawn.heading} ${this.#resultList === list.name ? this.#refusalBox() : nothing}
+    return html`${drawn.heading}
     ${
       ownFailure
         ? html`<div class="load-error" data-test=${`load-error-${list.name}`}>
@@ -1609,7 +1609,7 @@ export class PaymentsScreen extends LitElement {
           </div>`
         : nothing
     }
-    ${content}`;
+    ${this.#resultList === list.name ? this.#refusalBox() : nothing} ${content}`;
   }
 
   readonly #checkRefusals = new ListRefusalActions(this, "[data-test=bill-recovery]", () => {
@@ -1672,7 +1672,7 @@ export class PaymentsScreen extends LitElement {
           variant="secondary"
           data-test="refresh-bill-recovery"
           ?loading=${this.refreshing !== null}
-          ?disabled=${this.billBusy}
+          ?disabled=${this.billBusy && this.refreshing === null}
           @click=${() => void this.#refresh(false)}
           >${t("payments.bill.refresh")}</wt-button
         >
