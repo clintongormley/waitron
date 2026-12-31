@@ -386,6 +386,9 @@ Use the existing hint for the name of the guest who already has the dish.
   Elsewhere use `formatZoneName`.
   [Dashboard wrapper](../../packages/dashboard-kit/src/date-format.ts),
   [formatter](../../packages/shared/src/date-time.ts)
+- Use [`formatDayLength(minutes, locale)`](../../packages/shared/src/duration-format.ts) for hours and
+  minutes on screen. Pass the reader’s locale to group long totals (`1,826 h 17 min` in English).
+  Without a locale the same total reads `1826 h 17 min`.
 - Pass the screen’s locale to `formatElapsedAgo` for ages and `formatDuration` for a span without a
   direction. Use `formatMoney` for euros, `formatPercent` for a percentage including its sign,
   `formatDecimalNumber` for the bare VAT or discount rate, and `formatDecimalInput` on quantity
