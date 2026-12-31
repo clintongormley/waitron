@@ -496,7 +496,10 @@ export async function updateBooking(
     .set({
       // Drizzle skips an `undefined` value, leaving that column untouched.
       ...stay,
-      wantedZoneId: patch.zoneId,
+      wantedZoneId:
+        departmentId !== undefined && departmentId !== stored.departmentId
+          ? (patch.zoneId ?? null)
+          : patch.zoneId,
       departmentId,
       chosenBy: tableChanges ? (ids.length ? "person" : "waitron") : stored.chosenBy,
       bookingDate: patch.bookingDate,

@@ -3,6 +3,7 @@ import { BOOKINGS_CHANGE_SOURCES } from "./classification.js";
 import { eq } from "drizzle-orm";
 import { bookingTables, bookings } from "./schema/bookings.js";
 import {
+  departments,
   diningTables,
   installChangeFeed,
   subscribeToChanges,
@@ -97,6 +98,29 @@ it("places the edited booking and fills its old day when the party moves", async
     await updateBooking(tx, moving, { bookingDate: "2027-01-09" }, undefined, room);
     expect(await tables(moving)).toEqual([id]);
     expect(await tables(waiting)).toEqual([id]);
+  });
+});
+
+it("drops the old zone when moving a booking to another department", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, zoneId, units } = await oneTable(tx);
+    const key = await book("19:00");
+    await tx.update(bookings).set({ wantedZoneId: zoneId }).where(eq(bookings.id, key));
+    const [roof] = await tx
+      .insert(departments)
+      .values({ name: "Roof", tradingName: "Roof" })
+      .returning();
+    const zone = await seedZone(tx, { name: "Roof", departmentId: roof!.id });
+    const [table] = await tx
+      .insert(diningTables)
+      .values({ zoneId: zone.id, label: "R1" })
+      .returning();
+    units[0] = { tableIds: [table!.id], zoneId: zone.id, seats: 4, order: 0 };
+    await updateBooking(tx, key, { departmentId: roof!.id }, undefined, room);
+    expect(await getBooking(tx, key)).toMatchObject({
+      wantedZoneId: null,
+      tables: [{ id: table!.id }],
+    });
   });
 });
 
