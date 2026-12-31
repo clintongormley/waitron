@@ -78,8 +78,9 @@ it("refuses a return address that is not Cloud's own answer, and reads the two t
   const code = randomBytes(32).toString("base64url");
   const back = { tab: attempt.tab, requestId, state: attempt.state };
   for (const answer of [{ code }, { error: "expired" }])
-    expect({ tab: attempt.tab, ...readCloudSignInReturn({ ...back, ...answer }) }).toEqual({
-      ...back,
+    expect(readCloudSignInReturn({ ...back, ...answer })).toEqual({
+      requestId,
+      state: attempt.state,
       ...answer,
     });
   for (const wrong of [back, { ...back, code: "short" }, { ...back, code, error: "expired" }])
@@ -98,6 +99,13 @@ it("refuses a damaged saved sign-in rather than carrying on for another venue or
   expect(() => readCloudSignInAttempt({ ...attempt, provisionalRegistration })).toThrow(
     "cloud.state_invalid",
   );
-  const unnamed = { ...attempt, expiresAt: Date.parse(expiresAt), admin: { displayName: "Ana" } };
-  expect(() => readHeldSetupAdmin(unnamed)).toThrow("cloud.state_invalid");
+  const hash = `scrypt$${"a".repeat(32)}$${"b".repeat(64)}`;
+  const admin = {
+    ...{ displayName: "Ana", email: "ana@example.com", firstNames: null, lastNames: null },
+    ...{ passwordHash: hash, pinHash: hash },
+  };
+  const held = { ...attempt, expiresAt: Date.parse(expiresAt), admin };
+  expect(readHeldSetupAdmin(held)).toEqual(held);
+  const noEmail = { ...held, admin: { ...admin, email: undefined } };
+  expect(() => readHeldSetupAdmin(noEmail)).toThrow("cloud.state_invalid");
 });

@@ -18,6 +18,7 @@ it("does not use a normal operator session to restore an account visit", async (
 afterEach(() => {
   vi.restoreAllMocks();
   sessionStorage.removeItem(KEY);
+  sessionStorage.removeItem(pageSignIn.VISIT_KEY);
 });
 
 it("reads back the person and idle time it saved, and nothing once cleared", () => {

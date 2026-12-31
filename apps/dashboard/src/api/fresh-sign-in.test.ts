@@ -202,17 +202,23 @@ it.each([
 });
 
 it("sends an uploaded file again after the sign-in, unchanged by later edits to the form", async () => {
-  const sent: [string, FormDataEntryValue][][] = [];
+  const sent: unknown[] = [];
   const request = async (_path: string, _method: string, body?: unknown) => {
-    sent.push([...(body as FormData)]);
+    const { name, file } = Object.fromEntries(body as FormData) as { name: string; file: File };
+    sent.push([name, file.name, await file.text()]);
     if (sent.length === 1) throw refusal;
     return "saved";
   };
   const gate = createFreshSignInGate({ sessionGeneration: () => 0, prompt: async () => true });
   const form = new FormData();
   form.append("name", "Logo");
+  form.append("file", new File(["picture"], "logo.png"));
   const saved = gate.wrap(request as DashboardRequest)("/logo", "POST", form);
-  form.append("name", "Later");
+  form.set("name", "Later");
+  form.set("file", new File(["other"], "later.png"));
   expect(await saved).toBe("saved");
-  expect(sent).toEqual([[["name", "Logo"]], [["name", "Logo"]]]);
+  expect(sent).toEqual([
+    ["Logo", "logo.png", "picture"],
+    ["Logo", "logo.png", "picture"],
+  ]);
 });

@@ -2097,7 +2097,7 @@ describe("provider-confirmed partial-refund release", () => {
   });
 
   it.each(["retain", "release"])(
-    "answers the later of two managers' presses to %s as the first, moving the money once",
+    "answers the later of two overlapping requests to %s as the first, adding no extra refund",
     async (press) => {
       const { v, bill, payment, evidence, lookup } = await partial({ bill: "pending" });
       if (press === "retain") evidence.refunds.pop();

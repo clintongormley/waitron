@@ -7,8 +7,8 @@ import { FoundBillPay, type FoundBillPayHost } from "./found-bill-pay.js";
 const cash = { method: "cash", tendered: "60.00" } as const;
 
 function payHost(over: Partial<FoundBillPayHost> = {}, edit = { expectedEdit: null }) {
-  const api = {} as never;
-  const host = statedHost({
+  const api = {};
+  const host = statedHost<FoundBillPayHost>({
     holdRefusal: () => null,
     observation: () => ({ billId: "wo-52", api, session: 1, ...edit, shownInvoice: null }),
     session: () => 1,
@@ -18,7 +18,7 @@ function payHost(over: Partial<FoundBillPayHost> = {}, edit = { expectedEdit: nu
     collectionBill: () => billRow({ workingOrderId: "wo-52", stillOwed: "52.00" }),
     ...over,
   });
-  return { host, pay: new FoundBillPay(host as unknown as FoundBillPayHost) };
+  return { host, pay: new FoundBillPay(host) };
 }
 
 it.each([

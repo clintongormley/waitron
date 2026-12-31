@@ -182,9 +182,13 @@ describe("daily report settings", () => {
 
   it("refuses to email sales figures to somebody who may not read them, or on a damaged choice", async () => {
     const { manager } = await setupVenue();
+    const [staffPerson] = await suite.db
+      .select({ id: persons.id })
+      .from(persons)
+      .where(eq(persons.email, "staff@example.test"));
     const app = mount();
     for (const [field, change] of [
-      ["recipientIds", { enabled: true, recipientIds: [crypto.randomUUID()] }],
+      ["recipientIds", { enabled: true, recipientIds: [staffPerson!.id] }],
       ["enabled", { enabled: "yes" }],
       ["revision", { revision: -1 }],
     ] as const) {
