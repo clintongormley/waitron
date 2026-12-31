@@ -962,8 +962,9 @@ describe("holidays", () => {
   it("keeps an unknown earlier balance unknown when cancelling January leave", async () => {
     const { personId } = await counted({ from: "2026-01-01" }, { countFrom: "2026-11-01" });
     const dates = await booking(personId, "2027-01-11", "2027-01-11");
+    expect((await holidaysOf(personId, at("2027-01-01"))).unknown).toBe(2026);
     expect(await preview(personId, dates, null)).toEqual([
-      { year: 2027, from: "2027-01-11", through: "2027-01-11", days: 1, before: null, after: null },
+      { year: 2027, from: "2027-01-11", through: "2027-01-11", days: 1, before: 29, after: 30 },
     ]);
   });
 

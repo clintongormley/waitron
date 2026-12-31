@@ -73,6 +73,7 @@ export class HoursTabs {
   }
   #payroll?: PayrollWindow | BalanceWindow;
   #leaveEntry: DialogEntryHistory;
+  #leaveOpener?: HTMLElement;
   #leave?: { id: string; year: number; booking?: Awaited<ReturnType<HoursApi["readLeave"]>> };
   #notice = "";
   navigationScopes(): object[] {
@@ -249,13 +250,22 @@ export class HoursTabs {
   #syncLeave() {
     const id = this.url.read("changeLeave");
     if (!id) {
-      if (this.#leave) this.#choice.busy = false;
+      if (this.#leave) {
+        this.#choice.busy = false;
+        const opener = this.#leaveOpener;
+        this.#leaveOpener = undefined;
+        if (opener) void this.host.updateComplete.then(() => opener.focus());
+      }
       this.#leave = undefined;
       return;
     }
     if (!this.#person || this.#leave?.id === id) return;
     const run = this.#person.runs.find((r) => r.holidays.bookings?.some((b) => b.absenceId === id));
-    if (!run) return;
+    if (!run) {
+      this.#choice = { busy: false, error: codeMessage("absence.not_found") };
+      this.#closeLeave(id);
+      return;
+    }
     const leave = (this.#leave = { id, year: run.holidays.year });
     this.#choice = { busy: true };
     void this.#api!.readLeave(id)
@@ -399,7 +409,9 @@ export class HoursTabs {
         (data
           ? totalsContent(data, currentLocale(), t("hours.total_difference"), false, {
               busy: this.#choice.busy,
-              changeLeave: (absenceId) => {
+              openingLeave: this.#leave?.booking ? undefined : this.#leave?.id,
+              changeLeave: (absenceId, opener) => {
+                this.#leaveOpener = opener;
                 this.#notice = "";
                 void this.#leaveEntry.push(absenceId).then(() => {
                   if (!navigationGuardFor(window)) this.restore();

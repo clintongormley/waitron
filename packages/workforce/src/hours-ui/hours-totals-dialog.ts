@@ -203,6 +203,7 @@ export function holidayCard(
           align="start"
           aria-label=${t("hours.change_holiday", { dates })}
           .disabled=${removal?.choice.busy ?? false}
+          .loading=${removal?.choice.openingLeave === row.absenceId}
           @click=${(event: Event) => change(row.absenceId, event.currentTarget as HTMLElement, h.year)}
           >${t("hours.change_booking")}</wt-button
         >`,
@@ -386,6 +387,7 @@ type Balance = Pick<
 
 type Run = import("../hours-totals-types.js").PersonHoursTotals["runs"][number];
 type Choice = {
+  openingLeave?: string;
   changeLeave?: (absenceId: string, opener: HTMLElement, cardYear: number) => void;
   correct: (run: Run, opener: HTMLElement, holidays: boolean) => void;
   add: (run: Run, opener: HTMLElement, answersQuestion: boolean) => void;

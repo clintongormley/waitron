@@ -129,7 +129,7 @@ export function previewHoliday(venue: Venue, people: Person[], change: HolidayCh
         const year = yearOf(part.from);
         const balance = (figures: typeof before) => {
           const { result } = figures.holidaysOf(year);
-          return result.unknown === null ? result.left : null;
+          return result.unknown === year ? null : result.left;
         };
         return { year, ...part, before: balance(before), after: balance(after) };
       });

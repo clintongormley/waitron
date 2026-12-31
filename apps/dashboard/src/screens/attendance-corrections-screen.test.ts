@@ -2213,9 +2213,8 @@ it("changes a booked holiday and returns to the refreshed person totals", async 
   const address = location.pathname;
   const { root } = await mount({ booking: { startsOn: "2026-12-01", endsOn: "2026-12-10" } });
   const link = () => holidayLink(root);
-  await expect
-    .poll(() => link()?.getAttribute("aria-label")?.replace(/\s/g, " "))
-    .toBe("Change holiday, 1 – 10 Dec 2026");
+  const label = () => link()?.getAttribute("aria-label")?.replace(/\s/g, " ");
+  await expect.poll(label).toBe("Change holiday, 1 – 10 Dec 2026");
   link()!.click();
   await expect.poll(() => location.pathname).toBe(address + "/change-leave/trip");
   const editor = () => root.querySelector("wt-change-leave")?.shadowRoot;
@@ -2226,15 +2225,11 @@ it("changes a booked holiday and returns to the refreshed person totals", async 
     .toBeTruthy();
   await click(editor()!, "[data-save]");
   await expect.poll(() => location.pathname).toBe(address);
-  await expect
-    .poll(() => link()?.getAttribute("aria-label")?.replace(/\s/g, " "))
-    .toBe("Change holiday, 1 – 8 Dec 2026");
+  await expect.poll(label).toBe("Change holiday, 1 – 8 Dec 2026");
   expect(editor()).toBeFalsy();
-  expect(
-    root
-      .querySelector<HTMLElementTagNameMap["wt-toast"]>("wt-toast[open]")
-      ?.message.replace(/\s/g, " "),
-  ).toBe("Holiday changed: Ana Worker, 1 – 8 Dec 2026.");
+  expect(link()!.matches(":focus-within")).toBe(true);
+  const toast = root.querySelector<HTMLElementTagNameMap["wt-toast"]>("wt-toast[open]");
+  expect(toast?.message.replace(/\s/g, " ")).toBe("Holiday changed: Ana Worker, 1 – 8 Dec 2026.");
 });
 
 it("allows another change after Back while the holiday is loading", async () => {
@@ -2247,8 +2242,19 @@ it("allows another change after Back while the holiday is loading", async () => 
   await expect.poll(() => link()?.disabled).toBe(false);
   link()!.click();
   await expect.poll(() => link()?.disabled).toBe(true);
+  expect(link()?.loading).toBe(true);
   history.back();
   await expect.poll(() => location.pathname).toBe(address);
   reply.resolve({});
   await expect.poll(() => link()?.disabled).toBe(false);
+});
+
+it("removes a cancelled holiday from the address on refresh", async () => {
+  openWorkerTotals();
+  const address = location.pathname;
+  history.replaceState(null, "", address + "/change-leave/trip");
+  const { root } = await mount();
+  await expect.poll(() => location.pathname).toBe(address);
+  const footer = root.querySelector("[data-person-totals]")?.querySelector("wt-form-actions");
+  expect(footer?.error).toContain("That absence could not be found");
 });
