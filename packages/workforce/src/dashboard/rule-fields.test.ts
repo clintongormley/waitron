@@ -29,6 +29,8 @@ it("keeps a zero limit distinct from off and sends only the rules on the form", 
     minRestMinutes: 720,
     daysOff: null,
     maxDaysInRow: null,
+    maxStretchMinutes: null,
+    night: NEUTRAL_WORK_RULES.profileStart.night,
     split: start.split,
   });
 });
@@ -161,4 +163,43 @@ it("carries a changed split switch onto the planned rules", () => {
   const base = fields.ruleDraft(start, start);
   const edited = { ...base, allowed: !base.allowed };
   expect(fields.carryEdits(base, edited, base).allowed).toBe(!base.allowed);
+});
+
+it("carries changed night hours and the warning onto the selected date, keeping its pay", () => {
+  const night = { startMinute: 1320, endMinute: 360, warn: false, extraBasisPoints: 2500 };
+  const base = fields.ruleDraft({ ...start, night }, start);
+  const planned = { ...night, startMinute: 1380, endMinute: 420, extraBasisPoints: 1500 };
+  const target = fields.ruleDraft({ ...start, night: planned }, start);
+  const warningOnly = { ...base, night: { ...night, warn: true } };
+  expect(fields.carryEdits(base, warningOnly, target).night).toEqual({ ...planned, warn: true });
+  const edited = { ...base, night: { ...night, startMinute: 1260, warn: true } };
+  expect(fields.ruleFigures(edited)?.night).toEqual(edited.night);
+  expect(fields.ruleFigures(fields.carryEdits(base, edited, target))?.night).toEqual({
+    ...edited.night,
+    endMinute: 420,
+    extraBasisPoints: 1500,
+  });
+  expect(fields.ruleFigures({ ...edited, night: { ...night, endMinute: 1320 } })).toBeUndefined();
+});
+
+it("accepts only half-hour steps from half an hour to a day for one stretch", () => {
+  const draft = fields.ruleDraft(start, start);
+  for (const [value, minutes] of [
+    ["0.5", 30],
+    ["5.5", 330],
+    ["24", 1440],
+  ] as const) {
+    draft.maxStretchMinutes = { on: true, value };
+    expect(fields.ruleFigures(draft)?.maxStretchMinutes).toBe(minutes);
+  }
+  for (const value of ["", "0", "0.49", "5.25", "24.5"]) {
+    draft.maxStretchMinutes = { on: true, value };
+    expect(fields.invalidFields(draft)).toContain("maxStretchMinutes");
+    expect(fields.ruleFigures(draft)).toBeUndefined();
+  }
+});
+
+it("shows no check for a profile without night hours", () => {
+  setLocale("en");
+  expect(fields.nightSummary(NEUTRAL_WORK_RULES.profileStart.night)).toBe("Not checked");
 });

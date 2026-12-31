@@ -2,6 +2,7 @@ import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { formatTimeRange } from "@waitron/shared";
 import { areaName, keepTimesTogether } from "./rota-conflicts.js";
 import { dateLabel } from "./format.js";
+import { missingContract } from "./rota-person-menu.js";
 import { shiftTime } from "./rota-format.js";
 import { personName, shiftOf } from "./rota-cards.js";
 import { LitElement, html, css } from "lit";
@@ -61,7 +62,7 @@ export function publishIssues(week: RotaWeek, breaches: RosterBreach[] = []) {
     week.shifts.filter((shift) => days.has(shift.businessDay)).map((shift) => shift.personId),
   );
   for (const person of week.people) {
-    if (person.contractedMinutes === null && scheduled.has(person.personId))
+    if (missingContract(person) && scheduled.has(person.personId))
       issues.push(
         html`<div class="person-warnings">
           <strong>${person.name}</strong>

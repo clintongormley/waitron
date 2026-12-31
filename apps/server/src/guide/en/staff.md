@@ -123,6 +123,12 @@ To see or change pay in a contract, you need both **Manage the rota** and **See 
 
 If you see **Hours changed, check the pay**, check the monthly or yearly amount. For example, if someone goes from 40 to 30 hours a week, Waitron does not automatically reduce their pay. If the pay is still right, choose **Keep this pay**, then **Save**.
 
+Set **Most hours in one stretch** to 5. If you schedule someone in the bar from 12:00 to 15:00 and in the kitchen from 15:00 to 18:00, the rota warns you on the first shift. The two shifts count as 6 hours because there’s no gap between them. The venue’s automatic break doesn’t split the stretch.
+
+Under **Nights and public holidays**, set **Night hours** and turn on **Warn about night shifts**. With night hours from 22:00 to 06:00, a shift from 15:00 to 23:15 shows 1 h 15 min at night.
+
+If you schedule someone outside their contract dates, the warning gives the contract’s start or end date, even without a rule profile.
+
 ## Access roles {#access-roles}
 
 Choose access roles for what each person needs to do, rather than for their job title. Their

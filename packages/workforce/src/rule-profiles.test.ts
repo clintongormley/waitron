@@ -26,6 +26,8 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     minRestMinutes: null,
     daysOff: "two_days",
     maxDaysInRow: 6,
+    maxStretchMinutes: 330,
+    night: { startMinute: 1320, endMinute: 360, warn: true, extraBasisPoints: 2500 },
     split,
     holidayDays: 99,
   });
@@ -37,6 +39,8 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     minRestMinutes: null,
     daysOff: "two_days",
     maxDaysInRow: 6,
+    maxStretchMinutes: 330,
+    night: { startMinute: 1320, endMinute: 360, warn: true, extraBasisPoints: 2500 },
     split,
   });
   stored.extraHours.months = 8;
@@ -63,6 +67,8 @@ const figures = {
   minRestMinutes: null,
   daysOff: null,
   maxDaysInRow: null,
+  maxStretchMinutes: null,
+  night: NEUTRAL_WORK_RULES.profileStart.night,
   split: NEUTRAL_WORK_RULES.profileStart.split,
 };
 

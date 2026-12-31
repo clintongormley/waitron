@@ -76,18 +76,38 @@ describe.each(parsers)("a rule profile's %s", (whole, parse) => {
       expect(() => parse(changed(key, bad))).toThrow(refusal(key));
   });
 
+  it("only accepts equal night times for the neutral country default", () => {
+    const off = { startMinute: 0, endMinute: 0, extraBasisPoints: null, warn: false };
+    const value = changed("night", off);
+    expect(parse(value)).toEqual(value);
+    for (const night of [
+      { ...off, startMinute: 1320, endMinute: 1320 },
+      { ...off, warn: true },
+      { ...off, extraBasisPoints: 2500 },
+    ])
+      expect(() => parse(changed("night", night))).toThrow(refusal("night.endMinute"));
+  });
+
+  it("takes half-hour stretches from half an hour through a day", () => {
+    const key = "maxStretchMinutes";
+    for (const minutes of [30, 1440])
+      expect(parse(changed(key, minutes))).toEqual(changed(key, minutes));
+    for (const bad of [0, 15, 45, 1470, -30, 30.5, "60", true, Number.NaN])
+      expect(() => parse(changed(key, bad))).toThrow(refusal(key));
+  });
+
   it.each([...mayBeOff, "daysOff"])("keeps %s switched off", (path) => {
     expect(parse(changed(path, null))).toEqual(changed(path, null));
   });
 
-  it.each([...mayBeOff.filter((key) => key !== "maxDaysInRow"), ...neverOff])(
-    "keeps %s at 0, and refuses what is no count",
-    (path) => {
-      expect(parse(changed(path, 0))).toEqual(changed(path, 0));
-      for (const bad of [-1, 1.5, "60", true, Number.NaN])
-        expect(() => parse(changed(path, bad))).toThrow(refusal(path));
-    },
-  );
+  it.each([
+    ...mayBeOff.filter((key) => key !== "maxDaysInRow" && key !== "maxStretchMinutes"),
+    ...neverOff,
+  ])("keeps %s at 0, and refuses what is no count", (path) => {
+    expect(parse(changed(path, 0))).toEqual(changed(path, 0));
+    for (const bad of [-1, 1.5, "60", true, Number.NaN])
+      expect(() => parse(changed(path, bad))).toThrow(refusal(path));
+  });
 
   it.each([
     ...neverOff,

@@ -706,7 +706,7 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 - **[A2691. The tables, one lookup, the break and the monthly summary](superpowers/plans/2026-12-30-a2691-work-rules.md).** Contracts and rule profiles in the database; the Rota's checks read them.
 - **[A2692. The Contracts page and the Rota's two layouts](superpowers/plans/2026-12-30-a2692-contracts-page.md).** Give each person a contract and rules, and say whose rule a shift breaks.
-- **[A2694. Long stretches, nights, contract dates and notice](superpowers/plans/2026-12-30-a2694-rota-checks.md).**
+- **[A2694. Notice of the rota](superpowers/plans/2026-12-30-a2694-rota-checks.md).**
 - **[A2695. Pay, the right to see it, and what the rota costs](superpowers/plans/2026-12-30-a2695-pay-and-cost.md).**
 - **[A2696. Hours owed, holidays left and the payroll download](superpowers/plans/2026-12-30-a2696-hours-owed.md).**
 - **[A2697. Add user leads to the contract; the guide and the demo](superpowers/plans/2026-12-30-a2697-add-user-guide-demo.md).**

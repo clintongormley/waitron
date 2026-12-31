@@ -164,6 +164,7 @@ export interface RotaWeek {
     name: string;
     staffRoleIds: string[];
     contractedMinutes: number | null;
+    contractOutsideWeek?: true;
     plannedMinutes: number;
   }[];
   absences: { personId: string; startsOn: string; endsOn: string }[];

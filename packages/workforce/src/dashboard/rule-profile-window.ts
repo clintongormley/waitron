@@ -54,6 +54,12 @@ function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft) {
     a?.daysOff !== b?.daysOff && t("daysOff") + ": " + t(figures.daysOff ?? "off"),
     a?.maxDaysInRow !== b?.maxDaysInRow &&
       t("maxDaysInRow") + ": " + fields.runLimit(figures.maxDaysInRow),
+    a?.maxStretchMinutes !== b?.maxStretchMinutes &&
+      t("stretch") + ": " + duration(figures.maxStretchMinutes),
+    a &&
+      b &&
+      fields.nightSummary(a.night!) !== fields.nightSummary(b.night!) &&
+      t("night") + ": " + fields.nightSummary(figures.night),
     a?.maxDayMinutes !== b?.maxDayMinutes && t("dayLimit") + ": " + duration(figures.maxDayMinutes),
     a?.maxExtraWeekMinutes !== b?.maxExtraWeekMinutes &&
       t("extraLimit") + ": " + duration(figures.maxExtraWeekMinutes),
@@ -116,6 +122,13 @@ export class RuleProfileWindow extends LitElement {
       .fields {
         display: grid;
         gap: var(--wt-space-4);
+      }
+      .night-label {
+        margin-block-end: var(--wt-space-2);
+      }
+      .night-times {
+        padding-block-end: var(--wt-space-3);
+        border-block-end: 1px solid var(--wt-color-border);
       }
       wt-disclosure::part(header),
       wt-disclosure::part(body) {
@@ -240,8 +253,7 @@ export class RuleProfileWindow extends LitElement {
     const name = this.draft.name.trim(),
       figures = fields.ruleFigures(this.draft.rules);
     if (!name || !figures) {
-      if (!figures && fields.invalidFields(this.draft.rules).some((key) => key in this.start.split))
-        this.shadowRoot!.querySelector("wt-disclosure")!.open = true;
+      if (!figures) fields.openInvalidRules(this.shadowRoot!, this.draft.rules);
       await this.feedback.focus(this.shadowRoot!);
       return;
     }
@@ -263,9 +275,15 @@ export class RuleProfileWindow extends LitElement {
           const stored = inForce(versions, day)!.figures;
           const target = fields.ruleDraft(stored, this.start);
           const rules = fields.carryEdits(this.currentRules(), this.draft.rules, target);
-          versions = applyFrom(versions, day, {
-            figures: { ...stored, ...fields.ruleFigures(rules) },
-          });
+          const applied = fields.ruleFigures(rules);
+          if (!applied) {
+            this.edit({ rules });
+            await this.updateComplete;
+            fields.openInvalidRules(this.shadowRoot!, rules);
+            await this.feedback.focus(this.shadowRoot!);
+            return;
+          }
+          versions = applyFrom(versions, day, { figures: { ...stored, ...applied } });
         }
         detail = await this.request(profileUrl(profile), "PUT", {
           name,
@@ -360,7 +378,11 @@ export class RuleProfileWindow extends LitElement {
           <div>${keys.map(field)}</div>
         </div></wt-card
       >`;
-    return html`${card(t("hours"), "maxDayMinutes", "maxWeekMinutes", "maxExtraWeekMinutes")}${card(t("restTitle"), "minRestMinutes", "daysOff", "maxDaysInRow")}${fields.splitCard(rules, edit, feedback)}`;
+    return html`${card(t("hours"), "maxDayMinutes", "maxWeekMinutes", "maxExtraWeekMinutes")}${card(t("restTitle"), "minRestMinutes", "daysOff", "maxDaysInRow", "maxStretchMinutes")}${fields.splitCard(rules, edit, feedback)}
+      <wt-disclosure card heading=${t("nightTitle")} summary=${fields.nightSummary(rules.night)}>
+        <div class="night-label">${t("night")}</div>
+        ${fields.nightFields(rules, edit, feedback)}
+      </wt-disclosure>`;
   }
   private openCorrection(row: Version) {
     this.innerFeedback.reset();
@@ -387,8 +409,7 @@ export class RuleProfileWindow extends LitElement {
       if (remove ? !future : state.unchanged) return;
       if (!remove && !figures) {
         this.innerFeedback.press();
-        if (fields.invalidFields(rules).some((key) => key in this.start.split))
-          modal().querySelector("wt-disclosure")!.open = true;
+        fields.openInvalidRules(modal(), rules);
         void this.innerFeedback.focus(modal());
         return;
       }

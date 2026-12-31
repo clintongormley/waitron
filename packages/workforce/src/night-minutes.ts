@@ -2,6 +2,7 @@ import type { RuleFigures } from "@waitron/country";
 import { addDay, calendarDateKey, formatClockTime, type BusinessDayClock } from "@waitron/shared";
 import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
 import type { PlannedShift } from "./roster-validation.js";
+import type { RulesOn } from "./work-rules.js";
 type Shift = Pick<PlannedShift, "startsAt" | "endsAt">;
 type Night = Pick<RuleFigures["night"], "startMinute" | "endMinute">;
 const minute = 60000;
@@ -36,4 +37,29 @@ export function nightMinutes(
     total += Math.max(0, Math.min(end, ends[0]!.getTime()) - Math.max(start, starts[0]!.getTime()));
   }
   return total / minute;
+}
+export function nightWarning(
+  shift: Shift & { personId: string; shiftId: string; businessDay: string },
+  rules: { figures: { night: Night & { warn: boolean } } | null; source: RulesOn["source"] } | null,
+  clock: BusinessDayClock,
+) {
+  const night = rules?.figures?.night;
+  if (!rules || !night?.warn) return [];
+  const minutes = nightMinutes(shift, night, clock);
+  const { personId, shiftId, businessDay } = shift;
+  const { startMinute, endMinute } = night;
+  return minutes
+    ? [
+        {
+          kind: "night" as const,
+          personId,
+          shiftId,
+          businessDay,
+          minutes,
+          startMinute,
+          endMinute,
+          source: rules.source("night"),
+        },
+      ]
+    : [];
 }

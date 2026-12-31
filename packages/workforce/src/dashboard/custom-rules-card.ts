@@ -22,7 +22,7 @@ import { formatDayLength, keepTimesTogether } from "@waitron/shared";
 import type { RuleDifferences } from "../work-rules.js";
 import { SHOWN_RULES } from "../shown-rules.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
-import { ruleDraft, splitSummary } from "./rule-fields.js";
+import { ruleDraft, splitSummary, nightFields, nightSummary } from "./rule-fields.js";
 const labels = {
   minRestMinutes: "rest",
   maxDayMinutes: "dayLimit",
@@ -30,7 +30,9 @@ const labels = {
   maxExtraWeekMinutes: "extraLimit",
   daysOff: "daysOff",
   maxDaysInRow: "maxDaysInRow",
+  maxStretchMinutes: "stretch",
   split: "splitTitle",
+  night: "night",
 } as const;
 type Key = keyof typeof labels;
 const keys = (Object.keys(labels) as Key[]).filter((key) => SHOWN_RULES.includes(key));
@@ -39,6 +41,7 @@ function figure(key: Key, values: RuleDifferences) {
     const start = NEUTRAL_WORK_RULES.profileStart;
     return splitSummary(ruleDraft({ ...start, split: values.split! }, start));
   }
+  if (key === "night") return nightSummary(values.night!);
   if (key === "daysOff") return t(values.daysOff ?? "off");
   if (key === "maxDaysInRow") return runLimit(values.maxDaysInRow);
   const minutes = values[key];
@@ -300,7 +303,7 @@ export function ruleWindow(
       ></wt-combobox>
       ${
         profileKey
-          ? html`${profileKey === "split" ? splitFields(draft, edit, feedback) : ruleField(profileKey, draft, edit, feedback, NOT_SWITCHABLE.includes(profileKey) ? undefined : page("check"), page(key === "minRestMinutes" ? "minimum" : "maximum"))}
+          ? html`${profileKey === "night" ? nightFields(draft, edit, feedback) : profileKey === "split" ? splitFields(draft, edit, feedback) : ruleField(profileKey, draft, edit, feedback, NOT_SWITCHABLE.includes(profileKey) ? undefined : page("check"), page(key === "minRestMinutes" ? "minimum" : "maximum"))}
             ${settingsRows([{ label: profile, value: figure(profileKey, figures), dataTest: "profile" }])}`
           : limitFields(state.limit!, feedback.attempted ? limit!.errors : {}, (limit) =>
               update({ ...state, limit }),

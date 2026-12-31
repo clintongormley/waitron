@@ -104,3 +104,31 @@ it("dates split shifts in the list even when the person can no longer be assigne
     "Tue 1 Dec · 09:00–\u206017:00 · Kitchen · Split shift.",
   );
 });
+
+it("identifies the shift for a stretch, night work and a contract date at publication", () => {
+  const week = rotaWeek();
+  week.people[0]!.contractOutsideWeek = true;
+  week.people[0]!.contractedMinutes = null;
+  const shift = {
+    personId: "ana",
+    businessDay: "2026-12-01",
+    shiftId: "filled",
+    source: barProfile,
+  };
+  const host = document.createElement("div");
+  render(
+    publishIssues(week, [
+      { ...shift, kind: "stretch_too_long", minutes: 480, mostMinutes: 300 },
+      { ...shift, kind: "night", minutes: 75, startMinute: 1320, endMinute: 615 },
+      { ...shift, kind: "outside_contract", source: { kind: "contract" }, startsOn: "2099-02-01" },
+    ]),
+    host,
+  );
+  expect(host.querySelector(".missing")).toBeNull();
+  const prefix = "Tue 1 Dec · 09:00–\u206017:00 · Kitchen · ";
+  expect([...host.querySelectorAll(".person-warnings li")].map((li) => li.textContent)).toEqual([
+    prefix + "8 h without a gap. Bar: at most 5 h.",
+    prefix + "1 h 15 min at night, 22:00–\u206010:15. Bar.",
+    prefix + "Contract starts on 1\u00a0Feb 2099.",
+  ]);
+});

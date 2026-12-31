@@ -1,9 +1,15 @@
-import { formatDayLength } from "@waitron/shared";
+import {
+  keepTimesTogether,
+  formatClockTime,
+  formatTimeRange,
+  formatDayLength,
+} from "@waitron/shared";
 import { html, nothing } from "lit";
 import type { DaysOffPattern, RuleFigures } from "@waitron/country";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED, parseDecimalInput, type FormFeedback } from "@waitron/ui";
-import { SHOWN_RULES } from "../shown-rules.js";
+import { hoursText } from "../hours-ui/strings.js";
+import { SHOWN_RULES, validNight, validStretch } from "../shown-rules.js";
 import { contractText } from "./i18n/strings/contract-window.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
@@ -14,6 +20,7 @@ const labels = {
   maxExtraWeekMinutes: "extraLimit",
   minRestMinutes: "rest",
   maxDaysInRow: "maxDaysInRow",
+  maxStretchMinutes: "stretch",
   minPartMinutes: "shortPart",
   maxPartMinutes: "longPart",
   minGapMinutes: "shortGap",
@@ -27,6 +34,7 @@ const mostHours: Partial<Record<NumberKey, number>> = {
 };
 type NumericField = { on: boolean; value: string };
 export type RuleDraft = Record<NumberKey, NumericField> & {
+  night: RuleFigures["night"];
   allowed: boolean;
   daysOff: { on: boolean; value: DaysOffPattern | null };
 };
@@ -47,6 +55,7 @@ export function ruleDraft(figures: RuleFigures, start: RuleFigures): RuleDraft {
   }
   return {
     ...draft,
+    night: figures.night,
     allowed: figures.split.allowed,
     daysOff: { on: figures.daysOff !== null, value: figures.daysOff ?? start.daysOff },
   };
@@ -57,6 +66,7 @@ function numberValue({ on, value }: NumericField, key?: NumberKey) {
   const hours = Number(parseDecimalInput(value) ?? NaN);
   if (key === "maxDaysInRow")
     return Number.isInteger(hours) && hours >= 1 && hours <= 14 ? hours : undefined;
+  if (key === "maxStretchMinutes") return validStretch(hours * 60) ? hours * 60 : undefined;
   const result = Math.round(hours * 60);
   const most = (key && mostHours[key]) ?? Infinity;
   return hours >= 0 && hours <= most && Number.isSafeInteger(result) ? result : undefined;
@@ -64,6 +74,7 @@ function numberValue({ on, value }: NumericField, key?: NumberKey) {
 
 export function ruleFigures(draft: RuleDraft) {
   if (draft.daysOff.on && !draft.daysOff.value) return undefined;
+  if (nightErrors(draft.night).length) return undefined;
   const split: RuleFigures["split"] = {
     allowed: draft.allowed,
     minPartMinutes: null,
@@ -73,6 +84,7 @@ export function ruleFigures(draft: RuleDraft) {
   };
   const figures: Partial<RuleFigures> & { split: RuleFigures["split"] } = {
     split,
+    night: draft.night,
     daysOff: draft.daysOff.on ? draft.daysOff.value : null,
   };
   for (const key of Object.keys(labels) as NumberKey[]) {
@@ -90,6 +102,7 @@ export function invalidFields(draft: RuleDraft) {
     (key) => (draft.allowed || !isSplitLimit(key)) && numberValue(draft[key], key) === undefined,
   );
   if (draft.daysOff.on && !draft.daysOff.value) invalid.push("daysOff");
+  invalid.push(...nightErrors(draft.night));
   return invalid;
 }
 
@@ -111,11 +124,12 @@ export function ruleField(
 ) {
   const field = draft[key];
   const label = t(key === "daysOff" ? key : labels[key]);
+  const stretch = key === "maxStretchMinutes";
   const days = key === "maxDaysInRow";
   const most = key === "daysOff" ? undefined : mostHours[key];
   const refusal = most
     ? contractText("range").replace("{max}", String(most))
-    : t(days ? "dayRange" : "positiveHours");
+    : t(days ? "dayRange" : stretch ? "stretchRange" : "positiveHours");
   const change = (patch: { on: boolean } | { value: string }) =>
     edit({ ...draft, [key]: { ...field, ...patch } });
   return html`<div class="rule">
@@ -154,8 +168,8 @@ export function ruleField(
               name=${key}
               label=${fieldLabel ?? label}
               unit=${days ? dayUnit(Number(field.value)) : "h"}
-              .min=${days ? 1 : 0}
-              .max=${days ? 14 : (most ?? null)}
+              .min=${days ? 1 : stretch ? 0.5 : 0}
+              .max=${days ? 14 : stretch ? 24 : (most ?? null)}
               .step=${days ? 1 : 0.5}
               .decimalLocale=${currentLocale()}
               .value=${field.value}
@@ -197,6 +211,75 @@ export function splitSummary(draft: RuleDraft) {
   return limits ? t("limited").replace("{limits}", limits) : t("unlimited");
 }
 
+const ends = ["startMinute", "endMinute"] as const;
+function nightErrors(night: RuleFigures["night"]) {
+  const missing = ends.filter((key) => !Number.isFinite(night[key]));
+  return missing.length || validNight(night) ? missing : ["endMinute"];
+}
+
+const clock = (minute: number) =>
+  Number.isFinite(minute) ? formatClockTime(minute * 60000, "UTC") : "";
+
+export function nightSummary(night: RuleFigures["night"]) {
+  if (nightErrors(night).length) return "";
+  if (night.startMinute === 0 && night.endMinute === 0) return t("off");
+  const range = keepTimesTogether(
+    formatTimeRange(clock(night.startMinute), clock(night.endMinute)),
+  );
+  return night.warn ? range + " · " + t("warns") : range;
+}
+
+export function nightFields(
+  draft: RuleDraft,
+  edit: (next: RuleDraft) => void,
+  feedback: FormFeedback,
+) {
+  const { night } = draft;
+  const change = (patch: Partial<typeof night>) =>
+    edit({ ...draft, night: { ...night, ...patch } });
+  return html`<div class="fields">
+    <div role="group" aria-label=${t("night")} class="two night-times">
+      ${ends.map(
+        (key) =>
+          html`<wt-input
+            type="time"
+            required
+            name=${key}
+            label=${t(key)}
+            .value=${clock(night[key])}
+            .badInputMessage=${hoursText(currentLocale(), "attendance.time_required")}
+            @focusout=${() => feedback.leaveNumber("night")}
+            .error=${feedback.checksNumber("night") && nightErrors(night).includes(key) ? (Number.isFinite(night[key]) ? t("sameTime") : EMPTY_REQUIRED) : ""}
+            @wt-change=${(event: CustomEvent<{ value: string }>) => {
+              event.stopPropagation();
+              feedback.editNumber("night");
+              const [hour, minute] = event.detail.value.split(":");
+              change({ [key]: Number(hour) * 60 + Number(minute) });
+            }}
+          ></wt-input>`,
+      )}
+    </div>
+    <wt-switch
+      name="warn"
+      label=${t("warn")}
+      .checked=${night.warn}
+      @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+        event.stopPropagation();
+        feedback.editNumber("night");
+        feedback.leaveNumber("night");
+        change({ warn: event.detail.checked });
+      }}
+    ></wt-switch>
+  </div>`;
+}
+
+export function openInvalidRules(root: ParentNode, rules: RuleDraft) {
+  for (const key of invalidFields(rules)) {
+    const card = root.querySelector('[name="' + key + '"]')?.closest("wt-disclosure");
+    if (card) card.open = true;
+  }
+}
+
 export function splitCard(
   draft: RuleDraft,
   edit: (next: RuleDraft) => void,
@@ -235,6 +318,20 @@ export function carryEdits(base: RuleDraft, edited: RuleDraft, target: RuleDraft
     (base.daysOff.on ? base.daysOff.value : null)
   )
     result.daysOff = edited.daysOff;
+  result.night = {
+    ...target.night,
+    startMinute:
+      edited.night.startMinute === base.night.startMinute
+        ? target.night.startMinute
+        : edited.night.startMinute,
+    endMinute:
+      edited.night.endMinute === base.night.endMinute
+        ? target.night.endMinute
+        : edited.night.endMinute,
+    warn: edited.night.warn === base.night.warn ? target.night.warn : edited.night.warn,
+  };
+  if (!validNight(result.night))
+    result.night = { ...edited.night, extraBasisPoints: target.night.extraBasisPoints };
   if (base.allowed !== edited.allowed) result.allowed = edited.allowed;
   for (const key of Object.keys(labels) as NumberKey[]) {
     if (isSplitLimit(key) && !edited.allowed) continue;

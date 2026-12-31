@@ -80,14 +80,14 @@ export class RotaByPerson extends LitElement {
                   <div class="person-row">
                     <span>${p.name}</span>${this.canManage ? personMenu(p, "start") : nothing}
                   </div>
-                  ${weekHours(contractHours(p, hours(p), this.canManage), this.breaches, p.personId)}
+                  ${weekHours(contractHours(p, hours(p), this.canManage), this.week, this.breaches, p.personId)}
                 </th>
                 ${this.week.days.map((day) => {
                   const shifts = personDayShifts(this.week, p.personId, day);
                   return html`<td data-day=${day.businessDay}>
                     <div class="cell">
                       ${shifts.map((s) => personShiftCard(this, s))}
-                      ${warnings(dailyBreaches(this.breaches, p.personId, day.businessDay))}
+                      ${warnings(this.week, dailyBreaches(this.breaches, p.personId, day.businessDay))}
                       ${
                         this.editable && this.canAdd
                           ? html`<button

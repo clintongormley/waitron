@@ -1,3 +1,6 @@
+import { contractDates } from "./contract-dates.js";
+import { longStretches } from "./long-stretch.js";
+import { nightWarning } from "./night-minutes.js";
 import { daysOff } from "./days-off.js";
 import { daysInRow } from "./days-in-row.js";
 import { limitBreaches, type LimitBreach } from "./limit-checks.js";
@@ -84,6 +87,9 @@ export interface SplitNotAllowedBreach extends DayBreach {
   shiftId: string;
 }
 export type RosterBreach =
+  | ReturnType<typeof contractDates>[number]
+  | ReturnType<typeof longStretches>[number]
+  | ReturnType<typeof nightWarning>[number]
   | ReturnType<typeof daysOff>[number]
   | ReturnType<typeof daysInRow>[number]
   | LimitBreach
@@ -347,6 +353,17 @@ export function validateRoster(
           weeks.includes(b.weekStart),
         ),
         ...daysInRow(personId, own, weeks, lookup),
+        ...longStretches(personId, own, lookup).filter((b) =>
+          weeks.includes(weekStartOf(b.businessDay)),
+        ),
+        ...days
+          .filter((day) => day.asked)
+          .flatMap(({ shifts, rules }) =>
+            shifts.flatMap((shift) => [
+              ...contractDates(shift, data.contracts),
+              ...nightWarning(shift, rules, clock),
+            ]),
+          ),
       ];
     }),
     ...people.flatMap(checkRest),

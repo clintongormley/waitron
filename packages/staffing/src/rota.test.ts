@@ -744,7 +744,9 @@ describe("reviewed Rota boundaries", () => {
       outsideRole: true,
     });
     expect(r.version).toMatchObject({ status: "draft", changedSincePublished: false });
-    expect(r.people.find((p) => p.personId === v.marc)!.contractedMinutes).toBeNull();
+    const marc = r.people.find((p) => p.personId === v.marc)!;
+    expect(marc.contractedMinutes).toBeNull();
+    expect(marc.contractOutsideWeek).toBe(true);
   });
 });
 

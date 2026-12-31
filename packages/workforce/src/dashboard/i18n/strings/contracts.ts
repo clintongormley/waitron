@@ -1,6 +1,57 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 
 const words = {
+  nightTitle: {
+    en: "Nights and public holidays",
+    es: "Noches y festivos",
+    "ca-ES": "Nits i festius",
+    "gl-ES": "Noites e festivos",
+    "eu-ES": "Gauak eta jaiegunak",
+  },
+  night: {
+    en: "Night hours",
+    es: "Horario nocturno",
+    "ca-ES": "Horari nocturn",
+    "gl-ES": "Horario nocturno",
+    "eu-ES": "Gaueko ordutegia",
+  },
+  warn: {
+    en: "Warn about night shifts",
+    es: "Avisar de los turnos de noche",
+    "ca-ES": "Avisa dels torns de nit",
+    "gl-ES": "Avisar das quendas de noite",
+    "eu-ES": "Abisatu gaueko txandei buruz",
+  },
+  warns: {
+    en: "Warns about night shifts",
+    es: "Avisa de los turnos de noche",
+    "ca-ES": "Avisa dels torns de nit",
+    "gl-ES": "Avisa das quendas de noite",
+    "eu-ES": "Gaueko txandei buruz abisatzen du",
+  },
+  startMinute: { en: "From", es: "Desde", "ca-ES": "Des de", "gl-ES": "Desde", "eu-ES": "Hasiera" },
+  endMinute: { en: "To", es: "Hasta", "ca-ES": "Fins a", "gl-ES": "Ata", "eu-ES": "Amaiera" },
+  sameTime: {
+    en: "Start and end times must differ.",
+    es: "Las horas de inicio y fin deben ser distintas.",
+    "ca-ES": "Les hores d’inici i de fi han de ser diferents.",
+    "gl-ES": "As horas de inicio e fin deben ser distintas.",
+    "eu-ES": "Hasiera- eta amaiera-orduek desberdinak izan behar dute.",
+  },
+  stretch: {
+    en: "Most hours in one stretch",
+    es: "Máximo de horas seguidas",
+    "ca-ES": "Màxim d’hores seguides",
+    "gl-ES": "Máximo de horas seguidas",
+    "eu-ES": "Gehieneko orduak jarraian",
+  },
+  stretchRange: {
+    en: "Use half-hour steps from 0.5 to 24 h.",
+    es: "De 0,5 a 24 h, de media en media hora.",
+    "ca-ES": "De 0,5 a 24 h, de mitja en mitja hora.",
+    "gl-ES": "De 0,5 a 24 h, de media en media hora.",
+    "eu-ES": "0,5 eta 24 ordu artean, ordu erdika.",
+  },
   daysOff: {
     en: "Days off each week",
     es: "Días libres por semana",

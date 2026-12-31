@@ -75,7 +75,7 @@ it("offers the real roster validator and rules through its public browser subpat
 });
 
 const RUNTIME_IMPORT =
-  /^(?:import\s+(?!type\b)[\s\S]*?|export\s*(?:\*\s*(?:as\s+[\w$]+\s+)?|\{[^}]*\}\s*))from\s+["']([^"']+)["']/gm;
+  /^(?:import\s+(?!type\b|["'])[\s\S]*?|export\s*(?:\*\s*(?:as\s+[\w$]+\s+)?|\{[^}]*\}\s*))from\s+["']([^"']+)["']/gm;
 const runtimeImports = (source: string) =>
   [...source.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, "").matchAll(RUNTIME_IMPORT)].map(
     (statement) => statement[1],
@@ -102,6 +102,7 @@ it.each<[string, string[]]>([
 const PACKAGES = ["@waitron/shared", "@waitron/country", "@waitron/venue-service/service-range"];
 /** `errors.ts` holds only this package's error types, and its own import is the shared package. */
 const SIDE_EFFECT_IMPORTS: Record<string, string[]> = {
+  "hours-rules.ts": ["./errors.js"],
   "person-limits.ts": ["./errors.js"],
   "work-rules.ts": ["./errors.js"],
   "errors.ts": ["@waitron/shared"],
@@ -109,6 +110,9 @@ const SIDE_EFFECT_IMPORTS: Record<string, string[]> = {
 
 it("keeps the browser files' runtime imports and re-exports inside the browser entries", () => {
   const files = [
+    "contract-dates.ts",
+    "long-stretch.ts",
+    "night-minutes.ts",
     "days-off.ts",
     "days-in-row.ts",
     "limit-checks.ts",
@@ -116,16 +120,34 @@ it("keeps the browser files' runtime imports and re-exports inside the browser e
     "record-dates.ts",
     "roster-validation.ts",
     "work-rules.ts",
+    "shown-rules.ts",
     "contract-hours.ts",
     "hours-owed.ts",
     "hours-year.ts",
     "work-cost.ts",
     "errors.ts",
   ];
+  const hours = "@waitron/venue-service/hours-occurrences";
+  const venueFiles: Record<string, string[]> = {
+    "hours-occurrences.ts": ["hours-rules.ts", "service-range.ts"],
+    "hours-rules.ts": ["@waitron/shared", "hours-types.ts"],
+    "service-range.ts": [],
+    "hours-types.ts": ["@waitron/shared", "service-day-context.ts"],
+    "service-day-context.ts": ["@waitron/shared"],
+    "errors.ts": [],
+  };
+  for (const [file, allowed] of Object.entries(venueFiles))
+    check(file, new URL(file, import.meta.resolve(hours)), allowed);
   for (const file of files) {
-    const source = readFileSync(new URL(file, import.meta.url), "utf8");
+    const allowed =
+      file === "night-minutes.ts" ? [...files, ...PACKAGES, hours] : [...files, ...PACKAGES];
+    check(file, new URL(file, import.meta.url), allowed);
+  }
+
+  function check(file: string, url: URL, allowed: string[]) {
+    const source = readFileSync(url, "utf8");
     for (const specifier of runtimeImports(source))
-      expect([...files, ...PACKAGES], `${file}: ${specifier}`).toContain(
+      expect(allowed, `${file}: ${specifier}`).toContain(
         specifier!.replace("./", "").replace(/\.js$/, ".ts"),
       );
     expect(source).not.toMatch(/\b(?:require\s*\(|import\s*\()/);

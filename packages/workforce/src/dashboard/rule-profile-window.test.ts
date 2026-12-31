@@ -34,6 +34,8 @@ it("starts from the venue figures and adds only the shown rules, keeping zero se
       minRestMinutes: 720,
       daysOff: null,
       maxDaysInRow: null,
+      maxStretchMinutes: null,
+      night: NEUTRAL_WORK_RULES.profileStart.night,
       split: NEUTRAL_WORK_RULES.profileStart.split,
     },
   });
@@ -112,6 +114,8 @@ const limits = {
   minRestMinutes: 720,
   daysOff: null,
   maxDaysInRow: null,
+  maxStretchMinutes: null,
+  night: NEUTRAL_WORK_RULES.profileStart.night,
   split: NEUTRAL_WORK_RULES.profileStart.split,
 };
 const first = { id: "a", startsOn: "0001-01-01", figures: limits };
@@ -559,9 +563,9 @@ it("offers the four rest patterns and requires a whole limit of 1 to 14 days whe
   ]);
 });
 
-it("requires a rest pattern and carries both limits to a planned date", async () => {
+it("requires a rest pattern and carries the limits to a planned date", async () => {
   const { root, el, type, save, request } = await show("light", undefined, kitchen);
-  for (const key of ["daysOff", "maxDaysInRow"]) {
+  for (const key of ["daysOff", "maxDaysInRow", "maxStretchMinutes"]) {
     root
       .querySelector("wt-switch[name=" + key + "]")!
       .shadowRoot!.querySelector("input")!
@@ -569,6 +573,7 @@ it("requires a rest pattern and carries both limits to a planned date", async ()
     await el.updateComplete;
   }
   await type("maxDaysInRow", "5");
+  await type("maxStretchMinutes", "5");
   await save();
   const box = root.querySelector("wt-combobox")!;
   expect(box.error).toBe(EMPTY_REQUIRED);
@@ -580,6 +585,7 @@ it("requires a rest pattern and carries both limits to a planned date", async ()
   const modal = root.querySelectorAll("wt-modal")[1]!;
   expect(modal.textContent).toContain("Days off each week: Not checked");
   expect(modal.textContent).toContain("Most days in a row: Not checked");
+  expect(modal.textContent).toContain("Most hours in one stretch: Not checked");
   await type("applies", "2027-01-02");
   await applyDate(root);
   expect(request.mock.calls[0]).toMatchObject([
@@ -591,7 +597,128 @@ it("requires a rest pattern and carries both limits to a planned date", async ()
         next,
         {
           startsOn: "2027-01-02",
-          figures: { maxWeekMinutes: 1800, daysOff: "two_days", maxDaysInRow: 5 },
+          figures: {
+            maxWeekMinutes: 1800,
+            daysOff: "two_days",
+            maxDaysInRow: 5,
+            maxStretchMinutes: 300,
+          },
+        },
+      ],
+    },
+  ]);
+});
+
+it("starts a stretch without a suggested limit and saves half hours", async () => {
+  const { root, el, type, save, request } = await show();
+  await type("name", "Floor");
+  const toggle = root.querySelector("wt-switch[name=maxStretchMinutes]");
+  expect(toggle).toBeTruthy();
+  toggle!.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  const stepper = root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+    "wt-number-stepper[name=maxStretchMinutes]",
+  )!;
+  expect(stepper.value).toBe("");
+  expect([stepper.min, stepper.max, stepper.step]).toEqual([0.5, 24, 0.5]);
+  await type("maxStretchMinutes", "5.25");
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  expect(stepper.error).toBeTruthy();
+  await type("maxStretchMinutes", "5.5");
+  await save();
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles",
+    "POST",
+    { figures: { maxStretchMinutes: 330 } },
+  ]);
+});
+
+it("shows night hours and the warning, refuses equal times and keeps night pay", async () => {
+  const night = { startMinute: 1320, endMinute: 360, warn: false, extraBasisPoints: 2500 };
+  const profile = {
+    ...kitchen,
+    versions: kitchen.versions.map((row) => ({ ...row, figures: { ...row.figures, night } })),
+  };
+  const { root, el, type, save, request } = await show("light", undefined, profile);
+  const card = root.querySelectorAll("wt-disclosure")[1];
+  expect(card?.heading).toBe("Nights and public holidays");
+  expect(card!.summary).toBe("22:00–\u206006:00");
+  card!.open = true;
+  await card!.updateComplete;
+  await type("endMinute", "22:00");
+  expect(card!.querySelectorAll("wt-input")[1]!.error).toBe("");
+  card!.open = false;
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  expect(card!.open).toBe(true);
+  expect(
+    card!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=endMinute]")!.error,
+  ).toBeTruthy();
+  await type("endMinute", "06:30");
+  card!.querySelector("wt-switch[name=warn]")!.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  expect(card!.summary).toBe("22:00–\u206006:30 · Warns about night shifts");
+  await save();
+  expect(root.querySelectorAll("wt-modal")[1]!.textContent).toContain(
+    "Night hours: 22:00–\u206006:00",
+  );
+  await applyDate(root);
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles/k",
+    "PUT",
+    {
+      versions: [
+        { figures: { night } },
+        { figures: { night: { ...night, endMinute: 390, warn: true } } },
+        { figures: { night } },
+      ],
+    },
+  ]);
+});
+
+it("names the night group and leaves an empty time unmarked until Save", async () => {
+  const { root, type, save } = await show();
+  const card = root.querySelectorAll("wt-disclosure")[1]!;
+  card.open = true;
+  await card.updateComplete;
+  const from = card.querySelector("wt-input")!;
+  await type("startMinute", "");
+  expect.soft(from.error).toBe("");
+  expect.soft(from.badInputMessage).toBe("Enter a valid time.");
+  expect.soft(from.closest('[role="group"]')?.getAttribute("aria-label")).toBe("Night hours");
+  await save();
+  expect(from.error).toBe(EMPTY_REQUIRED);
+});
+
+it("keeps the edited night and rest when the planned date has no night hours", async () => {
+  const night = { startMinute: 1320, endMinute: 360, warn: false, extraBasisPoints: null };
+  const current = { ...first, figures: { ...first.figures, night } };
+  const { root, el, request, type, save } = await show("light", undefined, {
+    ...kitchen,
+    versions: kitchen.versions.map((row) =>
+      row.id === current.id ? { ...row, figures: { ...row.figures, night } } : row,
+    ),
+  });
+  const card = root.querySelectorAll("wt-disclosure")[1]!;
+  card.open = true;
+  await card.updateComplete;
+  card.querySelector("wt-switch[name=warn]")!.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  await type("minRestMinutes", "11");
+  await save();
+  await type("applies", "2027-02-01");
+  await applyDate(root);
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles/k",
+    "PUT",
+    {
+      versions: [
+        current,
+        next,
+        {
+          startsOn: "2027-02-01",
+          figures: { ...next.figures, minRestMinutes: 660, night: { ...night, warn: true } },
         },
       ],
     },
