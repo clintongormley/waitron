@@ -373,7 +373,7 @@ ${PROFILE_KEPT}
 ${DISABLE_KEPT}
 ${SESSIONS_KEPT}
 ${CLEANUP_KEPT}
-- An employment contract can be removed only before it starts.
+- An employment contract can be removed only while its start date is still to come.
 - A shift can be deleted only while its rota is a draft or while it is on no rota, and deleting it deletes the swaps that offer it; nothing in the box deletes your availability or your other swaps.
 - Nothing in the box deletes an absence.
 - Nothing in the box deletes these questions, emails, answers or activity records.

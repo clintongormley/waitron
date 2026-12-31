@@ -316,7 +316,7 @@ contrato, los turnos y las ausencias de cada persona.
 
 - Finalidad: gestionar los contratos, planificar los turnos y registrar las ausencias.
 - Interesados: el personal, también el que ya no trabaja en el local.
-- Datos: tipo de contrato, jornada completa o parcial, horas semanales, fechas de inicio y fin,
+- Datos: jornada completa o parcial, horas semanales, fechas de inicio y fin,
   perfil de reglas, reglas que son distintas para la persona, quién registró las
   condiciones del contrato, turnos, disponibilidad, cambios de turno, y ausencias con su tipo y una nota opcional. Si un responsable indica por qué rechaza un cambio de turno o una ausencia, Waitron también guarda el motivo. Una ausencia
   marcada como baja por enfermedad puede ser un dato relativo a la salud, así que pregunta a tu

@@ -298,7 +298,7 @@ dades contractuals, els torns i els permisos de cadascú.
 
 - Finalitat — gestionar contractes, planificar torns i registrar permisos.
 - Persones — personal actual i anterior.
-- Dades — tipus de contracte, jornada completa o parcial, hores setmanals, dates d’inici i fi,
+- Dades — jornada completa o parcial, hores setmanals, dates d’inici i fi,
   perfil de regles, regles que són diferents per a la persona, qui va registrar les
   condicions del contracte, torns, disponibilitat, intercanvis de torn i absències amb el tipus i una nota opcional. Si un responsable indica per què rebutja un canvi de torn o una absència, Waitron també en desa el motiu. Una baixa per
   malaltia pot ser una dada de salut. Consulta amb l’assessor com tractar-la.

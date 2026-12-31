@@ -76,7 +76,7 @@ A profile always stores all its figures, copied from the country pack when it is
 1. **Which terms the top cards show:** today's; of a contract that has not started, its first; of one that has ended, its last. The person's contract shown is the one in force, else the next to start, else the last that ended.
 2. **When Save asks Applies from:** only when the terms of a started contract changed. A new contract, or one that has not started, has no earlier days, so its terms are corrected without a question. The date is not before the contract's start nor after its end. For an ended contract it starts at the first day of its last terms.
 3. **A date before terms that already apply** puts the new terms only on the days between. The sentence then says "From 1 Sep 2026, the change already entered applies instead: …"; for a later date it is the drawn "already planned".
-4. **Moving the start date** moves the first terms with it; terms that end before the new start go. **An end date** drops the terms that would begin after it. Both show at once in the Changes card, before Save.
+4. **Moving the start date** moves the first terms with it; terms that end before the new start go. **An end date** drops the terms that would begin after it. Both show at once in the Changes card, before Save. A later start is refused (`contract.start_closed`) when it would leave out a day that a closed month holds. Each contract is judged by itself, also when another contract in the same save covers those days. An end date may move back into a closed month, because somebody who left in November is often typed in later.
 5. **Somebody who comes back.** The design refuses overlapping contracts, but no screen makes a second one. When a contract has an end date, its Contract card gets a second button, **Add contract** («Añadir contrato»), which empties the card for the new one. Changes then lists the terms of both, newest first. Not drawn: lane P reads it.
 6. **People who use a profile.** The list, the profile's window and the filter in Contracts count whoever has it today or in a planned change, so the numbers agree. A profile that only past terms name cannot be deleted either, because past weeks need it; the delete window then says "2 people had this profile before."
 7. **A custom rule's source** reads "Custom rule: at least 10 h." in a warning, since the person's name stands above it.
@@ -130,10 +130,14 @@ Land-check:
 product: 200-420
 tests: 220-460
 files:
+- docs/superpowers/plans/2026-12-30-a269*.md
 - packages/workforce/src/*.ts
+- packages/workforce/src/schema/*.ts
+- packages/workforce/src/dashboard/index.test.ts
 - packages/workforce/src/dashboard/live-queries*.ts
 - packages/db/src/english-only*.ts
 - packages/diagnostics/src/path-patterns*.ts
+- packages/diagnostics/src/instrument-fetch.test.ts
 - apps/server/src/*.ts
 - apps/server/src/i18n/personal-data-readme*.ts
 - apps/server/src/guide/*/*.md
@@ -209,9 +213,9 @@ files:
 
 ## 3. The contract window — light review, lane P
 
-`contract-window.ts` with the Contract card and Changes (03b, 05b, 08, 08b, 09), and the points settled above. Title "Contract for Lucía Fernández". A person without a contract gets the same window empty, with today as the start. Fields: start and end date, **Working time** Full time | Part time, **Hours a week** by halves, **Rule profile** with "None" first. An overlap shows beside the dates and names the other contract's. Under Changes each row says "From 1 Sep 2026" with "30 h · Floor, part time"; 0 h reads "No fixed hours". A window for other days has only the terms, no dates of the contract, with its days in grey under the title.
+`contract-window.ts` with the Contract card and Changes (03b, 05b, 08, 08b, 09), and the points settled above. Title "Contract for Lucía Fernández". A person without a contract gets the same window empty, with today as the start. Fields: start and end date, **Working time** Full time | Part time, **Hours a week** by halves, **Rule profile** with "None" first. An overlap shows beside the dates and names the other contract's. A start refused because of a closed month shows beside the start date. Under Changes each row says "From 1 Sep 2026" with "30 h · Floor, part time"; 0 h reads "No fixed hours". A window for other days has only the terms, no dates of the contract, with its days in grey under the title.
 
-**Tests** — `contract-window.test.ts`: Ana from 40 to 20 hours, Applies from 15 January: the body has both terms and the first is untouched; the same with a change planned for 1 February, whose sentence names 36 h and its differing rest, and goes when the date is 1 February or later; changing only the end date, or only the start, asks nothing; correcting March's 24 h changes no other terms; Remove this change, then Cancel; Add contract after an end date of 31 January sends two contracts; the new terms carry the person's differences; a refusal keeps the typed hours until Reload; a refused overlap keeps the window open with the message beside the start date. `.a11y`, `.unsaved`, `.save-state`.
+**Tests** — `contract-window.test.ts`: Ana from 40 to 20 hours, Applies from 15 January: the body has both terms and the first is untouched; the same with a change planned for 1 February, whose sentence names 36 h and its differing rest, and goes when the date is 1 February or later; changing only the end date, or only the start, asks nothing; correcting March's 24 h changes no other terms; Remove this change, then Cancel; Add contract after an end date of 31 January sends two contracts; the new terms carry the person's differences; a refusal keeps the typed hours until Reload; a refused overlap, or a start refused because of a closed month, keeps the window open with the message beside the start date. `.a11y`, `.unsaved`, `.save-state`.
 
 ```text
 Land-check:
