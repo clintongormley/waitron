@@ -29,7 +29,6 @@ import { hoursText } from "../hours-ui/strings.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 import * as fields from "./rule-fields.js";
 import type { RuleDraft } from "./rule-fields.js";
-
 import { applyFrom, inForce, type Dated } from "../dated-changes.js";
 import { SHOWN_RULES } from "../shown-rules.js";
 import { profilePeople, duration } from "./rule-profiles-tab.js";
@@ -77,6 +76,9 @@ export class RuleProfileWindow extends LitElement {
     css`
       wt-modal[size="standard"] {
         --wt-dialog-surface: var(--wt-color-bg);
+      }
+      .form + .first-read-notice {
+        margin-block-start: var(--wt-space-3);
       }
       .form {
         display: grid;
@@ -223,6 +225,8 @@ export class RuleProfileWindow extends LitElement {
       this.shadowRoot!.querySelector("wt-modal")!.focusHeading();
     } catch (error) {
       this.failure = readFailure(error, t("loadError"));
+      await this.updateComplete;
+      this.shadowRoot?.querySelector(".first-read-notice")?.scrollIntoView({ block: "nearest" });
     } finally {
       this.busy = undefined;
     }

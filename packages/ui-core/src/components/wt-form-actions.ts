@@ -253,6 +253,7 @@ export class WtFormActions extends LitElement {
          auto margin. */
       .primary {
         display: flex;
+        align-self: flex-end;
         flex: 1 1 auto;
         flex-wrap: wrap;
         align-items: center;

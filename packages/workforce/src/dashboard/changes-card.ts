@@ -34,7 +34,9 @@ export function changesCard<T extends Dated>(
 ) {
   const current = today === undefined ? undefined : inForce(rows, today);
   return html`<wt-card class="changes" raised
-    ><h3 class="rule-heading" tabindex="-1" id="changes">${t("changes")}</h3>
+    ><h3 class="rule-heading" tabindex="-1" id="changes" style="margin-block-end:var(--wt-space-2)">
+      ${t("changes")}
+    </h3>
     ${[...rows]
       .reverse()
       .map(
@@ -124,7 +126,9 @@ export function changeDateWindow({
           change(e.detail.value);
         }}
       ></wt-input>
-      <div role="status">${error ? nothing : details}</div>
+      <div role="status" style="display:grid; gap:var(--wt-space-4)">
+        ${error ? nothing : details}
+      </div>
     </div>
     <wt-form-actions slot="footer">
       <wt-button

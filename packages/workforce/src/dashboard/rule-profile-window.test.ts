@@ -157,6 +157,8 @@ it("keeps the typed hours and old revision on retry until Reload reads the store
   request.mockRejectedValueOnce(new Error("offline"));
   reload.click();
   await expect.poll(() => root.textContent).toContain("could not");
+  const panel = root.querySelector(".first-read-notice")!.getBoundingClientRect();
+  expect(panel.bottom).toBeLessThanOrEqual(button.getBoundingClientRect().top);
   expect(rest()).toBe("11");
   request.mockResolvedValueOnce({
     today: "2026-12-30",

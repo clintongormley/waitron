@@ -8,7 +8,7 @@ const words = {
     "gl-ES": "Elimina",
     "eu-ES": "Ezabatu",
   },
-  close: { en: "Close", es: "Cerrar", "ca-ES": "Tanca", "gl-ES": "Pechar", "eu-ES": "Itxi" },
+  close: { en: "Close", es: "Cerrar", "ca-ES": "Tanca", "gl-ES": "Pecha", "eu-ES": "Itxi" },
   deleteName: {
     en: "Delete {name}?",
     es: "¿Eliminar {name}?",
