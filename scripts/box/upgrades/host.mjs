@@ -323,8 +323,9 @@ export async function spareVersion(boxDirectory, run = command) {
 
 export const spareNotReady = "spare-not-ready";
 const otherBoxUnchecked = "Waitron could not check the upgrade with the other box.";
-// The main box trusts a "finished" up to 30 s old, closes within 40 and is seen silent within 5.
-const mainClosesWithinMs = 80_000;
+// The main box trusts a "finished" up to 30 s old, closes within 40 and is seen silent within 5;
+// the rest is for the commands in between, which have no limit.
+const mainClosesWithinMs = 100_000;
 
 const anywayPrompt =
   'waitron.sh: type "upgrade" within 60 seconds to upgrade this box without its answer: ';
@@ -765,7 +766,10 @@ export async function createUpgradeHost({
         }
       },
       async checkBackupPermission() {
-        if (byHand === "spare") await delay(mainClosesWithinMs);
+        if (byHand === "spare") {
+          process.stderr.write("Looking at the main box again in 100 seconds\n");
+          await delay(mainClosesWithinMs);
+        }
         if (byHand && (await askByHand()) !== byHand) throw new Error(otherBoxUnchecked);
         if (spareInstalls && (await spareVersion(boxDirectory, run)) !== spareInstalls)
           throw new OfferedUpgradeDeferred("offer-changed");

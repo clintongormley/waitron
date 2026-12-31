@@ -147,8 +147,8 @@ With a spare box, the spare installs the new version first. The main box keeps s
 at night, once the spare runs that version. If either box shows the recovery page, the repaired version is not
 installed by itself. If the spare box fails in the few minutes in which the
 main box changes version, the main box may still be waiting for it in the morning and sells nothing.
-After ten minutes the main box emails the managers, if the restaurant has its own mail server.
-It starts selling by itself as soon as the spare answers. If the spare is switched off, the page on
+After ten minutes the main box emails the managers and administrators, if the restaurant has its own mail server.
+It starts selling by itself once the spare answers that it has not taken over. If the spare is switched off, the page on
 the main box lets an administrator choose
 [**Take over as the main box**](servers.md#carry-on).
 
@@ -491,7 +491,8 @@ not send it again. If the problem ends first, for example because the clock was
 set right, the box stops trying and sends nothing. For
 deleted backups, the box keeps trying while their alert is open in the bell, for up to a day. The
 full-disk email cannot be saved on a full disk, so the box sends it straight away and tries again
-each minute while the disk stays full; every other email waits until the disk has room again. A full disk that is only partly freed is still nearly out of space, so
+each minute while the disk stays full; the other emails, except the one about waiting for the
+spare box, wait until the disk has room again. A full disk that is only partly freed is still nearly out of space, so
 anyone the full-disk email did not reach is sent the nearly-out-of-space email instead. A
 restart while the disk or the clock stays in trouble, or while there is still no room for a backup,
 can send the same email again.

@@ -155,8 +155,9 @@ Se hai un servidor de reserva, este instala primeiro a versión nova. O principa
 instálaa pola noite, cando o de reserva xa a ten. Se un dos dous servidores amosa a
 páxina de recuperación, a versión reparada non se instala soa. Se o servidor de reserva falla nos poucos
 minutos en que o principal cambia de versión, pode que pola mañá o principal aínda agarde por el e non
-venda. Aos dez minutos, o servidor principal envía un correo aos responsables, se o restaurante ten o seu propio
-servidor de correo. Volve vender por si só en canto o de reserva responde. Se o de reserva está apagado, a
+venda. Aos dez minutos, o servidor principal envía un correo aos responsables e administradores, se o restaurante ten o seu propio
+servidor de correo. Volve vender por si só cando o de reserva responde que non
+tomou o relevo. Se o de reserva está apagado, a
 páxina do principal permite que un administrador escolla
 [**Toma o relevo como servidor principal**](servers.md#carry-on).
 
@@ -491,7 +492,8 @@ Waitron non pode saber se saíu e non volve envialo.
 Se o problema se resolve antes, por exemplo ao corrixir o reloxo, o servidor deixa de tentalo e non
 envía nada. Para as copias eliminadas segue tentándoo mentres o aviso estea aberto na campá, ata un día.
 Co disco cheo non se pode gardar o propio correo de disco cheo. O servidor envíao decontado e volve
-tentalo cada minuto mentres siga cheo. Os demais correos agardan ata que haxa espazo. Se só se libera
+tentalo cada minuto mentres siga cheo. Os demais correos, agás o da espera polo
+servidor de reserva, agardan ata que haxa espazo. Se só se libera
 parte do espazo e segue quedando pouco, quen non recibiu o correo de disco cheo recibe o de pouco
 espazo. Se reinicias mentres persiste o problema co disco ou co reloxo, ou mentres segue sen
 haber espazo para unha copia, podes recibir o mesmo correo outra vez.

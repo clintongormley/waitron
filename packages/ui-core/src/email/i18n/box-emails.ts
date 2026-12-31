@@ -422,10 +422,10 @@ export const WAITING_FOR_SPARE_EMAIL_WORDS = {
   },
   "ca-ES": {
     subject: "{venue}: el servidor principal no està fent vendes",
-    text: "El servidor principal, {main}, espera des del {since} una resposta del servidor de reserva, {spare}. Fins que sàpiga si el servidor de reserva ha pres el relleu, no fa vendes ni envia registres a Hisenda. Ho torna a preguntar cada 15 segons i comença a vendre tot sol quan el servidor de reserva respon que no ha pres el relleu. Si el servidor de reserva està apagat, un administrador pot triar «{action}» a la pàgina de {main}.",
+    text: "El servidor principal, {main}, espera des del dia {since} una resposta del servidor de reserva, {spare}. Fins que sàpiga si el servidor de reserva ha pres el relleu, no fa vendes ni envia registres a Hisenda. Ho torna a preguntar cada 15 segons i comença a vendre tot sol quan el servidor de reserva respon que no ha pres el relleu. Si el servidor de reserva està apagat, un administrador pot triar «{action}» a la pàgina de {main}.",
   },
   "ca-ES-valencia": {
-    text: "El servidor principal, {main}, espera des del {since} una resposta del servidor de reserva, {spare}. Fins que sàpia si el servidor de reserva ha pres el relleu, no fa vendes ni envia registres a Hisenda. Ho torna a preguntar cada 15 segons i comença a vendre tot sol quan el servidor de reserva respon que no ha pres el relleu. Si el servidor de reserva està apagat, un administrador pot triar «{action}» en la pàgina de {main}.",
+    text: "El servidor principal, {main}, espera des del dia {since} una resposta del servidor de reserva, {spare}. Fins que sàpia si el servidor de reserva ha pres el relleu, no fa vendes ni envia registres a Hisenda. Ho torna a preguntar cada 15 segons i comença a vendre tot sol quan el servidor de reserva respon que no ha pres el relleu. Si el servidor de reserva està apagat, un administrador pot triar «{action}» en la pàgina de {main}.",
   },
   "gl-ES": {
     subject: "{venue}: o servidor principal non está a facer vendas",

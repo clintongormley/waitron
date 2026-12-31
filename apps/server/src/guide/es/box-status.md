@@ -161,7 +161,8 @@ la instala por la noche, cuando el de reserva ya la tiene. Si uno de los dos ser
 muestra la página de recuperación, la versión reparada no se instala sola. Si el servidor de reserva falla en los pocos
 minutos en que el principal cambia de versión, puede que por la mañana el principal siga esperándolo y no
 venda. A los diez minutos, el servidor principal envía un correo a los encargados y administradores, si el restaurante tiene su propio
-servidor de correo. Vuelve a vender por sí solo en cuanto el de reserva responde. Si el de reserva está apagado, la
+servidor de correo. Vuelve a vender por sí solo cuando el de reserva responde que no ha
+tomado el relevo. Si el de reserva está apagado, la
 página del principal permite a un administrador elegir
 [**Tomar el relevo como servidor principal**](servers.md#carry-on).
 
@@ -532,7 +533,8 @@ intentarlo y no envía nada. Si se
 borraron copias, el servidor lo sigue intentando mientras su aviso esté abierto en la campana,
 durante un día como mucho. El correo de disco lleno no se puede guardar con el disco lleno, así
 que el servidor lo envía en el acto y lo vuelve a intentar cada minuto mientras el disco siga
-lleno; los demás correos esperan a que vuelva a haber espacio. Un disco lleno al que solo
+lleno; los demás correos, salvo el de la espera al servidor de reserva, esperan a que vuelva a haber
+espacio. Un disco lleno al que solo
 se le libera parte del espacio sigue casi sin espacio, así que quien no recibió el correo de
 disco lleno recibe en su lugar el de poco espacio. Un reinicio mientras el disco o la
 hora siguen con problemas, o mientras sigue sin haber espacio para una copia, puede enviar el mismo

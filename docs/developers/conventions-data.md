@@ -8393,7 +8393,8 @@ in memory only, for three hours after the installer last said `name` (a spare th
 close for it in the middle of a day), and `ready` means that the spare, asked for this answer, has ended its own upgrade on
 that version and follows this box's sales. The installer asks last just before it closes the box, then
 reads the box's own role, chart and open handovers from its files. Without a matching `ready` answer the
-box stays open. Guard: the "on the main box of a pair" cases there, with the same limit.
+box stays open. So a main box whose version is from before this line refuses every upgrade beside a spare; the
+backlog has no restaurant with two boxes yet. Guard: the "on the main box of a pair" cases there, with the same limit.
 
 For `waitron.sh install` typed by a person, `pairByHand` in the same `host.mjs` asks these two lines,
 once before the download and once as the last act before Waitron closes (2026-12-30, A950). It asks only a
@@ -8406,10 +8407,10 @@ box, and a main box is refused while its spare has not ended its own upgrade on 
 A build without a release version, such as `main`, can never match, so a main box installs one only
 while its spare is silent. Guard: the "by hand" cases there, with the same limit.
 
-Both boxes must not close at once, so by hand on a spare the last question comes 80 seconds after the
+Both boxes must not close at once, so by hand on a spare the last question comes 100 seconds after the
 attempt is recorded (2026-12-31, A950). The recorded attempt ends "finished", which the main box may still
 read for 30 seconds; if it closed on such an answer, up to 40 seconds more, the spare finds it unreachable
-within 5. The spare answers `"closing":true` while its main box is unreachable and, in its last answer of
+within 5; the rest is for the commands in between, which have no limit of their own. The spare answers `"closing":true` while its main box is unreachable and, in its last answer of
 the past hour, named the version this spare runs: then the installer refuses. So the main box wins when it
 closed first or at the same time, and the spare when its attempt was already seen. Limits: a main box that
 dies within three hours of naming that version reads as closing, for up to an hour; a spare restarted in

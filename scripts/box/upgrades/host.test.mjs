@@ -4007,7 +4007,7 @@ describe("a chosen version that does not open", () => {
       const closing = '{"spare":true,"version":null,"silent":true,"closing":true}';
       const seen = [];
       longWait.mockImplementationOnce(async (ms) => {
-        seen.push(ms >= 75_000, (await box.attempts()).length);
+        seen.push(ms >= 100_000, (await box.attempts()).length);
         box.docker.spare = () => closing;
       });
       if (early) box.docker.spare = () => closing;
