@@ -26,9 +26,14 @@ Two limits remain. If the old box split €10 of dishes onto a new bill after th
 this box lacks the link and can ask for €10 too much. If the other meal used only €5
 of a €10 payment, this box can omit the whole payment and ask for €5 too much.
 
+Lane L’s third read found that if the bill was already paid here using the €10,
+reopening asked for €10 more in both cases, up from zero. The second-bill fix
+and its three cases requested by the watcher at 00:13 bring the branch to
+70 added product lines and 130 added test lines.
+
 Land-check:
-product: 10-65
-tests: 20-100
+product: 10-70
+tests: 20-130
 files:
 - packages/db/src/correctives-of.ts
 - apps/server/src/bill-advances.ts

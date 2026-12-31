@@ -1401,7 +1401,7 @@ If the old box sent back receipts for both bills, Pay can still offer the paymen
 refunded the whole of this bill. In a separate two-box trial (A2632, 30 December), using €10.00 again
 then left €20.00 filed for two €15.00 meals.
 
-Two limits after a switch remain even with A2689 (server tests in
+Two limits remain when first paying a bill after a switch (server tests in
 `booking-payment-used-elsewhere.test.ts`, with a stand-in tax agency):
 
 - If the old box moved €10.00 of dishes onto a new bill, used the payment there and left
@@ -1409,6 +1409,11 @@ Two limits after a switch remain even with A2689 (server tests in
   The returned receipt does not identify which table the dishes came from.
 - If the old box used €5.00 and its day close left €5.00 over, this box offers none of the
   payment. Taking €15.00 here files €25.00 for €20.00 of meals. The guest is owed €5.00.
+
+Lane L also checked both cases with the €10.00 booking payment already applied
+and the bill paid here. Reopening asked for €10.00 more in both cases on A2689
+and nothing before it (31 December, A2689 third read). For the split meal,
+the guest had already paid in full.
 
 In Lane C’s separate A2632 trial L2g (30 December, `receipts/a2632/ways2.log`), the guest had
 no bill here. Cash out recorded €5.00 leaving the drawer and the stand-in still held €10.00
