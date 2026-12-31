@@ -766,6 +766,17 @@ describe("saveLayout", () => {
     expect(await liveOf(ids.new!)).toMatchObject({ id: added!.id, onFloor: true });
   });
 
+  it("releases a newly planned name when staff correct the zone before reset", async () => {
+    const z = await zone();
+    await save(z, { revision: 0, tables: [] });
+    const tables = [entry("wrong", fresh("Wrong zone"))];
+    const { ids } = await save(z, { revision: 1, tables });
+    expect(await liveOf(ids.wrong!)).toMatchObject({ onFloor: false });
+    await save(z, { revision: 2, tables: [] });
+    const moved = await save(await zone(), { revision: 0, tables });
+    expect(await liveOf(moved.ids.wrong!)).toMatchObject({ label: tables[0]!.label });
+  });
+
   it("leaves a reused label or short name for reset without delaying other working ids", async () => {
     const z = await zone();
     const label = fresh("Old");

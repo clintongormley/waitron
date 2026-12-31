@@ -22,7 +22,7 @@ import type { Placement } from "./floor-reset-plan.js";
 import { placedIdsAsRead } from "./floor-plan-sets.js";
 import { placementOf, resetZone, spareLabels } from "./floor-today-store.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { refusedByAModule } from "./table-removal.js";
+import { refusedByAModule, removeLiveTables } from "./table-removal.js";
 import { resolveShortNames } from "./table-short-names.js";
 import "./errors.js";
 
@@ -514,7 +514,7 @@ export async function saveLayout(
       warningLayouts.push({ ref, window, before });
     }
   }
-  const saved = await writeSave(tx, at, checked, now);
+  const saved = await writeSave(tx, at, checked, now, removals);
   if (shared) await bumpLayoutRevisions(tx, checked.departmentId, at.zoneId, now, at.setId);
   await firstSaveReset(tx, removals, at.zoneId, now);
   const answer: SavedLayout = { revision: saved.revision, ids: saved.ids };
@@ -533,6 +533,7 @@ async function writeSave(
   at: LayoutRef,
   checked: CheckedZonePlanSave,
   now: Date,
+  removals: readonly TableRemoval[],
 ): Promise<{ revision: number; ids: Record<string, string> }> {
   const { zoneId, setId } = at;
   const { masters, tables } = checked;
@@ -556,6 +557,16 @@ async function writeSave(
     );
   const masterOf = new Map(masters.map((m) => [m.id, m]));
   if (deleted.length > 0) {
+    const unused = await tx
+      .select({ id: diningTables.id })
+      .from(diningTables)
+      .where(and(inArray(diningTables.planTableId, deleted), eq(diningTables.onFloor, false)));
+    await removeLiveTables(
+      tx,
+      removals,
+      unused.map((t) => t.id),
+      now,
+    );
     await tx
       .update(floorPlanTables)
       .set({ partOfTableId: null })
