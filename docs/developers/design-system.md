@@ -1278,7 +1278,7 @@ What each element sends, and what its code does not show at a glance:
   open. An info notice has a thin border all round; an error notice also has a wide red starting edge.
   `variant="bar"` is the Undo bar, with `duration=0` for caller-controlled expiry. Station, Pass Ready and Pass Fire use `duration=5000` and clear the offer on `wt-close`. Positioning
   belongs to the consumer. `wt-activate` — `{}`; `wt-close` — `{}`.
-- For a dashboard confirmation, render `pageToast(open, message, dismiss)` with `pageToastStyles`. Call `syncPageToast` on the toast in `updated()`. Clear the open flag in `dismiss`, which handles `wt-close`.
+- For a dashboard confirmation, render `pageToast(open, message, dismiss)` with `pageToastStyles`. Call `syncPageToast` on the toast in `updated()`. Clear the open flag in `dismiss`, which handles `wt-close`. In a module, import from `@waitron/ui/src/page-toast.js` and pass the translated close label as the fourth argument.
 - For a file the box prepares in the background, extend `DownloadNotice`. Give it the live topic, the
   query, a `pressMemory` key and the `data-test` names of its notice and button. Call `watch(allowed)`
   after sign-in, `clear()` at sign-out, and draw `view()` in the shell. When the box answers a

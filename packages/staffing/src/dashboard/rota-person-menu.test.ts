@@ -9,6 +9,13 @@ async function grid(canManage: boolean) {
   const week = rotaWeek();
   week.version = { id: "pub", status: "published", changedSincePublished: false };
   week.people[0]!.personId = "a/b";
+  week.absences.push({
+    personId: "a/b",
+    id: "sick",
+    kind: "sick_leave",
+    startsOn: "2026-11-29",
+    endsOn: "2026-12-01",
+  });
   el.week = week;
   Object.assign(el, { canManage });
   document.body.append(el);
@@ -42,4 +49,33 @@ it("hides contract actions and missing-contract text without schedule management
   const root = await grid(false);
   expect(root.querySelector("wt-row-actions")).toBeNull();
   expect(root.textContent).not.toContain("No contract");
+});
+
+it("offers the whole booking on published weeks and dates each choice on a draft", async () => {
+  const root = await grid(true);
+  const links = () =>
+    Array.from(root.querySelectorAll('wt-row-actions[label="Actions: Ana"] a[href*="/leave/"]'));
+  expect(links().map((a) => a.textContent.trim())).toEqual(["Change sick leave…"]);
+  expect(links()[0]?.getAttribute("href")).toContain("/week/2026-11-30/by/person/leave/sick");
+  const el = root.host as RotaByPerson;
+  el.week = {
+    ...el.week,
+    version: { id: "draft", status: "draft", changedSincePublished: true },
+    absences: [
+      ...el.week.absences,
+      {
+        personId: "a/b",
+        id: "second",
+        kind: "unpaid",
+        startsOn: "2026-12-03",
+        endsOn: "2026-12-04",
+      },
+    ],
+  };
+  await el.updateComplete;
+  expect(links().map((a) => a.textContent.trim().replace(/\s/g, " "))).toEqual([
+    "Change sick leave, 29 Nov – 1 Dec 2026…",
+    "Change unpaid leave, 3 – 4 Dec 2026…",
+  ]);
+  expect(links()[1]?.getAttribute("href")).toContain("/leave/second");
 });

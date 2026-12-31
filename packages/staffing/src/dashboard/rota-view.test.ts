@@ -4,7 +4,7 @@ import { commands, page, userEvent } from "vitest/browser";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
-import { barProfile, rotaApi, rotaWeek, workRules } from "../testing/rota-fixture.js";
+import { booked, barProfile, rotaApi, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import { StaffingApi } from "./client.js";
 import { STAFFING_STRINGS } from "./strings.js";
 import type { RotaWeek } from "../staffing-types.js";
@@ -2834,7 +2834,7 @@ it("marks a conflict in another area on the phone only when Person shows that sh
       area: read.areas[1]!.area,
     });
     const day = read.days[1]!.businessDay;
-    read.absences.push({ personId: "ana", startsOn: day, endsOn: day });
+    read.absences.push(booked("ana", day));
     return read;
   }).api;
   const el = await mount(api, "390px", { area: "department:restaurant" });

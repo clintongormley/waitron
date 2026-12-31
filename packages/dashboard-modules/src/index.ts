@@ -35,6 +35,7 @@ export {
   contractQuery,
   contractTitle,
   contractUnavailable,
+  LeaveApi,
   ATTENDANCE_QUERY_DEPENDENCIES,
   effectiveClockEntries,
   originalEntry,

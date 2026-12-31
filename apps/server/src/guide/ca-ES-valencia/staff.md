@@ -587,6 +587,8 @@ Les vacances pendents passen a l’any següent. A Espanya només les pots afegi
 
 **Pagar o compensar amb temps lliure?** Tria una persona en **Totals** per a veure què li deus. Amb **Afig a la nòmina…** inclous les hores en la nòmina del mes més antic que encara està obert. Si el contracte ha acabat, també hi pots afegir els dies de vacances pendents. Pots usar **Lleva** fins que es tanque el mes. Amb **Deixa per a compensar amb temps lliure** la persona conserva les hores per a gaudir-ne més avant.
 
+En **Quadrant**, tria **Persona** i obri el menú al costat del nom en una setmana que incloga l’absència. Tria **Canvia la baixa…** per a avançar l’últim dia o cancel·lar tota la baixa. En el mateix menú pots canviar les vacances, un permís o un permís sense sou, encara que ja hages publicat la setmana.
+
 Si algú torna abans del previst, tria **Canvia…** al costat de les vacances reservades. En **Últim dia**, indica l’últim dia de vacances. Per a cancel·lar totes les vacances, tria l’opció de cancel·lar tots els dies i confirma-ho. La persona vorà el canvi en **El meu horari**. Si necessita un torn que es va llevar en aprovar les vacances, torna’l a afegir al quadrant.
 
 Si el saldo és incorrecte, tria **Corregix…**, escriu el nou total i indica el motiu. Per a passar de 9 hores a 12, escriu 12. Si el contracte continua vigent, indica fins quan es poden gaudir les 3 hores de més. Per a les vacances, escriu els dies pendents de cada any que vulgues corregir. La persona veu el motiu en **Les meues hores**.

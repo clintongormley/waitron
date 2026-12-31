@@ -1,8 +1,9 @@
+import { LeaveApi } from "@waitron/workforce/dashboard";
 import type { weekCost } from "@waitron/workforce";
 import type { LimitValues } from "@waitron/workforce/person-limits";
 import type { PlannedShift, RosterBreach } from "@waitron/workforce/roster-validation";
 import type { WorkRulesData } from "@waitron/workforce/work-rules";
-import type { DashboardRequest, LiveData, QueryController } from "@waitron/dashboard-kit";
+import type { QueryController } from "@waitron/dashboard-kit";
 import type { AreaRef } from "../slots.js";
 import type {
   RotaWeek,
@@ -63,7 +64,7 @@ export interface RotaWarnings {
   rules: WorkRulesData;
 }
 
-export class StaffingApi {
+export class StaffingApi extends LeaveApi {
   addWeekRule(personId: string, limit: LimitValues) {
     return this.request(
       `/management-api/contracts/${encodeURIComponent(personId)}/limits`,
@@ -71,10 +72,6 @@ export class StaffingApi {
       limit,
     );
   }
-  constructor(
-    private readonly request: DashboardRequest,
-    readonly liveData?: LiveData,
-  ) {}
 
   watchStaffRoles(
     queries: QueryController,

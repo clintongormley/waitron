@@ -42,6 +42,7 @@ async function mount(
   vi.setSystemTime(new Date(now));
   const request = vi.fn(async (pathname: string) => {
     const url = new URL(pathname, location.origin);
+    if (url.pathname.endsWith("/absences/sick/change")) return sick;
     if (url.pathname.endsWith("/opening-hours"))
       return {
         clockReadable: true,
@@ -926,4 +927,55 @@ it("reads the pressed occurrence in Staffing and passes it to Opening hours", as
   ]);
   await page.getByRole("radio", { name: "Online booking" }).click({ timeout: 2000 });
   expect(location.pathname).toContain("/date/2027-12-24");
+});
+
+const sick = {
+  personId: "ana",
+  displayName: "Ana",
+  kind: "sick_leave",
+  startsOn: "2026-11-29",
+  endsOn: "2026-12-03",
+} as const;
+const leaveUrl = "/rota/view/week/week/2026-11-30/by/person/leave/sick";
+
+it("reopens sick leave by address and saves the shorter booking from the phone", async () => {
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(1280, 800));
+  const { screen, request } = await mount(leaveUrl, managers, (date) => {
+    const read = rotaWeek(date);
+    read.absences.push({ ...sick, id: "sick" });
+    return read;
+  });
+  const root = () => screen.shadowRoot!.querySelector("wt-change-leave")?.shadowRoot;
+  await expect.poll(() => root()?.querySelector("wt-modal")?.heading).toBe("Change sick leave");
+  const input = root()!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+  input.value = "2026-11-30";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await expect.poll(() => root()?.textContent).toContain("3 days");
+  root()!.querySelector<HTMLElement>("[data-save]")!.click();
+  await expect.poll(() => location.pathname).toBe(leaveUrl.split("/leave/")[0]);
+  await expect
+    .poll(() => screen.shadowRoot!.querySelector("wt-toast:popover-open")?.getAttribute("popover"))
+    .toBe("manual");
+  expect(request).toHaveBeenCalledWith("/management-api/absences/sick/change", "POST", {
+    startsOn: sick.startsOn,
+    endsOn: sick.endsOn,
+    lastDay: "2026-11-30",
+    changeId: expect.any(String),
+  });
+  await expect
+    .poll(() =>
+      week(screen)
+        ?.shadowRoot?.querySelector("rota-day")
+        ?.shadowRoot?.querySelector('a[href*="/leave/sick"]')
+        ?.textContent.trim(),
+    )
+    .toBe("Change sick leave…");
+});
+
+it("never loads a leave address with venue access alone", async () => {
+  const { screen, request } = await mount(leaveUrl, ["venue.view"]);
+  await expect.poll(() => month(screen)).toBeTruthy();
+  expect(request.mock.calls.some(([url]) => url.includes("/absences/"))).toBe(false);
+  expect(screen.shadowRoot!.querySelector("wt-change-leave")).toBeNull();
 });

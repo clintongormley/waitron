@@ -14,10 +14,12 @@ import { customElement, property, state } from "lit/decorators.js";
 import { css, html, LitElement } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
 import { contractsText } from "./i18n/strings/contracts.js";
-import { bookingDates, hoursText } from "../hours-ui/strings.js";
+import type { AbsenceKind } from "../absence-kinds.js";
+import { nextDate } from "../record-dates.js";
+import { bookingDates, holidayDaysText, hoursText } from "../hours-ui/strings.js";
 import { holidayPreview } from "../hours-ui/hours-totals-dialog.js";
 
-type Dates = { startsOn: string; endsOn: string };
+type Dates = { kind?: AbsenceKind; startsOn: string; endsOn: string };
 type Preview = Parameters<typeof holidayPreview>[0];
 type Selection = {
   lastDay: string | null;
@@ -67,7 +69,21 @@ export class LeaveDraft {
         }}
       ></wt-input>
       ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(locale), () => select(this.lastDay!), true) : null}
-      ${holidayPreview(this.shortening.preview ?? [], cardYear, locale, todayLabel)}`;
+      ${this.summary(locale, cardYear, todayLabel)}`;
+  }
+
+  summary(locale: string, cardYear: number, todayLabel: string, cancel = false) {
+    const choice = cancel ? this.cancellation : this.shortening;
+    if (!this.dates.kind || this.dates.kind === "holiday")
+      return holidayPreview(choice?.preview ?? [], cardYear, locale, todayLabel);
+    if (!choice?.edit || choice.conflict) return null;
+    const { startsOn, endsOn, lastDay } = choice.edit;
+    const from = lastDay ? nextDate(lastDay) : startsOn;
+    const days = 1 + (Date.parse(endsOn) - Date.parse(from)) / 86_400_000;
+    return html`<span
+      >${hoursText(locale, "hours.leave_released", { dates: bookingDates(from, endsOn, locale) })} ·
+      ${holidayDaysText(locale, days)}</span
+    >`;
   }
 
   get lastDay() {
@@ -263,7 +279,7 @@ export class ChangeLeave extends LitElement {
   }
 
   override render() {
-    const { displayName, startsOn, endsOn } = this.booking;
+    const { displayName, startsOn, endsOn, kind = "holiday" } = this.booking;
     const n = 1 + (Date.parse(endsOn) - Date.parse(startsOn)) / 86_400_000;
     const cancel = hoursText(this.locale, n === 1 ? "hours.leave_one" : "hours.leave_all", {
       n: String(n),
@@ -289,7 +305,7 @@ export class ChangeLeave extends LitElement {
     return html`<wt-modal
         open
         size="compact"
-        heading=${hoursText(this.locale, "hours.leave_title")}
+        heading=${hoursText(this.locale, kind === "holiday" ? "hours.leave_title" : `hours.change_${kind}_title`)}
         description-subtitle
         .description=${displayName + " · " + bookingDates(startsOn, endsOn, this.locale)}
         .dismissible=${!this.busy}
@@ -323,7 +339,7 @@ export class ChangeLeave extends LitElement {
               open
               size="compact"
               .dismissible=${!this.busy}
-              heading=${hoursText(this.locale, "hours.leave_question", { person: displayName.split(" ")[0]! })}
+              heading=${hoursText(this.locale, kind === "holiday" ? "hours.leave_question" : `hours.change_${kind}_question`, { person: displayName.split(" ")[0]! })}
               @wt-close=${(e: Event) => {
                 e.stopPropagation();
                 this.draft.back();
@@ -331,9 +347,7 @@ export class ChangeLeave extends LitElement {
                 this.error = "";
               }}
             >
-              <div>
-                ${holidayPreview(this.draft.preview ?? [], this.cardYear, this.locale, this.todayLabel)}
-              </div>
+              <div>${this.draft.summary(this.locale, this.cardYear, this.todayLabel, true)}</div>
               <wt-form-actions slot="footer" .error=${refusal}>
                 <wt-button slot="cancel" variant="secondary" ?disabled=${this.busy} @click=${close}
                   >${back}</wt-button
