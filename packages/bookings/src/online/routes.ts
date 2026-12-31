@@ -18,7 +18,6 @@ import {
   type OnlineBookingSettings,
 } from "./settings.js";
 
-// A code missing from this map answers 400.
 const STATUS: Record<string, ContentfulStatusCode> = {
   "management_session.required": 401,
   "management_session.expired": 401,
@@ -29,6 +28,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
 };
 
 const run = createErrorBoundary(STATUS, "booking.failed");
+const runRead = createErrorBoundary({ ...STATUS, "settings.invalid": 500 }, "booking.failed");
 
 const DEPARTMENT = "/management-api/bookings/departments/:departmentId";
 const SETTINGS = `${DEPARTMENT}/settings`;
@@ -45,7 +45,7 @@ export function mountOnlineBooking(app: Hono, { db }: ModuleRouteContext, log: L
     });
 
   app.get(SETTINGS, (c) =>
-    run(c, log, async () => {
+    runRead(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const departmentId = requireUuidParam(c.req.param("departmentId"), "DepartmentId");
       return c.json(

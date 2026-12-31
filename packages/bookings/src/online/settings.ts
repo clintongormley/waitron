@@ -6,14 +6,14 @@ import {
   type SettingsParse,
   type Transaction,
 } from "@waitron/db";
-import { AppError, contentLanguageCode, isCustomerMenuAddress } from "@waitron/shared";
+import { AppError, normalizeOptionalTranslations } from "@waitron/shared";
 import {
   assertDepartment,
   byDepartment,
   fillAddresses,
-  fillImportedAddresses,
   isRecord,
   listDepartments,
+  parseAddress,
 } from "@waitron/venue-service";
 import type { Opens } from "./opens.js";
 
@@ -39,57 +39,35 @@ const standard = (): OnlineBookingSettings => ({
   message: {},
 });
 
-type Limits = Readonly<Record<string, readonly [min: number, max: number]>>;
-const MINUTES: Limits = {
-  lastBookingMinutes: [0, 10_080],
-  lastChangeMinutes: [0, 10_080],
-  lateMinutes: [5, 120],
-};
-const OPENS = new Map<unknown, Limits>([
-  ["daily", { days: [1, 365] }],
+type Checks = Readonly<Record<string, (value: unknown) => boolean>>;
+const any = () => true;
+const whole = (min: number, max: number) => (value: unknown) =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+const time = (value: unknown) =>
+  typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+
+const OPENS = new Map<unknown, Checks>([
+  ["daily", { kind: any, days: whole(1, 365) }],
   // With one week, the days before the opening in its own week would never be open.
-  ["weekly", { weekday: [0, 6], weeks: [2, 52] }],
-  ["monthly", { day: [1, 31], months: [1, 3] }],
+  ["weekly", { kind: any, weekday: whole(0, 6), at: time, weeks: whole(2, 52) }],
+  ["monthly", { kind: any, day: whole(1, 31), at: time, months: whole(1, 3) }],
 ]);
+const FIELDS: Checks = {
+  enabled: (value) => typeof value === "boolean",
+  address: any,
+  opens: (value) => isRecord(value) && OPENS.has(value.kind),
+  lastBookingMinutes: whole(0, 10_080),
+  lastChangeMinutes: whole(0, 10_080),
+  lateMinutes: whole(5, 120),
+  message: any,
+};
 
-/** The first field that is not a whole number within its limits. */
-function outsideLimits(value: Record<string, unknown>, limits: Limits): string | undefined {
-  return Object.keys(limits).find((field) => {
-    const n = value[field];
-    const [min, max] = limits[field]!;
-    return typeof n !== "number" || !Number.isInteger(n) || n < min || n > max;
-  });
-}
-
-function unknownKey(value: object, known: readonly string[]): string | undefined {
-  return Object.keys(value).find((key) => !known.includes(key));
-}
-
-function wrongInOpens(value: unknown): string | undefined {
-  const limits = isRecord(value) ? OPENS.get(value.kind) : undefined;
-  if (!isRecord(value) || limits === undefined) return "opens";
-  const timed = value.kind !== "daily";
-  if (timed && !(typeof value.at === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value.at)))
-    return "at";
-  return (
-    outsideLimits(value, limits) ??
-    unknownKey(value, ["kind", ...(timed ? ["at"] : []), ...Object.keys(limits)])
+/** The first field that fails its check, or that has none. */
+function wrongField(value: object, checks: Checks): string | undefined {
+  const fields: Record<string, unknown> = { ...value };
+  return Object.keys({ ...checks, ...fields }).find(
+    (field) => !Object.hasOwn(checks, field) || !checks[field]!(fields[field]),
   );
-}
-
-function parseMessage(value: unknown): Record<string, string> | undefined {
-  if (!isRecord(value)) return;
-  const message: Record<string, string> = {};
-  for (const [language, text] of Object.entries(value)) {
-    if (typeof text !== "string" || text.trim().length > 500) return;
-    try {
-      contentLanguageCode(language);
-    } catch {
-      return;
-    }
-    if (text.trim()) message[language] = text.trim();
-  }
-  return message;
 }
 
 export const ONLINE_BOOKING_SETTINGS = defineSettingsDocument<
@@ -103,21 +81,13 @@ export const ONLINE_BOOKING_SETTINGS = defineSettingsDocument<
     const addresses = new Set<string>();
     return byDepartment((value): SettingsParse<OnlineBookingSettings> => {
       if (!isRecord(value)) return { ok: false, field: "doc" };
-      if (typeof value.enabled !== "boolean") return { ok: false, field: "enabled" };
-      const wrong =
-        wrongInOpens(value.opens) ??
-        outsideLimits(value, MINUTES) ??
-        unknownKey(value, ["address", ...Object.keys(standard())]);
+      const doc = value as unknown as OnlineBookingSettings;
+      const wrong = wrongField(doc, FIELDS) ?? wrongField(doc.opens, OPENS.get(doc.opens.kind)!);
       if (wrong !== undefined) return { ok: false, field: wrong };
-      const message = parseMessage(value.message);
-      if (message === undefined) return { ok: false, field: "message" };
-      const doc = { ...(value as unknown as OnlineBookingSettings), message };
-      if (!Object.hasOwn(value, "address")) return { ok: true, doc };
-      const address = typeof value.address === "string" ? value.address.toLowerCase() : "";
-      if (!isCustomerMenuAddress(address) || addresses.has(address))
-        return { ok: false, field: "address" };
-      addresses.add(address);
-      return { ok: true, doc: { ...doc, address } };
+      const message = normalizeOptionalTranslations(doc.message);
+      if (message === null || Object.values(message).some((text) => text.length > 500))
+        return { ok: false, field: "message" };
+      return parseAddress({ ...doc, message }, addresses);
     })(input);
   },
   clearMissing: (doc, held) =>
@@ -140,7 +110,10 @@ export async function saveOnlineBookingSettings(
   // Deleting a department leaves its entry, which would keep its address taken and count as one on.
   const open = new Set((await listDepartments(tx)).map(({ id }) => id));
   const kept = Object.fromEntries(Object.entries(doc).filter(([id]) => open.has(id)));
-  const parsed = ONLINE_BOOKING_SETTINGS.parse({ ...kept, [departmentId]: change.doc });
+  // A new address would break the links and QR codes already published.
+  const address = doc[departmentId]?.address;
+  const next = address ? { address, ...change.doc } : change.doc;
+  const parsed = ONLINE_BOOKING_SETTINGS.parse({ ...kept, [departmentId]: next });
   if (!parsed.ok)
     throw new AppError("settings.invalid", {
       module: ONLINE_BOOKING_SETTINGS.module,
@@ -149,9 +122,4 @@ export async function saveOnlineBookingSettings(
   await fillAddresses(tx, parsed.doc);
   const saved = await saveSettings(tx, ONLINE_BOOKING_SETTINGS, { ...change, doc: parsed.doc });
   return { revision: saved.revision, doc: saved.doc[departmentId]! };
-}
-
-/** For the module's `afterImport`: an imported file can hold departments without an address. */
-export async function fillImportedOnlineBookingAddresses(tx: Transaction): Promise<void> {
-  await fillImportedAddresses(tx, ONLINE_BOOKING_SETTINGS);
 }

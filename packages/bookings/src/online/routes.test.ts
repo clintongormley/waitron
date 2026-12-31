@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
-import { departments, newId, withTransaction } from "@waitron/db";
+import { departments, newId, settings as storedSettings, withTransaction } from "@waitron/db";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, startManagementSession } from "@waitron/identity";
@@ -92,6 +92,24 @@ describe("the online booking settings routes", () => {
     expect(await send("GET", settings(room))).toMatchObject({ body: { revision: 1, doc } });
   });
 
+  it("answer a stored document the code refuses with 500 settings.invalid", async () => {
+    await suite.db.insert(storedSettings).values({
+      module: "online_booking",
+      version: 1,
+      revision: 1,
+      doc: { [room]: { ...doc, lateMinutes: 1 } },
+    });
+    expect(await send("GET", settings(room))).toEqual({
+      status: 500,
+      body: {
+        error: {
+          code: "settings.invalid",
+          params: { module: "online_booking", field: "lateMinutes" },
+        },
+      },
+    });
+  });
+
   it("refuse a person without the permission", async () => {
     const denied = refused(403, "authorization.not_permitted");
     expect(await send("GET", settings(room), undefined, staff)).toMatchObject(denied);
@@ -110,16 +128,23 @@ describe("the online booking settings routes", () => {
     );
   });
 
-  it.each([
+  it.each<[unknown, string, object?]>([
     ["{", "management.request_invalid"],
     [[], "management.request_invalid"],
     [{ doc }, "management.request_invalid"],
     [{ doc, expectedRevision: -1 }, "management.request_invalid"],
     [{ doc, expectedRevision: 0, other: 1 }, "management.request_invalid"],
     [{ expectedRevision: 0 }, "settings.invalid"],
-    [{ doc: { ...doc, lateMinutes: 1 }, expectedRevision: 0 }, "settings.invalid"],
-  ])("refuse the body %j", async (body, code) => {
-    expect(await send("PUT", settings(room), body)).toMatchObject(refused(400, code));
+    [
+      { doc: { ...doc, lateMinutes: 1 }, expectedRevision: 0 },
+      "settings.invalid",
+      { module: "online_booking", field: "lateMinutes" },
+    ],
+  ])("refuse the body %j", async (body, code, params = {}) => {
+    expect(await send("PUT", settings(room), body)).toMatchObject({
+      status: 400,
+      body: { error: { code, params } },
+    });
     expect(await send("GET", settings(room))).toMatchObject({ body: { revision: 0 } });
   });
 });

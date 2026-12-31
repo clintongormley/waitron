@@ -1,6 +1,6 @@
 # Online table booking
 
-Status: **approved by the owner on 30 December 2026** ("The rest is approved. Build the plan and queue with the watcher"). Nothing is built.
+Status: **approved by the owner on 30 December 2026** ("The rest is approved. Build the plan and queue with the watcher").
 Plans: [the diary](../plans/2026-12-30-a1013-1-diary-that-counts.md), then [the guest's page](../plans/2026-12-30-a1013-2-guest-page.md).
 
 Note, 30 December 2026: "At the upgrade" (table types) and [Bookings that already exist](#bookings-that-already-exist) are not built, because no old data is converted before Waitron is in production (`CLAUDE.md`, section 3). A venue is set up again instead. So nothing shows "Needs a type" or "Choose a department".

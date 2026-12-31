@@ -172,6 +172,7 @@ export {
   COLLECTION_SETTINGS,
   COLLECTION_PAUSE,
   collectionPause,
+  parseAddress,
 } from "./collection-settings.js";
 export { fillAddresses, fillImportedAddresses } from "./department-addresses.js";
 export { isRecord, onlyKeys } from "./request-keys.js";

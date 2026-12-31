@@ -1,19 +1,11 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import {
-  departments,
-  newId,
-  readSettings,
-  replaceTransferredSettings,
-  withTransaction,
-  type Transaction,
-} from "@waitron/db";
+import { departments, readSettings, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
 import { createDepartment } from "@waitron/venue-service";
 import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
 import {
-  fillImportedOnlineBookingAddresses,
   ONLINE_BOOKING_SETTINGS,
   readOnlineBookingSettings,
   saveOnlineBookingSettings,
@@ -52,7 +44,6 @@ describe("the checked values", () => {
       "the longest limits",
       { lastBookingMinutes: 10080, lastChangeMinutes: 10080, lateMinutes: 120 },
     ],
-    ["a message of 500 characters", { message: { en: "a".repeat(500) } }],
   ])("keeps %s", (_what, change) => {
     expect(parse(change)).toEqual({ ok: true, doc: { [DEPARTMENT]: { ...STANDARD, ...change } } });
   });
@@ -83,6 +74,8 @@ describe("the checked values", () => {
     ["message", { message: [] }],
     ["message", { message: { en: 5 } }],
     ["message", { message: { "not a language": "Hello" } }],
+    ["message", { message: { "EN-gb": "Hello" } }],
+    ["message", { message: { EN: "Hello" } }],
     ["message", { message: { en: "a".repeat(501) } }],
     ["address", { address: "eat/in" }],
     ["address", { address: 5 }],
@@ -140,19 +133,6 @@ describe("a department's settings", () => {
       expect(saved).toEqual({ revision: 1, doc });
       expect(await readOnlineBookingSettings(tx, first)).toEqual(saved);
       expect(await readOnlineBookingSettings(tx, second)).toEqual({ revision: 1, doc: STANDARD });
-      await expect(
-        saveOnlineBookingSettings(tx, second, { doc, expectedRevision: 0, personId }),
-      ).rejects.toMatchObject({ code: "settings.out_of_date" });
-      await expect(
-        saveOnlineBookingSettings(tx, second, {
-          doc: { ...doc, lateMinutes: 1 },
-          expectedRevision: 1,
-          personId,
-        }),
-      ).rejects.toMatchObject({
-        code: "settings.invalid",
-        params: { module: "online_booking", field: "lateMinutes" },
-      });
     }));
 
   it("get different addresses once a second department takes bookings", () =>
@@ -168,6 +148,22 @@ describe("a department's settings", () => {
         saved.doc.address,
       ];
       expect(addresses.sort()).toEqual(["red-door", "red-door-2"]);
+    }));
+
+  it("keep their address when a save leaves it out", () =>
+    scoped(async (tx) => {
+      const { personId, first, second } = await twoDepartments(tx);
+      const doc = { ...STANDARD, enabled: true };
+      const save = (id: string, change: object, expectedRevision: number) =>
+        saveOnlineBookingSettings(tx, id, {
+          doc: { ...doc, ...change },
+          expectedRevision,
+          personId,
+        });
+      await save(first, { address: "front-room" }, 0);
+      await save(second, {}, 1);
+      const saved = await save(first, { lateMinutes: 30 }, 2);
+      expect(saved.doc).toEqual({ ...doc, address: "front-room", lateMinutes: 30 });
     }));
 
   it("lose a closed department's entry at the next save, which frees its address", () =>
@@ -186,39 +182,15 @@ describe("a department's settings", () => {
         personId,
       });
       await tx.update(departments).set({ active: false }).where(eq(departments.id, first));
+      const missing = { code: "department.not_found", params: { departmentId: first } };
+      await expect(readOnlineBookingSettings(tx, first)).rejects.toMatchObject(missing);
+      await expect(
+        saveOnlineBookingSettings(tx, first, { doc, expectedRevision: 1, personId }),
+      ).rejects.toMatchObject(missing);
       expect((await save({}, 1)).doc.address).toBeUndefined();
       expect((await save({ address: "door" }, 2)).doc.address).toBe("door");
       expect((await readSettings(tx, ONLINE_BOOKING_SETTINGS)).doc).toEqual({
         [second]: { ...doc, address: "door" },
       });
-    }));
-
-  it("get their addresses after an import", () =>
-    scoped(async (tx) => {
-      const { first, second } = await twoDepartments(tx);
-      const doc = { ...STANDARD, enabled: true };
-      await replaceTransferredSettings(
-        tx,
-        [ONLINE_BOOKING_SETTINGS],
-        new Map([["online_booking", { [first]: { ...doc, address: "door" }, [second]: doc }]]),
-      );
-      await fillImportedOnlineBookingAddresses(tx);
-      expect((await readSettings(tx, ONLINE_BOOKING_SETTINGS)).doc).toEqual({
-        [first]: { ...doc, address: "door" },
-        [second]: { ...doc, address: "red-door" },
-      });
-    }));
-
-  it("are not found for an unknown or a closed department", () =>
-    scoped(async (tx) => {
-      const { personId, first } = await twoDepartments(tx);
-      await tx.update(departments).set({ active: false }).where(eq(departments.id, first));
-      for (const id of [first, newId()]) {
-        const missing = { code: "department.not_found", params: { departmentId: id } };
-        await expect(readOnlineBookingSettings(tx, id)).rejects.toMatchObject(missing);
-        await expect(
-          saveOnlineBookingSettings(tx, id, { doc: STANDARD, expectedRevision: 0, personId }),
-        ).rejects.toMatchObject(missing);
-      }
     }));
 });

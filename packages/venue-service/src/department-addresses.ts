@@ -1,8 +1,7 @@
 import { readSettings, saveSettings, type SettingsDocument, type Transaction } from "@waitron/db";
 import { collectionAddressWord } from "@waitron/shared";
+import type { Addressed } from "./collection-settings.js";
 import { listDepartments } from "./operations.js";
-
-type Addressed = { enabled: boolean; address?: string };
 
 /** Once two departments are on, gives each one without an address its own, from its name. */
 export async function fillAddresses<T extends Addressed>(tx: Transaction, doc: Record<string, T>) {
