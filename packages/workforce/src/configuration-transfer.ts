@@ -31,7 +31,9 @@ function checkRules(
     if (error instanceof AppError && error.code === "work_rules.invalid")
       refuse(`${table}.${error.params.field}`);
     if (error instanceof AppError && error.code === "person_limit.invalid")
-      refuse(`${table}.${error.params.field.replace(/[A-Z]/g, (at) => `_${at.toLowerCase()}`)}`);
+      refuse(
+        `${table}.${error.params.field.replace(/[A-Z]/g, (at: string) => `_${at.toLowerCase()}`)}`,
+      );
     throw error;
   }
 }
