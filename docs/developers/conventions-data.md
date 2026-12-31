@@ -8303,13 +8303,13 @@ A launch failure, deadline or unusable child reply refuses sealing before its tr
 and renewal offer a retry without marking a bad field. The fiscal backup check in
 `backup-verification-certificates.ts` compares installation rows and checks credential presence.
 
-For Dashboard installation and filing connections the child can return a private key and
-certificate chain on its output pipe. The box keeps the checked key in memory after installation
+When a certificate is checked or saved on the Dashboard, and for filing connections, the child can return a private key and
+certificate chain on its output pipe. The box keeps the checked key in memory after the save
 commits. Filing and reconciliation share an opening per database and credential revision. A new
 revision replaces the previous entry and a missing row clears it on the next read. An existing
 client keeps its certificate.
-See `certificate-install.concurrency.test.ts` for a sale committed during opening and a
-replacement between two passes, and `aeat-transport.test.ts` for a retry after a local failure.
+See `certificate-install.concurrency.test.ts` for a sale committed while AEAT is asked, another
+during opening and a replacement between two passes, and `aeat-transport.test.ts` for a retry after a local failure.
 
 The source loader must resolve from the owning module, independently of the command's working
 directory: provisioning's CLI has no direct `tsx` dependency. Its settings and CLI tests exercise

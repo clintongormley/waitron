@@ -1120,6 +1120,10 @@ At source revision `1b841a8ff`, the following boundaries were traced:
 | Authority | `apps/server/src/fiscal-certificate-api.ts:51` mounts a card read authorised by `fiscal.view`; `:69` mounts replacement authorised by `system.manage`. That route file mounts no separate diagnostic endpoint. |
 | Evidence | The refusal log retains reason and optional field (`packages/fiscal-verifactu/src/certificate-install.ts:170`). The HTTP refusal logging test expects the reason alone (`certificate-install.test.ts:619`). Those logged fields do not distinguish the two `check_failed` causes above. |
 
+_2026-12-31, A2598: the one-step replacement request these rows describe, and its refusal log, were
+removed. A certificate is now checked with `POST …/fiscal-certificate/check` and saved with the name
+and tax ID._
+
 Local certificate fixtures cover installation preservation and route boundaries.
 The diagnostic screen, live AEAT and host-network repair remain untested here.
 
