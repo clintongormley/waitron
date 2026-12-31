@@ -1752,122 +1752,137 @@ it("clears a failed balance read when a kept tip arrives without a new order rea
   expect(failure()).toBeNull();
 });
 
-it.each(["allowed", "advance", "own part", "sign in", "remount", "reopened", "stop", "changed"])(
-  "keeps the displayed excess once with payment.take: %s",
-  async (mode) => {
-    setLocale("en");
-    const direct = mode === "allowed" || mode === "own part" || mode === "advance";
-    const balance = {
-      ...paidOrder().balance,
-      ...(mode === "own part" && {
-        overpaid: "9.00",
-        overpaidInAdvances: "4.00",
-        keepAsTip: "5.00",
-      }),
-      ...(mode === "advance" && { overpaidInAdvances: "5.00", keepAsTip: "5.00" }),
-      payments: [],
-      refundDestinations: undefined,
-    };
-    const inAdvances = mode === "own part" ? "4.00" : "0.00";
-    const settled = {
-      ...balance,
-      received: "30.00",
-      tips: "5.00",
-      overpaid: inAdvances,
-      overpaidInAdvances: inAdvances,
-      keepAsTip: "0.00",
-    };
-    const keepOrderOverpayment = vi.fn(async () => {
-      if (mode === "changed") throw Object.assign(new Error(), { code: "bill.overpaid_changed" });
-      return settled;
+it.each([
+  "allowed",
+  "advance",
+  "own part",
+  "sign in",
+  "remount",
+  "reopened",
+  "stop",
+  "changed",
+  "confirmed",
+])("keeps the displayed excess once with payment.take: %s", async (mode) => {
+  setLocale("en");
+  const direct = mode === "allowed" || mode === "own part" || mode === "advance";
+  const balance = {
+    ...paidOrder().balance,
+    ...(mode === "own part" && {
+      overpaid: "9.00",
+      overpaidInAdvances: "4.00",
+      keepAsTip: "5.00",
+    }),
+    ...(mode === "advance" && { overpaidInAdvances: "5.00", keepAsTip: "5.00" }),
+    payments: [],
+    refundDestinations: undefined,
+  };
+  const inAdvances = mode === "own part" ? "4.00" : "0.00";
+  const settled = {
+    ...balance,
+    received: "30.00",
+    tips: "5.00",
+    overpaid: inAdvances,
+    overpaidInAdvances: inAdvances,
+    keepAsTip: "0.00",
+  };
+  const keepOrderOverpayment = vi.fn(async () => {
+    if (mode === "confirmed")
+      throw { code: "bill.refund_confirmed", params: { provider: "sumup", money: "8.50" } };
+    if (mode === "changed") throw Object.assign(new Error(), { code: "bill.overpaid_changed" });
+    return settled;
+  });
+  const api = {
+    liveData: new LiveData(),
+    getOrder: async () => ({
+      ...detail,
+      row: { ...detail.row, status: mode === "reopened" && allowed ? "open" : "paid" },
+    }),
+    getOrderMoney: async () => (keepOrderOverpayment.mock.calls.length ? settled : balance),
+    keepOrderOverpayment,
+  } as unknown as DashboardApi;
+  let allowed = direct;
+  let saved: unknown;
+  const signIn = vi.fn(async ({ handOver }: { handOver: { value: unknown } }) => {
+    if (mode === "stop") return "stopped";
+    saved = handOver.value;
+    allowed = true;
+    if (mode === "remount" || mode === "reopened") el.remove();
+    return "signed-in";
+  });
+  const permissionContinuation = {
+    snapshot: () => ({ permissions: allowed ? ["payment.take"] : [] }),
+    signIn,
+    takeHandOver: (key: string) => {
+      if (key !== "orders.settlement") return;
+      const value = saved;
+      saved = undefined;
+      return value;
+    },
+  };
+  const open = () =>
+    mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api,
+      orderId: "bill-1",
+      mayReprint: () => true,
+      permissionContinuation:
+        permissionContinuation as unknown as import("@waitron/dashboard-kit").DashboardPermissionContinuation,
     });
-    const api = {
-      liveData: new LiveData(),
-      getOrder: async () => ({
-        ...detail,
-        row: { ...detail.row, status: mode === "reopened" && allowed ? "open" : "paid" },
+  let { el } = await open();
+  const button = () => el.shadowRoot!.querySelector<HTMLElement>("[data-keep-tip]");
+  await expect.poll(() => button()?.textContent?.trim()).toMatch(/Keep .*5\.00.* as tip/);
+  const actions = () => el.shadowRoot!.querySelectorAll("wt-form-actions wt-button");
+  expect(actions()).toHaveLength(2);
+  button()!.click();
+  await el.updateComplete;
+  if (direct) expect(signIn).not.toHaveBeenCalled();
+  else
+    expect(signIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "permission_sign_in.keep_tip",
+        permission: "payment.take",
       }),
-      getOrderMoney: async () => (keepOrderOverpayment.mock.calls.length ? settled : balance),
-      keepOrderOverpayment,
-    } as unknown as DashboardApi;
-    let allowed = direct;
-    let saved: unknown;
-    const signIn = vi.fn(async ({ handOver }: { handOver: { value: unknown } }) => {
-      if (mode === "stop") return "stopped";
-      saved = handOver.value;
-      allowed = true;
-      if (mode === "remount" || mode === "reopened") el.remove();
-      return "signed-in";
-    });
-    const permissionContinuation = {
-      snapshot: () => ({ permissions: allowed ? ["payment.take"] : [] }),
-      signIn,
-      takeHandOver: (key: string) => {
-        if (key !== "orders.settlement") return;
-        const value = saved;
-        saved = undefined;
-        return value;
-      },
-    };
-    const open = () =>
-      mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
-        api,
-        orderId: "bill-1",
-        mayReprint: () => true,
-        permissionContinuation:
-          permissionContinuation as unknown as import("@waitron/dashboard-kit").DashboardPermissionContinuation,
-      });
-    let { el } = await open();
-    const button = () => el.shadowRoot!.querySelector<HTMLElement>("[data-keep-tip]");
-    await expect.poll(() => button()?.textContent?.trim()).toMatch(/Keep .*5\.00.* as tip/);
-    const actions = () => el.shadowRoot!.querySelectorAll("wt-form-actions wt-button");
-    expect(actions()).toHaveLength(2);
-    button()!.click();
-    await el.updateComplete;
-    if (direct) expect(signIn).not.toHaveBeenCalled();
-    else
-      expect(signIn).toHaveBeenCalledWith(
-        expect.objectContaining({
-          title: "permission_sign_in.keep_tip",
-          permission: "payment.take",
-        }),
-      );
-    if (mode === "stop") {
-      await expect.poll(() => button()?.hasAttribute("disabled")).toBe(false);
-      expect(keepOrderOverpayment).not.toHaveBeenCalled();
-      return;
-    }
-    if (mode === "changed") {
-      await expect
-        .poll(() => el.shadowRoot!.querySelector("wt-form-actions")?.error)
-        .toContain("has changed");
-      expect(button()).toBeNull();
-      expect(actions()).toHaveLength(2);
-      expect(actions()[1]?.textContent?.trim()).toBe(t("orders.print_document.title_dialog"));
-      expect(actions()[0]?.slot).toBe("cancel");
-      return;
-    }
-    if (mode === "reopened") {
-      ({ el } = await open());
-      await expect.poll(() => el.shadowRoot!.querySelector(".payments")).not.toBeNull();
-      expect(saved).toBeUndefined();
-      expect(keepOrderOverpayment).not.toHaveBeenCalled();
-      return;
-    }
-    if (mode === "remount") ({ el } = await open());
-    await expect.poll(() => el.shadowRoot!.querySelector("[data-pay-tip-total]")).not.toBeNull();
-    expect(button()).toBeNull();
-    expect(keepOrderOverpayment).toHaveBeenCalledExactlyOnceWith(
-      "bill-1",
-      expect.any(String),
-      "5.00",
     );
-    if (!direct)
-      expect(keepOrderOverpayment.mock.calls[0]).toContain(
-        (signIn.mock.calls[0]![0].handOver.value as { submissionId: string }).submissionId,
-      );
-  },
-);
+  if (mode === "stop") {
+    await expect.poll(() => button()?.hasAttribute("disabled")).toBe(false);
+    expect(keepOrderOverpayment).not.toHaveBeenCalled();
+    return;
+  }
+  if (mode === "confirmed") {
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("wt-form-actions")?.error)
+      .toContain("SumUp confirmed the refund of €8.50.");
+    return;
+  }
+  if (mode === "changed") {
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("wt-form-actions")?.error)
+      .toContain("has changed");
+    expect(button()).toBeNull();
+    expect(actions()).toHaveLength(2);
+    expect(actions()[1]?.textContent?.trim()).toBe(t("orders.print_document.title_dialog"));
+    expect(actions()[0]?.slot).toBe("cancel");
+    return;
+  }
+  if (mode === "reopened") {
+    ({ el } = await open());
+    await expect.poll(() => el.shadowRoot!.querySelector(".payments")).not.toBeNull();
+    expect(saved).toBeUndefined();
+    expect(keepOrderOverpayment).not.toHaveBeenCalled();
+    return;
+  }
+  if (mode === "remount") ({ el } = await open());
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-pay-tip-total]")).not.toBeNull();
+  expect(button()).toBeNull();
+  expect(keepOrderOverpayment).toHaveBeenCalledExactlyOnceWith(
+    "bill-1",
+    expect.any(String),
+    "5.00",
+  );
+  if (!direct)
+    expect(keepOrderOverpayment.mock.calls[0]).toContain(
+      (signIn.mock.calls[0]![0].handOver.value as { submissionId: string }).submissionId,
+    );
+});
 
 const refundSources = ["dashboard", "till", "failed", "sign-in", "reopened"];
 it.each(refundSources)("checks a pending %s refund", async (source) => {

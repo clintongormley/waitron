@@ -50,7 +50,7 @@ import type { TenderRefundRequest } from "./tender-refund-types.js";
 import "./errors.js";
 
 /** The sale's tender `tenderId` names, with its kind. */
-async function tenderToRefund(
+export async function tenderToRefund(
   tx: Transaction,
   saleId: string,
   request: TenderRefundRequest,

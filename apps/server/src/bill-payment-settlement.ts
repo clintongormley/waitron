@@ -1,3 +1,4 @@
+import { setAside } from "./day-close-reopened.js";
 import { reconcileOldReceipt } from "./copied-bill-return.js";
 import {
   completePaidGuestOrder,
@@ -43,6 +44,7 @@ import { ZERO } from "./bill-allocation.js";
 import { type Attestation, attestationColumns } from "./payment-attestation.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import {
+  settlementMoney,
   settlingPayments,
   partPaymentTenders,
   type PaymentMoney,
@@ -132,7 +134,6 @@ export async function latestHeldAcceptance(
   );
 }
 // Use write order, not clock order. No invoice may intervene after reading the figures.
-// A refused advance rolls the payment back with it.
 export async function issueAdvanceIfOwed(
   tx: Transaction,
   deps: TillSaleDeps,
@@ -152,6 +153,7 @@ export async function issueAdvanceIfOwed(
     ZERO,
     held.filter(({ row }) => row.id === payment.id || receivedByThen(row)),
   );
+  if (held.some((p) => p.lateRefund)) return;
   const left = subtractDecimal(bill.meal, received);
   if (compareDecimal(left, ZERO) <= 0) return;
   // Not a refusal: money already charged is still stored, and given back later.
@@ -246,7 +248,6 @@ export async function readyToIssue(
     .where(eq(workingOrders.id, workingOrderId));
   if (order?.status === "settled") return { ...notYet, settled: true };
   if (order?.status !== "open" && order?.status !== "placed") return notYet;
-  // A copied bill waits for staff's answer (answerCopiedBill).
   if (order.beforeRestore && options.paymentUnderWay !== true) return notYet;
   const adjusted = options.keptAt !== undefined || options.refundCompletedAt !== undefined;
   if (adjusted && !order.cancelled && !options.closeZero) return notYet;
@@ -259,7 +260,6 @@ export async function readyToIssue(
     options.figures?.advances ?? (await advancesPaidBy(tx, [workingOrderId], advanced));
   const advancePayments = new Set(advances.payments.keys());
   const credits = advances.credits.get(workingOrderId) ?? [];
-  // An advance given back in full through Correct invoice pays nothing of the bill.
   const crediting = credits.some((credit) => compareDecimal(credit.gross, ZERO) > 0);
   const ownReceived = received.filter((row) => !advancePayments.has(row.id));
   if (ownReceived.length === 0 && !crediting && !options.closeZero) return notYet;
@@ -269,7 +269,6 @@ export async function readyToIssue(
       outcome: { invoice: null, figures: await readBillFigures(tx, workingOrderId, advances) },
     };
   }
-  // A card refund still pending leaves the bill's received money unknown.
   if (refunds.some((refund) => refund.state === "pending")) return notYet;
   // An issued receipt already fixes the dishes and total covered by a completed refund.
   if (
@@ -279,20 +278,22 @@ export async function readyToIssue(
   )
     return notYet;
   const payments = moneyOf(rows, refunds, advances.payments);
-  const held = payments.filter(({ row }) => !advancePayments.has(row.id));
   const figures = options.figures ?? (await readBillFigures(tx, workingOrderId, advances));
   const { issued, due } = figures;
+  const held = settlementMoney(payments, advances);
+  if (!held) return notYet;
   const zero = compareDecimal(due, ZERO) === 0;
   const advancesPaidAll = zero && issued === undefined && crediting;
   const issuedAfterRefund = issued !== undefined && options.refundCompletedAt !== undefined;
   const cancelled = zero && order.cancelled;
   const unpaid = { outcome: { invoice: null, figures } };
   if (order.cancelled && !zero) return unpaid;
+  const repaying = [...advances.payments.values()].some((p) => p.lateRefund);
   const empty =
     zero &&
     !issued &&
     !crediting &&
-    (adjusted || (options.closeZero === "pressed" && received.length > 0)) &&
+    (adjusted || repaying || (options.closeZero === "pressed" && received.length > 0)) &&
     !(await hasStoredLines(tx, workingOrderId));
   if (zero && options.keptAt === undefined) {
     const closing = options.closeZero || advancesPaidAll || issuedAfterRefund || cancelled;
@@ -373,6 +374,7 @@ async function issueOrSettleWhenFullyPaid(
     found.ready;
   const { issued } = figures;
   const zero = compareDecimal(figures.due, ZERO) === 0;
+  for (const { row, repaid } of held) if (repaid) await setAside(tx, [{ row, cents: repaid }]);
   const holding = held.filter(receivedHoldsMoney);
   const paid = crediting || holding.some(({ netApplied }) => compareDecimal(netApplied, ZERO) > 0);
   const tendersOfBill = partPaymentTenders({ held, advances: figures.advances });
@@ -494,7 +496,6 @@ async function issueOrSettleWhenFullyPaid(
     ),
   );
   const { priced, meal, clock, gross, language, operationDate } = invoice;
-  // Nothing since the read above writes the order's invoice choice.
   const selected = await selectOrderInvoice(
     tx,
     deps.backend,
@@ -513,7 +514,6 @@ async function issueOrSettleWhenFullyPaid(
     selected.sale.counterparty,
     options.guestCount,
   );
-  // A refusal rolls back with the issue: a captured card stays pending, as when the issue is refused.
   if (!("customerPayment" in cfg) || cfg.customerPayment === null)
     await closeReopenedSourcesFirst(tx, { ...deps, clock }, cfg, workingOrderId, {
       personId: operatorId ?? null,

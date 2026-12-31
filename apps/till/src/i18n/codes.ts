@@ -1,3 +1,4 @@
+import { refundCheckMessage } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { billSettlementMessages } from "@waitron/ui";
 import { basqueFloor } from "./strings/floor-eu.js";
 import { catalanOrderEntry } from "./strings/order.js";
@@ -27,6 +28,14 @@ const JOIN_RETRY = {
   "ca-ES": "El servidor no pot acceptar aquesta sol·licitud ara mateix.",
   "ca-ES-valencia": "El servidor no pot acceptar esta sol·licitud ara mateix.",
   "gl-ES": "O servidor non pode aceptar esta solicitude agora mesmo.",
+};
+
+const REFUND_NOT_FOUND = {
+  "eu-ES": "Ezin izan da itzulketa hori aurkitu",
+  en: "That refund could not be found",
+  es: "No se ha encontrado esa devolución",
+  "ca-ES": "No s’ha trobat la devolució.",
+  "gl-ES": "Non se atopou esa devolución.",
 };
 
 // An operator must never see a raw wire code: a code missing from this table degrades to the GENERIC
@@ -1734,13 +1743,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "Ací no es pot retornar el pagament.",
     "gl-ES": "Aquí non se pode devolver este pagamento.",
   },
-  "tender.refund_not_found": {
-    "eu-ES": "Ezin izan da itzulketa hori aurkitu",
-    en: "That refund could not be found",
-    es: "No se ha encontrado esa devolución",
-    "ca-ES": "No s’ha trobat la devolució.",
-    "gl-ES": "Non se atopou esa devolución.",
-  },
+  "bill.refund_not_found": REFUND_NOT_FOUND,
+  "tender.refund_not_found": REFUND_NOT_FOUND,
   "payment.not_refundable": {
     "eu-ES": "Txartel bidezko ordainketa hau jada ezin da itzuli.",
     en: "This card payment can no longer be refunded.",
@@ -3009,6 +3013,7 @@ export function codeMessage(
   code: string,
   locale: string = currentLocale(),
   params?: {
+    provider?: unknown;
     reason?: unknown;
     field?: unknown;
     dining?: unknown;
@@ -3027,6 +3032,8 @@ export function codeMessage(
     invoiceNumbers?: unknown;
   },
 ): string {
+  if (code === "bill.refund_confirmed" || code === "bill.refund_not_sent")
+    return refundCheckMessage(code, locale, params) ?? codeMessage("server.internal", locale);
   if (code === "override.not_permitted") return t(code, locale);
   if (
     code === "department_transfer.destination_invalid" &&

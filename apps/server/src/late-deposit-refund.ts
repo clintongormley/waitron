@@ -1,0 +1,148 @@
+import { partSubmissionId } from "./give-back-press.js";
+import { advanceOwnGroups } from "./advance-own-groups.js";
+import { raiseRefundFound } from "./bill-refund-alerts.js";
+import { fileAfterRefund } from "./invoice-correction-alerts.js";
+import { requireEconomicWrite } from "./trading-admission.js";
+import { sql } from "drizzle-orm";
+import { refunds, withTransaction, type Transaction } from "@waitron/db";
+import { AppError, centsToDecimal, saleId, compareDecimal } from "@waitron/shared";
+import { advancesTakenOff } from "./advance-taken-off.js";
+import { billOfAdvance } from "./bill-advances.js";
+import {
+  linkRefundToCorrection,
+  readCorrectionRow,
+  openCorrectionOf,
+} from "./invoice-correction-legs.js";
+import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
+import { storedActingConfig } from "./request-config.js";
+import { correctionOfLeg } from "./tender-refund-reservation.js";
+import type { TenderRefundDeps } from "./tender-refunds.js";
+
+export class LateRefundInsertFailed extends Error {
+  constructor(
+    readonly refund: typeof refunds.$inferSelect,
+    readonly bill: string,
+    cause: unknown,
+  ) {
+    super("Could not store the late refund", { cause });
+  }
+}
+
+// A refund belongs to one correction. The discarded correction keeps the staff decision.
+export async function storeLateDepositRefund(
+  tx: Transaction,
+  row: typeof refunds.$inferSelect,
+  providerRefundRef: string,
+  completedAt: string,
+) {
+  const { saleId: sale, requestedBy, authorizedBy } = row;
+  const ended = await correctionOfLeg(tx, row.id);
+  if (!ended || !sale || !requestedBy || !authorizedBy) return;
+  if ((await readCorrectionRow(tx, ended)).state !== "discarded") return;
+  const bill = (await billOfAdvance(tx, sale))?.workingOrderId;
+  if (
+    !bill ||
+    ((await advancesTakenOff(tx, [sale])).has(sale) && !(await isReopenedIn(tx, null, bill)))
+  )
+    return;
+  if ((await advanceOwnGroups(tx, [sale])).get(sale)!.gross === "0.00") return;
+  // Both boxes can hear of the same return after a switch.
+  const id = partSubmissionId(`late:${row.id}`, 1);
+  return tx
+    .insert(refunds)
+    .values({
+      id,
+      submissionId: id,
+      fingerprint: row.fingerprint,
+      lateRefundOf: row.id,
+      saleId: sale,
+      tenderId: row.tenderId,
+      appliedAmount: row.appliedAmount,
+      source: row.source,
+      deviceId: row.deviceId,
+      nodeId: row.nodeId,
+      reason: row.reason,
+      requestedBy,
+      authorizedBy,
+      method: "card",
+      provider: row.provider,
+      providerPaymentRef: row.providerPaymentRef,
+      state: "completed",
+      providerStatus: "completed",
+      providerRefundRef: row.providerRefundRef === providerRefundRef ? null : providerRefundRef,
+      createdAt: row.failedAt!,
+      completedAt,
+    })
+    .returning()
+    .catch((cause: unknown) => {
+      throw new LateRefundInsertFailed({ ...row, id }, bill, cause);
+    });
+}
+
+export const waitingLate = sql`${refunds.lateRefundOf} is not null
+  and not exists (select 1 from returned_rows where row_id=${refunds.id}) and not exists
+  (select 1 from invoice_correction_refunds l where l.tender_refund_id=${refunds.id})`;
+
+export async function fileLate(deps: TenderRefundDeps, row: typeof refunds.$inferSelect) {
+  try {
+    await fileCorrection(deps, row);
+  } catch (error) {
+    // Record the alert outside the failed correction transaction so it survives rollback.
+    await withTransaction(deps.db, async (tx) => {
+      await requireEconomicWrite(tx, deps.cfg, deps.admission);
+      const bill = await billOfAdvance(tx, row.saleId!);
+      if (bill) await raiseRefundFound(tx, row, bill.workingOrderId, deps.clock.now().instant);
+    });
+    throw error;
+  }
+}
+
+async function fileCorrection(deps: TenderRefundDeps, row: typeof refunds.$inferSelect) {
+  const cfg = storedActingConfig(deps.cfg, row);
+  const id = await withTransaction(deps.db, async (tx) => {
+    await requireEconomicWrite(tx, deps.cfg, deps.admission);
+    if (await correctionOfLeg(tx, row.id)) return;
+    if (await openCorrectionOf(tx, row.saleId!)) return;
+    if ((await advancesTakenOff(tx, [row.saleId!])).has(row.saleId!)) {
+      const advance = await billOfAdvance(tx, row.saleId!);
+      if (!advance || !(await isReopenedIn(tx, null, advance.workingOrderId))) return;
+    }
+    const { submissionId, reason } = row;
+    const authorizedBy = row.authorizedBy!;
+    const personId = row.requestedBy!;
+    const left = (await advanceOwnGroups(tx, [row.saleId!])).get(row.saleId!)!.gross;
+    const back = centsToDecimal(row.appliedAmount);
+    const gross = compareDecimal(left, back) < 0 ? left : back;
+    const now = deps.clock.now().instant;
+    try {
+      const { correction } = await openReopenedAdvanceCorrection(
+        tx,
+        deps,
+        cfg,
+        saleId(row.saleId!),
+        { submissionId, gross, reason, kept: true },
+        {
+          personId,
+          authorization: {
+            authorizedBy,
+            permission: "sale.refund",
+            viaOverride: authorizedBy !== personId,
+          },
+        },
+      );
+      await linkRefundToCorrection(tx, {
+        invoiceCorrectionId: correction.id,
+        tenderRefundId: row.id,
+        requestId: submissionId,
+        createdAt: now.toISOString(),
+      });
+      return correction.id;
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+      const bill = await billOfAdvance(tx, row.saleId!);
+      await raiseRefundFound(tx, row, bill!.workingOrderId, now);
+    }
+  });
+  if (id) await fileAfterRefund(deps, cfg, id, row.id);
+}

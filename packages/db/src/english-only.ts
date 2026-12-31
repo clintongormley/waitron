@@ -73,7 +73,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   "apps/dashboard/src/dashboard-app.help.test.ts": { reason: NATIVE_LANGUAGE_NAME, findings: 2 },
   "apps/dashboard/src/dashboard-app.test.ts": {
     reason: "checks translated dashboard wording and native language names",
-    findings: 27,
+    findings: 25,
   },
   "apps/dashboard/src/dashboard-app.theme.test.ts": { reason: DASHBOARD_WORDING, findings: 2 },
   "apps/dashboard/src/nav-search.test.ts": { reason: ACCENTED_INPUTS, findings: 2 },

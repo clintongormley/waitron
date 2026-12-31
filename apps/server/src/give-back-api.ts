@@ -1,3 +1,6 @@
+import { isCardWay, OUTSIDE_WAITRON } from "./give-back-read.js";
+import { readCorrectionPayments } from "./correction-payments.js";
+import { checkBeforeRefund } from "./counted-refunds.js";
 import type { Hono } from "hono";
 import { withTransaction } from "@waitron/db";
 import { readPersonAuthority, type PinThrottle } from "@waitron/identity";
@@ -10,7 +13,12 @@ import { refundProvidersOf } from "./bill-refunds.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { giveBack } from "./give-back.js";
 import { planGiveBack } from "./give-back-plan.js";
-import { readGiveBackOutcome, type GiveBackWriteDeps } from "./give-back-press.js";
+import {
+  parseGiveBackWrite,
+  readStoredGiveBack,
+  readGiveBackOutcome,
+  type GiveBackWriteDeps,
+} from "./give-back-press.js";
 import { readGiveBack } from "./give-back-read.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
 import { correctionSaleOf } from "./sale-payments.js";
@@ -157,6 +165,28 @@ export function mountGiveBackApi(
       const cfg = requestCfg(deps.cfg, session),
         opened = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const body = asObject(await readRawJsonBody<unknown>(c));
+      const { saleId, needsCheck, toCard } = await withTransaction(deps.db, async (tx) => {
+        const id = await correctionSaleOf(tx, opened);
+        await checkAccess(tx, session, id);
+        const {
+          ids,
+          request: { way, cashInstead },
+          manualConfirmed,
+        } = parseGiveBackWrite(body);
+        const toCard = isCardWay(way) && !cashInstead;
+        const stored = await readStoredGiveBack(tx, id, ids);
+        const recordedElsewhere =
+          way === OUTSIDE_WAITRON ||
+          (!stored &&
+            toCard &&
+            manualConfirmed &&
+            (await readCorrectionPayments(tx, id)).tenders.some(
+              (t) => t.tenderId === way && t.manual,
+            ));
+        return { saleId: id, needsCheck: !stored && !recordedElsewhere, toCard };
+      });
+      let recheckCard;
+      if (needsCheck) recheckCard = await checkBeforeRefund(filingDeps, { saleId }, toCard);
       const override = overrideOf(body);
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
       // Checked whoever is signed in: the rights needed are known only inside the transaction.
@@ -193,7 +223,8 @@ export function mountGiveBackApi(
             return given;
           }),
         );
-        if ("onReader" in result) return c.json(await result.onReader(filingDeps));
+        if ("onReader" in result)
+          return c.json(await result.onReader({ ...filingDeps, recheckCard }));
         const { outcome, fileAfter } = result;
         if (fileAfter === null) return c.json(outcome);
         await fileCorrectionAutomatically(filingDeps, fileAfter, cfg.origin).catch(

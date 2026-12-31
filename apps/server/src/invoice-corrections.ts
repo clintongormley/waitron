@@ -1,4 +1,5 @@
 import { alreadyBackCents } from "./closed-bill-money.js";
+import { refuseTakenOffAdvance } from "./advance-taken-off.js";
 import type { ActingConfig } from "./acting-person.js";
 import { isDeviceConfig } from "./trading-context.js";
 import { handleCorrectionAlerts } from "./correction-incidents.js";
@@ -703,6 +704,11 @@ export async function fileCorrectionIn(
   const completed = paid + covered;
   if (completed === 0) throw new AppError("invoice_correction.nothing_back", { correctionId });
   const saleId = correction.originalSaleId as SaleId;
+  if (legs.some((leg) => leg.lateRefundOf)) {
+    const advance = await billOfAdvance(tx, saleId);
+    if (!advance || !(await isReopenedIn(tx, null, advance.workingOrderId)))
+      await refuseTakenOffAdvance(tx, saleId);
+  }
   const paying = await correctionPaymentSales(tx, saleId);
   const selection = await correctionSelectionFor(
     tx,

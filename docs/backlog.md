@@ -590,6 +590,8 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
 - **Test a Stripe reader from the Prepare Dashboard (A2002).** The
   [reader test](superpowers/plans/2026-12-26-j-a2002-prepare-reader-test.md) covers SumUp only.
 
+- **A refund paid twice across an emergency switch (A2617).** If the old box gives cash after the copy and the spare confirms the card refund, alert managers when the old box returns. In the two-box trial the bill showed €12 still to pay without the alert.
+
 - **Separate terminal ([A2646](superpowers/plans/2026-12-30-a2646-terminal-record.md)).** Check how to record a payout already made when another refund intervenes in the bill or tip window or on an advance. A2646 covers the receipt window on the original bill payment.
 
 - **Card reader paired step's ticks.** On the paired step of pairing a card reader, decide whether

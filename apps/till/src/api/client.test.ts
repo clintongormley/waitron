@@ -7838,6 +7838,29 @@ describe("TillApi: a bill's payments", () => {
     });
   });
 
+  it("sends a count with the approver but no note and returns the bill", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(balance));
+    const override = { personId: "m-1", pin: "7777" };
+    await expect(
+      new TillApi("", fetchStub).countBillRefund("wo-1", "ref-1", override),
+    ).resolves.toEqual(balance);
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/working-orders/wo-1/refunds/ref-1/count",
+      post({ override }),
+    );
+  });
+
+  it("checks a refund by id and returns the updated bill", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(balance));
+    await expect(new TillApi("", fetchStub).checkBillRefund("wo-1", "ref-1")).resolves.toEqual(
+      balance,
+    );
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/working-orders/wo-1/refunds/ref-1/check",
+      post({}),
+    );
+  });
+
   it("refundBillPayment POSTs the refund to the payment's refunds route and answers the refund and balance", async () => {
     const refund: BillRefundRequest = {
       submissionId: "sub-4",

@@ -88,7 +88,6 @@ import {
 } from "./corrective-choice.js";
 import "./give-back-under-way.js";
 import type { GiveBackUnderWayApi, UnderWayNow } from "./give-back-under-way.js";
-import "./supervisor-override-dialog.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import {
   approverRefusal,
@@ -102,6 +101,7 @@ import {
   approvalPrompt,
   approverRights,
   changedRefusal,
+  receiptChanged,
   checkReceipt,
   checkRefusalText,
   doneStep,
@@ -560,7 +560,7 @@ export class TillGiveBackDialog extends LitElement {
     this.approval = undefined;
     const step = this.step;
     refusal = { ...refusal, ...pressOf(step, this.view) };
-    const read = refusal.code === "give_back.changed" ? this.#load() : undefined;
+    const read = receiptChanged(refusal.code) ? this.#load() : undefined;
     if (read) void this.#listReread(refusal, read);
     if (step?.kind === "done") {
       const notice = check ? checkRefusalText(refusal) : this.#sendRefusalText(refusal, true);
@@ -740,7 +740,7 @@ export class TillGiveBackDialog extends LitElement {
     const waiting = split && !answer && !refusal;
     const { left, total, correct } = methodAmounts(answer, amount, paid, this.#extra(), split);
     this.#drawer.uncounted = correct;
-    const changed = sent?.code === "give_back.changed";
+    const changed = receiptChanged(sent?.code);
     const noDish = changed && purpose === "dishes" && this.draft.lineIds.length === 0;
     const ownAmountError = noDish ? undefined : this.#errors().get("amount");
     const invalidAmount = ownAmountError !== undefined || amountRefusal(refusal);

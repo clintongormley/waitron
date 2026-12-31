@@ -1,3 +1,5 @@
+import { attestTenderRefund } from "./tender-refund-sends.js";
+import { readBillBalance } from "./bill-balance.js";
 import { bookedParty } from "./testing/booked-party.js";
 import {
   dayCloseReopenedSteps,
@@ -267,6 +269,14 @@ it.each(["open", "placed"])(
   },
 );
 
+async function continueCopiedBill(spare: BillVenue, billId: string) {
+  const expectedEdit = await inTx(spare, (tx) => readBillEditState(tx, billId));
+  const expectedRevision = await billRevisionOf(spare, billId);
+  const answer = { answer: "normal", expectedRevision, expectedEdit };
+  const url = `/api/working-orders/${billId}/copied-bill-answer`;
+  ok(await send(spare.app, spare.cookie, "POST", url, answer));
+}
+
 it.each(["open", "closed", "reopened again"])(
   "leaves the new box's own bill as it is, and corrects it once: %s there",
   async (there) => {
@@ -276,11 +286,7 @@ it.each(["open", "closed", "reopened again"])(
     await giveBackUnheard(old, { ...bill, billId });
     const spare = await takeOver(old);
     await check(spare);
-    const expectedEdit = await inTx(spare, (tx) => readBillEditState(tx, billId));
-    const expectedRevision = await billRevisionOf(spare, billId);
-    const answer = { answer: "normal", expectedRevision, expectedEdit };
-    const url = `/api/working-orders/${billId}/copied-bill-answer`;
-    ok(await send(spare.app, spare.cookie, "POST", url, answer));
+    await continueCopiedBill(spare, billId);
     if (there !== "open") ok(await printReopened(spare, billId));
     if (there === "reopened again") ok(await reopenInPlace(spare, billId));
     const held = () =>
@@ -845,11 +851,7 @@ it.each(["paid", "reopened", "reopened without refund", "split refund"])(
     }
     for (let n = 0; n < 25; n++)
       await sale.payPart(old, await tabWith(old, "Steak"), { cash: "25.00" });
-    const expectedEdit = await inTx(spare, (tx) => readBillEditState(tx, billId));
-    const expectedRevision = await billRevisionOf(spare, billId);
-    const answer = { answer: "normal", expectedRevision, expectedEdit };
-    const url = `/api/working-orders/${billId}/copied-bill-answer`;
-    ok(await send(spare.app, spare.cookie, "POST", url, answer));
+    await continueCopiedBill(spare, billId);
     const paidHere = local === "paid" || local === "split refund";
     if (paidHere) await sale.payPart(spare, billId, { cash: "37.00" });
     else ok(await reopenInPlace(spare, billId));
@@ -1302,5 +1304,53 @@ it.each(["bad", null])(
       lines: [{ cents: 3000 }],
       more: 0,
     });
+  },
+);
+
+it.each(["old", "spare", "before copy", "both"])(
+  "keeps a refund counted on %s through the emergency switch",
+  async (when) => {
+    const old = await oldBox();
+    const bill = await sell(old);
+    await saladOff(old, bill.billId);
+    await giveBackUnheard(old, bill);
+    const count = async (box: BillVenue) => {
+      const row = box.db.get<{ id: string }>(sql`select id from refunds where state='pending'`)!;
+      await attestTenderRefund(
+        { ...box, admission, refundProviderFor: async () => box.card },
+        row.id,
+        "failed",
+        { attestedBy: box.adminId, note: "Not listed" },
+      );
+    };
+    if (when === "before copy") await count(old);
+    const spare = await takeOver(old);
+    if (when === "both" || when === "old") await count(old);
+    if (when === "both" || when === "spare") await count(spare);
+    if (when === "old" || when === "spare") {
+      if (when === "spare") await continueCopiedBill(spare, bill.billId);
+      const box = when === "old" ? old : spare;
+      box.card.scriptLookups({ kind: "none" });
+      const cash = await refundAsManager(box, bill.billId, bill.paid, "12.00", {
+        overpaid: true,
+        cashInstead: true,
+      });
+      box.card.scriptLookups(null);
+      if (when === "old") ok(cash);
+      else expect(cash.json.code).toBe("tender.refunded_on_another_box");
+    }
+    if (when !== "both") await check(spare);
+    const pass = await returning(old, spare);
+    expect(await pass()).toBe("confirmed");
+    expect(await pass()).toBe("confirmed");
+    expect(refundsOn(spare)).toEqual([
+      { state: when === "both" ? "failed" : "completed", amount: 1200 },
+      ...(when === "old" ? [{ state: "completed", amount: 1200 }] : []),
+    ]);
+    if (when === "old")
+      expect(
+        (await inTx(spare, (tx) => readBillBalance(tx, bill.billId, { now: new Date() })))
+          .outstanding,
+      ).toBe("12.00");
   },
 );

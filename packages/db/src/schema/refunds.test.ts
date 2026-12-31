@@ -161,6 +161,23 @@ describe("settled-tender refund ledger", () => {
     });
   }
 
+  it("allows a count without a note only with an approver and the till count flag", async () => {
+    const id = await insert({ sent_at: AT, send_count: 1 });
+    const failed = sql`state = 'failed', failed_at = ${AT}`;
+    const missingPerson = await captureError(() => update(id, sql`${failed}, counted = 1`));
+    expect(checkFailed(missingPerson, "refunds_counted_ck")).toBe(true);
+    const missingNote = await captureError(() =>
+      update(id, sql`${failed}, attested_by = ${PERSON}`),
+    );
+    expect(checkFailed(missingNote, "refunds_attestation_ck")).toBe(true);
+    await update(id, sql`${failed}, attested_by = ${PERSON}, counted = 1`);
+    expect(
+      suite.db.all(
+        sql`select counted, attested_by, attestation_note from refunds where id = ${id}`,
+      ),
+    ).toEqual([{ counted: 1, attested_by: PERSON, attestation_note: null }]);
+  });
+
   async function receivedBillPayment() {
     const order = await seedWorkingOrder(suite.db);
     const [payment] = await suite.db

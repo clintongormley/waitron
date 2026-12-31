@@ -1,5 +1,5 @@
-import { asc, eq, gte, inArray, or } from "drizzle-orm";
-import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
+import { asc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { alias, type SQLiteColumn } from "drizzle-orm/sqlite-core";
 import {
   receivedBeforeTip,
   activityLog,
@@ -317,6 +317,7 @@ export async function readPaymentsSince(db: Database, rule: SinceRule): Promise<
           ),
         )
     : [];
+  const counted = alias(refunds, "counted");
   const moneyBack = await db
     .select({
       recordedAt: refunds.createdAt,
@@ -330,12 +331,15 @@ export async function readPaymentsSince(db: Database, rule: SinceRule): Promise<
       orderNumber: workingOrders.orderNumber,
       provider: refunds.provider,
       reference: refunds.providerPaymentRef,
-      refundReference: refunds.providerRefundRef,
+      refundReference: sql<
+        string | null
+      >`coalesce(${refunds.providerRefundRef}, ${counted.providerRefundRef})`,
       partPaymentId: refunds.billPaymentId,
       personName: persons.displayName,
       id: refunds.id,
     })
     .from(refunds)
+    .leftJoin(counted, eq(counted.id, refunds.lateRefundOf))
     .leftJoin(billPayments, eq(billPayments.id, refunds.billPaymentId))
     .leftJoin(sales, eq(sales.id, refunds.saleId))
     .leftJoin(

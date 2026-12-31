@@ -1126,7 +1126,19 @@ for (const locale of ["en", "es"] as const) {
       });
       for (const name of ["receipt_by", "receipt_to"])
         refundRows.columns.push({ name, type: "TEXT", notnull: 0, dflt_value: null, pk: 0 });
+      refundRows.columns.splice(
+        refundRows.columns.findIndex((column) => column.name === "fingerprint"),
+        0,
+        { ...note, name: "late_refund_of" },
+      );
+      refundRows.columns.splice(
+        refundRows.columns.findIndex((column) => column.name === "last_lookup_at"),
+        0,
+        { ...note, name: "last_lookup_answer" },
+        { name: "counted", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
+      );
       refundRows.foreignKeys = [
+        { ...refundRows.foreignKeys[0]!, from: "late_refund_of", table: "refunds" },
         ...["attested_by", "requested_by", "authorized_by"].map((from) => ({
           ...refundRows.foreignKeys[0]!,
           from,

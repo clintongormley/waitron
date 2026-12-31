@@ -1,3 +1,5 @@
+import { fileLate, LateRefundInsertFailed, storeLateDepositRefund } from "./late-deposit-refund.js";
+import { countedOpen, shareEqual, alertLateRefund } from "./counted-refunds.js";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import { IssuanceRefusedError, type TrustedReading } from "@waitron/fiscal";
@@ -24,7 +26,9 @@ import {
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { AppError, centsToDecimal, decimalToCents, isAppError, jobOrigin } from "@waitron/shared";
 import {
+  closeRefundWarning,
   raiseCollectionReturned,
+  raiseRefundFound,
   raiseRefundOutcomeConflict,
   raiseTenderRefundConflict,
 } from "./bill-refund-alerts.js";
@@ -65,9 +69,6 @@ interface Resolution {
   refusalReason?: RefundRefusalReason;
 }
 
-/** Whether a recovery pass leaves every pending refund as it is: while the start clock gate
- * holds, while the seat would refuse a record at the reading (`clock.unusable`, before
- * 28-10-2024), or while the seat refuses a new refund. */
 export async function refundsPaused(
   deps: TenderRefundDeps,
   reading: TrustedReading,
@@ -148,7 +149,10 @@ const SHUTDOWN_GRACE_MS = 2_000;
 const liveOf = perDatabase(() => new Set<string>());
 const resolversOf = perDatabase(() => ({
   stopping: false,
-  pending: new Map<Promise<RefundRow>, { id: string; controller: AbortController }>(),
+  pending: new Map<
+    Promise<RefundRow>,
+    { id: string; controller: AbortController; resolution: Resolution }
+  >(),
 }));
 export function startTenderRefundResolvers(db: Database): void {
   resolversOf(db).stopping = false;
@@ -308,11 +312,21 @@ async function recordOutcome(
   { signal, raisedBy }: Resolution,
 ): Promise<RefundRow> {
   signal.throwIfAborted();
-  return withIssuanceTransaction(
+  const saved = await withIssuanceTransaction(
     deps.db,
     (tx) => recordOutcomeIn(tx, deps, id, evidence, signal, raisedBy),
     deps.log,
-  );
+  ).catch(async (error: unknown) => {
+    if (!(error instanceof LateRefundInsertFailed)) throw error;
+    // The failed write must roll back before the alert can survive it.
+    await withTransaction(deps.db, async (tx) => {
+      await requireEconomicWrite(tx, deps.cfg, deps.admission);
+      await raiseRefundFound(tx, error.refund, error.bill, deps.clock.now().instant);
+    });
+    throw error.cause;
+  });
+  if (saved.lateRefundOf) await fileLate(deps, saved);
+  return saved;
 }
 async function recordOutcomeIn(
   tx: Transaction,
@@ -321,7 +335,7 @@ async function recordOutcomeIn(
   evidence: RefundEvidence,
   signal: AbortSignal,
   raisedBy: AlertOrigin,
-  attestation?: Attestation,
+  attestation?: Attestation | { attestedBy: string; counted: true },
 ): Promise<RefundRow> {
   signal.throwIfAborted();
   await requireEconomicWrite(tx, deps.cfg, deps.admission);
@@ -334,7 +348,11 @@ async function recordOutcomeIn(
       : evidence.kind === "lookup" && evidence.lookup.kind === "match"
         ? evidence.lookup.providerRefundRef
         : null;
-  if (refund.state !== "pending") {
+  const providerTime =
+    evidence.kind === "lookup" && evidence.lookup.kind === "match" ? evidence.lookup.at : undefined;
+  const late = countedOpen(refund) && evidence.kind === "lookup";
+  if (late && !providerRef) return refund;
+  if (refund.state !== "pending" && !late) {
     if (outcome !== "pending" && outcome !== refund.state)
       await raiseConflict(tx, refund, providerRef, reading.instant, raisedBy);
     return refund;
@@ -349,11 +367,16 @@ async function recordOutcomeIn(
   }
   if (outcome !== "pending" && (await clockStopsRefund(tx, deps, evidence, reading))) return refund;
   const now = reading.instant.toISOString();
-  const [saved] = await tx
+  const update = tx
     .update(refunds)
     .set({
-      state: outcome,
-      ...attestationColumns(attestation),
+      state: late && outcome === "pending" ? "failed" : outcome,
+      ...(evidence.kind === "lookup" &&
+      outcome === "pending" &&
+      !(refund.lastLookupAnswer === "ambiguous" && evidence.lookup.kind === "unreachable")
+        ? { lastLookupAnswer: evidence.lookup.kind === "match" ? outcome : evidence.lookup.kind }
+        : {}),
+      ...(attestation && "counted" in attestation ? attestation : attestationColumns(attestation)),
       ...(outcome === "pending" ? {} : { nextRetryAt: null }),
       ...(providerRef === null ? {} : { providerRefundRef: providerRef, providerStatus: outcome }),
       ...(evidence.kind === "never_sent" && evidence.foundRefs
@@ -361,10 +384,16 @@ async function recordOutcomeIn(
         : {}),
       ...(evidence.returned ? { providerStatus: "completed" } : {}),
       ...(outcome === "completed" ? { completedAt: now } : {}),
-      ...(outcome === "failed" ? { failedAt: now } : {}),
+      ...(outcome === "failed" && !late ? { failedAt: now } : {}),
     })
     .where(eq(refunds.id, id))
     .returning();
+  const arrived =
+    late && outcome === "completed"
+      ? await storeLateDepositRefund(tx, refund, providerRef!, now)
+      : undefined;
+  const [saved] = arrived ?? (await update);
+  if (attestation && "counted" in attestation) await closeRefundWarning(tx, id, reading.instant);
   if (outcome === "failed") await raiseCollectionReturned(tx, refund, reading.instant);
   if (outcome === "failed" && refund.saleId !== null) {
     const id = await correctionOfLeg(tx, refund.id);
@@ -389,16 +418,18 @@ async function recordOutcomeIn(
       provider: refund.provider!,
       paymentRef: refund.providerPaymentRef!,
       amount: amount(refund),
+      ...(providerTime && { at: providerTime }),
       authorizedBy:
         (refund.billPaymentId === null ? attestation?.attestedBy : undefined) ??
         refund.authorizedBy ??
         undefined,
       ...(providerRef === null ? {} : { providerRefundRef: providerRef }),
     });
-  if (outcome === "completed" && refund.source !== "dashboard") {
+  if (!arrived && outcome === "completed" && refund.source !== "dashboard") {
     if (refund.billPaymentId !== null) await issueAfterBillRefund(tx, deps, saved!);
     if (refund.tenderId !== null) await settleAfterTenderRefund(tx, deps, saved!);
   }
+  if (outcome === "completed") await alertLateRefund(tx, saved!, reading.instant, providerTime);
   signal.throwIfAborted();
   return saved!;
 }
@@ -456,12 +487,12 @@ function boxReplaced(
   return switches.length > 0;
 }
 
-function canResolve(db: Database, refund: RefundRow): boolean {
+function canResolve(db: Database, refund: RefundRow, silentLookup = false): boolean {
   return (
     refund.state === "pending" &&
     refund.method === "card" &&
     !refund.manual &&
-    !tenderRefundIsLive(db, refund.id) &&
+    (silentLookup || !tenderRefundIsLive(db, refund.id)) &&
     !resolversOf(db).stopping
   );
 }
@@ -474,6 +505,37 @@ export async function readStuckTenderRefund(
   const refund = await readTenderRefund(tx, id);
   if (!canResolve(db, refund)) throw new AppError("tender.refund_not_stuck", { refundId: id });
   return refund;
+}
+
+export async function countRefundIn(
+  tx: Transaction,
+  deps: TenderRefundDeps,
+  id: string,
+  attestedBy: string,
+  check: "silent" | "none" | "unreachable",
+) {
+  const row = await read(tx, id);
+  const silent = check === "silent";
+  // A disconnected provider cannot supply a stored lookup answer.
+  const answer = row.lastLookupAnswer ?? (check === "unreachable" ? check : null);
+  if (
+    !canResolve(deps.db, row, silent) ||
+    !row.sentAt ||
+    deps.clock.now().instant.getTime() - Date.parse(row.sentAt) < 60000 ||
+    row.providerStatus === "pending" ||
+    answer === "ambiguous" ||
+    (!silent && answer !== "none" && answer !== "unreachable")
+  )
+    return;
+  await recordOutcomeIn(
+    tx,
+    deps,
+    id,
+    { kind: "attested", outcome: "failed" },
+    new AbortController().signal,
+    "stored",
+    { attestedBy, counted: true },
+  );
 }
 
 async function attestRefundIn(
@@ -567,10 +629,13 @@ async function lookup(
     deps.stopSignal?.throwIfAborted();
     await requireEconomicWrite(tx, deps.cfg, deps.admission);
     const current = await read(tx, refund.id);
-    if (current.state === "pending")
+    if (current.state === "pending" || countedOpen(current))
       await tx
         .update(refunds)
-        .set({ lastLookupAt: deps.clock.now().instant.toISOString() })
+        .set({
+          lastLookupAt: deps.clock.now().instant.toISOString(),
+          lastLookupAnswer: current.lastLookupAnswer === "ambiguous" ? "ambiguous" : null,
+        })
         .where(eq(refunds.id, refund.id));
   });
   // Refunds of one pass run side by side, so the stop can arrive while this one's stamp commits.
@@ -654,7 +719,7 @@ async function send(
     if (await clockStopsRefund(tx, deps, null, reading)) return null;
     if (await refundRefused(tx, deps)) return null;
     const fresh = returned.length
-      ? await newProviderRefunds(tx, payment, returned, current.id)
+      ? await newProviderRefunds(tx, payment, returned, reading.instant, current.id)
       : [];
     if (fresh.length) {
       const failed = await recordOutcomeIn(
@@ -738,7 +803,7 @@ async function resolve(
     try {
       return await deps.refundProviderFor?.(refund.provider!);
     } catch (error) {
-      if (refund.billPaymentId !== null) throw error;
+      if (refund.billPaymentId !== null && !countedOpen(refund)) throw error;
       return undefined;
     }
   });
@@ -750,7 +815,8 @@ async function resolve(
     return provider.sendRefund === undefined || expired()
       ? refund
       : send(deps, provider, refund, resolution);
-  const found = await lookup(deps, provider, refund, signal);
+  const reply = await lookup(deps, provider, refund, signal);
+  const found = provider.existingRefundRefs ? await shareEqual(deps, refund, reply) : reply;
   resolution.lookup = found;
   if (refund.sentAt === null)
     return recordOutcome(
@@ -805,6 +871,37 @@ export async function recoverCardRefund(deps: TenderRefundDeps, refundId: string
     await resolveClaimedRefund(deps, refundId, "loop", release, jobOrigin("payment_check"));
 }
 
+export async function checkCountedRefund(deps: TenderRefundDeps, id: string) {
+  const { refund, release } = await claimPendingRefund(deps, id, read);
+  if (release) {
+    const checked = await resolveClaimedRefund(
+      deps,
+      id,
+      "loop",
+      release,
+      jobOrigin("payment_check"),
+    );
+    return { ...checked, silent: checked.lookup === null && tenderRefundIsLive(deps.db, id) };
+  }
+  for (const [task, running] of resolversOf(deps.db).pending) {
+    if (running.id !== id) continue;
+    let timer: ReturnType<typeof setTimeout>;
+    const timeout = new Promise<null>((done) => {
+      timer = setTimeout(() => done(null), 10000);
+    });
+    try {
+      const row = await Promise.race([task, timeout]);
+      return {
+        refund: row ?? refund,
+        lookup: row ? running.resolution.lookup : null,
+        silent: !row && !running.resolution.resent,
+      };
+    } finally {
+      clearTimeout(timer!);
+    }
+  }
+}
+
 function claimPendingRefund(
   deps: TenderRefundDeps,
   refundId: string,
@@ -813,7 +910,14 @@ function claimPendingRefund(
   return withTransaction(deps.db, async (tx) => {
     await requireEconomicWrite(tx, deps.cfg, deps.admission);
     const refund = await readRefund(tx, refundId);
-    const release = canResolve(deps.db, refund) ? claimTenderRefund(deps.db, refundId) : null;
+    const release =
+      canResolve(deps.db, refund) ||
+      (readRefund === read &&
+        countedOpen(refund) &&
+        !tenderRefundIsLive(deps.db, refundId) &&
+        !resolversOf(deps.db).stopping)
+        ? claimTenderRefund(deps.db, refundId)
+        : null;
     return { refund, release };
   });
 }
@@ -867,7 +971,7 @@ export async function resolveClaimedRefund(
       pending.delete(task);
       release();
     });
-  pending.set(task, { id: refundId, controller });
+  pending.set(task, { id: refundId, controller, resolution });
   const deadline = new Promise<RefundRow>((resolveDeadline, rejectDeadline) => {
     timer = setTimeout(() => {
       expired = true;

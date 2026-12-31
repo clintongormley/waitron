@@ -1,3 +1,4 @@
+import { arrivedLate, countedOpen, week } from "./counted-refunds.js";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { billPayments, receivedBeforeTip, refunds, type Transaction } from "@waitron/db";
@@ -38,6 +39,7 @@ export async function newProviderRefunds(
   tx: Transaction,
   payment: Pick<typeof payments.$inferSelect, "id" | "provider" | "paymentRef" | "billPaymentId">,
   listed: readonly ListedRefund[],
+  now: Date,
   unsentId?: string,
 ): Promise<ListedRefund[]> {
   const fresh = listedRefundsById(payment.id, listed);
@@ -52,9 +54,23 @@ export async function newProviderRefunds(
     )
     .orderBy(refunds.sentAt);
   if (ours.some((refund) => refund.state === "pending" && refund.id !== unsentId)) return [];
-  const unlisted = ours.filter(
-    (refund) => refund.state === "completed" && !fresh.has(refund.providerRefundRef ?? ""),
-  );
+  // Leave late matches to recovery, but let them stop a new send.
+  for (const row of unsentId === undefined ? ours : []) {
+    if (!countedOpen(row) || now.getTime() - Date.parse(row.sentAt!) >= week) continue;
+    if (arrivedLate(ours, row)) continue;
+    for (const [id, event] of fresh)
+      if (
+        decimalToCents(event.amount) === row.appliedAmount + row.tipAmount &&
+        !row.refsBeforeSend?.includes(id)
+      )
+        fresh.delete(id);
+  }
+  const unlisted = ours.filter((refund) => {
+    if (refund.state !== "completed") return false;
+    const ref =
+      refund.providerRefundRef ?? ours.find((r) => r.id === refund.lateRefundOf)?.providerRefundRef;
+    return !ref || !fresh.has(ref);
+  });
   for (const refund of ours) fresh.delete(refund.providerRefundRef ?? "");
   if (payment.billPaymentId === null) return [...fresh.values()];
   for (const ref of await recordedRefundRefs(tx, payment.billPaymentId)) fresh.delete(ref);
@@ -95,7 +111,7 @@ export async function storeFoundRefunds(
   if (found === undefined) return [];
   const { payment, bill } = found;
   const stored: string[] = [];
-  for (const refund of await newProviderRefunds(tx, payment, listed)) {
+  for (const refund of await newProviderRefunds(tx, payment, listed, box.now)) {
     // Reports count it when it entered Waitron, so a day already over never changes. When the
     // money went back is kept beside it in `payment_refunds`, which refuses a later correction.
     const reportedAt = box.now.toISOString();

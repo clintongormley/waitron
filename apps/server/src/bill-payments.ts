@@ -263,7 +263,9 @@ export async function resultOf(
   // The till shows Paid for an answer with a ticket, so a closed bill that still owes gets none.
   const ticket =
     invoice ??
-    (balance.status === "settled" && !closedAndOwing(balance)
+    (balance.status === "settled" &&
+    !closedAndOwing(balance) &&
+    (compareDecimal(balance.total, ZERO) !== 0 || (await hasInvoice(tx, payment.workingOrderId)))
       ? await readBillTicket(deps.backend, tx, cfg, payment.workingOrderId)
       : null);
   return {

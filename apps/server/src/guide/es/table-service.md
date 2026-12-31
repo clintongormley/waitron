@@ -192,6 +192,7 @@ devolución. Ese caso aún no se ha probado con SumUp.
 
 Si la comprobación de pagos de cada noche encuentra una devolución hecha en la aplicación de tu proveedor de tarjetas que Waitron no tenía,
 **Avisos** del panel indica el proveedor, el importe y el ticket o la factura completa, por ejemplo **SumUp devolvió 26,70 € del ticket A/118.**
+También puedes recibir este aviso si SumUp confirma una devolución que registraste como fallida. Comprueba si el cliente recibió el dinero dos veces, por ejemplo, una en la tarjeta y otra en efectivo.
 Si el cliente aún debe ese dinero y la cuenta muestra **Cobrar**, cóbralo ahí: en la mesa si sigue abierta o, si no, en el ticket, en **Cuentas**.
 
 ## Elegir documentos después de cobrar {#settlement-document}

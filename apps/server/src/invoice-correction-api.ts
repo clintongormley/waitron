@@ -1,3 +1,5 @@
+import { refundProvidersOf } from "./bill-refunds.js";
+import { checkBeforeRefund } from "./counted-refunds.js";
 import { profileAllows } from "@waitron/layouts";
 import type { Hono } from "hono";
 import { withTransaction, type Transaction } from "@waitron/db";
@@ -9,7 +11,7 @@ import {
   withCorrectionAccess,
   withCorrectionAuthorization,
 } from "./invoice-correction-authorization.js";
-import { readCorrectionRow } from "./invoice-correction-legs.js";
+import { readCorrectionLegs, readCorrectionRow } from "./invoice-correction-legs.js";
 import {
   correctionCashPermission,
   giveCorrectionCash,
@@ -106,6 +108,22 @@ export function mountInvoiceCorrectionApi(
             ? undefined
             : await correctionCashPermission(tx, correctionId, ask, deps.clock.now().instant),
       }));
+      const stored = await withTransaction(deps.db, async (tx) => {
+        await checkAccess(tx, session, saleId);
+        return (await readCorrectionLegs(tx, correctionId)).requestIds.includes(ask.submissionId);
+      });
+      if (!stored)
+        await checkBeforeRefund(
+          {
+            ...correctionDeps,
+            cfg,
+            refundProviderFor: refundProvidersOf({
+              simulator: deps.refundSimulator ?? deps.cardProvider,
+              pool: deps.pool,
+            }),
+          },
+          { saleId },
+        );
       const operator = {
         personId: session.personId,
         sessionId: session.sessionId,

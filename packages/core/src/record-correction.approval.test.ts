@@ -1,3 +1,4 @@
+import { authorizeAdvanceRefund } from "./correction-reopen.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -5,6 +6,7 @@ import {
   CORE_MIGRATIONS,
   collectionSchedule,
   billAdvances,
+  billKeptTips,
   billPayments,
   invoiceCorrectionRefunds,
   invoiceCorrections,
@@ -588,7 +590,28 @@ async function refundToward(
   appliedAmount: number,
   state: "completed" | "pending" | "failed" = "completed",
   authorizedBy: string | null = requesterId,
+  late?: string,
 ) {
+  const card = { method: "card", provider: "sumup", providerPaymentRef: "payment" } as const;
+  const original = crypto.randomUUID();
+  if (late)
+    await suite.db.insert(refunds).values({
+      id: original,
+      ...card,
+      saleId: paid.saleId,
+      tenderId: paid.tenderId,
+      submissionId: crypto.randomUUID(),
+      fingerprint: "first",
+      reason: "Overpaid",
+      appliedAmount: late === "amount" ? appliedAmount - 1 : appliedAmount,
+      authorizedBy: late === "approver" ? approverId : requesterId,
+      requestedBy: requesterId,
+      source: "device",
+      deviceId,
+      nodeId,
+      state: "failed",
+      failedAt: AT,
+    });
   const [refund] = await suite.db
     .insert(refunds)
     .values({
@@ -611,6 +634,14 @@ async function refundToward(
       state,
       completedAt: state === "completed" ? AT : null,
       failedAt: state === "failed" ? AT : null,
+      ...(late && {
+        ...card,
+        lateRefundOf: original,
+        ...(late === "sale" && { saleId: otherSaleId }),
+        providerRefundRef: late === "reference" ? null : "returned",
+        providerStatus: late === "unconfirmed" ? null : ("completed" as const),
+      }),
+      ...(late === "cash" && { method: "cash" as const, provider: null, providerPaymentRef: null }),
     })
     .returning();
   if (correctionId === null) return;
@@ -760,3 +791,76 @@ describe("an advance's correction whose money came back in parts", () => {
       );
   });
 });
+
+it.each([
+  ["confirmed", false],
+  ["confirmed", true],
+  ["unconfirmed", false],
+] as const)(
+  "limits the %s late refund to the remaining receipt, other bill %s",
+  async (late, otherBill) => {
+    const sale = input.correctsSaleId;
+    const paid = await payAdvance(sale);
+    const order = { source: "device", deviceId, nodeId, orderNumber: 2, status: "open" } as const;
+    const another = otherBill ? await seedWorkingOrder(suite.db, order) : undefined;
+    const other = await payAdvance(otherSaleId, another?.id ?? paid.workingOrderId);
+    const filed = (id: string, correctiveSaleId: string) =>
+      suite.db
+        .update(invoiceCorrections)
+        .set({ state: "filed", correctiveSaleId, endedAt: AT })
+        .where(eq(invoiceCorrections.id, id));
+    const prior = await openCorrection();
+    await filed(prior, (await apply(prior)).saleId);
+    const id = await openCorrection({ approver: requesterId, gross: 5895 });
+    await refundToward(id, paid, 6000, "completed", requesterId, late);
+    const check = (total: string, billPaymentId = paid.billPaymentId, target = sale) =>
+      withTransaction(suite.db, (tx) =>
+        authorizeAdvanceRefund(tx, { advanceCorrectionId: id, billPaymentId }, target, total),
+      );
+    const refused = approvalInvalid(id, "no_advance_refund");
+    await expect(check("-60.00")).rejects.toMatchObject(refused);
+    await expect(check("-58.94")).rejects.toMatchObject(refused);
+    await expect(check("-58.96")).rejects.toMatchObject(refused);
+    await expect(check("-58.95", other.billPaymentId)).rejects.toMatchObject(refused);
+    await expect(check("-58.95", paid.billPaymentId, otherSaleId)).rejects.toMatchObject(refused);
+    if (late === "unconfirmed") {
+      await expect(check("-58.95")).rejects.toMatchObject(refused);
+      return;
+    }
+    await expect(check("-58.95")).resolves.toEqual({ authorizedBy: requesterId });
+    await filed(id, otherSaleId);
+    await expect(check("-58.95")).rejects.toMatchObject(approvalInvalid(id, "not_open"));
+  },
+);
+
+it.each(["second", "tip", "cash", "reference", "sale", "gross", "authority", "amount", "approver"])(
+  "refuses late refund approval with a mismatched %s",
+  async (fault) => {
+    const sale = input.correctsSaleId;
+    const paid = await payAdvance(sale);
+    const id = await openCorrection({
+      approver: fault === "authority" ? approverId : requesterId,
+      gross: fault === "gross" ? 6400 : 6500,
+    });
+    await refundToward(id, paid, 6600, "completed", requesterId, fault);
+    if (fault === "second") await refundToward(id, paid, 100);
+    if (fault === "tip")
+      await suite.db.insert(billKeptTips).values({
+        billPaymentId: paid.billPaymentId,
+        amount: 100,
+        keptBy: requesterId,
+        keptAt: AT,
+        invoiceCorrectionId: id,
+      });
+    await expect(
+      withTransaction(suite.db, (tx) =>
+        authorizeAdvanceRefund(
+          tx,
+          { advanceCorrectionId: id, billPaymentId: paid.billPaymentId },
+          sale,
+          "-65.00",
+        ),
+      ),
+    ).rejects.toMatchObject(approvalInvalid(id, "no_advance_refund"));
+  },
+);

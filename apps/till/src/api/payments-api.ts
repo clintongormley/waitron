@@ -395,6 +395,14 @@ export interface AllocationPreview {
 }
 
 export interface BillRefundView {
+  countedBy?: string;
+  countedAt?: string;
+  recordedBy?: string;
+  recordedAt?: string;
+  sentAt?: string;
+  provider?: string;
+  lastLookupAt?: string;
+  lastLookupAnswer?: "none" | "pending" | "ambiguous" | "unreachable" | null;
   by?: string;
   keptTipAmount?: string;
   /** How it went back, where that is not how the payment was made. */
@@ -731,6 +739,31 @@ export class PaymentsApi extends KitchenApi {
       `/api/working-orders/${orderId}/discounts/${discountId}`,
       "DELETE",
       observed,
+      options.signal,
+    );
+  }
+  countBillRefund(
+    billId: string,
+    refundId: string,
+    override?: BillRefundRequest["override"],
+    options: ReadOptions = {},
+  ): Promise<BillBalance> {
+    return this.#request(
+      `/api/working-orders/${billId}/refunds/${refundId}/count`,
+      "POST",
+      { override },
+      options.signal,
+    );
+  }
+  checkBillRefund(
+    billId: string,
+    refundId: string,
+    options: ReadOptions = {},
+  ): Promise<BillBalance> {
+    return this.#request(
+      `/api/working-orders/${billId}/refunds/${refundId}/check`,
+      "POST",
+      {},
       options.signal,
     );
   }

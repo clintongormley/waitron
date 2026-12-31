@@ -1,3 +1,26 @@
+import { formatMoney, pickStaffText } from "@waitron/shared";
+
+export function refundCheckMessage(
+  code: "bill.refund_confirmed" | "bill.refund_not_sent",
+  locale: string,
+  params?: { provider?: unknown; money?: unknown },
+) {
+  const provider =
+    params?.provider === "sumup"
+      ? "SumUp"
+      : params?.provider === "stripe"
+        ? "Stripe"
+        : params?.provider;
+  if (typeof provider !== "string" || !provider) return;
+  const message = pickStaffText(billSettlementMessages[code], locale).replace(
+    "{provider}",
+    () => provider,
+  );
+  if (code === "bill.refund_not_sent") return message;
+  if (typeof params?.money === "string" && /^\d+\.\d{2}$/.test(params.money))
+    return message.replace("{amount}", formatMoney(params.money, locale));
+}
+
 export function billMoneyWords(locale: string) {
   switch (locale) {
     case "es":
@@ -386,6 +409,22 @@ export function fill(text: string, values: Record<string, string>): string {
 }
 
 export const billSettlementMessages = {
+  "bill.refund_not_sent": {
+    en: "{provider} did not answer, so the card refund was not sent.",
+    es: "{provider} no ha respondido, así que no se ha enviado la devolución a la tarjeta.",
+    "ca-ES": "{provider} no ha respost i no s’ha enviat la devolució a la targeta.",
+    "ca-ES-valencia": "{provider} no ha respost i no s’ha enviat la devolució a la targeta.",
+    "gl-ES": "{provider} non respondeu, así que non se enviou a devolución á tarxeta.",
+    "eu-ES": "{provider} zerbitzuak ez du erantzun, eta txartelerako itzulketa ez da bidali.",
+  },
+  "bill.refund_confirmed": {
+    en: "{provider} confirmed the refund of {amount}.",
+    es: "{provider} ha confirmado la devolución de {amount}.",
+    "ca-ES": "{provider} ha confirmat la devolució de {amount}.",
+    "ca-ES-valencia": "{provider} ha confirmat la devolució de {amount}.",
+    "gl-ES": "{provider} confirmou a devolución de {amount}.",
+    "eu-ES": "{provider} zerbitzuak {amount} zenbatekoko itzulketa berretsi du.",
+  },
   "waiter_float.refund_at_till": {
     "eu-ES":
       "Ez da itzulketa egin. Zerbitzariaren diru-funtsean jasotako eskudirua eskudirutan tiradera batetik bakarrik itzul daiteke.",

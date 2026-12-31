@@ -198,15 +198,17 @@ export function pressOf(step: Step | null, view: GiveBackView | null): PressSent
  * receipt is `reading` again; then `another` is whether that read lists a refund not yet seen. */
 export type SendRefusal = ReturnType<typeof refusalOf> &
   Partial<PressSent> & { reading?: boolean; another?: boolean };
-export const changedRefusal = (
-  refusal: SendRefusal,
-  now: GiveBackView | undefined,
-): SendRefusal => ({
-  ...refusal,
-  another: now?.refundIds.some(
-    (id) => !now.unpaidIds?.includes(id) && refusal.refundsSeen?.includes(id) === false,
-  ),
-});
+export const receiptChanged = (code?: string) =>
+  code === "give_back.changed" || code === "bill.refund_confirmed";
+export const changedRefusal = (refusal: SendRefusal, now?: GiveBackView): SendRefusal =>
+  refusal.code === "bill.refund_confirmed"
+    ? refusal
+    : {
+        ...refusal,
+        another: now?.refundIds.some(
+          (id) => !now.unpaidIds?.includes(id) && refusal.refundsSeen?.includes(id) === false,
+        ),
+      };
 /** What a press's refusal says. A fiscal conflict or a change thrown at a press proves nothing went
  * back under it (a reader’s later part reports earlier progress in the answer),
  * which is not said after an earlier part went back, `moved`, nor of a `manualConfirmed` one. */

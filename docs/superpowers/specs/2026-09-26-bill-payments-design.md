@@ -813,6 +813,12 @@ retry or the manager action is answered "in progress".
 - **M7b2's manager action** lists a bill's pending refunds beside its pending payments and resolves
   one at a time by the same table, and for Stripe may re-send with the same key under the same
   24-hour limit as a retry.
+  > **30 December 2026, A2617.** The owner approved the SumUp drawing at 00:24
+  > (“Yes, as drawn”). The manager rule below describes the Dashboard. On the till,
+  > after a minute, staff with refund permission or approval from someone who has it can
+  > count a missing refund as not refunded without a note. The box checks again first
+  > and keeps looking afterwards. Counting does not confirm that the refund failed.
+
   **A manual resolution records a CONFIRMED outcome only** (owner, 2026-09-26): a manager, with
   their PIN and a mandatory note, records `completed` or `failed` only when they have the
   provider's confirmation of THAT request's outcome — a refund shown as refunded or failed in the
@@ -823,6 +829,9 @@ retry or the manager action is answered "in progress".
   if the rules above were broken), it records nothing, since the trigger refuses
   `failed → completed`, and raises an alert (Task 14 picks the code; the nearest sibling is
   `payment.pending_outcome_unactionable`).
+
+> **30 December 2026, A2617.** Under the till decision above, counting the refund as
+> not refunded also releases the bill. A late confirmation can still leave money owed.
 
 **What this costs:** a SumUp refund that reached SumUp and whose outcome SumUp never shows keeps
 its bill locked until SumUp confirms one; only that bill, not the visit's others or the till. The

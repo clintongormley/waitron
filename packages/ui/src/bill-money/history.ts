@@ -23,6 +23,7 @@ export const PAYMENT_METHODS = {
 } as const;
 
 interface HistoryRefund {
+  superseded?: boolean;
   drawer?: { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   dashboard?: true;
   reason?: string;
@@ -150,6 +151,7 @@ export function paymentHistory<P extends DisplayPayment>(
   }
   for (const payment of balance.payments) {
     for (const refund of payment.refunds ?? []) {
+      if (refund.superseded) continue;
       const amount = money(moneyPlus(refund.appliedAmount, refund.tipAmount));
       const at = refund.completedAt ?? refund.createdAt;
       const cash = (refund.method ?? payment.method) === "cash";

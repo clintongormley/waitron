@@ -227,6 +227,7 @@ async function readerPart(
         correctionId = opened.correction.id;
       }
       const own = [...(stored?.refund ?? []), ...(stored?.extra ?? [])].map((row) => row.id);
+      deps.recheckCard?.(tx, own);
       await refuseUnseenRefunds(tx, saleId, [...ask.refundsSeen, ...own]);
       if (step.refund === null) return { fileOnly: correctionId! };
       const { request, actor, saleId: paymentSaleId } = step.refund(correctionId ?? "", fresh);

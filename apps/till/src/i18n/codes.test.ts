@@ -109,6 +109,14 @@ it.each([
   }
 });
 
+it("names the missing refund on a bill just as on a settled payment", () => {
+  for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]) {
+    expect(codeMessage("bill.refund_not_found", locale)).toBe(
+      codeMessage("tender.refund_not_found", locale),
+    );
+  }
+});
+
 it("names the changed overpayment in the Keep as tip refusal", () => {
   expect(codeMessage("bill.overpaid_changed", "en")).toBe(
     "What this bill was paid over its total has changed.",

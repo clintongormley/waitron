@@ -272,6 +272,8 @@ export interface AdvancePaymentMoney {
   tipGivenBack: number;
   /** Refunded cents still included in `left` outside an invoice correction. */
   givenBack: number;
+  /** A late card refund that the advance can no longer cover with a correction. */
+  lateRefund?: number;
 }
 
 /** The named bills' advances, each with its correctives (`correctivesOf`) included, oldest first
@@ -341,6 +343,8 @@ export async function readBillAdvances(
     tx,
     advances.map((advance) => advance.saleId),
   );
+  const late = sql`${refunds.lateRefundOf} is not null`;
+  const credited = sql`case when ${late} then ${invoiceCorrections.gross} else ${refunds.appliedAmount} end`;
   const refundsBack = await tx
     .select({
       saleId: refunds.saleId,
@@ -350,9 +354,14 @@ export async function readBillAdvances(
         ),
       tips: sql<number>`sum(${refunds.tipAmount})`.mapWith(Number),
       filed:
-        sql<number>`sum(case when ${invoiceCorrections.state} = 'filed' then ${refunds.appliedAmount} else 0 end)`.mapWith(
+        sql<number>`sum(case when ${invoiceCorrections.state} = 'filed' then ${credited} else 0 end)`.mapWith(
           Number,
         ),
+      late: sql<number>`sum(case when ${late} and ${invoiceCorrections.state}='filed' then ${refunds.appliedAmount}-${credited}
+        when (${refunds.failedAt} is not null and ${invoiceCorrections.state} = 'discarded')
+        or (${late} and not exists (select 1 from returned_rows where row_id=${refunds.id})
+          and coalesce(${invoiceCorrections.state},'') <> 'filed')
+        then ${refunds.appliedAmount} else 0 end)`.mapWith(Number),
       plain:
         sql<number>`sum(case when ${invoiceCorrectionRefunds.id} is null then ${refunds.appliedAmount} else 0 end)`.mapWith(
           Number,
@@ -422,6 +431,7 @@ export async function readBillAdvances(
           : gross,
       tipGivenBack: givenBack?.tips ?? 0,
       givenBack: (givenBack?.plain ?? 0) - returnedBack,
+      ...(givenBack?.late && { lateRefund: givenBack.late }),
     });
   }
   return { credits, payments };

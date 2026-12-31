@@ -57,7 +57,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
 it("registers the dashboard's alert wording on import", () => {
   expect(hasAlertMessage("payment.refund_unresolved")).toBe(true);
   expect(alertMessage("payment.refund_unresolved", { amount: "12.50" }, "en")).toBe(
-    "A card refund of €12.50 has been waiting for over an hour for the card provider to show what happened. Until then its bill cannot take payments or be invoiced, and what it charges cannot be changed. Later checks do not add to this alert while it is open, so there may be more.",
+    "A card refund of €12.50 has been waiting for over an hour for the card provider to show what happened. Later checks do not add to this alert while it is open, so there may be more.",
   );
 });
 
@@ -2954,6 +2954,18 @@ it.each([
   expect(said({ invoice: "A/12", fullInvoice: true })).toBe(`${start}${invoice}.`);
 });
 
+it("adds the provider’s own minute to a refund alert even on a receipt", () => {
+  const at = "2026-12-29T20:14:00.000Z";
+  const message = alertMessage(
+    "bill.refund_found",
+    { provider: "sumup", amount: "8.50", receipt: true, invoice: "A/12", at },
+    "en-GB",
+  );
+  expect(message.replaceAll("\u00a0", " ")).toContain(
+    `A/12. SumUp’s time: ${formatRecentMinute(at, "en-GB")}.`,
+  );
+});
+
 it("says what the card provider refunded in Basque", () => {
   const said = (more: Record<string, unknown>) =>
     alertMessage(
@@ -2973,5 +2985,20 @@ it("says what the card provider refunded in Basque", () => {
 it("describes the spare copy separately from the live backup in Galician", () => {
   expect(alertMessage("backup.stream_retention_blocked", { toSpare: true }, "gl-ES")).toContain(
     "mentres a copia funcione con normalidade",
+  );
+});
+
+it("names who counted a late refund and distinguishes cash from a kept tip", () => {
+  const params = { provider: "sumup", amount: "8.50", countedBy: "Jo $&", orderNumber: 187 };
+  const said = (more: Record<string, unknown>) =>
+    alertMessage("bill.refund_found", { ...params, ...more }, "en-GB").replaceAll("\u00a0", " ");
+  expect(said({ lateOutcome: "twice" })).toBe(
+    "SumUp refunded €8.50 that Jo $& had counted as not refunded, on order 187. €8.50 has gone back twice on this bill.",
+  );
+  expect(said({ lateOutcome: "tip", receipt: true, invoice: "A/12" })).toBe(
+    "SumUp refunded €8.50 that Jo $& had counted as not refunded, on receipt A/12. €8.50 had already been kept as a tip.",
+  );
+  expect(said({ fullInvoice: true, invoice: "B/23" })).toBe(
+    "SumUp refunded €8.50 that Jo $& had counted as not refunded, on invoice B/23.",
   );
 });

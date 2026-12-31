@@ -30,7 +30,9 @@ import "./errors.js";
 
 /** Once `stopSignal` is aborted the recovery pass looks up no further refund; each sent one it did
  * not ask about stays pending for a later pass. */
-export type TenderRefundDeps = BillRefundDeps;
+export type TenderRefundDeps = BillRefundDeps & {
+  recheckCard?: ((tx: Transaction, own: string[]) => void) | undefined;
+};
 type RefundRow = typeof refunds.$inferSelect;
 
 export function toTenderRefundView(row: RefundRow): TenderRefundView {
@@ -171,6 +173,7 @@ export async function beginSettledTenderRefund(
           await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
         return { ...toTenderRefundView(begun.refund), ...failedRefundReturned(tx, begun.refund) };
       }
+      deps.recheckCard?.(tx, [begun.refund.id]);
       const refund = await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, begun.refund, {
         manualPaymentRef: async (reserved) => (await captureFor(tx, reserved))!.paymentRef,
         beforeCompletion: (reserved) => refuseUnlessProviderRefunds(tx, deps, reserved),

@@ -33,6 +33,7 @@ export const refunds = table(
     saleId: id("sale_id"),
     tenderId: id("tender_id"),
     submissionId: id("submission_id").notNull(),
+    lateRefundOf: id("late_refund_of"),
     fingerprint: label("fingerprint").notNull(),
     appliedAmount: money("applied_amount").notNull(),
     tipAmount: money("tip_amount").notNull().default(0),
@@ -59,6 +60,10 @@ export const refunds = table(
     refsBeforeSend: labelList("refs_before_send"),
     providerRefundRef: label("provider_refund_ref"),
     providerStatus: refundState("provider_status"),
+    lastLookupAnswer: enumType(["none", "pending", "ambiguous", "unreachable"])(
+      "last_lookup_answer",
+    ),
+    counted: flag("counted").notNull().default(false),
     lastLookupAt: tsString("last_lookup_at"),
     nextRetryAt: tsString("next_retry_at"),
     drawerOpenedAt: tsString("drawer_opened_at"),
@@ -107,6 +112,12 @@ export const refunds = table(
       foreignColumns: [persons.id],
       name: "refunds_attested_by_fk",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.lateRefundOf],
+      foreignColumns: [t.id],
+      name: "refunds_late_refund_fk",
+    }).onDelete("restrict"),
+    unique("refunds_late_refund_key").on(t.lateRefundOf),
     unique("refunds_bill_submission_key").on(t.billPaymentId, t.submissionId),
     unique("refunds_sale_submission_key").on(t.saleId, t.submissionId),
     uniqueIndex("refunds_pending_tender_key")
@@ -147,7 +158,18 @@ export const refunds = table(
       "refunds_completed_at_ck",
       sql`(${t.state} = 'completed') = (${t.completedAt} is not null)`,
     ),
-    check("refunds_failed_at_ck", sql`(${t.state} = 'failed') = (${t.failedAt} is not null)`),
+    check(
+      "refunds_failed_at_ck",
+      sql`(${t.state} = 'failed' or
+      (${t.state} = 'completed' and ${t.attestedBy} is not null and ${t.sentAt} is not null
+       and ${t.providerStatus} is 'completed' and ${t.providerRefundRef} is not null and ${t.failedAt} is not null))
+       = (${t.failedAt} is not null)`,
+    ),
+    check(
+      "refunds_counted_ck",
+      sql`${t.counted} = 0 or (${t.counted} = 1 and ${t.attestedBy} is not null and ${t.failedAt} is not null and ${t.sentAt} is not null)`,
+    ),
+    check("refunds_lookup_answer_ck", enumCheck(t.lastLookupAnswer)),
     check(
       "refunds_sent_ck",
       sql`typeof(${t.sendCount}) = 'integer' and ${t.sendCount} >= 0 and (${t.sendCount} = 0) = (${t.sentAt} is null)`,
@@ -169,7 +191,9 @@ export const refunds = table(
     ),
     check(
       "refunds_attestation_ck",
-      sql`(${t.attestedBy} is null) = (${t.attestationNote} is null) and (${t.attestedBy} is null or (${t.state} <> 'pending' and length(trim(${t.attestationNote})) > 0))`,
+      sql`(${t.counted} = 1 and ${t.attestationNote} is null) or
+        ((${t.attestedBy} is null) = (${t.attestationNote} is null)
+         and (${t.attestedBy} is null or (${t.state} <> 'pending' and length(trim(${t.attestationNote})) > 0)))`,
     ),
   ],
 );
