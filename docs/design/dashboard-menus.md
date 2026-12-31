@@ -168,10 +168,11 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   `01-settings-season-*`, `02-settings-open-*`, `02-dates-daily-1280`, `02-dates-weekly-1280` and the
   Spanish `90-*`. The tab shows only in a department with tables, and only when online booking is
   available on the box. In the department's editor it stands after Table service and, where it shows,
-  Online table orders. Add profile, Paint booking hours, each profile's ⋮ and a warning's Paint button
-  are not drawn until their editors are built, and until then a profile's name is not a link. Until
-  any booking hours are painted, "No booking hours are painted yet." stands under the profiles and
-  there is no season warning. After that, the current season and the next each have their own amber
+  Online table orders. Each profile's row opens it and has a ⋮ with Edit; Add profile stands under the
+  list. Somebody who can only view gets the rows without a link or ⋮, and no Add profile. Paint booking
+  hours and a warning's Paint button are not drawn until the painter is built. Until any booking hours
+  are painted, "No booking hours are painted yet." stands under the profiles and there is no season
+  warning. After that, the current season and the next each have their own amber
   box, under the profiles, while they have no booking hours. The current season's says "Guests can't
   book its dates." The next season's says when its first dates open or, once they are open, the day
   from which guests can't book. While a number is wrong, its card stays open and Save is greyed. The
@@ -181,14 +182,8 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   keeps the unsaved changes. Saving with the switch turned off asks "Turn off online booking?" first,
   with Cancel and Turn off. For a person who may only view, the tab stands last, after Floor plans,
   with the settings greyed and no link, QR code, Cancel or Save.
-- **Online booking profiles and painting (not built, A1013 stage 2):** the same folder's
-  `03-profile-quiet-*`, `04-profile-busy-*` and `04-profile-sizes-*` (a profile); `05-paint-hours-*`
-  (painting booking hours); `06-calendar-*` (Online booking under the Calendar's Show); with
-  `91-es-paint-hours-*`, `91-es-profile-*` and the dark `94-dark-paint-hours-*`. Once built, the
-  painter's switch has three choices, Opening hours, Staffing and Online booking; the rest of the two
-  Calendar entries above stays, and "Calendar on a phone" replaces the grey sentences, the
-  "Shaded: …" line and the phone layout of `05-paint-hours-*`, `91-es-paint-hours-*` and
-  `94-dark-paint-hours-*`. Set aside: `first-round/`.
+- **Booking profiles (built):** the same folder's `03-profile-quiet-*`, `04-profile-busy-*`,
+  `04-profile-sizes-*` and `91-es-profile-*`.
   On a profile's page, Delete… stands beside Cancel; a new profile has no Delete…. When a profile
   cannot be deleted because it is painted, Delete… opens a window that says only where, "Busy is
   painted in Winter and on 24 Dec.", with Close. A date in another year has its year. "Zones guests
@@ -200,8 +195,19 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   A profile opens inside the department's Online booking tab, at its own address. The department's
   name, the tabs and the menu stay. An "Online booking" link and the profile's name, or "New
   profile", take the place of the switch, the list and the cards, and the profile's own Cancel,
-  Delete… and Save take the place of the tab's. The link, Cancel, Save and Delete all return to the
-  same tab. Opening a profile while the tab has unsaved changes asks first.
+  Delete… and Save take the place of the tab's. Somebody who can only view sees none of those three
+  buttons. The link, Cancel, Save and Delete all return to the same tab. The keyboard starts on the
+  profile's name and returns to the row or ⋮ that opened it, or to Add profile when that row is gone
+  or a new profile was being added. Opening a profile while the tab has unsaved changes asks first.
+  Account settings opens over a profile without asking and keeps its unsaved changes. A link to a
+  deleted profile opens the list, with "That booking profile no longer exists." in the floating red
+  box.
+- **Painting online booking hours (not built, A1013 stage 2):** the same folder's `05-paint-hours-*`;
+  `06-calendar-*` (Online booking under the Calendar's Show); with `91-es-paint-hours-*` and the dark
+  `94-dark-paint-hours-*`. Once built, the painter's switch has three choices, Opening hours, Staffing
+  and Online booking; the rest of the two Calendar entries above stays, and "Calendar on a phone"
+  replaces the grey sentences, the "Shaded: …" line and the phone layout of `05-paint-hours-*`,
+  `91-es-paint-hours-*` and `94-dark-paint-hours-*`. Set aside: `first-round/`.
 - **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
   `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
 - **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`;
