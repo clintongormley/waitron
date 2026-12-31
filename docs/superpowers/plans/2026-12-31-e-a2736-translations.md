@@ -85,6 +85,8 @@ files:
 
 ## PR 5a · Review one item at a time
 
+- [ ] In `content-translations-dialog.review.test.ts`, check that the language row still opens the image suggestion when it is the only one left and Accept all excludes it (watcher, 31 December 22:56).
+
 - [ ] Replace the suggestions review with To review. In `content-translations-dialog.{review,unsaved,drafts}.test.ts` cover 150 items × two languages, Languages (main always shown), two blocks across or one on phones, ↳, locks, units, Was, staff notes and item links. Typing removes purple only. Undo, Save and next, Skip, back and Close handle drafts and conflicts. Ask before leaving only for typing. Enter never saves. Check last Save versus finished message.
 - [ ] Use PR 1’s input and footer. Keep language blocks independent so J can return drafts with Done. No Translate or Suggest again yet. Remove Review waiting fixes and notes, waitingFixes and fixesOnly end to end. Preserve navigation, accessibility and uncertain-save tests.
 

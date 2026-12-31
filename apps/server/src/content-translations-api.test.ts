@@ -37,6 +37,8 @@ import {
   createMenu,
   createProduct,
   listContentSuggestions,
+  countOfferedSuggestions,
+  readTranslationEditorSettings,
   writeContentLanguages,
   setProductVariants,
   addMember,
@@ -1539,6 +1541,15 @@ it.each([
     expect(edits.map((e) => (e.kind === "unit" ? "unit" : e.language)).sort()).toEqual(
       [...offered].sort(),
     );
+    if (size === 200) {
+      // Sort 999 deleted images before this one so a cut at 1,000 rows splits its two names.
+      const missing = { kind: "image", language: "ca", expected: "{}", text: "Cake" } as const;
+      const filler = Array.from({ length: 999 }, (_, i) => ({ ...missing, itemId: "!" + i }));
+      await suite.db.insert(contentSuggestions).values(filler);
+      const settings = await app((tx) => readTranslationEditorSettings(tx, context));
+      const count = await countOfferedSuggestions(suite.db, settings, ["image"]);
+      expect(count).toEqual({ waiting: 1, waitingByLanguage: { ca: 1, es: 1 } });
+    }
     const response = await send("PUT", { edits });
     expect(response.ok, await response.text()).toBe(true);
     const [saved] = await suite.db.select().from(units).where(eq(units.id, unit!.id));

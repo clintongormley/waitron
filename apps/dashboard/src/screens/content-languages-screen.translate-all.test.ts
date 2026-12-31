@@ -575,7 +575,7 @@ it("confirms offered names across pages, leaving both kinds of correction for re
   expect(el.shadowRoot!.querySelector("wt-toast")?.matches(":popover-open")).toBe(true);
 });
 
-it("reports confirmed names and the outstanding selection when the second save is refused", async () => {
+it.each(["later", "now", "away"])("reports a refused second save (%s)", async (when) => {
   setLocale("en-GB");
   const live = new LiveData();
   let first = read({
@@ -583,13 +583,16 @@ it("reports confirmed names and the outstanding selection when the second save i
     suggestions: Array.from({ length: 100 }, (_, i) => offered(String(i))),
     next: "more",
   });
-  const { el } = await mount(
+  const { el, api } = await mount(
     {
       getContentSuggestions: async (query: { after?: string }) =>
         query.after ? read({ suggestions: [offered("a"), offered("b")] }) : first,
       saveContentTranslations: vi
         .fn()
-        .mockResolvedValueOnce({})
+        .mockImplementationOnce(async () => {
+          if (when === "away") el.remove();
+          if (when === "now") first = read();
+        })
         .mockRejectedValueOnce({
           code: "content.translation_refused",
           params: { causeCode: "content.translation_stale" },
@@ -602,6 +605,15 @@ it("reports confirmed names and the outstanding selection when the second save i
   const dialog = () => el.shadowRoot!.querySelector("dashboard-content-accept-dialog");
   await vi.waitFor(() => expect(dialog()).not.toBeNull());
   await userEvent.click(dialog()!.shadowRoot!.querySelector("wt-button:not([slot])")!);
+  await vi.waitFor(() => expect(api.saveContentTranslations).toHaveBeenCalledTimes(2));
+  if (when === "away") return;
+  if (when === "now") {
+    await vi.waitFor(() => expect(bar(el).run).toBeNull());
+    expect(bar(el).shadowRoot!.textContent).toContain(
+      "These names or their language settings changed.",
+    );
+    return;
+  }
   await vi.waitFor(() => expect(bar(el).shadowRoot!.textContent).toContain("2 suggestions left."));
   expect(el.shadowRoot!.querySelector("wt-toast")?.message).toBe("100 suggestions accepted.");
   expect
@@ -610,7 +622,7 @@ it("reports confirmed names and the outstanding selection when the second save i
   first = read();
   live.invalidate([{ type: "content_suggestion_jobs" }]);
   await vi.waitFor(() => expect(bar(el).run).toBeNull());
-  expect(bar(el).error).toBe("");
+  expect(bar(el).error).toBe("These names or their language settings changed.");
 });
 
 it.each([SENDING, run()])("says staff can leave the page while $state", async (active) => {
@@ -678,23 +690,29 @@ it("returns focus to the heading when accepting the last name removes the banner
   await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
 });
 
-it.each(["connection.failed", "cloud.unavailable", "content.translation_stale"])(
-  "retries a failed confirmation read without saving (%s)",
+it.each(["connection.failed", "cloud.unavailable", "content.translation_stale", "refresh"])(
+  "recovers from a failed confirmation read without saving (%s)",
   async (code) => {
+    const live = new LiveData();
     const first = read({ run: run({ waiting: 1, state: "done" }), next: "more" });
-    const { el, api } = await mount({
-      getContentSuggestions: vi
-        .fn()
-        .mockResolvedValueOnce(first)
-        .mockRejectedValueOnce({ code })
-        .mockResolvedValue(read({ suggestions: [offered("bread")] })),
-    });
+    const getContentSuggestions = vi
+      .fn()
+      .mockResolvedValueOnce(first)
+      .mockRejectedValueOnce({ code: code === "refresh" ? "connection.failed" : code })
+      .mockResolvedValue(read({ suggestions: [offered("bread")] }));
+    const { el, api } = await mount({ getContentSuggestions }, live);
     await vi.waitFor(() => expect(bar(el).run?.waiting).toBe(1));
     await userEvent.click(bar(el).shadowRoot!.querySelector("[data-test=accept-all]")!);
     const root = el.shadowRoot!;
     await vi.waitFor(() => expect(root.querySelector("[data-first-read-failed]")).not.toBeNull());
     expect(bar(el).error).toBe("");
     expect(root.querySelector("dashboard-content-accept-dialog")).toBeNull();
+    if (code === "refresh") {
+      live.invalidate([{ type: "content_suggestion_jobs" }]);
+      await vi.waitFor(() => expect(root.querySelector("[data-first-read-failed]")).toBeNull());
+      expect(api.saveContentTranslations).not.toHaveBeenCalled();
+      return;
+    }
     root.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
     await vi.waitFor(() =>
       expect(root.querySelector("dashboard-content-accept-dialog")).not.toBeNull(),
