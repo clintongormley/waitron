@@ -178,7 +178,7 @@ export class ContractWindow extends LitElement {
   @state() private correcting?: Correction;
   @state() private day?: string;
   @state() private busy?: "save" | "reload";
-  @state() private overlap = "";
+  @state() private dateError?: { field: "starts" | "ends"; message: string };
   @state() private conflict = false;
   @state() private refusal = "";
   private baseline!: Draft;
@@ -202,7 +202,6 @@ export class ContractWindow extends LitElement {
   }
   private scope?: DraftScope<Draft>;
   private leave?: LeaveCoordinator;
-  private overlapField = "starts";
   private readonly correctionFeedback = new FormFeedback(this);
   private readonly feedback = new FormFeedback(this);
   override connectedCallback() {
@@ -250,7 +249,7 @@ export class ContractWindow extends LitElement {
       (await this.leave.request({ scopes: [this], reason, proceed() {} })) === "proceeded");
   private edit(draft: Draft) {
     this.draft = draft;
-    this.overlap = "";
+    this.dateError = undefined;
     this.refusal = "";
     this.scope!.changed();
   }
@@ -359,7 +358,7 @@ export class ContractWindow extends LitElement {
   private async submit(contracts?: ContractDraft[]) {
     if (this.busy) return;
     this.busy = contracts ? "save" : "reload";
-    this.overlap = "";
+    this.dateError = undefined;
     this.refusal = "";
     const url = "/management-api/contracts/" + encodeURIComponent(this.loaded.person.personId);
     try {
@@ -381,13 +380,19 @@ export class ContractWindow extends LitElement {
     } catch (error) {
       const code = codeOf(error);
       if (code === "contract.changed") this.conflict = true;
-      else if (code === "contract.overlaps") {
-        const { index, starts, ends } = this.draft;
-        const { startDate, endDate } =
-          (contracts && overlappingContract(contracts, index, starts, ends)) ??
-          (error as { params: { startDate: string; endDate: string | null } }).params;
-        this.overlapField = startDate > this.draft.starts ? "ends" : "starts";
-        this.overlap = overlapMessage(startDate, endDate);
+      else if (code === "contract.start_closed" || code === "contract.overlaps") {
+        if (code === "contract.start_closed") {
+          this.dateError = { field: "starts", message: codeMessage(code) };
+        } else {
+          const { index, starts, ends } = this.draft;
+          const { startDate, endDate } =
+            (contracts && overlappingContract(contracts, index, starts, ends)) ??
+            (error as { params: { startDate: string; endDate: string | null } }).params;
+          this.dateError = {
+            field: startDate > this.draft.starts ? "ends" : "starts",
+            message: overlapMessage(startDate, endDate),
+          };
+        }
         this.busy = undefined;
         await this.feedback.focus(this.shadowRoot!);
       } else this.refusal = codeMessage(code);
@@ -472,7 +477,7 @@ export class ContractWindow extends LitElement {
         label=${t(key)}
         ?required=${key === "starts"}
         .value=${correction ? input[key] : this.draft[key]}
-        .error=${!correction && key === this.overlapField && this.overlap ? this.overlap : check ? errors[key] : ""}
+        .error=${!correction && key === this.dateError?.field ? this.dateError.message : check ? errors[key] : ""}
         @wt-change=${(e: CustomEvent<{ value: string }>) => {
           e.stopPropagation();
           if (correction) change(key)(e);

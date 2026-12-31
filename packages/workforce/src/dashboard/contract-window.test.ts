@@ -1,3 +1,4 @@
+import { registerCodeMessages } from "@waitron/dashboard-kit";
 import { it, expect } from "vitest";
 import { first, original, planned, show } from "../../test/contract-window.js";
 
@@ -121,6 +122,21 @@ it("keeps refused hours until Reload reads the new revision", async () => {
   await press("[data-reload]");
   expect(request).toHaveBeenLastCalledWith(url, "GET");
   expect(root.querySelector("wt-number-stepper")!.value).toBe("40");
+});
+it("keeps a start refused for a closed month beside its explanation until edited", async () => {
+  registerCodeMessages({
+    "contract.start_closed": { en: "Closed month", es: "Closed month" },
+  });
+  const { root, type, save, request } = await show();
+  request.mockRejectedValueOnce({ code: "contract.start_closed" });
+  await type("starts", "2026-01-05");
+  await save();
+  const start = root.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="starts"]')!;
+  expect(start.error).toBe("Closed month");
+  expect(start.value).toBe("2026-01-05");
+  expect(root.querySelector("wt-modal")!.open).toBe(true);
+  await type("starts", "2026-01-01");
+  expect(start.error).toBe("");
 });
 it("shows the other contract's dates beside Start date on overlap", async () => {
   const { root, type, save, request } = await show();
