@@ -267,6 +267,33 @@ async function refuseClosedStartLeftOut(
   }
 }
 
+// Pay can change only at a terms boundary. Days outside either contract do not survive the edit.
+function refuseChangedPay(stored: readonly StoredContract[], drafts: readonly ContractDraft[]) {
+  for (const old of stored) {
+    for (const draft of drafts) {
+      const starts = [...old.terms, ...draft.terms].map((row) => row.startsOn);
+      for (const day of starts) {
+        if (
+          day < old.startDate ||
+          day < draft.startDate ||
+          (old.endDate !== null && day > old.endDate) ||
+          (draft.endDate !== null && day > draft.endDate)
+        )
+          continue;
+        const before = inForce(old.terms, day)?.pay;
+        const after = inForce(draft.terms, day)?.pay;
+        if (
+          !isDeepStrictEqual(
+            before ? { ...before, toCheck: false } : null,
+            after ? { ...after, toCheck: false } : null,
+          )
+        )
+          throw new AppError("contract.pay_change", {});
+      }
+    }
+  }
+}
+
 export async function savePersonContracts(
   tx: Transaction,
   managerId: string,
@@ -287,23 +314,13 @@ export async function savePersonContracts(
   refuseStartedChanges(stored, drafts, today);
   await refuseClosedStartLeftOut(tx, stored, drafts);
   refuseOverlaps(stored, drafts);
+  if (!canManagePay) refuseChangedPay(stored, drafts);
 
   // Rows left out go first: a new row may take the unique day of one that is removed.
   const keptTerms = new Set(drafts.flatMap(({ terms }) => terms.map(({ id }) => id)));
   for (const contract of stored) {
-    for (const [index, { id, pay }] of contract.terms.entries()) {
-      if (keptTerms.has(id)) continue;
-      const before = contract.terms[index - 1]?.pay;
-      if (
-        !canManagePay &&
-        !isDeepStrictEqual(
-          pay ? { ...pay, toCheck: false } : null,
-          before ? { ...before, toCheck: false } : null,
-        )
-      )
-        throw new AppError("contract.pay_change", {});
-      await tx.delete(employmentTerms).where(eq(employmentTerms.id, id));
-    }
+    for (const { id } of contract.terms)
+      if (!keptTerms.has(id)) await tx.delete(employmentTerms).where(eq(employmentTerms.id, id));
     if (!drafts.some(({ id }) => id === contract.id))
       await tx.delete(employments).where(eq(employments.id, contract.id));
   }

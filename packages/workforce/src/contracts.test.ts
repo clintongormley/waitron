@@ -815,6 +815,44 @@ it("does not lose pay when a future contract is sent back as new without pay acc
   const first = terms("2027-01-01");
   const draft = contract(first.startsOn, null, [first]);
   expect((await save(0, { ...draft, terms: [{ ...first, pay: salary }] })).status).toBe(200);
-  expect((await limited.save(1, [draft])).status).toBe(409);
+  expect(await limited.refused(1, [draft])).toEqual({
+    status: 409,
+    code: "contract.pay_change",
+    params: {},
+  });
   expect(await read()).toMatchObject({ revision: 1, contracts: [{ terms: [{ pay: salary }] }] });
 });
+
+it.each(["end", "start", "cancel", "replace terms"])(
+  "allows a manager to %s without changing pay on any retained day",
+  async (action) => {
+    const { limited, save, read } = await payAccess();
+    const first = terms("2027-01-01");
+    const later = terms("2027-03-01");
+    const raise = { ...salary, amountCents: 170000 };
+    const draft = {
+      ...contract(first.startsOn),
+      terms: [
+        { ...first, pay: salary },
+        { ...later, pay: raise },
+      ],
+    };
+    expect((await save(0, draft)).status).toBe(200);
+    const [stored] = (await limited.read()).contracts;
+    const [jan, march] = stored!.terms;
+    const changes =
+      action === "cancel"
+        ? []
+        : action === "end"
+          ? [{ ...stored, endDate: "2027-01-31", terms: [jan] }]
+          : action === "start"
+            ? [{ ...stored, startDate: later.startsOn, terms: [march] }]
+            : [{ ...stored, terms: [jan, later] }];
+    expect((await limited.save(1, changes)).status).toBe(200);
+    const remaining = action === "end" ? [salary] : action === "start" ? [raise] : [salary, raise];
+    expect(await read()).toMatchObject({
+      revision: 2,
+      contracts: action === "cancel" ? [] : [{ terms: remaining.map((pay) => ({ pay })) }],
+    });
+  },
+);
