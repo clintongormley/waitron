@@ -460,15 +460,15 @@ declare module "@waitron/shared" {
      */
     "fiscal.certificate_not_accepted": { page: string } | { date: string };
 
-    /** `installCertificate` (./certificate-install.ts): another install changed the vault after the
-     * dialog read the card. */
+    /** `prepareCertificateSave`, `writeInstall` (./certificate-install.ts) and `validateCertificate`: the
+     * vault changed after the person's page read the card. */
     "fiscal.certificate_changed": Record<string, never>;
 
     /** `prepareCertificateSave`: no remembered valid answer fits, or the certificate has expired or is
      * not valid yet, so nothing is saved. */
     "fiscal.certificate_not_validated": Record<string, never>;
 
-    /** `installCertificate`: a malformed request body. Names the field, never its value. */
+    /** A malformed certificate request. Names the field, never its value. */
     "fiscal.certificate_request_invalid": { field: string };
 
     /**

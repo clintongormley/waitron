@@ -1,75 +1,19 @@
 import { credentialRevision, putCredential, type KeyRing } from "@waitron/credentials";
-import {
-  readVenue,
-  readTaxpayer,
-  withTransaction,
-  type Database,
-  type DeploymentEnvironment,
-  type Transaction,
-} from "@waitron/db";
-import type { CertificateAccepted, FiscalDutyLog } from "@waitron/fiscal";
+import { readVenue, type Database, type Transaction } from "@waitron/db";
+import type { FiscalDutyLog } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
-import {
-  aeatEndpointFor,
-  mtlsFetch,
-  prepareCandidate,
-  rememberInstalled,
-  type CertMaterial,
-} from "./aeat-transport.js";
-import { checkWithAuthority, type CheckTransport } from "./certificate-check.js";
+import { prepareCandidate, rememberInstalled, type CertMaterial } from "./aeat-transport.js";
 import {
   checkCandidate,
   expiredBy,
   invalid,
   parseCandidate,
   refused,
+  type FileRefusal,
 } from "./certificate-candidate.js";
-import { normaliseTaxId, type CertificateDetails } from "./certificate-file.js";
-import { latestInstall, recordInstall } from "./certificate-record.js";
+import type { CertificateDetails } from "./certificate-file.js";
+import { recordInstall } from "./certificate-record.js";
 import "./errors.js";
-
-export const CERTIFICATE_REFUSAL_REASONS = [
-  "too_large",
-  "unavailable",
-  "unreadable",
-  "old_encryption",
-  "no_private_key",
-  "passphrase_wrong",
-  "expired",
-  "not_yet_valid",
-  "same",
-  "other_taxpayer",
-  "unreachable",
-  "closed",
-  "not_accepted",
-  "aeat_refused",
-  "aeat_fault",
-  "aeat_http",
-  "check_failed",
-] as const;
-
-type RefusalReason = (typeof CERTIFICATE_REFUSAL_REASONS)[number];
-
-export interface InstallAnswer {
-  outcome: "installed" | "refused";
-  reason: "installed" | RefusalReason;
-  field?: "file" | "passphrase";
-  details?: Record<string, string | number>;
-}
-
-export interface InstallDeps {
-  db: Database;
-  ring: KeyRing;
-  nodeId: string;
-  environment: DeploymentEnvironment;
-  authorize(tx: Transaction): Promise<{ personId: string }>;
-  log?: FiscalDutyLog;
-  transport?: CheckTransport;
-  checkTimeoutMs?: number;
-  /** Read after AEAT answers and again in the final write; `now` is only when the request began. */
-  clock?: () => Date;
-  accepted?: CertificateAccepted;
-}
 
 interface InstallBody {
   pfxBase64: string;
@@ -103,7 +47,7 @@ export async function venueTimeZone(tx: Transaction): Promise<string> {
 
 type Local =
   | { ok: true; details: CertificateDetails; pfxBase64: string; material: CertMaterial }
-  | { ok: false; answer: InstallAnswer };
+  | { ok: false; answer: FileRefusal };
 
 export async function checkLocally(
   body: Pick<InstallBody, "pfxBase64" | "passphrase">,
@@ -179,101 +123,4 @@ export function finishInstall(
     validUntil: details.validUntil.toISOString(),
     endpoint: checkedEndpoint,
   });
-}
-
-/**
- * Installs a replacement AEAT certificate once every local check and AEAT's own answer pass. The
- * answer is the request's normal result; only a malformed body, a refused authorisation or a vault
- * changed since the card was read throw.
- */
-export async function installCertificate(
-  deps: InstallDeps,
-  rawBody: unknown,
-  now: Date,
-): Promise<InstallAnswer> {
-  const body = parseInstallBody(rawBody);
-  const clock = deps.clock ?? (() => new Date());
-  const refuse = (answer: InstallAnswer): InstallAnswer => {
-    deps.log?.("info", "fiscal.certificate_refused", {
-      reason: answer.reason,
-      ...(answer.field === undefined ? {} : { field: answer.field }),
-    });
-    return answer;
-  };
-
-  // Decision 18 (A795 plan): one logical change split across two transactions on purpose, so no
-  // transaction is open while AEAT answers (up to 30 seconds) and sales go on meanwhile
-  // (./certificate-install.concurrency.test.ts records one). One read transaction authorises and
-  // reads what the checks need; the checks and the live check run with none; one short write
-  // transaction authorises again, since a session may have ended meanwhile, and refuses if the
-  // vault changed after the card was read, if the certificate has expired since the local check, or if
-  // the tax ID is no longer the one that was checked.
-  const read = await withTransaction(deps.db, async (tx) => {
-    await deps.authorize(tx);
-    const taxpayer = await readTaxpayer(tx);
-    if (taxpayer === null) {
-      throw new Error("taxpayer is empty: there is no taxpayer to check a certificate against");
-    }
-    const timeZone = await venueTimeZone(tx);
-    const latest = await latestInstall(tx, deps.nodeId);
-    return { taxpayer, timeZone, installedFingerprint: latest?.fingerprint ?? null };
-  });
-
-  const local = await checkLocally(
-    body,
-    {
-      taxId: read.taxpayer.taxId,
-      timeZone: read.timeZone,
-      installedFingerprint: read.installedFingerprint,
-    },
-    now,
-  );
-  if (!local.ok) return refuse(local.answer);
-
-  const checked = await checkWithAuthority({
-    material: local.material,
-    taxpayer: { legalName: read.taxpayer.legalName, taxId: read.taxpayer.taxId },
-    timeZone: read.timeZone,
-    now,
-    transport: deps.transport ?? {
-      endpointFor: aeatEndpointFor(deps.environment),
-      fetchFor: mtlsFetch,
-    },
-    ...(deps.checkTimeoutMs === undefined ? {} : { timeoutMs: deps.checkTimeoutMs }),
-  });
-  if (!checked.ok) return refuse({ outcome: "refused", reason: checked.reason });
-
-  const checkedAt = clock();
-
-  const install = {
-    local,
-    timeZone: read.timeZone,
-    expectedRevision: body.expectedRevision,
-    checkedEndpoint: checked.endpoint,
-    checkedAt,
-  };
-  const result = await withTransaction(deps.db, async (tx) => {
-    const { personId } = await deps.authorize(tx);
-    const checkedFor = normaliseTaxId(read.taxpayer.taxId);
-    const taxpayerNif = normaliseTaxId((await readTaxpayer(tx))?.taxId ?? "");
-    if (taxpayerNif !== checkedFor)
-      return refused("other_taxpayer", "file", {
-        nif: local.details.taxId ?? checkedFor,
-        taxpayerNif,
-      });
-    const written = await writeInstall(tx, { ...deps, clock }, install, personId);
-    if ("revision" in written)
-      await deps.accepted?.(tx, { revision: written.revision, taxId: read.taxpayer.taxId });
-    return written;
-  });
-  if ("answer" in result) return refuse(result.answer);
-  if (!("revision" in result))
-    return refuse(refused(result.reason, "file", { date: result.date }).answer);
-  finishInstall(deps, install, result.revision);
-
-  return {
-    outcome: "installed",
-    reason: "installed",
-    details: { checkedAt: checkedAt.toISOString() },
-  };
 }

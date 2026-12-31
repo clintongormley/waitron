@@ -52,12 +52,8 @@ export interface FiscalDutyDeps {
   readonly signal?: AbortSignal;
 }
 
-export type FiscalSampleFailure = Pick<FiscalCertificateAnswer, "reason" | "details">;
-
-export interface FiscalCertificateAnswer {
-  readonly outcome: "installed" | "refused";
+export interface FiscalSampleFailure {
   readonly reason: string;
-  readonly field?: string;
   readonly details?: Readonly<Record<string, string | number>>;
 }
 
@@ -108,23 +104,6 @@ export interface FiscalCertificateSeat {
     body: unknown,
     now: Date,
   ): Promise<Readonly<Record<string, unknown>>>;
-  /** Every check, then one write; a refusal is an answer, not a throw. Throws only for the request
-   * itself. `authorize` runs in the read before anything leaves the box, and again in the write. */
-  install(
-    deps: {
-      db: Database;
-      ring: KeyRing;
-      nodeId: string;
-      environment: DeploymentEnvironment;
-      authorize(tx: Transaction): Promise<{ personId: string }>;
-      log?: FiscalDutyLog;
-      /** Read after AEAT answers and again in the write; `now` is when the request began. */
-      clock?: () => Date;
-      accepted?: CertificateAccepted;
-    },
-    body: unknown,
-    now: Date,
-  ): Promise<FiscalCertificateAnswer>;
   /** Checks the stored certificate and itself writes nothing. `authorize` runs before the check and after
    * it, `clock` once the authority accepts. Aborting `signal` before the second `authorize` rejects. */
   validate?(

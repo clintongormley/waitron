@@ -19,7 +19,6 @@ export {
 export type { ClockWitness, ClockWitnessVerdict } from "./clock-witnesses.js";
 export type {
   FiscalBackendDeps,
-  FiscalCertificateAnswer,
   FiscalCertificateReminder,
   CertificateAccepted,
   FiscalCertificateSeat,
