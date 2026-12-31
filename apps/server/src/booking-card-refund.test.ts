@@ -387,6 +387,16 @@ describe("the booking's own receipt", () => {
     expect(await receipt(s.sale)).toEqual([]);
   });
 
+  it("names an unanswered refund of a closed bill's extra even where none can be offered", async () => {
+    const s = await closedWithExtra();
+    lose(false);
+    ok(await refund(s, "card", "2.00"));
+    const [row] = await inTx(venue(), (tx) =>
+      readRefundableTenders(tx, s.sale, { closedBooking: false }),
+    );
+    expect(row).toMatchObject({ appliedRemaining: "0.00", pendingRefundId: expect.any(String) });
+  });
+
   it("lets the Dashboard send a closed bill's extra to the card", async () => {
     const s = await closedWithExtra();
     const { token } = await inTx(venue(), (tx) =>
@@ -448,6 +458,15 @@ describe("a booking's extra kept as a tip", () => {
     expect(sent()).toEqual(["4.00"]);
     expect(storedTips()).toEqual([{ method: "card", applied: 0, tip: 400, kept: 400 }]);
     expect(corrections(s.sale)).toEqual([-400]);
+  });
+
+  it("keeps the €1.00 left spare after a return before the party was seated", async () => {
+    const { billId, advanceSaleId: sale } = await booked("10.00", ["Snack"]);
+    await returnBefore(sale, "5.00");
+    const s = { billId, sale, paymentId: await apply(billId, sale) };
+    await keep(s, "1.00");
+    expect(await onAdvance.balance(billId)).toMatchObject({ overpaid: "0.00", tips: "1.00" });
+    expect(corrections(sale)).toEqual([-500, -100]);
   });
 
   it("is sent back to the card while its correction waits for the bill to close", async () => {
