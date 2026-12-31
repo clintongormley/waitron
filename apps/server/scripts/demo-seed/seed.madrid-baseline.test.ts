@@ -780,8 +780,8 @@ for (const locale of ["en", "es"] as const) {
     }
     expect(createHash("sha256").update(stable(normalizedWork)).digest("hex")).toBe(
       {
-        en: "2eb15727484c3bb867b05ffda0dac3db1ce59371077ca4773cec48a31316b0b3",
-        es: "93b141898ac30156d9b1027e8d4145ded1337a6ace92233a4c84c540380a3e02",
+        en: "bceb0155372dfdfa06358ec34539878e8a50812efa767dfaf135a0d21c2ed3e1",
+        es: "376c9ea23e32e4d21265ce3589072b049ce297334e9787314f2bc28e8e7d631d",
       }[locale],
     );
     const photoSizes = new Map<string, { width: number; height: number }>();

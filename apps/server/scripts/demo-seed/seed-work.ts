@@ -47,7 +47,8 @@ export async function seedWork(
   const month = today.slice(0, 7) + "-01";
   const previous = previousMonth(month);
   const first = previousMonth(previous);
-  const draft = addDay(weekStartOf(today), 7);
+  const currentWeek = weekStartOf(today);
+  const draft = addDay(currentWeek, 7);
   const country = await readCountryWork(tx);
 
   const profiles: string[] = [];
@@ -106,6 +107,8 @@ export async function seedWork(
     const personId = staff[index]!;
     let startsOn = month;
     while (!weekdays.includes(weekdayOf(startsOn))) startsOn = addDay(startsOn, 1);
+    // Keep the draft's first shift for the personal limit warning.
+    if (startsOn >= draft) startsOn = addDay(startsOn, 1);
     const dates = Array.from({ length: leaveDays }, (_, i) => addDay(startsOn, i));
     leave.set(personId, dates);
     const absenceId = await createAbsence(tx, {
@@ -126,8 +129,7 @@ export async function seedWork(
     const days = new Map<string, number>();
     for (let day = first; day < addDay(draft, 7); day = addDay(day, 1)) {
       if (day === today || leave.get(personId)?.includes(day)) continue;
-      if (person.contract && day.slice(0, 7) === today.slice(0, 7) && holidays.includes(day))
-        continue;
+      if (person.contract && day >= month && holidays.includes(day)) continue;
       const weekday = weekdayOf(day);
       if (person.weekdays.includes(weekday)) days.set(day, person.minutes);
       else if (day === addDay(draft, 5) && person.draftExtra) days.set(day, person.draftExtra);
@@ -151,6 +153,8 @@ export async function seedWork(
           dates.length * person.minutes;
         for (const day of dates.reverse()) {
           if (!remaining) break;
+          // A month-end adjustment must not put this week's rota over contract.
+          if (remaining > 0 && day >= currentWeek) continue;
           const change = Math.max(
             -person.minutes,
             Math.min(
@@ -167,7 +171,7 @@ export async function seedWork(
   }
   const area = (await listStaffingAreas(tx)).find((item) => item.area.kind === "department")!.area;
   const role = (await listStaffRoles(tx)).find((r) => r.holderIds.includes(staff[4]!))!;
-  const placeDay = addDay(draft, 2);
+  const placeDay = addDay(draft, weekdayOf(today) === 3 ? 3 : 2);
   const season = seasonOn(await readSeasons(tx), placeDay)!;
   await saveSeasonStaffing(tx, season.id, [
     {

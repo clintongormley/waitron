@@ -48,6 +48,9 @@ async function demo(today: string, country: "ES" | "GB" = "ES", dataSet = CASA_D
 }
 
 for (const [today, start, draft] of [
+  ["2026-12-31", "2026-10-01", "2027-01-04"],
+  ["2027-03-17", "2027-01-01", "2027-03-22"],
+  ["2027-08-01", "2027-06-01", "2027-08-02"],
   ["2027-01-03", "2026-11-01", "2027-01-04"],
   ["2027-03-15", "2027-01-01", "2027-03-22"],
   ["2027-12-30", "2027-10-01", "2028-01-03"],
@@ -70,9 +73,25 @@ for (const [today, start, draft] of [
         readRotaWeek(tx, addDay(draft, -7)),
       );
       expect(published.shifts.filter((s) => s.businessDay === today)).toHaveLength(0);
+      expect
+        .soft(
+          published.days
+            .flatMap((d) => d.areas.flatMap((a) => a.match.slots))
+            .filter((s) => s.status.kind === "unfilled"),
+        )
+        .toHaveLength(0);
+      expect
+        .soft(
+          validateRoster(published.shifts, {
+            data: await readWorkRules(suite.db),
+            weeks: [addDay(draft, -7)],
+            clock: await withTransaction(suite.db, readVenueClock),
+          }),
+        )
+        .toEqual([]);
       if (today === "2027-03-15")
         expect(new Set(published.shifts.map((s) => s.businessDay)).size).toBe(6);
-      if (today === "2027-01-03") {
+      if (today === "2027-01-03" || today === "2026-12-31") {
         expect(
           published.shifts.filter((s) => s.businessDay === "2027-01-01").map((s) => s.personId),
         ).toEqual([ids[4]]);
@@ -107,6 +126,14 @@ for (const [today, start, draft] of [
         ),
       ).toEqual([{ last: new Date(Date.parse(draft) - 86400000).toISOString().slice(0, 10) }]);
       const week = await withTransaction(suite.db, (tx) => readRotaWeek(tx, draft));
+      if (today === "2027-03-17") {
+        const leaveWeek = await withTransaction(suite.db, (tx) => readRotaWeek(tx, "2027-03-01"));
+        expect(
+          leaveWeek.shifts.filter(
+            (s) => s.personId === ids[2] && ["2027-03-02", "2027-03-03"].includes(s.businessDay),
+          ),
+        ).toHaveLength(0);
+      }
       const data = await readWorkRules(suite.db);
       expect.soft(data.limits).toHaveLength(2);
       const warnings = validateRoster(week.shifts, {
@@ -180,7 +207,16 @@ for (const [today, start, draft] of [
       const staff = ids.map((id) => totals.find((p) => p.personId === id)!);
       expect.soft(staff.map((p) => p.month.differenceMinutes)).toEqual([-360, 210, 240, 300, null]);
       expect.soft(staff[0]!.runs[0]!.owed.makeUp).toMatchObject([{ minutes: 360 }]);
-      expect.soft(staff[1]!.runs[0]!.owed.question).toMatchObject({ minutes: 210 });
+      const javier = staff[1]!.runs[0]!.owed;
+      if (today === "2026-12-31") {
+        expect.soft(javier).toMatchObject({
+          totalMinutes: 210,
+          monthEnd: { month: "2026-12", differenceMinutes: -309, totalMinutes: -99 },
+          question: null,
+        });
+      } else {
+        expect.soft(javier.question).toMatchObject({ minutes: 210 });
+      }
       expect.soft(staff[2]!.month.payrollMinutes).toBe(240);
       expect.soft(staff[3]!.runs[0]!.owed).toMatchObject({ totalMinutes: 300, question: null });
     },
