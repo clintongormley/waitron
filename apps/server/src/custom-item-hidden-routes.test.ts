@@ -8,13 +8,7 @@ import {
 } from "@waitron/db";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import {
-  addMember,
-  createMenu,
-  createProduct,
-  customItemProduct,
-  requireMenuRoot,
-} from "@waitron/menu";
+import { createMenu, createProduct, customItemProduct, requireMenuRoot } from "@waitron/menu";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
@@ -49,9 +43,6 @@ async function fixture() {
       unitPrice: "6.00",
     });
     const lunch = await createMenu(tx, { name: "Lunch" });
-    const dinner = await createMenu(tx, { name: "Dinner" });
-    const dinnerRoot = await requireMenuRoot(tx, dinner.id);
-    const stewMember = await addMember(tx, dinnerRoot, { kind: "product", productId: stew.id });
     const setMenu = await createMenu(tx, {
       name: "Daily set",
       kind: "set_menu",
@@ -63,8 +54,6 @@ async function fixture() {
       stew: stew.id,
       lunch: lunch.id,
       lunchRoot: await requireMenuRoot(tx, lunch.id),
-      dinnerRoot,
-      stewMember: stewMember.id,
       setMenu: setMenu.id,
     };
   });
@@ -227,19 +216,8 @@ describe("a hidden product answers a management write as an id that names no pro
     });
   });
 
-  it("refuses adding it to a section, one or several at a time, and writes nothing", async () => {
+  it("refuses adding it to a section in a batch and writes nothing", async () => {
     const f = await fixture();
-    const one = await compare(f, (id) =>
-      f.send("POST", `/management-api/sections/${f.lunchRoot}/members`, {
-        ref: { kind: "product", productId: id },
-      }),
-    );
-    expect(one.hidden).toEqual(one.unknown);
-    expect(one.hidden).toMatchObject({
-      status: 400,
-      body: { error: { code: "menu_section.membership_invalid" } },
-    });
-    expect(one.ordinary).toBe(201);
     const several = await compare(
       f,
       (id) =>
@@ -254,21 +232,6 @@ describe("a hidden product answers a management write as an id that names no pro
       body: { error: { code: "menu_section.membership_invalid" } },
     });
     expect(several.ordinary).toBe(200);
-  });
-
-  it("refuses it as the replacement for a section member and writes nothing", async () => {
-    const f = await fixture();
-    const result = await compare(f, (id) =>
-      f.send("POST", `/management-api/sections/${f.dinnerRoot}/members/${f.stewMember}/replace`, {
-        ref: { kind: "product", productId: id },
-      }),
-    );
-    expect(result.hidden).toEqual(result.unknown);
-    expect(result.hidden).toMatchObject({
-      status: 400,
-      body: { error: { code: "menu_section.membership_invalid" } },
-    });
-    expect(result.ordinary).toBe(200);
   });
 
   it("refuses it as a set menu's dish and writes nothing", async () => {

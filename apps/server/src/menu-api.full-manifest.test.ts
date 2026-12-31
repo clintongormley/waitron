@@ -440,42 +440,44 @@ describe("sections and the reporting and routing they do not touch", () => {
     expect(before.categoryCells).toHaveLength(1);
     expect(before.productCells).toHaveLength(1);
 
-    const root = (
-      (await (
-        await send(app, "GET", `/management-api/menus/${menuId}/structure`, v.managerCookie)
-      ).json()) as { rootSectionId: string }
-    ).rootSectionId;
-    const created = await send(
-      app,
-      "POST",
-      `/management-api/sections/${root}/sections`,
-      v.managerCookie,
-      {
-        internalName: "Beverages (section)",
-      },
-    );
-    expect(created.status).toBe(201);
-    const sectionId = ((await created.json()) as { id: string }).id;
-    const members = `/management-api/sections/${sectionId}/members`;
-    const add = async () => {
-      const response = await send(app, "POST", members, v.managerCookie, {
-        ref: { kind: "product", productId },
-      });
-      expect(response.status).toBe(201);
-      return ((await response.json()) as { id: string }).id;
+    const save = async (rows: unknown[]) => {
+      const response = await send(
+        app,
+        "PUT",
+        `/management-api/menus/${menuId}/structure`,
+        v.managerCookie,
+        { rows, prices: [] },
+      );
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ dropped: [] });
     };
-    const memberId = await add();
-    expect(
-      (await send(app, "PUT", `${members}/${memberId}/position`, v.managerCookie, { to: 0 }))
-        .status,
-    ).toBe(200);
-    expect((await send(app, "DELETE", `${members}/${memberId}`, v.managerCookie)).status).toBe(204);
+    const dish = { id: crypto.randomUUID(), kind: "product", productId };
+    const section = {
+      id: crypto.randomUUID(),
+      kind: "section",
+      sectionId: crypto.randomUUID(),
+      internalName: "Beverages (section)",
+      names: {},
+      image: null,
+      color: null,
+      rows: [],
+    };
+    await save([dish, section]);
+    await save([{ ...section, rows: [dish] }]);
+    const moved = await send(
+      app,
+      "GET",
+      `/management-api/menus/${menuId}/structure`,
+      v.managerCookie,
+    );
+    expect(await moved.json()).toMatchObject({
+      nodes: [{ memberId: section.id, children: [{ memberId: dish.id, ref: { productId } }] }],
+    });
+    await save([section]);
     expect(await categoryOf()).toBe(categoryId);
     expect(await rules()).toEqual(before);
-    await add();
-    expect(
-      (await send(app, "DELETE", `/management-api/sections/${sectionId}`, v.managerCookie)).status,
-    ).toBe(204);
+    await save([{ ...section, rows: [dish] }]);
+    await save([]);
 
     expect(await categoryOf()).toBe(categoryId);
     expect(await rules()).toEqual(before);

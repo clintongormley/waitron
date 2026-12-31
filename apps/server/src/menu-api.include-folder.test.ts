@@ -109,21 +109,7 @@ async function structureOf(
   return json(await send(app, "GET", `/management-api/menus/${menuId}/structure`), 200);
 }
 
-interface Fixture {
-  lunchId: string;
-  lunchRoot: string;
-  drinksId: string;
-  /** The member of Lunch's top level that includes Drinks. */
-  include: string;
-  /** A member of Lunch's top level that is a product. */
-  productMember: string;
-}
-
-/**
- * Lunch includes Drinks. Drinks' staff name, its customer names and every folder name a case
- * fixes are three different texts, so a read of the wrong one fails.
- */
-async function lunchIncludingDrinks(app: Hono): Promise<Fixture> {
+async function lunchIncludingDrinks(app: Hono) {
   const tag = crypto.randomUUID();
   const lunchId = (await created(app, "/management-api/menus", { name: `Lunch ${tag}` })).id;
   const drinksId = (
@@ -132,186 +118,78 @@ async function lunchIncludingDrinks(app: Hono): Promise<Fixture> {
       names: { es: "Bebidas de la carta", en: "Drinks list" },
     })
   ).id;
-  const lunchRoot = (await structureOf(app, lunchId)).rootSectionId;
-  const drinksRoot = (await structureOf(app, drinksId)).rootSectionId;
-  const members = `/management-api/sections/${lunchRoot}/members`;
-  const include = (await created(app, members, { ref: { kind: "section", sectionId: drinksRoot } }))
-    .id;
-  const productId = (
-    await created(app, "/management-api/products", {
-      categoryId: null,
-      name: `Soup ${tag}`,
-      pricingUnit: "each",
-      unitPrice: "4.00",
-    })
-  ).id;
-  const productMember = (await created(app, members, { ref: { kind: "product", productId } })).id;
-  return { lunchId, lunchRoot, drinksId, include, productMember };
-}
-
-const folderPath = (f: Fixture, member = f.include) =>
-  `/management-api/sections/${f.lunchRoot}/members/${member}/folder`;
-
-async function folderOf(app: Hono, f: Fixture): Promise<MenuStructureNode["folder"]> {
-  const { nodes } = await structureOf(app, f.lunchId);
-  return nodes.find((node) => node.memberId === f.include)!.folder;
-}
-
-describe("PUT /management-api/sections/:id/members/:memberId/folder", () => {
-  it("a manager sets the switch and the overrides; the structure read answers them", async () => {
-    const app = mountApp();
-    const f = await lunchIncludingDrinks(app);
-    const direct = await send(app, "PUT", folderPath(f), { body: { showAsFolder: false } });
-    expect(await json(direct, 200)).toEqual({ showAsFolder: false, overrides: {} });
-    expect(await folderOf(app, f)).toEqual({ showAsFolder: false, overrides: {} });
-
-    const overrides = { names: { es: "Copas y refrescos" }, color: "teal", image: null };
-    const folder = await send(app, "PUT", folderPath(f), {
-      body: { showAsFolder: true, overrides },
+  const include = { id: crypto.randomUUID(), kind: "include", menuId: drinksId };
+  const save = (folder: unknown, cookie = managerCookie) =>
+    send(app, "PUT", `/management-api/menus/${lunchId}/structure`, {
+      cookie,
+      body: { rows: [{ ...include, folder }], prices: [] },
     });
-    expect(await json(folder, 200)).toEqual({ showAsFolder: true, overrides });
-    expect(await folderOf(app, f)).toEqual({ showAsFolder: true, overrides });
+  const folder = async () =>
+    (await structureOf(app, lunchId)).nodes.find((node) => node.memberId === include.id)!.folder;
+  expect(await json(await save({ showAsFolder: true, overrides: {} }), 200)).toEqual({
+    dropped: [],
+  });
+  return { lunchId, drinksId, save, folder };
+}
+
+describe("saving a menu with an included folder", () => {
+  it("reads back the switch and overrides a manager saves", async () => {
+    const f = await lunchIncludingDrinks(mountApp());
+    for (const folder of [
+      { showAsFolder: false, overrides: {} },
+      {
+        showAsFolder: true,
+        overrides: { names: { es: "Copas y refrescos" }, color: "teal", image: null },
+      },
+    ]) {
+      expect(await json(await f.save(folder), 200)).toEqual({ dropped: [] });
+      expect(await f.folder()).toEqual(folder);
+    }
+    const blank = { showAsFolder: true, overrides: { names: { es: " " } } };
+    expect(await json(await f.save(blank), 200)).toEqual({ dropped: [] });
+    expect(await f.folder()).toEqual({ showAsFolder: true, overrides: {} });
   });
 
-  it("a staff-role session is refused 403 authorization.not_permitted, and nothing is written", async () => {
-    const app = mountApp();
-    const f = await lunchIncludingDrinks(app);
-    const refused = await send(app, "PUT", folderPath(f), {
-      cookie: staffCookie,
-      body: { showAsFolder: false, overrides: { color: "teal" } },
-    });
-    expect(await json(refused, 403)).toMatchObject({
+  it("refuses staff and signed-out changes without changing the folder", async () => {
+    const f = await lunchIncludingDrinks(mountApp());
+    const edit = { showAsFolder: false, overrides: { color: "teal" } };
+    expect(await json(await f.save(edit, staffCookie), 403)).toMatchObject({
       error: { code: "authorization.not_permitted" },
     });
-    const signedOut = await send(app, "PUT", folderPath(f), {
-      cookie: "",
-      body: { showAsFolder: false },
-    });
-    expect(await json(signedOut, 401)).toMatchObject({
+    expect(await json(await f.save(edit, ""), 401)).toMatchObject({
       error: { code: "management_session.required" },
     });
-    expect(await folderOf(app, f)).toEqual({ showAsFolder: true, overrides: {} });
+    expect(await f.folder()).toEqual({ showAsFolder: true, overrides: {} });
   });
 
-  it("refuses a body of the wrong shape with management.request_invalid naming the field", async () => {
-    const app = mountApp();
-    const f = await lunchIncludingDrinks(app);
-    const cases: [body: unknown, field: string][] = [
-      [{}, "showAsFolder"],
-      [{ showAsFolder: "false" }, "showAsFolder"],
-      [null, "showAsFolder"],
-      [[], "showAsFolder"],
-      [3, "showAsFolder"],
-      [{ showAsFolder: true, overrides: [] }, "overrides"],
-      [{ showAsFolder: true, overrides: null }, "overrides"],
-      [{ showAsFolder: true, overrides: { shown: true } }, "overrides"],
-      [{ showAsFolder: true, overrides: { names: "x" } }, "names"],
-      [{ showAsFolder: true, overrides: { names: { es: 5 } } }, "names"],
-      [{ showAsFolder: true, overrides: { image: 3 } }, "image"],
-      [{ showAsFolder: true, overrides: { color: false } }, "color"],
-      [{ showAsFolder: true, overrides: { internalName: "Bar" } }, "overrides"],
-      [{ showAsFolder: true, overrides: { names: null } }, "names"],
-      [{ showAsFolder: true, overrides: { names: 5, image: 3 } }, "names"],
-      [{ showAsFolder: true, overrides: { image: 3, color: false } }, "image"],
-    ];
-    for (const [body, field] of cases) {
-      const response = await send(app, "PUT", folderPath(f), { body });
-      expect(response.status, JSON.stringify(body)).toBe(400);
-      expect(await response.json(), JSON.stringify(body)).toEqual({
-        error: { code: "management.request_invalid", params: { field } },
+  it("names the invalid folder field and keeps the stored settings", async () => {
+    const f = await lunchIncludingDrinks(mountApp());
+    for (const [overrides, field] of [
+      [{ shown: true }, "overrides"],
+      [{ names: "x" }, "names"],
+      [{ names: { es: 5 } }, "names"],
+      [{ image: 3 }, "image"],
+      [{ color: false }, "color"],
+      [{ internalName: "Bar" }, "overrides"],
+      [{ names: null }, "names"],
+      [{ names: 5, image: 3 }, "names"],
+      [{ image: 3, color: false }, "image"],
+      [{ color: "#aabbcc" }, "color"],
+      [{ image: NOT_IN_LIBRARY }, "image"],
+    ] as const) {
+      expect(await json(await f.save({ showAsFolder: false, overrides }), 400)).toEqual({
+        error: { code: "menu_section.invalid", params: { field: "rows.0.folder." + field } },
       });
     }
-    expect(await folderOf(app, f)).toEqual({ showAsFolder: true, overrides: {} });
+    expect(await f.folder()).toEqual({ showAsFolder: true, overrides: {} });
   });
 
-  it("answers the domain refusals with their codes", async () => {
+  it("shows a folder photo from the library in the preview", async () => {
     const app = mountApp();
     const f = await lunchIncludingDrinks(app);
-    const unknown = await send(app, "PUT", folderPath(f, crypto.randomUUID()), {
-      body: { showAsFolder: false },
-    });
-    expect(await json(unknown, 404)).toMatchObject({ error: { code: "menu_section.not_found" } });
-    const product = await send(app, "PUT", folderPath(f, f.productMember), {
-      body: { showAsFolder: false },
-    });
-    expect(await json(product, 400)).toMatchObject({
-      error: { code: "menu_section.membership_invalid" },
-    });
-    const gap = await send(app, "PUT", folderPath(f), {
-      body: { showAsFolder: true, overrides: { names: { es: " " } } },
-    });
-    expect(await json(gap, 200)).toEqual({ showAsFolder: true, overrides: {} });
-    expect(await folderOf(app, f)).toEqual({ showAsFolder: true, overrides: {} });
-    const colour = await send(app, "PUT", folderPath(f), {
-      body: { showAsFolder: true, overrides: { color: "#aabbcc" } },
-    });
-    expect(await json(colour, 400)).toEqual({
-      error: { code: "menu_section.invalid", params: { field: "color" } },
-    });
-    const photo = await send(app, "PUT", folderPath(f), {
-      body: { showAsFolder: true, overrides: { image: NOT_IN_LIBRARY } },
-    });
-    expect(await json(photo, 400)).toEqual({
-      error: { code: "menu_section.invalid", params: { field: "image" } },
-    });
-    expect(await folderOf(app, f)).toEqual({ showAsFolder: true, overrides: {} });
-  });
-
-  it("refuses a member holding a sub-section of the menu with 409 menu_section.wrong_role", async () => {
-    const app = mountApp();
-    const f = await lunchIncludingDrinks(app);
-    const starters = await created(app, `/management-api/sections/${f.lunchRoot}/sections`, {
-      internalName: `Starters ${crypto.randomUUID()}`,
-      names: { es: "Entrantes de la casa" },
-    });
-    const { nodes } = await structureOf(app, f.lunchId);
-    const member = nodes.find(
-      (node) => node.ref.kind === "section" && node.ref.sectionId === starters.id,
-    )!.memberId;
-
-    const refused = await send(app, "PUT", folderPath(f, member), {
-      body: { showAsFolder: false },
-    });
-
-    expect(await json(refused, 409)).toEqual({
-      error: {
-        code: "menu_section.wrong_role",
-        params: { sectionId: starters.id, role: "section" },
-      },
-    });
-  });
-
-  it("a malformed member id is refused before the transaction", async () => {
-    const app = mountApp();
-    const f = await lunchIncludingDrinks(app);
-    // A staff session would be refused 403 inside the transaction; the id is refused first.
-    for (const cookie of [managerCookie, staffCookie]) {
-      const response = await send(app, "PUT", folderPath(f, "nope"), {
-        cookie,
-        body: { showAsFolder: false },
-      });
-      expect(await json(response, 400)).toMatchObject({
-        error: { code: "shared.invalid_id", params: { kind: "SectionMemberId", value: "nope" } },
-      });
-    }
-    const badList = await send(
-      app,
-      "PUT",
-      `/management-api/sections/nope/members/${f.include}/folder`,
-      { cookie: staffCookie, body: { showAsFolder: false } },
-    );
-    expect(await json(badList, 400)).toMatchObject({
-      error: { code: "shared.invalid_id", params: { kind: "SectionId", value: "nope" } },
-    });
-  });
-
-  it("a photo in the library is accepted as the folder's image, and the published document shows it", async () => {
-    const app = mountApp();
-    const f = await lunchIncludingDrinks(app);
-    const set = await send(app, "PUT", folderPath(f), {
-      body: { showAsFolder: true, overrides: { image: PHOTO } },
-    });
-    expect(await json(set, 200)).toEqual({ showAsFolder: true, overrides: { image: PHOTO } });
+    const folder = { showAsFolder: true, overrides: { image: PHOTO } };
+    expect(await json(await f.save(folder), 200)).toEqual({ dropped: [] });
+    expect(await f.folder()).toEqual(folder);
     const preview = await json<MenuPreview>(
       await send(app, "GET", `/management-api/menus/${f.lunchId}/preview`),
       200,

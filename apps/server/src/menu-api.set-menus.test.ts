@@ -363,27 +363,36 @@ it("keeps every set-menu editor route behind menu management permission", async 
   }
 });
 
-it("places a set menu and can replace a member with a set menu", async () => {
-  const { send, fullRoot, ref, soup } = await fixture();
-  const path = `/management-api/sections/${fullRoot}/members`;
-  const first = await json<{ id: string; ref: unknown }>(await send("POST", path, { ref }), 201);
-  expect(first.ref).toEqual(ref);
-  const { id } = await withTransaction(suite.db, (tx) =>
+it("replaces a dish with a set menu under the same row id on Save", async () => {
+  const { send, full, ref, soup } = await fixture();
+  const path = `${menus}/${full.id}/structure`;
+  const first = { id: crypto.randomUUID(), ...ref };
+  const id = crypto.randomUUID();
+  const save = (row: object) => send("PUT", path, { rows: [first, { id, ...row }], prices: [] });
+  const dish = { kind: "product", productId: soup.id };
+  expect(await json(await save(dish), 200)).toEqual({ dropped: [] });
+  expect(await json(await send("GET", path), 200)).toMatchObject({
+    nodes: [
+      { memberId: first.id, ref },
+      { memberId: id, ref: dish },
+    ],
+  });
+  const other = await withTransaction(suite.db, (tx) =>
     createMenu(tx, { ...terms, name: "Other" }),
   );
-  const dish = await json<{ id: string }>(
-    await send("POST", path, { ref: { kind: "product", productId: soup.id } }),
-    201,
-  );
-  const replacement = { kind: "set_menu", menuId: id };
-  expect(
-    await json(await send("POST", `${path}/${dish.id}/replace`, { ref: replacement }), 200),
-  ).toMatchObject({ id: dish.id, ref: replacement });
+  const replacement = { kind: "set_menu", menuId: other.id };
+  expect(await json(await save(replacement), 200)).toEqual({ dropped: [] });
+  expect(await json(await send("GET", path), 200)).toMatchObject({
+    nodes: [
+      { memberId: first.id, ref },
+      { memberId: id, ref: replacement },
+    ],
+  });
   await refused(
-    await send("POST", path, { ref: { kind: "set_menu", menuId: "bad-id" } }),
+    await save({ kind: "set_menu", menuId: "bad-id" }),
     400,
-    "shared.invalid_id",
-    { kind: "MenuId", value: "bad-id" },
+    "management.request_invalid",
+    { field: "rows.1.menuId" },
   );
 });
 
