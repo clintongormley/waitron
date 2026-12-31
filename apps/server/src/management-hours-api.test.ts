@@ -27,6 +27,7 @@ import {
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import {
   WorkforceBackend,
+  employments,
   payrollAdditions,
   rosterVersions,
   readAttendanceInbox,
@@ -771,5 +772,25 @@ it("returns the selected month's payroll and public holiday columns", async () =
         balance: { payrollHolidayDays: 2, payrollExtraMinutes: 90 },
       },
     ],
+  });
+});
+
+it("keeps the whole month's work but only the new contract's balance after a gap", async () => {
+  const personId = venue.personId;
+  const [first, next] = await suite.db
+    .insert(employments)
+    .values([
+      { personId, startDate: "2026-01-01", endDate: "2026-01-10" },
+      { personId, startDate: "2026-01-20" },
+    ])
+    .returning();
+  const row = { month: "2026-01-01", kind: "holidays", holidayYear: 2026 } as const;
+  await suite.db.insert(payrollAdditions).values([
+    { ...row, employmentId: first!.id, days: 4 },
+    { ...row, employmentId: next!.id, days: 2 },
+  ]);
+  const response = await ask(totals, undefined, ownerCookie);
+  expect(await response.json()).toMatchObject({
+    people: [{ personId, workedMinutes: 480, balance: { payrollHolidayDays: 2 } }],
   });
 });

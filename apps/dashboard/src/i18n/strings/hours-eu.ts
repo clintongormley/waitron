@@ -54,6 +54,7 @@ export const basqueHours = {
   "hours.holiday_left": "{days} oporretan hartzeko",
   "hours.holiday_from": "{year}ko oporretatik {days}",
   "hours.and_from": "eta {year}ko {count}",
+  "hours.from_year": "{year}ko {count}",
   "hours.by_date": "{date} arte",
   "hours.days_unknown": "Ez dakigu zenbat egun geratzen diren {year}. urtetik",
   "hours.window": hoursText("eu-ES", "hours.window"),

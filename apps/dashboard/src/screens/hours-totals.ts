@@ -26,16 +26,19 @@ export function holidayFigures(today: string, holidays: Holidays) {
   const days = (count: number) =>
     fill(Math.abs(count) === 1 ? "hours.day" : "hours.days", { count: format(count) });
   const alerts = due ? [fill("hours.holiday_left", { days: days(own) })] : [];
-  const carried = earlier.map((row) => {
+  const carried = [...earlier].reverse().map((row, index) => {
     const year = String(row.year);
-    const line = fill("hours.and_from", { count: format(row.days), year });
+    const line = fill(index === 0 ? "hours.and_from" : "hours.from_year", {
+      count: format(row.days),
+      year,
+    });
     alerts.push(alerts.length ? line : fill("hours.holiday_from", { days: days(row.days), year }));
-    return warning(line);
+    return line;
   });
   const cell = html`
     ${unknown === year ? nothing : due ? warning(days(own)) : html`<div>${days(own)}</div>`}
     ${due ? warning(fill("hours.by_date", { date: formatAbsoluteDate(by, locale) })) : nothing}
-    ${carried}
+    ${carried.length ? warning(carried.join(", ")) : nothing}
     ${unknown === null ? nothing : html`<div style="color: var(--wt-color-text-muted)">${fill("hours.days_unknown", { year: String(unknown) })}</div>`}
   `;
   return { cell, phone: alerts.join(", ") };

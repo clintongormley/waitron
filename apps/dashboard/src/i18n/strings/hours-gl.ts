@@ -55,6 +55,7 @@ export const galicianHours = {
   "hours.holiday_left": "{days} de vacacións pendentes",
   "hours.holiday_from": "{days} de vacacións de {year}",
   "hours.and_from": "e {count} de {year}",
+  "hours.from_year": "{count} de {year}",
   "hours.by_date": "ata o {date}",
   "hours.days_unknown": "Non se sabe cantos días quedan de {year}",
   "hours.window": "Período",

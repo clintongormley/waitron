@@ -54,6 +54,7 @@ export const catalanHours = {
   "hours.holiday_left": "{days} de vacances pendents",
   "hours.holiday_from": "{days} de vacances de {year}",
   "hours.and_from": "i {count} de {year}",
+  "hours.from_year": "{count} de {year}",
   "hours.by_date": "fins al {date}",
   "hours.days_unknown": "No se sap quants dies queden de {year}",
   "hours.window": "Període",

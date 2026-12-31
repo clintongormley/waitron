@@ -52,12 +52,12 @@ it("shows each earlier year separately without counting its days twice", () => {
   ];
   const days = { ...december, earlier, left: 34 };
   expect(figures("2026-01-04", days)).toEqual({
-    lines: ["30 days", "and 1 from 2024", "and 3 from 2025"],
-    amber: ["and 1 from 2024", "and 3 from 2025"],
-    phone: "1 day of holiday from 2024, and 3 from 2025",
+    lines: ["30 days", "and 3 from 2025, 1 from 2024"],
+    amber: ["and 3 from 2025, 1 from 2024"],
+    phone: "3 days of holiday from 2025, 1 from 2024",
   });
   expect(figures("2026-12-03", days).phone).toBe(
-    "30 days of holiday left, and 1 from 2024, and 3 from 2025",
+    "30 days of holiday left, and 3 from 2025, 1 from 2024",
   );
 });
 
