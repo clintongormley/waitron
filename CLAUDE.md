@@ -420,8 +420,9 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   owner landed with #2942, 2026-11-13), until one answers or an administrator carries on over
   HTTPS for that start only. After a declared or completed emergency switch, an
   administrator can use Take over again over HTTPS only after the replacement stays silent through
-  the check after sign-in and the backup check allows it. A planned handover, a removal or Wipe this
-  box has heard of, and a replacement confirmed by Cloud or backup stay final. Before asking, a box whose `node.db` holds neither a role nor a signing key for it
+  the check after sign-in and the backup check allows it. A planned handover, a removal or Wipe it
+  hears of while stopped by that switch, and a replacement confirmed by Cloud or backup stay final.
+  Before asking, a box whose `node.db` holds neither a role nor a signing key for it
   refuses to start (`node.state_missing`) if it has its own local mark for giving up filing,
   or if its held chart lists it and does not name it the serving primary.**
   **The replaced box stops by itself when the two see each other, and Carry on is refused while the other box answers.**
