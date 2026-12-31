@@ -257,6 +257,11 @@ const calendarChips = (el: DashboardApp) =>
   calendar(el)?.shadowRoot?.querySelector("opening-hours-year")?.querySelector("season-chips");
 
 it("opens Team Rota Month, Everyone and the Routes tab from search", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  vi.setSystemTime(new Date("2026-10-20T08:00:00Z"));
   const { el } = await mount();
   await search(el, "staffing");
   await userEvent.click(result(el, "staffing:month")!);

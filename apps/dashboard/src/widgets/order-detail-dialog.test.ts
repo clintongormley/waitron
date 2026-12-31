@@ -240,6 +240,11 @@ it("names the box only on the invoice it closed", async () => {
 });
 
 it("names the box on a bill the day close left unpaid", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  vi.setSystemTime(new Date("2026-10-05T12:00:00Z"));
   setLocale("en-GB");
   const shown: OrderDetailDto = {
     ...detail,

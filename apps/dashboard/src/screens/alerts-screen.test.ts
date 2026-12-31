@@ -1432,6 +1432,7 @@ const captureCases = (["en-GB", "es-ES"] as const).flatMap((locale) =>
 it.each(captureCases)(
   "shows both capture figures for every payment in $locale $theme at $width",
   async ({ locale, theme, width }) => {
+    today("2026-09-20T12:00:00Z");
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(width, 900);
     try {
