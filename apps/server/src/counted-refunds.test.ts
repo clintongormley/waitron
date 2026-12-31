@@ -1531,6 +1531,18 @@ it.each(["failed", "completed"] as const)(
   },
 );
 
+it("returns the remaining deposit in cash after SumUp confirms a manager-reviewed part refund", async () => {
+  const s = await lateAdvance("single", undefined, undefined, true);
+  expect((await reviewCounted("completed")).status).toBe(200);
+  await s.recover();
+  s.show();
+  await s.recover(240000);
+  await dayCloseReopenedSteps(() => at).onAdvance.cancel(s.id, "Small plate");
+  const result = await s.cash();
+  expect(result.status, JSON.stringify(result.json)).toBe(200);
+  expect((await s.balance()).overpaid).toBe("0.00");
+});
+
 it.each([true, false])(
   "records a failed answer once for a counted reader deposit, already filed %s",
   async (filed) => {

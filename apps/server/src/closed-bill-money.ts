@@ -492,10 +492,13 @@ export async function canRetryCollection(tx: Transaction, tenderId: string) {
 }
 
 /** The marks `of` picks, each a failed card refund of a payment the provider listed as returned in
- * full. One lasts for good: a later failure does not say whether the provider was
+ * full. With a linked manager confirmation the number confirms only that refund.
+ * A full return lasts for good: a later failure does not say whether the provider was
  * read, and allowing cash again by mistake would pay the guest twice. */
 const marksSql = (of: SQL) => sql`select seen.provider, seen.provider_payment_ref from refunds seen
-    where seen.state = 'failed' and seen.provider_status = 'completed' and ${of}`;
+    where seen.state = 'failed' and seen.provider_status = 'completed' and ${of}
+      and not exists (select 1 from refunds linked where linked.late_refund_of = seen.id
+        and linked.attested_by is not null)`;
 /** The marks of the tenders `which` picks, and of the bill payments they came from. */
 const onTenders = (which: SQL) => sql`exists (select 1 from tenders paid where (${which})
     and (seen.tender_id = paid.id or seen.bill_payment_id = paid.bill_payment_id))`;
