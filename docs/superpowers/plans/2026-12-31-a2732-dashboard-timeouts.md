@@ -1,6 +1,6 @@
 # A2732: the Dashboard never waits for ever for the box, and Check card payments answers properly
 
-Planned from main at `eb039e1bc5`. Two pull requests: the limits (tasks 1a, 1b, 2), then Check card payments (tasks 3, 4). No filing change, no new sentence, no guide change. Nothing is sent twice by itself.
+Planned from main at `eb039e1bc5`. Two pull requests: the limits (tasks 1a, 1b, 2), then Check card payments and Keep as tip (tasks 3, 4, 5). No filing change, no new sentence, no guide change. Nothing is sent twice by itself.
 
 **Need.** Reads give up after 30 seconds (`packages/dashboard-kit/src/request.ts:54,118–121`); sends wait for ever. A box that takes a request and never answers leaves Record confirmed outcome locked and spinning. Simplest fix: extend the limit that exists, and lengthen it only where the box can really take longer.
 
@@ -61,10 +61,10 @@ No approved frame draws this page's waiting or refused states; the written rules
 **Pull request 2.**
 
 **3. Check card payments: lost reply and Enter.** *Red:* with a real `DashboardApi` over a fetch that answers the lists and never answers the outcome, after 30 s the outcome was sent once and the list was read again. Then for a bill payment, bill refund, tender refund and held payment: (a) row still listed: window open, fields kept, the no-answer sentence on its red line, Record usable; (b) row gone: window closed, and the existing `bill.payment_not_stuck`, `bill.refund_not_stuck`, `tender.refund_not_stuck` or `payment.hold_not_found` sentence, which claims no outcome; (c) reread failed too: window stays as in (a), with the page's "Can't reach the box." panel. Enter in note or PIN sends once; in the unchanged form it sends nothing.
-*Change:* in both `catch` blocks, when `isUnreachableReadError(error)`, stay busy, `load(true)` that list, then decide. A second press is safe: the box refuses a row already recorded. Bind `submitOnEnter` on both windows.
+*Change:* in both `catch` blocks, when `isUnreachableReadError(error)` or the code is `server.internal` (a gateway's failure page), stay busy, `load(true)` that list, then decide. A second press is safe: the box refuses a row already recorded. Bind `submitOnEnter` on both windows. A change to the outcome, note or PIN clears the red line above the buttons; a refusal under a field stays until that field changes (`DESIGN.md:1492`).
 
 **4. Check card payments: spinners and the floating box.** *Red:* Refresh spins from its press until the lists answer, and not for a list's own Try again; the pressed row's Check spins and keeps focus until the answer while the other rows are grey; a refusal with its window closed is in `wt-banner`, ✕ clears it and focuses the heading, and opening either window (`:1098`, `:1271`) or pressing a partial refund action (`:1924`, `:1936`) clears it; the pressed row stays drawn until the answer even when a reread leaves it out, as the box does while it checks a refund (`payments-refunds-routes.ts:122,210`; the test rereads without the row during the check); the in-place sign-in button stays; a success stays the plain status line.
-*Change:* `payments-screen.ts` only. The Check window still closes on the press, as `bill-recovery.test.ts:534` requires, so a slow provider does not hold a window open. Existing refusal assertions keep their text and alert role and look inside the banner. Pictures in both themes at 390 px and desktop, then the screen read and lane P.
+*Change:* `payments-screen.ts`, its styles and the new `check-list-rows.ts`. Refresh also clears the floating box. The Check window still closes on the press, as `bill-recovery.test.ts:534` requires, so a slow provider does not hold a window open. Existing refusal assertions keep their text and alert role and look inside the banner. Pictures in both themes at 390 px and desktop, then the screen read and lane P.
 
 **5. Keep as tip with no answer** (the watcher, 31 Dec 2026, 17:21; `docs/design/dashboard-money.md`, "Refusals"). *Red:* in `order-detail-dialog.unsaved.test.ts`, a Keep that times out shows "The box did not answer." with Check again in place of Refund and Keep, also when the window was closed meanwhile; nothing is sent until Check again is pressed, which sends the same request with the same id, as a refund's does; a reopened bill drops it. Until the answer fails, the Keep button stays.
 *Change:* `order-detail-dialog.ts` only: the refund's `#unanswered` state also holds a Keep. No new sentence. When the reread shows the tip was kept, Check again goes and the red line is empty, as after a refund; task 2's assertion in `order-detail-dialog.test.ts` changes to require that.
@@ -75,7 +75,7 @@ No approved frame draws this page's waiting or refused states; the written rules
 
 **Assertions that gain the longer limit as a last argument** (14, every existing value unchanged): Stripe's `stripe-add-reader.test.ts` and `stripe-connect-form.test.ts`, SumUp's `sumup-add-reader.test.ts` and `sumup-connect-form.test.ts`.
 
-**File sizes** (`scripts/product-file-size.test.ts`; 1,000 unless a cap is given): `payments-screen.ts` 2,663 of 2,750; `order-detail-dialog.ts` 1,000 of 1,000; `servers-screen.ts` 1,444 of 1,500; `servers-api.ts` 635; `orders-api.ts` 475; `backup-api.ts` 448; `payments-api.ts` 420; `cloud-api.ts` 337; `stream-api.ts` 332; `email-theme-api.ts` 229; `request.ts` 210; `image-upload-results.ts` 188; `recovery-pack.ts` 153; SumUp client 102; `replacement-pack.ts` 59; Stripe client 45. No cap rises.
+**File sizes** (`scripts/product-file-size.test.ts`; 1,000 unless a cap is given): `payments-screen.ts` 2,721 of 2,750; `order-detail-dialog.ts` 1,000 of 1,000; `servers-screen.ts` 1,444 of 1,500; `servers-api.ts` 635; `orders-api.ts` 475; `backup-api.ts` 448; `payments-api.ts` 420; `cloud-api.ts` 337; `stream-api.ts` 332; `email-theme-api.ts` 229; `request.ts` 210; `image-upload-results.ts` 188; `recovery-pack.ts` 153; SumUp client 102; `replacement-pack.ts` 59; Stripe client 45. No cap rises.
 
 **Staff guides.** None describes a spinner, a refusal's place, Enter or a lost reply on this page (English read, `table-service.md:1688–1703`, `card-readers.md:35`), so none of the five changes.
 
@@ -121,10 +121,11 @@ files:
 
 Land-check:
 product: 110-170
-tests: 330-440
+tests: 330-450
 files:
 - docs/superpowers/plans/2026-12-31-a2732-dashboard-timeouts.md
 - apps/dashboard/src/screens/payments-screen*.ts
+- apps/dashboard/src/screens/check-list-rows.ts
 - apps/dashboard/src/screens/payment-attestation.unsaved.test.ts
 - apps/dashboard/src/widgets/order-detail-dialog.ts
 - apps/dashboard/src/widgets/order-detail-dialog.test.ts
