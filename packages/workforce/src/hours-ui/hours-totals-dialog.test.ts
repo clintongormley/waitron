@@ -14,6 +14,7 @@ async function holidays(
   locale = "en-GB",
   today = "2027-01-02",
   ended = false,
+  corrections?: Parameters<typeof holidayCard>[6],
 ) {
   const root = (await mount("<div></div>")).attachShadow({ mode: "open" });
   root.adoptedStyleSheets = [totalsStyles.styleSheet!];
@@ -39,6 +40,8 @@ async function holidays(
       today,
       locale,
       ended,
+      undefined,
+      corrections,
     ),
     card,
   );
@@ -77,6 +80,54 @@ it("keeps January's opening days in the sum but warns only about days still left
     "30 days",
   ]);
   expect(used.notes).not.toContain("Of which");
+});
+
+it("keeps holiday history separate from the days still counted, even after a replacement", async () => {
+  const row = {
+    id: "a",
+    side: "holidays" as const,
+    holidayYear: 2026,
+    on: "2027-01-02",
+    by: "Alex Morgan",
+    reason: "Booked twice",
+    fromAmount: 3,
+    toAmount: 0,
+  };
+  const { figures, notes } = await holidays(
+    { taken: 0, correctedSince: [{ year: 2026, days: -3 }], earlier: [], left: 30 },
+    "en-GB",
+    "2027-01-04",
+    false,
+    [
+      {
+        ...row,
+        id: "old",
+        on: "2026-12-30",
+        reason: "Earlier leave",
+        by: null,
+        fromAmount: 9,
+        toAmount: 6,
+      },
+      row,
+      { ...row, id: "time", side: "time_off", holidayYear: null, reason: "Extra shift" },
+    ],
+  );
+  expect(figures).toEqual([
+    "From 2026",
+    "+3 days",
+    "Correction for 2026",
+    "−3 days",
+    "For 2027",
+    "30 days",
+    "Left",
+    "30 days",
+  ]);
+  expect(notes).toContain("Corrected 30 Dec 2026 · For 2026 · 9 days → 6 days Earlier leave");
+  expect(notes).toContain(
+    "Corrected 2 Jan 2027 · For 2026 · 3 days → 0 days Booked twice · Alex Morgan",
+  );
+  expect(notes).not.toContain("Extra shift");
+  expect(notes).not.toContain("Of which");
 });
 
 it("shows both earlier years and separates corrections from what came in", async () => {
