@@ -54,6 +54,23 @@ async function mount(readOnly = false) {
   return { editor, frame: frame!, grid, writes };
 }
 
+test("Help links to booking hours beside the brushes and on a single date on a phone", async ({
+  onTestFinished,
+}) => {
+  const { editor } = await mount();
+  onTestFinished(async () => {
+    editor.remove();
+    await page.viewport(1280, 900);
+  });
+  const help = (parent: string) =>
+    editor
+      .shadowRoot!.querySelector(parent + ' wt-help-tooltip[mode="help-mode"]')
+      ?.getAttribute("guide-href");
+  expect(help(".paint")).toBe("/help/en/opening-hours#booking-hours");
+  await page.viewport(390, 844);
+  await vi.waitFor(() => expect(help(".day-choices")).toBe("/help/en/opening-hours#booking-hours"));
+});
+
 test("undoing a clear makes Save quiet, a refused save keeps the empty date for retry", async ({
   onTestFinished,
 }) => {

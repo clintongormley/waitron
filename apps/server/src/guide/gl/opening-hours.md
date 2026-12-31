@@ -99,6 +99,12 @@ Para engadir un período, preme **Engade un período** sobre a cuadrícula. No m
 
 Escolle **+ Engade temporada** para crear unha temporada cunha copia do horario vixente na data en que comeza. Para eliminar unha temporada, escolle **Elimina** no seu menú. Comproba que horarios se perderán e confirma con **Elimina**.
 
+## Define o horario de reservas en liña {#booking-hours}
+
+Nunha tempada ou nun día especial, escolle **Reservas en liña** e un departamento. Escolle un perfil e pinta as horas nas que aceptas reservas. No móbil, escolle un día, preme **Engade un horario** e escolle o perfil e as horas.
+
+Para abrir o restaurante sen aceptar reservas en liña nunha data especial, escolle **Borra** no menú desa data e garda os cambios. Escolle **Segue a tempada** para recuperar o horario habitual.
+
 ## Planifica o persoal e abre o cadro de quendas {#staffing}
 
 Nunha temporada ou nun día especial, escolle **Plan de persoal** e logo un departamento ou unha estación de preparación. No móbil, escolle un día e preme **Engade persoal**. Escolle o rol, cantas persoas precisas e o horario. Para crear un rol, escolle **Engade un rol do persoal** na lista de roles.

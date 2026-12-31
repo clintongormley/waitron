@@ -1,7 +1,9 @@
 import { format, formatShortDate } from "@waitron/venue-service/dashboard/hours-view";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { codeMessage, codeOf } from "@waitron/dashboard-kit";
+import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
+import "@waitron/ui/src/components/wt-help-tooltip.js";
+import { currentLocale, codeMessage, codeOf } from "@waitron/dashboard-kit";
 import {
   painterViewSwitch,
   painterZonePickerStyles,
@@ -174,6 +176,16 @@ export class BookingPainter extends LitElement {
     apply: (key, day) => this.edit(key, day),
   });
 
+  private help() {
+    return html`<wt-help-tooltip
+      mode="help-mode"
+      aria-label=${format("painter.help")}
+      guide-href=${guidePageHref({ page: "opening-hours", section: "booking-hours" }, currentLocale())}
+      guide-label=${format("painter.guide")}
+      >${t("booking.paint.help")}</wt-help-tooltip
+    >`;
+  }
+
   private phoneView({ days, following }: ReturnType<typeof bookingDays>) {
     const { columns, profiles, cutover } = this.model;
     const editable = !this.readOnly && !this.busy;
@@ -216,17 +228,19 @@ export class BookingPainter extends LitElement {
     return html`<div class="phone-week">
       <div class="day-choices">
         ${this.model.pickers?.(this.busy)}
-        ${
-          week.length > 1
-            ? html`<painter-day-strip
-                .days=${week}
-                .selected=${day.key}
-                @day-pick=${(e: CustomEvent<string>) => {
-                  this.selected = e.detail;
-                }}
-              ></painter-day-strip>`
-            : nothing
-        }
+        <div class="day-help">
+          ${
+            week.length > 1
+              ? html`<painter-day-strip
+                  .days=${week}
+                  .selected=${day.key}
+                  @day-pick=${(e: CustomEvent<string>) => {
+                    this.selected = e.detail;
+                  }}
+                ></painter-day-strip>`
+              : nothing
+          }${editable ? this.help() : nothing}
+        </div>
       </div>
       <div>
         <div class="day-heading">
@@ -281,6 +295,7 @@ export class BookingPainter extends LitElement {
             ? nothing
             : paintRow({
                 slot: "row",
+                help: this.help(),
                 pots: [...profiles, { id: null, name: t("booking.paint.none") }],
                 chosen: this.chosen ?? null,
                 choose: (id) => {

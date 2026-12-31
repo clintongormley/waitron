@@ -99,6 +99,12 @@ To add a period, choose **Add period** above the grid. On a phone, choose **Add 
 
 Choose **+ Add season** to start a season with a copy of the hours already in use on its start date. To remove a season, choose **Delete** from its menu. Check which hours will be lost, then confirm **Delete**.
 
+## Set online booking hours {#booking-hours}
+
+In a season or special day, choose **Online booking** and a department. Choose a profile and paint the hours when you take bookings. On a phone, choose a day, tap **Add hours** and choose the profile and times.
+
+To keep the restaurant open but take no online bookings on a special date, choose **Clear** in that date’s menu and save. Choose **Follow the season** to use the usual hours again.
+
 ## Plan staffing and open the rota {#staffing}
 
 In a season or special day, choose **Staffing**, then a department or prep station. On a phone, choose a day and tap **Add staffing**. Choose a role, how many people you need and the hours. To create a role, choose **Add staff role** in the role list.

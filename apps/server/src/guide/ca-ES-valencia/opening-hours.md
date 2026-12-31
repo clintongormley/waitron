@@ -99,6 +99,12 @@ Per a afegir un període, prem **Afig un període** a sobre de la graella. En el
 
 Tria **+ Afig una temporada** per començar una temporada amb una còpia de l’horari que s’aplica en la seua data d’inici. Per eliminar una temporada, tria **Elimina** al seu menú. Comprova quins horaris es perdran i confirma **Elimina**.
 
+## Definix l’horari de reserves en línia {#booking-hours}
+
+En una temporada o un dia especial, tria **Reserves en línia** i un departament. Tria un perfil i pinta les hores en què acceptes reserves. Al mòbil, tria un dia, prem **Afig horaris** i tria el perfil i les hores.
+
+Per a obrir el restaurant sense acceptar reserves en línia en una data especial, tria **Neteja** al menú de la data i guarda els canvis. Tria **Aplica la configuració de la temporada** per a recuperar l’horari habitual.
+
 ## Planifica el personal i obri els torns {#staffing}
 
 En una temporada o un dia especial, tria **Personal** i després un departament o una estació de preparació. Al mòbil, tria un dia i toca **Afig personal**. Tria el rol, quantes persones necessites i l’horari. Per a crear un rol, tria **Afig un rol de personal** a la llista de rols.
