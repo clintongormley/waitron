@@ -12,7 +12,14 @@ import {
 import { currentLocale } from "@waitron/dashboard-kit";
 import type { RuleFigures } from "@waitron/country";
 import { NOT_SWITCHABLE } from "../shown-rules.js";
-import { noticeSummary, runLimit, ruleField, splitFields, ruleFigures, type RuleDraft } from "./rule-fields.js";
+import {
+  noticeSummary,
+  runLimit,
+  ruleField,
+  splitFields,
+  ruleFigures,
+  type RuleDraft,
+} from "./rule-fields.js";
 import { pageText as page } from "./i18n/strings/contracts-page.js";
 import { contractText } from "./i18n/strings/contract-window.js";
 import { hoursText } from "../hours-ui/strings.js";

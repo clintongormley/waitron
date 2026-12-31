@@ -192,7 +192,12 @@ export function candidateWarnings(
   shifts.push(candidate);
   const sentences = new Set<string>();
   return keyed(
-    validateRoster(shifts, { data: rules, clock: rules.clock, today, weeks: rosterWeeks(week.week) }),
+    validateRoster(shifts, {
+      data: rules,
+      clock: rules.clock,
+      today,
+      weeks: rosterWeeks(week.week),
+    }),
   )
     .filter(({ key, breach }) => {
       if (breach.kind === "short_notice") return breach.shiftId === candidate.shiftId;

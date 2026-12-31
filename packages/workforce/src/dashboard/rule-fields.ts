@@ -51,7 +51,11 @@ export function ruleDraft(figures: RuleFigures, start: RuleFigures): RuleDraft {
       value:
         amount === null
           ? ""
-          : String(key === "maxDaysInRow" || key === "noticeDays" ? amount : Number((amount / 60).toFixed(2))),
+          : String(
+              key === "maxDaysInRow" || key === "noticeDays"
+                ? amount
+                : Number((amount / 60).toFixed(2)),
+            ),
     };
   }
   return {
