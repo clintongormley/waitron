@@ -42,7 +42,11 @@ describe.each(["light", "dark"] as const)("season painter (%s)", (theme) => {
     painter.model = painterModel();
     painter.seasonId = "winter";
     painter.departmentId = "d1";
-    if (phone || sideways) painter.otherView = { label: "Staffing", open: () => {} };
+    if (phone || sideways)
+      painter.otherView = [
+        { id: "hours", label: "Opening hours" },
+        { id: "staffing", label: "Staffing", open: () => {} },
+      ];
     painter.open = true;
     painter.readOnly = state.startsWith("read-only");
     if (phone || sideways) {

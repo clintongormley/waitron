@@ -117,6 +117,7 @@ Use the existing hint for the name of the guest who already has the dish.
 - `formMessage()` draws the same refusal for a screen that lays out its own buttons.
   Include `formMessageStyles` in the screen's styles and put the message before its controls.
   See **Print categories** on Sales. [Source](../../packages/ui-core/src/components/wt-form-actions.ts)
+- [`painterViewSwitch`](../../packages/venue-service/src/dashboard/painter-parts.ts) switches between editors for the same season or special day. Keep the current editor selected while the person decides whether to discard changes.
 - [`paint-grid`](../../packages/venue-service/src/dashboard/paint-grid.ts) draws hours in day columns. Pass `changeHours` to open the editor’s hours window and let people resize blocks by dragging either edge. Set `followSeason` when clearing a date restores its season hours.
 - [`paintGridStyles`](../../packages/venue-service/src/dashboard/paint-grid-parts.ts) draws the resize handles in Opening hours and Staffing when you point at a block or reach it by keyboard.
 - [`CopyChooser`](../../packages/venue-service/src/dashboard/paint-grid-parts.ts) lets you copy one day to several others. Use its compact window with `paintPopupStyles` for the phone list and its popup for the wide grid.

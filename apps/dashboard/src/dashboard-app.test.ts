@@ -4900,6 +4900,28 @@ describe("dashboard-app", () => {
       }
     }
 
+    it("keeps Staffing before Online booking and leaves out painters without read access", async () => {
+      const seen: unknown[] = [];
+      const staffing = { id: "staffing", order: 10, readPermission: "staffing.read" };
+      const online = { id: "online", order: 20, readPermission: "online.read" };
+      const hidden = { id: "hidden", order: 5, readPermission: "other.read" };
+      await mountWith(
+        [
+          {
+            ...hostModule(seen),
+            calendarPainter: [online, hidden],
+            create: (ctx: { calendarPainter?: unknown }) => {
+              seen.push(ctx.calendarPainter);
+              return { render: () => html`` };
+            },
+          },
+          { ...viewModule([]), calendarPainter: [staffing] },
+        ],
+        ["staffing.read", "online.read"],
+      );
+      expect(seen).toEqual([[staffing, online]]);
+    });
+
     it("hands every module, including one activated before the view's own, the views the person may read, in order", async () => {
       const seen: unknown[] = [];
       const rota = view("rota", 20, { readPermission: "rota.read" });

@@ -29,17 +29,21 @@ export const STAFFING_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
     readPermission: "venue.view",
   },
   strings: STAFFING_STRINGS,
-  calendarPainter: {
-    labelKey: "staffing.view.tab",
-    readPermission: "venue.view",
-    path: ({ kind, id, month, departmentId }) =>
-      rotaPath("month", {
-        month,
-        ...(departmentId ? { area: `department:${departmentId}` } : {}),
-        painter: kind,
-        [kind]: id,
-      }),
-  },
+  calendarPainter: [
+    {
+      id: "staffing",
+      order: 10,
+      labelKey: "staffing.view.tab",
+      readPermission: "venue.view",
+      path: ({ kind, id, month, departmentId }) =>
+        rotaPath("month", {
+          month,
+          ...(departmentId ? { area: `department:${departmentId}` } : {}),
+          painter: kind,
+          [kind]: id,
+        }),
+    },
+  ],
   searchDestinations: [
     {
       id: "staffing:month",
@@ -86,6 +90,7 @@ export const STAFFING_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
               .editHistory=${history}
               .api=${api}
               .hours=${hours}
+              .painters=${ctx.calendarPainter ?? []}
               .permissions=${ctx.permissionContinuation?.snapshot().permissions ?? []}
             ></dashboard-rota-screen>`,
         };

@@ -319,16 +319,7 @@ export class StaffingSeasonPainter extends StaffingPainterBase<
     const chosen = this.chosenRole(roles);
     const season = read?.seasons.find(({ id }) => id === this.seasonId);
     const phone = this.phone.matches;
-    const view = this.viewSwitch(() =>
-      this.open(
-        "season",
-        {
-          season: this.seasonId,
-          ...(shownArea?.area.kind === "department" ? { department: shownArea.area.id } : {}),
-        },
-        { replace: true },
-      ),
-    );
+    const view = this.viewSwitch("season", this.seasonId, shownArea?.area);
     return html`<painter-frame
         phoneFooter
         .phoneList=${phone}

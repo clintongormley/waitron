@@ -231,6 +231,51 @@ const drawnView = (el: Screen) =>
       : undefined;
 
 describe("the special-day painter's address", () => {
+  it("opens the third editor on the same special day and keeps the original return link", async () => {
+    const { el } = await mount(
+      "/opening-hours/view/special-day/special-day/sd1/month/2026-11?back=/periods",
+      true,
+      [],
+      [],
+      {
+        ctx: {
+          request: request({ writes: [], months: [], failing: [] }),
+          calendarPainter: ["staffing", "online"].map((id, order) => ({
+            order,
+            id,
+            labelKey: id,
+            readPermission: "venue.view",
+            path: ({ kind, id: day, month }) =>
+              `/opening-hours/view/${id}/month/${month}/${kind}/${day}`,
+          })),
+        },
+        views: [
+          {
+            canWrite: false,
+            view: {
+              id: "online",
+              order: 10,
+              labelKey: "online",
+              requiresPermission: "venue.configure",
+              create: () => ({ render: () => html`<p data-test="online">Online booking</p>` }),
+            },
+          },
+        ],
+      },
+    );
+    const painter = await shownPainter(el);
+    const picker = painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      'wt-segmented-control[name="calendarView"]',
+    )!;
+    await picker.updateComplete;
+    const buttons = picker.shadowRoot!.querySelectorAll<HTMLButtonElement>("button");
+    expect([...buttons].map((button) => button.value)).toEqual(["hours", "staffing", "online"]);
+    await userEvent.click(buttons[2]!);
+    await expect
+      .poll(() => location.pathname + location.search)
+      .toBe("/opening-hours/view/online/month/2026-11/special-day/sd1?back=%2Fperiods");
+  });
+
   it.each([true, false])(
     "switches a saved special day to Staffing and keeps its return address (linked %s)",
     async (linked) => {
@@ -239,12 +284,16 @@ describe("the special-day painter's address", () => {
       const { el } = await mount(address, true, [], [], {
         ctx: {
           request: request({ writes: [], months: [], failing: [] }),
-          calendarPainter: {
-            labelKey: "staffing",
-            readPermission: "venue.view",
-            path: ({ kind, id, month }) =>
-              `/opening-hours/view/staffing/month/${month}/painter/${kind}/${kind}/${id}`,
-          },
+          calendarPainter: [
+            {
+              id: "staffing",
+              order: 10,
+              labelKey: "staffing",
+              readPermission: "venue.view",
+              path: ({ kind, id, month }) =>
+                `/opening-hours/view/staffing/month/${month}/painter/${kind}/${kind}/${id}`,
+            },
+          ],
         },
         views: [
           {

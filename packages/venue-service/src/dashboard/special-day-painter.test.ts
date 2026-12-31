@@ -1392,7 +1392,10 @@ it("lets staff open a saved day's details on a sideways phone", async () => {
     await page.viewport(844, 390);
     const { painter } = await mount();
     const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
-    painter.otherView = { label: "Staffing", open: () => {} };
+    painter.otherView = [
+      { id: "hours", label: "Opening hours" },
+      { id: "staffing", label: "Staffing", open: () => {} },
+    ];
     await settle(painter);
     expect.soft(painter.shadowRoot!.querySelector(".day-choices > [slot=picker]")).not.toBeNull();
     const band = frame(painter).shadowRoot!.querySelector(".band")!;

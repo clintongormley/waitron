@@ -3068,6 +3068,11 @@ follows it too (A762 plan, Decision 10). Nothing guards it across screens. A sec
 directly before that line, or let the row take the full width while it has a message. The sign-in screens put their own way in outside `wt-form-actions`; see
 "Dashboard authentication".
 
+Use `painterViewSwitch(views, side, busy)` from `@waitron/venue-service/dashboard/painter-parts`.
+Give each choice an `id`, a translated `label` and an `open` callback for switching editors.
+Pass the current editor’s id as `side` and omit its callback. Set `busy` while saving.
+Route each switch through the same unsaved changes check you use when leaving the editor.
+
 Import `watchPainterPhone` and `phoneStyles` from `@waitron/venue-service/painter`.
 Use `watchPainterPhone(this, true).matches` to choose the day list below 720 px wide or 480 px high.
 Create the watcher once per editor. Put `.day-choices` and the selected day's list inside

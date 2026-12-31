@@ -82,7 +82,7 @@ export interface DashboardModuleContext {
   /** The enabled modules' Calendar views the person may read, ordered by `order`, each with whether
    * the person holds its `requiresPermission`. */
   calendarViews?: readonly CalendarViewEntry[];
-  calendarPainter?: DashboardCalendarPainter;
+  calendarPainter?: readonly DashboardCalendarPainter[];
   invoicePreviewHref?(issueDay: string, saleId: string): string | undefined;
 }
 
@@ -93,6 +93,8 @@ export type DashboardPanelRenderer = (
 
 /** An alternate view of the same week or special day in a contributed editor. */
 export interface DashboardCalendarPainter {
+  order: number;
+  id: string;
   labelKey: string;
   readPermission: string;
   path(target: {
@@ -545,7 +547,7 @@ interface DashboardContributionBase {
   settingsPanels?: readonly DashboardSettingsPanel[];
   goLiveCertificate?: { create(ctx: DashboardModuleContext): GoLiveCertificate };
   calendarViews?: readonly DashboardCalendarView[];
-  calendarPainter?: DashboardCalendarPainter;
+  calendarPainter?: readonly DashboardCalendarPainter[];
   collection?: {
     available: boolean;
     readPermission: string;

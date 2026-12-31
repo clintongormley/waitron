@@ -1151,25 +1151,29 @@ export class OpeningHoursScreen extends LitElement {
       this.replaceAddress(new URL(this.baseHref ?? hoursPath(), location.href));
   }
   private otherPainter(kind: "season" | "special-day", id: string, departmentId?: string) {
-    const alternate = this.calendar?.ctx.calendarPainter;
-    if (!alternate || !id) return;
-    return {
-      label: tKit(alternate.labelKey),
-      open: () => {
-        const path = alternate.path({
-          kind,
-          id,
-          departmentId,
-          month: this.painterMonth(kind) ?? this.moduleMonth(),
-        });
-        const current = new URL(navigationGuardFor(window)?.href ?? location.href);
-        const base = current.searchParams.has("back")
-          ? current
-          : new URL(this.baseHref ?? hoursPath(), current);
-        const destination = keepPainterOrigin(new URL(path, current), base);
-        if (destination.origin === current.origin) void this.writeAddress(destination, true);
-      },
-    };
+    const painters = this.calendar?.ctx.calendarPainter;
+    if (!painters?.length || !id) return;
+    return [
+      { id: "hours", label: t("opening.title") },
+      ...painters.map((alternate) => ({
+        id: alternate.id,
+        label: tKit(alternate.labelKey),
+        open: () => {
+          const path = alternate.path({
+            kind,
+            id,
+            departmentId,
+            month: this.painterMonth(kind) ?? this.moduleMonth(),
+          });
+          const current = new URL(navigationGuardFor(window)?.href ?? location.href);
+          const base = current.searchParams.has("back")
+            ? current
+            : new URL(this.baseHref ?? hoursPath(), current);
+          const destination = keepPainterOrigin(new URL(path, current), base);
+          if (destination.origin === current.origin) void this.writeAddress(destination, true);
+        },
+      })),
+    ];
   }
   /** The painter is given what the address names, not what that resolves to, so that when a
    *  refresh removes it the painter sees it go and tells (ruling R11). */

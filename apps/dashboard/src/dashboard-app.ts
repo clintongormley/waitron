@@ -1742,8 +1742,9 @@ export class DashboardApp extends LitElement {
     this.#activePanels = [];
     const calendarViews = this.#calendarViews(enabled);
     const calendarPainter = DASHBOARD_MODULES.filter((module) => enabled.includes(module.module))
-      .map((module) => module.calendarPainter)
-      .find((painter) => painter && this.#sessionPermissions.includes(painter.readPermission));
+      .flatMap((module) => module.calendarPainter ?? [])
+      .filter((painter) => this.#sessionPermissions.includes(painter.readPermission))
+      .sort((a, b) => a.order - b.order);
     this.#coreSearchContext = {
       request: this.request,
       liveData: this.api.liveData,

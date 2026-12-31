@@ -63,30 +63,24 @@ export function seasonStepper(options: {
 export const paintGridFill = (headingRows: 1 | 2) =>
   css`calc(100cqb - var(--wt-tap-min) * ${headingRows} - 3px)`;
 
-export type PainterAlternate = { label: string; open: () => void };
+export type PainterAlternate = readonly { id: string; label: string; open?: () => void }[];
 
-export function painterViewSwitch(
-  alternate: PainterAlternate,
-  side: "hours" | "staffing",
-  busy: boolean,
-) {
+export function painterViewSwitch(views: PainterAlternate, side: string, busy: boolean) {
   return html`<wt-segmented-control
     slot="picker"
     name="calendarView"
     hide-label
     .label=${t("nav.calendar")}
-    .options=${[
-      { value: "hours", label: t("opening.title") },
-      { value: "staffing", label: alternate.label },
-    ]}
+    .options=${views.map(({ id, label }) => ({ value: id, label }))}
     .value=${side}
     ?disabled=${busy}
     @wt-change=${(event: Event) => {
       event.stopPropagation();
       const control = event.currentTarget as HTMLElementTagNameMap["wt-segmented-control"];
       // Keep the current side selected until the guarded navigation is accepted.
+      const selected = views.find((view) => view.id === control.value);
       control.value = side;
-      alternate.open();
+      selected?.open?.();
     }}
   ></wt-segmented-control>`;
 }
