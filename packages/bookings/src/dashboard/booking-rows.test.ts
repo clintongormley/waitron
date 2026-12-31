@@ -1,7 +1,7 @@
 import { setLocale } from "@waitron/dashboard-kit";
 import { allergenName } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import type { Booking, BookingApi } from "./client.js";
+import type { Booking, BookingApi, DashboardTable } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./bookings-screen.js";
 import { BOOKINGS_STRINGS } from "./strings.js";
@@ -42,11 +42,11 @@ afterEach(cleanupWidgets);
 
 const words = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 
-async function list(bookings: Booking[], width = 1280) {
+async function list(bookings: Booking[], width = 1280, venueTables: DashboardTable[] = []) {
   const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
     api: {
       listPauses: async () => [],
-      listTables: async () => [],
+      listTables: async () => venueTables,
       listBookings: async () => bookings,
     } as unknown as BookingApi,
   });
@@ -131,6 +131,14 @@ it("says who booked after the tables on a phone, also without a table", async ()
   const detail = (id: string) => words(row(id).querySelector('[part="phone-row-detail"]')!);
   expect(detail("bk-1")).toBe("4 guests · Table 4 · Online");
   expect(detail("none")).toBe("4 guests · Staff");
+});
+
+it("puts a dot on each side of No table on a phone", async () => {
+  const venueTables = [{ id: "t-4", label: "Table 4" }] as DashboardTable[];
+  const { row } = await list([booking({ tables: [] })], 390, venueTables);
+  await expect
+    .poll(() => words(row("bk-1").querySelector('[part="phone-row-detail"]')!))
+    .toBe("4 guests · No table · Staff");
 });
 
 it.each([1280, 390])("names the allergies of a guest who has some at %i px", async (width) => {

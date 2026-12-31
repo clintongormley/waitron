@@ -71,7 +71,9 @@ export function bookingEmailLine(b: Booking) {
 }
 
 export function bookingPlaces(b: Booking, day: Booking[], hasTables: boolean, phone = false) {
-  if (hasTables && isComing(b) && !hasAssignedTable(b)) return warning(t("booking.table_none"));
+  const dot = phone ? "· " : "";
+  if (hasTables && isComing(b) && !hasAssignedTable(b))
+    return html`${dot}${warning(t("booking.table_none"))}`;
   const names = bookingTableNames(b.tables);
   if (!names) return nothing;
   if (!keepsTables(b)) return names;
@@ -88,7 +90,7 @@ export function bookingPlaces(b: Booking, day: Booking[], hasTables: boolean, ph
   );
   if (!clashes.length) return names;
   const plain = bookingTableNames(b.tables.filter((table) => !clashes.includes(table)));
-  return html`${plain ? html`${phone ? "· " : ""}${plain} ` : nothing}<span part="booking-clashes"
+  return html`${plain ? html`${dot}${plain} ` : nothing}<span part="booking-clashes"
       >${clashes.map((table) => warning(tf("booking.double", { table: table.name })))}</span
     >`;
 }
