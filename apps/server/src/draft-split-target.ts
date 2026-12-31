@@ -1,5 +1,6 @@
 import { refuseCancelledBill } from "./cancelled-bill.js";
-import { draftLineMergeKey } from "@waitron/shared";
+import { storedOrderDining } from "./order-dining.js";
+import { AppError, draftLineMergeKey } from "@waitron/shared";
 import { eq, inArray } from "drizzle-orm";
 import { orderGroups, orderDraftLines, newId, orderDrafts, type Transaction } from "@waitron/db";
 import { invalid } from "./bill-allocation.js";
@@ -39,8 +40,8 @@ export async function splitTarget(
   cfg: OriginConfig,
   partyId: string,
   billId: string,
-  operatorId: string,
-  destination?: BillEditExpected,
+  { operatorId, destinationEdit: destination }: SplitDraftInput,
+  selected: readonly DraftLine[],
 ) {
   const newBillId = destination?.billId ?? newId();
   if (destination) {
@@ -49,6 +50,11 @@ export async function splitTarget(
     await refuseCancelledBill(tx, newBillId);
     await refusePaymentInFlight(tx, [newBillId]);
     await requireBillEditors(tx, [newBillId], operatorId, [destination]);
+    if (
+      selected.some((line) => line.custom) &&
+      (await storedOrderDining(tx, billId)) !== (await storedOrderDining(tx, newBillId))
+    )
+      throw new AppError("order.dining_differs", { fromOrderId: billId, toOrderId: newBillId });
   } else {
     await createOpenOrder(tx, cfg, newBillId, [], await readSplitOrderLabel(tx, billId), {
       partyId,

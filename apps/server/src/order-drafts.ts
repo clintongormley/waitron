@@ -198,7 +198,7 @@ export async function splitDraft(
       const selected = lines.filter((line) => lineIds.includes(line.id));
       if (selected.length !== lineIds.length) throw invalid("lineIds");
       const revision = await checkAndBumpParty(tx, partyId, input.expectedPartyRevision, "open");
-      const target = await splitTarget(tx, cfg, partyId, billId, input.operatorId, destinationEdit);
+      const target = await splitTarget(tx, cfg, partyId, billId, input, selected);
       const { id: newDraftId, billId: newBillId } = target;
       if (target.revision !== null)
         await appendDraftLines(tx, id, { id: newDraftId, revision: target.revision }, lineIds);

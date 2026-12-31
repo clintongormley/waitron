@@ -111,6 +111,7 @@ export function isCustomLine<L extends object>(line: L | CustomOrderLine): line 
 export const STORED_CUSTOM = Symbol("storedCustom");
 
 export interface StoredCustomRise {
+  courseId?: string;
   [STORED_CUSTOM]: { productId: string; name: string; unitPriceGross: Decimal };
   quantity: string;
   makeAt: string | null;
@@ -159,6 +160,7 @@ export function assertStoredCustomShape(line: StoredCustomOrderLine): void {
 }
 
 interface ScreenedLine {
+  courseId?: string;
   name: string;
   cents: number;
   quantity: string;
@@ -240,6 +242,7 @@ export async function priceCustomBasket<L extends object>(
     const stored = line[STORED_CUSTOM];
     return {
       name: stored.name,
+      courseId: line.courseId,
       cents: decimalToCents(stored.unitPriceGross),
       quantity: String(stringToThousandths(line.quantity) / 1000),
       makeAt: line.makeAt,
@@ -320,7 +323,7 @@ export async function priceCustomBasket<L extends object>(
         countsAsCourseId: null,
         lineTotal: decimalToCents(gross[index]!.lineGross),
         category: null,
-        courseId: null,
+        courseId: line.courseId ?? null,
         note: line.note,
         makeAtStationId: line.makeAt,
         extraListId: null,

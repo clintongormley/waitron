@@ -1,3 +1,5 @@
+import { createCourse } from "./kitchen.js";
+import { setDining } from "./testing/takeaway-menu.js";
 import { getBillBalance } from "./bill-balance.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { serveLine } from "./testing/serve-line.js";
@@ -853,6 +855,33 @@ describe("custom items at a table", () => {
     ).toMatchObject(refusal);
   });
 
+  it("keeps a custom item out of a bill with a different dining choice", async () => {
+    const { partyId, billId, url, add } = await basket();
+    const accepted = await (await add("Flowers", "5.00"))();
+    const draft = accepted.json.draft as DraftAnswer;
+    const target = randomUUID();
+    const destinationEdit = await inTx(venue, async (tx) => {
+      await createOpenOrder(tx, venue.cfg, target, [], null, {
+        partyId,
+        existingService: true,
+        copyServiceContextFrom: billId,
+      });
+      await setDining(tx, target, "takeaway");
+      return readBillEditState(tx, target);
+    });
+    const moved = await anna("POST", url + "/" + draft.id + "/split", {
+      expectedPartyRevision: await revisionOf(partyId),
+      submissionId: randomUUID(),
+      expectedEdit: accepted.json.edit,
+      destinationEdit,
+      lineIds: [draft.lines[1]!.id],
+    });
+    expect(moved.json).toMatchObject({
+      code: "order.dining_differs",
+      params: { fromOrderId: billId, toOrderId: target },
+    });
+  });
+
   it("requires permission and records each approved Add once across retries, edits and Send", async () => {
     const { partyId, billId, draft, url, add } = await basket();
     const first = await add("Minimum spend", "20.00");
@@ -866,7 +895,13 @@ describe("custom items at a table", () => {
     const second = await (await add("Flowers", "5.00"))();
     expect(second.status).toBe(200);
     const saved = second.json.draft as DraftAnswer;
-    const lines = saved.lines.map(({ id, menuItemId, quantity }) => ({ id, menuItemId, quantity }));
+    const course = await inTx(venue, (tx) => createCourse(tx, { name: "After dinner" }));
+    const lines = saved.lines.map(({ id, menuItemId, quantity }, index) => ({
+      id,
+      menuItemId,
+      quantity,
+      courseId: index === 2 ? course.id : null,
+    }));
     const edit = await anna("PUT", url, {
       billId,
       draftId: draft.id,
@@ -912,7 +947,7 @@ describe("custom items at a table", () => {
     ).toMatchObject([
       { name: TORTE },
       { name: "Minimum spend", unitPriceGross: 2000 },
-      { name: "Flowers", unitPriceGross: 500 },
+      { name: "Flowers", unitPriceGross: 500, courseId: course.id },
     ]);
     expect(
       venue.db
