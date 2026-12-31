@@ -15,10 +15,10 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   `03a`–`03c`, `03d`, `03d-two-drawers-refused`, `03e`–`03j`, `03l`–`03o`. Approved as built 24 Dec 2026. "The box did not answer." has no frame. See "A closed
   bill's money (Dashboard)".
 - **Who an order was for (View details):**
-  `~/waitron-campaign/receipts/a2374/draw/dash-*-order.png`. Owner, 24 Dec 2026 17:37, "Yes, build
+  `mockups/from-lanes/a-a2374/draw/dash-*-order.png`. Owner, 24 Dec 2026 17:37, "Yes, build
   it (Recommended)". A booking there has no drawing of its own: it follows
   `dash-*-past-booking.png`, without the table (owner, 25 Dec 2026 14:23, "Yes, land it
-  (Recommended)"); built in `~/waitron-campaign/receipts/a2374/built-2/` (#7197). Refund… in the
+  (Recommended)"); built in `mockups/from-lanes/a-a2374/built-2/` (#7197). Refund… in the
   drawing comes with A2313.
 - **No-show, Cancel, Refund… and Record a payment on a booking with a payment (dashboard):** `mockups/2026-12-20-bookings-deposit-dialogs/proposal/`, drawing 2, frames R1, P1, P2, P5 to P8, P10, P11, P14 and P15, with `money-buttons/` M1 to M3 and A1 for the buttons. Answered by the owner 20 Dec; the built look landed 21 Dec. See Patterns, "A booking's payments (Dashboard)".
   - **What differs from those frames:** no Refund to card until A2178; no kind to choose (`~/waitron-campaign-p/designs/a2178-2/pictures/` 39 and 39a, 29 Dec, but for the title, which changes with the card part); Back in place of Cancel; and, in R1, Print receipt | Email receipt and "Full invoice instead" in place of its Receipt / Full invoice bar (pictures `d4-booking-*`, 22 Dec).
@@ -48,8 +48,8 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   rounds 11 and 12. Approved 2 Dec.
 - **The bills the box closed (alert, Orders, View details):** `~/waitron-campaign-p/designs/a2397-night-2/pictures/` `1` to `8`; `answers.md` beside them wins. Two later changes: the date fields read From and To, not Closed from and Closed to; on a phone each switch has its own line, unlike `4-filters-en-light-390`.
 - **Payment differences on Handover intervals, and their alert:**
-  `~/waitron-campaign-k/receipts/a2270/revised/second/drawings/` (the wide report and the alerts)
-  and `~/waitron-campaign-k/receipts/a2270/revised/phone/drawings/` (the phone report, both ends).
+  `mockups/from-lanes/k-a2270/revised/second/drawings/` (the wide report and the alerts)
+  and `mockups/from-lanes/k-a2270/revised/phone/drawings/` (the phone report, both ends).
   Approved 22 Dec 2026 by the owner with two changes, recorded by the watcher at 22:37: the sentence
   "The new box kept its own figures." is gone from the page with nothing in its place, and the
   alert's button reads "View payment differences" and opens that table. Set aside: `report-390-*` in

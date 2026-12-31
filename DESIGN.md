@@ -713,7 +713,7 @@ be found is solid teal from the start.
   44 px tall, its grey line included (`tickListStyles`), so the whole row can be pressed (lane P and
   the watcher, 16 Dec 2026 22:02, not an owner decision). A tick's reason is never a separate note
   beside or above it (no barred `p.warning`). Owner, 13 Dec 2026 22:32, "Build it
-  (Recommended)" (the A1612 drawings, `a-check-*`, `a-ticked-*`, `old-box-live-*`); no next-step sentences,
+  (Recommended)" (the A1612 drawings of 13 Dec, which no longer exist); no next-step sentences,
   owner, 5 Dec 2026.
 - **Hints:** a short explanation is the hint inside the empty field, muted and upright, never a line
   under it (owner, 30 Sep 2026) and never behind a "?" (Patterns, "Help bubble"). A control with no

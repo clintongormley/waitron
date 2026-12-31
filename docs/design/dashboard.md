@@ -131,7 +131,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   `mockups/2026-12-23-practice-to-live/` `2-old-box-ended-*`. It says that the restaurant sells on
   another box and that Cloud access has ended, with no way to connect again. Shown to the owner in
   A2305's question, 23 Dec 2026 12:05. Set aside: `2b` (#7008).
-- **Find a customer:** `~/waitron-campaign/receipts/a2374/built-3/`. Third in the sidebar, with the
+- **Find a customer:** `mockups/from-lanes/a-a2374/built-3/`. Third in the sidebar, with the
   `search` icon. One field, then one table: Customer, Visit, Date, Status, Total. A number typed in
   full comes first, then Coming up, soonest first, then Past, latest first; the two headings show
   only when both have rows. Fifty rows, then Show more. A row opens Edit booking, View details or a
@@ -151,8 +151,8 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   678." («No incluido en el ZIP: …»), the first three and then "and 4 more"; it stays until the next
   Download ZIP, Cancel or leaving the page. The README in the ZIP says only that something was left
   out (the watcher, 25 Dec 2026 21:12; the words and how long the line stays, lane P's read; not an
-  owner decision). `~/waitron-campaign/receipts/a2374/built-5/`. Built in #7239.
-- **System > Email, "Guest emails":** `~/waitron-campaign-h/receipts/a2358/drawings-4/` `ready-3`,
+  owner decision). `mockups/from-lanes/a-a2374/built-5/`. Built in #7239.
+- **System > Email, "Guest emails":** `mockups/from-lanes/h-a2358/drawings-4/` `ready-3`,
   `ready-blank`, `ready-error`, `ready-long`, `ready-es`, `scroll`; the emails are `ready-guest`,
   `ready-default-guest` and `receipt-guest`. Owner, 25 Dec 2026 11:13, "Yes, but make each email
   collapsible." (desk `20261224-2302-h-a2358-email-words.md`); as built, 26 Dec 2026 10:35

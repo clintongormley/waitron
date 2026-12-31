@@ -114,6 +114,8 @@ watcher's clearance of 2026-11-29 names `shots-light/1400x1300-full.png` and
 (Dated note, 2026-12-01, A1624-2: all these frames show the dark cover under the open box, which
 the owner replaced with the veil on 2026-11-30; for the cover, the round-3 pictures in
 `~/waitron-campaign-c/a1624-2-shots/round3/` are the reference.)
+(Dated note, 2026-12-31: those pictures no longer exist; the veil's rule is DESIGN.md, "Elevation &
+Depth", "Frost".)
 
 ## 5. What has to change
 

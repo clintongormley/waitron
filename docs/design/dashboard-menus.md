@@ -205,11 +205,11 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
   `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
 - **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`;
-  on a phone `~/waitron-campaign-d/receipts/a1920/periods-phone/after-r2/en-light-390.png`; delete
+  on a phone `mockups/2026-12-27-department-page/pictures-round-7/08-periods-390.png`, approved 27 Dec; delete
   windows `mockups/2026-11-29-seasons-periods/` `p3`, `p4`, `p5`. Spec:
   `2026-12-01-periods-headings-and-now.md`. Approved 1 Dec; the phone's "Now" at the row's end, 11
   Dec (List rows). Set aside: `p1` for the headings; `phone-390-2130` for where "Now" sits.
-  Set aside for the page around it and its department headings by
+  The two desktop pictures are set aside for the page around the list and its department headings by
   `mockups/2026-12-27-department-page/pictures-round-7` `08`, approved 27 Dec 2026. The delete
   windows stay.
 - **Period editor:** `mockups/2026-11-30-period-editor/e-*`. Spec:
@@ -233,7 +233,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   {department} · {period}."; deleting a zone says "Removes the zone's menu choice for {periods}."
   (No frame for either window, or for the menus left out of the lists; not owner decisions.)
 - **Table QR codes:** a page, not a window:
-  `~/waitron-campaign/receipts/a2373/draw/`, approved by the owner, 24 Dec 2026 16:11: "Yes, one
+  `mockups/from-lanes/a-a2373/draw/`, approved by the owner, 24 Dec 2026 16:11: "Yes, one
   choice for all (Recommended)"; the pictures' On their own and Once a waiter seats them are both
   replaced by **On**; Replace codes, `en-light-390-replace`, `en-light-1280-replace` and
   `es-light-390-replace` in `~/waitron-campaign-p/designs/a2373/`, which replace the two `replace`
