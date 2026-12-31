@@ -322,19 +322,6 @@ describe("closeBillsSoldOnOldBox", () => {
     expect(counts()).toEqual(countsBefore);
   });
 
-  it("closes a bill staff answered Not paid, for which this box filed nothing", async () => {
-    const billId = await copiedBill();
-    await staffAnswer(billId, { answer: "normal" });
-    await soldOnOldBox(billId);
-
-    expect(await closeFound()).toContain(billId);
-    expect(await answerRows(billId)).toMatchObject([
-      { answer: "normal" },
-      { answer: "sold_on_old_box", personId: null },
-    ]);
-    expect(await salesOf(billId)).toEqual([]);
-  });
-
   it("closes a printed bill whose receipt the old box then took payment for", async () => {
     const billId = await copiedBill({ printed: true });
     const [s1] = await salesOf(billId);

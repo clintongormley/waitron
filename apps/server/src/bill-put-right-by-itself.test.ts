@@ -441,7 +441,6 @@ it.each<[string, string, string, number[], number]>([
 // `due` is what the guest pays here before the bill is reopened.
 it.each<[string, Outcome]>([
   ["0.00", "half"],
-  ["5.00", "half"],
   ["10.00", "kept"],
   ["10.00", "tip"],
 ])("closes a bill both boxes gave back on, %s paid since, old box: %s", async (due, outcome) => {

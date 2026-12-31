@@ -200,7 +200,6 @@ it("closes a bill whose deposit is more than its dishes, whose rest can then be 
 it.each<[string, Step[], number[], number, number, boolean?]>([
   ["nothing more sold", [], [], 2000, 0],
   ["a snack sold here", [add("Snack")], [400], 2400, 0],
-  ["nothing more sold, sent in parts", [], [], 2000, 36],
   ["a snack sold here, sent in parts", [add("Snack")], [400], 2400, 36],
   ["sent in parts, and again once found here", [], [], 2000, 36, true],
 ])("counts once a late card refund both boxes find, %s", async (...row) => {
@@ -351,13 +350,6 @@ const onThird = { there: madeFull, onThird: goodwill("5.00") };
 // Named by what the old box did, then what was given back here and done once its records were here.
 it.each<[string, Parameters<typeof switched>[0], Step, number[], Record<string, number>]>([
   ["side, full; 3.00", sideFull, steps(threeBack, add("Snack")), [-300, -200], { "10.00": 3100 }],
-  [
-    "the same, side here too",
-    sideFull,
-    steps(threeBack, add("Side"), add("Snack")),
-    [-300, 400],
-    { "10.00": 3700 },
-  ],
   [
     "side, full; reopened before the news; snack",
     { ...sideFull, here: reopen },

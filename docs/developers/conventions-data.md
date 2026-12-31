@@ -8553,7 +8553,7 @@ On 23 December 2026, A2294 added a price preview that uses the same opening writ
 `reopenBill`. `previewReopenedBill` rolls the preview back with `withWriteUndone`.
 
 2026-12-12: this section is about a placed order with no sale. A placed or settled bill holding its
-receipt goes back to `open` through `reopenBill` or, for the refund of an advance its receipt took off
+receipt goes back to `open` through `reopenBill` or, for the refund of an advance its receipt took off,
 the day close taking off a dish never sent, or the box correcting a receipt whose booking payment the old box gave back or
 kept, `reopenForAdvance` (`apps/server/src/bill-reopen.ts`), which first
 writes a `bill_reopenings` row. The transition trigger allows the status-only update while that row is

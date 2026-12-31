@@ -1336,7 +1336,8 @@ switch, or has no sent time. What is still wrong:
   If the correction is refused at the day close, Alerts names the bill and the day close tries again; until then the bill
   can be recorded as left unpaid for 5.00, and that record keeps saying 5.00 (run).
 - A bill staff answered **Not paid** closes by itself, as paid on the old box, when that box's records show it was sold
-  there, unless this box has filed a receipt or invoice for it (A2652; the watcher, 30 December 2026).
+  there, unless this box has filed a receipt or invoice for it, its dishes changed here, or it holds a payment or an
+  unsent dish here (run; A2652; the watcher, 30 December 2026).
 - A bill paid with that 10.00 and 5.00 in cash, still reopened at the switch, whose 10.00 the old box then gave back
   with two of its three dishes: Pay and Bills ask 10.00, and 15.00 is filed for the 15.00 here. Reopened only after the
   switch and not changed here, it follows the old box: nothing is owed and 5.00 stays filed (run). If the old box gave
@@ -1496,7 +1497,8 @@ That is a bill with a payment, a refund or an advance's correction under way, or
   can find a guest in the middle of an ordinary card payment.
 - Bills left open on purpose do not hold back the report, and only one kind is named: a reopened bill whose receipt
   another installation issued, changed here and owing nothing (below) (A2397, A2369). They are an online order wanted today or later,
-  a bill waiting for **Has this table paid?**, and one printed or reopened whose receipt another installation issued (below).
+  a bill waiting for **Has this table paid?**, and one printed or reopened whose receipt another installation issued (below,
+  with one exception).
 - A bill that waits for one of these because a dish on it came from there is named under Alerts and holds back the
   report like a refused one, whether it has no receipt yet or is itself reopened; one that waits for money under way
   on a reopened one is named like a bill with money under way. The email names it only if it has no receipt.
@@ -1510,7 +1512,8 @@ way, which it looks at again each minute. A held dish comes off (A2397, above). 
 printed and not paid, whose first receipt was issued before a switch to another box (planned or emergency), a restore or a change of
 producer, whatever staff answered about it: after an emergency switch the old box may have filed the same
 correction, and the same check catches the others. One exception: it corrects the receipt of a printed, unpaid bill that
-takes off a booking payment the old box gave back or kept, and the bill stays unpaid (A2652, above). Such a bill does not hold back the report, even with a
+takes off a booking payment the old box gave back or kept, and the bill stays unpaid (A2652, above). While that correction is refused, or a payment on the bill is under way, it
+holds back the report for up to an hour, and Alerts then names the bill (run). Any other such bill does not hold back the report, even with a
 payment under way. It has no alert, unless it now owes nothing and staff changed it here without sending the corrected
 receipt: Alerts then names it from an hour after the day ends, and the day close still files nothing (A2369). The other ways to close it, such as a payment,
 a refund, a full invoice, a change of customer, **Close without paying**, or **Close** on a changed reopened bill, have no such check: before the old box's records are back they can file the correction a second time, and after they are back, see A2463 above._

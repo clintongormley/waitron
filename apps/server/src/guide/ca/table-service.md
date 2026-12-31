@@ -1508,7 +1508,8 @@ que no es pot tancar per un error, o per un cobrament o una devolució encara en
 Un compte que aquest servidor ha trobat obert després d’un canvi d’emergència o d’una restauració
 continua obert fins que hi [responguis **La taula ja ha pagat?**](table-service.md#copied-bill). Després d’un
 canvi d’emergència, també es pot tancar tot sol quan torna l’antic servidor. Si el tiquet es va emetre abans del
-canvi o de la restauració, el compte i la taula continuen oberts encara que hi responguis, fins que tanquis el compte.
+canvi o de la restauració, el compte i la taula continuen oberts encara que hi responguis, fins que tanquis el compte
+o torni l’antic servidor i els seus registres mostrin que s’hi va pagar.
 
 Si el servidor emet un tiquet al tancament de la jornada sense el nom de ningú del personal, **Mostra els detalls**, a **Comandes**, mostra **El servidor, al tancament de la jornada** al costat del tiquet.
 
@@ -1667,7 +1668,8 @@ En un compte reobert, **Retorna** pregunta **Ja s’ha retornat?**, perquè és 
   restauració, cobra’l de seguida: Waitron el pot tancar tot sol en qualsevol moment. Si no s’ha imprès, no té
   diners cobrats i cap dels seus plats es va marcar com a servit, Waitron el cancel·la.
   Si el servidor anterior torna i els seus registres mostren que va emetre el tiquet d’aquest compte i el va cobrar, i
-  aquest servidor no n’ha emès cap, Waitron el tanca com a pagat al servidor anterior.
+  aquest servidor no n’ha emès cap, Waitron el tanca com a pagat al servidor anterior, tret que des
+  d’aleshores n’hagis canviat els plats o hi hagis cobrat alguna cosa aquí.
 - **Pagat al servidor anterior** et demana el **Número de factura** del tiquet dels clients. Ja està emplenat
   si vas imprimir el compte abans del canvi. Tria **Tanca’l com a pagat al servidor anterior**, o
   **No se sap** si els clients no tenen tiquet. Waitron tanca el compte sense cobrar cap pagament ni
