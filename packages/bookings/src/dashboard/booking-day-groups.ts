@@ -1,7 +1,7 @@
 import type { Booking } from "./client.js";
 import { guestsText, t, tf } from "./strings.js";
 
-const CALLED_OFF = ["cancelled", "declined", "withdrawn", "missed"];
+const NOT_COUNTED = ["requested", "cancelled", "declined", "withdrawn", "missed"];
 
 export function bookingDayGroups(ordered: Booking[], multiple: boolean) {
   const groups = new Map<string, { title: string; other: boolean; rows: Booking[] }>();
@@ -17,7 +17,7 @@ export function bookingDayGroups(ordered: Booking[], multiple: boolean) {
   return [...groups.entries()]
     .sort(([, a], [, b]) => Number(a.other) - Number(b.other))
     .map(([key, { title, rows }]) => {
-      const counted = rows.filter((b) => !CALLED_OFF.includes(b.status));
+      const counted = rows.filter((b) => !NOT_COUNTED.includes(b.status));
       const count =
         counted.length === 1
           ? t("booking.count_one")

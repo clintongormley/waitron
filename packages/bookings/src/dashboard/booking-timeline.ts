@@ -129,6 +129,8 @@ export class BookingTimeline extends LitElement {
         display: block;
       }
       .face {
+        position: relative;
+        z-index: 1;
         width: 100%;
         height: 100%;
         font: inherit;

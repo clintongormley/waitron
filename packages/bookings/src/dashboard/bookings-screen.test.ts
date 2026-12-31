@@ -338,7 +338,7 @@ describe("bookings-screen", () => {
     expect(Math.max(second!.top - first!.bottom, second!.left - first!.right)).toBeGreaterThan(0);
   });
 
-  it("counts a guest's request, but not one that came to nothing, and warns about its table", async () => {
+  it("warns about a waiting request's table, and leaves guests' requests out of the count", async () => {
     setLocale("en-GB");
     const times = { arrivesAt: "2026-08-20T20:00:00Z", untilAt: "2026-08-20T22:00:00Z" };
     const tables = [{ id: "4", name: "Table 4" }];
@@ -359,7 +359,7 @@ describe("bookings-screen", () => {
     const row = (id: string) => bookingRows(el).querySelector(`[data-row-key="${id}"]`)!;
     expect
       .soft(el.shadowRoot!.querySelector(".list h2")!.textContent)
-      .toContain("3 bookings, 12 guests");
+      .toContain("1 booking, 4 guests");
     expect.soft(row("bk-1").textContent).toContain("Table 4 is booked twice");
     expect.soft(row("asks").textContent).toContain("Table 4 is booked twice");
     expect.soft(row("waits").textContent).toContain("No table");
@@ -3089,6 +3089,25 @@ describe("Bookings by table", () => {
     expect(timeline()!.querySelector(".block :is(button, wt-row-actions)")).toBeNull();
     timeline()!.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!.click();
     await expect.poll(() => timeline()?.textContent).toContain("Dinner · 1 booking has no table");
+  });
+
+  it("draws a request on two joined tables over the half-hour lines", async () => {
+    const tables = [
+      { id: "a", name: "Window" },
+      { id: "b", name: "Bench" },
+    ];
+    const zones = [{ id: "z", name: "Garden", tables: [windowTable, bench] }];
+    const [main] = day.rooms;
+    const { timeline } = await show("/bookings/view/tables", {
+      ...day,
+      bookings: [{ ...guest, tables, status: "requested" }],
+      rooms: [{ ...main!, periods: main!.periods.map((p) => ({ ...p, zones })) }],
+    });
+    await expect.poll(() => timeline()?.querySelector(".block")).toBeTruthy();
+    const block = timeline()!.querySelector(".block")!;
+    const { left, top, width, height } = block.getBoundingClientRect();
+    const hit = timeline()!.elementFromPoint(left + width / 2, top + (height * 3) / 4);
+    expect(hit?.closest(".block")).toBe(block);
   });
 
   it("lists a guest's request that no service holds below the tables", async () => {
