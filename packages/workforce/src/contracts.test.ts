@@ -1411,3 +1411,33 @@ it("uses the first clock-in year for holiday days when the date is blank", async
   expect(await excess.json()).toMatchObject({ error: { params: { field: "holidayDays" } } });
   expect((await save(0, earlier("2025-12-10", 5))).status).toBe(200);
 });
+
+it("refuses a future start that would leave earlier hours on a cancellable contract", async () => {
+  const { start, save, read } = await manager();
+  const beforeWaitron = {
+    countFrom: null,
+    workedMinutes: null,
+    holidayDays: null,
+    owedMinutes: 45,
+    owedBy: "2027-02-28",
+  };
+  const [saved] = await start([{ ...contract("2026-01-01"), beforeWaitron }]);
+  const startDate = "2026-12-31";
+  const moved = { ...saved, startDate, terms: [{ ...saved!.terms[0], startsOn: startDate }] };
+  const response = await save(1, [moved]);
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    error: { code: "contract.invalid", params: { field: "startDate" } },
+  });
+  expect((await read()).contracts).toEqual([saved]);
+});
+
+it("refuses earlier hours first submitted with a future start", async () => {
+  const { save } = await manager();
+  const beforeWaitron = { countFrom: null, owedMinutes: 45, owedBy: "2027-02-28" };
+  const response = await save(0, [{ ...contract("2026-12-31"), beforeWaitron }]);
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({
+    error: { code: "contract.invalid", params: { field: "startDate" } },
+  });
+});

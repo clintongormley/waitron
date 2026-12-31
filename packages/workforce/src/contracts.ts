@@ -291,6 +291,7 @@ function refuseStartedChanges(
     if (contract.startDate > today) continue;
     const draft = drafts.find(({ id }) => id === contract.id);
     if (!draft) throw new AppError("contract.started", {});
+    if (contract.beforeWaitron && draft.startDate > today) invalid("startDate");
     const kept = new Set(draft.terms.map(({ id }) => id));
     for (const row of contract.terms) {
       if (kept.has(row.id) || row.startsOn > today) continue;
@@ -511,6 +512,7 @@ export async function savePersonContracts(
         beforeWaitron && !isDeepStrictEqual(beforeWaitron, previous.get(id!)?.beforeWaitron),
     );
     if (changed?.beforeWaitron) {
+      if (changed.startDate > today) invalid("startDate");
       const before = changed.beforeWaitron;
       const ids = contracts.map((contract) => contract.id!);
       const first = await readFirstEffectiveClockInDate(tx);
