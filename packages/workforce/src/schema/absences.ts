@@ -2,13 +2,13 @@ import { sql } from "drizzle-orm";
 import { check, foreignKey, index } from "drizzle-orm/sqlite-core";
 import { day, enumCheck, enumType, id, label, newId, nowIso, table, tsString } from "@waitron/db";
 import { persons } from "@waitron/identity";
+import { ABSENCE_KINDS } from "../absence-kinds.js";
 
-/** English tokens: the Spanish rendering belongs to packages/workforce-es. */
-export const absenceKind = enumType(["holiday", "sick_leave", "leave", "unpaid"]);
+export const absenceKind = enumType(ABSENCE_KINDS);
 
 export const absenceStatus = enumType(["requested", "approved", "rejected"]);
 
-export type AbsenceKind = (typeof absenceKind.enumValues)[number];
+export type { AbsenceKind } from "../absence-kinds.js";
 
 export type AbsenceStatus = (typeof absenceStatus.enumValues)[number];
 
