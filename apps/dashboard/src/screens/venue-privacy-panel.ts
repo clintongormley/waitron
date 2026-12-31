@@ -16,6 +16,9 @@ import {
   type PrivacyContactProblem,
 } from "@waitron/shared";
 import {
+  settingsCard,
+  settingsCardStyles,
+  settingsRows,
   baseStyles,
   FormFeedback,
   draftScopeFor,
@@ -37,7 +40,6 @@ import { guideHref } from "../help-guide.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import { readAfterSave } from "../widgets/read-after-save.js";
-import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 
 type Field = PrivacyContactField;
 type Draft = Record<Field, string>;

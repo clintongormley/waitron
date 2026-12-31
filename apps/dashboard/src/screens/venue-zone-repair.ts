@@ -3,7 +3,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatBusinessDate, formatVenueZone } from "@waitron/dashboard-kit";
 import { formatAbsoluteTime } from "@waitron/shared";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { settingsCardStyles, settingsRows, baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { DashboardApi } from "../api/client.js";
@@ -16,7 +16,6 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 
 @customElement("dashboard-venue-zone-repair")
 export class VenueZoneRepair extends LitElement {

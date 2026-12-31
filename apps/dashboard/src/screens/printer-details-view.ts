@@ -1,6 +1,6 @@
 import { printerAddress } from "./discovered-printer-agent-details.js";
 import { deviceProfileAddress } from "../navigation.js";
-import { cardFrameStyles } from "@waitron/ui";
+import { settingsRows, type SettingsRow, cardFrameStyles } from "@waitron/ui";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { css, html, nothing, type TemplateResult } from "lit";
@@ -17,7 +17,6 @@ import type { StringKey } from "../i18n/strings.js";
 import { fill, t } from "../i18n/t.js";
 import { jobReason } from "../widgets/printer-job-status.js";
 import { relativeTime } from "../widgets/relative-time.js";
-import { settingsRows, type SettingsRow } from "../widgets/settings-card.js";
 import {
   printerAttentionStatuses,
   printerStatusLabel,

@@ -8,6 +8,9 @@ import { customElement, property, state } from "lit/decorators.js";
 import { requiredMarker } from "@waitron/ui-core/field-styles";
 import { DEFAULT_TIP_RATES, formatAbsoluteDate, parseSuggestedTipRates } from "@waitron/shared";
 import {
+  settingsCard,
+  settingsCardStyles,
+  settingsRows,
   baseStyles,
   draftScopeFor,
   EMPTY_REQUIRED,
@@ -36,7 +39,6 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 
 import { FirstListRead } from "../widgets/first-list-read.js";
-import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";

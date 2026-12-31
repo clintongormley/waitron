@@ -1,4 +1,4 @@
-import { expect, test, afterEach } from "vitest";
+import { onTestFinished, expect, test, afterEach } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanup, host, mount, mountInShadowRoot } from "../test-helpers.js";
 import "./wt-number-stepper.js";
@@ -869,4 +869,68 @@ test("keeps the duration unit named and the step buttons stable as the value gro
   await el.updateComplete;
   expect(input.value).toBe("10");
   expect(plus.getBoundingClientRect().left).toBe(buttonLeft);
+});
+
+test("the half-hour buttons reach the next half in either direction", async () => {
+  const el = await mount('<wt-number-stepper step="0.5" value="37"></wt-number-stepper>');
+  const seen = changes(el);
+  const { plus, minus } = parts(el);
+  plus.click();
+  plus.click();
+  minus.click();
+  minus.click();
+  type(el, "37.75");
+  plus.click();
+  type(el, "37.75");
+  minus.click();
+  expect(seen).toEqual(["37.5", "38", "37.5", "37", "37.75", "38", "37.75", "37.5"]);
+});
+
+test.each(["es-ES", "ca-ES"])("hours keep typed digits until blur in %s", async (locale) => {
+  const el = await mount(
+    `<wt-number-stepper step="0.5" decimal-locale="${locale}"></wt-number-stepper>`,
+  );
+  const { input, plus } = parts(el);
+  const seen = changes(el);
+  input.focus();
+  type(el, "37.75");
+  await Promise.resolve();
+  expect(input.value).toBe("37.75");
+  input.blur();
+  await Promise.resolve();
+  expect(input.value).toBe("37,75");
+  type(el, "37,5");
+  plus.click();
+  expect(seen.at(-1)).toBe("38");
+});
+
+test.each(["16px", "32px"])("four digits fit beside the hours unit at %s", async (size) => {
+  const style = document.documentElement.style;
+  const previous = style.fontSize;
+  onTestFinished(() => {
+    style.fontSize = previous;
+  });
+  style.fontSize = size;
+  const el = await mount('<wt-number-stepper value="1500" unit="h"></wt-number-stepper>');
+  const { input, plus } = parts(el);
+  expect(input.scrollWidth).toBeLessThanOrEqual(input.clientWidth);
+  expect(el.shadowRoot!.querySelector(".unit")!.getBoundingClientRect().right).toBeLessThanOrEqual(
+    plus.getBoundingClientRect().left,
+  );
+});
+
+test("the decimal mark fits alongside four digits and a unit", async () => {
+  const el = await mount(
+    '<wt-number-stepper step="0.5" decimal-locale="es-ES" value="23.75" unit="h"></wt-number-stepper>',
+  );
+  const { input, plus } = parts(el);
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  ctx.font = getComputedStyle(input).font;
+  expect(input.value).toBe("23,75");
+  expect(ctx.measureText(input.value).width).toBeLessThanOrEqual(
+    input.getBoundingClientRect().width,
+  );
+  expect(el.shadowRoot!.querySelector(".unit")!.getBoundingClientRect().right).toBeLessThanOrEqual(
+    plus.getBoundingClientRect().left,
+  );
 });

@@ -24,6 +24,9 @@ import {
   type ContentLanguages,
 } from "@waitron/shared";
 import {
+  settingsCard,
+  settingsCardStyles,
+  settingsRows,
   baseStyles,
   fieldFeedbackStyles,
   draftScopeFor,
@@ -51,7 +54,6 @@ import { conjunctionList } from "../i18n/list.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dashboardPath, leftToBrowser } from "../navigation.js";
 import { receiptLanguageName, receiptLanguageWarning } from "../widgets/receipt-language.js";
-import { settingsCard, settingsCardStyles, settingsRows } from "../widgets/settings-card.js";
 
 type Addition = { id: number; language: string; version: string };
 
