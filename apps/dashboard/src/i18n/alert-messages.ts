@@ -2760,6 +2760,14 @@ export const ALERT_WORDS: Readonly<
         "eu-ES": "inprimatu ez diren tiketak berriro inprimatzen saiatzea",
         "gl-ES": "os novos intentos de imprimir os tíckets que non se imprimiron",
       },
+      "booking.room": {
+        en: "assigning tables to bookings",
+        es: "la asignación de mesas a las reservas",
+        "ca-ES": "assignació de taules a les reserves",
+        "ca-ES-valencia": "assignació de taules a les reserves",
+        "eu-ES": "erreserbei mahaiak esleitzea",
+        "gl-ES": "a asignación de mesas ás reservas",
+      },
       "collection.release": {
         en: "sending collection orders to the kitchen",
         es: "el envío a cocina de los pedidos para recoger",

@@ -2657,6 +2657,7 @@ async function bootServer(
       holders.mode.current === "primary" && holders.singletonRole.current === "primary" && !fenced,
   });
   type BoxRoutes = ModuleRouteContext & Required<Pick<ModuleRouteContext, "phonePaymentAvailable">>;
+  const bookings = enabledCustomerBookings(enabledAtStart);
   const routeCtx: BoxRoutes = {
     phonePaymentAvailable: (tx) =>
       phonePaymentAvailable(tx, {
@@ -2690,12 +2691,7 @@ async function bootServer(
     maxUploadBytes: MAX_UPLOAD_BYTES,
     renderReceiptLogo: drawLogoRasters,
     core: {
-      ...moduleCoreServices(
-        tradingContext,
-        tableRemovals,
-        () => tillClock.now().instant,
-        enabledCustomerBookings(enabledAtStart),
-      ),
+      ...moduleCoreServices(tradingContext, tableRemovals, () => tillClock.now().instant, bookings),
       bookingAdvances: bookingAdvanceServices(tradingContext, {
         admission: tradingAdmission,
         backend: nodeBackend,
@@ -2808,7 +2804,7 @@ async function bootServer(
     app,
     {
       ...documentDeps,
-      customerBookings: enabledCustomerBookings(enabledAtStart),
+      customerBookings: bookings,
       bookingAdvances: routeCtx.core.bookingAdvances,
       now,
     },
