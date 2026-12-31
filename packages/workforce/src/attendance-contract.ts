@@ -18,6 +18,7 @@ export interface HoursTotals {
     personId: string;
     name: string;
     workedMinutes: number;
+    nightWorkedMinutes: number;
     publicHolidayWorkedMinutes: number;
     rotaMinutes: number;
     contractMinutes: number;

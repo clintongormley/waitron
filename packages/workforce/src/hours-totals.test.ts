@@ -518,6 +518,25 @@ describe("a month", () => {
     await work(eva, "2027-01-01", "6");
     const december = await totals(eva, "2026-12", at("2027-01-02"));
     expect(december.month.publicHolidayWorkedMinutes).toBe(330);
+    expect(december.month.nightWorkedMinutes).toBe(330);
+  });
+
+  it("uses the profile at clock-in and deducts only the part of a break inside the night", async () => {
+    await hire(eva, {
+      from: "2026-12-01",
+      hours: "40",
+      figures: {
+        night: { startMinute: 1380, endMinute: 300, warn: false, extraBasisPoints: null },
+      },
+    });
+    await run(async (tx) => {
+      await clock(eva, "in", winter("2026-12-05", "21:00"), tx);
+      await clock(eva, "break_start", winter("2026-12-05", "22:50"), tx);
+      await clock(eva, "break_end", winter("2026-12-05", "23:15"), tx);
+      await clock(eva, "out", winter("2026-12-06", "01:00"), tx);
+    });
+    const december = await totals(eva, "2026-12", at("2027-01-02"));
+    expect(december.month.nightWorkedMinutes).toBe(105);
   });
 
   it("asks for nothing under a contract whose only day is a public holiday", async () => {

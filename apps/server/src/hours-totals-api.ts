@@ -58,6 +58,7 @@ export async function hoursTotals(
         personId,
         name: names.get(personId)!,
         workedMinutes: figures.workedMinutes,
+        nightWorkedMinutes: figures.nightWorkedMinutes,
         publicHolidayWorkedMinutes: figures.publicHolidayWorkedMinutes,
         rotaMinutes: figures.rotaMinutes,
         contractMinutes: figures.contractMinutes,

@@ -47,6 +47,7 @@ export const catalanHours = {
   "hours.holidays_today": "Vacances pendents a dia d’avui",
   "hours.payroll_extra": "Hores extra en nòmina",
   "hours.payroll_days": "Dies de vacances en nòmina",
+  "hours.night_hours": "Hores nocturnes",
   "hours.public_hours": "Hores en festius",
   "hours.day": "{count} dia",
   "hours.days": "{count} dies",

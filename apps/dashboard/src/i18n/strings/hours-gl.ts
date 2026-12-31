@@ -48,6 +48,7 @@ export const galicianHours = {
   "hours.holidays_today": "Vacacións pendentes ata hoxe",
   "hours.payroll_extra": "Horas extra na nómina",
   "hours.payroll_days": "Días de vacacións na nómina",
+  "hours.night_hours": "Horas nocturnas",
   "hours.public_hours": "Horas en festivos",
   "hours.day": "{count} día",
   "hours.days": "{count} días",

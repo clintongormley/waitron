@@ -178,6 +178,7 @@ export function totalsColumns(
     (r) => (r.balance ? numberFormat(locale, {}).format(r.balance.payrollHolidayDays) : "—"),
     "hidden",
   );
+  amount("night", t("hours.night_hours"), (r) => length(r.nightWorkedMinutes), "hidden");
   amount("public", t("hours.public_hours"), (r) => length(r.publicHolidayWorkedMinutes), "hidden");
   return columns;
 }

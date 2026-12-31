@@ -19,6 +19,7 @@ import { dayInRun, runYear } from "./hours-totals-year.js";
 import type { RunHolidays } from "./hours-totals-year.js";
 import { sum } from "./hours-year.js";
 import type { YearHours } from "./hours-year.js";
+import { nightMinutes } from "./night-minutes.js";
 import { readClosureDates } from "./pay-period-reads.js";
 import { readPaidBreakPolicy, resolvePayPeriod } from "./pay-periods.js";
 import { groupByPerson, type Period } from "./projection.js";
@@ -67,6 +68,7 @@ export interface PersonMonth {
   month: string;
   /** Every hour of the month, as is `rotaMinutes`. */
   workedMinutes: number;
+  nightWorkedMinutes: number;
   publicHolidayWorkedMinutes: number;
   /** Still to be worked; 0 once the month is closed. */
   rotaMinutes: number;
@@ -111,7 +113,7 @@ interface RunMonth extends OwedMonth {
 export interface Person {
   personId: string;
   runs: CountedRun[];
-  worked: (DayMinutes & { startedAt: string })[];
+  worked: (DayMinutes & { startedAt: string; night: number })[];
   rota: DayMinutes[];
   leave: LeaveDay[];
 }
@@ -484,6 +486,7 @@ function personMonth(
   return {
     month,
     workedMinutes: minutesIn(worked, start, end),
+    nightWorkedMinutes: Math.round(sum(worked, (row) => row.night)),
     // The record selects sessions by work date. Holiday rates follow the venue's day change.
     publicHolidayWorkedMinutes: sum(worked, ({ date, startedAt, minutes }) =>
       start <= date &&
@@ -597,11 +600,25 @@ export async function readHoursTotals(
     return {
       personId,
       runs: inOrder(runs, today),
-      worked: (days?.sessions ?? []).map((session) => ({
-        date: session.workDate,
-        startedAt: session.startedAt,
-        minutes: session.workedMinutes,
-      })),
+      worked: (days?.sessions ?? []).map(
+        ({ workDate: date, startedAt, endedAt, workedMinutes: minutes, pauses }) => {
+          let night = 0;
+          if (date >= asked.start && date < asked.end) {
+            const rules = rulesOn(data, personId, businessDayAt(clock, new Date(startedAt)));
+            const window = rules?.figures?.night ?? country.profileStart.night;
+            night =
+              nightMinutes({ startsAt: startedAt, endsAt: endedAt }, window, clock) -
+              sum(pauses, ({ start, end }) =>
+                nightMinutes(
+                  { startsAt: new Date(start).toISOString(), endsAt: new Date(end).toISOString() },
+                  window,
+                  clock,
+                ),
+              );
+          }
+          return { date, startedAt, minutes, night };
+        },
+      ),
       rota: rotaLeft(shifts.get(personId) ?? [], days, {
         now,
         today,

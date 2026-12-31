@@ -13,8 +13,14 @@ import { firstClockInDate, readRecordedEntriesForPeople } from "./record-reads.j
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { timeEntries } from "./schema/time-entries.js";
 
+interface WorkedSession extends Pick<
+  WorkSession,
+  "startedAt" | "endedAt" | "workDate" | "workedMinutes"
+> {
+  pauses: readonly { start: number; end: number }[];
+}
 export interface WorkedDays {
-  sessions: readonly Pick<WorkSession, "startedAt" | "endedAt" | "workDate" | "workedMinutes">[];
+  sessions: readonly WorkedSession[];
   open: readonly Pick<TimeEntryRecord, "eventAt" | "offsetMinutes">[];
   firstClockIn: string | null;
 }
@@ -101,15 +107,16 @@ function workedDays(
   policyOn: ReturnType<typeof breakPolicyForDate>,
 ): WorkedDays {
   const effective = effectiveClockEntries(entries).sort(compareEvents);
+  const sessions: WorkedSession[] = [];
+  projectWorkSessions(
+    entries,
+    policyOn,
+    ({ startedAt, endedAt, workDate, workedMinutes }, _, pauses) => {
+      sessions.push({ startedAt, endedAt, workDate, workedMinutes, pauses });
+    },
+  );
   return {
-    sessions: projectWorkSessions(entries, policyOn).map(
-      ({ startedAt, endedAt, workDate, workedMinutes }) => ({
-        startedAt,
-        endedAt,
-        workDate,
-        workedMinutes,
-      }),
-    ),
+    sessions,
     open: openShiftsFor(effective).map(({ start: { eventAt, offsetMinutes } }) => ({
       eventAt,
       offsetMinutes,

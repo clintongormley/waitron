@@ -129,6 +129,7 @@ const person = {
   name: "Diego Molina",
   workedMinutes: 8180,
   rotaMinutes: 960,
+  nightWorkedMinutes: 0,
   publicHolidayWorkedMinutes: 0,
   contractMinutes: 8400,
   differenceMinutes: 740,
@@ -170,6 +171,7 @@ it("distinguishes the rota forecast from worked time and keeps payroll details o
   const row = {
     ...person,
     tips: 10120,
+    nightWorkedMinutes: 65,
     publicHolidayWorkedMinutes: 155,
     balance: { ...balance, payrollExtraMinutes: 91, payrollHolidayDays: 2 },
   };
@@ -191,6 +193,7 @@ it("distinguishes the rota forecast from worked time and keeps payroll details o
   expect(values(true)).toEqual([
     ["Extra hours on payroll", "1 h 31 min"],
     ["Holiday days on payroll", "2"],
+    ["Night hours", "1 h 5 min"],
     ["Hours on public holidays", "2 h 35 min"],
   ]);
 });

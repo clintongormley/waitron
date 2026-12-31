@@ -47,6 +47,7 @@ export const basqueHours = {
   "hours.holidays_today": "Gaur arte hartzeko dauden oporrak",
   "hours.payroll_extra": "Aparteko orduak nominan",
   "hours.payroll_days": "Opor-egunak nominan",
+  "hours.night_hours": "Gaueko orduak",
   "hours.public_hours": "Jaiegunetan egindako orduak",
   "hours.day": "{count} egun",
   "hours.days": "{count} egun",

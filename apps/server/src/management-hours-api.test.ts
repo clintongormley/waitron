@@ -766,6 +766,7 @@ it("returns the selected month's payroll and public holiday columns", async () =
     people: [
       {
         personId: venue.personId,
+        nightWorkedMinutes: 0,
         publicHolidayWorkedMinutes: 0,
         balance: { payrollHolidayDays: 2, payrollExtraMinutes: 90 },
       },
