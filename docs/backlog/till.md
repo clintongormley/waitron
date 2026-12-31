@@ -333,7 +333,10 @@ Build [the diary](../superpowers/plans/2026-12-30-a1013-1-diary-that-counts.md) 
 an ordinary box can be reached through Cloud, Cloud passes on the booking addresses and sends the
 booking emails, and the basic service includes it (owner, 2026-12-29). While the box cannot be
 reached no booking is taken (Cloud's D88). Waiting list, advance payments online, saved cards and
-booking inside Google (A1514) are outlined there and need designs of their own. Both plans are being built; guests cannot book online yet.
+booking inside Google (A1514) are outlined there and need designs of their own.
+
+On a wide Dashboard screen, choose **Tables** in **Bookings** to see when each table is booked
+for a service. Guests cannot book online yet.
 
 A booking larger than any one table joins several small tables (owner, 2026-11-11: "when we do
 bookings, if somebody wants to book a table of 10 people then we need to join several small tables
