@@ -27,6 +27,7 @@ import type * as Give from "../api/give-back-types.js";
 import { focusFirstControl, refundMaximum } from "./give-back-lines.js";
 import { refundReadNotice } from "./give-back-read.js";
 import {
+  refundMessage,
   type WaitingBill,
   refundChoices,
   amountLimitError,
@@ -253,22 +254,19 @@ export class TillGiveBackDialog extends LitElement {
     this.#lastStep = step;
     void focusFirstControl(this.shadowRoot!);
   }
-  async #load(clearOnFailure = false): Promise<Give.GiveBackView | undefined> {
+  async #load(result?: TemplateResult | null): Promise<Give.GiveBackView | undefined> {
     this.loadRefusal = null;
     try {
       const view = tipsOf(await readRefundWithLost(this), this.tipOnly);
-      const bill = view.billExtra;
-      const refresh = async () => this.#open() && this.#load(true);
-      this.waiting = bill?.pending
-        ? await this.waitingBill?.(bill.workingOrderId, refresh)
-        : undefined;
+      const refresh = async (line: TemplateResult | null) => this.#open() && this.#load(line);
+      this.waiting = await refundMessage(view, this.waitingBill, refresh, result);
       this.view = view;
       if (this.cancelCollectionId) this.#fillCollection(this.view);
       else if (this.tipOnly && !this.purpose && tipReady(this.view, this.#offered("extra")))
         this.#choose("extra");
       return this.view;
     } catch (error) {
-      if (clearOnFailure) this.view = null;
+      if (result !== undefined) this.view = null;
       this.loadRefusal = readRefusalOf(error);
       return undefined;
     }
@@ -666,7 +664,7 @@ export class TillGiveBackDialog extends LitElement {
       refundBill: this.refundBill,
       waitText: this.#waitText,
       billStatus: this.billStatus,
-      waiting: view.billExtra?.pending ? this.waiting : undefined,
+      waiting: this.waiting,
       pending: this.pendingStatus,
       sent: this.sendRefusal,
       message: this.sendRefusal ? this.#sendRefusalText(this.sendRefusal) : "",

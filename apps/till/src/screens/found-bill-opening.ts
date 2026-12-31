@@ -1,4 +1,4 @@
-import { refundActions } from "./bill-money-notice.js";
+import { refundActions, refundDecision } from "./bill-money-notice.js";
 import { failedTillRead } from "../state/first-read.js";
 import type { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import * as bills from "./find-bill-open.js";
@@ -28,7 +28,7 @@ import type { StringKey } from "../i18n/strings.js";
 import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
-import { money } from "../widgets/give-back-result.js";
+import { billTotalPair } from "../widgets/bill-total-pair.js";
 import { receiptPrinterOf } from "../widgets/give-back-steps.js";
 import "../widgets/give-back-dialog.js";
 import type { ReceiptRefundStatus } from "../widgets/payment-taken.js";
@@ -401,7 +401,10 @@ export class FoundBillOpening {
     const receipt = this.host.result();
     return html`<till-give-back-dialog
       .collectionNumber=${open.cancelCollectionId && receipt ? orderLabelFor(receipt.orderNumber) : ""}
-      .waitingBill=${async (id: string, refresh: () => Promise<unknown>) => {
+      .waitingBill=${async (
+        id: string,
+        refresh: (result: TemplateResult | null) => Promise<unknown>,
+      ) => {
         const api = this.host.api();
         const balance = await withinLimit(
           (signal) => api.getBillBalance(id, { signal }),
@@ -412,14 +415,14 @@ export class FoundBillOpening {
         if (!waiting.length) return;
         return html`${waiting.map(
           (r) =>
-            html`<p role="status">
-                ${waitingLabel()} · ${money(moneyPlus(r.appliedAmount, r.tipAmount))}
-              </p>
+            html`<dl data-waiting-refund role="status">
+                ${billTotalPair(waitingLabel(), "-" + moneyPlus(r.appliedAmount, r.tipAmount))}
+              </dl>
               ${refundActions(balance, r, {
                 api,
                 permissions: this.host.permissions(),
                 capabilities: this.host.capabilities(),
-                refresh,
+                refresh: (answer) => refresh(refundDecision(answer, r.id)),
               })}`,
         )}`;
       }}

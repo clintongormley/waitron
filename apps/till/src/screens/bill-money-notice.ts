@@ -163,6 +163,25 @@ export function overpaidChoiceReason(
   return payments.length === 0 ? t(liveRefundRefusal(balance)) : "";
 }
 
+function sumUpAnswer(result: BillRefundView) {
+  return fill(t(result.state === "completed" ? "refund_waiting.made" : "refund_waiting.failed"), {
+    amount: formatMoney(moneyPlus(result.appliedAmount, result.tipAmount), currentLocale()),
+  });
+}
+
+function countedLine(r: BillRefundView, zone?: string) {
+  return html`<div data-counted-refund>
+    ${fill(t("refund_waiting.counted"), { amount: formatMoney(moneyPlus(r.appliedAmount, r.tipAmount), currentLocale()), name: r.countedBy!, time: recentTime(r.countedAt!, zone) })}<br />${t("refund_waiting.risk")}
+  </div>`;
+}
+
+export function refundDecision(balance: BillBalance, id: string) {
+  const r = balance.payments.flatMap((p) => p.refunds).find((row) => row.id === id);
+  if (!r || r.state === "pending" || r.recordedBy || r.returned || r.superseded) return null;
+  if (!r.countedBy) return html`${sumUpAnswer(r)}`;
+  return r.countedAt && refundMayStillArrive(r) ? countedLine(r, balance.timeZone) : null;
+}
+
 // Only the screen that showed the wait announces its result. A balance refresh is not a new action.
 class WaitingResult extends AsyncDirective {
   private result?: string;
@@ -212,13 +231,7 @@ class WaitingResult extends AsyncDirective {
       this.root?.addEventListener("click", this.clear, true);
     }
     const result = refunds.find((r) => r.id === this.result);
-    return result
-      ? refundOutcomeLine(
-          fill(t(result.state === "completed" ? "refund_waiting.made" : "refund_waiting.failed"), {
-            amount: formatMoney(moneyPlus(result.appliedAmount, result.tipAmount), currentLocale()),
-          }),
-        )
-      : fallback;
+    return result ? refundOutcomeLine(sumUpAnswer(result)) : fallback;
   }
 }
 const waitingResult = directive(WaitingResult);
@@ -306,7 +319,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       }
     </dl>
     ${waitingResult(refunds, waiting, outcome)}
-    ${counted.map((r) => html`<div data-counted-refund>${fill(t("refund_waiting.counted"), { amount: formatMoney(moneyPlus(r.appliedAmount, r.tipAmount), currentLocale()), name: r.countedBy!, time: recentTime(r.countedAt!, balance.timeZone) })}<br />${t("refund_waiting.risk")}</div>`)}
+    ${counted.map((r) => countedLine(r, balance.timeZone))}
     ${
       waiting.length && checks
         ? waiting.map((r) => refundActions(balance, r, checks))

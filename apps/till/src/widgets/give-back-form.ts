@@ -1,3 +1,4 @@
+import { ref } from "lit/directives/ref.js";
 import { EMPTY_REQUIRED, outsideNote, payerAmounts, wayLines } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
@@ -108,7 +109,7 @@ function tippedExtra(view: GiveBackView) {
 
 export type WaitingBill = (
   id: string,
-  refresh: () => Promise<unknown>,
+  refresh: (result: TemplateResult | null) => Promise<unknown>,
 ) => Promise<TemplateResult | undefined>;
 
 /** What the refund is for. Check again, while a card refund waits, is pinned with any refusal. */
@@ -545,4 +546,23 @@ export function refundWays(
     afterCash: draft.way === "cash" ? options.drawer : undefined,
   });
   return noteWithWay(lines, noted && rows.length === 1);
+}
+
+export function refundMessage(
+  view: GiveBackView,
+  waiting: WaitingBill | undefined,
+  refresh: Parameters<WaitingBill>[1],
+  result: TemplateResult | null | undefined,
+) {
+  if (view.billExtra?.pending) return waiting?.(view.billExtra.workingOrderId, refresh);
+  if (!result) return undefined;
+  return html`<div
+    role="status"
+    tabindex="-1"
+    ${ref((node) => {
+      if (node instanceof HTMLElement) queueMicrotask(() => node.focus());
+    })}
+  >
+    ${result}
+  </div>`;
 }

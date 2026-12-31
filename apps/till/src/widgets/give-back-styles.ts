@@ -91,6 +91,18 @@ export const giveBackStyles = css`
 export const giveBackDialogStyles = css`
   ${giveBackStyles}
 
+  [data-waiting-refund] {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--wt-space-2);
+    font-weight: var(--wt-font-weight-bold);
+    color: var(--wt-color-warning);
+  }
+  [data-waiting-refund] dd {
+    margin: 0;
+    white-space: nowrap;
+  }
+
   /* Why, its box, the amount, its keypad and the limit: one column as wide as the compact keypad. */
   .amount-column {
     display: flex;
