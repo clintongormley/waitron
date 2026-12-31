@@ -464,3 +464,32 @@ it.each([
     expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
   }
 });
+it.each([390, 1280])("reads only new dates past a full month at %i", async (width) => {
+  const original = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...original));
+  await page.viewport(width, 844);
+  const reads: string[] = [];
+  const root = open({ front }, (url) => {
+    if (url.pathname.includes("/place/")) return place;
+    if (url.pathname.includes("/days/")) {
+      const from = url.searchParams.get("from");
+      reads.push(from + "/" + url.searchParams.get("to"));
+      if (from === "2027-02-09") return { "2027-02-20": "open" };
+      return width === 390 ? { "2027-01-09": "full" } : { "2027-02-01": "open" };
+    }
+    const date = url.searchParams.get("day");
+    return [{ ...time, businessDay: date, date }];
+  });
+  await expect.poll(() => root.querySelector(".booking-days,.booking-calendar")).toBeTruthy();
+  expect(reads).toEqual(["2027-01-09/2027-02-08"]);
+  if (width === 390) press(root, "More…");
+  expect(root.querySelector(".book-times")).toBeNull();
+  expect(root.textContent).toContain("January 2027");
+  press(root, "›");
+  await expect.poll(() => root.querySelector('[label="20"]:not([disabled])')).toBeTruthy();
+  press(root, "‹");
+  press(root, "›");
+  press(root, "20");
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  expect(reads).toEqual(["2027-01-09/2027-02-08", "2027-02-09/2027-02-28"]);
+});

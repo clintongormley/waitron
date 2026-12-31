@@ -12,6 +12,7 @@ function chooser() {
       bookingDays({
         locale: "en-GB",
         today: "2027-01-09",
+        furthest: "2027-02-28",
         selected,
         available: [
           "2027-01-09",

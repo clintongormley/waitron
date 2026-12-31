@@ -11,6 +11,7 @@ import { html } from "lit";
 export function bookingDays(options: {
   locale: string;
   today: string;
+  furthest: string;
   selected: string;
   available: readonly string[];
   words: { today: string; more: string; previous: string; next: string };
@@ -65,7 +66,7 @@ export function bookingDays(options: {
       <button
         type="button"
         aria-label=${words.next}
-        ?disabled=${next > (available.at(-1) ?? today).slice(0, 7)}
+        ?disabled=${next > options.furthest.slice(0, 7)}
         @click=${() => show(next)}
       >
         ›
