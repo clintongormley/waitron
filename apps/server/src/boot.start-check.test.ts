@@ -1007,7 +1007,9 @@ describe("the start check on a real start", () => {
       waitingStart: { intervalMs: 60_000, secure: () => true },
     });
     const base = `http://127.0.0.1:${httpPort()}`;
-    expect(await (await fetch(base)).text()).not.toContain('action="/carry-on"');
+    const home = await (await fetch(base)).text();
+    expect(home).not.toContain('action="/carry-on"');
+    expect(home).toContain("Download this box&#39;s data");
     expect((await fetch(base + "/carry-on", { method: "POST" })).status).toBe(404);
     expect(await (await fetch(base + "/api/node")).json()).toMatchObject({ acceptingSales: false });
   }, 60_000);
