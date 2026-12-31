@@ -1,3 +1,4 @@
+import { applyTokens } from "@waitron/ui";
 import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { render } from "lit";
 import { beforeEach, expect, it } from "vitest";
@@ -219,7 +220,8 @@ it("opens the matching person after a name search and hides withheld tips", asyn
   onTestFinished,
 }) => {
   const host = document.createElement("div");
-  host.style.width = "1280px";
+  applyTokens(host);
+  host.style.width = "948px";
   document.body.append(host);
   onTestFinished(() => host.remove());
   const opened: string[] = [];
@@ -249,6 +251,11 @@ it("opens the matching person after a name search and hides withheld tips", asyn
   await show([{ ...other, tips: 0 }]);
   expect(root.querySelector("thead")!.textContent).toContain("Tips");
   expect(root.querySelector("tbody")!.textContent).toContain("€0.00");
+  const cells = root.querySelector("tbody")!.textContent;
+  expect(cells).toContain("136\u00a0h\u00a020\u00a0min");
+  expect(cells).toContain("+12\u00a0h\u00a020\u00a0min");
+  const scroll = root.querySelector(".scroll")!;
+  expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
   host.style.width = "360px";
   await expect
     .poll(() => root.querySelector("tbody")!.textContent)

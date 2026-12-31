@@ -131,7 +131,7 @@ export function totalsColumns(
   showTips: boolean,
 ): DataTableColumn<Person>[] {
   const locale = currentLocale();
-  const length = (minutes: number) => formatDayLength(minutes, locale);
+  const length = (minutes: number) => formatDayLength(minutes, locale).replaceAll(" ", "\u00a0");
   const difference =
     month === today.slice(0, 7) ? t("hours.forecast") : t("hours.total_difference");
   const year = fill("hours.year_difference", { year: month.slice(0, 4) });
@@ -157,7 +157,7 @@ export function totalsColumns(
     r.differenceMinutes === null ? noContract() : length(r.contractMinutes),
   );
   amount("difference", difference, (r) =>
-    r.differenceMinutes === null ? "—" : signedHours(r.differenceMinutes),
+    r.differenceMinutes === null ? "—" : signedHours(r.differenceMinutes).replaceAll(" ", "\u00a0"),
   );
   amount("year", year, (r) => balance(r)?.year ?? "—");
   amount("owed", t("hours.off_today"), (r) => balance(r)?.timeOff ?? "—");
@@ -190,6 +190,7 @@ export function totalsTable(
 ) {
   return html`<wt-data-table
     aria-label=${t("hours.totals")}
+    wrap-to-fit
     searchable
     searchLabel=${t("hours.search_names")}
     viewKey="waitron.hours.totals"
