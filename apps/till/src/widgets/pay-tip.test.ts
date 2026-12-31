@@ -1,5 +1,5 @@
 import { afterEach, expect, it, onTestFinished } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { balanceOf } from "../../test/bill-pay-app.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget, usePhoneFont } from "./test-helpers.js";
@@ -40,6 +40,19 @@ it("uses the tip alone without a Cash quote and returns to Pay with Back", async
   root.querySelector("wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
   await expect.poll(() => root.activeElement).toBeTruthy();
   expect(root.activeElement).toBe(tip());
+});
+
+it("replaces the proposed tip on the first keyboard digit and keeps the next edit", async () => {
+  const { el, root, tip } = await pay();
+  tip()!.click();
+  await el.updateComplete;
+  const field = root.querySelector("wt-price-input")!;
+  const input = field.shadowRoot!.querySelector("input")!;
+  await userEvent.click(input);
+  await userEvent.keyboard("{Home}2");
+  expect(field.value).toBe("2");
+  await userEvent.keyboard(".5");
+  expect(field.value).toBe("2.5");
 });
 
 it("keeps Tip off other people's shares and chosen dishes", async () => {

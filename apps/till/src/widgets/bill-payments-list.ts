@@ -428,8 +428,6 @@ function paymentRow(
   </li>`;
 }
 
-/** A closed bill's money and payments for its receipt. `openPay` opens Pay from the button that
- * `payButton` draws while the box offers it. */
 export function closedBillHistory(
   api: TillApi,
   id: string | undefined,
@@ -439,7 +437,7 @@ export function closedBillHistory(
     refresh: (answer: BillBalance) => void,
   ) => TemplateResult,
   paymentId: string | undefined,
-  openPay?: (bill: BillBalance) => void,
+  payFor: (bill: BillBalance) => (() => void) | undefined,
 ) {
   if (!id) return;
   const show = (element?: Element) => {
@@ -475,17 +473,14 @@ export function closedBillHistory(
   void read();
   const payButton = () => {
     const owing = bill;
-    if (!owing?.payAgain || !openPay) return nothing;
+    const openPay = owing?.payAgain && payFor(owing);
+    if (!owing || !openPay) return nothing;
     // Nothing is left beside a card with no answer: Pay opens to check it.
     const label =
       owing.outstanding === "0.00"
         ? t("bill_pay.recheck")
         : fill(t("bill_pay.amount_pay"), { amount: money(owing.outstanding) });
-    return html`<wt-button
-      data-pay
-      variant="primary"
-      @click=${() => openPay(owing)}
-      ${ignoreEarlyPress()}
+    return html`<wt-button data-pay variant="primary" @click=${openPay} ${ignoreEarlyPress()}
       >${label}</wt-button
     >`;
   };

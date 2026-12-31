@@ -494,9 +494,13 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(paid.shadowRoot!.querySelector("[data-print-payment-slip]")).toBeNull();
   });
 
-  it.each([true, false])(
-    "shows a tip refusal above the buttons, returning to Pay only if exhausted (%s)",
-    async (exhausted) => {
+  it.each([
+    [true, false],
+    [false, false],
+    [true, true],
+  ] as const)(
+    "shows a tip refusal above the buttons, returning to Pay only if exhausted (%s), after lost reply (%s)",
+    async (exhausted, retry) => {
       const bill = balanceOf({
         outstanding: "5.00",
         received: "115.00",
@@ -504,6 +508,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
         tipAvailable: "2.00",
         tipToUse: "2.00",
       });
+      let lost = retry;
       let refused = false;
       const { el } = await mountApp({
         getBillBalance: async () =>
@@ -512,6 +517,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
             : bill,
         previewBillPayment: vi.fn().mockResolvedValue(cash("2.00", "0.00")),
         useTip: async () => {
+          if (lost) throw new TypeError("Failed to fetch");
           refused = true;
           throw { code: "bill.changed", status: 409 };
         },
@@ -519,6 +525,12 @@ describe("till-app: Pay for items on a bill of their own", () => {
       await openTip(el);
       pastEarlyPress();
       await press(el, "[data-amount-continue]");
+      if (retry) {
+        await expect.poll(() => formError(el), { timeout: 10000 }).toBe(t("use_tip.unconfirmed"));
+        lost = false;
+        pastEarlyPress();
+        await press(el, "[data-pay-confirm]");
+      }
       await expect
         .poll(() => inDialog(el, "wt-form-actions")?.error)
         .toBe(codeMessage("bill.changed"));

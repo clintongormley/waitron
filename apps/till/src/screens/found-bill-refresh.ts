@@ -162,9 +162,10 @@ export function openBillPay(
   });
 }
 
-export function canPayFoundBill(h: FoundBillOpeningHost): boolean {
+export function canPayFoundBill(h: FoundBillOpeningHost, balance?: BillBalance): boolean {
   if (!h.permissions().includes("payment.take")) return false;
   return (
+    !!balance?.tipToUse ||
     h.takesCash() ||
     h.capabilities().includes("integrated-card-payment") ||
     h.capabilities().includes("hand-keyed-card-payment")
@@ -173,9 +174,14 @@ export function canPayFoundBill(h: FoundBillOpeningHost): boolean {
 
 /** Leaves a finished bill's receipt for Pay over Bills; undefined where this person or till takes no
  * payment, or the receipt was not opened from Bills. */
-export function payAgainFrom(h: FoundBillOpeningHost, opening: FoundBillOpening) {
-  if (h.historicalReceipt?.returnTo !== "find-bill" || !canPayFoundBill(h)) return;
-  return ({ workingOrderId, payAgain }: BillBalance) => {
+export function payAgainFrom(
+  h: FoundBillOpeningHost,
+  opening: FoundBillOpening,
+  balance: BillBalance,
+) {
+  if (h.historicalReceipt?.returnTo !== "find-bill" || !canPayFoundBill(h, balance)) return;
+  const { workingOrderId, payAgain } = balance;
+  return () => {
     const label = h.result()?.invoiceNumber;
     opening.backToFindBill(true);
     void h.paymentChecks().openBillPaying("whole", [], undefined, {

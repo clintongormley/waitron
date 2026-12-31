@@ -8,6 +8,8 @@ import { html } from "lit";
 import { bill as menuBill } from "../test/set-menu-widgets.js";
 import {
   balanceOf,
+  tipPayment,
+  payWithTip,
   paymentOf,
   completedBillRefund,
   openCollectionPay,
@@ -2104,10 +2106,10 @@ describe("A737 Find a bill page", () => {
     expect(pageOf(el)).toBeNull();
     expect(counter.store.lines[0]!.quantity).toBe("3");
   });
-  it("a partly paid counter bill enters bill payments without using whole-order collection", async () => {
+  async function openPartialCounter(withTip: boolean) {
     const collectOrder = vi.fn(),
       recordSale = vi.fn();
-    const getBillBalance = vi.fn().mockResolvedValue({
+    const bill = balanceOf({
       workingOrderId: "bill-1",
       status: "open",
       total: "25.10",
@@ -2117,35 +2119,53 @@ describe("A737 Find a bill page", () => {
       tips: "0.00",
       payments: [],
     });
-    const { el, counter, view } = await open({
-      getFindBill: vi.fn().mockResolvedValue(billRow()),
-      retrieveWorkingOrder: vi.fn().mockResolvedValue({
-        zoneId: null,
-        kitchenNote: {
-          scope: { workingOrderId: "bill-1" },
-          note: null,
-          revision: 0,
-          ownerRevision: 3,
-        },
-        id: "bill-1",
-        orderNumber: 42,
-        label: "Partial",
-        revision: 3,
-        discounts: [],
-        lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
-      }),
-      getBillBalance,
-      collectOrder,
-      recordSale,
-    });
+    const tip = tipPayment(bill, "7.00", "18.10");
+    const getBillBalance = vi.fn().mockResolvedValue(withTip ? tip.balance : bill);
+    const { el, counter, view } = await open(
+      {
+        ...(withTip && tip.api),
+        getFindBill: vi.fn().mockResolvedValue(billRow()),
+        retrieveWorkingOrder: vi.fn().mockResolvedValue({
+          zoneId: null,
+          kitchenNote: {
+            scope: { workingOrderId: "bill-1" },
+            note: null,
+            revision: 0,
+            ownerRevision: 3,
+          },
+          id: "bill-1",
+          orderNumber: 42,
+          label: "Partial",
+          revision: 3,
+          discounts: [],
+          lines: [{ menuItemId: "menu-item-cafe-0", productId: "cafe", quantity: "2.000" }],
+        }),
+        getBillBalance,
+        collectOrder,
+        recordSale,
+      },
+      true,
+      withTip ? ["payment.take"] : [],
+    );
     emit(view, "find-bill-open", { row: billRow() });
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull(),
     );
     expect(counter.store.id).toBe("bill-1");
     expect(getBillBalance).toHaveBeenCalledWith("bill-1");
+    return { el, tip, collectOrder, recordSale };
+  }
+
+  it("a partly paid counter bill enters bill payments without using whole-order collection", async () => {
+    const { collectOrder, recordSale } = await openPartialCounter(false);
     expect(collectOrder).not.toHaveBeenCalled();
     expect(recordSale).not.toHaveBeenCalled();
+  });
+
+  it("takes Tip on a partly paid Counter bill opened from Bills", async () => {
+    const { el, tip } = await openPartialCounter(true);
+    await payWithTip(el);
+    expect(tip.api.useTip).toHaveBeenCalledOnce();
   });
 
   it("a historical F1 linked to an order keeps that order's original delivery controls", async () => {

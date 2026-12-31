@@ -396,7 +396,9 @@ export function tipPayment(
     balance,
     api: {
       getBillBalance: vi.fn().mockResolvedValue(balance),
-      previewBillPayment: vi.fn().mockResolvedValue(cash(amount, "0.00")),
+      previewBillPayment: vi.fn<TillApi["previewBillPayment"]>(async (_, ask) =>
+        cash(ask.amount ?? (useTip.mock.calls.length ? outstanding : before.outstanding), "0.00"),
+      ),
       useTip,
     },
   };

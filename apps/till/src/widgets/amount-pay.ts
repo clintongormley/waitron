@@ -6,6 +6,7 @@ import { formMessage, formMessageStyles, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { padInputFor } from "../state/pad-keys.js";
 import { typedMoney } from "../state/bill-payment.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { ownInvoiceAt, separateDocumentLabel, type OwnReceiptView } from "./pay-own-invoice.js";
@@ -186,6 +187,15 @@ export function amountPay(
     disabled,
     change: (event) => screen.type(event.detail.value),
     keydown: (event) => {
+      if (
+        tip &&
+        screen.padValue === "" &&
+        screen.value &&
+        padInputFor(event, "decimal")?.kind === "key"
+      ) {
+        const input = event.composedPath()[0];
+        if (input instanceof HTMLInputElement) input.select();
+      }
       const root = (event.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
       submitOnEnter(event, root.querySelector("[data-amount-continue]"));
     },

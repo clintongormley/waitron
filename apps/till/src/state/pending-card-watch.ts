@@ -96,7 +96,15 @@ export function refreshedBill(
         p.state === "pending" &&
         !p.stopRequested,
     );
-  return { ...now, balance, taken, refusal: cleared ? null : now.refusal };
+  const showTip = now.offerTipOnOpen && balance.tipToUse && !now.asked && !now.busy;
+  return {
+    ...now,
+    ...(showTip && { way: "whole" as const, counterPayPanel: true }),
+    offerTipOnOpen: false,
+    balance,
+    taken,
+    refusal: cleared ? null : now.refusal,
+  };
 }
 
 /** A finished bill can owe again, so its status alone does not say that its money is in. */

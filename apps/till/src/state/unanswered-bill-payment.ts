@@ -13,6 +13,8 @@ export function unansweredBillPayment(
       ? { ...submission, pendingRefusal: afterCheckAgain(submission.pendingRefusal) }
       : unansweredAfter(submission, error, noAnswer);
   const code = (error as { code?: unknown } | undefined)?.code;
+  // The box checks for an earlier payment under this id before refusing a changed tip request.
+  if (asked.useTip && code === "bill.changed") return null;
   const charged = submission.pendingRefusal?.code === "sale.charged_not_recorded";
   if (error !== undefined && (checking || charged))
     unanswered = { ...submission, unconfirmed: true };
