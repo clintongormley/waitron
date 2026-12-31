@@ -41,6 +41,7 @@ import type {
 import { ALL_MODULES } from "./modules.js";
 import { createClockVenue, type ClockVenue } from "./testing/clock-venue.js";
 import { mountManagementAttendanceApi } from "./management-attendance-api.js";
+import { sessionHolding } from "./testing/session-holding.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const backend = new WorkforceBackend();
@@ -711,4 +712,33 @@ it("withholds a leave request and the no-show from a supervisor without schedule
   const hidden = await day(staffCookie);
   expect(hidden).not.toHaveProperty("leave");
   expect(hidden.comparison?.shifts).toMatchObject([{ plannedMinutes: 480, differences: [] }]);
+});
+
+const totals = "/management-api/attendance/totals?month=2026-01";
+it.each(["workforce.correct", "schedule.manage"])(
+  "shows January totals with %s alone and omits tips",
+  async (permission) => {
+    const { cookie } = await sessionHolding(suite.db, [permission]);
+    const response = await ask(totals, undefined, cookie);
+    expect(response.status).toBe(200);
+    const body = await response.text();
+    expect(body).not.toContain('"tips"');
+    expect(JSON.parse(body)).toMatchObject({
+      today: "2026-10-31",
+      people: [
+        { personId: venue.personId, name: "Anna", workedMinutes: 480, differenceMinutes: null },
+      ],
+    });
+  },
+);
+it("requires a workforce right even for someone who can see tips", async () => {
+  const { cookie } = await sessionHolding(suite.db, ["report.view"]);
+  expect((await ask(totals, undefined, cookie)).status).toBe(403);
+  const response = await ask(totals, undefined, ownerCookie);
+  expect(await response.json()).toMatchObject({ people: [{ personId: venue.personId, tips: 0 }] });
+});
+it("refuses an invalid month or a second month", async () => {
+  for (const suffix of ["3", "&month=2026-02"]) {
+    expect((await ask(totals + suffix, undefined, ownerCookie)).status).toBe(400);
+  }
 });

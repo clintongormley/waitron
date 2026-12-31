@@ -1,5 +1,6 @@
 import { readPaidBreakPolicy } from "@waitron/workforce";
 import "./errors.js";
+import { hoursTotals } from "./hours-totals-api.js";
 import type { Context, Hono } from "hono";
 import { readVenueClock, withTransaction, type Database, type Transaction } from "@waitron/db";
 import { authorizeManager, holds, resolveManagementSession } from "@waitron/identity";
@@ -153,6 +154,15 @@ export function mountManagementAttendanceApi(
             now: deps.now(),
           });
         }),
+      );
+    }),
+  );
+  app.get("/management-api/attendance/totals", (c) =>
+    run(c, log, async () => {
+      const token = requireManagementSession(c);
+      const query = new URL(c.req.url).searchParams;
+      return c.json(
+        await withTransaction(deps.db, (tx) => hoursTotals(tx, token, query, deps.now())),
       );
     }),
   );
