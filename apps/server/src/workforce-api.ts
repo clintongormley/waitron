@@ -186,8 +186,12 @@ async function readRosterCost(tx: Transaction, start: string, area: string | nul
   const minutes = plannedMinutes(shifts, rules.breakRule);
   const period = { start, end: addDay(start, 7) };
   const last = addDay(start, 6);
-  const days = shifts.map((shift) => shift.businessDay);
-  const holidays = await readHolidayFacts(tx, earliest(start, ...days), latest(last, ...days));
+  const holidays = await readHolidayFacts(tx, start, last);
+  const publicHolidays = new Set(holidays.map((h) => h.date));
+  for (const day of new Set(shifts.map((shift) => shift.businessDay))) {
+    if (day >= start && day <= last) continue;
+    if ((await readHolidayFacts(tx, day, day)).length) publicHolidays.add(day);
+  }
   return weekCost({
     shifts: shifts.map((shift) => {
       const night = rulesOn(rules, shift.personId, shift.businessDay)?.figures?.night;
@@ -205,7 +209,7 @@ async function readRosterCost(tx: Transaction, start: string, area: string | nul
     ),
     rules,
     area,
-    publicHolidays: new Set(holidays.map((h) => h.date)),
+    publicHolidays,
     country: await readCountryWork(tx),
     socialSecurityBasisPoints: await readSocialSecurity(tx),
     pay: await readContractPay(tx, { personIds }),
