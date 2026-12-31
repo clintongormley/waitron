@@ -252,6 +252,43 @@ it("uses fresh local confirmation for Cloud sign-in and keeps the tab across tha
   expect(calls).toEqual([{ tab }, { tab }]);
 });
 
+function refusedCloudSignIn(code: string, params: object, status: number) {
+  return new DashboardApi("", async (url) =>
+    String(url).endsWith("/sign-in/start")
+      ? Response.json({ error: { code, params } }, { status })
+      : Response.json({
+          state: "not_connected",
+          code: "",
+          configured: true,
+          isPrimary: true,
+          sameTabSignIn: true,
+        }),
+  );
+}
+
+it.each([false, true])(
+  "names the pending transfer when signing in after setup, returning %s",
+  async (returning) => {
+    const accountUrl = "https://cloud.example.test/account";
+    if (returning)
+      sessionStorage.setItem("waitron-cloud-sign-in-result", "transfer_pending:" + accountUrl);
+    const api = refusedCloudSignIn(
+      "cloud.binding_conflict",
+      { reason: "transfer_pending", accountUrl },
+      409,
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    await flush(el);
+    if (!returning) click(el, "connect");
+    await expect
+      .poll(() => cloudError(el)?.textContent?.trim())
+      .toBe("This business has a pending transfer offer.");
+    expect(el.shadowRoot!.querySelector("#cloud-account")?.getAttribute("href")).toBe(accountUrl);
+  },
+);
+
 it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   "links to the box's own address when Cloud sign-in is refused at this one (%s)",
   async (locale) => {
@@ -259,20 +296,7 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     onTestFinished(() => setLocale(previous));
     setLocale(locale);
     const address = "https://waitron.local";
-    const api = new DashboardApi("", async (url) =>
-      String(url).endsWith("/sign-in/start")
-        ? Response.json(
-            { error: { code: "cloud.wrong_address", params: { address } } },
-            { status: 403 },
-          )
-        : Response.json({
-            state: "not_connected",
-            code: "",
-            configured: true,
-            isPrimary: true,
-            sameTabSignIn: true,
-          }),
-    );
+    const api = refusedCloudSignIn("cloud.wrong_address", { address }, 403);
     const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
       api,
     });

@@ -1,3 +1,4 @@
+import { AppError } from "@waitron/shared";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -211,6 +212,27 @@ describe("a box with a real SumUp account connected", () => {
       },
     };
   }
+
+  it("takes cash in Prepare after Cloud refuses the setup connection", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    await stampDeployment(suite.db, "preproduction", "prepare");
+    const bill = await tabWith(venue, "Steak");
+    const create = cloudClient.createCloudConnection;
+    const refresh = vi
+      .fn()
+      .mockRejectedValue(
+        new AppError("cloud.binding_conflict", {}, { reason: "transfer_pending" }),
+      );
+    vi.spyOn(cloudClient, "createCloudConnection").mockImplementation((options) => ({
+      ...create(options),
+      refresh,
+    }));
+    await onBox(venue, { ...CLOUD, WAITRON_ONBOARDING_INTENT: "prepare" }, async ({ pay }) => {
+      await expect.poll(() => refresh.mock.calls.length).toBeGreaterThan(0);
+      const paid = await pay(bill, "25.00", { method: "cash", tendered: "25.00" });
+      expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    });
+  });
 
   it.each([LIVE, { WAITRON_FISCAL_TEST_SUBMISSIONS: "enabled" }])(
     "keeps a waiting sale in the real report with %j",

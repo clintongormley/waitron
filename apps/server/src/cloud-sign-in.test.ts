@@ -48,6 +48,22 @@ it("reads the state Cloud reports for this box's own sign-in", () => {
   expect(read("status", complete)).toEqual({ state: "complete", expiresAt, registration });
 });
 
+const matched = { ...registration, organisationId: randomUUID(), legalBusinessId: randomUUID() };
+it("keeps Demo on the provisional business", () => {
+  expect(() =>
+    read("status", { ...complete, registration: matched }, { ...attempt, setupIntent: "demo" }),
+  ).toThrow();
+});
+
+it.each([
+  { ...matched, installationId: randomUUID() },
+  { ...matched, venueId: randomUUID() },
+  { ...registration, organisationId: matched.organisationId },
+  { ...registration, legalBusinessId: matched.legalBusinessId },
+])("rejects a partial business change or a different installation or venue (%#)", (changed) => {
+  expect(() => read("status", { ...complete, registration: changed })).toThrow();
+});
+
 it.each([
   ["another box's request", "status", { ...complete, requestId: randomUUID() }],
   ["no end time", "status", { ...complete, expiresAt: "soon" }],

@@ -14,8 +14,10 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
   let attemptState = "awaiting_cloud";
   let challenge = "";
   let registered = false;
+  const provisionalBusiness = { organisationId: randomUUID(), legalBusinessId: randomUUID() };
+  let joinExisting = false;
   let loseComplete = false;
-  let refuseComplete = false;
+  let refusal: "transfer_pending" | "unavailable" | undefined;
   let loseRedeem = false;
   let expiredRequest: unknown;
   let wrongLogin = false;
@@ -71,9 +73,9 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
         return;
       }
     } else if (action === "complete") {
-      if (refuseComplete) {
-        res.writeHead(503);
-        res.end("{}");
+      if (refusal) {
+        res.writeHead(refusal === "transfer_pending" ? 409 : 503);
+        res.end(refusal === "transfer_pending" ? JSON.stringify({ error: refusal }) : "{}");
         return;
       }
       registered = true;
@@ -92,6 +94,7 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
         installationId: f.installationId,
         organisationId: f.organisationId,
         legalBusinessId: f.legalBusinessId,
+        ...(!registered && joinExisting && provisionalBusiness),
       };
     res.end(JSON.stringify(answer));
   });
@@ -141,14 +144,17 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
     },
     authorize: async () => {},
     code,
+    joinExistingBusiness: () => {
+      joinExisting = true;
+    },
     loseRedeem: () => {
       loseRedeem = true;
     },
     loseComplete: () => {
       loseComplete = true;
     },
-    refuseComplete: () => {
-      refuseComplete = true;
+    refuseComplete: (reason?: typeof refusal) => {
+      refusal = reason;
     },
     nameAccount: (value: unknown) => {
       accountEmail = value;
@@ -671,6 +677,67 @@ it.each([
   },
 );
 
+it.each([false, true])(
+  "names a pending offer on Dashboard retry and connects after it ends (expired setup: %s)",
+  async (expired) => {
+    const f = await installedSignInFixture(true, true);
+    try {
+      f.joinExistingBusiness();
+      f.refuseComplete("transfer_pending");
+      const binding = { ...f.binding, kind: "setup" as const };
+      await signIn(f, f.client(), binding);
+      await f.client().publishSetupSignIn(binding, f.nodeId);
+      const box = f.restartAsPublished("prepare");
+      await expect(box.refresh()).rejects.toMatchObject({ reason: "transfer_pending" });
+      if (expired) {
+        f.expire();
+        await expect(signIn(f, box, f.binding)).rejects.toMatchObject({
+          reason: "transfer_pending",
+        });
+      }
+      await expect(box.startSignIn(f.binding, f.authorize)).rejects.toMatchObject({
+        code: "cloud.binding_conflict",
+        params: { reason: "transfer_pending", accountUrl: f.options.origin + "/account" },
+      });
+      f.refuseComplete();
+      await expect(box.startSignIn(f.binding, f.authorize)).resolves.toEqual({});
+      expect((await box.status()).registration).toMatchObject({
+        venueId: f.venueId,
+        legalBusinessId: f.legalBusinessId,
+      });
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it.each([false, true])(
+  "saves the matching business and group after setup (lost reply: %s)",
+  async (lost) => {
+    const f = await installedSignInFixture(true, true);
+    try {
+      f.joinExistingBusiness();
+      const binding = { ...f.binding, kind: "setup" as const };
+      await signIn(f, f.client(), binding);
+      await f.client().publishSetupSignIn(binding, f.nodeId);
+      const restarted = f.restartAsPublished("prepare");
+      if (lost) {
+        f.loseComplete();
+        await expect(restarted.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+      }
+      await restarted.refresh();
+      expect((await f.restartAsPublished("prepare").status()).registration).toEqual({
+        venueId: f.venueId,
+        installationId: f.installationId,
+        organisationId: f.organisationId,
+        legalBusinessId: f.legalBusinessId,
+      });
+    } finally {
+      await f.close();
+    }
+  },
+);
+
 it.each([
   { connected: "a Dashboard sign-in", from: "dashboard" as const },
   { connected: "a published setup sign-in", from: "prepare" as const },
@@ -722,7 +789,7 @@ it("keeps an expired Demo on its saved sign-in when Cloud has no completed regis
     );
     await setup.publishSetupSignIn(binding, f.nodeId);
     const dashboard = f.restartAsPublished("demo");
-    f.refuseComplete();
+    f.refuseComplete("unavailable");
     await expect(dashboard.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
     vi.setSystemTime(Date.now() + 600_001);
 
@@ -1294,6 +1361,7 @@ it.each([
 ])("uses a fresh dashboard sign-in after setup $failure", async ({ provisional, beforeSave }) => {
   const f = await installedSignInFixture(true, provisional);
   try {
+    if (provisional) f.joinExistingBusiness();
     const setup = f.client();
     const setupBinding = { ...f.binding, kind: "setup" as const };
     const original = new URL((await setup.startSignIn(setupBinding, f.authorize)).authorizationUrl!)

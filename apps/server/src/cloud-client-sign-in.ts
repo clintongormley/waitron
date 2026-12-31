@@ -271,6 +271,18 @@ export function createCloudClientSignIn({
     const reply = await exchangeSignIn(state, attempt, {
       action: "complete",
       args: attempt.profile,
+    }).catch((error: unknown) => {
+      if (
+        error instanceof AppError &&
+        error.code === "cloud.binding_conflict" &&
+        error.reason === "transfer_pending"
+      )
+        throw new AppError(
+          error.code,
+          { reason: error.reason, accountUrl: options.origin + "/account" },
+          { reason: error.reason },
+        );
+      throw error;
     });
     if (reply.state !== "complete") throw new AppError("cloud.unavailable", {});
     await finishSignIn(state, attempt.requestId, reply, authorize);

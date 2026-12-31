@@ -477,6 +477,7 @@ it.each([
 it.each([
   [204, false, undefined, undefined],
   [400, false, undefined, "retry"],
+  [409, false, undefined, "transfer_pending:https://cloud.example.test/account"],
   [204, true, undefined, "signed-in"],
   [409, true, "expired", "expired"],
   [409, true, "access_denied", "cancelled"],
@@ -554,7 +555,17 @@ it.each([
               ? { status }
               : {
                   status,
-                  json: { error: { code: "management_session.proof_required", params: {} } },
+                  json: outcome?.startsWith("transfer_pending:")
+                    ? {
+                        error: {
+                          code: "cloud.binding_conflict",
+                          params: {
+                            reason: "transfer_pending",
+                            accountUrl: "https://cloud.example.test/account",
+                          },
+                        },
+                      }
+                    : { error: { code: "management_session.proof_required", params: {} } },
                 },
           );
         },
