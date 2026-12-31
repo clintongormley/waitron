@@ -4,6 +4,7 @@ export const galicianCloudServices = {
   "cloud.access_disconnected": "Sen conexión con Waitron Cloud",
   "cloud.connecting": "Conectando con Waitron Cloud",
   "cloud.sales_continue": "Podes seguir vendendo.",
+  "cloud.transfer_pending": "Este negocio ten unha oferta de traspaso pendente.",
   "cloud.billing_business_change":
     "O plan deste restaurante en Waitron Cloud aínda pertence a outro negocio.",
   "cloud.permission_denied": "Esta conta de Waitron Cloud non ten ningún propietario activo.",

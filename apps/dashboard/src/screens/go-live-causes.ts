@@ -120,6 +120,7 @@ const CAUSES = new Map<string, [StringKey, (GoLiveAction | ByWhen)?]>([
   ["live_on_another_box", ["go_live.live_elsewhere"]],
   ["cloud_unfinished", ["go_live.cloud_unfinished", "cloud_services"]],
   ["permission_denied", ["go_live.cloud_no_owner", ACCOUNT]],
+  ["transfer_pending", ["go_live.cloud_transfer_pending", ACCOUNT]],
   ["billing_business_change", ["go_live.cloud_other_plan", ACCOUNT]],
   ["backup_settings_missing", ["go_live.cloud_no_backups", AGAIN]],
   ["cloud.binding_conflict", ["go_live.cloud_refused", SERVICES_OR_AGAIN]],

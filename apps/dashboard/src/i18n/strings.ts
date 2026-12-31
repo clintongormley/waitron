@@ -917,6 +917,7 @@ export const en = {
   "cloud.access_disconnected": "Not connected to Waitron Cloud",
   "cloud.connecting": "Connecting to Waitron Cloud",
   "cloud.sales_continue": "You can keep selling.",
+  "cloud.transfer_pending": "This business has a pending transfer offer.",
   "cloud.billing_business_change":
     "This restaurant’s plan in Waitron Cloud still belongs to another business.",
   "cloud.permission_denied": "This Waitron Cloud account has no active owner.",
@@ -6626,6 +6627,7 @@ export const es: Record<StringKey, string> = {
   "cloud.access_disconnected": "Sin conexión con Waitron Cloud",
   "cloud.connecting": "Conectando con Waitron Cloud",
   "cloud.sales_continue": "Puedes seguir vendiendo.",
+  "cloud.transfer_pending": "Este negocio tiene una oferta de traspaso pendiente.",
   "cloud.billing_business_change":
     "El plan de este restaurante en Waitron Cloud todavía pertenece a otro negocio.",
   "cloud.permission_denied": "Esta cuenta de Waitron Cloud no tiene ningún propietario activo.",

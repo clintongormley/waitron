@@ -63,6 +63,7 @@ export const englishGoLive = {
   "go_live.live_elsewhere": "this restaurant now sells on another box.",
   "go_live.cloud_unfinished": "the connection to Waitron Cloud is not finished.",
   "go_live.cloud_no_owner": "this Waitron Cloud account has no active owner.",
+  "go_live.cloud_transfer_pending": "this business has a pending transfer offer.",
   "go_live.cloud_other_plan":
     "this restaurant’s plan in Waitron Cloud still belongs to another business.",
   "go_live.cloud_no_backups": "Waitron Cloud cannot store this restaurant’s backups.",
@@ -147,6 +148,7 @@ export const spanishGoLive = {
   "go_live.live_elsewhere": "este restaurante ya vende en otro servidor.",
   "go_live.cloud_unfinished": "la conexión con Waitron Cloud no está terminada.",
   "go_live.cloud_no_owner": "esta cuenta de Waitron Cloud no tiene ningún propietario activo.",
+  "go_live.cloud_transfer_pending": "este negocio tiene una oferta de traspaso pendiente.",
   "go_live.cloud_other_plan":
     "el plan de este restaurante en Waitron Cloud todavía pertenece a otro negocio.",
   "go_live.cloud_no_backups":
@@ -233,6 +235,7 @@ export const catalanGoLive = {
   "go_live.live_elsewhere": "aquest restaurant ja ven en un altre servidor.",
   "go_live.cloud_unfinished": "la connexió amb Waitron Cloud no està acabada.",
   "go_live.cloud_no_owner": "aquest compte de Waitron Cloud no té cap propietari actiu.",
+  "go_live.cloud_transfer_pending": "aquest negoci té una oferta de traspàs pendent.",
   "go_live.cloud_other_plan":
     "el pla d’aquest restaurant a Waitron Cloud encara pertany a un altre negoci.",
   "go_live.cloud_no_backups":
@@ -280,6 +283,7 @@ export const valencianGoLive = {
   "go_live.cloud_unreadable": "no es pot llegir la connexió guardada amb Waitron Cloud.",
   "go_live.live_elsewhere": "este restaurant ja ven en un altre servidor.",
   "go_live.cloud_no_owner": "este compte de Waitron Cloud no té cap propietari actiu.",
+  "go_live.cloud_transfer_pending": "este negoci té una oferta de traspàs pendent.",
   "go_live.cloud_other_plan":
     "el pla d’este restaurant a Waitron Cloud encara pertany a un altre negoci.",
   "go_live.cloud_no_backups":

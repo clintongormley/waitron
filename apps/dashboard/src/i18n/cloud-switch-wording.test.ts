@@ -34,3 +34,15 @@ it("says in Galician that the press cannot be undone", () => {
   setLocale("gl-ES");
   expect(t("printers.delete_irreversible")).toBe("Esta acción non se pode desfacer.");
 });
+
+it.each([
+  ["en", "This business has a pending transfer offer."],
+  ["es", "Este negocio tiene una oferta de traspaso pendiente."],
+  ["ca-ES", "Aquest negoci té una oferta de traspàs pendent."],
+  ["ca-ES-valencia", "Este negoci té una oferta de traspàs pendent."],
+  ["gl-ES", "Este negocio ten unha oferta de traspaso pendente."],
+  ["eu-ES", "Negozio honek eskualdatze-eskaintza bat du zain."],
+])("names the pending transfer on the Cloud services card in %s", (locale, message) => {
+  setLocale(locale);
+  expect(t("cloud.transfer_pending")).toBe(message);
+});

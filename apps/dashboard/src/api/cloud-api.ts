@@ -42,6 +42,7 @@ export interface CloudConnectionStatus {
   automaticGoLive?:
     | "waiting"
     | "refused"
+    | "transfer_pending"
     | "billing_business_change"
     | "permission_denied"
     | "backup_settings_missing";
