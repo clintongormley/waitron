@@ -9,6 +9,8 @@ export interface YearHours {
   since: string | null;
   workedMinutes: number;
   rotaMinutes: number;
+  withoutHoursMinutes: number;
+  withoutHoursRotaMinutes: number;
   rotaUntil: string | null;
   /** Of the whole year, whichever month is on screen. */
   contractMinutes: number;
@@ -101,6 +103,7 @@ export function yearHours(input: {
     typedMinutes === null ? null : earlier.workedMinutes - earlier.contractMinutes;
 
   const parts = months.flatMap((month) => month.parts);
+  const withoutHours = parts.filter((part) => part.minutesPerWeek === 0);
   const contractMinutes =
     earlier.contractMinutes + sum([...parts, ...later], (part) => part.contractMinutes);
   const yearOpenMonths = months
@@ -129,6 +132,8 @@ export function yearHours(input: {
     workedMinutes: earlier.workedMinutes + sum(parts, (part) => part.workedMinutes),
     rotaUntil: open && input.rotaUntil ? earliest(input.rotaUntil, lastDay(open.month)) : null,
     rotaMinutes: sum(parts, (part) => part.rotaMinutes),
+    withoutHoursMinutes: sum(withoutHours, (part) => part.workedMinutes),
+    withoutHoursRotaMinutes: sum(withoutHours, (part) => part.rotaMinutes),
     contractMinutes,
     differenceMinutes,
     beforeMinutes,

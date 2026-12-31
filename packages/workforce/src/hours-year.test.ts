@@ -242,6 +242,8 @@ describe("yearHours", () => {
   it("adds the earlier part of the year when its hours are typed", () => {
     expect(year({ ...fromNovember, later: [monthPart(mins(100), { workedMinutes: 0 })] })).toEqual({
       since: null,
+      withoutHoursMinutes: 0,
+      withoutHoursRotaMinutes: 0,
       workedMinutes: mins(1651),
       rotaUntil: null,
       rotaMinutes: 0,
@@ -365,6 +367,12 @@ describe("yearHours", () => {
 
   it("has no difference with 0 hours a week", () => {
     const none = monthPart(0, { minutesPerWeek: 0, workedMinutes: mins(12) });
+    expect(
+      year({ months: [month("2026-12", { ...none, rotaMinutes: mins(6) }, false)] }),
+    ).toMatchObject({
+      withoutHoursMinutes: mins(12),
+      withoutHoursRotaMinutes: mins(6),
+    });
     expect(year({ months: [month("2026-12", none)] })).toMatchObject({
       workedMinutes: mins(12),
       differenceMinutes: 0,

@@ -332,6 +332,8 @@ async function annual(changes: Partial<YearHours> = {}, locale = "en-GB") {
       {
         since: null,
         workedMinutes: 109577,
+        withoutHoursMinutes: 0,
+        withoutHoursRotaMinutes: 0,
         rotaUntil: "2026-12-31",
         rotaMinutes: 960,
         contractMinutes: 109257,
@@ -363,6 +365,21 @@ async function annual(changes: Partial<YearHours> = {}, locale = "en-GB") {
     notes: card.textContent.replace(/\s+/g, " ").trim(),
   };
 }
+
+it("keeps work and shifts at zero weekly hours out of the annual balance", async () => {
+  const { figures, notes } = await annual({
+    workedMinutes: 56 * 60,
+    withoutHoursMinutes: 12 * 60,
+    rotaMinutes: 6 * 60,
+    withoutHoursRotaMinutes: 6 * 60,
+    contractMinutes: 40 * 60,
+    yearClosed: null,
+    yearOpenMonths: [{ month: "2026-12", minutes: 240 }],
+  });
+  expect(figures.slice(-2)).toEqual(["Over the contract", "4 h"]);
+  expect(figures).toContain("−12 h");
+  expect(notes).toContain("Shifts on the rota without contract hours, not counted 6 h");
+});
 
 it("ends the year card’s rota line at the last published week", async () => {
   const { figures } = await annual({ rotaUntil: "2026-12-27" });

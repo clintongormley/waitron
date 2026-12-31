@@ -88,6 +88,7 @@ async function mount(
     workerName?: string;
     carriedDays?: number;
     totalsToday?: string;
+    beforeJob?: boolean;
     ending?: string;
   } = {},
 ) {
@@ -153,6 +154,7 @@ async function mount(
       if (path === "/management-api/attendance/totals/worker?month=2026-10")
         return Response.json({
           displayName: "Ana Worker",
+          hasContract: !options.beforeJob,
           today: options.totalsToday ?? "2026-10-16",
           personId: "worker",
           month: {
@@ -164,7 +166,7 @@ async function mount(
           },
           runs: [
             {
-              countFrom: "2026-01-01",
+              countFrom: options.beforeJob ? "2026-11-01" : "2026-01-01",
               ending: options.ending ?? null,
               owed: {
                 totalMinutes: 270,
@@ -186,6 +188,8 @@ async function mount(
               },
               year: {
                 yearOpenMonths: [],
+                withoutHoursMinutes: 0,
+                withoutHoursRotaMinutes: 0,
                 workedMinutes: 120,
                 rotaMinutes: 0,
                 contractMinutes: 1000,
@@ -1282,6 +1286,18 @@ it("opens the selected worker's totals from Days and keeps the month and person 
   history.back();
   await expect.poll(() => location.pathname).toBe(address);
   await expect.poll(() => opener.matches(":focus-within")).toBe(true);
+});
+
+it("shows work before the current job without a monthly sum and keeps the balance", async () => {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  history.replaceState(null, "", "/hours/month/2026-10/person/worker/totals-person/worker");
+  const { root } = await mount({ totalsToday: "2026-11-15", beforeJob: true });
+  const dialog = () => root.querySelector("[data-person-totals][open]");
+  await expect.poll(() => dialog()?.textContent).toContain("Time off owed");
+  const month = dialog()!.querySelector("wt-card")!;
+  expect(month.querySelector("wt-sum-lines")).toBeNull();
+  expect(month.textContent).toContain("2 h");
 });
 
 it("keeps earlier holidays separate from the current allowance on Days", async () => {

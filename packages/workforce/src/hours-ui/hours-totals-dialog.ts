@@ -189,18 +189,21 @@ export function yearCard(
   const lines = [
     { label: t(ended ? "hours.total_worked" : "hours.year_worked"), value: time(y.workedMinutes) },
   ];
-  if (y.rotaMinutes)
+  if (y.withoutHoursMinutes)
+    lines.push({ label: t("hours.without_hours"), value: time(-y.withoutHoursMinutes) });
+  const countedRota = y.rotaMinutes - y.withoutHoursRotaMinutes;
+  if (countedRota)
     lines.push({
       label: y.rotaUntil
         ? t("hours.rota_until", { date: formatDateRange(y.rotaUntil, y.rotaUntil, locale, false) })
         : t("hours.rota"),
-      value: time(y.rotaMinutes),
+      value: time(countedRota),
     });
   lines.push({
     label: t("hours.year_contract", { days: days(y.contractHolidayDays) }),
     value: time(-y.contractMinutes),
   });
-  const balance = y.workedMinutes + y.rotaMinutes - y.contractMinutes;
+  const balance = y.workedMinutes - y.withoutHoursMinutes + countedRota - y.contractMinutes;
   return html`<wt-card raised>
     <div slot="header">${title}</div>
     ${y.since ? html`<div class="muted">${t("hours.year_since", { date: formatDateRange(y.since, y.since, locale) })}</div>` : nothing}
@@ -210,6 +213,7 @@ export function yearCard(
       .totalLabel=${t(balance > 0 ? "hours.year_over" : ended ? "hours.year_under" : "hours.year_left")}
       .total=${time(Math.abs(balance))}
     ></wt-sum-lines>
+    ${y.withoutHoursRotaMinutes ? figure(t("hours.excluded_shifts"), time(y.withoutHoursRotaMinutes)) : nothing}
     <div class="muted">
       ${!ended && balance < 0 && y.holidayBalanceKnown && y.holidayDays ? t("hours.year_holiday", { days: days(y.holidayDays), time: time(y.holidayLeftMinutes) }) : nothing}
       ${y.beforeMinutes === null ? nothing : figure(t("hours.before_date", { date: formatDateRange(countFrom, countFrom, locale) }), signed(y.beforeMinutes))}
@@ -271,7 +275,7 @@ export function totalsContent(
 ) {
   const { month, runs, today, tips } = data;
   const year = month.month.slice(0, 4);
-  const difference = !runs.length
+  const difference = !data.hasContract
     ? null
     : month.month === today.slice(0, 7)
       ? hoursText(locale, "hours.month_difference")
