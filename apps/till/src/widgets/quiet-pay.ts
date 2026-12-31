@@ -256,6 +256,52 @@ const quietPanelStyles = css`
     --wt-foot-action-font-size: var(--wt-font-size-till-action);
   }
 
+  .pay-tip-actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--wt-space-2);
+    --wt-tap-min: var(--wt-foot-action-height);
+    --wt-action-font-size: var(--wt-foot-action-font-size);
+  }
+  [data-quiet-pay-use-tip] {
+    --wt-action-padding: 0 var(--wt-space-1);
+    line-height: 1.15;
+  }
+  [data-quiet-pay-use-tip] small {
+    display: block;
+    font-size: var(--wt-font-size-sm);
+    font-weight: normal;
+    color: var(--wt-color-text-muted);
+  }
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .pay-tip-actions {
+      display: contents;
+    }
+    .quiet-pay-footer wt-foot-button-bar:has(.pay-tip-actions) {
+      --wt-foot-actions-wrap: nowrap;
+      --wt-button-padding-inline: var(--wt-space-2);
+    }
+    .quiet-pay-footer wt-foot-button-bar:has(.pay-tip-actions) wt-button:not([variant="ghost"]) {
+      flex: 1 1 auto;
+      display: flex;
+    }
+    .quiet-pay-footer wt-foot-button-bar:has(.pay-tip-actions):has([slot="link"])::part(footer) {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+  }
+  @media ${unsafeCSS(LANDSCAPE_PHONE)} and (width < 800px) {
+    .quiet-pay-footer wt-foot-button-bar:has(.pay-tip-actions) wt-button {
+      --wt-button-padding-inline: var(--wt-space-1);
+    }
+    .quiet-pay-footer
+      wt-foot-button-bar:has(.pay-tip-actions)
+      .pay-links:has([data-quiet-pay-manual] + .deferred) {
+      display: grid;
+      grid-template-columns: 92px 80px;
+    }
+  }
+
   .pay-links {
     display: flex;
     align-items: center;
@@ -498,6 +544,7 @@ export function quietTenderActions(
     offline,
     card,
     cash,
+    tip,
     manual,
     defer,
     message,
@@ -506,6 +553,7 @@ export function quietTenderActions(
     /** `checkAgain`: the card already sent has no known outcome. */
     card?: QuietTenderAction & { retry: boolean; checkAgain?: boolean };
     cash?: QuietTenderAction;
+    tip?: QuietTenderAction & { available: string };
     manual?: QuietTenderAction;
     defer?: TemplateResult | typeof nothing;
     /** A `wt-form-actions` with `slot="message"`, drawn in the foot above the buttons. */
@@ -565,8 +613,24 @@ export function quietTenderActions(
           @click=${cash.run}
           >${t("tender.cash")}</wt-button
         >`;
+  const secondary = !tip
+    ? cashButton
+    : html`<div class="pay-tip-actions">
+        ${cashButton}
+        <wt-button
+          data-quiet-pay-use-tip
+          variant="secondary"
+          .disabled=${busy || offline || tip.disabled === true}
+          @click=${tip.run}
+          ><span
+            >${t("bill_pay.tip")}<small
+              >${fill(t(Number(tip.available) === 1 ? "bill_pay.tip_available_one" : "bill_pay.tip_available"), { amount: formatMoney(tip.available, currentLocale()) })}</small
+            ></span
+          ></wt-button
+        >
+      </div>`;
   return html`<wt-foot-button-bar layout=${row ? "row" : nothing}
-    >${message ?? nothing}${mainLast(row, main, cashButton)}${
+    >${message ?? nothing}${mainLast(row, main, secondary)}${
       (defer && defer !== nothing) || (defer !== undefined && manual && !manual.primary)
         ? html`<div slot="link" class="pay-links">
             ${manual?.primary ? nothing : manualButton}${defer}

@@ -38,6 +38,7 @@ export type PayChild =
   | "items-review"
   | "amount"
   | "amount-review"
+  | "use-tip"
   | "guest-tip"
   | "guest-custom"
   | "cash"
@@ -64,6 +65,7 @@ export function isPayChild(phase: string | null | undefined): phase is PayChildS
     phase === "items-review" ||
     phase === "amount" ||
     phase === "amount-review" ||
+    phase === "use-tip" ||
     phase === "guest-tip" ||
     phase === "guest-custom" ||
     phase === "cash" ||
@@ -86,6 +88,7 @@ export function opensOverPay(
 const PAY_CHILD_FROM: Partial<Record<PayChildStep, readonly PayPhase[]>> = {
   items: ["pay"],
   amount: ["pay"],
+  "use-tip": ["pay"],
   "guest-tip": ["pay"],
   "guest-custom": ["guest-tip", "share", "items-review"],
   "items-review": ["items"],

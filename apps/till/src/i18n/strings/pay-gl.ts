@@ -179,6 +179,8 @@ export const galicianPay = {
   "bill_pay.quiet_breakdown_share": "Parte {amount} + propina {tip}",
   "bill_pay.quiet_edit_tip": "Edita a propina",
   "bill_pay.tip": "Propina",
+  "bill_pay.tip_available_one": "{amount} dispoñible",
+  "bill_pay.tip_available": "{amount} dispoñibles",
   "bill_pay.change_tip": "Cambia a propina",
   "bill_pay.quiet_tip": "Introduce a propina",
   "bill_pay.read_failed": "Non se puideron volver consultar os pagamentos da conta.",

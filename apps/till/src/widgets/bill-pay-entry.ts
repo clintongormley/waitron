@@ -1,3 +1,4 @@
+import { PayTip } from "./pay-tip.js";
 import { focusPaymentError } from "./dish-pick-feedback.js";
 import { owesNothing } from "../state/pay-for-items.js";
 import { focusIn } from "./focus-in.js";
@@ -96,6 +97,7 @@ export interface EntryOptions extends ChargeOptions {
 export type ReplacePending = (id: string, done: (balance: BillBalance) => void) => Promise<void>;
 
 export class BillPayEntry {
+  readonly tip: PayTip;
   #explained?: string;
   #parkedReceipt: boolean | null = null;
 
@@ -146,6 +148,7 @@ export class BillPayEntry {
     private readonly opts: EntryOptions,
     private readonly charge: BillPayCharge,
   ) {
+    this.tip = new PayTip(pay, opts, charge);
     this.#balanceRead = new FirstListRead(pay, this.#readingBalance, { locale: currentLocale });
     watchReaderChoice(
       pay,
@@ -252,6 +255,7 @@ export class BillPayEntry {
       return quietZeroPay(this.pay, this.pay.zeroClose, this.opts.money("0.00"), () =>
         this.opts.requestClose(),
       );
+    if (this.tip.step) return this.tip.screen();
     if (this.opts.cashScreen()) return this.charge.cashPay();
     if (this.opts.beforeManual()) return this.charge.otherCardPay();
     if (this.opts.amountStep() === "amount") return this.#amountPay();
@@ -351,6 +355,9 @@ export class BillPayEntry {
         body: html`${this.payments()}`,
         actions: this.#footLine(feedback || t("deferred_close.payment_unconfirmed")),
       });
+    const useTip = this.tip.action(
+      !!waiting || !!replacement || (this.pay.takesCash && cashChecked == null),
+    );
     const online = waiting?.entry === "online" ? waiting : undefined;
     if (!online || busy) this.#explained = undefined;
     const chargeLabel = online ? this.opts.money(online.applied) : amount;
@@ -559,11 +566,12 @@ export class BillPayEntry {
       ${this.pay.deferredOffered.state === "off" ? this.#deferred() : nothing}
       ${pendingFirst ? nothing : sharePay && !holdsOtherPayments(this.pay.balance, this.opts.run()) ? pendingRows(this.pay, waiting?.submissionId) : this.payments(waiting?.submissionId)}
       ${!this.pay.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
-      ${card || manual || this.pay.takesCash ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`,
+      ${card || manual || this.pay.takesCash || useTip ? nothing : html`<p role="status">${t("bill_pay.no_method")}</p>`}`,
       actions: quietTenderActions(chargeLabel, busy, this.opts.landscape().matches, {
         offline:
           this.pay.boxOffline || (failedQuote !== null && quote?.refusal?.unreachable === true),
         message: line,
+        tip: useTip,
         defer: this.pay.deferredOffered.state === "offered" ? this.#deferred(true) : nothing,
         card:
           waiting?.entry === "reader" && this.pay.checkPending

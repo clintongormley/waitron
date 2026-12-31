@@ -525,6 +525,7 @@ export interface BillBalance {
   split?: GuestSplit;
   alreadyRefunded?: string;
   timeZone?: string;
+  tipAvailable?: string;
   tipToUse?: string;
   tipsUsed?: { id: string; at: string; by: string; amount: string }[];
   keeps?: { by: string; at: string; amount: string }[];

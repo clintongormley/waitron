@@ -23,6 +23,8 @@ export const basquePay = {
   "bill_pay.quiet_tip": "Sartu eskupekoa",
   "bill_pay.quiet_edit_tip": "Aldatu eskupekoa",
   "bill_pay.tip": "Eskupekoa",
+  "bill_pay.tip_available_one": "{amount} erabilgarri",
+  "bill_pay.tip_available": "{amount} erabilgarri",
   "bill_pay.change_tip": "Aldatu eskupekoa",
   "bill_pay.way": "Nola ordainduko da?",
   "bill_pay.way_whole": "Kontu osoa",

@@ -1,0 +1,88 @@
+import { html } from "lit";
+import { EARLY_PRESS_MS } from "./reason-steps.js";
+import { AmountFeedback } from "./till-amount-entry.js";
+import { amountPay } from "./amount-pay.js";
+import { refundAmount } from "./refund-payout.js";
+import type { BillPayCharge } from "./bill-pay-charge.js";
+import type { TillBillPayDialog } from "./bill-pay-dialog.js";
+import type { EntryOptions } from "./bill-pay-entry.js";
+
+export class PayTip {
+  step: "use-tip" | undefined;
+  #typed: string | null = null;
+  #ready = 0;
+  readonly #feedback: AmountFeedback;
+
+  constructor(
+    private pay: TillBillPayDialog,
+    private opts: EntryOptions,
+    private charge: BillPayCharge,
+  ) {
+    this.#feedback = new AmountFeedback(pay);
+    pay.addController(this);
+  }
+
+  hostUpdate() {
+    const { balance, busy, confirmationLocked } = this.pay;
+    if (this.step && balance && !balance.tipToUse && !busy && !confirmationLocked) {
+      this.step = undefined;
+      this.pay.payHistory?.retirePayChild("use-tip", "pay");
+    }
+  }
+
+  action(blocked: boolean) {
+    const { balance } = this.pay;
+    if (
+      !balance?.tipAvailable ||
+      !balance.tipToUse ||
+      this.opts.chosenWay() !== "whole" ||
+      this.opts.sharePay() ||
+      this.opts.amountStep() !== null
+    )
+      return undefined;
+    return {
+      available: balance.tipAvailable,
+      disabled: blocked || this.pay.delivery.blocked || this.pay.confirmationLocked,
+      run: () =>
+        this.pay.delivery.proceed(this.charge, () => {
+          this.#typed = null;
+          this.step = "use-tip";
+          this.#ready = performance.now() + EARLY_PRESS_MS;
+          this.#feedback.reset();
+          this.pay.payHistory?.enterPayChild("use-tip");
+          void this.opts.focusButton("wt-top-bar");
+        }),
+    };
+  }
+
+  leave() {
+    this.step = undefined;
+    this.pay.requestUpdate();
+    void this.opts.focusButton("[data-quiet-pay-use-tip]");
+  }
+
+  screen() {
+    const limit = this.pay.balance?.tipToUse ?? "0.00";
+    const value = this.#typed ?? limit;
+    return amountPay(this.pay, this.#feedback, {
+      value,
+      tipLimit: limit,
+      padValue: this.#typed ?? "",
+      ownReceipt: null,
+      decline: "",
+      notices: html``,
+      feedback: html``,
+      back: () => this.opts.backFromChild("use-tip"),
+      type: (text) => {
+        this.#typed = text;
+        this.pay.requestUpdate();
+      },
+      receipt: () => {},
+      review: () => {
+        const amount = refundAmount(value, limit);
+        if (amount && performance.now() >= this.#ready && !this.pay.boxOffline)
+          this.opts.emit("bill-pay-use-tip", amount);
+      },
+    });
+  }
+}

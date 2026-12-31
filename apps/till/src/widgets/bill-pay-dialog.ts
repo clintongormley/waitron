@@ -425,7 +425,7 @@ export class TillBillPayDialog extends LitElement {
       this.#demoReader.cancel();
       return false;
     }
-    const step = this.scanning === "qr" ? "qr" : this.guest.step;
+    const step = this.#payEntry.tip.step ?? (this.scanning === "qr" ? "qr" : this.guest.step);
     if (reason === "escape" && step) {
       this.#backFromChild(step);
       return false;
@@ -1307,6 +1307,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   leavePayChild(phase: PayChild): void {
+    if (phase === "use-tip") return this.#payEntry.tip.leave();
     if (phase === "guest-tip" || phase === "guest-custom")
       return void (this.guest = {
         ...this.guest,

@@ -30,3 +30,30 @@ describe("quietTenderActions", () => {
     expect(footOrder(true, cashMain)).toEqual(["data-quiet-pay-cash"]);
   });
 });
+
+it("offers the full tip beside Cash even when it exceeds the debt, and alone without Cash", async () => {
+  const holder = document.body.appendChild(document.createElement("div"));
+  holders.push(holder);
+  let presses = 0;
+  const tip = { available: "12.00", run: () => presses++ };
+  const button = () =>
+    holder.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-quiet-pay-use-tip]")!;
+  render(quietTenderActions("€10.00", false, false, { cash: { run }, tip }), holder);
+  expect(button()?.previousElementSibling?.hasAttribute("data-quiet-pay-cash")).toBe(true);
+  expect(button().textContent).toContain("12.00");
+  await button().updateComplete;
+  button().click();
+  expect(presses).toBe(1);
+  for (const flags of [{ offline: true }, { busy: true }, { disabled: true }]) {
+    render(
+      quietTenderActions("€10.00", !!flags.busy, true, {
+        offline: flags.offline,
+        tip: { ...tip, disabled: flags.disabled },
+      }),
+      holder,
+    );
+    expect(button().disabled).toBe(true);
+  }
+  render(quietTenderActions("€10.00", false, true, { tip }), holder);
+  expect(button().disabled).toBe(false);
+});
