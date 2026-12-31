@@ -1,9 +1,9 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { billReopenings, workingOrders } from "@waitron/db";
+import { billReopenings, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal, type SaleId } from "@waitron/shared";
+import { decimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery } from "./find-bill-query.js";
 import { readCurrentOrders } from "./order-group-reads.js";
@@ -16,8 +16,11 @@ import {
   type CloseBill,
   type CloseVenue,
 } from "./testing/close-without-paying-fixture.js";
-import { inTx } from "./testing/party-venue.js";
+import { printOrderForTest } from "./testing/issue-order.js";
+import { counterOrder, inTx } from "./testing/party-venue.js";
+import { specDeps } from "./testing/set-menu-spec-fixture.js";
 import { insertDeparture } from "./unpaid-departure.js";
+import { listCounterWaiting } from "./working-order-counter.js";
 
 let at: CloseVenue;
 useVenueDb({
@@ -80,6 +83,16 @@ async function tableBill() {
   return { ...bill, ...printedBill(bill.tabId, bill.partyId, await print(bill)) };
 }
 
+async function counterBill() {
+  const { venue } = at.spec;
+  const billId = await counterOrder(venue, "Burger");
+  await printOrderForTest(specDeps(at.spec), venue.cfg, billId, venue.operator.personId);
+  const [sale] = await run((tx) =>
+    tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, billId)),
+  );
+  return printedBill(billId, null, brandSaleId(sale!.id));
+}
+
 it("shows a reopened bill's dishes in its table's current orders", async () => {
   const bill = await tableBill();
   const dishes = () =>
@@ -116,6 +129,19 @@ it("lists a reopened bill in Bills as not left, and one left twice once", async 
       .filter(({ workingOrderId }) => workingOrderId === bill.billId)
       .map(({ collectionStatus }) => collectionStatus),
   ).toEqual(["left_without_paying"]);
+});
+
+it("keeps a reopened Counter order waiting at the Counter", async () => {
+  const bill = await counterBill();
+  const waiting = async () =>
+    (await listCounterWaiting({ db: at.spec.venue.db })).some(({ id }) => id === bill.billId);
+  await bill.leave("first");
+  expect(await waiting()).toBe(false);
+  await bill.reopen();
+  await bill.closeAgain();
+  expect(await waiting()).toBe(true);
+  await bill.leave("second");
+  expect(await waiting()).toBe(false);
 });
 
 it("lists a reopened bill in Orders as not left, and one left twice once", async () => {
