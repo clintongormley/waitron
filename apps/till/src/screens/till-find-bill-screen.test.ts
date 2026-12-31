@@ -3598,9 +3598,14 @@ it("moves keyboard focus to the screen's heading once the retried search choices
   );
 });
 
-it.each(["tip", "overpaid"] as const)(
-  "checks a waiting SumUp refund from %s in Bills",
-  async (type) => {
+const sumUpChecks = [
+  ["tip", "listed"],
+  ["overpaid", "offline"],
+  ["overpaid", "settled"],
+] as const;
+it.each(sumUpChecks)(
+  "checks a waiting SumUp refund from %s in Bills (%s)",
+  async (type, result) => {
     const at = "2026-12-01T21:41:00Z";
     const tip = type === "tip" ? "1.00" : "0.00";
     const applied = type === "tip" ? "0.00" : "1.00";
@@ -3614,7 +3619,7 @@ it.each(["tip", "overpaid"] as const)(
         if (pathname.endsWith("/payments") || pathname.endsWith("/check"))
           return json({
             workingOrderId: "order",
-            total: "0.00",
+            total: "12.00",
             tips: done ? "0.00" : tip,
             outstanding: "0.00",
             status: "settled",
@@ -3624,7 +3629,7 @@ it.each(["tip", "overpaid"] as const)(
                 method: "card",
                 state: "received",
                 receivedAt: at,
-                applied,
+                applied: type === "tip" ? "12.00" : "13.00",
                 tip,
                 refunds: [
                   {
@@ -3643,7 +3648,8 @@ it.each(["tip", "overpaid"] as const)(
               },
             ],
           });
-        if (done && type === "overpaid") throw new TypeError("Failed to fetch");
+        if (done && result === "offline") throw new TypeError("Failed to fetch");
+        if (done && result === "settled") return json({ ...listPage([]), dates: resolvedDates });
         return json({
           ...listPage([
             transactionRow({
@@ -3680,8 +3686,17 @@ it.each(["tip", "overpaid"] as const)(
     pastEarlyPress();
     await userEvent.click(actions!.querySelector<HTMLElement>("wt-button")!);
     await vi.waitFor(() => expect(sheet()?.querySelector("till-refund-waiting")).toBeNull());
-    if (type === "overpaid")
+    if (result === "offline")
       await vi.waitFor(() => expect(sheet()?.querySelector("[data-check-again]")).toBeTruthy());
+    if (result === "settled") {
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("[data-list-empty]")).toBeTruthy(),
+      );
+      expect(sheet()).not.toBeNull();
+      expect([...sheet()!.querySelectorAll("wt-menu-row")].at(-1)?.description).toContain(
+        "Confirmed by SumUp",
+      );
+    }
     expect([...sheet()!.querySelectorAll("wt-menu-row")].at(-1)?.value).toBe("−€1.00");
   },
 );
