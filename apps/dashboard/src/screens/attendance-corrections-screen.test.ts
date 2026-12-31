@@ -1878,7 +1878,8 @@ it("keeps adjacent payroll Remove buttons apart on a phone", async () => {
   onTestFinished(() => page.viewport(previous.width, previous.height));
   await page.viewport(390, 1050);
   setLocale("es-ES");
-  const { root } = await endedTotals({ removed: [], splitPayment: true });
+  const removed: string[] = [];
+  const { root } = await endedTotals({ removed, splitPayment: true });
   const buttons = () =>
     Array.from(root.querySelectorAll("[data-person-totals] wt-sum-lines"), (sum) =>
       sum.shadowRoot!.querySelectorAll("wt-button"),
@@ -1886,4 +1887,11 @@ it("keeps adjacent payroll Remove buttons apart on a phone", async () => {
   await expect.poll(() => buttons()?.length).toBe(2);
   const [first, second] = [...buttons()!].map((button) => button.getBoundingClientRect());
   expect(second!.top).toBeGreaterThanOrEqual(first!.bottom);
+  await userEvent.click(buttons()![0]!, {
+    position: { x: first!.width / 2, y: first!.height - 1 },
+    force: true,
+  });
+  await expect
+    .poll(() => removed)
+    .toEqual(["/management-api/attendance/totals/worker/payroll/first"]);
 });
