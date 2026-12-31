@@ -77,7 +77,8 @@ export function returningOver(
   };
 }
 
-/** Every module, the invoice records sent back one to a batch. */
+/** Every module, the invoice records sent back one to a batch, after a batch of an earlier box's that
+ * holds none. */
 export const ONE_RECORD_A_BATCH: typeof ALL_MODULES = ALL_MODULES.map((module) => {
   const seat = module.handover?.returnRecords;
   if (!module.fiscal || !seat) return module;
@@ -88,7 +89,12 @@ export const ONE_RECORD_A_BATCH: typeof ALL_MODULES = ALL_MODULES.map((module) =
         makeReturnedBatches({ ...batch, records: [record] }),
       ) as unknown as CanonicalValue[];
     });
-  return { ...module, handover: { ...module.handover, returnRecords: { ...seat, read } } };
+  const readOthers: typeof seat.readOthers = async (tx, source) =>
+    (await seat.read(tx, source))
+      .slice(0, 1)
+      .map((batch) => Object.fromEntries(Object.keys(batch as object).map((key) => [key, []])));
+  const returnRecords = { ...seat, read, readOthers };
+  return { ...module, handover: { ...module.handover, returnRecords } };
 });
 
 /** What the receiving route files with, for a suite that has it file nothing. */

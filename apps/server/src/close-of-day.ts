@@ -32,7 +32,7 @@ import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { excessPayments } from "./bill-overpaid.js";
 import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
-import { billsTakingOffTooMuch, correctReceiptsTakingOffTooMuch } from "./copied-bill-return.js";
+import { billsTakingOffTooMuch, correctReceiptTakingOffTooMuch } from "./copied-bill-return.js";
 import {
   latestHeldAcceptance,
   partPaymentTenders,
@@ -285,7 +285,8 @@ async function correctAtClose(
   cfg: SaleOriginConfig,
   billId: string,
 ): Promise<CloseOfDayOutcome> {
-  await correctReceiptsTakingOffTooMuch(tx, deps, cfg, billId);
+  for (const id of billsTakingOffTooMuch(tx, billId))
+    await correctReceiptTakingOffTooMuch(tx, deps, cfg, id);
   return { kind: "not_due" };
 }
 

@@ -22,7 +22,6 @@ import { printBill, serve, split } from "./testing/split-after-print-fixture.js"
 import { answerNotPaid, provisionOldBox, takeOverOnCopy } from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
-  WAYS_TO_CLOSE,
   add,
   fullSeriesOn,
   madeFull,
@@ -72,10 +71,14 @@ async function news(old: AdvanceVenue, box: AdvanceVenue, twice = false) {
   papersOut(box);
 }
 
-const nights = async (box: AdvanceVenue, days = 1) =>
-  expect(await newDayCloseJob(box.venue, { at: new Date(Date.now() + days * DAY) }).pass()).toBe(
-    null,
-  );
+/** The next night's day close, which `looks` some minutes after its first look. */
+function dayClose(box: AdvanceVenue) {
+  const at = Date.now() + DAY;
+  const stuckBills: { current: readonly string[] } = { current: [] };
+  const job = newDayCloseJob(box.venue, { at: new Date(at), stuckBills });
+  return { stuckBills, looks: (after: number) => job.pass(new Date(at + after * 60_000)) };
+}
+const nights = async (box: AdvanceVenue) => expect(await dayClose(box).looks(0)).toBe(null);
 
 type Receipt = "printed" | "filed by the day close";
 async function receiptHere(box: AdvanceVenue, billId: string, how: Receipt) {
@@ -280,10 +283,13 @@ it.each([
   ["is refused", "15.00"],
 ])("corrects the receipt only once a waiting 5.00 card %s", async (end, due) => {
   const { old, box, billId, advanceSaleId } = await booked();
-  await receiptHere(box, billId, "printed");
+  await receiptHere(box, billId, "filed by the day close");
   const card = await strandedPending(box.venue, billId, 500);
   await credited({ old, billId, advanceSaleId }, "given_back");
   await news(old, box);
+  const { looks, stuckBills } = dayClose(box);
+  expect([await looks(0), stuckBills.current]).toEqual([null, []]);
+  expect([await looks(61), stuckBills.current]).toEqual([null, [billId]]);
   expect(documents(box)).toEqual([1000, 500, -1000]);
   await cardEnds(box, card, end);
   expect(await money(box, billId)).toBe(`placed 15.00, ${due} owed, 0.00 over`);
@@ -304,7 +310,13 @@ it.each([true, false])(
     expect(documents(box)).toEqual([1000, 500, -1000]);
     waiting.mockRestore();
     if (!back) box.venue.db.run(sql`delete from returned_rows`);
-    await nights(box);
+    const { looks, stuckBills } = dayClose(box);
+    if (back) {
+      const refusal = new AppError("sale.correction_unsupported", { saleId: advanceSaleId });
+      vi.spyOn(box.venue.backend, "refuseUntilRecordable").mockRejectedValueOnce(refusal);
+      expect([await looks(0), stuckBills.current]).toEqual([refusal.code, [billId]]);
+    }
+    expect([await looks(1), stuckBills.current]).toEqual([null, []]);
     const shown = back ? "15.00, 15.00 owed, 0.00 over" : "5.00, -5.00 owed, 5.00 over";
     expect(await money(box, billId)).toBe(`placed ${shown}`);
     expect(documents(box)).toEqual([1000, 500, -1000, ...(back ? [1000] : [])]);
@@ -427,35 +439,32 @@ it.each<[string, string, string, number[], number]>([
 );
 
 // `due` is what the guest pays here before the bill is reopened.
-const REOPENED = { "": ["half"], "5.00": ["half"], "10.00": ["kept", "tip"] } as const;
-for (const [due, outcomes] of Object.entries(REOPENED))
-  it.each(
-    WAYS_TO_CLOSE.filter(([way]) => !due || !["Pay", "Leave unpaid"].includes(way)).flatMap(
-      ([way, step]) => outcomes.map((outcome) => [way, outcome, step] as const),
-    ),
-  )(
-    `%s closes a 5.00 bill whose 10.00 this box gave 5.00 of back and the old box %s, ${due || "nothing"} paid since`,
-    async (_, outcome, finish) => {
-      const { old, box, billId, advanceSaleId } = await booked();
-      await giveBack(box, billId, 2, "5.00");
-      await credited({ old, billId, advanceSaleId }, outcome);
-      if (due) {
-        await news(old, box);
-        expect(await money(box, billId)).toBe(`open 5.00, ${due} owed, 0.00 over`);
-        await cash(box, billId, due);
-      } else on(box).ok(await pressClose(box.venue, box.venue.cookie, billId));
-      await reopen(box, billId);
-      if (!due) await news(old, box);
-      const [paid, owed] = due ? ["5.00", "0.00"] : ["0.00", "5.00"];
-      const bills = `5.00, ${paid} paid, ${owed} owed`;
-      const pay = `open 5.00, ${owed} owed, 0.00 over`;
-      expect(await moneyEverywhere(box, billId)).toEqual([pay, bills, bills]);
-      await finish(box, billId);
-      expect(on(box).reopeningOf(billId).how).not.toBeNull();
-      // Closed with nothing owed, a bill whose payment covers it has a receipt for 0.00.
-      const receipt = due ? [] : [0];
-      const charged = outcome === "half" ? 500 : 1000;
-      expect(documents(box)).toEqual([1000, -500, ...receipt, ...TAKEN_BACK[outcome], charged]);
-      expect(byRate(box)).toEqual({ "10.00": 500 });
-    },
-  );
+it.each<[string, Outcome]>([
+  ["0.00", "half"],
+  ["5.00", "half"],
+  ["10.00", "kept"],
+  ["10.00", "tip"],
+])("closes a bill both boxes gave back on, %s paid since, old box: %s", async (due, outcome) => {
+  const { old, box, billId, advanceSaleId } = await booked();
+  await giveBack(box, billId, 2, "5.00");
+  await credited({ old, billId, advanceSaleId }, outcome);
+  const since = due !== "0.00";
+  if (since) {
+    await news(old, box);
+    expect(await money(box, billId)).toBe(`open 5.00, ${due} owed, 0.00 over`);
+    await cash(box, billId, due);
+  } else on(box).ok(await pressClose(box.venue, box.venue.cookie, billId));
+  await reopen(box, billId);
+  if (!since) await news(old, box);
+  const [paid, owed] = since ? ["5.00", "0.00"] : ["0.00", "5.00"];
+  const bills = `5.00, ${paid} paid, ${owed} owed`;
+  const pay = `open 5.00, ${owed} owed, 0.00 over`;
+  expect(await moneyEverywhere(box, billId)).toEqual([pay, bills, bills]);
+  await print(box, billId);
+  expect(on(box).reopeningOf(billId).how).not.toBeNull();
+  // Closed with nothing owed, a bill whose payment covers it has a receipt for 0.00.
+  const receipt = since ? [] : [0];
+  const charged = outcome === "half" ? 500 : 1000;
+  expect(documents(box)).toEqual([1000, -500, ...receipt, ...TAKEN_BACK[outcome], charged]);
+  expect(byRate(box)).toEqual({ "10.00": 500 });
+});

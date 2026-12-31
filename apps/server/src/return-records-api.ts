@@ -150,7 +150,8 @@ export function mountReturnRecordsApi(
       // returned invoices, or the old box would resend them forever. Every asking bill is read, not
       // only this batch's, so a close that failed once is retried by the next batch.
       // The old box's own correction of a receipt can come in a later batch than the give-back that
-      // led to it, so no receipt is corrected here before the last one.
+      // led to it, so none is corrected here before the last one. An earlier box's batches have a last
+      // one too, so whether the old box's records are all here is asked as well.
       await closeSoldBills(deps, log, body.index === (body.count as number) - 1);
       deps.wake();
       // A refusal must not undo facts the venue transaction has already accounted for.
@@ -185,7 +186,7 @@ async function closeSoldBills(
 ): Promise<void> {
   try {
     const billIds = await billsSoldOnOldBox(deps.db, deps.tradingContext.nodeId, log);
-    const corrects = last && billsTakingOffTooMuch(deps.db).length > 0;
+    const corrects = last && billsTakingOffTooMuch(deps.db, undefined, true).length > 0;
     if (billIds.length === 0 && !corrects) return;
     const cfg = { ...deps.tradingContext, origin: jobOrigin("handover_return") };
     await withTransaction(deps.db, async (tx) => {

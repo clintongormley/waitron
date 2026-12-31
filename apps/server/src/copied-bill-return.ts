@@ -187,35 +187,32 @@ export function billsTakingOffTooMuch(
   return rows.map(({ id }) => id);
 }
 
-/** Corrects the receipt of each of {@link billsTakingOffTooMuch}, naming nobody, as the day close
- * corrects one: the database takes no sale from the return itself. A refused one is logged and stays
- * as it is until it is asked for again. */
+/** Corrects the receipt of the bill `id`, one of {@link billsTakingOffTooMuch}, naming nobody, as the
+ * day close corrects one: the database takes no sale from the return itself. */
+export async function correctReceiptTakingOffTooMuch(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: TradingContext,
+  id: string,
+): Promise<void> {
+  await reopenForAdvance(tx, deps, id, BY_DAY_CLOSE);
+  const own = { ...cfg, origin: jobOrigin(BY_DAY_CLOSE.source) };
+  const how = () => "day_close" as const;
+  await closeAndDeliverReopenedBill(tx, deps, own, id, null, how, undefined, { asked: false });
+}
+
+/** {@link correctReceiptTakingOffTooMuch} for each `whole` one of {@link billsTakingOffTooMuch}. A
+ * refused one is logged and stays as it is until it is asked for again. */
 export async function correctReceiptsTakingOffTooMuch(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: TradingContext,
   billId?: string,
-  whole?: boolean,
 ): Promise<void> {
-  const origin = jobOrigin(BY_DAY_CLOSE.source);
-  for (const id of billsTakingOffTooMuch(tx, billId, whole))
+  for (const id of billsTakingOffTooMuch(tx, billId, true))
     await withRecoverableWrite(
       tx,
-      async () => {
-        await reopenForAdvance(tx, deps, id, BY_DAY_CLOSE);
-        const how = () => "day_close" as const;
-        const asked = { asked: false };
-        await closeAndDeliverReopenedBill(
-          tx,
-          deps,
-          { ...cfg, origin },
-          id,
-          null,
-          how,
-          undefined,
-          asked,
-        );
-      },
+      () => correctReceiptTakingOffTooMuch(tx, deps, cfg, id),
       (error) => logCloseFailed(deps.log, id, error),
     );
 }
@@ -331,7 +328,7 @@ export async function reconcileOldReceipt(
   const { log } = deps;
   const id = payment.workingOrderId;
   // Refused while this payment was under way.
-  await correctReceiptsTakingOffTooMuch(tx, deps, cfg, id, true);
+  await correctReceiptsTakingOffTooMuch(tx, deps, cfg, id);
   const advance = await linkReturnedAdvance(tx, payment);
   const filed = oldPayments(tx, id);
   if (!advance && payment.state !== "failed" && !filed.some((p) => p.id === payment.id))
