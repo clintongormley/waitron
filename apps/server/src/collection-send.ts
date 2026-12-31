@@ -25,7 +25,7 @@ export interface CollectionDeps {
 }
 
 export interface CollectionRefusal {
-  status: 400 | 401 | 409 | 410 | 503;
+  status: 400 | 401 | 404 | 409 | 410 | 503;
   error: { code: string; params: object };
 }
 
@@ -66,6 +66,20 @@ export async function answer<T>(work: () => Promise<T>): Promise<T | CollectionR
   }
 }
 
+export function submissionIdOf(value: unknown): string {
+  if (typeof value !== "string" || !isUuid(value) || /[A-F]/.test(value)) invalid("submissionId");
+  return value;
+}
+
+/** A guest's text trimmed; empty for what is no text. */
+export const trimmed = (text: unknown) => (typeof text === "string" ? text.trim() : "");
+
+/** A guest's name on one line. */
+export const guestName = (name: unknown) =>
+  trimmed(name)
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
+    .trim();
+
 function parse(value: unknown, sending: boolean) {
   const body = object(value, "body");
   const { submissionId, collection, ...rest } = body;
@@ -78,20 +92,10 @@ function parse(value: unknown, sending: boolean) {
     invalid("departmentId");
   const basket = guestBasket(rest);
   const needed = (given: unknown) => sending || given !== undefined;
-  if (
-    needed(submissionId) &&
-    (typeof submissionId !== "string" || !isUuid(submissionId) || /[A-F]/.test(submissionId))
-  )
-    invalid("submissionId");
+  if (needed(submissionId)) submissionIdOf(submissionId);
   const wantedAt = typeof at === "string" ? at.replace(/(:\d\d)Z$/, "$1.000Z") : at;
   if (wantedAt !== null && !isIsoTime(wantedAt)) invalid("at");
-  const trimmed = (text: unknown) => (typeof text === "string" ? text.trim() : "");
-  const guest = {
-    name: trimmed(name)
-      .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, " ")
-      .trim(),
-    email: trimmed(email),
-  };
+  const guest = { name: guestName(name), email: trimmed(email) };
   if (needed(name) && (!guest.name || [...guest.name].length > 80)) invalid("name");
   if (needed(email) && (guest.email.length > 320 || !isValidEmail(guest.email))) invalid("email");
   if (typeof language !== "string" || !/^[a-zA-Z0-9-]{2,35}$/.test(language)) invalid("language");
