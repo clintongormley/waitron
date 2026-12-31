@@ -10,6 +10,7 @@ import {
   isTipUsed,
   refunds as refundRows,
   sales,
+  standingDocumentId,
   tenders,
   type Transaction,
 } from "@waitron/db";
@@ -160,7 +161,8 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
       tip: number;
       receipt: string;
     }>(sql`select r.fingerprint as print, r.tip_amount as tip, i.code || '/' || s.invoice_number as receipt from refunds r
-      join sales s on s.id = r.sale_id join invoice_series i on i.id = s.series_id
+      join sales s on s.id = coalesce(${standingDocumentId(sql`r.sale_id`, "invoice")}, r.sale_id)
+      join invoice_series i on i.id = s.series_id
       join bill_advances a on a.advance_sale_id = r.sale_id join bill_payments b on b.id = a.bill_payment_id
       where b.method = 'booking_advance' and b.working_order_id in (select value from json_each(${JSON.stringify(bills)})) order by r.rowid`);
     const bookingShare = (row: BillTenderRow) =>

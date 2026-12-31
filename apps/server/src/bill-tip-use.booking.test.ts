@@ -36,6 +36,7 @@ import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-p
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { filedOf, pressClose } from "./testing/exactly-paid-fixture.js";
+import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { counterFixtureOperator } from "./testing/session-device.js";
 import {
   answerNotPaid,
@@ -354,6 +355,20 @@ describe("a tip kept from a booking payment, on one box", () => {
           amount: payment.tipLeft,
         }),
       );
+  });
+
+  it("names the full invoice on the tip line after exchanging a booking receipt", async () => {
+    const box = await provisionOldBox(main.db);
+    const { venue } = box;
+    const { advanceSaleId, billId, takeOffAndKeep } = await booked(box);
+    const cookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
+    const { invoiceSaleId } = await makeFullInvoice(venue.app, cookie, advanceSaleId);
+    await takeOffAndKeep(box);
+    await add(box, billId, "Small plate");
+    await payTip(box, billId, "5.00");
+    const { readTicket, restId, numberOf } = on(box).advances;
+    const ticket = await readTicket(await restId(billId));
+    expect(ticket.payments).toMatchObject([{ tipAdvance: await numberOf(invoiceSaleId) }]);
   });
 
   it("closes Mia's booking with the tip without reopening", async () => {
