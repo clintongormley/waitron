@@ -4,6 +4,7 @@ import {
   type DashboardRequest,
 } from "@waitron/dashboard-kit";
 import { weekdayOf } from "../hours-rules.js";
+import { joinPlacedRanges, placeOnDay } from "../zone-own-hours.js";
 import type { MonthDepartment } from "./opening-hours-month.js";
 import { css, html, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -128,7 +129,11 @@ export class CalendarPaint {
           weekday: weekdayOf(day.date),
           open: day.closedAllDay
             ? []
-            : day.departments.find((d) => d.departmentId === departmentId)!.ranges,
+            : joinPlacedRanges(
+                day.departments
+                  .find((d) => d.departmentId === departmentId)!
+                  .ranges.map(placeOnDay(day)),
+              ),
         }));
         const { periods, ranges } = await show(ctx.request, departmentId, days);
         return {

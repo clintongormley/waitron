@@ -1,3 +1,6 @@
+/// <reference types="vite/client" />
+import "@waitron/venue-service/dashboard";
+import { OpeningHoursApi } from "@waitron/venue-service/dashboard/opening-hours-client";
 import { applyTokens, NavigationGuard } from "@waitron/ui";
 import { page } from "vitest/browser";
 import { render } from "lit";
@@ -408,3 +411,67 @@ test("Calendar only lists sittings inside the painted block", async () => {
   expect(result.ranges[1]).toMatchObject([{ detail: "13:30", endsAt: "14:30" }]);
   expect(result.ranges[2]).toEqual([]);
 });
+
+test.for([
+  { change: "14:00", arrivals: { kind: "any" }, expected: {} },
+  {
+    change: "15:00",
+    arrivals: { kind: "sittings", times: ["13:30", "15:00"] },
+    expected: { detail: "13:30, 15:00" },
+  },
+])(
+  "Calendar keeps one booking block and its arrivals when lunch runs into bar service at $change",
+  async ({ change, arrivals, expected }, { onTestFinished }) => {
+    const ranges = [
+      { ...slot, endsAt: change },
+      { periodId: "bar", startsAt: change, endsAt: "20:00" },
+    ];
+    const days = Array.from({ length: 35 }, (_, i) => ({
+      date: new Date(Date.UTC(2026, 11, 28 + i)).toISOString().slice(0, 10),
+      inMonth: i >= 4,
+      dayCutover: "05:00",
+      endMinute: 1440,
+      seasonId: "winter",
+      specialDay: null,
+      holidays: [],
+      closedAllDay: false,
+      departments: [{ departmentId: "hall", ranges, zones: [] }],
+    }));
+    const request = createRequest({
+      fetchImpl: async (url) => {
+        const key = String(url).replace("/management-api/", "");
+        if (key === "venue-service/opening-hours") {
+          const hours = replies.get(key) as { departments: unknown[] };
+          return Response.json({ ...hours, departments: hours.departments.slice(0, 1) });
+        }
+        if (key.includes("/opening-hours/month?"))
+          return Response.json({ month: "2027-01", today: date, seasons: [], days });
+        if (key.endsWith("/profiles"))
+          return Response.json({
+            profiles: [{ id: "quiet", name: "Quiet", colour: "green", arrivals }],
+          });
+        return Response.json(replies.get(key) ?? []);
+      },
+    });
+    const original = location.href;
+    const el = document.createElement("dashboard-opening-hours-screen");
+    onTestFinished(() => {
+      el.remove();
+      history.replaceState(null, "", original);
+    });
+    history.replaceState(null, "", "/opening-hours/view/month/show/online/month/2027-01");
+    el.api = new OpeningHoursApi(request);
+    el.calendar = {
+      views: [{ view: BOOKINGS_DASHBOARD.calendarViews![0]!, canWrite: true }],
+      ctx: { request, calendarPainter: BOOKINGS_DASHBOARD.calendarPainter! },
+    };
+    document.body.append(el);
+    const monday = () =>
+      el.shadowRoot?.querySelector("opening-hours-month")?.painted?.model.days[7]?.departments[0]
+        ?.ranges;
+    await expect.poll(monday).toBeDefined();
+    expect(monday()).toMatchObject([
+      { periodId: "quiet", startsAt: "13:00", endsAt: "15:00", ...expected },
+    ]);
+  },
+);
