@@ -293,7 +293,7 @@ The cost of an arrangement is added over all bookings and compared in this order
 **How it searches.** These choices are fixed here so that the answer never depends on the machine's speed:
 
 1. A booking's present tables are one of its places, also when they no longer fit it because a type changed. For `wanted` they count only if they seat the party. Tables gone from that day's plan never count, nor, when Waitron chose them, tables in a zone closed at the arrival.
-2. Joins are made one at a time, best first. Every combination looked at is a step, also one that seats too few. `steps` covers the whole question, so it limits rule 5 as well. A zone whose Moveable tables together cannot seat the party makes none.
+2. Joins are made one at a time, best first. A combination costs no step when the best tables still to come cannot bring enough seats (changed 2026-12-31). Every other combination looked at is a step, also one that seats too few or has a table to spare. `steps` covers the whole question, so it limits rule 5 as well. A zone whose Moveable tables together cannot seat the party makes none.
 3. Bookings that may not move, that have no table, or whose tables clash with another booking's keep what they hold. A clash or a missing table never makes the answer `found: false` for another booking.
 4. Bookings that may move and whose tables are in use by another party (`busy`) are placed again first, earliest arrival first. If nothing is free they stay, and the clash is shown.
 5. Give `wanted` the best place that is free now. That is the first answer.
