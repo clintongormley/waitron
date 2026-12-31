@@ -116,7 +116,7 @@ export interface OpeningHoursMonth extends BusinessDayScheduleStatus {
     dayCutover: string;
     endMinute: number;
     seasonId: string | null;
-    specialDay: { id: string; name: string } | null;
+    specialDay: { id: string; name: string; storedDate?: LocalDate } | null;
     holidays: readonly HolidayFact[];
     closedAllDay: boolean;
     departments: readonly {
@@ -156,7 +156,7 @@ export interface CalendarMonthPlan {
     dayCutover: string;
     endMinute: number;
     seasonId: string | null;
-    specialDay: { id: string; name: string } | null;
+    specialDay: { id: string; name: string; storedDate?: LocalDate } | null;
     closedAllDay: boolean;
   }[];
 }
@@ -201,7 +201,14 @@ export async function readCalendarMonthPlan(
         inMonth: date.startsWith(month),
         ...serviceDayWallContext(clock, date),
         seasonId: plan.seasonIdOn.get(date) ?? null,
-        specialDay: special === null ? null : { id: special.specialDayId, name: special.name },
+        specialDay:
+          special === null
+            ? null
+            : {
+                id: special.specialDayId,
+                name: special.name,
+                ...(special.storedDate !== date ? { storedDate: special.storedDate } : {}),
+              },
         closedAllDay: special?.closedAllDay ?? false,
       };
     }),

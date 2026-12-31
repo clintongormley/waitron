@@ -98,7 +98,12 @@ function stationDay(stationId: string, date: LocalDate) {
 
 type Kind = "month" | "times";
 function harness(live?: LiveData) {
-  const state = { stations: STATIONS, readOnly: false, theme: "light" as "light" | "dark" };
+  const state = {
+    departments: DEPARTMENTS,
+    stations: STATIONS,
+    readOnly: false,
+    theme: "light" as "light" | "dark",
+  };
   const calls: { path: string; options: unknown }[] = [];
   const failing: Record<Kind, boolean> = { month: false, times: false };
   const held: Partial<Record<Kind, Promise<void>>> = {};
@@ -119,7 +124,7 @@ function harness(live?: LiveData) {
         menus: [],
         seasons: read.seasons,
         currentSeasonId: "winter",
-        departments: DEPARTMENTS,
+        departments: state.departments,
       } satisfies OpeningHoursModel;
     }
     if (url.pathname.endsWith("/special-days")) return [];
@@ -805,6 +810,7 @@ function onlineCalendar(
   el: Calendar,
   failing: () => boolean | Promise<boolean> = () => false,
   sitting = () => "12:15, 13:30",
+  sameColour = false,
 ) {
   el.calendar = {
     views: [
@@ -847,7 +853,11 @@ function onlineCalendar(
             const bar = department === "bar";
             return {
               periods: [
-                { id: department, name: bar ? "Quiet" : "Busy", colour: bar ? "blue" : "orange" },
+                {
+                  id: department,
+                  name: bar ? "Quiet" : "Busy",
+                  colour: bar && !sameColour ? "blue" : "orange",
+                },
                 { id: department + "early", name: "Standard", colour: "purple" },
                 { id: department + "unused", name: "Unused", colour: "red" },
               ],
@@ -942,6 +952,7 @@ it.each(["month", "week"])(
     }
     expect(root()!.querySelector('.track [data-colour="green"]')).toBeNull();
     expect(readsOf(calls, "service-times?")).toEqual([]);
+    await expectNoA11yViolations(el);
   },
 );
 
@@ -984,6 +995,7 @@ it("offers the booking layer only when its reader is available and recovers afte
   await expect.poll(() => alerts(el).length).toBe(1);
   expect(alerts(el).map(text)).toEqual(["Online booking hours could not be loaded."]);
   expect(cell(el, "2026-12-01")).toBeNull();
+  expect(monthRoot(el)?.querySelector(".calendar-key")).toBeNull();
   failed = false;
   await userEvent.click(el.shadowRoot!.querySelector("[data-first-read-retry]")!);
   await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
@@ -1110,4 +1122,42 @@ it("opens Bar from its name in desktop Month", async () => {
   await userEvent.click(bar);
   await expect.poll(() => location.pathname).toContain("/view/online/");
   expect(location.pathname).toContain("/department/bar/date/2026-12-07");
+});
+
+it("updates online names when the department list arrives after the month", async () => {
+  const { el, state, api, hold } = await mount({ show: "online" });
+  state.departments = DEPARTMENTS.filter((d) => d.id !== "bar");
+  api.rereadWatches();
+  await expect
+    .poll(() => picker(el)?.options.find((o) => o.value === "bar")?.label)
+    .not.toBe("Bar");
+  onlineCalendar(el);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  const release = hold("month");
+  state.departments = DEPARTMENTS.map((d) => (d.id === "bar" ? { ...d, name: "Lounge" } : d));
+  api.rereadWatches();
+  await expect
+    .poll(() => text(monthRoot(el)?.querySelector(".key")))
+    .toContain("Standard (Lounge)");
+  release();
+});
+
+it("names departments when different profiles share a colour", async () => {
+  const { el } = await mount({ show: "online" });
+  onlineCalendar(el, undefined, undefined, true);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Quiet (Bar)");
+});
+
+it("ignores booking hours returned after switching to all departments", async () => {
+  const { el } = await mount({ show: "online" });
+  const held = Promise.withResolvers<boolean>();
+  const read = vi.fn(() => held.promise);
+  onlineCalendar(el, read);
+  await expect.poll(() => read.mock.calls.length).toBe(2);
+  picker(el)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "all" } }));
+  await expect.poll(() => picker(el)?.value).toBe("all");
+  held.resolve(false);
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await el.updateComplete;
+  expect(text(monthRoot(el)?.querySelector(".key"))).not.toContain("Busy");
 });

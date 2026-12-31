@@ -22,7 +22,7 @@ import {
   type Paint,
   type PaintColumn,
 } from "@waitron/venue-service/painter";
-import { bookingProfiles, bookingShow } from "./booking-show.js";
+import { bookingProfiles, bookingShow, paintReader } from "./booking-show.js";
 import { bookingHours } from "./booking-paint.js";
 import { bookingProfilePath } from "./booking-profile-path.js";
 import "./booking-painter.js";
@@ -75,7 +75,11 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
             const next = seasons[(at + by + seasons.length) % seasons.length]!;
             host.open(
               "online",
-              { season: next.id, department: currentDepartment().id },
+              {
+                season: next.id,
+                department: currentDepartment().id,
+                ...(host.params.date ? { date: host.params.date } : {}),
+              },
               { replace: true },
             );
           })
@@ -110,20 +114,36 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
     };
   }
   const dates = source.filter((day) => "dateId" in day);
+  const shown = new Map<string, string>();
+  if (params.date && !dates.some((d) => d.date === params.date)) {
+    const month = await api.readMonth(params.date.slice(0, 7));
+    for (const day of month.days)
+      if (day.specialDay?.id === id && day.specialDay.storedDate)
+        shown.set(day.specialDay.storedDate, day.date);
+  }
+  const read = paintReader(request, department.id);
   const [special, season] = await Promise.all([
     api.specialDays.readSpecialDay(id),
-    api.readSeasonDays(dates.map((d) => d.date)),
+    api.readSeasonDays(dates.map((d) => shown.get(d.date) ?? d.date)),
   ]);
-  for (const { dateId, date } of dates) {
+  for (const entry of dates) {
+    const { dateId, date: stored } = entry;
+    const date = shown.get(stored) ?? stored;
     const day = season.days.find((d) => d.date === date)!;
+    if (date !== stored) {
+      entry.date = date;
+      const week = day.seasonId ? await read("season", day.seasonId) : [];
+      const weekday = new Date(date).getUTCDay();
+      entry.seasonBlocks = week.find((d) => "weekday" in d && d.weekday === weekday)?.blocks ?? [];
+    }
     const ranges = day.departments.find((d) => d.departmentId === department.id)?.ranges ?? [];
     const overrides = special.paint.find(
-      (d) => d.date === date && d.departmentId === department.id,
+      (d) => d.date === stored && d.departmentId === department.id,
     );
     columns.push({ key: dateId, label: formatDayHeading(date), cutover: day.dayCutover });
     underlay.set(
       dateId,
-      special.dates.some((d) => d.date === date && d.closedAllDay)
+      special.dates.some((d) => d.date === stored && d.closedAllDay)
         ? []
         : layerPaint(ranges, overrides?.ranges ?? [], day.dayCutover),
     );
@@ -131,6 +151,16 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
   return {
     ...base,
     heading: special.name,
+    hours: {
+      ...hours,
+      async save(...args: Parameters<typeof hours.save>) {
+        return (await hours.save(...args)).map((day) => {
+          if (!("dateId" in day) || !shown.has(day.date)) return day;
+          const occurrence = dates.find((d) => d.dateId === day.dateId);
+          return occurrence ? { ...occurrence, blocks: day.blocks } : day;
+        });
+      },
+    },
     initialDay: dates.find((d) => d.date === params.date)?.dateId,
     band: "special" as const,
   };

@@ -103,7 +103,7 @@ export interface DashboardCalendarPainter {
       weekday: number;
       dayCutover: string;
       seasonId: string | null;
-      specialDay: { id: string } | null;
+      specialDay: { id: string; storedDate?: string } | null;
     }[],
   ): Promise<{
     periods: readonly {

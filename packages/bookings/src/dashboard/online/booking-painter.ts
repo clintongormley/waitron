@@ -158,8 +158,12 @@ export class BookingPainter extends LitElement {
   protected override willUpdate(properties: PropertyValues<this>) {
     if (properties.has("load") && this.load) void this.refresh();
     const previous = properties.get("model") as Model | undefined;
-    if (properties.has("model") && previous?.initialDay !== this.model.initialDay)
-      this.selected = this.model.initialDay ?? "";
+    if (
+      properties.has("model") &&
+      this.model.initialDay &&
+      previous?.initialDay !== this.model.initialDay
+    )
+      this.selected = this.model.initialDay;
     if (properties.has("model") && previous?.target !== this.model.target) {
       this.closeHours();
       this.source = this.drafts.get(this.model.target)?.source ?? this.model.source;

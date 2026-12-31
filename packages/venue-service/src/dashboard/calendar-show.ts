@@ -98,6 +98,7 @@ export interface PaintedMonth {
 
 export class CalendarPaint {
   #source?: OpeningHoursMonth;
+  #departments: readonly MonthDepartment[] = [];
   result?: PaintedMonth;
   failure?: ReturnType<typeof readFailure>;
   get pending() {
@@ -109,6 +110,7 @@ export class CalendarPaint {
     ctx?: Pick<DashboardModuleContext, "request" | "calendarPainter">,
     departments: readonly MonthDepartment[] = [],
   ) {
+    this.#departments = departments;
     if (source === this.#source) return;
     this.#source = source;
     if (this.result?.model.month !== source?.month) this.result = undefined;
@@ -118,7 +120,7 @@ export class CalendarPaint {
 
     void Promise.all(
       source.days[0]!.departments.map(async ({ departmentId }) => {
-        const { name } = departments.find((d) => d.id === departmentId)!;
+        const name = () => this.#departments.find((d) => d.id === departmentId)?.name ?? "";
         const days = source.days.map((day) => ({
           ...day,
           weekday: weekdayOf(day.date),
@@ -131,7 +133,17 @@ export class CalendarPaint {
               ),
         }));
         const { periods, ranges } = await show(ctx.request, departmentId, days);
-        return { department: { id: departmentId, name, zones: [], periods }, ranges };
+        return {
+          department: {
+            id: departmentId,
+            get name() {
+              return name();
+            },
+            zones: [],
+            periods,
+          },
+          ranges,
+        };
       }),
     ).then(
       (parts) => {

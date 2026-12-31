@@ -711,9 +711,9 @@ export class OpeningHoursMonthView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${model && !this.#phoneHeader.matches ? calendarKey("month", this.painted) : nothing}
+      ${model && !this.#phoneHeader.matches ? calendarKey("month", this.show === "online", this.painted) : nothing}
       ${model ? this.#body(model, chosen, names) : nothing}
-      ${model && this.#phoneHeader.matches ? calendarKey("month", this.painted) : nothing}
+      ${model && this.#phoneHeader.matches ? calendarKey("month", this.show === "online", this.painted) : nothing}
       ${
         model && !this.readOnly && !this.selection && !this.station
           ? calendarSelection({

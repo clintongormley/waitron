@@ -110,6 +110,19 @@ test("Calendar opens the requested department week, then shades the special date
   });
   const request = createRequest({
     fetchImpl: async (url) => {
+      if (String(url).endsWith("month?month=2028-01"))
+        return Response.json({
+          days: [{ date: "2028-01-10", specialDay: { id: "fair", storedDate: saturday } }],
+        });
+      if (String(url).endsWith("dates=2027-01-08%2C2028-01-10"))
+        return Response.json({
+          days: [date, "2028-01-10"].map((date) => ({
+            date,
+            seasonId: "winter",
+            dayCutover: "06:00",
+            departments: [],
+          })),
+        });
       if (refuse) await reading;
       return refuse
         ? Response.json({}, { status: 500 })
@@ -237,6 +250,19 @@ test("Calendar opens the requested department week, then shades the special date
       timeout: 1000,
     })
     .toBe("6");
+  host.params.department = "bar";
+  rootOfEditor.querySelector<HTMLElement>('[data-test="next-season"]')!.click();
+  expect
+    .soft(host.open)
+    .toHaveBeenLastCalledWith(
+      "online",
+      { season: "spring", department: "bar", date: saturday },
+      { replace: true },
+    );
+  host.params = { season: "winter", department: "hall" };
+  render(handle.render(true), root);
+  await expect.poll(() => editor()?.model.initialDay).toBeUndefined();
+  expect.soft(rootOfEditor.querySelector("painter-day-strip")?.selected).toBe("6");
   await page.viewport(1280, 900);
   host.canWrite = true;
   host.params = { "special-day": "fair" };
@@ -276,6 +302,15 @@ test("Calendar opens the requested department week, then shades the special date
   await expect
     .poll(() => special.querySelector("painter-day-strip")?.selected, { timeout: 1000 })
     .toBe("fri");
+  host.params = { "special-day": "fair", date: "2028-01-10" };
+  render(handle.render(true), root);
+  await expect.poll(() => editor()?.model.initialDay, { timeout: 1000 }).toBe("sat");
+  const yearly = editor()!.model;
+  const occurrence = { dateId: "sat", date: "2028-01-10", seasonBlocks: [block] };
+  expect.soft(yearly.source[1]).toMatchObject(occurrence);
+  expect
+    .soft((await yearly.hours.save(yearly.source, new Map([["sat", null]])))[1])
+    .toMatchObject(occurrence);
   host.params = { "special-day": "fair", date: saturday };
   render(handle.render(true), root);
   await expect
@@ -532,3 +567,33 @@ test.for([
     ]);
   },
 );
+
+test("yearly dates use the displayed weekday and keep a moving holiday's own hours", async () => {
+  const request = createRequest({
+    fetchImpl: async (url) => {
+      const key = String(url).replace("/management-api/", "");
+      if (key.endsWith("special-days/fair"))
+        return Response.json({
+          days: [
+            { dateId: "fixed", date: "2026-01-04", blocks: null, seasonBlocks: [] },
+            { dateId: "moving", date: "2026-04-03", blocks: [block], seasonBlocks: [] },
+          ],
+        });
+      return Response.json(replies.get(key));
+    },
+  });
+  const show = BOOKINGS_DASHBOARD.calendarPainter!.find((p) => p.id === "online")!.show!;
+  const days = [
+    { date: "2027-01-04", weekday: 1, storedDate: "2026-01-04" },
+    { date: "2027-03-26", weekday: 5, storedDate: "2026-04-03" },
+  ].map(({ date, weekday, storedDate }) => ({
+    date,
+    weekday,
+    seasonId: "winter",
+    specialDay: { id: "fair", storedDate },
+    dayCutover: "05:00",
+    open: [slot],
+  }));
+  const quiet = { periodId: "quiet", startsAt: "13:00", endsAt: "15:00" };
+  expect((await show(request, "hall", days)).ranges).toEqual([[quiet], [quiet]]);
+});

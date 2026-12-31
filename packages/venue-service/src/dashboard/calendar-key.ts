@@ -100,9 +100,11 @@ export const calendarKeyStyles = css`
 
 export function calendarKey(
   view: "year" | "month" | "week",
+  online = false,
   painted?: PaintedMonth,
   visible = painted?.model.days,
 ) {
+  if (online && !painted) return nothing;
   const bookingWeek = view === "week" && painted;
   const dates = new Set(visible?.map((d) => d.date));
   const used = new Set(

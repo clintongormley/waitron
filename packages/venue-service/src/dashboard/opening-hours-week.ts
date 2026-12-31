@@ -563,9 +563,9 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.painted, drawn.days) : nothing}
+      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.show === "online", this.painted, drawn.days) : nothing}
       ${drawn ? this.#body(drawn, (body) => this.#week(body)) : nothing}
-      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.painted, drawn.days) : nothing}`;
+      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.show === "online", this.painted, drawn.days) : nothing}`;
   }
 
   #stepper(
@@ -613,9 +613,9 @@ export class OpeningHoursWeekView extends LitElement {
         <slot name="calendar-selection"></slot>
       </div>
       <slot name="calendar-header"></slot>
-      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.painted, drawn.days) : nothing}
+      ${drawn && !this.#phoneHeader.matches ? calendarKey("week", this.show === "online", this.painted, drawn.days) : nothing}
       ${drawn ? this.#body(drawn, (body) => this.#day(body)) : nothing}
-      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.painted, drawn.days) : nothing}`;
+      ${drawn && this.#phoneHeader.matches ? calendarKey("week", this.show === "online", this.painted, drawn.days) : nothing}`;
   }
 
   #dayTitle(day: Day | undefined) {

@@ -17,22 +17,23 @@ export const bookingShow: NonNullable<DashboardCalendarPainter["show"]> = async 
   departmentId,
   days,
 ) => {
-  const reads = new Map<string, Promise<BookingPaintDay[]>>();
+  const read = paintReader(request, departmentId);
   const [{ profiles }, ranges] = await Promise.all([
     bookingProfiles(request, departmentId),
     Promise.all(
       days.map(async ({ date, weekday, seasonId, specialDay }) => {
-        const id = specialDay?.id ?? seasonId;
-        if (!id) return [];
-        const kind = specialDay ? "special-day" : "season";
-        const key = kind + ":" + id;
-        const read = reads.get(key) ?? bookingHours(request, departmentId, kind, id).read();
-        reads.set(key, read);
-        const day = (await read).find((d) =>
-          "date" in d ? d.date === date : d.weekday === weekday,
+        const stored = specialDay?.storedDate ?? date;
+        const day = specialDay
+          ? (await read("special-day", specialDay.id)).find((d) => "date" in d && d.date === stored)
+          : undefined;
+        if (specialDay && !day) throw new Error();
+        if (day && (day.blocks !== null || stored === date)) return savedPaint(day);
+        if (!seasonId) return [];
+        const inherited = (await read("season", seasonId)).find(
+          (d) => "weekday" in d && d.weekday === weekday,
         );
-        if (!day) throw new Error();
-        return savedPaint(day);
+        if (!inherited) throw new Error();
+        return savedPaint(inherited);
       }),
     ),
   ]);
@@ -61,3 +62,13 @@ export const bookingShow: NonNullable<DashboardCalendarPainter["show"]> = async 
     }),
   };
 };
+
+export function paintReader(request: DashboardRequest, departmentId: string) {
+  const reads = new Map<string, Promise<BookingPaintDay[]>>();
+  return (kind: "season" | "special-day", id: string) => {
+    const key = kind + ":" + id;
+    const read = reads.get(key) ?? bookingHours(request, departmentId, kind, id).read();
+    reads.set(key, read);
+    return read;
+  };
+}
