@@ -1,7 +1,7 @@
 # Design decisions
 
-The decisions behind DESIGN.md's rules: quotes, desk records and pull requests. DESIGN.md
-holds the rule; this file holds the receipt. Moved from DESIGN.md on 13 Dec 2026.
+The decisions behind the rules of DESIGN.md and the files in `docs/design/`: quotes, desk records
+and pull requests. They hold the rule; this file holds the receipt. Moved from DESIGN.md on 13 Dec 2026.
 
 Short forms are DESIGN.md's (its Current drawings legend): `mockups/` is
 `~/waitron-campaign-shared/mockups/`, `till/` is `mockups/2026-11-26-till-handheld-redesign/`,

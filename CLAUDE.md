@@ -20,7 +20,7 @@ its area, and whenever you need to check a claim rather than follow it.
 | [conventions-data.md](docs/developers/conventions-data.md) | the database, SQL, migrations, module boundaries, provisioning                |
 | [testing-guide.md](docs/developers/testing-guide.md)       | a test — especially a database or browser test                                |
 | [workflow-guide.md](docs/developers/workflow-guide.md)     | starting or landing a branch, or running the dev stack from a worktree        |
-| [DESIGN.md](DESIGN.md)                                     | anything a person sees — the rulebook: formats, patterns, current drawings    |
+| [DESIGN.md](DESIGN.md)                                     | anything a person sees — the rulebook, then the `docs/design/` file it names  |
 | [shared-pieces.md](docs/developers/shared-pieces.md)       | building a screen — the shared pieces to reuse before drawing your own        |
 | [design-system.md](docs/developers/design-system.md)       | using a shared component in code — its inputs, events and limits              |
 | [products.md](docs/developers/products.md)                 | a product's three names, what each surface shows, the translation gap report  |
@@ -118,8 +118,8 @@ hook, or how tests are scheduled. What named guards miss:
 
 Receipts moved on 2026-11-24 are in [ci-and-gates](docs/developers/ci-and-gates.md#root-receipts-moved-on-2026-11-24).
 
-- **`prettier --check` on an IGNORED path prints the same line as a clean one.** `docs/` is ignored
-  whole, so `pnpm exec prettier --file-info <file>` is the one that discriminates — it prints
+- **`prettier --check` on an IGNORED path prints the same line as a clean one.** `docs/` is ignored,
+  except `docs/design/`, so `pnpm exec prettier --file-info <file>` is the one that discriminates — it prints
   `"ignored": true`.
 - **Check every command's exit status.** Use `&&` for dependent validation steps, or capture each
   status separately.
@@ -572,7 +572,7 @@ before treating an implementation as a rule violation.
   (`python3 ~/workspace/tools/worktree.py new waitron <branch> --headless` — not a plain
   `git worktree add`, which `/land-branch` cannot tear down). Claude always passes `--headless`;
   only the owner runs it without (owner decision 2026-09-27). Name the branch right at creation.
-- **A `docs/`-only change is exempt from the PR ceremony**: branch, `commit -s`, fast-forward `main`,
+- **A `docs/`-only change is exempt from the PR ceremony, except in `docs/design/`**: branch, `commit -s`, fast-forward `main`,
   push direct. A ROOT `CLAUDE.md` or `README.md` is format-checked and takes the normal flow.
 - **Every commit needs `git commit -s`.** **A PR that goes `BEHIND` is not rebased for that alone**
   (owner decision 2026-09-05): if what `main` gained is documentation, or code only in files this

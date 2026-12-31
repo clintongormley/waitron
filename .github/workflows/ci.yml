@@ -404,10 +404,9 @@ jobs:
             echo "CI_ROUTE_BLIND run=${GITHUB_RUN_ID} attempt=${GITHUB_RUN_ATTEMPT}"
           fi
 
-  # Worth knowing precisely what `format:check` covers: .prettierignore lists `docs/`, so
-  # root-level Markdown (CLAUDE.md, README.md, CONTRIBUTING.md) IS checked and nothing under docs/
-  # is. Established by malforming a file in each location — `prettier --check` reports an ignored
-  # path and a clean path identically, so the obvious probe proves nothing.
+  # Under docs/, `format:check` covers only docs/design/; it covers root-level Markdown too. To see
+  # whether a path is checked, ask `prettier --file-info <file>`: `prettier --check` reports an
+  # ignored path and a clean path identically.
   lint:
     needs: changes
     if: ${{ always() && !cancelled() && !inputs.server_probe }}

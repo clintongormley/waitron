@@ -42,6 +42,7 @@ paths:
   - "packages/fiscal-verifactu/src/custodian/**"
   - "packages/shared/src/content-languages*.ts"
   - "DESIGN.md"
+  - "docs/design/**"
   - "docs/developers/shared-pieces.md"
   - "docs/developers/design-system.md"
   - "docs/developers/conventions-ui.md"
@@ -54,12 +55,15 @@ are relative to this file.
 
 ## From §3: Screens, forms and the dashboard
 
-- **[DESIGN.md](../../DESIGN.md) is the rulebook for anything a person sees** (owner, 2026-12-07): build
-  from its Current drawings, format each kind of thing as its Formats section says, and draw each
-  repeated piece with the shared component its Patterns section names; the
+- **[DESIGN.md](../../DESIGN.md) is the rulebook for anything a person sees** (owner, 2026-12-07): open
+  the `docs/design/` file its list names for the screen and build from the drawings there. In
+  DESIGN.md read the sections its list names beside that file, not the whole:
+  write each kind of thing as Formats says, and draw each repeated piece with the shared component
+  Patterns names; the
   [shared pieces list](../../docs/developers/shared-pieces.md) says where each piece is, and
-  [design-system.md](../../docs/developers/design-system.md) how to use it in code. DESIGN.md wins
-  where they disagree. Only the design-review lane edits DESIGN.md; a PR that changes a look writes
+  [design-system.md](../../docs/developers/design-system.md) how to use it in code. DESIGN.md and
+  the files in `docs/design/` win where they disagree. Only the design-review lane edits them; a PR
+  that changes a look writes
   a `Design rule change:` line in its description instead. A PR that adds, changes or deletes a
   shared piece updates its entries in the shared pieces list and design-system.md in the same PR,
   and the design-review lane may prune or reword them (watcher, 2026-12-07). Nothing guards it.

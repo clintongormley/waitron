@@ -6350,7 +6350,7 @@ Playwright 1.63.0.
 
 ## `prettier --check` on an ignored path prints the same line as a clean one
 
-`docs/` is ignored whole (`.prettierignore`), so a format check over it reports
+`docs/` is ignored, except `docs/design/` (`.prettierignore`), so a format check over `docs/backlog.md` reports
 `All matched files use Prettier code style!` and exits 0 having checked nothing — CLAUDE.md §1's
 "both answers look alike" with a command attached, and the same two lines a genuinely clean path
 prints. Re-run 2026-10-03: `pnpm exec prettier --check docs/backlog.md` printed that line and
