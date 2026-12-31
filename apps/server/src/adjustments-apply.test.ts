@@ -621,6 +621,21 @@ describe("the extras rows a whole comp lowers with their dish (B11f)", () => {
     return { billId, pizza, target, extras };
   }
 
+  it("keeps a served dish's extra on the bill", async () => {
+    const { billId, extras } = await pizzaWithOlives();
+    await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 1));
+    await refusedWith(
+      billId,
+      {
+        lineId: extras[0]!,
+        action: "cancel",
+        reasonId: venue.reasonId.houseVoid,
+        operatorId: venue.supervisorId,
+      },
+      "ticket.already_served",
+    );
+  });
+
   it("lowers the dish's extras row with it on a whole comp", async () => {
     const { billId, pizza, extras } = await pizzaWithOlives();
 
@@ -1391,26 +1406,19 @@ describe("a cancel's approval (A758 D12, D13)", () => {
     );
   });
 
-  it("a supervisor cancels a served dish alone", async () => {
-    const { billId } = await bill([{ name: "Burger" }]);
-    await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 1));
-    const ask = await cancel(billId, { operatorId: venue.supervisorId });
-    expect(await preview(billId, ask)).toMatchObject({ needsApproval: null });
-
-    await adjust(billId, ask);
-
-    expect(await recordedOn(billId)).toMatchObject([
-      { action: "cancel", stage: "served", requestedBy: venue.supervisorId, approvedBy: null },
-    ]);
-  });
-
-  it("staff are refused a served dish without a PIN", async () => {
-    const { billId } = await bill([{ name: "Burger" }]);
-    await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 1));
-    await refusedWith(billId, await cancel(billId), "adjustment.approval_required", {
-      approval: "served",
-    });
-  });
+  it.each(["supervisor", "staff"])(
+    "refuses a served dish for %s in preview and on write",
+    async (role) => {
+      const { billId } = await bill([{ name: "Burger" }]);
+      await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 1));
+      const ask = await cancel(
+        billId,
+        role === "supervisor" ? { operatorId: venue.supervisorId } : {},
+      );
+      await expect(preview(billId, ask)).rejects.toMatchObject({ code: "ticket.already_served" });
+      await refusedWith(billId, ask, "ticket.already_served");
+    },
+  );
 
   it("a Comp reason cannot cancel", async () => {
     const { billId } = await bill([{ name: "Burger" }], { release: "hold" });

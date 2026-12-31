@@ -4,7 +4,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { readBillEditState } from "./bill-editing.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   lineServiceCancellations,
   parties,
@@ -247,33 +247,36 @@ describe("off-bill cancellation beside charged service cancellation", () => {
     },
   );
 
-  it("clamps actual serving to the active remainder rather than the still-charged bill quantity", async () => {
+  it("keeps all served portions beside an earlier charged cancellation", async () => {
     const order = await fixture(4, 1, 3);
     const args = await ask(order, "2");
-    await inTx(venue, (tx) =>
-      applyAdjustment(
-        tx,
-        venue.cfg,
-        { ...args, admission: testTradingAdmission() },
-        venue.venueLocale,
+    const before = await snapshot(order);
+    await expect(
+      inTx(venue, (tx) =>
+        applyAdjustment(
+          tx,
+          venue.cfg,
+          { ...args, admission: testTradingAdmission() },
+          venue.venueLocale,
+        ),
       ),
-    );
-    const after = await snapshot(order);
-    expect(
-      after.lines.map(({ servedQuantity, servedAt }) => ({ servedQuantity, servedAt })),
-    ).toEqual([
-      { servedQuantity: 1000, servedAt: AT },
-      { servedQuantity: 2000, servedAt: AT },
-    ]);
+    ).rejects.toMatchObject({ code: "ticket.already_served" });
+    expect(await snapshot(order)).toEqual(before);
   });
 
   it.each(["fire", "hold"] as const)(
     "removes all remaining %s kitchen work without deleting the cancelled charge or inventing serving",
     async (release) => {
       await inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: true }));
-      const order = await fixture(3, 2, 1, release);
+      const order = await fixture(3, 2, 0, release);
       const before = await snapshot(order);
       const args = await ask(order, "1");
+      const completion = "2026-10-17T12:00:00.000Z";
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(completion));
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
       await inTx(venue, (tx) =>
         applyAdjustment(
           tx,
@@ -292,11 +295,19 @@ describe("off-bill cancellation beside charged service cancellation", () => {
           lineTotal,
         })),
       ).toEqual([
-        { id: order.parent.id, quantity: 2000, servedQuantity: 0, servedAt: null, lineTotal: 1800 },
+        {
+          id: order.parent.id,
+          quantity: 2000,
+          servedQuantity: 0,
+          servedAt: null,
+          lineTotal: 1800,
+        },
         { id: order.extra.id, quantity: 4000, servedQuantity: 0, servedAt: null, lineTotal: 600 },
       ]);
       expect(after.tickets).toEqual([]);
-      expect(after.cancellations).toEqual(before.cancellations);
+      expect(after.cancellations).toEqual([
+        { ...before.cancellations[0], cancelledAt: completion },
+      ]);
       expect(after.notices).toEqual([expect.objectContaining({ kind: "void", quantity: "1.000" })]);
       const newJobs = after.jobs.filter((job) => !before.jobs.some((old) => old.id === job.id));
       expect(newJobs).toHaveLength(1);
@@ -325,7 +336,7 @@ describe("off-bill cancellation beside charged service cancellation", () => {
   );
 
   it("keeps the ordinary un-cancelled dish's proportional tickets and serving", async () => {
-    const order = await fixture(4, 0, 3);
+    const order = await fixture(4, 0, 2);
     const args = await ask(order, "2");
     await inTx(venue, (tx) =>
       applyAdjustment(
@@ -381,7 +392,7 @@ describe("off-bill cancellation beside charged service cancellation", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-10-17T12:00:00.000Z"));
       try {
-        await inTx(venue, (tx) =>
+        const cut = inTx(venue, (tx) =>
           applyAdjustment(
             tx,
             venue.cfg,
@@ -389,6 +400,8 @@ describe("off-bill cancellation beside charged service cancellation", () => {
             venue.venueLocale,
           ),
         );
+        if (served) await expect(cut).rejects.toMatchObject({ code: "ticket.already_served" });
+        else await cut;
         const expected = { groupId: held.groups[0]!.id, dueAt };
         expect((await inTx(venue, (tx) => readCurrentOrders(tx, order.partyId))).reminder).toEqual(
           expected,
@@ -399,15 +412,15 @@ describe("off-bill cancellation beside charged service cancellation", () => {
         const after = await snapshot(order);
         expect(after.lines.slice(0, 2).map((line) => [line.servedQuantity, line.servedAt])).toEqual(
           [
-            [0, null],
-            [0, null],
+            [served * 1000, servedAt],
+            [served * 2000, served ? AT : null],
           ],
         );
         expect(after.cancellations).toEqual([
           {
             lineId: order.parent.id,
             quantity: 2000,
-            cancelledAt: completedAt,
+            cancelledAt: served ? AT : completedAt,
             wasStarted: true,
             actorId: venue.staffId,
             byClose: false,

@@ -1223,34 +1223,23 @@ describe("a partly served line split or cut", () => {
     ]);
   });
 
-  it("cuts what was served to what a part void leaves, and marks the line served when that is all of it", async () => {
-    const v = await setupVenue();
-    const s = await croquettes(v);
-    await serve(v, s.partyId, [{ lineId: s.croq.id, quantity: "3" }]);
-
-    await inTx((tx) => cancelLine(tx, v.cfg, s.tabId, s.croq.lineNo, "2", ALEX));
-
-    expect(await lineById(s.partyId, s.croq.id)).toMatchObject({
-      quantity: 2000,
-      servedQuantity: 2000,
-      servedAt: expect.any(String),
-    });
-  });
-
-  it("keeps the time a line was first fully served when a part void cuts it", async () => {
-    const v = await setupVenue();
-    const s = await croquettes(v);
-    await serve(v, s.partyId, [{ lineId: s.croq.id, quantity: "4" }]);
-    const servedAt = await backdateServed(s.croq.id);
-
-    await inTx((tx) => cancelLine(tx, v.cfg, s.tabId, s.croq.lineNo, "1", ALEX));
-
-    expect(await lineById(s.partyId, s.croq.id)).toMatchObject({
-      quantity: 3000,
-      servedQuantity: 3000,
-      servedAt,
-    });
-  });
+  it.each([
+    ["3", "2", "adjustment.quantity_invalid"],
+    ["4", "1", "ticket.already_served"],
+  ])(
+    "refuses to cancel %s served portions out of four by cutting %s",
+    async (served, cut, code) => {
+      const v = await setupVenue();
+      const s = await croquettes(v);
+      await serve(v, s.partyId, [{ lineId: s.croq.id, quantity: served }]);
+      if (served === "4") await backdateServed(s.croq.id);
+      const before = await lineById(s.partyId, s.croq.id);
+      await expect(
+        inTx((tx) => cancelLine(tx, v.cfg, s.tabId, s.croq.lineNo, cut, ALEX)),
+      ).rejects.toMatchObject({ code });
+      expect(await lineById(s.partyId, s.croq.id)).toEqual(before);
+    },
+  );
 
   it("keeps what was served when a part void leaves more than that", async () => {
     const v = await setupVenue();
@@ -1266,7 +1255,7 @@ describe("a partly served line split or cut", () => {
     });
   });
 
-  it("follows Cancel item and Change dish: a cut clamps serving and a raise clears served_at", async () => {
+  it("follows Cancel item and Change dish: only unserved portions can be cut and a raise clears served_at", async () => {
     const v = await setupVenue();
     const s = await seated(v);
     await groupedGroup(v, s, "fire", [line(v, "water", "3")]);
@@ -1280,12 +1269,11 @@ describe("a partly served line split or cut", () => {
       servedAt: expect.any(String),
     });
 
-    await inTx(async (tx) => cancelItemForTest(tx, v.cfg, s.tabId, water.lineNo, "1", ALEX));
-    expect(await lineById(s.partyId, water.id)).toMatchObject({
-      quantity: 1000,
-      servedQuantity: 1000,
-      servedAt: expect.any(String),
-    });
+    const before = await lineById(s.partyId, water.id);
+    await expect(
+      inTx((tx) => cancelItemForTest(tx, v.cfg, s.tabId, water.lineNo, "1", ALEX)),
+    ).rejects.toMatchObject({ code: "ticket.already_served" });
+    expect(await lineById(s.partyId, water.id)).toEqual(before);
 
     await inTx(async (tx) =>
       updateOrderLine(
@@ -1300,7 +1288,7 @@ describe("a partly served line split or cut", () => {
     );
     expect(await lineById(s.partyId, water.id)).toMatchObject({
       quantity: 3000,
-      servedQuantity: 1000,
+      servedQuantity: 2000,
       servedAt: null,
     });
   });

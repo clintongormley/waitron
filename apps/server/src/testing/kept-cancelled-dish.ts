@@ -35,3 +35,10 @@ export async function expectKeptCancelled(
   expect(links!.count).toBe(1);
   expect(filedNow(venue)).toEqual(filedBefore);
 }
+
+/** Seed an unserved dish on a closed table, where Finish table normally leaves only served food. */
+export function seedUnserved(venue: BillVenue, billId: string) {
+  venue.db
+    .run(sql`update working_order_lines set served_quantity = 0, served_at = null, last_served_at = null
+    where working_order_id = ${billId} and set_menu_role is not 'set_menu'`);
+}

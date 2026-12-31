@@ -38,6 +38,7 @@ import {
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { chooseFullInvoice, madeFullInvoiceOf } from "./testing/full-invoice-give-back.js";
 import { setRoutingCell } from "@waitron/venue-service";
+import { fireLines } from "./working-order-kitchen-fire.js";
 import { handOverOrder } from "./working-order-counter.js";
 import { placedIssuedBill, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
@@ -55,6 +56,7 @@ import {
   revisionOf,
   serve,
 } from "./testing/split-after-print-fixture.js";
+import { seedUnserved } from "./testing/kept-cancelled-dish.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { TradingAdmission } from "./trading-admission.js";
@@ -228,12 +230,19 @@ const totalOfPayable = async ({ partyId, tabId }: Bill) =>
     }[]
   ).find(({ workingOrderId }) => workingOrderId === tabId)!.total;
 
+function unservedWithoutStation(billId: string) {
+  seedUnserved(venue, billId);
+  venue.db.run(sql`delete from ticket_items where working_order_line_id in
+    (select id from working_order_lines where working_order_id = ${billId})`);
+}
+
 async function reopened(
   names: string[],
   { before, finished = true, served }: How = {},
 ): Promise<Awaited<ReturnType<typeof paid>>> {
   const bill = await paid(names, before, served);
   if (finished) await finishTable(venue, bill);
+  if (served === undefined) unservedWithoutStation(bill.tabId);
   ok(await reopenInPlace(venue, bill.tabId));
   return bill;
 }
@@ -532,6 +541,7 @@ describe("a printed bill reopened at its table before it was paid", () => {
     });
   const printedAndReopened = async () => {
     const bill = await printed(venue, await seatedWith(venue, WINE, "Croquettes"));
+    unservedWithoutStation(bill.tabId);
     ok(await reopenInPlace(venue, bill.tabId));
     return bill;
   };
@@ -630,7 +640,7 @@ describe("the list of what was taken off", () => {
     });
   });
 
-  it("offers no × on a dish a station makes that was not served, and one on it once served", async () => {
+  it("allows no new removal after serving and no put-back of unserved kitchen work", async () => {
     const ticketed = (billId: string) =>
       inVenue((tx) =>
         tx.$count(
@@ -641,16 +651,24 @@ describe("the list of what was taken off", () => {
     for (const served of [false, true]) {
       const { tabId } = await reopened([WINE, "Croquettes"], { finished: false, served });
       expect(await ticketed(tabId)).toBeGreaterThan(0);
+      if (served) {
+        const before = await everything(tabId);
+        expect(await takeOffLine(tabId, (await lineOf(tabId, "Croquettes")).lineNo)).toMatchObject({
+          status: 409,
+          json: { code: "ticket.already_served" },
+        });
+        expect(await everything(tabId)).toEqual(before);
+        expect(await takenOff(tabId)).toEqual([]);
+        continue;
+      }
       await takeOff(tabId, "Croquettes");
       const [entry] = await takenOff(tabId);
-      expect(entry).toMatchObject({ canPutBack: served });
+      expect(entry).toMatchObject({ canPutBack: false });
       const answer = await putBack(tabId, entry!.recordId);
-      if (served) ok(answer);
-      else
-        expect(answer).toMatchObject({
-          status: 409,
-          json: { code: "working_order.out_of_date" },
-        });
+      expect(answer).toMatchObject({
+        status: 409,
+        json: { code: "working_order.out_of_date" },
+      });
     }
   });
 });
@@ -760,7 +778,10 @@ describe("a put-back in the reports", () => {
   });
 
   it("no longer counts a free dish as removed, so cancelling it with its charge kept does not either", async () => {
-    const { tabId } = await reopened([WINE, "Croquettes"], { before: comp("Croquettes") });
+    const { tabId } = await reopened([WINE, "Croquettes"], {
+      finished: false,
+      before: comp("Croquettes"),
+    });
     const { removedLine } = await import("@waitron/db");
     const { id, lineNo } = await lineOf(tabId, "Croquettes");
     const removed = () =>
@@ -768,7 +789,10 @@ describe("a put-back in the reports", () => {
     await takeOff(tabId, "Croquettes");
     expect(removed()).toBe(1);
     await putBackAll(tabId);
-    ok(await takeOffLine(tabId, lineNo, { outcome: "keep_charge" }));
+    expect(removed()).toBe(0);
+    const restored = await lineOf(tabId, "Croquettes");
+    await inVenue((tx) => fireLines(tx, venue.cfg, tabId, [restored]));
+    ok(await takeOffLine(tabId, lineNo, { outcome: "keep_charge", preparationStarted: true }));
     ok(await closeUnchanged(tabId));
     const free = (await everything(tabId)).lines.find((line) => line.id === id);
     expect(free).toMatchObject({ lineTotal: 0 });
