@@ -4,6 +4,7 @@ import { t } from "../strings.js";
 import { formatTimeRange } from "@waitron/shared";
 import {
   stepSpan,
+  copyDayRefusal,
   type Paint,
   type PaintGrid,
   type PaintChange,
@@ -94,6 +95,7 @@ export function bookingGrid(
     .chosen=${options.chosen}
     .cutover=${options.cutover}
     .readOnly=${options.readOnly}
+    .copyRefusal=${(day: readonly Paint[], column: PaintGrid["columns"][number]) => copyDayRefusal(day, column, options.cutover)}
     .changeHours=${options.changeHours}
     .emptyLabel=${t("booking.paint.none")}
     .blockDetail=${(paint: Paint, cutover: string) => {

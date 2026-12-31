@@ -1,3 +1,4 @@
+import { format, formatShortDate } from "@waitron/venue-service/dashboard/hours-view";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { codeMessage, codeOf } from "@waitron/dashboard-kit";
@@ -12,6 +13,14 @@ import { seasonTintStyles } from "@waitron/venue-service/dashboard/season-tint";
 import { draftScopeFor } from "@waitron/ui";
 import {
   HoursEdit,
+  phoneStyles,
+  paintPopupStyles,
+  phoneDay,
+  stripWeekday,
+  columnMenu,
+  watchPainterPhone,
+  dateChooser,
+  copyDayRefusal,
   addHoursStyles,
   paintRow,
   paintRowStyles,
@@ -44,6 +53,8 @@ type Model = Pick<
 export class BookingPainter extends LitElement {
   static override styles = [
     addHoursStyles,
+    phoneStyles,
+    paintPopupStyles,
     paintRowStyles,
     periodColourStyles,
     painterZonePickerStyles,
@@ -89,6 +100,7 @@ export class BookingPainter extends LitElement {
   private leave?: ReturnType<typeof draftScopeFor<BookingChanges>>;
 
   override disconnectedCallback() {
+    this.chooser.close(false);
     this.closeHours();
     this.leave?.scope.dispose();
     this.leave = undefined;
@@ -153,12 +165,106 @@ export class BookingPainter extends LitElement {
     }
   }
 
+  private readonly phone = watchPainterPhone(this, true);
+  @state() private selected = "";
+  private readonly chooser = dateChooser(this, {
+    columns: () => this.model.columns,
+    days: () => bookingDays(this.source, this.changes).days,
+    refusal: (day, column) => copyDayRefusal(day, column, this.model.cutover),
+    apply: (key, day) => this.edit(key, day),
+  });
+
+  private phoneView({ days, following }: ReturnType<typeof bookingDays>) {
+    const { columns, profiles, cutover } = this.model;
+    const editable = !this.readOnly && !this.busy;
+    const week = columns.map(({ key, label, cutover: start }) => {
+      const source = this.source.find((d) =>
+        "dateId" in d ? d.dateId === key : String(d.weekday) === key,
+      )!;
+      const ranges = days.get(key)!.map((b) => ({ ...b, periodId: b.periodId! }));
+      const other = [...days]
+        .filter(([id]) => id !== key)
+        .flatMap(([, blocks]) => blocks)
+        .find((b) => b.periodId === this.chosen);
+      const data = phoneDay(
+        { dayCutover: start ?? cutover, ranges, closures: [] },
+        { periods: profiles },
+        label,
+        false,
+        other?.periodId ? { ...other, periodId: other.periodId } : undefined,
+        undefined,
+        editable
+          ? (startsAt, endsAt) =>
+              this.changeHours(
+                key,
+                startsAt,
+                endsAt ? { startsAt, endsAt, periodId: profiles[0]?.id ?? null } : undefined,
+                ranges.find((b) => b.startsAt === startsAt),
+              )
+          : undefined,
+        t("booking.paint.none"),
+      );
+      return {
+        ...data,
+        key,
+        label:
+          "dateId" in source ? formatShortDate(source.date, false) : stripWeekday(source.weekday),
+        rows: data.rows.map((row) => ({ ...row, inherited: following.has(key) })),
+      };
+    });
+    const day = week.find((d) => d.key === this.selected) ?? week[0]!;
+    return html`<div class="phone-week">
+      <div class="day-choices">
+        ${this.model.pickers?.(this.busy)}
+        ${
+          week.length > 1
+            ? html`<painter-day-strip
+                .days=${week}
+                .selected=${day.key}
+                @day-pick=${(e: CustomEvent<string>) => {
+                  this.selected = e.detail;
+                }}
+              ></painter-day-strip>`
+            : nothing
+        }
+      </div>
+      <div>
+        <div class="day-heading">
+          <h3>${day.title}</h3>
+          ${day.add ? html`<wt-button variant="secondary" data-test="add-hours" @click=${day.add}>${format("paint.add_hours")}</wt-button>` : nothing}
+          ${
+            editable
+              ? columnMenu(
+                  day.title,
+                  {
+                    clear: () => this.edit(day.key, []),
+                    copy: week.length > 1 ? () => void this.chooser.open(day.key) : undefined,
+                  },
+                  this.source[0] && "dateId" in this.source[0]
+                    ? [
+                        {
+                          icon: "menu-follow-season",
+                          label: format("paint.follow_season"),
+                          select: () => this.edit(day.key, null),
+                        },
+                      ]
+                    : [],
+                )
+              : nothing
+          }
+        </div>
+        ${this.chooser.render()}<painter-day-list .rows=${day.rows}></painter-day-list>
+      </div>
+    </div>`;
+  }
+
   override render() {
     const { profiles, heading } = this.model;
     const { editing } = this;
     const paint = bookingDays(this.source, this.changes);
     return html`<painter-frame
         open
+        .phoneList=${this.phone.matches}
         .heading=${heading}
         .scope=${this.leave?.scope}
         .coordinator=${this.leave?.coordinator}
@@ -168,10 +274,10 @@ export class BookingPainter extends LitElement {
         .refusal=${this.refusal}
         @painter-save=${this.save}
       >
-        ${this.model.pickers?.(this.busy)}
+        ${this.phone.matches ? nothing : this.model.pickers?.(this.busy)}
         ${this.model.views ? painterViewSwitch(this.model.views, "online", this.busy) : nothing}
         ${
-          this.readOnly
+          this.readOnly || this.phone.matches
             ? nothing
             : paintRow({
                 slot: "row",
@@ -183,18 +289,22 @@ export class BookingPainter extends LitElement {
                 disabled: this.busy,
               })
         }
-        ${bookingGrid({
-          ...this.model,
-          ...paint,
-          changeHours: this.changeHours,
-          chosen: this.chosen,
-          readOnly: this.readOnly || this.busy,
-          edit: (key, day) => this.edit(key, day),
-          follow:
-            this.source[0] && "dateId" in this.source[0]
-              ? (key) => this.edit(key, null)
-              : undefined,
-        })}
+        ${
+          this.phone.matches
+            ? this.phoneView(paint)
+            : bookingGrid({
+                ...this.model,
+                ...paint,
+                changeHours: this.changeHours,
+                chosen: this.chosen,
+                readOnly: this.readOnly || this.busy,
+                edit: (key, day) => this.edit(key, day),
+                follow:
+                  this.source[0] && "dateId" in this.source[0]
+                    ? (key) => this.edit(key, null)
+                    : undefined,
+              })
+        }
       </painter-frame>
       ${editing?.render(
         this.model.columns.find((c) => c.key === editing.key)!.label,

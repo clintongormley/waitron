@@ -3121,6 +3121,10 @@ when the person can change that row. It turns the whole row into a button with a
 If Save identifies a day or row, set `invalid` on that day or row to mark it in red.
 
 Pass the stored block’s `startsAt` on an editable row so the season editor can return focus to it.
+For a phone editor with one layer of hours, import `phoneDay` and `stripWeekday` from `@waitron/venue-service/painter`. Pass the day, its periods, the heading and `false` for a department. The optional last argument names gaps and empty days. Use **No bookings** for booking profiles because the department may still be open. Use `stripWeekday` for the short weekday label.
+
+Use `dateChooser` from the same package for a phone list with one column per date. Supply the columns, current days, a refusal callback and an action to apply each copy. Use `copyDayRefusal` with the source hours, destination column and default day start to refuse hours that cross the destination’s day start.
+
 For **Copy to…**, import `CopyChooser` from `@waitron/venue-service/painter`. Set `modal: true`
 for the phone list and include `paintPopupStyles` from the same package in the editor’s styles
 to space the checkboxes. Leave `modal` unset to open the choices beside the day menu in the grid.

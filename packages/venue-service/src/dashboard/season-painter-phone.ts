@@ -1,3 +1,4 @@
+import type { PaintPeriod } from "./paint-grid.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { addDays } from "../hours-rules.js";
@@ -73,12 +74,13 @@ export const phoneStyles = css`
 type Edit = (startsAt: string, endsAt?: string) => void;
 export function phoneDay(
   day: ZoneDay,
-  department: Department,
+  department: { periods: readonly PaintPeriod[] },
   title: string,
   zone: boolean,
   other: ZoneDay["ranges"][number] | undefined,
   refusedRow?: number,
   edit?: Edit,
+  empty = t("hours.closed"),
 ) {
   const bounds = {
     dayCutover: day.dayCutover,
@@ -94,17 +96,18 @@ export function phoneDay(
   const hours = [...ranges, ...closed, ...outside].sort((a, b) => a.start - b.start);
   const rows: PainterDayRow[] = [];
   const blocks = [];
-  const shut = t("hours.closed");
+  const shut = empty;
   for (const [index, hour] of hours.entries()) {
     const previous = hours[index - 1];
     if (previous && previous.end < hour.start) {
-      rows.push(
-        closedGap(
+      rows.push({
+        ...closedGap(
           previous.endsAt,
           hour.startsAt,
           !zone && edit ? () => edit(previous.endsAt, hour.startsAt) : undefined,
         ),
-      );
+        name: empty,
+      });
     }
     const times = formatTimeRange(hour.startsAt, hour.endsAt);
     const period = department.periods.find(({ id }) => "periodId" in hour && id === hour.periodId);
@@ -211,6 +214,9 @@ export function phoneArea(options: PhoneArea) {
   ></wt-combobox>`;
 }
 
+export const stripWeekday = (weekday: number) =>
+  formatWeekday(addDays(A_SUNDAY, weekday), currentLocale(), "narrow");
+
 export function phoneWeek(
   options: PhoneArea & {
     controls: TemplateResult;
@@ -232,7 +238,7 @@ export function phoneWeek(
     return {
       invalid,
       key: String(weekday),
-      label: formatWeekday(addDays(A_SUNDAY, weekday), currentLocale(), "narrow"),
+      label: stripWeekday(weekday),
       ...phoneDay(
         day,
         department,

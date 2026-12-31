@@ -1,3 +1,4 @@
+import { stepSpan } from "../day-paint.js";
 import type { PaintPot } from "./paint-row.js";
 import { specialRows } from "./special-day-hours.js";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -243,6 +244,17 @@ export function venueClosures(
       )}
     </div>
   </div>`;
+}
+
+export const paintCrossesStart = (paint: readonly Paint[], cutover: string) =>
+  paint.some((block) => {
+    const [start, end] = stepSpan(block, cutover);
+    return start >= end;
+  });
+export function copyDayRefusal(paint: readonly Paint[], destination: PaintColumn, cutover: string) {
+  return paintCrossesStart(paint, destination.cutover ?? cutover)
+    ? format("paint.copy_crosses_start", { date: destination.label })
+    : undefined;
 }
 
 export function dateChooser(

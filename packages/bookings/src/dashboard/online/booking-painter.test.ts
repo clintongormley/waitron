@@ -1,3 +1,5 @@
+import { applyTokens } from "@waitron/ui";
+import { page } from "vitest/browser";
 import { expect, test, vi } from "vitest";
 import { bookingHours } from "./booking-paint.js";
 import { createRequest } from "@waitron/dashboard-kit";
@@ -7,6 +9,7 @@ const quiet = { profileId: "quiet", startsAt: "13:00", endsAt: "16:00" };
 const day = { dateId: "first", date: "2027-01-08", blocks: null, seasonBlocks: [quiet] };
 
 async function mount(readOnly = false) {
+  await page.viewport(1280, 900);
   const writes: unknown[] = [];
   const hours = bookingHours(
     createRequest({
@@ -124,4 +127,88 @@ test("shortening inherited hours shows the gap as no bookings and changes only t
   expect(grid.following.has("first")).toBe(false);
   expect(frame.dirty).toBe(true);
   expect(writes).toEqual([]);
+});
+
+test("on a phone a single date can clear inherited hours, add hours or follow again", async ({
+  onTestFinished,
+}) => {
+  const { editor, frame, writes } = await mount();
+  onTestFinished(async () => {
+    editor.remove();
+    await page.viewport(1280, 900);
+  });
+  await page.viewport(360, 800);
+  const root = editor.shadowRoot!;
+  await vi.waitFor(() => expect(root.querySelector("painter-day-list")).toBeTruthy());
+  const list = root.querySelector("painter-day-list")!;
+  expect(root.querySelector("paint-grid")).toBeNull();
+  expect(root.querySelector("painter-day-strip")).toBeNull();
+  expect(list.rows).toMatchObject([{ name: "Quiet", inherited: true }]);
+  const actions = [...root.querySelectorAll<HTMLElement>("wt-row-actions wt-button")];
+  expect(actions.map((a) => a.textContent!.trim())).toEqual(["Clear", "Follow the season"]);
+  actions[0]!.click();
+  await editor.updateComplete;
+  expect(list.rows).toMatchObject([{ name: "No bookings" }]);
+  expect(frame.dirty).toBe(true);
+  actions[1]!.click();
+  await editor.updateComplete;
+  expect(frame.dirty).toBe(false);
+  root.querySelector<HTMLElement>('[data-test="add-hours"]')!.click();
+  await editor.updateComplete;
+  expect(root.querySelector("wt-modal")?.heading).toBe("Add hours on Friday");
+  expect(writes).toEqual([]);
+});
+
+test("sideways phone copies to another date but refuses a block across its day start", async ({
+  onTestFinished,
+}) => {
+  const { editor, frame } = await mount();
+  onTestFinished(async () => {
+    editor.remove();
+    await page.viewport(1280, 900);
+  });
+  editor.model = {
+    ...editor.model,
+    target: "three",
+    columns: [
+      ...editor.model.columns,
+      { key: "second", label: "Saturday", cutover: "14:00" },
+      { key: "third", label: "Sunday" },
+    ],
+    source: [
+      day,
+      { ...day, dateId: "second", date: "2027-01-09", blocks: [] },
+      { ...day, dateId: "third", date: "2027-01-10", blocks: [] },
+    ],
+  };
+  applyTokens(editor);
+  await page.viewport(844, 390);
+  const root = editor.shadowRoot!;
+  await vi.waitFor(() => expect(root.querySelector("painter-day-strip")?.days).toHaveLength(3));
+  root.querySelector<HTMLElement>(".day-heading wt-button[icon=menu-copy]")!.click();
+  await editor.updateComplete;
+  const popup = root.querySelector("wt-modal")!;
+  const copy = popup.querySelectorAll("wt-button")[1]!;
+  const second = popup.querySelector<HTMLInputElement>("[name=copyTo-second]")!;
+  expect(second.closest("label")!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  second.click();
+  await editor.updateComplete;
+  copy.click();
+  await editor.updateComplete;
+  expect(popup.textContent).toContain(
+    "The copied paint does not fit the business-day start on Saturday.",
+  );
+  expect(frame.dirty).toBe(false);
+  second.click();
+  popup.querySelector<HTMLInputElement>("[name=copyTo-third]")!.click();
+  await editor.updateComplete;
+  copy.click();
+  await editor.updateComplete;
+  const strip = root.querySelector("painter-day-strip")!;
+  expect(strip.days[2]!.name).toContain("Quiet 13:00–16:00");
+  strip.dispatchEvent(new CustomEvent("day-pick", { detail: "third" }));
+  await editor.updateComplete;
+  expect(root.querySelector("h3")!.textContent).toContain("Sunday");
+  expect(root.querySelector("painter-day-list")!.rows[0]!.inherited).toBe(false);
+  expect(frame.dirty).toBe(true);
 });

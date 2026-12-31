@@ -1,3 +1,4 @@
+import { page } from "vitest/browser";
 import { render } from "lit";
 import { expect, test, vi } from "vitest";
 import { createRequest } from "@waitron/dashboard-kit";
@@ -33,7 +34,15 @@ const replies = new Map<string, unknown>([
     "bookings/departments/hall/profiles",
     { profiles: [{ id: "quiet", name: "Quiet", colour: "green", arrivals: { kind: "any" } }] },
   ],
-  ["bookings/departments/hall/paint/seasons/winter", { days: [{ weekday: 1, blocks: [block] }] }],
+  [
+    "bookings/departments/hall/paint/seasons/winter",
+    {
+      days: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        blocks: weekday === 1 ? [block] : [],
+      })),
+    },
+  ],
   [
     "bookings/departments/hall/paint/special-days/fair",
     { days: [{ dateId: "fri", date, blocks: null, seasonBlocks: [block] }] },
@@ -64,6 +73,7 @@ const replies = new Map<string, unknown>([
 test("Calendar opens the requested department week, then shades the special date with its early closing", async ({
   onTestFinished,
 }) => {
+  await page.viewport(1280, 900);
   const painter = BOOKINGS_DASHBOARD.calendarPainter?.[0];
   expect(
     painter?.path({ kind: "season", id: "winter", departmentId: "hall", month: "2027-01" }),
@@ -134,6 +144,13 @@ test("Calendar opens the requested department week, then shades the special date
     { season: "winter", department: "hall" },
     { replace: true },
   );
+  await page.viewport(390, 844);
+  await expect.poll(() => rootOfEditor.querySelector("painter-day-strip")?.days.length).toBe(7);
+  expect(rootOfEditor.querySelector("painter-day-list")!.rows).toMatchObject([
+    { name: "Quiet", open: undefined },
+  ]);
+  expect(rootOfEditor.querySelector(".day-heading wt-button")).toBeNull();
+  await page.viewport(1280, 900);
   host.params = { "special-day": "fair" };
   render(handle.render(true), root);
   await expect.poll(() => editor()?.model.heading).toBe("Fair");
