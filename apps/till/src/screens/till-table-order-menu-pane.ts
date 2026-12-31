@@ -1,6 +1,6 @@
 import { menuGrid } from "@waitron/ui";
 import { customItemTile } from "../widgets/menu-tiles.js";
-import { CustomItemEntry } from "./custom-item-entry.js";
+import { CustomItemEntry, type TableEntry } from "./custom-item-entry.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { compareDecimal, decimal, type BillSetMenuState } from "@waitron/shared";
@@ -26,6 +26,12 @@ import { paidTableFoot } from "./table-order-foot-options.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { TableOrderDraftDishes } from "./till-table-order-draft-dishes.js";
 import type { TableOrderSetMenuDisplay } from "./till-table-order-set-menu-display.js";
+
+export const tableEntryProperty = {
+  attribute: false,
+  hasChanged: (next?: TableEntry, previous?: TableEntry) =>
+    next?.asks !== previous?.asks || next?.rates !== previous?.rates,
+};
 
 interface MenuPaneOptions {
   draftStore(): WorkingOrderStore | null;

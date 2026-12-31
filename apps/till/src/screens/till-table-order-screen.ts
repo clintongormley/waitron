@@ -4,7 +4,7 @@ import { TableOrderDraftControls } from "./till-table-order-draft-controls.js";
 import { TableOrderTopBar, type TopBarOptions } from "./till-table-order-top-bar.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { TableOrderLines, shownName, type LinesIndex } from "./till-table-order-lines.js";
-import { TableOrderMenuPane } from "./till-table-order-menu-pane.js";
+import { TableOrderMenuPane, tableEntryProperty } from "./till-table-order-menu-pane.js";
 import { TableOrderBillDocuments } from "./till-table-order-bill-documents.js";
 import { TableOrderSentView } from "./till-table-order-sent-view.js";
 import { TableOrderNaming } from "./till-table-order-naming.js";
@@ -331,7 +331,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false })
   closedOrder?: import("../api/drafts-api.js").DraftPreviewOptions["closedOrder"];
-  @property({ attribute: false }) customEntry?: import("./custom-item-entry.js").TableEntry;
+  @property(tableEntryProperty) customEntry?: import("./custom-item-entry.js").TableEntry;
   @property() zoneId = "";
   @property({ type: Boolean }) orderingAllowed = true;
   /** Sending, moving and changing New order lines; unset, they follow `orderingAllowed`. */
