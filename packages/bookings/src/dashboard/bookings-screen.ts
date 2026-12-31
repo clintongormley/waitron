@@ -230,7 +230,7 @@ export class BookingsScreen extends LitElement {
   #onDateChange(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     this.#listRefusal.clear();
-    if (this.#editAddress?.pending) {
+    if (this.#editAddress?.pending || this.#url.read("date") !== null) {
       this.#editAddress = null;
       void this.#url.write({ date: null, booking: null }, true);
     }
@@ -258,6 +258,10 @@ export class BookingsScreen extends LitElement {
       if (this.#editAddress) {
         this.#editAddress = null;
         this.#actions.formOpen = false;
+      }
+      if (date && isCalendarDate(date) && date !== this.date) {
+        this.date = date;
+        if (this.#started) void this.#load();
       }
       return;
     }

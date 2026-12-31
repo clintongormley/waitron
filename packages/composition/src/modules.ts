@@ -412,6 +412,16 @@ export const ALL_MODULES: readonly WaitronModule[] = [
     routes: BOOKINGS_ROUTES,
     permissions: BOOKINGS_PERMISSIONS,
     floorAnnotations: BOOKINGS_FLOOR_ANNOTATIONS,
+    alerts: {
+      events: [
+        {
+          prefix: "booking.no_table",
+          area: "bookings",
+          permission: "booking.manage",
+          screen: "bookings",
+        },
+      ],
+    },
     bookingPayments: BOOKINGS_PAYMENTS,
     customerBookings: BOOKINGS_CUSTOMERS,
     tableRemoval: BOOKINGS_TABLE_REMOVAL,

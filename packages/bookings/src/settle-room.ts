@@ -1,6 +1,12 @@
 import { setImmediate } from "node:timers/promises";
 import { businessDayAt, formatClockTime } from "@waitron/shared";
-import { readVenueClock, withTransaction, type Database, type Transaction } from "@waitron/db";
+import {
+  noteChange,
+  readVenueClock,
+  withTransaction,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import type { BookingRoom } from "@waitron/module";
 import { and, eq, gte, inArray } from "drizzle-orm";
 import { stayOn, usualStay } from "./stay.js";
@@ -100,6 +106,7 @@ export async function settleRoom(
   tx: Transaction,
   room: BookingRoom,
   ask: RoomDay & { wanted?: string; steps: number; looked?: ReadonlySet<string> },
+  losses?: Set<string>,
 ) {
   const { waiting, question } = await readRoom(tx, room, ask);
   const { changes, found, looked } = arrangeRoom({
@@ -115,6 +122,10 @@ export async function settleRoom(
       await tx.update(bookings).set({ chosenBy: "waitron" }).where(eq(bookings.id, bookingId));
     await tx.delete(bookingTables).where(eq(bookingTables.bookingId, bookingId));
     await insertTables(tx, bookingId, ids);
+    if (!ids.length && tables.some((t) => t.id !== null)) {
+      if (losses) losses.add(bookingId);
+      else await noteChange(tx, { resources: [{ type: "bookings.released", id: bookingId }] });
+    }
   }
   return { found, moved: [...changes.keys()], looked };
 }
@@ -139,6 +150,7 @@ export async function settleBookingDays(
   now: Date,
   future: boolean,
   signal: AbortSignal,
+  losses?: Set<string>,
 ) {
   const days = await withTransaction(db, async (tx) => {
     const today = businessDayAt(await readVenueClock(tx), now);
@@ -160,7 +172,8 @@ export async function settleBookingDays(
       if (signal.aborted) return;
       looked = await withTransaction(db, async (tx) => {
         if (signal.aborted) return undefined;
-        return (await settleRoom(tx, room, { ...day, now, steps: SAVE_STEPS, looked })).looked;
+        return (await settleRoom(tx, room, { ...day, now, steps: SAVE_STEPS, looked }, losses))
+          .looked;
       });
       await setImmediate();
     } while (looked);

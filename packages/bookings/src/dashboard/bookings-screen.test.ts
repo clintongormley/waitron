@@ -653,6 +653,21 @@ describe("bookings-screen", () => {
     expect(form(el).open).toBe(false);
   });
 
+  it("opens the alert day without an editor and drops it when staff pick another day", async () => {
+    startAt("/bookings/date/2026-08-20");
+    const listBookings = vi.fn().mockResolvedValue(BOOKINGS);
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi({ listBookings }),
+    });
+    expect(listBookings).toHaveBeenCalledExactlyOnceWith("2026-08-20");
+    expect(form(el).open).toBe(false);
+    el.shadowRoot!.querySelector("wt-input")!.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "2026-08-21" } }),
+    );
+    await expect.poll(() => location.pathname).toBe("/bookings");
+    expect(listBookings).toHaveBeenLastCalledWith("2026-08-21");
+  });
+
   it.each(["cancel", "save"] as const)(
     "opens a copied booking after its own day loads and clears the address on %s",
     async (action) => {

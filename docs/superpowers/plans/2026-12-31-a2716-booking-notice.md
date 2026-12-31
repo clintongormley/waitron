@@ -30,8 +30,8 @@ Watcher clearance in Lane E’s questions.md, 31 Dec 2026 at 11:00 and 11:07. No
 
 ```text
 Land-check:
-product: 120
-tests: 160
+product: 100-120
+tests: 100-160
 files:
 - docs/superpowers/plans/2026-12-31-a2716-booking-notice.md
 - packages/bookings/src/*.ts
@@ -43,4 +43,5 @@ files:
 - apps/dashboard/src/widgets/alert-format.ts
 - apps/dashboard/src/widgets/alert-row.test.ts
 - apps/dashboard/src/i18n/alert-messages.ts
+- scripts/alert-codes.test.ts
 ```

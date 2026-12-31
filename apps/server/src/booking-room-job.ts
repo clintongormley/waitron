@@ -1,10 +1,12 @@
 import { settleBookingDays } from "@waitron/bookings";
-import { subscribeToChanges, type Database } from "@waitron/db";
+import { subscribeToChanges, withTransaction, type Database } from "@waitron/db";
+import { refreshBookingWarning } from "./booking-room-alert.js";
 import type { BookingRoom } from "@waitron/module";
 import { START_QUIET_MS, type JobRunner } from "./job-runner.js";
 import { realSleep } from "./loop.js";
 
 const plans = new Set([
+  "bookings.released",
   "dining_tables",
   "floor_zones",
   "floor_plans",
@@ -23,9 +25,11 @@ export function registerBookingRoom(
   room: BookingRoom,
   isPrimary: () => boolean,
 ) {
+  let pending = new Set<string>();
   let future = false;
   let gathering = false;
   const unsubscribe = subscribeToChanges(({ resources }) => {
+    for (const { type, id } of resources) if (type === "bookings.released" && id) pending.add(id);
     // The change feed names the written row first. A booking's related table did not change layout.
     if (resources[0] && plans.has(resources[0].type)) future = true;
     else if (!resources.some(({ type }) => today.has(type))) return;
@@ -44,10 +48,15 @@ export function registerBookingRoom(
       gathering = false;
       if (!signal.aborted && isPrimary()) {
         const includeFuture = future;
+        const losses = pending;
+        pending = new Set();
         future = false;
         try {
-          await settleBookingDays(db, room, now, includeFuture, signal);
+          await settleBookingDays(db, room, now, includeFuture, signal, losses);
+          if (!signal.aborted && isPrimary())
+            await withTransaction(db, (tx) => refreshBookingWarning(tx, losses, now));
         } catch (error) {
+          for (const id of losses) pending.add(id);
           future ||= includeFuture;
           throw error;
         }
