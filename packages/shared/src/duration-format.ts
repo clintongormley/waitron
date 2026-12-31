@@ -39,11 +39,14 @@ export function formatDuration(
   return conjunctionList(parts, l);
 }
 
-export function formatDayLength(minutes: number): string {
-  if (minutes < 0) return `−${formatDayLength(-minutes)}`;
+export function formatDayLength(minutes: number, locale?: string): string {
+  if (minutes < 0) return `−${formatDayLength(-minutes, locale)}`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  const parts = [hours > 0 ? `${hours} h` : "", rest > 0 ? `${rest} min` : ""].filter(Boolean);
+  const parts = [
+    hours > 0 ? `${locale === undefined ? hours : numberFormat(locale, {}).format(hours)} h` : "",
+    rest > 0 ? `${rest} min` : "",
+  ].filter(Boolean);
   return parts.length > 0 ? parts.join(" ") : "0 min";
 }
 
