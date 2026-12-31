@@ -106,9 +106,9 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
   if (!data || !main) return;
   const snapshot = JSON.parse(data) as
     | CustomerMenuSnapshot
-    | { front: MenuFront }
+    | { front: MenuFront; booking?: string }
     | { venue?: CustomerMenuSnapshot; payment: PaymentStatus & { paymentId: string } };
-  if ("front" in snapshot) return showFront(main, snapshot.front);
+  if ("front" in snapshot) return showFront(main, snapshot.front, snapshot.booking);
   if ("payment" in snapshot) return paymentReturn(main, snapshot.payment, false, snapshot.venue);
   const { order, menu } = snapshot;
   dropOtherEnvironment(served, order?.environment);

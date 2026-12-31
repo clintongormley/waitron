@@ -1,0 +1,76 @@
+import {
+  addDay,
+  formatDayNumber,
+  formatMonthTitle,
+  formatSpokenDate,
+  formatWeekday,
+} from "@waitron/shared";
+import { html } from "lit";
+
+export function bookingDays(options: {
+  locale: string;
+  today: string;
+  selected: string;
+  available: readonly string[];
+  words: { today: string; more: string; previous: string; next: string };
+  month: string | undefined;
+  show(month: string): void;
+  choose(day: string): void;
+}) {
+  const { today, selected, available, locale, words, month, show, choose } = options;
+  function dayButton(day: string, label: string) {
+    return html`<button
+      type="button"
+      aria-label=${formatSpokenDate(day, locale)}
+      aria-pressed=${day === selected}
+      ?disabled=${!available.includes(day)}
+      @click=${() => choose(day)}
+    >
+      ${label}
+    </button>`;
+  }
+  if (!month) {
+    const days = available.slice(0, 7);
+    if (available.indexOf(selected) >= 7) days[6] = selected;
+    return html`<div class="booking-days">
+      ${days.map((day) => dayButton(day, day === today ? words.today : formatWeekday(day, locale, "short") + " " + formatDayNumber(day, locale)))}
+      <button type="button" @click=${() => show((selected || today).slice(0, 7))}>
+        ${words.more}
+      </button>
+    </div>`;
+  }
+  const first = month + "-01";
+  const previous = addDay(first, -1).slice(0, 7);
+  const next = addDay(first, 31).slice(0, 7);
+  const offset = (new Date(first).getUTCDay() + 6) % 7;
+  const monday = addDay(first, -offset);
+  const days = [];
+  for (let day = first; day.startsWith(month); day = addDay(day, 1))
+    days.push(dayButton(day, formatDayNumber(day, locale)));
+  return html`<div class="booking-month">
+      <button
+        type="button"
+        aria-label=${words.previous}
+        ?disabled=${month <= today.slice(0, 7)}
+        @click=${() => show(previous)}
+      >
+        ‹
+      </button>
+      <strong>${formatMonthTitle(month, locale)}</strong>
+      <button
+        type="button"
+        aria-label=${words.next}
+        ?disabled=${next > (available.at(-1) ?? today).slice(0, 7)}
+        @click=${() => show(next)}
+      >
+        ›
+      </button>
+      <button type="button" ?disabled=${!available.includes(today)} @click=${() => choose(today)}>
+        ${words.today}
+      </button>
+    </div>
+    <div class="booking-calendar">
+      ${Array.from({ length: 7 }, (_, i) => html`<span>${formatWeekday(addDay(monday, i), locale, "narrow")}</span>`)}
+      ${Array.from({ length: offset }, () => html`<span></span>`)} ${days}
+    </div>`;
+}

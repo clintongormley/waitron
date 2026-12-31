@@ -1,0 +1,261 @@
+import "../main.css";
+import { page } from "vitest/browser";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { mountCustomerMenu } from "../main.js";
+
+const restaurant = {
+  name: "Restaurant",
+  address: "sol",
+  nextForTwo: { date: "2027-01-09", time: "20:30" },
+};
+const front = {
+  name: "Casa",
+  language: "en",
+  languages: ["en", "es"],
+  defaultLanguage: "en",
+  menus: [],
+  bookingDepartments: [restaurant],
+};
+function open(snapshot: object, reply?: (url: URL) => unknown) {
+  const script = document.createElement("script");
+  script.id = "customer-menu-data";
+  script.type = "application/json";
+  script.textContent = JSON.stringify(snapshot);
+  const root = document.createElement("main");
+  root.id = "customer-menu";
+  document.body.append(script, root);
+  vi.stubGlobal("fetch", async (url: string) =>
+    Response.json(reply?.(new URL(url, location.href)) ?? {}),
+  );
+  onTestFinished(() => {
+    root.remove();
+    script.remove();
+    vi.unstubAllGlobals();
+  });
+  mountCustomerMenu(document);
+  return root;
+}
+const place = {
+  venue: { name: "Casa", phone: "+34910000000", timeZone: "Europe/Madrid" },
+  departments: [restaurant],
+  state: "on",
+  message: "Dogs welcome",
+  zones: [
+    { id: "room", name: "Dining room" },
+    { id: "terrace", name: "Terrace" },
+  ],
+  largestParty: 8,
+  today: "2027-01-09",
+  furthest: "2027-02-28",
+  next: { at: "2027-02-01T09:00:00Z", from: "2027-03-01", to: "2027-03-31" },
+};
+const time = {
+  businessDay: "2027-01-09",
+  date: "2027-01-09",
+  time: "21:00",
+  zoneIds: ["room", "terrace"],
+  until: "23:00",
+  sitting: false,
+  period: "Dinner",
+};
+function press(root: HTMLElement, name: string) {
+  const button = [...root.querySelectorAll("button")].find((b) => b.textContent.trim() === name);
+  expect(button).toBeDefined();
+  button!.click();
+}
+it("lists departments before menus with the next table for two", () => {
+  const root = open({
+    front: {
+      ...front,
+      menus: [{ address: "food", name: "Food" }],
+      bookingDepartments: [restaurant, { name: "Bar", address: "bar", nextForTwo: null }],
+    },
+  });
+  expect(root.querySelector("h2")?.textContent.trim()).toBe("Book a table");
+  const rows = root.querySelectorAll("wt-menu-row");
+  expect(rows[0]?.getAttribute("label")).toBe("Restaurant");
+  expect(rows[0]?.getAttribute("description")).toContain("20:30");
+  expect(rows[1]?.getAttribute("label")).toBe("Bar");
+  expect(rows[2]?.getAttribute("label")).toBe("Food");
+});
+it("opens the only department, keeps late times under their evening and shows when a selected table is due back", async () => {
+  const root = open({ front }, (url) => {
+    if (url.pathname === "/_book/api/place/sol") return place;
+    if (url.pathname === "/_book/api/days/sol")
+      return { "2027-01-09": "open", "2027-01-10": "closed" };
+    if (url.pathname === "/_book/api/times/sol" && url.searchParams.get("day") === "2027-01-09")
+      return [
+        time,
+        { ...time, date: "2027-01-10", time: "00:15", until: null, sitting: true, part: "evening" },
+      ];
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  expect(root.textContent).toContain("Dogs welcome");
+  expect(root.textContent).toContain("Sun 10 Jan");
+  expect(root.textContent).toContain("Table for the rest of the evening");
+  press(root, "21:00");
+  expect(root.textContent).toContain("The table is yours until 23:00.");
+  press(root, "More…");
+  expect(root.textContent).toContain("March opens for booking on Mon 1 Feb at 10:00.");
+});
+it("omits Call without a phone and does not offer a time when switched off", async () => {
+  const root = open({ booking: "sol", front }, () => ({
+    ...place,
+    state: "off",
+    venue: { ...place.venue, phone: null },
+  }));
+  await expect.poll(() => root.textContent).toContain("No online bookings right now.");
+  expect(root.querySelector("[href^='tel:'],wt-choice-tile")).toBeNull();
+});
+it("offers the other area before the nearest day when the terrace fills", async () => {
+  const root = open({ booking: "sol", front }, (url) => {
+    if (url.pathname.includes("/place/")) return place;
+    const terrace = url.searchParams.get("zone") === "terrace";
+    if (url.pathname.includes("/days/"))
+      return { "2027-01-09": terrace ? "full" : "open", "2027-01-10": "open" };
+    return [
+      {
+        ...time,
+        businessDay: url.searchParams.get("day"),
+        date: url.searchParams.get("day"),
+        zoneIds: [url.searchParams.get("day") === "2027-01-09" ? "room" : "terrace"],
+      },
+    ];
+  });
+  await expect.poll(() => root.textContent).toContain("Terrace");
+  press(root, "Terrace");
+  await expect.poll(() => root.textContent).toContain("no availability");
+  const rows = root.querySelectorAll("wt-menu-row");
+  expect(rows[0]?.getAttribute("label")).toBe("Dining room");
+  expect(rows[1]?.getAttribute("label")).toContain("Sun 10 Jan");
+  expect(root.querySelector('[href="tel:+34910000000"]')).toBeTruthy();
+});
+it("removes the previous party's times when there are no tables and keeps the size limit on a different day", async () => {
+  const root = open({ front }, (url) => {
+    if (url.pathname.includes("/place/")) return place;
+    const n = url.searchParams.get("party");
+    if (url.pathname.includes("/days/")) {
+      const state = n === "9" ? "too_many" : n === "6" ? "full" : "open";
+      return { "2027-01-09": state, "2027-01-10": state };
+    }
+    return [time];
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  const size = (n: number) => root.querySelectorAll<HTMLElement>("wt-choice-tile")[n - 1]!.click();
+  size(9);
+  await expect
+    .poll(() => root.textContent)
+    .toContain("There is no availability for 9 or more guests on Sat 9 Jan.");
+  press(root, "Sun 10");
+  await expect
+    .poll(() => root.textContent)
+    .toContain("There is no availability for 9 or more guests on Sun 10 Jan.");
+  size(6);
+  await expect.poll(() => root.textContent).toContain("no availability for 6");
+  expect(root.textContent).not.toContain("21:00");
+  expect(root.querySelector("wt-menu-row")).toBeNull();
+});
+it("puts the month in place of times on a phone and beside them on desktop", async () => {
+  const original = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...original));
+  await page.viewport(390, 844);
+  const root = open({ front }, (url) =>
+    url.pathname.includes("/place/")
+      ? place
+      : url.pathname.includes("/days/")
+        ? { "2027-01-09": "open" }
+        : [time],
+  );
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "More…");
+  const column = root.querySelector<HTMLElement>(".month-open")!;
+  expect(column.getBoundingClientRect().width).toBe(0);
+  expect(root.scrollWidth).toBeLessThanOrEqual(390);
+  await page.viewport(1280, 900);
+  expect(column.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+    root.querySelector(".booking-calendar")!.getBoundingClientRect().right,
+  );
+});
+
+import { menuAppearances } from "../../test/published-menu.js";
+import { prepareMenuAppearance } from "../customer-menu-appearance.js";
+import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
+import { contrastRatio } from "@waitron/ui-core/theme";
+it.each(["dark", "light"] as const)(
+  "keeps selected choices readable on the venue's %s page",
+  async (theme) => {
+    const appearance = prepareMenuAppearance(WAITRON_DEFAULTS, menuAppearances[theme]);
+    const root = open({ front: { ...front, appearance } }, (url) =>
+      url.pathname.includes("/place/")
+        ? place
+        : url.pathname.includes("/days/")
+          ? { "2027-01-09": "open" }
+          : [time],
+    );
+    await expect.poll(() => root.textContent).toContain("Dinner");
+    const style = getComputedStyle(root.querySelector("button[aria-pressed=true]")!);
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    function hex(color: string) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      return (
+        "#" +
+        Array.from(ctx.getImageData(0, 0, 1, 1).data.slice(0, 3), (v) =>
+          v.toString(16).padStart(2, "0"),
+        ).join("")
+      );
+    }
+    expect(contrastRatio(hex(style.color), hex(style.backgroundColor))).toBeGreaterThanOrEqual(4.5);
+  },
+);
+it("keeps Call at the bottom of a short phone page when online booking is off", async () => {
+  const original = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...original));
+  await page.viewport(390, 844);
+  const root = open({ front }, () => ({ ...place, state: "off" }));
+  await expect.poll(() => root.textContent).toContain("No online bookings");
+  expect(root.querySelector("footer")!.getBoundingClientRect().bottom).toBeCloseTo(innerHeight, 0);
+});
+it("distinguishes a smaller Saturday limit from the last tile for the whole venue", async () => {
+  const root = open({ front }, (url) => {
+    if (url.pathname.includes("/place/")) return { ...place, largestParty: 12 };
+    if (url.pathname.includes("/days/"))
+      return {
+        "2027-01-09": url.searchParams.get("party") === "10" ? "too_many" : "open",
+        "2027-01-10": "open",
+      };
+    return [time];
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  root.querySelectorAll<HTMLElement>("wt-choice-tile")[9]!.click();
+  await expect
+    .poll(() => root.textContent)
+    .toContain("There is no availability for 10 guests on Sat 9 Jan.");
+  press(root, "Sun 10");
+  await expect.poll(() => root.textContent).toContain("Dinner");
+});
+import { bookingApi } from "./booking-api.js";
+it("reserves the booking key for availability reads while changing, never the venue or new bookings", async () => {
+  const reads: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, options: RequestInit) => {
+    reads.push(
+      url.split("?")[0] + " " + (new Headers(options.headers).get("Authorization") ?? "public"),
+    );
+    return Response.json(url.includes("/place/") ? place : []);
+  });
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const api = bookingApi("sol", "en", "existing");
+  const venue = await api.place();
+  await api.days(venue, 2);
+  await api.times(place.today, 2);
+  await bookingApi("sol", "en").times(place.today, 2);
+  expect(reads).toEqual([
+    "/_book/api/place/sol public",
+    "/_book/api/days/sol Bearer existing",
+    "/_book/api/days/sol Bearer existing",
+    "/_book/api/times/sol Bearer existing",
+    "/_book/api/times/sol public",
+  ]);
+});

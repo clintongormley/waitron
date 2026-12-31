@@ -1,3 +1,6 @@
+import { bookingPage, bookingPath } from "./booking/booking-page.js";
+import type { Department } from "./booking/booking-api.js";
+import { formatUpcomingDay } from "@waitron/shared";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { applyMenuAppearance } from "./customer-menu-live.js";
@@ -25,6 +28,7 @@ type CollectionRow = Timing & {
 };
 export type MenuFront = Pick<CustomerMenuSnapshot, "appearance" | "fontUrls"> &
   (Timing | { ordering?: never }) & {
+    bookingDepartments?: Department[];
     departments?: CollectionRow[];
     collectionOnly?: boolean;
     name: string;
@@ -69,7 +73,13 @@ export function menuLanguages(
   return languages;
 }
 
-export function showFront(main: HTMLElement, front: MenuFront) {
+export function showFront(main: HTMLElement, front: MenuFront, booking?: string) {
+  const choices = front.bookingDepartments;
+  const only =
+    choices?.length === 1 && !front.menus.length && !front.ordering
+      ? choices[0]?.address
+      : undefined;
+  if (booking || only) return bookingPage(main, front, booking ?? only!);
   const doc = main.ownerDocument;
   const { language, defaultLanguage, languages, name, address, menus, cloudOrigin } = front;
   const words = guestMenuWords(language, defaultLanguage);
@@ -127,6 +137,12 @@ export function showFront(main: HTMLElement, front: MenuFront) {
         <h1>${name}</h1>
         ${chooser}
       </header>
+      ${
+        choices?.length
+          ? html`<h2>${text.bookTable}</h2>
+              ${choices.map(({ name, address, nextForTwo }) => row(bookingPath(language, address), name, language, nextForTwo ? text.nextTwo!.replace("{at}", formatUpcomingDay(nextForTwo.date, language) + " " + nextForTwo.time) : undefined))}`
+          : nothing
+      }
       ${
         front.ordering
           ? html`<h2 lang=${words.language}>

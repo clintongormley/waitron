@@ -1,3 +1,4 @@
+import { callRestaurant } from "./call-restaurant.js";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import { saveCollectionValue } from "./collection-send.js";
 import { rememberOrder } from "./collection-navigation.js";
@@ -104,14 +105,6 @@ export async function focusCancel(panel: HTMLElement, change?: boolean) {
   );
   await button?.updateComplete;
   (button ?? panel.querySelector("h2"))?.focus();
-}
-
-export function callRestaurant(phone: string | null | undefined, label: string) {
-  return phone
-    ? html`<wt-button variant="primary" href=${"tel:" + phone}
-        >${label.replace("{phone}", phone)}</wt-button
-      >`
-    : nothing;
 }
 
 export function cancelledOrder(
