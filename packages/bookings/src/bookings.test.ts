@@ -43,7 +43,6 @@ import {
   markNoShow,
   recordBookingAdvance,
   seatBooking,
-  type UpdateBookingPatch,
 } from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import "./errors.js";
@@ -465,30 +464,25 @@ describe("updateBooking", () => {
     async (status) => {
       const { createdBy } = await setupVenue();
       const id = await seedBooking(createdBy, status);
+      const tableId = await makeTable();
+      await db.insert(bookingTables).values({ bookingId: id, tableId, position: 0 });
+      const other = await insertDiningTable("13", true);
       const before = await scoped((tx) => getBooking(tx, id));
-      await expect(scoped((tx) => updateBooking(tx, id, { partySize: 3 }))).rejects.toMatchObject({
-        code: "booking.invalid_transition",
-        params: { bookingId: id },
-      });
+      const edits = [
+        { partySize: 3 },
+        { tables: null },
+        { tableId: null },
+        { tables: [other] },
+        { tableId: other },
+      ];
+      for (const patch of edits)
+        await expect(scoped((tx) => updateBooking(tx, id, patch))).rejects.toMatchObject({
+          code: "booking.invalid_transition",
+          params: { bookingId: id },
+        });
       expect(await scoped((tx) => getBooking(tx, id))).toEqual(before);
     },
   );
-
-  it("gives a request other tables, but nothing else with them", async () => {
-    const { createdBy } = await setupVenue();
-    const id = await seedBooking(createdBy, "requested");
-    const tableId = await makeTable();
-    const change = (patch: UpdateBookingPatch) =>
-      scoped((tx) => updateBooking(tx, id, { ...patch, tables: [tableId] }));
-    await expect(change({ notes: "Window" })).rejects.toMatchObject({
-      code: "booking.invalid_transition",
-    });
-    await change({ notes: undefined });
-    expect(await scoped((tx) => getBooking(tx, id))).toMatchObject({
-      status: "requested",
-      tables: [{ id: tableId }],
-    });
-  });
 
   it("rejects a non-positive party size with booking.invalid", async () => {
     const { createdBy } = await setupVenue();
@@ -731,11 +725,9 @@ describe("a booking's end where its hours are painted", () => {
   it("follows a change of department alone, unless staff set it", async () => {
     const { book, change, second } = await paintedRooms();
     const usual = await book();
-    const twoHours = await book("16:00");
     const byHand = await book("16:15");
-    const all = [usual, twoHours, byHand];
-    for (const id of all) await change(id, { departmentId: second });
-    expect(await Promise.all(all.map(until))).toEqual(["17:00", "16:00", "16:15"]);
+    for (const id of [usual, byHand]) await change(id, { departmentId: second });
+    expect([await until(usual), await until(byHand)]).toEqual(["17:00", "16:15"]);
   });
 
   it("is staff's own from when they send it, usual or not, until it is lost", async () => {

@@ -467,7 +467,7 @@ export async function settleRoom(tx: Transaction, room: BookingRoom, ask: {
 }): Promise<{ found: boolean; moved: readonly string[] }>;
 ```
 
-**Which bookings may move.** `chosen_by` is `waitron`, `status` is `booked`, and `arrives_at` is at least 2 hours after `now`. Zones: `wanted_zone_id` when set, otherwise every zone of the department.
+**Which bookings may move.** `chosen_by` is `waitron`, `status` is `booked` (from stage 2 `requested` too), and `arrives_at` is at least 2 hours after `now`. Zones: `wanted_zone_id` when set, otherwise every zone of the department.
 
 **Writes.** `POST` and `PATCH /management-api/bookings` take `until` (`HH:MM`, or absent for the usual stay) and `tables: string[] | null`, where null lets Waitron choose, with optional `zoneId`. `until` at or before the time means the next day. A field left out is untouched. Today's window and the till still send one `tableId` until PR 8: null is "Waitron chooses", another table than the booking's first is a person's choice, and **the same table is no choice at all**, so correcting a phone number neither fixes a booking to its table nor cuts two tables to one.
 
@@ -556,11 +556,11 @@ The preview reads and arranges as `settleRoom` does, in a read transaction, and 
 - [ ] "Waitron chooses: Table 5, Table 6" once chosen. Pressing those tables keeps them (`chosen_by` person). "Waitron chooses" gives them back.
 - [ ] Taken: the amber box reads as picture 13, "Table 4 is booked 20:30–22:30" with the name, and offers a free table when there is one. Save reads **Save anyway**. Both rows then say "Table 4 is booked twice".
 - [ ] None: "No table is free for 6 at 20:30." without a button. Save works. Where the painted hours leave out a zone with tables, it names the zones Waitron looked in: "No table is free in Dining and Terrace for 6 at 20:30."
-- [ ] "Also booked: …" stays when a person chose the table, for its other bookings of the day that are Booked or Seated.
+- [ ] "Also booked: …" stays when a person chose the table, for its other bookings of the day that are Booked or Seated, and from stage 2 Requested.
 - [ ] A booking whose table staff chose, but which holds none now, says "No table", or "Waitron chooses: 12" when saving would give it table 12. Leaving it so sends neither tables nor zone.
 - [ ] Where saving gives none of the tables staff chose but others, because their zone has closed since, the list says "Waitron chooses: 12", without "Also booked".
 - [ ] A table deleted from the floor plan is offered only for the last evening it can be booked for, also after midnight, unless it is the booking's own or already chosen. The till offers it by the same rule.
-- [ ] An end somebody set stays when the date, time or party changes. When the party would arrive at it or later, the booking gets its usual length, and the window and the till say "Waitron will choose the end time (was 23:30)." A saved end equal to the usual length moves with the booking (the watcher, 31 December 2026, 13:48). So does an end of two hours, which a booking made before the hours were painted has. *Changed 31 December 2026, 16:17 (the watcher):* the booking now stores whether a person set its end, so an end staff sent stays also when it equals the usual length or two hours ([stage 2, 1a](2026-12-30-a1013-2-guest-page.md)). On the night the clocks go forward, a date-only move can lose an end that does not exist that night. The window says so; the till does not.
+- [ ] An end somebody set stays when the date, time or party changes. When the party would arrive at it or later, the booking gets its usual length, and the window and the till say "Waitron will choose the end time (was 23:30)." The booking stores whether a person set its end, so an end staff sent stays also when it equals the usual length, and one Waitron chose moves with the booking (the watcher, 31 December 2026, 16:17; [stage 2, 1a](2026-12-30-a1013-2-guest-page.md)). On the night the clocks go forward, a date-only move can lose an end that does not exist that night. The window says so; the till does not.
 - [ ] A table staff choose in a zone closed at that time is refused under Table: "Terrace is closed at that time."
 - [ ] One line under Date and Time: "Night of Wed 30 Dec", or "This time has passed." On the till "This time has passed." shows alone, without the line about the end.
 - [ ] Changing the department clears the tables.

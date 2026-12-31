@@ -306,8 +306,7 @@ export interface CustomerBookings {
   ): Promise<(T & { payments: CustomerBookingPayment[] })[]>;
   /**
    * Writes only the fields `change` gives. Refuses `booking.invalid_transition` unless the booking
-   * is still booked, or is a guest's request and `change` names only its table. It checks no
-   * permission.
+   * is still booked. It checks no permission.
    */
   change(
     tx: Transaction,

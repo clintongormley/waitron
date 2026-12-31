@@ -23,7 +23,7 @@ import { readOnlineBookingSettings } from "./settings.js";
 
 type DepartmentAsk = Omit<GuestAsk, "changing"> & {
   departmentId: string;
-  /** Without effect unless it is a booking of the department whose guests have yet to sit down. */
+  /** Without effect unless it is a booking of the department still booked; a request is not. */
   changing?: string;
 };
 

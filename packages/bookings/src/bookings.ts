@@ -531,10 +531,8 @@ export async function planBookingUpdate(
   requireValidBooking(patch);
   const time = patch.bookingTime === undefined ? undefined : storedTime(patch.bookingTime);
   let departmentId: string | undefined;
-  const onlyTables = Object.entries(patch).every(
-    ([field, value]) => value === undefined || ["tableId", "tables", "move"].includes(field),
-  );
-  const stored = await openBooking(tx, id, onlyTables);
+  // Only the floor's own move passes no room, and it moves a guest's request too.
+  const stored = await openBooking(tx, id, room === undefined);
   const held = stored.tables.flatMap(({ id }) => (id === null ? [] : [id]));
   const tableChanges =
     patch.tables !== undefined ||
@@ -618,12 +616,7 @@ export async function planBookingUpdate(
 export function updateBooking(
   tx: Transaction,
   id: string,
-  patch: UpdateBookingPatch & {
-    move?: true;
-    bookingDate?: never;
-    bookingTime?: never;
-    until?: never;
-  },
+  patch: { tableId: string; move: true },
   checkLayout?: CoreServices["bookingTableOffLayout"],
 ): Promise<void>;
 export function updateBooking(
