@@ -22,6 +22,7 @@ async function mount(readOnly = false, initial: object = doc, stale = false) {
   const footer = document.createElement("div");
   tab.addEventListener("footer-change", () => render(tab.renderFooter(), footer));
   Object.assign(tab, {
+    staleMessage: "These settings changed elsewhere.",
     departmentId: "d",
     language: "en",
     readOnly,
@@ -132,25 +133,48 @@ it("shows placeholders then names the failed read", async () => {
     .poll(() => tab.shadowRoot?.textContent)
     .toContain("Online booking could not be loaded.");
 });
-it("retries at the current revision, keeping the edited minutes and the other change", async () => {
-  const { tab, root, save, writes } = await mount(false, { ...doc, lastChangeMinutes: 90 }, true);
-  const input = root
-    .querySelector('[name="lastChangeMinutes"]')!
-    .shadowRoot!.querySelector("input")!;
-  for (const value of ["", "4", "45"]) {
-    input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    await tab.updateComplete;
-  }
-  save().click();
-  await expect.poll(() => save().closest("wt-form-actions")?.error).toContain("Save again");
-  expect(input.value).toBe("45");
-  expect(writes[0]).toMatchObject({ expectedRevision: 3, doc: { lastChangeMinutes: 45 } });
-  save().click();
-  await expect
-    .poll(() => writes[1])
-    .toMatchObject({ expectedRevision: 4, doc: { lastChangeMinutes: 45, lateMinutes: 25 } });
-});
+it.each(["45", "120"])(
+  "retries at the current revision, keeping %s minutes and the other change",
+  async (minutes) => {
+    const { tab, root, save, writes, field } = await mount(
+      false,
+      { ...doc, lastChangeMinutes: 90 },
+      true,
+    );
+    const input = root
+      .querySelector('[name="lastChangeMinutes"]')!
+      .shadowRoot!.querySelector("input")!;
+    for (const value of ["", "Welcome", "Updated"]) {
+      field.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+      await tab.updateComplete;
+      expect.soft(save().disabled).toBe(value === "Welcome");
+    }
+    for (const value of ["", minutes[0]!, minutes]) {
+      input.value = value;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await tab.updateComplete;
+    }
+    save().click();
+    await expect.poll(() => save().closest("wt-form-actions")?.error).toBeTruthy();
+    expect.soft(save().closest("wt-form-actions")?.error).toBe("These settings changed elsewhere.");
+    expect(input.value).toBe(minutes);
+    expect(writes[0]).toMatchObject({
+      expectedRevision: 3,
+      doc: { lastChangeMinutes: Number(minutes) },
+    });
+    save().click();
+    await expect
+      .poll(() => writes[1])
+      .toMatchObject({
+        expectedRevision: 4,
+        doc: {
+          lastChangeMinutes: Number(minutes),
+          lateMinutes: 25,
+          message: { en: "Updated", es: "Original" },
+        },
+      });
+  },
+);
 it("keeps a disabled department’s link hidden, restores saved weeks and forgets a cleared first message", async () => {
   const { tab, root, save, field } = await mount(false, {
     ...doc,

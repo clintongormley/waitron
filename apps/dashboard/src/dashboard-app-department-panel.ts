@@ -37,6 +37,7 @@ export function departmentPanel(
     return html`<online-booking-tab
       .request=${ctx.bookings.request}
       .departmentId=${subject.id}
+      .staleMessage=${t("printers.venue_stale")}
       .confirmOff=${onlineLinkConfirmation}
       .phoneError=${(phone: string) => (phone.length <= MAX_RECEIPT_PHONE_LENGTH && isValidVenueTelephone(phone, ctx.venueCountry) ? "" : t("receipts.invalid_phone"))}
       .ensurePhone=${async (phone?: string) => {

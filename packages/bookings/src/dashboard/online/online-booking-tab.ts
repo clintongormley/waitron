@@ -85,6 +85,7 @@ export class OnlineBookingTab extends LitElement {
     `,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
+  @property() staleMessage = "";
   @property() departmentId = "";
   @property() language = "";
   @property({ attribute: false }) bookingUrl?: (language: string) => Promise<string | undefined>;
@@ -157,7 +158,9 @@ export class OnlineBookingTab extends LitElement {
           current: () => this.draft!,
           snapshot: (d) => d,
           equal: (a, b) =>
-            JSON.stringify(a.doc) === JSON.stringify(b.doc) &&
+            JSON.stringify({ ...a.doc, message: undefined }) ===
+              JSON.stringify({ ...b.doc, message: undefined }) &&
+            a.doc.message[this.language] === b.doc.message[this.language] &&
             [a, b].every(
               (d) =>
                 Object.entries(d.opening ?? {}).every(
@@ -238,10 +241,15 @@ export class OnlineBookingTab extends LitElement {
           }
           if (previous.message[this.language] !== doc.message[this.language])
             merged.message = this.message(fresh.doc.message, doc.message[this.language] ?? "");
+          const limits = { ...this.draft!.limits };
+          for (const key of ["lastBookingMinutes", "lastChangeMinutes", "lateMinutes"] as const)
+            if (previous[key] === doc[key]) delete limits[key];
           this.view = fresh;
-          this.draft = { doc: merged, opening: {}, limits: {} };
+          this.draft = { doc: merged, opening: {}, limits };
           scope.commit({ doc: fresh.doc, opening: {}, limits: {} });
           scope.changed();
+          this.error = this.staleMessage;
+          return;
         } catch (failure) {
           if (scope === this.scope) this.error = codeMessage(codeOf(failure));
           return;
