@@ -412,9 +412,7 @@ export async function readBillAdvances(
     credits.set(advance.workingOrderId, list);
     const givenBack = refundsBack.find((row) => row.saleId === advance.saleId);
     const returnedBack =
-      advance.method === "booking_advance" && compareDecimal(gross, ZERO) === 0 && !advance.deducted
-        ? (givenBack?.returned ?? 0)
-        : 0;
+      compareDecimal(gross, ZERO) === 0 && !advance.deducted ? (givenBack?.returned ?? 0) : 0;
     // What that box took back with no refund coming back for it: kept as a charge or a tip, or
     // refunded in a row this box already holds.
     const unreturned = advance.takenBackThere

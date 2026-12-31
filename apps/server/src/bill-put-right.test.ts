@@ -108,6 +108,14 @@ const checkRefunds = ({ venue }: AdvanceVenue) =>
     refundProviderFor: async () => venue.card,
   });
 
+/** Staff record that the refund with no answer failed. */
+async function countFailed({ venue }: AdvanceVenue) {
+  const deps = { ...venue, refundProviderFor: async () => venue.card };
+  const [row] = venue.db.all<{ id: string }>(sql`select id from refunds where state = 'pending'`);
+  const by = { attestedBy: venue.adminId, note: "Not listed" };
+  await attestTenderRefund({ ...deps, admission: testTradingAdmission() }, row!.id, "failed", by);
+}
+
 /** A paid bill, 20.00 of salad and 10.00 of wine, that the old box went on with after the last copy
  * and this one before the old box's records came back. */
 async function switched(bill: {
@@ -307,47 +315,51 @@ it.each<[string, Step[], number[], number, number, boolean?]>([
   expect(byRate(box, billId)).toEqual({ "10.00": total });
 });
 
-it.each([
-  ["all 10.00 went back", "10.00", [-1000]],
-  ["8.00 went back and it kept 2.00 as a tip", "8.00", [-800, -200]],
+type There = "refund" | "tip" | "counted" | "whole";
+// The box is asked 10.00 too much, and files it off, when it finds the refund before the records come.
+it.each<[string, There, boolean, string, number[]]>([
+  ["10.00, unanswered until its records are here", "refund", false, "20.00", [-1000]],
+  ["8.00 so, 2.00 kept as a tip", "tip", false, "20.00", [-800, -200]],
+  ["10.00, found here before its records", "refund", true, "30.00", [-1000, -1000]],
+  ["10.00, counted as failed there too", "counted", false, "20.00", [-1000]],
+  ["10.00, after the switch", "whole", false, "20.00", [-1000]],
 ])(
-  "asks 20.00 for a salad when a refund counted as failed here is found after the old box took the deposit back: %s",
-  async (_, back, takenBack) => {
+  "closes a 20.00 bill after the old box gave its deposit back: %s",
+  async (_, how, early, asked, takenBack) => {
     const old = await provisionOldBox(main.db);
     const { seated, cardDeposit } = on(old).advances;
     const billId = await seated("Salad bowl", "Wine");
     await cardDeposit(billId, "10.00", "reader");
     await steps(takeOff("Salad bowl"), takeOff("Wine"))(old, billId);
-    old.venue.card.scriptNextRefund({
-      made: "completed",
-      answer: { kind: "uncertain", reason: "timeout" },
-    });
-    await depositBack(back)(old, billId);
+    const back = depositBack(how === "tip" ? "8.00" : "10.00");
+    if (how !== "whole") {
+      const answer = { kind: "uncertain", reason: "timeout" } as const;
+      old.venue.card.scriptNextRefund({ made: "completed", answer });
+      await back(old, billId);
+    }
     const box = await takeOverOnCopy(old);
+    if (how === "whole") await back(old, billId);
+    else await countFailed(box);
+    if (how === "counted") await countFailed(old);
     await checkRefunds(old);
-    if (back === "8.00") {
+    if (how === "tip") {
       const url = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
       const rest = { submissionId: randomUUID(), overpaid: "2.00" };
       on(old).ok(await send(old.venue.app, old.venue.cookie, "POST", url, rest));
     }
-    const { db, adminId, card } = box.venue;
-    const [refund] = db.all<{ id: string }>(sql`select id from refunds where state = 'pending'`);
-    await attestTenderRefund(
-      { ...box.venue, admission: testTradingAdmission(), refundProviderFor: async () => card },
-      refund!.id,
-      "failed",
-      { attestedBy: adminId, note: "Not listed" },
-    );
+    if (early) await checkRefunds(box);
     await answerNotPaid(box, billId);
     await add("Salad bowl")(box, billId);
     await returnedTo(box, old);
-    expect(await money(box, billId)).toBe("open 20.00, 20.00 owed, 0.00 over");
     await checkRefunds(box);
-    expect(await money(box, billId)).toBe("open 20.00, 20.00 owed, 0.00 over");
-    await close(box, billId);
-    expect((await balance(box, billId)).status).toBe("settled");
-    const filed = db.all<{ total: number }>(sql`select total from sales order by rowid`);
-    expect(filed.map(({ total }) => total)).toEqual([1000, ...takenBack, 2000]);
+    expect(await money(box, billId)).toBe(`open 20.00, ${asked} owed, 0.00 over`);
+    await payInCash(box.venue, billId, asked);
+    expect(await balance(box, billId)).toMatchObject({ status: "settled", overpaid: "0.00" });
+    const filed = box.venue.db.all<{ total: number }>(
+      sql`select total from sales order by rowid`,
+    );
+    const last = asked === "30.00" ? 3000 : 2000;
+    expect(filed.map(({ total }) => total)).toEqual([1000, ...takenBack, last]);
     await standsFiled(box, billId, { "10.00": 2000 });
   },
 );
