@@ -375,6 +375,7 @@ describe("recording that a table left without paying", () => {
         source: "device",
         deviceId: venue.deviceId,
         recordedAt: expect.any(String),
+        reopenings: 0,
       },
     ]);
     expect(answer.json).toEqual({
