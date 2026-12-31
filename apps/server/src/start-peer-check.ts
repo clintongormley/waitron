@@ -334,11 +334,18 @@ async function checkStartupPeers(deps: StartPeerCheckDeps) {
       held,
       trustSet,
       persist: async (doc) => {
-        if (
-          standingOf(doc, nodeId) !== "evicted" &&
-          !(await renewTakeover(deps, doc, activatedFrom))
-        )
-          await saveVerifiedMembership(db, doc);
+        if (standingOf(doc, nodeId) === "evicted") {
+          // A running box only pauses. A stopped box must remember its replacement's
+          // own removal even after that replacement falls silent.
+          const stop = await readHandoverRestriction(node, nodeId);
+          if (
+            stop?.successorNodeId !== doc.signerNodeId ||
+            charts.get(doc.signerNodeId) !== doc ||
+            !emergencyStop(stop, held)
+          )
+            return;
+        }
+        if (!(await renewTakeover(deps, doc, activatedFrom))) await saveVerifiedMembership(db, doc);
       },
     }),
     openOperation: isOpenSourceOperation(open),

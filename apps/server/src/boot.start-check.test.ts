@@ -968,6 +968,50 @@ describe("the start check on a real start", () => {
     });
   }, 60_000);
 
+  it("a stopped box remembers removal reported by its replacement after the replacement goes silent", async () => {
+    const url: string = await startPeer((box) => ({
+      heldMembership: spareChart(3, [
+        [box, "evicted", OWN_URL],
+        [SPARE.nodeId, "serving-primary", url],
+      ]),
+    }));
+    const booted = await boot(suite, {
+      spareUrl: url,
+      joined: true,
+      beforeStart: async (nodeId) => {
+        await writeNodeMembership(
+          suite.db,
+          spareChart(2, [
+            [nodeId, "sell-only", OWN_URL],
+            [SPARE.nodeId, "serving-primary", url],
+          ]),
+        );
+        await withNodeTransaction(suite.node, (tx) =>
+          recordHandoverRestrictionTx(tx, {
+            nodeId,
+            kind: "superseded",
+            operationId: null,
+            successorNodeId: SPARE.nodeId,
+            membershipTerm: 2,
+          }),
+        );
+      },
+    });
+    expect(booted.acceptingSales).toBe(false);
+    await server!.close();
+    server = undefined;
+    await new Promise<void>((done) => peer!.close(() => done()));
+    peer = undefined;
+    beforeServerStarts();
+    server = await startServer(booted.env, booted.env, {
+      waitingStart: { intervalMs: 60_000, secure: () => true },
+    });
+    const base = `http://127.0.0.1:${httpPort()}`;
+    expect(await (await fetch(base)).text()).not.toContain('action="/carry-on"');
+    expect((await fetch(base + "/carry-on", { method: "POST" })).status).toBe(404);
+    expect(await (await fetch(base + "/api/node")).json()).toMatchObject({ acceptingSales: false });
+  }, 60_000);
+
   it("a newer fencing chart naming no main box: no restriction, and the start goes on fenced by it (Ruling R7)", async () => {
     const url = await startPeer((box) => ({
       heldMembership: spareChart(2, [
