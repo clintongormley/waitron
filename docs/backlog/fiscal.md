@@ -1299,7 +1299,8 @@ switch, or has no sent time. What is still wrong:
   choice of 30 December 2026. Doing so filed the right amounts in one trial.
 - Both boxes took a 20.00 salad off, and a 14.00 set menu was sold here: Pay says 20.00 over where 6.00 is right, until
   the bill is reopened (run).
-- **Print** can ask how to send a corrected receipt and then file nothing, when both boxes took the same wine off (run).
+- **Print** can ask how to send a corrected receipt and then file nothing, when both boxes took the same
+  wine off or sold it again at another VAT rate (run). The receipts print again.
 - A 3.00 beer the old box had filed on a 30.00 bill, taken off here once its records are back, closes at the right
   30.00 (A2652).
 - What this box's bill says is filed, so a change the old box made and staff here do not enter is lost: a 10.00 wine
