@@ -44,6 +44,7 @@ function rulesData({ hours, endDate, publicHolidaysUseLeave }: Setup): WorkRules
         })),
       },
     ],
+    limits: [],
     breakRule: country.breakRule,
   };
 }

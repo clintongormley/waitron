@@ -6,6 +6,7 @@ import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import { barProfile, rotaApi, rotaWeek } from "../testing/rota-fixture.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
+import type { PublishDialog } from "./publish-dialog.js";
 import "./rota-view.js";
 import { STAFFING_STRINGS, tf } from "./strings.js";
 const frames: HTMLElement[] = [];
@@ -749,4 +750,57 @@ it("shows the break once at the end of two touching shifts", async () => {
   expect(root.querySelector("[data-shift=later] small")!.textContent).toContain(
     "Kitchen · Head chef · 15 min break",
   );
+});
+
+it("shows a broken limit in red and an unmet preference in amber on the shift and in Publish", async () => {
+  const { el, grid, root } = await mount();
+  grid.breaches = (["prefers_not", "cannot"] as const).map((kind) => ({
+    kind: "limit",
+    source: { kind: "limit" },
+    personId: "ana",
+    shiftId: "filled",
+    businessDay: "2026-12-01",
+    preference: kind === "prefers_not",
+    limits: [
+      {
+        id: kind,
+        kind,
+        personId: "ana",
+        weekdays: [2],
+        startsAt: kind === "cannot" ? "09:00" : null,
+        endsAt: kind === "cannot" ? "14:00" : null,
+        fromDate: null,
+        untilDate: null,
+      },
+    ],
+  }));
+  await grid.updateComplete;
+  const dialog = el.shadowRoot!.querySelector<PublishDialog>("rota-publish-dialog")!;
+  dialog.week = grid.week;
+  dialog.breaches = [...grid.breaches, ...grid.breaches];
+  dialog.open = true;
+  await dialog.updateComplete;
+  expect(dialog.shadowRoot!.querySelectorAll(".person-warnings li")).toHaveLength(2);
+  expect(dialog.shadowRoot!.querySelector(".person-warnings li")!.textContent).toContain("Cannot");
+  const notes = [...root.querySelectorAll("[data-shift=filled] small")].map((el) => el.textContent);
+  expect(notes.slice(-2)).toEqual([
+    "Cannot work on Tuesdays, 09:00–\u206014:00.",
+    "Prefers not to work on Tuesdays.",
+  ]);
+  const probe = document.createElement("span");
+  root.append(probe);
+  for (const [text, token] of [
+    ["Cannot work on Tuesdays, 09:00–\u206014:00.", "danger"],
+    ["Prefers not to work on Tuesdays.", "warning"],
+  ] as const) {
+    const line = [...root.querySelectorAll("small")].find((el) => el.textContent === text);
+    expect(line, text).toBeDefined();
+    probe.style.color = "var(--wt-color-" + token + ")";
+    expect(getComputedStyle(line!).color).toBe(getComputedStyle(probe).color);
+    const item = [...dialog.shadowRoot!.querySelectorAll(".person-warnings li")].find(
+      (li) => li.textContent === text,
+    );
+    expect(item, text).toBeDefined();
+    expect(getComputedStyle(item!).color, text).toBe(getComputedStyle(probe).color);
+  }
 });

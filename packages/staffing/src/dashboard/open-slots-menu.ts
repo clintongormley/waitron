@@ -5,8 +5,7 @@ import { customElement, property } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import type { RotaWeek } from "../staffing-types.js";
 import { dateLabel } from "./format.js";
-import type { WorkRulesData } from "@waitron/workforce/work-rules";
-import { candidateWarnings, breachText } from "./rota-warnings.js";
+import { candidateWarnings, breachText, type RotaRules } from "./rota-warnings.js";
 import { openSlots, type OpenSlot } from "./rota-model.js";
 import { t, tf } from "./strings.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -102,7 +101,7 @@ export class OpenSlotsMenu extends LitElement {
     `,
   ];
   @property({ attribute: false }) week!: RotaWeek;
-  @property({ attribute: false }) rules: WorkRulesData | null = null;
+  @property({ attribute: false }) rules: RotaRules | null = null;
   @property() personId = "";
   @property() businessDay = "";
   @property({ type: Boolean }) busy = false;

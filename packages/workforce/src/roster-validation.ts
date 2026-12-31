@@ -1,4 +1,5 @@
-import { addDay } from "@waitron/shared";
+import { limitBreaches, type LimitBreach } from "./limit-checks.js";
+import { addDay, type BusinessDayClock } from "@waitron/shared";
 import { contractedWeekMinutes, contractParts, plannedMinutes } from "./contract-hours.js";
 import { rulesOn } from "./work-rules.js";
 import type { RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
@@ -81,6 +82,7 @@ export interface SplitNotAllowedBreach extends DayBreach {
   shiftId: string;
 }
 export type RosterBreach =
+  | LimitBreach
   | RestTooShortBreach
   | ExceedsDailyMaxBreach
   | ExceedsWeeklyMaxBreach
@@ -309,10 +311,23 @@ function checkSplit({ personId, businessDay, shifts, rules, asked }: Workday): R
  * days, so `shifts` should reach a day beyond them on both sides. */
 export function validateRoster(
   shifts: readonly PlannedShift[],
-  { data, weeks }: { data: WorkRulesData; weeks: readonly string[] },
+  {
+    data,
+    weeks,
+    clock,
+  }: { clock: BusinessDayClock; data: WorkRulesData; weeks: readonly string[] },
 ): RosterBreach[] {
   const people = workdaysByPerson(shifts, data, weeks);
   return [
+    ...shifts.flatMap((shift) => {
+      const ownWeek = weeks.includes(weekStartOf(shift.businessDay));
+      return limitBreaches(
+        shift,
+        data.limits,
+        clock,
+        ownWeek ? undefined : (day) => weeks.includes(weekStartOf(day)),
+      );
+    }),
     ...people.flatMap(checkRest),
     ...people.flatMap(checkDay),
     ...people.flatMap((days) => checkWeek(days, data)),

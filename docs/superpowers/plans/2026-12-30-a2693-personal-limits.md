@@ -52,7 +52,7 @@ The answer of `GET /management-api/roster/breaches` gains `clock`. In `GET /mana
 2. **A shift that touches two business days** is compared on each of them.
 3. **Overlap.** For Cannot work and Prefers not to work, any part of the shift inside warns; only touching does not. For Works only, any part outside every entry in force that day warns, once, and the sentence names all entries. Entries whose dates do not cover the day do not count: with no other Works only, the day is free.
 4. **Prefers to work with times** warns only on a ticked day, and only when part of the shift is outside every such time of that day.
-5. **One warning for each limit and shift,** except Works only (point 3) and Prefers to work, which are read together. Two limits broken are two sentences.
+5. **One warning for each limit and shift,** except Works only (point 3) and Prefers to work, which are read together. Each shift card keeps its own sentences. In the warning list and its count, show an identical personal limit sentence only once per person, even across shifts (watcher, 31 December 2026, 01:23).
 6. **In the person's favour.** For a whole-day Prefers to work that covers the slot's day, the picker shows "Prefers to work on Saturdays." in grey, not amber. It is no warning, changes no count, and does not change the order of the people.
 7. **An expired limit** is in the server's answer, because a save sends the whole set, but no list or count shows it. It cannot be removed from the window; nothing on screen refers to it.
 8. **The two saves.** A limit added on the Rota raises the person's contract revision. So a contract window that was already open is refused on Save, and cannot wipe it.

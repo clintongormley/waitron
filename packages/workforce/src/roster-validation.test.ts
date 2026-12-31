@@ -53,6 +53,7 @@ const rules = (
     },
   ],
   contracts,
+  limits: [],
   breakRule: { ...country.breakRule, counts: true },
 });
 const split = (limits: Partial<RuleFigures["split"]>) => ({ split: { ...OFF.split, ...limits } });
@@ -110,7 +111,12 @@ const check = (
   shifts: PlannedShift[],
   data: WorkRulesData,
   weeks = [...new Set(shifts.map((s) => weekStartOf(s.businessDay)))],
-): RosterBreach[] => validateRoster(shifts, { data, weeks });
+): RosterBreach[] =>
+  validateRoster(shifts, {
+    data,
+    weeks,
+    clock: { timeZone: "UTC", dayCutover: "00:00", cutoverChanges: [] },
+  });
 
 describe("validateRoster — every check", () => {
   /** `broken` is one minute past `limit`, `kept` one minute inside it. */
@@ -719,4 +725,40 @@ describe("validateRoster — split shifts", () => {
       expect(check(rows, rules(refused, [contract("p1"), without]))).toEqual([notAllowed("p1-b")]);
     });
   });
+});
+
+it("warns on Sunday's shift when it crosses into a forbidden Monday", () => {
+  const data = rules({}, []);
+  data.limits = [
+    {
+      id: "off",
+      personId: "p1",
+      kind: "cannot",
+      weekdays: [1],
+      startsAt: null,
+      endsAt: null,
+      fromDate: null,
+      untilDate: null,
+    },
+  ];
+  const night = shift("p1", "2026-01-11T20:00Z", "2026-01-12T07:00Z");
+  const warnings = (weeks: string[]) =>
+    validateRoster([night], {
+      data,
+      weeks,
+      clock: { timeZone: "UTC", dayCutover: "05:00", cutoverChanges: [] },
+    });
+  expect(warnings([MON])).toMatchObject([
+    { kind: "limit", shiftId: night.shiftId, businessDay: "2026-01-12" },
+  ]);
+  expect(warnings(["2026-01-12"])).toEqual(warnings([MON]));
+  expect(warnings([MON, "2026-01-12"])).toEqual(warnings([MON]));
+  expect(warnings(["2026-01-19"])).toEqual([]);
+  data.limits[0]!.weekdays = [0, 1];
+  expect(warnings(["2026-01-12"])).toMatchObject([{ kind: "limit", businessDay: "2026-01-12" }]);
+  expect(warnings([MON, "2026-01-12"])).toMatchObject([
+    { kind: "limit", businessDay: "2026-01-11" },
+  ]);
+  data.limits[0]!.weekdays = [0];
+  expect(warnings(["2026-01-12"])).toEqual([]);
 });

@@ -1,3 +1,4 @@
+import { limitColumns, readLimitRows } from "./work-rules-read.js";
 import { isDeepStrictEqual } from "node:util";
 import { asc, eq, inArray, ne } from "drizzle-orm";
 import { nowIso, readVenueClock, type Transaction } from "@waitron/db";
@@ -86,24 +87,9 @@ async function readStored(tx: Transaction, personIds: string[], withPay: boolean
   return byPerson;
 }
 
-const limitColumns = {
-  id: personLimits.id,
-  personId: personLimits.personId,
-  kind: personLimits.kind,
-  weekdays: personLimits.weekdays,
-  startsAt: personLimits.startsAt,
-  endsAt: personLimits.endsAt,
-  fromDate: personLimits.fromDate,
-  untilDate: personLimits.untilDate,
-};
-
 /** Every limit of these people, those over too. */
 async function readLimits(tx: Transaction, personIds: string[]) {
-  const rows: PersonLimit[] = await tx
-    .select(limitColumns)
-    .from(personLimits)
-    .where(inArray(personLimits.personId, personIds))
-    .orderBy(asc(personLimits.createdAt), asc(personLimits.id));
+  const rows = await readLimitRows(tx, personIds);
   const byPerson = new Map<string, PersonLimit[]>(personIds.map((id) => [id, []]));
   for (const row of rows) byPerson.get(row.personId)!.push(row);
   return byPerson;

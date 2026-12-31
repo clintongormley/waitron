@@ -109,7 +109,10 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
     for (const shift of placed)
       if (shift.personId === person.personId) shift.inactiveName = person.name;
   }
-  const rules = await readWorkRules(tx, { personIds: people.map((p) => p.personId) });
+  const rules = await readWorkRules(tx, {
+    includeLimits: false,
+    personIds: people.map((p) => p.personId),
+  });
   const minutes = plannedMinutes(placed, rules.breakRule);
   const period = { start: week, end: addDays(week, 7) };
   const leave = await tx
