@@ -9,7 +9,7 @@ import {
   invalidFieldsMessage,
   type DashboardRequest,
 } from "@waitron/dashboard-kit";
-import { addDay, formatDateRange, formatDayLength } from "@waitron/shared";
+import { addDay, formatAbsoluteDate, formatDateRange, formatDayLength } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
@@ -88,6 +88,9 @@ function draftFor(contracts: ContractDraft[], index: number, today: string): Dra
     ends: contract?.endDate ?? "",
     fields: fields(contract && displayed(contract, today)),
   };
+}
+function newContractFrom(day: string) {
+  return t("newFrom").replace("{date}", formatAbsoluteDate(day, currentLocale()));
 }
 function dates(start: string, end: string | null) {
   return end ? formatDateRange(start, end, currentLocale()) : changeLabel(start);
@@ -601,7 +604,7 @@ export class ContractWindow extends LitElement {
       open
       heading=${title}
       description-subtitle
-      .description=${dates(c.row.startsOn, end)}
+      .description=${c.index > 0 && c.row.startsOn === contract.startDate ? newContractFrom(c.row.startsOn) : dates(c.row.startsOn, end)}
       .beforeClose=${async (reason: LeaveReason) => !this.leave || (await this.leave.request({ scopes: [this.correctionId], reason, proceed() {} })) === "proceeded"}
       @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector("[data-done]"))}
       @wt-close=${close}
@@ -611,7 +614,7 @@ export class ContractWindow extends LitElement {
         <wt-button slot="cancel" variant="secondary" @click=${() => modal().requestClose("cancel")}
           >${hoursText(currentLocale(), "action.cancel")}</wt-button
         >
-        ${c.row.startsOn > this.loaded.today && (c.row.startsOn !== contract.startDate || !this.loaded.contracts.some((saved) => saved.id === contract.id && saved.startDate <= this.loaded.today)) ? html`<wt-button slot="cancel" data-remove variant="danger" @click=${() => finish(true)}>${t("remove")}</wt-button>` : nothing}
+        ${c.row.startsOn > this.loaded.today && (c.row.startsOn !== contract.startDate || !this.loaded.contracts.some((saved) => saved.id === contract.id && saved.startDate <= this.loaded.today)) ? html`<wt-button slot="cancel" data-remove variant="danger" @click=${() => finish(true)}>${t(contract.terms.length === 1 ? "removeContract" : "remove")}</wt-button>` : nothing}
         <wt-button
           data-done
           variant=${saveActionState(this.correctionScope).variant}
@@ -638,6 +641,8 @@ export class ContractWindow extends LitElement {
         size="standard"
         open
         heading=${title}
+        description-subtitle
+        .description=${!active && this.draft.index > 0 ? t("newContract") : ""}
         .dismissible=${!this.busy}
         .beforeClose=${this.beforeClose}
         @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector("[data-save]"))}
@@ -658,6 +663,10 @@ export class ContractWindow extends LitElement {
                     this.correcting = { index, row, fields: this.correctionFields(index, row) };
                     this.trackCorrection();
                   },
+                  (row) =>
+                    contracts.some((contract, index) => index > 0 && contract.terms[0] === row)
+                      ? newContractFrom(row.startsOn)
+                      : changeLabel(row.startsOn),
                 )
               : nothing
           }

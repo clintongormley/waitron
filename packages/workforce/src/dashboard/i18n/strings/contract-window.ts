@@ -85,6 +85,28 @@ const words = {
     "eu-ES": "Gehitu kontratua",
     "ca-ES-valencia": "Afig un contracte",
   },
+  newContract: {
+    en: "New contract",
+    es: "Nuevo contrato",
+    "ca-ES": "Contracte nou",
+    "gl-ES": "Novo contrato",
+    "eu-ES": "Kontratu berria",
+  },
+  newFrom: {
+    en: "New contract from {date}",
+    es: "Nuevo contrato desde el {date}",
+    "ca-ES": "Contracte nou des del {date}",
+    "gl-ES": "Novo contrato desde o {date}",
+    "eu-ES": "Kontratu berria {date} egunetik aurrera",
+  },
+  removeContract: {
+    en: "Remove this contract",
+    es: "Quitar este contrato",
+    "ca-ES": "Treu aquest contracte",
+    "ca-ES-valencia": "Trau este contracte",
+    "gl-ES": "Retira este contrato",
+    "eu-ES": "Kendu kontratu hau",
+  },
   remove: {
     en: "Remove this change",
     es: "Quitar este cambio",

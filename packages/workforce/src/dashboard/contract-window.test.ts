@@ -605,16 +605,28 @@ it("puts Cancel before Remove and keeps the contract heading on a raised card", 
   );
   expect(root.querySelector("wt-card[raised] h3")?.textContent).toBe("Contract");
 });
+it("names a later contract in Changes and says when Remove takes the whole contract", async () => {
+  const { root, press, ready } = await show([{ ...original, endDate: "2026-01-31" }, future]);
+  const [second, firstRow] = root.querySelectorAll("wt-menu-row");
+  expect(firstRow!.label).toMatch(/^From /);
+  expect(second!.label).toMatch(/^New contract from 1\sFeb\s2026$/);
+  await press("wt-menu-row");
+  await ready();
+  expect(root.querySelectorAll("wt-modal")[1]!.description).toBe(second!.label);
+  expect(root.querySelector("[data-remove]")!.textContent!.trim()).toBe("Remove this contract");
+});
 it("takes the keyboard to Start date after Add contract", async () => {
   const { root, press } = await show([ended]);
   await press("[data-add]");
   expect(root.activeElement).toBe(root.querySelector("wt-input"));
+  expect(root.querySelector("wt-modal")!.description).toBe("New contract");
 });
 it("closes a correction before removing it and focuses Changes when its row goes", async () => {
   const { root, press, ready } = await show([{ ...original, terms: [first, planned] }]);
   await press("wt-menu-row");
   await ready();
   const modal = root.querySelectorAll("wt-modal")[1]!;
+  expect(root.querySelector("[data-remove]")!.textContent!.trim()).toBe("Remove this change");
   await press("[data-remove]");
   expect(modal.open).toBe(false);
   await expect.poll(() => root.activeElement?.id).toBe("changes");
