@@ -79,7 +79,7 @@ function breakLabel(week: RotaWeek) {
 function shiftNotes(week: RotaWeek, shiftId: string) {
   const shift = shiftOf(week, shiftId);
   const words = conflict(week, shift.personId, shift);
-  return html`${shiftWorkLines(shift, currentLocale(), week.timeZone).map((line) => html`<small>${line}</small>`)}${words ? html`<small class="danger">${keepTimesTogether(words)}</small>` : nothing}${swapNote(week, shiftId)}`;
+  return html`${shiftWorkLines(shift, currentLocale(), week.timeZone).map((line) => html`<small>${keepTimesTogether(line)}</small>`)}${words ? html`<small class="danger">${keepTimesTogether(words)}</small>` : nothing}${swapNote(week, shiftId)}`;
 }
 function swapNote(week: RotaWeek, shiftId: string) {
   return week.openSwaps.some((s) => s.fromShiftId === shiftId || s.toShiftId === shiftId)

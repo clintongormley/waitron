@@ -542,8 +542,8 @@ describe("Rota address and person details", () => {
     );
     for (const grid of [role, person]) {
       const row = grid.querySelector("[data-shift=filled]")!;
-      expect(row.textContent).toContain("Setup time 09:00–09:15 · Set tables");
-      expect(row.textContent).toContain("Cleanup time 16:30–17:00 · Close terrace");
+      expect(row.textContent).toContain("Setup time 09:00–\u206009:15 · Set tables");
+      expect(row.textContent).toContain("Cleanup time 16:30–\u206017:00 · Close terrace");
       expect(grid.querySelector("[data-shift=part]")!.textContent).not.toMatch(
         /Setup time|Cleanup time|Hidden/,
       );
