@@ -478,7 +478,7 @@ Al aprobar una ausencia, también se retiran los cambios abiertos de los turnos 
 
 ## Qué significa un aviso en Turnos {#rota-warnings}
 
-Si el aviso se refiere a las horas o al descanso, fíjate en el origen del límite. Verás el contrato de la persona, el nombre de su perfil de reglas o **Regla personalizada**.
+Selecciona el número de avisos para ver qué debes revisar de cada persona. Si el aviso se refiere a las horas o al descanso, fíjate en el origen del límite. Verás el contrato de la persona, el nombre de su perfil de reglas o **Regla personalizada**.
 
 Si alguien termina el domingo a las 23:00 y empieza el lunes a las 09:00, descansa 10 horas. Si su perfil exige 12, revisa las dos semanas antes de mover un turno.
 
@@ -597,7 +597,7 @@ aprobación o el desacuerdo estén pendientes.
 
 Para comparar las horas de cada persona con su contrato, abre **Horas** y elige **Totales** si ves las dos pestañas. En el mes actual, la diferencia incluye los turnos pendientes del cuadrante publicado. Si solo has publicado la primera semana, puede parecer que faltan muchas horas.
 
-En España, piensa en un noviembre con dos festivos y sin ausencias. Para una jornada de 40 horas semanales, cuenta 40 ÷ 7 horas por día natural y resta 40 ÷ 6 horas por festivo. El cálculo es 30 × 40 ÷ 7 − 2 × 40 ÷ 6, es decir, 158 h 6 min.
+En España, piensa en un noviembre con dos festivos y sin ausencias. Para una jornada de 40 horas semanales, cuenta 40 ÷ 7 horas por día natural y resta 40 ÷ 6 horas por festivo. El cálculo es 30 × 40 ÷ 7 − 2 × 40 ÷ 6, es decir, 158 h 6 min.
 
 Para que alguien libre, asígnale menos horas. No tienes que marcar nada. Si el mes va a reducir las horas pendientes de librar, verás cuántas quedarán cuando publiques el cuadrante hasta fin de mes.
 
@@ -611,9 +611,9 @@ Si el saldo es incorrecto, elige **Corregir…**, escribe el nuevo total e indic
 
 ## Descargar para nóminas {#payroll-download}
 
-Para enviar el mes a tu gestoría, elige **Descargar para nóminas (XLSX)** en **Totales**. Hasta que se cierre el mes, el botón dice **hasta hoy**.
+Para enviar el mes a tu gestoría, elige **Descargar para nóminas (XLSX)** en **Totales**. Hasta que se cierre el mes, el botón dice **Descargar para nóminas, hasta hoy (XLSX)**.
 
-Mientras el mes siga abierto, las cifras pueden cambiar. El archivo incluye las horas trabajadas, las de contrato, las diferencias, las horas nocturnas y en festivos, las horas de más y los días de vacaciones en nómina, y los saldos. Las horas van en decimales. Por ejemplo, 12 h 20 min son 12,33. El archivo no incluye sueldos. Waitron no paga a nadie. Incluye las propinas si puedes ver y exportar los informes.
+Mientras el mes siga abierto, las cifras pueden cambiar. El archivo incluye las horas trabajadas, las de contrato, las diferencias, las horas nocturnas y en festivos, las horas de más y los días de vacaciones en nómina, y los saldos. Incluye las propinas si puedes ver y exportar los informes. Las horas van en decimales. Por ejemplo, 12 h 20 min son 12,33. El archivo no incluye sueldos. Waitron no paga a nadie.
 
 ## Cerrar las horas del mes {#monthly-hours-close}
 

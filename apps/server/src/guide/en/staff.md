@@ -455,7 +455,7 @@ Approving time off also withdraws open swaps for the shifts it removes. If a col
 
 ## What a rota warning means {#rota-warnings}
 
-A warning about hours or rest tells you where the limit comes from. Look for the person’s contract, the name of their rule profile or **Custom rule**.
+Select the warning count to see what needs attention for each person. A warning about hours or rest tells you where the limit comes from. Look for the person’s contract, the name of their rule profile or **Custom rule**.
 
 If someone finishes at 23:00 on Sunday and starts at 09:00 on Monday, they have 10 hours off. If their profile requires 12, check both weeks before you move a shift.
 
@@ -568,7 +568,7 @@ open.
 
 To compare each person’s hours with their contract, open **Hours** and choose **Totals** if you see both tabs. For the current month, the difference includes the remaining shifts on the published rota. If you’ve published only the first week, the shortfall can look large.
 
-In Spain, take a November with two public holidays and no leave. For a 40-hour week, count 40 ÷ 7 hours per calendar day and subtract 40 ÷ 6 hours per public holiday. That gives 30 × 40 ÷ 7 − 2 × 40 ÷ 6, or 158 h 6 min.
+In Spain, take a November with two public holidays and no leave. For a 40-hour week, count 40 ÷ 7 hours per calendar day and subtract 40 ÷ 6 hours per public holiday. That gives 30 × 40 ÷ 7 − 2 × 40 ÷ 6, or 158 h 6 min.
 
 To give someone time off, plan fewer hours. You don’t need to mark the time off. If the shorter month will use up time off, you can see how much will remain once you’ve published the rota to the end of the month.
 
@@ -582,9 +582,9 @@ If the balance is wrong, choose **Correct…**, enter the new total and give a r
 
 ## Download for payroll {#payroll-download}
 
-To send the month to your payroll office, choose **Download for payroll (XLSX)** in **Totals**. Until the month closes, the button says **so far**.
+To send the month to your payroll office, choose **Download for payroll (XLSX)** in **Totals**. Until the month closes, the button says **Download for payroll so far (XLSX)**.
 
-The figures can still change while the month is open. The file shows hours worked, contract hours, differences, night and public holiday hours, extra hours and holiday days on payroll, and balances. Hours are decimals. For example, 12 h 20 min appears as 12.33. The file has no wages. Waitron pays nobody. It includes tips if you can view and export reports.
+The figures can still change while the month is open. The file shows hours worked, contract hours, differences, night and public holiday hours, extra hours and holiday days on payroll, and balances. It includes tips if you can view and export reports. Hours are decimals. For example, 12 h 20 min appears as 12.33. The file has no wages. Waitron pays nobody.
 
 ## Close monthly hours {#monthly-hours-close}
 

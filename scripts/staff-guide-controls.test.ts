@@ -21,6 +21,7 @@ it.each(GUIDE_LANGUAGES)(
       rota("staffing.breach.custom"),
       rota("staffing.rota.publish_anyway"),
       t("hours.payroll"),
+      t("hours.payroll_open"),
     ]) {
       expect(guide.includes(`**${label}**`), label).toBe(true);
     }

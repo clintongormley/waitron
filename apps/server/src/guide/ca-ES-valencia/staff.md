@@ -464,7 +464,7 @@ En aprovar una absència, també es retiren els canvis oberts dels torns que es 
 
 ## Què vol dir un avís al quadrant {#rota-warnings}
 
-Si l’avís és sobre les hores o el descans, fixa’t d’on ve el límit. Hi voràs el contracte de la persona, el nom del seu perfil de regles o **Regla personalitzada**.
+Selecciona el nombre d’avisos per a vore què has de revisar de cada persona. Si l’avís és sobre les hores o el descans, fixa’t d’on ve el límit. Hi voràs el contracte de la persona, el nom del seu perfil de regles o **Regla personalitzada**.
 
 Si algú acaba diumenge a les 23:00 i comença dilluns a les 09:00, descansa 10 hores. Si el seu perfil n’exigix 12, revisa les dos setmanes abans de moure un torn.
 
@@ -577,7 +577,7 @@ pendents.
 
 Per a comparar les hores de cada persona amb el seu contracte, obri **Hores** i tria **Totals** si veus les dos pestanyes. En el mes actual, la diferència inclou els torns pendents del quadrant publicat. Si només has publicat la primera setmana, pot semblar que falten moltes hores.
 
-A Espanya, pensa en un novembre amb dos festius i sense absències. Per a una jornada de 40 hores setmanals, compta 40 ÷ 7 hores per dia natural i resta 40 ÷ 6 hores per festiu. El càlcul és 30 × 40 ÷ 7 − 2 × 40 ÷ 6, és a dir, 158 h 6 min.
+A Espanya, pensa en un novembre amb dos festius i sense absències. Per a una jornada de 40 hores setmanals, compta 40 ÷ 7 hores per dia natural i resta 40 ÷ 6 hores per festiu. El càlcul és 30 × 40 ÷ 7 − 2 × 40 ÷ 6, és a dir, 158 h 6 min.
 
 Perquè algú faça festa, assigna-li menys hores. No cal marcar res. Si el mes reduirà les hores de festa pendents, voràs quantes en quedaran quan publiques el quadrant fins a final de mes.
 
@@ -591,9 +591,9 @@ Si el saldo és incorrecte, tria **Corregix…**, escriu el nou total i indica e
 
 ## Descàrrega per a nòmines {#payroll-download}
 
-Per a enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que es tanque el mes, el botó diu **fins avui**.
+Per a enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que es tanque el mes, el botó diu **Descarrega per a nòmines, fins avui (XLSX)**.
 
-Mentre el mes estiga obert, les xifres poden canviar. El fitxer inclou les hores treballades, les de contracte, les diferències, les hores nocturnes i en festius, les hores de més i els dies de vacances en nòmina, i els saldos. Les hores s’expressen en decimals. Per exemple, 12 h 20 min són 12,33. El fitxer no inclou sous. Waitron no paga a ningú. Inclou les propines si pots veure i exportar els informes.
+Mentre el mes estiga obert, les xifres poden canviar. El fitxer inclou les hores treballades, les de contracte, les diferències, les hores nocturnes i en festius, les hores de més i els dies de vacances en nòmina, i els saldos. Inclou les propines si pots veure i exportar els informes. Les hores s’expressen en decimals. Per exemple, 12 h 20 min són 12,33. El fitxer no inclou sous. Waitron no paga a ningú.
 
 ## Tanca les hores del mes {#monthly-hours-close}
 
