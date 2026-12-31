@@ -116,7 +116,7 @@ it("reads the preview again after Refund closes", async () => {
 
 it.each([
   ["a corrected receipt", { invoiceType: "R5", billId: "wo-4" }],
-  ["a reopened bill's first receipt", { invoiceType: "F2", workingOrderId: "wo-4" }],
+  ["a first receipt opened without its bill", { invoiceType: "F2", workingOrderId: "wo-4" }],
 ])("offers the delivery choices of its bill when pressed on %s", async (_name, over) => {
   const previewFullInvoice = vi.fn().mockResolvedValue({
     number: "A/1",

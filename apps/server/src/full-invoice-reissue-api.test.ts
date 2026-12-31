@@ -1954,7 +1954,7 @@ describe("Make it a full invoice on a corrected receipt", () => {
     return { ...bill, correctedId: await corrected(bill, [["Toast", "4.00"]]) };
   }
 
-  /** Every document filed since the receipt, in order. */
+  /** The receipt and every document filed after it, in order. */
   function filed(saleId: string) {
     return venue.db
       .all<{ id: string }>(
