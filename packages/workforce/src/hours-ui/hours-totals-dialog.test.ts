@@ -65,9 +65,15 @@ async function holidays(
   };
 }
 
+const winter = [
+  { year: 2027, from: "2027-12-27", through: "2027-12-31", days: 5, before: 6, after: 11 },
+  { year: 2028, from: "2028-01-01", through: "2028-01-05", days: 5, before: 25, after: 30 },
+];
+
 it("opens the whole booking from either year but deducts only this year's days", async () => {
   const booking = { absenceId: "winter", startsOn: "2027-12-27", endsOn: "2028-01-05" };
   const opened: string[] = [];
+  const preview = await mount("<div></div>");
   const input = {
     booked: 5,
     left: 27,
@@ -76,8 +82,16 @@ it("opens the whole booking from either year but deducts only this year's days",
       { ...booking, from: "2028-01-01", through: booking.endsOn, days: 5 },
     ],
   };
-  const { card, figures } = await holidays(input, "en-GB", "2027-08-04", false, undefined, (id) =>
-    opened.push(id),
+  const { card, figures } = await holidays(
+    input,
+    "en-GB",
+    "2027-08-04",
+    false,
+    undefined,
+    (id, _opener, cardYear) => {
+      opened.push(id);
+      render(holidayPreview(winter, cardYear, "en-GB", "Holidays left today"), preview);
+    },
   );
   expect(figures.slice(-4)).toEqual([
     "Booked 27 – 31 Dec 2027Change…",
@@ -95,6 +109,10 @@ it("opens the whole booking from either year but deducts only this year's days",
       "Change holiday, 27 Dec 2027 – 5 Jan 2028",
     );
     button.click();
+    expect(Array.from(preview.querySelectorAll("wt-sum-lines"), (sum) => sum.total)).toEqual([
+      "11 days",
+      "",
+    ]);
   }
   expect(opened).toEqual(["winter", "winter"]);
   const narrow = await holidays(input, "eu-ES", "2027-08-04", false, undefined, () => {});
@@ -831,10 +849,6 @@ it("pairs each time adjustment with its own date, reason and author without a re
 
 it("shows only the card year's balance when cancelling across New Year", async () => {
   const root = await mount("<div></div>");
-  const winter = [
-    { year: 2027, from: "2027-12-27", through: "2027-12-31", days: 5, before: 6, after: 11 },
-    { year: 2028, from: "2028-01-01", through: "2028-01-05", days: 5, before: 25, after: 30 },
-  ];
   render(holidayPreview(winter, 2027, "en-GB", "Holidays left today"), root);
   const figures = await Promise.all(
     Array.from(root.querySelectorAll("wt-sum-lines"), async (list) => {
