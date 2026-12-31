@@ -1,3 +1,4 @@
+import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { html } from "lit";
 import { t } from "../strings.js";
 import { formatTimeRange } from "@waitron/shared";
@@ -76,6 +77,7 @@ export function bookingGrid(
     | "changeHours"
   > & {
     profiles: readonly (PaintPeriod & Pick<BookingProfile, "arrivals">)[];
+    follow?(key: string): void;
     edit(key: string, day: readonly Paint[]): void;
   },
 ) {
@@ -85,6 +87,7 @@ export function bookingGrid(
     .columns=${options.columns}
     .days=${options.days}
     .underlay=${options.underlay}
+    .restoreSeason=${options.follow}
     .following=${options.following}
     .periods=${[...profiles, ...options.periods]}
     .paintable=${[...profiles.map((p) => p.id), null]}
@@ -99,4 +102,19 @@ export function bookingGrid(
     }}
     @paint-change=${({ detail }: CustomEvent<PaintChange>) => options.edit(detail.key, detail.day)}
   ></paint-grid>`;
+}
+
+export function bookingHours(
+  request: DashboardRequest,
+  departmentId: string,
+  kind: "season" | "special-day",
+  id: string,
+) {
+  const route = kind === "season" ? "seasons" : "special-days";
+  const url = `/management-api/bookings/departments/${encodeURIComponent(departmentId)}/paint/${route}/${encodeURIComponent(id)}`;
+  return {
+    read: async () => (await request<{ days: Day[] }>(url, "GET")).days,
+    save: async (source: readonly Day[], changes: BookingChanges) =>
+      (await request<{ days: Day[] }>(url, "PUT", { days: bookingEdits(source, changes) })).days,
+  };
 }

@@ -3,7 +3,7 @@ export { watchPainterPhone, PainterFrame, type PainterBand } from "./painter-fra
 export { stepAt, stepMinuteAt } from "../paint-model.js";
 export { clockAt } from "../day-paint.js";
 export { periodColourStyles } from "./period-colour-styles.js";
-export { paintRowStyles } from "./paint-row.js";
+export { paintRow, paintRowStyles } from "./paint-row.js";
 export { seasonLastDay, byStart, seasonOnSorted } from "../season-rules.js";
 export {
   ROWS,

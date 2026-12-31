@@ -190,6 +190,7 @@ export class PaintGrid extends LitElement {
   /** The paint chip: a period id, `null` for Closed, `undefined` for nothing chosen. */
   @property({ attribute: false }) chosen: string | null | undefined = undefined;
   @property({ attribute: false }) following: ReadonlySet<string> = new Set();
+  @property({ attribute: false }) restoreSeason?: (key: string) => void;
   @property() emptyLabel?: string;
   @property({ attribute: false }) blockDetail?: (paint: Paint, cutover: string) => string;
   @property() cutover = "06:00";
@@ -726,14 +727,26 @@ export class PaintGrid extends LitElement {
                   this.readOnly
                     ? nothing
                     : html`<slot name=${`column-menu-${column.key}`}
-                        >${columnMenu(column.label, {
-                          copy:
-                            this.columns.length > 1
-                              ? () => void this.#chooser.open(column.key)
-                              : undefined,
-                          followSeason: this.followSeason,
-                          clear: () => this.#clear(column.key),
-                        })}</slot
+                        >${columnMenu(
+                          column.label,
+                          {
+                            copy:
+                              this.columns.length > 1
+                                ? () => void this.#chooser.open(column.key)
+                                : undefined,
+                            followSeason: this.followSeason,
+                            clear: () => this.#clear(column.key),
+                          },
+                          this.restoreSeason
+                            ? [
+                                {
+                                  icon: "menu-follow-season",
+                                  label: t("paint.follow_season"),
+                                  select: () => this.restoreSeason?.(column.key),
+                                },
+                              ]
+                            : [],
+                        )}</slot
                       >`
                 }<slot name=${`column-head-${column.key}`}></slot>
               </div>`,
