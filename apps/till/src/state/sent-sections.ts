@@ -61,7 +61,7 @@ export function rowAwaitsPayment(row: SentRow): boolean {
   );
 }
 
-/** A dish can be sent by itself while its group is held; its sent time outlasts the cancellation. */
+/** A dish made at the sending till is sent at once, even in a held group. */
 const cancelledUnsent = (row: SentRow): boolean =>
   row.state === "cancelled_charged" && row.slices.every((slice) => slice.row.sentAt === undefined);
 

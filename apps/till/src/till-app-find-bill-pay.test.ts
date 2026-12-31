@@ -449,24 +449,6 @@ it("on a phone, Paid keeps a real reader's name after the till changes to the De
   await expect.element(page.getByText(`Card · ${name}`), { timeout: 2000 }).toBeVisible();
 });
 
-it.each([true, false])(
-  "Paid does not name the till's own reader after the Demo card reader (phone: %s)",
-  async (smallScreen) => {
-    const { el, posts } = await findBill(
-      [() => receivedCard("reader")],
-      { cardProvider: "simulator" },
-      { smallScreen },
-    );
-    await payWith(el, "card");
-    await press(el, "[data-demo-reader-captured]");
-
-    await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
-    expect(posts[0]!.body).not.toHaveProperty("readerId");
-    expect(ticket(el)!.paid).toMatchObject({ method: "card", reader: undefined });
-    await expect.element(page.getByText("Card", { exact: true })).toBeVisible();
-  },
-);
-
 it("on a phone, Paid names the reader that took the card", async () => {
   const { el } = await findBill([() => receivedCard("reader")], {}, { smallScreen: true });
   await payWith(el, "card");

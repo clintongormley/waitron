@@ -402,7 +402,13 @@ describe("sentSections (till redesign PR 8a)", () => {
   it.each([
     ["held, its dish cancelled with the charge kept", "held", {}, null, null],
     ["held, its set-menu dish cancelled", "held", { netAmount: "0.00" }, null, null],
-    ["held, its cancelled dish sent by itself", "held", { sentAt: at(0) }, "fired", null],
+    [
+      "held, its cancelled dish made here and sent at once",
+      "held",
+      { sentAt: at(0) },
+      "fired",
+      null,
+    ],
     ["fired, its dish cancelled with the charge kept", "fired", { sentAt: at(0) }, "fired", at(0)],
   ] as const)("heads a group %s, as fired only if it was", (_name, state, over, title, firedAt) => {
     const cancelled = row("paella", {
@@ -422,7 +428,7 @@ describe("sentSections (till redesign PR 8a)", () => {
     expect(section!.title).toEqual({ courseIds: ["mains"], state: title, firedAt });
   });
 
-  it("keeps a held group fired beside its cancelled dish while another was sent by itself", () => {
+  it("keeps a held group fired beside its cancelled dish while another, made here, was sent", () => {
     const [section] = sentSections(
       current([
         group("g1", "held", [

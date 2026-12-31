@@ -375,7 +375,7 @@ export class WholeBillPay {
     this.host.setSendingTender("card");
     this.actions.errorKey = undefined;
     const billId = bill.workingOrderId;
-    const readerMakesSlip = this.shared.reader(readerId).printsSlip;
+    const reader = this.shared.reader(readerId);
     const visit = this.actions.orderVisit;
     const session = this.actions.operatorSession;
     const api = this.actions.api;
@@ -404,7 +404,7 @@ export class WholeBillPay {
       ended = await answerReader(
         this.readerAnswers(id, () => !left()),
         { billId, owed: bill.outstanding },
-        readerMakesSlip,
+        reader.printsSlip,
         (onSubmission) =>
           this.shared.payOnReader(request, here, id, { owed: bill.outstanding, onSubmission }),
       );
@@ -425,10 +425,7 @@ export class WholeBillPay {
         this.actions.showTicket(
           billId,
           bill.receiptAvailable !== true,
-          settlementForTicket("table", ended.ticket, {
-            name: this.shared.reader(readerId).name,
-            printsSlip: readerMakesSlip,
-          }),
+          settlementForTicket("table", ended.ticket, reader),
         );
       }
     } catch (error) {
