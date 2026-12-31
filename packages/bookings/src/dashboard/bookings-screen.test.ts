@@ -2427,10 +2427,11 @@ describe("the table picker of Seat", () => {
     ]);
     for (const node of texts)
       expect(node.scrollWidth, node.textContent!).toBeLessThanOrEqual(node.clientWidth);
-    expect(picker(el).getBoundingClientRect().width).toBeCloseTo(
-      el.shadowRoot!.querySelector(".picker")!.getBoundingClientRect().width,
-      0,
-    );
+    const cell = picker(el).closest("td")!;
+    const style = getComputedStyle(cell);
+    const available =
+      cell.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    expect(picker(el).getBoundingClientRect().width).toBeCloseTo(available, 0);
   });
 });
 
