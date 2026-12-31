@@ -10,6 +10,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { centsToDecimal, decimal, type Decimal } from "@waitron/shared";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { attestTenderRefund } from "./tender-refund-sends.js";
@@ -40,6 +41,7 @@ import {
   fullSeriesOn,
   madeFull,
   money,
+  papersOut,
   pressPrint,
   print,
   reopen,
@@ -317,6 +319,110 @@ it.each<[string, Step[], number[], number, number, boolean?]>([
   expect(byRate(box, billId)).toEqual({ "10.00": total });
 });
 
+/** Gives `amount` of the deposit back by card, and the card company does not answer. */
+const unansweredBack =
+  (amount: string): Step =>
+  async (old, id) => {
+    const answer = { kind: "uncertain", reason: "timeout" } as const;
+    old.venue.card.scriptNextRefund({ made: "completed", answer });
+    await depositBack(amount)(old, id);
+  };
+/** Enough other sales to send the old box's corrections in a later batch than its refunds. */
+const otherSales: Step = async (old) => {
+  for (let sale = 0; sale < 36; sale++) {
+    const other = await on(old).advances.seated("Snack");
+    await on(old).advances.payRest(other, "4.00");
+  }
+};
+/** The day close leaves to staff a reopened bill whose receipt another box issued. */
+const dayEnds: Step = async (box, workingOrderId) => {
+  papersOut(box);
+  const job = newDayCloseJob(box.venue, { at: (await on(box).nextDayClose()).at });
+  expect(await job.pass()).toBe(null);
+  const fields = { workingOrderId, reason: "reopened" };
+  expect(job.logged).toEqual([{ event: "close_of_day.left_open", fields }]);
+};
+const pressCloseOnly: Step = async (box, billId) =>
+  on(box).ok(await pressClose(box.venue, box.venue.cookie, billId));
+const cardDepositOf =
+  (amount: string): Step =>
+  (old, id) =>
+    on(old).advances.cardDeposit(id, amount, "reader");
+const lateWine = { deposit: "10.00", before: steps(wineOff, unansweredBack("10.00")) };
+const lateSalad = { deposit: "20.00", before: steps(reopen, takeOff("Salad bowl"), unansweredBack("20.00")) };
+/** The bill the old box asked the card company to refund, counted as failed here and found here before
+ * the old box's records are back; what it did once it knew is `there`. */
+const foundEarly = ({ there = print, ...bill }: Partial<Parameters<typeof switched>[0]>) =>
+  switched({
+    ...bill,
+    there: steps(checkRefunds, there),
+    here: steps(countFailed, checkRefunds),
+  });
+
+it.each<[string, Parameters<typeof foundEarly>[0], Step, Record<string, number>]>([
+  ["Print", lateWine, print, { "10.00": 2000 }],
+  ["Close", lateWine, pressCloseOnly, { "10.00": 2000 }],
+  ["Print once the day has ended", lateWine, steps(dayEnds, print), { "10.00": 2000 }],
+  ["records in parts", { ...lateWine, there: steps(otherSales, print) }, print, { "10.00": 2000 }],
+  [
+    "a full invoice before",
+    { ...lateWine, before: steps(madeFull, lateWine.before) },
+    print,
+    { "10.00": 2000 },
+  ],
+  ["a full invoice there", { ...lateWine, there: steps(print, madeFull) }, print, { "10.00": 2000 }],
+  ["10.00 of 15.00", { ...lateWine, deposit: "15.00" }, print, { "10.00": 2000 }],
+  ["two deposits", { ...lateWine, beforePaid: cardDepositOf("10.00"), deposit: "5.00" }, print, { "10.00": 2000 }],
+  ["the wine kept at 21%", { ...lateSalad, takeaway: true }, print, { "21.00": 1000 }],
+  [
+    "4.00 back before, 8.00, then 2.00 more there",
+    {
+      beforePaid: add("Snack"),
+      deposit: "14.00",
+      before: steps(
+        ...[reopen, takeOff("Snack"), depositBack("4.00"), print],
+        ...[wineOff, unansweredBack("8.00")],
+      ),
+      there: steps(depositBack("2.00"), print),
+    },
+    print,
+    { "10.00": 2000 },
+  ],
+  [
+    "8.00, then 2.00 more there",
+    {
+      deposit: "10.00",
+      before: steps(wineOff, unansweredBack("8.00")),
+      there: steps(depositBack("2.00"), print),
+    },
+    print,
+    { "10.00": 2000 },
+  ],
+])(
+  "closes with nothing taken or filed a bill whose late refund is found before the old box's records: %s",
+  async (name, bill, finish, rates) => {
+    const { box, billId, old, batches } = await foundEarly(bill);
+    expect(batches > 1).toBe(name === "records in parts");
+    await answerNotPaid(box, billId);
+    const cents = Object.values(rates).reduce((sum, rate) => sum + rate, 0);
+    const nothing = { outstanding: "0.00", overpaid: "0.00" };
+    expect(await balance(box, billId)).toMatchObject({ status: "open", ...nothing });
+    await finish(box, billId);
+    expect(isOpen(box, billId)).toBe(false);
+    expect(filedHere(box)).toEqual([]);
+    expect(byRate(box, billId)).toEqual(rates);
+    const others = batches > 1 ? 36 * 400 : 0;
+    expect(await agencyHolds(box)).toBe(centsToDecimal(cents + others));
+    const total = centsToDecimal(cents);
+    expect(await balance(box, billId)).toMatchObject({ status: "settled", total, ...nothing });
+    await steps(checkRefunds, reopen)(box, billId);
+    await returnedTo(box, old);
+    expect(await balance(box, billId)).toMatchObject({ status: "open", ...nothing });
+    await print(box, billId);
+    expect(filedHere(box)).toEqual([]);
+  },
+);
+
 type There = "refund" | "tip" | "counted" | "whole" | "cash too";
 /** A card deposit on a table whose dishes (or, for 13.00, its salad) were taken off, which the old box
  * gave back, a 20.00 salad sold here and the old box's records back. */
@@ -384,6 +490,22 @@ const cashWhileUnlisted: Step = async (box, billId) => {
   on(box).ok(await on(box).settled.refund(billId, deposit!.id, "10.00", inCash));
   Object.assign(card, { existingRefundRefs, lookupRefund });
 };
+it("still refuses to file a deposit's return again when it went back in cash there and by card", async () => {
+  const { box, billId } = await switched({
+    ...lateWine,
+    there: steps(countFailed, cashWhileUnlisted, print),
+    here: steps(countFailed, checkRefunds),
+  });
+  await answerNotPaid(box, billId);
+  expect(await money(box, billId)).toBe("open 20.00, 10.00 owed, 0.00 over");
+  expect(await pressPrint(box, billId)).toMatchObject({
+    status: 409,
+    json: { code: "sale.correction_history_unusable" },
+  });
+  expect(isOpen(box, billId)).toBe(true);
+  await standsFiled(box, billId, { "10.00": 2000 });
+});
+
 /** The card company lists a refund of the bill's `nth` deposit this box did not make. */
 async function listed(
   box: AdvanceVenue,

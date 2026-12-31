@@ -1324,8 +1324,12 @@ switch, or has no sent time. What is still wrong:
   - If staff here also gave that 10.00 back in cash, the bill files the deposit's return twice. Giving the whole 20.00
     salad back afterwards leaves minus 10.00 filed, and the guest with 40.00 back of 30.00 paid (on main too). Alerts
     name the double refund and the double correction.
-  - A paid bill reopened with its wine off, nothing owed: Pay asks 10.00. Found here before the records are back,
-    Close is also refused (`sale.correction_history_unusable`) and the bill stays open.
+  - A paid bill reopened with its wine off, nothing owed. Found here before the records are back, Pay asks 0.00, and
+    **Print** or **Close** closes the bill with 20.00 filed. Found once they are back, Pay asks 10.00 that nobody owes:
+    **Print** closes it with 20.00 filed, taking no money.
+  - The same bill, but staff at the old box also counted the refund as failed and gave the 10.00 in cash, so the guest
+    has it twice. Found here before the records are back, Pay asks the right 10.00, but **Print** and **Close** are
+    refused (`sale.correction_history_unusable`) even once it is paid, and the bill stays open.
   - Only 3.00 of a 5.00 deposit, a 20.00 salad then sold here, found here once the old box's records are back: Pay asks
     21.00 where 18.00 is right. A 3.00 discount makes Pay ask 18.00, but 17.00 is then filed for that salad.
 - A 3.00 beer the old box had filed on a 30.00 bill, taken off here once its records are back, closes at the right
