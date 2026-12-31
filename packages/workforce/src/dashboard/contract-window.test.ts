@@ -25,13 +25,20 @@ it("changes Ana's hours from the chosen date without rewriting January or losing
   });
 });
 it("names the next change and its rest until the selected day reaches that change", async () => {
-  const { root, type, save, ready } = await show([{ ...original, terms: [first, planned] }]);
+  const later = {
+    ...planned,
+    differences: { ...planned.differences, daysOff: "two_together" as const, maxDaysInRow: 1 },
+  };
+  const { root, type, save, ready } = await show([{ ...original, terms: [first, later] }]);
   await type("hours", "20");
   await save();
   await ready();
   expect(root.textContent).toContain("36 h");
   expect(root.textContent).toMatch(/12 h.*rest|Rest.*12 h/i);
   expect(root.textContent).toContain("36 h, Floor, 12 h rest between working days");
+  expect(root.textContent).toContain(
+    "Days off each week: 2 days together, Most days in a row: 1 day",
+  );
   await type("applies", planned.startsOn);
   expect(root.textContent).not.toContain("already planned");
 });

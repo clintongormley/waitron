@@ -119,6 +119,8 @@ També pots obrir un contracte des de **Quadrant**. Tria **Persona**, obre el me
 
 Si diverses persones segueixen les mateixes regles, crea un perfil a **Contractes → Perfils de regles**. Tria’l a cada contracte. Per exemple, si una persona necessita més descans entre jornades, fes servir **Regles pròpies** al seu contracte. Treu aquesta regla per tornar a aplicar el descans del perfil.
 
+A **Descansos i dies lliures**, tria **2 dies seguits** si no n’hi ha prou amb dos dies lliures separats. Si poses 6 a **Màxim de dies seguits**, el quadrant t’avisa del setè dia, encara que caigui la setmana següent.
+
 ## Rols d’accés {#access-roles}
 
 Tria els rols d’accés segons el que cada persona necessita fer, no segons el seu càrrec. Els

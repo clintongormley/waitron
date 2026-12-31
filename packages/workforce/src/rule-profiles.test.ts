@@ -24,6 +24,8 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     maxWeekMinutes: 1800,
     maxExtraWeekMinutes: 0,
     minRestMinutes: null,
+    daysOff: "two_days",
+    maxDaysInRow: 6,
     split,
     holidayDays: 99,
   });
@@ -33,6 +35,8 @@ it("takes the displayed rules and keeps the other figures by value", () => {
     maxWeekMinutes: 1800,
     maxExtraWeekMinutes: 0,
     minRestMinutes: null,
+    daysOff: "two_days",
+    maxDaysInRow: 6,
     split,
   });
   stored.extraHours.months = 8;
@@ -57,6 +61,8 @@ const figures = {
   maxWeekMinutes: 1800,
   maxExtraWeekMinutes: 0,
   minRestMinutes: null,
+  daysOff: null,
+  maxDaysInRow: null,
   split: NEUTRAL_WORK_RULES.profileStart.split,
 };
 

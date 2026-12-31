@@ -1,3 +1,5 @@
+import { daysOff } from "./days-off.js";
+import { daysInRow } from "./days-in-row.js";
 import { limitBreaches, type LimitBreach } from "./limit-checks.js";
 import { addDay, type BusinessDayClock } from "@waitron/shared";
 import { contractedWeekMinutes, contractParts, plannedMinutes } from "./contract-hours.js";
@@ -82,6 +84,8 @@ export interface SplitNotAllowedBreach extends DayBreach {
   shiftId: string;
 }
 export type RosterBreach =
+  | ReturnType<typeof daysOff>[number]
+  | ReturnType<typeof daysInRow>[number]
   | LimitBreach
   | RestTooShortBreach
   | ExceedsDailyMaxBreach
@@ -122,9 +126,9 @@ function workdaysByPerson(
   shifts: readonly PlannedShift[],
   data: WorkRulesData,
   weeks: readonly string[],
+  minutes: ReadonlyMap<string, number>,
 ): Workday[][] {
   const people = new Map<string, Map<string, Workday>>();
-  const minutes = plannedMinutes(shifts, data.breakRule);
   const byStart = [...shifts].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
   for (const shift of byStart) {
     const { personId, businessDay } = shift;
@@ -307,8 +311,11 @@ function checkSplit({ personId, businessDay, shifts, rules, asked }: Workday): R
   return breaches;
 }
 
-/** The breaches of `weeks`, each named by its Monday; a short rest is in the week of either of its
- * days, so `shifts` should reach a day beyond them on both sides. */
+export function rosterWeeks(week: string) {
+  return [-14, -7, 0, 7, 14].map((offset) => addDay(week, offset));
+}
+
+/** Include two weeks on either side for consecutive days and rests shared across a Monday. */
 export function validateRoster(
   shifts: readonly PlannedShift[],
   {
@@ -317,7 +324,8 @@ export function validateRoster(
     clock,
   }: { clock: BusinessDayClock; data: WorkRulesData; weeks: readonly string[] },
 ): RosterBreach[] {
-  const people = workdaysByPerson(shifts, data, weeks);
+  const minutes = plannedMinutes(shifts, data.breakRule);
+  const people = workdaysByPerson(shifts, data, weeks, minutes);
   return [
     ...shifts.flatMap((shift) => {
       const ownWeek = weeks.includes(weekStartOf(shift.businessDay));
@@ -327,6 +335,19 @@ export function validateRoster(
         clock,
         ownWeek ? undefined : (day) => weeks.includes(weekStartOf(day)),
       );
+    }),
+    ...people.flatMap((days) => {
+      const { personId } = days[0]!;
+      const own = days.flatMap((day) => day.shifts);
+      const lookup = (day: string) => rulesOn(data, personId, day);
+      // Earlier weeks get first pick of a rest even when only the current week is displayed.
+      const workedWeeks = [...new Set(days.map((day) => weekStartOf(day.businessDay)))];
+      return [
+        ...daysOff(personId, own, workedWeeks, clock, lookup, minutes).filter((b) =>
+          weeks.includes(b.weekStart),
+        ),
+        ...daysInRow(personId, own, weeks, lookup),
+      ];
     }),
     ...people.flatMap(checkRest),
     ...people.flatMap(checkDay),

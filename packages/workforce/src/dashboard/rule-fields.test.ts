@@ -27,6 +27,8 @@ it("keeps a zero limit distinct from off and sends only the rules on the form", 
     maxWeekMinutes: 2400,
     maxExtraWeekMinutes: 0,
     minRestMinutes: 720,
+    daysOff: null,
+    maxDaysInRow: null,
     split: start.split,
   });
 });
@@ -39,7 +41,7 @@ it("starts a disabled rule at the venue default, then remembers the last hours t
   let draft = fields.ruleDraft({ ...start, maxWeekMinutes: null }, start);
   const draw = () => {
     render(
-      fields.hourRule("maxWeekMinutes", draft, (next) => {
+      fields.ruleField("maxWeekMinutes", draft, (next) => {
         draft = next;
         draw();
       }),

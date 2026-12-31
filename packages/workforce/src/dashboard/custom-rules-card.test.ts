@@ -1,5 +1,6 @@
 import { page } from "vitest/browser";
 import { it, expect, onTestFinished } from "vitest";
+import { customRules } from "./custom-rules-card.js";
 import { show, original, first, planned } from "../../test/contract-window.js";
 
 function change(field: Element, value: string) {
@@ -259,4 +260,34 @@ it("keeps the two times together on a phone", async () => {
   range.setStart(text, text.textContent!.indexOf("17:00"));
   range.setEnd(text, text.textContent!.indexOf("19:00") + 5);
   expect(range.getClientRects()).toHaveLength(1);
+});
+
+it("offers both weekly rest and consecutive days as custom limits", async () => {
+  const { press, ready, root, el } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  const select =
+    root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=rule]")!;
+  expect(select.options.map((o) => o.value)).toEqual(
+    expect.arrayContaining(["daysOff", "maxDaysInRow"]),
+  );
+  change(select, "daysOff");
+  await el.updateComplete;
+  root.querySelector("wt-switch[name=daysOff]")!.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=daysOff]")!.label,
+  ).toBe("Days off each week");
+  change(root.querySelector("wt-combobox[name=daysOff]")!, "day_and_half");
+  await el.updateComplete;
+  await press("[data-rule-done]");
+  expect(root.textContent).toContain("Days off each week: 1½ days together");
+});
+
+it("names the unit in a custom run limit", async () => {
+  await show();
+  expect([1, 6].map((maxDaysInRow) => customRules({ maxDaysInRow })[0]!.text)).toEqual([
+    "Most days in a row: 1 day",
+    "Most days in a row: 6 days",
+  ]);
 });

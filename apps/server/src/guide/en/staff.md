@@ -115,6 +115,8 @@ You can also open a contract from **Rota**. Choose **Person**, open the menu bes
 
 If several people follow the same rules, create a profile in **Contracts → Rule profiles**. Choose it on each contract. For example, if one person needs a longer rest between working days, use **Custom rules** on their contract. Remove that rule to use the profile's rest period again.
 
+In **Rest and days off**, choose **2 days together** if two separate days off won’t do. Set **Most days in a row** to 6 and the rota warns you about a seventh day, even if it falls in the next week.
+
 ## Access roles {#access-roles}
 
 Choose access roles for what each person needs to do, rather than for their job title. Their

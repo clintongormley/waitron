@@ -1267,6 +1267,14 @@ describe("roster warnings while planning", () => {
     ]);
   });
 
+  it("returns both weeks on each side for previews, preferring drafts", async () => {
+    const ids = [];
+    for (const day of ["2026-02-16", "2026-02-23", "2026-03-09", "2026-03-16"]) {
+      await planned(day + "T09:00:00Z", day + "T10:00:00Z", await version(day, "published"));
+      ids.push(await planned(day + "T11:00:00Z", day + "T12:00:00Z", await version(day, "draft")));
+    }
+    expect((await answer()).around.map((s) => s.shiftId)).toEqual(ids);
+  });
   it("uses preferred drafts and adjacent weeks, keeps boundary rest warnings and returns the rules it used", async () => {
     await seedRules({ minRestMinutes: 720, maxDayMinutes: 600 });
     const previous = await version("2026-02-23", "published");
