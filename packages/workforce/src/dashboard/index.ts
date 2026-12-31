@@ -11,6 +11,34 @@ export { projectWorkSessions } from "../projection.js";
 export const WORKFORCE_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
   module: "workforce",
   strings: WORKFORCE_STRINGS,
+  searchDestinations: [
+    {
+      id: "contracts:profiles",
+      screen: "contracts",
+      labelKey: "contracts.profiles",
+      path: "/contracts/view/profiles",
+      requiresPermission: "schedule.manage",
+    },
+  ],
+  moreScreens: [
+    {
+      screen: {
+        id: "contracts",
+        navLabelKey: "nav.contracts",
+        group: "team",
+        order: 65,
+        icon: "menu-contract",
+        requiresPermission: "schedule.manage",
+      },
+      create: ({ request, liveData }) => ({
+        render: () =>
+          html`<dashboard-contracts-screen
+            .request=${request}
+            .liveData=${liveData}
+          ></dashboard-contracts-screen>`,
+      }),
+    },
+  ],
   screen: {
     id: "hours",
     navLabelKey: "nav.hours",

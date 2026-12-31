@@ -24,6 +24,18 @@ const words = {
     "gl-ES": "Comprobar esta regra",
     "eu-ES": "Egiaztatu arau hau",
   },
+  help: {
+    en: "A rule profile sets the rules for several people. Custom rules apply only to this contract.",
+    es: "Un perfil de reglas define las reglas de varias personas. Las reglas propias solo se aplican a este contrato.",
+    "ca-ES":
+      "Un perfil de regles defineix les regles de diverses persones. Les regles pròpies només s’apliquen a aquest contracte.",
+    "ca-ES-valencia":
+      "Un perfil de regles definix les regles de diverses persones. Les regles pròpies només s’apliquen a este contracte.",
+    "gl-ES":
+      "Un perfil de regras define as regras de varias persoas. As regras propias só se aplican a este contrato.",
+    "eu-ES":
+      "Arau-profil batek hainbat pertsonaren arauak zehazten ditu. Arau propioak kontratu honi bakarrik aplikatzen zaizkio.",
+  },
   contracts: {
     en: "Contracts",
     es: "Contratos",
@@ -77,3 +89,5 @@ const words = {
 export function pageText(key: keyof typeof words) {
   return pickLocale(words[key]);
 }
+
+export const contractsLabel = words.contracts;

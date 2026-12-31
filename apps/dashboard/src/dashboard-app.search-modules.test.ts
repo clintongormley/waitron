@@ -1658,3 +1658,35 @@ it("returns to Replace with its tables after signing in, and replaces only when 
   await expect.poll(() => actions("Print codes")).toEqual(["Cancel", "Print 1 code"]);
   expect(printed).toEqual([]);
 });
+
+it("puts Contracts after Users and opens Rule profiles from search", async () => {
+  const { el } = await mount({
+    modules: ["staffing", "workforce"],
+    permissions: ["schedule.manage", "person.admin", "venue.view"],
+    path: "/staff-roles",
+    waitForScreen: "dashboard-staff-roles-screen",
+  });
+  const root = el.shadowRoot!;
+  const items = [...root.querySelectorAll("#nav-group-panel-team [data-test^=nav-]")].map((item) =>
+    item.getAttribute("data-test"),
+  );
+  expect(items).toContain("nav-staff");
+  expect(items[items.indexOf("nav-staff") + 1]).toBe("nav-contracts");
+  await search(el, "rule profiles");
+  const link = result(el, "contracts:profiles")!;
+  expect(link.textContent).toContain("Rule profiles");
+  await userEvent.click(link);
+  await expect.poll(() => location.pathname).toBe("/contracts/view/profiles");
+  await expect.poll(() => deep(root, "dashboard-contracts-screen")).toBeTruthy();
+});
+
+it("keeps Contracts and Rule profiles out of search without schedule management", async () => {
+  const { el } = await mount({
+    modules: ["venue-service", "workforce"],
+    permissions: ["venue.view", "workforce.correct", "person.admin"],
+  });
+  await search(el, "contracts");
+  expect(el.shadowRoot!.querySelector("[data-test=nav-contracts]")).toBeNull();
+  await search(el, "rule profiles");
+  expect(result(el, "contracts:profiles")).toBeNull();
+});

@@ -144,3 +144,11 @@ it("closes a missing person's address with a notice on the list", async () => {
     .toBeVisible();
   expect(location.pathname).toBe("/contracts");
 });
+
+it("links help to the contracts section of the staff guide", async () => {
+  const { el, show } = mount();
+  show();
+  await expect
+    .poll(() => el.shadowRoot?.querySelector("wt-help-tooltip")?.getAttribute("guide-href"))
+    .toBe("/help/en/staff#contracts");
+});

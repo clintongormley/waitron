@@ -1,3 +1,5 @@
+import "@waitron/ui/src/components/wt-help-tooltip.js";
+import { guideHref } from "./help-guide.js";
 import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -176,7 +178,17 @@ export class ContractsScreen extends LitElement {
     const id = this.url.read("profile");
     const profile = profiles && id ? this.rules?.profiles.find((row) => row.id === id) : undefined;
     const data = profiles ? this.rules : this.list;
-    return html`<h1 tabindex="-1">${t("contracts")}</h1>
+    return html`<h1 tabindex="-1">
+        ${t("contracts")}
+        <wt-help-tooltip
+          mode="help-mode"
+          placement="inline"
+          aria-label=${t("contracts")}
+          guide-href=${guideHref("contracts")}
+          guide-label=${t("contracts")}
+          >${t("help")}</wt-help-tooltip
+        >
+      </h1>
       <wt-tabs
         .items=${[
           { key: "contracts", label: t("contracts") },
