@@ -982,7 +982,9 @@ export class BillPaymentResults {
     else this.app.releasePaidBill(open);
     this.app.placement().setResult(invoice);
     const id = paidOn ?? open.billId;
-    const document = settlementForPaidBill(open, payment, context, atCounter);
+    // The stand-in for a card reader is no reader to name.
+    const reader = context.reader === this.app.fixedPayReader()?.name ? undefined : context.reader;
+    const document = settlementForPaidBill(open, payment, { ...context, reader }, atCounter);
     const balance = context.balance ?? open.balance;
     if (balance?.workingOrderId === id && pending.pendingReplacements(balance).length)
       document.earlierCards = { balance, api: this.app.api(), live: this.app.live() };

@@ -387,6 +387,32 @@ it("a captured reader payment sends what the box says is owed with no dining, th
   await expect.element(page.getByText("Card · Reader 2"), { timeout: 2000 }).toBeVisible();
 });
 
+it("on a phone, Paid names the way and no reader after the Demo card reader", async () => {
+  const { el, posts } = await findBill(
+    [() => receivedCard("reader")],
+    { cardProvider: "simulator", activeReaders: [], defaultReaderId: null },
+    {
+      smallScreen: true,
+      getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(null)),
+    },
+  );
+  await payWith(el, "card");
+  await press(el, "[data-demo-reader-captured]");
+
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  expect(posts[0]!.body).toMatchObject({ entry: "reader", simulationOutcome: "captured" });
+  await expect.element(page.getByText("Card", { exact: true })).toBeVisible();
+  await expect.element(page.getByText(/Instant simulator/)).not.toBeInTheDocument();
+});
+
+it("on a phone, Paid names the reader that took the card", async () => {
+  const { el } = await findBill([() => receivedCard("reader")], {}, { smallScreen: true });
+  await payWith(el, "card");
+
+  await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+  await expect.element(page.getByText("Card · Reader 2"), { timeout: 2000 }).toBeVisible();
+});
+
 it("a declined card keeps Pay open with its words and Try again, and sends nothing more", async () => {
   const { el, posts } = await findBill([() => readerAnswer("declined")]);
   const shown = await openCollectionPay(el);
