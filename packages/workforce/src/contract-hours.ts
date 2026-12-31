@@ -15,6 +15,8 @@ export interface ContractPart {
   minutesPerWeek: number;
   /** Those of the part's last day. */
   rules: RulesOn;
+  /** A profile can change inside a part. */
+  figuresOn(day: string): RulesOn["figures"];
 }
 /** One approved day of leave. */
 export interface LeaveDay {
@@ -34,8 +36,8 @@ export interface ContractHours {
 
 const DAY_MS = 86_400_000;
 const midnight = (day: string) => Date.parse(`${day}T00:00:00Z`);
-const earliest = (...days: string[]) => days.reduce((a, b) => (a < b ? a : b));
-const latest = (...days: string[]) => days.reduce((a, b) => (a > b ? a : b));
+export const earliest = (...days: string[]) => days.reduce((a, b) => (a < b ? a : b));
+export const latest = (...days: string[]) => days.reduce((a, b) => (a > b ? a : b));
 
 export function contractParts(
   data: WorkRulesData,
@@ -52,9 +54,11 @@ export function contractParts(
       const from = latest(startsOn, startDate, period.start);
       const before = earliest(end, starts[index + 1] ?? end);
       if (from >= before) continue;
-      const rules = rulesOn({ ...data, contracts: [contract] }, personId, addDay(before, -1))!;
+      const on = (day: string) => rulesOn({ ...data, contracts: [contract] }, personId, day)!;
+      const rules = on(addDay(before, -1));
       const { termsId, minutesPerWeek } = rules;
-      parts.push({ employmentId, termsId, from, before, minutesPerWeek, rules });
+      const figuresOn = (day: string) => on(day).figures;
+      parts.push({ employmentId, termsId, from, before, minutesPerWeek, rules, figuresOn });
     }
   }
   return parts.sort((a, b) => (a.from < b.from ? -1 : 1));
@@ -110,12 +114,13 @@ export function countDays(
   for (let day = 0; day < calendarDays(part); day++) {
     if (isCounted(midnight(part.from) + day * DAY_MS)) days++;
   }
-  const { publicHolidaysUseLeave } = part.rules.figures ?? country.noProfile;
+  const usesLeave = (date: string) =>
+    (part.figuresOn(date) ?? country.noProfile).publicHolidaysUseLeave;
   const publicDays = new Set(publicHolidays.filter(isInside));
   const leaveDays: CountedDays["leave"] = new Map();
   for (const { date, kind } of leave) {
     if (!isInside(date) || !isCounted(midnight(date))) continue;
-    if (publicDays.has(date) && kind === "holiday" && !publicHolidaysUseLeave) continue;
+    if (publicDays.has(date) && kind === "holiday" && !usesLeave(date)) continue;
     // Counts once, as leave.
     publicDays.delete(date);
     leaveDays.set(kind, (leaveDays.get(kind) ?? 0) + 1);
@@ -223,7 +228,7 @@ export function contractHours(input: {
 
 /** Each shift's minutes, by its id, without the break that does not count as work. */
 export function plannedMinutes(
-  shifts: readonly PlannedShift[],
+  shifts: readonly Pick<PlannedShift, "shiftId" | "personId" | "startsAt" | "endsAt">[],
   rule: CountryWorkRules["breakRule"],
   breakAtEndOf?: Set<string>,
 ): Map<string, number> {

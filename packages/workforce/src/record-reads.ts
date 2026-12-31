@@ -179,8 +179,12 @@ export async function readFirstEffectiveClockInDate(tx: Transaction): Promise<st
     select id from family
   `,
   );
+  return firstClockInDate(effectiveClockEntries(entries));
+}
+
+export function firstClockInDate(effective: readonly TimeEntryRecord[]): string | null {
   let first: string | null = null;
-  for (const entry of effectiveClockEntries(entries)) {
+  for (const entry of effective) {
     if (entry.entryKind !== "in") continue;
     const date = localWallClock(entry.eventAt, entry.offsetMinutes).slice(0, 10);
     if (first === null || date < first) first = date;

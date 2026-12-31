@@ -32,7 +32,10 @@ function authorFor(entry: TimeEntryRecord): EntryAuthor {
   throw new AppError("attendance.invalid", { reason: "incomplete_attribution" });
 }
 export function breakPolicyForDate(
-  closures: readonly Pick<PayPeriodClosure, "period" | "snapshot">[],
+  closures: readonly {
+    period: PayPeriodClosure["period"];
+    snapshot: Pick<PayPeriodClosure["snapshot"], "paidBreakPolicy">;
+  }[],
   current: PaidBreakPolicy | null,
 ) {
   return (date: string) => {

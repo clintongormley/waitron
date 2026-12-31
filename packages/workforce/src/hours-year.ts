@@ -40,7 +40,7 @@ export interface HolidayYear {
   by: string;
 }
 
-const sum = <T>(items: readonly T[], amount: (item: T) => number) =>
+export const sum = <T>(items: readonly T[], amount: (item: T) => number) =>
   items.reduce((total, item) => total + amount(item), 0);
 
 /** What the contract asked for from the start of the year until counting starts, rounded once. */
