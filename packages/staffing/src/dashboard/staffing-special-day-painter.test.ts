@@ -121,7 +121,7 @@ function heldRereads() {
 it("titles the special day and draws one column per date, which may follow the season, from one passive read", async () => {
   const { painter, request } = await mount();
   expect(frame(painter).open).toBe(true);
-  expect(frame(painter).heading).toBe("Christmas: special day, 24–⁠25 Dec");
+  expect(frame(painter).heading).toBe("Christmas: special day, 24–⁠25 Dec");
   expect(grid(painter).columns).toEqual([
     { key: "eve", label: "Thu 24 Dec", cutover: "06:00" },
     { key: "day", label: "Fri 25 Dec", cutover: "06:00" },
@@ -557,7 +557,7 @@ it("ignores a read that answers after the address has moved to another special d
   await settle(painter);
   first(specialDayStaffing());
   await settle(painter);
-  expect(frame(painter).heading).toBe("New Year: special day, 24–⁠25 Dec");
+  expect(frame(painter).heading).toBe("New Year: special day, 24–⁠25 Dec");
 });
 
 it.each(["succeeds", "is refused"])(
@@ -714,7 +714,7 @@ it("says the venue has no departments or prep stations, and draws no grid to pai
   const { painter } = await mount({
     read: async () => ({ ...specialDayStaffing(), areas: [], guides: {} }),
   });
-  expect(frame(painter).heading).toBe("Christmas: special day, 24–⁠25 Dec");
+  expect(frame(painter).heading).toBe("Christmas: special day, 24–⁠25 Dec");
   expect(byTest(painter, "no-areas")!.querySelector("wt-card .empty-read-message")).toBeTruthy();
   expect(byTest(painter, "no-areas")!.textContent).toContain("no departments or prep stations");
   expect(grid(painter)).toBeNull();
@@ -878,8 +878,8 @@ it.each([
     );
     expect(frame(painter).heading).toBe(
       locale === "es"
-        ? "Christmas: día especial, 24–⁠25 dic"
-        : "Christmas: special day, 24–⁠25 Dec",
+        ? "Christmas: día especial, 24–⁠25 dic"
+        : "Christmas: special day, 24–⁠25 Dec",
     );
     const help = () => root(painter).querySelector("wt-help-tooltip");
     const words = STAFFING_STRINGS[locale === "es" ? "es" : "en"];
@@ -1124,18 +1124,18 @@ const frameButton = (el: StaffingSpecialDayPainter, test: string) =>
 
 it("titles the special day '<name>: special day, <dates>'", async () => {
   const { painter } = await mount();
-  expect(frame(painter).heading).toBe("Christmas: special day, 24–⁠25 Dec");
+  expect(frame(painter).heading).toBe("Christmas: special day, 24–⁠25 Dec");
   painter.remove();
   setLocale("es");
   const spanish = (await mount()).painter;
-  expect(frame(spanish).heading).toBe("Christmas: día especial, 24–⁠25 dic");
+  expect(frame(spanish).heading).toBe("Christmas: día especial, 24–⁠25 dic");
 });
 
 it("with no areas the heading names the dates; with no dates it is '<name>: special day'", async () => {
   const noAreas = (
     await mount({ read: async () => ({ ...specialDayStaffing(), areas: [], guides: {} }) })
   ).painter;
-  expect(frame(noAreas).heading).toBe("Christmas: special day, 24–⁠25 Dec");
+  expect(frame(noAreas).heading).toBe("Christmas: special day, 24–⁠25 Dec");
   noAreas.remove();
   const noDates = (
     await mount({
@@ -1158,7 +1158,7 @@ it("with no areas the heading names the dates; with no dates it is '<name>: spec
   const spanish = (
     await mount({ read: async () => ({ ...specialDayStaffing(), areas: [], guides: {} }) })
   ).painter;
-  expect(frame(spanish).heading).toBe("Christmas: día especial, 24–⁠25 dic");
+  expect(frame(spanish).heading).toBe("Christmas: día especial, 24–⁠25 dic");
 });
 
 it("carries the special-day band from the moment it opens, while loading, and to a viewer", async () => {

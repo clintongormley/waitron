@@ -27,7 +27,7 @@ import {
 } from "./opening-hours-calendar.js";
 import { configureZone, createDepartment } from "./operations.js";
 import { ensureDefaultSeasons, readSeasons } from "./seasons.js";
-import { saveSpecialDay } from "./special-days.js";
+import { readSpecialDay, saveSpecialDay } from "./special-days.js";
 import { replaceZoneClosedWeek } from "./zone-closed-times.js";
 import { englishSeasonName, starterSeasonName } from "./testing/starter-seasons.js";
 
@@ -195,6 +195,27 @@ describe("the Opening hours year read", () => {
       closed: false,
     });
     expect(year.area.readiness).toBe("ready");
+  });
+
+  it("keeps January on the nearest listed holidays when December has no following holiday list", async () => {
+    await venue();
+    const saved = await special({
+      name: "Winter",
+      repeatsYearly: true,
+      dates: ["2026-12-24", "2027-01-01", "2027-01-06"].map((date) => ({
+        date,
+        closedAllDay: true,
+      })),
+    });
+    const detail = await run((tx) => readSpecialDay(tx, saved.id, "2027-12-24"));
+    expect(detail.shownDates).toEqual({
+      "2026-12-24": "2027-12-24",
+      "2027-01-01": "2027-01-01",
+      "2027-01-06": "2027-01-06",
+    });
+    const next = await read(2028);
+    for (const date of ["2028-01-01", "2028-01-06"])
+      expect(dayOf(next, date)?.specialDay).toBeNull();
   });
 
   it("says 2028's public holidays are not available yet, and warns of no repeating date with no holiday of its name", async () => {

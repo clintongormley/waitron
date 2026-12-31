@@ -170,7 +170,7 @@ describe("a stored special day", () => {
 
   it("opens on its stored facts: name, a chip and a column per date, and each date's Closed tick", async () => {
     const { painter } = await mount();
-    expect(frame(painter).heading).toBe("Christmas dinners: special day, 14–⁠15 Dec, 25 Dec");
+    expect(frame(painter).heading).toBe("Christmas dinners: special day, 14–⁠15 Dec, 25 Dec");
     expect(
       painter.shadowRoot!.querySelector<HTMLElement & { value: string }>("wt-input[name=name]")!
         .value,
@@ -227,7 +227,7 @@ describe("a stored special day", () => {
     painter.specialDayId = "sd1";
     painter.specialDayId = "sd2";
     await loaded(painter);
-    expect(frame(painter).heading).toBe("Fair week: special day, 20 Apr");
+    expect(frame(painter).heading).toBe("Fair week: special day, 20 Apr");
     expect(chips(painter)).toEqual(["2027-04-20"]);
     expect(saveButton(painter).disabled).toBe(true);
     painter.specialDayId = "sd1";
@@ -237,7 +237,7 @@ describe("a stored special day", () => {
     release();
     await new Promise((resolve) => setTimeout(resolve, 20));
     await settle(painter);
-    expect(frame(painter).heading).toBe("Fair week: special day, 20 Apr");
+    expect(frame(painter).heading).toBe("Fair week: special day, 20 Apr");
   });
 
   it("a read that fails says so in the header and offers nothing to save", async () => {
@@ -1146,7 +1146,7 @@ describe("Save", () => {
       },
     ]);
     expect(saveButton(painter).disabled).toBe(true);
-    expect(frame(painter).heading).toBe("Staff dinners: special day, 14–⁠15 Dec, 25 Dec");
+    expect(frame(painter).heading).toBe("Staff dinners: special day, 14–⁠15 Dec, 25 Dec");
     expect(events.map(({ type }) => type)).toEqual(["special-day-saved"]);
     expect((events[0]!.detail as { detail: SpecialDayDetail }).detail.name).toBe("Staff dinners");
   });
@@ -1272,7 +1272,7 @@ describe("Save", () => {
     await save(painter, writes);
     expect(frame(painter).refusal).toBe("Staff party already holds 15 Dec 2026.");
     expect(grid(painter).columnErrors.get("2026-12-15")).toBe(frame(painter).refusal);
-    expect(frame(painter).heading).toBe("Renamed: special day, 14–⁠15 Dec, 25 Dec");
+    expect(frame(painter).heading).toBe("Renamed: special day, 14–⁠15 Dec, 25 Dec");
     expect(saveButton(painter).disabled).toBe(false);
     await save(painter, writes);
     expect(writes).toHaveLength(2);
@@ -1442,7 +1442,7 @@ it("folds a stored day's details on a phone and opens them for a name refusal", 
       .soft(getComputedStyle(painter.shadowRoot!.querySelector(".day-heading")!).marginBottom)
       .toBe("0px");
     const dates = summary.querySelector("small")!;
-    expect(dates.textContent).toBe("14–⁠15 Dec, 25 Dec · every year");
+    expect(dates.textContent).toBe("14–⁠15 Dec, 25 Dec · every year");
     expect(dates.getBoundingClientRect().top).toBeGreaterThan(summary.getBoundingClientRect().top);
     await expect.poll(() => name.checkVisibility()).toBe(false);
     expect(part(painter, "covers")).toBeNull();
@@ -1763,7 +1763,7 @@ describe("edges", () => {
     release();
     await new Promise((resolve) => setTimeout(resolve, 20));
     await settle(painter);
-    expect(frame(painter).heading).toBe("Fair week: special day, 14–⁠15 Dec, 25 Dec");
+    expect(frame(painter).heading).toBe("Fair week: special day, 14–⁠15 Dec, 25 Dec");
     expect(frame(painter).busy).toBe(false);
     expect(events).toEqual([]);
   });
@@ -2011,7 +2011,7 @@ describe("taken off the page while a request is out, and put back", () => {
     await expect.poll(() => frame(painter).busy).toBe(false);
     await settle(painter);
     expect(dismiss(painter).disabled).toBe(false);
-    expect(frame(painter).heading).toBe("Renamed: special day, 14–⁠15 Dec, 25 Dec");
+    expect(frame(painter).heading).toBe("Renamed: special day, 14–⁠15 Dec, 25 Dec");
     expect(saveButton(painter).disabled).toBe(true);
     expect(writes).toHaveLength(1);
   });
@@ -2063,7 +2063,7 @@ describe("taken off the page while a request is out, and put back", () => {
     await held.promise;
     document.body.append(painter);
     await loaded(painter);
-    expect(frame(painter).heading).toBe("Christmas dinners: special day, 14–⁠15 Dec, 25 Dec");
+    expect(frame(painter).heading).toBe("Christmas dinners: special day, 14–⁠15 Dec, 25 Dec");
     expect(chips(painter)).toEqual(["2026-12-14", "2026-12-15", "2026-12-25"]);
     expect(reads).toBe(2);
   });
@@ -2105,7 +2105,7 @@ describe("taken off the page while a request is out, and put back", () => {
     await settle(painter);
     await expect
       .poll(() => frame(painter).heading)
-      .toBe("Renamed elsewhere: special day, 14–⁠15 Dec, 25 Dec");
+      .toBe("Renamed elsewhere: special day, 14–⁠15 Dec, 25 Dec");
     expect(saveButton(painter).disabled).toBe(true);
   });
 
@@ -2202,11 +2202,11 @@ function onScreen(el: Element, width: number) {
 describe("the heading names the day, says it is a special day and lists its dates", () => {
   it("titles a stored day '<name>: special day, <dates>' and follows the draft's dates", async () => {
     const { painter } = await mount();
-    expect(frame(painter).heading).toBe("Christmas dinners: special day, 14–⁠15 Dec, 25 Dec");
+    expect(frame(painter).heading).toBe("Christmas dinners: special day, 14–⁠15 Dec, 25 Dec");
     await removeRun(painter, "2026-12-25");
-    expect(frame(painter).heading).toBe("Christmas dinners: special day, 14–⁠15 Dec");
+    expect(frame(painter).heading).toBe("Christmas dinners: special day, 14–⁠15 Dec");
     await typeName(painter, "Fair");
-    expect(frame(painter).heading).toBe("Fair: special day, 14–⁠15 Dec");
+    expect(frame(painter).heading).toBe("Fair: special day, 14–⁠15 Dec");
   });
 
   it("a named day with no dates is '<name>: special day', an unnamed new day 'Add special day'", async () => {
@@ -2219,7 +2219,7 @@ describe("the heading names the day, says it is a special day and lists its date
   it("in Spanish", async () => {
     setLocale("es");
     const { painter } = await mount();
-    expect(frame(painter).heading).toBe("Christmas dinners: día especial, 14–⁠15 dic, 25 dic");
+    expect(frame(painter).heading).toBe("Christmas dinners: día especial, 14–⁠15 dic, 25 dic");
   });
 
   it("a day of five scattered dates at 390 px keeps its dates in the summary and ✕, Cancel, Delete and Save on screen", async () => {
@@ -2234,7 +2234,7 @@ describe("the heading names the day, says it is a special day and lists its date
       const title = titleOf(painter);
       expect(title.textContent).toBe("Edit special day");
       expect(painter.shadowRoot!.querySelector("wt-disclosure")!.heading).toBe(
-        "Christmas dinners · 1 Dec, 3 Dec, 5 Dec, 7 Dec, 9 Dec",
+        "Christmas dinners · 1 Dec, 3 Dec, 5 Dec, 7 Dec, 9 Dec",
       );
       expect(lines(title)).toHaveLength(1);
       expect(brokenWords(title)).toEqual([]);
@@ -2513,7 +2513,9 @@ it("reads the season across New Year for the pressed yearly occurrence", async (
     season,
   });
   expect.soft(season.mock.calls.flat()).toEqual(Object.values(shownDates));
-  expect.soft(frame(painter).heading).toContain("24 Dec 2027, 1 Jan 2028, 6 Jan 2028");
+  expect
+    .soft(frame(painter).heading)
+    .toContain("24\u00a0Dec\u00a02027, 1\u00a0Jan\u00a02028, 6\u00a0Jan\u00a02028");
   expect.soft(chipLabels(painter)).toEqual(["24 Dec 2027", "1 Jan 2028", "6 Jan 2028"]);
   expect(grid(painter).columns.map(({ key, label }) => [key, label])).toEqual([
     ["2026-12-24", "Fri 24 Dec"],
