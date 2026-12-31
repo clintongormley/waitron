@@ -281,7 +281,7 @@ export class ChangeLeave extends LitElement {
               open
               size="compact"
               .dismissible=${!this.busy}
-              heading=${hoursText(this.locale, "hours.leave_question", { name: displayName.split(" ")[0]! })}
+              heading=${hoursText(this.locale, "hours.leave_question", { person: displayName.split(" ")[0]! })}
               @wt-close=${(e: Event) => {
                 e.stopPropagation();
                 this.draft.back();

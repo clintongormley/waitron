@@ -209,7 +209,7 @@ export const hoursViewEnglish = {
   "hours.holidays_left": "Holidays left",
   "hours.leave_one": "Cancel the day",
   "hours.leave_all": "Cancel all {n} days",
-  "hours.leave_question": "Cancel {name}'s holiday?",
+  "hours.leave_question": "Cancel {person}'s holiday?",
   "hours.leave_conflict":
     "Not saved. Someone changed these dates while you were editing. Your changes are kept until you reload.",
   "hours.leave_title": "Change holiday",
@@ -546,7 +546,7 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.holidays_left": "Vacaciones pendientes",
   "hours.leave_one": "Cancelar el día",
   "hours.leave_all": "Cancelar los {n} días",
-  "hours.leave_question": "¿Cancelar las vacaciones de {name}?",
+  "hours.leave_question": "¿Cancelar las vacaciones de {person}?",
   "hours.leave_conflict":
     "No se ha guardado. Alguien cambió estas fechas mientras editabas. Tus cambios se conservan hasta que recargues.",
   "hours.leave_title": "Cambiar vacaciones",
@@ -886,7 +886,7 @@ export const hoursViewCatalan: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.holidays_left": "Vacances pendents",
   "hours.leave_one": "Cancel·la el dia",
   "hours.leave_all": "Cancel·la els {n} dies",
-  "hours.leave_question": "Vols cancel·lar les vacances de {name}?",
+  "hours.leave_question": "Vols cancel·lar les vacances de {person}?",
   "hours.leave_conflict":
     "No s’ha desat. Algú ha canviat aquestes dates mentre les editaves. Els canvis es conserven fins que tornis a carregar les dades.",
   "hours.leave_title": "Canvia les vacances",
@@ -1322,7 +1322,7 @@ export const hoursViewGalician: Record<keyof typeof hoursViewEnglish, string> = 
   "hours.holidays_left": "Vacacións pendentes",
   "hours.leave_one": "Cancelar o día",
   "hours.leave_all": "Cancelar os {n} días",
-  "hours.leave_question": "Cancelar as vacacións de {name}?",
+  "hours.leave_question": "Cancelar as vacacións de {person}?",
   "hours.leave_conflict":
     "Non se gardou. Alguén cambiou estas datas mentres as editabas. Os cambios consérvanse ata que volvas cargar os datos.",
   "hours.leave_title": "Cambiar vacacións",
@@ -1696,7 +1696,7 @@ export const hoursViewBasque: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.holidays_left": "Geratzen diren oporrak",
   "hours.leave_one": "Eguna bertan behera utzi",
   "hours.leave_all": "{n} egunak bertan behera utzi",
-  "hours.leave_question": "{name}: oporrak bertan behera utzi?",
+  "hours.leave_question": "{person}: oporrak bertan behera utzi?",
   "hours.leave_conflict":
     "Ez da gorde. Norbaitek data hauek aldatu ditu editatzen ari zinen bitartean. Aldaketak berriro kargatu arte gordeko dira.",
   "hours.leave_title": "Aldatu oporrak",
