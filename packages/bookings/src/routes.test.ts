@@ -450,6 +450,19 @@ describe("Bookings API (routes, gates and request screens)", () => {
     });
   });
 
+  it("keeps two people's different changes, each sent as the Dashboard's window sends it", async () => {
+    const { ctx, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const id = await createBooking(app, managerCookie);
+    for (const body of [{ partySize: 3 }, { bookingDate: "2026-08-20", bookingTime: "22:15" }]) {
+      const res = await send(app, "PATCH", `/management-api/bookings/${id}`, managerCookie, body);
+      expect(res.status).toBe(204);
+    }
+    expect(await listOn(app, managerCookie, "2026-08-20")).toMatchObject([
+      { id, partySize: 3, bookingTime: "22:15:00" },
+    ]);
+  });
+
   it("runs the manager happy path: create → list → patch → seat → read-back", async () => {
     const { ctx, managerCookie } = await setupVenue();
     const app = mountApp(ctx);

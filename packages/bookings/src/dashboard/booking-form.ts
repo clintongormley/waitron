@@ -304,7 +304,7 @@ export class BookingForm extends LitElement {
     return moved || !sameChoice(this.choice, saved?.choice ?? []) ? sentChoice(this.choice) : {};
   }
 
-  /** What saving sends of the booking's place: until and tables only where staff changed them. */
+  /** What saving may send of the booking's place: until and tables only where staff changed them. */
   #place() {
     return {
       bookingDate: this.date,
@@ -314,6 +314,30 @@ export class BookingForm extends LitElement {
       ...(this.#departments.size > 1 ? { departmentId: this.departmentId } : {}),
       ...this.#changedChoice(),
     };
+  }
+
+  /** An edit sends only what differs from the opening values, so it leaves a colleague's other
+   * changes alone. Until is a clock time after the arrival, so it never goes without it. */
+  #patch(body: BookingInput): BookingPatch {
+    const saved = this.#baseline!;
+    const now = this.#value();
+    const same = (...fields: (keyof BookingDraft)[]) =>
+      fields.every((field) => comparable({ ...saved, [field]: now[field] }) === comparable(saved));
+    const patch: BookingPatch = { ...body };
+    if (same("date", "time", "until")) {
+      delete patch.bookingDate;
+      delete patch.bookingTime;
+      delete patch.until;
+    }
+    for (const field of [
+      "partySize",
+      "departmentId",
+      "contactName",
+      "contactPhone",
+      "notes",
+    ] as const)
+      if (same(field)) delete patch[field];
+    return patch;
   }
 
   get #slot(): BookingPreviewInput {
@@ -627,7 +651,7 @@ export class BookingForm extends LitElement {
     if (this.booking) {
       this.dispatchEvent(
         new CustomEvent<UpdateBookingDetail>("update-booking", {
-          detail: { id: this.booking.id, patch: body },
+          detail: { id: this.booking.id, patch: this.#patch(body) },
           bubbles: true,
           composed: true,
         }),

@@ -8,6 +8,7 @@ import { BOOKINGS_STRINGS } from "./strings.js";
 import type {
   Booking,
   BookingInput,
+  BookingPatch,
   BookingPreview,
   BookingPreviewInput,
   DashboardTable,
@@ -682,6 +683,65 @@ it("gives back Waitron's own tables too when the department changes", async () =
   await chooseOption(el.shadowRoot!.querySelector("[data-test=booking-department]")!, "bar");
   await el.updateComplete;
   expect(await sentChoice(el)).toEqual({ until: undefined, tables: null, zoneId: null });
+});
+
+const patched = async (el: BookingForm) => ((await saved(el)) as UpdateBookingDetail).patch;
+const SLOT = { bookingDate: "2027-01-09", bookingTime: "20:30" };
+
+it.each<[changed: string, fields: Record<string, string>, patch: BookingPatch]>([
+  ["guests", { "party-size": "3" }, { partySize: 3 }],
+  [
+    "the name, beside guests retyped as 05",
+    { "party-size": "05", "contact-name": "Ana" },
+    { contactName: "Ana" },
+  ],
+  ["the phone", { "contact-phone": "600100201" }, { contactPhone: "600100201" }],
+  [
+    "the notes, beside a blank phone",
+    { notes: "Window", "contact-phone": "  " },
+    { notes: "Window" },
+  ],
+  ["the time", { "booking-time": "22:15" }, { ...SLOT, bookingTime: "22:15" }],
+  ["the date", { "booking-date": "2027-01-10" }, { ...SLOT, bookingDate: "2027-01-10" }],
+  ["Until", { "booking-until": "23:45" }, { ...SLOT, until: "23:45" }],
+])("sends only what an edit changed: %s", async (_, fields, patch) => {
+  const el = await mount(answers(), { tables: [...TABLES, BAR] });
+  for (const [id, value] of Object.entries(fields)) await set(el, id, value);
+  expect(await patched(el)).toStrictEqual(patch);
+});
+
+it("sends only null for a cleared phone or cleared notes", async () => {
+  const booking = { ...BOOKING, contactPhone: "600100200", notes: "Window" };
+  const el = await mount(answers(), { booking });
+  await set(el, "contact-phone", "");
+  expect(await patched(el)).toStrictEqual({ contactPhone: null });
+  await set(el, "contact-phone", "600100200");
+  await set(el, "notes", " ");
+  expect(await patched(el)).toStrictEqual({ notes: null });
+});
+
+it("sends changed tables with their zone alone, and a changed department with both", async () => {
+  const el = await mount(answers(), { tables: [...TABLES, BAR] });
+  await chooseOptions(table(el), ["t-4"]);
+  await el.updateComplete;
+  expect(await patched(el)).toStrictEqual({ tables: ["t-4"], zoneId: null });
+  await chooseOption(el.shadowRoot!.querySelector("[data-test=booking-department]")!, "bar");
+  await el.updateComplete;
+  expect(await patched(el)).toStrictEqual({ departmentId: "bar", tables: null, zoneId: null });
+});
+
+it("compares the next save with the last one when the person kept typing", async () => {
+  const el = await mount(answers());
+  await set(el, "party-size", "3");
+  await set(el, "booking-until", "23:45");
+  expect(await patched(el)).toStrictEqual({ ...SLOT, until: "23:45", partySize: 3 });
+  const write = el.writeCompletion();
+  await set(el, "contact-name", "Ana");
+  expect(write.succeeded()).toBe(false);
+  expect(await patched(el)).toStrictEqual({ contactName: "Ana" });
+  await set(el, "contact-name", "Ines Prats");
+  await set(el, "booking-time", "21:00");
+  expect(await patched(el)).toStrictEqual({ ...SLOT, bookingTime: "21:00", until: "23:45" });
 });
 
 it("marks Time or Until for a time that does not exist, until it changes", async () => {

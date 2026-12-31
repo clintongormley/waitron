@@ -1550,10 +1550,9 @@ describe("bookings-screen", () => {
       expect(table.error).toBe("");
       save.click();
       await flush(el);
-      expect(updateBooking).toHaveBeenLastCalledWith(
-        "bk-early",
-        expect.objectContaining({ bookingTime: "13:30", contactName: "Taylor Morgan" }),
-      );
+      expect(updateBooking).toHaveBeenLastCalledWith("bk-early", {
+        contactName: "Taylor Morgan",
+      });
       expect(updateBooking.mock.lastCall![1]).not.toHaveProperty("tables");
       expect(editor.open).toBe(false);
     },
