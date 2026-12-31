@@ -6,7 +6,7 @@ import {
   storedFigures,
 } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { correctivesOf, saleLines, sales, type Transaction } from "@waitron/db";
+import { cameBackSql, correctivesOf, saleLines, sales, type Transaction } from "@waitron/db";
 import { splitGross } from "@waitron/menu";
 import {
   centsToDecimal,
@@ -15,18 +15,26 @@ import {
   decimalToCents,
   isAppError,
   saleId as brandSaleId,
+  stringToCents,
 } from "@waitron/shared";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
+import { productKey } from "./added-rows.js";
 import { advancesAtClose } from "./advances-within.js";
-import { invoiceReopenedFrom, type ReopenedBillChange } from "./bill-reopen-change.js";
+import {
+  changeSinceLastClose,
+  invoiceReopenedFrom,
+  type ReopenedBillChange,
+} from "./bill-reopen-change.js";
 import { figuresOf } from "./bill-reopen-change-deductions.js";
 import { givenBackSql } from "./closed-bill-money.js";
+import { groupBy } from "./group-by.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { priceForIssuance, type PricedInvoice } from "./working-order-invoice.js";
 import "./errors.js";
 
 type Figures = Parameters<typeof restate>[0];
+type Pricing = Omit<NonNullable<Parameters<typeof changeSinceLastClose>[4]>, "dishesOnly">;
 
 const NOTHING: Figures = { total: centsToDecimal(0), vatBreakdown: [] };
 
@@ -69,6 +77,34 @@ export function anotherBoxFiled(tx: Transaction, billId: string): boolean {
   return returned !== undefined;
 }
 
+/** {@link changeSinceLastClose}, or {@link differenceFromFiled} when that {@link countsAgain}. */
+export async function changeToFile(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend" | "clock">,
+  cfg: SaleOriginConfig,
+  billId: string,
+  pricing: Pricing,
+): Promise<ReopenedBillChange | BillDifference> {
+  const change = await changeSinceLastClose(tx, deps, cfg, billId, pricing);
+  if (!countsAgain(tx, billId, change)) return change;
+  return differenceFromFiled(tx, deps, cfg, billId, pricing);
+}
+
+/** Whether `lines` count again what is filed already: a difference, an advance another box took back
+ * off the bill's receipt, or a dish it swapped for the same one at the same price. */
+function countsAgain(tx: Transaction, billId: string, { lines }: ReopenedBillChange): boolean {
+  if (lines.length === 0 || !anotherBoxFiled(tx, billId)) return false;
+  const advance = lines.some(({ deductsSaleId }) => deductsSaleId) ? 1 : 0;
+  const filed = tx.get(sql`select 1 from sales own
+    join sales c on ${correctivesOf(sql`c`, sql`own.id`)} join sale_lines l on l.sale_id = c.id
+    where own.working_order_id = ${billId} and iif(l.deducts_sale_id is null,
+      l.product_id is null and l.corrects_line_id is null, ${advance} and ${cameBackSql(sql`c`)})`);
+  const swapped = [...groupBy(lines, productKey).values()].every(
+    (own) => own.length > 1 && own.reduce((sum, l) => sum + stringToCents(l.lineGross!), 0) === 0,
+  );
+  return filed !== undefined || swapped;
+}
+
 /**
  * What the reopened bill `billId` says, less what every box has filed for its sale: one line a VAT
  * rate, naming no dish. Its advances take off no more than its dishes come to. `pricing` is null for
@@ -79,7 +115,7 @@ export async function differenceFromFiled(
   deps: Pick<TillSaleDeps, "backend" | "clock">,
   cfg: SaleOriginConfig,
   billId: string,
-  pricing: { closing: { reopenedAt: string }; chosenCardAllowed?: true } | null,
+  pricing: Pricing | null,
 ): Promise<BillDifference> {
   const [own] = await tx.select().from(sales).where(eq(sales.workingOrderId, billId));
   const ownId = brandSaleId(own!.id);

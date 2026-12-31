@@ -183,6 +183,44 @@ it("keeps on the screen the 10.00 owed back once such a bill is closed", async (
   expect(await money(box, billId)).toBe("settled 20.00, -10.00 owed, 10.00 over");
 });
 
+const snack = steps(reopen, add("Snack"));
+const fresh = (dish: string) => steps(reopen, takeOff(dish), add(dish));
+const withDeposit = {
+  deposit: "10.00",
+  there: steps(reopen, takeOff("Wine"), depositBack("10.00")),
+};
+const saladOff = {
+  takeaway: true,
+  deposit: "28.00",
+  there: steps(reopen, takeOff("Salad bowl"), depositBack("20.00")),
+} as const;
+const swapped = { there: fresh("Side"), here: fresh("Wine") };
+
+// A 36.00 bill, a side beside its salad and wine. The last row's guests swap a dish on each box.
+it.each<[string, Parameters<typeof switched>[0], Step, number[], Record<string, number>]>([
+  ["the side off", withDeposit, steps(reopen, takeOff("Side")), [400], { "10.00": 3000 }],
+  ["a snack more", withDeposit, snack, [1400], { "10.00": 4000 }],
+  ["the salad charged again", saladOff, snack, [2400], { "10.00": 3000, "21.00": 1000 }],
+  ["two swaps", swapped, print, [], { "10.00": 3600 }],
+])(
+  "files nothing at a second, unchanged close, and Pay says nothing is over: %s",
+  async (_, bill, here, filed, rates) => {
+    const there = steps(bill.there, print);
+    const { box, billId } = await switched({ beforePaid: add("Side"), ...bill, there });
+    await here(box, billId);
+    if (isOpen(box, billId)) await print(box, billId);
+    await steps(reopen, print)(box, billId);
+    expect(filedHere(box)).toEqual(filed);
+    await standsFiled(box, billId, rates);
+    const { total, overpaid } = await balance(box, billId);
+    const cents = Object.values(rates).reduce((sum, rate) => sum + rate, 0);
+    expect([total, overpaid]).toEqual([(cents / 100).toFixed(2), "0.00"]);
+    await steps(snack, print)(box, billId);
+    expect(filedHere(box)).toEqual([...filed, 400]);
+    expect((await balance(box, billId)).overpaid).toBe("0.00");
+  },
+);
+
 it("closes a bill whose deposit is more than its dishes, whose rest can then be given back", async () => {
   const { box, billId } = await switched({
     deposit: "25.00",
@@ -321,7 +359,6 @@ const changeCustomer: Step = async (box, billId) => {
   const body = { submissionId: randomUUID(), recipient };
   on(box).ok(await pressChange(venue.app, cookie, `/api/transactions/${id}/customer-change`, body));
 };
-const snack = steps(reopen, add("Snack"));
 const wineOff = steps(reopen, takeOff("Wine"));
 const allOff = steps(wineOff, takeOff("Salad bowl"));
 const threeBack = steps(reopen, print, goodwill("3.00"), reopen);

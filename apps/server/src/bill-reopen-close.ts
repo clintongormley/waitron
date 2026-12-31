@@ -37,6 +37,7 @@ import { coversBill, fundsOf, readBillFigures, readHeld } from "./bill-payment-r
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import {
   anotherBoxFiled,
+  changeToFile,
   differenceFromFiled,
   putsRight,
   type BillDifference,
@@ -125,8 +126,8 @@ export interface SourceClosing {
 
 /**
  * Closes the open reopening of `billId`: files what changed since the bill was last closed as one
- * correction, authorised by the reopening, or when that is refused on a bill another box corrected
- * too, the {@link differenceFromFiled}, and puts the bill back to the status it had before it
+ * correction, authorised by the reopening, or on a bill another box corrected too, when that is
+ * refused or counts again what is filed, the {@link differenceFromFiled}, and puts the bill back to the status it had before it
  * was reopened, `settled_at` as it was. A bill that was `placed` and now owes nothing settles.
  * `unchanged` refuses `bill.changed_since_last_close` when there is something to file; every other
  * `how` files what there is, or nothing. A `closing` function is asked before anything is filed.
@@ -185,7 +186,9 @@ export async function closeReopenedBill(
     );
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const hasDish = await holdsADish(tx, billId);
+  const changeNow = sources.forRefund ? changeSinceLastClose : changeToFile;
   const pricing = {
+    asked: sources.asked,
     chosenCardAllowed: sources.chosenCardAllowed,
     closing: { reopenedAt: reopening.reopenedAt },
   };
@@ -194,11 +197,7 @@ export async function closeReopenedBill(
     return differenceFromFiled(tx, deps, cfg, billId, hasDish ? pricing : null);
   };
   let change: ReopenedBillChange | BillDifference | null = hasDish
-    ? await withRecoverableWrite(
-        tx,
-        () => changeSinceLastClose(tx, deps, cfg, billId, { ...pricing, asked: sources.asked }),
-        orDifference,
-      )
+    ? await withRecoverableWrite(tx, () => changeNow(tx, deps, cfg, billId, pricing), orDifference)
     : null;
   const customer = (await readWaitingCustomers(tx, [billId])).get(billId);
   const changed = change === null || change.changed || customer !== undefined;
@@ -495,7 +494,7 @@ export async function readCorrectionDue(
         waiting === undefined &&
         (await waitingAdvanceCorrections(tx, billId)).length === 0 &&
         (await holdsADish(tx, billId)) &&
-        !(await changeSinceLastClose(tx, deps, cfg, billId, { asked: false })).changed
+        !(await changeToFile(tx, deps, cfg, billId, { asked: false })).changed
       )
         return { nothingToCorrect: true };
       if (waiting !== undefined) {

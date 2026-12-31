@@ -1274,9 +1274,11 @@ lane L's trials against the stand-in agency and the plan's reader:
 
 **A reopened bill the old box had already corrected usually closes filing nothing while nobody here changed its dishes
 or discounts: since the switch when it was open then, since this reopening when it was closed (A2463, the
-watcher's choice, 26 December 2026). Changed here, the ordinary close files that change. Only where that is refused does
-it file what the bill's own dishes come to, less what every box has filed for it, by VAT rate (A2652; the owner, 30
-December 2026: "Yes, the same bill put right (Recommended)").** A dish
+watcher's choice, 26 December 2026). Changed here, the ordinary close files that change. Where that is refused, or would
+count again what is filed already, it files what the bill's own dishes come to, less what every box has filed for it, by
+VAT rate, and nothing when that is nothing (A2652; the owner, 30 December 2026: "Yes, the same bill put right
+(Recommended)"). Its paper then names no dish.** It counts again after such a close, when the old box took a booking
+payment or a payment on account back off the bill, or when a dish was only swapped for the same one. A dish
 that never got a receipt row, such as a beer a set menu covers, counts as added when it was sent or moved since the
 switch, or has no sent time. What is still wrong:
 
@@ -1288,6 +1290,8 @@ switch, or has no sent time. What is still wrong:
 - A set menu taken off and ordered again here before the old box's records are back closes the bill with
   nothing filed. If the old box had taken that menu off, for 14.00, the agency then holds 14.00 too little with
   no alert.
+- Two refusals stay, the same on a box that never switched, each met on one of 932 made-up bills: a close with
+  `sale.correction_reopening_invalid`, and a discount that no longer holds, `adjustment.no_longer_applies` (run).
 - A 3.00 beer the old box had filed on a 30.00 bill, taken off here once its records are back, closes at the right
   30.00 (A2652).
 - What this box's bill says is filed, so a change the old box made and staff here do not enter is lost: a 10.00 wine
