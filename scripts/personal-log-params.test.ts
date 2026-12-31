@@ -107,6 +107,7 @@ const NOT_PERSONAL: ReadonlyMap<string, string> = new Map([
   ["backup.destination_request_failed.name", 'an error\'s name from a fixed list, or "other"'],
   ["backup.stream_request_failed.name", 'an error\'s name from a fixed list, or "other"'],
   ["booking_profile.name_taken.name", "the name of a booking profile"],
+  ["booking_profile.painted.name", "the name of a booking profile"],
   ["category.name_taken.name", "the name of a category"],
   [
     "clock.corrected.byStaff",

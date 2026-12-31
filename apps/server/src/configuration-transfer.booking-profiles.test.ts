@@ -1,7 +1,23 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { bookingProfiles, ONLINE_BOOKING_SETTINGS } from "@waitron/bookings";
-import { departments, floorZones, readSettings, saveSettings, withTransaction } from "@waitron/db";
+import {
+  bookingPaintBlocks,
+  bookingPaintDays,
+  bookingProfiles,
+  ONLINE_BOOKING_SETTINGS,
+  saveSeasonPaint,
+  saveSpecialDayPaint,
+} from "@waitron/bookings";
+import {
+  departments,
+  floorZones,
+  readSettings,
+  saveSettings,
+  seasons,
+  specialDayDates,
+  specialDays,
+  withTransaction,
+} from "@waitron/db";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -57,6 +73,40 @@ it("carries booking profiles to a new venue, emptying a removed zone's id and le
     { ...open, zoneId: null },
     open,
   ]);
+});
+
+it("carries painted hours, a date painted empty with them", async () => {
+  const practice = await practiceVenue(source);
+  const { departmentId } = (await source.db.select().from(floorZones))[0]!;
+  await withTransaction(source.db, async (tx) => {
+    const [season] = await tx.select().from(seasons);
+    const [special] = await tx
+      .insert(specialDays)
+      .values({ name: "Fair", repeatsYearly: false })
+      .returning();
+    const [date] = await tx
+      .insert(specialDayDates)
+      .values({ specialDayId: special!.id, date: "2030-05-02" })
+      .returning();
+    const blocks = [
+      { profileId: departmentId, startsAt: "13:00", endsAt: "15:00" },
+      { profileId: departmentId, startsAt: "15:00", endsAt: "16:00" },
+    ];
+    const now = new Date();
+    await saveSeasonPaint(tx, departmentId, season!.id, [{ weekday: 2, blocks }], now);
+    const dates = [{ dateId: date!.id, blocks: [] }];
+    await saveSpecialDayPaint(tx, departmentId, special!.id, dates);
+  });
+  const painted = async (venue: typeof source) => ({
+    days: await venue.db.select().from(bookingPaintDays).orderBy(bookingPaintDays.id),
+    blocks: await venue.db.select().from(bookingPaintBlocks).orderBy(bookingPaintBlocks.id),
+  });
+  const stored = await painted(source);
+  expect([stored.days.length, stored.blocks.length]).toEqual([2, 2]);
+
+  await setUpImporting(target, practice.importInto(await practice.exported()));
+
+  expect(await painted(target)).toEqual(stored);
 });
 
 it("gives two departments that take bookings an address of their own", async () => {

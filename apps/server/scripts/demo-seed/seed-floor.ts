@@ -29,6 +29,7 @@ import { starterName } from "@waitron/country-packs";
 import { DEMO_PROFILE_NAMES } from "@waitron/provisioning";
 import { saveLayout } from "../../src/floor-plan.js";
 import { floorPlanSetsFor } from "../../src/floor-plan-sets.js";
+import { seedBookingHours } from "./seed-booking-hours.js";
 import type { SeedLocale } from "./locale.js";
 import { demoPlainText, type DemoDataSet } from "./data-set.js";
 
@@ -266,6 +267,9 @@ export async function seedFloor(
       new Date(),
       await readBusinessDayScheduleRevision(tx),
     );
+    const { quiet, busy } = dataSet.bookingProfileNames;
+    const profileNames = { quiet: plain(quiet), busy: plain(busy) };
+    await seedBookingHours(tx, restaurantId, zoneIds, profileNames);
   }
 
   for (const table of floor.tables) {

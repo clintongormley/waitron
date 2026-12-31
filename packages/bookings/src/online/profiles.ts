@@ -1,10 +1,24 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { starterName } from "@waitron/country-packs";
-import { floorZones, isUniqueViolation, menuPeriods, type Transaction } from "@waitron/db";
+import {
+  floorZones,
+  isUniqueViolation,
+  menuPeriods,
+  readVenueClock,
+  seasons,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, compareNamedLabels, firstUnusedCalendarColour } from "@waitron/shared";
-import { assertDepartment, readStarterStaffLanguage } from "@waitron/venue-service";
+import {
+  assertDepartment,
+  comingSpecialDates,
+  readStarterStaffLanguage,
+  serviceMomentAt,
+} from "@waitron/venue-service";
+import { bookingPaintBlocks, bookingPaintDays } from "../schema/booking-paint.js";
 import { bookingProfiles } from "../schema/booking-profiles.js";
 import { STARTER_BOOKING_PROFILE_NAMES } from "../starter-content.js";
+import { readMostGuests } from "./most-guests.js";
 import { STANDARD_PROFILE, type BookingProfile, type BookingProfileInput } from "./profile.js";
 import "../errors.js";
 
@@ -120,12 +134,71 @@ export async function saveProfile(
   return writeProfile(tx, departmentId, input, write, zones?.length === 0);
 }
 
-/** Deleting the last one brings the standard profile back. */
+export interface PaintedWhere {
+  seasons: string[];
+  specialDays: string[];
+  dates: string[];
+}
+
+/** Where each painted profile still counts: seasons in calendar order, coming dates, and the names
+ *  of repeating special days whose next date is not known. */
+async function readPaintedWhere(
+  tx: Transaction,
+  departmentId: string,
+  at: Date,
+): Promise<Map<string, PaintedWhere>> {
+  const today = serviceMomentAt(at, await readVenueClock(tx))?.businessDay;
+  // Without a readable clock no date is known to be past.
+  const coming = await comingSpecialDates(tx, today ?? "0001-01-01");
+  const rows = await tx
+    .selectDistinct({
+      profileId: bookingPaintBlocks.profileId,
+      season: seasons.name,
+      dateId: bookingPaintDays.specialDayDateId,
+    })
+    .from(bookingPaintBlocks)
+    .innerJoin(bookingPaintDays, eq(bookingPaintDays.id, bookingPaintBlocks.dayId))
+    .leftJoin(seasons, eq(seasons.id, bookingPaintDays.seasonId))
+    .where(eq(bookingPaintDays.departmentId, departmentId))
+    .orderBy(asc(seasons.startsOn));
+  const painted = new Map<string, PaintedWhere>();
+  for (const { profileId, season, dateId } of rows) {
+    const special = dateId === null ? undefined : coming.get(dateId);
+    if (season === null && special === undefined) continue;
+    const where = painted.get(profileId) ?? { seasons: [], specialDays: [], dates: [] };
+    painted.set(profileId, where);
+    if (season !== null) where.seasons.push(season);
+    if (special?.date) where.dates.push(special.date);
+    else if (special && !where.specialDays.includes(special.name))
+      where.specialDays.push(special.name);
+  }
+  for (const { specialDays, dates } of painted.values())
+    for (const list of [specialDays, dates]) list.sort();
+  return painted;
+}
+
+/** The Dashboard's list: `painted` is what a delete would be refused for, or null;
+ *  `mostGuests` covers every active zone of the department, not only a profile's. */
+export async function readProfileList(tx: Transaction, departmentId: string, at: Date) {
+  const painted = await readPaintedWhere(tx, departmentId, at);
+  const profiles = await listProfiles(tx, departmentId);
+  return {
+    profiles: profiles.map((profile) => ({ ...profile, painted: painted.get(profile.id) ?? null })),
+    mostGuests: await readMostGuests(tx, departmentId),
+  };
+}
+
+/** Deleting the last one brings the standard profile back. A past date keeps its row, so that it
+ *  does not take its season's paint. */
 export async function deleteProfile(
   tx: Transaction,
   departmentId: string,
   profileId: string,
+  at: Date,
 ): Promise<void> {
-  await readProfile(tx, departmentId, profileId);
+  const { name } = await readProfile(tx, departmentId, profileId);
+  const painted = (await readPaintedWhere(tx, departmentId, at)).get(profileId);
+  if (painted !== undefined) throw new AppError("booking_profile.painted", { name, ...painted });
+  await tx.delete(bookingPaintBlocks).where(eq(bookingPaintBlocks.profileId, profileId));
   await tx.delete(bookingProfiles).where(eq(bookingProfiles.id, profileId));
 }

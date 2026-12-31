@@ -502,7 +502,6 @@ const ADDED_TABLES = [
   "reopening_take_offs",
   "booking_advances",
   "booking_tables",
-  "booking_profiles",
   "password_reset_attempts",
   "advance_outcomes",
   "advance_places",
@@ -1421,6 +1420,18 @@ for (const locale of ["en", "es"] as const) {
         expect(expected[phase].tables[name], `${phase}/${name} in the capture`).toBeUndefined();
         expected[phase].tables[name] = structuredClone(added!);
         phases[phase]![name] = 0;
+      }
+      // The rows themselves are checked in seed-floor.test.ts.
+      for (const [name, rows] of [
+        ["booking_profiles", 2],
+        ["booking_paint_days", 24],
+        ["booking_paint_blocks", 44],
+      ] as const) {
+        const table = canonical[phase].tables[name]!;
+        const seeded = phase === "seeded" ? rows : 0;
+        expect(Object.keys(table.rows), `${phase}/${name} rows`).toHaveLength(seeded);
+        expected[phase].tables[name] = structuredClone(table);
+        phases[phase]![name] = seeded;
       }
       for (const name of SET_MENU_TABLES) {
         const table = canonical[phase].tables[name]!;

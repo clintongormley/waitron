@@ -7,6 +7,7 @@ export default defineConfig({
     "./src/schema/bookings.ts",
     "./src/schema/booking-advances.ts",
     "./src/schema/booking-profiles.ts",
+    "./src/schema/booking-paint.ts",
   ],
   out: "./drizzle",
   migrations: { table: "__drizzle_migrations_bookings" },

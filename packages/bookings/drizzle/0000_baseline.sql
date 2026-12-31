@@ -73,4 +73,31 @@ CREATE TABLE `booking_profiles` (
 	CONSTRAINT "booking_profiles_accept_ck" CHECK(json_valid("booking_profiles"."accept") and json_type("booking_profiles"."accept") = 'object')
 );
 --> statement-breakpoint
-CREATE UNIQUE INDEX `booking_profiles_department_name_key` ON `booking_profiles` (`department_id`,`name`);
+CREATE UNIQUE INDEX `booking_profiles_department_name_key` ON `booking_profiles` (`department_id`,`name`);--> statement-breakpoint
+CREATE TABLE `booking_paint_blocks` (
+	`id` text PRIMARY KEY NOT NULL,
+	`day_id` text NOT NULL,
+	`profile_id` text NOT NULL,
+	`starts_at` text NOT NULL,
+	`ends_at` text NOT NULL,
+	FOREIGN KEY (`day_id`) REFERENCES `booking_paint_days`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`profile_id`) REFERENCES `booking_profiles`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "booking_paint_blocks_step_ck" CHECK(substr("booking_paint_blocks"."starts_at", 4, 2) in ('00', '15', '30', '45') and substr("booking_paint_blocks"."ends_at", 4, 2) in ('00', '15', '30', '45'))
+);
+--> statement-breakpoint
+CREATE INDEX `booking_paint_blocks_day_idx` ON `booking_paint_blocks` (`day_id`,`starts_at`);--> statement-breakpoint
+CREATE TABLE `booking_paint_days` (
+	`id` text PRIMARY KEY NOT NULL,
+	`department_id` text NOT NULL,
+	`season_id` text,
+	`weekday` integer,
+	`special_day_date_id` text,
+	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`season_id`) REFERENCES `seasons`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`special_day_date_id`) REFERENCES `special_day_dates`(`id`) ON UPDATE no action ON DELETE cascade,
+	CONSTRAINT "booking_paint_days_one_day_ck" CHECK(("booking_paint_days"."season_id" is null) <> ("booking_paint_days"."special_day_date_id" is null) and ("booking_paint_days"."season_id" is null) = ("booking_paint_days"."weekday" is null)),
+	CONSTRAINT "booking_paint_days_weekday_ck" CHECK("booking_paint_days"."weekday" is null or "booking_paint_days"."weekday" between 0 and 6)
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `booking_paint_days_season_key` ON `booking_paint_days` (`department_id`,`season_id`,`weekday`) WHERE "booking_paint_days"."season_id" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX `booking_paint_days_date_key` ON `booking_paint_days` (`department_id`,`special_day_date_id`) WHERE "booking_paint_days"."special_day_date_id" is not null;

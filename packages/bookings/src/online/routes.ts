@@ -1,5 +1,5 @@
 import "../errors.js";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { withTransaction, type Transaction } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
@@ -13,8 +13,14 @@ import {
 } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { onlyKeys } from "@waitron/venue-service";
+import {
+  readSeasonPaint,
+  readSpecialDayPaint,
+  saveSeasonPaint,
+  saveSpecialDayPaint,
+} from "./paint.js";
 import { parseBookingProfile } from "./profile.js";
-import { createProfile, deleteProfile, listProfiles, saveProfile } from "./profiles.js";
+import { createProfile, deleteProfile, readProfileList, saveProfile } from "./profiles.js";
 import {
   readOnlineBookingSettings,
   saveOnlineBookingSettings,
@@ -28,8 +34,11 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "authorization.not_permitted": 403,
   "department.not_found": 404,
   "settings.out_of_date": 409,
+  "season.not_found": 404,
+  "special_day.not_found": 404,
   "booking_profile.not_found": 404,
   "booking_profile.name_taken": 409,
+  "booking_profile.painted": 409,
 };
 
 const run = createErrorBoundary(STATUS, "booking.failed");
@@ -85,8 +94,9 @@ export function mountOnlineBooking(app: Hono, { db }: ModuleRouteContext, log: L
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const departmentId = requireUuidParam(c.req.param("departmentId"), "DepartmentId");
-      const profiles = await gated(sessionId, "venue.view", (tx) => listProfiles(tx, departmentId));
-      return c.json({ profiles });
+      return c.json(
+        await gated(sessionId, "venue.view", (tx) => readProfileList(tx, departmentId, new Date())),
+      );
     }),
   );
 
@@ -121,8 +131,46 @@ export function mountOnlineBooking(app: Hono, { db }: ModuleRouteContext, log: L
       const sessionId = requireManagementSession(c);
       const departmentId = requireUuidParam(c.req.param("departmentId"), "DepartmentId");
       const profileId = requireUuidParam(c.req.param("profileId"), "BookingProfileId");
-      await gated(sessionId, "venue.configure", (tx) => deleteProfile(tx, departmentId, profileId));
+      await gated(sessionId, "venue.configure", (tx) =>
+        deleteProfile(tx, departmentId, profileId, new Date()),
+      );
       return c.body(null, 204);
     }),
   );
+
+  for (const [paint, idName, read, save] of [
+    ["seasons", "SeasonId", readSeasonPaint, saveSeasonPaint],
+    ["special-days", "SpecialDayId", readSpecialDayPaint, saveSpecialDayPaint],
+  ] as const) {
+    const asked = (c: Context, param: { departmentId: string; id: string }) => ({
+      sessionId: requireManagementSession(c),
+      departmentId: requireUuidParam(param.departmentId, "DepartmentId"),
+      id: requireUuidParam(param.id, idName),
+    });
+    app.get(`${DEPARTMENT}/paint/${paint}/:id`, (c) =>
+      run(c, log, async () => {
+        const { sessionId, departmentId, id } = asked(c, c.req.param());
+        return c.json(
+          await gated<object>(sessionId, "venue.view", (tx) =>
+            read(tx, departmentId, id, new Date()),
+          ),
+        );
+      }),
+    );
+
+    app.put(`${DEPARTMENT}/paint/${paint}/:id`, (c) =>
+      run(c, log, async () => {
+        const { sessionId, departmentId, id } = asked(c, c.req.param());
+        const body = await readJsonBody<Record<string, unknown>>(c);
+        onlyKeys(body, ["days"]);
+        const at = new Date();
+        return c.json(
+          await gated<object>(sessionId, "venue.configure", async (tx) => {
+            await save(tx, departmentId, id, body.days, at);
+            return read(tx, departmentId, id, at);
+          }),
+        );
+      }),
+    );
+  }
 }

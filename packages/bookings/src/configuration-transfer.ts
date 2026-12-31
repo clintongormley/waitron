@@ -2,11 +2,13 @@ import { isDeepStrictEqual } from "node:util";
 import type { Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { fillImportedAddresses } from "@waitron/venue-service";
+import { parseBookingBlocks } from "./online/paint.js";
 import { parseBookingProfile } from "./online/profile.js";
 import { ONLINE_BOOKING_SETTINGS } from "./online/settings.js";
 import "./errors.js";
 
 type Row = Readonly<Record<string, unknown>>;
+type Tables = Readonly<Record<string, readonly Row[]>>;
 
 function refuse(field: string): never {
   const column = field === "largestParty" ? "largest_party" : field;
@@ -51,6 +53,36 @@ function validateProfile(row: Row): void {
   if (wrong !== undefined) refuse(wrong);
 }
 
+function validatePaint(tables: Tables): void {
+  const departmentOf = new Map(
+    (tables.booking_profiles ?? []).map((row) => [row.id, row.department_id]),
+  );
+  const time = (stored: unknown) => String(stored).replace(/:00$/, "");
+  const blocksOf = new Map<unknown, Row[]>();
+  for (const row of tables.booking_paint_blocks ?? [])
+    blocksOf.set(row.day_id, [...(blocksOf.get(row.day_id) ?? []), row]);
+  for (const day of tables.booking_paint_days ?? []) {
+    const blocks = blocksOf.get(day.id);
+    if (blocks === undefined) continue;
+    try {
+      parseBookingBlocks(
+        blocks.map((row) => ({
+          profileId: row.profile_id,
+          startsAt: time(row.starts_at),
+          endsAt: time(row.ends_at),
+        })),
+        "blocks",
+        // The day start may have moved. Blocks that do not overlap can be cut at any one's start.
+        time(blocks[0]!.starts_at),
+      );
+      if (blocks.every((row) => departmentOf.get(row.profile_id) === day.department_id)) continue;
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error;
+    }
+    throw new AppError("setup.request_invalid", { field: "booking_paint_blocks" });
+  }
+}
+
 export const BOOKINGS_CONFIGURATION_TRANSFER = {
   kind: "tables",
   tables: [
@@ -58,8 +90,10 @@ export const BOOKINGS_CONFIGURATION_TRANSFER = {
       name: "booking_profiles",
       jsonReferences: [{ column: "zones", paths: [["*", "zoneId"]] }],
     },
+    { name: "booking_paint_days" },
+    { name: "booking_paint_blocks" },
   ],
-  validate: (tables: Readonly<Record<string, readonly Row[]>>): void => {
+  validate: (tables: Tables): void => {
     const names = new Set<string>();
     for (const row of tables.booking_profiles ?? []) {
       validateProfile(row);
@@ -67,6 +101,7 @@ export const BOOKINGS_CONFIGURATION_TRANSFER = {
       if (names.has(name)) refuse("name");
       names.add(name);
     }
+    validatePaint(tables);
   },
   afterImport: (tx: Transaction): Promise<void> =>
     fillImportedAddresses(tx, ONLINE_BOOKING_SETTINGS),

@@ -85,7 +85,7 @@ export * from "./department-transfers.js";
 export { withdrawPendingDepartmentTransfers } from "./department-transfer-lifecycle.js";
 
 export { replaceZoneClosedWeek } from "./zone-closed-times.js";
-export { saveSpecialDay, type SpecialDayOccurrence } from "./special-days.js";
+export { comingSpecialDates, saveSpecialDay, type SpecialDayOccurrence } from "./special-days.js";
 
 export {
   stationServiceTimes,
@@ -123,7 +123,7 @@ export {
 } from "./business-day-schedule.js";
 
 export { serviceDayContext } from "./service-day-context.js";
-export { serviceMinuteInstant } from "./service-day.js";
+export { minuteOfServiceDay, parseRanges, serviceMinuteInstant } from "./service-day.js";
 export { serviceMomentAt } from "./service-day.js";
 
 export {

@@ -29,6 +29,7 @@ import {
 const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS, timeoutMs: 60_000 });
 const inTx = <T>(run: (tx: Transaction) => Promise<T>) => withTransaction(suite.db, run);
 
+const NOW = new Date("2027-01-04T12:00:00Z");
 let room: string;
 let bar: string;
 
@@ -95,11 +96,11 @@ describe("a department nobody has set up", () => {
 
   it("has it again after the last profile is deleted, not before", async () => {
     const { id } = await inTx((tx) => createProfile(tx, room, busy()));
-    await inTx((tx) => deleteProfile(tx, room, room));
+    await inTx((tx) => deleteProfile(tx, room, room, NOW));
     expect(await names(room)).toEqual(["Busy"]);
-    await inTx((tx) => deleteProfile(tx, room, id));
+    await inTx((tx) => deleteProfile(tx, room, id, NOW));
     expect(await names(room)).toEqual(["Standard"]);
-    await inTx((tx) => deleteProfile(tx, room, room));
+    await inTx((tx) => deleteProfile(tx, room, room, NOW));
     expect(await names(room)).toEqual(["Standard"]);
   });
 });
@@ -197,7 +198,9 @@ it("finds no profile of another department, and no department that is gone", asy
   await expect(inTx((tx) => saveProfile(tx, room, profileId, busy()))).rejects.toMatchObject(
     missing,
   );
-  await expect(inTx((tx) => deleteProfile(tx, room, profileId))).rejects.toMatchObject(missing);
+  await expect(inTx((tx) => deleteProfile(tx, room, profileId, NOW))).rejects.toMatchObject(
+    missing,
+  );
   expect(await names(bar)).toEqual(["Busy", "Standard"]);
 
   await suite.db.update(departments).set({ active: false }).where(eq(departments.id, bar));

@@ -16,7 +16,8 @@ absences access-roles adjustments/reasons adjustments/reasons/:reasonId/delete-i
 adjustments/report adjustments/report/entries adjustments/settings alerts alerts/handled approvals/count
 attendance/commands/:commandId attendance/day attendance/export attendance/hours
 attendance/lookups attendance/month-close attendance/queue bookings bookings/:id
-bookings/:id/payment-delivery bookings/departments/:departmentId/profiles bookings/departments/:departmentId/settings
+bookings/:id/payment-delivery bookings/departments/:departmentId/paint/seasons/:id bookings/departments/:departmentId/paint/special-days/:id
+bookings/departments/:departmentId/profiles bookings/departments/:departmentId/settings
 categories
 categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
 cloud/outside-dashboard/mail cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
@@ -142,6 +143,7 @@ allow(
   `
 access-roles/:id/name access-roles/:id/permissions adjustments/reason-order
 adjustments/reasons/:reasonId adjustments/settings bookings/departments/:departmentId/settings
+bookings/departments/:departmentId/paint/seasons/:id bookings/departments/:departmentId/paint/special-days/:id
 bookings/departments/:departmentId/profiles/:profileId
 content-translations contracts/:personId
 courses/:id/position

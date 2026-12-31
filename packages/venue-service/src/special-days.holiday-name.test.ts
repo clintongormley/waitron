@@ -14,7 +14,12 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { listVenueReadiness } from "./operations.js";
-import { readSpecialDay, saveSpecialDay, specialDaysOn } from "./special-days.js";
+import {
+  comingSpecialDates,
+  readSpecialDay,
+  saveSpecialDay,
+  specialDaysOn,
+} from "./special-days.js";
 
 /** Calls to the invented calendar's `read`, so a test can count the holiday-list reads. */
 const reads = vi.hoisted(() => ({ count: 0 }));
@@ -174,6 +179,30 @@ describe("a special-day date records the public holiday it was saved on", () => 
       { date: "2026-04-04", holidayName: null },
     ]);
   });
+});
+
+it("gives each date that still comes its special day's name and its next day, if known", async () => {
+  await venue();
+  await rawDay("Fair", "2027-03-31");
+  const today = await rawDay("Market", "2027-04-01");
+  const friday = await rawDay("Friday", "2026-04-03", true, "Holy Friday");
+  const nativity = await rawDay("Nativity", "2026-12-25", true, "Nativity");
+  const coming = await scoped((tx) => comingSpecialDates(tx, "2027-04-01"));
+  const rows = await db.select().from(specialDayDates);
+  expect(
+    new Map(
+      rows.flatMap(({ id, specialDayId }) =>
+        coming.has(id) ? [[specialDayId, coming.get(id)]] : [],
+      ),
+    ),
+  ).toEqual(
+    new Map([
+      [today.id, { name: "Market", date: "2027-04-01" }],
+      // No list places it from 1 April 2027, and a later list may.
+      [friday.id, { name: "Friday", date: null }],
+      [nativity.id, { name: "Nativity", date: "2027-12-25" }],
+    ]),
+  );
 });
 
 describe("reading a special day gives each date's stored holiday name", () => {

@@ -8,7 +8,12 @@ import {
   registerCodeMessages,
   type NameTable,
 } from "@waitron/dashboard-kit";
-import { formatBytes, type RegionalStaffText } from "@waitron/shared";
+import {
+  conjunctionList,
+  formatAbsoluteDate,
+  formatBytes,
+  type RegionalStaffText,
+} from "@waitron/shared";
 import { formatRecentMinute } from "../date-utils.js";
 import { t, currentLocale, pickLocale } from "./t.js";
 import { en, es } from "./strings.js";
@@ -406,6 +411,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "No s’ha pogut guardar el perfil de reserves.",
     "gl-ES": "Non se puido gardar o perfil de reservas.",
     "eu-ES": "Ezin izan da erreserba-profila gorde.",
+  },
+  "booking_profile.painted": {
+    en: "{name} is still painted in the calendar: {places}.",
+    es: "{name} sigue pintado en el calendario: {places}.",
+    "ca-ES": "{name} encara està pintat al calendari: {places}.",
+    "ca-ES-valencia": "{name} encara està pintat en el calendari: {places}.",
+    "gl-ES": "{name} segue pintado no calendario: {places}.",
+    "eu-ES": "{name} egutegian margotuta dago oraindik: {places}.",
   },
   "rule_profile.name_taken": {
     en: "Another rule profile has this name.",
@@ -5010,6 +5023,9 @@ export function codeMessage(
     reason?: unknown;
     field?: unknown;
     name?: unknown;
+    seasons?: unknown;
+    specialDays?: unknown;
+    dates?: unknown;
     count?: unknown;
     seconds?: unknown;
     kind?: unknown;
@@ -5123,6 +5139,14 @@ export function codeMessage(
         .replace("{count}", String(count))
         .replace("{name}", () => name) + "."
     );
+  }
+  if (code === "booking_profile.painted" && params) {
+    const painted = params as Record<"seasons" | "specialDays" | "dates", string[]>;
+    const dates = painted.dates.map((date) => formatAbsoluteDate(date, locale));
+    const places = [...painted.seasons, ...painted.specialDays, ...dates];
+    return registeredCodeMessage(code, locale)
+      .replace("{places}", () => conjunctionList(places, locale))
+      .replace("{name}", () => String(params.name));
   }
   if (code === "unit.name_taken" && typeof params?.name === "string") {
     const { name } = params;

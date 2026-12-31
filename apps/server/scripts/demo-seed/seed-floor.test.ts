@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
-import { withTransaction } from "@waitron/db";
+import { floorZones, readSettings, withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { listAvailableProducts } from "@waitron/menu";
@@ -17,6 +17,7 @@ import { defaultLayout } from "../../src/testing/floor-sets.js";
 import type { Placement } from "../../src/floor-reset-plan.js";
 import { createTable } from "../../src/testing/live-table.js";
 
+import { bookingProfiles, ONLINE_BOOKING_SETTINGS } from "@waitron/bookings";
 import { DEMO_TABLES } from "./testing/data.js";
 import { seedFloor } from "./seed-floor.js";
 import { seedMenus } from "./seed-menus.js";
@@ -228,6 +229,69 @@ describe("seedFloor", () => {
         ]),
       ),
     );
+  });
+
+  it("paints the restaurant's booking hours in every season, and leaves online booking off", async () => {
+    await provisionVenue();
+    const read = await withTransaction(suite.db, async (tx) => {
+      const { menuIds } = await seedMenus(tx, { locale: "es", dataSet: CASA_DELGADO_ES });
+      await seedFloor(tx, {
+        locale: "es",
+        departmentTradingNames: TRADING_NAMES,
+        dataSet: CASA_DELGADO_ES,
+        menuIds,
+      });
+      return {
+        paint: tx.all(sql`
+          select s.name as season, group_concat(distinct weekday) as days, p.name,
+            substr(b.starts_at, 1, 5) || '-' || substr(b.ends_at, 1, 5) as hours
+          from booking_paint_blocks b join booking_paint_days d on d.id = b.day_id
+          join seasons s on s.id = d.season_id
+          join booking_profiles p on p.id = b.profile_id
+          join departments on departments.id = d.department_id and departments.name = ${CASA_DELGADO_ES.floor.departmentNames.restaurant.es}
+          group by s.name, p.name, hours order by s.name, p.name, hours`),
+        seasons: tx.all<{ name: string }>(sql`select name from seasons order by name`),
+        profiles: await tx.select().from(bookingProfiles).orderBy(bookingProfiles.name),
+        zones: new Map((await tx.select().from(floorZones)).map(({ id, name }) => [name, id])),
+        settings: await readSettings(tx, ONLINE_BOOKING_SETTINGS),
+      };
+    });
+    expect(read.seasons.length).toBeGreaterThan(1);
+    expect(read.paint).toEqual(
+      read.seasons.flatMap(({ name: season }) => [
+        { season, name: "Concurrido", days: "0,6", hours: "13:00-16:00" },
+        { season, name: "Concurrido", days: "5,6", hours: "20:00-23:00" },
+        { season, name: "Tranquilo", days: "2,3,4,5", hours: "13:00-15:00" },
+        { season, name: "Tranquilo", days: "2,3,4", hours: "20:00-22:30" },
+      ]),
+    );
+    const [dining, terrace] = ["Comedor", "Terraza"].map((name) => read.zones.get(name));
+    const any = [null, null, null, null];
+    expect(read.profiles).toMatchObject([
+      {
+        name: "Concurrido",
+        colour: "orange",
+        arrivals: { kind: "sittings", times: ["13:30", "15:30", "20:30", "22:30"] },
+        largestParty: 8,
+        zones: [
+          { zoneId: dining, sizes: [2, 5, null, null, ...any], walkInTables: 2 },
+          { zoneId: terrace, sizes: [0, 3, null, null, ...any], walkInTables: 0 },
+        ],
+        accept: { kind: "sometimes", partiesOver: 6, lessThanHours: 3 },
+      },
+      {
+        name: "Tranquilo",
+        colour: "teal",
+        arrivals: { kind: "any", everyMinutes: 15, keptMinutes: 120, guestsPerTime: 12 },
+        largestParty: 8,
+        zones: [
+          { zoneId: dining, sizes: [...any, ...any], walkInTables: 0 },
+          { zoneId: terrace, sizes: [...any, null, null, 0, 0], walkInTables: 0 },
+        ],
+        accept: { kind: "sometimes", partiesOver: 6, lessThanHours: null },
+      },
+    ]);
+    expect(read.settings.doc).toEqual({});
   });
 
   it("creates restaurant and deli service zones and the placed restaurant floor", async () => {

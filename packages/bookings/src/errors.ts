@@ -19,6 +19,13 @@ declare module "@waitron/shared" {
     "table.booked": { tableId: string; date?: string; time?: string; moveBookingId?: string };
     "booking_profile.not_found": { profileId: string };
     "booking_profile.name_taken": { name: string };
+    /** As `PaintedWhere`; `dates` are `YYYY-MM-DD`. */
+    "booking_profile.painted": {
+      name: string;
+      seasons: string[];
+      specialDays: string[];
+      dates: string[];
+    };
     /** `field` is the profile's field, or `body`. */
     "booking_profile.invalid": { field: string };
   }

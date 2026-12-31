@@ -37,7 +37,7 @@ export const STANDARD_PROFILE = {
   accept: { kind: "never" },
 } as const satisfies BookingProfileInput;
 
-const MAX_PARTY = 20;
+export const MAX_PARTY = 20;
 const oneOf =
   (...allowed: readonly unknown[]): Check =>
   (value) =>

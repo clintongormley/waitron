@@ -300,12 +300,17 @@ export async function canonicalMadridSemantics(
         key = parts("menu_id", "number");
         break;
       case "table_types":
+      case "booking_profiles":
       case "menu_periods":
         key = parts("department_id", "name");
         break;
       case "department_days":
         key = parts("department_id", "season_id", "weekday", "special_day_date_id");
         break;
+      case "booking_paint_days":
+        key = parts("department_id", "season_id", "special_day_date_id", "weekday");
+        break;
+      case "booking_paint_blocks":
       case "department_day_ranges":
         key = parts("day_id", "starts_at", "ends_at");
         break;

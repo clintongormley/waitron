@@ -5,6 +5,7 @@ import { CORE_MIGRATIONS } from "@waitron/db";
 import { describeSchemaConformance } from "@waitron/db/testing/schema-conformance.js";
 import { BOOKINGS_MIGRATIONS } from "../migrations.js";
 import * as advances from "./booking-advances.js";
+import * as paint from "./booking-paint.js";
 import * as profiles from "./booking-profiles.js";
 import * as bookings from "./bookings.js";
 
@@ -14,7 +15,7 @@ describeSchemaConformance({
   // Core supplies the tables referenced by booking foreign keys.
   prerequisites: [CORE_MIGRATIONS],
   subject: BOOKINGS_MIGRATIONS,
-  declarations: { ...bookings, ...advances, ...profiles },
+  declarations: { ...bookings, ...advances, ...profiles, ...paint },
   // True: `bookings.status` carries the `enumText`/`enumCheck` pair, through `enumType`.
   declaresClosedVocabularies: true,
 });
