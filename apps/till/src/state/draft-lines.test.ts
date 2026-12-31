@@ -1,3 +1,4 @@
+import { splitsIntoPortions } from "../widgets/draft-portions.js";
 import { describe, expect, it } from "vitest";
 import type { DietaryLabel } from "@waitron/shared";
 import {
@@ -195,6 +196,19 @@ describe("fresh draft row identity", () => {
     const returned = rebuildReturned([missing], offers, new Map([["dinner", VERSION]])).get(0)!;
     expect(returned).toHaveProperty("draftLineId", "saved-row");
     expect(toDraftLineInput(returned)).toHaveProperty("id", "saved-row");
+  });
+
+  it("keeps an approved custom quantity on the one row that carries its approval", () => {
+    const store = new WorkingOrderStore();
+    const row = {
+      ...saved(toDraftLineInput({ product: menuOfferToTillProduct(fish), quantity: "2" }), "2.000"),
+      menuItemId: "",
+      custom: { name: "Flowers", unitPriceGross: "5.00" },
+    };
+    store.loadFrom("draft", [fromDraftLine(row, new Map())]);
+    expect.soft(splitsIntoPortions(store.lines[0]!)).toBe(false);
+    store.splitLine(0);
+    expect(store.lines.map(toDraftLineInput)).toMatchObject([{ id: "dl-1", quantity: "2" }]);
   });
 
   it("keeps only the original row's ID when splitting a saved quantity", () => {

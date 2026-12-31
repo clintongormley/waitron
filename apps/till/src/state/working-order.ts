@@ -9,7 +9,7 @@ import { addDecimal, compareDecimal, decimal, newRowId, sumDecimals } from "@wai
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import type { Decimal, Dining } from "@waitron/shared";
 import { moveDraftCourse, type LayoutGroup } from "./draft-layout.js";
-import { customProduct, lineGross, takesExtras } from "./order-line.js";
+import { customProduct, lineGross, splitsIntoPortions } from "./order-line.js";
 import { editedOrderTotal, savedOrderTotal } from "./bill-total.js";
 import { draftPortionKey } from "./draft-lines.js";
 import { putBackLines, snapshotLines, type LinesSnapshot } from "./lines-snapshot.js";
@@ -587,9 +587,8 @@ export class WorkingOrderStore {
   splitLine(index: number): void {
     if (this.#refusesEdits) return;
     const line = this.#lines[index];
-    if (line === undefined || !takesExtras(line.product)) return;
+    if (line === undefined || !splitsIntoPortions(line)) return;
     const count = Number(line.quantity);
-    if (!Number.isInteger(count) || count < 2) return;
     const stored = line.portionLineIds;
     if (line.workingOrderLineId !== undefined && stored?.length !== count) return;
     line.quantity = "1";

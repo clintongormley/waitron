@@ -1,7 +1,15 @@
 import type { AreaVatRates } from "@waitron/country-packs";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { newId, products, recordActivity, workingOrderLines, type Transaction } from "@waitron/db";
+import {
+  newId,
+  orderDrafts,
+  orderDraftLines,
+  products,
+  recordActivity,
+  workingOrderLines,
+  type Transaction,
+} from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
 import {
   classifyLine,
@@ -99,10 +107,7 @@ export function isCustomLine<L extends object>(line: L | CustomOrderLine): line 
   return Object.hasOwn(line, "custom");
 }
 
-/**
- * Marks units added to a stored custom line: priced at its stored product, name and price, and
- * needing no confirmation, since nothing about it is new. A symbol, so no JSON body can set it.
- */
+/** Only the box may supply an approved price. A JSON request cannot set a symbol. */
 export const STORED_CUSTOM = Symbol("storedCustom");
 
 export interface StoredCustomRise {
@@ -450,7 +455,17 @@ export function requireCustomItemRates(value: unknown): CustomItemRate[] {
   });
 }
 
-/** The ids of the order's custom lines whose takeaway rate nobody chose, in line order. */
+function draftCustomRates(tx: Transaction, billId: string) {
+  return tx
+    .select({ id: orderDraftLines.id, customItemKey: products.customItemKey })
+    .from(orderDrafts)
+    .innerJoin(orderDraftLines, eq(orderDraftLines.draftId, orderDrafts.id))
+    .innerJoin(products, eq(products.id, orderDraftLines.customProductId))
+    .where(and(eq(orderDrafts.billId, billId), eq(orderDrafts.state, "open")))
+    .orderBy(asc(orderDraftLines.position), asc(orderDraftLines.id));
+}
+
+/** Stored items first, then the open draft. */
 export async function unchosenCustomLines(
   tx: Transaction,
   workingOrderId: string,
@@ -466,7 +481,10 @@ export async function unchosenCustomLines(
       ),
     )
     .orderBy(asc(workingOrderLines.lineNo));
-  return rows.map((row) => row.id);
+  const draft = await draftCustomRates(tx, workingOrderId);
+  return [...rows, ...draft.filter((row) => row.customItemKey === UNCHOSEN_KEY)].map(
+    (row) => row.id,
+  );
 }
 
 /**
@@ -498,6 +516,10 @@ export async function checkCustomItemRates(
   const own = new Map(
     rows.flatMap((row) => (row.workingOrderId === workingOrderId ? [[row.id, row]] : [])),
   );
+  if (own.size < ids.length) {
+    for (const row of await draftCustomRates(tx, workingOrderId))
+      own.set(row.id, { ...row, workingOrderId, cohortId: null });
+  }
   const { pickable } = areaRates ?? (await readVenueVatRates(tx));
   const offered = new Set(pickable.map((rate) => stringToBasisPoints(rate)));
   const cohortRates = new Map<string, number>();
@@ -528,9 +550,21 @@ export async function chooseCustomItemRates(
 ): Promise<void> {
   if (rates.length === 0) return;
   const areaRates = await readVenueVatRates(tx);
-  for (const [rate, lineIds] of await checkCustomItemRates(tx, workingOrderId, rates, areaRates))
-    await tx
-      .update(workingOrderLines)
-      .set({ productId: await customItemProduct(tx, rate, areaRates) })
-      .where(inArray(workingOrderLines.id, lineIds));
+  const changes = await checkCustomItemRates(tx, workingOrderId, rates, areaRates);
+  const draftIds = new Set((await draftCustomRates(tx, workingOrderId)).map((row) => row.id));
+  for (const [rate, lineIds] of changes) {
+    const productId = await customItemProduct(tx, rate, areaRates);
+    const draft = lineIds.filter((id) => draftIds.has(id));
+    const stored = lineIds.filter((id) => !draftIds.has(id));
+    if (draft.length)
+      await tx
+        .update(orderDraftLines)
+        .set({ customProductId: productId })
+        .where(inArray(orderDraftLines.id, draft));
+    if (stored.length)
+      await tx
+        .update(workingOrderLines)
+        .set({ productId })
+        .where(inArray(workingOrderLines.id, stored));
+  }
 }

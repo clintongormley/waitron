@@ -16,6 +16,16 @@ import type { OrderLine, SelectedExtra } from "./working-order.js";
 import { productDishUnit, quantityText, trimQuantity } from "../widgets/dish-format.js";
 import { productUnit, soldByTheUnit } from "../widgets/product-name.js";
 
+/** Splitting would leave a custom item without the saved row that authorises its price. */
+export function splitsIntoPortions(line: OrderLine): boolean {
+  return (
+    line.custom === undefined &&
+    takesExtras(line.product) &&
+    Number.isInteger(Number(line.quantity)) &&
+    Number(line.quantity) > 1
+  );
+}
+
 export function customProduct(
   id: string,
   { name, unitPriceGross }: { name: string; unitPriceGross: string },
