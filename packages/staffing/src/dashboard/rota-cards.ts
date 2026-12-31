@@ -110,7 +110,9 @@ export function weekHours(
   breaches: RosterBreach[],
   personId: string,
 ) {
-  const weekly = breaches.filter((b) => b.personId === personId && "weekStart" in b);
+  const weekly = breaches
+    .filter((b) => b.personId === personId && "weekStart" in b)
+    .sort((a, b) => Number(a.kind === "days_off") - Number(b.kind === "days_off"));
   return html`<small class="hours"
     >${label}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(b)}</span>`)}</small
   >`;

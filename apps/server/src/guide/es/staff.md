@@ -120,6 +120,8 @@ También puedes abrir un contrato desde **Turnos**. Elige **Persona**, abre el m
 
 Si varias personas siguen las mismas reglas, crea un perfil en **Contratos → Perfiles de reglas**. Elígelo en cada contrato. Por ejemplo, si una persona necesita más descanso entre jornadas, usa **Reglas propias** en su contrato. Quita esa regla para volver a usar el descanso del perfil.
 
+En **Descansos y días libres**, elige **2 días seguidos** si no bastan dos días libres separados. Si pones 6 en **Máximo de días seguidos**, el cuadrante te avisa del séptimo día, aunque caiga en la semana siguiente.
+
 ## Roles de acceso {#access-roles}
 
 Elige los roles de acceso según lo que cada persona necesita hacer, no según su puesto. Sus

@@ -77,6 +77,8 @@ Tamén podes abrir un contrato desde **Cadro de quendas**. Escolle **Persoa**, a
 
 Se varias persoas seguen as mesmas regras, crea un perfil en **Contratos → Perfís de regras**. Escólleo en cada contrato. Por exemplo, se unha persoa precisa máis descanso entre xornadas, usa **Regras propias** no seu contrato. Retira esa regra para volver aplicar o descanso do perfil.
 
+En **Descansos e días libres**, escolle **2 días seguidos** se non abondan dous días libres separados. Se pos 6 en **Máximo de días seguidos**, o cadro de quendas avísate do sétimo día, aínda que caia na semana seguinte.
+
 ## Roles de acceso {#access-roles}
 
 Escolle os roles de acceso segundo o que precise facer cada persoa, con independencia do nome do seu posto. Os permisos súmanse. Quen teña os roles de acceso de camareiro e contable pode facer todo o que permita calquera dos dous. Os roles do persoal serven para figurar no cadro de quendas e nas pantallas de acceso dos dispositivos. Non outorgan permisos.

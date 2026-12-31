@@ -18,7 +18,7 @@ const planned = { personId: "two", from: future, before: null };
 const version = {
   id: "v1",
   startsOn: today,
-  figures: { maxWeekMinutes: 2250, minRestMinutes: null },
+  figures: { maxWeekMinutes: 2250, minRestMinutes: null, daysOff: "two_together" as const },
 };
 const profiles = [
   {
@@ -26,7 +26,11 @@ const profiles = [
     name: "Kitchen",
     versions: [
       version,
-      { id: "v2", startsOn: future, figures: { maxWeekMinutes: 2400, minRestMinutes: 720 } },
+      {
+        id: "v2",
+        startsOn: future,
+        figures: { maxWeekMinutes: 2400, minRestMinutes: 720, daysOff: null },
+      },
     ],
     uses: [
       current,
@@ -37,7 +41,9 @@ const profiles = [
   {
     id: "b",
     name: "Floor",
-    versions: [{ ...version, figures: { maxWeekMinutes: null, minRestMinutes: 720 } }],
+    versions: [
+      { ...version, figures: { maxWeekMinutes: null, minRestMinutes: 720, daysOff: null } },
+    ],
     uses: [current, planned],
   },
 ];
@@ -76,11 +82,15 @@ it("counts each current or planned user once and shows today's limits on a phone
     await expect.element(page.getByText(text).first()).toBeVisible();
   }
   await expect.element(page.getByText("Not checked").first()).toBeVisible();
+  expect(table.shadowRoot!.querySelector('tr[data-row-key="a"]')?.textContent).toContain(
+    "2 days together",
+  );
   expect(page.getByText("40 h").elements()).toHaveLength(0);
 });
 
 it("searches names without filters and opens the linked profile", async () => {
   const { table, open } = await show(1280);
+  await expect.element(page.getByText("2 days together")).toBeVisible();
   expect(table.columns.some((column) => column.filter)).toBe(false);
   await page.getByRole("searchbox").fill("floor");
   await expect.element(page.getByText("Kitchen")).not.toBeInTheDocument();

@@ -50,7 +50,7 @@ async function venueWithContracts() {
       {
         profileId: profile!.id,
         startsOn: "2026-06-01",
-        figures: { ...figures, maxExtraWeekMinutes: null, maxDaysInRow: 0 },
+        figures: { ...figures, maxExtraWeekMinutes: null, maxDaysInRow: 1 },
         createdByPersonId: by,
       },
     ])
@@ -179,7 +179,7 @@ it("brings profiles, their versions, contracts, their terms and limits, and not 
     ]),
   ).toEqual([
     [0, null],
-    [null, 0],
+    [null, 1],
   ]);
   // The exporting person's own contract stays behind, and its terms with it.
   expect(await target.db.select().from(employments)).toEqual([from.contract]);

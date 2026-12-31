@@ -66,7 +66,7 @@ export function warningList(
   for (const breach of listedBreaches(breaches).sort((a, b) => day(a).localeCompare(day(b)))) {
     const words = breachText(breach, false, week.week);
     const shift =
-      "shiftId" in breach && breach.kind.startsWith("split_")
+      "shiftId" in breach && (breach.kind.startsWith("split_") || breach.kind === "days_in_row")
         ? week.shifts.find((s) => s.shiftId === breach.shiftId)
         : undefined;
     add(breach.personId, shift ? shiftLine(shift, words) : words, breachTone(breach));

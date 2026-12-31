@@ -419,3 +419,41 @@ it("checks an after-midnight candidate against Tuesday's limit without a contrac
     "Cannot work on Tuesdays.",
   ]);
 });
+
+it("warns before choosing Sunday when only the following Monday would exceed the run", () => {
+  const { week, slot } = preview("2026-12-06", "09:00", "12:00");
+  const monday = {
+    ...rotaWeek().shifts[0]!,
+    personId: "ana",
+    businessDay: "2026-12-07",
+    startsAt: "2026-12-07T08:00:00Z",
+    endsAt: "2026-12-07T10:00:00Z",
+  };
+  const rules = workRules({ maxDaysInRow: 1 });
+  const added = candidateWarnings(week, slot, "ana", rules, undefined, [monday]);
+  expect(added.map((b) => breachText(b))).toEqual(["2 days in a row. Bar: at most 1."]);
+});
+
+it("previews a joined run once and ignores a second shift on an already warned day", () => {
+  const { week, slot } = preview("2026-12-06", "09:00", "12:00");
+  const shift = (day: string) => ({
+    ...rotaWeek().shifts[0]!,
+    shiftId: day,
+    personId: "ana",
+    businessDay: day,
+    startsAt: day + "T13:00:00Z",
+    endsAt: day + "T15:00:00Z",
+  });
+  const saturday = shift("2026-12-05"),
+    sunday = shift("2026-12-06"),
+    monday = shift("2026-12-07");
+  const rules = workRules({ maxDaysInRow: 1 });
+  week.shifts = [saturday];
+  const runs = () =>
+    candidateWarnings(week, slot, "ana", rules, undefined, [monday]).filter(
+      (b) => b.kind === "days_in_row",
+    );
+  expect(runs().map((b) => breachText(b))).toEqual(["3 days in a row. Bar: at most 1."]);
+  week.shifts.push(sunday);
+  expect(runs()).toEqual([]);
+});

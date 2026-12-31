@@ -1,3 +1,4 @@
+import { daysOffText, daysInRowText } from "@waitron/workforce/dashboard/day-warnings";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatDayLength, formatWeekday } from "@waitron/shared";
 import { limitSentence } from "@waitron/workforce/dashboard/limit-text";
@@ -6,7 +7,7 @@ import { wall, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import { slotInstants } from "./rota-model.js";
 import { dateLabel } from "./format.js";
-import { validateRoster, weekStartOf } from "@waitron/workforce/roster-validation";
+import { rosterWeeks, validateRoster, weekStartOf } from "@waitron/workforce/roster-validation";
 import type { PlannedShift, RosterBreach } from "@waitron/workforce/roster-validation";
 import { rulesOn, type WorkRulesData } from "@waitron/workforce/work-rules";
 import { t, tf } from "./strings.js";
@@ -52,6 +53,9 @@ export function breachText(breach: RosterBreach, short = false, week?: string): 
       overlapMinutes: formatDayLength(-breach.gapMinutes),
       requiredMinutes: formatDayLength(breach.requiredMinutes),
     });
+  if (breach.kind === "days_off") return daysOffText(breach.pattern, source, currentLocale());
+  if (breach.kind === "days_in_row")
+    return daysInRowText(breach.days, breach.mostDays, source, currentLocale());
   if (breach.kind === "rest_too_short") {
     const start = wall(breach.startsAt, breach.startsOffsetMinutes);
     return tf(
@@ -111,6 +115,8 @@ function candidateShift(week: RotaWeek, slot: Slot, personId: string): PlannedSh
 function keyed(breaches: readonly RosterBreach[]): { breach: RosterBreach; key: string }[] {
   const splits = new Map<string, number>();
   return breaches.map((breach) => {
+    if (breach.kind === "days_in_row")
+      return { breach, key: JSON.stringify({ ...breach, shiftId: undefined }) };
     if (breach.kind !== "split_not_allowed") return { breach, key: JSON.stringify(breach) };
     const day = JSON.stringify([breach.personId, breach.businessDay]);
     const number = (splits.get(day) ?? 0) + 1;
@@ -126,7 +132,11 @@ export function rosterBaseline(
   around: readonly PlannedShift[] = [],
 ): ReadonlySet<string> {
   const shifts = around.length ? [...around, ...week.shifts] : week.shifts;
-  const breaches = validateRoster(shifts, { data: rules, clock: rules.clock, weeks: [week.week] });
+  const breaches = validateRoster(shifts, {
+    data: rules,
+    clock: rules.clock,
+    weeks: rosterWeeks(week.week),
+  });
   return new Set(keyed(breaches).map(({ key }) => key));
 }
 
@@ -146,7 +156,17 @@ export function candidateWarnings(
   const before = baseline ?? rosterBaseline(week, rules, around);
   const shifts = [...around, ...week.shifts].filter((s) => s.personId === personId);
   shifts.push(candidate);
-  return keyed(validateRoster(shifts, { data: rules, clock: rules.clock, weeks: [week.week] }))
-    .filter(({ key }) => !before.has(key))
+  const sentences = new Set<string>();
+  return keyed(
+    validateRoster(shifts, { data: rules, clock: rules.clock, weeks: rosterWeeks(week.week) }),
+  )
+    .filter(({ key, breach }) => {
+      if (before.has(key)) return false;
+      if (breach.kind !== "days_in_row") return true;
+      const sentence = breachText(breach);
+      if (sentences.has(sentence)) return false;
+      sentences.add(sentence);
+      return true;
+    })
     .map(({ breach }) => breach);
 }

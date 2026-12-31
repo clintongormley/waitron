@@ -1,3 +1,4 @@
+import { rotaWeekTitle } from "./rota-date-title.js";
 import type { PlannedShift } from "@waitron/workforce/roster-validation";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { formatTimeRange } from "@waitron/shared";
@@ -129,6 +130,7 @@ export class SlotPicker extends LitElement {
           baseline,
           this.around,
         );
+        const severalWeeks = warnings.filter((b) => b.kind === "days_off").length > 1;
         return html`<button
           data-person=${p.personId}
           ?data-busy=${!!status}
@@ -148,7 +150,12 @@ export class SlotPicker extends LitElement {
           ${p.staffRoleIds.map((id) => this.week.staffRoles.find((r) => r.id === id)?.name).join(", ")}<small
             >${status || t("staffing.rota.free")} · ${hours(p)}</small
           >
-          ${warnings.map((b) => html`<small class="over">${breachText(b, false, this.week.week)}</small>`)}
+          ${warnings.map((b) => {
+            const dated = b.kind === "days_off" && (severalWeeks || b.weekStart !== this.week.week);
+            return html`<small class="over"
+              >${dated ? rotaWeekTitle(b.weekStart) + " · " : ""}${breachText(b, false, this.week.week)}</small
+            >`;
+          })}
         </button>`;
       })}
       ${formMessage(this.error)}
