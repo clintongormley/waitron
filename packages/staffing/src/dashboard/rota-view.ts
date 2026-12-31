@@ -3,7 +3,7 @@ import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
-import { anyoneUnderContract } from "./rota-warnings.js";
+import { labourCount } from "./rota-warnings.js";
 import { publishIssues } from "./publish-dialog.js";
 import { assignmentQuestion, confirmAssignment, conflict } from "./rota-conflicts.js";
 import "./shift-edit-dialog.js";
@@ -868,12 +868,8 @@ export class RotaView extends LitElement {
     if (grid.focusTarget(next)) this.#stepped[kind] = next;
   }
   #labour(read: RotaWeek, show: Show) {
-    if (!this.warnings || !anyoneUnderContract(read, this.warnings.rules)) return nothing;
-    const ids = new Set(peopleShown(read, show).map((p) => p.personId));
-    const count =
-      show.kind === "everyone"
-        ? this.warnings.breaches.length
-        : this.warnings.breaches.filter((b) => ids.has(b.personId)).length;
+    const count = this.warnings ? labourCount(read, show, this.warnings) : null;
+    if (count === null) return nothing;
     return html`<span class="labour" role="status" data-test="labour-count"
       ><span aria-hidden="true">⚠</span>
       ${count === 1 ? t("staffing.rota.labour_one") : tf("staffing.rota.labour_count", { count: String(count) })}</span

@@ -208,7 +208,7 @@ function weekLimit(
     end: addDay(weekStart, DAYS_PER_WEEK),
   });
   const asked = contractedWeekMinutes(parts);
-  if (extra !== null && asked !== null && parts.every((part) => part.minutesPerWeek > 0)) {
+  if (extra !== null && asked !== null && rules.minutesPerWeek > 0) {
     const maxMinutes = asked + extra;
     if (profile === null || maxMinutes <= profile) {
       return { maxMinutes, source: { kind: "contract" } };

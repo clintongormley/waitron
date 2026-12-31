@@ -104,6 +104,28 @@ describe("the slot picker", () => {
     expect(person("marc")).toContain("16 h planned; weekly maximum 8 h");
     expect(person("joan")).not.toContain("planned;");
   });
+  it("says only once that the slot goes over the week, and keeps the contract line without a warning", async () => {
+    const el = await mount();
+    el.week = {
+      ...el.week,
+      shifts: [{ ...el.week.shifts[0]!, personId: "marc" }],
+      people: el.week.people.map((p) =>
+        p.personId === "marc" ? { ...p, plannedMinutes: 480, contractedMinutes: 480 } : p,
+      ),
+    };
+    const marc = () => el.shadowRoot!.querySelector("[data-person=marc]")!;
+    el.rules = workRules(null, { marc: 480 });
+    await el.updateComplete;
+    expect(marc().textContent).toContain("16 h planned; weekly maximum 8 h");
+    expect(marc().querySelector("[data-test=would-go-over]")).toBeNull();
+    el.rules = workRules({ maxDayMinutes: 420, maxExtraWeekMinutes: 480 }, { marc: 480 });
+    await el.updateComplete;
+    expect(marc().textContent).toContain("daily maximum 7 h");
+    expect(marc().textContent).not.toContain("weekly maximum");
+    expect(marc().querySelector("[data-test=would-go-over]")!.textContent!.trim()).toBe(
+      "would go over 8 h contract",
+    );
+  });
   it("reports actual overlapping shifts, including another area's overnight shift", async () => {
     const el = await mount();
     el.week = {

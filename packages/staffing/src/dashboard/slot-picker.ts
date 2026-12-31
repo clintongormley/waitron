@@ -121,6 +121,14 @@ export class SlotPicker extends LitElement {
       ${!holders.length ? emptyReadMessage(t("staffing.rota.no_holders")) : nothing}
       ${people.map((p) => {
         const status = conflict(this.week, p.personId, this.pickedSlot, true);
+        const warnings = candidateWarnings(
+          this.week,
+          this.pickedSlot,
+          p.personId,
+          this.rules,
+          baseline,
+        );
+        const overWeek = warnings.some((b) => b.kind === "exceeds_weekly_max");
         return html`<button
           data-person=${p.personId}
           ?data-busy=${!!status}
@@ -140,13 +148,15 @@ export class SlotPicker extends LitElement {
           ${p.staffRoleIds.map((id) => this.week.staffRoles.find((r) => r.id === id)?.name).join(", ")}<small
             >${status || t("staffing.rota.free")} · ${hours(p)}</small
           >${
-            p.contractedMinutes !== null && p.plannedMinutes + length > p.contractedMinutes
+            !overWeek &&
+            p.contractedMinutes !== null &&
+            p.plannedMinutes + length > p.contractedMinutes
               ? html`<small class="over" data-test="would-go-over"
                   >${tf("staffing.rota.would_go_over", { contract: formatDayLength(p.contractedMinutes) })}</small
                 >`
               : nothing
           }
-          ${candidateWarnings(this.week, this.pickedSlot, p.personId, this.rules, baseline).map((b) => html`<small>${breachText(b)}</small>`)}
+          ${warnings.map((b) => html`<small>${breachText(b)}</small>`)}
         </button>`;
       })}
       ${formMessage(this.error)}

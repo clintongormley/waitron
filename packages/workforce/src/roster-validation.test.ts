@@ -529,23 +529,47 @@ describe("validateRoster — the longest week", () => {
     expect(check(weekOf(2460), data)).toEqual(over(2460, 2400, BAR));
   });
 
-  /** `first` hours until Wednesday, `second` from Thursday. */
-  const changing = (first: number, second: number) => [
+  /** `first` minutes a week until the day before `from`, then `second`. */
+  const changing = (first: number, second: number, from = "2026-01-08") => [
     contract("p1", {
-      terms: [
-        terms({ minutesPerWeek: first }),
-        terms({ minutesPerWeek: second, startsOn: "2026-01-08" }),
-      ],
+      terms: [terms({ minutesPerWeek: first }), terms({ minutesPerWeek: second, startsOn: from })],
     }),
   ];
 
-  it.each([
-    [0, 1200],
-    [1200, 0],
-  ])("has no contract limit in a week that goes from %i to %i minutes", (first, second) => {
-    const data = rules({ maxWeekMinutes: 2400, maxExtraWeekMinutes: 0 }, changing(first, second));
+  it("shares the week's hours by days when only its first day has none", () => {
+    const data = rules({ maxExtraWeekMinutes: 0 }, changing(0, 1800, "2026-01-06"));
+    expect(check(weekOf(1543), data)).toEqual([]);
+    expect(check(weekOf(2460), data)).toEqual(over(2460, 1543, CONTRACT));
+  });
+
+  it("has no contract limit in a week whose last day has no hours", () => {
+    const figures = { maxWeekMinutes: 2400, maxExtraWeekMinutes: 0 };
+    const data = rules(figures, changing(1800, 0, "2026-01-06"));
     expect(check(weekOf(2400), data)).toEqual([]);
     expect(check(weekOf(2401), data)).toEqual(over(2401, 2400, BAR));
+  });
+
+  it("takes the extra hours of the week's last day, not its first", () => {
+    const later = [{ startsOn: "2026-01-08", figures: { maxExtraWeekMinutes: 120 } }];
+    const data = rules({ maxExtraWeekMinutes: 0 }, hours(1800), later);
+    expect(check(weekOf(1920), data)).toEqual([]);
+    expect(check(weekOf(1921), data)).toEqual(over(1921, 1920, CONTRACT));
+  });
+
+  it("takes a person's own extra hours instead of the profile's", () => {
+    const own = hours(1800, { differences: { maxExtraWeekMinutes: 120 } });
+    const data = rules({ maxExtraWeekMinutes: 0 }, own);
+    expect(check(weekOf(1920), data)).toEqual([]);
+    expect(check(weekOf(1921), data)).toEqual(over(1921, 1920, CONTRACT));
+  });
+
+  it("counts the shifts after a contract ends in that week", () => {
+    const ended = [contract("p1", { endDate: "2026-01-07" })];
+    const data = rules({ maxWeekMinutes: 1200 }, ended);
+    const before = weekOf(1200);
+    expect(check(before, data)).toEqual([]);
+    const friday = daysOf("p1", ["2026-01-09"], 60);
+    expect(check([...before, ...friday], data)).toEqual(over(1260, 1200, BAR));
   });
 
   it("shares the week's hours by days when they change from 40 to 20 on Thursday", () => {

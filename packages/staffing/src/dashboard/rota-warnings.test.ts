@@ -141,6 +141,24 @@ it("localizes warning facts and preserves their numeric values in Spanish", () =
   );
 });
 
+it.each([
+  [1714, "28.57"],
+  [1710, "28.5"],
+  [1680, "28"],
+  [1725, "28.75"],
+])("gives a limit of %i minutes as %s hours", (maxMinutes, hours) => {
+  expect(
+    breachText({
+      kind: "exceeds_weekly_max",
+      personId: "ana",
+      weekStart: "2026-11-30",
+      plannedMinutes: 2470,
+      maxMinutes,
+      source: { kind: "contract" },
+    }),
+  ).toBe(`41.17 h planned; weekly maximum ${hours} h`);
+});
+
 it("names a gap that is too long and a second part not allowed, in English and Spanish", () => {
   const words = () => [
     breachText({ kind: "split_gap_too_long", ...shiftOnDay, gapMinutes: 300, maxMinutes: 240 }),

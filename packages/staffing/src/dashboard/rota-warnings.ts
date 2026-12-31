@@ -1,7 +1,8 @@
 import { offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import type { Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
-import { slotInstants } from "./rota-model.js";
+import type { RotaWarnings } from "./client.js";
+import { peopleShown, slotInstants, type Show } from "./rota-model.js";
 import { validateRoster } from "@waitron/workforce/roster-validation";
 import type { PlannedShift, RosterBreach } from "@waitron/workforce/roster-validation";
 import { rulesOn, type WorkRulesData } from "@waitron/workforce/work-rules";
@@ -17,7 +18,7 @@ export function breachText(breach: RosterBreach): string {
     const wholeMinutes = breach.kind.startsWith("split_");
     values[key] =
       typeof value === "number" && key.endsWith("Minutes") && !wholeMinutes
-        ? String(value / 60)
+        ? String(Math.round((value / 60) * 100) / 100)
         : String(value);
   }
   return tf(`staffing.breach.${breach.kind}`, values);
@@ -32,6 +33,17 @@ export function anyoneUnderContract(week: RotaWeek, rules: WorkRulesData): boole
   return [...people].some((personId) =>
     week.days.some(({ businessDay }) => rulesOn(rules, personId, businessDay) !== null),
   );
+}
+
+/** How many warnings the people shown have; `null` when there are none and none of them has both a
+ * shift and a contract in the week. */
+export function labourCount(week: RotaWeek, show: Show, warnings: RotaWarnings): number | null {
+  const { breaches, rules } = warnings;
+  const ids = new Set(peopleShown(week, show).map((p) => p.personId));
+  const count =
+    show.kind === "everyone" ? breaches.length : breaches.filter((b) => ids.has(b.personId)).length;
+  const shifts = week.shifts.filter((s) => ids.has(s.personId));
+  return count > 0 || anyoneUnderContract({ ...week, shifts }, rules) ? count : null;
 }
 
 /** The week's warnings before any candidate, which `candidateWarnings` leaves out. */

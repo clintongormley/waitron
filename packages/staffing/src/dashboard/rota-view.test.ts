@@ -690,7 +690,7 @@ describe("the Rota's bar", () => {
   });
   it("shows only staffing counts while nobody on the week has a contract", async () => {
     await useViewport(1280, 900);
-    const el = await mount(withWarnings(undefined, workRules(undefined, {})).api);
+    const el = await mount(rotaApi().api);
     await vi.waitFor(() => expect(counts(el)).toHaveLength(3));
     expect(q(el, "[data-test=labour-count]")).toBeNull();
     expect(normal(q(el, "[data-test=bar]")!.textContent!)).toContain(
@@ -2614,7 +2614,11 @@ it("counts warnings for the people shown and keeps other areas' shifts and hours
 
 it("excludes other people's warnings from Show but keeps them for Publish", async () => {
   const el = await mount(
-    withWarnings().api,
+    withWarnings(async (w) => {
+      const read = rotaWeek(w);
+      read.shifts.push({ ...read.shifts[2]!, shiftId: "second", area: read.areas[1]!.area });
+      return read;
+    }).api,
     "1280px",
     { area: "department:restaurant" },
     "wt-combobox",
@@ -2625,6 +2629,40 @@ it("excludes other people's warnings from Show but keeps them for Publish", asyn
   q<HTMLElement>(el, "[data-test=publish-week]")!.click();
   await vi.waitFor(() =>
     expect(q(el, "rota-publish-dialog")).toMatchObject({ open: true, breaches: [rest] }),
+  );
+});
+
+it("gives no number for an area where nobody has a contract, though somebody elsewhere does", async () => {
+  const el = await mount(
+    withWarnings(
+      async (w) => {
+        const read = rotaWeek(w);
+        read.shifts.push({ ...read.shifts[2]!, shiftId: "second", area: read.areas[1]!.area });
+        return read;
+      },
+      workRules(undefined, { ana: 2400 }),
+    ).api,
+    "1280px",
+    { area: "department:restaurant" },
+    "wt-combobox",
+  );
+  await vi.waitFor(() =>
+    expect(q<HTMLElement & { disabled: boolean }>(el, "[data-test=publish-week]")!.disabled).toBe(
+      false,
+    ),
+  );
+  expect(q(el, "[data-test=labour-count]")).toBeNull();
+  el.params = { area: "everyone" };
+  await vi.waitFor(() =>
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning"),
+  );
+});
+
+it("gives the number of warnings when no contract has started by the week", async () => {
+  const client = withWarnings(undefined, workRules(undefined, {}));
+  const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
+  await vi.waitFor(() =>
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning"),
   );
 });
 
