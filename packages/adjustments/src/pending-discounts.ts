@@ -64,6 +64,30 @@ export async function deleteDiscountsHeldOn(tx: Transaction, billId: string): Pr
   );
 }
 
+/** Undoes a change to held discounts: inserts the `deleted` rows as they were, gives each `changed`
+ * row its columns back and deletes the `added` ones. */
+export async function restorePendingDiscounts(
+  tx: Transaction,
+  rows: {
+    deleted: readonly (typeof billDiscounts.$inferSelect)[];
+    changed: readonly { id: string; was: Partial<typeof billDiscounts.$inferSelect> }[];
+    added: readonly string[];
+  },
+): Promise<void> {
+  // A share names the row it was split from, so that row goes in first.
+  const waiting = new Map(rows.deleted.map((row) => [row.id, row]));
+  const insert = async (row: typeof billDiscounts.$inferSelect): Promise<void> => {
+    if (!waiting.delete(row.id)) return;
+    const from = row.sharedFrom === null ? undefined : waiting.get(row.sharedFrom);
+    if (from !== undefined) await insert(from);
+    await tx.insert(billDiscounts).values(row);
+  };
+  for (const row of rows.deleted) await insert(row);
+  for (const { id, was } of rows.changed)
+    await tx.update(billDiscounts).set(was).where(eq(billDiscounts.id, id));
+  await deletePendingDiscounts(tx, rows.added);
+}
+
 const linkColumns = { id: billDiscounts.id, sharedFrom: billDiscounts.sharedFrom };
 
 async function relinkSharesOf(tx: Transaction, gone: ReadonlySet<string>): Promise<void> {

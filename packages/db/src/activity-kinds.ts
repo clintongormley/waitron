@@ -151,9 +151,9 @@ export interface ActivityKindData {
     readonly to: string;
     readonly rows: number;
   };
-  /** A discount given on an open bill and held on it until its invoice: what it was given on, its
-   * value as given, what it took off then, its reason and people, by id, and the held discount
-   * it replaced, if any. */
+  /** A discount given on an open bill, or put back on a reopened one, and held on it until its
+   * invoice: what it was given on, its value as given, what it took off then, its reason and people,
+   * by id, and the held discount it replaced, if any. */
   readonly "discount.given": {
     readonly discountId: string;
     readonly on: {

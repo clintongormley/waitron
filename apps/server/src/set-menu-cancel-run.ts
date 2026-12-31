@@ -29,8 +29,8 @@ type KeptDish = Pick<
 >;
 
 /** A bill's set menus, the dishes they can hold and the set menus' discounts, as they stood before
- * the first of several cancels with no change between them to such a dish. An event is never
- * deleted, so it keeps no more than putting them back needs. */
+ * the first of several cancels with no change between them to such a dish, or only ones since put
+ * back. An event is never deleted, so it keeps no more than putting them back needs. */
 interface Arrangement {
   /** Whole rows, less what is null and who each counts for, which a sort works out again. */
   menus: KeptMenu[];
@@ -114,8 +114,9 @@ async function standing(
 }
 const isShare = ({ origin }: { origin: string }) => origin === "bill_share";
 
-/** The run of the bill's last cancel, when its set menus still stand as that cancel left them and one
- * holds a discount, or did in the run. `held` are the bill's discounts. */
+/** The run of the bill's latest cancel that left its set menus as they stand now, when one of them
+ * holds a discount, or did in the run. Later cancels, their dishes put back since, are passed over.
+ * `held` are the bill's discounts. */
 export async function readKeptRun(
   tx: Transaction,
   billId: string,
@@ -123,8 +124,12 @@ export async function readKeptRun(
   menus: () => Promise<BillMenus>,
 ): Promise<Required<CancelRun> | null> {
   if (held.length === 0) return null;
-  const [last] = await tx
-    .select({ id: orderEvents.id, detail: orderEvents.detail })
+  const cancels = await tx
+    .select({
+      id: orderEvents.id,
+      from: sql<string | null>`json_extract(${orderEvents.detail}, '$.run.from')`,
+      after: sql<string>`json_extract(${orderEvents.detail}, '$.run.after')`,
+    })
     .from(orderEvents)
     .where(
       and(
@@ -132,17 +137,17 @@ export async function readKeptRun(
         sql`json_extract(${orderEvents.detail}, '$.run') is not null`,
       ),
     )
-    .orderBy(desc(sql`${orderEvents}.rowid`))
-    .limit(1);
-  if (last === undefined) return null;
-  const {
-    after,
-    from = last.id,
-    before = await arrangementOf(tx, from),
-  } = last.detail.run as KeptRun;
+    .orderBy(desc(sql`${orderEvents}.rowid`));
+  if (cancels.length === 0) return null;
+  const now = await standing(tx, await menus(), held);
+  const kept = cancels.find(({ after }) => after === now);
+  if (kept === undefined) return null;
+  const from = kept.from ?? kept.id;
+  const before = await arrangementOf(tx, from);
   const was = new Set(before.discounts.map(({ id }) => id));
-  if (!held.some(({ id, setMenuLineId }) => setMenuLineId !== null || was.has(id))) return null;
-  return after === (await standing(tx, await menus(), held)) ? { from, before } : null;
+  return held.some(({ id, setMenuLineId }) => setMenuLineId !== null || was.has(id))
+    ? { from, before }
+    : null;
 }
 
 async function arrangementOf(tx: Transaction, eventId: string): Promise<Arrangement> {
@@ -153,8 +158,8 @@ async function arrangementOf(tx: Transaction, eventId: string): Promise<Arrangem
   return (first!.detail.run as CancelRun).before;
 }
 
-/** The run a cancel on the bill now belongs to: its last one, or one starting here; null when no
- * discount is on a set menu, or the bill holds a share of another bill's. */
+/** The run a cancel on the bill now belongs to: {@link readKeptRun}'s, or one starting here; null
+ * when no discount is on a set menu, or the bill holds a share of another bill's. */
 export async function openCancelRun(
   tx: Transaction,
   billId: string,

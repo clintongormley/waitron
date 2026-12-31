@@ -18,6 +18,8 @@ import { counterZoneSummaries } from "./state/counter-zone-summaries.js";
 import { counterReadyZones } from "./state/counter-ready.js";
 import { tablePaidBill } from "./screens/table-paid-bill.js";
 import { CounterPaidBill } from "./screens/counter-paid-bill.js";
+import { ReopenedBillNavigation } from "./screens/reopened-bill-navigation.js";
+import { isReopenedBillKind } from "./navigation.js";
 import { renderCloseEmailDialog } from "./widgets/invoice-email-dialog.js";
 import type { TillPayViews } from "./till-pay-views.js";
 import type { TillApp } from "./till-app.js";
@@ -25,12 +27,14 @@ const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
 export class TillScreenBodies {
   readonly #paidBill: ReturnType<typeof tablePaidBill>;
   readonly counterPaidBill: CounterPaidBill;
+  readonly reopenedBill: ReopenedBillNavigation;
   constructor(
     private readonly options: TillApp["viewOptions"],
     private readonly pay: TillPayViews,
   ) {
     this.#paidBill = tablePaidBill(options);
     this.counterPaidBill = new CounterPaidBill(options);
+    this.reopenedBill = new ReopenedBillNavigation(options);
   }
   #returnRoom() {
     const { bill, deviceSettings } = this.options;
@@ -204,7 +208,7 @@ export class TillScreenBodies {
         @order-edit-refused=${() => this.options.editRefusal().raise()}
         .takeawayVatRates=${this.options.takeawayVatRates()}
         .orderInFlight=${this.options.counterOrderInFlight()}
-        .discounts=${this.options.counterDiscounts(this.options.placement.billDiscounts.counterFor(this.options.placement.store.id), this.options.placement.counterLines()?.lines, this.options.placement.billDiscounts.removing, true)}
+        .discounts=${this.options.counterDiscounts({ discounts: this.options.placement.billDiscounts.counterFor(this.options.placement.store.id) }, this.options.placement.counterLines()?.lines, this.options.placement.billDiscounts.removing, undefined, false, true)}
         >${counterPaid === undefined ? nothing : this.pay.renderSettlementDocument(counterPaid)}</till-counter-screen
       >`;
       const email = this.counterPaidBill.emailStep(this.options.placement.store.id);
@@ -449,7 +453,9 @@ export class TillScreenBodies {
   }
 
   drillBody(message: unknown): TemplateResult | typeof nothing {
-    switch (this.options.drill()?.kind) {
+    const kind = this.options.drill()?.kind;
+    if (isReopenedBillKind(kind)) return this.reopenedBill.render();
+    switch (kind) {
       case "find-bill":
         return nothing;
       case "table-order": {

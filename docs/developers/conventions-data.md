@@ -1138,7 +1138,7 @@ calendar.
 
 ## A write of a table `scripts/write-path-tables.json` lists lives only in the files it names
 
-`venue.db`'s `taxpayer`, `nodes`, `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `invoice_series`, `bill_advances`, `roles`, `person_roles`, `product_takeaway_vat_rates`, `takeaway_vat_corrections`, `bill_discounts`, `booking_advances`, `sale_reissues`, `copied_bill_answers`, `bill_reopenings`, `returned_sale_bills` and `returned_refund_matches`, and `node.db`'s `box`, `node_pair_link`, `node_take_failures`, `node_handover_operations`,
+`venue.db`'s `taxpayer`, `nodes`, `deployment`, `settings`, `master_keys`, `activity_log`, `invoice_corrections`, `invoice_correction_refunds`, `invoice_series`, `bill_advances`, `roles`, `person_roles`, `product_takeaway_vat_rates`, `takeaway_vat_corrections`, `bill_discounts`, `booking_advances`, `sale_reissues`, `copied_bill_answers`, `bill_reopenings`, `reopening_take_offs`, `returned_sale_bills` and `returned_refund_matches`, and `node.db`'s `box`, `node_pair_link`, `node_take_failures`, `node_handover_operations`,
 `node_handover_events` and `node_handover_restriction`. NOTHING BUT
 `scripts/write-path-tables.test.ts` REFUSES THEM.
 SQLite has no roles and no grants, and every path, request and provisioning alike, shares the one
@@ -1166,6 +1166,7 @@ deletes an abandoned bill's rows, and its foreign keys delete a deleted line's r
 `packages/core/src/record-customer-reissue.ts` (`recordCustomerReissue`, Change customer's reissue of a full invoice)
 and `packages/fiscal-verifactu/src/handover-return.ts` (`receiveReturnedOriginals`, which copies a
 returned row). `copied_bill_answers` is written only in `apps/server/src/copied-bill-answer.ts`.
+`reopening_take_offs` is written only in `apps/server/src/reopening-take-offs.ts`.
 `bill_reopenings` is written only in `apps/server/src/bill-reopen.ts` and
 `apps/server/src/bill-reopen-close.ts`.
 `returned_sale_bills` is written only in `packages/fiscal-verifactu/src/handover-return.ts`
@@ -8477,7 +8478,10 @@ close name no sale but a correction of the reopened version's invoice, by differ
 that version; it does not see whether that correction was filed before the reopening.
 `working_orders_reopened_bill_held` then refuses any other status while the row is open, and once it
 is closed lets the bill go only to the status and settled time the latest row recorded; until the
-bill is back, its invoice type, customer, party and bill number cannot change.
+bill is back, its invoice type and customer cannot change, nor its party and bill number unless it
+was reopened from a table that has since finished. On a reopened bill, a percentage off the whole bill
+grows when a dish taken off is put back, and that growth alone asks nobody for a PIN, even past a
+discount limit, as when a dish is ordered.
 
 Pay > Items on a Counter order already sent to the kitchen moves the chosen dishes inside the
 payment's transaction. `withSentOrderOpen` (`apps/server/src/sent-order-open.ts`) switches the

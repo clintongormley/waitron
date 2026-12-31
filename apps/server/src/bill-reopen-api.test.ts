@@ -246,9 +246,8 @@ describe("POST /api/working-orders/:id/reopen", () => {
     expect(await statusOf(venue, id)).toBe("open");
     expect(await reopeningsOf(id)).toHaveLength(1);
     expect(answer.json).toMatchObject({ id, revision: expect.any(Number) });
-    expect(answer.json).toEqual(
-      (await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`)).json,
-    );
+    const read = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
+    expect(answer.json).toEqual({ ...read.json, atTable: false });
   });
 
   it("reopens a bill paid by card", async () => {
@@ -281,6 +280,19 @@ describe("POST /api/working-orders/:id/reopen", () => {
         .where(eq(workingOrders.id, party.tabId)),
     );
     expect(bill).toEqual({ status: "open", partyId: party.partyId, state: "closed" });
+  });
+
+  it("says a bill whose table has finished is not at a table, and nothing of one that is", async () => {
+    const seated = await printedTableBill();
+    expect((await reopen(seated.tabId)).json).not.toHaveProperty("atTable");
+
+    const party = await printedTableBill();
+    await payInCash(venue, party.tabId, "18.00");
+    await finishTable(venue, party);
+    expect((await reopen(party.tabId)).json).toMatchObject({
+      workingOrderId: party.tabId,
+      atTable: false,
+    });
   });
 
   it("reopens a bill again once its first reopening has closed", async () => {

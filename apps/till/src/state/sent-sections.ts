@@ -1,5 +1,6 @@
 import { MONEY_SCALE, decimal, sumDecimals, toScale } from "@waitron/shared";
 import type { CurrentOrderGroup, CurrentOrderRow, CurrentOrders } from "../api/kitchen-api.js";
+import type { TakenOffDish } from "../api/take-offs-api.js";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { type SentRowPortionKey, portionGroups, sentRowId } from "./portion-groups.js";
 import type { InSetMenu, SentSlice } from "./sent-panel.js";
@@ -40,6 +41,8 @@ export interface SentSection {
   /** Other bills' held dishes in the group, which Fire sends too. */
   companions: CurrentOrderRow[];
   title: SentSectionTitle;
+  /** Its dishes taken off a reopened bill, by line number; none left out. */
+  takenOff?: TakenOffDish[];
 }
 
 export function selectableIds(row: SentRow) {
@@ -233,6 +236,7 @@ export function sentSections(
   billId: string,
   portionKey: (slice: SentSlice) => SentRowPortionKey | null = () => null,
   inSetMenu?: InSetMenu,
+  takenOff: readonly TakenOffDish[] = [],
 ): SentSection[] {
   const panel = sentPanel(current, billId, inSetMenu);
   const groupOf = new Map<CurrentOrderRow, CurrentOrderGroup>();
@@ -246,6 +250,12 @@ export function sentSections(
   const sliced = new Map<CurrentOrderGroup | null, SentSlice[]>();
   for (const slice of [...panel.served, ...panel.fired, ...panel.held.flatMap((g) => g.rows)])
     push(sliced, groupOf.get(slice.row) ?? null, slice);
+  const lineRows = new Map([...readOrder.keys()].map((row) => [row.lineId, row]));
+  const offIn = new Map<CurrentOrderGroup | null, TakenOffDish[]>();
+  for (const dish of [...takenOff].sort((a, b) => a.lineNo - b.lineNo)) {
+    const row = lineRows.get(dish.lineIds[0]!);
+    push(offIn, (row && groupOf.get(row)) ?? null, dish);
+  }
   const displayOrder = new Map<string, number>();
   for (const course of current.retainedCourses)
     if (!displayOrder.has(course.id)) displayOrder.set(course.id, course.displayOrder);
@@ -253,15 +263,22 @@ export function sentSections(
   const ordered = [...current.groups].sort(byFiringOrder);
   const sections: SentSection[] = [];
   for (const group of [...ordered, null]) {
-    const slices = sliced.get(group);
-    if (slices === undefined) continue;
+    const off = offIn.get(group);
+    const slices = sliced.get(group) ?? [];
+    if (slices.length === 0 && off === undefined) continue;
     const rows = orderedRows(portionRows(slices, portionKey), readOrder);
     const holding = group?.state === "held" && group.rows.some(waitsForFire);
     const companions = holding
       ? group.rows.filter((row) => row.workingOrderId !== billId && waitsForFire(row))
       : [];
     const courseIds = [
-      ...new Set([...slices.map((slice) => slice.row), ...companions].map((row) => row.courseId)),
+      ...new Set(
+        [
+          ...slices.map((slice) => slice.row),
+          ...companions,
+          ...(off ?? []).flatMap((dish) => lineRows.get(dish.lineIds[0]!) ?? []),
+        ].map((row) => row.courseId),
+      ),
     ]
       .filter((id) => id !== null)
       .sort((a, b) => courseOrder(a) - courseOrder(b));
@@ -284,6 +301,7 @@ export function sentSections(
             : "fired",
         firedAt,
       },
+      ...(off && { takenOff: off }),
     });
   }
   return sections;

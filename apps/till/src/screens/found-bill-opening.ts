@@ -1,5 +1,8 @@
+import { failedTillRead } from "../state/first-read.js";
+import type { ReopenedBillSession } from "../state/reopened-bill-session.js";
 import * as bills from "./find-bill-open.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
+import { ReceiptReopen } from "./receipt-reopen.js";
 import * as collection from "./found-bill-refresh.js";
 import { closedBillHistory } from "../widgets/bill-payments-list.js";
 import { rememberFailedCard } from "../state/counter-owed.js";
@@ -50,7 +53,11 @@ export class FoundBillOpening {
   #tenderRefundRead = 0;
   #history?: ReturnType<typeof closedBillHistory>;
 
-  constructor(private readonly host: FoundBillOpeningHost) {}
+  readonly reopen: ReceiptReopen;
+
+  constructor(private readonly host: FoundBillOpeningHost) {
+    this.reopen = new ReceiptReopen(host);
+  }
 
   startRead() {
     this.cancelFindBillRead();
@@ -104,6 +111,10 @@ export class FoundBillOpening {
       refundId: detail.row.type === "refund" ? detail.row.refundId : null,
       found: detail.found,
     });
+  }
+
+  openParty(partyId: string, current: () => boolean) {
+    return bills.openParty(this.host, partyId, current);
   }
 
   openPaidReceipt(detail: Parameters<typeof collection.openPaidReceipt>[2]) {
@@ -182,7 +193,8 @@ export class FoundBillOpening {
           saleId,
           workingOrderId: billId,
           returnTo: row.returnTo ?? "find-bill",
-          found: row.found,
+          found: typeof row.found === "function" ? row.found(result) : row.found,
+          closed: row.closed,
         });
       }
       if (
@@ -264,9 +276,11 @@ export class FoundBillOpening {
     const session = this.host.operatorSession();
     const api = this.host.api();
     const read = ++this.#tenderRefundRead;
-    const bill = receipt.workingOrderId ?? this.host.result()?.workingOrderId;
+    const result = this.host.result();
+    const bill = receipt.workingOrderId ?? result?.workingOrderId ?? result?.billId;
     const pay = collection.payAgainFrom(this.host, this);
     this.#history = closedBillHistory(api, bill, paymentId, pay);
+    this.reopen.read(receipt, bill);
     const current = () =>
       this.host.isConnected() &&
       this.host.historicalReceipt === receipt &&
@@ -328,7 +342,7 @@ export class FoundBillOpening {
     }
   }
 
-  openGiveBack(underWay = false, cancelCollectionId?: string): void {
+  openGiveBack(underWay = false, cancelCollectionId?: string, tipOnly = false): void {
     const receipt = this.host.historicalReceipt;
     const scope = this.#tenderRefundScope;
     const refunds = this.#tenderRefundSession;
@@ -345,6 +359,7 @@ export class FoundBillOpening {
     )
       return;
     this.host.givingBack = {
+      tipOnly,
       cancelCollectionId,
       saleId: receipt.saleId,
       session,
@@ -363,6 +378,7 @@ export class FoundBillOpening {
       .billStatus=${note}
       .api=${this.host.api()}
       .saleId=${open.saleId}
+      .tipOnly=${open.tipOnly}
       .cancelCollectionId=${open.cancelCollectionId}
       .invoiceNumber=${this.host.result()?.invoiceNumber ?? ""}
       .orderLabel=${this.host.result()?.orderLabel ?? ""}
@@ -557,6 +573,7 @@ export class FoundBillOpening {
         throw error;
       }
       if (!current()) return;
+      if (row.offTable) return h.openReopenedBill(workingOrderId);
       const pending = h.unansweredWholePayments.get(row.workingOrderId);
       const restored =
         pending === undefined &&
@@ -666,6 +683,29 @@ export class FoundBillOpening {
       if (session === h.operatorSession() && visit === this.visit) h.setFindBillBusy(false);
     }
   }
+
+  payReopened(reopened: ReopenedBillSession, name: string) {
+    const { billId } = reopened;
+    const h = this.host;
+    if (!collection.canPayFoundBill(h)) return undefined;
+    return async () => {
+      const session = h.operatorSession();
+      const stop = this.startRead().signal;
+      h.setErrorKey(undefined);
+      const row = await withinLimit(
+        (signal) => collection.readFoundBill(h, billId, signal),
+        TABLE_REQUEST_LIMIT_MS,
+        stop,
+      ).catch((error: unknown) => failedTillRead(error, "first_read.failed"));
+      if (stop.aborted || reopened.ended || session !== h.operatorSession()) return;
+      if (!row || row === "box-unreachable") return h.setErrorKey("deferred_close.unanswered");
+      if ("failed" in row) return h.setErrorKey(row.failed);
+      if (row.workingOrderId !== billId) return reopened.read();
+      if (!row.offTable || Number(row.stillOwed) <= 0) return reopened.read();
+      await collection.openBillPay(h, row, session, true, undefined, name);
+    };
+  }
+
   async rereadFoundInvoice(billId: string): Promise<void> {
     const before = this.observation;
     if (before?.billId !== billId) return;
@@ -838,13 +878,14 @@ export class FoundBillOpening {
       .refundable=${h.giveBackOffered()}
       .refundableTenders=${h.refundableTenders()}
       .found=${h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.found : ""}
-      @give-back-open=${() => this.openGiveBack()}
+      @give-back-open=${() => this.openGiveBack(false, undefined, !!this.reopen.row())}
       .fullInvoiceApi=${h.capabilities().includes("take-orders") ? h.api() : undefined}
       .customerChangeApi=${h.capabilities().includes("take-orders") ? h.api() : undefined}
       @customer-change-open=${(event: CustomEvent<CustomerChangeOpen>) => h.customerChange().start(event.detail)}
       .saleId=${h.historicalReceipt?.saleId ?? ""}
-      .fullInvoiceLine=${h.fullInvoice().lineFor(h.historicalReceipt) || h.customerChange().lineFor(h.historicalReceipt)}
-      .fullInvoiceLineParts=${h.fullInvoice().lineFor(h.historicalReceipt) ? h.fullInvoice().partsFor(h.historicalReceipt) : h.customerChange().partsFor(h.historicalReceipt)}
+      .fullInvoiceLine=${h.fullInvoice().lineFor(h.historicalReceipt) || h.customerChange().lineFor(h.historicalReceipt) || (h.historicalReceipt?.closed ?? "")}
+      .fullInvoiceLineParts=${this.reopen.parts(h.fullInvoice().lineFor(h.historicalReceipt) ? h.fullInvoice().partsFor(h.historicalReceipt) : h.customerChange().partsFor(h.historicalReceipt))}
+      .reopen=${this.reopen.row()}
       .fullInvoiceMade=${h.fullInvoice().madeFrom(h.historicalReceipt?.saleId)}
       @full-invoice-open=${(event: CustomEvent<FullInvoiceOpen>) => void h.fullInvoice().start(event.detail, h.result()?.invoiceNumber ?? "", h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.workingOrderId : null)}
       @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.openReplacement(event.detail.saleId)}

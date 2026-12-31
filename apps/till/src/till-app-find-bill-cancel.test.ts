@@ -202,7 +202,7 @@ describe("Find a bill's cancel of a bill the box left unpaid", () => {
       readCloseWithoutPaying: vi.fn().mockResolvedValue({ ...view, refusal: refused }),
     });
     await openScreen(el);
-    expect(collection(el)).toBeNull();
+    await vi.waitFor(() => expect(collection(el)).toBeNull());
     await back(el);
     await vi.waitFor(() => expect(tile(el)).toBeTruthy());
     expect(screen(el)).toBeNull();

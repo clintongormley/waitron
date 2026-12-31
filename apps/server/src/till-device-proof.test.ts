@@ -430,6 +430,7 @@ const actionRoutes = [
   ["POST", "/api/attendance/manager/approve-days", 403],
   ["POST", "/api/parties/:id/drafts/:did/discard", 401],
   ["POST", "/api/working-orders/:id/adjustments", 401],
+  ["POST", "/api/working-orders/:id/take-offs/:recordId/put-back", 401],
   ["GET", "/api/parties/:id/lines/:lineId/cancellation", 401],
   ["POST", "/api/parties/:id/lines/:lineId/cancel-item", 401],
   ["POST", "/api/parties/:id/cancel-items", 401],

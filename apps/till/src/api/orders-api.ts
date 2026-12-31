@@ -1,3 +1,4 @@
+import type { PutBackAnswer, PutBackCommand } from "./take-offs-api.js";
 import type { RecipientIdentifierType } from "@waitron/country";
 import type { AllergyCommand, AllergyPatch } from "@waitron/module";
 import type {
@@ -25,9 +26,11 @@ import type {
   CancelItemAnswer,
   CancelDish,
 } from "./line-cancel-types.js";
+import type { CurrentOrderRow } from "./kitchen-api.js";
 import type { DiningChoice, TillProduct } from "./menu-api.js";
 import type {
   BillEditExpected,
+  BillEditState,
   ChangedDishFields,
   KitchenNoteSnapshot,
   SaleLine,
@@ -302,6 +305,31 @@ export interface ReopenAnswer {
   correctiveNumber: string;
   invoice?: TillSaleResult;
 }
+
+/** The newest document of a bill; `workingOrderId` is null for a correction. */
+export type NewestReceipt = { saleId: string; workingOrderId: string | null };
+
+export type BillReopening =
+  | {
+      reopened: false;
+      revision: number;
+      mayReopen: boolean;
+      closedAt?: string;
+      correction?: ClosingCorrection;
+      receipt?: NewestReceipt;
+    }
+  | {
+      reopened: true;
+      bill: PartyBill | (Omit<PartyBill, "partyId"> & { partyId: null; orderNumber: number });
+      /** The names the table finished with; none while it is open. */
+      place: string[];
+      paidAt: string | null;
+      atTable: boolean;
+      receipt?: NewestReceipt;
+      dishes: CurrentOrderRow[];
+      edit: BillEditState;
+      removable: string[];
+    };
 
 export type AllergyDishNotice = {
   name: string;
@@ -668,7 +696,7 @@ export class OrdersApi extends FloorApi {
     id: string,
     body: { expectedRevision: number; approver?: { personId: string; pin: string } },
     options: ReadOptions = {},
-  ): Promise<PartyBill> {
+  ): Promise<(PartyBill & { atTable?: false }) | (HeldOrder & { atTable: false })> {
     return this.#request(`/api/working-orders/${id}/reopen`, "POST", body, options.signal);
   }
   /** Closes a reopened bill as it stands, also one that owes: the box files what changed, if anything,
@@ -680,6 +708,23 @@ export class OrdersApi extends FloorApi {
     options: ReadOptions = {},
   ): Promise<{ invoice?: TillSaleResult; correction?: ClosingCorrection }> {
     return this.#request(`/api/working-orders/${id}/close-reopened`, "POST", body, options.signal);
+  }
+  getBillReopening(id: string, options: ReadOptions = {}): Promise<BillReopening> {
+    return this.#request(`/api/working-orders/${id}/reopening`, "GET", undefined, options.signal);
+  }
+  /** Puts back on a reopened bill what one of its `takenOff` entries names. */
+  putBack(
+    billId: string,
+    recordId: string,
+    command: PutBackCommand,
+    options: ReadOptions = {},
+  ): Promise<PutBackAnswer> {
+    return this.#request(
+      `/api/working-orders/${billId}/take-offs/${recordId}/put-back`,
+      "POST",
+      command,
+      options.signal,
+    );
   }
   askOrderDeadEnds(workingOrderId: string, toZoneId?: string): Promise<DeadEndAnswer> {
     return this.#request("/api/dead-ends/order", "POST", {

@@ -125,7 +125,7 @@ export function kitchenFoodToCome(
 }
 
 export function sentPanel(
-  current: CurrentOrders,
+  current: Pick<CurrentOrders, "groups" | "ungrouped">,
   billId: string,
   inSetMenu?: InSetMenu,
 ): SentPanel {

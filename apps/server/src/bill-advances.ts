@@ -551,7 +551,7 @@ export async function billOfAdvance(tx: Transaction, saleId: string) {
 /**
  * The first advance on the bill `workingOrderId` with a correction still open, which could yet file
  * a corrective on it after the bill's invoice took it off by its filed figures. A correction with
- * a refund pending stays open: Close refuses `invoice_correction.refund_pending`.
+ * a refund pending stays open.
  */
 export async function advanceWithOpenCorrection(
   tx: Transaction,

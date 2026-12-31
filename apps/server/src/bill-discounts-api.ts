@@ -27,6 +27,8 @@ import type { Logger } from "./logger.js";
 import { sendingCfg } from "./made-here.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
+import { discountTakeOff, readDiscountTakingOff } from "./reopening-discount-take-off.js";
+import { keepTakeOff } from "./reopening-take-offs.js";
 import { requestCfg } from "./request-config.js";
 import { regroupBills } from "./set-menu-regroup.js";
 import type { BillEditExpected } from "./order-drafts.js";
@@ -182,11 +184,11 @@ async function planRemoval(tx: Transaction, ask: RemoveAsk) {
     if (elsewhere !== undefined || revision === expectedRevision) throw invalid("discountId");
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
+  const named = bill!.held.get(discountId)!;
   if (revision !== expectedRevision) {
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
   await requireOrderBillEditor(tx, orderId, { operatorId: personId, expectedEdit });
-  const named = bill!.held.get(discountId)!;
   const gone = new Set(
     [...bill!.held.values()]
       .filter((row) => row.givenTogether === named.givenTogether)
@@ -198,7 +200,7 @@ async function planRemoval(tx: Transaction, ask: RemoveAsk) {
     changed: gone,
     operatorId: personId,
   });
-  return { removed, gone, past, named };
+  return { removed, gone, past, named, held: { bill: bill!, worked } };
 }
 
 /** Takes the discount off as {@link mountBillDiscountsApi} says, its checks made first, and has
@@ -210,14 +212,18 @@ export async function removeHeldDiscount(
   ask: RemoveAsk & { approver: AdjustmentArgs["approver"] },
 ) {
   const { orderId, personId, approver } = ask;
-  const { removed, gone, past, named } = await planRemoval(tx, ask);
+  const { removed, gone, past, named, held } = await planRemoval(tx, ask);
   const approved = past === null ? null : await approvedBy(tx, past.approval, approver, past.named);
+  const at = deps.attendance === undefined ? undefined : deps.clock.now().instant;
+  const takingOff = await readDiscountTakingOff(tx, orderId, held, gone);
   // Regrouping writes lines, so a placed bill is opened for it while it still holds the discount.
   await withPlacedOrderOpenForDiscounts(tx, orderId, async () => {
     await deletePendingDiscounts(tx, [...gone]);
     await regroupBills(tx, [orderId]);
   });
-  await recordDiscountTakenOff(tx, orderId, named, personId, approved);
+  const recordId = await recordDiscountTakenOff(tx, orderId, named, personId, approved);
+  if (recordId !== null && takingOff !== null)
+    await keepTakeOff(tx, recordId, await discountTakeOff(tx, orderId, takingOff));
   // A dish back in a set menu can leave the bill cheaper than with its discount.
   await refuseBelowAdvances(tx, orderId, () => storedOrderTotal(tx, orderId));
   await tx
@@ -226,7 +232,6 @@ export async function removeHeldDiscount(
     .where(and(eq(workingOrders.id, orderId), inArray(workingOrders.status, ["open", "placed"])));
   const partyId = await partyOfOrder(tx, orderId);
   if (partyId !== null) await bumpPartyRevision(tx, partyId);
-  const at = deps.attendance === undefined ? undefined : deps.clock.now().instant;
   await recordActivity(tx, {
     ...(at === undefined ? {} : { at }),
     kind: "discount.removed",

@@ -270,6 +270,7 @@ buttons that close the bill, or on **Pay** while money is still owed. The page *
 Until the bill closes, you can correct the details or name another customer: choose **Change**, or **⋮** →
 **Full invoice** again. If the receipt should stay a receipt after all, open the details in the same way and
 choose **Receipt instead**. Only your last choice is issued.
+If its table has finished, [do it from the receipt](table-service.md#print-bill) instead.
 
 Everything is issued when you close the bill with its buttons or with **Finish table**, or when a payment covers the balance
 ([Close a bill with nothing left to pay](table-service.md#close-paid-bill)). If nobody closes it, Waitron
@@ -787,7 +788,12 @@ sends the waiting dishes.
 
 ## Refund from a receipt {#give-money-back}
 
-On a past receipt, choose **Refund**. **What is the refund for?** offers three choices.
+If the receipt offers **Reopen bill**, choose it, open **View payments** and choose **Refund**
+beside the payment. Otherwise, choose **Refund** on the receipt.
+
+To refund just a card tip, choose **Refund** with **Tip** beside it on the receipt. The bill stays closed.
+
+**What is the refund for?** offers three choices.
 
 - **Dishes**. Tick a served dish to discount it. Where **−** and **+** appear, use them to
   choose how many portions to base the discount on. **Refund** starts at their value, and you can
@@ -1557,6 +1563,39 @@ When a guest has already paid part of the bill with
 taken off by its number, date and amount.
 
 Take payment with **Pay** as usual, in one go or in parts.
+
+For a finished table or a paid Counter order, find the bill in [**Bills**](table-service.md#find-a-bill).
+Open its receipt and choose **Reopen bill**. You need the same permissions. For a collection order,
+**Reopen bill** is available after handover.
+
+- To take money off, tap a dish and choose **Discount…**, or choose **⋮** → **Discount the bill**.
+  Tap **×** beside a discount to remove it. If the guests now owe more, choose **Pay**.
+  The last payment closes the bill.
+- **To take a dish off,** tap it, choose **Take it off the bill** and say why. You may need the PIN of someone
+  with **Approve discounts**.
+- **To undo either,** tap the **×** beside it. What was on the receipt stays in the list until the bill closes,
+  crossed out and marked **Taken off** or **Discount removed**, and comes back exactly as it was. Where there is no
+  **×**, you cannot put it back, for example once money has been refunded or kept as a tip. Putting back a
+  discount, or a dish that had one, can need a PIN when another was given meanwhile.
+- For a full invoice, choose **⋮** → **Full invoice**. To change the customer, choose
+  **Change** beside their name on the page **Close** opens.
+- If the guests paid too much, choose **Refund**. To refund a particular payment, open **View payments**
+  and choose **Refund** beside it. You can also see when each refund went through.
+- If the guests want to leave the rest as a tip, choose **Keep as tip**. Once the extra is settled,
+  **Close** is at the bottom.
+- Choose **Close** to finish. If you changed nothing, it closes the bill at once. Otherwise it opens the
+  same page as at a table, where you choose how to send the corrected receipt or invoice. Going back to **Bills** also closes a bill you
+  just reopened from its receipt.
+
+While a card payment or refund is under way, you cannot change or close the bill. To carry on later,
+open **Bills** → **Open** and tap the bill marked **Reopened**.
+
+In **Bills**, **Corrected receipt to print** or **Corrected invoice to print** beside the bill means it only needs
+closing.
+
+When you close the bill with **Close**, its receipt opens. A line above it says where the
+corrected receipt or invoice is going, or that nothing changed. If the document could not be sent, the till says
+so.
 
 ## When Reopen bill cancels the receipt {#reopen-cancels}
 
@@ -2437,7 +2476,7 @@ dashboard.
 If this device has no printer assigned for the document, the print button closes the bill and then opens
 **Customer document**. Choose another printer there, or **Send by email** when it is offered.
 
-At a table, a bill that is open again while its receipt or invoice still stands has **Print corrected
+A table's bill that is open again while its receipt or invoice still stands has **Print corrected
 receipt** and **Email corrected receipt** instead, or **Print corrected invoice** and **Email corrected
 invoice**. Make every change first: one corrected document covers every change to the dishes and discounts. If nothing has changed,
 **Close, no changes** closes the bill without issuing anything. A payment that covers the balance closes the bill.

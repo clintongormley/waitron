@@ -270,6 +270,8 @@ seua taula i tria **⋮** → **Factura completa**. Introduïx les dades i tria 
 amb **Canvia**, damunt dels botons que tanquen el compte, o en **Cobra** mentre queden diners per pagar. També apareix en la pàgina que obri **Tanca** quan queden diners per pagar o per tornar. Fins que el compte no es tanque, pots corregir les dades o indicar un
 altre client: tria **Canvia**, o una altra vegada **⋮** → **Factura completa**. Si al final el tiquet ha de continuar
 sent un tiquet, obri les dades de la mateixa manera i tria **Fes un tiquet**. Només s’emet l’última tria.
+Si la seua taula ja ha acabat, [fes-ho des
+del tiquet](table-service.md#print-bill).
 
 Tot s’emet quan tanques el compte amb els seus botons o amb **Tanca la taula**, o quan un cobrament cobrix el saldo pendent
 ([Tanca un compte sense res per pagar](table-service.md#close-paid-bill)). Si ningú el tanca, Waitron normalment ho
@@ -792,7 +794,12 @@ puga cobrar en la zona de la taula. El pagament envia els plats pendents.
 
 ## Retorna diners des d’un tiquet {#give-money-back}
 
-En un tiquet anterior, tria **Devolució**. **Què es retorna?** oferix tres opcions.
+Si el tiquet oferix **Reobri el compte**, tria eixa opció, obri **Mostra els pagaments** i tria
+**Fes una devolució** al costat del pagament. Si no, tria **Devolució** en el tiquet.
+
+Per a retornar només la propina pagada amb targeta, tria **Retorna** al costat de **Propina** en el tiquet. El compte continua tancat.
+
+**Què es retorna?** oferix tres opcions.
 
 - **Plats**. Marca un plat servit per a aplicar-li un descompte. Quan apareguen **−** i **+**,
   utilitza’ls per a triar en quantes porcions es basa el descompte. **Import per retornar** comença
@@ -1624,6 +1631,40 @@ Quan un client ja ha pagat una part del compte amb
 eixe pagament descomptat amb el seu número, data i import.
 
 Cobra amb **Cobra** com sempre, d’una vegada o per parts.
+
+Per a una taula que ja ha acabat o una comanda de taulell ja cobrada, busca el compte en
+[**Comptes**](table-service.md#find-a-bill). Obri el seu tiquet i tria **Reobri el compte**. Necessites els
+mateixos permisos. En les comandes per recollir, l’opció apareix després del lliurament.
+
+- Per a descomptar diners, toca un plat i tria **Aplica un descompte…**, o tria **⋮** → **Aplica un descompte al compte**.
+  Toca la **×** al costat d’un descompte per a llevar-lo. Si queda res per cobrar, tria **Cobra**.
+  L’últim pagament tanca el compte.
+- **Per a llevar un plat,** toca’l, tria **Trau-lo del compte** i indica per què. Pot fer falta el PIN d’algú amb
+  **Aprova descomptes**.
+- **Per a desfer qualsevol dels dos canvis,** toca la **×** del costat. El que hi havia en el tiquet es queda en la
+  llista fins que es tanca el compte, ratllat i amb **Tret** o **Descompte tret**, i torna exactament com estava. Si no
+  hi ha cap **×**, no ho pots tornar a posar, per exemple quan ja s’han retornat diners o s’han deixat de propina.
+  Per a tornar a posar un descompte, o un plat que en tenia, pot fer falta un PIN si mentrestant se n’ha aplicat un
+  altre.
+- Per a fer una factura completa, tria **⋮** → **Factura completa**. Per a canviar el client, tria **Canvia**
+  al costat del nom en la pàgina que obri **Tanca**.
+- Si els clients han pagat de més, tria **Retorna**. Per a retornar un pagament concret, obri **Mostra els pagaments**
+  i tria **Fes una devolució** al costat del pagament. També hi pots veure l’hora de cada devolució.
+- Si els clients volen deixar la resta de propina, tria **Conserva com a propina**. Una vegada resolt l’excés,
+  **Tanca** està a la part de baix.
+- Tria **Tanca** per a acabar. Si no has canviat res, tanca el compte a l’instant. Si ha canviat alguna cosa, obri la
+  mateixa pàgina que en una taula, on tries com entregar el tiquet o la factura corregits. Tornar a **Comptes** també tanca un compte que acabes de
+  reobrir des del tiquet.
+
+Mentres hi ha un pagament amb targeta o una devolució en curs, no pots canviar ni tancar el compte.
+Per a continuar més tard, obri **Comptes** → **Oberts** i toca el compte marcat com a **Reobert**.
+
+En **Comptes**, **Tiquet corregit per imprimir** o **Factura corregida per imprimir** al costat del compte vol dir que
+només falta tancar-lo.
+
+Quan tanques el compte amb **Tanca**, s’obri el seu tiquet. Una línia damunt diu on va el
+tiquet o la factura corregits, o que no ha canviat res. Si el document no s’ha pogut enviar, el punt de venda ho
+indica.
 
 ## Quan Reobri el compte anul·la el tiquet {#reopen-cancels}
 
@@ -2593,7 +2634,7 @@ Si este dispositiu no té cap impressora assignada per al document, el botó d�
 després obri **Document per al client**. Tria allí una altra impressora, o
 **Envia per correu electrònic** quan s’oferisca.
 
-En una taula, si un compte torna a estar obert i el seu tiquet o la seua factura continua vigent, els botons són
+Si el compte d’una taula torna a estar obert i el seu tiquet o la seua factura continua vigent, els botons són
 **Imprimix el tiquet corregit** i **Envia el tiquet corregit**, o **Imprimix la factura corregida** i
 **Envia la factura corregida**. Fes abans tots els canvis: un sol document corregit arreplega tots els
 canvis de plats i descomptes.

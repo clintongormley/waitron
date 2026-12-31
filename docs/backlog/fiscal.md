@@ -1277,8 +1277,9 @@ stays open:
   stays taken and the till does not say why. Where the old box's correction is of an earlier receipt or of a payment
   on account, most such bills can be closed (A2635 and A2638, below, with the ones that cannot).
 - A dish of the receipt taken off and ordered again leaves it refused too, as does a receipt's discount taken off
-  and given again. A beer ordered by mistake since the reopening and taken off again does not, unless the bill was
-  open at an emergency switch, nor does a new discount given and removed: the bill is as it was.
+  and given again. One put back with × does not, unless the bill was open at an emergency switch. A beer ordered by
+  mistake since the reopening and taken off again does not, with the same exception, nor does a new discount given and
+  removed: the bill is as it was.
   On a bill closed at the switch, nor does a receipt's discount replaced and then set back.
 - Dishes sent, cancelled and moved are told by this box's clock. If it is set back past the switch while the bill
   is reopened, a 14.00 set menu taken off and ordered again closes a 24.00 bill with the agency at 10.00 and no
@@ -1515,7 +1516,8 @@ refused (`sale.correction_breakdown_invalid`, or for the bills of A2638 `sale.co
   records come back late the agency holds −15.00 where 5.00 is right. The alert
   `bill.corrected_twice` names the receipt._
 - _**One dish taken off on both boxes, on `main` too: the correction is filed twice, and Alerts says so (A2469).** Staff can
-  meet it with **Reopen bill** on a printed or paid bill, or when a card declined, or cancelled, in **Pay for items**
+  meet it with **Reopen bill** on a printed or paid bill at its table, on a paid bill's receipt in **Bills** once the table has
+  finished, or when a card declined, or cancelled, in **Pay for items**
   leaves a printed bill reopened (only the **Pay for items** way was run, on `main`, 26 December 2026).
   Both boxes then take the same 10.00 dish off that 30.00 bill, and the old
   box's records come back late. Taking 20.00 in cash, or refunding 10.00, on this box leaves the agency with 10.00

@@ -109,6 +109,8 @@ export class TillCancelSheet extends LitElement {
   @property({ type: Boolean }) counter = false;
   /** Staff already said, on the till, that the kitchen has started the dish. */
   @property({ type: Boolean }) preparationStarted = false;
+  /** Only takes the dish off a reopened bill: opens on why, unless how many is asked first. */
+  @property({ type: Boolean }) offBill = false;
   /** Someone else's PIN, asked in place of the step, which stays as it was for when it goes. */
   @property({ attribute: false }) approval: (ApprovalAsked & { reduction?: string }) | null = null;
   /** What Back is named for, on the answers; no Back there without it. */
@@ -155,18 +157,24 @@ export class TillCancelSheet extends LitElement {
     };
   }
   #answers() {
-    return (
-      this.selected?.answers ??
-      cancelAnswers(this.#facts(), {
-        quantity: this.quantity,
-        preparationStarted: null,
-      })
-    );
+    if (this.selected) return this.selected.answers;
+    const all = cancelAnswers(this.#facts(), { quantity: this.quantity, preparationStarted: null });
+    if (!this.offBill) return all;
+    const answers = all.answers
+      .filter(({ choice }) => choice.outcome === "remove_charge")
+      .map((answer) => ({ ...answer, words: "cancel.off_bill" }));
+    return { ...all, answers };
+  }
+  /** Asked with nothing to choose before the reason. */
+  #opensOnWhy(): CancelAnswer | undefined {
+    if (!this.offBill || (!this.wholeLine && Number(cancelRemaining(this.#facts())) > 1))
+      return undefined;
+    return this.#answers().answers[0];
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("refusal")) {
-      if (this.refusalField === "payment" && this.refusal) {
+      if (this.refusalField === "payment" && this.refusal && !this.offBill) {
         this.paymentBlocked = true;
         this.step = { kind: "answers" };
       }
@@ -205,12 +213,18 @@ export class TillCancelSheet extends LitElement {
         : Number(remaining) >= 1
           ? "1"
           : trimQuantity(remaining);
-      this.step = { kind: "answers" };
+      const answer = this.#opensOnWhy();
+      this.step = answer ? { kind: "reasons", answer } : { kind: "answers" };
       this.note = "";
       this.noteAttempted = false;
       this.sending = false;
       this.tapped = null;
     }
+  }
+
+  protected override updated(): void {
+    if (this.offBill && this.step.kind === "reasons" && !this.reasonsFailure)
+      this.#requestReasons();
   }
 
   #emit(name: string): void {
@@ -255,7 +269,8 @@ export class TillCancelSheet extends LitElement {
   #back(): void {
     if (this.#busy() || this.approval !== null) return;
     const step = this.step;
-    if (step.kind === "answers") this.#emit("cancel-item-back");
+    if (step.kind === "answers" || (step.kind === "reasons" && this.#opensOnWhy()))
+      this.#emit("cancel-item-back");
     else if (step.kind === "reasons") this.step = { kind: "answers" };
     else this.step = { kind: "reasons", answer: step.answer };
   }
@@ -368,7 +383,7 @@ export class TillCancelSheet extends LitElement {
                   quantity,
                 );
     return [
-      this.#named(this.selected ? this.#confirm() : t("cancel.one")),
+      this.#named(this.selected || this.offBill ? this.#confirm() : t("cancel.one")),
       ...(amount === undefined ? [] : [formatMoney(negateDecimal(amount), currentLocale())]),
       sent.reason?.name,
     ]
@@ -376,6 +391,7 @@ export class TillCancelSheet extends LitElement {
       .join(" · ");
   }
   #confirm() {
+    if (this.offBill) return t("cancel.off_bill");
     const count = this.selected?.count ?? (this.wholeLine ? 1 : Number(this.quantity));
     return count === 1 ? t("cancel.one") : fill(t("cancel.many"), { n: String(count) });
   }
@@ -395,7 +411,7 @@ export class TillCancelSheet extends LitElement {
       step.kind === "answers"
         ? this.counter || this.selected
           ? this.#heading()
-          : t("cancel.one")
+          : t(this.offBill ? "cancel.off_bill" : "cancel.one")
         : step.kind === "reasons"
           ? reasonStepHeading(need)
           : t("cancel.few_words");

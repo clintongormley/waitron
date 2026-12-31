@@ -1,6 +1,11 @@
+import type { ReactiveElement } from "lit";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { t } from "../i18n/t.js";
-import { readBillCustomer, type OpenBillCustomer } from "../customer-change-flow-bill.js";
+import {
+  readBillCustomer,
+  type BillOrigin,
+  type OpenBillCustomer,
+} from "../customer-change-flow-bill.js";
 import {
   awaitsReceipt,
   billLabel,
@@ -24,7 +29,9 @@ import {
 } from "../state/pay-invoice-choice.js";
 import { payFullRecipient } from "../state/pay-invoice-printer.js";
 import { counterZeroTender } from "../state/table-pay-quote.js";
+import type { PartyBill } from "../api/floor-api.js";
 import type { TillApp } from "../till-app.js";
+import type { CloseBillStep } from "../widgets/close-bill-dialog.js";
 import { focusIn } from "../widgets/focus-in.js";
 
 /** Closes the bill on the table order screen once nothing is left to pay on it. */
@@ -61,48 +68,27 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
   };
   /** The box of a reopened bill whose document is a full invoice, or becomes one once it closes. */
   const reopenedInvoice = (billId: string) => {
-    const name = till.invoice(billId)?.recipient.legalName;
-    if (name === undefined) return null;
-    return {
-      name,
-      delivery: null,
-      receiptAllowed: false,
-      readOnly: !till.takesOrders() || !till.fullInvoices(),
-      onChange: () => void changeCustomer(billId),
-      onReceipt() {},
-    };
-  };
-  const page = () => order()?.shadowRoot?.querySelector("till-close-bill-dialog");
-  /** Takes back the customer waiting for a reopened bill's receipt to be made their invoice. */
-  const reopenedReceipt = async (billId: string) => {
-    const { api } = app.bill;
-    const save = async (signal: AbortSignal) => {
-      const { saleId } = await api.getFindBill(billId, { signal });
-      if (saleId === undefined) throw { code: "bill.changed" };
-      await api.makeFullInvoice(saleId, { recipient: null, reopened: true }, { signal });
-      await reread(billId);
-    };
-    await close.save(billId, save, true);
-    await page()?.focusInvoice();
+    const invoice = reopenedInvoiceOf(till, billId);
+    return (
+      invoice && {
+        ...invoice,
+        readOnly: !till.takesOrders() || !till.fullInvoices(),
+        onChange: () => void changeCustomer(billId),
+        onReceipt() {},
+      }
+    );
   };
   const closeStep = (billId: string) => {
-    const [step, bill] = [close.closeStep(billId), row(billId)];
-    if (!step || !bill) return null;
-    const over = wholeOverpaidOf(bill);
-    const invoice = reopenedInvoice(billId);
-    const due = step.offer?.correctionDue;
-    const waits = due?.files !== undefined && !due.fullInvoice;
-    const allowed = receiptAllowed({ payments: [], total: bill.total }, till.receiptLimit());
-    return {
-      ...step,
-      billName: billLabel(bill),
-      amount: over ?? leftToPay(bill),
-      overpaid: over !== null,
-      invoice: invoice && { ...invoice, receiptAllowed: waits && allowed },
-      readOnly: !till.takesOrders() || !till.fullInvoices(),
-      onChange: () => void changeCustomer(billId),
-      onReceipt: () => void reopenedReceipt(billId),
-    };
+    const bill = row(billId);
+    return (
+      bill &&
+      closePageStep(close, bill, {
+        billName: billLabel(bill),
+        changeCustomer: () => void changeCustomer(billId),
+        reread: () => reread(billId),
+        screen: order,
+      })
+    );
   };
   const closeShowing = async (billId: string) => {
     const { api, operatorSession, orderVisit } = app.bill;
@@ -120,37 +106,19 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
   };
   /** A reopened bill's customer is its invoice's, which the order's choice does not change. */
   const changeCustomer = async (billId: string) => {
-    const { api, operatorSession, orderVisit } = app.bill;
-    const current = () =>
-      app.bill.api === api &&
-      app.bill.operatorSession === operatorSession &&
-      app.bill.orderVisit === orderVisit &&
-      till.shows(billId);
-    const found: OpenBillCustomer[] = [];
-    const read = async (signal: AbortSignal) =>
-      void found.push(await readBillCustomer(api, billId, signal));
-    await close.save(billId, read, true, customerReadRefusal);
-    if (found[0] === undefined || !current()) return;
-    const overPage = close.closeStep(billId) !== null;
-    found[0](app, {
-      backLabel: overPage ? t("bill_pay.close") : (order()?.tableHeading ?? ""),
-      billName: billLabel(row(billId)!),
-      panel: () => ({ panelInset: order()?.orderPaneInset ?? 0, overPay: overPage }),
-      hold: (run) =>
-        close.hold(billId, async () => {
-          await run();
-          await reread(billId);
-        }),
-      focus: async () => {
-        await app.app.updateComplete;
-        const screen = order();
-        if (!screen || !current()) return;
-        const over = page();
-        if (over) return over.focusInvoice();
-        const near = ["[data-closing-invoice] till-pay-invoice-line", "[data-table-menu]"];
-        await focusIn(screen, near, { preventScroll: true });
+    await changeBillCustomer(
+      app,
+      close,
+      billId,
+      () => till.shows(billId),
+      () => reread(billId),
+      {
+        backLabel: order()?.tableHeading ?? "",
+        billName: billLabel(row(billId)!),
+        panelInset: () => order()?.orderPaneInset ?? 0,
       },
-    });
+      order,
+    );
   };
   return {
     closes: (billId) => {
@@ -166,7 +134,7 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
     changeCustomer: (billId) => void changeCustomer(billId),
     press: (billId, way) => close.press(billId, way),
     emailStep: (billId) => close.emailStep(billId),
-    closeStep,
+    closeStep: (billId) => closeStep(billId) ?? null,
     closeShowing,
     closing: () => close.closing(),
     leave: () => close.leave(),
@@ -273,4 +241,98 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
       return reread(billId);
     },
   };
+}
+
+const reopenedInvoiceOf = (till: PaidBillCloseTill, billId: string) => {
+  const name = till.invoice(billId)?.recipient.legalName;
+  return name === undefined ? null : { name, delivery: null, receiptAllowed: false };
+};
+
+/** What Close's page shows over the reopened `bill`; null while it is not open. */
+export function closePageStep(
+  close: PaidBillClose,
+  bill: PartyBill,
+  on: {
+    billName: string;
+    changeCustomer(): void;
+    reread(): Promise<unknown>;
+    screen(): Element | null;
+  },
+): CloseBillStep | null {
+  const { till } = close;
+  const { workingOrderId: billId } = bill;
+  const step = close.closeStep(billId);
+  if (!step) return null;
+  /** Takes back the customer waiting for a reopened bill's receipt to be made their invoice. */
+  const receiptInstead = async () => {
+    const api = till.api();
+    const save = async (signal: AbortSignal) => {
+      const { saleId } = await api.getFindBill(billId, { signal });
+      if (saleId === undefined) throw { code: "bill.changed" };
+      await api.makeFullInvoice(saleId, { recipient: null, reopened: true }, { signal });
+      await on.reread();
+    };
+    await close.save(billId, save, true);
+    await closePageOn(on.screen())?.focusInvoice();
+  };
+  const over = wholeOverpaidOf(bill);
+  const invoice = reopenedInvoiceOf(till, billId);
+  const due = step.offer?.correctionDue;
+  const waits = due?.files !== undefined && !due.fullInvoice;
+  const allowed = receiptAllowed({ payments: [], total: bill.total }, till.receiptLimit());
+  return {
+    ...step,
+    billName: on.billName,
+    amount: over ?? leftToPay(bill),
+    overpaid: over !== null,
+    invoice: invoice && { ...invoice, receiptAllowed: waits && allowed },
+    readOnly: !till.takesOrders() || !till.fullInvoices(),
+    onChange: on.changeCustomer,
+    onReceipt: () => void receiptInstead(),
+  };
+}
+
+const closePageOn = (screen: Element | null) =>
+  screen?.shadowRoot?.querySelector("till-close-bill-dialog");
+
+export async function changeBillCustomer(
+  app: TillApp["viewOptions"],
+  close: PaidBillClose,
+  billId: string,
+  shows: () => boolean,
+  reread: () => Promise<unknown>,
+  origin: Pick<BillOrigin, "backLabel" | "billName"> & { panelInset(): number },
+  screenNow: () => ReactiveElement | null,
+) {
+  const { api, operatorSession, orderVisit } = app.bill;
+  const current = () =>
+    app.bill.api === api &&
+    app.bill.operatorSession === operatorSession &&
+    app.bill.orderVisit === orderVisit &&
+    shows();
+  const found: OpenBillCustomer[] = [];
+  const read = async (signal: AbortSignal) =>
+    void found.push(await readBillCustomer(api, billId, signal));
+  await close.save(billId, read, true, customerReadRefusal);
+  if (found[0] === undefined || !current()) return;
+  const overPage = close.closeStep(billId) !== null;
+  found[0](app, {
+    backLabel: overPage ? t("bill_pay.close") : origin.backLabel,
+    billName: origin.billName,
+    panel: () => ({ panelInset: origin.panelInset(), overPay: overPage }),
+    hold: (run) =>
+      close.hold(billId, async () => {
+        await run();
+        await reread();
+      }),
+    focus: async () => {
+      await app.app.updateComplete;
+      const screen = screenNow();
+      if (!screen || !current()) return;
+      const page = closePageOn(screen);
+      if (page) return page.focusInvoice();
+      const near = ["[data-closing-invoice] till-pay-invoice-line", "[data-table-menu]"];
+      await focusIn(screen, near, { preventScroll: true });
+    },
+  });
 }

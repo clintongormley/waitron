@@ -74,6 +74,8 @@ interface BillOrderTotals {
   busy: boolean;
   onGiveBack: (excess: string | null) => void;
   onKeepAsTip: (excess: string) => void;
+  refundInFoot?: boolean;
+  keeping?: boolean;
 }
 
 function outstandingAt(balance: BillBalance, total: string): Decimal {
@@ -142,7 +144,7 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       : difference < 0
         ? subtractDecimal(decimal("0"), outstanding)
         : null;
-  const back = pending ? null : refundableOverpaid(balance);
+  const back = pending || notice.refundInFoot ? null : refundableOverpaid(balance);
   const whole = balance.overpaidInAdvances && balance.overpaid;
   const shownExcess = pending ? null : (full ?? whole ?? excess);
   const refundPending = balance.payments.some(({ refunds }) =>
@@ -177,12 +179,15 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
               : overpaidActions(keep ?? back!, {
                   displayAmount: full ?? back,
                   busy: notice.busy || refundPending,
+                  keeping: notice.keeping === true,
                   onGiveBack: first && back ? () => notice.onGiveBack(back) : undefined,
                   onKeepAsTip: keep ? notice.onKeepAsTip : undefined,
                 })
           }
           ${reason && !keep ? html`<p role="status">${reason}</p>` : nothing}`
-        : nothing
+        : notice.refundInFoot && refundPending
+          ? html`<p role="status">${reason}</p>`
+          : nothing
     }
     ${history}
   </div>`;

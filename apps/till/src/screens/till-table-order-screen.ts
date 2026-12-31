@@ -86,7 +86,7 @@ import "../widgets/modifier-picker.js";
 import type { ModifierChangeDetail, ModifierConfirmDetail } from "../widgets/modifier-picker.js";
 import { focusWithSent } from "./sent-change-flow.js";
 import { partyTitle, type SeatedRead } from "../widgets/table-targets.js";
-import { billLabel, shownBills, wholeOverpaidOf } from "../state/bill-state.js";
+import { billLabel, moneyMoves, shownBills, wholeOverpaidOf } from "../state/bill-state.js";
 import { kitchenFoodToCome } from "../state/sent-panel.js";
 import { lineAdjustTarget } from "../state/adjust-target.js";
 import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
@@ -1463,11 +1463,11 @@ export class TillTableOrderScreen extends LitElement {
   readonly #discountsView = billDiscountsViews();
   #discounts() {
     return this.#discountsView(
-      this.#shownBill?.discounts,
+      this.#shownBill,
       this.lines,
       this.discountRemoving,
-      false,
       this.#pay.payQuoteOut(this.#draftStore) ? null : this.#setMenu.quotedDiscounts,
+      moneyMoves(this.#pay.balanceShown()),
     );
   }
 

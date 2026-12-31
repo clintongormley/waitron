@@ -65,7 +65,7 @@ async function reasonOf(tx: Transaction, held: PendingDiscount): Promise<Adjustm
  * makes it: the bill holding `before` and then `after`, and `changed` the rows the change gives,
  * removes or lowers itself, which are judged elsewhere. Each whole-bill discount `after` holds that
  * takes more than it did before is judged where it stands, by what it takes itself, as the comp
- * window judges one given (`judgeComp`); one taking no more keeps the verdict it was given with.
+ * window judges one given (`judgeComp`), and so is each of `given`, whatever it is on; one taking no more keeps the verdict it was given with.
  * Only a verdict needing an approver counts: a reason changed since to refuse the discount does not
  * stop the change. Null when none needs one, as for anyone who may approve discounts.
  */
@@ -76,10 +76,11 @@ export async function removalPastLimits(
     before: HeldBill;
     after: HeldBill;
     changed: ReadonlySet<string>;
+    given?: ReadonlySet<string>;
     operatorId: string;
   },
 ): Promise<RemovalPastLimits | null> {
-  const { before, after, changed, operatorId } = change;
+  const { before, after, changed, given, operatorId } = change;
   const actorPermissions = (await readPersonAuthority(tx, operatorId)).permissions;
   if (actorPermissions.has("adjustment.approve")) return null;
   const took = new Map(workOutHeldBill(before).discounts.map(({ id, takes }) => [id, takes]));
@@ -87,7 +88,7 @@ export async function removalPastLimits(
   const grown = worked.discounts.filter(
     ({ id, takes }) =>
       !changed.has(id) &&
-      targetOf(after.held.get(id)!).kind === "bill" &&
+      (given?.has(id) || targetOf(after.held.get(id)!).kind === "bill") &&
       takes > (took.get(id) ?? 0),
   );
   if (grown.length === 0) return null;

@@ -146,6 +146,13 @@ export function receiptCreditSql(row: SQL): SQL {
       and credit.credits_sale_id is not null)))`;
 }
 
+/** The correction that closes a reopened bill is filed without its person: whoever closed the bill
+ * issued it. */
+export function issuedByIdSql(sale: SQL): SQL {
+  return sql`coalesce(${sale}.operator_id,
+    (select closed_by from bill_reopenings where corrective_sale_id = ${sale}.id))`;
+}
+
 /** For a refund a correction gave, the ticket corrected, where staff gave it, even from the payment
  * of an advance that ticket took off; otherwise null. */
 function givenThroughTicket(refund: SQL): SQL {
@@ -239,7 +246,7 @@ type TransactionColumn = keyof typeof columnsOf;
 // A payment taken after reopening can have no tender on the original receipt.
 const reclosed = sql`exists(select 1 from bill_reopenings br
   where br.working_order_id = original.working_order_id and br.closed_at is not null)`;
-const reclosedTotal = sql`(select v.restated_total from bill_reopenings br
+export const reclosedTotal = sql`(select v.restated_total from bill_reopenings br
   join sales v on v.id = br.corrective_sale_id
   where br.working_order_id = original.working_order_id and v.restated_total is not null
   order by br.rowid desc limit 1)`;
@@ -277,6 +284,10 @@ export function findTransactionsRelation(
     : methods;
   const distinctLabels = (label: SQL) => sql`(select group_concat(o.name, ', ') from
     (select distinct ${label} as name from order_labels where sale_id = s.id order by name) o)`;
+  // SQLite counts every table of a `with` block again wherever the block is read, used or not, and
+  // refuses a statement past 1000 as "nested too deep".
+  const named = (name: TransactionColumn, value: SQL) =>
+    sql`${columns.includes(name) ? value : sql`null`} as ${sql.identifier(name)}`;
   const pick = (row: 0 | 1) =>
     sql.join(
       columns.map((name) => sql`${columnsOf[name][row]} as ${sql.identifier(name)}`),
@@ -300,20 +311,32 @@ export function findTransactionsRelation(
         when s.corrects_sale_id is not null
           then case when ${leavesNothingOwing} then 'cancellation' else 'correction' end
         when s.counterparty_tax_id is not null then 'full-invoice' else 'sale' end as type,
-      (select latest.counterparty_legal_name from sales latest
-        where latest.id = ${latestVersionIdSql(sql`s.id`)}) as customer_name, s.operator_id,
+      ${named(
+        "customer_name",
+        sql`(select latest.counterparty_legal_name from sales latest
+        where latest.id = ${latestVersionIdSql(sql`s.id`)})`,
+      )}, ${issuedByIdSql(sql`s`)} as operator_id,
       original.total as original_total, coalesce(${reclosedTotal}, s.total) as amount_cents,
-      (select order_number from working_orders where id = ${own}) as order_number,
-      (select name from floor_zones where id = ${VENUE_SERVICE.orderZoneIdSql(own)}) as zone_name,
-      (select json_group_array(so.order_id) from
-        (select order_id from scope_orders where sale_id = s.id order by order_id) so) as scope_order_ids,
-      ${distinctLabels(sql`coalesce(nullif(label,''),party_name,table_names)`)} as table_name,
-      ${distinctLabels(sql`table_names`)} as tables, ${distinctLabels(sql`guest_name`)} as guest_name,
-      (select group_concat(o.order_number || ' ' || coalesce(o.label,'') || ' ' || coalesce(o.party_name,'') || ' ' || coalesce(o.table_names,''), ' ')
-        from order_labels o where o.sale_id = s.id) as order_search,
-      (select json_group_array(json_object('method',m.method,'last4',m.last4)) from
-        ${ways} m) as methods,
-      (select group_concat(m.last4,' ') from ${ways} m) as card_search,
+      ${named("order_number", sql`(select order_number from working_orders where id = ${own})`)},
+      ${named("zone_name", sql`(select name from floor_zones where id = ${VENUE_SERVICE.orderZoneIdSql(own)})`)},
+      ${named(
+        "scope_order_ids",
+        sql`(select json_group_array(so.order_id) from
+        (select order_id from scope_orders where sale_id = s.id order by order_id) so)`,
+      )},
+      ${named("table_name", distinctLabels(sql`coalesce(nullif(label,''),party_name,table_names)`))},
+      ${named("tables", distinctLabels(sql`table_names`))}, ${named("guest_name", distinctLabels(sql`guest_name`))},
+      ${named(
+        "order_search",
+        sql`(select group_concat(o.order_number || ' ' || coalesce(o.label,'') || ' ' || coalesce(o.party_name,'') || ' ' || coalesce(o.table_names,''), ' ')
+        from order_labels o where o.sale_id = s.id)`,
+      )},
+      ${named(
+        "methods",
+        sql`(select json_group_array(json_object('method',m.method,'last4',m.last4)) from
+        ${ways} m)`,
+      )},
+      ${named("card_search", sql`(select group_concat(m.last4,' ') from ${ways} m)`)},
       (s.corrects_sale_id is not null or s.counterparty_tax_id is not null
         or s.credits_sale_id is not null
         or exists(select 1 from sale_settlements ss where ss.sale_id = s.id)) as listed
@@ -471,7 +494,7 @@ async function newestFound(
       ${byPayment ? sql`coalesce(ss.settled_at,candidate.issued_at)` : sql`candidate.issued_at`} as at
     from sales candidate ${paid ? sql`join` : sql`left join`} sale_settlements ss on ss.sale_id=candidate.id
     where ${eligible} and ${matches}
-      ${staff ? sql`and candidate.operator_id = ${staff}` : sql.empty()}
+      ${staff ? sql`and ${issuedByIdSql(sql`candidate`)} = ${staff}` : sql.empty()}
     ${
       paid
         ? sql.empty()

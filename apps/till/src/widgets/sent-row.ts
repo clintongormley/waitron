@@ -44,6 +44,8 @@ export interface SentRowView {
   open: (event: MouseEvent) => void;
   opened: boolean;
   sheetVisible: boolean;
+  /** The row cannot be pressed. */
+  disabled?: boolean;
   sheet: (opener: TemplateResult) => TemplateResult;
   /** What the end column holds: the unfold arrow, or nothing. */
   end?: TemplateResult | typeof nothing;
@@ -54,6 +56,8 @@ export interface SentRowView {
   /** The discounts on the row's dish and its extras, drawn under it and below the opened row's
    * line. */
   under?: TemplateResult | typeof nothing;
+  /** Taken off a reopened bill: drawn crossed out. */
+  takenOff?: boolean;
 }
 
 const STATE_WORDS: Partial<Record<SentRowState, StringKey>> = {
@@ -166,6 +170,8 @@ export function sentRow(view: SentRowView): TemplateResult {
   return html`<li
     class=${view.portion === undefined ? "sent-row" : "sent-row sent-portion"}
     data-sent-portion=${view.portion ?? nothing}
+    data-sent-lines=${row.slices.map((slice) => slice.row.lineId).join(" ")}
+    ?data-taken-off=${view.takenOff}
     data-fired-line=${fired ? dish.lineId : nothing}
     data-held-line=${first.kind === "held" ? dish.lineId : nothing}
     data-served-line=${row.left.length === 0 ? dish.lineId : nothing}
@@ -200,6 +206,7 @@ export function sentRow(view: SentRowView): TemplateResult {
         aria-haspopup=${selecting ? nothing : "dialog"}
         class="sent-row-open"
         data-sent-row=${dish.lineId}
+        ?disabled=${view.disabled}
         aria-expanded=${selecting ? nothing : view.sheetVisible}
         @pointerdown=${view.press}
         @contextmenu=${preventTouchContextMenu}

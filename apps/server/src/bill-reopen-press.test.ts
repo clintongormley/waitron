@@ -190,6 +190,12 @@ describe("the button on a reopened bill that owes nothing", () => {
       recipient: KNOWN,
     });
 
+    const read = (cookie: string) =>
+      send(venue().app, cookie, "GET", `/api/working-orders/${tabId}/reopening`);
+    expect(await read(venue().cookie)).toMatchObject({
+      status: 200,
+      json: { correction: { way: "emailed", recipient: KNOWN } },
+    });
     const was = venue().db.get<{ capabilities: string }>(
       sql`select capabilities from device_profiles where name = 'Cash till'`,
     )!;
@@ -197,6 +203,13 @@ describe("the button on a reopened bill that owes nothing", () => {
       venue().db.run(sql`update device_profiles set capabilities = ${to} where name = 'Cash till'`);
     set('["take-orders"]');
     onTestFinished(() => void set(was.capabilities));
+    const ordersOnly = await read(venue().cookieNoCard);
+    expect(ordersOnly).toMatchObject({ status: 200, json: { reopened: false } });
+    expect(ordersOnly.json.correction).toEqual({
+      saleId: expect.any(String),
+      fullInvoice: false,
+      way: "emailed",
+    });
     const again = await pressClose(venue(), venue().cookieNoCard, tabId);
     expect(correctionIn(again)).toEqual({
       saleId: expect.any(String),

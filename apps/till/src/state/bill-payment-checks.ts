@@ -145,7 +145,8 @@ export class BillPaymentChecks {
     const open = this.actions.billPayingNow(id);
     if (
       open?.found &&
-      (open.found.payInvoice ||
+      (open.found.reopenedName !== undefined ||
+        open.found.payInvoice ||
         open.refusal?.code === "invoice.choice_changed" ||
         open.refusal?.code === "held.reread_failed")
     )

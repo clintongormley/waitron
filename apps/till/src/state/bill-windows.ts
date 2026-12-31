@@ -4,6 +4,7 @@ import type { StaffMember } from "../api/device-session-api.js";
 import type { FinishTableResolution, UnservedDish } from "../api/finish-table-types.js";
 import type { BillRevisions } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
+import type { TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
@@ -34,9 +35,12 @@ export interface BillComposition extends PartyComposition {
   billId: string;
 }
 
+export type CancellationBill =
+  BillComposition | (Pick<BillComposition, "billId" | "expectedEdits"> & { partyId: null });
+
 export interface CancellingItem {
   selected?: import("../screens/cancel-selected.js").SelectedCancel;
-  bill: BillComposition | null;
+  bill: CancellationBill | null;
   counter?: { load: number; revision: number; expectedEdit: BillEditExpected | null };
   id: number;
   partyId: string | null;
@@ -46,6 +50,10 @@ export interface CancellingItem {
   lineIds?: string[];
   /** Staff already said, on the table screen, that the kitchen has started the dish. */
   preparationStarted?: true;
+  /** Asked on a reopened bill's own screen, which only takes the dish off the bill. */
+  offBill?: true;
+  /** What asked for it, on a table's bill. */
+  asked?: import("../screens/item-cancellation.js").CancelItemDetail;
   name: string;
   wholeLine: boolean;
   unit?: DishUnit;
@@ -64,6 +72,7 @@ export interface CancellingItem {
   approval?: {
     choice: CancelItemChoice;
     reduction?: string;
+    reason?: string;
     authorizers: StaffMember[];
     error: ApproverRefusal | null;
   };
@@ -98,6 +107,8 @@ export interface FinishingTable {
 }
 
 export interface Adjusting {
+  /** Live news can replace the reopened bill before the box refuses the edit. */
+  reopenedLine?: TabLine;
   id: number;
   bill?: BillComposition;
   /** The table's open bill, or the stored order in the counter's basket. */

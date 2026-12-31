@@ -304,6 +304,7 @@ cliente** se a conta xa ten factura completa. A conta segue aberta e mostra o no
 enriba dos botóns que pechan a conta, ou en **Cobra** mentres quede algo por pagar. Tamén aparece na páxina que abre **Pecha** cando queda algo por pagar ou por devolver. Ata que a conta se peche, podes corrixir os datos ou indicar outro cliente: escolle **Cambia**,
 ou de novo **⋮** → **Factura completa**. Se ao final o tícket debe seguir sendo tícket, abre os datos do mesmo xeito
 e escolle **Usa un tícket**. Só se emite o último que escolliches.
+Se a súa mesa xa rematou, [faino desde o tícket](table-service.md#print-bill).
 
 Todo se emite cando pechas a conta cos seus botóns ou con **Pecha a mesa**, ou cando un pagamento cobre o saldo pendente
 ([Pechar unha conta sen nada por pagar](table-service.md#close-paid-bill)). Se ninguén a pecha, Waitron
@@ -860,7 +861,12 @@ desa mesa. Ao cobrar, envíanse os pratos en espera.
 
 ## Devolver diñeiro desde un tícket {#give-money-back}
 
-Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres opcións.
+Se o tícket ofrece **Reabre a conta**, escolle esa opción, abre **Ver os pagamentos** e escolle
+**Devolve** a carón do pagamento. Se non, escolle **Devolución** no tícket.
+
+Para devolver só a propina pagada con tarxeta, escolle **Devolve** a carón de **Propina** no tícket. A conta segue pechada.
+
+En **Que se devolve?** tes tres opcións.
 
 - **Pratos**. Marca un prato servido para aplicarlle un desconto. Onde vexas **−** e **+**, úsaos
   para escoller sobre cantas racións calculas o desconto. En **Importe que se devolve** aparece de entrada o
@@ -1672,6 +1678,38 @@ Se un comensal xa pagou unha parte con
 a continuación, o pagamento descontado co seu número, data e importe.
 
 Cobra con **Cobra** como de costume, dunha vez ou por partes.
+
+Para unha mesa que xa rematou ou un pedido de mostrador xa cobrado, busca a conta en
+[**Contas**](table-service.md#find-a-bill). Abre o seu tícket e escolle **Reabre a conta**. Precisas os mesmos
+permisos. Nos pedidos para recoller, **Reabre a conta** aparece despois da entrega.
+
+- Para descontar cartos, toca un prato e escolle **Aplica un desconto…**, ou escolle **⋮** → **Desconto na conta**.
+  Toca o **×** a carón dun desconto para retiralo. Se queda algo por cobrar, escolle **Cobra**.
+  O último pagamento pecha a conta.
+- **Para retirar un prato,** tócao, escolle **Retírao da conta** e indica por que. Pode facer falta o PIN de alguén
+  con **Aproba descontos**.
+- **Para desfacer calquera dos dous cambios,** toca o **×** que ten ao lado. O que estaba no tícket segue na lista
+  ata que se pecha a conta, riscado e con **Retirado** ou **Desconto retirado**, e volve exactamente como estaba. Se
+  non hai **×**, non podes volver poñelo, por exemplo cando xa se devolveron cartos ou se deixaron de propina. Para
+  volver poñer un desconto, ou un prato que o tiña, pode facer falta un PIN se mentres tanto se aplicou outro.
+- Para facer unha factura completa, escolle **⋮** → **Factura completa**. Para cambiar o cliente, escolle
+  **Cambia** a carón do nome na páxina que abre **Pecha**.
+- Se os comensais pagaron de máis, escolle **Devolve**. Para devolver un pagamento concreto, abre **Ver os pagamentos**
+  e escolle **Devolve** a carón dese pagamento. Aí tamén podes ver a hora de cada devolución.
+- Se queren deixar de propina os 5,00 € que sobran, escolle **Deixa 5,00 € de propina**. Unha vez resolto o exceso,
+  **Pecha** está na parte inferior.
+- Escolle **Pecha** para rematar. Se non cambiaches nada, pecha a conta ao momento. Se algo cambiou, abre a mesma
+  páxina que nunha mesa, onde escolles como entregar o tícket ou a factura corrixidos. Volver a **Contas** tamén pecha unha conta que acabas
+  de reabrir desde o seu tícket.
+
+Mentres hai un pagamento con tarxeta ou unha devolución en curso, non podes cambiar nin pechar a conta.
+Para continuar máis tarde, abre **Contas** → **Abertas** e toca a conta marcada como **Reaberta**.
+
+En **Contas**, **Tícket corrixido por imprimir** ou **Factura corrixida por imprimir** ao lado da conta significa que
+só falta pechala.
+
+Cando pechas a conta con **Pecha**, ábrese o seu tícket. Unha liña enriba di onde vai o tícket ou a
+factura corrixidos, ou que non cambiou nada. Se o documento non se puido enviar, o punto de venda indícao.
 
 ## Cando Reabre a conta anula o tícket {#reopen-cancels}
 
@@ -2630,7 +2668,7 @@ Se este dispositivo non ten ningunha impresora asignada para o documento, o bot�
 despois abre **Documento para o cliente**. Escolle aí outra impresora, ou
 **Envía por correo electrónico** cando se ofreza.
 
-Nunha mesa, se unha conta volve estar aberta e o seu tícket ou a súa factura segue en vigor, os botóns son
+Se a conta dunha mesa volve estar aberta e o seu tícket ou a súa factura segue en vigor, os botóns son
 **Imprime o tícket corrixido** e **Envía o tícket corrixido**, ou **Imprime a factura corrixida** e
 **Envía a factura corrixida**. Fai antes todos os cambios: un só documento corrixido recolle todos os
 cambios de pratos e descontos.

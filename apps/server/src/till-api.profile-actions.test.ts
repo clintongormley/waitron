@@ -244,6 +244,7 @@ const ROUTES: readonly Row[] = [
   ordering("PUT", `/api/working-orders/${id}`),
   ordering("DELETE", `/api/working-orders/${id}`),
   ordering("DELETE", `/api/working-orders/${id}/discounts/${id}`),
+  ordering("POST", `/api/working-orders/${id}/take-offs/${id}/put-back`),
   ordering("PUT", `/api/working-orders/${id}/invoice-choice`),
   ordering("PUT", `/api/working-orders/${id}/receipt-language`),
   ordering("PUT", `/api/working-orders/${id}/label`),
@@ -612,6 +613,13 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
     basis:
       'Take-orders or any payment action. This file: "reopens a closed bill in place on a till with any one of these actions" and "refuses reopening a closed bill in place on a till that neither takes orders nor takes payment, writing nothing"',
     routes: ["POST /api/working-orders/:id/reopen"],
+  },
+  {
+    proof: "matching request (source)",
+    actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
+    basis:
+      'Take-orders or any payment action, as Reopen. reopened-bill-read.test.ts: "is refused, as Reopen is, on a till that neither takes orders nor takes payment"',
+    routes: ["GET /api/working-orders/:id/reopening"],
   },
   {
     proof: "matching request (source)",

@@ -28,7 +28,7 @@ import {
 import { missingRefundRight } from "../widgets/refund-payout.js";
 import { payoutParts } from "@waitron/ui";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
-import type { RefundActions, RefundHost } from "./till-bill-refund.js";
+import type { RefundActions, RefundHost } from "./bill-refund-host.js";
 
 export function billRefunding(
   id: number,
@@ -115,6 +115,19 @@ export async function deliverAfterRefund(
   if (settled) void documentDelivery.printOwedReceipt(open.billId, true, { says: !windowSays });
   return did;
 }
+
+/** A saved refund: what it gave back, in words, and its document's kind, if the box has said. */
+export type RefundDid = BillRefundResult & { said: string; fullInvoice: boolean | undefined };
+
+export const refundDidOf = (
+  open: BillRefunding,
+  result: BillRefundResult,
+  refunded: RefundNotice,
+): RefundDid => ({
+  ...result,
+  said: refundedText({ ...refunded, emailedTo: undefined }),
+  fullInvoice: open.deliveryOptions?.correctionDue?.fullInvoice,
+});
 
 export function refundNoticeOf(
   open: BillRefunding,

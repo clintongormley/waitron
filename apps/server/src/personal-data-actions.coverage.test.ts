@@ -97,6 +97,7 @@ const NOT_YET: Record<string, string> = Object.fromEntries(
 
 const NOT_A_PERSON: Record<string, string> = {
   "print_jobs.claimed_by": "the claiming print agent's id",
+  "refunds.receipt_by": "print or email",
 };
 
 const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }> = {
@@ -142,6 +143,8 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
       "last_lookup_at",
       "next_retry_at",
       "drawer_opened_at",
+      "receipt_by",
+      "receipt_to", // The guest's address, as `bill_payments.receipt_email`.
     ],
   },
   drawer_opens: {

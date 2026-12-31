@@ -107,6 +107,7 @@ export class TillTicketView extends LitElement {
   @property({ type: Boolean }) useDeviceInvoicePrinter = false;
   @property({ type: Boolean }) receiptCopiesOnly = false;
   @property({ type: Boolean }) refundable = false;
+  @property({ attribute: false }) reopen?: TicketActions["reopen"];
   @property({ attribute: false }) fullInvoiceApi?: TillReceiptFullInvoice["api"];
   @property() saleId = "";
   @property({ attribute: false }) customerChangeApi?: TicketActions["customerChangeApi"];
@@ -943,21 +944,12 @@ export class TillTicketView extends LitElement {
       body: html`${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
       ${renderReceipt(r, r.locale ?? this.invoiceLocale)} ${this.#receiptNotes(choosesPrinter)}
       ${takenOffByNote(r)} ${this.history?.(this)}`,
-      foot: ticketActions({
-        result: r,
+      foot: ticketActions(this, {
         printActions: this.#receiptPrintActions(
           failedPrintSuperseded(this) || (choosesPrinter && this.#printAgainSheet.printsReceipt),
           choosesPrinter ? nothing : printAgain,
         ),
         printAgain: choosesPrinter ? printAgain : nothing,
-        fullInvoiceApi: this.fullInvoiceApi,
-        customerChangeApi: this.customerChangeApi,
-        saleId: this.saleId,
-        fullInvoiceMade: this.fullInvoiceMade,
-        refundable: this.refundable,
-        refundableTenders: this.refundableTenders,
-        history: this.history,
-        host: this,
       }),
     });
   }

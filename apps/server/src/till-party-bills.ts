@@ -12,8 +12,16 @@ import {
   withReopenedMoney,
   type PartyBillReopen,
 } from "./party-bill-reopen.js";
+import { readTakeOffs, type TakenOff } from "./reopening-take-offs.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { TradingContext } from "./trading-context.js";
+
+type TillPartyBill = PartyBill &
+  PartyBillReopen & {
+    wholeOverpaid?: string;
+    /** What came off its receipt since it was last reopened, oldest first; absent with nothing. */
+    takenOff?: TakenOff[];
+  };
 
 /** {@link readPartyBills} as `GET /api/parties/:id/bills` answers it: with each bill's unsent
  * amount, whether a booking's payment waits at the party, each bill's reopening, and what a
@@ -24,7 +32,7 @@ export async function readTillPartyBills(
   cfg: TradingContext,
   log: Logger,
   partyId: string,
-): Promise<(PartyBill & PartyBillReopen & { wholeOverpaid?: string })[]> {
+): Promise<TillPartyBill[]> {
   const read = await readPartyBills(tx, partyId, log);
   const offered = (bill: { status: string }) => bill.status === "open" || bill.status === "placed";
   const waits =
@@ -56,9 +64,15 @@ export async function readTillPartyBills(
     if (share.remaining) remaining.set(share.id, (remaining.get(share.id) ?? 0) + share.remaining);
   }
   for (const [id, amount] of remaining) kept.set(id, money(centsToDecimal(amount)));
+  const takenOff = new Map<string, TakenOff[]>();
+  for (const id of reopened) {
+    const off = (await readTakeOffs(tx, id)).map(({ shown }) => shown);
+    if (off.length > 0) takenOff.set(id, off);
+  }
   return priced.map((bill) => ({
     ...(kept.has(bill.workingOrderId) ? { keptTip: kept.get(bill.workingOrderId)! } : {}),
     ...(waits && offered(bill) ? { ...bill, bookingPaymentWaiting: true as const } : bill),
     ...reopen.get(bill.workingOrderId)!,
+    ...(takenOff.has(bill.workingOrderId) ? { takenOff: takenOff.get(bill.workingOrderId)! } : {}),
   }));
 }

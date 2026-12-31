@@ -281,6 +281,8 @@ cliente** si la cuenta ya tiene factura completa. La cuenta sigue abierta y mues
 **Cambiar**, encima de los botones que cierran la cuenta, o en **Cobrar** mientras quede dinero por pagar. También aparece en la página que abre **Cerrar** cuando queda dinero por pagar o por devolver. Hasta que la cuenta se cierre, puedes corregir los datos o indicar
 otro cliente: elige **Cambiar**, o de nuevo **⋮** → **Factura completa**. Si al final el ticket debe seguir siendo
 ticket, abre los datos de la misma forma y elige **Ticket en su lugar**. Solo se emite lo último que elegiste.
+Si su mesa ya ha terminado, [hazlo desde el
+ticket](table-service.md#print-bill).
 
 Todo se emite cuando cierras la cuenta con sus botones o con **Cerrar mesa**, o cuando un cobro cubre el saldo pendiente
 ([Cerrar una cuenta sin nada por pagar](table-service.md#close-paid-bill)). Si nadie la cierra, Waitron
@@ -814,7 +816,12 @@ en la zona de esa mesa. Al cobrarla se envían los platos pendientes.
 
 ## Devolución desde un ticket {#give-money-back}
 
-En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tres opciones.
+Si el ticket ofrece **Reabrir cuenta**, elige esa opción, abre **Ver pagos** y elige **Devolver**
+junto al pago. Si no, elige **Devolución** en el ticket.
+
+Para devolver solo la propina pagada con tarjeta, elige **Devolver** junto a **Propina** en el ticket. La cuenta sigue cerrada.
+
+**¿Qué se devuelve?** ofrece tres opciones.
 
 - **Platos**. Marca un plato servido para aplicarle un descuento. Si aparecen **−** y **+**,
   úsalos para elegir en cuántas porciones se basa el descuento. **A devolver** se rellena con su
@@ -1620,6 +1627,40 @@ Cuando un cliente ya ha pagado una parte de la cuenta con
 ese pago con su número, su fecha y su importe.
 
 Cobra con **Cobrar** como siempre, de una vez o por partes.
+
+Para una mesa que ya ha terminado o un pedido de mostrador ya cobrado, busca la cuenta en
+[**Cuentas**](table-service.md#find-a-bill). Abre su ticket y elige **Reabrir cuenta**. Necesitas los mismos
+permisos. En los pedidos para recoger, **Reabrir cuenta** aparece después de la entrega.
+
+- Para descontar dinero, toca un plato y elige **Descuento…**, o elige **⋮** → **Descuento en la cuenta**.
+  Toca la **×** junto a un descuento para quitarlo. Si queda algo por cobrar, elige **Cobrar**.
+  El último pago cierra la cuenta.
+- **Para quitar un plato,** tócalo, elige **Quitarlo de la cuenta** e indica por qué. Puede hacer falta el PIN de
+  alguien con **Aprobar descuentos**.
+- **Para deshacer cualquiera de los dos,** toca la **×** que tiene al lado. Lo que estaba en el ticket sigue en la
+  lista hasta que se cierra la cuenta, tachado y con **Quitado** o **Descuento quitado**, y vuelve exactamente como
+  estaba. Si no hay **×**, no puedes volver a ponerlo, por ejemplo cuando ya se ha devuelto dinero o se ha dejado de
+  propina. Volver a poner un descuento, o un plato que lo tenía, puede necesitar un PIN si mientras tanto se ha
+  aplicado otro.
+- Para emitir una factura completa, elige **⋮** → **Factura completa**. Para cambiar el cliente, elige
+  **Cambiar** junto a su nombre en la página que abre **Cerrar**.
+- Si los clientes han pagado de más, elige **Devolver**. Para devolver un pago concreto, abre **Ver pagos**
+  y elige **Devolver** junto a ese pago. Ahí también puedes ver la hora de cada devolución.
+- Si los clientes quieren dejar el resto de propina, elige **Dejar de propina**. Una vez resuelto el exceso,
+  **Cerrar** está en la parte inferior.
+- Elige **Cerrar** para terminar. Si no has cambiado nada, cierra la cuenta al momento. Si algo ha cambiado, abre
+  la misma página que en una mesa, donde eliges cómo entregar el ticket o la factura corregidos. Volver a **Cuentas** también cierra una cuenta que
+  acabas de reabrir desde su ticket.
+
+Mientras hay un pago con tarjeta o una devolución en curso, no puedes cambiar ni cerrar la cuenta.
+Para continuar más tarde, abre **Cuentas** → **Abiertas** y toca la cuenta marcada como **Reabierta**.
+
+En **Cuentas**, **Ticket corregido por imprimir** o **Factura corregida por imprimir** junto a la cuenta significa que
+solo falta cerrarla.
+
+Cuando cierras la cuenta con **Cerrar**, se abre su ticket. Una línea encima dice adónde va el
+ticket o la factura corregidos, o que no ha cambiado nada. Si el documento no se ha podido enviar, el punto de
+venta lo indica.
 
 ## Cuándo Reabrir cuenta anula el ticket {#reopen-cancels}
 
@@ -2555,7 +2596,7 @@ Si este dispositivo no tiene ninguna impresora asignada para el documento, el bo
 cuenta y después abre **Documento para el cliente**. Elige ahí otra impresora, o
 **Enviar por correo electrónico** cuando se ofrezca.
 
-En una mesa, si una cuenta vuelve a estar abierta y su ticket o factura sigue en vigor, los botones son
+Si la cuenta de una mesa vuelve a estar abierta y su ticket o factura sigue en vigor, los botones son
 **Imprimir ticket corregido** y **Enviar ticket corregido**, o **Imprimir factura corregida** y
 **Enviar factura corregida**. Haz antes todos los cambios: un solo documento corregido recoge todos los
 cambios de platos y descuentos.

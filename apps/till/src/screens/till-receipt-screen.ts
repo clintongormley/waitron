@@ -73,6 +73,7 @@ export function renderReceiptScreen(parts: {
       data-back-to-find-bill
       .heading=${parts.heading}
       .subtitle=${parts.found}
+      .subtitleEnd=${/( · [^·]*){1,2}$/.exec(parts.found)?.[0] ?? ""}
       .backLabel=${parts.backLabel}
       @wt-back=${parts.back}
     ></wt-top-bar>
@@ -95,7 +96,24 @@ function actionRow(test: string, icon: string, label: string, hint: string, pres
   ></wt-choice-tile>`;
 }
 
-export function refundRow(tenders: readonly RefundableTender[], press: () => void) {
+export const reopenRow = (press: () => void) =>
+  actionRow("reopen-bill", "undo", t("split.action"), "", press);
+
+export function refundRow(
+  tenders: readonly RefundableTender[],
+  press: () => void,
+  tipOnly = false,
+) {
+  if (tipOnly) {
+    const cardTip = tenders.some(
+      (tender) =>
+        tender.method === "card" && compareDecimal(decimal(tender.tipRemaining), decimal("0")) > 0,
+    );
+    if (!cardTip) return nothing;
+    const tips = sumDecimals(tenders.map(({ tipRemaining }) => decimal(tipRemaining)));
+    const label = fill(t("table.give_back"), { amount: formatMoney(tips, currentLocale()) });
+    return actionRow("give-back", "undo", label, t("bill_pay.tip"), press);
+  }
   const left = refundLeft(tenders);
   return actionRow(
     "give-back",

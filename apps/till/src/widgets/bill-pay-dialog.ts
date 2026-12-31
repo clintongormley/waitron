@@ -68,7 +68,7 @@ import {
   splitEquallyScreen,
 } from "./split-equally-pay.js";
 import type { PayChild } from "../till-history-steps.js";
-import type { ChangeSplit, PayHistory } from "./split-equally-pay.js";
+import type { ChangeSplit, PayHistory, SeparatePayHistory } from "./split-equally-pay.js";
 import {
   paymentResult,
   payCaptureWarning,
@@ -112,7 +112,6 @@ import type { Field, Method } from "./bill-pay-refusal-field.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { BillPayCharge } from "./bill-pay-charge.js";
 import { BillPayEntry, type EntryOptions, type ReplacePending } from "./bill-pay-entry.js";
-type SeparatePayHistory = Pick<PayHistory, "enterPayChild" | "backFromPayChild" | "retirePayChild">;
 export type { PayRefusal } from "./pay-refusal.js";
 export type { PayLine } from "./items-pay.js";
 export type { PayTaken, RefundNotice } from "./payment-taken.js";

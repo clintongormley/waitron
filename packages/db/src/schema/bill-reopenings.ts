@@ -11,8 +11,10 @@ import {
   table,
   tsString,
 } from "./columns.js";
+import { devices } from "./devices.js";
 import { persons } from "./identity/persons.js";
 import { workingOrders } from "./orders.js";
+import { parties } from "./parties.js";
 import { sales } from "./sales.js";
 
 export const reopeningStatusBefore = enumType(["placed", "settled"] as const);
@@ -41,6 +43,11 @@ export const billReopenings = table(
     reopenedBy: id("reopened_by"),
     reopenedByClose: flag("reopened_by_close").notNull().default(false),
     authorizedBy: id("authorized_by"),
+    /** Where the PIN of `authorized_by` was typed. The session has no key: sessions are deleted. */
+    approvedOnDeviceId: id("approved_on_device_id"),
+    approvedInSessionId: id("approved_in_session_id"),
+    /** The bill's party when it was reopened; null for a bill of no table. */
+    partyAtReopening: id("party_at_reopening"),
     statusBefore: reopeningStatusBefore("status_before").notNull(),
     settledAtBefore: tsString("settled_at_before"),
     /** The document that stood for the bill at reopen. */
@@ -86,6 +93,16 @@ export const billReopenings = table(
       foreignColumns: [sales.id],
       name: "bill_reopenings_corrective_sale_fk",
     }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.approvedOnDeviceId],
+      foreignColumns: [devices.id],
+      name: "bill_reopenings_approved_on_device_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [t.partyAtReopening],
+      foreignColumns: [parties.id],
+      name: "bill_reopenings_party_at_reopening_fk",
+    }).onDelete("restrict"),
     unique("bill_reopenings_corrective_sale_key").on(t.correctiveSaleId),
     index("bill_reopenings_working_order_idx").on(t.workingOrderId),
     uniqueIndex("bill_reopenings_open_bill_key")
@@ -104,6 +121,11 @@ export const billReopenings = table(
       sql`(${t.reopenedBy} is null) = ${t.reopenedByClose}
         and (${t.reopenedBy} is not null or (${t.authorizedBy} is null and ${t.closedBy} is null
           and coalesce(${t.closedHow}, 'day_close') = 'day_close'))`,
+    ),
+    check(
+      "bill_reopenings_approved_where_ck",
+      sql`(${t.approvedOnDeviceId} is null) = (${t.approvedInSessionId} is null)
+        and (${t.approvedOnDeviceId} is null or ${t.authorizedBy} is not null)`,
     ),
     check(
       "bill_reopenings_printed_lines_ck",

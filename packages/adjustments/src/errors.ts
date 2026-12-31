@@ -19,8 +19,8 @@ declare module "@waitron/shared" {
      * amount off to more than that discount holds; amounts are decimal strings. */
     "adjustment.exceeds_amount": { requested: string; available: string };
     /** The request needs a PIN from someone `approval` names, and none was given. When it would
-     * take held whole-bill discounts past their limits, `discounts` names each reason it takes past
-     * the reason's own once, by its id and one of those discounts' ids: what that reason's
+     * take held whole-bill discounts, or one it puts back, past their limits, `discounts` names
+     * each reason it takes past the reason's own once, by its id and one of those discounts' ids: what that reason's
      * discounts would take then and by how much they would pass its amount (null when only a
      * dish's floor is passed); `billLimit` is the bill's limit, when it would pass that. Amounts
      * are decimal strings. */

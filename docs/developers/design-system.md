@@ -839,6 +839,8 @@ then takes at least the Back button's width, up to about a third of the bar, and
 trailing action wider than the Back label can pull a long title off centre.
 When the bar’s width is less than 18.7 times the title font size, the default title and subtitle
 wrap without moving the controls down. Set `single-line` on Order to prevent automatic wrapping.
+In a wider bar a long subtitle is cut at its end. Set `subtitle-end` to the last words of `subtitle` to
+cut what comes before them first.
 `focusHeading()` focuses the heading without making it a Tab stop.
 Style `::part(bar)` when the approved screen uses the Back control on a transparent surface.
 The till’s `renderDishOptionsPanel` uses `wt-top-bar`’s icon-only Back with the dialog’s leave
@@ -878,6 +880,7 @@ On a cancelled bill, Overpaid includes the remaining tip. Leave out the separate
 In Pay, pass the submission ID in `host.checkedElsewhere` when the card button already checks that payment.
 `paymentsList(host)` keeps payment numbers tied to the original payments and sends the
 completed refund’s ID with `bill-refund-acknowledgment`.
+Use the same list in **View payments** on a reopened bill so staff can refund a specific payment.
 
 Pass the balance, `busy` and `checkPending` to [`pendingRows()`](../../apps/till/src/widgets/bill-payments-list.ts).
 For a pending payment with `entry: "online"`, both the short list and the till’s payment history show **Being paid online**.
@@ -941,6 +944,10 @@ Set `CounterFoot.sendLoading` while the till sends the order. The shared foot sh
 Set `CounterFoot.payAmountPending` to centre the label without the amount while Pay remains available to open the payment window.
 For a sent Counter order you can edit, pass its balance as `sentBalance` to `billOrderTotals`.
 This shows the payment breakdown without adding refund controls to the order.
+On a reopened bill’s own screen, pass `refundInFoot: true` to `billOrderTotals` and supply `onKeepAsTip`.
+The foot offers **Refund** and the totals can still offer **Keep as tip**.
+While Pay opens or Keep as tip saves, set `BillDiscountsView.busy` and disable `orderBack`.
+Reserve `moneyMoves` for payment activity that hides the option to put an item back.
 On tables and at the Counter, the last line uses the title size for both the label and the amount
 when the bill has money left to pay or an overpayment. Total and Paid stay at body size.
 
@@ -1726,10 +1733,11 @@ arrow the same way opens the page after the one being opened. The till calls `sl
 shown as a list, and `slideIn` on every other page that opens a map; a page to a counter's list calls neither, calls `slideBack` on a `slideAway` under way, and the room goes back to rest. All zones and a list do not slide
 themselves: the name on a blank plan does, and on the way in the page replaces that once it is in.
 
-`navigationBar(shell, order, more, emit, bills)` in `apps/till/src/widgets/floor-bar.ts` draws the till bar.
-Pass the More template and set `order` for Menu. Set `bills` to true for Bills, false for Tables or
-leave it unset on an order. Tables and Bills emit `screen-select` with `screen: "floor"` and the
-chosen `bills` flag. Menu calls `shell.openOrderMenu()`.
+`navigationBar(shell, order, more, emit, tables)` in `apps/till/src/widgets/floor-bar.ts` draws the till bar.
+Pass the More template, and set `order` for Menu and `tables` for Tables. Bills lights by itself on the
+Bills page, on a reopened bill's own screen, on a refund acknowledgment opened from
+Bills and on a receipt whose Back says **Bills**. Tables emits `screen-select` with `screen: "floor"`, Bills emits `find-bill`, and Menu calls
+`shell.openOrderMenu()`.
 From 800 px wide, the buttons line up with the order column at the right, 420 px across in landscape
 and 400 px in portrait. On smaller screens they
 share the whole bar. The strip spans the floor, Counter list and Bills at both sizes.
@@ -3936,7 +3944,8 @@ through `--sent-panel-padding-end` and draws a divider across the order before t
 The heading uses the same band at every width (`table-order-screen-styles.ts`).
 
 Draw the × at the right edge of a dish's, an extra's or a discount's line with `removeX`
-(`apps/till/src/widgets/remove-x.ts`). Pass the words a screen reader says, and what to do on a
+(`apps/till/src/widgets/remove-x.ts`), and with `putBack` beside what was taken off a reopened bill,
+which it puts back. Pass the words a screen reader says, and what to do on a
 press. Include `removeXStyles` in the styles of the component that draws it: they keep the focus
 ring inside the button, which can end at the screen's edge, and put the spinner in the ×'s place
 while `loading` is set.

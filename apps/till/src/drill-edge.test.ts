@@ -6,12 +6,17 @@ const refund = { kind: "refund" } as const;
 const off = { signingIn: false, deviceMode: false, historicalReceipt: null };
 
 describe("which drill screens reach the window's edges", () => {
-  it.each(["find-bill", "hours", "schedule", "hours-approval", "station", "expo"] as const)(
-    "%s does",
-    (kind) => {
-      expect(drillReachesEdges({ ...off, drill: { kind } })).toBe(true);
-    },
-  );
+  it.each([
+    "find-bill",
+    "hours",
+    "schedule",
+    "hours-approval",
+    "station",
+    "expo",
+    "reopened-bill-b1",
+  ] as const)("%s does", (kind) => {
+    expect(drillReachesEdges({ ...off, drill: { kind } })).toBe(true);
+  });
 
   it("a sale's receipt opened again (historicalReceipt kind invoice) does", () => {
     expect(

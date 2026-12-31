@@ -76,7 +76,7 @@ import "./screens/till-find-bill-screen.js";
 import { showSettledCounter } from "./screens/find-bill-open.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
 import { drillReachesEdges } from "./drill-edge.js";
-import { isTillDestination, type TillDestination } from "./navigation.js";
+import { isReopenedBillKind, isTillDestination, type TillDestination } from "./navigation.js";
 import { TillNavigation, type TablePane } from "./till-navigation.js";
 import { pageAddress } from "./till-history-steps.js";
 import "./till-app-icons.js";
@@ -119,6 +119,7 @@ import { changedDishQuestion } from "./widgets/changed-dish-dialog.js";
 import { ChangedDishQuestion, type ChangedDishRequest } from "./state/changed-dish-question.js";
 import { checkWording, type CheckWording } from "./state/discount-check-words.js";
 import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
+import { withOwnBill } from "./screens/own-bill-cancellation.js";
 import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
 import { leavingSheet } from "./widgets/leaving-sheet.js";
 import { focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
@@ -182,7 +183,7 @@ import "./screens/till-schedule-screen.js";
 import "./screens/till-floor-screen.js";
 import type { FloorJoinRefusal, FloorRefreshDetail } from "./screens/till-floor-screen.js";
 import "./screens/till-table-order-screen.js";
-import { TillAdjustments } from "./screens/till-adjustments.js";
+import { allSent, TillAdjustments } from "./screens/till-adjustments.js";
 import { TillInvoiceRecipient } from "./screens/till-invoice-recipient.js";
 import { TillReceiptLanguage } from "./screens/till-receipt-language.js";
 import { endingRefusals, pageRefusal, RefusalBox } from "./widgets/refusal-box.js";
@@ -272,6 +273,7 @@ import {
 } from "./screens/table-sent-line-change.js";
 import {
   ItemCancellation,
+  type ItemCancellationHost,
   type CancelItemDetail,
   type CancellationOpening,
 } from "./screens/item-cancellation.js";
@@ -327,7 +329,8 @@ import { pausingNotice } from "./state/staff-notices.js";
 import "./widgets/box-time-dialog.js";
 import "./widgets/payments-paused-dialog.js";
 
-import { BillRefunds, type RefundActions } from "./screens/till-bill-refund.js";
+import type { RefundActions } from "./screens/bill-refund-host.js";
+import { BillRefunds } from "./screens/till-bill-refund.js";
 import { refundFromRefusal, type BillRefundRefusal } from "./screens/refund-from-refusal.js";
 import { withoutDrawer } from "./widgets/refund-payout.js";
 import type { ReceiptRefundStatus } from "./widgets/payment-taken.js";
@@ -350,7 +353,6 @@ import type {
   ActiveBillEditConflict,
   BillRefunding,
   CancelCrediting,
-  ReopenedPaymentWay,
   MealEndAnswer,
   BillQuestion,
   BillPaymentInFlight,
@@ -920,20 +922,24 @@ export class TillApp extends TillStartup {
       this.#discountSettled(id, counter);
     },
     recover: async (id, counter, error, current) => {
+      if (!counter && this.#ownBill) return false;
       if (!(await this.#recoverSettlingEdit(id, error, counter ? "counter" : "table", current)))
         return false;
       this.#discountSettled(id, counter);
       return true;
     },
-    removal: (counter) => (counter ? this.#counterRemoval() : this.#tableRemoval()),
+    removal: (counter) =>
+      counter ? this.#counterRemoval() : (this.#ownBill?.change ?? this.#tableRemoval()),
     send: (write, signal, live) => this.#box.resend(write, signal, live),
     noteParty: (party) => this.#tableChecks.noteBillParty(party),
     refused: (error) => (this.errorKey = error),
-    held: (counter) => this.#discountsOn(counter ? this.#store.id : this.activeTabId, counter),
+    held: (counter) =>
+      (counter ? undefined : this.#ownBill?.bill?.bill.discounts) ??
+      this.#discountsOn(counter ? this.#store.id : this.activeTabId, counter),
     lines: (counter) => (counter ? (this.counterLines?.lines ?? []) : this.tabLines),
     openComp: (detail) =>
       void this.#tillAdjustments.onAdjust(new CustomEvent("adjust", { detail })),
-    canReplace: (counter) => !counter || this.#counterListing() !== null,
+    canReplace: (counter) => (counter ? this.#counterListing() !== null : !this.#ownBill),
     placed: (counter) => counter && this.stage === "collect",
   });
   readonly #counterDiscounts = billDiscountsViews();
@@ -944,7 +950,8 @@ export class TillApp extends TillStartup {
     shown: (billId, surface) => this.#shownBill(billId, surface),
     orderSheetInsets: (billId, surface) => this.#payOrderPanePlacement({ billId, surface }),
     reread: async (billId, surface, outcome) => {
-      if (surface === "found") this.findingBill &&= outcome === "normal";
+      if (this.#ownBill?.billId === billId) await this.#ownBill.read();
+      else if (surface === "found") this.findingBill &&= outcome === "normal";
       else if (surface === "table") await this.#tableReads.loadPartyBills();
       else await this.#loading.reloadCounterOrder(billId, this.#operatorSession);
     },
@@ -2148,7 +2155,7 @@ export class TillApp extends TillStartup {
       closeBillPaying: () => app.#closeBillPaying(),
       releaseCounterOrder: (id) => app.#releaseCounterOrder(id),
       releasePaidBill: (open) => app.#opening.releasePaidBill(open),
-      refreshCollection: (id) => app.#opening.refreshCollection(id),
+      refreshCollection: (id) => app.#bodies.reopenedBill.payment(id),
       refreshAfterWrite: (...args) => app.#refreshAfterWrite(...args),
       rendered: () => app.updateComplete,
       requestUpdate: () => app.requestUpdate(),
@@ -2485,6 +2492,7 @@ export class TillApp extends TillStartup {
       return this.#allowsDestination("hours") && this.permissions.includes("workforce.correct");
     if (destination === "hours")
       return !this.deviceMode && this.operatorName !== "" && this.#ownTime.clockAvailable;
+    if (isReopenedBillKind(destination)) return this.#allowsDestination("find-bill");
     return !this.deviceMode && this.#affordances().includes(destination);
   }
 
@@ -2673,10 +2681,12 @@ export class TillApp extends TillStartup {
       this.#opening.replaceApi();
     }
     if (changed.has("api")) this.#ownTime.stopHours();
+    this.#bodies.reopenedBill.moneyChanged(changed);
     if (changed.has("drill")) {
       if (this.drill?.kind !== "ticket") {
         this.givingBack = null;
       }
+      this.#bodies.reopenedBill.drillChanged();
       if (this.drill?.kind !== "find-bill") this.#opening.cancelFindBillRead();
       if (this.drill?.kind !== "find-bill" && this.drill?.kind !== "ticket")
         this.historicalReceipt = null;
@@ -3153,6 +3163,9 @@ export class TillApp extends TillStartup {
   readonly #opening = this.#createOpening(this);
   #createOpening(app: TillApp) {
     return new FoundBillOpening({
+      openReopenedBill: (...args) => app.#bodies.reopenedBill.open(...args),
+      live: () => app.#box.live,
+      update: () => app.requestUpdate(),
       opening: app.#openingHost,
       placement: app.#placementOptions,
       unansweredWholePayments: app.#unansweredWholePayments,
@@ -3557,18 +3570,6 @@ export class TillApp extends TillStartup {
 
   #dropCounterChoice(billId: string): void {
     if (this.invoiceChoice?.orderId === billId) this.invoiceChoice = undefined;
-  }
-  async #payAfterReopen(billId: string, way: ReopenedPaymentWay): Promise<void> {
-    if (this.activeTabId !== billId) return;
-    this.#tableTip.reopened(billId, way.agreed);
-    const pay = await this.#paymentChecks.openBillPaying(
-      "whole",
-      this.#paymentChecks.payLinesOnScreen(),
-    );
-    if (pay === null || this.activeTabId !== billId || this.#billPayingNow(pay.id) === null) return;
-    await this.updateComplete;
-    if (this.activeTabId === billId && this.#billPayingNow(pay.id) !== null)
-      this.shadowRoot!.querySelector("till-bill-pay-dialog")?.openPartPayment(way);
   }
 
   async #readPayInvoiceOrder(open: BillPaying): Promise<void> {
@@ -4201,7 +4202,7 @@ export class TillApp extends TillStartup {
       flushNote: () => app.#partyKitchenNote.flush(),
       splitOpen: () => app.#tableSplit.panel !== undefined,
       scheduleRefresh: () => app.#tableDraftFlow.scheduleRefresh(),
-      refreshCollection: (...args): Promise<void> => app.#opening.refreshCollection(...args),
+      refreshCollection: (id, invoice) => app.#bodies.reopenedBill.payment(id, invoice),
       sayBillPayments: (amount) => app.#sayBillPayments(amount),
       counterExpectedEdit: app.#counterExpectedEdit.bind(app),
       billRevisions: app.#tableChecks.billRevisions.bind(app.#tableChecks),
@@ -4372,8 +4373,10 @@ export class TillApp extends TillStartup {
   readonly #closeWithoutPaying = new CloseWithoutPaying(this.#billActionHost, () =>
     this.requestUpdate(),
   );
-  readonly #cancelCredit = new CancelCredit(this.#billActionHost, (billId, way) =>
-    this.#payAfterReopen(billId, way),
+  readonly #cancelCredit = new CancelCredit(
+    this.#billActionHost,
+    (billId, way) => this.#bodies.reopenedBill.payAtTable(billId, way),
+    (billId) => this.#bodies.reopenedBill.open(billId, true),
   );
   readonly #printBill = new PrintBill(this.#billActionHost);
 
@@ -4931,8 +4934,16 @@ export class TillApp extends TillStartup {
 
   readonly #tillAdjustments = this.#createTillAdjustments(this);
 
+  /** The bill on a reopened bill's own screen, which discounts then act on in the table's place. */
+  get #ownBill() {
+    return this.#bodies.reopenedBill.session;
+  }
+
   #createTillAdjustments(app: TillApp): TillAdjustments {
     return new TillAdjustments({
+      get reopenedBillId() {
+        return app.#ownBill?.billId;
+      },
       get root() {
         return app.renderRoot;
       },
@@ -4943,7 +4954,7 @@ export class TillApp extends TillStartup {
         return app.updateComplete;
       },
       get partyBills() {
-        return app.partyBills;
+        return app.#ownBill?.bill ? [app.#ownBill.bill.bill] : app.partyBills;
       },
       get heldOrders() {
         return app.heldOrders;
@@ -4958,7 +4969,7 @@ export class TillApp extends TillStartup {
         return app.#orderVisit;
       },
       get activeTabId() {
-        return app.activeTabId;
+        return app.#ownBill?.billId ?? app.activeTabId;
       },
       get counterOrderId() {
         return app.#store.id;
@@ -4970,19 +4981,19 @@ export class TillApp extends TillStartup {
         return app.#store.loadGeneration;
       },
       get tabRevision() {
-        return app.tabRevision;
+        return app.#ownBill?.change?.revision ?? app.tabRevision;
       },
       get orderParty() {
-        return app.orderParty;
+        return app.#ownBill ? null : app.orderParty;
       },
       get tabLines() {
-        return app.tabLines;
+        return app.#ownBill?.bill?.tab.lines ?? app.tabLines;
       },
       get counterLines() {
         return app.counterLines;
       },
       get billStatus() {
-        return app.#draftSync?.billStatus;
+        return app.#ownBill ? "open" : app.#draftSync?.billStatus;
       },
       get cancellingItem() {
         return app.cancellingItem !== null;
@@ -5029,18 +5040,7 @@ export class TillApp extends TillStartup {
           )
             return;
           const listing = app.#counterListing(true);
-          if (
-            !app.#canAddCounterRound() ||
-            listing?.orderId !== id ||
-            !(target.lineIds ?? [target.lineId]).every((key) =>
-              listing.lines.some(
-                (row) =>
-                  row.id === key &&
-                  row.parentLineNo === null &&
-                  (row.sentAt !== null || row.firedAt !== null),
-              ),
-            )
-          ) {
+          if (!app.#canAddCounterRound() || listing?.orderId !== id || !allSent(listing, target)) {
             app.errorKey = { code: "tab.cancel_context_changed" };
             return;
           }
@@ -5053,10 +5053,13 @@ export class TillApp extends TillStartup {
       billCompositionCurrent: (bill) => app.#tableChecks.billCompositionCurrent(bill),
       billCompositionUnchanged: (bill) => app.#tableChecks.billCompositionUnchanged(bill),
       hasLeftCounterOrder: (id, session) => app.#hasLeftCounterOrder(id, session),
-      hasLeftOrder: (id, visit) => app.#tableChecks.hasLeftOrder(id, visit),
+      hasLeftOrder: (id, visit) =>
+        app.#ownBill ? app.#ownBill.billId !== id : app.#tableChecks.hasLeftOrder(id, visit),
       reloadCounterOrder: (id, visit) => app.#loading.reloadCounterOrder(id, visit),
-      rereadAmounts: (id, visit) => app.#tableReads.rereadAmounts(id, visit),
-      counterExpectedEdit: (id) => app.#counterExpectedEdit(id),
+      rereadAmounts: (id, visit) =>
+        app.#ownBill?.read() ?? app.#tableReads.rereadAmounts(id, visit),
+      counterExpectedEdit: (id) =>
+        app.#ownBill?.change?.expectedEdit ?? app.#counterExpectedEdit(id),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
       noteBillParty: (party) => app.#tableChecks.noteBillParty(party),
       showTicket: (id, issued, settlement) => app.#showTicket(id, issued, settlement),
@@ -5070,7 +5073,7 @@ export class TillApp extends TillStartup {
   readonly #itemCancellation = this.#createItemCancellation(this);
 
   #createItemCancellation(app: TillApp): ItemCancellation {
-    return new ItemCancellation({
+    const table: ItemCancellationHost = {
       get api() {
         return app.api;
       },
@@ -5147,9 +5150,10 @@ export class TillApp extends TillStartup {
         app.result = result;
       },
       billComposition: (billIds) => app.#tableChecks.billComposition(billIds),
-      billCompositionCurrent: (composition) => app.#tableChecks.billCompositionCurrent(composition),
+      billCompositionCurrent: (composition) =>
+        composition.partyId !== null && app.#tableChecks.billCompositionCurrent(composition),
       billCompositionUnchanged: (composition) =>
-        app.#tableChecks.billCompositionUnchanged(composition),
+        composition.partyId !== null && app.#tableChecks.billCompositionUnchanged(composition),
       hasLeftOrder: (billId, visit) => app.#tableChecks.hasLeftOrder(billId, visit),
       hasLeftCounterOrder: (billId, session) => app.#hasLeftCounterOrder(billId, session),
       counterStillAdjustable: (open) => app.#counterStillAdjustable(open, true),
@@ -5170,7 +5174,8 @@ export class TillApp extends TillStartup {
       refreshHeldAfterSale: () => app.#refreshAfterWrite("held", "refresh.held_after_sale"),
       printOwedReceipt: (billId) => app.#documentDelivery.printOwedReceipt(billId),
       refreshBillDraft: () => app.#tableDraftFlow.refresh(),
-    });
+    };
+    return new ItemCancellation(withOwnBill(table, () => app.#ownBill));
   }
 
   #newTableSale(counter?: string): void {
@@ -5421,6 +5426,7 @@ export class TillApp extends TillStartup {
       found: this.collectionBill,
       paying: this.billPaying,
       knownBillEdit: (id) => this.#tableChecks.knownBillEdit(id),
+      own: this.#ownBill,
     });
   }
 
@@ -5480,6 +5486,7 @@ export class TillApp extends TillStartup {
     this.#documentDelivery.showTicket(invoiceIssuedNow);
     if (settlement !== null) {
       this.settlementDocument = settlement;
+      if (settlement.found) this.#bodies.reopenedBill.paid(workingOrderId);
       if (this.result?.invoiceType !== "F1")
         void this.#documentDelivery.readInvoicePrinters("receipt");
     } else {
@@ -5721,6 +5728,7 @@ export class TillApp extends TillStartup {
       allowsDestination: this.#allowsDestination.bind(this),
       basketFlow: this.#basketFlow.bind(this),
       basketPaidInPart: this.#basketPaidInPart.bind(this),
+      onLogout: () => this.#onLogout(),
       keepCounter: this.#onCounterKeepAsTip.bind(this),
       refundCounter: (excess: string | null) =>
         void this.#refunds.openRefund(excess, {
@@ -5773,6 +5781,7 @@ export class TillApp extends TillStartup {
       tableOpener: () => this.#tableOpener,
       tableServiceActions: () => this.#tableServiceActions,
       tillAdjustments: () => this.#tillAdjustments,
+      itemCancellation: () => this.#itemCancellation,
       transfers: () => this.#transfers,
       warningAnswers: () => this.#warningAnswers,
       basketHeld: () => this.basketHeld,
@@ -5791,6 +5800,7 @@ export class TillApp extends TillStartup {
       currentOrders: () => this.currentOrders,
       currentOrdersUnread: () => this.currentOrdersUnread,
       drill: () => this.drill,
+      navigation: () => this.#navigation,
       failedBillBalanceFor: () => this.failedBillBalanceFor,
       finishRefused: () => this.finishRefused,
       floorAllZones: () => this.floorAllZones,
@@ -6504,7 +6514,7 @@ export class TillApp extends TillStartup {
             ? nothing
             : this.#opening.renderGiveBack(this.#refundReceiptBill, this.receiptRefundStatus)
         }
-        ${this.#cancelCredit.render()}
+        ${this.#cancelCredit.render()} ${this.#opening.reopen.render()}
         ${this.#counterPaid.view() === undefined ? this.#payViews.renderSettlementDocument() : nothing}
         ${leavingSheet(this.#stationChoices.renderMoveStation())}
         ${this.#stationChoices.renderMakeAt()} ${this.#stationChoices.renderEditDeadEnds()}

@@ -12,8 +12,9 @@ import {
  *
  * A dish wholly cancelled with its charge kept is not one while it charges. A free one the receipt
  * lists is: it holds no money and no service, and only a `dish.cancelled` event without
- * `quantityBeforeVoid` tells a dish taken off the bill from a free one cancelled with its charge
- * kept (`removedLine`, `@waitron/db`, which repeats these conditions: change both together).
+ * `quantityBeforeVoid`, and not since put back, tells a dish taken off the bill from a free one
+ * cancelled with its charge kept (`removedLine`, `@waitron/db`, which repeats these conditions:
+ * change both together).
  * A dish in a set menu is not one: the menu's row charges for it.
  */
 export function keptCancelledDishIds(tx: Transaction, billId: string): Promise<Set<string>> {

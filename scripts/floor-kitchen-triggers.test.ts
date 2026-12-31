@@ -66,5 +66,6 @@ it("keeps only the named triggers for floor and kitchen tables", () => {
     "working_order_lines_index_bill_move",
     "working_orders_dining_fixed",
     "working_orders_enforce_transition",
+    "working_orders_reopened_bill_held",
   ]);
 });

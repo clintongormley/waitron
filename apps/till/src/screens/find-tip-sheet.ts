@@ -78,6 +78,7 @@ import {
   refusalWords,
   terminalStep,
 } from "../widgets/give-back-steps.js";
+import { keepBillTip } from "../state/keep-bill-tip.js";
 import type { RefundSubmission } from "../state/bill-payment.js";
 import { refusalOf, refusedBeforeRoute, unansweredAfter } from "../state/bill-payment.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
@@ -266,27 +267,15 @@ export class TipRefund {
     this.refusal = undefined;
     this.busy = true;
     this.host.requestUpdate();
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      await holdingReload(this.host, () =>
-        this.api.keepOverpaidAsTip(
-          this.bill,
-          crypto.randomUUID(),
-          { overpaid },
-          { signal: limit.signal },
-        ),
-      );
-    } catch (error) {
-      const refusal = refusalOf(error);
-      if (this.signal.aborted || signInEnded(this.host, refusal.code)) return;
-      if (refusal.code === "network" || refusal.code === "server.internal")
-        this.readFailed(t("deferred_close.unanswered"));
-      else if (refusal.code === "working_order.not_open")
-        await this.refresh(codeMessage("bill.overpaid_changed"));
-      else await this.refresh(refusalWords(refusal, false, null));
-      return;
+      const result = await keepBillTip(this.host, this.api, this.bill, overpaid);
+      if ("message" in result) {
+        if (this.signal.aborted || signInEnded(this.host, result.code)) return;
+        if (result.unanswered) this.readFailed(result.message);
+        else await this.refresh(result.message);
+        return;
+      }
     } finally {
-      limit.done();
       this.busy = false;
       this.host.requestUpdate();
     }

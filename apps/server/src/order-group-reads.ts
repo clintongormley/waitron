@@ -564,6 +564,50 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
     )
     .where(eq(orderGroups.partyId, partyId))
     .orderBy(asc(orderGroups.position), asc(orderGroups.createdAt), asc(orderGroups.id));
+  const shown: CurrentOrderGroup[] = groups
+    .filter((group) => group.state !== "removed")
+    .map(({ createdAt, ...group }) => ({
+      ...group,
+      ...groupNumberIdentity(group),
+      ...(numberLabels.has(group.id) ? { numberPartyLabel: numberLabels.get(group.id)! } : {}),
+      state: group.state as "held" | "fired",
+      // `order_groups_fired_at_ck` requires `fired_at` exactly when the group is fired.
+      sentAt: group.state === "fired" ? group.firedAt! : createdAt,
+      rows: [],
+    }));
+  const { ungrouped, dishes, retainedCourses } = await readDishes(tx, shown, { family });
+  const timingFor = groupReminderTiming(
+    dishes.filter((dish) => dish.fullyCancelled !== true),
+    await readCourseReminderTiming(tx),
+  );
+  const orders: CurrentOrders = {
+    revision: party.revision,
+    hasGroups: nextDisplayNumber > 1,
+    nextDisplayNumber,
+    retainedCourses: [...retainedCourses.values()].sort(
+      (a, b) => a.displayOrder - b.displayOrder || a.id.localeCompare(b.id),
+    ),
+    reminder: releaseReminder(
+      shown.filter((group) => group.rows.length > 0),
+      dishes,
+      party.state === "open" ? timingFor : () => ({ warnMinutes: null }),
+    ),
+    groups: shown,
+    ungrouped,
+  };
+  return { orders, state: party.state };
+}
+
+/** A single bill includes each set menu's own row, which carries its price. */
+export async function readBillDishes(tx: Transaction, billId: string) {
+  return (await readDishes(tx, [], { billId })).ungrouped;
+}
+
+async function readDishes(
+  tx: Transaction,
+  shown: CurrentOrderGroup[],
+  scope: { family: string[] } | { billId: string },
+) {
   const lines = await tx
     .select({
       id: workingOrderLines.id,
@@ -611,7 +655,11 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
     .leftJoin(kitchenCourses, eq(kitchenCourses.id, workingOrderLines.courseId))
     .leftJoin(lineServiceCancellations, eq(lineServiceCancellations.lineId, workingOrderLines.id))
     .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
-    .where(and(inArray(workingOrders.partyId, family), onShownBill(), notSetMenuLine()))
+    .where(
+      "family" in scope
+        ? and(inArray(workingOrders.partyId, scope.family), onShownBill(), notSetMenuLine())
+        : eq(workingOrders.id, scope.billId),
+    )
     .orderBy(
       asc(workingOrders.openedAt),
       asc(workingOrders.orderNumber),
@@ -632,17 +680,6 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
     familyLines.push(line);
     families.set(parentId, familyLines);
   }
-  const shown: CurrentOrderGroup[] = groups
-    .filter((group) => group.state !== "removed")
-    .map(({ createdAt, ...group }) => ({
-      ...group,
-      ...groupNumberIdentity(group),
-      ...(numberLabels.has(group.id) ? { numberPartyLabel: numberLabels.get(group.id)! } : {}),
-      state: group.state as "held" | "fired",
-      // `order_groups_fired_at_ck` requires `fired_at` exactly when the group is fired.
-      sentAt: group.state === "fired" ? group.firedAt! : createdAt,
-      rows: [],
-    }));
   const byId = new Map(shown.map((group) => [group.id, group]));
   const ungrouped: CurrentOrderRow[] = [];
   const dishes: {
@@ -658,8 +695,9 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
     if (line.parentLineId !== null) continue;
     if (line.course !== null)
       retainedCourses.set(line.course.id, courseForTill(line.course, defaults));
-    const group = line.groupId === null ? undefined : byId.get(line.groupId);
-    if (line.groupId !== null && group === undefined) continue;
+    const groupId = "family" in scope ? line.groupId : null;
+    const group = groupId === null ? undefined : byId.get(groupId);
+    if (groupId !== null && group === undefined) continue;
     dishes.push({
       groupId: line.groupId,
       courseId: line.courseId,
@@ -764,24 +802,5 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
     };
     (group?.rows ?? ungrouped).push(row);
   }
-  const timingFor = groupReminderTiming(
-    dishes.filter((dish) => dish.fullyCancelled !== true),
-    await readCourseReminderTiming(tx),
-  );
-  const orders: CurrentOrders = {
-    revision: party.revision,
-    hasGroups: nextDisplayNumber > 1,
-    nextDisplayNumber,
-    retainedCourses: [...retainedCourses.values()].sort(
-      (a, b) => a.displayOrder - b.displayOrder || a.id.localeCompare(b.id),
-    ),
-    reminder: releaseReminder(
-      shown.filter((group) => group.rows.length > 0),
-      dishes,
-      party.state === "open" ? timingFor : () => ({ warnMinutes: null }),
-    ),
-    groups: shown,
-    ungrouped,
-  };
-  return { orders, state: party.state };
+  return { ungrouped, dishes, retainedCourses };
 }

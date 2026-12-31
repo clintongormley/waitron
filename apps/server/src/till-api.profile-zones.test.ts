@@ -270,9 +270,11 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET  /api/working-orders/:id/deferred-closure           | order                  | refuses GET .../deferred-closure                     |
  * | POST /api/working-orders/:id/copied-bill-answer      | order, inside the write | refuses POST .../copied-bill-answer              |
  * | POST /api/working-orders/:id/reopen                     | order, inside the write | refuses POST /api/working-orders/:id/reopen      |
+ * | GET  /api/working-orders/:id/reopening                  | order                  | reopened-bill-read.test.ts: "cannot read or reopen another zone's bill, and still can its own" |
  * | POST /api/working-orders/:id/close-reopened             | order, inside the write | refuses POST .../close-reopened                  |
  * | POST /api/working-orders/:id/adjustments, /preview      | order                  | refuses POST .../adjustments, /preview               |
  * | DELETE /api/working-orders/:id/discounts/:discountId    | order                  | refuses DELETE .../discounts/:discountId; "lets the Deli remove a discount on its own order" |
+ * | POST /api/working-orders/:id/take-offs/:recordId/put-back | order                | refuses POST .../take-offs/:recordId/put-back        |
  * | GET  /api/invoices/lookup                               | list, by order zone    | "shows a Deli invoice to the Deli ...", "fills ... twenty Deli invoices ..." |
  * | POST /api/device/orders/:id/ready | order, against the device's pass zones | refuses the display's POST /api/device/orders/:id/<verb> |
  * | POST /api/device/parties/:id/groups/:gid/ready | party, against the device's pass zones | refuses the display's POST /api/device/parties/:id/groups/:gid/<verb> |
@@ -1696,6 +1698,13 @@ const ROUTES: readonly Row[] = [
     "DELETE /api/working-orders/:id/discounts/:discountId",
     "DELETE",
     (x) => `/api/working-orders/${x.deliOrder}/discounts/${id}`,
+    () => ({ submissionId: randomUUID(), expectedRevision: 0, expectedEdit: null }),
+    deliOrderZone,
+  ],
+  [
+    "POST /api/working-orders/:id/take-offs/:recordId/put-back",
+    "POST",
+    (x) => `/api/working-orders/${x.deliOrder}/take-offs/${id}/put-back`,
     () => ({ submissionId: randomUUID(), expectedRevision: 0, expectedEdit: null }),
     deliOrderZone,
   ],

@@ -24,6 +24,7 @@ import { unservedDishes } from "./meal-end.js";
 import { ALL_MODULES, enabledBookingPayments } from "./modules.js";
 import { moveLinesToGroup } from "./order-group-edits.js";
 import { placeGuestGroups } from "./order-group-submission.js";
+import { readTakeOffs } from "./reopening-take-offs.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { mountTillApi } from "./till-api.js";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -393,6 +394,17 @@ async function edit(bill: Pick<Bill, "id">, lineId: string, patch: object) {
   const { expectedRevision: revision, expectedEdit } = await seen(bill.id);
   const body = { revision, expectedEdit, portionLineNos: [], ...patch };
   await press("PUT", `/api/working-orders/${bill.id}/lines/${lineNo}`, body);
+}
+
+/** Puts back the last thing taken off the reopened bill, or the one before it; the total then. */
+async function putBack(bill: Bill, at = -1) {
+  const { shown } = (await inTx(spec.venue, (tx) => readTakeOffs(tx, bill.id))).at(at)!;
+  expect(shown.canPutBack).toBe(true);
+  await press("POST", `/api/working-orders/${bill.id}/take-offs/${shown.recordId}/put-back`, {
+    submissionId: crypto.randomUUID(),
+    ...(await seen(bill.id)),
+  });
+  return total(bill.id);
 }
 
 async function removeDiscount(bill: Bill, menu: { menuId: string }) {
@@ -906,6 +918,60 @@ describe("× on a paid bill reopened", () => {
     await edit(bill, bill.bass, { note: "No salt" });
     expect(await total(bill.id)).toBe("14.00");
     expect(await cancel(bill, bill.sirloin)).toBe("7.00");
+  });
+
+  /** A bill whose Soup was cancelled before it was paid and reopened, 14.00, with its Sirloin and
+   * Tonic served: only a served dish goes back. */
+  async function reopenedWithoutSoup() {
+    const bill = await sentBill("table");
+    expect(await cancel(bill, bill.dailySoup)).toBe("14.00");
+    const { partyId } = bill.seated!;
+    const command = await commandFor(spec.venue, partyId);
+    const lines = [bill.sirloin, bill.tonic];
+    await inTx(spec.venue, (tx) =>
+      markServed(
+        tx,
+        spec.venue.cfg,
+        partyId,
+        lines.map((lineId) => ({ lineId, quantity: "1" })),
+        { ...command, submissionId: crypto.randomUUID() },
+      ),
+    );
+    await payAndReopen(bill);
+    return bill;
+  }
+  const setMenusOf = async (billId: string) =>
+    (await specRows(spec, billId))
+      .filter(({ setMenuRole }) => setMenuRole !== null)
+      .map(({ id, setMenuLineId, lineTotal }) => ({ id, setMenuLineId, lineTotal }));
+
+  it("ends at the total before a dish was taken off once it is put back", async () => {
+    const bill = await reopenedWithoutSoup();
+    expect(await cancel(bill, bill.sirloin)).toBe("7.00");
+    expect(await putBack(bill)).toBe("14.00");
+    await edit(bill, bill.bass, { note: "No salt" });
+    expect(await total(bill.id)).toBe("14.00");
+  });
+
+  it("takes off as much for the next dish as if the one put back had stayed", async () => {
+    const stayed = await reopenedWithoutSoup();
+    const expected = await cancel(stayed, stayed.bass);
+    const bill = await reopenedWithoutSoup();
+    await cancel(bill, bill.sirloin);
+    await putBack(bill);
+    expect(await cancel(bill, bill.bass)).toBe(expected);
+  });
+
+  it("leaves the set menus as they were with another dish still off", async () => {
+    const bill = await reopenedWithoutSoup();
+    const before = await setMenusOf(bill.id);
+    await cancel(bill, bill.sirloin);
+    await cancel(bill, bill.tonic);
+    const back = await putBack(bill, -2);
+    expect(await setMenusOf(bill.id)).toEqual(before);
+    await edit(bill, bill.bass, { note: "No salt" });
+    expect(await setMenusOf(bill.id)).toEqual(before);
+    expect(await total(bill.id)).toBe(back);
   });
 });
 
