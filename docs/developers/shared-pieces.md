@@ -493,7 +493,7 @@ The till’s **To approve** and the dashboard’s **Approvals** share
 **Approve**, **Decline** and **Edit** for requests. For disputes, keep the clocked hours,
 count no hours if nothing was clocked, take the worker’s different completed hours or propose
 other hours. An unfinished shift has no **Keep as clocked**. **Finished days** puts days that need individual approval first. Both apps use
-`workforce-hours-day-dialog` to approve one of these days and the list button for the rest. Use the same cards to compare each shift and its breaks with the request and
+`workforce-hours-day-dialog` to approve one of these days and the button above the ordinary days for the rest. The shared editor shows the worker’s words when available and the rota above the shifts. Use the same cards to compare each shift and its breaks with the request and
 the published rota. On disputes, the clocked hours come first, followed by the manager’s
 proposal, the worker’s reply and the rota. It reads nothing and sends events. Pass `readError` and set `readUnreachable` for a
 connection failure. On the dashboard, pass the translated **Hours** label in `dashboardHours` to group

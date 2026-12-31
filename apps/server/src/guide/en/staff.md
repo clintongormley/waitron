@@ -467,7 +467,7 @@ times** or **My hours** on the till, or in the dashboard’s **My hours**.
 
 On your till, open **More** and choose **Hours to approve** or **To approve**. The number shows how many requests, disputes
 and finished days you can act on from the till. To change hours, choose **Edit** on a request or open a row under
-**Finished days**. Use **Add a break** inside its shift or **Add a shift** below the list. If a
+**Finished days**. If the day opens for approval, choose **Edit** to change the times. Use **Add a break** inside its shift or **Add a shift** below the list. If a
 break has no end before its shift's clock-out, fill in its empty **Break ended**. A time
 marked **(+1)** is on the next day. You can change its date in the same row. Check the new total,
 enter **Why**, then choose **Save and send to** the worker.
@@ -487,7 +487,7 @@ Download the accountant’s workbook again if the correction affects a month you
 In the dashboard, open **Team** and choose **Approvals**. Check the number beside **Team** to see how many decisions are waiting for you, including finished days. When you open **Team**, the number moves to **Approvals**.
 If you also manage the rota, you’ll see shift swaps and absences here too.
 Choose **Approve** or **Decline…** on a request under **Hours**. For a dispute, use the same choices as on the till.
-To change the times, choose **Edit** on a request or open a row under **Finished days**. The whole day opens: change the times, add a reason
+To change the times, choose **Edit** on a request or open a row under **Finished days**. If the day opens for approval, choose **Edit** to change the times. The whole day opens: change the times, add a reason
 and check the new worked total, then choose **Save and send to** the worker. The worker can accept
 or disagree at their next sign-in.
 
@@ -507,7 +507,7 @@ choose your own name, change your hours in **My hours** instead.
 
 Under **Finished days**, days with no hours or at least an hour more or less than the rota come first.
 Open each one and choose **Approve**. To change another person’s times, choose **Edit**.
-You can approve the remaining days together. If the list changes
+When you compare a shift with the rota, count from the first clock-in to the last clock-out, including breaks. If three ordinary days remain, choose **Approve the other 3** to approve them together. If the list changes
 while you review it, check the refreshed times before approving again. Open **Hours** to see changes
 that are waiting for a worker’s reply.
 

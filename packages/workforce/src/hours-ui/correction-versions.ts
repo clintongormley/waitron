@@ -1,3 +1,6 @@
+import { detailRow } from "@waitron/ui/src/detail-list.js";
+import type { ManagerDay } from "./hours-day-editor.js";
+import { rotaRangeLabel } from "./time.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { formatTimeRange, formatDayLength } from "@waitron/shared";
 import { hoursText } from "./strings.js";
@@ -65,4 +68,13 @@ export function approvalLines(
     }
   }
   return lines;
+}
+
+export function managerFacts(locale: string, { name, item, view }: ManagerDay) {
+  const words = item?.direction === "worker_request" ? item.reason : item && disputeReply(item);
+  const rota = view.rotaShifts ?? item?.comparison?.rota;
+  return html`<dl class="details">
+    ${words ? detailRow(hoursText(locale, "hours.dispute_worker_says", { name }), words) : nothing}
+    ${detailRow(hoursText(locale, "hours.rota"), rota?.length ? rota.map((shift) => html`<div>${rotaRangeLabel(shift, view.date)}</div>`) : hoursText(locale, "hours.no_shift"))}
+  </dl>`;
 }

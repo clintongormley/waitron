@@ -53,6 +53,7 @@ import {
   canSettle,
   currentItem,
   finishedDayCurrent,
+  approvalTargets,
   reviewDay,
   reviewManager,
   firstName,
@@ -169,7 +170,7 @@ export class HoursApprovalScreen extends LitElement {
   @state() private queue: AttendanceManagerQueue | null = null;
   @state() private personId = "";
   @state() private date = "";
-  @state() private review?: FinishedAttendanceDay;
+  @state() private review?: FinishedAttendanceDay & { refusal?: string };
   @state() private view: AttendanceDayView | null = null;
   @state() private failedEdit?: { error: unknown; retry: () => Promise<void> };
   #finishedRefusal = false;
@@ -220,6 +221,7 @@ export class HoursApprovalScreen extends LitElement {
     },
     closed: () => this.#closeDay(),
   });
+  #reviewOpener?: HTMLElement;
   #closeDay() {
     this.review = undefined;
     this.#dayQueries.release("day");
@@ -395,8 +397,6 @@ export class HoursApprovalScreen extends LitElement {
       else if (personId && date) await this.#edit(personId, date, "address", undefined, requestId);
     }
   }
-  /** Watches the chosen day so a change while its editor is open marks the editor stale.
-   * A row click rechecks the finished list. A saved address uses the picker’s day read. */
   async #edit(
     personId: string,
     date: string,
@@ -491,8 +491,10 @@ export class HoursApprovalScreen extends LitElement {
     if (source === "address") this.#linkedDay = day;
     this.message = "";
     this.#pendingMessage = fill("approvals.change_sent", this.#dayWords(personId, date));
-    if (review) this.review = review;
-    else
+    if (review) {
+      this.review = review;
+      this.#reviewOpener = opener;
+    } else
       this.#editor.show(
         {
           view: structuredClone(read),
@@ -682,30 +684,28 @@ export class HoursApprovalScreen extends LitElement {
         ? fill("approvals.day_approved", this.#dayWords(days[0]!.personId, days[0]!.date))
         : fill("approvals.days_approved", { n: String(days.length) });
     let approved = false;
+    let changed = false;
     try {
-      await api.approveDays(
-        days.map(({ personId, date, digest }) => ({
-          personId,
-          date,
-          digest,
-          ...(openedDay && { openedDay }),
-        })),
-        this.#commands.writeOptions,
-      );
+      await api.approveDays(approvalTargets(days, openedDay), this.#commands.writeOptions);
       approved = true;
     } catch (error) {
       if (generation !== this.#generation) return;
       const code = codeOf(error);
-      this.#finishedRefusal = true;
-      this.#commands.actionError =
+      changed = code === "attendance.state_changed";
+      const refusal =
         paramsOf(error)?.reason === "individual_review"
           ? hoursText(currentLocale(), "hours.individual_review")
           : code === "attendance.state_changed"
             ? t("attendance.finished_days_changed")
             : codeMessage(code);
+      if (openedDay && !changed && this.review) this.review = { ...this.review, refusal };
+      else {
+        this.#finishedRefusal = true;
+        this.#commands.actionError = refusal;
+      }
     }
     if (generation !== this.#generation) return;
-    if (openedDay) this.#closeDay();
+    if (openedDay && (approved || changed)) this.#closeDay();
     if (approved) this.message = message;
     await (approved ? this.#commands.reread() : this.#refresh());
     if (generation === this.#generation) this.#commands.busy = false;
@@ -726,7 +726,7 @@ export class HoursApprovalScreen extends LitElement {
         currentLocale(),
         this.lookups,
         view,
-        this.#blocked,
+        this.#blocked || this.#queries.failing("lookups") || this.#queries.failing("queue"),
         () => {
           this.review = undefined;
           this.#editor.show(
@@ -734,10 +734,16 @@ export class HoursApprovalScreen extends LitElement {
               view: structuredClone(view),
               name: firstName(personName(view.personId, this.lookups!.people)),
             },
-            this.#opener(),
+            this.#reviewOpener,
           );
         },
-        () => void this.#approveDays([day], true),
+        () =>
+          void this.#decide("day-" + day.personId + "-" + day.date, "all", () =>
+            this.#approveDays([day], true),
+          ),
+        day,
+        false,
+        day.refusal ?? "",
       )}
       @attendance-day-close=${this.#closeDay}
     ></workforce-hours-day-dialog>`;

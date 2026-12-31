@@ -906,7 +906,7 @@ export class HoursDayDialog extends LitElement {
                 (this.error && !readFailure) || this.canRetry || fixable || this.manager?.actions
                   ? html`<section slot="footer">
                       <wt-foot-button-bar
-                        >${readFailure ? nothing : formMessage(this.error, "message")}${actions}${this.manager?.actions}</wt-foot-button-bar
+                        >${readFailure ? nothing : formMessage(this.error || this.manager?.refusal || "", "message")}${actions}${this.manager?.actions}</wt-foot-button-bar
                       >
                     </section>`
                   : nothing

@@ -1325,7 +1325,22 @@ it.each([own, other])(
     const f = await manager(
       {
         items: [],
-        finishedDays: [{ ...target, times: [...times], reviewDifferenceMinutes: -60 }],
+        finishedDays: [
+          {
+            ...target,
+            times: [...times],
+            reviewDifferenceMinutes: -60,
+            reviewShifts: [
+              {
+                startedAt: times[0].at,
+                endedAt: times[1].at,
+                plannedMinutes: 480,
+                clockedMinutes: 420,
+                differences: [{ kind: "early", minutes: 60 }],
+              },
+            ],
+          },
+        ],
       },
       { canSelfApprove: true },
     );
@@ -1344,7 +1359,19 @@ it.each([own, other])(
     const window = () => root.querySelector("till-attendance-day-dialog");
     await vi.waitFor(() => expect(window()?.open).toBe(true));
     const actions = window()!.shadowRoot!;
+    expect(actions.querySelector('.time-row wt-lozenge[tone="warning"]')?.textContent?.trim()).toBe(
+      "Left 1 h early",
+    );
     expect(actions.querySelector("[data-edit-day]") !== null).toBe(target === other);
+    if (target === other) {
+      f.approveAttendanceDays.mockRejectedValueOnce(new TypeError("Connection lost"));
+      await userEvent.click(actions.querySelector<HTMLElement>("[data-approve-day]")!);
+      await vi.waitFor(() =>
+        expect(actions.textContent).toContain("Could not confirm the change."),
+      );
+      expect(actions.querySelector("[data-check-day-response]")).toBeNull();
+      f.approveAttendanceDays.mockClear();
+    }
     f.getAttendanceManagerQueue.mockResolvedValue({ items: [], finishedDays: [] });
     await userEvent.click(actions.querySelector<HTMLElement>("[data-approve-day]")!);
     await vi.waitFor(() =>

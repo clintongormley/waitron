@@ -17,6 +17,7 @@ import {
   onApprovalEvents,
   personName,
   proposalCommand,
+  approvalTargets,
   reviewDay,
   reviewManager,
   settleCommand,
@@ -302,15 +303,7 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
     if (this.pending) return;
     void this.#perform(async (lifetime) => {
       await this.#call(lifetime, (options) =>
-        this.api.approveAttendanceDays(
-          days.map(({ personId, date, digest }) => ({
-            personId,
-            date,
-            digest,
-            ...(openedDay && { openedDay }),
-          })),
-          options,
-        ),
+        this.api.approveAttendanceDays(approvalTargets(days, openedDay), options),
       );
       if (!lifetime.aborted) {
         this.review = null;
@@ -352,8 +345,6 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
         .locale=${this.locale}
         .staff=${this.lookups.people}
         .busy=${this.busy}
-        .error=${this.actionError}
-        .actionFailure=${true}
         .manager=${reviewManager(
           this.locale,
           this.lookups,
@@ -372,6 +363,9 @@ export class TillHoursApprovalScreen extends HoursApprovalQueue {
               [{ personId: view.personId, date: view.date, digest: view.approval!.digest }],
               true,
             ),
+          reviewDay(this.queue, this.lookups, view.personId, view.date),
+          true,
+          this.actionError,
         )}
         @attendance-day-close=${() => {
           this.review = null;

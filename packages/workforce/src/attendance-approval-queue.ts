@@ -1,6 +1,7 @@
 import { hoursDifferences } from "./hours-differences.js";
 import { approvalTimes, comparisonsForPerson, requestDay } from "./attendance-comparison.js";
 import { publishedShifts } from "./schedule-reads.js";
+import { readPaidBreakPolicy } from "./pay-periods.js";
 import { nextDate } from "./record-dates.js";
 import type { RotaShift } from "./attendance-contract.js";
 import { savedTipAssignments } from "./tip-assignments.js";
@@ -96,41 +97,56 @@ export async function addRequestDepartments(
   }
 }
 
-async function plannedShifts(tx: Transaction, period: { start: string; end: string }) {
-  const planned = new Map<string, RotaShift[]>();
-  for (const { personId, shift } of await publishedShifts(
-    tx,
-    { from: period.start, to: period.end },
-    null,
-  )) {
-    const { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes } = shift;
-    const key =
-      personId + "/" + entryDate({ eventAt: startsAt, offsetMinutes: startsOffsetMinutes });
-    const shifts = planned.get(key) ?? [];
-    shifts.push({ startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes });
-    planned.set(key, shifts);
-  }
-  return planned;
-}
-
-function reviewDifference(
-  day: Pick<AttendanceManagerQueue["finishedDays"][number], "date" | "times">,
-  rota: RotaShift[] = [],
+async function reviewFacts(
+  tx: Transaction,
+  dates: string[],
+  entries: Awaited<ReturnType<typeof readManagerQueue>>["entriesByPerson"],
+  paidBreakPolicy: PaidBreakPolicy | null,
 ) {
-  const starts = day.times.filter((t) => t.kind === "in");
-  const sessions = day.times
-    .filter((t) => t.kind === "out")
-    .map((end, i) => ({
-      workDate: day.date,
-      startedAt: starts[i]!.at,
-      endedAt: end.at,
-    }));
-  const { clockedMinutes, plannedMinutes } = hoursDifferences({ sessions, rota, now: 0 })[
-    day.date
-  ]!;
-  if (clockedMinutes === 0) return 0;
-  const difference = clockedMinutes - plannedMinutes;
-  return rota.length && Math.abs(difference) >= 60 ? difference : undefined;
+  // A shift and its clock-ins can start on opposite sides of midnight.
+  const from = new Date(Date.parse(dates[0]!) - 86400000).toISOString().slice(0, 10);
+  const to = nextDate(nextDate(dates.at(-1)!));
+  const policy = breakPolicyForDate(
+    await readClosures(tx, { period: { start: from, end: to } }),
+    paidBreakPolicy,
+  );
+  const shifts = groupByPerson(
+    (await publishedShifts(tx, { from, to }, null)).map(
+      ({ personId, shift: { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes } }) => ({
+        personId,
+        shift: { startsAt, startsOffsetMinutes, endsAt, endsOffsetMinutes },
+      }),
+    ),
+  );
+  function forPerson(personId: string) {
+    const sessions = projectWorkSessions(entries.get(personId)!, policy);
+    const rota = (shifts.get(personId) ?? []).map((row) => row.shift);
+    const comparisons = hoursDifferences({ sessions, rota, now: Date.now() });
+    const totals = new Map<string, { workedMinutes: number; breakMinutes: number }>();
+    for (const session of sessions) {
+      const row = totals.get(session.workDate) ?? { workedMinutes: 0, breakMinutes: 0 };
+      row.workedMinutes += session.workedMinutes;
+      row.breakMinutes += session.breakMinutes;
+      totals.set(session.workDate, row);
+    }
+    function difference(date: string) {
+      const day = comparisons[date];
+      if (totals.get(date)?.workedMinutes === 0)
+        return day?.plannedMinutes ? -day.plannedMinutes : 0;
+      if (!day?.plannedMinutes) return undefined;
+      const minutes = day.clockedMinutes - day.plannedMinutes;
+      return Math.abs(minutes) >= 60 ? minutes : undefined;
+    }
+    return { difference, totals, comparisons };
+  }
+  function planned(personId: string, date: string): RotaShift[] {
+    return (shifts.get(personId) ?? [])
+      .map((row) => row.shift)
+      .filter(
+        (s) => entryDate({ eventAt: s.startsAt, offsetMinutes: s.startsOffsetMinutes }) === date,
+      );
+  }
+  return { policy, forPerson, planned };
 }
 
 export async function readAttendanceManagerQueue(
@@ -155,33 +171,31 @@ export async function readAttendanceManagerQueue(
   finishedDays.sort((a, b) => b.date.localeCompare(a.date) || a.personId.localeCompare(b.personId));
   const dates = [...items.map(requestDay), ...finishedDays.map((day) => day.date)].sort();
   if (dates.length) {
-    const period = { start: dates[0]!, end: nextDate(dates.at(-1)!) };
-    const policy = breakPolicyForDate(
-      await readClosures(tx, { period }),
+    const { policy, forPerson, planned } = await reviewFacts(
+      tx,
+      dates,
+      entriesByPerson,
       totalsOptions?.paidBreakPolicy ?? null,
     );
-    if (totalsOptions) {
-      for (const [personId, pending] of groupByPerson(finishedDays)) {
-        const byDate = new Map(pending.map((day) => [day.date, day]));
-        for (const session of projectWorkSessions(entriesByPerson.get(personId)!, policy)) {
-          const day = byDate.get(session.workDate);
-          if (!day) continue;
-          day.workedMinutes = (day.workedMinutes ?? 0) + session.workedMinutes;
-          day.breakMinutes = (day.breakMinutes ?? 0) + session.breakMinutes;
+    for (const [personId, pending] of groupByPerson(finishedDays)) {
+      const { difference, totals, comparisons } = forPerson(personId);
+      for (const day of pending) {
+        if (totalsOptions) Object.assign(day, totals.get(day.date));
+        const minutes = difference(day.date);
+        if (minutes !== undefined) {
+          day.reviewDifferenceMinutes = minutes;
+          day.reviewShifts = comparisons[day.date]?.shifts ?? [];
         }
       }
     }
-    const planned = await plannedShifts(tx, period);
     for (const [personId, requests] of groupByPerson(items)) {
       const compare = comparisonsForPerson(entriesByPerson.get(personId)!, policy);
       for (const item of requests)
-        item.comparison = compare(item, planned.get(personId + "/" + requestDay(item)) ?? []);
+        item.comparison = compare(item, planned(personId, requestDay(item)));
     }
     for (const day of finishedDays) {
-      const rota = planned.get(day.personId + "/" + day.date);
-      const difference = reviewDifference(day, rota);
-      if (difference !== undefined) day.reviewDifferenceMinutes = difference;
-      if (rota)
+      const rota = planned(day.personId, day.date);
+      if (rota.length)
         day.plannedMinutes = rota.reduce(
           (sum, s) => sum + (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 60000,
           0,
@@ -207,7 +221,7 @@ export async function approveAttendanceDays(
   if (!allowed || (includesOwnDay && !(await maySelfApproveAttendance(tx, actorPersonId))))
     throw new AppError("attendance.not_permitted", { personId: actorPersonId });
 
-  const { days } = await readManagerQueue(tx);
+  const { days, entriesByPerson } = await readManagerQueue(tx);
   const seen = new Set<string>();
   const confirmed = input.days.map(({ personId, date, digest }) => {
     const key = `${personId}/${date}`;
@@ -216,14 +230,19 @@ export async function approveAttendanceDays(
     seen.add(key);
     const day = days.get(personId)?.get(date);
     if (day?.approval.digest !== digest) throw new AppError("attendance.state_changed", {});
-    return { ...day, date };
+    return { ...day, date, personId };
   });
   if (confirmed.length && !(confirmed.length === 1 && input.days[0]!.openedDay)) {
     const dates = confirmed.map((day) => day.date).sort();
-    const planned = await plannedShifts(tx, { start: dates[0]!, end: nextDate(dates.at(-1)!) });
-    for (const { date, first, times } of confirmed) {
-      const rota = planned.get(first.personId + "/" + date);
-      if (reviewDifference({ date, times: approvalTimes(times) }, rota) !== undefined)
+    const { forPerson } = await reviewFacts(
+      tx,
+      dates,
+      entriesByPerson,
+      await readPaidBreakPolicy(tx),
+    );
+    for (const [personId, targets] of groupByPerson(confirmed)) {
+      const { difference } = forPerson(personId);
+      if (targets.some((day) => difference(day.date) !== undefined))
         throw new AppError("attendance.state_changed", { reason: "individual_review" });
     }
   }

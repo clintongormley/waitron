@@ -907,7 +907,12 @@ it.each([
     await suite.db.run(
       sql`update roster_versions set status = 'published', published_at = '2026-01-01T00:00:00Z' where id = ${rosterVersionId}`,
     );
-    expect.soft((await queue()).finishedDays[0]?.reviewDifferenceMinutes).toBe(difference);
+    const refreshed = (await queue()).finishedDays[0]!;
+    expect.soft(refreshed.reviewDifferenceMinutes).toBe(difference);
+    if (difference !== undefined)
+      expect(refreshed.reviewShifts?.[0]?.differences ?? []).toContainEqual(
+        difference > 0 ? { kind: "longer", minutes: 60 } : { kind: "early", minutes: 60 },
+      );
     if (difference === undefined) {
       await approve([target!, ordinary!]);
     } else {
@@ -1302,5 +1307,57 @@ it.each([false, true])(
     const comparison = (await queue()).items[0]?.comparison;
     expect(comparison?.clocked.minutes).toEqual(split ? [270, 210] : [270]);
     expect(comparison?.requested.minutes).toEqual(split ? [240, 210] : [300]);
+  },
+);
+
+it.each([
+  [
+    "zero",
+    "05T09:00:00",
+    "05T17:00:00",
+    ["05T09:00:00", "05T09:00:20", "05T16:59:50", "05T17:00:00"],
+    -480,
+  ],
+  ["early", "06T00:00:00", "06T08:00:00", ["05T23:50:00", "06T03:00:00"], -290],
+  ["late", "05T21:00:00", "06T03:00:00", ["06T00:10:00", "06T03:00:00"], -190],
+  [
+    "split",
+    "05T18:00:00",
+    "06T02:00:00",
+    ["05T18:00:00", "05T23:30:00", "06T00:10:00", "06T02:00:00"],
+    undefined,
+  ],
+] as const)(
+  "checks each approval date against the whole shift (%s)",
+  async (label, start, end, times, expected) => {
+    const at = (s: string) => "2026-01-" + s + "Z";
+    for (const [i, t] of times.entries())
+      await run((tx) =>
+        backend[i % 2 ? "clockOut" : "clockIn"](tx, {
+          nodeId,
+          personId,
+          at: at(t),
+          offsetMinutes: 0,
+          origin,
+        }),
+      );
+    const rosterVersionId = await insertRosterVersion(suite.db, {});
+    await insertDraftShift(suite.db, {
+      personId,
+      rosterVersionId,
+      startsAt: at(start),
+      endsAt: at(end),
+      startsOffsetMinutes: 0,
+      endsOffsetMinutes: 0,
+    });
+    await suite.db.run(
+      sql`update roster_versions set status = 'published', published_at = '2026-01-01T00:00:00Z' where id = ${rosterVersionId}`,
+    );
+    const days = (await run((tx) => api.readAttendanceManagerQueue(tx, { paidBreakPolicy: null })))
+      .finishedDays;
+    expect(days).toHaveLength(label === "split" ? 2 : 1);
+    for (const d of days) expect(d.reviewDifferenceMinutes).toBe(expected);
+    if (expected === undefined) await approve(days);
+    else await expect(approve(days)).rejects.toMatchObject({ code: "attendance.state_changed" });
   },
 );

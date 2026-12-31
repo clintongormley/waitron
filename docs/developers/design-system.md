@@ -650,8 +650,7 @@ and `tabindex="-1"` so it can take focus when the previous card leaves.
 Set `dashboardEmpty` to an empty string while a schedule list is loading, has requests or has
 failed. Otherwise pass the translated empty message. The till supplies its own message.
 
-Pass `reviewDifferenceMinutes` on a finished day that needs individual approval, including zero
-for a day without hours or a rota. Use `reviewDay` to check the selected row and `reviewManager`
+Pass `reviewDifferenceMinutes` on a finished day that needs individual approval, with `reviewShifts` for the marks in the opened day. For zero worked minutes, send the full shortfall against the rota or zero without a planned shift. Use `reviewDay` to check the selected row and `reviewManager`
 for the day dialog’s actions. Send `openedDay: true` only from that window.
 
 Pass the hours approval queue each request’s `comparison` from the box. Its `minutes` values

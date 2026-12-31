@@ -7,6 +7,7 @@ export {
   canSettle,
   currentItem,
   finishedDayCurrent,
+  approvalTargets,
   reviewDay,
   reviewManager,
   firstName,

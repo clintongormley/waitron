@@ -197,6 +197,7 @@ export interface AttendanceDayApprovalTarget {
 }
 export interface FinishedAttendanceDay extends AttendanceDayApprovalTarget {
   reviewDifferenceMinutes?: number;
+  reviewShifts?: import("./hours-differences.js").HoursComparison["shifts"];
   plannedMinutes?: number;
   workedMinutes?: number;
   breakMinutes?: number;

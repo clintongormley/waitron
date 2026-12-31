@@ -150,6 +150,8 @@ it.each([true, false])(
       expect(root.querySelector("#finished")?.getAttribute("aria-label")).toMatch(/, 4$/);
     const batch = root.querySelector<HTMLElement>("[data-approve-all]")!;
     expect(batch.textContent?.trim()).toBe("Approve the other one");
+    expect(batch.previousElementSibling?.querySelectorAll("li")).toHaveLength(3);
+    expect(batch.nextElementSibling?.querySelectorAll("li")).toHaveLength(1);
     const approved = vi.fn();
     el.addEventListener("hours-approval-approve-days", approved);
     await userEvent.click(batch);
@@ -184,7 +186,7 @@ it("shows each finished day's worked total and offers only the eligible days to 
   expect(worked.textContent).toContain("7 hours");
   await expect.element(page.getByRole("button", { name: /Edit.*Javier.*7 hours/ })).toBeVisible();
   expect(root.textContent).toContain("You don’t have permission to approve your own hours.");
-  expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe("Approve all 1");
+  expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe("Approve");
   expect(approvalCount("p1", lookups(), queue)).toBe(1);
 
   const approved = vi.fn();
@@ -825,9 +827,7 @@ it("speaks Spanish when the app's locale is Spanish", async () => {
       es("hours.take_worker_time", { name: "Javier", hours: "10:00–01:15 (+1)" }),
     ]),
   );
-  expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe(
-    es("hours.approve_all", { count: "1" }),
-  );
+  expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe(es("hours.approve"));
   expect(root.textContent).toContain(es("hours.dispute_worker_says", { name: "Javier" }));
   expect(root.textContent).toContain(es("hours.manager_proposed"));
   expect(root.textContent).toContain(es("hours.cannot_approve_own"));
