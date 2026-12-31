@@ -499,3 +499,70 @@ it("returns to Save if a refresh clears the clash", async () => {
   expect(button("confirm")).toBeNull();
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(button("save"));
 });
+
+it("starts hand-added shifts at None without offering inheritance", async () => {
+  await mount(false);
+  for (const name of ["setupMinutes", "cleanupMinutes"]) {
+    expect(field(name)?.value).toBe("0");
+    const menu = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      `[name=${name}]`,
+    )!;
+    expect(menu.options.some((option) => option.value === "")).toBe(false);
+  }
+});
+
+it("keeps a shift's own times and notes and can clear cleanup independently", async () => {
+  const api = await mount();
+  el.open = false;
+  await el.updateComplete;
+  Object.assign(
+    el.week.shifts.find((s) => s.shiftId === "filled")!,
+    {
+      setupMinutes: 30,
+      setupNote: "Open",
+      cleanupMinutes: 60,
+      cleanupNote: "Close",
+    },
+  );
+  el.open = true;
+  await el.updateComplete;
+  expect(field("cleanupMinutes")?.value).toBe("60");
+  expect(field("setupNote").value).toBe("Open");
+  await change("setupNote", " Open ");
+  await change("cleanupNote", "Close ");
+  expect(button("save").disabled).toBe(true);
+  await change("cleanupNote", "Close");
+  await change("setupNote", "Set tables");
+  expect(button("save").disabled).toBe(false);
+  await change("setupNote", "Open");
+  expect(button("save").disabled).toBe(true);
+  await change("cleanupMinutes", "0");
+  expect(field("cleanupNote").hasAttribute("disabled")).toBe(true);
+  expect(field("cleanupNote").value).toBe("");
+  button("save").click();
+  await vi.waitFor(() => expect(el.open).toBe(false));
+  expect(api.updateRotaShift).toHaveBeenCalledWith(
+    "filled",
+    expect.objectContaining({
+      setupMinutes: 30,
+      setupNote: "Open",
+      cleanupMinutes: 0,
+      cleanupNote: "",
+    }),
+  );
+});
+
+it("marks both lengths when setup and cleanup exceed the shift", async () => {
+  const api = await mount();
+  await change("setupMinutes", "300");
+  await change("cleanupMinutes", "240");
+  button("save").click();
+  await el.updateComplete;
+  expect(api.updateRotaShift).not.toHaveBeenCalled();
+  expect(field("cleanupMinutes").error).toBe("Setup and cleanup exceed the shift length.");
+  expect(field("setupMinutes").hasAttribute("invalid")).toBe(true);
+  expect(field("setupMinutes").error).toBe("");
+  await change("setupMinutes", "240");
+  expect(field("cleanupMinutes").error).toBe("");
+  expect(button("save").disabled).toBe(false);
+});

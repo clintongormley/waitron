@@ -40,9 +40,11 @@ export {
   originalEntry,
   projectWorkSessions,
 } from "@waitron/workforce/dashboard";
+export type { ShiftWork } from "@waitron/workforce/contract-hours";
 export {
   attendanceDaySuffix,
   formatScheduledShift,
+  shiftWorkLines,
   hasFutureSwapShifts,
   shortAttendanceLabel,
   storedAttendanceTime,

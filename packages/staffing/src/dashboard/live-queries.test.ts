@@ -23,6 +23,21 @@ describe("QUERY_DEPENDENCIES", () => {
     );
     expect(QUERY_DEPENDENCIES.rota).not.toContain("work_time_rules");
   });
+  it("refreshes inherited shift lengths when service or kitchen routing changes", () => {
+    expect(QUERY_DEPENDENCIES.rota).toEqual(
+      expect.arrayContaining([
+        "opening_hours",
+        "menu_periods",
+        "routing_cells",
+        "routing_cell_periods",
+        "categories",
+        "products",
+        "floor_zones",
+        "sections",
+        "section_members",
+      ]),
+    );
+  });
   it("refreshes the rota when contract terms or their profile change", () => {
     expect(QUERY_DEPENDENCIES.rota).toEqual(
       expect.arrayContaining([

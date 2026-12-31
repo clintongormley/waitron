@@ -1,3 +1,4 @@
+import type { ShiftWork } from "@waitron/workforce/contract-hours";
 import type {
   AttendanceInbox,
   AttendanceLookups,
@@ -31,7 +32,8 @@ export interface TillClockState {
 /** The `absence_kind` members; the server re-validates against the real enum. */
 export type AbsenceKind = "holiday" | "sick_leave" | "leave" | "unpaid";
 /** One of my upcoming shifts (`GET /api/schedule/shifts`). */
-export interface MyShift {
+export interface MyShift extends ShiftWork {
+  timeZone?: string;
   departmentId?: string;
   stationId?: string;
   id: string;

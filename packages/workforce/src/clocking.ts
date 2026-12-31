@@ -1,3 +1,4 @@
+import { shiftWorkFits, type ShiftWork } from "./contract-hours.js";
 import { asc, eq, sql } from "drizzle-orm";
 import {
   insertInChunks,
@@ -97,7 +98,7 @@ export interface RosterSnapshot {
   shifts: ShiftRow[];
 }
 
-export interface AddShiftInput {
+export interface AddShiftInput extends ShiftWork {
   versionId: string;
   personId: string;
   startsAt: string;
@@ -107,7 +108,7 @@ export interface AddShiftInput {
 }
 
 /** Only the supplied fields change. */
-export interface UpdateShiftInput {
+export interface UpdateShiftInput extends ShiftWork {
   shiftId: string;
   personId?: string;
   startsAt?: string;
@@ -319,7 +320,7 @@ export class WorkforceBackend {
    * non-draft version (`roster.not_draft`), then an unknown person (`management.request_invalid`).
    */
   async addShift(tx: Transaction, input: AddShiftInput): Promise<string> {
-    const { startsAt, endsAt } = shiftInterval(input.startsAt, input.endsAt);
+    const { startsAt, endsAt } = shiftInterval(input.startsAt, input.endsAt, input);
     const status = await this.rosterVersionStatus(tx, input.versionId);
     if (status !== "draft") {
       throw new AppError("roster.not_draft", {
@@ -330,10 +331,11 @@ export class WorkforceBackend {
     // `id` and `created_at` by hand: their `$defaultFn`s run for a builder insert, not for raw SQL.
     const { rows } = await tx.execute<{ id: string }>(sql`
       insert into shifts (id, person_id, starts_at, starts_offset_minutes,
-        ends_at, ends_offset_minutes, roster_version_id, created_at, announced_at)
+        ends_at, ends_offset_minutes, roster_version_id, created_at, setup_minutes, cleanup_minutes, setup_note, cleanup_note, announced_at)
       values (${newId()}, ${input.personId},
         ${startsAt}, ${input.startsOffsetMinutes}, ${endsAt}, ${input.endsOffsetMinutes},
-        ${input.versionId}, ${nowIso()},
+        ${input.versionId}, ${nowIso()}, ${input.setupMinutes ?? 0}, ${input.cleanupMinutes ?? 0},
+        ${input.setupNote?.trim() || null}, ${input.cleanupNote?.trim() || null},
         ${publishedNotice(input.versionId, input.personId, startsAt, endsAt)})
       returning id`);
     return rows[0]!.id;
@@ -345,9 +347,12 @@ export class WorkforceBackend {
   async updateShift(tx: Transaction, input: UpdateShiftInput): Promise<void> {
     const shift = await this.shiftForWrite(tx, input.shiftId);
     if (input.personId !== undefined) await assertPersonExists(tx, input.personId, "personId");
+    const setupMinutes = input.setupMinutes ?? shift.setupMinutes;
+    const cleanupMinutes = input.cleanupMinutes ?? shift.cleanupMinutes;
     const { startsAt, endsAt } = shiftInterval(
       input.startsAt ?? shift.startsAt,
       input.endsAt ?? shift.endsAt,
+      { setupMinutes, cleanupMinutes },
     );
     const personId = input.personId ?? shift.personId;
     const startsOffsetMinutes = input.startsOffsetMinutes ?? shift.startsOffsetMinutes;
@@ -359,6 +364,9 @@ export class WorkforceBackend {
         starts_at = ${startsAt},
         starts_offset_minutes = ${startsOffsetMinutes},
         ends_at = ${endsAt},
+        setup_minutes = ${setupMinutes}, cleanup_minutes = ${cleanupMinutes},
+        setup_note = nullif(coalesce(${input.setupNote?.trim() ?? null}, setup_note), ''),
+        cleanup_note = nullif(coalesce(${input.cleanupNote?.trim() ?? null}, cleanup_note), ''),
         ends_offset_minutes = ${endsOffsetMinutes}
       where id = ${input.shiftId}`);
     if (
@@ -380,20 +388,17 @@ export class WorkforceBackend {
     await tx.execute(sql`delete from shifts where id = ${input.shiftId}`);
   }
 
-  private async shiftForWrite(tx: Transaction, shiftId: string): Promise<ShiftRow> {
-    const { rows } = await tx.execute<ShiftDbRow & { version_status: string }>(sql`
-      select s.id, s.person_id, s.starts_at, s.starts_offset_minutes, s.ends_at,
-        s.ends_offset_minutes, s.roster_version_id, s.announced_at, rv.status as version_status
-      from shifts s
-      join roster_versions rv on rv.id = s.roster_version_id
-      where s.id = ${shiftId}
-      limit 1`);
-    const row = rows[0];
-    if (row === undefined) throw new AppError("shift.not_found", { shiftId });
-    if (row.version_status !== "draft") {
-      throw new AppError("roster.not_draft", { rosterVersionId: row.roster_version_id });
+  private async shiftForWrite(tx: Transaction, shiftId: string) {
+    const [row] = await tx
+      .select({ shift: shifts, versionStatus: rosterVersions.status })
+      .from(shifts)
+      .innerJoin(rosterVersions, eq(rosterVersions.id, shifts.rosterVersionId))
+      .where(eq(shifts.id, shiftId));
+    if (!row) throw new AppError("shift.not_found", { shiftId });
+    if (row.versionStatus !== "draft") {
+      throw new AppError("roster.not_draft", { rosterVersionId: row.shift.rosterVersionId });
     }
-    return mapShift(row);
+    return row.shift;
   }
 
   /**
@@ -514,7 +519,11 @@ export class WorkforceBackend {
  * Both endpoints as the UTC whole second, `YYYY-MM-DDTHH:MM:SSZ` — the spelling the dashboard
  * sends — because `shifts_interval_ck` and `order by starts_at` compare the stored TEXT.
  */
-function shiftInterval(startsAt: string, endsAt: string): { startsAt: string; endsAt: string } {
+function shiftInterval(
+  startsAt: string,
+  endsAt: string,
+  { setupMinutes = 0, cleanupMinutes = 0 }: ShiftWork,
+): { startsAt: string; endsAt: string } {
   const start = wholeSecondUtc(startsAt);
   const end = wholeSecondUtc(endsAt);
   if (start === null || end === null) {
@@ -526,6 +535,9 @@ function shiftInterval(startsAt: string, endsAt: string): { startsAt: string; en
   }
   if (start >= end) {
     throw new AppError("shift.invalid", { reason: "ends_not_after_starts" });
+  }
+  if (!shiftWorkFits({ startsAt: start, endsAt: end }, { setupMinutes, cleanupMinutes })) {
+    throw new AppError("shift.invalid", { reason: "invalid_setup_or_cleanup" });
   }
   return { startsAt: start, endsAt: end };
 }

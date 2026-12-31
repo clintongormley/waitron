@@ -1,5 +1,8 @@
 import { HOURS_BALANCE_READS } from "@waitron/workforce/dashboard/live-queries";
-import { CALENDAR_MONTH_PLAN_READS } from "@waitron/venue-service/dashboard/live-queries";
+import {
+  CALENDAR_MONTH_PLAN_READS,
+  QUERY_DEPENDENCIES as venueReads,
+} from "@waitron/venue-service/dashboard/live-queries";
 
 export const QUERY_DEPENDENCIES = {
   "staff-roles": [
@@ -56,6 +59,6 @@ export const QUERY_DEPENDENCIES = {
     "staff_roles",
     "person_staff_roles",
     "person_limits",
-    "kitchen_stations",
+    ...venueReads["last-order-choices"],
   ],
 } as const;

@@ -1,3 +1,5 @@
+import type { ShiftWork } from "../contract-hours.js";
+import { hoursText } from "./strings.js";
 import { html } from "lit";
 import { formatBusinessDate, formatDayLength, formatTimeRange } from "@waitron/shared";
 import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service/hours-occurrences";
@@ -68,6 +70,47 @@ export function rotaRangeLabel(shift: RotaShift, day: string): string {
 export function formatScheduledShift(shift: ShiftTiming, locale: string) {
   const day = storedAttendanceTime(shift.startsAt, shift.startsOffsetMinutes).slice(0, 10);
   return { date: formatBusinessDate(day, locale), timeRange: rotaRangeLabel(shift, day) };
+}
+
+export function shiftWorkLines(
+  shift: ShiftTiming & ShiftWork,
+  locale: string,
+  zone?: string,
+): string[] {
+  const lines: string[] = [];
+  const clock = (at: string, offset: number) => storedAttendanceTime(at, offset).slice(11, 16);
+  const {
+    setupMinutes,
+    setupNote,
+    cleanupMinutes,
+    cleanupNote,
+    startsAt,
+    startsOffsetMinutes,
+    endsAt,
+    endsOffsetMinutes,
+  } = shift;
+  const inside = (at: string, offset: number, minutes: number) => {
+    const ms = Date.parse(at) + minutes * 60_000;
+    return clock(
+      new Date(ms).toISOString(),
+      zone && startsOffsetMinutes !== endsOffsetMinutes ? offsetMinutes(ms, zone) : offset,
+    );
+  };
+  if (setupMinutes && setupNote?.trim()) {
+    const range = formatTimeRange(
+      clock(startsAt, startsOffsetMinutes),
+      inside(startsAt, startsOffsetMinutes, setupMinutes),
+    );
+    lines.push(`${hoursText(locale, "hours.setup")} ${range} · ${setupNote.trim()}`);
+  }
+  if (cleanupMinutes && cleanupNote?.trim()) {
+    const range = formatTimeRange(
+      inside(endsAt, endsOffsetMinutes, -cleanupMinutes),
+      clock(endsAt, endsOffsetMinutes),
+    );
+    lines.push(`${hoursText(locale, "hours.cleanup")} ${range} · ${cleanupNote.trim()}`);
+  }
+  return lines;
 }
 
 export function hasFutureSwapShifts(

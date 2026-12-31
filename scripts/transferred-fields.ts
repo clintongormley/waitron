@@ -116,7 +116,8 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   special_day_dates: columns(`id special_day_id date closed_all_day holiday_name`),
   special_days: columns(`id name repeats_yearly`),
   staff_roles: columns(`id name colour works_in_department_ids works_in_station_ids hidden_at`),
-  staffing_blocks: columns(`id day_id staff_role_id headcount starts_at ends_at`),
+  staffing_blocks: columns(`id day_id staff_role_id headcount starts_at ends_at
+    setup_minutes setup_note cleanup_minutes cleanup_note`),
   staffing_days: columns(`id department_id station_id season_id weekday special_day_date_id`),
   units: columns(`
     id seed_key staff_name staff_abbreviation name abbreviation precision hardware_unit
@@ -187,6 +188,7 @@ export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
     decided_at created_at`),
   shifts: columns(`
     id person_id starts_at starts_offset_minutes ends_at ends_offset_minutes roster_version_id
+    setup_minutes setup_note cleanup_minutes cleanup_note
     staff_role_id department_id station_id announced_at created_at`),
   venue_credentials: columns(`purpose ciphertext iv auth_tag key_version updated_at`),
   webauthn_credentials: columns(`

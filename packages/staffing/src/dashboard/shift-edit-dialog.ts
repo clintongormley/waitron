@@ -17,9 +17,10 @@ import {
 import { hoursText } from "@waitron/workforce/hours-strings";
 import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { areaOptions } from "./area-options.js";
-import { areaKey, blockSpan } from "../slots.js";
+import { areaKey, blockSpan, shiftWork, type ShiftWork } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
+import { slotInstants } from "./rota-model.js";
 import { wallTime } from "./rota-format.js";
 import { t } from "./strings.js";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -29,7 +30,9 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 
-type Draft = {
+import { shiftWorkFields, shiftWorkStyles } from "./shift-work-fields.js";
+
+type Draft = ShiftWork & {
   personId: string;
   area: string;
   staffRoleId: string;
@@ -39,12 +42,18 @@ type Draft = {
 const fields = ["personId", "area", "staffRoleId", "startsAt", "endsAt"] as const;
 type Field = (typeof fields)[number];
 const copy = (draft: Draft): Draft => ({ ...draft });
-const same = (a: Draft, b: Draft) => fields.every((k) => a[k] === b[k]);
+const same = (a: Draft, b: Draft) =>
+  fields.every((k) => a[k] === b[k]) &&
+  (a.setupMinutes ?? 0) === (b.setupMinutes ?? 0) &&
+  (a.cleanupMinutes ?? 0) === (b.cleanupMinutes ?? 0) &&
+  (a.setupNote?.trim() ?? "") === (b.setupNote?.trim() ?? "") &&
+  (a.cleanupNote?.trim() ?? "") === (b.cleanupNote?.trim() ?? "");
 const empty = (): Draft => ({ personId: "", area: "", staffRoleId: "", startsAt: "", endsAt: "" });
 @customElement("rota-shift-dialog")
 export class ShiftEditDialog extends LitElement {
   static override styles = [
     baseStyles,
+    shiftWorkStyles,
     css`
       .form {
         display: grid;
@@ -106,6 +115,7 @@ export class ShiftEditDialog extends LitElement {
       const shift = this.week.shifts.find((s) => s.shiftId === this.shiftId);
       this.draft = shift
         ? {
+            ...shiftWork(shift),
             personId: shift.personId,
             area: shift.area ? areaKey(shift.area) : "",
             staffRoleId: shift.staffRoleId ?? "",
@@ -168,6 +178,15 @@ export class ShiftEditDialog extends LitElement {
       if (span.end <= span.start) return t("staffing.shift.invalid_endsAt");
     }
     return "";
+  }
+  private workTooLong() {
+    const minutes = (this.draft.setupMinutes ?? 0) + (this.draft.cleanupMinutes ?? 0);
+    if (!minutes || this.ownError("startsAt") || this.ownError("endsAt")) return false;
+    const businessDay =
+      this.week.shifts.find((s) => s.shiftId === this.shiftId)?.businessDay ?? this.businessDay;
+    if (!this.week.days.some((day) => day.businessDay === businessDay)) return false;
+    const at = slotInstants(this.week, { ...this.draft, businessDay });
+    return !!at && minutes * 60_000 > at.end.getTime() - at.start.getTime();
   }
   private fieldError(field: Field): string {
     if (this.refusal?.field === field) return t(`staffing.shift.invalid_${field}`);
@@ -243,7 +262,7 @@ export class ShiftEditDialog extends LitElement {
       return;
     this.#feedback.press();
     this.refusal = undefined;
-    if (fields.some((f) => this.ownError(f))) {
+    if (fields.some((f) => this.ownError(f)) || this.workTooLong()) {
       await this.#feedback.focus(this.shadowRoot!);
       return;
     }
@@ -255,6 +274,9 @@ export class ShiftEditDialog extends LitElement {
       identity = this.identity;
     const area = this.week.areas.find((a) => areaKey(a.area) === submitted.area)!.area;
     const input = {
+      ...shiftWork(submitted),
+      ...(submitted.setupMinutes === 0 && { setupNote: "" }),
+      ...(submitted.cleanupMinutes === 0 && { cleanupNote: "" }),
       personId: submitted.personId,
       area,
       staffRoleId: submitted.staffRoleId,
@@ -346,7 +368,9 @@ export class ShiftEditDialog extends LitElement {
     if (!this.open) return nothing;
     const identity = this.identity;
     const action = saveActionState(this.scope);
+    const tooLong = this.#feedback.attempted && this.workTooLong();
     const disabled =
+      tooLong ||
       action.unchanged ||
       this.busy ||
       !!this.confirmation ||
@@ -414,6 +438,16 @@ export class ShiftEditDialog extends LitElement {
                     this.change(f, e.detail.value);
                   }}
                 ></wt-input>`,
+            )}
+            ${shiftWorkFields(
+              this.draft,
+              this.busy || !!this.confirmation,
+              (patch) => {
+                this.draft = { ...this.draft, ...patch };
+                this.scope?.changed();
+              },
+              undefined,
+              tooLong,
             )}
           </div>
           <wt-form-actions slot="footer" .error=${this.bottom()}>

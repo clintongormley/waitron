@@ -1,5 +1,24 @@
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { formatScheduledShift, hasFutureSwapShifts, rotaRangeLabel } from "./time.js";
+import {
+  shiftWorkLines,
+  formatScheduledShift,
+  hasFutureSwapShifts,
+  rotaRangeLabel,
+} from "./time.js";
+
+it("counts setup across the missing hour on a spring night", () => {
+  const shift = {
+    startsAt: "2026-03-29T00:30:00Z",
+    startsOffsetMinutes: 60,
+    endsAt: "2026-03-29T03:00:00Z",
+    endsOffsetMinutes: 120,
+    setupMinutes: 60,
+    setupNote: "Set tables",
+  };
+  expect(shiftWorkLines(shift, "en", "Europe/Madrid")).toEqual([
+    "Setup time 01:30–03:30 · Set tables",
+  ]);
+});
 
 describe("formatScheduledShift", () => {
   it.each([

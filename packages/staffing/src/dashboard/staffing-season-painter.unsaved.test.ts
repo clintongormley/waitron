@@ -372,3 +372,96 @@ it("shows Spanish role search, count and actions with space between Delete and S
   await role.updateComplete;
   expect(role.shadowRoot!.textContent).toContain(es["staffing.role.no_results"]);
 });
+
+it("saves a note alone, overrides cleanup with None and restores the lunch closing time", async () => {
+  const painter = await mount();
+  const field = (name: string) =>
+    editor(painter).querySelector<HTMLElementTagNameMap["wt-combobox"]>(`[name=${name}]`)!;
+  const change = async (name: string, value: string) => {
+    field(name).dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    await settle(painter);
+  };
+  const save = async () => {
+    editor(painter).querySelector<HTMLElement>('[data-test="apply-hours"]')!.click();
+    await settle(painter);
+    return grid(painter).days.get("2");
+  };
+  await openEditor(painter);
+  expect(field("cleanupMinutes")?.options[0]).toMatchObject({
+    inherited: true,
+    value: "",
+    valueLabel: "Last 30 min",
+  });
+  const apply = () =>
+    editor(painter).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="apply-hours"]')!;
+  await change("cleanupNote", "Wash pans");
+  await change("cleanupNote", "");
+  expect(apply().disabled).toBe(true);
+  await change("cleanupNote", "   ");
+  expect(apply().disabled).toBe(true);
+  await change("cleanupNote", "Wash pans");
+  const noted = { ...headChef, cleanupNote: "Wash pans" };
+  expect(await save()).toEqual([noted]);
+
+  await openEditor(painter);
+  await change("cleanupNote", "");
+  expect(await save()).toEqual([headChef]);
+  await openEditor(painter);
+  await change("cleanupNote", "Wash pans");
+  expect(await save()).toEqual([noted]);
+
+  await openEditor(painter);
+  await change("cleanupMinutes", "0");
+  expect(field("cleanupNote").disabled).toBe(true);
+  expect(await save()).toEqual([{ ...headChef, cleanupMinutes: 0 }]);
+
+  await openEditor(painter);
+  expect(field("cleanupMinutes").value).toBe("0");
+  await change("cleanupMinutes", "");
+  expect(field("cleanupNote").disabled).toBe(false);
+  expect(field("cleanupNote").value).toBe("");
+  expect(await save()).toEqual([headChef]);
+});
+
+it("keeps a setup note while the inherited opening leaves no setup time", async () => {
+  const painter = await mount();
+  const block = { ...headChef, startsAt: "12:00", setupNote: "Set tables" };
+  await paint(painter, "2", [block]);
+  await openEditor(painter);
+  expect(
+    editor(painter).querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=setupNote]")!
+      .disabled,
+  ).toBe(true);
+  editor(painter)
+    .querySelector("wt-input[name=cleanupNote]")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Wash pans" } }));
+  await settle(painter);
+  editor(painter).querySelector<HTMLElement>('[data-test="apply-hours"]')!.click();
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([{ ...block, cleanupNote: "Wash pans" }]);
+});
+
+it("keeps a block open when the two lengths together exceed its hours", async () => {
+  const painter = await mount();
+  await openEditor(painter);
+  for (const name of ["setupMinutes", "cleanupMinutes"]) {
+    const field = editor(painter).querySelector(`[name=${name}]`);
+    expect(field).toBeTruthy();
+    field!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "240" } }));
+    await settle(painter);
+  }
+  expect(
+    editor(painter).querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="apply-hours"]')!
+      .disabled,
+  ).toBe(true);
+});
+
+it("applies a painted block note on Enter", async () => {
+  const painter = await mount();
+  await openEditor(painter);
+  const note = editor(painter).querySelector("wt-input[name=cleanupNote]")!;
+  note.shadowRoot!.querySelector("input")!.focus();
+  await userEvent.keyboard("Wash pans{Enter}");
+  await settle(painter);
+  expect(grid(painter).days.get("2")).toEqual([{ ...headChef, cleanupNote: "Wash pans" }]);
+});

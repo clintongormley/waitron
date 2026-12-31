@@ -8,6 +8,7 @@ import {
   listAbsencesForPerson,
   listShiftsForPerson,
   listSwapsForPerson,
+  publishedShifts,
 } from "./schedule-reads.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { WorkforceBackend } from "./clocking.js";
@@ -54,6 +55,8 @@ describe("listShiftsForPerson", () => {
       personId,
       rosterVersionId: published,
     });
+    await suite.db.execute(sql`update shifts set setup_minutes=15, setup_note='Set tables',
+      cleanup_minutes=30, cleanup_note='Fold chairs' where id=${visible}`);
     for (const rosterVersionId of [draft, superseded]) {
       await insertDraftShift(suite.db, { personId, rosterVersionId });
     }
@@ -61,6 +64,36 @@ describe("listShiftsForPerson", () => {
       listShiftsForPerson(tx, { personId, from: "2026-01-05", to: "2026-01-12" }),
     );
     expect(rows.map((row) => row.id)).toEqual([visible]);
+    expect(rows[0]).toMatchObject({
+      setupMinutes: 15,
+      setupNote: "Set tables",
+      cleanupMinutes: 30,
+      cleanupNote: "Fold chairs",
+    });
+    const hours = await run((tx) =>
+      publishedShifts(tx, { from: "2026-01-05", to: "2026-01-12" }, personId),
+    );
+    expect(hours[0]!.shift).not.toHaveProperty("setupNote");
+    expect(hours[0]!.shift).not.toHaveProperty("cleanupNote");
+  });
+
+  it("supplies the venue zone for noted shifts across a clock change", async () => {
+    const personId = await seedPerson(suite.db, crypto.randomUUID());
+    const id = await insertDraftShift(suite.db, {
+      personId,
+      rosterVersionId: publishedVersionId,
+      startsAt: "2026-03-29T00:30:00Z",
+      startsOffsetMinutes: 60,
+      endsAt: "2026-03-29T03:00:00Z",
+      endsOffsetMinutes: 120,
+    });
+    await suite.db.execute(
+      sql`update shifts set setup_minutes=60, setup_note='Set tables' where id=${id}`,
+    );
+    const rows = await run((tx) =>
+      listShiftsForPerson(tx, { personId, from: "2026-03-29", to: "2026-03-30" }),
+    );
+    expect(rows[0]).toMatchObject({ timeZone: "Europe/Madrid" });
   });
 
   it("returns only the requester's shifts in the window (never a second person's), ordered by starts_at", async () => {

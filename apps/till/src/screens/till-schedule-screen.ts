@@ -2,8 +2,12 @@ import { hoursText } from "@waitron/workforce/hours-strings";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { localRefusals, localRefusalStyles, refusalBox } from "../widgets/refusal-box.js";
-import { formatDateRange } from "@waitron/shared";
-import { formatScheduledShift, hasFutureSwapShifts } from "@waitron/workforce/hours-time";
+import { formatDateRange, keepTimesTogether } from "@waitron/shared";
+import {
+  formatScheduledShift,
+  shiftWorkLines,
+  hasFutureSwapShifts,
+} from "@waitron/workforce/hours-time";
 import { LitElement, css, html, nothing } from "lit";
 import type { PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -633,7 +637,10 @@ export class TillScheduleScreen extends LitElement {
                 ${shifts.map(
                   (shift) =>
                     html`<li class="shift" data-shift=${shift.id}>
-                      <span>${this.#shiftLabel(shift)}</span>
+                      <div>
+                        ${this.#shiftLabel(shift)}
+                        ${shiftWorkLines(shift, currentLocale(), shift.timeZone).map((line) => html`<div class="meta">${keepTimesTogether(line)}</div>`)}
+                      </div>
                     </li>`,
                 )}
               </ul>`

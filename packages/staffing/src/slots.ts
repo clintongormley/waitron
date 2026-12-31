@@ -1,15 +1,31 @@
+import type { ShiftWork } from "@waitron/workforce/contract-hours";
+export type { ShiftWork };
 export type AreaKind = "department" | "station";
 export interface AreaRef {
   kind: AreaKind;
   id: string;
 }
-export interface StaffingBlock {
+export function shiftWork({
+  setupMinutes,
+  cleanupMinutes,
+  setupNote,
+  cleanupNote,
+}: ShiftWork): ShiftWork {
+  return {
+    ...(setupMinutes !== undefined && { setupMinutes }),
+    ...(cleanupMinutes !== undefined && { cleanupMinutes }),
+    ...(setupNote !== undefined && { setupNote }),
+    ...(cleanupNote !== undefined && { cleanupNote }),
+  };
+}
+
+export interface StaffingBlock extends ShiftWork {
   staffRoleId: string;
   headcount: number;
   startsAt: string;
   endsAt: string;
 }
-export interface Slot {
+export interface Slot extends ShiftWork {
   key: string;
   businessDay: string;
   area: AreaRef;
@@ -20,7 +36,18 @@ export interface Slot {
   start: number;
   end: number;
 }
-export interface RotaShift {
+export const sameSlotFields = [
+  "staffRoleId",
+  "startsAt",
+  "endsAt",
+  "start",
+  "end",
+  "setupMinutes",
+  "cleanupMinutes",
+  "setupNote",
+  "cleanupNote",
+] as const;
+export interface RotaShift extends ShiftWork {
   shiftId: string;
   personId: string;
   startsAt: string;
@@ -80,22 +107,58 @@ export function roleWorksIn(worksIn: readonly AreaRef[] | null, area: AreaRef): 
   );
 }
 
+type ServiceHours = Pick<StaffingBlock, "startsAt" | "endsAt">;
+
+export function workLengths(
+  block: ServiceHours & ShiftWork,
+  cutover: string,
+  guides: readonly ServiceHours[],
+  minute: (wall: number) => number = (wall) => wall,
+) {
+  const { start, end } = blockSpan(block, cutover);
+  const finish = end > start ? end : 1440;
+  const duration = minute(finish) - minute(start);
+  const spans = guides.map((guide) => blockSpan(guide, cutover));
+  const inside = (minutes: number, reserved = 0) =>
+    Math.max(0, Math.min(duration - reserved, Math.floor(minutes / 15) * 15));
+  const first = Math.min(finish, ...spans.map((span) => span.start));
+  const last = Math.max(start, ...spans.map((span) => (span.end > span.start ? span.end : 1440)));
+  const removed = minuteOfServiceDay(block.endsAt, block.startsAt) - (finish - start);
+  const cleanup =
+    block.cleanupMinutes === undefined ? undefined : Math.max(0, block.cleanupMinutes - removed);
+  const setupMinutes =
+    block.setupMinutes === undefined
+      ? inside(spans.length ? minute(first) - minute(start) : 0, cleanup)
+      : Math.min(finish - start, block.setupMinutes);
+  return {
+    setupMinutes,
+    cleanupMinutes:
+      cleanup ?? inside(spans.length ? minute(finish) - minute(last) : 0, setupMinutes),
+  };
+}
+
 export function slotsForDay(
   businessDay: string,
   area: AreaRef,
   blocks: readonly StaffingBlock[],
   cutover: string,
+  guides: readonly ServiceHours[] = [],
+  minute?: (wall: number) => number,
 ): Slot[] {
   const slots: Slot[] = [];
   blocks.forEach((b, blockIndex) => {
     const span = blockSpan(b, cutover);
     // A block saved before a changeover change can cross the new changeover; it ends there.
     const { start, end } = span.end > span.start ? span : { start: span.start, end: 1440 };
+    const work = workLengths(b, cutover, guides, minute);
     for (let n = 0; n < b.headcount; n += 1) {
       slots.push({
         key: `${businessDay}|${areaKey(area)}|${blockIndex}|${n}`,
         businessDay,
         area,
+        ...work,
+        ...(b.setupNote && { setupNote: b.setupNote }),
+        ...(b.cleanupNote && { cleanupNote: b.cleanupNote }),
         staffRoleId: b.staffRoleId,
         startsAt: b.startsAt,
         endsAt: b.endsAt,

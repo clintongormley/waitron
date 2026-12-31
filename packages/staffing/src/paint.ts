@@ -63,7 +63,7 @@ export async function listStaffingAreas(tx: Transaction): Promise<StaffingArea[]
   ];
 }
 
-const idsOf = (areas: readonly StaffingArea[], kind: AreaRef["kind"]) =>
+export const idsOf = (areas: readonly StaffingArea[], kind: AreaRef["kind"]) =>
   areas.filter((a) => a.area.kind === kind).map((a) => a.area.id);
 
 export function areaOfRow(row: { departmentId: string | null; stationId: string | null }): AreaRef {
@@ -107,6 +107,10 @@ async function readPaint(
       staffRoleId: staffingBlocks.staffRoleId,
       headcount: staffingBlocks.headcount,
       startsAt: staffingBlocks.startsAt,
+      setupMinutes: staffingBlocks.setupMinutes,
+      setupNote: staffingBlocks.setupNote,
+      cleanupMinutes: staffingBlocks.cleanupMinutes,
+      cleanupNote: staffingBlocks.cleanupNote,
       endsAt: staffingBlocks.endsAt,
     })
     .from(staffingDays)
@@ -136,6 +140,10 @@ async function readPaint(
         staffRoleId: row.staffRoleId,
         headcount: row.headcount!,
         startsAt: wireTime(row.startsAt!),
+        ...(row.setupMinutes !== null && { setupMinutes: row.setupMinutes }),
+        ...(row.setupNote !== null && { setupNote: row.setupNote }),
+        ...(row.cleanupMinutes !== null && { cleanupMinutes: row.cleanupMinutes }),
+        ...(row.cleanupNote !== null && { cleanupNote: row.cleanupNote }),
         endsAt: wireTime(row.endsAt!),
       });
   }
@@ -160,7 +168,7 @@ async function currentCutover(tx: Transaction): Promise<string> {
   return (await readVenueClock(tx)).dayCutover;
 }
 
-function namedGuides(
+export function namedGuides(
   areas: readonly StaffingArea[],
   forecast: PlannedServiceGuides,
   columns: readonly (readonly [string, string])[],
@@ -280,6 +288,10 @@ async function insertDay(
       staffRoleId: b.staffRoleId,
       headcount: b.headcount,
       startsAt: storedTime(b.startsAt),
+      setupMinutes: b.setupMinutes,
+      setupNote: b.setupNote,
+      cleanupMinutes: b.cleanupMinutes,
+      cleanupNote: b.cleanupNote,
       endsAt: storedTime(b.endsAt),
     })),
   );
@@ -325,6 +337,7 @@ export async function readSeasonStaffing(
   const paint = await readPaint(tx, areas, eq(staffingDays.seasonId, seasonId), () => cutover);
   const forecast = await readPlannedServiceGuides(tx, idsOf(areas, "station"), {
     kind: "season",
+    forStaffing: true,
     seasonId,
     cutover,
   });
@@ -410,6 +423,7 @@ export async function readSpecialDayStaffing(
   );
   const forecast = await readPlannedServiceGuides(tx, idsOf(areas, "station"), {
     kind: "dates",
+    forStaffing: true,
     dates: dates.map(({ date }) => date),
     clock,
     plan,

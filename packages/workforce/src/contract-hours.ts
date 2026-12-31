@@ -226,6 +226,23 @@ export function contractHours(input: {
   return { minutes: parts.reduce((total, { minutes }) => total + minutes, 0), parts };
 }
 
+export interface ShiftWork {
+  setupMinutes?: number;
+  cleanupMinutes?: number;
+  setupNote?: string;
+  cleanupNote?: string;
+}
+
+export function shiftWorkFits(
+  { startsAt, endsAt }: { startsAt: string; endsAt: string },
+  { setupMinutes = 0, cleanupMinutes = 0 }: ShiftWork,
+) {
+  return (
+    [setupMinutes, cleanupMinutes].every((n) => typeof n === "number" && n >= 0 && n % 15 === 0) &&
+    (setupMinutes + cleanupMinutes) * 60_000 <= Date.parse(endsAt) - Date.parse(startsAt)
+  );
+}
+
 /** Each shift's minutes, by its id, without the break that does not count as work. */
 export function plannedMinutes(
   shifts: readonly Pick<PlannedShift, "shiftId" | "personId" | "startsAt" | "endsAt">[],

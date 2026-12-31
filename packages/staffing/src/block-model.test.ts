@@ -107,6 +107,29 @@ describe("laneLayout", () => {
 });
 
 describe("resizeBlock", () => {
+  it("refuses a drag into the time reserved for setup and cleanup", () => {
+    const day = [{ ...block("cook", "09:00", "12:00"), setupMinutes: 45, cleanupMinutes: 30 }];
+    expect(resizeBlock(day, 0, "start", "11:00", "06:00")).toEqual(day);
+    expect(resizeBlock(day, 0, "end", "10:00", "06:00")).toEqual(day);
+    expect(resizeBlock(day, 0, "end", "10:15", "06:00")[0]?.endsAt).toBe("10:15");
+  });
+
+  it("keeps just the work inside the new day without fixing inherited lengths", () => {
+    const early = block("cook", "05:00", "07:00");
+    expect(
+      copyBlocks(
+        [
+          { ...early, cleanupMinutes: 90 },
+          { ...early, setupMinutes: 75 },
+        ],
+        "06:00",
+      ),
+    ).toEqual([
+      { ...early, endsAt: "06:00", cleanupMinutes: 30 },
+      { ...early, endsAt: "06:00", setupMinutes: 60 },
+    ]);
+  });
+
   const day = [block("sous", "09:00", "15:00"), block("cook", "12:00", "14:00")];
 
   it("moves one edge of the indexed block and leaves the others", () => {
@@ -332,6 +355,10 @@ describe("sameBlocks and copyBlocks", () => {
     for (const change of [
       { staffRoleId: "cook" },
       { headcount: 3 },
+      { setupMinutes: 0 },
+      { cleanupMinutes: 30 },
+      { setupNote: "Open" },
+      { cleanupNote: "Close" },
       { startsAt: "09:15" },
       { endsAt: "15:15" },
     ])

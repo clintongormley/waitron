@@ -1,10 +1,19 @@
 import { AppError, isUuid } from "@waitron/shared";
 import { MAX_HEADCOUNT, STEP_TIME } from "./block-model.js";
-import { blockFitsDay, type AreaRef, type StaffingBlock } from "./slots.js";
+import { blockFitsDay, minuteOfServiceDay, type AreaRef, type StaffingBlock } from "./slots.js";
 import "./errors.js";
 
 const invalid = (field: string) => new AppError("staffing.invalid", { field });
-const BLOCK_KEYS = new Set(["staffRoleId", "headcount", "startsAt", "endsAt"]);
+const BLOCK_KEYS = new Set([
+  "staffRoleId",
+  "headcount",
+  "startsAt",
+  "endsAt",
+  "setupMinutes",
+  "cleanupMinutes",
+  "setupNote",
+  "cleanupNote",
+]);
 const AREA_KEYS = new Set(["kind", "id"]);
 
 export function record(
@@ -45,7 +54,22 @@ function parseBlock(value: unknown, field: string, cutover?: string): StaffingBl
     throw invalid(`${field}.headcount`);
   const startsAt = stepTime(raw.startsAt, `${field}.startsAt`);
   const endsAt = stepTime(raw.endsAt, `${field}.endsAt`);
-  const block = { staffRoleId, headcount, startsAt, endsAt };
+  const block: StaffingBlock = { staffRoleId, headcount, startsAt, endsAt };
+  let remaining = minuteOfServiceDay(endsAt, startsAt);
+  for (const key of ["setupMinutes", "cleanupMinutes"] as const) {
+    const minutes = raw[key];
+    if (minutes === undefined) continue;
+    if (typeof minutes !== "number" || minutes % 15 !== 0 || minutes < 0 || minutes > remaining)
+      throw invalid(`${field}.${key}`);
+    block[key] = minutes;
+    remaining -= minutes;
+  }
+  for (const key of ["setupNote", "cleanupNote"] as const) {
+    const note = raw[key];
+    if (note === undefined) continue;
+    if (typeof note !== "string") throw invalid(`${field}.${key}`);
+    if (note.trim()) block[key] = note.trim();
+  }
   if (cutover !== undefined) assertBlockFitsDay(block, field, cutover);
   return block;
 }

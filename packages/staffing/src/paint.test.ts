@@ -15,6 +15,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   configureZone,
+  updateMenuPeriod,
   setRoutingCell,
   openingHours,
   departments,
@@ -34,8 +35,82 @@ import {
   saveSeasonStaffing,
   saveSpecialDayStaffing,
 } from "./paint.js";
-import type { AreaRef, StaffingBlock } from "./slots.js";
+import { slotsForDay, type ShiftWork, type AreaRef, type StaffingBlock } from "./slots.js";
+import { readRotaWeek } from "./rota.js";
 import { updateStaffRole } from "./staff-roles.js";
+
+describe("work inside a painted shift", () => {
+  const lunch = { startsAt: "12:00", endsAt: "16:00" };
+  const dinner = { startsAt: "19:00", endsAt: "23:30" };
+  const places = (services: (typeof lunch)[], work: ShiftWork = {}) =>
+    slotsForDay(
+      "2026-08-14",
+      { kind: "station", id: "bar" },
+      [
+        {
+          staffRoleId: "cook",
+          headcount: 2,
+          startsAt: "11:30",
+          endsAt: "01:00",
+          setupNote: "Heat oven",
+          cleanupNote: "Wash pans",
+          ...work,
+        },
+      ],
+      "06:00",
+      services,
+    );
+
+  it("uses first opening and final orders for both cooks, following changes", () => {
+    const work = {
+      setupMinutes: 30,
+      cleanupMinutes: 90,
+      setupNote: "Heat oven",
+      cleanupNote: "Wash pans",
+    };
+    expect(places([dinner, lunch])).toMatchObject([work, work]);
+    expect(places([lunch, { ...dinner, endsAt: "00:30" }])[0]).toMatchObject({
+      cleanupMinutes: 30,
+    });
+    expect(places([])[0]).toMatchObject({ setupMinutes: 0, cleanupMinutes: 0 });
+  });
+
+  it("keeps only the cleanup before a new changeover", () => {
+    const [slot] = slotsForDay(
+      "2026-08-14",
+      { kind: "station", id: "bar" },
+      [
+        {
+          staffRoleId: "cook",
+          headcount: 1,
+          startsAt: "22:00",
+          endsAt: "07:00",
+          cleanupMinutes: 90,
+        },
+      ],
+      "06:00",
+    );
+    expect(slot?.cleanupMinutes).toBe(30);
+  });
+
+  it("keeps service that runs past a new changeover inside the closing shift", () => {
+    expect(places([{ startsAt: "18:00", endsAt: "06:30" }])[0]).toMatchObject({
+      setupMinutes: 390,
+      cleanupMinutes: 0,
+    });
+  });
+
+  it("honours explicit lengths including zero and leaves only free time for inheritance", () => {
+    expect(places([lunch], { setupMinutes: 0, cleanupMinutes: 60 })[0]).toMatchObject({
+      setupMinutes: 0,
+      cleanupMinutes: 60,
+    });
+    expect(places([dinner], { cleanupMinutes: 600 })[0]).toMatchObject({
+      setupMinutes: 210,
+      cleanupMinutes: 600,
+    });
+  });
+});
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS],
@@ -177,8 +252,15 @@ describe("season staffing", () => {
 
   it("reads back a saved week for a department and a station", async () => {
     const v = await venue();
-    const late = block(v.cook, { headcount: 1, startsAt: "20:00", endsAt: "02:00" });
-    const early = block(v.waiter, { startsAt: "07:00", endsAt: "11:30" });
+    const late = block(v.cook, {
+      headcount: 1,
+      startsAt: "20:00",
+      endsAt: "02:00",
+      setupNote: "Set tables",
+      cleanupMinutes: 45,
+      cleanupNote: "Fold chairs",
+    });
+    const early = block(v.waiter, { startsAt: "07:00", endsAt: "11:30", setupMinutes: 0 });
     await inTx((tx) =>
       saveSeasonStaffing(tx, v.seasonId, [
         { area: dept(v), weekday: 5, blocks: [late, early] },
@@ -193,7 +275,7 @@ describe("season staffing", () => {
     ]);
   });
 
-  it("stores times as HH:MM:00", async () => {
+  it("stores times as HH:MM:00 and leaves unspecified lengths inherited", async () => {
     const v = await venue();
     await inTx((tx) =>
       saveSeasonStaffing(tx, v.seasonId, [
@@ -202,12 +284,19 @@ describe("season staffing", () => {
     );
     const rows = await inTx((tx) =>
       tx
-        .select({ startsAt: staffingBlocks.startsAt, endsAt: staffingBlocks.endsAt })
+        .select({
+          startsAt: staffingBlocks.startsAt,
+          endsAt: staffingBlocks.endsAt,
+          setupMinutes: staffingBlocks.setupMinutes,
+          cleanupMinutes: staffingBlocks.cleanupMinutes,
+        })
         .from(staffingBlocks)
         .innerJoin(staffingDays, eq(staffingDays.id, staffingBlocks.dayId))
         .where(eq(staffingDays.departmentId, v.departmentId)),
     );
-    expect(rows).toEqual([{ startsAt: "12:00:00", endsAt: "16:45:00" }]);
+    expect(rows).toEqual([
+      { startsAt: "12:00:00", endsAt: "16:45:00", setupMinutes: null, cleanupMinutes: null },
+    ]);
   });
 
   it("replaces a weekday's blocks and deletes its row when saved empty", async () => {
@@ -939,6 +1028,40 @@ it("A724 returns period identity and station sending hours for the chosen season
   expect(read.guides[`department:${v.departmentId}`]![5]).toEqual([lunchGuide(v)]);
   expect(read.guides[`station:${v.stationId}`]![5]).toEqual([lunchGuide(v)]);
   expect(read.guides[`station:${v.passId}`]![5]).toEqual([]);
+});
+
+it.each([
+  [-15, "15:45"],
+  [30, "16:30"],
+] as const)("ends station staffing at last orders (%i minutes)", async (minutes, endsAt) => {
+  const v = await guideVenue();
+  await inTx((tx) =>
+    updateMenuPeriod(tx, v.periodId, {
+      lastOrders: [{ kind: "station", stationId: v.stationId, minutes }],
+    }),
+  );
+  const season = await inTx((tx) => readSeasonStaffing(tx, v.seasonId, "2026-06"));
+  const special = await inTx((tx) => readSpecialDayStaffing(tx, v.specialDayId));
+  const station = `station:${v.stationId}`;
+  const expected = [{ ...lunchGuide(v), endsAt }];
+  expect(season.guides[station]![5]).toEqual(expected);
+  expect(special.guides[station]![v.aug14]).toEqual(expected);
+  expect(season.guides[`department:${v.departmentId}`]![5]).toEqual([lunchGuide(v)]);
+});
+
+it("gives Fill 90 minutes of cleanup when station orders stop half an hour early", async () => {
+  const v = await guideVenue();
+  const week = await inTx(async (tx) => {
+    await updateMenuPeriod(tx, v.periodId, {
+      lastOrders: [{ kind: "station", stationId: v.stationId, minutes: -30 }],
+    });
+    await saveSeasonStaffing(tx, v.seasonId, [
+      { area: grill(v), weekday: 5, blocks: [block(v.cook, { endsAt: "17:00" })] },
+    ]);
+    return readRotaWeek(tx, "2026-06-08");
+  });
+  const kitchen = week.days[4]!.areas.find(({ area }) => area.id === v.stationId)!;
+  expect(kitchen.match.slots[0]!.slot.cleanupMinutes).toBe(90);
 });
 
 it("A724 returns dated station guides without removing staffing on a closed date", async () => {

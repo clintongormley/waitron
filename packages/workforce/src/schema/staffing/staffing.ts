@@ -5,6 +5,7 @@ import {
   departments,
   id,
   kitchenStations,
+  label,
   newId,
   staffRoles,
   seasons,
@@ -81,6 +82,10 @@ export const staffingBlocks = table(
     headcount: count("headcount").notNull(),
     startsAt: timeOfDay("starts_at").notNull(),
     endsAt: timeOfDay("ends_at").notNull(),
+    setupMinutes: count("setup_minutes"),
+    setupNote: label("setup_note"),
+    cleanupMinutes: count("cleanup_minutes"),
+    cleanupNote: label("cleanup_note"),
   },
   (t) => [
     foreignKey({

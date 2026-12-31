@@ -408,6 +408,8 @@ Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas perso
 
 Selecciona el número de avisos para ver qué debes revisar de cada persona. El turno muestra la duración del descanso en gris. Si el descanso no cuenta como trabajo, un turno de 8 h 15 min con 15 min de descanso suma 8 h a la semana.
 
+En **Personal necesario**, abre un bloque y añade una nota a **Montaje** o **Limpieza**, por ejemplo «Recoger la terraza». Ambos forman parte del turno. Una duración con ↳ sigue el horario de servicio. Puedes elegir otra. Cuando asignas a alguien, el turno guarda su propia copia. Para cambiarla, edita ese turno. Al publicarlo, la persona ve cada nota con su horario en sus turnos.
+
 Elige **Rol** para ver quién cubre cada puesto o **Persona** para revisar la semana de cada persona. Si eliges un área, **Persona** muestra a quienes tienen un turno allí o un rol necesario en esa área, incluidos sus turnos en otras áreas. El navegador recuerda ambas opciones. Siempre publicas la semana completa.
 
 Si alguien no puede trabajar el martes por la tarde de esta semana, cambia a **Persona**. Abre **⋮** junto a su nombre y elige **Añadir regla para esta semana…**. Las fechas ya corresponden a la semana que ves. Elige **No puede trabajar**, marca el martes, desactiva **Todo el día**, indica las horas y guarda la regla.

@@ -131,4 +131,6 @@ Al guardar un periodo nuevo, el Calendario abre la semana de la temporada actual
 
 Despliega **Últimos pedidos** al editar un periodo. Fija la hora límite en cada fila, una por cada estación a la que las cartas del periodo envían platos. Por ejemplo, selecciona **15 minutos antes del final** para Cocina y **1 hora después del final** para Barra. Abre **Estaciones de preparación** para cambiar adónde van los platos.
 
+Si la cocina recibe los últimos pedidos a las 22:30 y el cocinero termina a medianoche, **Personal necesario** propone 1 h 30 min de **Limpieza**. Cambia la duración en el bloque si aún le quedan platos por preparar.
+
 Cuando termina un periodo, sus platos siguen a la venta solo para las mesas, y los pedidos del Mostrador, que pidieron durante él. En la caja, conservan la carta del periodo, que aparece como «Almuerzo, hasta las 16:00», con los platos cuyas estaciones aún admiten pedidos. Más en [Tomar un pedido en un móvil](table-service.md#phone-order).

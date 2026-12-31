@@ -181,9 +181,20 @@ export const STAFFING_ROUTES: ModuleRoutes = {
         : ["week", "businessDay", "personId", "startsAt", "endsAt", "area", "staffRoleId"];
       if (body === null || typeof body !== "object" || Array.isArray(body))
         throw new AppError("management.request_invalid", { field: "body" });
-      onlyKeys(body, fields);
+      const minutes = ["setupMinutes", "cleanupMinutes"];
+      const notes = ["setupNote", "cleanupNote"];
+      onlyKeys(body, [...fields, ...minutes, ...notes]);
       const input = body as Record<string, unknown>;
       const result: Record<string, unknown> = {};
+      for (const field of minutes) {
+        if (!(field in input)) continue;
+        if (typeof input[field] !== "number")
+          throw new AppError("management.request_invalid", { field });
+        result[field] = input[field];
+      }
+      for (const field of notes) {
+        if (field in input) result[field] = requireString(input[field], field);
+      }
       for (const field of fields) {
         if (patch && !(field in input)) continue;
         result[field] =

@@ -1129,11 +1129,18 @@ describe("roster warnings while planning", () => {
     try {
       // With no annual leave, the paid holiday factor is (365 / 7) ÷ (365 / 7 − 14 / 6).
       expect(await total()).toBe(1256);
-      await planned(
+      const draft = await planned(
         "2026-03-03T09:00:00Z",
         "2026-03-03T11:00:00Z",
         await version("2026-03-02", "draft"),
       );
+      expect(await total()).toBe(2512);
+      const labelled = await suite.db
+        .update(shifts)
+        .set({ setupMinutes: 15, cleanupMinutes: 30 })
+        .where(eq(shifts.id, draft))
+        .returning({ setup: shifts.setupMinutes, cleanup: shifts.cleanupMinutes });
+      expect(labelled).toEqual([{ setup: 15, cleanup: 30 }]);
       expect(await total()).toBe(2512);
       await rate(2500);
       expect(await total()).toBe(3141);

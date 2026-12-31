@@ -86,12 +86,6 @@ the labour advisor to confirm: a collective agreement can change each of them.
   menos». So annual holiday can be planned into quiet seasons, but not moved shift by shift the way
   time off for overtime can.
 
-## A2737. Setup time and cleanup time
-
-A painted shift says how much of it is setup or cleanup, with a note. The length starts from last
-orders or closing time and can be changed. Staff see the note on the Rota and on their own shifts.
-Approved design: [the rota planner and the year](../superpowers/specs/2026-12-31-rota-planner-design.md#setup-and-cleanup-time).
-
 ## A2738. The year on the Rota
 
 Year stands beside Week and Month: hours required and contracted for each season ahead, and for each

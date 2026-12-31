@@ -1522,3 +1522,55 @@ it("closes an edit when a refresh reorders the saved blocks or editing ends", as
   await settle(painter);
   expect(byTest(painter, "delete-hours")).toBeNull();
 });
+
+it("gives the duration and note equal widths on desktop", async () => {
+  await page.viewport(1280, 900);
+  const { painter } = await mount();
+  grid(painter).shadowRoot!.querySelector<HTMLElement>("button.block")!.click();
+  await settle(painter);
+  const width = (name: string) =>
+    root(painter).querySelector(`[name=${name}]`)!.getBoundingClientRect().width;
+  expect(width("setupMinutes")).toBeGreaterThan(0);
+  expect(width("setupMinutes")).toBe(width("setupNote"));
+});
+
+it.each(
+  (["es-ES", "gl-ES", "ca-ES", "ca-ES-valencia"] as const).flatMap((locale) => [
+    { locale, width: 360, start: "10:30", setup: "1 h 30 min" },
+    { locale, width: 390, start: "10:30", setup: "1 h 30 min" },
+    { locale, width: 360, start: "09:15", setup: "2 h 45 min" },
+    { locale, width: 320, start: "09:15", setup: "2 h 45 min" },
+  ]),
+)(
+  "shows full inherited durations in $locale at $width px from $start",
+  async ({ locale, width, start, setup }) => {
+    const size = [innerWidth, innerHeight] as const;
+    const font = document.body.style.font;
+    try {
+      document.body.style.font = "16px system-ui";
+      await page.viewport(width, 844);
+      setLocale(locale);
+      const read = seasonStaffing();
+      read.areas[0]!.weekdays[2]![0]!.startsAt = start;
+      read.areas[0]!.weekdays[2]![0]!.endsAt = "17:30";
+      const { painter } = await mount({ read: async () => read });
+      painter.style.setProperty("--wt-field-text-font-size-fine", "16px");
+      const strip = root(painter).querySelector("painter-day-strip")!;
+      strip.shadowRoot!.querySelectorAll("wt-choice-tile")[1]!.click();
+      await settle(painter);
+      root(painter).querySelector("painter-day-list")!.shadowRoot!.querySelector("button")!.click();
+      await settle(painter);
+      await document.fonts.ready;
+      for (const name of ["cleanupMinutes", "setupMinutes"]) {
+        const field = root(painter).querySelector(`wt-combobox[name=${name}]`)!;
+        const value = field.shadowRoot!.querySelector<HTMLElement>(".value")!;
+        expect(getComputedStyle(value).fontSize).toBe("16px");
+        expect(value.textContent).toContain(name === "setupMinutes" ? setup : "1 h 30 min");
+        expect.soft(value.scrollWidth, value.textContent!).toBeLessThanOrEqual(value.clientWidth);
+      }
+    } finally {
+      document.body.style.font = font;
+      await page.viewport(...size);
+    }
+  },
+);

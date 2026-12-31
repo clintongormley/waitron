@@ -1,7 +1,7 @@
 // Browser-safe and type-only: the dashboard reads its shapes from here, never from a server file.
 import type { WorkRulesData } from "@waitron/workforce/work-rules";
 import type { CalendarColour } from "@waitron/venue-service/hours-types";
-import type { AreaRef, StaffingBlock } from "./slots.js";
+import type { AreaRef, StaffingBlock, ShiftWork } from "./slots.js";
 
 export type { CalendarColour };
 
@@ -172,7 +172,7 @@ export interface RotaWeek {
   staffRoles: StaffRole[];
 }
 
-export interface RotaShiftInput {
+export interface RotaShiftInput extends ShiftWork {
   week: string;
   personId: string;
   businessDay: string;

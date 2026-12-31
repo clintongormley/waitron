@@ -71,7 +71,7 @@ function timeAt(minute: number, cutover: string): string {
 export async function readPlannedServiceGuides(
   tx: Transaction,
   stationIds: readonly string[],
-  request: ServiceGuideRequest,
+  request: ServiceGuideRequest & { forStaffing?: boolean },
 ): Promise<PlannedServiceGuides> {
   const departments = await readActiveDepartments(tx);
   const periods = await readActivePeriods(tx);
@@ -169,7 +169,10 @@ export async function readPlannedServiceGuides(
             byPeriod.set(periodId, existing);
           };
           for (const run of runs) {
-            const painted = { start: run.start, end: Math.min(run.end, current.endMinute) };
+            const offset = request.forStaffing ? adjustments.get(run.periodId)?.get(target) : 0;
+            const end = Math.min(run.end + Math.min(0, offset ?? 0), current.endMinute);
+            if (end <= run.start) continue;
+            const painted = { start: run.start, end };
             const zones = routing.get(run.periodId)?.(run.periodId).get(target) ?? [];
             for (const zone of zones) add(run.periodId, subtract(painted, closed(zone)));
           }
