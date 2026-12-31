@@ -626,22 +626,7 @@ describe("takeFirstCopy", () => {
     ]);
   });
 
-  it("stops saying so when an attempt ends otherwise, and still does not fetch that copy again", async () => {
-    await writeKey();
-    const restore = copyOf(await aheadFixture("ahead-then-lost"));
-    const objectStore = await storeWithPointer(generation(1));
-    const r = run({ objectStore, restoreGeneration: restore });
-    const last = () => r.statuses.at(-1);
-
-    await vi.waitFor(() => expect(last()).toEqual({ copy: "older" }));
-    await objectStore.delete(pointerKey());
-    await vi.waitFor(() => expect(last()).toEqual({ copy: "waiting" }));
-    await setPointer(objectStore, generation(1));
-    await vi.waitFor(() => expect(last()).toEqual({ copy: "older" }));
-    expect(restore).toHaveBeenCalledOnce();
-  });
-
-  it("still notices that the main box removed it after a copy made by newer software", async () => {
+  it("stops saying so when an attempt ends otherwise, does not fetch that copy again and notices a removal", async () => {
     await writeKey();
     const restore = copyOf(await aheadFixture("ahead-removed"));
     const objectStore = await storeWithPointer(generation(1));
@@ -652,7 +637,14 @@ describe("takeFirstCopy", () => {
       membership: { db, read, intervalMs: 0 },
     });
 
-    await vi.waitFor(() => expect(r.statuses.at(-1)).toEqual({ copy: "older" }));
+    const last = () => r.statuses.at(-1);
+
+    await vi.waitFor(() => expect(last()).toEqual({ copy: "older" }));
+    await objectStore.delete(pointerKey());
+    await vi.waitFor(() => expect(last()).toEqual({ copy: "waiting" }));
+    await setPointer(objectStore, generation(1));
+    await vi.waitFor(() => expect(last()).toEqual({ copy: "older" }));
+    expect(restore).toHaveBeenCalledOnce();
     read.mockResolvedValue(
       signedMembershipDoc(4, {
         signerNodeId: MAIN,
@@ -662,7 +654,7 @@ describe("takeFirstCopy", () => {
       }),
     );
     await expect(r.done).resolves.toBe("removed");
-    expect(r.statuses.at(-1)).toEqual({ copy: "removed" });
+    expect(last()).toEqual({ copy: "removed" });
   });
 
   it("discards a copy that fails the integrity check", async () => {

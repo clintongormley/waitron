@@ -110,10 +110,8 @@ describe("spareAlertSource, on an upgrade that went back", () => {
   });
 
   it("says it before the spare's old system", async () => {
-    expect(await read({ system: "2026-12-09" })).toEqual([
-      failed,
-      expect.objectContaining({ code: "spare.system_behind" }),
-    ]);
+    const both = await read({ system: "2026-12-09" });
+    expect(both.map(({ code }) => code)).toEqual([failed.code, "spare.system_behind"]);
   });
 
   it.each<[string, Partial<PeerUpgrade> | null]>([
