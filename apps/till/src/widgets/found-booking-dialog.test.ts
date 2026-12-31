@@ -185,6 +185,46 @@ it("cancels a booking whose payments were used, kept or refunded", async () => {
   ]);
 });
 
+it("names both tables while changing the time and keeps them on save", async () => {
+  const { el, box } = await opened({
+    tables: [
+      { id: "table-3", name: "Terrace 3" },
+      { id: "table-5", name: "Terrace 5" },
+    ],
+  });
+  await changing(el);
+  const table = field(el, "wt-combobox", "tableId");
+  expect(table.options.find((option) => option.value === table.value)?.label).toBe(
+    "Terrace 3, Terrace 5",
+  );
+  await vi.waitFor(() =>
+    expect(words(el.shadowRoot!.querySelector("[part=also-booked]"))).toContain("Ron"),
+  );
+  send(field(el, "wt-input", "bookingTime"), "wt-change", { value: "20:30" });
+  await press(el, "save");
+  await vi.waitFor(() =>
+    expect(box.writes[0]?.body).toEqual({ bookingDate: "2027-01-09", bookingTime: "20:30" }),
+  );
+});
+
+it.each([
+  ["bookingDate", "2027-01-10"],
+  ["bookingTime", "19:00"],
+])("shows the new stay before saving a different %s", async (name, value) => {
+  const { el } = await opened();
+  await changing(el);
+  const input = field(el, "wt-input", name);
+  const time = field(el, "wt-input", "bookingTime");
+  const original = input.value;
+  expect(time.helpText).toBe("");
+  send(input, "wt-change", { value });
+  await el.updateComplete;
+  expect(time.helpText).toBe("The booking will end two hours after arrival.");
+  send(input, "wt-change", { value: original });
+  await el.updateComplete;
+  expect(time.helpText).toBe("");
+});
+
 it("offers the table left after the first one was removed", async () => {
   const { el } = await opened({
     tables: [

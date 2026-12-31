@@ -207,9 +207,13 @@ export class TillFoundBookingDialog extends LitElement {
         label,
       }));
       if (!this.isConnected) return;
-      const table = booking.tables.find((each) => each.id !== null);
-      if (table?.id && !tables.some(({ value }) => value === table.id))
-        tables.unshift({ value: table.id, label: table.name });
+      const held = booking.tables.filter((table) => table.id !== null);
+      const first = held[0]?.id;
+      if (first) {
+        const option = tables.find(({ value }) => value === first);
+        if (!option) tables.unshift({ value: first, label: bookingTableNames(held)! });
+        else if (held.length > 1) option.label = bookingTableNames(held)!;
+      }
       this.tables = [{ value: NO_TABLE, label: t("department_transfer.no_table") }, ...tables];
       this.tableError = undefined;
       this.#feedback.reset();
@@ -313,7 +317,8 @@ export class TillFoundBookingDialog extends LitElement {
       ${bookingText.paymentLines(booking.payments, currentLocale())}`;
   }
 
-  #fields(draft: Draft) {
+  #fields(booking: FoundBooking, draft: Draft) {
+    const moved = changeOf(booking, draft).bookingTime !== undefined;
     const input = (name: "bookingDate" | "bookingTime", type: "date" | "time", label: string) =>
       html`<wt-input
         name=${name}
@@ -322,6 +327,7 @@ export class TillFoundBookingDialog extends LitElement {
         required
         .label=${label}
         .value=${draft[name]}
+        .helpText=${type === "time" && moved && draft.bookingDate && draft.bookingTime ? t("found_booking.stay") : ""}
         .error=${name === "bookingTime" && this.skippedTime ? hoursText(currentLocale(), "attendance.time_skipped") : this.#feedback.attempted && draft[name] === "" ? EMPTY_REQUIRED : ""}
         .disabled=${this.busy}
         @wt-change=${(event: CustomEvent<{ value: string }>) =>
@@ -468,7 +474,7 @@ export class TillFoundBookingDialog extends LitElement {
         <div class="body">
           ${
             changing
-              ? this.#fields(draft)
+              ? this.#fields(booking, draft)
               : booking !== undefined
                 ? html`${this.#facts(booking)}
                   ${

@@ -125,6 +125,7 @@ export const galicianFindBill = {
   "found_booking.title": "Reserva",
   "found_booking.date": "Data",
   "found_booking.time": "Hora",
+  "found_booking.stay": "A reserva rematará dúas horas despois da chegada.",
   "found_booking.table": "Mesa",
   "found_booking.notes": "Notas",
   "found_booking.change": "Cambia a reserva",

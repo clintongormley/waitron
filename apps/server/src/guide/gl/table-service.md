@@ -463,6 +463,7 @@ anteriores. Preme a reserva para ver os seus datos.
 Escolle **Cambia a reserva** para cambiar os comensais, a data, a hora ou a mesa e despois **Garda**.
 Escolle **Cancela a reserva** para cancelala no momento. Se non tes **Xestiona reservas**, o punto de
 venda pide o PIN de alguén que teña ese permiso.
+Se cambias a data ou a hora, a reserva remata dúas horas despois da chegada, aínda que fixases outra hora de remate.
 Antes de gardar, revisa as outras reservas dese día que aparecen debaixo da mesa.
 
 Se **Cancela a reserva** está en gris, a reserva ten un pagamento pendente de usar. Cancélaa no panel de

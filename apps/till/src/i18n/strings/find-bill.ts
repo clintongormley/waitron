@@ -126,6 +126,7 @@ export const catalanFindBill = {
   "found_booking.title": "Reserva",
   "found_booking.date": "Data",
   "found_booking.time": "Hora",
+  "found_booking.stay": "La reserva acabarà dues hores després de l’arribada.",
   "found_booking.table": "Taula",
   "found_booking.notes": "Notes",
   "found_booking.change": "Canvia la reserva",

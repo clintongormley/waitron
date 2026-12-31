@@ -109,6 +109,23 @@ it("shows only the chosen table's live bookings that day, within the till's zone
   expect((await read(`${free}/also-booked?tableId=${terrace}&date=${day}`)).status).toBe(403);
 });
 
+it("lists other bookings on the current group once each, or just on a replacement table", async () => {
+  const other = await table("Terrace 4", venue.zoneId);
+  const id = await book();
+  const both = await book({ contactName: "Jo" });
+  await suite.db
+    .insert(bookingTables)
+    .values([id, both].map((bookingId) => ({ bookingId, tableId: other, position: 1 })));
+  await book({ contactName: "Ron", tableId: other, bookingTime: "14:00:00" });
+  await book({ contactName: "Sue", bookingTime: "19:00:00" });
+  const list = async (tableId: string) =>
+    (await read(`${id}/also-booked?tableId=${tableId}&date=${day}`)).json;
+  const ron = { time: "14:00", guestName: "Ron", partySize: 4 };
+  const jo = { time: "21:00", guestName: "Jo", partySize: 4 };
+  expect(await list(terrace)).toEqual([ron, { time: "19:00", guestName: "Sue", partySize: 4 }, jo]);
+  expect(await list(other)).toEqual([ron, jo]);
+});
+
 it("everybody reads name, phone and note, the payments, and who may approve a change", async () => {
   const id = await book();
   const saleId = await deposit(id);

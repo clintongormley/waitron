@@ -129,14 +129,21 @@ export function mountTillBookingApi(
       const date = requirePeriod(c.req.query("date"), "date");
       return c.json(
         await deps.db.withReadTransaction(async (tx) => {
-          await found(tx, session, id);
+          const { booking } = await found(tx, session, id);
+          // The picker uses the first live table for the whole saved group.
+          const held = booking.tables.flatMap(({ id }) => (id === null ? [] : [id]));
           await checkZones(tx, session, [{ tableId }]);
-          const rows = await bookingsForDay(tx, deps.tableRemovals ?? [], [tableId], {
-            fromDate: date,
-            throughDate: date,
-            includeSeated: true,
-          });
-          return rows
+          const rows = await bookingsForDay(
+            tx,
+            deps.tableRemovals ?? [],
+            held[0] === tableId ? held : [tableId],
+            {
+              fromDate: date,
+              throughDate: date,
+              includeSeated: true,
+            },
+          );
+          return [...new Map(rows.map((row) => [row.id, row])).values()]
             .filter((row) => row.id !== id)
             .map(({ time, guestName, partySize }) => ({ time, guestName, partySize }));
         }),

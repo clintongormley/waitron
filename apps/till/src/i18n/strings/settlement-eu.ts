@@ -392,6 +392,7 @@ export const basqueSettlement = {
   "found_booking.title": "Erreserba",
   "found_booking.date": "Data",
   "found_booking.time": "Ordua",
+  "found_booking.stay": "Erreserba iritsi eta bi ordura amaituko da.",
   "found_booking.table": "Mahaia",
   "found_booking.notes": "Oharrak",
   "found_booking.change": "Aldatu erreserba",
