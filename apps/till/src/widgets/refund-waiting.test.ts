@@ -86,6 +86,30 @@ it.each([
   expect(check).toHaveBeenCalledExactlyOnceWith("refund-2");
 });
 
+it("updates the live answer in View payments even when SumUp repeats it in the same minute", async () => {
+  const { el, button } = await show({ lastLookupAnswer: "pending" });
+  el.inHistory = true;
+  await el.updateComplete;
+  const region = el.shadowRoot!.querySelector("[role=status]")!;
+  const again = button("Check again")!;
+  again.focus();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const replies: string[] = [];
+    const observer = new MutationObserver((changes) => {
+      for (const change of changes)
+        for (const node of change.addedNodes) replies.push(node.textContent ?? "");
+    });
+    observer.observe(region, { childList: true, subtree: true });
+    try {
+      again.click();
+      await expect.poll(() => replies.join("")).toContain("SumUp is still making the refund.");
+      expect(el.shadowRoot!.activeElement).toBe(again);
+    } finally {
+      observer.disconnect();
+    }
+  }
+});
+
 it("reports an unanswered check, permits retry and shows the new answer", async () => {
   const { el, check, button } = await show({ lastLookupAnswer: "unreachable" });
   expect(el.shadowRoot?.textContent ?? "").toContain("SumUp cannot be reached.");

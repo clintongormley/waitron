@@ -1,4 +1,5 @@
 import { css, LitElement, html, nothing, type PropertyValues } from "lit";
+import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatMoney } from "@waitron/shared";
 import { baseStyles, moneyPlus, refundFooter, formMessage, formMessageStyles } from "@waitron/ui";
@@ -89,7 +90,7 @@ export class TillRefundWaiting extends LitElement {
   ) => Promise<void>;
   @state() private busy = false;
   @state() private step: "confirm" | "approval" | null = null;
-  @state() private checked = false;
+  @state() private checks = 0;
   @state() private error = "";
 
   @state() private refused: ApproverRefusal | null = null;
@@ -109,7 +110,7 @@ export class TillRefundWaiting extends LitElement {
     }
     if (prior && prior.id !== this.refund.id) {
       this.step = null;
-      this.checked = false;
+      this.checks = 0;
       this.error = "";
       this.refused = null;
     }
@@ -142,7 +143,7 @@ export class TillRefundWaiting extends LitElement {
       const root = this.getRootNode() as ShadowRoot;
       if (action === "check") {
         await this.check(id);
-        this.checked = id === this.refund.id;
+        if (id === this.refund.id) this.checks++;
       } else {
         await this.count(id, proof);
         if (!this.inHistory) parent?.querySelector<HTMLElement>("[data-view-payments]")?.focus();
@@ -178,14 +179,17 @@ export class TillRefundWaiting extends LitElement {
       return nothing;
     }
     const { answer, title, when } = this.lastResult
-      ? refundLookup(this.lastResult, this.checked, this.timeZone)
+      ? refundLookup(this.lastResult, this.checks > 0, this.timeZone)
       : { answer: null, title: t("server.cover.checking"), when: "" };
     const canCount = this.canCount;
     return html`<div class=${this.inHistory ? "history" : "tone"} role="status">
         ${
           this.inHistory
-            ? html`<div>${title}</div>
-                <div>${when}</div>`
+            ? keyed(
+                this.checks,
+                html`<div>${title}</div>
+                  <div>${when}</div>`,
+              )
             : html`
                 <div class="tone-title">${title}</div>
                 <div class="tone-body">
