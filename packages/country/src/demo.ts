@@ -124,6 +124,10 @@ interface CountryDemoDataFields<L extends string = string> {
     readonly lunch: DemoPlainText<L>;
     readonly dinner: DemoPlainText<L>;
   };
+  readonly bookingProfileNames: {
+    readonly quiet: DemoPlainText<L>;
+    readonly busy: DemoPlainText<L>;
+  };
   readonly menuPriceOverrides: readonly {
     menu: "drinks" | "lunch";
     productImage: string;

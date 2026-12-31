@@ -34,8 +34,8 @@
     {
       "name": "bookings",
       "tag": "0000_baseline",
-      "when": 1798697389716,
-      "sha256": "9a50898595811b48bedb0b1f7538bd12fe77eaa0efa62372bc458aaf7aa83131"
+      "when": 1798704442568,
+      "sha256": "ae2382985a5662fb6fe15a234af300f649aac5db7e13fa08d1e395b9c33bcfcf"
     },
     {
       "name": "fiscal-verifactu",

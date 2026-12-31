@@ -3,7 +3,10 @@ import "./errors.js";
 
 export { bookings, bookingTables, bookingStatus } from "./schema/bookings.js";
 export { bookingAdvances } from "./schema/booking-advances.js";
+export { bookingPaintBlocks, bookingPaintDays } from "./schema/booking-paint.js";
+export { bookingProfiles } from "./schema/booking-profiles.js";
 export { BOOKINGS_CLASSIFICATION } from "./classification.js";
+export { BOOKINGS_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
 export { BOOKINGS_CUSTOMERS } from "./customer-bookings.js";
 export { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
 export { BOOKINGS_PAYMENTS } from "./payments-seat.js";
@@ -15,4 +18,6 @@ export { BOOKINGS_CHANGE_SOURCES } from "./classification.js";
 export { BOOKINGS_BACKUP_VERIFICATION } from "./backup-verification.js";
 export { BOOKINGS_PERSONAL_DATA } from "./personal-data.js";
 export { BOOKINGS_SEARCH_SOURCE } from "./search-source.js";
+export { saveSeasonPaint, saveSpecialDayPaint } from "./online/paint.js";
+export { createProfile, deleteProfile } from "./online/profiles.js";
 export { ONLINE_BOOKING_SETTINGS } from "./online/settings.js";

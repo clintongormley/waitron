@@ -493,6 +493,36 @@ it("has English and Spanish copy for each menu section code", () => {
   }
 });
 
+it("words each booking profile refusal in every staff language", () => {
+  for (const code of [
+    "booking_profile.not_found",
+    "booking_profile.name_taken",
+    "booking_profile.invalid",
+    "booking_profile.painted",
+  ]) {
+    const wordings = ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"].map((locale) => {
+      expect(codeMessage(code, locale), code).not.toBe(codeMessage("test.unmapped_code", locale));
+      return codeMessage(code, locale);
+    });
+    expect(new Set(wordings).size, code).toBe(wordings.length);
+  }
+});
+
+it("says which profile is painted, and where", () => {
+  const params = {
+    name: "$& Busy",
+    seasons: ["Autumn", "Winter"],
+    specialDays: ["Good Friday"],
+    dates: ["2026-12-24"],
+  };
+  expect(codeMessage("booking_profile.painted", "en", params)).toBe(
+    "$& Busy is still painted in the calendar: Autumn, Winter, Good Friday, and 24 Dec 2026.",
+  );
+  expect(
+    codeMessage("booking_profile.painted", "es-ES", { ...params, seasons: [], specialDays: [] }),
+  ).toBe("$& Busy sigue pintado en el calendario: 24 dic 2026.");
+});
+
 it("has English and Spanish copy for each theme code", () => {
   for (const code of ["theme.name_taken", "theme.not_found"]) {
     expect(codeMessage(code, "en"), code).not.toBe(codeMessage("test.unmapped_code", "en"));

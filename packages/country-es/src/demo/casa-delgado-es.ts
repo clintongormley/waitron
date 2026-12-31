@@ -73,6 +73,22 @@ export const CASA_DELGADO_ES = {
     lunch: { en: "Lunch", es: "Comida", ca: "Dinar", "ca-ES-valencia": "Dinar", gl: "Xantar" },
     dinner: { en: "Dinner", es: "Cena", ca: "Sopar", "ca-ES-valencia": "Sopar", gl: "Cea" },
   },
+  bookingProfileNames: {
+    quiet: {
+      en: "Quiet",
+      es: "Tranquilo",
+      ca: "Tranquil",
+      "ca-ES-valencia": "Tranquil",
+      gl: "Tranquilo",
+    },
+    busy: {
+      en: "Busy",
+      es: "Concurrido",
+      ca: "Concorregut",
+      "ca-ES-valencia": "Concorregut",
+      gl: "Concorrido",
+    },
+  },
   menuPriceOverrides: [
     { menu: "drinks", productImage: "cana-cerveza.png", grossPrice: "3.00" },
     { menu: "lunch", productImage: "negroni.png", grossPrice: "9.00" },

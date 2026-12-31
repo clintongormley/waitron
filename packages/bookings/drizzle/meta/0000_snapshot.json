@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a904de56-1a8d-4de1-be84-8d0659677fb3",
+  "id": "d1d5473f-b5d8-4f2a-838f-7631de03ed81",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "booking_tables": {
@@ -428,6 +428,320 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "booking_profiles": {
+      "name": "booking_profiles",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "department_id": {
+          "name": "department_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "colour": {
+          "name": "colour",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "arrivals": {
+          "name": "arrivals",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "largest_party": {
+          "name": "largest_party",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "zones": {
+          "name": "zones",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "accept": {
+          "name": "accept",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "booking_profiles_department_name_key": {
+          "name": "booking_profiles_department_name_key",
+          "columns": [
+            "department_id",
+            "name"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "booking_profiles_department_fk": {
+          "name": "booking_profiles_department_fk",
+          "tableFrom": "booking_profiles",
+          "tableTo": "departments",
+          "columnsFrom": [
+            "department_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "booking_profiles_name_ck": {
+          "name": "booking_profiles_name_ck",
+          "value": "trim(\"booking_profiles\".\"name\") <> ''"
+        },
+        "booking_profiles_colour_ck": {
+          "name": "booking_profiles_colour_ck",
+          "value": "\"booking_profiles\".\"colour\" in ('red', 'orange', 'amber', 'yellow', 'lime', 'green', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'purple', 'magenta', 'pink', 'brown', 'grey')"
+        },
+        "booking_profiles_arrivals_ck": {
+          "name": "booking_profiles_arrivals_ck",
+          "value": "json_valid(\"booking_profiles\".\"arrivals\") and json_type(\"booking_profiles\".\"arrivals\") = 'object'"
+        },
+        "booking_profiles_largest_party_ck": {
+          "name": "booking_profiles_largest_party_ck",
+          "value": "\"booking_profiles\".\"largest_party\" between 1 and 20"
+        },
+        "booking_profiles_zones_ck": {
+          "name": "booking_profiles_zones_ck",
+          "value": "json_valid(\"booking_profiles\".\"zones\") and json_type(\"booking_profiles\".\"zones\") = 'array'"
+        },
+        "booking_profiles_accept_ck": {
+          "name": "booking_profiles_accept_ck",
+          "value": "json_valid(\"booking_profiles\".\"accept\") and json_type(\"booking_profiles\".\"accept\") = 'object'"
+        }
+      }
+    },
+    "booking_paint_blocks": {
+      "name": "booking_paint_blocks",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "day_id": {
+          "name": "day_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "profile_id": {
+          "name": "profile_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "booking_paint_blocks_day_idx": {
+          "name": "booking_paint_blocks_day_idx",
+          "columns": [
+            "day_id",
+            "starts_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "booking_paint_blocks_day_id_booking_paint_days_id_fk": {
+          "name": "booking_paint_blocks_day_id_booking_paint_days_id_fk",
+          "tableFrom": "booking_paint_blocks",
+          "tableTo": "booking_paint_days",
+          "columnsFrom": [
+            "day_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "booking_paint_blocks_profile_id_booking_profiles_id_fk": {
+          "name": "booking_paint_blocks_profile_id_booking_profiles_id_fk",
+          "tableFrom": "booking_paint_blocks",
+          "tableTo": "booking_profiles",
+          "columnsFrom": [
+            "profile_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "booking_paint_blocks_step_ck": {
+          "name": "booking_paint_blocks_step_ck",
+          "value": "substr(\"booking_paint_blocks\".\"starts_at\", 4, 2) in ('00', '15', '30', '45') and substr(\"booking_paint_blocks\".\"ends_at\", 4, 2) in ('00', '15', '30', '45')"
+        }
+      }
+    },
+    "booking_paint_days": {
+      "name": "booking_paint_days",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "department_id": {
+          "name": "department_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "season_id": {
+          "name": "season_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "weekday": {
+          "name": "weekday",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "special_day_date_id": {
+          "name": "special_day_date_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "booking_paint_days_season_key": {
+          "name": "booking_paint_days_season_key",
+          "columns": [
+            "department_id",
+            "season_id",
+            "weekday"
+          ],
+          "isUnique": true,
+          "where": "\"booking_paint_days\".\"season_id\" is not null"
+        },
+        "booking_paint_days_date_key": {
+          "name": "booking_paint_days_date_key",
+          "columns": [
+            "department_id",
+            "special_day_date_id"
+          ],
+          "isUnique": true,
+          "where": "\"booking_paint_days\".\"special_day_date_id\" is not null"
+        }
+      },
+      "foreignKeys": {
+        "booking_paint_days_department_id_departments_id_fk": {
+          "name": "booking_paint_days_department_id_departments_id_fk",
+          "tableFrom": "booking_paint_days",
+          "tableTo": "departments",
+          "columnsFrom": [
+            "department_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "booking_paint_days_season_id_seasons_id_fk": {
+          "name": "booking_paint_days_season_id_seasons_id_fk",
+          "tableFrom": "booking_paint_days",
+          "tableTo": "seasons",
+          "columnsFrom": [
+            "season_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "booking_paint_days_special_day_date_id_special_day_dates_id_fk": {
+          "name": "booking_paint_days_special_day_date_id_special_day_dates_id_fk",
+          "tableFrom": "booking_paint_days",
+          "tableTo": "special_day_dates",
+          "columnsFrom": [
+            "special_day_date_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "booking_paint_days_one_day_ck": {
+          "name": "booking_paint_days_one_day_ck",
+          "value": "(\"booking_paint_days\".\"season_id\" is null) <> (\"booking_paint_days\".\"special_day_date_id\" is null) and (\"booking_paint_days\".\"season_id\" is null) = (\"booking_paint_days\".\"weekday\" is null)"
+        },
+        "booking_paint_days_weekday_ck": {
+          "name": "booking_paint_days_weekday_ck",
+          "value": "\"booking_paint_days\".\"weekday\" is null or \"booking_paint_days\".\"weekday\" between 0 and 6"
+        }
+      }
     }
   },
   "views": {},

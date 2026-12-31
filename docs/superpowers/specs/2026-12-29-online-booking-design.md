@@ -246,7 +246,7 @@ A profile holds everything that differs between a quiet Tuesday and a busy Satur
 - Parties over: more than N guests;
 - Less notice than: made less than N hours before arrival.
 
-A profile that is painted anywhere cannot be deleted. Its Delete… says where: "Busy is painted in Winter and on 24 Dec. Paint something else there first."
+A profile that is painted anywhere cannot be deleted. Its Delete… says where: "Busy is painted in Winter and on 24 Dec. Paint something else there first." (31 December 2026, the watcher: only a season, or a special day still to come, keeps a profile from being deleted, and the reason says only where. The plan has its words.)
 
 ### Who these rules bind
 

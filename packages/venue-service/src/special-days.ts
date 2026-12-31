@@ -203,6 +203,32 @@ export async function specialDayOccurrences(
   return { name: first.name, occurrences: dates.map(occurrence) };
 }
 
+/** Each special-day date that stands on `from` or a later day, by id: its special day's name and the
+ *  first such day, null for a repeating date that the holiday lists of `from`'s year and the next
+ *  do not place again. */
+export async function comingSpecialDates(
+  tx: Transaction,
+  from: LocalDate,
+): Promise<Map<string, { name: string; date: LocalDate | null }>> {
+  const rows = await tx
+    .select({
+      dateId: specialDayDates.id,
+      name: specialDays.name,
+      date: specialDayDates.date,
+      repeats: specialDays.repeatsYearly,
+      holidayName: specialDayDates.holidayName,
+    })
+    .from(specialDayDates)
+    .innerJoin(specialDays, eq(specialDays.id, specialDayDates.specialDayId));
+  const holidays = await holidayDatesFor(tx, rows, [yearOf(from), yearOf(from) + 1]);
+  return new Map(
+    rows.flatMap((row) => {
+      const date = nextSpecialDate(row, from, holidays);
+      return date || row.repeats ? [[row.dateId, { name: row.name, date }] as const] : [];
+    }),
+  );
+}
+
 export interface SpecialDayClash {
   date: LocalDate;
   /** The special day that applies on `date`. */

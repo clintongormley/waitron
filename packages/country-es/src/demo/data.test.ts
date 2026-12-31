@@ -170,6 +170,7 @@ it("provides English and Spanish for every authored staff and kitchen field", ()
     ["special day", set.specialDayName],
     ["deli period", set.deliPeriodName],
     ...Object.entries(set.restaurantPeriodNames),
+    ...Object.entries(set.bookingProfileNames),
     ["drinks menu", set.menus.drinksName],
     ["floor set", set.floor.setName],
     ...Object.entries(set.floor.departmentNames),

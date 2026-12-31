@@ -7,6 +7,10 @@ const columns = (names: string): readonly string[] => names.trim().split(/\s+/);
 export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   adjustment_reasons: columns(`
     id name names kind actions max_percent max_amount note_required position created_at`),
+  booking_paint_blocks: columns(`id day_id profile_id starts_at ends_at`),
+  booking_paint_days: columns(`id department_id season_id weekday special_day_date_id`),
+  booking_profiles: columns(`
+    id department_id name colour arrivals largest_party zones accept`),
   categories: columns(`id name created_at updated_at parent_id color`),
   convenio_config: columns(`
     id working_days_per_week overtime_model reference_period_days compensation_window_days

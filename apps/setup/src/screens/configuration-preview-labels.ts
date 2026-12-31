@@ -10,6 +10,7 @@ export const PREVIEW_MODULE_LABELS = {
   "workforce-es": "config_preview.module.workforce-es",
   adjustments: "config_preview.module.adjustments",
   staffing: "config_preview.module.staffing",
+  bookings: "config_preview.module.bookings",
 } as const satisfies Record<string, StringKey>;
 
 export const PREVIEW_RECONNECT_LABELS = {
