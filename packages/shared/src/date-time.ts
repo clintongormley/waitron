@@ -468,3 +468,7 @@ export function formatMonthInSentence(month: string, locale: string): string {
 export function formatMonthTitle(month: string, locale: string): string {
   return capitalise(formatMonthInSentence(month, locale), displayLocale(locale));
 }
+
+export function keepTimesTogether(line: string) {
+  return line.replaceAll(/(\d\d:\d\d–)(?=\d\d:\d\d)/g, "$1\u2060");
+}

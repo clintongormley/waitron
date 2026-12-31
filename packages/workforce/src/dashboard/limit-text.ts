@@ -64,6 +64,15 @@ export function limitWhenText(limit: LimitValues, options = { dates: true }): st
   return when(limit, false, options.dates);
 }
 
+export function limitSummary(limit: LimitValues) {
+  return [limitSentence([limit]).replace(/\.$/, ""), dates(limit)].filter(Boolean).join(", ");
+}
+
+export function compareLimits(a: LimitValues, b: LimitValues) {
+  const day = (l: LimitValues) => Math.min(...l.weekdays.map((d) => d || 7));
+  return day(a) - day(b) || (a.startsAt ?? "").localeCompare(b.startsAt ?? "");
+}
+
 export function limitSentence(limits: readonly LimitValues[]): string {
   const locale = currentLocale();
   const words = limitWords(locale);
@@ -82,13 +91,10 @@ export function limitSentence(limits: readonly LimitValues[]): string {
     const hours = words === eu ? eu.only + times + eu.works : label + " " + times;
     return hours + ", " + words.every + ".";
   }
-  const day = (l: LimitValues) => Math.min(...l.weekdays.map((d) => d || 7));
-  const entries = [...limits]
-    .sort((a, b) => day(a) - day(b) || (a.startsAt ?? "").localeCompare(b.startsAt ?? ""))
-    .map((l) => {
-      const entry = when(l, true, false);
-      return timed && !l.startsAt ? entry + ", " + words.allDay : entry;
-    });
+  const entries = [...limits].sort(compareLimits).map((l) => {
+    const entry = when(l, true, false);
+    return timed && !l.startsAt ? entry + ", " + words.allDay : entry;
+  });
   const text = timed
     ? conjunctionListParts(entries, locale)
         .map(({ type, value }) =>

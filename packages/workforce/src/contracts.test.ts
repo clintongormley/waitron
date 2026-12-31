@@ -130,6 +130,7 @@ it.each([2250, 2265, 0, 10_080])("saves and reads %i minutes a week", async (min
   const profile = await floorProfile();
   expect(await read()).toEqual({
     today: TODAY,
+    dayCutover: "06:00",
     person: { personId: ana, name: "Ana", status: "active" },
     revision: 0,
     contracts: [],

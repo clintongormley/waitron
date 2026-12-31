@@ -13,3 +13,14 @@ it.each(["light", "dark"] as const)(
     await expectNoA11yViolations(host);
   },
 );
+
+it.each(["light", "dark"] as const)(
+  "checks the %s limit fields after missing days",
+  async (theme) => {
+    const { press, ready } = await show([], theme);
+    await press("[data-add-rule]");
+    await ready();
+    await press("[data-rule-done]");
+    await expectNoA11yViolations(host);
+  },
+);

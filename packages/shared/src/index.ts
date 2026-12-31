@@ -119,6 +119,7 @@ export {
   formatRecentMinute,
   formatRelativeDay,
   formatTimeRange,
+  keepTimesTogether,
   formatUpcomingDay,
   formatUpcomingMinute,
   formatWeekdayDate,

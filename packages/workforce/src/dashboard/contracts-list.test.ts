@@ -6,7 +6,10 @@ import { applyTokens } from "@waitron/ui";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { first, original, planned } from "../../test/contract-window.js";
 
-async function list(width = 1280) {
+import type { PersonLimit } from "../person-limits.js";
+
+async function list(width = 1280, limits: PersonLimit[] = []) {
+  sessionStorage.removeItem("waitron.contracts.table");
   const previous = currentLocale();
   const host = document.createElement("div");
   onTestFinished(() => {
@@ -69,7 +72,19 @@ async function list(width = 1280) {
       },
     ],
   };
-  render(contractsList(data, open), host);
+  render(
+    contractsList(
+      {
+        ...data,
+        people: data.people.map((person) => ({
+          ...person,
+          limits: limits.filter((l) => l.personId === person.personId),
+        })),
+      },
+      open,
+    ),
+    host,
+  );
   const table = host.querySelector("wt-data-table")!;
   await table.updateComplete;
   const root = table.shadowRoot!;
@@ -104,4 +119,46 @@ it("keeps the profile and rule on the phone row and searches by name", async () 
   await page.getByRole("searchbox").fill("ana");
   await vi.waitFor(() => expect(row("cal")).toBeNull());
   expect(row("ana")?.textContent).toMatch(/Ana.*40 h.*Floor.*10 h.*\+1/s);
+});
+
+it("counts current and future limits before profile changes, including people without contracts", async () => {
+  const limit: PersonLimit = {
+    id: "tue",
+    personId: "bob",
+    kind: "cannot",
+    weekdays: [2],
+    fromDate: null,
+    untilDate: "2026-01-10",
+    startsAt: null,
+    endsAt: null,
+  };
+  const { row } = await list(1280, [
+    { ...limit, id: "expired", weekdays: [1], untilDate: "2026-01-09" },
+    { ...limit, id: "sun", weekdays: [0], fromDate: "2026-01-11", untilDate: null },
+    { ...limit, id: "later", weekdays: [2], startsAt: "19:00", endsAt: "23:00", kind: "prefers" },
+    limit,
+    { ...limit, id: "ana-tue", personId: "ana" },
+  ]);
+  expect(row("bob")?.textContent).toMatch(
+    /No contract.*Cannot work on Tuesdays, until 10\u00a0Jan\u00a02026\s*\+2/s,
+  );
+  expect(row("ana")?.textContent).toMatch(
+    /Cannot work on Tuesdays, until 10\u00a0Jan\u00a02026\s*\+2/,
+  );
+});
+
+it("keeps the time range together and names the week in the list", async () => {
+  const { row } = await list(390, [
+    {
+      id: "week",
+      personId: "ana",
+      kind: "cannot",
+      weekdays: [2],
+      startsAt: "19:00",
+      endsAt: "23:00",
+      fromDate: "2026-01-12",
+      untilDate: "2026-01-18",
+    },
+  ]);
+  expect(row("ana")?.textContent).toMatch(/Tuesdays, 19:00–\u206023:00, 12.*18\sJan\s2026/);
 });

@@ -1,3 +1,4 @@
+import type { LimitDraft } from "./limit-fields.js";
 import { customRulesCard, ruleWindow, editedRules, type RuleEdit } from "./custom-rules-card.js";
 import { NEUTRAL_WORK_RULES, type RuleFigures } from "@waitron/country";
 import { ruleDraft, ruleFigures, splitSummary } from "./rule-fields.js";
@@ -12,6 +13,8 @@ import {
 } from "@waitron/dashboard-kit";
 import { addDay, formatAbsoluteDate, formatDateRange, formatDayLength } from "@waitron/shared";
 import {
+  togglePillStyles,
+  fieldFeedbackStyles,
   baseStyles,
   draftScopeFor,
   EMPTY_REQUIRED,
@@ -40,8 +43,10 @@ import { contractsText as shared } from "./i18n/strings/contracts.js";
 
 export interface ContractData {
   today: string;
+  dayCutover: string;
   person: { personId: string; name: string };
   revision: number;
+  limits: LimitDraft[];
   contracts: ContractDraft[];
   profiles: {
     id: string;
@@ -58,6 +63,7 @@ type Fields = {
   ends?: string;
 };
 type Draft = {
+  limits: LimitDraft[];
   contracts: ContractDraft[];
   index: number;
   starts: string;
@@ -93,10 +99,16 @@ function fieldErrors(input: Fields) {
 function displayed(contract: ContractDraft, today: string) {
   return inForce(contract.terms, today) ?? contract.terms[0]!;
 }
-function draftFor(contracts: ContractDraft[], index: number, today: string): Draft {
+function draftFor(
+  contracts: ContractDraft[],
+  index: number,
+  today: string,
+  limits: LimitDraft[],
+): Draft {
   const contract = contracts[index];
   return {
     contracts,
+    limits,
     index,
     starts: contract?.startDate ?? today,
     initialStart: contract?.startDate ?? today,
@@ -159,7 +171,9 @@ function normalized(d: Draft) {
 @customElement("wt-contract-window")
 export class ContractWindow extends LitElement {
   static override styles = [
+    togglePillStyles,
     baseStyles,
+    fieldFeedbackStyles,
     settingsCardStyles,
     changesCardStyles,
     css`
@@ -185,6 +199,13 @@ export class ContractWindow extends LitElement {
       }
       .difference span {
         white-space: nowrap;
+      }
+      .rule small {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      .rule[aria-invalid="true"] small {
+        color: var(--wt-color-danger);
       }
       .rule {
         display: grid;
@@ -241,9 +262,10 @@ export class ContractWindow extends LitElement {
       "proceeded";
   private trackRule() {
     if (!this.initialRule || this.ruleScope) return;
-    const value = ({ key, draft }: RuleEdit) => {
+    const value = ({ key, draft, limit }: RuleEdit) => {
+      if (limit && key === limit.kind) return JSON.stringify(limit);
       const figures = ruleFigures(draft);
-      return JSON.stringify(figures ? figures[key] : draft);
+      return JSON.stringify(figures ? figures[key as keyof RuleFigures] : draft);
     };
     this.ruleScope = draftScopeFor<RuleEdit>(this, {
       id: this.ruleFeedback,
@@ -316,6 +338,7 @@ export class ContractWindow extends LitElement {
       data.contracts,
       Math.max(0, contractFor(data.contracts, data.today).index),
       data.today,
+      data.limits,
     );
     this.scope?.commit(this.baseline);
     this.conflict = false;
@@ -375,13 +398,16 @@ export class ContractWindow extends LitElement {
       ends: ends && ends < starts ? t("order") : "",
     };
   }
+  private limitsChanged() {
+    return draftText(this.draft.limits) !== draftText(this.loaded.limits);
+  }
   private async save(add = false) {
     if (this.busy || (!add && saveActionState(this.scope).unchanged)) return;
     if (
       !add &&
       !this.active &&
       this.draft.starts === this.draft.initialStart &&
-      this.loaded.contracts.length &&
+      (this.loaded.contracts.length || this.limitsChanged()) &&
       sameFields(this.draft.fields, fields()) &&
       !this.draft.ends
     ) {
@@ -429,7 +455,7 @@ export class ContractWindow extends LitElement {
     }
     if (add) {
       this.feedback.reset();
-      this.edit(draftFor(rows, rows.length, addDay(rows[index]!.endDate!, 1)));
+      this.edit(draftFor(rows, rows.length, addDay(rows[index]!.endDate!, 1), this.draft.limits));
       await this.updateComplete;
       this.shadowRoot!.querySelector("wt-input")!.focus();
     } else await this.submit(rows);
@@ -448,6 +474,7 @@ export class ContractWindow extends LitElement {
       }
       const detail = await this.request<{ revision: number }>(url, "PUT", {
         revision: this.loaded.revision,
+        ...(this.limitsChanged() ? { limits: this.draft.limits } : {}),
         contracts,
       });
       if (!this.isConnected) return;
@@ -550,7 +577,7 @@ export class ContractWindow extends LitElement {
   }
   private custom(input: Fields, correction?: Correction) {
     const profile = this.loaded.profiles.find((p) => p.id === input.profile);
-    if (!profile) return nothing;
+    if (!profile && correction) return nothing;
     const day =
       correction?.row.startsOn ??
       (this.draft.starts > this.loaded.today
@@ -558,9 +585,11 @@ export class ContractWindow extends LitElement {
         : this.draft.ends && this.draft.ends < this.loaded.today
           ? this.draft.ends
           : this.loaded.today);
-    const figures = inForce(profile.versions, day)!.figures;
+    const figures = profile
+      ? inForce(profile.versions, day)!.figures
+      : NEUTRAL_WORK_RULES.profileStart;
     return customRulesCard(
-      profile.name,
+      profile?.name ?? "",
       figures,
       input.differences,
       (differences) => {
@@ -576,6 +605,17 @@ export class ContractWindow extends LitElement {
         this.initialRule = this.rule = rule;
         this.trackRule();
       },
+      correction
+        ? undefined
+        : {
+            limits: this.draft.limits,
+            today: this.loaded.today,
+            dayCutover: this.loaded.dayCutover,
+            change: (limits) => {
+              this.edit({ ...this.draft, limits });
+              return this.updateComplete;
+            },
+          },
     );
   }
   private card(input: Fields, correction = false) {
@@ -698,6 +738,7 @@ export class ContractWindow extends LitElement {
               rows,
               Math.max(0, contractFor(rows, this.loaded.today).index),
               this.loaded.today,
+              draft.limits,
             ),
           );
         else if (c.index < draft.index) draft.index--;

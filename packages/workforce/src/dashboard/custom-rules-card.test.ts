@@ -1,4 +1,5 @@
-import { it, expect } from "vitest";
+import { page } from "vitest/browser";
+import { it, expect, onTestFinished } from "vitest";
 import { show, original, first, planned } from "../../test/contract-window.js";
 
 function change(field: Element, value: string) {
@@ -7,7 +8,7 @@ function change(field: Element, value: string) {
   );
 }
 
-it("keeps the difference across profiles, but updates the inherited figure and hides the card for None", async () => {
+it("keeps the difference across profiles, but updates the inherited figure and keeps only personal rules for None", async () => {
   const { root, el } = await show();
   expect(root.textContent).toContain("Rest between working days: 10 h");
   expect(root.textContent).toContain("Floor: 12 h");
@@ -19,7 +20,9 @@ it("keeps the difference across profiles, but updates the inherited figure and h
   expect(root.textContent).toContain("Rest between working days: 10 h");
   change(profile, "");
   await el.updateComplete;
-  expect(root.textContent).not.toContain("Custom rules");
+  expect(root.textContent).toContain("Custom rules");
+  expect(root.querySelector("[data-add-rule]")!.closest("wt-card")!.textContent).toContain("None");
+  expect(root.querySelector(".difference")).toBeNull();
 });
 it("removes the key from the selected date, keeping earlier terms", async () => {
   const { press, save, ready, apply, request, root } = await show();
@@ -46,6 +49,8 @@ it("offers only remaining rules and keeps off distinct from Remove", async () =>
   const select = root.querySelector(
     "wt-combobox[name=rule]",
   ) as HTMLElementTagNameMap["wt-combobox"];
+  change(root.querySelector("[name=rule]")!, "maxDayMinutes");
+  await el.updateComplete;
   const inherited = select.closest("wt-modal")!.querySelector("dd")!;
   expect(inherited.textContent).toContain("9 h");
   expect(getComputedStyle(inherited).marginInlineStart).toBe("0px");
@@ -112,6 +117,8 @@ it("explains an empty rule after the first press of Done", async () => {
   await press("[data-add-rule]");
   await ready();
   const done = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-rule-done]")!;
+  change(root.querySelector("[name=rule]")!, "maxDayMinutes");
+  await el.updateComplete;
   const field = done.closest("wt-modal")!.querySelector("wt-number-stepper")!;
   expect.soft(field.label).toBe("At most");
   expect.soft(field.clientWidth).toBeLessThan(field.parentElement!.clientWidth);
@@ -135,6 +142,8 @@ it("keeps Save disabled after restoring the same two rules in reverse order", as
   await press("[data-add-rule]");
   await ready();
   const modal = root.querySelector("[data-rule-done]")!.closest("wt-modal")!;
+  change(root.querySelector("[name=rule]")!, "minRestMinutes");
+  await el.updateComplete;
   expect(modal.querySelector("wt-number-stepper")!.label).toBe("At least");
   change(modal.querySelector("wt-number-stepper")!, "10");
   await el.updateComplete;
@@ -184,4 +193,70 @@ it("keeps a correction unchanged after restoring its first rule", async () => {
   await el.updateComplete;
   await press("[data-rule-done]");
   expect(done.disabled).toBe(true);
+});
+
+it("orders limits before profile rules and preserves hidden expired limits on removal", async () => {
+  const old = {
+    personId: "ana",
+    id: "old",
+    kind: "cannot" as const,
+    weekdays: [2],
+    startsAt: null,
+    endsAt: null,
+    fromDate: null,
+    untilDate: "2026-01-09",
+  };
+  const current = { ...old, id: "today", untilDate: "2026-01-10" };
+  const later = { ...old, id: "later", weekdays: [0], kind: "prefers" as const, untilDate: null };
+  const { root, press, request, save } = await show(undefined, "light", undefined, [
+    later,
+    old,
+    current,
+  ]);
+  expect([...root.querySelectorAll(".difference strong")].map((e) => e.textContent)).toEqual([
+    "Cannot work",
+    "Prefers to work",
+    "Rest between working days: 10 h",
+  ]);
+  expect(root.querySelector(".difference small")!.textContent).toContain("Tuesdays");
+  expect(root.querySelector(".difference wt-button")?.getAttribute("aria-label")).toBe(
+    "Remove: Cannot work on Tuesdays, until 10\u00a0Jan\u00a02026",
+  );
+  await press('[aria-label="Remove: Cannot work on Tuesdays, until 10\u00a0Jan\u00a02026"]');
+  expect(root.activeElement).toBe(root.querySelector("[data-add-rule]"));
+  await save();
+  expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
+    revision: 1,
+    contracts: [original],
+    limits: [later, old],
+  });
+});
+
+it("keeps the two times together on a phone", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(390, 844);
+  const { root } = await show(undefined, "dark", undefined, [
+    {
+      id: "evening",
+      personId: "ana",
+      weekdays: [1, 3],
+      kind: "cannot",
+      startsAt: "17:00",
+      endsAt: "19:00",
+      fromDate: null,
+      untilDate: "2027-06-30",
+    },
+  ]);
+  const line = root.querySelector(".difference small")!;
+  const text = document
+    .createTreeWalker(line, NodeFilter.SHOW_TEXT, {
+      acceptNode: (node) =>
+        node.textContent!.includes("17:00") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
+    })
+    .nextNode()!;
+  const range = document.createRange();
+  range.setStart(text, text.textContent!.indexOf("17:00"));
+  range.setEnd(text, text.textContent!.indexOf("19:00") + 5);
+  expect(range.getClientRects()).toHaveLength(1);
 });

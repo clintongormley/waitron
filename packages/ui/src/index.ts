@@ -26,6 +26,7 @@ export { saveFile, saveFileUrl } from "./save-file.js";
 export { TickingClock } from "./ticking-clock.js";
 export {
   EMPTY_REQUIRED,
+  requiredMarker,
   fieldFeedbackStyles,
   fieldStyles,
   groupError,
