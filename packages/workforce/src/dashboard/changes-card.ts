@@ -1,12 +1,25 @@
 import { hoursText } from "../hours-ui/strings.js";
 import { profilePeople } from "./rule-profiles-tab.js";
-import { html, nothing, type TemplateResult } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatAbsoluteDate } from "@waitron/shared";
 import { EMPTY_REQUIRED, settingsRows, submitOnEnter } from "@waitron/ui";
 import { inForce, nextAfter, type Dated } from "../dated-changes.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
+export const changesCardStyles = css`
+  .rule-heading,
+  .changes wt-menu-row::part(label) {
+    font-size: var(--wt-font-size-md);
+    font-weight: var(--wt-font-weight-bold);
+    margin: 0;
+  }
+  .changes wt-menu-row {
+    --wt-menu-row-padding-start: 0;
+    --wt-menu-row-padding-end: 0;
+    --wt-menu-row-label-size: var(--wt-font-size-md);
+  }
+`;
 export function changeLabel(day: string) {
   return day === "0001-01-01"
     ? t("original")
@@ -20,8 +33,8 @@ export function changesCard<T extends Dated>(
   open: (row: T) => void,
 ) {
   const current = today === undefined ? undefined : inForce(rows, today);
-  return html`<wt-card raised
-    ><h3 tabindex="-1" id="changes">${t("changes")}</h3>
+  return html`<wt-card class="changes" raised
+    ><h3 class="rule-heading" tabindex="-1" id="changes">${t("changes")}</h3>
     ${[...rows]
       .reverse()
       .map(
@@ -67,6 +80,7 @@ export function changeDateWindow({
   details,
   change,
   save,
+  saveLabel = hoursText(currentLocale(), "attendance.save"),
   cancel,
 }: {
   day: string;
@@ -75,9 +89,9 @@ export function changeDateWindow({
   details: TemplateResult;
   change: (day: string) => void;
   save: (day: string) => void;
+  saveLabel?: string;
   cancel: () => void;
 }) {
-  let applying = false;
   const error = !day
     ? EMPTY_REQUIRED
     : (min && day < min) || (max && day > max)
@@ -89,7 +103,7 @@ export function changeDateWindow({
     heading=${t("saveChanges")}
     @wt-close=${(e: Event) => {
       e.stopPropagation();
-      if (applying) save(day);
+      if ((e.currentTarget as HTMLElement).hasAttribute("data-applying")) save(day);
       else cancel();
     }}
     @keydown=${(e: KeyboardEvent) => {
@@ -125,11 +139,12 @@ export function changeDateWindow({
         ?disabled=${!!error}
         @click=${(e: Event) => {
           if (!error) {
-            (e.currentTarget as HTMLElement).closest("wt-modal")!.open = false;
-            applying = true;
+            const modal = (e.currentTarget as HTMLElement).closest("wt-modal")!;
+            modal.toggleAttribute("data-applying", true);
+            modal.open = false;
           }
         }}
-        >${hoursText(currentLocale(), "attendance.save")}</wt-button
+        >${saveLabel}</wt-button
       >
     </wt-form-actions></wt-modal
   >`;

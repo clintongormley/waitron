@@ -4,7 +4,7 @@ import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
 import { frames } from "@waitron/ui/src/test-helpers.js";
-import { ruleDraft, ruleFigures, hourRule, splitCard, splitSummary } from "./rule-fields.js";
+import * as fields from "./rule-fields.js";
 
 const original = currentLocale();
 afterEach(() => {
@@ -21,8 +21,8 @@ const start = {
 };
 
 it("keeps a zero limit distinct from off and sends only the rules on the form", () => {
-  const draft = ruleDraft({ ...start, maxDayMinutes: null }, start);
-  expect(ruleFigures(draft)).toEqual({
+  const draft = fields.ruleDraft({ ...start, maxDayMinutes: null }, start);
+  expect(fields.ruleFigures(draft)).toEqual({
     maxDayMinutes: null,
     maxWeekMinutes: 2400,
     maxExtraWeekMinutes: 0,
@@ -36,10 +36,10 @@ it("starts a disabled rule at the venue default, then remembers the last hours t
   const host = document.createElement("div");
   document.body.append(host);
   applyTokens(host);
-  let draft = ruleDraft({ ...start, maxWeekMinutes: null }, start);
+  let draft = fields.ruleDraft({ ...start, maxWeekMinutes: null }, start);
   const draw = () => {
     render(
-      hourRule("maxWeekMinutes", draft, (next) => {
+      fields.hourRule("maxWeekMinutes", draft, (next) => {
         draft = next;
         draw();
       }),
@@ -62,16 +62,17 @@ it("starts a disabled rule at the venue default, then remembers the last hours t
   toggle!.click();
   await frames(2);
   expect(number()).toBeNull();
-  expect(ruleFigures(draft)?.maxWeekMinutes).toBeNull();
+  expect(fields.ruleFigures(draft)?.maxWeekMinutes).toBeNull();
   toggle!.click();
   await frames(2);
-  expect(ruleFigures(draft)?.maxWeekMinutes).toBe(2250);
+  expect(fields.ruleFigures(draft)?.maxWeekMinutes).toBe(2250);
 });
 
 it("requires a figure when a split limit has no default, but ignores an off limit", () => {
-  const draft = ruleDraft(start, start);
+  const draft = fields.ruleDraft(start, start);
   expect(draft.minGapMinutes).toEqual({ on: false, value: "" });
-  const gap = (value: string) => ruleFigures({ ...draft, minGapMinutes: { on: true, value } });
+  const gap = (value: string) =>
+    fields.ruleFigures({ ...draft, minGapMinutes: { on: true, value } });
   expect(gap("")).toBeUndefined();
   expect(gap("-1")).toBeUndefined();
   expect(gap("1.5")?.split).toEqual({ ...start.split, minGapMinutes: 90 });
@@ -89,10 +90,10 @@ it("summarises both ranges and keeps the limits when split shifts are allowed ag
     minGapMinutes: 60,
     maxGapMinutes: 240,
   };
-  let draft = ruleDraft({ ...start, split }, start);
+  let draft = fields.ruleDraft({ ...start, split }, start);
   const draw = () => {
     render(
-      splitCard(draft, (next) => {
+      fields.splitCard(draft, (next) => {
         draft = next;
         draw();
       }),
@@ -111,24 +112,36 @@ it("summarises both ranges and keeps the limits when split shifts are allowed ag
   await frames(2);
   expect(card.summary).toBe("Not allowed");
   expect(card.querySelectorAll("wt-switch")).toHaveLength(1);
-  expect(ruleFigures(draft)?.split).toEqual({ ...start.split, allowed: false });
+  expect(fields.ruleFigures(draft)?.split).toEqual({ ...start.split, allowed: false });
   toggle.click();
   await frames(2);
-  expect(ruleFigures(draft)?.split).toEqual(split);
+  expect(fields.ruleFigures(draft)?.split).toEqual(split);
 });
 
 it("ignores an unfinished limit when split shifts are forbidden", () => {
-  const draft = ruleDraft(start, start);
+  const draft = fields.ruleDraft(start, start);
   draft.minGapMinutes.on = true;
   draft.allowed = false;
-  expect(ruleFigures(draft)?.split).toEqual({ ...start.split, allowed: false });
+  expect(fields.ruleFigures(draft)?.split).toEqual({ ...start.split, allowed: false });
 });
 
 it("distinguishes no limits from a single minimum or maximum", () => {
   setLocale("en");
-  const draft = ruleDraft(start, start);
-  expect(splitSummary(draft)).toBe("Allowed, no limits");
+  const draft = fields.ruleDraft(start, start);
+  expect(fields.splitSummary(draft)).toBe("Allowed, no limits");
   draft.maxPartMinutes = { on: true, value: "4" };
   draft.minGapMinutes = { on: true, value: "0.5" };
-  expect(splitSummary(draft)).toBe("Allowed, up to 4 h, gap at least 30 min");
+  expect(fields.splitSummary(draft)).toBe("Allowed, up to 4 h, gap at least 30 min");
 });
+
+it.each([true, false])(
+  "keeps the planned split switch when only a limit was typed (allowed now %s)",
+  (allowed) => {
+    const base = { ...fields.ruleDraft(start, start), allowed };
+    const planned = { ...base, allowed: !allowed };
+    const edited = { ...base, minPartMinutes: { on: true, value: "3" } };
+    expect(fields.ruleFigures(fields.carryEdits(base, edited, planned))!.split).toEqual(
+      fields.ruleFigures(planned)!.split,
+    );
+  },
+);

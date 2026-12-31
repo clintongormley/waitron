@@ -90,7 +90,8 @@ const kitchen = {
   })),
 };
 it("renames without asking for a date or replacing any dated rules", async () => {
-  const { root, request, type, save } = await show("light", undefined, kitchen);
+  const { el, root, request, type, save } = await show("light", undefined, kitchen);
+  el.today = "2027-01-02";
   expect(root.querySelector("wt-input")!.value).toBe("Kitchen");
   expect(root.querySelector('[data-test="people"]')?.textContent).toBe("2");
   expect(root.querySelectorAll("wt-number-stepper")[1]!.value).toBe("35");
@@ -109,6 +110,7 @@ it("counts the people affected on the chosen date and keeps the later change", a
   expect(request).not.toHaveBeenCalled();
   const modal = root.querySelectorAll("wt-modal")[1]!;
   const count = () => modal.querySelector('[data-test="people"]')?.textContent;
+  await expectNoA11yViolations(host);
   expect(count()).toBe("2");
   expect(modal.textContent).toContain("already planned");
   await type("applies", "2027-01-02");
@@ -262,10 +264,16 @@ it.each([
   [kitchen.uses, "2 people use this profile."],
   [[{ ...kitchen.uses[0]!, before: "2026-12-30" }], "1 person had this profile before."],
 ] as const)("explains current and past use without offering Delete", async (uses, message) => {
-  const { dialog, confirm } = await deleting([...uses]);
+  const { el, dialog, confirm } = await deleting([...uses]);
+  await expectNoA11yViolations(host);
   expect(dialog.textContent).toContain(message);
   if (uses.length === 1) expect(dialog.copy!.heading).toBe("Kitchen can't be deleted");
   expect(confirm).toBeNull();
+  const closed = vi.fn();
+  el.addEventListener("wt-close", closed);
+  await dialog.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+  await expect.poll(() => dialog.isConnected).toBe(false);
+  expect(closed).not.toHaveBeenCalled();
 });
 
 it("deletes an unused profile only after confirmation and tells the list", async () => {
@@ -294,17 +302,16 @@ it("takes only the edited rest onto the planned week", async () => {
     .toContain("30 h a week, 12 h rest");
   await type("applies", "2027-02-01");
   await applyDate(root);
-  expect(request).toHaveBeenCalledWith(
-    expect.anything(),
-    "PUT",
-    expect.objectContaining({
-      versions: [
-        first,
-        next,
-        { id: null, startsOn: "2027-02-01", figures: { ...next.figures, minRestMinutes: 660 } },
-      ],
-    }),
-  );
+  const february = {
+    id: null,
+    startsOn: "2027-02-01",
+    figures: { ...next.figures, minRestMinutes: 660 },
+  };
+  expect(request).toHaveBeenCalledWith("/management-api/rule-profiles/k", "PUT", {
+    name: "Kitchen",
+    revision: 7,
+    versions: [first, next, february],
+  });
 });
 it("keeps a correction to today's week alongside a pending rest edit", async () => {
   const { root, el, type, save, request } = await show("light", undefined, kitchen);
@@ -321,19 +328,13 @@ it("keeps a correction to today's week alongside a pending rest edit", async () 
   expect(root.querySelectorAll("wt-number-stepper")[1]!.value).toBe("36");
   await save();
   await applyDate(root);
-  expect(request).toHaveBeenCalledWith(
-    expect.anything(),
-    "PUT",
-    expect.objectContaining({
-      versions: expect.arrayContaining([
-        {
-          id: null,
-          startsOn: el.today,
-          figures: { ...limits, maxWeekMinutes: 2160, minRestMinutes: 660 },
-        },
-      ]),
-    }),
-  );
+  const figures = { ...limits, maxWeekMinutes: 2160 };
+  const today = { id: null, startsOn: el.today, figures: { ...figures, minRestMinutes: 660 } };
+  expect(request).toHaveBeenCalledWith("/management-api/rule-profiles/k", "PUT", {
+    name: "Kitchen",
+    revision: 7,
+    versions: [{ ...first, figures }, today, next],
+  });
 });
 it("keeps the typed correction on Escape and contains both inner close events", async () => {
   const parent = new ProfileHost();

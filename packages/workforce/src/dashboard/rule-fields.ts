@@ -162,10 +162,8 @@ export function carryEdits(base: RuleDraft, edited: RuleDraft, target: RuleDraft
   const result = { ...target };
   if (base.allowed !== edited.allowed) result.allowed = edited.allowed;
   for (const key of Object.keys(labels) as HourKey[]) {
-    if (minutes(edited[key]) !== minutes(base[key])) {
-      result[key] = edited[key];
-      if (isSplitLimit(key)) result.allowed = edited.allowed;
-    }
+    if (isSplitLimit(key) && !edited.allowed) continue;
+    if (minutes(edited[key]) !== minutes(base[key])) result[key] = edited[key];
   }
   return result;
 }

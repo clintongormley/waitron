@@ -11,22 +11,24 @@ afterEach(() => {
   setLocale(original);
 });
 
+function mountCard() {
+  setLocale("en");
+  const host = document.createElement("div");
+  document.body.append(host);
+  applyTokens(host);
+  return host;
+}
 const rows = [
   { id: "first", startsOn: "0001-01-01", summary: "First rules" },
   { id: "second", startsOn: "2026-12-31", summary: "Kitchen" },
   { id: "third", startsOn: "2027-01-01", summary: "Floor" },
 ];
 
+const describeRow = (row: (typeof rows)[number]) => row.summary;
 it("opens the selected version, newest first, marking the one starting today", async () => {
-  setLocale("en");
-  const host = document.createElement("div");
-  document.body.append(host);
-  applyTokens(host);
+  const host = mountCard();
   const open = vi.fn();
-  render(
-    changesCard(rows, "2026-12-31", (row) => row.summary, open),
-    host,
-  );
+  render(changesCard(rows, "2026-12-31", describeRow, open), host);
   const buttons = page.getByRole("button");
   await expect.poll(() => buttons.elements().length).toBe(3);
   await expect.element(buttons.nth(0)).toHaveAccessibleName(/From 1 Jan 2027.*Floor/);
@@ -38,9 +40,7 @@ it("opens the selected version, newest first, marking the one starting today", a
 });
 
 it("counts each affected person once and stops at the next change", () => {
-  setLocale("en");
-  const host = document.createElement("div");
-  document.body.append(host);
+  const host = mountCard();
   const uses = [
     { personId: "one", from: "2026-01-01", before: "2026-12-30" },
     { personId: "one", from: "2026-12-30", before: "2026-12-31" },
@@ -48,10 +48,7 @@ it("counts each affected person once and stops at the next change", () => {
     { personId: "three", from: "2027-01-01", before: null },
   ];
   const show = (day: string) => {
-    render(
-      changeDetails(rows, day, "2026-12-30", (row) => row.summary, uses),
-      host,
-    );
+    render(changeDetails(rows, day, "2026-12-30", describeRow, uses), host);
     return host.textContent!.replace(/\s+/g, " ").trim();
   };
   expect(show("2026-12-29")).toMatch(/People\s*2.*31 Dec 2026.*already planned.*Kitchen/);
@@ -60,44 +57,32 @@ it("counts each affected person once and stops at the next change", () => {
 });
 
 it("describes a change that already applies without counting people for a contract", () => {
-  setLocale("en");
-  const host = document.createElement("div");
-  render(
-    changeDetails(rows, "2026-12-30", "2026-12-31", (row) => row.summary),
-    host,
-  );
+  const host = mountCard();
+  render(changeDetails(rows, "2026-12-30", "2026-12-31", describeRow), host);
   expect(host.textContent!.trim()).toBe(
     "From 31 Dec 2026, the change already entered applies instead: Kitchen.",
   );
 });
 
 it("marks no row as current between contracts", async () => {
-  setLocale("en");
-  const host = document.createElement("div");
-  document.body.append(host);
-  applyTokens(host);
-  render(
-    changesCard(rows, undefined, (row) => row.summary, vi.fn()),
-    host,
-  );
+  const host = mountCard();
+  render(changesCard(rows, undefined, describeRow, vi.fn()), host);
   await expect.poll(() => page.getByRole("button").elements().length).toBe(3);
   expect(page.getByText("Now", { exact: true }).elements()).toHaveLength(0);
 });
 
 it("only saves a day inside the contract, including its last day", async () => {
-  setLocale("en");
-  const host = document.createElement("div");
-  document.body.append(host);
-  applyTokens(host);
+  const host = mountCard();
   const save = vi.fn(),
     cancel = vi.fn();
-  const draw = (day: string) => {
+  const draw = (day: string, saveLabel?: string) => {
     render(
       changeDateWindow({
         day,
+        saveLabel,
         min: "2026-12-30",
         max: "2026-12-31",
-        details: changeDetails(rows, day, "2026-12-30", (row) => row.summary),
+        details: changeDetails(rows, day, "2026-12-30", describeRow),
         change: draw,
         save,
         cancel,
@@ -110,6 +95,9 @@ it("only saves a day inside the contract, including its last day", async () => {
   const button = host.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-apply]")!;
   await field.updateComplete;
   expect(button.disabled).toBe(false);
+  expect(button.textContent!.trim()).toBe("Save");
+  draw("2026-12-30", "Done");
+  expect.soft(button.textContent!.trim()).toBe("Done");
   const type = async (value: string) => {
     const input = field.shadowRoot!.querySelector("input")!;
     input.value = value;
@@ -129,6 +117,7 @@ it("only saves a day inside the contract, including its last day", async () => {
     host.querySelector("wt-modal")!.addEventListener("wt-close", resolve, { once: true }),
   );
   button.click();
+  draw("2026-12-31");
   await closed;
   expect(cancel).not.toHaveBeenCalled();
   expect(save).toHaveBeenCalledWith("2026-12-31");

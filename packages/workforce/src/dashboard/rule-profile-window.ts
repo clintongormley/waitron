@@ -27,22 +27,15 @@ import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-re
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { hoursText } from "../hours-ui/strings.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
-import {
-  carryEdits,
-  splitSummary,
-  hourRule,
-  invalidHours,
-  ruleDraft,
-  ruleFigures,
-  splitCard,
-  type RuleDraft,
-} from "./rule-fields.js";
+import * as fields from "./rule-fields.js";
+import type { RuleDraft } from "./rule-fields.js";
 
 import { applyFrom, inForce, type Dated } from "../dated-changes.js";
 import { SHOWN_RULES } from "../shown-rules.js";
 import { profilePeople, duration } from "./rule-profiles-tab.js";
-import { changesCard, changeLabel, changeDateWindow, changeDetails } from "./changes-card.js";
+import * as changes from "./changes-card.js";
 
+const profileUrl = ({ id }: Profile) => "/management-api/rule-profiles/" + encodeURIComponent(id);
 type Version = Dated & { figures: RuleFigures };
 export interface Profile {
   id: string;
@@ -54,8 +47,8 @@ export interface Profile {
 function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft) {
   const limit = (v: number | null, key: "week" | "rest", unit: "perWeek" | "resting") =>
     v === null ? t(key) + ": " + t("off") : duration(v, unit);
-  const a = edits && ruleFigures(edits),
-    b = base && ruleFigures(base);
+  const a = edits && fields.ruleFigures(edits),
+    b = base && fields.ruleFigures(base);
   return [
     limit(figures.maxWeekMinutes, "week", "perWeek"),
     limit(figures.minRestMinutes, "rest", "resting"),
@@ -64,14 +57,14 @@ function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft) {
       t("extraLimit") + ": " + duration(figures.maxExtraWeekMinutes),
     edits &&
       base &&
-      splitSummary(edits) !== splitSummary(base) &&
-      t("splitTitle") + ": " + splitSummary(ruleDraft(figures, figures)),
+      fields.splitSummary(edits) !== fields.splitSummary(base) &&
+      t("splitTitle") + ": " + fields.splitSummary(fields.ruleDraft(figures, figures)),
   ]
     .filter(Boolean)
     .join(edits ? ", " : " · ");
 }
 function sameRules(a: RuleDraft, b: RuleDraft) {
-  return JSON.stringify(ruleFigures(a) ?? a) === JSON.stringify(ruleFigures(b) ?? b);
+  return JSON.stringify(fields.ruleFigures(a) ?? a) === JSON.stringify(fields.ruleFigures(b) ?? b);
 }
 type Draft = { name: string; rules: RuleDraft; versions: Version[] };
 @customElement("wt-rule-profile-window")
@@ -79,19 +72,9 @@ export class RuleProfileWindow extends LitElement {
   static override styles = [
     baseStyles,
     settingsCardStyles,
+    changes.changesCardStyles,
     firstReadNoticeStyles,
     css`
-      h3,
-      wt-menu-row::part(label) {
-        font-size: var(--wt-font-size-md);
-        font-weight: var(--wt-font-weight-bold);
-        margin: 0;
-      }
-      wt-menu-row {
-        --wt-menu-row-padding-start: 0;
-        --wt-menu-row-padding-end: 0;
-        --wt-menu-row-label-size: var(--wt-font-size-md);
-      }
       wt-modal[size="standard"] {
         --wt-dialog-surface: var(--wt-color-bg);
       }
@@ -152,6 +135,7 @@ export class RuleProfileWindow extends LitElement {
   @state() private taken = "";
   @state() private refusal = "";
   private opened?: Profile;
+  private openedDay!: string;
   private retryDay?: string;
   private inner?: DraftScope<RuleDraft>;
   private readonly innerFeedback = new FormFeedback(this);
@@ -202,12 +186,15 @@ export class RuleProfileWindow extends LitElement {
   }
   private load() {
     this.opened = this.profile;
+    this.openedDay = this.today;
     this.retryDay = undefined;
-    const current = this.opened ? inForce(this.opened.versions, this.today)!.figures : this.start;
+    const current = this.opened
+      ? inForce(this.opened.versions, this.openedDay)!.figures
+      : this.start;
     this.baseline = this.draft = {
       name: this.opened?.name ?? "",
       versions: this.opened?.versions ?? [],
-      rules: ruleDraft(current, this.start),
+      rules: fields.ruleDraft(current, this.start),
     };
 
     this.scope?.commit(this.baseline);
@@ -244,16 +231,16 @@ export class RuleProfileWindow extends LitElement {
     if (this.busy || saveActionState(this.scope).unchanged) return;
     this.feedback.press();
     const name = this.draft.name.trim(),
-      figures = ruleFigures(this.draft.rules);
+      figures = fields.ruleFigures(this.draft.rules);
     if (!name || !figures) {
-      if (!figures && invalidHours(this.draft.rules).some((key) => key in this.start.split))
+      if (!figures && fields.invalidHours(this.draft.rules).some((key) => key in this.start.split))
         this.shadowRoot!.querySelector("wt-disclosure")!.open = true;
       await this.feedback.focus(this.shadowRoot!);
       return;
     }
     const profile = this.opened;
     if (profile && !day && !sameRules(this.draft.rules, this.currentRules())) {
-      this.day = this.retryDay ?? this.today;
+      this.day = this.retryDay ?? this.openedDay;
       return;
     }
     this.day = undefined;
@@ -267,22 +254,20 @@ export class RuleProfileWindow extends LitElement {
         let { versions } = this.draft;
         if (day) {
           const stored = inForce(versions, day)!.figures;
-          const target = ruleDraft(stored, this.start);
-          const rules = carryEdits(this.currentRules(), this.draft.rules, target);
-          versions = applyFrom(versions, day, { figures: { ...stored, ...ruleFigures(rules) } });
+          const target = fields.ruleDraft(stored, this.start);
+          const rules = fields.carryEdits(this.currentRules(), this.draft.rules, target);
+          versions = applyFrom(versions, day, {
+            figures: { ...stored, ...fields.ruleFigures(rules) },
+          });
         }
-        detail = await this.request(
-          "/management-api/rule-profiles/" + encodeURIComponent(profile.id),
-          "PUT",
-          {
-            name,
-            revision: profile.revision,
-            versions: versions.map((row) => ({
-              ...row,
-              figures: Object.fromEntries(SHOWN_RULES.map((key) => [key, row.figures[key]])),
-            })),
-          },
-        );
+        detail = await this.request(profileUrl(profile), "PUT", {
+          name,
+          revision: profile.revision,
+          versions: versions.map((row) => ({
+            ...row,
+            figures: Object.fromEntries(SHOWN_RULES.map((key) => [key, row.figures[key]])),
+          })),
+        });
       } else
         detail = await this.request("/management-api/rule-profiles", "POST", { name, figures });
       this.saved(detail);
@@ -310,12 +295,7 @@ export class RuleProfileWindow extends LitElement {
     if (this.busy || !this.deletion || this.deletion.people || profile.uses.length) return;
     this.busy = "delete";
     try {
-      this.saved(
-        await this.request(
-          "/management-api/rule-profiles/" + encodeURIComponent(profile.id),
-          "DELETE",
-        ),
-      );
+      this.saved(await this.request(profileUrl(profile), "DELETE"));
     } catch (error) {
       const people = (error as { params?: { people?: number } } | null)?.params?.people;
       this.deletion =
@@ -328,7 +308,7 @@ export class RuleProfileWindow extends LitElement {
   }
   private deleteDialog(profile: Profile) {
     const { id, name, uses } = profile;
-    const active = this.deletion!.people ?? profilePeople(profile, this.today);
+    const active = this.deletion!.people ?? profilePeople(profile, this.openedDay);
     const count = active || new Set(uses.map((use) => use.personId)).size;
     const message = active
       ? t(count === 1 ? "usesOne" : "usesMany")
@@ -361,22 +341,23 @@ export class RuleProfileWindow extends LitElement {
     </wt-delete-dialog>`;
   }
   private currentRules() {
-    return ruleDraft(inForce(this.draft.versions, this.today)!.figures, this.start);
+    return fields.ruleDraft(inForce(this.draft.versions, this.openedDay)!.figures, this.start);
   }
   private cards(rules: RuleDraft, edit: (rules: RuleDraft) => void, feedback: FormFeedback) {
-    const hour = (key: Parameters<typeof hourRule>[0]) => hourRule(key, rules, edit, feedback);
-    const card = (title: string, ...keys: Parameters<typeof hourRule>[0][]) =>
+    const hour = (key: Parameters<typeof fields.hourRule>[0]) =>
+      fields.hourRule(key, rules, edit, feedback);
+    const card = (title: string, ...keys: Parameters<typeof fields.hourRule>[0][]) =>
       html`<wt-card raised
         ><div class="fields">
-          <h3>${title}</h3>
+          <h3 class="rule-heading">${title}</h3>
           <div>${keys.map(hour)}</div>
         </div></wt-card
       >`;
-    return html`${card(t("hours"), "maxDayMinutes", "maxWeekMinutes", "maxExtraWeekMinutes")}${card(t("restTitle"), "minRestMinutes")}${splitCard(rules, edit, feedback)}`;
+    return html`${card(t("hours"), "maxDayMinutes", "maxWeekMinutes", "maxExtraWeekMinutes")}${card(t("restTitle"), "minRestMinutes")}${fields.splitCard(rules, edit, feedback)}`;
   }
   private openCorrection(row: Version) {
     this.innerFeedback.reset();
-    this.correction = { row, rules: ruleDraft(row.figures, this.start) };
+    this.correction = { row, rules: fields.ruleDraft(row.figures, this.start) };
     this.inner = draftScopeFor<RuleDraft>(this, {
       id: this.innerFeedback,
       parent: this,
@@ -387,8 +368,8 @@ export class RuleProfileWindow extends LitElement {
     }).scope;
   }
   private correct(row: Version, rules: RuleDraft) {
-    const figures = ruleFigures(rules);
-    const future = row.startsOn > this.today;
+    const figures = fields.ruleFigures(rules);
+    const future = row.startsOn > this.openedDay;
     const state = saveActionState(this.inner);
     const edit = (rules: RuleDraft) => {
       this.correction = { row, rules };
@@ -399,20 +380,22 @@ export class RuleProfileWindow extends LitElement {
       if (remove ? !future : state.unchanged) return;
       if (!remove && !figures) {
         this.innerFeedback.press();
-        if (invalidHours(rules).some((key) => key in this.start.split))
+        if (fields.invalidHours(rules).some((key) => key in this.start.split))
           modal().querySelector("wt-disclosure")!.open = true;
         void this.innerFeedback.focus(modal());
         return;
       }
       const versions = this.draft.versions;
-      const current = inForce(versions, this.today) === row;
+      const current = inForce(versions, this.openedDay) === row;
       this.edit({
         versions: remove
           ? versions.filter((v) => v !== row)
           : versions.map((v) =>
               v === row ? { ...row, figures: { ...row.figures, ...figures } } : v,
             ),
-        ...(current ? { rules: carryEdits(this.currentRules(), this.draft.rules, rules) } : {}),
+        ...(current
+          ? { rules: fields.carryEdits(this.currentRules(), this.draft.rules, rules) }
+          : {}),
       });
       modal().open = false;
     };
@@ -420,7 +403,7 @@ export class RuleProfileWindow extends LitElement {
       open
       size="standard"
       heading=${t("editProfile")}
-      description=${changeLabel(row.startsOn)}
+      description=${changes.changeLabel(row.startsOn)}
       description-subtitle
       .beforeClose=${this.beforeCorrectionClose}
       @wt-close=${(e: Event) => {
@@ -451,14 +434,14 @@ export class RuleProfileWindow extends LitElement {
   }
   override render() {
     if (!this.draft) return nothing;
-    const { name, rules } = this.draft;
+    const { name, rules, versions } = this.draft;
     const s = saveActionState(this.scope);
     const check = this.feedback.attempted;
     const error = this.taken || (check && !name.trim() ? EMPTY_REQUIRED : "");
-    const count = check ? invalidHours(rules).length + Number(!name.trim()) : 0;
+    const count = check ? fields.invalidHours(rules).length + Number(!name.trim()) : 0;
     const edit = (rules: RuleDraft) => this.edit({ rules });
     const describe = (row: Version) => summary(row, rules, this.currentRules());
-    const { day, opened } = this;
+    const { day, opened, openedDay } = this;
     return html`<wt-modal
         open
         size="standard"
@@ -481,11 +464,11 @@ export class RuleProfileWindow extends LitElement {
                   this.edit({ name: e.detail.value });
                 }}
               ></wt-input>
-              ${this.opened ? settingsRows([{ label: t("people"), dataTest: "people", value: String(profilePeople(this.opened, this.today)) }]) : nothing}
+              ${this.opened ? settingsRows([{ label: t("people"), dataTest: "people", value: String(profilePeople(this.opened, this.openedDay)) }]) : nothing}
             </div></wt-card
           >
           ${this.cards(rules, edit, this.feedback)}
-          ${this.opened ? changesCard(this.draft.versions, this.today, summary, (row) => this.openCorrection(row)) : nothing}
+          ${this.opened ? changes.changesCard(versions, openedDay, summary, (row) => this.openCorrection(row)) : nothing}
         </div>
         ${this.failure ? firstReadNotice(this.failure.unreachable ? "unreachable" : { failed: this.failure.message }, readStateCopy(currentLocale()), () => this.reload(), true, this.busy === "reload") : nothing}
         <wt-form-actions
@@ -515,9 +498,9 @@ export class RuleProfileWindow extends LitElement {
       ${this.correction ? this.correct(this.correction.row, this.correction.rules) : nothing}
       ${
         opened && day !== undefined
-          ? changeDateWindow({
+          ? changes.changeDateWindow({
               day,
-              details: changeDetails(this.draft.versions, day, this.today, describe, opened.uses),
+              details: changes.changeDetails(versions, day, openedDay, describe, opened.uses),
               change: (day) => (this.day = day),
               save: (day) => void this.save(day),
               cancel: () => (this.day = undefined),
