@@ -1,5 +1,13 @@
 import { isCalendarDate } from "@waitron/shared";
-import { html } from "lit";
+import {
+  draftScopeFor,
+  type DraftScope,
+  type LeaveCoordinator,
+  type LeaveReason,
+} from "@waitron/ui";
+import { codeMessage, codeOf } from "@waitron/dashboard-kit";
+import { customElement, property, state } from "lit/decorators.js";
+import { css, html, LitElement } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
 import { hoursText } from "../hours-ui/strings.js";
 import { bookingDates, holidayPreview } from "../hours-ui/hours-totals-dialog.js";
@@ -86,5 +94,163 @@ export class LeaveDraft {
     selection.conflict = result.startsOn !== startsOn || result.endsOn !== endsOn;
     if (!selection.conflict) selection.preview = result.preview;
     selection.edit = { startsOn, endsOn, lastDay, changeId: crypto.randomUUID() };
+  }
+}
+
+@customElement("wt-change-leave")
+export class ChangeLeave extends LitElement {
+  static override styles = css`
+    div {
+      display: grid;
+      gap: var(--wt-space-5);
+    }
+  `;
+  @property({ attribute: false }) booking!: Dates & { displayName: string };
+  @property({ attribute: false }) read!: ConstructorParameters<typeof LeaveDraft>[1];
+  @property({ attribute: false }) save!: (edit: NonNullable<LeaveDraft["edit"]>) => Promise<void>;
+  @state() private asking = false;
+  @state() private busy = false;
+  @state() private error = "";
+  @property() locale!: string;
+  @property({ type: Number }) cardYear!: number;
+  @property() todayLabel!: string;
+  private draft!: LeaveDraft;
+  private scope?: DraftScope<string>;
+  private coordinator?: LeaveCoordinator;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
+
+  override disconnectedCallback() {
+    this.scope?.dispose();
+    this.scope = undefined;
+    super.disconnectedCallback();
+  }
+
+  protected override willUpdate() {
+    if (!this.isConnected || this.scope) return;
+    this.draft ??= new LeaveDraft(this.booking, this.read);
+    const { scope, coordinator } = draftScopeFor<string>(this, {
+      id: this,
+      current: () => this.draft.lastDay!,
+      snapshot: (value) => value,
+      equal: (a, b) => a === b,
+      restore: () => {
+        this.draft = new LeaveDraft(this.booking, this.read);
+        this.requestUpdate();
+      },
+    });
+    this.scope = scope;
+    this.coordinator = coordinator;
+    scope.commit(this.booking.endsOn);
+  }
+
+  private readonly beforeClose = async (reason: LeaveReason) =>
+    !this.busy &&
+    (!this.coordinator ||
+      (await this.coordinator.request({ scopes: [this], reason, proceed() {} })) === "proceeded");
+
+  private readonly select = async (day: string | null) => {
+    this.error = "";
+    if (day === null) this.busy = true;
+    const preview = this.draft.select(day);
+    this.scope?.changed();
+    this.requestUpdate();
+    try {
+      await preview;
+      if (day === null) this.asking = true;
+    } catch (error) {
+      if (day === null) this.draft.back();
+      this.error = codeMessage(codeOf(error), this.locale);
+    } finally {
+      if (day === null) this.busy = false;
+      this.requestUpdate();
+    }
+  };
+
+  private async submit() {
+    const edit = this.draft.edit;
+    if (!edit || this.busy) return;
+    this.busy = true;
+    this.error = "";
+    try {
+      await this.save(edit);
+      this.scope?.commit(this.draft.lastDay!);
+      this.dispatchEvent(new CustomEvent("saved", { detail: edit }));
+    } catch (error) {
+      this.error = codeMessage(codeOf(error), this.locale);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  override render() {
+    const { displayName, startsOn, endsOn } = this.booking;
+    const n = 1 + (Date.parse(endsOn) - Date.parse(startsOn)) / 86_400_000;
+    const cancel = hoursText(this.locale, n === 1 ? "hours.leave_one" : "hours.leave_all", {
+      n: String(n),
+    });
+    const back = hoursText(this.locale, "hours.leave_back");
+    const close = (e: Event) =>
+      (e.currentTarget as HTMLElement).closest("wt-modal")!.requestClose("navigation");
+    return html`<wt-modal
+        open
+        size="compact"
+        heading=${hoursText(this.locale, "hours.leave_title")}
+        description-subtitle
+        .description=${displayName + " · " + bookingDates(startsOn, endsOn, this.locale)}
+        .dismissible=${!this.busy}
+        .beforeClose=${this.beforeClose}
+      >
+        <div ?inert=${this.busy}>
+          ${this.draft.fields(this.locale, this.cardYear, this.todayLabel, this.select)}
+        </div>
+        <wt-form-actions slot="footer" .error=${this.asking ? "" : this.error}>
+          <wt-button slot="cancel" variant="secondary" ?disabled=${this.busy} @click=${close}
+            >${back}</wt-button
+          >
+          <wt-button
+            slot="cancel"
+            variant="danger"
+            ?disabled=${this.busy}
+            @click=${() => this.select(null)}
+            >${cancel}…</wt-button
+          >
+          ${n === 1 ? null : html`<wt-button data-save variant=${this.draft.edit ? "primary" : "secondary"} ?disabled=${this.busy || !this.draft.edit} @click=${this.submit}>${hoursText(this.locale, "attendance.save")}</wt-button>`}
+        </wt-form-actions>
+      </wt-modal>
+      ${
+        this.asking
+          ? html`<wt-modal
+              open
+              size="compact"
+              .dismissible=${!this.busy}
+              heading=${hoursText(this.locale, "hours.leave_question", { name: displayName.split(" ")[0]! })}
+              @wt-close=${(e: Event) => {
+                e.stopPropagation();
+                this.draft.back();
+                this.asking = false;
+                this.error = "";
+              }}
+            >
+              ${holidayPreview(this.draft.preview ?? [], this.cardYear, this.locale, this.todayLabel)}
+              <wt-form-actions slot="footer" .error=${this.error}>
+                <wt-button slot="cancel" variant="secondary" ?disabled=${this.busy} @click=${close}
+                  >${back}</wt-button
+                >
+                <wt-button variant="danger" ?disabled=${this.busy} @click=${this.submit}
+                  >${cancel}</wt-button
+                >
+              </wt-form-actions>
+            </wt-modal>`
+          : null
+      }`;
+  }
+}
+declare global {
+  interface HTMLElementTagNameMap {
+    "wt-change-leave": ChangeLeave;
   }
 }

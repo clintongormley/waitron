@@ -126,3 +126,88 @@ it("omits Last day when the holiday cannot be shortened", async () => {
   );
   expect(root.querySelector("wt-input")).toBeNull();
 });
+
+it("asks once about the whole holiday, then returns to the edited date on Back", async () => {
+  const parent = await mount("<div></div>");
+  const editor = document.createElement("wt-change-leave");
+  const edits: unknown[] = [];
+  Object.assign(editor, {
+    save: async (edit: unknown) => {
+      edits.push(edit);
+    },
+    booking: { ...dates, displayName: "Ana Vega" },
+    locale: "en-GB",
+    cardYear: 2027,
+    todayLabel: "Holidays left today",
+    read: async (day: string | null) => ({
+      ...dates,
+      preview:
+        day === null ? [{ ...released, from: dates.startsOn, days: 10, after: 20 }] : [released],
+    }),
+  });
+  parent.append(editor);
+  await editor.updateComplete;
+  const root = editor.shadowRoot!;
+  const field = root.querySelector("wt-input")!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-save]")?.disabled,
+  ).toBe(true);
+  input.value = "2027-08-08";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await expect.poll(() => root.querySelector("wt-sum-lines")?.total).toBe("12 days");
+  expect(root.querySelector("[data-save]")?.getAttribute("variant")).toBe("primary");
+  expect(root.querySelector("wt-sum-lines")!.getBoundingClientRect().top).toBeGreaterThan(
+    field.getBoundingClientRect().bottom,
+  );
+  const cancel = root.querySelector<HTMLElement>("[variant=danger]");
+  expect(cancel?.textContent.trim()).toBe("Cancel all 10 days…");
+  cancel!.click();
+  await expect.poll(() => root.querySelectorAll("wt-modal").length).toBe(2);
+  const question = root.querySelectorAll("wt-modal")[1]!;
+  expect(question.heading).toBe("Cancel Ana's holiday?");
+  expect(question.querySelector("wt-sum-lines")?.total).toBe("20 days");
+  expect(question.querySelector("[variant=danger]")?.textContent.trim()).toBe("Cancel all 10 days");
+  question.querySelector<HTMLElement>("[slot=cancel]")!.click();
+  await expect.poll(() => root.querySelectorAll("wt-modal").length).toBe(1);
+  expect(input.value).toBe("2027-08-08");
+  expect(edits).toEqual([]);
+  expect(root.querySelector("wt-sum-lines")?.total).toBe("12 days");
+  root.querySelector<HTMLElement>("[data-save]")!.click();
+  await expect
+    .poll(() => edits)
+    .toEqual([{ ...dates, lastDay: "2027-08-08", changeId: expect.any(String) }]);
+});
+
+it("submits a single day only after confirmation, without a second Save", async () => {
+  const parent = await mount("<div></div>");
+  const editor = document.createElement("wt-change-leave");
+  const one = { ...dates, endsOn: dates.startsOn };
+  const edits: unknown[] = [];
+  Object.assign(editor, {
+    booking: { ...one, displayName: "Ana Vega" },
+    locale: "en-GB",
+    cardYear: 2027,
+    todayLabel: "Holidays left today",
+    read: async () => ({
+      ...one,
+      preview: [{ ...released, from: one.startsOn, through: one.endsOn, days: 1, after: 11 }],
+    }),
+    save: async (edit: unknown) => {
+      edits.push(edit);
+    },
+  });
+  parent.append(editor);
+  await editor.updateComplete;
+  const root = editor.shadowRoot!;
+  expect(root.querySelector("wt-input")).toBeNull();
+  expect(root.textContent).not.toContain("Save");
+  const button = root.querySelector<HTMLElement>("[variant=danger]");
+  expect(button?.textContent.trim()).toBe("Cancel the day…");
+  button!.click();
+  await expect.poll(() => root.querySelectorAll("wt-modal").length).toBe(2);
+  expect(edits).toEqual([]);
+  root.querySelectorAll<HTMLElement>("[variant=danger]")[1]!.click();
+  await expect.poll(() => edits).toEqual([{ ...one, lastDay: null, changeId: expect.any(String) }]);
+});
