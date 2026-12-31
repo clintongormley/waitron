@@ -125,9 +125,10 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
     )
       delete status.outsideDashboardHostname;
 
-    const { skippedMenus, preparation } = (await readSettings(deps.db, VENUE_SETTINGS)).doc;
+    const { name, skippedMenus, preparation } = (await readSettings(deps.db, VENUE_SETTINGS)).doc;
     return {
       ...status,
+      venueName: name || undefined,
       skippedMenus: status.state === "complete" ? skippedMenus : undefined,
       endingMenus: preparation && (await menusLosingTheirAddress(deps.db, preparation)),
     };

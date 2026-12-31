@@ -1038,3 +1038,70 @@ it.each([
   if (accepted) expect((await result).state).toBe("awaiting_owner");
   else await expect(result).rejects.toMatchObject({ code: "cloud.unavailable" });
 });
+
+/** Cloud's reply with fields replaced, or dropped where the patch says `undefined`. */
+const patchedReply = (f: Awaited<ReturnType<typeof fixture>>, patch: Record<string, unknown>) =>
+  (async (url, init) =>
+    Response.json({
+      ...(await (await f.options.fetch(url, init)).json()),
+      ...patch,
+    })) as typeof fetch;
+
+it.each([
+  { shared: "sent", patch: {} },
+  { shared: "missing", patch: { organisationName: undefined } },
+])("imports a replacement and keeps no shared name when it is $shared", async ({ patch }) => {
+  const f = await fixture();
+  const client = createCloudReplacement({
+    ...f.options,
+    fetch: patchedReply(f, patch),
+    connection: f.connection,
+  });
+  const imported = vi.spyOn(f.connection, "importReplacement");
+  const prepared = await client.prepare();
+  expect(prepared).toMatchObject({ state: "awaiting_owner", legalBusinessName: "Test Business" });
+  expect(prepared).not.toHaveProperty("organisationName");
+  f.setMode("complete");
+  expect(await client.check()).not.toHaveProperty("organisationName");
+  expect(imported.mock.lastCall![0]).not.toHaveProperty("organisationName");
+  expect(await f.connection.status()).toMatchObject({
+    state: "complete",
+    legalBusinessName: "Test Business",
+    registration,
+  });
+  for (const file of ["replacement.json", "connection.json"])
+    expect(await readFile(join(f.stateDir, "cloud", file), "utf8")).not.toContain(
+      "organisationName",
+    );
+});
+
+it("completes a replacement whose saved answer and later answer hold different shared names", async () => {
+  const f = await fixture();
+  await createCloudReplacement({ ...f.options, connection: f.connection }).prepare();
+  const path = join(f.stateDir, "cloud/replacement.json");
+  const saved = JSON.parse(await readFile(path, "utf8"));
+  saved.view.organisationName = "Old Org";
+  await writeFile(path, JSON.stringify(saved));
+  const client = createCloudReplacement({ ...f.options, connection: f.connection });
+  const held = await client.status();
+  expect(held).toMatchObject({ state: "awaiting_owner", legalBusinessName: "Test Business" });
+  expect(held).not.toHaveProperty("organisationName");
+  f.setMode("complete");
+  expect((await client.check()).registration).toEqual(registration);
+  expect((await f.connection.status()).registration).toEqual(registration);
+});
+
+it.each([
+  ["another unknown field", { groupName: "Test Org" }],
+  ["no legal name", { legalBusinessName: undefined }],
+  ["a blank legal name", { legalBusinessName: " " }],
+])("refuses a replacement answer with %s", async (_case, patch) => {
+  const f = await fixture();
+  await expect(
+    createCloudReplacement({
+      ...f.options,
+      fetch: patchedReply(f, patch),
+      connection: f.connection,
+    }).prepare(),
+  ).rejects.toMatchObject({ code: "cloud.unavailable" });
+});

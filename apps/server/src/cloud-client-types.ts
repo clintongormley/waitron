@@ -19,7 +19,6 @@ export interface CloudPairingView {
   state: "awaiting_cloud" | "awaiting_local" | "complete";
   organisationId?: string;
   legalBusinessId?: string;
-  organisationName?: string;
   legalBusinessName?: string;
   /** Set while the request waits, once an owner of the venue's business chose a different one. */
   refusal?: "venue_in_other_business";
