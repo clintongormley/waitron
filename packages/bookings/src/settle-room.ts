@@ -69,6 +69,7 @@ export async function readRoom(
   }
   const question = {
     layouts,
+    walkInTables: new Map<string, number>(),
     busy: inUse.map(({ tableIds, since, bookingId }) => {
       const until = bookingId === null ? Date.parse(walkInUntil(since)) : ends.get(bookingId)!;
       const from = since.getTime();
@@ -81,6 +82,7 @@ export async function readRoom(
       until: Date.parse(b.untilAt),
       layout: layoutOf.get(b.id)!,
       zoneIds: b.wantedZoneId === null ? paintedZones(b) : [b.wantedZoneId],
+      zoneLimits: null,
       held: b.tables.flatMap((t) => (t.id === null ? [] : [t.id])),
       mayMove: b.chosenBy === "waitron" && Date.parse(b.arrivesAt) >= movesFrom(now).getTime(),
     })),

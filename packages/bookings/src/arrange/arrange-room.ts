@@ -1,6 +1,7 @@
 import { lineSeats, type TableFigures } from "@waitron/shared";
 import { joins, line, type Place } from "./join-tables.js";
 import { overlap, clash } from "./room-clash.js";
+import { keepsWalkInTables, withinSizeLimit } from "../online/size-check.js";
 export interface RoomTable extends TableFigures {
   id: string;
   zoneId: string;
@@ -27,6 +28,11 @@ export interface RoomBooking {
   until: number;
   layout: string;
   zoneIds: readonly string[] | null;
+  /**
+   * The most bookings of its size at the same time, by zone; a zone left out may not take it.
+   * Null: no limits. They bind it only where Waitron puts it in a zone new to it, or as `wanted`.
+   */
+  zoneLimits: ReadonlyMap<string, number> | null;
   held: readonly string[];
   mayMove: boolean;
 }
@@ -34,6 +40,8 @@ export interface RoomQuestion {
   layouts: ReadonlyMap<string, RoomLayout>;
   bookings: readonly RoomBooking[];
   busy: readonly { tableIds: readonly string[]; from: number; until: number }[];
+  /** By zone, the tables to leave free during `wanted`'s stay where a booking comes in. */
+  walkInTables: ReadonlyMap<string, number>;
   /** The booking being made or changed; null puts the room in order. */
   wanted: string | null;
   steps: number;
@@ -117,10 +125,20 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
   const step = () => --left >= 0;
   const ordered = [...q.bookings].sort(arrival);
   const wanted = ordered.find((b) => b.id === q.wanted);
+  const layoutOf = (b: RoomBooking) => q.layouts.get(b.layout)!;
+  const zoneMaps = new Map([...q.layouts].map(([id, layout]) => [id, tableZones(layout)]));
+  // More than one where staff chose tables across zones.
+  const zonesOf = (b: RoomBooking, tableIds: readonly string[]) =>
+    tableIds.flatMap((id) => zoneMaps.get(b.layout)!.get(id) ?? []);
+  // Zones where nothing is checked: where a booking already sits. `wanted` has none, unless a
+  // person chose its tables.
+  const homes = new Map(
+    ordered.map((b) => [b, zonesOf(b, b === wanted && b.mayMove ? [] : b.held)]),
+  );
   const alone = new Map(
     [...q.layouts.values()].flatMap(({ tables }) => tables.map((t) => [t, line([t])] as const)),
   );
-  const available = new Map(ordered.map((b) => [b, options(q.layouts.get(b.layout)!, alone, b)]));
+  const available = new Map(ordered.map((b) => [b, options(layoutOf(b), alone, b)]));
   const locked = wanted && !wanted.mayMove ? available.get(wanted)!.current : undefined;
   const assigned: Assignment = new Map();
   for (const [b, { current }] of available) {
@@ -135,9 +153,72 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
     }
     return false;
   }
+  const enters = (b: RoomBooking, zoneId: string) => !homes.get(b)!.includes(zoneId);
+  const limited = q.walkInTables.size > 0 || ordered.some((b) => b.zoneLimits);
+  /**
+   * Which places leave every limit and the walk-in tables kept, beside those placed by now. More
+   * bookings only make both harder to keep, so a place refused in a half-made arrangement is
+   * refused in all that follow from it, and so is a line with a table refused alone.
+   */
+  function allows(b: RoomBooking): (p: Place) => boolean {
+    if (!limited) return () => true;
+    const others = [...assigned].filter(([other]) => other !== b);
+    function withinLimits(zoneId: string) {
+      const alike = [b];
+      for (const [other, p] of others)
+        if (
+          other.party === b.party &&
+          overlap(other, b) &&
+          zonesOf(other, p.tableIds).includes(zoneId)
+        )
+          alike.push(other);
+      const seated = alike.map((o) => ({ ...o, zoneId }));
+      return alike.every(
+        (o, i) =>
+          !o.zoneLimits ||
+          !enters(o, zoneId) ||
+          withinSizeLimit(
+            o.zoneLimits.get(zoneId) ?? 0,
+            seated[i]!,
+            seated.filter((_, j) => j !== i),
+          ),
+      );
+    }
+    const full = new Map<string, boolean>();
+    // A booking on the tables it already had is in no zone new to it.
+    const moved = others.filter(([o, p]) => o === wanted || p !== available.get(o)!.current);
+    const walkIns = [...(wanted ? q.walkInTables : [])].map(([zoneId, tables]) => {
+      let keeps: ((tableIds: readonly string[]) => boolean) | undefined;
+      return {
+        zoneId,
+        entered: moved.some(
+          ([o, p]) => enters(o, zoneId) && zonesOf(o, p.tableIds).includes(zoneId),
+        ),
+        keeps: (p: Place) => {
+          keeps ??= keepsWalkInTables({ zoneId, tables }, layoutOf(wanted!), wanted!, [
+            ...q.busy,
+            ...others.map(([{ from, until }, { tableIds }]) => ({ from, until, tableIds })),
+          ]);
+          return keeps(overlap(b, wanted!) ? p.tableIds : []);
+        },
+      };
+    });
+    return (p) => {
+      const zones = zonesOf(b, p.tableIds);
+      for (const zoneId of zones) {
+        if (!full.has(zoneId)) full.set(zoneId, !withinLimits(zoneId));
+        if (full.get(zoneId)) return false;
+      }
+      return walkIns.every(
+        ({ zoneId, entered, keeps }) =>
+          !(entered || (zones.includes(zoneId) && enters(b, zoneId))) || keeps(p),
+      );
+    };
+  }
   function* choices(b: RoomBooking, freeOnly: boolean, limit?: () => number) {
     const { tables, singles, current } = available.get(b)!;
-    const fits = (p: Place) => !busy(b, p) && (!freeOnly || !taken(b, p));
+    const allowed = allows(b);
+    const fits = (p: Place) => !busy(b, p) && (!freeOnly || !taken(b, p)) && allowed(p);
     const keep = current && (b !== wanted || current.seats >= b.party) && fits(current);
     const usable = singles.filter((p) => p.seats >= b.party && fits(p));
     if (current && keep && !usable.includes(current)) usable.push(current);
@@ -149,6 +230,7 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
     const pool = tables.filter((_, i) => fits(singles[i]!));
     for (const p of joins(pool, b.party, step, limit)) {
       if (current && keep && same(current.tableIds, p.tableIds)) continue;
+      if (!allowed(p)) continue;
       yield p;
     }
   }
@@ -176,7 +258,13 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
     group.sort((a, b) => b.party - a.party || arrival(a, b));
     const original: Assignment = new Map();
     let best: number[] | undefined;
-    const add = (a: number[], b: number[]) => a.map((v, i) => v + b[i]!);
+    // Not with `map`: it makes another internal kind of array, for which V8 often recompiles
+    // `compare` again and again, and the search then takes about twice as long.
+    const add = (a: number[], b: number[]) => {
+      const sum: number[] = [];
+      for (let i = 0; i < a.length; i++) sum.push(a[i]! + b[i]!);
+      return sum;
+    };
     const zero = [0, 0, 0, 0, 0];
     let total = zero;
     for (const b of group) {
@@ -204,7 +292,8 @@ export function arrangeRoom(q: RoomQuestion): RoomAnswer {
     }
     function possible(b: RoomBooking) {
       const { singles, tables } = available.get(b)!;
-      const free = (p: Place) => !taken(b, p) && !busy(b, p);
+      const allowed = allows(b);
+      const free = (p: Place) => !taken(b, p) && !busy(b, p) && allowed(p);
       if (singles.some((p) => p.seats >= b.party && free(p))) return true;
       // Even allowing every zone and every fixed table together must leave enough seats.
       return lineSeats(tables.filter((_, i) => free(singles[i]!))) >= b.party;
