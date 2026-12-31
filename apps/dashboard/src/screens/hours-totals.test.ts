@@ -1,7 +1,14 @@
+import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { render } from "lit";
 import { beforeEach, expect, it } from "vitest";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { balanceFigures, holidayFigures, totalsColumns, totalsPhoneRow } from "./hours-totals.js";
+import {
+  balanceFigures,
+  holidayFigures,
+  totalsTable,
+  totalsColumns,
+  totalsPhoneRow,
+} from "./hours-totals.js";
 
 beforeEach(() => {
   const locale = currentLocale();
@@ -203,4 +210,45 @@ it("shows work without inventing a contract, a difference or tips for a past mon
     "—",
     "—",
   ]);
+});
+
+it("opens the matching person after a name search and hides withheld tips", async ({
+  onTestFinished,
+}) => {
+  const host = document.createElement("div");
+  host.style.width = "1280px";
+  document.body.append(host);
+  onTestFinished(() => host.remove());
+  const opened: string[] = [];
+  const other = { ...person, name: "Alex Green", personId: "q" };
+  const show = async (people: (typeof person & { tips?: number })[]) => {
+    render(
+      totalsTable({ today: "2026-12-20", people }, "2026-12", (id) => opened.push(id)),
+      host,
+    );
+    const table = host.querySelector("wt-data-table")!;
+    expect(table).not.toBeNull();
+    await table.updateComplete;
+    return table;
+  };
+  const table = await show([person, other]);
+  const root = table.shadowRoot!;
+  expect(root.querySelector("thead")!.textContent).not.toContain("Tips");
+  expect(root.querySelectorAll("tbody tr[data-row-key]")).toHaveLength(2);
+  const search = tableSearchInput(root);
+  search.value = "green";
+  search.dispatchEvent(new Event("input"));
+  await table.updateComplete;
+  const rows = root.querySelectorAll("tbody tr[data-row-key]");
+  expect(rows).toHaveLength(1);
+  rows[0]!.querySelector<HTMLElement>(".row-activate")!.click();
+  expect(opened).toEqual(["q"]);
+  await show([{ ...other, tips: 0 }]);
+  expect(root.querySelector("thead")!.textContent).toContain("Tips");
+  expect(root.querySelector("tbody")!.textContent).toContain("€0.00");
+  host.style.width = "360px";
+  await expect
+    .poll(() => root.querySelector("tbody")!.textContent)
+    .toContain("136 h 20 min worked, 16 h on the rota");
+  expect(root.querySelector("tbody")!.textContent).not.toContain("€0.00");
 });

@@ -1,3 +1,5 @@
+import "@waitron/ui/src/components/wt-data-table.js";
+import { tableNoMatches } from "@waitron/dashboard-kit";
 import type { DataTableColumn } from "@waitron/ui/src/components/wt-data-table.js";
 import type { HoursTotals } from "@waitron/dashboard-modules";
 import {
@@ -178,4 +180,39 @@ export function totalsColumns(
   );
   amount("public", t("hours.public_hours"), (r) => length(r.publicHolidayWorkedMinutes), "hidden");
   return columns;
+}
+
+export function totalsTable(
+  { today, people }: HoursTotals,
+  month: string,
+  open: (personId: string, opener: HTMLElement) => void,
+) {
+  return html`<wt-data-table
+    aria-label=${t("hours.totals")}
+    searchable
+    searchLabel=${t("hours.search_names")}
+    viewKey="waitron.hours.totals"
+    emptyMessage=${t("hours.empty_totals")}
+    noMatchesMessage=${tableNoMatches()}
+    customiseColumnsLabel=${t("table.customise_columns")}
+    customiseLabel=${t("table.customise")}
+    restoreColumnsLabel=${t("table.restore_columns")}
+    doneLabel=${t("table.done")}
+    moveColumnLabel=${t("table.move_column")}
+    showColumnLabel=${t("table.show_column")}
+    hideColumnLabel=${t("table.hide_column")}
+    alwaysShownColumnLabel=${t("table.column_always_shown")}
+    lastShownColumnLabel=${t("table.column_last_shown")}
+    columnPositionLabel=${t("table.column_position")}
+    .rows=${people}
+    .columns=${totalsColumns(
+      today,
+      month,
+      people.some((person) => person.tips !== undefined),
+    )}
+    .phoneRow=${(person: Person) => totalsPhoneRow(today, month, person)}
+    .rowKey=${(person: Person) => person.personId}
+    .rowClick=${(person: Person, opener: HTMLElement) => open(person.personId, opener)}
+    .rowClickLabel=${(person: Person) => person.name}
+  ></wt-data-table>`;
 }
