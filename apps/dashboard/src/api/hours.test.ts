@@ -331,3 +331,42 @@ it("sends only changed or unknown years together and refreshes Totals after corr
     watch.unsubscribe();
   }
 });
+
+it("distinguishes opening leave from previewing an earlier last day or cancellation", async () => {
+  const { api, calls } = await client();
+  await api.readLeave("a/b");
+  await api.readLeave("a/b", "2026-08-08");
+  await api.readLeave("a/b", null);
+  const route = "/box/management-api/absences/a%2Fb/change";
+  expect(calls.map(({ path, init }) => [path, init.method])).toEqual([
+    [route, "GET"],
+    [route + "?lastDay=2026-08-08", "GET"],
+    [route + "?cancel=true", "GET"],
+  ]);
+});
+
+it("sends the dates seen and retry id when cancelling leave and refreshes Totals", async () => {
+  const cache = new LiveData();
+  caches.push(cache);
+  const { api, calls } = await client(
+    (path) => (path.endsWith("/change") ? new Response(null, { status: 204 }) : { people: [] }),
+    cache,
+  );
+  const watch = cache.observe(api.totalsQuery("2026-08"), () => {});
+  try {
+    await expect.poll(() => watch.snapshot.value?.people).toEqual([]);
+    const edit = {
+      changeId: crypto.randomUUID(),
+      startsOn: "2026-08-05",
+      endsOn: "2026-08-10",
+      lastDay: null,
+    };
+    await api.changeLeave("a/b", edit);
+    expect(calls[1]?.path).toBe("/box/management-api/absences/a%2Fb/change");
+    expect(calls[1]?.init.method).toBe("POST");
+    expect(JSON.parse(String(calls[1]?.init.body))).toEqual(edit);
+    await expect.poll(() => calls[2]?.path).toBe(calls[0]?.path);
+  } finally {
+    watch.unsubscribe();
+  }
+});

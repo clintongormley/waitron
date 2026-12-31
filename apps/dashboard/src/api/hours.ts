@@ -8,6 +8,27 @@ import type {
   ManagerHours,
   PersonHours,
 } from "@waitron/dashboard-modules";
+import type { AbsenceKind } from "./staff-api.js";
+
+type LeaveDates = { startsOn: string; endsOn: string };
+
+type ApprovedLeave = LeaveDates & {
+  personId: string;
+  displayName: string;
+  kind: AbsenceKind;
+  preview?: {
+    year: number;
+    from: string;
+    through: string;
+    days: number;
+    before: number | null;
+    after: number | null;
+  }[];
+};
+
+function leavePath(absenceId: string) {
+  return `/management-api/absences/${encodeURIComponent(absenceId)}/change`;
+}
 
 export type MonthCloseSettings = { graceDays: number; holidayCoverageComplete: boolean };
 
@@ -135,6 +156,22 @@ export class HoursApi {
         { passive: true },
       ),
     );
+  }
+  readLeave(absenceId: string, lastDay?: string | null): Promise<ApprovedLeave> {
+    const query =
+      lastDay === undefined
+        ? ""
+        : lastDay === null
+          ? "?cancel=true"
+          : "?lastDay=" + encodeURIComponent(lastDay);
+    return this.request(leavePath(absenceId) + query, "GET");
+  }
+  async changeLeave(
+    absenceId: string,
+    edit: LeaveDates & { changeId: string; lastDay: string | null },
+  ): Promise<void> {
+    await this.request(leavePath(absenceId), "POST", edit);
+    this.liveData?.invalidate([{ type: "absences" }]);
   }
   async addToPayroll(personId: string, addition: PayrollAddition): Promise<void> {
     await this.request(
