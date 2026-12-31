@@ -268,8 +268,7 @@ export interface AdvancePaymentMoney {
   givenBack: number;
   /** A late card refund that the advance can no longer cover with a correction. */
   lateRefund?: number;
-  /** The applied amounts, in cents, of those refunds whose correction is not filed; `left` still
-   * counts them. */
+  /** The applied amounts, in cents, of those refunds whose correction is not filed. */
   toCorrect: number;
 }
 

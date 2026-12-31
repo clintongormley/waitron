@@ -258,8 +258,10 @@ Adding the payment is final. You can refund it in cash or outside Waitron while 
 is open or reopened. On a closed bill you can return the excess
 ([A2395 plan](../superpowers/plans/2026-12-25-c-a2395-booking-refund.md)).
 When a booking alone paid a bill that is reopened, cut and refunded, the close sends the booking's
-corrected receipt and the bill's €0.00 one the way staff press, unless another customer waits or the
-two documents name different customers. With any other payer, the booking's keeps its own way.
+corrected receipt and the bill's own the way staff press, unless another customer waits or the two
+documents name different customers. By Email, the booking's also keeps its own way when the box cannot
+email, or when the bill still owes, the booking's receipt names a customer and nobody waits for the
+bill's invoice. With any other payer, the booking's keeps its own way.
 
 No-show and Cancel on a
 booking whose payment is still waiting, and Refund… on that payment, file the corrective that takes it to zero, recorded in
@@ -1358,6 +1360,10 @@ stays open:
   offered. With the wine off and a second plate added before the switch, the old box then cancelling one plate and this
   box the other, 5.00 is due and 0.00 is offered. Find a bill still uses the old sum: it can list a bill with nothing left to give back, or 10.00 where 5.00
   is left.
+- A booking's 10.00 payment that the old box's records show on another bill counts for nothing here once the bill is
+  reopened (A2689), but Find a bill still counts it as paid: a 15.00 bill with 5.00 cash owes 10.00 on its own screen
+  and nothing there. When 5.00 of that payment was given back or kept as a tip before the records came, a bill cut to
+  5.00 rightly asks for 10.00; once that is paid it says 5.00 is overpaid and offers it back.
 - The closed bill's figures then do not add up on screen: 35.00 paid less 5.00 back shows a total of 25.00 and nothing
   overpaid, and once reopened a total of 30.00. With a 22.00 deposit on 25.00 the total reads 17.00.
 - A 25.00 bill, 22.00 of it a deposit, paid at the switch and corrected only by the old box, says 5.00 can be kept

@@ -578,7 +578,6 @@ export function refundableOf(
       advance.netApplied,
       addDecimal(centsToDecimal(advance.toCorrect), advance.waitingTip ?? ZERO),
     );
-    // Money spent on another bill already counts for nothing in `netApplied`.
     return { applied: compareDecimal(applied, ZERO) < 0 ? ZERO : applied, tip: advance.netTip };
   }
   const held = own.filter((refund) => refund.state !== "failed");

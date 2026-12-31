@@ -364,6 +364,12 @@ it.each(["kept as a tip", "given back"])(
     await returnedTo(now, old);
     const spent = { counts: ["0.00"], left: "0.00", refundable: { applied: "0.00", tip } };
     expect(await bookingPayment()).toEqual(spent);
+    // Less the tip or refunds, 10.00 was paid for this 5.00 meal and the other bill's 15.00.
+    expect(await onAdvance.balance(billId)).toMatchObject({
+      total: "5.00",
+      received: "-5.00",
+      outstanding: "10.00",
+    });
 
     await newDayCloseJob(now.venue, { at: (await nextDayClose()).at }).pass();
     expect(await bookingPayment()).toEqual(spent);

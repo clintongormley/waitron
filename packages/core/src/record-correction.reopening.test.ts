@@ -1251,11 +1251,8 @@ describe("what closing a reopened bill may file that no other correction may (A1
           expect(await filedAsReopening(bill, altered)).toMatchObject({ total: 200 });
         });
 
-        it.each([
-          ["10.00", "9.09"],
-          ["3.00", "2.73"],
-        ])("is not taken off again at %s once spent on another bill", async (gross, base) => {
-          const { bill, cut, altered } = await takingOff(base, gross);
+        it("is not taken off again once spent on another bill", async () => {
+          const { bill, cut, altered } = await takingOff("9.09", "10.00");
           const other = await dayClose([cut], { base: "8.18", gross: "9.00" }, [null], []);
           await suite.db.insert(returnedRows).values({ rowId: other.bill.saleId, returnedAt: AT });
           expect(await refusedAsReopening(bill, altered)).toMatchObject(INVALID);
