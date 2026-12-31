@@ -574,6 +574,24 @@ it.each([0, false])("refuses a deleted floor zone with active=%j", (active) => {
   ).not.toThrow();
 });
 
+it.each([
+  ["held_until_fired", { held_until_fired: 2 }],
+  ["fire_any_time", { fire_any_time: "1" }],
+  ["fire_any_time", { held_until_fired: 1, fire_any_time: 1 }],
+  ["warn_minutes", { warn_minutes: 121 }],
+  ["customer_names", { customer_names: { en: "Starters" } }],
+  ["customer_names", { customer_names: "{" }],
+  ["customer_names", { customer_names: '{"en":" Starters "}' }],
+])("refuses a kitchen course's bad %s, not a stored one: %j", (field, course) => {
+  const params = { field: `kitchen_courses.${field}` };
+  expect(() => validateCoreConfiguration({ kitchen_courses: [course] })).toThrowError(
+    expect.objectContaining({ code: "setup.request_invalid", params }),
+  );
+  const stored = { held_until_fired: 1, warn_minutes: 120, customer_names: '{"en":"Starters"}' };
+  const kitchen_courses = [{ ...stored, fire_any_time: 0 }, {}];
+  expect(() => validateCoreConfiguration({ kitchen_courses })).not.toThrow();
+});
+
 it("accepts the shared grey station colour for import", () => {
   expect(() => validateCoreConfiguration({ kitchen_stations: [{ colour: "grey" }] })).not.toThrow();
 });

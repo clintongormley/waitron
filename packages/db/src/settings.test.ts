@@ -7,6 +7,7 @@ import {
   saveSettings,
   type SettingsParse,
 } from "./index.js";
+import { EQUIPMENT_NOT_NEEDED, setEquipmentNotNeeded } from "./box-status.js";
 import { withTransaction } from "./tenancy.js";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -464,5 +465,36 @@ describe("replaceTransferredSettings", () => {
       expect(await readSettings(tx, PROBE)).toEqual({ doc: {}, revision: 1 });
     });
     expect(await readSettings(suite.db, PROBE)).toEqual({ doc: {}, revision: 1 });
+  });
+});
+
+describe("setEquipmentNotNeeded", () => {
+  const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+  const set = (kind: "printers" | "readers", notNeeded: boolean) =>
+    withTransaction(suite.db, (tx) => setEquipmentNotNeeded(tx, kind, notNeeded, null));
+
+  it("changes one kind, keeps the other, and saves nothing when the answer is the same", async () => {
+    await set("printers", false);
+    await set("printers", true);
+    await set("readers", true);
+    await set("readers", true);
+    await set("printers", false);
+    expect(await readSettings(suite.db, EQUIPMENT_NOT_NEEDED)).toEqual({
+      doc: { printers: false, readers: true },
+      revision: 3,
+    });
+  });
+  it.each([
+    ["printers", '{"readers":true}'],
+    ["readers", '{"printers":true}'],
+  ])("an unreadable %s answer stops a new one but not a reset, and is kept", async (field, doc) => {
+    suite.db.execute(sql`insert into settings
+      values ('equipment_not_needed', 1, 3, ${doc}, '2026-11-09T12:00:00.000Z', null)`);
+    await expect(set("printers", true)).rejects.toMatchObject({
+      code: "settings.invalid",
+      params: { module: "equipment_not_needed", field },
+    });
+    await set("printers", false);
+    expect(suite.db.get(sql`select doc, revision from settings`)).toEqual({ doc, revision: 3 });
   });
 });

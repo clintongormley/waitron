@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
+  advanceUsedElsewhereSql,
   cameBackSql,
   closedReopeningSql,
   correctivesOf,
@@ -13,6 +14,7 @@ import {
   ownCorrectivesOf,
 } from "./correctives-of.js";
 import { triggerRaised } from "./constraint-target.js";
+import { standingDocumentId } from "./standing-document.js";
 import { COVERAGE_REFUSAL } from "./trigger-refusals.js";
 import { captureError } from "./testing/errors.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
@@ -24,6 +26,7 @@ import {
   correctionReasonFor,
   seedDevice,
   seedNode,
+  seedPerson,
   seedVenue,
   seedWorkingOrder,
 } from "./testing/seed.js";
@@ -54,6 +57,7 @@ async function seller() {
       counterpartyLegalName?: string;
       counterpartyCountryCode?: string;
       workingOrderId?: string;
+      nodeId?: string;
     } = {},
   ): Promise<string> => {
     next += 1;
@@ -363,7 +367,7 @@ describe("a receipt made a full invoice, replaced, and moved to another customer
     const secondCredit = await cancel(second, OTHER_CUSTOMER);
     const third = await sell(900, CUSTOMER);
     await reissue(receipt, secondCredit, third);
-    return { sell, receipt, first, second, third };
+    return { sell, receipt, first, replacement, second, third };
   }
 
   it("names the document each credit cancelled, for a replacement its invoice, and says only the first link was made from the receipt", async () => {
@@ -408,6 +412,31 @@ describe("a receipt made a full invoice, replaced, and moved to another customer
     const last = await bill.sell(-300, { ...CUSTOMER, correctsSaleId: bill.third });
 
     expect(await correctives(bill.receipt)).toEqual([middle, last]);
+  });
+
+  it("acts on the last document moved to, and on another box's only once that box is taken over last", async () => {
+    const { sell, receipt, first, replacement, third } = await movedTwice();
+    const other = await seedNode(suite.db);
+    const { own } = suite.db.get<{ own: string }>(sql`select node_id as own from sales`)!;
+    const by = await seedPerson(suite.db);
+    const takeOver = (from: string, to: string) =>
+      suite.db.run(sql`insert into handover_activations values
+        (${randomUUID()}, 'emergency', ${from}, ${to}, '{}', ${by}, '2026-11-17T09:00:00.000Z')`);
+    const standing = (id: string, action: "invoice" | "replacement") =>
+      suite.db.get<{ id: string }>(sql`select ${standingDocumentId(sql`${id}`, action)} as id`)!.id;
+
+    const replacedBy = [first, replacement].map((id) => standing(id, "replacement"));
+    expect(replacedBy).toEqual([replacement, null]);
+    expect(standing(receipt, "invoice")).toBe(third);
+    takeOver(other, own);
+    const credit = await sell(-900, { creditsSaleId: receipt, nodeId: other });
+    const returned = await sell(900, { ...CUSTOMER, nodeId: other });
+    await reissue(receipt, credit, returned);
+    expect(standing(receipt, "invoice")).toBe(third);
+    takeOver(own, other);
+    expect(standing(receipt, "invoice")).toBe(third);
+    takeOver(other, own);
+    expect(standing(receipt, "invoice")).toBe(returned);
   });
 });
 
@@ -475,4 +504,24 @@ it("came back when it has no lines or its return named its bill, and is only a c
     { back: 1, closed: 1 },
     { back: 1, closed: 1 },
   ]);
+});
+
+it("names another bill's receipt that takes an advance off, until a correction gives it back", async () => {
+  const sell = await seller();
+  const { id: workingOrderId } = await seedWorkingOrder(suite.db);
+  const advance = await sell(3000);
+  const receipt = await sell(900, { workingOrderId });
+  const line = (saleId: string, lineTotal: number) =>
+    suite.db.insert(saleLines).values({
+      ...{ saleId, lineNo: 1, name: "Advance", descriptions: { en: "Advance" }, quantity: 1000 },
+      ...{ unitPrice: lineTotal, vatRate: 0, lineTotal, lineGross: lineTotal },
+      ...{ advanceRole: "deduction", deductsSaleId: advance },
+    });
+  const usedElsewhereThan = (id: string) =>
+    suite.db.get(sql`select ${advanceUsedElsewhereSql(sql`${advance}`, sql`${id}`)} as receipt`);
+  await line(receipt, -3000);
+  expect(usedElsewhereThan("another bill")).toEqual({ receipt });
+  expect(usedElsewhereThan(workingOrderId)).toEqual({ receipt: null });
+  await line(await sell(3000, { correctsSaleId: receipt }), 3000);
+  expect(usedElsewhereThan("another bill")).toEqual({ receipt: null });
 });
