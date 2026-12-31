@@ -688,6 +688,7 @@ The rest of this section was moved on 30 Dec 2026 (A2688) from DESIGN.md's Till 
 - Planned vs actual became part of Hours (A2677 part 6, #8001) with the owner's approval of the A2677 drawing, 30 Dec 2026. Its table of daily rows with no Total (4 Dec 2026) no longer applies. Sending somebody who may not see Hours to their first page without a message follows the other retired addresses; not an owner decision.
 - The Rota, the order inside a staff role (A2692 part 6a, #8003): frames `16d`, `16e` and `17` and the contracts and rota rules spec, approved by the owner on 30 Dec 2026. The frames do not draw Not in a slot, a "not needed" shift, or a role planned only on a closed day; those keep what the Rota already did.
 - A closed bill's money, the name of a booking's payment (A2727, #8127): the watcher, 31 Dec 2026 14:47, "use the words the till uses". "Other" when the box has no record of the place: lane P's read. Not owner decisions.
+- Check card payments and Keep as tip when the box does not answer (A2732, #8136): the watcher, 31 Dec 2026: the Check window closes on the press; Check again for Keep as tip, 17:21; the box's place, and an unconfirmed refund staying listed, 18:10, from lane P's read; Record closing its window when the row has left the list, 18:24. Not owner decisions, except that the box always floats.
 
 ## Guest, box and form pages
 
