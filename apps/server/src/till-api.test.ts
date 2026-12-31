@@ -30,7 +30,7 @@ import {
   updateOptionList,
   writeProductModifiers,
   addMember,
-  listMembers,
+  readSection,
   listAvailableProducts,
   removeMember,
 } from "@waitron/menu";
@@ -694,7 +694,7 @@ describe("zone-offer menu routes", () => {
 
     try {
       await withTransaction(suite.db, async (tx) => {
-        const [member] = (await listMembers(tx, held!.sectionId)).filter(
+        const [member] = (await readSection(tx, held!.sectionId)).members.filter(
           ({ ref }) => ref.kind === "product" && ref.productId === waterProduct.id,
         );
         await removeMember(tx, held!.sectionId, member!.id);

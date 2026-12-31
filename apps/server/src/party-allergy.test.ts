@@ -16,7 +16,7 @@ import {
   createExtraList,
   createProduct,
   deactivateMenu,
-  listMembers,
+  readSection,
   removeMember,
   requireMenuRoot,
   setMenuVariants,
@@ -456,7 +456,7 @@ describe("A669 candidate sets", () => {
       const removeDishes = () =>
         inTx(v, async (tx) => {
           const rootId = await requireMenuRoot(tx, menu.id);
-          for (const { id, ref } of await listMembers(tx, rootId))
+          for (const { id, ref } of (await readSection(tx, rootId)).members)
             if (ref.kind === "product") await removeMember(tx, rootId, id);
           await publishWorkingMenu(tx, menu.id);
         });

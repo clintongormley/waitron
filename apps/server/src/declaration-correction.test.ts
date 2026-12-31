@@ -24,7 +24,7 @@ import {
   createExtraList,
   createMenu,
   createProduct,
-  listMembers,
+  readSection,
   menuItems,
   previewMenu,
   queueMenuPublication,
@@ -651,7 +651,7 @@ describe("only a dish whose live menu the request changed is refreshed", () => {
     await inTx(v, async (tx) => {
       await publishWorkingMenu(tx, v.tables.menuId);
       const root = await requireMenuRoot(tx, v.tables.menuId);
-      const burger = (await listMembers(tx, root)).find(
+      const burger = (await readSection(tx, root)).members.find(
         ({ ref }) => ref.kind === "product" && ref.productId === v.productId("Burger"),
       )!;
       await removeMember(tx, root, burger.id);

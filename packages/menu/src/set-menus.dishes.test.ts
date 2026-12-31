@@ -13,14 +13,7 @@ import { useMenuDb } from "../test/fixtures.js";
 import { duplicateMenu } from "./menu-copy.js";
 import { requireMenuRoot } from "./menu-structure.js";
 import { createMenu, deactivateMenu, updateMenuDetails, updateMenuItem } from "./operations.js";
-import {
-  addMember,
-  addProducts,
-  createSectionIn,
-  moveMember,
-  removeMember,
-  replaceMember,
-} from "./sections.js";
+import { addMember, addProducts, createSectionIn, removeMember } from "./sections.js";
 import {
   addSetMenuDishes,
   copySetMenuDishes,
@@ -418,12 +411,9 @@ it("updates the draft stamp on menu, structure, surcharge, line and variant writ
   vi.useFakeTimers({ toFake: ["Date"] });
   const writes = [
     () => app((tx) => updateMenuDetails(tx, f.menuId, { names: { en: "New lunch" } })),
-    () => app((tx) => moveMember(tx, f.root, member.id, 1)),
     () => app((tx) => updateMenuItem(tx, f.menuId, item, { grossPrice: "5.00" })),
     () => app((tx) => choosing(tx, item, false)),
     () => app((tx) => saveSetMenuLines(tx, f.menuId, [line(f.mains, f.starters)])),
-    () =>
-      app((tx) => replaceMember(tx, f.root, member.id, { kind: "product", productId: f.salad })),
     () => app((tx) => removeMember(tx, f.root, member.id)),
     () => app((tx) => addSetMenuDishes(tx, f.menuId, [pick(f.soup)])),
   ];

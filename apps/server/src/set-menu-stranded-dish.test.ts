@@ -7,7 +7,7 @@ import {
   addProducts,
   addSetMenuDishes,
   createUnit,
-  listMembers,
+  readSection,
   menuItems,
   removeMember,
   requireMenuRoot,
@@ -256,7 +256,7 @@ it("moves Water away and leaves the Daily at 14.00 when Hake's unit became a mea
 async function hakeOffSetMenus(tx: Transaction) {
   for (const { menuId } of [spec.daily, spec.special]) {
     const root = await requireMenuRoot(tx, menuId);
-    const [member] = (await listMembers(tx, root)).filter(
+    const [member] = (await readSection(tx, root)).members.filter(
       ({ ref }) => ref.kind === "product" && ref.productId === spec.productIds.Hake,
     );
     await removeMember(tx, root, member!.id);
