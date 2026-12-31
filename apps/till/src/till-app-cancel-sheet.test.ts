@@ -177,6 +177,10 @@ it.each(["comp", "void"] as const)(
     expect(read).toHaveBeenCalledOnce();
     failed.reject(new TypeError("offline"));
     await flush(el);
+    expect(button().closest("wt-row-actions")!.textContent).toContain(
+      discount ? t("adjust.reasons_error") : codeMessage("server.internal"),
+    );
+    expect(banner(el)).toBeNull();
     expect(button().hasAttribute("aria-busy")).toBe(false);
     await userEvent.click(button());
     expect(read).toHaveBeenCalledTimes(2);
@@ -190,6 +194,33 @@ it.each(["comp", "void"] as const)(
     expect(el.shadowRoot!.querySelector("till-discount-sheet:not([inert])")).toBeNull();
   },
 );
+
+it("lets Cancel retry while the dismissed read is still pending", async () => {
+  const late = deferred<unknown>();
+  const read = vi
+    .fn()
+    .mockReturnValueOnce(late.promise)
+    .mockImplementation(cancellationStubs().getCancellation);
+  const el = await tableWithSentWine({ getCancellation: read });
+  async function pressCancel() {
+    await openSentDetails(panelOf(el), "line-1");
+    const button = panelOf(el).shadowRoot!.querySelector<HTMLElement>(
+      "li[data-open] [data-sent-line-void]",
+    )!;
+    await userEvent.click(button);
+    return button.closest("wt-row-actions")!;
+  }
+  const sheet = await pressCancel();
+  expect(read).toHaveBeenCalledOnce();
+  sheet.hide();
+  await expect.poll(() => dishSheetOpen(el)).toBe(false);
+  await pressCancel();
+  expect(read).toHaveBeenCalledTimes(2);
+  await expect.poll(() => cancelSheet(el)).not.toBeNull();
+  late.reject(new TypeError("offline"));
+  await flush(el);
+  expect(banner(el)).toBeNull();
+});
 
 afterEach(async () => {
   await page.viewport(1280, 900);

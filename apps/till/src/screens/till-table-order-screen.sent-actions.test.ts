@@ -611,12 +611,14 @@ it.each([false, true])(
   async (takesOrders) => {
     const el = await openLine("held", {
       takesOrders,
+      party: switcherParty,
       bills: [{ ...bill("open"), reopened: true }],
       lines: [heldLine()],
     });
     await openMore(el);
     expect(!!s(el, "[data-sent-line-comp]")).toBe(takesOrders);
     expect(!!s(el, "[data-sent-line-void]")).toBe(takesOrders);
+    expect(!!panelOf(el).toggleSent).toBe(takesOrders);
   },
 );
 

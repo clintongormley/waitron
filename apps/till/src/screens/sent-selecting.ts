@@ -190,6 +190,7 @@ export class SentSelecting implements ReactiveController {
   get available(): boolean {
     const { party, currentOrders } = this.host;
     return (
+      !this.host.dishChangesDisabled &&
       party !== null &&
       currentOrders !== null &&
       !this.drafting() &&

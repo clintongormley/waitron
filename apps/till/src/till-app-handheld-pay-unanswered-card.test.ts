@@ -928,7 +928,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         "other@example.org",
       );
       await vi.waitFor(() =>
-        expect(delivery.emailResult("second")?.line).toBe("It may already have been delivered."),
+        expect(delivery.emailResult("second")?.line).toBe(
+          "The receipt may already have been emailed.",
+        ),
       );
     });
 

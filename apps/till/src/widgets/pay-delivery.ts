@@ -99,7 +99,7 @@ export class PayDelivery {
           invoiceDeliveryRefusalOf(error).code === "invoice_delivery.active"
             ? "paid.receipt_active"
             : unanswered
-              ? "invoice.delivery_late_check"
+              ? "paid.receipt_uncertain"
               : "paid.receipt_not_sent",
         );
         this.pay.requestUpdate();

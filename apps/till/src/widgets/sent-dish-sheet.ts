@@ -1,4 +1,4 @@
-import { formMessageStyles } from "@waitron/ui";
+import { formMessage, formMessageStyles } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { html as staticHtml, unsafeStatic } from "lit/static-html.js";
 import {
@@ -163,6 +163,7 @@ export interface SentDishSheetView {
   /** Who at the table is allergic to the dish. */
   allergy: string | undefined;
   disabled: boolean;
+  dishError?: string;
   asking?: "station" | "comp" | "void";
   choices: readonly SentSheetChoice[];
   serves?: TemplateResult | typeof nothing;
@@ -415,7 +416,7 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
             >${undoWords}</wt-button
           >
         </div>`
-  }${ordinary}${cancel}${sentChangeRefusal(change)}`;
+  }${ordinary}${cancel}${view.dishError ? formMessage(view.dishError) : sentChangeRefusal(change)}`;
 }
 
 /** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row.

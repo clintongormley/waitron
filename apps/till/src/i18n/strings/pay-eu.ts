@@ -384,6 +384,7 @@ export const basquePay = {
   "paid.receipt_failed": "Ezin izan da tiketa inprimatu",
   "paid.receipt_no_printer": "Ez dago tiket-inprimagailurik esleituta",
   "paid.receipt_not_sent": "Tiketa bidali gabe",
+  "paid.receipt_uncertain": "Baliteke tiketa dagoeneko posta elektronikoz bidali izana.",
   "paid.receipt_options": "Tiketaren aukerak",
   "paid.receipt_printed": "Tiketa hemen inprimatu da: {printer}",
   "paid.receipt_printed_unnamed": "Tiketa inprimatu da",

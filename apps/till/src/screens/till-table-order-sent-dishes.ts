@@ -64,6 +64,7 @@ import { discountTarget, heldLinesFree } from "../state/discounted-whole.js";
 
 export interface SentLinePending {
   reading?: "comp" | "void";
+  dishError?: string;
   info: SentLineInfo;
   api: TillApi | undefined;
   partyId: string | null;
@@ -253,6 +254,7 @@ export class TableOrderSentDishes {
       );
   }
 
+  /** Run last in willUpdate so a change is checked against the current dish and bill. */
   #followSentChange(): void {
     const seed = this.#sentChangeSeed;
     if (this.options.sentChange === null && seed === undefined) return;
@@ -504,6 +506,7 @@ export class TableOrderSentDishes {
     return true;
   }
 
+  /** Consume the refusal even when the banner shows it, so a redraw cannot reopen it. */
   #reopenRefusedChange(): void {
     const refusal = this.#host.changeRefusal;
     if (refusal === null) return;
@@ -664,16 +667,26 @@ export class TableOrderSentDishes {
         ? { kind: "comp", target, sentLineId: pending.info.lineId }
         : { lineId, ...lineIds, ...preparation };
       this.options.dispatch(target ? "adjust" : "cancel-item", detail);
-      if (!detail.reading || !sheet || started || this.options.sentPart?.pending === pending) {
+      if (
+        !detail.reading ||
+        !sheet?.hasAttribute("data-open") ||
+        started ||
+        this.options.sentPart?.pending === pending
+      ) {
         this.options.sentLinePending = null;
         void this.#host.updateComplete.then(() => sheet?.hide());
         return;
       }
       detail.currentDish = () =>
         this.options.sentLinePending === pending && sheet.hasAttribute("data-open");
+      const dismiss = detail.dismissRead;
+      if (dismiss) sheet.addEventListener("wt-row-actions-toggle", dismiss);
+      pending.dishError = undefined;
       pending.reading = target ? "comp" : "void";
       this.#host.requestUpdate();
       void detail.reading.finally(() => {
+        if (dismiss) sheet.removeEventListener("wt-row-actions-toggle", dismiss);
+        pending.dishError = detail.dishError;
         pending.reading = undefined;
         this.#host.requestUpdate();
       });
@@ -757,6 +770,7 @@ export class TableOrderSentDishes {
         !!pending.reading ||
         this.options.sentStationAsking !== null ||
         recall?.busy === true,
+      dishError: pending.dishError,
       asking: this.options.sentStationAsking === pending ? "station" : pending.reading,
       change: this.#change.step(pending, offers),
       quantityActions:

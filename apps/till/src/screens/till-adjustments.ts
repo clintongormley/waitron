@@ -48,6 +48,7 @@ import type { DiscountPreviewDetail } from "../widgets/discount-sheet.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import { partyTitle } from "../widgets/table-targets.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
+import { t } from "../i18n/t.js";
 import type { CounterLoad, DishRead } from "./item-cancellation.js";
 
 type KitchenRead = { read: CancellationRead } | { refused: unknown };
@@ -324,8 +325,10 @@ export class TillAdjustments {
         session === this.host.operatorSession &&
         shown() &&
         (bill === null || this.host.billCompositionCurrent(bill))
-      )
-        this.host.errorKey = "adjust.reasons_error";
+      ) {
+        if (detail.currentDish) detail.dishError = t("adjust.reasons_error");
+        else this.host.errorKey = "adjust.reasons_error";
+      }
       return;
     } finally {
       ours = this.#opening === mine;

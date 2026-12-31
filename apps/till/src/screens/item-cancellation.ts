@@ -42,13 +42,18 @@ export type CancelItemDetail = Pick<
   "lineId" | "lineIds" | "preparationStarted" | "offBill"
 > & {
   reading?: Promise<void>;
+  dismissRead?: () => void;
   currentDish?: () => boolean;
+  dishError?: string;
   selection?: CancelSelection;
   /** Set once this is heard: whether a request taking the dish off is out or was answered. */
   sent?: boolean;
 };
 
-export type DishRead = Pick<CancelItemDetail, "reading" | "currentDish">;
+export type DishRead = Pick<
+  CancelItemDetail,
+  "reading" | "dismissRead" | "currentDish" | "dishError"
+>;
 
 type CancellationScope = Pick<
   CancellingItem,
@@ -208,6 +213,9 @@ export class ItemCancellation {
       asked: event.detail,
       controller: new AbortController(),
     };
+    event.detail.dismissRead = () => {
+      if (this.host.cancelItemRead === opening) this.closeCancelItem();
+    };
     this.host.cancelItemRead = opening;
     this.host.errorKey = undefined;
     try {
@@ -270,11 +278,11 @@ export class ItemCancellation {
       };
     } catch (error) {
       if (event.detail.currentDish?.() === false) return;
-      if (this.host.cancelItemRead === opening && this.cancellationCurrent(opening))
-        this.host.errorKey = cancelRefusal(
-          (error as { code?: string } | undefined)?.code ?? "server.internal",
-          event.detail.selection?.count,
-        );
+      if (this.host.cancelItemRead === opening && this.cancellationCurrent(opening)) {
+        const code = (error as { code?: string } | undefined)?.code ?? "server.internal";
+        if (event.detail.currentDish) event.detail.dishError = codeMessage(code);
+        else this.host.errorKey = cancelRefusal(code, event.detail.selection?.count);
+      }
     } finally {
       if (this.host.cancelItemRead === opening) this.host.cancelItemRead = undefined;
     }
