@@ -157,7 +157,7 @@ it.each(["en", "es"] as const)(
     expect(inZone).toBe(
       locale === "en"
         ? "An order is still open or placed in this department."
-        : "Hay un pedido abierto o enviado en este departamento.",
+        : VENUE_SERVICE_STRINGS.es["venue.delete_refusal_department_order_in_progress"],
     );
     expect(inDepartment).toBe(inZone);
   },
