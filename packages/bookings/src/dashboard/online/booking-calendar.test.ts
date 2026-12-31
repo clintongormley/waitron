@@ -348,6 +348,14 @@ test("Calendar shows the season, inherited, cleared and replaced dates in the pr
       return Response.json(replies.get(key));
     },
   });
+  const shortened = {
+    date,
+    weekday: 5,
+    seasonId: "winter",
+    specialDay,
+    dayCutover: "05:00",
+    open: [{ startsAt: "13:15", endsAt: "14:30" }],
+  };
   const result = await show!(
     request,
     "hall",
@@ -357,11 +365,14 @@ test("Calendar shows the season, inherited, cleared and replaced dates in the pr
       { date, weekday: 5, seasonId: "winter", specialDay },
       { date: "2027-01-09", weekday: 6, seasonId: "winter", specialDay },
       { date: "2027-01-10", weekday: 0, seasonId: "winter", specialDay },
-    ].map((day) => ({ ...day, dayCutover: "05:00" })),
+    ].map((day) => ({ ...day, dayCutover: "05:00", open: [slot] })),
   );
   expect(activity).not.toHaveBeenCalled();
   expect(result.periods).toMatchObject([{ id: "quiet", name: "Quiet", colour: "green" }]);
   const quiet = { periodId: "quiet", startsAt: "13:00", endsAt: "15:00" };
+  expect((await show!(request, "hall", [shortened])).ranges).toEqual([
+    [{ ...quiet, ...shortened.open[0] }],
+  ]);
   expect(result.ranges).toEqual([[quiet], [], [quiet], [], [{ ...quiet, startsAt: "14:00" }]]);
 });
 
@@ -381,8 +392,19 @@ test("Calendar only lists sittings inside the painted block", async () => {
           })
         : Response.json(replies.get(String(url).replace("/management-api/", ""))),
   });
+  const day = {
+    date: "2027-01-04",
+    weekday: 1,
+    seasonId: "winter",
+    specialDay: null,
+    dayCutover: "05:00",
+  };
   const result = await BOOKINGS_DASHBOARD.calendarPainter![0]!.show!(request, "hall", [
-    { date: "2027-01-04", weekday: 1, seasonId: "winter", specialDay: null, dayCutover: "05:00" },
+    { ...day, open: [slot] },
+    { ...day, open: [{ ...slot, endsAt: "14:30" }] },
+    { ...day, open: [{ ...slot, endsAt: "13:30" }] },
   ]);
   expect(result.ranges[0]).toMatchObject([{ detail: "13:30, 14:30" }]);
+  expect(result.ranges[1]).toMatchObject([{ detail: "13:30", endsAt: "14:30" }]);
+  expect(result.ranges[2]).toEqual([]);
 });

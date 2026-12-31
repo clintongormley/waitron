@@ -99,6 +99,7 @@ export interface DashboardCalendarPainter {
     departmentId: string,
     days: readonly {
       date: string;
+      open: readonly { startsAt: string; endsAt: string }[];
       weekday: number;
       dayCutover: string;
       seasonId: string | null;

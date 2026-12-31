@@ -1045,3 +1045,14 @@ it.each(["month", "week"])(
       .toBe("2026-12-08");
   },
 );
+
+it("opens Bar from its name in desktop Month", async () => {
+  await page.viewport(1280, 920);
+  const { el } = await mount({ show: "online" });
+  onlineCalendar(el);
+  await expect.poll(() => text(monthRoot(el)?.querySelector(".key"))).toContain("Busy");
+  const bar = cell(el, "2026-12-07")!.querySelector<HTMLElement>('[title="Bar"] .row-name')!;
+  await userEvent.click(bar);
+  await expect.poll(() => location.pathname).toContain("/view/online/");
+  expect(location.pathname).toContain("/department/bar/date/2026-12-07");
+});

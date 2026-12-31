@@ -119,10 +119,17 @@ export class CalendarPaint {
     const painter = ctx?.calendarPainter?.find((p) => p.show);
     const show = painter?.show;
     if (!source || !show || !ctx) return;
-    const days = source.days.map((day) => ({ ...day, weekday: weekdayOf(day.date) }));
+
     void Promise.all(
       source.days[0]!.departments.map(async ({ departmentId }) => {
         const department = departments.find((d) => d.id === departmentId)!;
+        const days = source.days.map((day) => ({
+          ...day,
+          weekday: weekdayOf(day.date),
+          open: day.closedAllDay
+            ? []
+            : day.departments.find((d) => d.departmentId === departmentId)!.ranges,
+        }));
         const { periods, ranges } = await show(ctx.request, departmentId, days);
         return {
           department: { id: departmentId, name: department.name, zones: [], periods },

@@ -1,5 +1,5 @@
 import type { DashboardCalendarPainter, DashboardRequest } from "@waitron/dashboard-kit";
-import type { PaintPeriod } from "@waitron/venue-service/painter";
+import { stepSpan, clockAt, type PaintPeriod } from "@waitron/venue-service/painter";
 import type { BookingProfile } from "../../online/profile.js";
 import { blockDetail, bookingHours, savedPaint, type BookingPaintDay } from "./booking-paint.js";
 
@@ -38,13 +38,26 @@ export const bookingShow: NonNullable<DashboardCalendarPainter["show"]> = async 
   ]);
   return {
     periods: profiles,
-    ranges: ranges.map((blocks, i) =>
-      blocks.map((block) => {
+    ranges: ranges.map((blocks, i) => {
+      const { dayCutover: cutover, open } = days[i]!;
+      return blocks.flatMap((block) => {
         const arrivals = profiles.find((p) => p.id === block.periodId)?.arrivals;
-        return arrivals?.kind === "sittings"
-          ? { ...block, detail: blockDetail(block, days[i]!.dayCutover, arrivals, blocks, false) }
-          : block;
-      }),
-    ),
+        const [start, end] = stepSpan(block, cutover);
+        return open.flatMap((hours) => {
+          const [from, to] = stepSpan(hours, cutover);
+          const left = Math.max(start, from),
+            right = Math.min(end, to);
+          if (left >= right) return [];
+          const part = {
+            ...block,
+            startsAt: clockAt(left, cutover),
+            endsAt: clockAt(right, cutover),
+          };
+          if (arrivals?.kind !== "sittings") return [part];
+          const detail = blockDetail(part, cutover, arrivals, blocks, false, right === to);
+          return detail ? [{ ...part, detail }] : [];
+        });
+      });
+    }),
   };
 };

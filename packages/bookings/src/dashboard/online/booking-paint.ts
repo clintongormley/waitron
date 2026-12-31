@@ -66,6 +66,7 @@ export function blockDetail(
   arrivals: BookingProfile["arrivals"],
   day: readonly Paint[] = [],
   compact = true,
+  closes = false,
 ) {
   const [start, end] = stepSpan(paint, cutover);
   if (compact && end - start < 60) return "";
@@ -73,7 +74,9 @@ export function blockDetail(
   const touching = day.some((b) => b !== paint && b.startsAt === paint.endsAt);
   return arrivals.times
     .map((time) => ({ time, minute: stepSpan({ startsAt: time, endsAt: time }, cutover)[0] }))
-    .filter(({ minute }) => minute >= start && (minute < end || (minute === end && !touching)))
+    .filter(
+      ({ minute }) => minute >= start && (minute < end || (minute === end && !touching && !closes)),
+    )
     .sort((a, b) => a.minute - b.minute)
     .map(({ time }) => time)
     .join(", ");

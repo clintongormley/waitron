@@ -627,7 +627,12 @@ export class OpeningHoursMonthView extends LitElement {
           ></span>`;
         })}
       </span>`;
-      return html`<span class="named-track" title=${row.name} aria-hidden="true">
+      return html`<span
+        class="named-track"
+        data-row=${this.painted ? row.key : nothing}
+        title=${row.name}
+        aria-hidden="true"
+      >
         ${
           this.narrow
             ? nothing

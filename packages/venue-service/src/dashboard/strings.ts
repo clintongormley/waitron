@@ -5640,7 +5640,7 @@ const eu = {
   "calendar.no_booking_hours": "Erreserba-ordutegirik ez",
   "calendar.booking_load_error": "Ezin izan da lineako erreserben ordutegia kargatu.",
   "calendar.booking_help":
-    "Koloreek erreserba-profilak adierazten dituzte. Bezeroek ordu horietan iristeko erreserba egin dezakete. Aukeratu egun edo denboraldi bat ordutegia aldatzeko.",
+    "Koloreek erreserba-profilak adierazten dituzte. Bezeroek ordu horietan iristeko erreserba egin dezakete. Aukeratu egun edo sasoi bat ordutegia aldatzeko.",
   "calendar.key_help":
     "Jaiegunak gorriz ageri dira, eta egun bereziek ertz morea dute. Sakatu egun bat haren ordutegia ikusteko, edo sasoi bat ohiko astea ezartzeko.",
   "calendar.area_required":
