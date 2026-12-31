@@ -454,8 +454,7 @@ export async function closedBillMoney(
   );
 }
 
-/** What each of these closed bills owes, in cents, leaving out those that owe nothing. Name no
- * deferred bill: {@link closedBillMoney} also allows for a deferred payment, this does not. */
+/** What each of these closed bills owes, in cents, leaving out those that owe nothing. */
 export async function closedBillsOwing(
   tx: Transaction,
   billIds: readonly string[],

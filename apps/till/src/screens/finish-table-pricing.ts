@@ -4,7 +4,7 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import { settledOwes, stillToPay } from "../state/bill-state.js";
 import { cancelRefundShare, compareDecimal, decimal, type Decimal } from "@waitron/shared";
-/** {@link stillToPay}, or a deferred bill a refund left owing: Finish table refuses over either. */
+/** {@link stillToPay}, or a deferred bill still owing: Finish table refuses over either. */
 export function finishWaitsOn(bill: PartyBill): boolean {
   return stillToPay(bill) || settledOwes(bill);
 }

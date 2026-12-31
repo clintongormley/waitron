@@ -2709,6 +2709,27 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(sent()).toEqual([["wo-4", "p1", "5.50"]]);
     });
 
+    it("shows the next changed bill once one is closed still owing", async () => {
+      const other = { id: "wo-check", pays: [{ id: "other", cents: 600 }], extra: 300 };
+      const { el } = await finished([...oneBill(undefined, -700), other], {
+        after: "unfiled",
+        previewFinish: async () => ({ overpaid: "-7.00" }),
+        getInvoiceDeliveryOptions: async () => ({ nothingToCorrect: true }),
+        closeReopenedBill: async () => {
+          const [first, second] = await api.getPartyBills("v1");
+          const closed = { ...first!, status: "settled" as const, reopened: false };
+          vi.mocked(api.getPartyBills).mockResolvedValue([closed, second!]);
+          return closed;
+        },
+      });
+      await choose(el, true);
+      expect(tableOrder(el)?.orderId).toBe("wo-4");
+      pastEarlyPress();
+      const root = tableOrder(el)!.shadowRoot!;
+      root.querySelector<HTMLElement>('[data-foot="reopened-close"]')!.click();
+      await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-check");
+    });
+
     it("shows Refund above the foot of a long order after cancellation", async () => {
       const previous = [innerWidth, innerHeight] as const;
       await page.viewport(390, 844);

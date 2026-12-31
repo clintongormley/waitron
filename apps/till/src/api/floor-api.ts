@@ -54,9 +54,10 @@ export interface FloorZone {
   showsBillCodes?: true;
 }
 /**
- * The party seated at a table (`TableState.party`). `outstanding` is what the party's open and placed
- * bills still owe, merged parties' bills included, as a two-place decimal string; `billCount` leaves
- * out abandoned bills; `tableIds` lists every table the party sits at, in the order they joined it.
+ * The party seated at a table (`TableState.party`). `outstanding` is what the party's bills still
+ * owe, closed ones too but not a deferred one or one left unpaid, merged parties' bills included, as
+ * a two-place decimal string; `billCount` leaves out abandoned bills; `tableIds` lists every table
+ * the party sits at, in the order they joined it.
  * `revision` is what a command that changes the party's tables or bills sends back.
  */
 export interface TableParty {
@@ -72,7 +73,7 @@ export interface TableParty {
   displayName: string;
   /**
    * The bill a table opens on: the lowest-numbered open or placed bill, else the lowest-numbered
-   * closed one a refund left owing (not a deferred one), else the highest-numbered shown bill, else
+   * closed one still owing (not a deferred one), else the highest-numbered shown bill, else
    * null. A read for opening the screen only.
    */
   openingBillId: string | null;

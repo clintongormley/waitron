@@ -483,6 +483,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   When staff choose Not paid and the card is on the old box's receipt, the bill's payment list still lets staff refund that card, in cash, to the card or outside Waitron. Decide whether to refuse that (A2497).
   Keep the [Cash from choice](superpowers/plans/2026-12-26-f-a2448-cash-from.md) on unassigned tills when changing refunds (owner, 26 December 2026).
   Prevent a second refund after an emergency switch when the old box returns sales alone (A2468, lane I).
+  Decide whether a tip already used to pay the bill goes back before or after the guests' cards when staff refund part in
+  cash. Today it can go first (`payoutParts`, `packages/shared/src/payout-order.ts`; left open by A2604). Run on 31 December
+  2026: the bill, tips and drawer are right as it is, and going first left more that can still go back to the card (A2742).
   [Detail](backlog/till.md#overpaid-open-bills-overpaid-bills-lane-f)
 
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane D).**

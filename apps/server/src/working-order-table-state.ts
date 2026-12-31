@@ -58,7 +58,7 @@ export interface TableParty {
   displayName: string;
   /**
    * The bill the till opens the table on: the lowest-numbered open or placed bill, else the
-   * lowest-numbered closed one a refund left owing (not a deferred one), else the highest-numbered
+   * lowest-numbered closed one still owing (not a deferred one), else the highest-numbered
    * shown bill, else null. Only a read for opening the screen; nothing writes to it or sends to it
    * in its stead.
    */

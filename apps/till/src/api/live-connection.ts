@@ -164,6 +164,7 @@ export const TILL_LIVE_TYPES: Readonly<Record<string, readonly string[]>> = {
     "kitchen_stations",
     "bill_payments",
     "refunds",
+    "invoice_corrections",
   ],
   transfers: [
     ...DEVICE_TYPES,

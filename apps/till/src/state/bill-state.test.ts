@@ -166,6 +166,10 @@ describe("billToShow", () => {
   it("else takes the lowest-numbered bill still owing, skipping a paid Bill 1", () => {
     expect(billToShow("wo-9", read)).toBe("wo-2");
     expect(billToShow(undefined, read)).toBe("wo-2");
+    const owes = { ...three, status: "settled" as const, outstanding: "5.00" };
+    expect(billToShow(undefined, [{ ...one, outstanding: "5.00" }, two])).toBe("wo-2");
+    expect(billToShow(undefined, [one, owes])).toBe("wo-3");
+    expect(billToShow(undefined, [one, { ...owes, deferred: true }])).toBe("wo-1");
   });
 
   it("else the lowest-numbered shown bill, never an abandoned one", () => {
@@ -214,11 +218,7 @@ describe("stillToPay", () => {
     ["a placed bill at zero with no receipt", { status: "placed", outstanding: "0.00" }, false],
     ["a settled bill", { status: "settled", outstanding: "0.00" }, false],
     ["a closed bill a refund left owing", { status: "settled", outstanding: "5.00" }, true],
-    [
-      "a closed bill owing, deferred",
-      { status: "settled", outstanding: "5.00", deferred: true },
-      false,
-    ],
+    ["one owing, but deferred", { status: "settled", outstanding: "5.00", deferred: true }, false],
     ["an abandoned bill", { status: "abandoned", outstanding: "10.00" }, false],
   ] as const)("%s: %#", (_, over, expected) => {
     expect(stillToPay(bill(over))).toBe(expected);

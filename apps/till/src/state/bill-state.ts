@@ -92,7 +92,7 @@ export function readsBalance(
   return bill?.hasPayments === true || bill?.bookingPaymentWaiting === true;
 }
 
-/** A closed bill a refund left owing, not one left unpaid. */
+/** A closed bill that still owes money, not one left unpaid. */
 export function settledOwes(
   bill: Pick<PartyBill, "status" | "outstanding" | "leftUnpaid">,
 ): boolean {
@@ -437,8 +437,9 @@ export function shownBills(bills: readonly PartyBill[]): PartyBill[] {
 
 /**
  * The bill to show of `bills`, the party's bills as last read: `kept`, the bill on screen, while it
- * is still shown; else the lowest-numbered bill still owing; else the lowest-numbered shown bill;
- * none when no bill is shown. Abandoned bills are never chosen.
+ * is still shown; else the lowest-numbered open or placed bill; else the lowest-numbered closed one
+ * still owing (not a deferred one); else the lowest-numbered shown bill; none when no bill is shown.
+ * Abandoned bills are never chosen.
  */
 export function billToShow(
   kept: string | undefined,
@@ -448,6 +449,7 @@ export function billToShow(
   return (
     shown.find((bill) => bill.workingOrderId === kept) ??
     shown.find((bill) => !bill.leftUnpaid && owing(bill)) ??
+    shown.find(closedToPay) ??
     shown[0]
   )?.workingOrderId;
 }

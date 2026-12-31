@@ -113,7 +113,7 @@ function aboveZero(owed: Decimal): Decimal[] {
   return compareDecimal(owed, decimal("0")) > 0 ? [owed] : [];
 }
 
-/** What each of the table's bills leaves to pay (open, placed, or closed and left owing by a refund;
+/** What each of the table's bills leaves to pay (open, placed, or closed and still owing;
  * not left unpaid or deferred), those leaving nothing left out: the shown bill at `shownOwes`, a
  * bill not yet in `bills` included, and every other bill at its {@link leftToPay}. The shown
  * bill's unsent dishes come from `shownOwes`, since this device's copy may be newer than the

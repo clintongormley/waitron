@@ -418,23 +418,15 @@ describe("Paid while another bill of the table is closed and owes money", () => 
 
   /** Bill 1 paid in full, with Bill 2, €20.00 in all, closed and owing €5.00. */
   async function payBill1(over: Partial<PartyBill> = {}) {
-    const bill2 = billOf({
-      workingOrderId: "wo-5",
-      billNumber: 2,
-      status: "settled",
-      total: "20.00",
-      outstanding: "5.00",
-      hasPayments: true,
-      receiptAvailable: true,
-      invoiceNumber: "A/8",
-      ...over,
-    });
+    const closed = { status: "settled", outstanding: "5.00", hasPayments: true } as const;
+    const bill1 = billOf(closed);
+    const own = { workingOrderId: "wo-5", billNumber: 2, total: "20.00", invoiceNumber: "A/8" };
+    const bill2 = billOf({ ...closed, ...own, receiptAvailable: true, ...over });
     const owing = refunded("completed");
     const balances: Record<string, BillBalance> = {
       "wo-4": owing,
       "wo-5": { ...owing, workingOrderId: "wo-5", total: "20.00", received: "15.00" },
     };
-    const bill1 = billOf({ status: "settled", outstanding: "5.00", hasPayments: true });
     const { el, api } = await openClosed({
       api: {
         getPartyBills: vi.fn(async () => [{ ...bill1 }, { ...bill2 }]),
@@ -444,16 +436,9 @@ describe("Paid while another bill of the table is closed and owes money", () => 
           (id === "wo-4" ? bill1 : bill2).outstanding = "0.00";
           const before = balances[id]!;
           const payment = paymentOf({ id: `pay-${id}`, applied: "5.00", tendered: "5.00" });
-          balances[id] = {
-            ...before,
-            received: before.total,
-            outstanding: "0.00",
-            payments: [...before.payments, payment],
-          };
-          return takenOf(payment, balances[id], {
-            ...invoiceOf(before.total),
-            invoiceType: "F2",
-          });
+          const paid = { received: before.total, outstanding: "0.00" };
+          balances[id] = { ...before, ...paid, payments: [...before.payments, payment] };
+          return takenOf(payment, balances[id], { ...invoiceOf(before.total), invoiceType: "F2" });
         }),
       },
     });

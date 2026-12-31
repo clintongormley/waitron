@@ -132,7 +132,12 @@ export class FinishTable {
       ) {
         this.#changed = undefined;
         const remaining = this.host.partyBills
-          .filter((b) => changed.ids.includes(b.workingOrderId) && stillToPay(b))
+          .filter(
+            (b) =>
+              b.workingOrderId !== active &&
+              changed.ids.includes(b.workingOrderId) &&
+              stillToPay(b),
+          )
           .map((b) => b.workingOrderId);
         if (remaining.length) void this.showChanged(changed.context, remaining);
       }

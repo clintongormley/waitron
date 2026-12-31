@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -74,14 +74,11 @@ it("counts a closed bill's €5.00 once its card refund arrives, until it is pai
 
 it("adds the closed bill to the open one at both joined tables, and opens on it once the other is paid", async () => {
   const { tableId, partyId, tabId, other } = await closedBesideOpen();
-  const expectedPartyRevision = await partyRevisionOf(venue, tabId);
+  const revision = await partyRevisionOf(venue, tabId);
+  const ask = { expectedPartyRevision: revision, otherPartyId: null, operatorId: venue.operatorId };
   const joined = await inTx(venue, async (tx) => {
     const table = await createTable(tx, { label: "Joined", zoneId: venue.zoneId });
-    await joinTables(tx, venue.cfg, partyId, table.id, {
-      expectedPartyRevision,
-      otherPartyId: null,
-      operatorId: venue.operatorId,
-    });
+    await joinTables(tx, venue.cfg, partyId, table.id, ask);
     return table.id;
   });
 
@@ -115,20 +112,16 @@ it("leaves out a bill closed as a deferred payment", async () => {
 });
 
 it("asks no more of the database for three closed bills than for one", async () => {
-  const { tableId, tabId } = await seatedWith(
-    venue,
-    ...["Octopus", "Croquettes", "Steak", "House salad"],
-  );
+  const dishes = ["Octopus", "Croquettes", "Steak", "House salad"] as const;
+  const { tableId, tabId } = await seatedWith(venue, ...dishes);
   const second = await splitOff(tabId, 2);
   const third = await splitOff(tabId, 3);
+  const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+  onTestFinished(() => prepare.mockRestore());
   const queries = async () => {
-    const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
-    try {
-      await floor(tableId);
-      return prepare.mock.calls.length;
-    } finally {
-      prepare.mockRestore();
-    }
+    prepare.mockClear();
+    await floor(tableId);
+    return prepare.mock.calls.length;
   };
   await pay(second, "cash", "10.00");
   const one = await queries();

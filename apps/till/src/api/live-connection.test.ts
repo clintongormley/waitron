@@ -218,8 +218,9 @@ it("keeps the Counter's prices current when another till gives money back", () =
   );
 });
 
-it("rereads the floor when a refund arrives, which can leave a closed bill owing", () => {
+it("rereads the floor on a refund or a correction, which change what a closed bill owes", () => {
   expect(TILL_LIVE_TYPES.floor).toContain("refunds");
+  expect(TILL_LIVE_TYPES.floor).toContain("invoice_corrections");
 });
 
 it("follows a receipt made a full invoice", () => {
