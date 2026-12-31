@@ -119,6 +119,55 @@ it("interleaves disputed hours by date on Dashboard and keeps ineligible days ou
   expect([...root.querySelectorAll("wt-count-badge")].map((b) => b.count)).toEqual([2, 1]);
 });
 
+it.each([true, false])(
+  "keeps individual reviews first and outside the batch (dashboard %s)",
+  async (dashboard) => {
+    const ordinary = { ...other, date: "2026-10-10", times: [...times] };
+    const longer = { ...other, times: [...times], reviewDifferenceMinutes: 75 };
+    const shorter = {
+      ...other,
+      date: "2026-10-11",
+      times: [...times],
+      reviewDifferenceMinutes: -60,
+    };
+    const zero = { ...own, times: [], workedMinutes: 0, reviewDifferenceMinutes: 0 };
+    const reviews = [longer, zero, shorter];
+    const { el, root } = await mount(
+      { items: [], finishedDays: [ordinary, ...reviews] },
+      { dashboard },
+      true,
+    );
+    expect(
+      [...root.querySelectorAll<HTMLTimeElement>(".finished time")].map((t) => t.dateTime),
+    ).toEqual([shorter.date, zero.date, longer.date, ordinary.date]);
+    expect(
+      [...root.querySelectorAll('.finished wt-lozenge[tone="warning"]')].map((l) =>
+        l.textContent?.trim(),
+      ),
+    ).toEqual(["1 h shorter than the rota", "1 h 15 min longer than the rota"]);
+    expect(root.querySelector(".finished li:nth-child(2)")?.textContent).toContain("0 min");
+    if (dashboard)
+      expect(root.querySelector("#finished")?.getAttribute("aria-label")).toMatch(/, 4$/);
+    const batch = root.querySelector<HTMLElement>("[data-approve-all]")!;
+    expect(batch.textContent?.trim()).toBe("Approve the other one");
+    const approved = vi.fn();
+    el.addEventListener("hours-approval-approve-days", approved);
+    await userEvent.click(batch);
+    expect(approved.mock.calls[0]![0].detail.days).toEqual([ordinary]);
+    el.queue = {
+      items: [],
+      finishedDays: [...reviews, ordinary, { ...ordinary, date: "2026-10-09" }],
+    };
+    await el.updateComplete;
+    expect(root.querySelector("[data-approve-all]")?.textContent?.trim()).toBe(
+      "Approve the other 2",
+    );
+    el.queue = { items: [], finishedDays: reviews };
+    await el.updateComplete;
+    expect(root.querySelector("[data-approve-all]")).toBeNull();
+  },
+);
+
 it("shows each finished day's worked total and offers only the eligible days to approve", async () => {
   const queue = {
     items: [],

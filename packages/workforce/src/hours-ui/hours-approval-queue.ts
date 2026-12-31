@@ -37,7 +37,7 @@ import type {
   FinishedAttendanceDay,
 } from "../attendance-contract.js";
 import { approvalLines, disputeReply, firstName } from "./correction-versions.js";
-import { hoursText, type hoursViewEnglish } from "./strings.js";
+import { hoursDifferenceText, hoursText, type hoursViewEnglish } from "./strings.js";
 import {
   approvalChoiceHours,
   approvalChoiceLabel,
@@ -682,6 +682,7 @@ export class HoursApprovalQueue extends LitElement {
       .filter(Boolean)
       .join(" · ");
     const minutes = day.workedMinutes;
+    const difference = day.reviewDifferenceMinutes;
     const facts = html`
       <strong data-approval-name tabindex=${this.dashboard ? "-1" : nothing}
         >${this.#name(day.personId)}</strong
@@ -693,6 +694,16 @@ export class HoursApprovalQueue extends LitElement {
               <span class="time-range">${formatTimeRange(clock(start), clock(ends[i]!))}</span>`,
         )}
         ${notes ? html`<small class="muted">${notes}</small>` : nothing}
+        ${
+          difference
+            ? html`<wt-lozenge tone="warning" wrap
+                >${hoursDifferenceText(this.locale, {
+                  kind: difference < 0 ? "shorter" : "longer",
+                  minutes: Math.abs(difference),
+                })}</wt-lozenge
+              >`
+            : nothing
+        }
       </span>
       ${
         minutes === undefined
@@ -782,9 +793,11 @@ export class HoursApprovalQueue extends LitElement {
       this.lookups?.people.map(({ personId, displayName }) => [personId, displayName]),
     );
     const { items = [], finishedDays: days = [] } = this.queue ?? {};
-    const finishedDays = this.dashboard
-      ? [...days].sort((a, b) => a.date.localeCompare(b.date))
-      : days;
+    const finishedDays = [...days].sort(
+      (a, b) =>
+        Number(a.reviewDifferenceMinutes === undefined) -
+          Number(b.reviewDifferenceMinutes === undefined) || a.date.localeCompare(b.date),
+    );
     const asked = items.filter((item) => item.status === "waiting-manager");
     const disputed = items.filter((item) => item.status === "disputed");
     if (this.dashboard) {
@@ -794,6 +807,13 @@ export class HoursApprovalQueue extends LitElement {
     const eligible = finishedDays.filter((day) =>
       canApproveDay(this.personId, this.lookups, day.personId),
     );
+    const batch = eligible.filter((day) => day.reviewDifferenceMinutes === undefined);
+    const batchLabel =
+      batch.length === eligible.length
+        ? "hours.approve_all"
+        : batch.length === 1
+          ? "hours.approve_other_one"
+          : "hours.approve_others";
     const blocked = this.busy || this.reading || this.recovery !== null;
     const empty = !asked.length && !disputed.length && !finishedDays.length;
     const atHours = this.refusalTarget === "hours" && asked.length > 0;
@@ -861,7 +881,7 @@ export class HoursApprovalQueue extends LitElement {
               <header>
                 ${this.dashboard ? approvalHeading("finished", this.#t("hours.finished"), eligible.length) : html`<h2 id="finished">${this.#t("hours.finished")} · ${finishedDays.length}</h2>`}
                 ${atFinished ? rowRefusal : nothing}
-                ${eligible.length ? html`<wt-button .loading=${this.decision?.action === "all"} data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: eligible })}>${this.#t("hours.approve_all", { count: String(eligible.length) })}</wt-button>` : nothing}
+                ${batch.length ? html`<wt-button .loading=${this.decision?.action === "all"} data-approve-all variant="ghost" .disabled=${blocked || this.readError !== ""} @click=${(event: Event) => this.#emit(event, "hours-approval-approve-days", { days: batch })}>${this.#t(batchLabel, { count: String(batch.length) })}</wt-button>` : nothing}
               </header>
               ${empty ? emptyReadMessage(this.#t("hours.no_approvals")) : nothing}
               <ul class="finished" role="list">
