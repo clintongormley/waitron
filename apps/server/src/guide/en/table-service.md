@@ -1663,7 +1663,8 @@ On a reopened bill, **Refund** asks **Already refunded?** instead, because the m
 - **Not paid: treat as a normal bill** makes it an ordinary bill again. Take payment with **Pay** as
   usual. If the bill is from an earlier day and its receipt was not issued before the switch or restore, do it
   straight away: Waitron can close it by itself at any time. If it was never printed, has no money on it and none
-  of its dishes was marked as served, Waitron cancels it.
+  of its dishes was marked as served, Waitron cancels it. If the old box returns and its records show it issued
+  this bill's receipt and took the payment, and this box has issued none, Waitron closes it as paid on the old box.
 - **Paid on the old box** asks for the **Invoice number** on the guests' receipt, already filled
   in when the bill was printed before the switch. Choose **Close as paid on the old box**, or
   **Not known** if the guests have no receipt. Waitron closes the bill without taking a payment or

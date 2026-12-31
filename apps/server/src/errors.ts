@@ -966,7 +966,7 @@ declare module "@waitron/shared" {
     "bill.overpaid_changed": { workingOrderId: string; overpaid: string };
     /** Printing a bill, recording it as an unpaid departure, or taking a booking's advance off it,
      * when it holds, or would then hold, more than it comes to; or closing a reopened bill that comes
-     * to less than its advances, itself or before another bill is paid, except by the day close; or
+     * to less than its advances, itself or before another bill is paid, except by the day close or once another box corrected it; or
      * moving a paid bill to the Counter while it holds more than it comes to. */
     "bill.overpaid": { workingOrderId: string };
     /**

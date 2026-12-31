@@ -129,7 +129,7 @@ export interface Draft {
  * bill for issuing, and the bill as last closed: the invoice its reopening started from with every
  * correction of it but its give-backs, which stay given. Closing files exactly this, and "nothing
  * changed" is `changed` false. It is also nothing when another box's returned corrections stand
- * ({@link readReturnedCorrections}), even where correcting an advance since moved a cent between
+ * ({@link readReturnedCorrections}) and the bill holds no advance, even where correcting an advance since moved a cent between
  * base and VAT at a rate, which stays unfiled; and when nobody changed the bill here and the
  * difference is exactly what those corrections, and any the invoice leaves out, come to.
  *

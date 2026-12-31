@@ -1150,7 +1150,8 @@ that would refuse the write anyway.
 `settings` is written on request paths through its one writer,
 `packages/db/src/settings.ts` (`saveSettings`). `activity_log` is written on request paths through
 `packages/db/src/activity-log.ts` (`recordActivity`, or `recordActivities` for many entries). `invoice_corrections` is written only in
-`apps/server/src/invoice-corrections.ts`. `invoice_correction_refunds` is written only in
+`apps/server/src/invoice-corrections.ts` and, to end a correction whose refund the old box filed too,
+`packages/fiscal-verifactu/src/handover-return-found.ts`. `invoice_correction_refunds` is written only in
 `apps/server/src/invoice-correction-legs.ts`, where `linkRefundToCorrection` links a refund to its
 correction; `reserveTenderRefund` calls it. `bill_advances` is written only in
 `apps/server/src/bill-advances.ts`. `booking_advances` is written only in
@@ -8553,7 +8554,8 @@ On 23 December 2026, A2294 added a price preview that uses the same opening writ
 
 2026-12-12: this section is about a placed order with no sale. A placed or settled bill holding its
 receipt goes back to `open` through `reopenBill` or, for the refund of an advance its receipt took off
-or the day close taking off a dish never sent, `reopenForAdvance` (`apps/server/src/bill-reopen.ts`), which first
+the day close taking off a dish never sent, or the box correcting a receipt whose booking payment the old box gave back or
+kept, `reopenForAdvance` (`apps/server/src/bill-reopen.ts`), which first
 writes a `bill_reopenings` row. The transition trigger allows the status-only update while that row is
 open. `bill_reopenings_check_insert` refuses a row whose status or settled time is not the bill's, or
 whose sale is not a version, restated by nothing, of the invoice `correctionTargetFor` names for its

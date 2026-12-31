@@ -1780,6 +1780,8 @@ Nunha conta reaberta, **Devolve** pregunta **Xa se devolveu?**, porque pode que 
   de costume. Se a conta é dun día anterior e o seu tícket non se emitiu antes do cambio ou da restauración,
   cóbraa axiña: Waitron pode pechala pola súa conta en calquera momento. Se non se imprimiu, non ten diñeiro
   cobrado e ningún dos seus pratos se marcou como servido, Waitron cancélaa.
+  Se o servidor anterior volve e os seus rexistros mostran que emitiu o tícket desta conta e a cobrou, e este
+  servidor non emitiu ningún, Waitron péchaa como pagada no servidor anterior.
 - **Pagada no servidor anterior** pídeche o **Número de factura** do tícket dos comensais. Se
   imprimiches a conta antes do cambio, xa aparece cuberto. Escolle **Pecha como pagada no servidor
   anterior** ou **Non se sabe** se non teñen tícket. Waitron pecha a conta sen cobrar nin emitir

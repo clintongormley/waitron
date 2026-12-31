@@ -141,6 +141,10 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 
 ### Fiscal records, invoices and the asesor
 
+- **After a switch, a booking payment partly given back can stop the day close (A2652, second part).** Of a 40.00
+  booking payment, 15.00 is found later to have gone back, and the meal is 180.00: with 155.00 paid, the bill says nothing
+  is owed and the day close fails. Waits for A2178.
+
 - **Reopening a bill with goodwill after a VAT change.**
   [Detail](backlog/fiscal.md#reopening-a-bill-after-a-vat-change)
 

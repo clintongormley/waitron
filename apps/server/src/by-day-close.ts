@@ -1,4 +1,5 @@
-/** Stands where a person would for what the day close does itself: it names nobody. */
+/** Stands where a person would for what the box does itself, at the day close or once an old box's
+ * records are back: it names nobody. */
 export const BY_DAY_CLOSE = { source: "business_day_close" } as const;
 export type ByDayClose = typeof BY_DAY_CLOSE;
 

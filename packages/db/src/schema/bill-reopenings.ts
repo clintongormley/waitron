@@ -56,7 +56,7 @@ export const billReopenings = table(
     /** Null for a close nobody made: the day close. */
     closedBy: id("closed_by"),
     closedHow: reopeningClosedHow("closed_how"),
-    /** Null when the close filed nothing. */
+    /** Null when the close filed nothing, or filed against another invoice than the reopened one. */
     correctiveSaleId: id("corrective_sale_id"),
     /** Lines kept for the correction's paper; null when none were. Presentation only: the amounts
      * filed are the correction's own. */

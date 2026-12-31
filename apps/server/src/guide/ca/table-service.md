@@ -1666,6 +1666,8 @@ En un compte reobert, **Retorna** pregunta **Ja s’ha retornat?**, perquè és 
   sempre. Si el compte és d’un dia anterior i el tiquet no es va emetre abans del canvi o de la
   restauració, cobra’l de seguida: Waitron el pot tancar tot sol en qualsevol moment. Si no s’ha imprès, no té
   diners cobrats i cap dels seus plats es va marcar com a servit, Waitron el cancel·la.
+  Si el servidor anterior torna i els seus registres mostren que va emetre el tiquet d’aquest compte i el va cobrar, i
+  aquest servidor no n’ha emès cap, Waitron el tanca com a pagat al servidor anterior.
 - **Pagat al servidor anterior** et demana el **Número de factura** del tiquet dels clients. Ja està emplenat
   si vas imprimir el compte abans del canvi. Tria **Tanca’l com a pagat al servidor anterior**, o
   **No se sap** si els clients no tenen tiquet. Waitron tanca el compte sense cobrar cap pagament ni

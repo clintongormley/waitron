@@ -1272,10 +1272,11 @@ lane L's trials against the stand-in agency and the plan's reader:
   the agency's total is right.
 - **The order shows this box's receipt, not the old box's.** The alert names both, and Copied bills lists the old one.
 
-**A reopened bill the old box had already corrected closes filing nothing while nobody here changed its dishes or
-discounts: since the switch when it was open then, since this reopening when it was closed (A2463, the
-watcher's choice, 26 December 2026). Changed here, it files what its own dishes come to, less what every box has
-filed for it, by VAT rate (A2652; the owner, 30 December 2026: "Yes, the same bill put right (Recommended)").** A dish
+**A reopened bill the old box had already corrected usually closes filing nothing while nobody here changed its dishes
+or discounts: since the switch when it was open then, since this reopening when it was closed (A2463, the
+watcher's choice, 26 December 2026). Changed here, the ordinary close files that change. Only where that is refused does
+it file what the bill's own dishes come to, less what every box has filed for it, by VAT rate (A2652; the owner, 30
+December 2026: "Yes, the same bill put right (Recommended)").** A dish
 that never got a receipt row, such as a beer a set menu covers, counts as added when it was sent or moved since the
 switch, or has no sent time. What is still wrong:
 
@@ -1291,7 +1292,7 @@ switch, or has no sent time. What is still wrong:
   30.00 (A2652).
 - What this box's bill says is filed, so a change the old box made and staff here do not enter is lost: a 10.00 wine
   taken off there and left on here, with a 4.00 snack sold here, files 34.00 where 24.00 is right, and 5.00 the old box
-  gave away is charged again with that snack, 34.00 where 29.00 is right (A2652, run). Alerts comes for both.
+  gave away is charged again with that snack, 34.00 where 29.00 is right (A2652, run). An alert comes for both.
 - 10.00 given back here as goodwill for a wine then taken off here leaves 10.00 filed for a 20.00 salad (run).
 - Both boxes giving back the same 5.00 of a paid 30.00 bill leaves 20.00 filed where 25.00 is right, with an alert (run).
 - Money the old box took after its last copy is not on the main box: the closed bill says it is owed, and
@@ -1326,11 +1327,16 @@ switch, or has no sent time. What is still wrong:
   3.00 waits and Pay is refused until staff reopen and close the bill, at the right 34.00 (run).
 - A booking payment. This box takes a 10.00 one off a 15.00 meal and prints 5.00, or the day close files it. When the
   old box's records say that box gave the 10.00 back, or kept it or part of it as a charge or a tip, this box corrects the
-  receipt to 15.00 by itself and Pay asks 15.00; 10.00 when only 5.00 went back (A2652). It names nobody and no alert
-  comes. If the guest had paid the 5.00 before the records came, 5.00 stays filed until staff reopen the bill, when Pay
+  receipt to 15.00 by itself and Pay asks 15.00; 10.00 when only 5.00 went back (A2652; the watcher, 30 December 2026,
+  not an owner decision). It names nobody and no alert comes. If the guest had paid the 5.00 before the records came, 5.00 stays filed until staff reopen the bill, when Pay
   asks 10.00. Money the old box kept as a charge stays taken: the guest pays 15.00 for the meal as well.
   It waits until all the old box's records are here. If they stop half way, the day close corrects the receipt; the old
-  box's own correction coming after that night leaves 25.00 filed where 15.00 is right, with no alert (run).
+  box's own correction coming after that night leaves 25.00 filed where 15.00 is right, and Alerts says two boxes
+  corrected the sale (run; before A2652 it ended at 15.00).
+  If the correction is refused at the day close, Alerts names the bill and the day close tries again; until then the bill
+  can be recorded as left unpaid for 5.00, and that record keeps saying 5.00 (run).
+- A bill staff answered **Not paid** closes by itself, as paid on the old box, when that box's records show it was sold
+  there, unless this box has filed a receipt or invoice for it (A2652; the watcher, 30 December 2026).
 - A bill paid with that 10.00 and 5.00 in cash, still reopened at the switch, whose 10.00 the old box then gave back
   with two of its three dishes: Pay and Bills ask 10.00, and 15.00 is filed for the 15.00 here. Reopened only after the
   switch and not changed here, it follows the old box: nothing is owed and 5.00 stays filed (run). If the old box gave
@@ -1503,10 +1509,11 @@ open one a restore marked and staff have not answered for, and one with a card p
 way, which it looks at again each minute. A held dish comes off (A2397, above). It also leaves open a bill, reopened or
 printed and not paid, whose first receipt was issued before a switch to another box (planned or emergency), a restore or a change of
 producer, whatever staff answered about it: after an emergency switch the old box may have filed the same
-correction, and the same check catches the others. Such a bill does not hold back the report, even with a
+correction, and the same check catches the others. One exception: it corrects the receipt of a printed, unpaid bill that
+takes off a booking payment the old box gave back or kept, and the bill stays unpaid (A2652, above). Such a bill does not hold back the report, even with a
 payment under way. It has no alert, unless it now owes nothing and staff changed it here without sending the corrected
 receipt: Alerts then names it from an hour after the day ends, and the day close still files nothing (A2369). The other ways to close it, such as a payment,
-a refund, a full invoice, a change of customer, **Close without paying**, or **Close** on a changed reopened bill, have no such check: before the old box's records are back they can file the correction a second time, and after they are back a bill nobody here changed files nothing, and a changed one files only what it says less what every box has filed for it (A2463 above, A2652)._
+a refund, a full invoice, a change of customer, **Close without paying**, or **Close** on a changed reopened bill, have no such check: before the old box's records are back they can file the correction a second time, and after they are back, see A2463 above._
 
 - _**A ticket from the old box counts even after a full invoice from this one.** A reopened bill whose ticket the
   old box issued stays open although this box has since made it a full invoice: the check reads the ticket._
@@ -1535,8 +1542,8 @@ a refund, a full invoice, a change of customer, **Close without paying**, or **C
   the remaining 2.00 as a tip on the new box, you cannot undo that tip there. The same restriction on
   further refunds applies to the tip (A2576, `advance-extra-closed-bill.test.ts`)._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
-  box itself reopens a printed or paid bill at the day close, to take off a dish never sent, it counts on the day of the
-  bill's receipt (A2397; the watcher, 27 December), so both are on one day. Once the report of that day
+  box itself reopens a printed or paid bill at the day close, to take off a dish never sent, or corrects a receipt because the old box gave a booking payment back or kept it
+  (A2652), it counts on the day of the bill's receipt (A2397; the watcher, 27 December), so both are on one day. Once the report of that day
   is written, it counts on the day the box closes the bill (A2458, below). In every case the
   VAT return and the accountant's files count it on the day it was filed, usually the next morning. After
   the last night of a month or quarter it is therefore on the new period's list of corrections to earlier

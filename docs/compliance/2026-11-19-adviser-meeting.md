@@ -481,6 +481,8 @@ Unless an example names the document it starts from, it starts from one ticket, 
 
   *Is anything more owed once both corrections are filed, and with which figures? How is the ticket corrected twice for one refund put right?*
 
+  *Added on 31 December (A2652, our best guess).* When staff then put the same bill right on the spare, Waitron files one more correction for the difference between what the bill says and what both boxes have filed. It can be upwards: a €30.00 ticket corrected by −€10.00 on the first box, with a €4.00 snack added on the spare and the bill now saying €34.00, gets one of +€14.00. *Is a correction upwards the proper way to put right a sale that was credited too much?*
+
 - **Added on 26 December, two invoices for one meal.** The guest pays €25.00 once. The spare box takes over from a copy that lacks the first box’s last few records. When the first box hands them over, we see what both boxes issued. In each of these separate cases, *which document should we use for any further refund, and what should we send to the tax agency?*
 
   - Each box credits ticket A/1 in full and issues a full invoice for €25.00, F/1 on the first box and NX/1 on the spare. *Must we cancel one invoice and its credit? Which pair? What if the two boxes instead each credited the same full invoice to change the customer, and the new invoices name different customers?*

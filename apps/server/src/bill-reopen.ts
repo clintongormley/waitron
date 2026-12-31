@@ -113,7 +113,7 @@ export function previewReopenedBill<T>(
 }
 
 /** Reopens the closed bill `billId` in place for the refund of an advance its receipt took off,
- * standing on that refund's approval, or for the day close, naming nobody; no screen showed the
+ * standing on that refund's approval, or for the box itself, naming nobody; no screen showed the
  * bill, so no revision is asked. */
 export async function reopenForAdvance(
   tx: Transaction,
