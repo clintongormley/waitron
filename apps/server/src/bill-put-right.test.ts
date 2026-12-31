@@ -503,20 +503,35 @@ const cashWhileUnlisted: Step = async (box, billId) => {
   on(box).ok(await on(box).settled.refund(billId, deposit!.id, "10.00", inCash));
   Object.assign(card, { existingRefundRefs, lookupRefund });
 };
-it("still refuses to file a deposit's return again when it went back in cash there and by card", async () => {
-  const { box, billId } = await switched({
-    ...lateWine,
-    there: steps(countFailed, cashWhileUnlisted, print),
-    here: steps(countFailed, checkRefunds),
-  });
-  await answerNotPaid(box, billId);
-  expect(await money(box, billId)).toBe("open 20.00, 10.00 owed, 0.00 over");
-  expect(await pressPrint(box, billId)).toMatchObject({
-    status: 409,
-    json: { code: "sale.correction_history_unusable" },
-  });
-  expect(isOpen(box, billId)).toBe(true);
-  await standsFiled(box, billId, { "10.00": 2000 });
+const cashThere = steps(countFailed, cashWhileUnlisted, print);
+const foundHere = steps(countFailed, checkRefunds);
+it.each<[string, Step, string]>([
+  ["once its 10.00 is paid", pay("10.00"), "0.00"],
+  ["unpaid, still asking 10.00", print, "10.00"],
+])(
+  "closes a bill whose deposit went back in cash there and by card with 20.00 filed: %s",
+  async (_, finish, owed) => {
+    const { box, billId } = await switched({ ...lateWine, there: cashThere, here: foundHere });
+    await answerNotPaid(box, billId);
+    expect(await money(box, billId)).toBe("open 20.00, 10.00 owed, 0.00 over");
+    await finish(box, billId);
+    expect(await money(box, billId)).toBe(`settled 20.00, ${owed} owed, 0.00 over`);
+    expect(isOpen(box, billId)).toBe(false);
+    expect(filedHere(box)).toEqual([]);
+    await standsFiled(box, billId, { "10.00": 2000 });
+    const ended = sql`select ended_by = requested_by as byAsker from invoice_corrections
+      where state = 'closed'`;
+    expect(box.venue.db.all(ended)).toEqual([{ byAsker: 1 }]);
+  },
+);
+
+it.each<[string, Partial<Parameters<typeof switched>[0]>]>([
+  ["5.00 of its receipt still stands", { deposit: "15.00" }],
+  ["the card company has not answered", { here: undefined }],
+])("leaves the correction of a deposit's late refund open when %s", async (_, bill) => {
+  const { box } = await switched({ ...lateWine, there: cashThere, here: foundHere, ...bill });
+  const open = box.venue.db.all(sql`select id from invoice_corrections where state = 'open'`);
+  expect(open).toHaveLength(1);
 });
 
 /** The card company lists a refund of the bill's `nth` deposit this box did not make. */
