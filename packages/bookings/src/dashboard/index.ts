@@ -11,6 +11,7 @@ import { BOOKINGS_STRINGS } from "./strings.js";
 import { customerBookingsView } from "./customer-bookings-view.js";
 import "./bookings-screen.js";
 import "./online/online-booking-tab.js";
+import { bookingCalendar } from "./online/booking-calendar.js";
 
 registerModulePermissions(BOOKINGS_PERMISSIONS);
 
@@ -26,6 +27,8 @@ function connected(ctx: DashboardModuleContext) {
 
 export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
   module: "bookings",
+  calendarViews: [bookingCalendar],
+  calendarPainter: [bookingCalendar],
   screen: {
     id: "bookings",
     navLabelKey: "nav.bookings",

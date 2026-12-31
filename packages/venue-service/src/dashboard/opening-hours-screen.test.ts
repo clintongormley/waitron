@@ -2497,6 +2497,24 @@ describe("the Calendar's module views", () => {
       'button[aria-checked="true"]',
     )?.value;
 
+  it("lets a contributed painter close to the month it opened over", async () => {
+    history.replaceState(
+      null,
+      "",
+      "/opening-hours/view/staffing/season/winter?back=%2Fopening-hours%2Fview%2Fmonth%2Fmonth%2F2027-01",
+    );
+    await mountCalendar([{ view: { ...staffing, painterOnly: true }, canWrite: true }]);
+    const host = hostsSeen["staffing"]![0]!;
+    expect(host.closePainter).toBeTypeOf("function");
+    host.closePainter();
+    await expect.poll(() => location.pathname).toBe("/opening-hours/view/month/month/2027-01");
+  });
+
+  it("leaves a painter out of the Calendar heading", async () => {
+    const el = await mountCalendar([{ view: { ...staffing, painterOnly: true }, canWrite: true }]);
+    expect(el.shadowRoot!.querySelector("[data-test=calendar-switch]")).toBeNull();
+  });
+
   it("keeps Opening hours selected when the guard refuses Staffing", async () => {
     const el = await mountCalendar();
     const address = location.pathname;

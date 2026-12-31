@@ -134,6 +134,12 @@ export interface DashboardFurtherScreen {
 
 /** What the Calendar hands a module's view. */
 export interface CalendarViewHost {
+  closePainter(): void;
+  otherPainter(
+    kind: "season" | "special-day",
+    id: string,
+    departmentId?: string,
+  ): readonly { id: string; label: string; open?: () => void }[] | undefined;
   /** The month the Calendar is showing, YYYY-MM. */
   month: string;
   /** The venue business date, YYYY-MM-DD. Empty while opening hours load. */
@@ -190,6 +196,8 @@ export interface DashboardSettingSearchDestination {
 
 /** A view a module adds to the Calendar (the Opening hours screen) beside Opening hours. */
 export interface DashboardCalendarView {
+  /** Opened for a saved season or special day, outside the Calendar tabs and search. */
+  painterOnly?: boolean;
   searchDestinations?: readonly {
     id: string;
     labelKey: string;

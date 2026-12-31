@@ -34,3 +34,5 @@ export { guideHref } from "./help-guide.js";
 export { stepSpan } from "../day-paint.js";
 export { type Paint } from "../paint-model.js";
 export { PaintGrid, type PaintColumn, type PaintPeriod, type PaintChange } from "./paint-grid.js";
+export { weekdayLabel } from "./season-week-view.js";
+export { layerPaint } from "../day-paint.js";

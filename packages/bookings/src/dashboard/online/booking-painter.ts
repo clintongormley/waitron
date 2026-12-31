@@ -1,6 +1,10 @@
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { codeMessage, codeOf } from "@waitron/dashboard-kit";
+import {
+  painterViewSwitch,
+  type PainterAlternate,
+} from "@waitron/venue-service/dashboard/painter-parts";
 import { draftScopeFor } from "@waitron/ui";
 import {
   paintRow,
@@ -24,6 +28,7 @@ type Model = Pick<
   "target" | "cutover" | "columns" | "profiles" | "periods" | "underlay"
 > & {
   heading: string;
+  views?: PainterAlternate;
   source: Source;
   hours: Hours;
 };
@@ -116,6 +121,7 @@ export class BookingPainter extends LitElement {
       .refusal=${this.refusal}
       @painter-save=${this.save}
     >
+      ${this.model.views ? painterViewSwitch(this.model.views, "online", this.busy) : nothing}
       ${
         this.readOnly
           ? nothing

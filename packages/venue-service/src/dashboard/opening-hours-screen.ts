@@ -142,10 +142,8 @@ export class OpeningHoursScreen extends LitElement {
   @property({ attribute: false }) api!: OpeningHoursApi;
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) calendar?: CalendarViews;
-  /** Set while the address names one of `calendar`'s views. */
   @state() private moduleView?: ModuleAddress;
   private contentKey = "";
-  /** Each view's handle, created the first time it is shown and kept for this screen's life. */
   private readonly viewHandles = new Map<string, DashboardScreenHandle>();
   @state() private model?: OpeningHoursModel;
   @state() private departmentId = "";
@@ -459,7 +457,9 @@ export class OpeningHoursScreen extends LitElement {
     get canWrite() {
       return this.screen.calendarView(this.id)?.canWrite ?? false;
     }
-    /** A field, so a view may hand `host.open` on alone. */
+    readonly closePainter = () => this.screen.closePainter();
+    readonly otherPainter: CalendarViewHost["otherPainter"] = (kind, id, departmentId) =>
+      this.screen.otherPainter(kind, id, departmentId);
     readonly open: CalendarViewHost["open"] = (view, params, options) =>
       this.screen.openCalendarView(view, params, options?.replace);
   };
@@ -472,7 +472,7 @@ export class OpeningHoursScreen extends LitElement {
     return handle;
   }
   private calendarHeading() {
-    const views = this.calendar?.views ?? [];
+    const views = this.calendar?.views.filter(({ view }) => !view.painterOnly) ?? [];
     const heading = html`<h1>${t("nav.calendar")}</h1>`;
     const chosen = this.moduleView?.id ?? "hours";
     return html`<div class="title">
@@ -1015,7 +1015,6 @@ export class OpeningHoursScreen extends LitElement {
     history.replaceState(history.state, "", url);
     this.followUrl();
   }
-  /** The month behind a switched painter belongs to its history entry. */
   private painterMonth(view: "season" | "special-day") {
     if (this.moduleView) return this.moduleMonth();
     return this.url.read("view") === view ? parseCalendarMonth(this.url.read("month")) : null;

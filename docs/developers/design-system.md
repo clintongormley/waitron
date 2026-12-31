@@ -3073,6 +3073,11 @@ Give each choice an `id`, a translated `label` and an `open` callback for switch
 Pass the current editor’s id as `side` and omit its callback. Set `busy` while saving.
 Route each switch through the same unsaved changes check you use when leaving the editor.
 
+If the editor opens on a saved season or special day, set `painterOnly: true` on its Calendar view
+to keep it out of the heading and search. Register its path in `calendarPainter` with the same id.
+Use `host.otherPainter(kind, id, departmentId)` for the switch choices. Supply the Opening hours
+callback with `host.open` and pass `host.closePainter` to the frame’s `painter-close` event.
+
 Import `watchPainterPhone` and `phoneStyles` from `@waitron/venue-service/painter`.
 Use `watchPainterPhone(this, true).matches` to choose the day list below 720 px wide or 480 px high.
 Create the watcher once per editor. Put `.day-choices` and the selected day's list inside
