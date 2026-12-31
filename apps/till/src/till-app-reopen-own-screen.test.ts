@@ -18,7 +18,6 @@ import {
 } from "../test/party-app-fixture.js";
 import { heldSummary } from "../test/till-app-shared.js";
 import { transactionRow } from "../test/find-bill-fixtures.js";
-import { invoiceScreen } from "../test/invoice-screen.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import type { BillRow } from "./api/find-bill-types.js";
 import type { ZeroCloseResult } from "./api/payments-api.js";
@@ -387,28 +386,6 @@ it("Close on its page, printing, shows the correction the close filed", async ()
     expect.anything(),
   );
   expect(api.getTransactionReceipt!).toHaveBeenCalledExactlyOnceWith("sale-r", expect.anything());
-});
-
-it("Make it a full invoice on the correction the close filed asks how that bill's invoice goes", async () => {
-  box.unchanged = false;
-  const { el, api } = await openFromBills({
-    getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["print-receipt", "take-orders"] }),
-    getTransactionReceipt: vi
-      .fn()
-      .mockResolvedValue({ ...saleResult, invoiceType: "R5", total: "8.00", billId: ID }),
-    previewFullInvoice: vi.fn().mockResolvedValue({}),
-  });
-  await closeChanged(el);
-  const make = () =>
-    receipt(el)
-      ?.shadowRoot!.querySelector("till-receipt-full-invoice")
-      ?.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-make]");
-  await expect.poll(make).toBeTruthy();
-  expect(api.previewFullInvoice!).toHaveBeenCalledExactlyOnceWith("sale-r");
-  api.getInvoiceDeliveryOptions!.mockClear();
-  make()!.click();
-  await expect.poll(() => invoiceScreen(el)).not.toBeNull();
-  expect(api.getInvoiceDeliveryOptions!).toHaveBeenCalledExactlyOnceWith(ID, expect.anything());
 });
 
 it.each([

@@ -114,15 +114,18 @@ it("reads the preview again after Refund closes", async () => {
   expect(previewFullInvoice).toHaveBeenCalledTimes(2);
 });
 
-it("offers the delivery choices of its bill when pressed on a corrected receipt", async () => {
+it.each([
+  ["a corrected receipt", { invoiceType: "R5", billId: "wo-4" }],
+  ["a reopened bill's first receipt", { invoiceType: "F2", workingOrderId: "wo-4" }],
+])("offers the delivery choices of its bill when pressed on %s", async (_name, over) => {
   const previewFullInvoice = vi.fn().mockResolvedValue({
     number: "A/1",
     total: "8.00",
     lines: [],
     operationDay: "2026-10-15",
   });
-  const corrected = { ...invoiceOf("8.00"), invoiceType: "R5", billId: "wo-4" };
-  const { api, el, offer } = await openReceipt(previewFullInvoice, takesOrders, corrected, null);
+  const receipt = { ...invoiceOf("8.00"), ...over };
+  const { api, el, offer } = await openReceipt(previewFullInvoice, takesOrders, receipt, null);
   const make = () => offer()?.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-make]");
   await vi.waitFor(() => expect(make()).toBeTruthy());
   expect(api.getInvoiceDeliveryOptions).not.toHaveBeenCalled();
