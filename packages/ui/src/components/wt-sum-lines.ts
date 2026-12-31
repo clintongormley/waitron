@@ -44,7 +44,7 @@ export class WtSumLines extends LitElement {
         flex-basis: 100%;
       }
 
-      /* Adjacent actions need separate 44px press areas. */
+      /* Adjacent actions need separate press areas. */
       dt:has(wt-button) + dd + dt:has(wt-button) {
         padding-block-start: var(--wt-space-4);
       }
