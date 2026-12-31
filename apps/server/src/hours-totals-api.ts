@@ -53,15 +53,19 @@ export async function hoursTotals(
     today: businessDayAt(clock, now),
     people: rows.map(({ personId, month: figures, runs }) => {
       const run = runs[0];
+      const extra = run?.owed.extraByMonth.get(month);
       return {
         personId,
         name: names.get(personId)!,
         workedMinutes: figures.workedMinutes,
+        publicHolidayWorkedMinutes: figures.publicHolidayWorkedMinutes,
         rotaMinutes: figures.rotaMinutes,
         contractMinutes: figures.contractMinutes,
         differenceMinutes: figures.differenceMinutes,
         balance: run
           ? {
+              payrollHolidayDays: run.payrollHolidayDays,
+              payrollExtraMinutes: extra ? extra.fullTimeMinutes + extra.partTimeMinutes : 0,
               yearMinutes: run.year.differenceMinutes,
               pastLimit: run.year.past,
               totalMinutes: run.owed.totalMinutes,

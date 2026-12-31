@@ -3,6 +3,7 @@ import {
   insertDraftShift,
   insertRosterVersion,
   seedAttendanceDay,
+  seedEmployment,
 } from "@waitron/workforce/test/fixtures.js";
 import {
   removeBuiltInPermissionForTest,
@@ -26,6 +27,7 @@ import {
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import {
   WorkforceBackend,
+  payrollAdditions,
   rosterVersions,
   readAttendanceInbox,
   setPayPeriodSettings,
@@ -741,4 +743,23 @@ it("refuses an invalid month or a second month", async () => {
   for (const suffix of ["3", "&month=2026-02"]) {
     expect((await ask(totals + suffix, undefined, ownerCookie)).status).toBe(400);
   }
+});
+
+it("returns the selected month's payroll and public holiday columns", async () => {
+  const employmentId = await seedEmployment(suite.db, { personId: venue.personId });
+  const row = { employmentId, month: "2026-01-01", createdAt: "2026-01-20T12:00:00.000Z" };
+  await suite.db.insert(payrollAdditions).values([
+    { ...row, kind: "holidays", days: 2, holidayYear: 2026 },
+    { ...row, kind: "hours", minutes: 90 },
+  ]);
+  const response = await ask(totals, undefined, ownerCookie);
+  expect(await response.json()).toMatchObject({
+    people: [
+      {
+        personId: venue.personId,
+        publicHolidayWorkedMinutes: 0,
+        balance: { payrollHolidayDays: 2, payrollExtraMinutes: 90 },
+      },
+    ],
+  });
 });

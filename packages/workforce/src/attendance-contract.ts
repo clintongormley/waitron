@@ -18,12 +18,15 @@ export interface HoursTotals {
     personId: string;
     name: string;
     workedMinutes: number;
+    publicHolidayWorkedMinutes: number;
     rotaMinutes: number;
     contractMinutes: number;
     differenceMinutes: number | null;
     tips?: number;
     balance:
       | (Pick<HoursOwed, "totalMinutes" | "owed" | "makeUp"> & {
+          payrollHolidayDays: number;
+          payrollExtraMinutes: number;
           yearMinutes: number;
           pastLimit: boolean;
           holidays: HolidayYear;

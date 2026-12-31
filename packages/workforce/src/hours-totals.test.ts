@@ -507,6 +507,19 @@ describe("a month", () => {
     });
   });
 
+  it("counts public holiday work by the business day at clock-in", async () => {
+    await work(eva, "2026-12-24", "3");
+    await run(async (tx) => {
+      await clock(eva, "in", "2026-12-25T21:00:00.000Z", tx);
+      await clock(eva, "out", "2026-12-26T01:30:00.000Z", tx);
+      await clock(eva, "in", "2026-12-26T03:00:00.000Z", tx);
+      await clock(eva, "out", "2026-12-26T04:00:00.000Z", tx);
+    });
+    await work(eva, "2027-01-01", "6");
+    const december = await totals(eva, "2026-12", at("2027-01-02"));
+    expect(december.month.publicHolidayWorkedMinutes).toBe(330);
+  });
+
   it("asks for nothing under a contract whose only day is a public holiday", async () => {
     await hire(eva, { from: "2026-12-25", to: "2026-12-25", hours: "40" });
     expect(monthOf(await totals(eva, "2026-12", at("2026-12-25")))).toMatchObject({
@@ -889,6 +902,8 @@ describe("holidays", () => {
     await suite.db.insert(api.payrollAdditions).values({ ...paid, days: 2, ...removed });
     await suite.db.insert(api.payrollAdditions).values({ ...paid, days: 1 });
     expect(await holidaysOf(personId, now)).toMatchObject({ payroll: 1, left: 2 });
+    expect((await totals(personId, "2027-02", now)).runs[0]!.payrollHolidayDays).toBe(1);
+    expect((await totals(personId, "2026-12", now)).runs[0]!.payrollHolidayDays).toBe(0);
     await suite.db.insert(api.payrollAdditions).values({ ...paid, days: 2 });
     expect(await holidaysOf(personId, now)).toMatchObject({ payroll: 3, left: 0 });
     expect(await listed()).toEqual([personId, unsure.personId].sort());

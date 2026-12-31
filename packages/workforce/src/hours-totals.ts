@@ -1,6 +1,6 @@
 import type { CountryWorkRules } from "@waitron/country";
 import { readVenueClock, type Transaction } from "@waitron/db";
-import { addDay, businessDayAt, type BusinessDayClock } from "@waitron/shared";
+import { addDay, businessDayAt, businessDayBounds, type BusinessDayClock } from "@waitron/shared";
 import { readHolidays } from "@waitron/venue-service";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { readApprovedLeave } from "./approved-leave.js";
@@ -67,6 +67,7 @@ export interface PersonMonth {
   month: string;
   /** Every hour of the month, as is `rotaMinutes`. */
   workedMinutes: number;
+  publicHolidayWorkedMinutes: number;
   /** Still to be worked; 0 once the month is closed. */
   rotaMinutes: number;
   /** Before public holidays and leave are taken off. */
@@ -110,7 +111,7 @@ interface RunMonth extends OwedMonth {
 export interface Person {
   personId: string;
   runs: CountedRun[];
-  worked: DayMinutes[];
+  worked: (DayMinutes & { startedAt: string })[];
   rota: DayMinutes[];
   leave: LeaveDay[];
 }
@@ -118,6 +119,7 @@ export interface Venue {
   data: WorkRulesData;
   country: CountryWorkRules;
   publicHolidays: string[];
+  holidayBounds: ReturnType<typeof businessDayBounds>[];
   /** When each closed month closed. */
   closedAt: ReadonlyMap<string, string>;
   /** The month after the last closed one. */
@@ -482,6 +484,14 @@ function personMonth(
   return {
     month,
     workedMinutes: minutesIn(worked, start, end),
+    // The record selects sessions by work date. Holiday rates follow the venue's day change.
+    publicHolidayWorkedMinutes: sum(worked, ({ date, startedAt, minutes }) =>
+      start <= date &&
+      date < end &&
+      venue.holidayBounds.some(({ startAt, endAt }) => startAt <= startedAt && startedAt < endAt)
+        ? minutes
+        : 0,
+    ),
     rotaMinutes: minutesIn(rota, start, end),
     contractMinutes:
       sum(lines, ({ minutes }) => minutes) +
@@ -589,6 +599,7 @@ export async function readHoursTotals(
       runs: inOrder(runs, today),
       worked: (days?.sessions ?? []).map((session) => ({
         date: session.workDate,
+        startedAt: session.startedAt,
         minutes: session.workedMinutes,
       })),
       rota: rotaLeft(shifts.get(personId) ?? [], days, {
@@ -601,7 +612,7 @@ export async function readHoursTotals(
 
   const starts = withoutLeave.flatMap(({ runs }) => runs.map(({ countFrom }) => countFrom));
   const years = {
-    from: Number(earliest(month, ...starts).slice(0, 4)),
+    from: Number(earliest(addDay(asked.start, -1), ...starts).slice(0, 4)),
     to: Number(latest(month, today).slice(0, 4)),
   };
   const wholeYears = { start: `${years.from}-01-01`, end: `${years.to + 1}-01-01` };
@@ -616,6 +627,9 @@ export async function readHoursTotals(
     data,
     country,
     publicHolidays,
+    holidayBounds: publicHolidays
+      .filter((day) => day >= addDay(asked.start, -1) && day < asked.end)
+      .map((day) => businessDayBounds(clock, day)),
     closedAt,
     oldestOpen: lastClosed === undefined ? null : monthOf(periodOf(lastClosed).end),
     rotaUntil: await readRotaUntil(tx, today),
