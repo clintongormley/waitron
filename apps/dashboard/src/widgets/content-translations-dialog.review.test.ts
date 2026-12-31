@@ -418,6 +418,11 @@ describe("revealing the exact invalid cell", () => {
       expect(input(el, "001", "fr")).not.toBeNull();
       expect(input(el)).toBeNull();
     });
+    expect(button(el, "save").disabled).toBe(true);
+    setWide(true);
+    await vi.waitFor(() => expect(input(el)?.value).toBe("Mi borrador"));
+    await select(el, "jump", "ko");
+    await vi.waitFor(() => expect(input(el)).toBeNull());
     await select(el, "search", "not present");
     await vi.waitFor(() => expect(windowFor(el).rows).toHaveLength(0));
     button(el, "save").click();

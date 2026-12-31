@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { languageDisplayName } from "@waitron/shared";
 import {
@@ -79,6 +79,7 @@ const suggestion = (
   return view;
 };
 interface Venue {
+  languageView?: boolean;
   language: string;
   config: { defaultLanguage: string; languages: string[] };
   listed: TranslationItem[];
@@ -244,6 +245,7 @@ async function open(
     "dashboard-content-translations-dialog",
     {
       open: true,
+      languageView: state.languageView ?? false,
       language: state.language,
       config: state.config,
       api: api as unknown as DashboardApi,
@@ -1600,6 +1602,59 @@ describe("rows outside the current page", () => {
     await settle(el);
     expect(api.getContentTranslationCells).toHaveBeenCalledTimes(count);
     expect(el.open).toBe(false);
+  });
+});
+
+describe("saving a language window", () => {
+  const languageWindow = (suggestions: ContentSuggestionView[]) =>
+    venue({
+      languageView: true,
+      language: "ca",
+      config: { defaultLanguage: "en", languages: ["en", "ca", "fr"] },
+      listed: [target("one"), target("two")],
+      omitted: [target("hidden")],
+      suggestions,
+    });
+
+  it.each(["Save", "Enter", "Show every language"])(
+    "%s sends only listed suggestions and my edit",
+    async (action) => {
+      const { el, api } = await open(
+        languageWindow([
+          suggestion("s1", "one", { language: "ca", text: "Listed" }),
+          suggestion("s2", "hidden", { language: "ca" }),
+          suggestion("s3", "one", { language: "fr", text: "French" }),
+          suggestion("s4", "one", { language: "en", text: "Main" }),
+        ]),
+      );
+      const show = action === "Show every language";
+      if (show) {
+        q(el, "[name=show-every-language]")!.dispatchEvent(
+          new CustomEvent("wt-change", { detail: { checked: true } }),
+        );
+        await vi.waitFor(() => expect(field(el, "one", "fr")?.value).toBe("French"));
+      }
+      await edit(el, "two", "Mine");
+      if (action === "Enter") {
+        await userEvent.click(field(el, "two")!.shadowRoot!.querySelector("input")!);
+        await userEvent.keyboard("{Enter}");
+      } else await click(el, "save");
+      await vi.waitFor(() => expect(api.saveContentTranslations).toHaveBeenCalledOnce());
+      const edits = api.saveContentTranslations.mock.calls[0]![0].edits;
+      expect(edits).toEqual([
+        submitted("one", "Listed", "ca"),
+        ...(show ? [submitted("one", "French", "fr"), submitted("one", "Main", "en")] : []),
+        submitted("two", "Mine", "ca"),
+      ]);
+      await vi.waitFor(() => expect(el.open).toBe(false));
+    },
+  );
+
+  it("leaves Save disabled when all suggestions are hidden", async () => {
+    const { el } = await open(languageWindow([suggestion("s1", "hidden", { language: "ca" })]));
+    expect(save(el).disabled).toBe(true);
+    await click(el, "close");
+    await vi.waitFor(() => expect(el.open).toBe(false));
   });
 });
 
