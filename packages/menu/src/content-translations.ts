@@ -204,6 +204,9 @@ export async function saveContentTranslations(
       }
     }
   }
+  for (const [i, edit] of edits.entries()) {
+    if (edit.text !== current[i]!.text) delete edit.suggestionId;
+  }
   await deleteSavedCellSuggestions(tx, edits);
   return {
     saved: allFinal ? current : await readTranslationCells(tx, edits.map(cellRef), settings),

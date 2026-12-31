@@ -440,11 +440,14 @@ it("discarding a suggestion deletes it, and discarding it again is content.sugge
 
 describe("saving a name", () => {
   it.each([
-    ["Bread", true],
-    ["New recipe", false],
+    ["Bread", true, "ordinary"],
+    ["New recipe", false, "ordinary"],
+    ["Bread", true, "main changed"],
+    ["Bread", true, "trailing space"],
+    ["Bread", false, "older source"],
   ] as const)(
-    "after saving %s and Catalan, keeps French only for the offered correction",
-    async (text, keep) => {
+    "after saving %s and Catalan, keeps French only for the offered correction (%s, %s)",
+    async (text, keep, scenario) => {
       const { bread } = await seedSuggestionVenue(suite.db, { es: "Bred" });
       await app((tx) =>
         writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "ca", "fr"] }),
@@ -464,7 +467,13 @@ describe("saving a name", () => {
                 ref(bread),
                 { ca: "CA bread", fr: "FR bread" },
                 {
-                  corrections: [{ field: "es", wrong: "Bred", right: "Bread" }],
+                  corrections: [
+                    {
+                      field: "es",
+                      wrong: "Bred",
+                      right: scenario === "trailing space" ? "Bread " : "Bread",
+                    },
+                  ],
                 },
               ),
             ],
@@ -473,10 +482,28 @@ describe("saving a name", () => {
         );
         await recordSuggestionJobReleased(tx, job.id);
       });
+      if (scenario === "main changed")
+        await app((tx) =>
+          writeContentLanguages(tx, { defaultLanguage: "ca", languages: ["es", "ca", "fr"] }),
+        );
       const waiting = async () =>
         (await page()).suggestions.filter((row) => row.itemId === bread && row.offered);
       const before = await waiting();
       expect(before.map((row) => row.language).sort()).toEqual(["ca", "es", "fr"]);
+      if (scenario === "older source") {
+        const french = (await suite.db.select().from(contentSuggestions)).find(
+          (r) => r.itemId === bread && r.language === "fr",
+        )!;
+        await suite.db
+          .update(contentSuggestions)
+          .set({
+            expected: JSON.stringify({
+              ...(JSON.parse(french.expected!) as object),
+              effectiveDefaultText: "Cake",
+            }),
+          })
+          .where(eq(contentSuggestions.id, french.id));
+      }
       const edits = before
         .filter((row) => row.language !== "fr")
         .map((row) => ({

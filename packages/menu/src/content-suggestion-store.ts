@@ -569,13 +569,8 @@ export async function advanceCorrectionSources(
   edits: readonly TranslationCellEdit[],
   settings: TranslationSettings,
 ): Promise<void> {
-  const main = edits.filter(
-    (edit) =>
-      edit.field === "name" &&
-      edit.language === settings.config.defaultLanguage &&
-      edit.text !== null,
-  );
-  if (!main.length) return;
+  const names = edits.filter((edit) => edit.field === "name" && edit.text !== null);
+  if (!names.length) return;
   const s = contentSuggestions;
   const fixes = await tx
     .select()
@@ -583,17 +578,27 @@ export async function advanceCorrectionSources(
     .where(
       and(
         isNotNull(s.fixRight),
-        storedIn(main.map(({ kind, id, language }) => [kind, id, language] as const)),
+        storedIn(names.map(({ kind, id, language }) => [kind, id, language] as const)),
       ),
     );
   if (!fixes.length) return;
-  const saved = new Map(main.map((edit) => [suggestionRef(edit), edit.text]));
   for (const view of await projectSuggestions(tx, fixes, settings)) {
-    if (!view.offered || !view.fix || view.fix.right !== saved.get(itemKey(view))) continue;
+    if (!view.offered || !view.fix) continue;
+    const corrected = view.fix.right.trim();
+    if (
+      !names.some(
+        (edit) =>
+          edit.kind === view.kind &&
+          edit.id === view.itemId &&
+          edit.language === view.language &&
+          edit.text === corrected,
+      )
+    )
+      continue;
     await tx
       .update(s)
       .set({
-        expected: sql`json_set(${s.expected}, '$.effectiveDefaultText', ${view.fix.right})`,
+        expected: sql`json_set(${s.expected}, '$.effectiveDefaultText', ${corrected})`,
       })
       .where(
         and(

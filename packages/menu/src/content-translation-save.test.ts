@@ -421,6 +421,26 @@ describe("atomic multilingual cell saves", () => {
     expect(await snapshot()).toEqual(replaced);
   });
 
+  it("settles the current suggestion for a typed name but spares a replacement on retry", async () => {
+    const { product } = await fixture();
+    const [cell] = await edits([ref("product", product, "ca")], "Typed");
+    const offer = {
+      kind: "product" as const,
+      itemId: product,
+      language: "ca",
+      text: "Bread",
+      expected: cell!.expected,
+    };
+    await suite.db.insert(contentSuggestions).values({ ...offer, id: "current" });
+    const batch = { edits: [{ ...cell!, suggestionId: "old" }] };
+    const result = await save(batch);
+    expect((await snapshot()).suggestions).toEqual([]);
+    await suite.db.insert(contentSuggestions).values({ ...offer, id: "next" });
+    const before = await snapshot();
+    expect(await save(batch)).toEqual(result);
+    expect(await snapshot()).toEqual(before);
+  });
+
   it("refuses a stale Undo together with the other language edit", async () => {
     const { product } = await fixture();
     const [english, catalan] = await edits([
