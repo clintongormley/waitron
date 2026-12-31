@@ -8,7 +8,6 @@ import {
   optionLabels,
   optionLists,
   products,
-  sections,
   units,
   withTransaction,
   type Transaction,
@@ -17,8 +16,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { createMenu, createProduct } from "./operations.js";
 import { writeContentLanguages } from "./content-languages.js";
-import { addMember } from "./sections.js";
-import { setIncludeFolder } from "./include-folder.js";
+import { addMember, createSectionIn } from "./sections.js";
+import { saveFolder } from "../test/menu-structure-fixture.js";
 import { setProductVariants } from "./variants.js";
 import { listTranslationItems } from "./content-translation-pages.js";
 import { resolveTranslationCells } from "./content-translation-cells.js";
@@ -283,10 +282,10 @@ describe("bounded translation field reads", () => {
       const [extra] = await tx.insert(extraLists).values({ name: "STAFF Extras" }).returning();
       const roots = await storedMenuParts(tx);
       const root = roots[0]!;
-      const [section] = await tx
-        .insert(sections)
-        .values({ internalName: "STAFF Mains", names: {}, ownerMenuId: root.menuId })
-        .returning();
+      const section = await createSectionIn(tx, root.rootSectionId, {
+        internalName: "STAFF Mains",
+        names: {},
+      });
       const child = await createMenu(tx, {
         name: "STAFF Drinks",
         names: { es: "CLIENT ES drinks", en: "CLIENT Drinks", ca: "CLIENT CA drinks" },
@@ -296,13 +295,10 @@ describe("bounded translation field reads", () => {
         kind: "section",
         sectionId: childDetails!.rootSectionId,
       });
-      await setIncludeFolder(
-        tx,
-        root.rootSectionId,
-        member.id,
-        { showAsFolder: false, overrides: { names: { en: "CLIENT Folder" } } },
-        "es",
-      );
+      await saveFolder(tx, root.menuId, member.id, {
+        showAsFolder: false,
+        overrides: { names: { en: "CLIENT Folder" } },
+      });
       const refs: TranslationCellRef[] = [
         cell("product", ids.product),
         cell("variant", variant!.id),
@@ -310,7 +306,7 @@ describe("bounded translation field reads", () => {
         cell("option_label", label!.id),
         cell("extra_list", extra!.id),
         cell("menu", root.rootSectionId),
-        cell("section", section!.id),
+        cell("section", section.id),
         cell("included_menu", member.id),
         cell("unit", ids.unit),
       ];
@@ -411,13 +407,10 @@ describe("bounded translation field reads", () => {
         context,
       );
       expect(spanish.rows.some((r) => r.kind === "included_menu")).toBe(false);
-      await setIncludeFolder(
-        tx,
-        root.rootSectionId,
-        member.id,
-        { showAsFolder: false, overrides: { names: {} } },
-        "es",
-      );
+      await saveFolder(tx, root.menuId, member.id, {
+        showAsFolder: false,
+        overrides: { names: {} },
+      });
       const cleared = await resolveTranslationCells(
         tx,
         [cell("included_menu", member.id)],

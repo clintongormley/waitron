@@ -1,5 +1,6 @@
 import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { outsideCookie } from "./testing/fresh-management-sign-in.js";
+import { saveFolder } from "@waitron/menu/test/menu-structure-fixture.js";
 import { storedMenuParts } from "@waitron/menu/test/menu-parts.js";
 import {
   removeBuiltInPermissionForTest,
@@ -39,7 +40,6 @@ import {
   writeContentLanguages,
   setProductVariants,
   addMember,
-  setIncludeFolder,
   sections,
   optionLists,
   optionLabels,
@@ -388,21 +388,15 @@ async function fixture() {
         customerName: { es: "CLIENT ES side" },
       })
       .returning();
+    const member = await addMember(tx, root, { kind: "section", sectionId: childRoot });
+    await saveFolder(tx, menu.id, member.id, {
+      showAsFolder: false,
+      overrides: { names: { ca: "CLIENT CA drinks" }, color: "teal", image: null },
+    });
     const [section] = await tx
       .insert(sections)
       .values({ internalName: "STAFF Mains", names: { es: "CLIENT Dishes" }, ownerMenuId: menu.id })
       .returning();
-    const member = await addMember(tx, root, { kind: "section", sectionId: childRoot });
-    await setIncludeFolder(
-      tx,
-      root,
-      member.id,
-      {
-        showAsFolder: false,
-        overrides: { names: { ca: "CLIENT CA drinks" }, color: "teal", image: null },
-      },
-      "es",
-    );
     const [unit] = await tx
       .insert(units)
       .values({

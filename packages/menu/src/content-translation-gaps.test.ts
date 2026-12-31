@@ -27,7 +27,7 @@ import {
 import { listTranslationTargets, listTranslationGapRows } from "./content-translation-targets.js";
 import { customItemProduct } from "./custom-item-products.js";
 import { addMember } from "./sections.js";
-import { setIncludeFolder } from "./include-folder.js";
+import { saveFolder } from "../test/menu-structure-fixture.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 beforeEach(() => seedVenueSettings(suite.db));
@@ -297,7 +297,7 @@ describe("complete translation gap predicates", () => {
         .update(sections)
         .set({ names: { es: "CLIENT Hijo" } })
         .where(eq(sections.id, f.childRoot));
-      await setIncludeFolder(tx, f.root, f.member.id, {
+      await saveFolder(tx, f.menu.id, f.member.id, {
         showAsFolder: false,
         overrides: { names: { en: "CLIENT Override" } },
       });
@@ -316,7 +316,7 @@ describe("complete translation gap predicates", () => {
           ],
         },
       ]);
-      await setIncludeFolder(tx, f.root, f.member.id, {
+      await saveFolder(tx, f.menu.id, f.member.id, {
         showAsFolder: false,
         overrides: { names: {} },
       });
