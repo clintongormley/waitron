@@ -973,14 +973,12 @@ describe("configuration transfer database path", () => {
         personId: "33333333-aaaa-aaaa-aaaa-333333333333",
         startDate: "2026-01-01",
       });
-      await tx
-        .insert(employmentTerms)
-        .values({
-          employmentId: "66666666-aaaa-aaaa-aaaa-666666666666",
-          startsOn: "2026-01-01",
-          fullTime: true,
-          minutesPerWeek: 2400,
-        });
+      await tx.insert(employmentTerms).values({
+        employmentId: "66666666-aaaa-aaaa-aaaa-666666666666",
+        startsOn: "2026-01-01",
+        fullTime: true,
+        minutesPerWeek: 2400,
+      });
       await tx.insert(availability).values({
         id: "77777777-aaaa-aaaa-aaaa-777777777777",
         personId: "33333333-aaaa-aaaa-aaaa-333333333333",
