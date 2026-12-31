@@ -1,3 +1,7 @@
+import { createPublicMenuView } from "./customer-menu-public-view.js";
+import { createCustomerMenuApp } from "./customer-menu-public.js";
+import { guestBuild } from "./testing/guest-build.js";
+import { ALL_MODULES } from "./modules.js";
 import { sql, eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import {
@@ -335,4 +339,103 @@ it("accepts every time it offers, on 200 evenings", async () => {
     }
   }
   expect(offered).toBeGreaterThan(200);
+});
+
+it("offers the painted dinner through the installed guest reader and keeps the short link when a second room opens", async () => {
+  const r = await restaurant({ inside: [4], terrace: [] });
+  const reader = ALL_MODULES.find((m) => m.name === "bookings")?.bookingGuests;
+  expect(reader).toBeDefined();
+  const read = (ask: Parameters<NonNullable<typeof reader>>[3]) =>
+    suite.db.withReadTransaction((tx) => reader!(tx, r.room, monday, ask));
+  expect(await read({ kind: "page" })).toBeNull();
+  await r.save({ address: "room", message: { en: "Welcome" } });
+  await r.paint(friday);
+  const ask = { address: "room", party: 2, day: friday, language: "en" };
+  expect(await read({ kind: "page" })).toMatchObject({
+    departments: [{ address: "room", nextForTwo: { date: friday, time: "20:00" } }],
+  });
+  expect(await read({ ...ask, kind: "place" })).toMatchObject({
+    message: "Welcome",
+    state: "on",
+    today: "2026-10-12",
+    furthest: "2026-10-17",
+    lateMinutes: 15,
+  });
+  expect(await read({ ...ask, kind: "times", key: "unverified-key-123" })).toBe("pass.invalid");
+  expect(await read({ ...ask, kind: "days", from: friday, to: friday })).toEqual({
+    [friday]: "open",
+  });
+  expect(await read({ ...ask, kind: "times" })).toContainEqual(
+    expect.objectContaining({
+      time: "20:00",
+      period: "Dinner",
+      part: "evening",
+      zoneIds: [r.inside],
+      open_ended: false,
+    }),
+  );
+  await inTx(r.venue, async (tx) => {
+    const { id } = await createDepartment(tx, { name: "Bar" });
+    const { doc, revision } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
+    doc[id] = { ...doc[r.departmentId]!, address: "bar" };
+    await saveSettings(tx, ONLINE_BOOKING_SETTINGS, {
+      doc,
+      expectedRevision: revision,
+      personId: null,
+    });
+  });
+  expect(await read({ kind: "page" })).toMatchObject({
+    departments: expect.arrayContaining([
+      expect.objectContaining({ address: "room" }),
+      expect.objectContaining({ address: "bar" }),
+    ]),
+  });
+  expect(
+    await read({ ...ask, kind: "days", address: "unknown", from: friday, to: friday }),
+  ).toBeNull();
+  await r.save({ enabled: false, address: "room" });
+  expect(await read({ ...ask, kind: "place" })).toMatchObject({ state: "off" });
+  expect(await read({ ...ask, kind: "times" })).toEqual([]);
+});
+
+it("serves the short booking page and public place through the live menu, closing while the clock waits", async () => {
+  const r = await restaurant({ inside: [4], terrace: [] });
+  await r.save({ address: "room", message: { en: "Welcome" } });
+  let waiting = false;
+  const view = createPublicMenuView(suite.db, "en", undefined, undefined, {
+    reader: ALL_MODULES.find((m) => m.bookingGuests)!.bookingGuests!,
+    room: r.room,
+    now: () => monday,
+    ready: () => !waiting,
+  });
+  try {
+    const app = createCustomerMenuApp(
+      await guestBuild(),
+      view,
+      async () => true,
+      () => {},
+    );
+    const page = await app.request("/book");
+    expect(page.status).toBe(200);
+    expect(await page.text()).toContain('"address":"room"');
+    const info = "/_book/api/place/room";
+    const place = await (await app.request(info, { headers: { "accept-language": "en" } })).json();
+    expect(place).toMatchObject({
+      venue: { timeZone: "Europe/Madrid" },
+      message: "Welcome",
+      state: "on",
+    });
+    expect(place).not.toHaveProperty("departmentId");
+    expect(
+      (
+        await app.request("/_book/api/times/room?party=2&day=" + friday, {
+          headers: { authorization: "Bearer unverified-link-123" },
+        })
+      ).status,
+    ).toBe(401);
+    waiting = true;
+    expect((await app.request(info)).status).toBe(503);
+  } finally {
+    view.close();
+  }
 });

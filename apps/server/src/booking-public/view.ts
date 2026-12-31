@@ -1,38 +1,4 @@
-export interface Place {
-  venue: { name: string; phone: string | null; address: string | null; timeZone: string };
-  languages: readonly string[];
-  departments: readonly {
-    name: string;
-    address: string;
-    today: string;
-    nextForTwo: { date: string; time: string } | null;
-  }[];
-  otherOffers: boolean;
-  state: "on" | "paused" | "off";
-  message: string;
-  privacyNoticeUrl?: string;
-  zones: readonly { id: string; name: string }[];
-  largestParty: number;
-  lateMinutes: number;
-  today: string;
-  furthest: string;
-  next: { at: string; from: string; to: string } | null;
-}
-export interface Time {
-  businessDay: string;
-  date: string;
-  time: string;
-  zoneIds: readonly string[];
-  until: string | null;
-  open_ended: boolean;
-  asks: "partySize" | "notice" | "always" | null;
-  asksLimit: number | null;
-  sitting: boolean;
-  part: "afternoon" | "evening";
-  period: string;
-}
-export type Days = Readonly<Record<string, "open" | "full" | "closed" | "too_many">>;
-
+import type { BookingPlace as Place, BookingTime as Time } from "@waitron/module";
 export function publicPlace(place: Place) {
   const {
     venue: { name, address, phone, timeZone },

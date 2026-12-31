@@ -1413,6 +1413,7 @@ export interface WaitronModule {
   ) => Promise<Map<string, string>>;
   readonly floorAnnotations?: FloorAnnotator;
   readonly bookingPayments?: BookingPayments;
+  readonly bookingGuests?: import("./booking-guests.js").BookingGuests;
   readonly customerBookings?: CustomerBookings;
   readonly tableRemoval?: TableRemoval;
   readonly venueService?: VenueServiceContribution;

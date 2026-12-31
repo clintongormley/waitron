@@ -27,3 +27,5 @@ export type { BookingRefusal } from "./online/refusals.js";
 export { createProfile, deleteProfile } from "./online/profiles.js";
 export { ONLINE_BOOKING_SETTINGS } from "./online/settings.js";
 export { settleBookingDays } from "./settle-room.js";
+
+export { bookingGuests } from "./online/guests.js";

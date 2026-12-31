@@ -4047,6 +4047,8 @@ async function bootServer(
   const cancelOrder = collection && cancelGuestCollection.bind(null, refundDeps, collection.ring);
   const customerConfig =
     !isMirror && !ordersOff && cloudConnection ? config.customerMenu : undefined;
+  const guestReader =
+    seams.guestBooking && enabledAtStart.find((m) => m.bookingGuests)?.bookingGuests;
   const customerView =
     customerConfig &&
     createPublicMenuView(
@@ -4063,6 +4065,12 @@ async function bootServer(
         },
       },
       tradingContext,
+      guestReader && {
+        reader: guestReader,
+        room: routeCtx.core.bookingRoom,
+        now,
+        ready: () => cloudPrimary() && !handoverGate.isClosed() && !startClockHolds(),
+      },
     );
   const paymentRoutes = guestPaymentRoutes(paymentDeps, seams.guestOrder?.collection?.ring);
   const startCustomer = () =>

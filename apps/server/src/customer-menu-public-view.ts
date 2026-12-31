@@ -1,3 +1,5 @@
+import type { BookingGuests, BookingRoom } from "@waitron/module";
+import type { BookingView } from "./booking-public/routes.js";
 import { withTransaction } from "@waitron/db";
 import { changeGuestDish } from "./guest-dish.js";
 import {
@@ -374,6 +376,7 @@ export function createPublicMenuView(
   venueLocale: string,
   area?: OrderingArea,
   cfg?: TradingContext,
+  guests?: { reader: BookingGuests; room: BookingRoom; now: () => Date; ready: () => boolean },
 ) {
   const booking = area?.tables?.annotators.find((a) => a.seating)?.seating?.read;
   const renditions = new RenditionCache({ maxPending: 7 });
@@ -513,8 +516,44 @@ export function createPublicMenuView(
     (await assets())?.photos.get(path) ??
     (await read()).photos.get(path);
 
+  const guestView: BookingView | undefined = guests && {
+    ready: guests.ready,
+    read: async (query) => {
+      const result = await db.withReadTransaction(async (tx) => {
+        const { defaultLanguage, languages } = await readContentLanguages(tx, venueLocale);
+        const language = languages.includes(query.language ?? "")
+          ? query.language
+          : defaultLanguage;
+        const answer = await guests.reader(tx, guests.room, guests.now(), { ...query, language });
+        if (!answer || typeof answer === "string" || !("departments" in answer)) return answer;
+        const { doc } = await readVenueSettings(tx);
+        const { timeZone } = await readVenueClock(tx);
+        const receipt = await VENUE_SERVICE.readDepartmentReceipt(
+          tx,
+          { receiptLanguages: [] },
+          answer.departmentId,
+        );
+        return {
+          ...answer,
+          venue: {
+            name: doc.name,
+            phone: receipt.phone || null,
+            address: addressLines(doc).join(", ") || null,
+            timeZone,
+          },
+          languages: [defaultLanguage, ...languages.filter((l) => l !== defaultLanguage)],
+          privacyNoticeUrl: doc.privacyNoticeUrl ?? undefined,
+          otherOffers: !!(area?.collection && cfg && (await collectionDepartments(tx)).length),
+        };
+      });
+      if (result && typeof result === "object" && "venue" in result && !result.otherOffers)
+        return { ...result, otherOffers: (await read()).menus.size > 0 };
+      return result;
+    },
+  };
   return {
     read,
+    booking: guestView,
     ...(area && {
       ordering: {
         zoneId: area.zoneId,

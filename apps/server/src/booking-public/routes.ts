@@ -1,19 +1,15 @@
+import type {
+  BookingRead,
+  BookingPlace as Place,
+  BookingTime as Time,
+  BookingDays as Days,
+} from "@waitron/module";
+export type { BookingRead } from "@waitron/module";
 import { isCalendarDate, isCustomerMenuAddress, isValidGuestCount } from "@waitron/shared";
 import type { Context } from "hono";
 import type { menuShell } from "../customer-menu-public-shell.js";
-import { publicPlace, publicTime, type Place, type Time, type Days } from "./view.js";
+import { publicPlace, publicTime } from "./view.js";
 
-export interface BookingRead {
-  kind: "page" | "place" | "days" | "times";
-  address?: string;
-  language?: string;
-  party?: number;
-  zone?: string;
-  day?: string;
-  from?: string;
-  to?: string;
-  key?: string;
-}
 export interface BookingView {
   ready: () => boolean;
   read: (
