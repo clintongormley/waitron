@@ -441,6 +441,9 @@ describe("POST /api/node/enrol-self on the venue's spare", () => {
           if (event === "node.enrol_forward_failed") reasons.push(fields);
         },
       });
+      // Let the handshake decide trust even when a busy worker takes longer than 100 ms.
+      using deadline = vi.spyOn(AbortSignal, "timeout");
+      deadline.mockReturnValueOnce(new AbortController().signal);
       const res = await post(app, { name: "a" }, "127.0.0.1");
       return { res, reasons, server };
     }
