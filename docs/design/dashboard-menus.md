@@ -35,6 +35,9 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Products list:** `shots/products-mock-b2-list.png`, `-b2-tree.png`, `-b2-add.png`. Spec:
   `2026-11-24-products-list-redesign-design.md`. Approved 24 Nov. The strip above it: `~/waitron-campaign-p/designs/a2624/pictures/`, `01` to `04b`, with the owner's later words (Page banner and notices). Approved 30 Dec 2026.
   A product, variant or option that is switched off says **Sold out** («Agotado»), the till's word, in its tag, in the counts and in **Mark sold out**; **Mark available** and the **Available** column and filter keep their names. Unavailable stays for device profiles and card readers. Not an owner decision: the watcher, 27 Dec 2026 09:55 (A2504, #7500).
+- **Old allergens on a live menu, in Edit product:** `mockups/2026-12-31-old-allergens-line/pictures/`
+  `01` to `03`, the amber strip, and `04`, the question it opens, with `design.md` in the folder above
+  them. Spec: `2026-12-31-a2739-simpler-live-menu-design.md` §1. Approved 31 Dec 2026. Not built yet.
 - **Extras and Options:** `mockups/2026-11-28-extras-options/modifiers-look-*`. Spec:
   `2026-11-28-extras-and-options-pages.md` §3. Approved 28 Nov. Set aside:
   `modifiers-look-page-options-phone.png`; on a phone, "Dashboard lists on a phone" ([dashboard.md](dashboard.md)) and #5859's
