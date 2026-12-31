@@ -40,6 +40,10 @@ export async function readRotaRows(
       endsAt: shifts.endsAt,
       startsOffsetMinutes: shifts.startsOffsetMinutes,
       endsOffsetMinutes: shifts.endsOffsetMinutes,
+      setupMinutes: shifts.setupMinutes,
+      cleanupMinutes: shifts.cleanupMinutes,
+      setupNote: shifts.setupNote,
+      cleanupNote: shifts.cleanupNote,
       versionId: shifts.rosterVersionId,
       departmentId: shifts.departmentId,
       stationId: shifts.stationId,
@@ -66,6 +70,10 @@ export async function readRotaRows(
       startsOffsetMinutes: row.startsOffsetMinutes,
       endsOffsetMinutes: row.endsOffsetMinutes,
       area,
+      setupMinutes: row.setupMinutes,
+      cleanupMinutes: row.cleanupMinutes,
+      ...(row.setupNote !== null && { setupNote: row.setupNote }),
+      ...(row.cleanupNote !== null && { cleanupNote: row.cleanupNote }),
       staffRoleId: row.staffRoleId,
     });
     byWeek.set(week, list);

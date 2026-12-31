@@ -277,6 +277,13 @@ describe("the Rota by area", () => {
     let filled = false;
     const { api, request } = rotaApi(async (week) => {
       const r = rotaWeek(week);
+      const work = {
+        setupMinutes: 30,
+        cleanupMinutes: 45,
+        setupNote: "Open",
+        cleanupNote: "Sweep",
+      };
+      Object.assign(r.days[4]!.areas[0]!.match.slots[0]!.slot, work);
       if (filled)
         r.days[4]!.areas[0]!.match.slots[0]!.status = {
           kind: "filled",
@@ -303,6 +310,10 @@ describe("the Rota by area", () => {
       startsAt: "09:00",
       endsAt: "17:00",
       personId: "marc",
+      setupMinutes: 30,
+      cleanupMinutes: 45,
+      setupNote: "Open",
+      cleanupNote: "Sweep",
     });
     await vi.waitFor(() =>
       expect(area(el).shadowRoot!.querySelector("[data-slot=empty]")!.textContent).toContain("Ana"),
@@ -453,6 +464,25 @@ describe("the Rota's Show menu", () => {
 });
 
 describe("the Rota's request lifecycle", () => {
+  it.each([{ setupNote: "Open" }, { cleanupMinutes: 45 }])(
+    "closes the picker when only the slot work changes %o",
+    async (change) => {
+      const live = new LiveData();
+      let changed = false;
+      const client = rotaApi(async (w) => {
+        const r = rotaWeek(w);
+        if (changed) Object.assign(r.days[4]!.areas[0]!.match.slots[0]!.slot, change);
+        return r;
+      }, live);
+      const el = await mount(client.api);
+      area(el).shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!.click();
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("slot-picker")).toBeTruthy();
+      changed = true;
+      live.invalidate([{ type: "setupNote" in change ? "staffing_blocks" : "menu_periods" }]);
+      await vi.waitFor(() => expect(el.shadowRoot!.querySelector("slot-picker")).toBeNull());
+    },
+  );
   it("closes a picker when its week is published on another screen", async () => {
     const live = new LiveData();
     let published = false;
@@ -1910,6 +1940,13 @@ describe("the Rota on a phone", () => {
     let filled = false;
     const { api, request } = rotaApi(async (week) => {
       const r = rotaWeek(week);
+      const work = {
+        setupMinutes: 30,
+        cleanupMinutes: 45,
+        setupNote: "Open",
+        cleanupNote: "Sweep",
+      };
+      Object.assign(r.days[4]!.areas[0]!.match.slots[0]!.slot, work);
       if (filled)
         r.days[4]!.areas[0]!.match.slots[0]!.status = {
           kind: "filled",
@@ -1985,6 +2022,10 @@ describe("the Rota on a phone", () => {
       startsAt: "09:00",
       endsAt: "17:00",
       personId: "marc",
+      setupMinutes: 30,
+      cleanupMinutes: 45,
+      setupNote: "Open",
+      cleanupNote: "Sweep",
     });
   });
   it("a week arrow pressed before the week has loaded steps the week", async () => {

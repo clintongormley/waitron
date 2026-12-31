@@ -45,7 +45,7 @@ const suite = useVenueDb({
 });
 const tx = <T>(fn: (t: Transaction) => Promise<T>) => withTransaction(suite.db, fn);
 const backend = new WorkforceBackend();
-type ShiftInput = {
+type ShiftInput = import("./slots.js").ShiftWork & {
   week: string;
   personId: string;
   businessDay: string;
@@ -370,8 +370,8 @@ describe("the rota week", () => {
   });
   it("counts an unpaid break once across touching shifts and keeps a paid break", async () => {
     const v = await venue();
-    await add(v, { startsAt: "09:00", endsAt: "13:00" });
-    await add(v, { startsAt: "13:00", endsAt: "17:15" });
+    await add(v, { startsAt: "09:00", endsAt: "13:00", setupMinutes: 30 });
+    await add(v, { startsAt: "13:00", endsAt: "17:15", cleanupMinutes: 60 });
     for (const counts of [false, true]) {
       await tx((t) => setBreakRule(t, { minutes: 15, overMinutes: 360, counts }));
       const week = await read();
@@ -1007,6 +1007,38 @@ describe("copy previous week", () => {
   const week = "2026-12-07";
   const copy = (personId: string) => tx((t) => staffing.copyPreviousWeek(t, week, personId));
 
+  it("keeps the assigned work through repaint, Change this week and Copy previous week", async () => {
+    const v = await venue();
+    await seasonHours(v, await servicePeriod(v.departmentId), 0);
+    const work = {
+      setupMinutes: 30,
+      setupNote: "Open",
+      cleanupMinutes: 60,
+      cleanupNote: "Lock up",
+    };
+    await add(v, work);
+    await tx((t) => saveSeasonStaffing(t, v.seasonId, [{ area: v.area, weekday: 0, blocks: [] }]));
+    const original = await read();
+    expect(original.shifts).toMatchObject([work]);
+    await tx((t) => backend.publishRoster(t, { versionId: original.version!.id }));
+    await tx((t) => api.changeRotaWeek(t, "2026-11-30"));
+    const draft = (await read()).shifts[0]!;
+    expect(draft).toMatchObject(work);
+    await tx((t) =>
+      api.updateRotaShift(t, draft.shiftId, {
+        setupMinutes: 0,
+        setupNote: "",
+        cleanupNote: "Sweep",
+      }),
+    );
+    expect((await read()).shifts).toMatchObject([
+      { setupMinutes: 0, cleanupMinutes: 60, cleanupNote: "Sweep" },
+    ]);
+    expect((await read()).shifts[0]!.setupNote).toBeUndefined();
+    await copy(v.ana);
+    expect((await read(week)).shifts).toMatchObject([work]);
+  });
+
   it("keeps notice when only the role changes and starts the next week without notice", async () => {
     const v = await venue();
     await add(v);
@@ -1112,6 +1144,23 @@ describe("copy previous week", () => {
     expect((await read("2026-03-23")).shifts).toMatchObject([
       { personId: v.ana, startsAt: "2026-03-29T10:00:00Z", endsAt: "2026-03-29T14:00:00Z" },
     ]);
+  });
+  it("reports a copied shift whose setup and cleanup no longer fit after the spring clock change", async () => {
+    const v = await venue();
+    await add(v, {
+      week: "2026-03-16",
+      businessDay: "2026-03-21",
+      startsAt: "01:00",
+      endsAt: "04:00",
+      setupMinutes: 60,
+      cleanupMinutes: 90,
+    });
+    await specialDay("Open Saturday", "2026-03-28");
+    const result = await tx((t) => staffing.copyPreviousWeek(t, "2026-03-23", v.ana));
+    expect(result.leftOut).toMatchObject([
+      { personId: v.ana, reason: "hours", startsOn: "2026-03-28" },
+    ]);
+    expect(await read("2026-03-23")).toMatchObject({ version: null, shifts: [] });
   });
   it("names the Saturday closer whose 02:00 end disappears on 28 March", async () => {
     const v = await venue();

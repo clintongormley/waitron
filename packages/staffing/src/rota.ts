@@ -2,6 +2,7 @@ import {
   contractedWeekMinutes,
   contractParts,
   plannedMinutes,
+  shiftWorkFits,
 } from "@waitron/workforce/contract-hours";
 import { recordActivity, staffRoles } from "@waitron/db";
 import { and, asc, eq, gte, lte, inArray, or, isNull, isNotNull } from "drizzle-orm";
@@ -35,6 +36,7 @@ import {
   wall,
   placeShift,
   slotsForDay,
+  shiftWork,
   type AreaRef,
 } from "./slots.js";
 import { listStaffRoles } from "./staff-roles.js";
@@ -317,12 +319,15 @@ export async function addRotaShift(tx: Transaction, input: RotaShiftInput): Prom
     throw invalid("businessDay");
   await assignmentTargets(tx, input.area, input.staffRoleId);
   const interval = await times(tx, input.businessDay, input.startsAt, input.endsAt);
+  // Copy can skip a shift on a shorter clock-change night without opening an empty draft.
+  if (!shiftWorkFits(interval, input)) throw invalid("endsAt");
   const { version } = await backend.getRoster(tx, { period: input.week });
   if (version && version.status !== "draft")
     throw new AppError("roster.not_draft", { rosterVersionId: version.id });
   const versionId = version?.id ?? (await backend.createRosterVersion(tx, { period: input.week }));
   const shiftId = await backend.addShift(tx, {
     ...interval,
+    ...shiftWork(input),
     versionId,
     personId: input.personId,
   });
@@ -360,10 +365,23 @@ export async function updateRotaShift(
     await assignmentTargets(tx, area, staffRoleId, row.staffRoleId ?? undefined);
     await tx.update(shifts).set(assignment(area, staffRoleId)).where(eq(shifts.id, shiftId));
   }
-  if (patch.personId !== undefined || patch.startsAt !== undefined || patch.endsAt !== undefined) {
+  const work = shiftWork(patch);
+  if (
+    Object.keys(work).length ||
+    patch.personId !== undefined ||
+    patch.startsAt !== undefined ||
+    patch.endsAt !== undefined
+  ) {
     const clock = await readVenueClock(tx);
-    const placed = placeShift({ ...row, shiftId, area: null }, (d) =>
-      cutoverForBusinessDay(clock, d),
+    const placed = placeShift(
+      {
+        ...row,
+        setupNote: row.setupNote ?? undefined,
+        cleanupNote: row.cleanupNote ?? undefined,
+        shiftId,
+        area: null,
+      },
+      (d) => cutoverForBusinessDay(clock, d),
     );
     const interval =
       patch.startsAt !== undefined || patch.endsAt !== undefined
@@ -377,6 +395,7 @@ export async function updateRotaShift(
     await backend.updateShift(tx, {
       shiftId,
       ...interval,
+      ...work,
       ...(patch.personId !== undefined ? { personId: patch.personId } : {}),
     });
   }
@@ -469,6 +488,7 @@ export async function copyPreviousWeek(tx: Transaction, week: string, actorId: s
         personId: person.id,
         area,
         staffRoleId,
+        ...shiftWork(shift),
         startsAt: start.time,
         endsAt: end.time,
       });

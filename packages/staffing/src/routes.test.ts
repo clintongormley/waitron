@@ -1157,6 +1157,10 @@ describe("the rota routes", () => {
       staffRoleId: role.id,
       startsAt: "09:00",
       endsAt: "15:00",
+      setupMinutes: 30,
+      setupNote: "Open",
+      cleanupMinutes: 60,
+      cleanupNote: "Lock",
     };
     const created = await r.call("POST", `${root}/shifts`, r.manager, input);
     expect(created.status).toBe(201);
@@ -1165,16 +1169,39 @@ describe("the rota routes", () => {
       await r.call("PATCH", `${root}/shifts/${shiftId}`, r.manager, { personId: r.marc }),
       204,
     );
+    await answers(
+      await r.call("PATCH", `${root}/shifts/${shiftId}`, r.manager, { cleanupNote: " Sweep " }),
+      204,
+    );
     const week = (await (await r.call("GET", `${root}?week=2026-11-30`, r.manager)).json()) as {
       shifts: { shiftId: string; personId: string }[];
     };
-    expect(week.shifts).toMatchObject([{ shiftId, personId: r.marc }]);
+    expect(week.shifts).toMatchObject([
+      {
+        shiftId,
+        personId: r.marc,
+        setupNote: "Open",
+        setupMinutes: 30,
+        cleanupMinutes: 60,
+        cleanupNote: "Sweep",
+      },
+    ]);
     await answers(
       await r.call("POST", `${root}/shifts`, r.manager, { ...input, versionId: randomUUID() }),
       400,
       refusal("management.request_invalid", { field: "versionId" }),
     );
-    for (const field of ["startsAt", "endsAt", "area", "staffRoleId", "personId"]) {
+    for (const field of [
+      "startsAt",
+      "endsAt",
+      "area",
+      "staffRoleId",
+      "personId",
+      "setupMinutes",
+      "cleanupMinutes",
+      "setupNote",
+      "cleanupNote",
+    ]) {
       const response = await r.call("PATCH", `${root}/shifts/${shiftId}`, r.manager, {
         [field]: null,
       });

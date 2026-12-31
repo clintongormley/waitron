@@ -41,7 +41,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { rotaTitleCandidates, rotaWeekTitle } from "./rota-date-title.js";
 import { layoutSwitch } from "./rota-choice.js";
 import { areaOptions } from "./area-options.js";
-import { areaKey, type AreaRef, type Slot } from "../slots.js";
+import { areaKey, sameSlotFields, shiftWork, type AreaRef, type Slot } from "../slots.js";
 import type { OmittedShift, RotaWeek } from "../staffing-types.js";
 import type { RotaWarnings, StaffingApi } from "./client.js";
 import {
@@ -78,7 +78,6 @@ const step = (day: string, n: number) =>
 type PopupPick = { key: string; grid: string; selector: string; fallback: string };
 type Grid = LitElement & { focusTarget(target: Target): boolean };
 
-const sameSlotFields = ["staffRoleId", "startsAt", "endsAt", "start", "end"] as const;
 /** Handed to the grids and the publication dialog until the warnings load: one array, so a
  *  redraw meanwhile does not hand them a changed property. */
 const NO_BREACHES: Readonly<RotaWarnings["breaches"]> = Object.freeze([]);
@@ -536,10 +535,7 @@ export class RotaView extends LitElement {
               .flatMap((a) => a.match.slots)
               .find((s) => s.slot.key === picked.key)
           : undefined;
-        // A slot's key is its block's place in the area's day, not its times, so a repainted or
-        // deleted block can leave another slot under the picked key. The picker closes, even
-        // mid-fill, once the slot under its key is not the one it was opened for (another staff
-        // role, other times or another changeover, or none) or its area stops being active.
+        // Repainting can put a different slot under the same key, even mid-fill.
         if (
           picked &&
           (!listed ||
@@ -731,6 +727,7 @@ export class RotaView extends LitElement {
         businessDay: slot.businessDay,
         area: slot.area,
         staffRoleId: slot.staffRoleId,
+        ...shiftWork(slot),
         startsAt: slot.startsAt,
         endsAt: slot.endsAt,
         personId,

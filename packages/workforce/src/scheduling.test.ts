@@ -346,6 +346,43 @@ describe("addShift", () => {
     };
   }
 
+  it("checks setup and cleanup together against the edited shift", async () => {
+    const versionId = await run((tx) => backend.createRosterVersion(tx, { period: "2030-01-07" }));
+    const shiftId = await run((tx) =>
+      backend.addShift(
+        tx,
+        shiftInput(versionId, {
+          startsAt: "2030-01-07T09:00:00Z",
+          endsAt: "2030-01-07T17:00:00Z",
+          setupMinutes: 30,
+          cleanupMinutes: 60,
+          setupNote: "Open",
+          cleanupNote: "Close",
+        }),
+      ),
+    );
+    expect((await suite.db.select().from(shifts)).find((row) => row.id === shiftId)).toMatchObject({
+      setupNote: "Open",
+      cleanupNote: "Close",
+      setupMinutes: 30,
+      cleanupMinutes: 60,
+    });
+    for (const patch of [
+      { endsAt: "2030-01-07T10:15:00Z" },
+      { cleanupMinutes: 465 },
+      { setupMinutes: -15 },
+      { cleanupMinutes: 17 },
+    ]) {
+      await expect(
+        run((tx) => backend.updateShift(tx, { shiftId, ...patch })),
+      ).rejects.toMatchObject({ code: "shift.invalid" });
+    }
+    await run((tx) => backend.updateShift(tx, { shiftId, endsAt: "2030-01-07T10:30:00Z" }));
+    await expect(
+      run((tx) => backend.addShift(tx, shiftInput(versionId, { setupMinutes: 495 }))),
+    ).rejects.toMatchObject({ code: "shift.invalid" });
+  });
+
   it("inserts a shift attached to the draft version and returns its id", async () => {
     const versionId = await run((tx) => backend.createRosterVersion(tx, { period: "2026-08-03" }));
     const shiftId = await run((tx) => backend.addShift(tx, shiftInput(versionId)));

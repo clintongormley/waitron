@@ -1,13 +1,22 @@
+import type { ShiftWork } from "@waitron/workforce/contract-hours";
+export type { ShiftWork };
 export type AreaKind = "department" | "station";
 export interface AreaRef {
   kind: AreaKind;
   id: string;
 }
-export interface ShiftWork {
-  setupMinutes?: number;
-  setupNote?: string;
-  cleanupMinutes?: number;
-  cleanupNote?: string;
+export function shiftWork({
+  setupMinutes,
+  cleanupMinutes,
+  setupNote,
+  cleanupNote,
+}: ShiftWork): ShiftWork {
+  return {
+    ...(setupMinutes !== undefined && { setupMinutes }),
+    ...(cleanupMinutes !== undefined && { cleanupMinutes }),
+    ...(setupNote !== undefined && { setupNote }),
+    ...(cleanupNote !== undefined && { cleanupNote }),
+  };
 }
 
 export interface StaffingBlock extends ShiftWork {
@@ -27,7 +36,18 @@ export interface Slot extends ShiftWork {
   start: number;
   end: number;
 }
-export interface RotaShift {
+export const sameSlotFields = [
+  "staffRoleId",
+  "startsAt",
+  "endsAt",
+  "start",
+  "end",
+  "setupMinutes",
+  "cleanupMinutes",
+  "setupNote",
+  "cleanupNote",
+] as const;
+export interface RotaShift extends ShiftWork {
   shiftId: string;
   personId: string;
   startsAt: string;
