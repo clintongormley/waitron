@@ -9,6 +9,7 @@ import {
   ticketItems,
   nowIso,
   partyTables,
+  standingDeparture,
   unpaidDepartures,
 } from "@waitron/db";
 import { AppError, addDecimal, compareDecimal } from "@waitron/shared";
@@ -239,7 +240,13 @@ export async function readFamilyBills(
       lines: sql<number>`count(${workingOrderLines.id})`,
     })
     .from(workingOrders)
-    .leftJoin(unpaidDepartures, eq(unpaidDepartures.workingOrderId, workingOrders.id))
+    .leftJoin(
+      unpaidDepartures,
+      and(
+        eq(unpaidDepartures.workingOrderId, workingOrders.id),
+        standingDeparture(unpaidDepartures),
+      ),
+    )
     .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
     .where(inArray(workingOrders.partyId, [...family]))
     .groupBy(workingOrders.id);

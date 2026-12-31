@@ -17,7 +17,7 @@ import {
   wholeOverpaidSql,
 } from "./closed-bill-money.js";
 import { sql } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import { standingDeparture, type Transaction } from "@waitron/db";
 
 /** What each unsettled bill that has its receipt was paid over what it owes, in cents, from the
  * business day after the one it was opened on; money a day close set aside counts at once. Left out
@@ -223,7 +223,7 @@ export async function openStuckBills(tx: Transaction, ids: readonly string[]) {
         coalesce(r.reopened_at, w.trusted_opened_at) as openedAt
       from working_orders w
       left join bill_reopenings r on r.working_order_id = w.id and r.closed_at is null
-      left join unpaid_departures u on u.working_order_id = w.id
+      left join unpaid_departures u on u.working_order_id = w.id and ${standingDeparture(sql`u`)}
       where u.id is null and w.status in ('open', 'placed') and w.id in ${[...ids]}`,
   );
   return rows.filter(({ id }) => !issued.has(id));
