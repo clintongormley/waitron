@@ -13,6 +13,7 @@ export interface ReadmeFileWords {
 export interface ReadmeWords {
   readonly title: string;
   readonly prepared: string;
+  readonly employmentWithoutPay: string;
   readonly filesHeading: string;
   readonly files: Readonly<Record<string, ReadmeFileWords>>;
   readonly machineReadable: string;
@@ -35,6 +36,8 @@ const KEPT_BY_NOTHING = "Res del servidor Waitron del local no esborra";
 const HOURS_WORKED = "Es guarda com el registre del local de les hores que vas treballar.";
 
 const catalanReadme: ReadmeWords = {
+  employmentWithoutPay:
+    "Els teus contractes i les condicions de treball. Aquesta còpia no inclou el salari.",
   title: "Les teves dades a {venue}",
   prepared: "Preparat per a {name} el {date}.",
   filesHeading: "Què conté cada fitxer",
@@ -229,6 +232,7 @@ const ca = catalanReadme.files;
 
 export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   en: {
+    employmentWithoutPay: "Your contracts and working conditions. This copy leaves out pay.",
     title: "Your data held by {venue}",
     prepared: "Prepared for {name} on {date}.",
     filesHeading: "What each file holds",
@@ -420,6 +424,8 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   "gl-ES": galicianReadme,
   es: {
     title: "Tus datos en {venue}",
+    employmentWithoutPay:
+      "Tus contratos y condiciones de trabajo. Esta copia no incluye el salario.",
     prepared: "Preparado para {name} el {date}.",
     filesHeading: "Qué contiene cada archivo",
     files: {
@@ -616,6 +622,8 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   "ca-ES": catalanReadme,
   "ca-ES-valencia": {
     ...catalanReadme,
+    employmentWithoutPay:
+      "Els teus contractes i les condicions de treball. Esta còpia no inclou el salari.",
     title: "Les teues dades a {venue}",
     files: {
       ...ca,

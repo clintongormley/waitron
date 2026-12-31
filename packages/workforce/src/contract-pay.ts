@@ -16,6 +16,14 @@ export async function readSocialSecurity(tx: Database | Transaction) {
   return doc.socialSecurityBasisPoints ?? (await readCountryWork(tx)).socialSecurityBasisPoints;
 }
 
+export const payFields = {
+  unit: terms.payUnit,
+  amountCents: terms.payAmount,
+  paymentsPerYear: terms.paymentsPerYear,
+  extraHourCents: terms.extraHourPay,
+  socialSecurityBasisPoints: terms.socialSecurityRate,
+};
+
 export async function readContractPay(
   tx: Database | Transaction,
   input?: { personIds?: readonly string[] },
@@ -23,11 +31,7 @@ export async function readContractPay(
   const rows = await tx
     .select({
       id: terms.id,
-      unit: terms.payUnit,
-      amountCents: terms.payAmount,
-      paymentsPerYear: terms.paymentsPerYear,
-      extraHourCents: terms.extraHourPay,
-      socialSecurityBasisPoints: terms.socialSecurityRate,
+      ...payFields,
       toCheck: terms.payToCheck,
     })
     .from(terms)

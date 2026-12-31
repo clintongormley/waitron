@@ -158,7 +158,7 @@ describe("GET /management-api/me/personal-data/export", () => {
     ]);
     expect(files["profile.json"]).toContain("marta@example.test");
     expect(subjects).toEqual([
-      { personId: marthaId, language: "en", at: NOW, timeZone: "Europe/Madrid" },
+      { personId: marthaId, includePay: true, language: "en", at: NOW, timeZone: "Europe/Madrid" },
     ]);
   });
 
@@ -173,7 +173,7 @@ describe("GET /management-api/me/personal-data/export", () => {
       PERSONAL_DATA_README_WORDS.es.title.replace("{venue}", "Test SL"),
     );
     expect(subjects).toEqual([
-      { personId: marthaId, language: "es", at: NOW, timeZone: "Europe/Madrid" },
+      { personId: marthaId, includePay: true, language: "es", at: NOW, timeZone: "Europe/Madrid" },
     ]);
   });
 
@@ -287,7 +287,9 @@ describe("GET /management-api/me/personal-data/export", () => {
     expect(response.headers.get("content-disposition")).toBe(
       'attachment; filename="martha-lewis-2026-10-04.zip"',
     );
-    expect(subjects).toEqual([{ personId: marthaId, language: "en", at: NOW, timeZone: "UTC" }]);
+    expect(subjects).toEqual([
+      { personId: marthaId, includePay: true, language: "en", at: NOW, timeZone: "UTC" },
+    ]);
   });
 
   it("refuses venue.not_found when the box holds no venue row", async () => {
@@ -328,7 +330,7 @@ describe("sendPersonalData", () => {
   it("runs the caller's authorisation before reading and again after building", async () => {
     const authorize = vi.fn<PersonalDataAuthorize>(async () => {
       order.push("authorize");
-      return { personId: marthaId, label: "Martha Lewis", language: "en" };
+      return { personId: marthaId, label: "Martha Lewis", includePay: true, language: "en" };
     });
     const response = await testRoute(authorize).request("/t");
     expect(response.status).toBe(200);
@@ -339,8 +341,18 @@ describe("sendPersonalData", () => {
   it("sends nothing when the second authorisation names a different person", async () => {
     const authorize = vi
       .fn<PersonalDataAuthorize>()
-      .mockResolvedValueOnce({ personId: marthaId, label: "Martha Lewis", language: "en" })
-      .mockResolvedValueOnce({ personId: colleagueId, label: "Colleague Canary", language: "en" });
+      .mockResolvedValueOnce({
+        personId: marthaId,
+        label: "Martha Lewis",
+        includePay: true,
+        language: "en",
+      })
+      .mockResolvedValueOnce({
+        personId: colleagueId,
+        label: "Colleague Canary",
+        includePay: true,
+        language: "en",
+      });
     const response = await testRoute(authorize).request("/t");
     expect(response.status).toBe(500);
     expect(response.headers.get("content-disposition")).toBeNull();

@@ -2,6 +2,8 @@ import type { ReadmeWords } from "./personal-data-readme.js";
 
 export const galicianReadme: ReadmeWords = {
   title: "Os teus datos en {venue}",
+  employmentWithoutPay:
+    "Os teus contratos e condicións de traballo. Esta copia non inclúe o salario.",
   prepared: "Preparado para {name} o {date}.",
   filesHeading: "Que contén cada ficheiro",
   files: {

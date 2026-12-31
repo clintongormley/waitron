@@ -12,6 +12,7 @@ export interface PersonalDataReadmeInput {
   readonly venue: string | null;
   /** The person's display name. */
   readonly person: string;
+  readonly payOmitted?: boolean;
   /** YYYY-MM-DD, the venue's date. */
   readonly date: string;
   readonly privacyNoticeUrl?: string;
@@ -34,7 +35,13 @@ export function personalDataReadme(input: PersonalDataReadmeInput): string {
   if (present.length > 0) {
     lines.push(w.filesHeading);
     for (const { name, words } of present)
-      lines.push(words === undefined ? `- ${name}` : `- ${name}: ${words.holds} ${words.use}`);
+      lines.push(
+        name === "employment.json" && input.payOmitted
+          ? `- ${name}: ${w.employmentWithoutPay}`
+          : words === undefined
+            ? `- ${name}`
+            : `- ${name}: ${words.holds} ${words.use}`,
+      );
     if (present.some(({ name }) => name.endsWith(".json"))) lines.push(w.machineReadable);
     lines.push("");
   }

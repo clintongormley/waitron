@@ -4,6 +4,7 @@ import type { WaitronModule } from "./module.js";
 import "./errors.js";
 
 export interface PersonalDataSubject {
+  readonly includePay?: boolean;
   readonly personId: string;
   /** The README's language; a part that writes text uses it. */
   readonly language: OutputLanguage;

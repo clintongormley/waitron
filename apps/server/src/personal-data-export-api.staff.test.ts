@@ -495,3 +495,16 @@ describe("GET /management-api/staff/:id/personal-data/export", () => {
     expect(files["README.txt"]).toContain(`- adjustments.json: ${words.holds} ${words.use}`);
   });
 });
+
+it("sends no file when only pay access is lost during the build", async () => {
+  suite.db.run(
+    sql`update roles set permissions = json_insert(permissions, '$[#]', 'personal_data.export') where built_in_key='manager'`,
+  );
+  duringBuild = () =>
+    withTransaction(suite.db, (tx) => setBuiltInRoleForTest(tx, ids.admin, "manager"));
+  await refused(await ask(staffPath(ids.martha), tokens.admin), 403, {
+    code: "authorization.not_permitted",
+    params: { permission: "staff_pay.manage" },
+  });
+  expect(subjects.map((s) => s.personId)).toEqual([ids.martha]);
+});

@@ -43,6 +43,7 @@ import {
   staffActivity,
   attendanceQuestions,
   employments,
+  employmentTerms,
   localWallClock,
   personLimits,
   rosterVersions,
@@ -200,7 +201,7 @@ const COLLEAGUE_VALUES = [
 
 const logger = vi.fn();
 let marthaId: string, colleagueId: string, managerId: string, cookie: string;
-let adminCookie: string;
+let adminCookie: string, managerCookie: string;
 
 beforeEach(async () => {
   await seedVenue(suite.db, {
@@ -536,6 +537,7 @@ beforeEach(async () => {
     });
   cookie = await sessionCookie(marthaId);
   adminCookie = await sessionCookie(admin!.id);
+  managerCookie = await sessionCookie(managerId);
   await withTransaction(suite.db, (tx) =>
     recordActivity(tx, {
       kind: "dashboard.signed_in",
@@ -977,4 +979,50 @@ describe("a staff member's whole personal-data download", () => {
     expect(unzipSync(files["time-record.xlsx"]!)).toEqual(unzipSync(spanish));
     expect(unzipSync(spanish)).not.toEqual(unzipSync(await existingExport("en")));
   });
+});
+
+it("gives dated pay to the person and a pay holder, and explains its absence in another copy", async () => {
+  const [job] = await suite.db.select().from(employments).where(eq(employments.personId, marthaId));
+  const startsOn = "2025-03-01";
+  await suite.db.insert(employmentTerms).values({
+    employmentId: job!.id,
+    startsOn,
+    fullTime: false,
+    minutesPerWeek: 1200,
+    payUnit: "month",
+    payAmount: 150000,
+    paymentsPerYear: 14,
+    extraHourPay: 1800,
+    socialSecurityRate: 0,
+  });
+  const staffPath = `/management-api/staff/${marthaId}/personal-data/export`;
+  const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+  for (const files of [await download(), await download(staffPath, adminCookie)]) {
+    expect(JSON.parse(text(files["employment.json"]!))).toMatchObject({
+      employments: [
+        {
+          terms: [
+            {
+              startsOn,
+              pay: {
+                unit: "month",
+                amountCents: 150000,
+                paymentsPerYear: 14,
+                extraHourCents: 1800,
+                socialSecurityBasisPoints: 0,
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(text(files["README.txt"]!)).not.toContain("This copy leaves out pay.");
+  }
+  suite.db.run(
+    sql`update roles set permissions = json_insert(permissions, '$[#]', 'personal_data.export') where built_in_key='manager'`,
+  );
+  const limited = await download(staffPath, managerCookie);
+  expect(text(limited["employment.json"]!)).not.toMatch(/"pay|150000|socialSecurityBasisPoints/);
+  expect(text(limited["employment.json"]!)).toContain(startsOn);
+  expect(text(limited["README.txt"]!)).toContain("This copy leaves out pay.");
 });

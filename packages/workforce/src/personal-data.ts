@@ -1,3 +1,4 @@
+import { payFields } from "./contract-pay.js";
 import { attendanceMailOutcome } from "./attendance-mail.js";
 import { outgoingMail, readSettings, BUSINESS_DAY_SETTINGS } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
@@ -33,7 +34,7 @@ const under = <T extends { employmentId: string }>(rows: readonly T[], id: strin
 export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
   files: ["employment.json", "rota.json", "absences.json", "attendance.json", "clock-entries.json"],
 
-  async prepare(tx: Transaction, { personId }) {
+  async prepare(tx: Transaction, { personId, includePay }) {
     const employmentRows = await tx
       .select({
         id: employments.id,
@@ -47,6 +48,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
 
     const termRows = await tx
       .select({
+        ...(includePay && { pay: payFields }),
         employmentId: employments.id,
         startsOn: employmentTerms.startsOn,
         fullTime: employmentTerms.fullTime,
@@ -291,10 +293,12 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
         files.push(
           jsonFile("employment.json", {
             employments: employmentRows.map(({ id, ...row }) => {
-              const terms = under(termRows, id);
               const before = under(beforeRows, id);
               const additions = under(additionRows, id);
               const corrections = under(correctionRows, id);
+              const terms = termRows.flatMap(({ employmentId, pay, ...term }) =>
+                employmentId === id ? [{ ...term, ...(pay?.unit && { pay }) }] : [],
+              );
               return {
                 ...row,
                 ...(terms.length > 0 && { terms }),
