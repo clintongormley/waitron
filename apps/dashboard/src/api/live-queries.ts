@@ -197,6 +197,7 @@ export const QUERY_DEPENDENCIES = {
   listHeldPayments: ["payments", "working_orders", "working_order_lines", "order_amendments"],
   listStuckBillRefunds: [
     "refunds",
+    "invoice_corrections",
     "bill_payments",
     "payments",
     "working_orders",

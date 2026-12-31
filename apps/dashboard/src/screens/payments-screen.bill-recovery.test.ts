@@ -607,9 +607,21 @@ describe("bill payment recovery on the Payments screen", () => {
       countedAt: new Date().toISOString(),
       correctionOpen: true,
     };
-    const el = await mount(stubApi({ listStuckBillRefunds: vi.fn().mockResolvedValue([row]) }));
+    const el = await mount(
+      stubApi({
+        listStuckBillPayments: vi.fn().mockResolvedValue([]),
+        listStuckBillRefunds: vi.fn().mockResolvedValue([row]),
+      }),
+      { canViewReport: true },
+    );
     const item = q(el, "[data-test=bill-refund-br-1]")!;
-    expect(item.textContent).toContain("Refund confirmed. The receipt correction is still open.");
+    expect(item.querySelector("a")?.pathname).toBe("/orders/order/wo-2");
+    expect
+      .soft(el.shadowRoot!.textContent)
+      .not.toContain("Check with the card provider before recording an outcome.");
+    expect(item.textContent).toContain(
+      "Refund confirmed. The correction to the receipt or invoice is still under way.",
+    );
     expect(item.textContent).toContain("Order 13");
     expect(q(el, "[data-test=check-bill-refund-br-1]")).toBeNull();
     expect(q(el, "[data-test=attest-bill-refund-br-1]")).toBeNull();

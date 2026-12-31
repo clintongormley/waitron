@@ -1565,7 +1565,11 @@ export class PaymentsScreen extends LitElement {
   #renderBillRecovery(): TemplateResult | typeof nothing {
     const lists = this.#billLists;
     const pending = lists.some(({ rows }) => rows?.length);
-    const toCheck = lists.some((list) => list !== this.#heldPayments && list.rows?.length);
+    const toCheck = lists.some(
+      (list) =>
+        list !== this.#heldPayments &&
+        list.rows?.some((row) => !("correctionOpen" in row && row.correctionOpen)),
+    );
     if (
       !pending &&
       !this.billResult &&
