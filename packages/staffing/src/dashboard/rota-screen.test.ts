@@ -64,6 +64,26 @@ async function mount(
         currentSeasonId: "autumn",
         seasons: [{ id: "autumn", name: "Autumn", startsOn: "09-01", colour: "brown" }],
       };
+    if (url.pathname.endsWith("/staffing/year"))
+      return {
+        roles: [{ id: "cook", name: "Kitchen" }],
+        seasons: [
+          {
+            name: "Summer",
+            start: "2027-06-01",
+            end: "2027-08-31",
+            required: { cook: 600 },
+            contracted: { cook: 480 },
+          },
+          {
+            name: "Winter",
+            start: "2027-09-01",
+            end: "2027-12-31",
+            required: { cook: 60 },
+            contracted: { cook: 240 },
+          },
+        ],
+      };
     if (url.pathname.endsWith("/staffing/month"))
       return staffingMonth(url.searchParams.get("month")!);
     if (url.pathname.endsWith("/staffing/rota")) return weekRead(url.searchParams.get("week")!);
@@ -115,7 +135,7 @@ async function mount(
 const week = (screen: RotaScreen) => screen.shadowRoot!.querySelector<RotaView>("staffing-rota");
 const month = (screen: RotaScreen) => screen.shadowRoot!.querySelector("staffing-month");
 const control = (screen: RotaScreen) => screen.renderRoot.querySelector("wt-segmented-control")!;
-async function choose(screen: RotaScreen, view: "Week" | "Month") {
+async function choose(screen: RotaScreen, view: "Week" | "Month" | "Year") {
   expect(control(screen)).not.toBeNull();
   await page.elementLocator(control(screen)).getByRole("radio", { name: view }).click();
 }
@@ -242,7 +262,9 @@ it.each([
       expect(request.mock.calls.some(([url]) => url.includes("/roster/time-off?"))).toBe(false);
       expect(week(screen)).toBeFalsy();
     }
-    expect(screen.renderRoot.querySelector("wt-segmented-control")).toBeNull();
+    if (permissions.includes("schedule.manage")) {
+      expect(control(screen).options.map((option) => option.value)).toEqual(["week", "year"]);
+    } else expect(control(screen)).toBeNull();
   },
 );
 
@@ -1052,4 +1074,43 @@ it("returns a stale leave link to its week and explains the failure", async () =
   await expect.element(page.elementLocator(banner)).toBeVisible();
   expect(banner.message.trim()).not.toBe("");
   expect(screen.shadowRoot!.querySelector("wt-change-leave")).toBeNull();
+});
+
+it("compares seasons and steps by calendar year from Month", async () => {
+  const { screen, request } = await mount("/rota/view/month/month/2027-01");
+  expect(control(screen).options.map((option) => option.value)).toEqual(["week", "month", "year"]);
+  await choose(screen, "Year");
+  const year = () => screen.renderRoot.querySelector("staffing-year")!;
+  await expect
+    .poll(() => request.mock.calls.map(([url]) => url))
+    .toContain("/management-api/staffing/year?year=2027");
+  await expect.element(page.elementLocator(year()).getByText("2 h short").first()).toBeVisible();
+  expect(year().shadowRoot!.textContent).toContain("1 h spare");
+  await page.elementLocator(year()).getByRole("button", { name: "Next year" }).click();
+  await expect.poll(() => location.pathname).toContain("/view/year/year/2028");
+  await page.elementLocator(year()).getByRole("button", { name: "Today" }).click();
+  await expect.poll(() => location.pathname).toContain("/view/year/year/2026");
+  await choose(screen, "Week");
+  await expect.poll(() => week(screen)?.week).toBe("2026-12-14");
+});
+
+it("keeps a Year link on Month for venue readers", async () => {
+  const { screen, request } = await mount("/rota/view/year/year/2027", ["venue.view"]);
+  await expect.poll(() => month(screen)).toBeTruthy();
+  expect(request.mock.calls.some(([url]) => url.includes("/staffing/year"))).toBe(false);
+});
+
+it("gives each season and the total their own table on a phone", async () => {
+  const { screen } = await mount("/rota/view/year/year/2027", ["schedule.manage"]);
+  screen.style.width = "390px";
+  const tables = () =>
+    screen.renderRoot.querySelector("staffing-year")?.shadowRoot?.querySelectorAll("table");
+  await expect.poll(() => tables()?.length).toBe(3);
+  const [summer, winter, total] = Array.from(tables()!);
+  expect(summer!.innerText).toContain("2 h short");
+  expect(winter!.innerText).toContain("3 h spare");
+  expect(total!.innerText).toContain("1 h spare");
+  expect(screen.scrollWidth).toBeLessThanOrEqual(390);
+  screen.style.width = "1280px";
+  await expect.poll(() => tables()?.length).toBe(1);
 });

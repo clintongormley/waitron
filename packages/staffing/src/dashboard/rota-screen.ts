@@ -35,6 +35,7 @@ import { rotaFields, rotaPath, type RotaViewName } from "./rota-path.js";
 import "./rota-view.js";
 import type { RotaView } from "./rota-view.js";
 import "./staffing-month.js";
+import "./rota-year.js";
 import "./staffing-season-painter.js";
 import "./staffing-special-day-painter.js";
 import { t } from "./strings.js";
@@ -355,6 +356,7 @@ export class RotaScreen extends LitElement {
   };
 
   private get view(): RotaViewName {
+    if (this.canWeek && this.url.read("view") === "year") return "year";
     return this.canWeek && (this.url.read("view") !== "month" || !this.canMonth) ? "week" : "month";
   }
 
@@ -363,6 +365,19 @@ export class RotaScreen extends LitElement {
   }
 
   private get shownMonth() {
+    const year = this.url.read("year");
+    if (
+      this.view === "year" &&
+      year &&
+      /^\d{4}$/.test(year) &&
+      year >= FIRST_MONTH.slice(0, 4) &&
+      year <= LAST_MONTH.slice(0, 4)
+    )
+      return this.todayDate.startsWith(year)
+        ? this.todayDate.slice(0, 7)
+        : year === FIRST_MONTH.slice(0, 4)
+          ? FIRST_MONTH
+          : year + "-01";
     const month = this.url.read("month") ?? this.url.read("week")?.slice(0, 7);
     if (
       month &&
@@ -392,7 +407,11 @@ export class RotaScreen extends LitElement {
           ? "everyone"
           : area;
     const params: Record<string, string> = { area: chosen ?? "everyone", by: this.choice.by };
-    if (view === "month") {
+    if (view === "year") {
+      this.write(rotaPath("year", { year: this.shownMonth.slice(0, 4), ...params }));
+    } else if (view === "month" && this.view === "year") {
+      this.write(rotaPath("month", { month: this.shownMonth, ...params }));
+    } else if (view === "month") {
       const week = this.shownWeek;
       this.write(rotaPath("month", { month: week.slice(0, 7), week, ...params }));
     } else {
@@ -430,7 +449,7 @@ export class RotaScreen extends LitElement {
     return html`<header>
         <h1 tabindex="-1">${t("staffing.rota.tab")}</h1>
         ${
-          this.canWeek && this.canMonth
+          this.canWeek
             ? html`<wt-segmented-control
                 name="rotaView"
                 hide-label
@@ -438,7 +457,10 @@ export class RotaScreen extends LitElement {
                 .value=${view}
                 .options=${[
                   { value: "week", label: t("staffing.rota.week_view") },
-                  { value: "month", label: t("staffing.rota.month_view") },
+                  ...(this.canMonth
+                    ? [{ value: "month", label: t("staffing.rota.month_view") }]
+                    : []),
+                  { value: "year", label: t("staffing.year.view") },
                 ]}
                 ?disabled=${!month || !week}
                 @wt-change=${(event: CustomEvent<{ value: RotaViewName }>) => {
@@ -505,6 +527,16 @@ export class RotaScreen extends LitElement {
               .open=${this.open}
               >${notice}</staffing-rota
             >`
+          : nothing
+      }
+      ${
+        view === "year" && month
+          ? html`<staffing-year
+              .api=${this.api}
+              .year=${month.slice(0, 4)}
+              .today=${this.todayDate.slice(0, 4)}
+              .go=${(year: string) => this.write(rotaPath("year", { year, ...params }))}
+            ></staffing-year>`
           : nothing
       }
       ${
