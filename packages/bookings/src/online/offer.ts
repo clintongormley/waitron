@@ -21,6 +21,11 @@ import { zoneLimits } from "./size-check.js";
 /** Never more than the save takes, or a time could be offered that the save cannot find. */
 export const OFFER_STEPS = 100;
 
+export interface DayBooking extends RoomBooking {
+  /** Not told by `mayMove`: Waitron also stops moving its own choice shortly before the arrival. */
+  chosenBy: "person" | "waitron";
+}
+
 /** All that decides what guests are offered on one business day. */
 export interface BookingDay {
   day: PaintedDay;
@@ -32,7 +37,7 @@ export interface BookingDay {
   furthest: string;
   now: Date;
   /** Every booking of the day that holds a table or waits for one. */
-  bookings: readonly RoomBooking[];
+  bookings: readonly DayBooking[];
   busy: RoomQuestion["busy"];
   layouts: ReadonlyMap<string, RoomLayout>;
   /** The layout in force at each arrival, by the arrival's time. */
@@ -79,30 +84,41 @@ export function offerAt(
   const { businessDay, date, time, at, profile } = arrival!;
   const kept = keptUntil(keptFrom(day.day, time)!, at, businessDay, day.clock);
   const layout = day.layoutOf.get(time)!;
-  const wanted: RoomBooking = {
+  const changed = day.bookings.find(({ id }) => id === changing);
+  const limits = zoneLimits(profile, party);
+  const wanted = {
     id: changing ?? "new",
     party,
     from: at.getTime(),
     until: kept.until.getTime(),
     layout,
-    zoneIds: null,
-    zoneLimits: zoneLimits(profile, party),
-    held: day.bookings.find(({ id }) => id === changing)?.held ?? [],
-    mayMove: true,
+    zoneLimits: limits,
+    held: changed?.held ?? [],
   };
   const walkInTables = new Map(profile.zones?.map(({ zoneId, walkInTables: n }) => [zoneId, n]));
   const { tables, units } = day.layouts.get(layout)!;
-  const zoneIds = [...new Set([...tables, ...units].map(({ zoneId }) => zoneId))].filter(
+  const places = [...tables.map(({ id, zoneId }) => ({ zoneId, tableIds: [id] })), ...units];
+  const finds = (zoneId: string, mayMove: boolean) =>
+    arrangeRoom({
+      layouts: day.layouts,
+      busy: day.busy,
+      bookings: [...others, { ...wanted, zoneIds: [zoneId], mayMove }],
+      walkInTables,
+      wanted: wanted.id,
+      steps,
+    }).found;
+  // The save keeps tables a person chose while they serve, over any number that limits their area.
+  const keepsChosen = (zoneId: string) =>
+    changed?.chosenBy === "person" &&
+    (limits === null || limits.has(zoneId)) &&
+    changed.held.every((id) =>
+      places.some((place) => place.zoneId === zoneId && place.tableIds.includes(id)),
+    ) &&
+    finds(zoneId, false);
+  const zoneIds = [...new Set(places.map(({ zoneId }) => zoneId))].filter(
     (zoneId) =>
       (ask.zoneId === null || zoneId === ask.zoneId) &&
-      arrangeRoom({
-        layouts: day.layouts,
-        busy: day.busy,
-        bookings: [...others, { ...wanted, zoneIds: [zoneId] }],
-        walkInTables,
-        wanted: wanted.id,
-        steps,
-      }).found,
+      (keepsChosen(zoneId) || finds(zoneId, true)),
   );
   if (zoneIds.length === 0) return "full";
   return {

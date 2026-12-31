@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { arrangeRoom, type RoomBooking, type RoomTable } from "../arrange/arrange-room.js";
+import { arrangeRoom, type RoomTable } from "../arrange/arrange-room.js";
 import { seeded } from "../testing/seeded.js";
-import { offerAt, offerTimes, offerWord, type BookingDay, type GuestAsk } from "./offer.js";
+import {
+  offerAt,
+  offerTimes,
+  offerWord,
+  type BookingDay,
+  type DayBooking,
+  type GuestAsk,
+} from "./offer.js";
 import { STANDARD_PROFILE, type BookingProfile } from "./profile.js";
 import { arrivalsOn } from "./refusals.js";
 
@@ -18,10 +25,14 @@ const tables = (texts: string[], moveable = true): RoomTable[] =>
   });
 
 /** A booking written "2 at 21:00 on 1+2", for two hours. */
-function booking(text: string, mayMove = false): RoomBooking {
+function booking(
+  text: string,
+  mayMove = false,
+  chosenBy: DayBooking["chosenBy"] = mayMove ? "waitron" : "person",
+): DayBooking {
   const [party, , time, , held] = text.split(" ") as [string, "at", string, "on", string];
   const [from, until] = [at(time), at(time) + 120 * 60_000];
-  const rest = { layout: "day", zoneIds: null, zoneLimits: null, mayMove };
+  const rest = { layout: "day", zoneIds: null, zoneLimits: null, mayMove, chosenBy };
   return { id: text, party: +party, from, until, held: held.split("+"), ...rest };
 }
 
@@ -174,7 +185,7 @@ const asks = ["2 at 21:15", "3 at 21:15", "3 at 21:00"];
 it.each(asks)("on a full night, takes %s as a change but not as a new booking", (text) => {
   const [party, time] = [+text[0]!, text.slice(-5)];
   const zones = [zone("inside", [1, 1, 1], 1)];
-  const bookings = [booking("1 at 21:00 on 1"), booking(ours)];
+  const bookings = [booking("1 at 21:00 on 1"), booking(ours, true)];
   const room = tables(["inside 2", "inside 4", "inside 2"]);
   const night = evening(room, { bookings }, { arrivals: any(4), zones });
   expect(areas(night, { party, changing: ours }, time)).toEqual(["inside"]);
@@ -183,14 +194,50 @@ it.each(asks)("on a full night, takes %s as a change but not as a new booking", 
 
 it("a changed booking keeps joined tables that Waitron would not choose", () => {
   const joined = "5 at 21:00 on 1+2";
-  const night = evening(tables(["inside 4", "inside 4"], false), { bookings: [booking(joined)] });
+  const night = evening(tables(["inside 4", "inside 4"], false), {
+    bookings: [booking(joined, true)],
+  });
   expect(areas(night, { party: 6, changing: joined })).toEqual(["inside"]);
   expect(areas({ ...night, bookings: [] }, { party: 6 })).toBe("full");
 });
 
-it("a changed booking may get another table, also where a person chose its own", () => {
-  const night = evening(tables(["inside 4", "inside 2"]), { bookings: [booking(ours)] });
-  expect(areas(night, { party: 4, changing: ours })).toEqual(["inside"]);
+describe("a changed booking whose table a person chose", () => {
+  const room = tables(["inside 2", "inside 2", "terrace 2"]);
+  /** One couple is the most inside, and another couple sits there. */
+  const night = (mine: DayBooking, over: Partial<BookingDay> = {}, couples = 1) => {
+    const bookings = [booking("2 at 21:00 on 1"), mine];
+    const zones = [zone("inside", [null, couples]), zone("terrace", [])];
+    return evening(room, { bookings, ...over }, { zones });
+  };
+  const change = { changing: ours };
+  const inside = { ...change, zoneId: "inside" };
+
+  it("keeps it over a limit that binds where Waitron chooses, and may still ask for another area", () => {
+    const [chosen, given] = [night(booking(ours)), night(booking(ours, true))];
+    expect(areas(chosen, change, "21:15")).toEqual(["inside", "terrace"]);
+    expect(areas(chosen, inside, "21:15")).toEqual(["inside"]);
+    expect(areas(given, change, "21:15")).toEqual(["terrace"]);
+    expect(areas(given, inside, "21:15")).toBe("full");
+  });
+
+  it.each<[string, BookingDay]>([
+    ["Waitron chose it, though it is too late to move it", night(booking(ours, false, "waitron"))],
+    [
+      "it is taken for a part of the new stay",
+      night(booking(ours), { busy: [{ tableIds: ["2"], from: at("23:00"), until: at("23:30") }] }),
+    ],
+    ["its area takes no such party", night(booking(ours), {}, 0)],
+    ["one of its tables is in another area", night({ ...booking(ours), held: ["2", "3"] })],
+  ])("is not offered its area where %s", (_, day) => {
+    expect(areas(day, change, "21:15")).toEqual(["terrace"]);
+  });
+
+  it("gets another when its own is too small", () => {
+    const bookings = [booking(ours)];
+    const day = evening(tables(["inside 4", "inside 2"], false), { bookings });
+    expect(areas(day, { party: 4, ...change })).toEqual(["inside"]);
+    expect(areas({ ...day, ...inUse("21:30") }, { party: 4, ...change })).toBe("full");
+  });
 });
 
 it("gives the times of a day that are offered, in order", async () => {
@@ -265,12 +312,13 @@ it("offers nothing that the save's steps do not find, on 200 evenings", () => {
   let [offered, full] = [0, 0];
   for (let evenings = 0; evenings < 200; evenings++) {
     const [day, party] = [crowded(pick), 1 + pick(10)];
+    const changing = pick(2) ? String(pick(day.bookings.length)) : undefined;
     for (const arrival of day.arrivals) {
-      const answer = offerAt(day, { party, zoneId: null }, arrival);
+      const answer = offerAt(day, { party, zoneId: null, changing }, arrival);
       if (answer === "full") full++;
       for (const zoneId of typeof answer === "string" ? [] : answer.zoneIds) {
         offered++;
-        const again = offerAt(day, { party, zoneId }, arrival, 100);
+        const again = offerAt(day, { party, zoneId, changing }, arrival, 100);
         expect(again, `evening ${evenings}`).toMatchObject({ zoneIds: [zoneId] });
       }
     }
