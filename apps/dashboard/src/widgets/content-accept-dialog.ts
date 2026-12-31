@@ -51,7 +51,7 @@ export class ContentAcceptDialog extends LitElement {
     const locale = currentLocale();
     const name = (code: string, standalone = true) =>
       contentLanguageDisplayName(code, locale, installedContentLanguagePresentation(), standalone);
-    const { format } = numberFormat(locale, { useGrouping: true });
+    const { format } = numberFormat(locale, {});
     const selected = [
       ...this.blanks,
       ...(this.replace ? this.replacements : []),

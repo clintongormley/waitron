@@ -90,3 +90,12 @@ it("requires a choice for corrections alone and drops it on Cancel", async () =>
   expect(sent).toEqual([]);
   expect(root.querySelector("wt-switch")!.checked).toBe(false);
 });
+
+it("uses ordinary Spanish counts for names in the confirmation", async () => {
+  const { el, root } = await show({
+    blanks: Array.from({ length: 1050 }, (_, i) => name(String(i), "fr")),
+  });
+  setLocale("es-ES");
+  await el.updateComplete;
+  expect(root.querySelector("li")?.textContent).toContain("1050");
+});

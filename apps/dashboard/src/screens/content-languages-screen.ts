@@ -323,7 +323,7 @@ export class ContentLanguagesScreen extends LitElement {
     if (connection !== this.#connection) return;
     this.accepting = false;
     this.shadowRoot!.querySelector("dashboard-content-accept-dialog")?.close();
-    const { format } = numberFormat(currentLocale(), { useGrouping: true });
+    const { format } = numberFormat(currentLocale(), {});
     if (result.accepted)
       this.accepted = fill(
         result.accepted === 1 ? "suggestions.accepted_one" : "suggestions.accepted",

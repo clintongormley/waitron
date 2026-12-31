@@ -119,7 +119,7 @@ const STATES: {
     en: () =>
       "1,050 items to review. | Couldn't be done this time: 1,088. Translate all sends only missing names.",
     es: () =>
-      `${fill("suggestions.waiting", { count: "1.050" })} | ${fill("suggestions.partly", { failed: "1.088" })}`,
+      `${fill("suggestions.waiting", { items: fill("suggestions.waiting_items", { count: "1.050" }) })} | ${fill("suggestions.partly", { failed: "1.088" })}`,
   },
   {
     name: "partly done",

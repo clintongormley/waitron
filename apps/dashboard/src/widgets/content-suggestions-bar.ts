@@ -110,9 +110,14 @@ export class ContentSuggestionsBar extends LitElement {
   }
 
   #waiting(run: SuggestionRunView): TemplateResult {
-    return html`<p>
-      ${fill(run.waiting === 1 ? "suggestions.waiting_one" : "suggestions.waiting", { count: formatCount(run.waiting) })}
-    </p>`;
+    const one = run.waiting === 1;
+    const [before, after] = t(one ? "suggestions.waiting_one" : "suggestions.waiting").split(
+      "{items}",
+    );
+    const items = fill(one ? "suggestions.waiting_one_items" : "suggestions.waiting_items", {
+      count: formatCount(run.waiting),
+    });
+    return html`<p>${before}${this.page ? html`<strong>${items}</strong>` : items}${after}</p>`;
   }
 
   #refusal(run: SuggestionRunView, code: string) {

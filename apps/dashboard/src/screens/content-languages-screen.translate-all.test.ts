@@ -473,6 +473,7 @@ describe("Translate all on the Translations page", () => {
     const strip = () => bar(el).shadowRoot!.querySelector('wt-banner[tone="suggestion"]');
     await vi.waitFor(() => expect(strip()).not.toBeNull());
     expect(strip()!.textContent).toContain("3 items to review");
+    expect(strip()!.querySelector("strong")?.textContent).toBe("3 items");
     const accept = strip()!.querySelector<HTMLElement>("[data-test=accept-all]")!;
     expect(strip()!.querySelector("[data-test=review-suggestions]")?.getAttribute("variant")).toBe(
       "primary",
