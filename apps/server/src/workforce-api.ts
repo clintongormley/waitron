@@ -127,6 +127,7 @@ async function readRosterBreaches(
   breaches: RosterBreach[];
   rules: WorkRulesData;
   around: PlannedShift[];
+  today: string;
   clock: Awaited<ReturnType<typeof readVenueClock>>;
 }> {
   const week = weekStartOf(period);
@@ -138,6 +139,7 @@ async function readRosterBreaches(
     const roster = await backend.getRoster(tx, { period: monday });
     for (const {
       id: shiftId,
+      announcedAt,
       personId,
       startsAt,
       endsAt,
@@ -145,6 +147,7 @@ async function readRosterBreaches(
       endsOffsetMinutes,
     } of roster.shifts) {
       const shift = {
+        announcedAt,
         shiftId,
         personId,
         startsAt,
@@ -165,9 +168,11 @@ async function readRosterBreaches(
     ...new Set([...active.map(({ id }) => id), ...shifts.map(({ personId }) => personId)]),
   ];
   const rules = await readWorkRules(tx, { personIds });
+  const today = businessDayAt(clock, new Date());
   return {
-    breaches: validateRoster(shifts, { data: rules, weeks: [week], clock }),
+    breaches: validateRoster(shifts, { data: rules, weeks: [week], clock, today }),
     rules,
+    today,
     around,
     clock,
   };
@@ -234,7 +239,10 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
       const snapshot = await gated(sessionId, SCHEDULE_PERMISSION, (tx) =>
         backend.getRoster(tx, { period }),
       );
-      return c.json(snapshot);
+      return c.json({
+        version: snapshot.version,
+        shifts: snapshot.shifts.map((shift) => ({ ...shift, announcedAt: undefined })),
+      });
     }),
   );
 

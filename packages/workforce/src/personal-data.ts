@@ -145,6 +145,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
         endsAt: shifts.endsAt,
         endsOffsetMinutes: shifts.endsOffsetMinutes,
         rota: rosterVersions.status,
+        announcedAt: shifts.announcedAt,
         createdAt: shifts.createdAt,
       })
       .from(shifts)
@@ -333,6 +334,7 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
               startsAt: localWallClock(row.startsAt, row.startsOffsetMinutes),
               endsAt: localWallClock(row.endsAt, row.endsOffsetMinutes),
               rota: row.rota,
+              announcedAt: row.announcedAt,
               createdAt: row.createdAt,
             })),
             limits: limitRows,

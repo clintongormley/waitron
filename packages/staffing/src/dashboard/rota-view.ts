@@ -1145,6 +1145,7 @@ export class RotaView extends LitElement {
                     ? html`<slot-picker
                         .week=${read}
                         .pickedSlot=${this.picked}
+                        .today=${this.warnings?.today}
                         .rules=${this.warnings?.rules ?? null}
                         .around=${this.warnings?.around}
                         .busy=${this.busy}

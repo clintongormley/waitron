@@ -80,6 +80,7 @@ export interface RosterVersionRow {
 }
 
 export interface ShiftRow {
+  announcedAt: string | null;
   id: string;
   personId: string;
   startsAt: string;
@@ -306,7 +307,7 @@ export class WorkforceBackend {
   private async shiftsForVersion(tx: Transaction, versionId: string): Promise<ShiftRow[]> {
     const { rows } = await tx.execute<ShiftDbRow>(sql`
       select id, person_id, starts_at, starts_offset_minutes, ends_at, ends_offset_minutes,
-        roster_version_id
+        roster_version_id, announced_at
       from shifts
       where roster_version_id = ${versionId}
       order by starts_at`);
@@ -329,10 +330,11 @@ export class WorkforceBackend {
     // `id` and `created_at` by hand: their `$defaultFn`s run for a builder insert, not for raw SQL.
     const { rows } = await tx.execute<{ id: string }>(sql`
       insert into shifts (id, person_id, starts_at, starts_offset_minutes,
-        ends_at, ends_offset_minutes, roster_version_id, created_at)
+        ends_at, ends_offset_minutes, roster_version_id, created_at, announced_at)
       values (${newId()}, ${input.personId},
         ${startsAt}, ${input.startsOffsetMinutes}, ${endsAt}, ${input.endsOffsetMinutes},
-        ${input.versionId}, ${nowIso()})
+        ${input.versionId}, ${nowIso()},
+        ${publishedNotice(input.versionId, input.personId, startsAt, endsAt)})
       returning id`);
     return rows[0]!.id;
   }
@@ -352,6 +354,7 @@ export class WorkforceBackend {
     const endsOffsetMinutes = input.endsOffsetMinutes ?? shift.endsOffsetMinutes;
     await tx.execute(sql`
       update shifts set
+        announced_at = ${publishedNotice(shift.rosterVersionId, personId, startsAt, endsAt)},
         person_id = ${personId},
         starts_at = ${startsAt},
         starts_offset_minutes = ${startsOffsetMinutes},
@@ -380,7 +383,7 @@ export class WorkforceBackend {
   private async shiftForWrite(tx: Transaction, shiftId: string): Promise<ShiftRow> {
     const { rows } = await tx.execute<ShiftDbRow & { version_status: string }>(sql`
       select s.id, s.person_id, s.starts_at, s.starts_offset_minutes, s.ends_at,
-        s.ends_offset_minutes, s.roster_version_id, rv.status as version_status
+        s.ends_offset_minutes, s.roster_version_id, s.announced_at, rv.status as version_status
       from shifts s
       join roster_versions rv on rv.id = s.roster_version_id
       where s.id = ${shiftId}
@@ -408,10 +411,11 @@ export class WorkforceBackend {
       });
     }
     await this.supersedePriorPublished(tx, input.versionId);
+    const publishedAt = nowIso();
     try {
       await tx.execute(sql`
         update roster_versions
-        set status = 'published', published_at = ${nowIso()},
+        set status = 'published', published_at = ${publishedAt},
             published_by_person_id = ${input.publishedByPersonId ?? null}
         where id = ${input.versionId}`);
     } catch (error) {
@@ -422,6 +426,8 @@ export class WorkforceBackend {
       }
       throw error;
     }
+    await tx.execute(sql`update shifts set announced_at = ${publishedAt}
+      where roster_version_id = ${input.versionId} and announced_at is null`);
   }
 
   /** Throws `roster.not_found`. */
@@ -543,6 +549,7 @@ type RosterVersionDbRow = {
 
 /** A `type`, not an `interface`, so it satisfies `tx.execute`'s `Record<string, unknown>` constraint. */
 type ShiftDbRow = {
+  announced_at: string | null;
   id: string;
   person_id: string;
   starts_at: string;
@@ -572,5 +579,15 @@ function mapShift(r: ShiftDbRow): ShiftRow {
     endsAt: r.ends_at,
     endsOffsetMinutes: r.ends_offset_minutes,
     rosterVersionId: r.roster_version_id,
+    announcedAt: r.announced_at,
   };
+}
+
+function publishedNotice(versionId: string, personId: string, startsAt: string, endsAt: string) {
+  return sql`(select s.announced_at from shifts s
+    join roster_versions published on published.id = s.roster_version_id
+    join roster_versions draft on draft.id = ${versionId}
+    where published.status = 'published'
+      and published.period_start = draft.period_start and published.period_end = draft.period_end
+      and s.person_id = ${personId} and s.starts_at = ${startsAt} and s.ends_at = ${endsAt})`;
 }

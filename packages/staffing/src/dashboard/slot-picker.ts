@@ -105,6 +105,7 @@ export class SlotPicker extends LitElement {
   ];
   @property({ attribute: false }) week!: RotaWeek;
   @property({ attribute: false }) pickedSlot!: Slot;
+  @property() today?: string;
   @property({ attribute: false }) around?: readonly PlannedShift[];
   @property({ attribute: false }) rules: RotaRules | null = null;
   @property({ type: Boolean }) busy = false;
@@ -151,6 +152,7 @@ export class SlotPicker extends LitElement {
           this.rules,
           baseline,
           this.around,
+          this.today,
         );
         const severalWeeks = warnings.filter((b) => b.kind === "days_off").length > 1;
         return html`<button

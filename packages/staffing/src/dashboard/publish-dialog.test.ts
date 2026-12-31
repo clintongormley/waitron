@@ -102,3 +102,35 @@ it("names former staff on partly covered and unneeded places and marks places in
   el.shadowRoot!.append(sample);
   expect(getComputedStyle(places).color).toBe(getComputedStyle(sample).color);
 });
+
+it("lists a late shift but still offers Publish anyway", async () => {
+  el = new PublishDialog();
+  el.week = rotaWeek();
+  el.breaches = [
+    {
+      kind: "short_notice",
+      personId: "ana",
+      businessDay: "2026-12-01",
+      shiftId: "filled",
+      days: 0,
+      leastDays: 1,
+      published: false,
+      source: { kind: "person", profileName: null, profileFigure: null },
+    },
+  ];
+  el.open = true;
+  document.body.append(el);
+  await el.updateComplete;
+  expect(el.shadowRoot!.textContent).toContain(
+    "The same day, if published today. Custom rule: at least 1 day.",
+  );
+  expect(el.shadowRoot!.textContent?.replaceAll("\u2060", "")).toContain(
+    "Tue 1 Dec · 09:00–17:00 · Kitchen · The same day",
+  );
+  const publish = el.shadowRoot!.querySelector<HTMLElement>("[data-test=publish]")!;
+  expect(publish.textContent).toContain("Publish anyway");
+  const sent = vi.fn();
+  el.addEventListener("publish", sent);
+  publish.click();
+  expect(sent).toHaveBeenCalledOnce();
+});

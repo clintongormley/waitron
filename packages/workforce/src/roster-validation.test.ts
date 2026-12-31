@@ -847,3 +847,81 @@ describe("warnings on the shift's business day", () => {
     ]);
   });
 });
+
+describe("notice of the rota", () => {
+  const clock = { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] };
+  const monday = "2026-03-30";
+  const shiftOn = (day: string, announcedAt: string | null) => ({
+    ...part(day, 0, 120, { day }),
+    announcedAt,
+  });
+  const validate = (shifts: PlannedShift[], today: string, data = rules({ noticeDays: 5 })) =>
+    validateRoster(shifts, { data, weeks: [monday], clock, today });
+
+  it("skips a correction published after the shift's business day", () => {
+    expect(validate([shiftOn(monday, "2026-04-01T10:00:00Z")], "2026-04-01")).toEqual([]);
+  });
+
+  it("counts from the venue's Thursday at 01:00 on Friday, across the spring clock change", () => {
+    const at = "2026-03-27T00:00:00Z";
+    expect(validate([shiftOn(monday, at), shiftOn("2026-03-31", at)], "2026-04-06")).toEqual([
+      {
+        kind: "short_notice",
+        personId: "p1",
+        shiftId: monday,
+        businessDay: monday,
+        days: 4,
+        leastDays: 5,
+        published: true,
+        source: BAR,
+      },
+    ]);
+  });
+
+  it("checks a draft from today with the limit in force on each shift's day", () => {
+    const data = rules({ noticeDays: 1 }, undefined, [
+      { startsOn: "2026-04-01", figures: { noticeDays: 5 } },
+    ]);
+    const day = "2026-04-01";
+    expect(
+      validate(
+        [shiftOn(monday, null), shiftOn("2026-03-31", null), shiftOn(day, null)],
+        monday,
+        data,
+      ),
+    ).toEqual([
+      {
+        kind: "short_notice",
+        personId: "p1",
+        shiftId: monday,
+        businessDay: monday,
+        days: 0,
+        leastDays: 1,
+        published: false,
+        source: BAR,
+      },
+      {
+        kind: "short_notice",
+        personId: "p1",
+        shiftId: day,
+        businessDay: day,
+        days: 2,
+        leastDays: 5,
+        published: false,
+        source: BAR,
+      },
+    ]);
+  });
+
+  it("leaves out yesterday's draft, unknown dates, other weeks and a disabled rule", () => {
+    const draft = shiftOn(monday, null);
+    expect(validate([draft], "2026-03-31")).toEqual([]);
+    expect(
+      validate(
+        [part("unknown", 0, 120, { day: "2026-04-03" }), shiftOn("2026-04-06", null)],
+        "2026-04-03",
+      ),
+    ).toEqual([]);
+    expect(validate([draft], monday, rules())).toEqual([]);
+  });
+});

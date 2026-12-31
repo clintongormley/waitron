@@ -55,6 +55,7 @@ const specialDayPath = (specialDayId: string) =>
   `/management-api/staffing/special-days/${encodeURIComponent(specialDayId)}`;
 
 export interface RotaWarnings {
+  today: string;
   around: PlannedShift[];
   clock: import("@waitron/shared").BusinessDayClock;
   breaches: RosterBreach[];

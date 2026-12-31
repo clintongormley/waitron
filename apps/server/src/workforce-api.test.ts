@@ -1225,6 +1225,28 @@ describe("roster warnings while planning", () => {
     );
   });
 
+  it("uses the shift announcement even after the week has passed and returns the venue day", async () => {
+    await seedRules({ noticeDays: 5 });
+    const id = await version("2026-03-02", "published");
+    const shiftId = await planned("2026-03-05T09:00:00Z", "2026-03-05T11:00:00Z", id);
+    await suite.db.update(shifts).set({ announcedAt: "2026-03-02T12:00:00Z" });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-03-12T12:00:00Z"));
+      const session = await withTransaction(suite.db, (tx) =>
+        startManagementSession(tx, { method: "password", personId }),
+      );
+      const response = await read("2026-03-02", `${MANAGEMENT_COOKIE}=${session.token}`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        today: "2026-03-12",
+        breaches: [{ kind: "short_notice", shiftId, days: 3, published: true }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps split warnings in the selected week and leaves adjacent weeks out", async () => {
     const { split } = figuresOf({});
     await seedRules({

@@ -37,6 +37,7 @@ it("starts from the venue figures and adds only the shown rules, keeping zero se
       maxStretchMinutes: null,
       night: NEUTRAL_WORK_RULES.profileStart.night,
       split: NEUTRAL_WORK_RULES.profileStart.split,
+      noticeDays: null,
     },
   });
   expect(saved).toHaveBeenCalledOnce();
@@ -117,6 +118,7 @@ const limits = {
   maxStretchMinutes: null,
   night: NEUTRAL_WORK_RULES.profileStart.night,
   split: NEUTRAL_WORK_RULES.profileStart.split,
+  noticeDays: null,
 };
 const first = { id: "a", startsOn: "0001-01-01", figures: limits };
 const next = { id: "b", startsOn: "2027-01-01", figures: { ...limits, maxWeekMinutes: 1800 } };
@@ -723,4 +725,39 @@ it("keeps the edited night and rest when the planned date has no night hours", a
       ],
     },
   ]);
+});
+
+it("requires 1 to 60 whole days when late publication warnings are on", async () => {
+  const { root, el, type, save, request } = await show();
+  await type("name", "Floor");
+  const card = [...root.querySelectorAll("wt-disclosure")].find(
+    (c) => c.heading === "Notice of the rota",
+  )!;
+  expect(card?.summary).toBe("Not checked");
+  card.open = true;
+  card.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  const input = card.querySelector("wt-number-stepper")!;
+  expect(input.value).toBe("");
+  card.open = false;
+  await save();
+  expect(card.open).toBe(true);
+  expect(input.error).toBe(EMPTY_REQUIRED);
+  for (const value of ["0", "61"]) {
+    await type("noticeDays", value);
+    await save();
+    expect.soft(input.error).toBe("Enter 1 to 60 days.");
+  }
+  expect(request).not.toHaveBeenCalled();
+  await type("noticeDays", "1");
+  expect.soft(input.unit).toBe("day");
+  expect(card.summary).toBe("At least 1 day");
+  await type("noticeDays", "60");
+  expect.soft(input.unit).toBe("days");
+  expect(card.summary).toBe("At least 60 days");
+  await save();
+  expect(request).toHaveBeenCalledWith("/management-api/rule-profiles", "POST", {
+    name: "Floor",
+    figures: { ...limits, maxWeekMinutes: 2400, noticeDays: 60 },
+  });
 });

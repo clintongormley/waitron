@@ -399,6 +399,8 @@ Select an open slot to see who can fill it. To close the list, tap outside it or
 
 If you assign someone who’s on leave or already working at that time, Waitron asks you to confirm. You can save the shift. The warning stays on the shift card.
 
+Open **Team** → **Contracts** → **Rule profiles**. Open the profile for your staff and expand **Notice of the rota**. Turn on the warning and enter 1 to 60 days. A draft warns about each shift that would get too little notice if you published today. If you change a shift’s hours or give it to someone else, the count starts again when you publish the change. You can still publish with a warning.
+
 When you publish, you can review any warnings and each unfilled, partly uncovered or unneeded place. If there’s nothing to review, one press publishes the week.
 
 If you are setting up staffing, follow the steps in **Week**.

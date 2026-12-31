@@ -420,6 +420,8 @@ Pulsa un turno sin cubrir para ver quién puede cubrirlo. Para cerrar la lista, 
 
 Si asignas un turno a alguien que está de permiso o ya trabaja a esa hora, Waitron te pide confirmación. Puedes guardar el turno. El aviso queda en la tarjeta del turno.
 
+Abre **Contratos → Perfiles de reglas**. Abre el perfil del personal y despliega **Preaviso de los turnos**. Activa el aviso e indica de 1 a 60 días. El borrador avisa de cada turno que tendría poca antelación si publicaras hoy. Si cambias el horario de un turno o se lo asignas a otra persona, el plazo vuelve a contar cuando publicas el cambio. Puedes publicar aunque haya un aviso.
+
 Al publicar, puedes revisar los avisos y qué puestos quedan sin cubrir, están cubiertos en parte o no son necesarios. Si no hay nada que revisar, la semana se publica con una pulsación.
 
 Si estás preparando los turnos por primera vez, sigue los pasos de **Semana**.

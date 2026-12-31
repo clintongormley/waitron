@@ -58,6 +58,21 @@ export function breachText(
   }
   const source =
     breach.source.kind === "profile" ? breach.source.name : t("staffing.breach.custom");
+  if (breach.kind === "short_notice") {
+    const { days, published, leastDays } = breach;
+    const count = days === 0 ? "same" : days === 1 ? "one" : "many";
+    const when = tf(`staffing.notice.${published ? "published" : "draft"}_${count}`, {
+      days: String(days),
+    });
+    const minimum = tf(
+      leastDays === 1 ? "staffing.notice.minimum_one" : "staffing.notice.minimum",
+      {
+        source,
+        leastDays: String(leastDays),
+      },
+    );
+    return `${when} ${minimum}`;
+  }
   if (breach.kind === "split_gap_too_short" && breach.gapMinutes < 0)
     return tf("staffing.breach.split_gap_overlap", {
       source,
@@ -118,6 +133,7 @@ function candidateShift(week: RotaWeek, slot: Slot, personId: string): PlannedSh
   const { start, end } = at;
   return {
     shiftId: "candidate",
+    announcedAt: null,
     personId,
     businessDay: slot.businessDay,
     startsAt: start.toISOString(),
@@ -166,6 +182,7 @@ export function candidateWarnings(
   rules: RotaRules | null,
   baseline?: ReadonlySet<string>,
   around: readonly PlannedShift[] = [],
+  today?: string,
 ): RosterBreach[] {
   if (!rules) return [];
   const candidate = candidateShift(week, slot, personId);
@@ -175,9 +192,10 @@ export function candidateWarnings(
   shifts.push(candidate);
   const sentences = new Set<string>();
   return keyed(
-    validateRoster(shifts, { data: rules, clock: rules.clock, weeks: rosterWeeks(week.week) }),
+    validateRoster(shifts, { data: rules, clock: rules.clock, today, weeks: rosterWeeks(week.week) }),
   )
     .filter(({ key, breach }) => {
+      if (breach.kind === "short_notice") return breach.shiftId === candidate.shiftId;
       if (before.has(key)) return false;
       if (breach.kind !== "days_in_row") return true;
       const sentence = breachText(breach);

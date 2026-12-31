@@ -964,6 +964,27 @@ describe("copy previous week", () => {
   const week = "2026-12-07";
   const copy = (personId: string) => tx((t) => staffing.copyPreviousWeek(t, week, personId));
 
+  it("keeps notice when only the role changes and starts the next week without notice", async () => {
+    const v = await venue();
+    await add(v);
+    const versionId = (await read()).version!.id;
+    await tx((t) => backend.publishRoster(t, { versionId }));
+    const published = await tx((t) => backend.getRosterVersion(t, { versionId }));
+    expect(published.publishedAt).toEqual(expect.any(String));
+    await tx((t) => api.changeRotaWeek(t, "2026-11-30"));
+    const shiftId = (await read()).shifts[0]!.shiftId;
+    const [role] = await suite.db.insert(staffRoles).values({ name: "Host" }).returning();
+    await tx((t) => api.updateRotaShift(t, shiftId, { staffRoleId: role!.id }));
+    expect(await suite.db.select().from(shifts).where(eq(shifts.id, shiftId))).toMatchObject([
+      { staffRoleId: role!.id, announcedAt: published.publishedAt },
+    ]);
+    await copy(v.ana);
+    const copied = (await read(week)).shifts[0]!;
+    expect(await suite.db.select().from(shifts).where(eq(shifts.id, copied.shiftId))).toMatchObject(
+      [{ announcedAt: null }],
+    );
+  });
+
   it("uses the published shifts across areas even while they are being changed, once and as draft", async () => {
     const v = await venue();
     expect((await read(week)).previousWeekHasShifts).toBe(false);

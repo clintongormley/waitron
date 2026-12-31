@@ -194,7 +194,7 @@ export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
     decided_at created_at`),
   shifts: columns(`
     id person_id starts_at starts_offset_minutes ends_at ends_offset_minutes roster_version_id
-    staff_role_id department_id station_id created_at`),
+    staff_role_id department_id station_id announced_at created_at`),
   venue_credentials: columns(`purpose ciphertext iv auth_tag key_version updated_at`),
   webauthn_credentials: columns(`
     id person_id credential_id public_key counter transports aaguid created_at last_used_at outside_address`),

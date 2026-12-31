@@ -27,6 +27,7 @@ export const shifts = table(
     staffRoleId: id("staff_role_id"),
     departmentId: id("department_id"),
     stationId: id("station_id"),
+    announcedAt: tsString("announced_at"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
   },
   (t) => [

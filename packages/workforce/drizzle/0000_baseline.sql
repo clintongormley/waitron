@@ -358,6 +358,7 @@ CREATE TABLE `shifts` (
 	`staff_role_id` text,
 	`department_id` text,
 	`station_id` text,
+	`announced_at` text,
 	`created_at` text NOT NULL,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`roster_version_id`) REFERENCES `roster_versions`(`id`) ON UPDATE no action ON DELETE cascade,

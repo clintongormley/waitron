@@ -408,6 +408,8 @@ Selecciona un torn sense cobrir per a vore qui el pot cobrir. Per a tancar la ll
 
 Si assignes un torn a algú que està de permís o ja treballa a eixa hora, Waitron et demana confirmació. Pots guardar el torn. L’avís queda a la targeta del torn.
 
+Obri **Equip** → **Contractes** → **Perfils de regles**. Obri el perfil del personal i desplega **Preavís del quadrant**. Activa l’avís i indica d’1 a 60 dies. L’esborrany avisa de cada torn que tindria poca antelació si publicares hui. Si canvies l’horari d’un torn o l’assignes a una altra persona, el termini torna a comptar quan publiques el canvi. Pots publicar encara que hi haja un avís.
+
 Quan publiques, pots revisar els avisos i quins llocs queden sense cobrir, estan coberts en part o no calen. Si no hi ha res a revisar, la setmana es publica amb un sol toc.
 
 Si estàs configurant el personal, seguix els passos de **Setmana**.
