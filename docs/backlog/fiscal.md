@@ -1321,6 +1321,9 @@ switch, or has no sent time. What is still wrong:
     10.00 and Pay then asks the right 10.00; taking 10.00 first and then pressing **Print** ends the same.
   - Once that 20.00 bill is closed, 4.00 for a snack taken off afterwards should show as 4.00 over. It shows 0.00, and
     giving it back as paid too much is refused (`bill.overpaid_changed`); an ordinary refund of 4.00 works.
+  - If staff here also gave that 10.00 back in cash, the bill files the deposit's return twice. Giving the whole 20.00
+    salad back afterwards leaves minus 10.00 filed, and the guest with 40.00 back of 30.00 paid (on main too). Alerts
+    name the double refund and the double correction.
   - A paid bill reopened with its wine off, nothing owed: Pay asks 10.00. Found here before the records are back,
     Close is also refused (`sale.correction_history_unusable`) and the bill stays open.
   - Only 3.00 of a 5.00 deposit, a 20.00 salad then sold here, found here once the old box's records are back: Pay asks
