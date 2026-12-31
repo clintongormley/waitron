@@ -16,7 +16,7 @@ interface PaymentFacts {
 }
 
 /** `rows` with each booking's payment, filed as `other`, saying where its money really went, and,
- * while no bill has it, naming its booking if the profile's zones let it be seen. */
+ * while no bill has it, naming its booking if `visibleBookings` lets the profile see it. */
 export async function withBookingPayments<T extends object>(
   tx: Transaction,
   rows: readonly T[],

@@ -415,7 +415,7 @@ export class BookingsScreen extends LitElement {
       ${
         this.#actions.seatingId === b.id
           ? html`<div class="seat-prompt">
-              ${this.#actions.seatPicker(b.id)}${this.#actions.seatButton(b.id, false)}
+              ${this.#actions.seatPicker(b)}${this.#actions.seatButton(b.id, false)}
             </div>`
           : nothing
       }

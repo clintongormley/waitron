@@ -240,7 +240,7 @@ describe("a booking's payment in Bills", () => {
     expect(paymentOf(paid, near.saleId)).toMatchObject({ place: "Nora" });
   });
 
-  describe("on a till that may not see the zone of the booking's table", () => {
+  describe("on a till limited to the counter's zone", () => {
     const TYPES = ["bills", "paid", "all", "payments"];
     const salesIn = (rows: Row[]) => rows.map((row) => row.payment?.saleId ?? row.saleId);
     const change = (bookingId: string, values: Partial<typeof bookings.$inferInsert>) =>
@@ -303,6 +303,24 @@ describe("a booking's payment in Bills", () => {
         expect
           .soft(salesIn(await ask({ type, q: "50.00" }, app)).sort(), type)
           .toEqual([hidden.saleId, own.saleId].sort());
+      }
+    });
+
+    it("still finds its own department's booking with no table once its zone is switched off", async () => {
+      const roof = await inTx(venue, (tx) =>
+        createDepartment(tx, { name: "Roof", tradingName: "Roof" }),
+      );
+      const other = await paidAhead("Oriol");
+      await change(other.bookingId, { tableId: null, departmentId: roof.id });
+      const own = await paidAhead("Marta");
+      await change(own.bookingId, { tableId: null });
+      const app = await counterTill();
+      await inTx(venue, (tx) =>
+        tx.update(floorZones).set({ active: false }).where(eq(floorZones.id, venue.counterZone)),
+      );
+      for (const type of TYPES) {
+        expect.soft(salesIn(await ask({ type, q: "Marta" }, app)), type).toEqual([own.saleId]);
+        expect.soft(await ask({ type, q: "Oriol" }, app), type).toEqual([]);
       }
     });
 

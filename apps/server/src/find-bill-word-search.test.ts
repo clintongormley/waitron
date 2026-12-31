@@ -1569,6 +1569,8 @@ it("an open search keeps no sale from being saved, and refuses no payment", asyn
   const [open, goOn] = [moment(), moment()];
   const read = VENUE_SERVICE.readProfileZones;
   const zones = vi.spyOn(VENUE_SERVICE, "readProfileZones");
+  // The first read is outside the search's snapshot.
+  zones.mockImplementationOnce(read);
   zones.mockImplementationOnce(async (...args) => {
     const answer = await read(...args);
     open.come();

@@ -1839,6 +1839,25 @@ describe("the table picker of Seat", () => {
     expect(picker(el).value).toBe("t-1");
   });
 
+  it("keeps the box's refusal to seat another booking when a table is freed", async () => {
+    setLocale("en");
+    const { api, change } = boxWith([{ ...free, inUse: true }, used]);
+    let refuse!: (error: unknown) => void;
+    vi.mocked(api.seatBooking).mockReturnValue(new Promise((_, reject) => (refuse = reject)));
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
+    await flush(el);
+    const message = "There is no table to seat this booking.";
+    await click(el, "seat-bk-early");
+    await click(el, "seat-bk-late");
+    expect(actionWarning(el)?.message).toBe(message);
+    refuse(Object.assign(new Error(), { code: "booking.table_required" }));
+    await flush(el);
+    expect(actionWarning(el)?.message).toBe(message);
+    await change([free, used]);
+    await flush(el);
+    expect(actionWarning(el)?.message).toBe(message);
+  });
+
   it("keeps the chosen table when a party sits there meanwhile, and shows the box's refusal", async () => {
     setLocale("en");
     const { api, change } = boxWith([free, { ...used, inUse: undefined } as never]);
@@ -1878,10 +1897,9 @@ describe("the table picker of Seat", () => {
     const onScreen = async (listed: DashboardTable[]) => {
       setLocale("en");
       const { api, change } = boxWith(listed);
-      vi.mocked(api.listBookings).mockResolvedValue([
-        { ...BOOKINGS[0]!, departmentId: "room" },
-        booking({ id: "bk-bar", contactName: "Nora", departmentId: "bar" }),
-      ]);
+      const nora = booking({ id: "bk-bar", contactName: "Nora", departmentId: "bar" });
+      const morgan = { ...BOOKINGS[0]!, departmentId: "room" };
+      vi.mocked(api.listBookings).mockResolvedValue([morgan, nora]);
       const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
       await flush(el);
       return {
@@ -1889,6 +1907,14 @@ describe("the table picker of Seat", () => {
         async change(next: DashboardTable[]) {
           await change(next);
           await flush(el);
+        },
+        /** Morgan's booking leaves the list, or comes back to it. */
+        async morganListed(there: boolean) {
+          vi.mocked(api.listBookings).mockResolvedValue(there ? [morgan, nora] : [nora]);
+          api.liveData.invalidate([{ type: "bookings" }]);
+          await vi.waitFor(() =>
+            expect(el.shadowRoot!.querySelector("[data-test=seat-bk-late]") !== null).toBe(there),
+          );
         },
       };
     };
@@ -1928,6 +1954,39 @@ describe("the table picker of Seat", () => {
       expect(actionWarning(el)?.message).toBe(message);
       await change([inBar, inRoom]);
       expect(actionWarning(el)).toBeNull();
+    });
+
+    it("judges the message by the same department once its booking has left the list", async () => {
+      const { el, change, morganListed } = await onScreen([busy(inRoom), busy(inBar)]);
+      await click(el, "seat-bk-late");
+      await morganListed(false);
+      expect(actionWarning(el)?.message).toBe(message);
+      await change([busy(inRoom), inBar]);
+      expect(actionWarning(el)?.message).toBe(message);
+      await change([inRoom, inBar]);
+      expect(actionWarning(el)).toBeNull();
+    });
+
+    it("says nothing about an open window whose booking has left the list", async () => {
+      const { el, change, morganListed } = await onScreen([inRoom, inBar]);
+      await click(el, "seat-bk-late");
+      expect(picker(el).value).toBe("t-1");
+      await morganListed(false);
+      expect(picker(el)).toBeNull();
+      await change([busy(inRoom), inBar]);
+      expect(actionWarning(el)).toBeNull();
+      await change([inBar]);
+      expect(actionWarning(el)).toBeNull();
+    });
+
+    it("does not open the list again on a table no longer offered when the booking comes back", async () => {
+      const { el, change, morganListed } = await onScreen([inRoom, inBar]);
+      await click(el, "seat-bk-late");
+      expect(picker(el).value).toBe("t-1");
+      await morganListed(false);
+      await change([{ ...inRoom, id: "t-3" }, inBar]);
+      await morganListed(true);
+      expect(picker(el)).toBeNull();
     });
   });
 

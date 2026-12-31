@@ -11,7 +11,8 @@ export interface ModuleSearchSource {
   /** The column with the dining table the row is for, empty for none. Until the row has an
    * order, a person who may not see that table's zone finds nothing by its words or phones. */
   readonly place: string;
-  /** The column with the department the row is for, which decides who finds a row at no table. */
+  /** The column with the department the row is for. Until the row has an order, a person limited to
+   * another department finds nothing by its words or phones when it is at no table. */
   readonly department: string;
   /** The sales paid towards a row before it became an order: `row` holds the row's id, `sale` the
    * sale's. */

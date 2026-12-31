@@ -156,9 +156,11 @@ function ofModule({
     sales: (ids) =>
       sql`select ${name(deposits.sale)} from ${name(deposits.table)}
         where ${name(deposits.row)} in ${ids}`,
+    // A row at no table has a null zone, which SQLite counts as "not in" an empty set.
     hidden: (ids, zones, ownDepartment) => sql`select m.id from ${name(table)} m
       left join dining_tables dt on dt.id = m.${name(place)}
-      where m.id in ${ids} and m.${name(order)} is null and (dt.zone_id not in ${zones}
+      where m.id in ${ids} and m.${name(order)} is null
+        and ((dt.zone_id is not null and dt.zone_id not in ${zones})
         or (m.${name(place)} is null and m.${name(department)} <> ${ownDepartment}))`,
   };
 }
