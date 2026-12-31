@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as packs from "@waitron/country-packs";
 import { CORE_MIGRATIONS, dashboardSessions, readSettings, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons, withPassiveManagementRead } from "@waitron/identity";
@@ -168,4 +169,30 @@ it("only lets a pay holder see or change the venue contribution, including zero"
   expect(await read(cookie)).toMatchObject({
     venue: { revision: 3, break: shorter, socialSecurityBasisPoints: 0 },
   });
+});
+
+it("returns the venue country's work figures only to the pay holder", async () => {
+  const { app, cookie } = await routed(suite.db, "admin");
+  const manager = await routed(suite.db, "manager");
+  const list = await app.request(api + "/contracts", { headers: { cookie } });
+  const { people } = (await list.json()) as { people: { personId: string }[] };
+  const read = async (token: string) => {
+    const response = await app.request(api + "/contracts/" + people[0]!.personId, {
+      headers: { cookie: token },
+    });
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  const pack = packs.getCountryPack("ES")!;
+  expect(await read(cookie)).toHaveProperty("country", pack.work);
+  const work = { ...pack.work!, fullTimeWeekMinutes: 2137, socialSecurityBasisPoints: 1234 };
+  const lookup = vi.spyOn(packs, "getCountryPack").mockReturnValue({ ...pack, work });
+  try {
+    expect(await read(cookie)).toHaveProperty("country", work);
+    expect(JSON.stringify(await read(manager.cookie))).not.toMatch(
+      /"country"|"pay"|socialSecurityBasisPoints/,
+    );
+  } finally {
+    lookup.mockRestore();
+  }
 });

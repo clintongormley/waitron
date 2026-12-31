@@ -1,5 +1,7 @@
+import { personalRate, rateError } from "./contract-pay-fields.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { basisPointsToDecimal } from "@waitron/shared";
 import type { CountryWorkRules } from "@waitron/country";
 import {
   codeMessage,
@@ -25,15 +27,20 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { hoursText } from "../hours-ui/strings.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
-type Venue = { revision: number; break: CountryWorkRules["breakRule"] };
-type Draft = { minutes: string; hours: string; counts: boolean };
-type Field = "minutes" | "hours";
+type Venue = {
+  revision: number;
+  socialSecurityBasisPoints?: number;
+  break: CountryWorkRules["breakRule"];
+};
+type Draft = { minutes: string; hours: string; counts: boolean; rate: string };
+type Field = "minutes" | "hours" | "rate";
 const profiles = "/management-api/rule-profiles";
 
 function invalid(field: Field, value: string) {
   if (!value) return EMPTY_REQUIRED;
   if (field === "minutes")
     return /^\d+$/.test(value) && Number(value) <= 120 ? "" : t("minutesRange");
+  if (field === "rate") return rateError(value);
   const hours = Number(parseDecimalInput(value) ?? NaN);
   return hours >= 0 && hours <= 24 ? "" : t("hoursRange");
 }
@@ -88,7 +95,7 @@ export class VenueRulesWindow extends LitElement {
       snapshot: (v) => ({ ...v }),
       equal: (a, b) =>
         a.counts === b.counts &&
-        (["minutes", "hours"] as const).every(
+        (["minutes", "hours", "rate"] as const).every(
           (field) =>
             a[field] === b[field] ||
             (!invalid(field, b[field]) && Number(parseDecimalInput(b[field])) === Number(a[field])),
@@ -101,9 +108,13 @@ export class VenueRulesWindow extends LitElement {
     this.leave = coordinator;
     scope.commit(this.baseline);
   }
-  private load({ revision, break: rule }: Venue) {
+  private load({ revision, break: rule, socialSecurityBasisPoints }: Venue) {
     this.revision = revision;
     this.draft = {
+      rate:
+        socialSecurityBasisPoints === undefined
+          ? ""
+          : basisPointsToDecimal(socialSecurityBasisPoints),
       minutes: String(rule.minutes),
       hours: String(Number((rule.overMinutes / 60).toFixed(2))),
       counts: rule.counts,
@@ -131,7 +142,11 @@ export class VenueRulesWindow extends LitElement {
     if (this.busy || (!reload && saveActionState(this.scope).unchanged)) return;
     if (!reload) {
       this.feedback.press();
-      if (invalid("minutes", this.draft.minutes) || invalid("hours", this.draft.hours)) {
+      if (
+        invalid("minutes", this.draft.minutes) ||
+        invalid("hours", this.draft.hours) ||
+        (this.baseline.rate && invalid("rate", this.draft.rate))
+      ) {
         await this.feedback.focus(this.shadowRoot!);
         return;
       }
@@ -152,13 +167,23 @@ export class VenueRulesWindow extends LitElement {
           overMinutes: Math.round(Number(parseDecimalInput(hours)) * 60),
           counts,
         };
+        const rate = personalRate(this.draft.rate);
+        const settings = {
+          break: rule,
+          ...(rate !== null &&
+            rate !== personalRate(this.baseline.rate) && { socialSecurityBasisPoints: rate }),
+        };
         const { revision } = await this.request<{ revision: number }>(
           profiles + "/venue-rules",
           "PUT",
-          { revision: this.revision, break: rule },
+          { revision: this.revision, ...settings },
         );
         if (!this.isConnected) return;
-        const venue = { revision, break: rule };
+        const venue = {
+          revision,
+          break: rule,
+          ...(rate !== null && { socialSecurityBasisPoints: rate }),
+        };
         this.load(venue);
         this.busy = undefined;
         await this.updateComplete;
@@ -180,7 +205,7 @@ export class VenueRulesWindow extends LitElement {
     const check = value ? this.feedback.checksNumber(field) : this.feedback.attempted;
     return check ? invalid(field, value) : "";
   }
-  private number(field: Field, error: string) {
+  private number(field: "minutes" | "hours", error: string) {
     const hours = field === "hours";
     return html`<wt-number-stepper
       required
@@ -206,6 +231,7 @@ export class VenueRulesWindow extends LitElement {
   override render() {
     if (!this.draft) return nothing;
     const s = saveActionState(this.scope);
+    const rate = this.baseline.rate && this.error("rate");
     const minutes = this.error("minutes"),
       hours = this.error("hours");
     return html`<wt-modal
@@ -229,6 +255,28 @@ export class VenueRulesWindow extends LitElement {
           }}
         ></wt-switch>
         <p>${t("effect")}</p>
+        ${
+          this.baseline.rate
+            ? html`<wt-price-input
+                  required
+                  name="rate"
+                  fixed-unit
+                  unit="%"
+                  label=${t("socialSecurity")}
+                  decimal-locale=${currentLocale()}
+                  .value=${this.draft.rate}
+                  .error=${rate}
+                  ?disabled=${this.busy}
+                  @focusout=${() => this.feedback.leaveNumber("rate")}
+                  @wt-change=${(e: CustomEvent<{ value: string }>) => {
+                    e.stopPropagation();
+                    this.feedback.editNumber("rate");
+                    this.edit({ rate: e.detail.value });
+                  }}
+                ></wt-price-input>
+                <p>${t("rateEffect")}</p>`
+            : nothing
+        }
       </div>
       ${this.failure ? firstReadNotice(this.failure.unreachable ? "unreachable" : { failed: this.failure.message }, readStateCopy(currentLocale()), () => this.submit(true), true, this.busy === "reload") : nothing}
       <wt-form-actions slot="footer" .error=${this.conflict ? t("changed") : this.refusal}>
@@ -244,7 +292,7 @@ export class VenueRulesWindow extends LitElement {
           data-save
           variant=${s.variant}
           ?loading=${this.busy === "save"}
-          ?disabled=${s.unchanged || this.busy === "reload" || !!minutes || !!hours}
+          ?disabled=${s.unchanged || this.busy === "reload" || !!minutes || !!hours || !!rate}
           @click=${() => this.submit()}
           >${hoursText(currentLocale(), "attendance.save")}</wt-button
         >

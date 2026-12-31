@@ -1,6 +1,6 @@
 import { html } from "lit";
-import { t as tableText, tableNoMatches } from "@waitron/dashboard-kit";
-import { formatDayLength } from "@waitron/shared";
+import { currentLocale, t as tableText, tableNoMatches } from "@waitron/dashboard-kit";
+import { formatDayLength, formatPercent } from "@waitron/shared";
 import { settingsCard, settingsRows, rowLinkColumn, type DataTableColumn } from "@waitron/ui";
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import { inForce } from "../dated-changes.js";
@@ -49,7 +49,11 @@ export function ruleProfilesTab(
     today,
     venue,
     profiles,
-  }: { today: string; venue: { break: CountryWorkRules["breakRule"] }; profiles: Profile[] },
+  }: {
+    today: string;
+    venue: { socialSecurityBasisPoints?: number; break: CountryWorkRules["breakRule"] };
+    profiles: Profile[];
+  },
   edit: () => void,
   open: (id: string, opener: HTMLElement) => void,
 ) {
@@ -89,6 +93,15 @@ export function ruleProfilesTab(
       action: html`<wt-button variant="secondary" @click=${edit}>${t("edit")}</wt-button>`,
       body: settingsRows([
         { label: t("break"), value: breakSummary(venue.break), dataTest: "break" },
+        ...(venue.socialSecurityBasisPoints === undefined
+          ? []
+          : [
+              {
+                label: t("socialSecurity"),
+                value: formatPercent(venue.socialSecurityBasisPoints / 100, currentLocale()),
+                dataTest: "rate",
+              },
+            ]),
       ]),
     })}
     <wt-data-table

@@ -33,6 +33,41 @@ export function withTerms(
   day: string,
   edit: Omit<Terms, keyof Dated | "differences"> & Partial<Pick<Terms, "differences">>,
 ): ContractDraft {
-  const { differences } = inForce(contract.terms, day)!;
-  return { ...contract, terms: applyFrom(contract.terms, day, { differences, ...edit }) };
+  const current = inForce(contract.terms, day)!;
+  return { ...contract, terms: applyFrom(contract.terms, day, { ...current, ...edit }) };
+}
+
+export function displayed(contract: ContractDraft, today: string) {
+  return inForce(contract.terms, today) ?? contract.terms[0]!;
+}
+
+export function overlappingContract(
+  rows: ContractDraft[],
+  index: number,
+  starts: string,
+  ends?: string,
+) {
+  return rows.find(
+    (item, i) =>
+      i !== index && (!ends || ends >= item.startDate) && (!item.endDate || item.endDate >= starts),
+  );
+}
+
+export function restoreChange(
+  drafts: ContractDraft[],
+  stored: ContractDraft[],
+  day: string,
+  submitted: ContractDraft[],
+) {
+  const saved = stored.find((c) => c.terms.some((row) => row.startsOn === day));
+  const row = saved?.terms.find((term) => term.startsOn === day);
+  if (!row || !saved) return;
+  const contract = drafts.find((c) => c.id === saved.id);
+  const dates = submitted.find((c) => c.id === saved.id);
+  if (!contract || !dates || day < dates.startDate || (dates.endDate && day > dates.endDate))
+    return;
+  const terms = contract.terms.filter((term) => term.id !== row.id && term.startsOn !== day);
+  terms.push(row);
+  terms.sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+  return drafts.map((c) => (c === contract ? { ...c, terms } : c));
 }

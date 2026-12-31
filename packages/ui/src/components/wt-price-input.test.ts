@@ -1825,3 +1825,33 @@ test("a Spanish percentage keeps the space before its sign in the unit, not in t
   expect(input.value).toBe("21");
   expect(el.shadowRoot!.querySelector("span.unit")!.textContent).toBe("\u00a0%");
 });
+
+test.each([
+  ["en-GB", "32.23"],
+  ["es-ES", "32,23"],
+  ["en-GB", "0"],
+])(
+  "keeps the sign beside the inherited percentage and its override in %s (%s)",
+  async (locale, shown) => {
+    const { el, input } = await mountPrice(
+      `<wt-price-input label="Rate" decimal-locale="${locale}" unit="%" fixed-unit help-text="Optional"></wt-price-input>`,
+    );
+    el.inherited = { value: shown.replace(",", ".") };
+    await el.updateComplete;
+    const unit = el.shadowRoot!.querySelector("span.unit")!;
+    const drawn = document.createRange();
+    drawn.selectNodeContents(unit);
+    const check = () => {
+      const amount = typedTextBox(input, input.value || input.placeholder);
+      expect(Math.abs(drawn.getBoundingClientRect().left - amount.right)).toBeLessThanOrEqual(1);
+    };
+    expect(input.placeholder).toBe(shown);
+    check();
+    await userEvent.fill(input, "0");
+    await el.updateComplete;
+    check();
+    await userEvent.clear(input);
+    await el.updateComplete;
+    check();
+  },
+);

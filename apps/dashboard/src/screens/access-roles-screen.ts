@@ -698,10 +698,7 @@ export class AccessRolesScreen extends LitElement {
     const save = saveActionState(this.#scope);
     const nameError =
       this.nameRefusal || (this.#feedback.attempted && !this.name.trim() ? EMPTY_REQUIRED : "");
-    // Offer pay access when Contracts has a Pay editor (A2695 part 2b).
-    const permissions = this.roles
-      .find((r) => r.builtInKey === "admin")!
-      .permissions.filter((p) => p !== "staff_pay.manage");
+    const permissions = [...this.roles.find((r) => r.builtInKey === "admin")!.permissions];
     const view = permissions.indexOf("report.view");
     const exportAt = permissions.indexOf("report.export");
     if (exportAt >= 0 && view > exportAt) {

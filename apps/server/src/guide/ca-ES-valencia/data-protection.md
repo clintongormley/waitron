@@ -302,6 +302,7 @@ dades contractuals, els torns i els permisos de cadascú.
   perfil de regles, regles que són diferents per a la persona, qui va registrar les
   condicions del contracte, torns, els dies i les hores en què la persona no pot treballar o que preferix, amb qui els va registrar, intercanvis de torn i absències amb el tipus i una nota opcional. Si un responsable indica per què rebutja un canvi de torn o una absència, Waitron també en guarda el motiu. Una baixa per
   malaltia pot ser una dada de salut. Consulta amb l’assessor com tractar-la.
+  Si indiques el salari, Waitron guarda el salari brut per hora, mes o any i, si escau, el nombre de pagues anuals, l’import per hora addicional i el percentatge de la Seguretat Social a càrrec de l’empresa.
 - Destinataris — _amb qui compartixes les dades, com ara la gestoria laboral_.
 - Conservació — _acorda-la amb l’assessor_.
 - Seguretat — les mesures comunes a totes les entrades.

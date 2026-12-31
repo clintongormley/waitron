@@ -32,6 +32,8 @@ export const basqueBackups = {
   "backup.status_load_error": "Ezin izan da segurtasun-kopien egoera kargatu.",
   "backup.configuration.title": "Ezarpenen esportazioa",
   "backup.configuration.explanation": "Salmentak ez dira esportatzen.",
+  "backup.configuration.no_pay":
+    "Fitxategiak ez ditu soldatak jasotzen, ez duzulako horiek ikusteko baimenik.",
   "backup.configuration.passphrase": "Esportatzeko pasaesaldia",
   "backup.configuration.confirm": "Berretsi pasaesaldia",
   "backup.configuration.download": "Deskargatu esportatutako ezarpenak",

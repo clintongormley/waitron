@@ -6,6 +6,7 @@ import { showVenue } from "../../test/venue-rules.js";
 
 it("explains which months change and sends zero minutes and fractional hours with the revision", async () => {
   const { el, type, save, request } = await showVenue();
+  expect(el.shadowRoot!.querySelector("wt-price-input")).toBeNull();
   expect(el.shadowRoot?.textContent).toContain(
     "A new break also changes the hours already worked in months you have not closed.",
   );
@@ -151,4 +152,52 @@ it.each(["save", "reload"])("retains keyboard focus after a failed %s", async (a
   fail();
   await expect.poll(() => button.getAttribute("aria-busy")).not.toBe("true");
   expect(root.activeElement).toBe(control);
+});
+
+it("requires the venue percentage and sends hundredths of a percent, including zero", async () => {
+  const { el, save, request, button } = await showVenue("light", undefined, 3223);
+  const rate = el.shadowRoot!.querySelector("wt-price-input");
+  expect(rate?.value).toBe("32.23");
+  expect(el.shadowRoot!.textContent).toContain(
+    "A new percentage also changes the cost of past weeks.",
+  );
+  const type = async (value: string) => {
+    const input = rate!.shadowRoot!.querySelector("input")!;
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+  };
+  await type("");
+  await save();
+  expect(rate!.error).toBe(EMPTY_REQUIRED);
+  expect(request).not.toHaveBeenCalled();
+  await type("100.01");
+  rate!.dispatchEvent(new FocusEvent("focusout"));
+  await el.updateComplete;
+  expect(button.disabled).toBe(true);
+  expect(rate!.error).toContain("100");
+  await type("0");
+  await save();
+  expect(request).toHaveBeenLastCalledWith("/management-api/rule-profiles/venue-rules", "PUT", {
+    revision: 4,
+    break: el.venue.break,
+    socialSecurityBasisPoints: 0,
+  });
+  await type("029,85");
+  await save();
+  expect(request).toHaveBeenLastCalledWith("/management-api/rule-profiles/venue-rules", "PUT", {
+    revision: 5,
+    break: el.venue.break,
+    socialSecurityBasisPoints: 2985,
+  });
+});
+it("keeps the country percentage when only the break changes", async () => {
+  const { el, type, save, request } = await showVenue("light", undefined, 3223);
+  await type("minutes", "11");
+  await save();
+  expect(request).toHaveBeenCalledWith(expect.anything(), "PUT", {
+    revision: 4,
+    break: { ...el.venue.break, minutes: 11 },
+  });
+  expect(el.shadowRoot!.querySelector("wt-price-input")?.value).toBe("32.23");
 });

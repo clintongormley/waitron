@@ -32,6 +32,8 @@ export const galicianBackups = {
   "backup.status_load_error": "Non se puido cargar o estado das copias de seguridade.",
   "backup.configuration.title": "Exportación da configuración",
   "backup.configuration.explanation": "As vendas non se inclúen.",
+  "backup.configuration.no_pay":
+    "O ficheiro non inclúe os salarios porque non tes permiso para velos.",
   "backup.configuration.passphrase": "Frase de acceso da exportación",
   "backup.configuration.confirm": "Confirma a frase de acceso",
   "backup.configuration.download": "Descarga a configuración",

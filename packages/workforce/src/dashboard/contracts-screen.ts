@@ -67,6 +67,14 @@ export class ContractsScreen extends LitElement {
         color: var(--wt-color-text-muted);
       }
     `,
+    css`
+      wt-data-table::part(wide-warning) {
+        display: block;
+      }
+      wt-data-table::part(pay-warning) {
+        color: var(--wt-color-warning);
+      }
+    `,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;

@@ -856,6 +856,12 @@ Done go in the foot, and the stepper goes beside the dish name and price in a ri
 `wt-amount-block` takes the formatted amount in its default slot, a `label` and an optional
 `breakdown`.
 
+`wt-sum-lines` takes `lines` (a property only: `{ label, value, detail? }[]`), `total-label`,
+`total` and `label`, the list's name for screen readers. Pass every figure already formatted
+(`formatMoney`, `formatDayLength`) and the total already added up. It fires no events. A long label
+wraps and a figure never does. To change the lines, assign a new array. It always draws the total
+and its line, so do not use it for rows without a total.
+
 Use the till’s [`amountPay()`](../../apps/till/src/widgets/amount-pay.ts) for **An amount** in
 Table and Counter Pay. Include `amountPayStyles`. Pass the current balance, entered amount and
 payer’s receipt choice. The keypad matches the field’s width when it sits below it, and the
@@ -2694,7 +2700,8 @@ inside the number are refused beside the field rather than interpreted as groupi
 Use `wt-price-input` with `locale` for money. Add `align-amount-end` in table columns. For a percentage, use `wt-price-input` with `fixed-unit`,
 `unit="%"` and `decimal-locale=${currentLocale()}`. Keep the percent sign out of the label.
 When the field loses focus, it displays a valid value with `formatPercent` from `@waitron/shared`.
-The sign follows the number with the locale's usual spacing. The number displays up to two decimal
+The sign follows the number with the locale's usual spacing. In a left-aligned field, this also
+applies to an inherited percentage. The number displays up to two decimal
 places. The field keeps the entered decimal string for submission and restores its full precision
 for editing. A field with an error keeps the entered digits visible for correction.
 For another decimal without a currency sign, give

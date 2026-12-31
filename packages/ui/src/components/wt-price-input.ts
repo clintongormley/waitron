@@ -192,7 +192,7 @@ export class WtPriceInput extends WtInput {
           padding-inline-start: var(--wt-space-1);
         }
 
-        .fixed[data-label="float"]:not([data-compact]):has(
+        .fixed[data-label="float"]:not([data-compact], :has(.percent-width)):has(
             .amount-box:not(.before, .after) .field-control:placeholder-shown
           )
           span.unit {
@@ -213,6 +213,10 @@ export class WtPriceInput extends WtInput {
 
       .percent-width {
         padding-inline-start: var(--wt-space-3);
+      }
+
+      .field-control:placeholder-shown + .inherit-cue + .percent-width {
+        padding-inline-start: calc(var(--wt-space-3) + var(--wt-font-size-sm) + var(--wt-space-1));
       }
 
       .percent .amount-box:has(.percent-width) input.field-control {
@@ -572,13 +576,17 @@ export class WtPriceInput extends WtInput {
       ? html`<span id=${this.currencyId} class="currency" part="currency">${currency.symbol}</span>`
       : nothing;
     const moveSign = currency && (currency.side === "before") === this.alignAmountEnd;
-    const percentWidth = this.showsPercent && !currency && !this.alignAmountEnd && this.value;
+    const percentWidth =
+      this.showsPercent &&
+      !currency &&
+      !this.alignAmountEnd &&
+      (this.value || this.inherited?.value);
     return html`
       ${fixed ? label : nothing}<span class="amount-box ${currency?.side ?? ""}"
         >${fixed ? nothing : label}${input}${
           percentWidth
             ? html`<span class="percent-width" aria-hidden="true"
-                >${this.formatInputValue(this.value)}</span
+                >${this.formatInputValue(this.value) || this.displayPlaceholder}</span
               >`
             : nothing
         }${

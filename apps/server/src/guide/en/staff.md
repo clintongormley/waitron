@@ -119,6 +119,10 @@ In **Rest and days off**, choose **2 days together** if two separate days off wo
 
 If someone can’t work on Tuesdays, open their contract, choose **Custom rules → Add rule** and select **Cannot work**. Tick Tuesday. If they’d rather have Tuesdays off but can work if needed, choose **Prefers not to work** instead.
 
+To see or change pay in a contract, you need both **Manage the rota** and **See and change pay and staff cost**. In **Access roles**, give the second permission only to people who need to see wages.
+
+If you see **Hours changed, check the pay**, check the monthly or yearly amount. For example, if someone goes from 40 to 30 hours a week, Waitron does not automatically reduce their pay. If the pay is still right, choose **Keep this pay**, then **Save**.
+
 ## Access roles {#access-roles}
 
 Choose access roles for what each person needs to do, rather than for their job title. Their

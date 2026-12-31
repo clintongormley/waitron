@@ -182,6 +182,19 @@ it.each([
     expect(input.value).not.toBe(typed);
   },
 );
+it.each([false, true])("explains excluded pay on export with pay access=%s", async (allowed) => {
+  const permissions = ["venue.view", "venue.configure", "system.manage", "schedule.manage"];
+  if (allowed) permissions.push("staff_pay.manage");
+  const { app } = await mount("/backup/view/export", permissions);
+  await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
+  const text = backup(app).shadowRoot!.querySelector("dashboard-backup-configuration-export")!
+    .shadowRoot!.textContent!;
+  expect(text).toContain("Sales are not included.");
+  expect(
+    text.includes("Staff pay is not in the file, because your access does not include it."),
+  ).toBe(!allowed);
+});
+
 it("real Back keeps an export draft and accepted Back/Forward returns with empty credentials", async () => {
   const { app } = await mount("/overview");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-backup]")!.click();

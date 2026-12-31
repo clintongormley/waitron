@@ -9,6 +9,8 @@ export const catalanBackups = {
   "backup.status_load_error": "No s’ha pogut carregar l’estat de les còpies de seguretat.",
   "backup.configuration.title": "Exportació de la configuració",
   "backup.configuration.explanation": "Les vendes no s’inclouen.",
+  "backup.configuration.no_pay":
+    "El fitxer no inclou els salaris perquè no tens permís per veure’ls.",
   "backup.configuration.passphrase": "Contrasenya d’exportació",
   "backup.configuration.confirm": "Confirma la contrasenya",
   "backup.configuration.download": "Descarrega la configuració",
@@ -305,6 +307,8 @@ export const catalanBackups = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianBackups = {
+  "backup.configuration.no_pay":
+    "El fitxer no inclou els salaris perquè no tens permís per a vore’ls.",
   "backup.download.leave":
     "El fitxer es descarregarà automàticament quan estiga a punt si el tauler continua obert.",
   ...BACKUP_FAILURES["ca-ES-valencia"],

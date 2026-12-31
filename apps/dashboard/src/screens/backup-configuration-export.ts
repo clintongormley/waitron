@@ -51,6 +51,7 @@ export class BackupConfigurationExport extends LitElement {
   /** Named in the downloaded file's name. */
   @property({ attribute: false }) venueName = "";
   @property({ type: Boolean }) canManageMenus = false;
+  @property({ type: Boolean }) canManagePay = false;
 
   @state() private passphrase = "";
   @state() private confirm = "";
@@ -132,6 +133,7 @@ export class BackupConfigurationExport extends LitElement {
     return html`
       <div class="card">
         <p>${t("backup.configuration.explanation")}</p>
+        ${this.canManagePay ? nothing : html`<p>${t("backup.configuration.no_pay")}</p>`}
         <wt-input
           data-test="configuration-passphrase"
           name="configuration-passphrase"

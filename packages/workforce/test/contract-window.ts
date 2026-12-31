@@ -33,6 +33,7 @@ export async function show(
   theme: "light" | "dark" = "light",
   wrapper?: HTMLElement,
   limits: PersonLimit[] = [],
+  withPay = false,
 ) {
   const locale = currentLocale();
   onTestFinished(() => {
@@ -44,6 +45,7 @@ export async function show(
   const el = document.createElement("wt-contract-window");
   const request = vi.fn<() => Promise<unknown>>().mockResolvedValue({ revision: 2 });
   const data = {
+    ...(withPay ? { country: NEUTRAL_WORK_RULES, socialSecurityBasisPoints: 3223 } : {}),
     today: "2026-01-10",
     dayCutover: "05:00",
     person: { personId: "ana", name: "Ana" },

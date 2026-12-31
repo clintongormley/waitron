@@ -4,7 +4,11 @@ import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import { cleanup, slidIn } from "@waitron/ui/src/test-helpers.js";
 
-export async function showVenue(theme: "light" | "dark" = "light", wrapper?: HTMLElement) {
+export async function showVenue(
+  theme: "light" | "dark" = "light",
+  wrapper?: HTMLElement,
+  socialSecurityBasisPoints?: number,
+) {
   const original = currentLocale();
   onTestFinished(() => {
     cleanup();
@@ -16,7 +20,11 @@ export async function showVenue(theme: "light" | "dark" = "light", wrapper?: HTM
   const request = vi.fn<() => Promise<unknown>>().mockResolvedValue({ revision: 5 });
   Object.assign(el, {
     request,
-    venue: { revision: 4, break: { minutes: 15, overMinutes: 360, counts: false } },
+    venue: {
+      socialSecurityBasisPoints,
+      revision: 4,
+      break: { minutes: 15, overMinutes: 360, counts: false },
+    },
   });
   if (wrapper) parent.append(wrapper);
   (wrapper ?? parent).append(el);

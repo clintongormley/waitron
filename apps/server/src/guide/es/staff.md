@@ -124,6 +124,10 @@ En **Descansos y días libres**, elige **2 días seguidos** si no bastan dos dí
 
 Si alguien no puede trabajar los martes, en su contrato, elige **Reglas propias → Añadir regla** y selecciona **No puede trabajar**. Marca el martes. Si prefiere librar los martes pero puede trabajar si hace falta, elige **Prefiere no trabajar**.
 
+Para ver o cambiar el salario en un contrato, necesitas **Gestionar turnos** y **Ver y cambiar los salarios y el coste de personal**. En **Roles de acceso**, da el segundo permiso solo a quien necesite ver los salarios.
+
+Si ves **Han cambiado las horas, revisa el salario**, comprueba el importe mensual o anual. Por ejemplo, si alguien pasa de 40 a 30 horas semanales, Waitron no reduce el salario automáticamente. Si el salario sigue siendo correcto, elige **Mantener este salario** y luego **Guardar**.
+
 ## Roles de acceso {#access-roles}
 
 Elige los roles de acceso según lo que cada persona necesita hacer, no según su puesto. Sus

@@ -97,6 +97,7 @@ export { WtRelativeTime, isDayOnlyTime } from "./components/wt-relative-time.js"
 export { WtDialog } from "./components/wt-dialog.js";
 export { WtFullScreenPanel } from "./components/wt-full-screen-panel.js";
 export { WtAmountBlock } from "./components/wt-amount-block.js";
+export { WtSumLines, type SumLine } from "./components/wt-sum-lines.js";
 export { WtTopBar } from "./components/wt-top-bar.js";
 export { WtFootButtonBar } from "./components/wt-foot-button-bar.js";
 export { WtChoiceTile } from "./components/wt-choice-tile.js";

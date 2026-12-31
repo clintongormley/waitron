@@ -45,10 +45,6 @@ it.each(["en-GB", "es-ES"])("offers permission help and guide links (%s)", async
     )
     .toEqual(discountLabels);
   for (const [permission, text] of Object.entries(PERMISSION_TEXT)) {
-    if (permission === "staff_pay.manage") {
-      expect(q(el, `permission-${permission}`)).toBeNull();
-      continue;
-    }
     const help = q(el, `permission-${permission}`).parentElement!.querySelector("wt-help-tooltip");
     expect(help, permission).not.toBeNull();
     expect(help!.getAttribute("mode")).toBe("help-mode");
@@ -1131,6 +1127,7 @@ it("names only the missing permissions and saves the inset switch alone", async 
   const switches = [...el.shadowRoot!.querySelectorAll("wt-switch")];
   for (const [key, preceding, description] of [
     ["person.email", "person.admin", "Needs Manage staff details and Manage staff permissions"],
+    ["staff_pay.manage", "schedule.manage", "Needs Manage the rota"],
     ["workforce.self_approve", "workforce.correct", "Needs Correct working time"],
     ["payments.providers.manage", "hardware.manage", "Needs Manage devices and printers"],
   ]) {
@@ -1164,10 +1161,21 @@ it("names only the missing permissions and saves the inset switch alone", async 
     .toEqual([[{ name: "Extra", permissions: ["person.email"] }]]);
 });
 
+it("saves pay access without granting rota access", async () => {
+  const { el, create, control } = await newRoleWithAllChoices();
+  change(el, "role-name", "Pay");
+  change(el, "permission-staff_pay.manage", true);
+  await el.updateComplete;
+  expect(control("schedule.manage").checked).toBe(false);
+  q(el, "save").click();
+  await expect
+    .poll(() => create.mock.calls)
+    .toEqual([[{ name: "Pay", permissions: ["staff_pay.manage"] }]]);
+});
+
 it("folds four independent groups on phones and counts the draft when closed", async () => {
   await atWidth(390);
   const { el, control } = await newRoleWithAllChoices();
-  expect(control("staff_pay.manage")).toBeNull();
   const parts = [...el.shadowRoot!.querySelectorAll("wt-disclosure")];
   expect(parts.map((part) => part.open)).toEqual([false, false, false, false]);
   expect(parts.map((part) => part.heading)).toEqual([
@@ -1178,7 +1186,8 @@ it("folds four independent groups on phones and counts the draft when closed", a
   ]);
   expect(control("invoice.inspect").closest("wt-disclosure")).toBe(parts[1]);
   const people = parts[2];
-  expect(people.summary).toBe("0 of 6 on");
+  expect(control("staff_pay.manage").closest("wt-disclosure")).toBe(people);
+  expect(people.summary).toBe("0 of 7 on");
   const press = async (part: typeof people) => {
     part.shadowRoot!.querySelector("button")!.click();
     await part.updateComplete;
@@ -1195,7 +1204,7 @@ it("folds four independent groups on phones and counts the draft when closed", a
   email.shadowRoot!.querySelector("input")!.click();
   await el.updateComplete;
   await press(people);
-  expect(people.shadowRoot!.textContent).toContain("1 of 6 on");
+  expect(people.shadowRoot!.textContent).toContain("1 of 7 on");
   expect(parts[0].open).toBe(true);
   await press(people);
   email.focus();
