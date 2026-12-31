@@ -15,7 +15,13 @@ import type {
   TabLine,
   PrintProblemRead,
 } from "./kitchen-api.js";
-import type { GroupCommand, BillEditExpected, BillEditState, SaleLine } from "./order-types.js";
+import type {
+  CustomItemApproval,
+  GroupCommand,
+  BillEditExpected,
+  BillEditState,
+  SaleLine,
+} from "./order-types.js";
 import {
   type TillSaleResult,
   type BillParty,
@@ -353,6 +359,25 @@ export class DraftsApi extends PaymentsApi {
     options: ReadOptions = {},
   ): Promise<BillDraftSnapshot> {
     return this.#request(`/api/parties/${partyId}/drafts`, "PUT", save, options.signal);
+  }
+  addDraftCustomItem(
+    partyId: string,
+    command: {
+      billId: string;
+      submissionId: string;
+      expectedEdit: BillEditExpected;
+      custom: { name: string; unitPriceGross: string; takeawayRateBp: number | null };
+      makeAt: string | null;
+      customItemApproval?: CustomItemApproval;
+    },
+    options: ReadOptions = {},
+  ): Promise<BillDraftSnapshot> {
+    return this.#request(
+      `/api/parties/${partyId}/drafts/custom-item`,
+      "POST",
+      command,
+      options.signal,
+    );
   }
   discardDraft(
     partyId: string,

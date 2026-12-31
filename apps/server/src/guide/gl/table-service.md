@@ -96,7 +96,7 @@ Para dar unha instrución á cociña para a conta que tes aberta, toca en **⋮*
 
 ## Marcar algo que non está na carta {#counter-custom-item}
 
-En **Mostrador**, escolle **Artigo fóra da carta** na páxina de **Inicio** da carta para vender algo
+Nunha mesa ou en **Mostrador**, escolle **Artigo fóra da carta** na páxina de **Inicio** da carta para vender algo
 que non está na carta. Introduce o seu **Nome** e **Prezo**, escolle a estación que o prepara en
 **Envía a**, ou **A ningures**, e logo escolle **Engade**. Nun pedido para levar, escolle tamén o
 seu **IVE para levar**. Se cambias o pedido a **Para levar** posteriormente, o punto de venda pídeo:
@@ -1243,7 +1243,7 @@ lista e cando se leu. Para actuar nas mesas tes que agardar a que se actualicen 
 ## Tomar nota antes de escoller mesa {#order-first}
 
 Se o dispositivo só atende un mostrador e non ten mesas, **Envía** manda o pedido a ese mostrador.
-Nos demais casos, para usar **Artigo fóra da carta**, comeza o pedido na lista do mostrador.
+Nos demais casos, para usar **Artigo fóra da carta**, comeza o pedido na mesa ou na lista do mostrador.
 
 Se empezas en **Carta** sen mesa, toca **Envía** cando saibas a onde vai o pedido.
 Un prato escollido dun menú pechado só pode ir a unha mesa, unha conta ou un mostrador que o teña no mesmo menú pechado.
@@ -2736,6 +2736,8 @@ Ao pechala, escolle como entregar o tícket ou a factura.
 ## Usa o pagamento dunha reserva nunha conta {#booking-payment}
 
 Antes de sentar o grupo desde a reserva, comproba canto pagou. Waitron engade o pagamento á conta automaticamente. Se os comensais fan un pedido de 17,50 € desde o móbil e xa pagaron 10,00 €, o móbil pídelles 7,50 € ([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
+
+Unha empresa acordou un consumo mínimo de 100,00 € e pagouno ao reservar. Os pratos suman 80,00 €. Na mesa, engade un [artigo fóra da carta](table-service.md#counter-custom-item) co nome **Consumo mínimo acordado** por 20,00 €. Escolle **A ningures** para que non chegue á cociña. Envía o pedido e pecha a conta. O anticipo cobre os 100,00 €.
 
 Se hai algún pagamento de reserva pendente de usar, na parte superior de **Cobra** verás
 **Poñer o pagamento dunha reserva nesta conta**. Aparecen os pagamentos aínda sen usar de reservas de hoxe e de

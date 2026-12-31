@@ -92,7 +92,7 @@ la nota debajo de la cuenta o ábrela desde el menú. Para quitarla, pulsa **Bor
 
 ## Vender algo que no está en la carta {#counter-custom-item}
 
-En **Mostrador**, elige **Artículo libre** en la página **Inicio** de la carta para vender algo
+En una mesa o en **Mostrador**, elige **Artículo libre** en la página **Inicio** de la carta para vender algo
 que no está en la carta. Escribe su **Nombre** y su **Precio**, elige en **Enviar a** la estación
 que lo prepara, o **A ningún sitio**, y pulsa **Añadir**. En un pedido para llevar, elige también su
 **IVA para llevar**. Si después cambias el pedido a **Para llevar**, la caja te lo pide: en ese
@@ -1184,7 +1184,7 @@ lista y la hora de lectura. Las acciones vuelven a estar disponibles cuando se a
 ## Tomar un pedido antes de elegir mesa {#order-first}
 
 Si el dispositivo solo atiende un mostrador y no tiene mesas, **Enviar** manda el pedido a ese mostrador.
-En los demás casos, para usar **Artículo libre**, empieza el pedido desde la lista del mostrador.
+En los demás casos, para usar **Artículo libre**, empieza el pedido en la mesa o desde la lista del mostrador.
 
 Si empiezas en **Carta** sin mesa, toca **Enviar** cuando sepas adónde va el pedido.
 Un plato elegido de un menú solo puede ir a una mesa, una cuenta o un mostrador que lo tenga en ese mismo menú.
@@ -2662,6 +2662,8 @@ Al cerrarla, elige cómo entregar el ticket o la factura.
 ## Usar el pago de una reserva en una cuenta {#booking-payment}
 
 Antes de sentar al grupo desde la reserva, comprueba cuánto ha pagado. Waitron añade el pago a la cuenta automáticamente. Si los comensales piden por el móvil por un importe de 17,50 € y ya han pagado 10,00 €, el móvil les pide 7,50 € ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
+
+Una empresa acordó un consumo mínimo de 100,00 € y lo pagó al reservar. Los platos suman 80,00 €. En la mesa, añade un [artículo libre](table-service.md#counter-custom-item) llamado **Consumo mínimo acordado** por 20,00 €. Elige **A ningún sitio** para que no llegue a cocina. Envía el pedido y cierra la cuenta. El anticipo cubre los 100,00 €.
 
 Mientras el pago de una reserva está pendiente, **Cobrar** lo muestra arriba, en **Poner el pago de una reserva en esta cuenta**.
 Lista los pagos de las reservas de hoy y de ayer que están reservadas o sentadas y que

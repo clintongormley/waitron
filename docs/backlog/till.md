@@ -2004,7 +2004,6 @@ during implementation. Each new seating starts at Bill 1
 **Open (owner, 16 December 2026).** Decide how to confirm a late counter round after
 the dish’s menu period ends. A pay-first table with earlier unsent dishes refuses
 adding a parked order to an open bill. So does a named order with an allergy answer if the parked order carries an allergy.
-Custom items are [Counter only](../superpowers/specs/2026-11-21-counter-custom-item-design.md).
 Held named counter orders are not Send destinations. Decide whether to send their own
 dishes too (Lane H, `receipts/a2110/7/held-named-probe.log`).
 

@@ -1518,6 +1518,7 @@ describe("an open table's order", () => {
     current: () => ZoneOffers,
     overrides: Record<string, unknown> = {},
     editor?: { smallScreen: boolean },
+    permissions: string[] = [],
   ) {
     const apiOverrides = {
       listZoneOffers: vi.fn(async (id: string) => (id === "zone-comedor" ? current() : BAR_OFFERS)),
@@ -1549,7 +1550,7 @@ describe("an open table's order", () => {
     };
     const { el } = await mountApp(apiOverrides, editor?.smallScreen);
     if (editor) await signIn(el, "p1", ["venue.configure"], true);
-    else await signIn(el);
+    else await signIn(el, "p1", permissions);
     emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
@@ -1605,6 +1606,68 @@ describe("an open table's order", () => {
       isDefault: false,
     })),
   };
+
+  it("retries one table Add after last orders and sends the saved item", async () => {
+    const ended = { ...closedRoom, service: runningTable().service };
+    const custom = { name: "Minimum spend as agreed", unitPriceGross: "20.00" };
+    const addDraftCustomItem = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        await drafts.saveDraft("party-a", {
+          billId: "wo-7",
+          draftId: null,
+          revision: 0,
+          expectedEdit: drafts.edit("wo-7"),
+          lines: [
+            {
+              custom,
+              menuItemId: "",
+              quantity: "1",
+              options: [],
+              extras: [],
+              variantId: null,
+              menuVersionId: null,
+              note: null,
+              makeAt: null,
+              courseId: null,
+              noMerge: true,
+              slot: 0,
+              joinGroupId: null,
+              afterGroupId: null,
+            },
+          ],
+        });
+        throw new TypeError("Failed to fetch");
+      })
+      .mockResolvedValue(undefined);
+    const el = await openRememberedTable(() => ended, { addDraftCustomItem }, undefined, [
+      "order.custom_item",
+    ]);
+    Object.assign(api, answeredPartyAllergy(el));
+    const screen = tableScreen(el);
+    const root = screen.shadowRoot!;
+    root.querySelector<HTMLElement>('[data-kind="custom_item"]')!.click();
+    await flush(el);
+    const dialog = root.querySelector("till-custom-item-dialog")!;
+    emit(dialog, "custom-item-add", { ...custom, makeAt: null, takeawayRateBp: null });
+    await flush(el);
+    expect(root.querySelector("till-custom-item-dialog")).toBe(dialog);
+    await vi.waitFor(() => expect(root.querySelector("till-custom-item-dialog")).toBeNull(), {
+      timeout: 3000,
+    });
+    expect(addDraftCustomItem).toHaveBeenCalledTimes(2);
+    const [first, second] = addDraftCustomItem.mock.calls;
+    expect(first![1].submissionId).toBeTruthy();
+    expect(second![1]).toEqual(first![1]);
+    const store = screen.draftStore!;
+    expect(store.lines).toMatchObject([{ product: { name: custom.name, unitPrice: "20.00" } }]);
+    emit(screen, "submit-draft", {
+      groups: [{ release: "fire", lineIndexes: [0] }],
+      store,
+      sent: [...store.lines],
+    });
+    await vi.waitFor(() => expect(drafts.submitDraft).toHaveBeenCalledOnce());
+  });
 
   it("keeps the early order with its dishes when seating a free table", async () => {
     let seated = false;
@@ -1766,7 +1829,7 @@ describe("an open table's order", () => {
       service: runningTable("afternoon").service,
     };
     await poll(el);
-    expect(names()).toEqual(["Lunch special"]);
+    expect(names()).toEqual(["Lunch special", "Custom item"]);
     expect(browser.store.id).toBe(id);
     expect(
       browser.store.lines.map((line) => [
@@ -1778,7 +1841,7 @@ describe("an open table's order", () => {
     browser.store.clear();
     await flush(el);
     expect(tableScreen(el).selectedMenuId).toBe("dinner");
-    expect(names()).toEqual(["Croquettes"]);
+    expect(names()).toEqual(["Croquettes", "Custom item"]);
   });
 
   it("keeps the menu picked after a reload and draft clear when device identity cannot be read", async () => {
@@ -1935,7 +1998,7 @@ describe("an open table's order", () => {
     const browser = tableScreen(el).shadowRoot!.querySelector("till-menu-browser")!;
     expect(
       [...browser.shadowRoot!.querySelectorAll(".name")].map((node) => node.textContent?.trim()),
-    ).toEqual(["Lunch special"]);
+    ).toEqual(["Lunch special", "Custom item"]);
   });
 
   it.each([false, true])(
@@ -2211,6 +2274,7 @@ describe("an open table's order", () => {
     expect(
       tableScreen(el).shadowRoot!.querySelector("[data-last-orders-ended]")?.textContent?.trim(),
     ).toBe("Nothing can be ordered now.");
+    expect(screen.shadowRoot!.querySelectorAll('[data-kind="custom_item"]')).toHaveLength(1);
     browser.store.addProduct(menuOfferToTillProduct(offer(BREAKFAST), "v1"), "1");
     browser.store.setLineQuantity(0, "2");
     expect(browser.store.lines.map((line) => [line.product.productId, line.quantity])).toEqual([

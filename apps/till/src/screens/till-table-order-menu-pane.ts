@@ -1,3 +1,6 @@
+import { menuGrid } from "@waitron/ui";
+import { customItemTile } from "../widgets/menu-tiles.js";
+import { CustomItemEntry } from "./custom-item-entry.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { compareDecimal, decimal, type BillSetMenuState } from "@waitron/shared";
@@ -31,20 +34,28 @@ interface MenuPaneOptions {
   setMenu(): Pick<TableOrderSetMenuDisplay, "courseNames" | "risePriced" | "quotedBill">;
   draftDishes(): Pick<TableOrderDraftDishes, "undoBar" | "lastAdded">;
   notices(): TemplateResult | typeof nothing;
-  isWeighing(): boolean;
-  readOrderSheetInsets(): TillTableOrderScreen["orderSheetInsets"];
+
   openNextRound(billId: string | undefined, pick: MenuPick): void;
   requestOrder(): void;
   money(amount: string): string;
 }
 
 export class TableOrderMenuPane {
+  readonly entry: CustomItemEntry;
   readonly #lastOrders: LastOrdersRead;
 
   constructor(
     private readonly screen: TillTableOrderScreen,
     private readonly options: MenuPaneOptions,
   ) {
+    this.entry = new CustomItemEntry(screen, {
+      store: () => options.draftStore()!,
+      stations: () => screen.stations,
+      rates: () => screen.customEntry!.rates,
+      asks: () => screen.customEntry!.asks,
+      enabled: () => screen.orderingAllowed && !!screen.customEntry,
+      table: () => screen.customEntry,
+    });
     this.#lastOrders = new LastOrdersRead(screen, () => ({
       api: screen.api,
       zoneId: screen.zoneId,
@@ -75,7 +86,7 @@ export class TableOrderMenuPane {
         ? html`${onOrder ? nothing : options.draftDishes().undoBar("menu")}
           ${options.draftDishes().lastAdded(draft)} ${this.#menuFoot(draft)}`
         : nothing,
-      footerHidden: options.isWeighing(),
+      footerHidden: screen.weigher !== null,
     });
   }
 
@@ -92,6 +103,7 @@ export class TableOrderMenuPane {
     return this.#browser.render({
       back,
       hasMenuBox,
+      customItem: hasMenuBox && screen.orderingAllowed && !!screen.customEntry,
       menus: screen.menus,
       service: screen.service,
       selectedMenuId: screen.selectedMenuId,
@@ -115,7 +127,7 @@ export class TableOrderMenuPane {
       weighs: true,
       weighMessage: screen.wide ? nothing : screen.footRefusals,
       lastOrders: this.#lastOrders.state,
-      readOrderSheetInsets: options.readOrderSheetInsets,
+      readOrderSheetInsets: screen.readOrderSheetInsets,
       countWords: "unsent",
       mergeUnitDishes: false,
       wrapDishNames: false,
@@ -136,7 +148,7 @@ export class TableOrderMenuPane {
       amount,
       this.options.requestOrder,
       name,
-      this.options.isWeighing() ? nothing : this.screen.footRefusals,
+      this.screen.weigher !== null ? nothing : this.screen.footRefusals,
     );
   }
 
@@ -165,6 +177,7 @@ export class TableOrderMenuPane {
       return html`${keyed(screen.orderId, this.#menuBrowser(draft, back))}`;
     return html`${menuSwitcher(screen.menus, "", screen.service, false, back)}
     ${menuReason(screen.service, screen.departmentName, screen.zoneName, screen.menuEditor, screen.continueOrder)}
+    ${screen.service.open && screen.service.zoneOpen && screen.orderingAllowed && screen.customEntry ? menuGrid(customItemTile(screen)) : nothing}
     ${screen.service.open && screen.setMenuCopies.length > 0 ? keyed(screen.orderId, this.#menuBrowser(draft)) : nothing}`;
   }
 }

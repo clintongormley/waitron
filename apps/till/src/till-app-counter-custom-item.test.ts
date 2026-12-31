@@ -86,20 +86,19 @@ async function counterApp(
   return { el, api: api as TillApi, counter };
 }
 
-const browser = (counter: TillCounterScreen) =>
-  counter.shadowRoot!.querySelector("till-menu-browser");
+const browser = (counter: Element) => counter.shadowRoot!.querySelector("till-menu-browser");
 const tile = (host: Element | null | undefined) =>
   host?.shadowRoot?.querySelector<HTMLElement>('[data-kind="custom_item"]') ?? null;
-const windowOf = (counter: TillCounterScreen) =>
+const windowOf = (counter: Element) =>
   counter.shadowRoot!.querySelector<TillCustomItemDialog>("till-custom-item-dialog");
 
-async function openWindow(el: TillApp, counter: TillCounterScreen): Promise<TillCustomItemDialog> {
+async function openWindow(el: TillApp, counter: Element): Promise<TillCustomItemDialog> {
   tile(browser(counter))!.click();
   await flush(el);
   return windowReady(counter);
 }
 
-async function windowReady(counter: TillCounterScreen): Promise<TillCustomItemDialog> {
+async function windowReady(counter: Element): Promise<TillCustomItemDialog> {
   const dialog = windowOf(counter)!;
   await dialog.updateComplete;
   await dialog.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
@@ -190,12 +189,12 @@ function pinApp(options: { api?: Record<string, unknown>; offers?: ZoneOffers } 
   });
 }
 
-const approval = (counter: TillCounterScreen) =>
+const approval = (counter: Element) =>
   counter.shadowRoot!.querySelector<TillSupervisorOverrideDialog>(
     "till-supervisor-override-dialog",
   );
 
-async function askPin(el: TillApp, counter: TillCounterScreen) {
+async function askPin(el: TillApp, counter: Element) {
   tile(browser(counter))!.click();
   await flush(el);
   const dialog = approval(counter);
@@ -249,7 +248,7 @@ describe("the Counter's custom item tile", () => {
     expect(dialog).not.toBeNull();
   });
 
-  it("is not on a table's order screen", async () => {
+  it("offers Custom item on a table’s Home menu", async () => {
     const api = stubApi();
     const { el } = await mountWidget<TillApp>("till-app", { api });
     const order = await openTable(el, ["order.custom_item"]);
@@ -258,7 +257,47 @@ describe("the Counter's custom item tile", () => {
     await order.updateComplete;
     const menu = order.shadowRoot!.querySelector("till-menu-browser");
     expect(menu).not.toBeNull();
-    expect(tile(menu)).toBeNull();
+    expect(tile(menu)).not.toBeNull();
+    const dialog = await openWindow(el, order);
+    expect(dialog.takeaway).toBe(false);
+    const cancelled = new Promise((resolve) =>
+      dialog.addEventListener("custom-item-cancel", resolve, { once: true }),
+    );
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-custom-cancel]")!.click();
+    await cancelled;
+    await flush(el);
+    expect(windowOf(order)).toBeNull();
+    expect(order.draftStore!.lines).toEqual([]);
+  });
+
+  it("uses the PIN only for the table Add and leaves a refused item out of the draft", async () => {
+    const addDraftCustomItem = vi.fn().mockRejectedValue({ code: "draft.out_of_date" });
+    const api = stubApi({
+      addDraftCustomItem,
+      listApprovers: vi.fn().mockResolvedValue(APPROVERS),
+      approveCustomItem: vi.fn().mockResolvedValue(undefined),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const order = await openTable(el, []);
+    emit(order, "menu-selected", { id: "cat-default" });
+    await flush(el);
+    await enterPin(el, (await askPin(el, order))!);
+    const dialog = await windowReady(order);
+    await fillIn(el, dialog, { name: "Minimum spend as agreed", price: "20.00" });
+    expect(addDraftCustomItem).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      expect.objectContaining({
+        ...byMarta,
+        billId: order.orderId,
+        expectedEdit: expect.any(Object),
+        custom: { name: "Minimum spend as agreed", unitPriceGross: "20.00", takeawayRateBp: null },
+        makeAt: null,
+      }),
+      { signal: expect.any(AbortSignal) },
+    );
+    expect(windowOf(order)?.refusal).toBe(t("table.draft_changed_elsewhere"));
+    expect(order.draftStore!.lines).toEqual([]);
+    expect(order.draftStore!.customItemApproval).toBeUndefined();
   });
 });
 

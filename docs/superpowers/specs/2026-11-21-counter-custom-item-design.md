@@ -5,6 +5,9 @@ then this, then reading scale-label barcodes); see
 `docs/handoffs/2026-11-21-keyboard-custom-item-scales.md`. Replaces the open questions in
 `docs/backlog/till.md`, "Custom item on the Counter (A738 residual)".
 
+On 31 December 2026 the owner extended Custom item to table orders. See the
+[table draft and till plan](../plans/2026-12-31-a2731-table-custom-item.md).
+
 2026-11-24: where the build differs from this design; the
 [plan](../plans/2026-11-21-counter-custom-item.md) has the rest. The watcher, not the owner, cleared
 the pull request that makes one more hidden product, with no takeaway rate, for an item whose rate

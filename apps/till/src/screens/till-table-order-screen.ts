@@ -331,6 +331,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false })
   closedOrder?: import("../api/drafts-api.js").DraftPreviewOptions["closedOrder"];
+  @property({ attribute: false }) customEntry?: import("./custom-item-entry.js").TableEntry;
   @property() zoneId = "";
   @property({ type: Boolean }) orderingAllowed = true;
   /** Sending, moving and changing New order lines; unset, they follow `orderingAllowed`. */
@@ -382,7 +383,7 @@ export class TillTableOrderScreen extends LitElement {
   @state() private orderRead: FirstReadView = "quiet";
   readonly #orderRead = new TableOrderRead((stage) => (this.orderRead = stage));
   /** The keypad that last said it is weighing, held only while it is still drawn. */
-  @state() private weigher: Element | null = null;
+  @state() weigher: Element | null = null;
   @property({ attribute: false }) paymentConfirmation?: RetainedTender;
   /** A bill payment on the bill on screen is being sent or got no answer: a tap on a bill-payment
    * control reopens it rather than starting one. */
@@ -618,7 +619,7 @@ export class TillTableOrderScreen extends LitElement {
   get footBar(): Element | null {
     return this.renderRoot.querySelector("[data-order-foot-bar]");
   }
-  readonly #readOrderSheetInsets = () => this.orderSheetInsets;
+  readonly readOrderSheetInsets = () => this.orderSheetInsets;
   /** Below that width, which of browsing and the order is shown. */
   @state() private view: "menu" | "order" = "menu";
   readonly #wideWindow = new MediaQueryController(this, POS_WIDE, (wide) =>
@@ -1041,7 +1042,7 @@ export class TillTableOrderScreen extends LitElement {
     view: () => this.view,
     heldGroupIds: () => this.#heldGroupIds,
     heldInOrder: () => this.#heldInOrder,
-    sheetInsets: this.#readOrderSheetInsets,
+    sheetInsets: this.readOrderSheetInsets,
   });
 
   readonly #names = TillTableOrderScreen.naming(this);
@@ -1344,8 +1345,6 @@ export class TillTableOrderScreen extends LitElement {
     setMenu: () => this.#setMenu,
     draftDishes: () => this.#draftDishes,
     notices: () => this.#notices(),
-    isWeighing: () => this.weigher !== null,
-    readOrderSheetInsets: this.#readOrderSheetInsets,
     openNextRound: (billId, pick) => this.#topBar.openNextRound(billId, pick),
     requestOrder: () => this.#viewScroll.requestPane("order"),
     money: (amount) => this.#money(amount),
@@ -1378,9 +1377,10 @@ export class TillTableOrderScreen extends LitElement {
           : this.#orderRows(draft),
       panel: this.#actionWindow.actionPanel(),
       ...this.#dock.render(draft, this.#billDocuments.finishRefusal()),
-      dialogs: html`${this.#sent.dialog()} ${this.#serviceDialogs.fireGroupDialog()}
-      ${this.#serviceDialogs.serveDialog()} ${this.#takeOver.dialog()} ${this.#names.nameDialog()}
-      ${this.#names.billNameDialog()} ${this.#names.guestsDialog()} ${this.#billDocuments.windows()}`,
+      dialogs: html`${this.#menuPane.entry.render()} ${this.#sent.dialog()}
+      ${this.#serviceDialogs.fireGroupDialog()} ${this.#serviceDialogs.serveDialog()}
+      ${this.#takeOver.dialog()} ${this.#names.nameDialog()} ${this.#names.billNameDialog()}
+      ${this.#names.guestsDialog()} ${this.#billDocuments.windows()}`,
     });
   }
 
@@ -1528,7 +1528,7 @@ export class TillTableOrderScreen extends LitElement {
       this.#controls.selectionSent = true;
     },
     payOffered: () => this.#pay.payAndSendOffered(),
-    readOrderSheetInsets: this.#readOrderSheetInsets,
+    readOrderSheetInsets: this.readOrderSheetInsets,
     showOrder: () => this.#viewScroll.showOrder(),
     shownName,
     sizeDockBeforeReveal: this.#dock.beforeReveal,
