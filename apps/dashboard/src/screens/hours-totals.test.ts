@@ -1,7 +1,7 @@
 import { render } from "lit";
 import { beforeEach, expect, it } from "vitest";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import { holidayFigures } from "./hours-totals.js";
+import { balanceFigures, holidayFigures, totalsPhoneRow } from "./hours-totals.js";
 
 beforeEach(() => {
   const locale = currentLocale();
@@ -59,4 +59,102 @@ it("withholds the year's figure and deadline until its starting balance is known
     amber: [],
     phone: "",
   });
+});
+
+const balance = {
+  totalMinutes: 0,
+  owed: [],
+  makeUp: [],
+  yearMinutes: 540,
+  pastLimit: false,
+  holidays: december,
+  payrollHolidayDays: 0,
+  payrollExtraMinutes: 0,
+};
+
+function text(content: unknown) {
+  const host = document.createElement("div");
+  render(content, host);
+  return host.textContent.replace(/\s+/g, " ").trim();
+}
+
+it("keeps the whole balance but warns only about the hours due, before holidays and the year", () => {
+  const row = balanceFigures("2026-12-03", "2026-11", {
+    ...balance,
+    totalMinutes: 330,
+    owed: [
+      { minutes: 240, by: "2026-12-31" },
+      { minutes: 90, by: "2027-01-31" },
+    ],
+    yearMinutes: -11400,
+    pastLimit: true,
+  });
+  expect(text(row.phone)).toBe(
+    "4 h off owed by 31 Dec · 5 days of holiday left · 190 h under in 2026",
+  );
+  expect(text(row.timeOff)).toBe("5 h 30 min 4 h by 31 Dec 2026");
+  expect(text(row.year)).toBe("−190 h");
+  expect(text(row.holidays)).toBe("5 days by 31 Dec 2026");
+});
+
+it("distinguishes hours to make up and uses the selected year even in January", () => {
+  const row = balanceFigures("2027-01-04", "2026-12", {
+    ...balance,
+    holidays: { ...december, year: 2027, by: "2027-12-31" },
+    totalMinutes: -360,
+    makeUp: [{ month: "2026-01", minutes: 360, by: "2027-01-31" }],
+    yearMinutes: 11400,
+    pastLimit: true,
+  });
+  expect(text(row.timeOff)).toBe("6 h to make up by 31 Jan 2027");
+  expect(text(row.phone)).toBe("6 h to make up by 31 Jan · 190 h over in 2026");
+});
+
+it("leaves a quiet phone row when there is nothing to settle", () => {
+  const row = balanceFigures("2026-12-02", "2026-12", balance);
+  expect(text(row.phone)).toBe("");
+  expect(text(row.timeOff)).toBe("—");
+  expect(text(row.year)).toBe("+9 h");
+});
+
+const person = {
+  personId: "p",
+  name: "Diego Molina",
+  workedMinutes: 8180,
+  rotaMinutes: 960,
+  publicHolidayWorkedMinutes: 0,
+  contractMinutes: 8400,
+  differenceMinutes: 740,
+  balance: { ...balance, holidays: { ...december, left: 0 } },
+};
+
+it("shows remaining rota time beside work and puts the signed difference opposite the name", () => {
+  const row = totalsPhoneRow("2026-12-20", "2026-12", person);
+  expect(text(row.title)).toBe("Diego Molina");
+  expect(text(row.end)).toBe("+12 h 20 min");
+  expect(text(row.detail)).toBe("136 h 20 min worked, 16 h on the rota");
+});
+
+it("shows today's warning under last month's work without a rota forecast", () => {
+  const row = totalsPhoneRow("2026-12-20", "2026-11", {
+    ...person,
+    workedMinutes: 9126,
+    rotaMinutes: 0,
+    differenceMinutes: -360,
+    balance,
+  });
+  expect(text(row.end)).toBe("−6 h");
+  expect(text(row.detail)).toBe("152 h 6 min worked 5 days of holiday left");
+});
+
+it("keeps the worked time for someone without a contract", () => {
+  const row = totalsPhoneRow("2026-12-20", "2026-12", {
+    ...person,
+    workedMinutes: 9240,
+    rotaMinutes: 0,
+    differenceMinutes: null,
+    balance: null,
+  });
+  expect(text(row.end)).toBe("No contract");
+  expect(text(row.detail)).toBe("154 h worked");
 });
