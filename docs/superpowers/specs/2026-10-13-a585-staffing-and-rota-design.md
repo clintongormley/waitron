@@ -2,6 +2,9 @@
 
 > Superseded for where Staffing and Rota sit by [2026-11-29-calendar-redesign-design.md](2026-11-29-calendar-redesign-design.md) frame `s2`, 2026-11-29, and for the rota's phone sheet by [2026-12-02-one-of-each-ui-design.md](2026-12-02-one-of-each-ui-design.md) round 1, 2026-12-02.
 
+> 2026-12-31: A2691 part 4a moves the labour checks to each person's contract and rule profile,
+> counted by business day. A venue without either gets no labour warnings and no notice.
+
 > 2026-11-22: A763 point 9 adds the week's rota phase to the Staffing day box and drops the
 > Monday grid shortcut. The Rota tab opens the week you last picked in Staffing, or the venue's
 > current week. See the [point 9 plan](https://github.com/clintongormley/waitron/blob/f8d93fd328/docs/superpowers/plans/2026-11-22-d-a763-9-staffing-rota-week.md).

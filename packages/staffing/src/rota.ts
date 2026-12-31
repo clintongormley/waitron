@@ -1,4 +1,8 @@
-import { calendarDays, contractParts } from "@waitron/workforce/contract-hours";
+import {
+  contractedWeekMinutes,
+  contractParts,
+  plannedMinutes,
+} from "@waitron/workforce/contract-hours";
 import { recordActivity, staffRoles } from "@waitron/db";
 import { and, asc, eq, gte, lte, inArray, or, isNull, isNotNull } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
@@ -84,24 +88,30 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
     roles.sort(compareNamedLabels);
   }
 
-  const people = await tx
-    .select({ personId: persons.id, name: persons.displayName })
+  const assignedOrActive = await tx
+    .select({ personId: persons.id, name: persons.displayName, status: persons.status })
     .from(persons)
-    .where(eq(persons.status, "active"))
+    .where(
+      or(
+        eq(persons.status, "active"),
+        inArray(
+          persons.id,
+          placed.map((s) => s.personId),
+        ),
+      ),
+    )
     .orderBy(asc(persons.displayName), asc(persons.id));
-  const rules = await readWorkRules(tx, { personIds: people.map((p) => p.personId) });
-  const period = { start: week, end: addDays(week, 7) };
-  function contractedMinutes(personId: string) {
-    const parts = contractParts(rules, personId, period);
-    let covered = 0;
-    let weighted = 0;
-    for (const part of parts) {
-      const days = calendarDays(part);
-      covered += days;
-      weighted += part.minutesPerWeek * days;
-    }
-    return covered ? Math.round(weighted / covered) : null;
+  const people = assignedOrActive
+    .filter((p) => p.status === "active")
+    .map(({ personId, name }) => ({ personId, name }));
+  for (const person of assignedOrActive) {
+    if (person.status === "active") continue;
+    for (const shift of placed)
+      if (shift.personId === person.personId) shift.inactiveName = person.name;
   }
+  const rules = await readWorkRules(tx, { personIds: people.map((p) => p.personId) });
+  const minutes = plannedMinutes(placed, rules.breakRule);
+  const period = { start: week, end: addDays(week, 7) };
   const leave = await tx
     .select({ personId: absences.personId, startsOn: absences.startsOn, endsOn: absences.endsOn })
     .from(absences)
@@ -118,6 +128,7 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
   return {
     previousWeekHasShifts: data.byWeek.has(previous),
     timeZone: clock.timeZone,
+    breakRule: rules.breakRule,
     week,
     version: version
       ? {
@@ -210,10 +221,10 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
     people: people.map((p) => ({
       ...p,
       staffRoleIds: roles.filter((r) => r.holderIds.includes(p.personId)).map((r) => r.id),
-      contractedMinutes: contractedMinutes(p.personId),
+      contractedMinutes: contractedWeekMinutes(contractParts(rules, p.personId, period)),
       plannedMinutes: placed
         .filter((s) => s.personId === p.personId)
-        .reduce((n, s) => n + (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 60000, 0),
+        .reduce((n, s) => n + minutes.get(s.shiftId)!, 0),
     })),
     absences: leave,
     areas: areas.map((a) => ({ ...a, active: true })),

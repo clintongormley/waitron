@@ -66,10 +66,12 @@ const catalanReadme: ReadmeWords = {
     },
     "employment.json": {
       holds:
-        "les dates d’inici i de fi dels teus contractes, i les seves condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i qui va registrar les condicions.",
+        "les dates d’inici i de fi dels teus contractes, i les seves condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i, si se sap, qui va registrar les condicions; les teves dades d’abans de Waitron, cada vegada que es van desar: el dia des del qual compten les teves hores, les hores que havies treballat, les vacances que havies fet i el temps lliure que se’t devia, amb la data límit per gaudir-ne; les hores i les vacances afegides a mà a la nòmina, també les que es van retirar després; i les correccions del temps lliure que se’t deu, de les hores per recuperar o de les vacances que et queden, amb el motiu. D’aquestes dades, addicions i correccions també consta qui les va registrar, si se sap, i qui va retirar el que s’havia afegit a la nòmina.",
       use: "El local fa servir els teus minuts contractats per calcular les hores addicionals.",
-      sentTo: [`${CONFIG_EXPORT} els teus contractes, també després que te’n vagis.`],
-      kept: [`${KEPT_BY_NOTHING} un contracte.`],
+      sentTo: [
+        `${CONFIG_EXPORT} els teus contractes i les teves dades d’abans de Waitron, també després que te’n vagis.`,
+      ],
+      kept: ["Un contracte només es pot esborrar si la data d’inici encara no ha arribat."],
     },
     "rota.json": {
       holds:
@@ -151,7 +153,7 @@ const catalanReadme: ReadmeWords = {
     },
     "workforce-decisions.json": {
       holds:
-        "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer.",
+        "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer. De les condicions de contracte que vas registrar per a altres persones, i de les xifres de perfils de regles que vas registrar, dona les referències dels registres i les dates i hores.",
       use: "Serveix per justificar les decisions sobre el personal del local.",
     },
     "handover-activations.json": {
@@ -255,12 +257,12 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "employment.json": {
         holds:
-          "the start and end dates of your contracts, and their terms from each date they took effect: full or part time, minutes per week, the rule profile, any rules that differ for you and who recorded the terms.",
+          "the start and end dates of your contracts, and their terms from each date they took effect: full or part time, minutes per week, the rule profile, any rules that differ for you and, if known, who recorded the terms; your figures from before Waitron, each time they were saved: the day your hours count from, the hours you had worked, the holiday you had taken and the time off owed to you, with the date to take it by; the hours and holidays added to payroll by hand, including any removed again; and corrections to your time off owed, hours to make up or holidays left, with their reason. For these figures, additions and corrections it also says who recorded them, if known, and who removed an addition.",
         use: "The venue uses your contracted minutes to calculate extra hours.",
         sentTo: [
-          "A manager or admin can download a configuration export that holds your employment contracts, including after you leave.",
+          "A manager or admin can download a configuration export that holds your employment contracts and your figures from before Waitron, including after you leave.",
         ],
-        kept: ["Nothing in the box deletes an employment contract."],
+        kept: ["An employment contract can be removed only while its start date is still to come."],
       },
       "rota.json": {
         holds:
@@ -344,7 +346,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "workforce-decisions.json": {
         holds:
-          "the absence, swap and attendance decisions you made about other staff, with record references, outcomes and decision times. It also lists the rota periods you published and when.",
+          "the absence, swap and attendance decisions you made about other staff, with record references, outcomes and decision times. It also lists the rota periods you published and when. For contract terms you recorded for other staff, and rule profile figures you recorded, it gives the record references and times.",
         use: "Used to account for workforce decisions at the venue.",
       },
       "handover-activations.json": {
@@ -445,12 +447,12 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "employment.json": {
         holds:
-          "las fechas de inicio y fin de tus contratos, y sus condiciones desde cada fecha de efecto: jornada completa o parcial, minutos semanales, el perfil de reglas, las reglas distintas para ti y quién registró las condiciones.",
+          "las fechas de inicio y fin de tus contratos, y sus condiciones desde cada fecha de efecto: jornada completa o parcial, minutos semanales, el perfil de reglas, las reglas distintas para ti y, si se sabe, quién registró las condiciones; tus datos de antes de Waitron, cada vez que se guardaron: el día desde el que cuentan tus horas, las horas que habías trabajado, las vacaciones que habías disfrutado y las horas que tenías pendientes de librar, con la fecha límite para librarlas; las horas y las vacaciones añadidas a mano a la nómina, también las que se quitaron después; y las correcciones de tus horas pendientes de librar, de las horas por recuperar o de las vacaciones que te quedan, con su motivo. De estos datos, añadidos y correcciones consta también quién los registró, si se sabe, y quién quitó lo añadido a la nómina.",
         use: "El local usa tus minutos contratados para calcular las horas adicionales.",
         sentTo: [
-          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos, también después de que te vayas.",
+          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos y tus datos de antes de Waitron, también después de que te vayas.",
         ],
-        kept: ["Nada en el servidor Waitron del local borra un contrato."],
+        kept: ["Un contrato solo se puede borrar si su fecha de inicio aún no ha llegado."],
       },
       "rota.json": {
         holds:
@@ -538,7 +540,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "workforce-decisions.json": {
         holds:
-          "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste.",
+          "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste. De las condiciones de contrato que registraste para otras personas, y de las cifras de perfiles de reglas que registraste, da las referencias de los registros y las fechas y horas.",
         use: "Sirve para dar cuenta de las decisiones sobre el personal del local.",
       },
       "handover-activations.json": {
@@ -643,9 +645,11 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       "employment.json": {
         ...ca["employment.json"]!,
         holds:
-          "les dates d’inici i de fi dels teus contractes, i les seues condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i qui va registrar les condicions.",
+          "les dates d’inici i de fi dels teus contractes, i les seues condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i, si se sap, qui va registrar les condicions; les teues dades d’abans de Waitron, cada vegada que es van guardar: el dia des del qual compten les teues hores, les hores que havies treballat, les vacances que havies fet i el temps lliure que se’t devia, amb la data límit per a gaudir-ne; les hores i les vacances afegides a mà a la nòmina, també les que es van retirar després; i les correccions del temps lliure que se’t deu, de les hores per a recuperar o de les vacances que et queden, amb el motiu. D’estes dades, addicions i correccions també consta qui les va registrar, si se sap, i qui va retirar el que s’havia afegit a la nòmina.",
         use: "El local utilitza els teus minuts contractats per a calcular les hores addicionals.",
-        sentTo: [`${CONFIG_EXPORT} els teus contractes, també després que te’n vages.`],
+        sentTo: [
+          `${CONFIG_EXPORT} els teus contractes i les teues dades d’abans de Waitron, també després que te’n vages.`,
+        ],
       },
       "rota.json": {
         holds:

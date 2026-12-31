@@ -28,6 +28,7 @@ import {
   employments,
   employmentTerms,
   shifts,
+  setBreakRule,
   shiftSwaps,
   listShiftsForPerson,
 } from "@waitron/workforce";
@@ -313,6 +314,29 @@ describe("the rota week", () => {
     expect(week.days.flatMap((d) => d.areas.flatMap((a) => a.match.slots))).toEqual([]);
     expect(week.shifts.map((s) => s.shiftId)).toContain(shiftId);
     await expect(add(v)).rejects.toMatchObject({ code: "staff_role.not_found" });
+  });
+  it("keeps a suspended person's name on their shift but out of the picker", async () => {
+    const v = await venue();
+    const id = await add(v);
+    await tx((t) => t.update(persons).set({ status: "suspended" }).where(eq(persons.id, v.ana)));
+    const week = await read();
+    expect(week.people.some((p) => p.personId === v.ana)).toBe(false);
+    expect(week.shifts.find((s) => s.shiftId === id)).toMatchObject({
+      inactiveName: expect.stringMatching(/^Ana /),
+    });
+  });
+  it("counts an unpaid break once across touching shifts and keeps a paid break", async () => {
+    const v = await venue();
+    await add(v, { startsAt: "09:00", endsAt: "13:00" });
+    await add(v, { startsAt: "13:00", endsAt: "17:15" });
+    for (const counts of [false, true]) {
+      await tx((t) => setBreakRule(t, { minutes: 15, overMinutes: 360, counts }));
+      const week = await read();
+      expect(week.people.find((p) => p.personId === v.ana)!.plannedMinutes).toBe(
+        counts ? 495 : 480,
+      );
+      expect(week.breakRule).toEqual({ minutes: 15, overMinutes: 360, counts });
+    }
   });
   it("includes its clock zone for passive warning reads and candidate previews", async () => {
     await venue();

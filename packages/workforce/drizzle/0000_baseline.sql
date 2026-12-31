@@ -99,6 +99,48 @@ CREATE TABLE `availability` (
 );
 --> statement-breakpoint
 CREATE INDEX `availability_person_idx` ON `availability` (`person_id`);--> statement-breakpoint
+CREATE TABLE `balance_corrections` (
+	`id` text PRIMARY KEY NOT NULL,
+	`employment_id` text NOT NULL,
+	`side` text NOT NULL,
+	`from_amount` integer NOT NULL,
+	`to_amount` integer NOT NULL,
+	`holiday_year` integer,
+	`take_by` text,
+	`reason` text NOT NULL,
+	`created_by_person_id` text,
+	`created_at` text NOT NULL,
+	FOREIGN KEY (`employment_id`) REFERENCES `employments`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`created_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "balance_corrections_side_ck" CHECK("balance_corrections"."side" in ('time_off', 'make_up', 'holidays')),
+	CONSTRAINT "balance_corrections_amounts_ck" CHECK(typeof("balance_corrections"."from_amount") = 'integer' and typeof("balance_corrections"."to_amount") = 'integer'
+  and ("balance_corrections"."side" = 'holidays' or ("balance_corrections"."from_amount" >= 0 and "balance_corrections"."to_amount" >= 0))),
+	CONSTRAINT "balance_corrections_year_ck" CHECK(("balance_corrections"."side" = 'holidays' and typeof("balance_corrections"."holiday_year") = 'integer')
+  or ("balance_corrections"."side" <> 'holidays' and "balance_corrections"."holiday_year" is null)),
+	CONSTRAINT "balance_corrections_take_by_ck" CHECK("balance_corrections"."take_by" is null or ("balance_corrections"."side" = 'time_off' and "balance_corrections"."to_amount" > "balance_corrections"."from_amount")),
+	CONSTRAINT "balance_corrections_reason_ck" CHECK(trim("balance_corrections"."reason") <> '')
+);
+--> statement-breakpoint
+CREATE INDEX `balance_corrections_employment_idx` ON `balance_corrections` (`employment_id`);--> statement-breakpoint
+CREATE TABLE `before_waitron` (
+	`id` text PRIMARY KEY NOT NULL,
+	`employment_id` text NOT NULL,
+	`count_from` text,
+	`worked_minutes` integer,
+	`holiday_days` integer,
+	`owed_minutes` integer,
+	`owed_by` text,
+	`created_by_person_id` text,
+	`created_at` text NOT NULL,
+	FOREIGN KEY (`employment_id`) REFERENCES `employments`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`created_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "before_waitron_worked_ck" CHECK("before_waitron"."worked_minutes" is null or (typeof("before_waitron"."worked_minutes") = 'integer' and "before_waitron"."worked_minutes" >= 0)),
+	CONSTRAINT "before_waitron_holidays_ck" CHECK("before_waitron"."holiday_days" is null or (typeof("before_waitron"."holiday_days") = 'integer' and "before_waitron"."holiday_days" >= 0)),
+	CONSTRAINT "before_waitron_owed_ck" CHECK("before_waitron"."owed_minutes" is null or (typeof("before_waitron"."owed_minutes") = 'integer' and "before_waitron"."owed_minutes" >= 0)),
+	CONSTRAINT "before_waitron_owed_by_ck" CHECK((coalesce("before_waitron"."owed_minutes", 0) > 0) = ("before_waitron"."owed_by" is not null))
+);
+--> statement-breakpoint
+CREATE INDEX `before_waitron_employment_idx` ON `before_waitron` (`employment_id`);--> statement-breakpoint
 CREATE TABLE `contract_revisions` (
 	`person_id` text PRIMARY KEY NOT NULL,
 	`revision` integer NOT NULL,
@@ -169,6 +211,51 @@ CREATE TABLE `pay_period_settings` (
       and date("pay_period_settings"."anchor_date", '+0 days') = "pay_period_settings"."anchor_date" and strftime('%w', "pay_period_settings"."anchor_date") = '1'))
 );
 --> statement-breakpoint
+CREATE TABLE `payroll_additions` (
+	`id` text PRIMARY KEY NOT NULL,
+	`employment_id` text NOT NULL,
+	`month` text NOT NULL,
+	`kind` text NOT NULL,
+	`minutes` integer,
+	`days` integer,
+	`holiday_year` integer,
+	`answers_question` integer DEFAULT false NOT NULL,
+	`removed_at` text,
+	`removed_by_person_id` text,
+	`created_by_person_id` text,
+	`created_at` text NOT NULL,
+	FOREIGN KEY (`employment_id`) REFERENCES `employments`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`removed_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`created_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "payroll_additions_month_ck" CHECK("payroll_additions"."month" is strftime('%Y-%m-01', "payroll_additions"."month")),
+	CONSTRAINT "payroll_additions_kind_ck" CHECK("payroll_additions"."kind" in ('hours', 'holidays')),
+	CONSTRAINT "payroll_additions_amount_ck" CHECK(("payroll_additions"."kind" = 'hours' and typeof("payroll_additions"."minutes") = 'integer' and "payroll_additions"."minutes" > 0
+    and "payroll_additions"."days" is null and "payroll_additions"."holiday_year" is null)
+  or ("payroll_additions"."kind" = 'holidays' and typeof("payroll_additions"."days") = 'integer' and "payroll_additions"."days" > 0
+    and typeof("payroll_additions"."holiday_year") = 'integer' and "payroll_additions"."minutes" is null)),
+	CONSTRAINT "payroll_additions_answer_ck" CHECK("payroll_additions"."kind" = 'hours' or "payroll_additions"."answers_question" = 0),
+	CONSTRAINT "payroll_additions_removed_ck" CHECK(("payroll_additions"."removed_at" is null) = ("payroll_additions"."removed_by_person_id" is null))
+);
+--> statement-breakpoint
+CREATE INDEX `payroll_additions_employment_idx` ON `payroll_additions` (`employment_id`);--> statement-breakpoint
+CREATE TABLE `payroll_months` (
+	`employment_id` text NOT NULL,
+	`month` text NOT NULL,
+	`closure_id` text NOT NULL,
+	`extra_part_time_minutes` integer NOT NULL,
+	`extra_full_time_minutes` integer NOT NULL,
+	`changes_part_time_minutes` integer NOT NULL,
+	`changes_full_time_minutes` integer NOT NULL,
+	`created_at` text NOT NULL,
+	PRIMARY KEY(`employment_id`, `month`),
+	FOREIGN KEY (`employment_id`) REFERENCES `employments`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`closure_id`) REFERENCES `pay_period_closures`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "payroll_months_month_ck" CHECK("payroll_months"."month" is strftime('%Y-%m-01', "payroll_months"."month")),
+	CONSTRAINT "payroll_months_minutes_ck" CHECK(typeof("payroll_months"."extra_part_time_minutes") = 'integer' and typeof("payroll_months"."extra_full_time_minutes") = 'integer'
+  and typeof("payroll_months"."changes_part_time_minutes") = 'integer' and typeof("payroll_months"."changes_full_time_minutes") = 'integer')
+);
+--> statement-breakpoint
+CREATE INDEX `payroll_months_closure_idx` ON `payroll_months` (`closure_id`);--> statement-breakpoint
 CREATE TABLE `roster_versions` (
 	`id` text PRIMARY KEY NOT NULL,
 	`period_start` text NOT NULL,
@@ -376,6 +463,18 @@ CREATE INDEX `time_entries_person_event_idx` ON `time_entries` (`person_id`,`eve
 CREATE INDEX `time_entries_person_chain_idx` ON `time_entries` (`person_id`,`node_id`,`sequence_no`);--> statement-breakpoint
 CREATE INDEX `time_entries_corrects_entry_idx` ON `time_entries` (`corrects_entry_id`);--> statement-breakpoint
 CREATE UNIQUE INDEX `time_entries_chain_position_uq` ON `time_entries` (`node_id`,`sequence_no`);--> statement-breakpoint
+CREATE TABLE `time_off_choices` (
+	`id` text PRIMARY KEY NOT NULL,
+	`employment_id` text NOT NULL,
+	`month` text NOT NULL,
+	`created_by_person_id` text,
+	`created_at` text NOT NULL,
+	FOREIGN KEY (`employment_id`) REFERENCES `employments`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`created_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "time_off_choices_month_ck" CHECK("time_off_choices"."month" is strftime('%Y-%m-01', "time_off_choices"."month"))
+);
+--> statement-breakpoint
+CREATE UNIQUE INDEX `time_off_choices_month_uq` ON `time_off_choices` (`employment_id`,`month`);--> statement-breakpoint
 CREATE TABLE `tip_assignments` (
 	`entry_id` text PRIMARY KEY NOT NULL,
 	`changes` text NOT NULL,

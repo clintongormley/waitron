@@ -31,6 +31,7 @@ export interface RotaShift {
   staffRoleId: string | null;
 }
 export interface PlacedShift extends RotaShift {
+  inactiveName?: string;
   businessDay: string;
   start: number;
   end: number;

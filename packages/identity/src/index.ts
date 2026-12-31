@@ -215,6 +215,7 @@ export {
   withOutsideDashboard,
   endOutsideManagementSessions,
   withInspectorAdmitted,
+  withManagementRead,
   withPassiveManagementRead,
 } from "./management-session.js";
 export { IDENTITY_CHANGE_SOURCES } from "./classification.js";

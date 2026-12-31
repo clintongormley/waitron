@@ -1,33 +1,28 @@
 import { afterEach, expect, it } from "vitest";
+import { formatWeekday } from "@waitron/shared";
 import { setLocale } from "@waitron/dashboard-kit";
-import type { WorkTimeRuleset } from "@waitron/workforce/roster-validation";
-import { rotaWeek } from "../testing/rota-fixture.js";
+import { weekStartOf } from "@waitron/workforce/roster-validation";
+import { barProfile, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import { STAFFING_STRINGS } from "./strings.js";
-import { candidateWarnings, breachText } from "./rota-warnings.js";
-const rules: WorkTimeRuleset = {
-  workingDaysPerWeek: 5,
-  overtimeModel: "daily-accrual",
-  referencePeriodDays: null,
-  compensationWindowDays: null,
-  dailyTargetMinutes: null,
-  maxWeeklyMinutes: 2400,
-  minInterShiftRestMinutes: 720,
-  maxOrdinaryDailyMinutes: 540,
-  breakThresholdMinutes: 360,
-  minBreakMinutes: 15,
-  weeklyRestMinutes: 2160,
-  annualOvertimeCapHours: 80,
-  nightWindowStartMinute: 1320,
-  nightWindowEndMinute: 360,
-  nightPremiumPct: null,
-  splitShiftPremium: null,
-  breaksCountAsWorked: false,
+import {
+  anyoneUnderContract,
+  breachText,
+  candidateWarnings,
+  rosterBaseline,
+} from "./rota-warnings.js";
+const split = {
+  allowed: true,
+  minPartMinutes: null,
+  maxPartMinutes: null,
+  minGapMinutes: null,
+  maxGapMinutes: null,
 };
+const onDay = { personId: "ana", businessDay: "2026-12-01", source: barProfile };
+const shiftOnDay = { ...onDay, shiftId: "s" };
 afterEach(() => setLocale("en"));
 function preview(day: string, startsAt: string, endsAt: string) {
-  const week = rotaWeek();
+  const week = rotaWeek(weekStartOf(day));
   week.shifts = [];
-  week.days[0]!.businessDay = day;
   const slot = {
     ...week.days[4]!.areas[0]!.match.slots[0]!.slot,
     businessDay: day,
@@ -37,42 +32,56 @@ function preview(day: string, startsAt: string, endsAt: string) {
   return { week, slot };
 }
 it("omits a nonexistent candidate time but previews a real time on the same clock-change day", () => {
+  const rules = workRules({ maxDayMinutes: 30 });
   const missing = preview("2026-03-28", "02:00", "04:00");
   expect(candidateWarnings(missing.week, missing.slot, "ana", rules)).toEqual([]);
   const real = preview("2026-03-28", "03:00", "04:00");
   expect(candidateWarnings(real.week, real.slot, "ana", rules)).toEqual([
-    { kind: "night_work", personId: "ana", shiftId: "candidate", nightMinutes: 60 },
+    {
+      kind: "exceeds_daily_max",
+      personId: "ana",
+      businessDay: "2026-03-28",
+      plannedMinutes: 60,
+      maxMinutes: 30,
+      source: barProfile,
+    },
   ]);
   const missingEnd = preview("2026-03-28", "01:00", "02:00");
   expect(candidateWarnings(missingEnd.week, missingEnd.slot, "ana", rules)).toEqual([]);
 });
-it("uses the earlier repeated start and the following date for an end at the changeover", () => {
+it("uses the earlier repeated start, still in its business day, and the following date for an end at the changeover", () => {
   const { week, slot } = preview("2026-10-24", "02:30", "04:00");
   week.shifts = [
     {
       ...rotaWeek().shifts[0]!,
       shiftId: "late",
+      businessDay: "2026-10-24",
       startsAt: "2026-10-24T14:00:00Z",
       endsAt: "2026-10-24T21:30:00Z",
       startsOffsetMinutes: 120,
       endsOffsetMinutes: 120,
     },
   ];
-  expect(candidateWarnings(week, slot, "ana", rules)).toContainEqual({
-    kind: "rest_too_short",
-    personId: "ana",
-    previousShiftId: "late",
-    shiftId: "candidate",
-    restMinutes: 180,
-    requiredMinutes: 720,
-  });
+  const rules = workRules({ minRestMinutes: 720, split: { ...split, minGapMinutes: 240 } });
+  expect(candidateWarnings(week, slot, "ana", rules)).toEqual([
+    {
+      kind: "split_gap_too_short",
+      personId: "ana",
+      businessDay: "2026-10-24",
+      shiftId: "candidate",
+      gapMinutes: 180,
+      requiredMinutes: 240,
+      source: barProfile,
+    },
+  ]);
   const overnight = preview("2026-12-01", "09:00", "06:00");
-  expect(candidateWarnings(overnight.week, overnight.slot, "ana", rules)).toContainEqual({
+  expect(candidateWarnings(overnight.week, overnight.slot, "ana", workRules())).toContainEqual({
     kind: "exceeds_daily_max",
     personId: "ana",
-    workDate: "2026-12-01",
+    businessDay: "2026-12-01",
     plannedMinutes: 1260,
     maxMinutes: 540,
+    source: barProfile,
   });
 });
 it("does not repeat unchanged warnings on other shifts or people", () => {
@@ -80,78 +89,313 @@ it("does not repeat unchanged warnings on other shifts or people", () => {
   week.shifts = [
     { ...rotaWeek().shifts[0]!, startsAt: "2026-12-01T08:00:00Z", endsAt: "2026-12-01T16:00:00Z" },
   ];
+  const rules = workRules({ maxDayMinutes: 420 });
+  expect(rosterBaseline(week, rules).size).toBe(1);
   expect(candidateWarnings(week, slot, "ana", rules)).toEqual([]);
   expect(candidateWarnings(week, slot, "ana", null)).toEqual([]);
 });
-it("localizes warning facts and preserves their numeric values in Spanish", () => {
-  setLocale("es");
-  expect(
+it.each([
+  ["joins the second part", "15:00", "16:00", 0],
+  ["joins the two parts", "10:00", "16:00", 0],
+  ["is a third part between them", "12:00", "13:00", 1],
+  ["is a third part before them", "06:00", "07:00", 1],
+  ["is a third part after them", "20:00", "21:00", 1],
+])("counts split shifts not allowed when a slot %s", (_name, startsAt, endsAt, added) => {
+  const { week, slot } = preview("2026-12-04", startsAt, endsAt);
+  const work = { ...rotaWeek().shifts[0]!, businessDay: "2026-12-04" };
+  week.shifts = [
+    {
+      ...work,
+      shiftId: "morning",
+      startsAt: "2026-12-04T07:00:00Z",
+      endsAt: "2026-12-04T09:00:00Z",
+    },
+    {
+      ...work,
+      shiftId: "afternoon",
+      startsAt: "2026-12-04T15:00:00Z",
+      endsAt: "2026-12-04T17:00:00Z",
+    },
+  ];
+  const rules = workRules({ split: { ...split, allowed: false } });
+  expect(rosterBaseline(week, rules).size).toBe(1);
+  expect(candidateWarnings(week, slot, "ana", rules).map(({ kind }) => kind)).toEqual(
+    Array(added).fill("split_not_allowed"),
+  );
+});
+it("warns of a first split not allowed on another day than the one already split", () => {
+  const { week, slot } = preview("2026-12-02", "18:00", "19:00");
+  const at = (day: string, from: string, to: string) => ({
+    ...rotaWeek().shifts[0]!,
+    shiftId: `${day}-${from}`,
+    businessDay: day,
+    startsAt: `${day}T${from}:00Z`,
+    endsAt: `${day}T${to}:00Z`,
+  });
+  week.shifts = [
+    at("2026-12-04", "08:00", "10:00"),
+    at("2026-12-04", "15:00", "17:00"),
+    at("2026-12-02", "08:00", "10:00"),
+  ];
+  const rules = workRules({ split: { ...split, allowed: false } });
+  expect(candidateWarnings(week, slot, "ana", rules)).toMatchObject([
+    { kind: "split_not_allowed", businessDay: "2026-12-02" },
+  ]);
+});
+it("warns of one more shift than the contract asks for, and of nothing without a contract", () => {
+  const { week, slot } = preview("2026-12-04", "09:00", "17:00");
+  week.shifts = [rotaWeek().shifts[0]!];
+  expect(candidateWarnings(week, slot, "ana", workRules(null, { ana: 480 }))).toEqual([
+    {
+      kind: "exceeds_weekly_max",
+      personId: "ana",
+      weekStart: "2026-11-30",
+      plannedMinutes: 960,
+      maxMinutes: 480,
+      source: { kind: "contract" },
+    },
+  ]);
+  expect(candidateWarnings(week, slot, "ana", workRules(null, { marc: 480 }))).toEqual([]);
+});
+it("finds a contract only of somebody with a shift, on a day of that week", () => {
+  const week = rotaWeek();
+  week.shifts = [week.shifts[0]!];
+  const dated = (startDate: string, endDate: string | null) => {
+    const rules = workRules(null, { ana: 480 });
+    Object.assign(rules.contracts[0]!, { startDate, endDate });
+    return anyoneUnderContract(week, rules);
+  };
+  expect(anyoneUnderContract(week, workRules(null, { ana: 0 }))).toBe(true);
+  expect(anyoneUnderContract(week, workRules(null, { marc: 480 }))).toBe(false);
+  expect(anyoneUnderContract({ ...week, shifts: [] }, workRules())).toBe(false);
+  expect(dated("2020-01-01", "2026-11-30")).toBe(true);
+  expect(dated("2020-01-01", "2026-11-29")).toBe(false);
+  expect(dated("2026-12-06", null)).toBe(true);
+  expect(dated("2026-12-07", null)).toBe(false);
+});
+it("dates rest by the local shift start even after the business day crosses midnight", () => {
+  const words = () =>
     breachText({
       kind: "rest_too_short",
-      personId: "ana",
-      shiftId: "s",
+      ...shiftOnDay,
       previousShiftId: "p",
-      restMinutes: 540,
+      startsAt: "2026-12-01T23:15:00Z",
+      startsOffsetMinutes: 60,
+      restMinutes: 555,
       requiredMinutes: 720,
-    }),
-  ).toBe(
+    });
+  expect(words()).toBe("9 h 15 min rest before Wed 00:15. Bar: at least 12 h.");
+  setLocale("es");
+  expect(words()).toBe(
     STAFFING_STRINGS.es["staffing.breach.rest_too_short"]
-      .replace("{restMinutes}", "9")
-      .replace("{requiredMinutes}", "12"),
+      .replace("{restMinutes}", "9 h 15 min")
+      .replace("{day}", formatWeekday("2026-12-02", "es", "short"))
+      .replace("{time}", "00:15")
+      .replace("{source}", "Bar")
+      .replace("{requiredMinutes}", "12 h"),
   );
 });
 
-it.each(["en", "es"] as const)(
-  "uses whole minutes for owed breaks and split warnings in %s",
-  (language) => {
-    setLocale(language);
-    expect(
-      breachText({
-        kind: "break_owed",
-        personId: "ana",
-        shiftId: "s",
-        plannedMinutes: 400,
-        thresholdMinutes: 300,
-        minBreakMinutes: 20,
-      }),
-    ).toContain("20 min");
-  },
-);
-it.each(["en", "es"] as const)("uses whole minutes for each split warning in %s", (language) => {
-  setLocale(language);
+it.each([
+  [1714, "28 h 34 min", "12 h 36 min"],
+  [1710, "28 h 30 min", "12 h 40 min"],
+  [1680, "28 h", "13 h 10 min"],
+  [1725, "28 h 45 min", "12 h 25 min"],
+] as const)("gives a limit of %i minutes as %s", (maxMinutes, hours, over) => {
   expect(
     breachText({
-      kind: "split_gap_too_short",
+      kind: "exceeds_weekly_max",
       personId: "ana",
-      shiftId: "s",
-      gapMinutes: 89,
-      requiredMinutes: 90,
+      weekStart: "2026-11-30",
+      plannedMinutes: 2470,
+      maxMinutes,
+      source: { kind: "contract" },
     }),
-  ).toContain("89 min");
-  for (const [kind, plannedMinutes] of [
-    ["split_segment_too_short", 179],
-    ["split_segment_too_long", 301],
-  ] as const)
-    expect(
-      breachText({ kind, personId: "ana", shiftId: "s", plannedMinutes, limitMinutes: 180 }),
-    ).toContain(`${plannedMinutes} min`);
+  ).toBe(`${over} over. Contract: ${hours}.`);
 });
-it.each(["en", "es"] as const)(
-  "describes overlapping shifts without a negative pause in %s",
+
+it("names a gap that is too long and a second part not allowed, in English and Spanish", () => {
+  const words = () => [
+    breachText({ kind: "split_gap_too_long", ...shiftOnDay, gapMinutes: 300, maxMinutes: 240 }),
+    breachText({ kind: "split_not_allowed", ...shiftOnDay }),
+  ];
+  const english = ["5 h between parts. Bar: at most 4 h.", "Split shift. Bar: not allowed."];
+  expect(words()).toEqual(english);
+  setLocale("es");
+  const { es } = STAFFING_STRINGS;
+  const spanish = [
+    es["staffing.breach.split_gap_too_long"]
+      .replace("{source}", "Bar")
+      .replace("{gapMinutes}", "5 h")
+      .replace("{maxMinutes}", "4 h"),
+    es["staffing.breach.split_not_allowed"].replace("{source}", "Bar"),
+  ];
+  expect(spanish).not.toEqual(english);
+  expect(words()).toEqual(spanish);
+});
+it.each(["en", "es", "eu-ES", "gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
+  "dates a day's warning by its business day in %s",
   (language) => {
     setLocale(language);
-    expect(
+    const words = STAFFING_STRINGS[language === "ca-ES-valencia" ? "ca-ES" : language];
+    const daily = breachText({
+      kind: "exceeds_daily_max",
+      ...onDay,
+      plannedMinutes: 600,
+      maxMinutes: 540,
+    });
+    expect(daily).not.toContain("..");
+    expect(daily).toBe(
+      words["staffing.breach.exceeds_daily_max"]
+        .replace("{day}", formatWeekday("2026-12-01", language, "short"))
+        .replace("..", ".")
+        .replace("{plannedMinutes}", "10 h")
+        .replace("{source}", "Bar")
+        .replace("{maxMinutes}", "9 h"),
+    );
+    if (language === "en") expect(daily).toBe("10 h planned on Tue. Bar: at most 9 h.");
+  },
+);
+it.each(["en", "es", "eu-ES", "gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
+  "shows the split rule, actual duration and limit in %s",
+  (language) => {
+    setLocale(language);
+    const words = STAFFING_STRINGS[language === "ca-ES-valencia" ? "ca-ES" : language];
+    const custom = { kind: "person", profileFigure: split, profileName: "Bar" } as const;
+    const source = words["staffing.breach.custom"];
+    expect(source).not.toBe("Bar");
+    const messages = [
       breachText({
         kind: "split_gap_too_short",
-        personId: "ana",
-        shiftId: "s",
+        ...shiftOnDay,
+        gapMinutes: 89,
+        requiredMinutes: 90,
+      }),
+      breachText({
+        kind: "split_gap_too_short",
+        ...shiftOnDay,
         gapMinutes: -10,
         requiredMinutes: 90,
       }),
-    ).toBe(
-      STAFFING_STRINGS[language]["staffing.breach.split_gap_overlap"]
-        .replace("{overlapMinutes}", "10")
-        .replace("{requiredMinutes}", "90"),
-    );
+      breachText({
+        kind: "split_segment_too_short",
+        ...shiftOnDay,
+        plannedMinutes: 179,
+        limitMinutes: 180,
+      }),
+      breachText({
+        kind: "split_segment_too_long",
+        ...shiftOnDay,
+        source: custom,
+        plannedMinutes: 301,
+        limitMinutes: 180,
+      }),
+    ];
+    expect(messages).toEqual([
+      words["staffing.breach.split_gap_too_short"]
+        .replace("{source}", "Bar")
+        .replace("{gapMinutes}", "1 h 29 min")
+        .replace("{requiredMinutes}", "1 h 30 min"),
+      words["staffing.breach.split_gap_overlap"]
+        .replace("{source}", "Bar")
+        .replace("{overlapMinutes}", "10 min")
+        .replace("{requiredMinutes}", "1 h 30 min"),
+      words["staffing.breach.split_segment_too_short"]
+        .replace("{source}", "Bar")
+        .replace("{plannedMinutes}", "2 h 59 min")
+        .replace("{limitMinutes}", "3 h"),
+      words["staffing.breach.split_segment_too_long"]
+        .replace("{source}", source)
+        .replace("{plannedMinutes}", "5 h 1 min")
+        .replace("{limitMinutes}", "3 h"),
+    ]);
+    if (language === "en")
+      expect(messages).toEqual([
+        "1 h 29 min between parts. Bar: at least 1 h 30 min.",
+        "Shifts overlap by 10 min. Bar: at least 1 h 30 min between parts.",
+        "2 h 59 min in one part. Bar: at least 3 h.",
+        "5 h 1 min in one part. Custom rule: at most 3 h.",
+      ]);
   },
 );
+
+it("checks Monday against Sunday but omits an existing short rest at the other end of the week", () => {
+  const { week, slot } = preview("2026-11-30", "09:00", "12:00");
+  const late = (day: string) => ({
+    ...rotaWeek().shifts[0]!,
+    shiftId: day,
+    businessDay: day,
+    startsAt: day + "T18:00:00Z",
+    endsAt: day + "T22:00:00Z",
+  });
+  week.shifts = [late("2026-12-06")];
+  const around = [
+    late("2026-11-29"),
+    {
+      ...late("2026-12-07"),
+      startsAt: "2026-12-07T08:00:00Z",
+      endsAt: "2026-12-07T10:00:00Z",
+    },
+  ];
+  const rules = workRules({ minRestMinutes: 720 });
+  const before = rosterBaseline(week, rules, around);
+  expect([...before]).toHaveLength(1);
+  const added = candidateWarnings(week, slot, "ana", rules, before, around);
+  expect(breachText(added[0]!)).toBe("10 h rest before Mon 09:00. Bar: at least 12 h.");
+  expect(added).toMatchObject([
+    {
+      kind: "rest_too_short",
+      previousShiftId: "2026-11-29",
+      shiftId: "candidate",
+      restMinutes: 600,
+    },
+  ]);
+});
+
+it("distinguishes a lower profile limit from a contract with and without extra hours", () => {
+  const week = {
+    kind: "exceeds_weekly_max",
+    personId: "ana",
+    weekStart: "2026-11-30",
+    plannedMinutes: 2760,
+    maxMinutes: 2400,
+  } as const;
+  const source = { kind: "contract" } as const;
+  const messages = () => [
+    breachText({ ...week, source: barProfile }),
+    breachText({ ...week, source }),
+    breachText({ ...week, source, plannedMinutes: 2310, maxMinutes: 2160, extraMinutes: 360 }),
+  ];
+  expect(messages()).toEqual([
+    "46 h planned this week. Bar: at most 40 h.",
+    "6 h over. Contract: 40 h.",
+    "2 h 30 min over. Contract: 30 h, and up to 6 h extra.",
+  ]);
+  setLocale("es");
+  const { es } = STAFFING_STRINGS;
+  expect(messages()).toEqual([
+    es["staffing.breach.exceeds_weekly_max"]
+      .replace("{plannedMinutes}", "46 h")
+      .replace("{source}", "Bar")
+      .replace("{maxMinutes}", "40 h"),
+    es["staffing.breach.contract"].replace("{over}", "6 h").replace("{contract}", "40 h"),
+    es["staffing.breach.contract_extra"]
+      .replace("{over}", "2 h 30 min")
+      .replace("{contract}", "30 h")
+      .replace("{extra}", "6 h"),
+  ]);
+});
+
+it("describes overlapping working days without a negative rest length", () => {
+  expect(
+    breachText({
+      kind: "rest_too_short",
+      ...shiftOnDay,
+      previousShiftId: "p",
+      startsAt: "2026-12-01T08:00:00Z",
+      startsOffsetMinutes: 60,
+      restMinutes: -60,
+      requiredMinutes: 720,
+    }),
+  ).toBe("Shifts overlap by 1 h on Tue at 09:00. Bar: at least 12 h rest.");
+});

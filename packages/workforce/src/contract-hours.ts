@@ -63,6 +63,19 @@ export function contractParts(
 export const calendarDays = ({ from, before }: Pick<ContractPart, "from" | "before">) =>
   (midnight(before) - midnight(from)) / DAY_MS;
 
+/** What the contracts ask for in the week `parts` were cut to: their weekly minutes shared by the
+ * days they cover, so a week only partly under contract asks for the full week. `null` without any. */
+export function contractedWeekMinutes(parts: readonly ContractPart[]): number | null {
+  let covered = 0;
+  let weighted = 0;
+  for (const part of parts) {
+    const days = calendarDays(part);
+    covered += days;
+    weighted += part.minutesPerWeek * days;
+  }
+  return covered ? Math.round(weighted / covered) : null;
+}
+
 /** What the contract asks for on `days` days, less `publicHolidayDays`: not rounded. */
 export function unroundedMinutes(
   minutesPerWeek: number,
@@ -175,6 +188,7 @@ export function contractHours(input: {
 export function plannedMinutes(
   shifts: readonly PlannedShift[],
   rule: CountryWorkRules["breakRule"],
+  breakAtEndOf?: Set<string>,
 ): Map<string, number> {
   const minutes = new Map<string, number>();
   const time = (at: string) => Date.parse(at) / 60_000;
@@ -191,7 +205,9 @@ export function plannedMinutes(
     const next = sorted[index + 1];
     if (next?.personId === shift.personId && time(next.startsAt) === time(shift.endsAt)) continue;
 
-    let left = !rule.counts && total > rule.overMinutes ? rule.minutes : 0;
+    const hasBreak = total > rule.overMinutes && rule.minutes > 0;
+    if (hasBreak) breakAtEndOf?.add(shift.shiftId);
+    let left = !rule.counts && hasBreak ? rule.minutes : 0;
     for (const shiftId of stretch) {
       const planned = minutes.get(shiftId)!;
       minutes.set(shiftId, Math.max(0, planned - left));

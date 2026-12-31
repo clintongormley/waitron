@@ -17,7 +17,6 @@ import {
   insertDraftShift,
   insertRosterVersion,
   insertShiftSwap,
-  makeRuleset,
   seedFixtureVenue,
   seedPerson,
   seedRosterWeek,
@@ -212,45 +211,6 @@ describe("publishRoster", () => {
       sql`select status from roster_versions where id = ${v1}`,
     );
     expect(rows.rows[0]!.status).toBe("published");
-  });
-
-  it("returns the guardrail breaches when a ruleset is supplied, and PUBLISHES anyway (advisory)", async () => {
-    // Guardrail breaches are advisory (owner decision): reported, never thrown. Two shifts 8h apart
-    // breach the 12h inter-shift rest.
-    const versionId = await insertRosterVersion(suite.db, {
-      periodStart: "2026-01-05",
-      periodEnd: "2026-01-11",
-    });
-    await insertDraftShift(suite.db, {
-      personId,
-      startsAt: "2026-01-05T09:00:00Z",
-      endsAt: "2026-01-05T17:00:00Z",
-    });
-    await insertDraftShift(suite.db, {
-      personId,
-      startsAt: "2026-01-06T01:00:00Z", // 8h after the first shift's 17:00 end — under the 12h floor
-      endsAt: "2026-01-06T09:00:00Z",
-    });
-
-    const breaches = await run((tx) =>
-      backend.publishRoster(tx, {
-        versionId,
-        ruleset: makeRuleset({ minInterShiftRestMinutes: 720 }),
-      }),
-    );
-
-    expect(breaches.some((b) => b.kind === "rest_too_short")).toBe(true);
-    const version = await suite.db.execute<{ status: string }>(
-      sql`select status from roster_versions where id = ${versionId}`,
-    );
-    expect(version.rows[0]!.status).toBe("published"); // published despite the breach
-  });
-
-  it("returns no breaches when no ruleset is supplied (guardrails are opt-in on publish)", async () => {
-    const versionId = await insertRosterVersion(suite.db, {});
-    await insertDraftShift(suite.db, { personId });
-    const breaches = await run((tx) => backend.publishRoster(tx, { versionId }));
-    expect(breaches).toEqual([]);
   });
 });
 

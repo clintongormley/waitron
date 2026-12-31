@@ -38,13 +38,8 @@ export type { AutomaticCloseInput, AutomaticConfirmationInput } from "./automati
 import { readLatestLiveEntry, readTimeRecord, type TimeRecordQuery } from "./record-reads.js";
 import type { TimeRecord } from "./record-types.js";
 import type { WorkforceEntryKind } from "./projection.js";
-import {
-  validateRoster,
-  weekStartOf,
-  type PlannedShift,
-  type RosterBreach,
-} from "./roster-validation.js";
-import type { WorkTimeRuleset, PaidBreakPolicy } from "./ruleset.js";
+import { weekStartOf } from "./roster-validation.js";
+import type { PaidBreakPolicy } from "./ruleset.js";
 // Side-effect: registers this package's codes on the shared AppError registry.
 import "./errors.js";
 
@@ -66,10 +61,6 @@ export interface PublishRosterInput {
   /** Must be a `draft`, or `roster.already_published`. */
   versionId: string;
   publishedByPersonId?: string | null;
-  /** Resolved by the caller (`packages/workforce-es`); `publishRoster` never reads
-   * `convenio_config`. When present, breaches are RETURNED and publishing proceeds regardless (owner
-   * decision 2026-08-02); when omitted, none are evaluated. */
-  ruleset?: WorkTimeRuleset;
 }
 
 export interface CreateRosterVersionInput {
@@ -409,7 +400,7 @@ export class WorkforceBackend {
    * Throws `roster.not_found`, `roster.already_published` (a version is published once), and
    * `roster.period_already_published` when that unique index fires.
    */
-  async publishRoster(tx: Transaction, input: PublishRosterInput): Promise<RosterBreach[]> {
+  async publishRoster(tx: Transaction, input: PublishRosterInput): Promise<void> {
     const status = await this.rosterVersionStatus(tx, input.versionId);
     if (status !== "draft") {
       throw new AppError("roster.already_published", {
@@ -431,30 +422,6 @@ export class WorkforceBackend {
       }
       throw error;
     }
-    if (input.ruleset === undefined) return [];
-    return validateRoster(await this.attachedShifts(tx, input.versionId), input.ruleset);
-  }
-
-  private async attachedShifts(tx: Transaction, versionId: string): Promise<PlannedShift[]> {
-    const { rows } = await tx.execute<{
-      id: string;
-      person_id: string;
-      starts_at: string;
-      starts_offset_minutes: number;
-      ends_at: string;
-      ends_offset_minutes: number;
-    }>(sql`
-      select id, person_id, starts_at, starts_offset_minutes, ends_at, ends_offset_minutes
-      from shifts
-      where roster_version_id = ${versionId}`);
-    return rows.map((r) => ({
-      shiftId: r.id,
-      personId: r.person_id,
-      startsAt: r.starts_at,
-      startsOffsetMinutes: r.starts_offset_minutes,
-      endsAt: r.ends_at,
-      endsOffsetMinutes: r.ends_offset_minutes,
-    }));
   }
 
   /** Throws `roster.not_found`. */

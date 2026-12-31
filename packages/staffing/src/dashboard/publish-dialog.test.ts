@@ -44,3 +44,61 @@ it("paints Back to the rota as a visible control", async () => {
     ),
   );
 });
+
+it("lists gaps, partial and extra cover, then warnings and finally missing contracts across areas", async () => {
+  el = new PublishDialog();
+  el.open = true;
+  const week = rotaWeek();
+  const shift = week.shifts[0]!;
+  week.shifts.push({
+    ...shift,
+    shiftId: "restaurant",
+    personId: "ibra",
+    area: week.areas[1]!.area,
+  });
+  week.absences.push({ personId: "ana", startsOn: shift.businessDay, endsOn: shift.businessDay });
+  week.people[1]!.contractedMinutes = 0;
+  week.people.push({ ...week.people[4]!, personId: "off", name: "Off duty" });
+  el.week = week;
+  document.body.append(el);
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  expect([...root.querySelectorAll("h3, strong")].map((n) => n.textContent)).toEqual([
+    "1 unfilled",
+    "1 partly uncovered",
+    "1 not needed",
+    "Ana",
+    "Ibra",
+  ]);
+  expect(root.textContent).toMatch(/Ibra\s*No contract\s*Back to the rota/);
+  expect(root.textContent).not.toContain("Off duty");
+});
+
+it("names former staff on partly covered and unneeded places and marks places in amber", async () => {
+  const week = rotaWeek();
+  week.people = week.people.filter((p) => !["joan", "laia"].includes(p.personId));
+  for (const shift of week.shifts) {
+    if (shift.personId === "joan") shift.inactiveName = "Joan";
+    if (shift.personId === "laia") shift.inactiveName = "Laia";
+  }
+  el = new PublishDialog();
+  el.open = true;
+  el.week = week;
+  document.body.append(el);
+  applyTokens(el);
+  await el.updateComplete;
+  const lists = el.shadowRoot!.querySelectorAll("h3 + ul");
+  expect(lists[1]!.textContent).toContain(
+    "Tue 1 Dec · 09:00–\u206017:00 · Kitchen · Sous chef · Joan",
+  );
+  expect(lists[2]!.textContent).toContain(
+    "Thu 3 Dec · 09:00–\u206017:00 · Kitchen · Sous chef · Laia",
+  );
+  const places = lists[0]!;
+  expect(getComputedStyle(places.previousElementSibling!).marginBottom).toBe("4px");
+  expect(getComputedStyle(places).listStyleType).toBe("none");
+  const sample = document.createElement("span");
+  sample.style.color = "var(--wt-color-warning)";
+  el.shadowRoot!.append(sample);
+  expect(getComputedStyle(places).color).toBe(getComputedStyle(sample).color);
+});

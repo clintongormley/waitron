@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { applyTokens } from "@waitron/ui";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
-import { rotaApi, rotaWeek } from "../testing/rota-fixture.js";
+import { barProfile, rotaApi, rotaWeek } from "../testing/rota-fixture.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import "./rota-view.js";
@@ -99,24 +99,36 @@ describe("the Rota by person", () => {
         personId: "ana",
         shiftId: "filled",
         previousShiftId: "past",
+        businessDay: "2026-12-01",
+        startsAt: "2026-12-01T08:00:00Z",
+        startsOffsetMinutes: 60,
         restMinutes: 540,
         requiredMinutes: 720,
+        source: barProfile,
       },
       {
-        kind: "break_owed",
+        kind: "split_gap_too_long",
         personId: "ana",
+        businessDay: "2026-12-01",
         shiftId: "filled",
-        plannedMinutes: 480,
-        thresholdMinutes: 360,
-        minBreakMinutes: 15,
+        gapMinutes: 300,
+        maxMinutes: 240,
+        source: barProfile,
       },
-      { kind: "night_work", personId: "ana", shiftId: "filled", nightMinutes: 120 },
+      {
+        kind: "split_not_allowed",
+        personId: "ana",
+        businessDay: "2026-12-01",
+        shiftId: "filled",
+        source: barProfile,
+      },
       {
         kind: "exceeds_daily_max",
         personId: "ana",
-        workDate: "2026-12-01",
+        businessDay: "2026-12-01",
         plannedMinutes: 600,
         maxMinutes: 540,
+        source: barProfile,
       },
       {
         kind: "exceeds_weekly_max",
@@ -124,27 +136,33 @@ describe("the Rota by person", () => {
         weekStart: "2026-11-30",
         plannedMinutes: 2460,
         maxMinutes: 2400,
-      },
-      {
-        kind: "weekly_rest_insufficient",
-        personId: "joan",
-        weekStart: "2026-11-30",
-        longestRestMinutes: 1440,
-        requiredMinutes: 2160,
+        source: barProfile,
       },
     ];
     await grid.updateComplete;
     const shift = root.querySelector("[data-shift=filled]")!.textContent!;
+    const rest = root.querySelector<HTMLElement>("[data-shift=filled] .danger")!;
+    rest.style.cssText =
+      "display:block;width:2ch;overflow-wrap:normal;font:14px monospace;line-height:20px";
+    const range = document.createRange();
+    range.selectNodeContents(rest);
+    const lines = [...range.getClientRects()];
+    expect(lines[0]!.width).toBeGreaterThan(20);
     expect(shift).toContain("9 h rest");
-    expect(shift).toContain("15 min break owed");
-    expect(shift).toContain("2 h night work");
+    expect(shift).toContain("5 h between parts. Bar: at most 4 h.");
+    expect(shift).toContain("Split shift. Bar: not allowed.");
     expect(root.querySelector('[data-person=ana] [data-day="2026-12-01"]')!.textContent).toContain(
-      "daily maximum 9 h",
+      "Bar: at most 9 h",
     );
-    expect(root.querySelector("[data-person=joan] th")!.textContent).toContain(
-      "weekly maximum 40 h",
+    const hours = root.querySelector("[data-person=joan] th .hours")!;
+    expect(hours.textContent).toContain("41 h / 40 h · 1 h over");
+    const warning = hours.querySelector(".danger")!;
+    hours.setAttribute("style", "display:block;width:17ch;font:14px monospace");
+    expect(warning.getClientRects()).toHaveLength(1);
+    expect(getComputedStyle(warning).fontWeight).toBe("400");
+    expect(getComputedStyle(warning).color).toBe(
+      getComputedStyle(root.querySelector("[data-shift=filled] .danger")!).color,
     );
-    expect(root.querySelector("[data-person=joan] th")!.textContent).toContain("24 h weekly rest");
     expect(root.querySelector("[data-person=marc]")!.textContent).not.toContain("9 h rest");
   });
   it("opens prefilled new shifts and existing shifts, preserving the view in week navigation", async () => {
@@ -239,17 +257,18 @@ it("shows a daily warning once on its calendar date when the shift starts before
     {
       kind: "exceeds_daily_max",
       personId: "ana",
-      workDate: "2026-12-01",
+      businessDay: "2026-12-01",
       plannedMinutes: 600,
       maxMinutes: 540,
+      source: barProfile,
     },
   ];
   await grid.updateComplete;
   expect(
     root.querySelector('[data-person=ana] [data-day="2026-11-30"]')!.textContent,
-  ).not.toContain("daily maximum");
+  ).not.toContain("Bar: at most 9 h");
   expect(root.querySelector('[data-person=ana] [data-day="2026-12-01"]')!.textContent).toContain(
-    "daily maximum 9 h",
+    "Bar: at most 9 h",
   );
 });
 it("Everyone's day headers name their attention across areas and a closed day reads Closed once", async () => {
@@ -304,9 +323,19 @@ it("each card carries its staff role's colour, its time, its area and staff role
   );
   expect(root.querySelector("[data-shift=filled]")!.textContent).not.toContain("uncovered");
   expect(root.querySelector("[data-shift=unlinked] .swatch")).toBeNull();
-  grid.breaches = [{ kind: "night_work", personId: "ana", shiftId: "filled", nightMinutes: 120 }];
+  grid.breaches = [
+    {
+      kind: "split_not_allowed",
+      personId: "ana",
+      businessDay: "2026-12-01",
+      shiftId: "filled",
+      source: barProfile,
+    },
+  ];
   await grid.updateComplete;
-  expect(root.querySelector("[data-shift=filled]")!.textContent).toContain("2 h night work");
+  expect(root.querySelector("[data-shift=filled]")!.textContent).toContain(
+    "Split shift. Bar: not allowed.",
+  );
 });
 it("a card lists every uncovered time of its shift across the week in reading order, and is over when any day lists it over", async () => {
   const { root } = await mount(false, "1280px", (r) => {
@@ -337,23 +366,25 @@ it("a card lists every uncovered time of its shift across the week in reading or
   expect(card.dataset.kind).toBe("over");
   expect(root.querySelector<HTMLElement>("[data-shift=filled]")!.dataset.kind).toBeUndefined();
 });
-it("under each name only the week's hours, marked when over contract", async () => {
+it("does not mark casual staff over a zero-hour contract", async () => {
+  const { root } = await mount(false, "1280px", (week) => {
+    week.people.find((p) => p.personId === "joan")!.contractedMinutes = 0;
+    return week;
+  });
+  const row = root.querySelector("[data-person=joan] th")!;
+  expect(row.textContent).toContain("41 h");
+  expect(row.querySelector(".danger")).toBeNull();
+});
+it("keeps hours plain when the rules allow extra time", async () => {
   const { root } = await mount();
   const joan = root.querySelector("[data-person=joan] th")!;
   expect(joan.textContent).not.toContain("Sous chef");
   expect(joan.textContent).toContain("41 h / 40 h");
-  expect(joan.hasAttribute("data-over-contract")).toBe(true);
-  const probe = document.createElement("span");
-  probe.style.color = "var(--wt-color-warning)";
-  frames[0]!.append(probe);
-  const warning = getComputedStyle(probe).color;
-  expect(getComputedStyle(joan.querySelector(".hours")!).color).toBe(warning);
-  const ana = root.querySelector("[data-person=ana] th")!;
-  expect(ana.hasAttribute("data-over-contract")).toBe(false);
-  expect(getComputedStyle(ana.querySelector(".hours")!).color).not.toBe(warning);
-  expect(root.querySelector("[data-person=ibra] th")!.hasAttribute("data-over-contract")).toBe(
-    false,
-  );
+  for (const person of ["joan", "ana", "ibra"]) {
+    const hours = root.querySelector(`[data-person=${person}] .hours`)!;
+    expect(getComputedStyle(hours).fontWeight).toBe("400");
+    expect(hours.querySelector(".danger")).toBeNull();
+  }
 });
 it("names its scrolling grid Everyone", async () => {
   const { root } = await mount();
@@ -696,4 +727,26 @@ it("names an area only once when its staff role has the same name", async () => 
     return week;
   });
   expect(root.querySelector("[data-shift=filled] small")!.textContent).toBe("Kitchen");
+});
+
+it("shows the break once at the end of two touching shifts", async () => {
+  const { root } = await mount(false, "1280px", (week) => {
+    week.breakRule = { minutes: 15, overMinutes: 360, counts: false };
+    const first = week.shifts[0]!;
+    first.endsAt = "2026-12-01T12:00:00Z";
+    first.end = 420;
+    week.shifts.push({
+      ...first,
+      shiftId: "later",
+      startsAt: first.endsAt,
+      endsAt: "2026-12-01T16:00:00Z",
+      start: 420,
+      end: 660,
+    });
+    return week;
+  });
+  expect(root.querySelector("[data-shift=filled]")!.textContent).not.toContain("break");
+  expect(root.querySelector("[data-shift=later] small")!.textContent).toContain(
+    "Kitchen · Head chef · 15 min break",
+  );
 });

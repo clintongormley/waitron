@@ -1,10 +1,10 @@
 // Week shows shifts, staffing gaps and actions for managing the rota.
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
+import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import { applyTokens } from "@waitron/ui";
-import { rotaApi, rotaWeek } from "../testing/rota-fixture.js";
+import { barProfile, rotaApi, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import type { StaffingApi } from "./client.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { LitElement } from "lit";
@@ -153,15 +153,10 @@ describe("the Rota by area", () => {
     const people = await everyone(el);
     const joan = people.querySelector("[data-person=joan] th")!;
     expect(joan.textContent).toContain("41 h / 40 h");
-    expect(joan.hasAttribute("data-over-contract")).toBe(true);
-    const probe = document.createElement("span");
-    probe.style.color = "var(--wt-color-warning)";
-    frames[0]!.append(probe);
-    const warning = getComputedStyle(probe).color;
-    expect(getComputedStyle(joan.querySelector(".hours")!).color).toBe(warning);
-    const marc = people.querySelector("[data-person=marc] th")!;
-    expect(marc.hasAttribute("data-over-contract")).toBe(false);
-    expect(getComputedStyle(marc.querySelector(".hours")!).color).not.toBe(warning);
+    for (const person of ["joan", "marc"])
+      expect(getComputedStyle(people.querySelector(`[data-person=${person}] .hours`)!).color).toBe(
+        tokenColour("--wt-color-text-muted"),
+      );
   });
   it("a staff role row appears only when the area has slots or shifts for it that week; Not in a slot only when it has a shift", async () => {
     const rows = (el: View) =>
@@ -514,36 +509,21 @@ const rest: RosterBreach = {
   personId: "ana",
   previousShiftId: "previous",
   shiftId: "filled",
+  businessDay: "2026-12-01",
+  startsAt: "2026-12-01T08:00:00Z",
+  startsOffsetMinutes: 60,
   restMinutes: 540,
   requiredMinutes: 720,
-};
-const ruleset: WorkTimeRuleset = {
-  workingDaysPerWeek: 5,
-  overtimeModel: "daily-accrual",
-  referencePeriodDays: null,
-  compensationWindowDays: null,
-  dailyTargetMinutes: null,
-  maxWeeklyMinutes: 2400,
-  minInterShiftRestMinutes: 720,
-  maxOrdinaryDailyMinutes: 540,
-  breakThresholdMinutes: 360,
-  minBreakMinutes: 15,
-  weeklyRestMinutes: 2160,
-  annualOvertimeCapHours: 80,
-  nightWindowStartMinute: 1320,
-  nightWindowEndMinute: 360,
-  nightPremiumPct: null,
-  splitShiftPremium: null,
-  breaksCountAsWorked: false,
+  source: barProfile,
 };
 function withWarnings(
   read: (week: string) => Promise<RotaWeek> = async (w) => rotaWeek(w),
-  rules: WorkTimeRuleset | null = ruleset,
+  rules = workRules(),
 ) {
   const client = rotaApi(read);
   const original = client.request.getMockImplementation()!;
   client.request.mockImplementation((async (path: string, method: string, body: unknown) => {
-    if (path.includes("/roster/breaches?")) return { breaches: [rest], ruleset: rules };
+    if (path.includes("/roster/breaches?")) return { breaches: [rest], rules };
     if (path.endsWith("/change-week"))
       return {
         versionId: "draft",
@@ -702,34 +682,43 @@ describe("the Rota's bar", () => {
     expect(sign.nodeType).toBe(Node.ELEMENT_NODE);
     expect(sign.textContent).toBe("⚠");
     expect(sign.getAttribute("aria-hidden")).toBe("true");
-    expect(normal(labour.textContent!)).toBe("⚠ 1 labour warning");
+    expect(normal(labour.textContent!)).toBe("⚠ 1 warning");
+    expect(q(el, ".visually-hidden[role=status][data-test=warning-status]")?.textContent).toBe(
+      "1 warning",
+    );
     expect(getComputedStyle(labour).color).toBe(tokenColour("--wt-color-danger"));
   });
-  it("shows only staffing counts without labour rules", async () => {
+  it("shows only staffing counts while nobody on the week has a contract", async () => {
     await useViewport(1280, 900);
-    const el = await mount(withWarnings(undefined, null).api);
+    const el = await mount(rotaApi().api);
     await vi.waitFor(() => expect(counts(el)).toHaveLength(3));
     expect(q(el, "[data-test=labour-count]")).toBeNull();
     expect(normal(q(el, "[data-test=bar]")!.textContent!)).toContain(
       "1 unfilled · 1 partly uncovered · 1 not needed",
     );
-    expect(q(el, "[data-test=bar]")!.textContent).not.toContain("No labour rules");
   });
   it("keeps Publish disabled until there is a shift in an unpublished week", async () => {
     for (const version of [null, { id: "draft", status: "draft", changedSincePublished: false }]) {
+      const client = withWarnings(async (w) => {
+        const r = noShifts(w);
+        r.version = version as RotaWeek["version"];
+        if (!version) r.days[4]!.areas[0]!.match.slots = rotaWeek(w).days[4]!.areas[0]!.match.slots;
+        return r;
+      });
       const el = await mount(
-        withWarnings(async (w) => {
-          const r = noShifts(w);
-          r.version = version as RotaWeek["version"];
-          if (!version)
-            r.days[4]!.areas[0]!.match.slots = rotaWeek(w).days[4]!.areas[0]!.match.slots;
-          return r;
-        }).api,
+        client.api,
         "1280px",
         {},
         version ? "[data-test=unpainted]" : "rota-by-role",
       );
-      await vi.waitFor(() => expect(q(el, "[data-test=labour-count]")).toBeTruthy());
+      await vi.waitFor(() =>
+        expect(client.request.mock.calls.map(([path]) => path)).toContain(
+          "/management-api/roster/breaches?period=2026-11-30",
+        ),
+      );
+      await new Promise((resolve) => setTimeout(resolve));
+      await el.updateComplete;
+      expect(q(el, "[data-test=labour-count]")).toBeNull();
       const publish = q<Button>(el, "[data-test=bar] [data-test=publish-week]")!;
       expect(publish.variant).toBe("secondary");
       expect(publish.disabled).toBe(true);
@@ -882,7 +871,7 @@ describe("the Rota's bar", () => {
   });
   it("a ' · ' in the bar sits on the line of the words after it, at every width, in English and Spanish", async () => {
     await useViewport(1280, 900);
-    const el = await mount(withWarnings(undefined, null).api);
+    const el = await mount(withWarnings(undefined, workRules(undefined, {})).api);
     await vi.waitFor(() => expect(counts(el)).toHaveLength(3));
     const frame = frames[0]!;
     const charBox = (node: Text, at: number) => {
@@ -2619,22 +2608,81 @@ it("counts warnings for the people shown and keeps other areas' shifts and hours
   expect(root.querySelector("[data-person=ana] th")!.textContent).toContain("38 h / 40 h");
   expect(root.querySelector("[data-shift=filled]")).toBeTruthy();
   expect(root.querySelector("[data-shift=second]")).toBeTruthy();
-  expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning");
+  const button = q(el, "[data-test=labour-count]")!.closest("button")!;
+  expect(normal(button?.textContent ?? "")).toBe("⚠ 2 warnings");
+  button.click();
+  await el.updateComplete;
+  const dialog = q<HTMLElement>(el, "wt-modal[data-test=warnings]")!;
+  expect(dialog).toMatchObject({ open: true, heading: "2 warnings" });
+  expect(dialog.querySelector("strong")?.textContent).toBe("Ana");
+  expect(normal(dialog.textContent!)).toContain("9 h rest before Tue 09:00");
+  expect(dialog.textContent).toContain("also working");
+  dialog.querySelector<HTMLElement>("wt-button")!.click();
+  await el.updateComplete;
+  expect(dialog).toMatchObject({ open: false });
 });
 
 it("excludes other people's warnings from Show but keeps them for Publish", async () => {
   const el = await mount(
-    withWarnings().api,
+    withWarnings(async (w) => {
+      const read = rotaWeek(w);
+      read.shifts.push({
+        ...read.shifts[3]!,
+        personId: "marc",
+        shiftId: "second",
+        area: read.areas[1]!.area,
+      });
+      return read;
+    }).api,
     "1280px",
     { area: "department:restaurant" },
     "wt-combobox",
   );
   await vi.waitFor(() =>
-    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 0 labour warnings"),
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("No warnings"),
   );
   q<HTMLElement>(el, "[data-test=publish-week]")!.click();
   await vi.waitFor(() =>
     expect(q(el, "rota-publish-dialog")).toMatchObject({ open: true, breaches: [rest] }),
+  );
+});
+
+it("gives no number for an area where nobody has a contract, though somebody elsewhere does", async () => {
+  const el = await mount(
+    withWarnings(
+      async (w) => {
+        const read = rotaWeek(w);
+        read.shifts.push({
+          ...read.shifts[3]!,
+          personId: "marc",
+          shiftId: "second",
+          area: read.areas[1]!.area,
+        });
+        return read;
+      },
+      workRules(undefined, { ana: 2400 }),
+    ).api,
+    "1280px",
+    { area: "department:restaurant" },
+    "wt-combobox",
+  );
+  await vi.waitFor(() =>
+    expect(q<HTMLElement & { disabled: boolean }>(el, "[data-test=publish-week]")!.disabled).toBe(
+      false,
+    ),
+  );
+  expect(q(el, "[data-test=labour-count]")).toBeNull();
+  el.params = { area: "everyone" };
+  await vi.waitFor(() =>
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 warning"),
+  );
+});
+
+it("gives the number of warnings when no contract has started by the week", async () => {
+  const client = withWarnings(undefined, workRules(undefined, {}));
+  const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
+  await vi.waitFor(() =>
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 warning"),
   );
 });
 
@@ -2664,7 +2712,7 @@ it("counts a warning for an inactive employee's shift in Everyone", async () => 
     return read;
   });
   const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
-  expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning");
+  expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 warning");
 });
 
 it("marks a conflict in another area on the phone only when Person shows that shift", async () => {

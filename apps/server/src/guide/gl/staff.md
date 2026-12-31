@@ -122,7 +122,7 @@ En `handover-activations.json` verás cando cambiaches de servidor e se o cambio
 
 Busca en `staff-actions.json` as contas, borradores e liñas que se che atribúen, as alertas que atendiches, a actividade rexistrada, o correo relacionado contigo, os tíckets que entregaches e os axustes que gardaches en último lugar. Tamén verás cando creaches unha chave mestra.
 
-Se decidiches sobre ausencias, cambios de quenda ou respostas doutras persoas sobre as súas horas, ou publicaches un cadro de quendas, busca as referencias e datas dos rexistros en `workforce-decisions.json`.
+Se decidiches sobre ausencias, cambios de quenda ou respostas doutras persoas sobre as súas horas, ou publicaches un cadro de quendas, busca as referencias e datas dos rexistros en `workforce-decisions.json`. Se rexistraches condicións de contrato para outras persoas, ou cifras de perfís de regras, ese ficheiro tamén dá as súas referencias e datas.
 
 Busca en `menu-publications.json` as edicións da carta que publicaches ou programaches e as cancelacións rexistradas ao teu nome. Se Reservas está activo, `bookings-created.json` recolle as reservas que creaches e `booking-payments-recorded.json` os pagamentos de reservas que rexistraches.
 
@@ -212,6 +212,8 @@ Para usar a túa conta, escolle **Outra persoa…** na pantalla de inicio de ses
 ## Planifica o cadro de quendas {#rota}
 
 Abre **Equipo** → **Cadro de quendas** ou busca **Plan de persoal**. En **Semana** asignas as persoas e publicas o cadro de quendas. Usa **Amosa** para escoller **Todo o persoal** ou unha área. En **Mes** verás cantas persoas precisa cada área. Enriba de cada semana con quendas, comproba se o cadro figura como **Publicado** ou **Borrador**. Selecciona unha data para ver os roles e as horas e escolle **Cadro de quendas desta semana** para abrir esa semana. **Hoxe** lévate á semana ou ao mes actual.
+
+Selecciona o número de avisos para ver que debes revisar de cada persoa. A quenda amosa a duración do descanso en gris. Se o descanso non conta como traballo, unha quenda de 8 h 15 min con 15 min de descanso suma 8 h á semana.
 
 Escolle **Rol** para ver quen cobre cada posto ou **Persoa** para revisar a semana de cada persoa. Se escolles unha área, **Persoa** amosa a quen ten unha quenda alí ou un rol necesario nesa área, coas súas quendas noutras áreas. O navegador lembra as dúas opcións. Sempre publicas a semana enteira.
 

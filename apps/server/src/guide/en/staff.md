@@ -202,6 +202,8 @@ recorded activity, mail related to you, receipts you handed over and settings yo
 You also see when you created a master key.
 If you decided absences, swaps or attendance answers for other staff, or published a rota,
 look in `workforce-decisions.json` for the record references and dates.
+If you recorded contract terms for other staff, or rule profile figures, that file gives their
+record references and dates too.
 
 Look in `menu-publications.json` for the menu editions you published or scheduled and the
 cancellations recorded under your name. If Bookings is on, `bookings-created.json` lists the
@@ -353,6 +355,8 @@ It also returns to sign-in after 30 seconds without a touch or key press.
 ## Plan the rota {#rota}
 
 Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you assign people and publish a rota. Use **Show** to choose **Everyone** or an area. **Month** shows how many people each area needs. Above each week with a rota, check whether it is **Published** or **Draft**. Select a date to see its roles and times, and choose **Rota for this week** to open that week. **Today** returns you to the current week or month.
+
+Select the warning count to see what needs attention for each person. A shift shows the length of its break in grey. If the break doesn’t count as work, an 8 h 15 min shift with a 15 min break adds 8 h to the week.
 
 Choose **Role** to see who fills each slot or **Person** to check someone’s whole week. For one area, **Person** shows anyone with a shift there or a role needed there, including their shifts elsewhere. Your browser remembers both choices. You always publish the whole week.
 

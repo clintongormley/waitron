@@ -40,6 +40,28 @@ afterEach(() => {
 });
 
 describe("per-answer receipt presentation", () => {
+  it("shows a day close above the corrected receipt at its recorded local time only", async () => {
+    setLocale("en-GB");
+    const ticket = {
+      ...answer(rich),
+      issuedAt: "2026-12-29T23:07:00.000Z",
+      issuedOffsetMinutes: 60,
+    };
+    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
+      historical: true,
+      result: { ...ticket, closedByBox: true },
+    });
+    const text = () => el.shadowRoot!.textContent!;
+    const note = "Closed by the box at the end of the day, at\u00a000:07.";
+    await el.focusFullInvoice();
+    expect(el.shadowRoot!.activeElement?.localName).toBe("wt-top-bar");
+    expect(text()).toContain(note);
+    expect(text().indexOf(note)).toBeLessThan(text().indexOf("Filed Legal SL"));
+    el.result = ticket;
+    await el.updateComplete;
+    expect(text()).not.toContain(note);
+  });
+
   it("uses the answer's immutable current logo URL and retains the earlier answer after replacement", async () => {
     const firstUrl = `/media/renditions/v1/${"b".repeat(64)}.webp/display/7500-2500-200.webp`;
     const nextUrl = `/media/renditions/v1/${"c".repeat(64)}.webp/display/5000-5000-100.webp`;

@@ -1845,3 +1845,17 @@ it("distinguishes an older edit from a profile that is in use", () => {
   expect(codeMessage("rule_profile.changed", "en")).toBe("The settings have changed.");
   expect(codeMessage("rule_profile.in_use", "en")).toBe("This rule profile is in use.");
 });
+
+it("says which way a contract could not be saved", () => {
+  expect(
+    ["changed", "overlaps", "started", "start_closed", "invalid"].map((reason) =>
+      codeMessage(`contract.${reason}`, "en"),
+    ),
+  ).toEqual([
+    "The contract has changed.",
+    "These dates overlap another contract.",
+    "Contract terms that have started cannot be removed.",
+    "This start date would leave out days in a closed month.",
+    "The contract is invalid.",
+  ]);
+});

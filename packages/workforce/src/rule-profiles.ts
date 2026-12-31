@@ -1,5 +1,12 @@
+import { isDeepStrictEqual } from "node:util";
 import { eq } from "drizzle-orm";
-import { foldForUniqueness, readSettings, readVenueClock, type Transaction } from "@waitron/db";
+import {
+  foldForUniqueness,
+  nowIso,
+  readSettings,
+  readVenueClock,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, businessDayAt } from "@waitron/shared";
 import { readCountryWork, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import { isRecordDate, nextDate } from "./record-dates.js";
@@ -21,7 +28,7 @@ export function profileFigures(stored: RuleFigures, input: unknown): RuleFigures
   return parseRuleFigures({ ...stored, ...shown });
 }
 
-async function today(tx: Transaction) {
+export async function venueToday(tx: Transaction) {
   return businessDayAt(await readVenueClock(tx), new Date());
 }
 
@@ -44,24 +51,32 @@ async function profileUses(tx: Transaction) {
   });
 }
 
-export async function readRuleProfiles(tx: Transaction) {
-  const defaults = await readCountryWork(tx);
-  const { revision, doc } = await readSettings(tx, WORKFORCE_SETTINGS);
+/** Every profile by name, with its versions in order of day. */
+export async function readProfileVersions(tx: Transaction) {
   const profiles = await tx
     .select({ id: ruleProfiles.id, name: ruleProfiles.name, revision: ruleProfiles.revision })
     .from(ruleProfiles)
     .orderBy(ruleProfiles.nameFolded);
   const rows = await tx.select().from(versions).orderBy(versions.startsOn);
+  return profiles.map((profile) => ({
+    ...profile,
+    versions: rows
+      .filter((row) => row.profileId === profile.id)
+      .map(({ id, startsOn, figures }) => ({ id, startsOn, figures })),
+  }));
+}
+
+export async function readRuleProfiles(tx: Transaction) {
+  const defaults = await readCountryWork(tx);
+  const { revision, doc } = await readSettings(tx, WORKFORCE_SETTINGS);
+  const profiles = await readProfileVersions(tx);
   const uses = await profileUses(tx);
   return {
-    today: await today(tx),
+    today: await venueToday(tx),
     venue: { revision, break: doc.break ?? defaults.breakRule },
     start: defaults.profileStart,
     profiles: profiles.map((profile) => ({
       ...profile,
-      versions: rows
-        .filter((row) => row.profileId === profile.id)
-        .map(({ id, startsOn, figures }) => ({ id, startsOn, figures })),
       uses: uses
         .filter((row) => row.profileId === profile.id)
         .map(({ personId, from, before }) => ({ personId, from, before })),
@@ -125,7 +140,7 @@ export async function saveRuleProfile(
     .orderBy(versions.startsOn);
   const changes = body.versions;
   if (!Array.isArray(changes) || !changes.length) invalid("versions");
-  const currentDay = await today(tx);
+  const currentDay = await venueToday(tx);
   const drafts = changes as { id: unknown; startsOn: unknown; figures: unknown }[];
   const kept = new Set(drafts.map((change) => change?.id));
   // A replacement may need the same unique date as the planned change it removes.
@@ -143,7 +158,11 @@ export async function saveRuleProfile(
     if (existing) {
       if (existing.startsOn !== startsOn) invalid("startsOn");
       const figures = profileFigures(existing.figures, change.figures);
-      await tx.update(versions).set({ figures }).where(eq(versions.id, existing.id));
+      if (!isDeepStrictEqual(figures, existing.figures))
+        await tx
+          .update(versions)
+          .set({ figures, createdByPersonId: personId, createdAt: nowIso() })
+          .where(eq(versions.id, existing.id));
     } else {
       if (change.id !== null || saved.some((row) => kept.has(row.id) && row.startsOn === startsOn))
         invalid("versions");

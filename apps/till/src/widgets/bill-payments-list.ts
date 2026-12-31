@@ -127,8 +127,12 @@ export function payCaptureWarning(
     : payLine(html`<span data-capture-warning> ${captureText(warning)} </span>`, slot);
 }
 
-export function billPayBalance(balance: BillBalance | null) {
-  return drawBalance(balance, currentLocale());
+export function waitingForSumUp(refund: BillRefundView) {
+  return refund.state === "pending" && refund.provider === "sumup" && !!refund.sentAt;
+}
+
+export function billPayBalance(balance: BillBalance | null, shownSeparately?: BillRefundView[]) {
+  return drawBalance(balance, currentLocale(), undefined, shownSeparately);
 }
 export function alreadyRefundedRow(balance: BillBalance) {
   return drawRefunded(balance, currentLocale());
@@ -262,7 +266,7 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
     data-pay-payments
     aria-labelledby=${host.showHeading ? "payments-heading" : nothing}
   >
-    ${host.showHeading ? nothing : billPayBalance(balance)}
+    ${host.showHeading ? nothing : billPayBalance(balance, host.refundActions ? balance.payments.flatMap((p) => p.refunds.filter(waitingForSumUp)) : undefined)}
     ${balance.cancelled ? refundNotice(host.refunded) : nothing}
     ${host.showHeading ? html`<h3 id="payments-heading">${t("bill_pay.payments")}</h3>` : nothing}
     <ol>
@@ -553,8 +557,7 @@ export function paymentHistory(
             ),
           refund: (payment, refund, summary) =>
             html`<li data-payment-refunded=${payment.id}>
-              ${summary}
-              ${refund.state === "pending" && refund.provider === "sumup" && refund.sentAt ? host.refundActions?.(refund) : nothing}
+              ${summary} ${waitingForSumUp(refund) ? host.refundActions?.(refund) : nothing}
               ${
                 refund.state === "completed"
                   ? html`<wt-button

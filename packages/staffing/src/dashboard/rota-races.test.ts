@@ -3,9 +3,10 @@ import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import { LiveData, setLocale } from "@waitron/dashboard-kit";
-import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
+import type { RosterBreach } from "@waitron/workforce/roster-validation";
+import type { WorkRulesData } from "@waitron/workforce/work-rules";
 import type { RotaWeek } from "../staffing-types.js";
-import { rotaWeek } from "../testing/rota-fixture.js";
+import { rotaWeek, workRules } from "../testing/rota-fixture.js";
 import { StaffingApi } from "./client.js";
 import { RotaView } from "./rota-view.js";
 const A = "2026-11-30",
@@ -45,8 +46,8 @@ function deferred<T>() {
   });
   return { promise, resolve, reject };
 }
-type Warnings = { breaches: RosterBreach[]; ruleset: WorkTimeRuleset | null };
-const quiet = (): Warnings => ({ breaches: [], ruleset: null });
+type Warnings = { breaches: RosterBreach[]; rules: WorkRulesData };
+const quiet = (): Warnings => ({ breaches: [], rules: workRules(undefined, {}) });
 async function mount(
   config: {
     read?: (week: string) => Promise<RotaWeek>;
@@ -573,12 +574,12 @@ it("waits for confirmed warnings in Publish and retries only warnings inside the
   live.invalidate([{ type: "shifts" }]);
   await vi.waitFor(() => expect(warnings).toHaveBeenCalledTimes(2));
   expect(dialog.querySelector("li")?.textContent).toContain(
-    "Kitchen · Sous chef · 09:00–\u206017:00",
+    "09:00–\u206017:00 · Kitchen · Sous chef",
   );
   expect(publish().disabled).toBe(true);
   pending.reject({ code: "server.internal" });
   await initial().catch(() => undefined);
-  await expect.poll(() => dialog.textContent).toContain("The labour warnings could not be loaded.");
+  await expect.poll(() => dialog.textContent).toContain("The warnings could not be loaded.");
   expect(root.querySelector("[data-first-read-failed]")).toBeNull();
   expect(publish().disabled).toBe(true);
   dialog.querySelector<HTMLElement>("[data-first-read-retry]")!.focus();
@@ -586,7 +587,7 @@ it("waits for confirmed warnings in Publish and retries only warnings inside the
   await expect.poll(() => publish().disabled).toBe(false);
   expect(dialog.textContent).toContain("1 unfilled");
   expect(dialog.querySelector("li")?.textContent).toContain(
-    "Kitchen · Sous chef · 09:00–\u206017:00",
+    "09:00–\u206017:00 · Kitchen · Sous chef",
   );
   expect(publish().disabled).toBe(false);
   expect(read).toHaveBeenCalledTimes(2);
@@ -629,7 +630,7 @@ it("does not offer to publish on stale checks after a failed refresh", async () 
   const dialog = el.shadowRoot!.querySelector("rota-publish-dialog")!.shadowRoot!;
   await expect.poll(() => dialog.textContent).toContain("The rota could not be loaded.");
   expect(dialog.querySelector("li")?.textContent).toContain(
-    "Kitchen · Sous chef · 09:00–\u206017:00",
+    "09:00–\u206017:00 · Kitchen · Sous chef",
   );
   expect(
     dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=publish]")!.disabled,
@@ -688,7 +689,7 @@ it("marks both overlapping shifts and lists conflicts and staffing gaps even wit
     "1 partly uncovered",
     "1 not needed",
     "Ana",
-    "Kitchen · Sous chef · 09:00–\u206017:00",
+    "09:00–\u206017:00 · Kitchen · Sous chef",
     "Laia",
     "09:00–\u206017:00 · Kitchen",
     "also working 09:00–\u206014:00 · Kitchen",
@@ -696,7 +697,9 @@ it("marks both overlapping shifts and lists conflicts and staffing gaps even wit
     "on leave",
   ])
     expect(list).toContain(words);
-  expect(list.indexOf("also working")).toBeLessThan(list.indexOf("1 unfilled"));
+  expect(list.indexOf("1 unfilled")).toBeLessThan(list.indexOf("1 partly uncovered"));
+  expect(list.indexOf("1 partly uncovered")).toBeLessThan(list.indexOf("1 not needed"));
+  expect(list.indexOf("1 not needed")).toBeLessThan(list.indexOf("also working"));
   const body = el.shadowRoot!.querySelector("rota-publish-dialog")!.shadowRoot!;
   expect(body.querySelectorAll("h3")).toHaveLength(3);
   expect([...body.querySelectorAll("ul")].every((ul) => ul.children.length > 0)).toBe(true);
@@ -827,4 +830,61 @@ it("keeps Everyone's question until leave clears and returns focus to the place"
   await refresh();
   expect(question()).toBeNull();
   await expect.poll(() => menu.shadowRoot!.activeElement).toBe(place());
+});
+
+it("keeps the warning list during a refresh and forgets it when the last warning clears", async () => {
+  const pending = deferred<Warnings>();
+  let leave = true;
+  const { el, live } = await mount({
+    read: async (w) => ({
+      ...rotaWeek(w),
+      absences: leave ? [{ personId: "ana", startsOn: A, endsOn: B }] : [],
+    }),
+    warnings: vi
+      .fn()
+      .mockResolvedValueOnce(quiet())
+      .mockReturnValueOnce(pending.promise)
+      .mockResolvedValue(quiet()),
+  });
+  const dialog = () =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("[data-test=warnings]");
+  const refresh = async () => {
+    live.invalidate([{ type: "absences" }]);
+    await live.settled(["staffing:rota:" + A]);
+    await el.updateComplete;
+  };
+  await ready(el);
+  click(el, "[data-test=labour-count]");
+  await el.updateComplete;
+  const original = dialog();
+  expect(original?.open).toBe(true);
+  await refresh();
+  expect.soft(dialog() === original).toBe(true);
+  pending.resolve(quiet());
+  await ready(el);
+  expect.soft(dialog() === original).toBe(true);
+  leave = false;
+  await refresh();
+  await ready(el);
+  expect(dialog()?.open).toBeFalsy();
+  leave = true;
+  await refresh();
+  await ready(el);
+  expect(dialog()?.open).toBe(false);
+});
+
+it("does not open the next week's warnings when leaving an open list", async () => {
+  const { el } = await mount({
+    read: async (w) => ({
+      ...rotaWeek(w),
+      absences: [{ personId: "ana", startsOn: A, endsOn: "2026-12-13" }],
+    }),
+  });
+  await ready(el);
+  click(el, "[data-test=labour-count]");
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-test=warnings]")).toMatchObject({ open: true });
+  el.week = B;
+  await ready(el);
+  expect(el.shadowRoot!.querySelector("[data-test=warnings]")).toMatchObject({ open: false });
 });

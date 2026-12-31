@@ -12,6 +12,7 @@ import { attendanceAnswers } from "./schema/attendance-responses.js";
 import { staffActivity, attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { availability } from "./schema/availability.js";
 import { employments } from "./schema/employments.js";
+import { balanceCorrections, beforeWaitron, payrollAdditions } from "./schema/hours-owed.js";
 import { rosterVersions } from "./schema/roster-versions.js";
 import { shiftSwaps } from "./schema/shift-swaps.js";
 import { timeEntries } from "./schema/time-entries.js";
@@ -26,6 +27,11 @@ const requester = alias(persons, "requester");
 const offeredTo = alias(persons, "offered_to");
 const decider = alias(persons, "decider");
 const authorizer = alias(persons, "authorizer");
+const remover = alias(persons, "remover");
+
+/** The rows of one contract, without its id. */
+const under = <T extends { employmentId: string }>(rows: readonly T[], id: string) =>
+  rows.flatMap(({ employmentId, ...row }) => (employmentId === id ? [row] : []));
 
 /** A file is built only when the person has a row for it. */
 export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
@@ -60,6 +66,62 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
       .leftJoin(persons, eq(persons.id, employmentTerms.createdByPersonId))
       .where(eq(employments.personId, personId))
       .orderBy(asc(employmentTerms.startsOn));
+
+    const beforeRows = await tx
+      .select({
+        employmentId: employments.id,
+        countFrom: beforeWaitron.countFrom,
+        workedMinutes: beforeWaitron.workedMinutes,
+        holidayDays: beforeWaitron.holidayDays,
+        owedMinutes: beforeWaitron.owedMinutes,
+        owedBy: beforeWaitron.owedBy,
+        createdBy: persons.displayName,
+        createdAt: beforeWaitron.createdAt,
+      })
+      .from(employments)
+      .innerJoin(beforeWaitron, eq(beforeWaitron.employmentId, employments.id))
+      .leftJoin(persons, eq(persons.id, beforeWaitron.createdByPersonId))
+      .where(eq(employments.personId, personId))
+      .orderBy(asc(beforeWaitron.createdAt), asc(beforeWaitron.id));
+
+    const additionRows = await tx
+      .select({
+        employmentId: employments.id,
+        month: payrollAdditions.month,
+        kind: payrollAdditions.kind,
+        minutes: payrollAdditions.minutes,
+        days: payrollAdditions.days,
+        holidayYear: payrollAdditions.holidayYear,
+        answersQuestion: payrollAdditions.answersQuestion,
+        removedAt: payrollAdditions.removedAt,
+        removedBy: remover.displayName,
+        createdBy: persons.displayName,
+        createdAt: payrollAdditions.createdAt,
+      })
+      .from(employments)
+      .innerJoin(payrollAdditions, eq(payrollAdditions.employmentId, employments.id))
+      .leftJoin(persons, eq(persons.id, payrollAdditions.createdByPersonId))
+      .leftJoin(remover, eq(remover.id, payrollAdditions.removedByPersonId))
+      .where(eq(employments.personId, personId))
+      .orderBy(asc(payrollAdditions.createdAt), asc(payrollAdditions.id));
+
+    const correctionRows = await tx
+      .select({
+        employmentId: employments.id,
+        side: balanceCorrections.side,
+        fromAmount: balanceCorrections.fromAmount,
+        toAmount: balanceCorrections.toAmount,
+        holidayYear: balanceCorrections.holidayYear,
+        takeBy: balanceCorrections.takeBy,
+        reason: balanceCorrections.reason,
+        createdBy: persons.displayName,
+        createdAt: balanceCorrections.createdAt,
+      })
+      .from(employments)
+      .innerJoin(balanceCorrections, eq(balanceCorrections.employmentId, employments.id))
+      .leftJoin(persons, eq(persons.id, balanceCorrections.createdByPersonId))
+      .where(eq(employments.personId, personId))
+      .orderBy(asc(balanceCorrections.createdAt), asc(balanceCorrections.id));
 
     const absenceRows = await tx
       .select({
@@ -235,12 +297,16 @@ export const WORKFORCE_PERSONAL_DATA: ModulePersonalData = {
         files.push(
           jsonFile("employment.json", {
             employments: employmentRows.map(({ id, ...row }) => {
-              const terms = termRows.flatMap(({ employmentId, ...term }) =>
-                employmentId === id ? [term] : [],
-              );
+              const terms = under(termRows, id);
+              const before = under(beforeRows, id);
+              const additions = under(additionRows, id);
+              const corrections = under(correctionRows, id);
               return {
                 ...row,
                 ...(terms.length > 0 && { terms }),
+                ...(before.length > 0 && { beforeWaitron: before }),
+                ...(additions.length > 0 && { payrollAdditions: additions }),
+                ...(corrections.length > 0 && { corrections }),
               };
             }),
           }),

@@ -1377,7 +1377,12 @@ describe("the foot of an open bill with nothing left to pay", () => {
       {
         billBalance: {
           ...settledUp,
-          payments: [card({ state: "received", refunds: [{ state: "pending" }] })] as never,
+          payments: [
+            card({
+              state: "received",
+              refunds: [{ state: "pending", appliedAmount: "2.00", tipAmount: "0.00" }],
+            }),
+          ] as never,
         },
       },
     ],

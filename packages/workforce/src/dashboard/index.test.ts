@@ -50,3 +50,18 @@ it("refreshes rule profiles when a contract, its terms, a version or the venue b
     ]),
   });
 });
+
+it("refreshes contracts when a person, a contract, its terms or a profile changes", async () => {
+  const { QUERY_DEPENDENCIES } = await import("./live-queries.js");
+  expect(QUERY_DEPENDENCIES).toMatchObject({
+    contracts: expect.arrayContaining([
+      "persons",
+      "employments",
+      "employment_terms",
+      "contract_revisions",
+      "rule_profiles",
+      "rule_profile_versions",
+      "settings.business_day",
+    ]),
+  });
+});

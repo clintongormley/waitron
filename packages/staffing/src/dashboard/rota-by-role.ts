@@ -192,15 +192,17 @@ export class RotaByRole extends LitElement {
       small.warning {
         color: var(--wt-color-warning);
       }
-      small.danger {
+      .danger {
         color: var(--wt-color-danger);
       }
       .note {
         font-size: var(--wt-font-size-sm);
       }
-      th[data-over-contract] .hours {
-        color: var(--wt-color-warning);
-        font-weight: var(--wt-font-weight-bold);
+      .hours {
+        font-weight: var(--wt-font-weight-normal);
+      }
+      .cell > .danger + .add {
+        margin-block-start: var(--wt-space-1);
       }
       .swatch {
         display: inline-block;

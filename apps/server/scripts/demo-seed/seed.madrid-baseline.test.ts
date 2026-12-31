@@ -839,6 +839,11 @@ for (const locale of ["en", "es"] as const) {
     delete historicalSeeded.tables.rule_profile_versions;
     delete historicalSeeded.tables.employment_terms;
     delete historicalSeeded.tables.contract_revisions;
+    delete historicalSeeded.tables.before_waitron;
+    delete historicalSeeded.tables.payroll_additions;
+    delete historicalSeeded.tables.time_off_choices;
+    delete historicalSeeded.tables.balance_corrections;
+    delete historicalSeeded.tables.payroll_months;
     delete historicalSeeded.tables.tip_openings;
     delete historicalSeeded.tables.tip_members;
     delete historicalSeeded.tables.tip_rules;
@@ -4027,6 +4032,96 @@ for (const locale of ["en", "es"] as const) {
         contract_revisions: {
           columns: [tipColumn("person_id", 1), countColumn("revision")],
           foreignKeys: [personKey("person_id", 0)],
+          rows: {},
+        },
+        before_waitron: {
+          columns: [
+            tipColumn("id", 1),
+            tipColumn("employment_id", 0),
+            tipColumn("count_from", 0, 0),
+            { ...countColumn("worked_minutes"), notnull: 0 },
+            { ...countColumn("holiday_days"), notnull: 0 },
+            { ...countColumn("owed_minutes"), notnull: 0 },
+            tipColumn("owed_by", 0, 0),
+            createdBy,
+            tipColumn("created_at", 0),
+          ],
+          foreignKeys: [
+            personKey("created_by_person_id", 0),
+            { ...personKey("employment_id", 1), table: "employments" },
+          ],
+          rows: {},
+        },
+        payroll_additions: {
+          columns: [
+            tipColumn("id", 1),
+            tipColumn("employment_id", 0),
+            tipColumn("month", 0),
+            tipColumn("kind", 0),
+            { ...countColumn("minutes"), notnull: 0 },
+            { ...countColumn("days"), notnull: 0 },
+            { ...countColumn("holiday_year"), notnull: 0 },
+            countColumn("answers_question", "false"),
+            tipColumn("removed_at", 0, 0),
+            tipColumn("removed_by_person_id", 0, 0),
+            createdBy,
+            tipColumn("created_at", 0),
+          ],
+          foreignKeys: [
+            personKey("created_by_person_id", 0),
+            personKey("removed_by_person_id", 1),
+            { ...personKey("employment_id", 2), table: "employments" },
+          ],
+          rows: {},
+        },
+        time_off_choices: {
+          columns: [
+            tipColumn("id", 1),
+            tipColumn("employment_id", 0),
+            tipColumn("month", 0),
+            createdBy,
+            tipColumn("created_at", 0),
+          ],
+          foreignKeys: [
+            personKey("created_by_person_id", 0),
+            { ...personKey("employment_id", 1), table: "employments" },
+          ],
+          rows: {},
+        },
+        balance_corrections: {
+          columns: [
+            tipColumn("id", 1),
+            tipColumn("employment_id", 0),
+            tipColumn("side", 0),
+            countColumn("from_amount"),
+            countColumn("to_amount"),
+            { ...countColumn("holiday_year"), notnull: 0 },
+            tipColumn("take_by", 0, 0),
+            tipColumn("reason", 0),
+            createdBy,
+            tipColumn("created_at", 0),
+          ],
+          foreignKeys: [
+            personKey("created_by_person_id", 0),
+            { ...personKey("employment_id", 1), table: "employments" },
+          ],
+          rows: {},
+        },
+        payroll_months: {
+          columns: [
+            tipColumn("employment_id", 1),
+            tipColumn("month", 2),
+            tipColumn("closure_id", 0),
+            countColumn("extra_part_time_minutes"),
+            countColumn("extra_full_time_minutes"),
+            countColumn("changes_part_time_minutes"),
+            countColumn("changes_full_time_minutes"),
+            tipColumn("created_at", 0),
+          ],
+          foreignKeys: [
+            { ...personKey("closure_id", 0), table: "pay_period_closures" },
+            { ...personKey("employment_id", 1), table: "employments" },
+          ],
           rows: {},
         },
       };

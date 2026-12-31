@@ -1486,6 +1486,8 @@ canvi o de la restauració, el compte i la taula continuen oberts encara que hi 
 
 Si el servidor emet un tiquet al tancament de la jornada sense el nom de ningú del personal, **Mostra els detalls**, a **Comandes**, mostra **El servidor, al tancament de la jornada** al costat del tiquet.
 
+Quan obres el tiquet rectificatiu d’un compte reobert, una línia damunt del tiquet t’indica si el servidor va tancar el compte al final de la jornada i a quina hora.
+
 A **Grup**, si la taula es va tancar al final de la jornada, veuràs **en tancar la jornada** després de l’hora de tancament. Si la va tancar algú del personal, en veuràs el nom. Veuràs **En línia** quan una comanda des del mòbil assegui el grup.
 
 Per trobar un compte emès al final de la jornada, tria el dia en què es va obrir a **Vendes i cobraments**.
@@ -2295,7 +2297,7 @@ al compte o a la llista de pagaments sota la finestra. Tanca la llista o torna a
 compte o a la comanda del Taulell.
 Un cop emesa la factura del compte, pots retornar
 fins a l’import cobrat de més. Abans d’emetre-la, si introdueixes més que l’excés, tria un motiu.
-Obre **Mostra els pagaments** al compte o a la comanda del Taulell per veure cada pagament, cada import deixat de propina i cada devolució, i consultar els justificants de devolucions anteriors. En un compte reobert, **Descompte** mostra la suma de les devolucions anteriors que redueixen l’import pendent. Cada devolució continua a l’historial de pagaments.
+Obre **Mostra els pagaments** al compte o a la comanda del Taulell per veure cada pagament, cada import deixat de propina i cada devolució, i consultar els justificants de devolucions anteriors. En un compte reobert, **Descompte** mostra la suma de les devolucions anteriors que redueixen l’import pendent. Cada devolució continua a l’historial de pagaments. Per comprovar quant ha quedat al local, resta **Retornat** de **Pagat**. No comptis **Devolució a la targeta en curs** fins que el proveïdor de la targeta la confirmi.
 Després d’obrir la finestra de devolució del compte des de **Mostra els pagaments**, fes servir el botó o
 el gest de tornar enrere del navegador per tornar a la llista.
 Fes servir el botó o el gest de tornar enrere del navegador per tornar de **Retorna** a **Cobra**.

@@ -37,6 +37,7 @@ import {
 } from "./receipt-printer-note.js";
 import { renderReceipt } from "./till-receipt-preview.js";
 import {
+  dayCloseNote,
   deliveryRefusalLine,
   fullInvoiceLineNote,
   outsidePaymentFacts,
@@ -942,8 +943,8 @@ export class TillTicketView extends LitElement {
       back: () =>
         this.dispatchEvent(new CustomEvent("back-to-find-bill", { bubbles: true, composed: true })),
       body: html`${fullInvoiceLineNote(this.fullInvoiceLine, this.fullInvoiceLineParts)}
-      ${renderReceipt(r, r.locale ?? this.invoiceLocale)} ${this.#receiptNotes(choosesPrinter)}
-      ${takenOffByNote(r)} ${this.history?.(this)}`,
+      ${dayCloseNote(r)} ${renderReceipt(r, r.locale ?? this.invoiceLocale)}
+      ${this.#receiptNotes(choosesPrinter)} ${takenOffByNote(r)} ${this.history?.(this)}`,
       foot: ticketActions(this, {
         printActions: this.#receiptPrintActions(
           failedPrintSuperseded(this) || (choosesPrinter && this.#printAgainSheet.printsReceipt),

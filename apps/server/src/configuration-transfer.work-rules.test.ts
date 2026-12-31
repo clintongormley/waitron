@@ -1,3 +1,4 @@
+import { asc } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { NEUTRAL_WORK_RULES, type RuleFigures } from "@waitron/country";
 import { persons, withFoldedPersonKeys } from "@waitron/db";
@@ -5,6 +6,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { validateConfigurationBundle, type ConfigurationBundle } from "@waitron/provisioning";
 import {
+  beforeWaitron,
   contractRevisions,
   employmentTerms,
   employments,
@@ -84,8 +86,25 @@ async function venueWithContracts() {
     ])
     .returning();
   await source.db.insert(contractRevisions).values({ personId: ana!.id, revision: 3 });
+  const before = await source.db
+    .insert(beforeWaitron)
+    .values([
+      { employmentId: hers!.id, createdByPersonId: by, createdAt: "2026-01-02T10:00:00.000Z" },
+      {
+        employmentId: hers!.id,
+        countFrom: "2026-02-01",
+        workedMinutes: 9600,
+        holidayDays: 3,
+        owedMinutes: 90,
+        owedBy: "2026-05-31",
+        createdByPersonId: by,
+        createdAt: "2026-02-02T10:00:00.000Z",
+      },
+      { employmentId: admins!.id, workedMinutes: 60, createdByPersonId: by },
+    ])
+    .returning();
   const bundle = await practice.exported();
-  return { ...practice, profile: profile!, versions, contract: hers!, terms, bundle };
+  return { ...practice, profile: profile!, versions, contract: hers!, terms, before, bundle };
 }
 
 const byDay = (a: { startsOn: string }, b: { startsOn: string }) =>
@@ -156,6 +175,23 @@ it("imports a returning employee but refuses two contracts covering the same day
     [contract.personId, "2025-01-01"],
     [contract.personId, "2026-01-01"],
   ]);
+});
+
+it("brings every save of what a contract had before Waitron, and no decision about its hours", async () => {
+  const from = await venueWithContracts();
+  for (const table of [
+    "payroll_additions",
+    "time_off_choices",
+    "balance_corrections",
+    "payroll_months",
+  ])
+    expect(from.bundle.tables).not.toHaveProperty(table);
+  await setUpImporting(target, from.importInto(from.bundle));
+
+  // The exporting person's own contract stays behind, and its row with it.
+  expect(
+    await target.db.select().from(beforeWaitron).orderBy(asc(beforeWaitron.createdAt)),
+  ).toEqual(from.before.slice(0, 2).map((row) => ({ ...row, createdByPersonId: null })));
 });
 
 it("refuses a file whose profiles or terms the box could not have written, naming the field", async () => {

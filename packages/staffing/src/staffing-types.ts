@@ -1,4 +1,5 @@
 // Browser-safe and type-only: the dashboard reads its shapes from here, never from a server file.
+import type { WorkRulesData } from "@waitron/workforce/work-rules";
 import type { CalendarColour } from "@waitron/venue-service/hours-types";
 import type { AreaRef, StaffingBlock } from "./slots.js";
 
@@ -140,6 +141,7 @@ export interface OmittedShift {
 export interface RotaWeek {
   previousWeekHasShifts: boolean;
   timeZone: string;
+  breakRule: WorkRulesData["breakRule"];
   week: string;
   version: { id: string; status: "draft" | "published"; changedSincePublished: boolean } | null;
   /** The seasons the week's days fall in, in the order the days first name them. */

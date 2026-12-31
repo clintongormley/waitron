@@ -1597,6 +1597,8 @@ restauración, a conta e a mesa seguen abertas aínda que respondas, ata que pec
 
 Se o servidor emite un tícket ao peche da xornada sen o nome de ninguén do persoal, **Amosa os detalles**, en **Pedidos**, mostra **O servidor, ao peche da xornada** a carón do tícket.
 
+Cando abres o tícket rectificativo dunha conta reaberta, unha liña enriba do tícket indica se o servidor pechou a conta ao final da xornada e a que hora.
+
 En **Grupo**, se a mesa se pechou ao final da xornada, verás **ao pechar a xornada** despois da hora de peche. Se a pechou alguén do persoal, verás o seu nome. Verás **En liña** cando un pedido desde o móbil sente o grupo.
 
 Para atopar unha conta emitida ao rematar o día, escolle o día en que se abriu en **Vendas e
@@ -2461,7 +2463,7 @@ Pecha a lista ou volve atrás outra vez para volver á conta ou ao pedido de mos
 
 Unha vez emitida a factura da conta, podes
 devolver como máximo o que se pagou de máis. Antes de emitila, se introduces máis que ese exceso,
-escolle un motivo. Abre **Ver os pagamentos** na conta ou no pedido de mostrador para ver cada pagamento, cada importe deixado de propina e cada devolución, e consultar os xustificantes de devolución anteriores. Nunha conta reaberta, **Desconto** mostra a suma das devolucións anteriores que reducen o importe pendente. Cada devolución segue no historial de pagamentos. Se abres a xanela de devolución da conta desde
+escolle un motivo. Abre **Ver os pagamentos** na conta ou no pedido de mostrador para ver cada pagamento, cada importe deixado de propina e cada devolución, e consultar os xustificantes de devolución anteriores. Nunha conta reaberta, **Desconto** mostra a suma das devolucións anteriores que reducen o importe pendente. Cada devolución segue no historial de pagamentos. Para comprobar canto quedou no local, resta **Devolto** de **Pagado**. Non contes **Devolución á tarxeta en curso** ata que o provedor da tarxeta a confirme. Se abres a xanela de devolución da conta desde
 **Ver os pagamentos**, usa o botón ou xesto de retroceso do navegador para volver á lista.
 
 Usa o botón ou xesto de retroceso do navegador para volver de **Devolve** a **Cobra**.

@@ -4,11 +4,12 @@ import "./errors.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { and, eq, sql } from "drizzle-orm";
-import { AppError } from "@waitron/shared";
-import { withTransaction, type Database, type Transaction } from "@waitron/db";
+import { addDay, AppError, businessDayAt } from "@waitron/shared";
+import { readVenueClock, withTransaction, type Database, type Transaction } from "@waitron/db";
 import {
   authorizeManager,
   holds,
+  persons,
   resolveManagementSession,
   type Permission,
 } from "@waitron/identity";
@@ -21,11 +22,13 @@ import {
   listPendingSwaps,
   setAbsenceStatus,
   listPendingAbsences,
+  readWorkRules,
   rosterVersions,
   validateRoster,
-  type PlannedShift,
+  type RosterBreach,
+  type WorkRulesData,
 } from "@waitron/workforce";
-import { resolveWorkTimeRuleset, WORK_TIME_RULES_NOT_FOUND } from "@waitron/workforce-es";
+import { weekStartOf, type PlannedShift } from "@waitron/workforce/roster-validation";
 import { createErrorBoundary } from "@waitron/server-kit";
 import { readJsonBody } from "@waitron/server-kit";
 import { requireManagementSession } from "@waitron/server-kit";
@@ -35,7 +38,6 @@ import { markAttendanceSourceChanged } from "./attendance-source-changes.js";
 
 export interface WorkforceApiDeps {
   attendanceEnabled: boolean;
-  resolveRules?: typeof resolveWorkTimeRuleset;
   db: Database;
   // The chain a clock event or correction would be appended under. No handler below reads it yet:
   // it is plumbed ahead of a clock-in route.
@@ -63,7 +65,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "roster.period_already_published": 409,
   "shift.not_found": 404,
   "shift.invalid": 400,
-  [WORK_TIME_RULES_NOT_FOUND]: 409,
   "swap.not_found": 404,
   "swap.not_decidable": 409,
   "swap.started": 409,
@@ -105,6 +106,51 @@ function requireDecision(v: unknown): "approved" | "rejected" {
   return v;
 }
 
+/** The breaches of the week `period` is in, and the rules they were found with: those of everybody
+ * active, whom the Rota offers for a shift, and of anybody else with a shift in the weeks read. */
+async function readRosterBreaches(
+  tx: Transaction,
+  period: string,
+): Promise<{ breaches: RosterBreach[]; rules: WorkRulesData; around: PlannedShift[] }> {
+  const week = weekStartOf(period);
+  const clock = await readVenueClock(tx);
+  const shifts: PlannedShift[] = [];
+  const around: PlannedShift[] = [];
+  // A changed cutover can put a shift's business day outside its roster week.
+  for (const offset of [-7, 0, 7]) {
+    const roster = await backend.getRoster(tx, { period: addDay(week, offset) });
+    for (const {
+      id: shiftId,
+      personId,
+      startsAt,
+      endsAt,
+      startsOffsetMinutes,
+      endsOffsetMinutes,
+    } of roster.shifts) {
+      const shift = {
+        shiftId,
+        personId,
+        startsAt,
+        endsAt,
+        startsOffsetMinutes,
+        endsOffsetMinutes,
+        businessDay: businessDayAt(clock, new Date(startsAt)),
+      };
+      shifts.push(shift);
+      if (offset !== 0) around.push(shift);
+    }
+  }
+  const active = await tx
+    .select({ id: persons.id })
+    .from(persons)
+    .where(eq(persons.status, "active"));
+  const personIds = [
+    ...new Set([...active.map(({ id }) => id), ...shifts.map(({ personId }) => personId)]),
+  ];
+  const rules = await readWorkRules(tx, { personIds });
+  return { breaches: validateRoster(shifts, { data: rules, weeks: [week] }), rules, around };
+}
+
 export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger): void {
   const gated = <T>(
     sessionId: string,
@@ -131,59 +177,9 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const period = requirePeriod(c.req.query("period"), "period");
-      const result = await gated(sessionId, SCHEDULE_PERMISSION, async (tx) => {
-        const ruleset = await (deps.resolveRules ?? resolveWorkTimeRuleset)(tx);
-        const date = new Date(`${period}T00:00:00Z`);
-        date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
-        const dayAt = (days: number) =>
-          new Date(date.getTime() + days * 86_400_000).toISOString().slice(0, 10);
-        const start = dayAt(0),
-          end = dayAt(7);
-        const all: PlannedShift[] = [];
-        for (const offset of [-7, 0, 7]) {
-          const week = dayAt(offset);
-          const roster = await backend.getRoster(tx, { period: week });
-          for (const shift of roster.shifts)
-            all.push({
-              shiftId: shift.id,
-              personId: shift.personId,
-              startsAt: shift.startsAt,
-              endsAt: shift.endsAt,
-              startsOffsetMinutes: shift.startsOffsetMinutes,
-              endsOffsetMinutes: shift.endsOffsetMinutes,
-            });
-        }
-        const inWeek = new Set(
-          all
-            .filter((shift) => {
-              const day = new Date(Date.parse(shift.startsAt) + shift.startsOffsetMinutes * 60_000)
-                .toISOString()
-                .slice(0, 10);
-              return day >= start && day < end;
-            })
-            .map((shift) => shift.shiftId),
-        );
-        const breaches = validateRoster(all, ruleset).filter((breach) => {
-          switch (breach.kind) {
-            case "rest_too_short":
-              return inWeek.has(breach.shiftId) || inWeek.has(breach.previousShiftId);
-            case "split_segment_too_short":
-            case "split_segment_too_long":
-            case "split_gap_too_short":
-            case "break_owed":
-            case "night_work":
-              return inWeek.has(breach.shiftId);
-            case "exceeds_daily_max":
-              return breach.workDate >= start && breach.workDate < end;
-            case "exceeds_weekly_max":
-            case "weekly_rest_insufficient":
-              return breach.weekStart === start;
-            case "overtime_cap_exceeded":
-              return false;
-          }
-        });
-        return { breaches, ruleset };
-      });
+      const result = await gated(sessionId, SCHEDULE_PERMISSION, (tx) =>
+        readRosterBreaches(tx, period),
+      );
       return c.json(result);
     }),
   );
@@ -285,13 +281,6 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
         const version = await backend.getRosterVersion(tx, {
           versionId,
         });
-        const ruleset = await (deps.resolveRules ?? resolveWorkTimeRuleset)(tx).catch(
-          (error: unknown) => {
-            if (error instanceof AppError && error.code === WORK_TIME_RULES_NOT_FOUND)
-              return undefined;
-            throw error;
-          },
-        );
         const previous = await tx
           .select({ id: rosterVersions.id })
           .from(rosterVersions)
@@ -304,14 +293,10 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
           );
         for (const row of previous) await markAttendanceSourceChanged(tx, "rota", row.id);
         await markAttendanceSourceChanged(tx, "rota", versionId);
-        const breaches = await backend.publishRoster(tx, {
-          versionId,
-          publishedByPersonId: authorizedBy,
-          ruleset,
-        });
+        await backend.publishRoster(tx, { versionId, publishedByPersonId: authorizedBy });
         for (const row of previous) await markAttendanceSourceChanged(tx, "rota", row.id);
         await markAttendanceSourceChanged(tx, "rota", versionId);
-        return breaches;
+        return (await readRosterBreaches(tx, version.periodStart)).breaches;
       });
       return c.json({ breaches });
     }),
@@ -427,5 +412,3 @@ export function mountWorkforceApi(app: Hono, deps: WorkforceApiDeps, log: Logger
     }),
   );
 }
-
-export { WORK_TIME_RULES_NOT_FOUND };

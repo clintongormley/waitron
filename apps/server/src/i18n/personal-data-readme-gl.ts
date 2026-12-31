@@ -31,12 +31,14 @@ export const galicianReadme: ReadmeWords = {
     },
     "employment.json": {
       holds:
-        "as datas de inicio e fin dos teus contratos, e as súas condicións desde cada data de efecto: xornada completa ou parcial, minutos semanais, o perfil de regras, as regras distintas para ti e quen rexistrou as condicións.",
+        "as datas de inicio e fin dos teus contratos, e as súas condicións desde cada data de efecto: xornada completa ou parcial, minutos semanais, o perfil de regras, as regras distintas para ti e, se se sabe, quen rexistrou as condicións; os teus datos de antes de Waitron, cada vez que se gardaron: o día desde o que contan as túas horas, as horas que levabas traballadas, as vacacións que xa colleras e o tempo libre que se che debía, coa data límite para collelo; as horas e as vacacións engadidas á man á nómina, tamén as que se quitaron despois; e as correccións do tempo libre que se che debe, das horas que tes que recuperar ou das vacacións que che quedan, co seu motivo. Destes datos, engadidos e correccións consta tamén quen os rexistrou, se se sabe, e quen quitou o engadido á nómina.",
       use: "O local usa os teus minutos contratados para calcular as horas adicionais.",
       sentTo: [
-        "Un responsable ou administrador pode descargar unha exportación da configuración cos teus contratos de traballo, mesmo despois de que deixes de traballar no local.",
+        "Un responsable ou administrador pode descargar unha exportación da configuración cos teus contratos de traballo e cos teus datos de antes de Waitron, mesmo despois de que deixes de traballar no local.",
       ],
-      kept: ["O servidor non elimina os contratos de traballo."],
+      kept: [
+        "Só se pode eliminar un contrato de traballo se a súa data de inicio aínda non chegou.",
+      ],
     },
     "rota.json": {
       holds:
@@ -124,7 +126,7 @@ export const galicianReadme: ReadmeWords = {
     },
     "workforce-decisions.json": {
       holds:
-        "as decisións que tomaches sobre ausencias, cambios de quenda e asistencia doutras persoas do persoal, coas referencias dos rexistros, os resultados e as horas das decisións. Tamén figuran os períodos do cadro de quendas que publicaches e cando o fixeches.",
+        "as decisións que tomaches sobre ausencias, cambios de quenda e asistencia doutras persoas do persoal, coas referencias dos rexistros, os resultados e as horas das decisións. Tamén figuran os períodos do cadro de quendas que publicaches e cando o fixeches. Das condicións de contrato que rexistraches para outras persoas, e das cifras de perfís de regras que rexistraches, dá as referencias dos rexistros e as datas e horas.",
       use: "O local usa estes datos para dar conta das decisións sobre o persoal.",
     },
     "handover-activations.json": {

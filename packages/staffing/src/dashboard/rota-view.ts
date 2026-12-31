@@ -3,7 +3,8 @@ import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import { mondayOf } from "@waitron/venue-service/dashboard/calendar-grid";
-import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
+import { warningListStyles } from "./rota-warning-list.js";
+import { rotaHead, warningSummary } from "./rota-head.js";
 import { publishIssues } from "./publish-dialog.js";
 import { assignmentQuestion, confirmAssignment, conflict } from "./rota-conflicts.js";
 import "./shift-edit-dialog.js";
@@ -40,7 +41,7 @@ import { layoutSwitch } from "./rota-choice.js";
 import { areaOptions } from "./area-options.js";
 import { areaKey, type AreaRef, type Slot } from "../slots.js";
 import type { OmittedShift, RotaWeek } from "../staffing-types.js";
-import type { StaffingApi } from "./client.js";
+import type { RotaWarnings, StaffingApi } from "./client.js";
 import {
   EVERYONE,
   attentionTargets,
@@ -79,7 +80,7 @@ type Grid = LitElement & { focusTarget(target: Target): boolean };
 const sameSlotFields = ["staffRoleId", "startsAt", "endsAt", "start", "end"] as const;
 /** Handed to the grids and the publication dialog until the warnings load: one array, so a
  *  redraw meanwhile does not hand them a changed property. */
-const NO_BREACHES: readonly RosterBreach[] = Object.freeze([]);
+const NO_BREACHES: Readonly<RotaWarnings["breaches"]> = Object.freeze([]);
 
 /** The venue's business day now. The read gives only its own week's changeovers, so a day just
  *  outside the week is taken to change over as its nearest day in the week does. */
@@ -98,6 +99,7 @@ function businessDayNow(read: RotaWeek): string {
 export class RotaView extends LitElement {
   static override styles = [
     baseStyles,
+    warningListStyles,
     ListRefusalActions.styles,
     emptyReadMessageStyles,
     firstReadNoticeStyles,
@@ -143,7 +145,8 @@ export class RotaView extends LitElement {
       .joined {
         white-space: nowrap;
       }
-      .count {
+      .count,
+      .labour {
         min-block-size: var(--wt-tap-min);
         padding: 0;
         border: 0;
@@ -296,12 +299,14 @@ export class RotaView extends LitElement {
     staffRoleId?: string;
   };
   @state() private busy = false;
-  @state() private warnings?: { breaches: RosterBreach[]; ruleset: WorkTimeRuleset | null };
+  @state() private warnings?: RotaWarnings;
   @state() private warningsError?: ReturnType<typeof readFailure>;
   @state() private copying = false;
   #awaitingCopyRead = false;
   @state() private omitted?: OmittedShift[];
   @state() private swapNotice: number | undefined;
+  #summary?: ReturnType<typeof warningSummary>;
+  @state() private showingWarnings = false;
   @state() private publishing = false;
   @state() private publishError = "";
   @state() narrow = false;
@@ -461,6 +466,7 @@ export class RotaView extends LitElement {
       this.editor = undefined;
       this.warnings = undefined;
       this.warningsError = undefined;
+      this.showingWarnings = false;
       this.publishing = false;
       this.swapNotice = undefined;
       this.copying = false;
@@ -475,6 +481,11 @@ export class RotaView extends LitElement {
       this.loadError = undefined;
       this.#watch();
     }
+    this.#summary =
+      this.read && this.warnings
+        ? warningSummary(this.read, this.#showOf(this.read), this.warnings)
+        : undefined;
+    if (this.#summary?.count === 0 || this.warningsError) this.showingWarnings = false;
     if (changed.has("linkedShift") && this.linkedShift) this.actionError = "";
     if (changed.has("linkedShift") || this.linkedShift) this.#syncShift();
   }
@@ -867,18 +878,6 @@ export class RotaView extends LitElement {
     }
     if (grid.focusTarget(next)) this.#stepped[kind] = next;
   }
-  #labour(read: RotaWeek, show: Show) {
-    if (!this.warnings?.ruleset) return nothing;
-    const ids = new Set(peopleShown(read, show).map((p) => p.personId));
-    const count =
-      show.kind === "everyone"
-        ? this.warnings.breaches.length
-        : this.warnings.breaches.filter((b) => ids.has(b.personId)).length;
-    return html`<span class="labour" role="status" data-test="labour-count"
-      ><span aria-hidden="true">⚠</span>
-      ${count === 1 ? t("staffing.rota.labour_one") : tf("staffing.rota.labour_count", { count: String(count) })}</span
-    >`;
-  }
   #action(read: RotaWeek, show: Show) {
     if (!this.canWrite) return nothing;
     if (read.version?.status === "published")
@@ -1043,7 +1042,6 @@ export class RotaView extends LitElement {
       read && show
         ? weekActions.rotaAttention(read, show, (k) => void this.#step(read, show, k))
         : undefined;
-    const published = read?.version?.status === "published";
     const action = read && !setup ? this.#action(read, show!) : nothing;
     const failure = panelReadFailure(this.loadError, this.warningsError);
     const notice = failure
@@ -1081,20 +1079,16 @@ export class RotaView extends LitElement {
                 ${
                   setup
                     ? nothing
-                    : html`<div class="end">
-                        <wt-lozenge data-test="state" tone=${published ? "success" : "neutral"}
-                          >${t(published ? "staffing.rota.published" : "staffing.rota.draft")}</wt-lozenge
-                        >
-                        ${
-                          !published && read.version?.changedSincePublished
-                            ? html`<span class="note" data-test="still-published"
-                                >${t("staffing.rota.still_published")}</span
-                              >`
-                            : nothing
-                        }
-                        <span class="attention" data-test="attention">${attention!.body}</span>
-                        ${this.#labour(read, show!)} ${this.narrow ? nothing : action}
-                      </div>`
+                    : rotaHead(
+                        read,
+                        this.#summary,
+                        this.showingWarnings,
+                        (open) => {
+                          this.showingWarnings = open;
+                        },
+                        attention!.body,
+                        this.narrow ? nothing : action,
+                      )
                 }`
             : nothing
         }
@@ -1156,7 +1150,8 @@ export class RotaView extends LitElement {
                     ? html`<slot-picker
                         .week=${read}
                         .pickedSlot=${this.picked}
-                        .ruleset=${this.warnings?.ruleset ?? null}
+                        .rules=${this.warnings?.rules ?? null}
+                        .around=${this.warnings?.around}
                         .busy=${this.busy}
                         .error=${this.actionError}
                         .showCancel=${this.narrow}
@@ -1168,6 +1163,7 @@ export class RotaView extends LitElement {
                       ></slot-picker>`
                     : this.openDay
                       ? html`<rota-open-slots
+                          .rules=${this.warnings?.rules ?? null}
                           .week=${read}
                           .personId=${this.openDay.personId}
                           .businessDay=${this.openDay.businessDay}

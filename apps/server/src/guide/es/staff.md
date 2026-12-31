@@ -213,6 +213,8 @@ los recibos que entregaste y los ajustes que guardaste por última vez.
 También verás cuándo creaste una clave maestra.
 Si decidiste sobre las ausencias, los cambios de turno o las respuestas de asistencia de otras
 personas, o publicaste un cuadrante, busca las referencias y las fechas en `workforce-decisions.json`.
+Si registraste condiciones de contrato para otras personas, o cifras de perfiles de reglas, ese
+archivo también da sus referencias y fechas.
 
 Consulta `menu-publications.json` para ver las ediciones de carta que publicaste o programaste
 y las cancelaciones que constan a tu nombre. Si Reservas está activado, `bookings-created.json`
@@ -373,6 +375,8 @@ La caja también vuelve al inicio de sesión tras 30 segundos sin tocar la panta
 ## Planifica los turnos {#rota}
 
 Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas personas y publicas los turnos. En **Mostrar**, elige un área o míralas todas. En **Mes** ves cuántas personas necesita cada área. Encima de cada semana con turnos, comprueba si pone **Publicado** o **Borrador**. Elige una fecha para ver los roles y las horas, y selecciona **Turnos de esta semana** para abrir esa semana. **Hoy** te lleva a la semana o al mes actual.
+
+Selecciona el número de avisos para ver qué debes revisar de cada persona. El turno muestra la duración del descanso en gris. Si el descanso no cuenta como trabajo, un turno de 8 h 15 min con 15 min de descanso suma 8 h a la semana.
 
 Elige **Rol** para ver quién cubre cada puesto o **Persona** para revisar la semana de cada persona. Si eliges un área, **Persona** muestra a quienes tienen un turno allí o un rol necesario en esa área, incluidos sus turnos en otras áreas. El navegador recuerda ambas opciones. Siempre publicas la semana completa.
 

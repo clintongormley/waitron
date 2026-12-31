@@ -5,6 +5,9 @@
 **Sub-project:** 16 (Workforce) in the architecture design §2 phasing table. Introduces a launch
 slice of sub-project 5 (Identity) as its foundation — see §3 D0.
 
+> 2026-12-31: A2691 part 4a moves the scheduling checks from `convenio_config` to each person's
+> contract and rule profile.
+
 ---
 
 ## 1. Scope and framing

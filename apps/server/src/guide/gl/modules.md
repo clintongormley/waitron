@@ -158,8 +158,8 @@ e as comprobacións de pagamentos. Para volver engadir lectores, activa Pagament
 reinicia o servidor e activa o provedor.
 
 Coa normativa laboral española desactivada podes seguir planificando quendas e rexistrando
-a xornada. As comprobacións da normativa española e a exportación do rexistro horario para España
-non estarán dispoñibles ata que actives o módulo e reinicies o servidor. A descarga de datos
+a xornada. A exportación do rexistro horario para España
+non estará dispoñible ata que actives o módulo e reinicies o servidor. A descarga de datos
 persoais conserva as fichaxes en `clock-entries.json`. Mentres o módulo estea desactivado,
 omite os ficheiros `time-record.pdf` e `time-record.xlsx` en formato español.
 

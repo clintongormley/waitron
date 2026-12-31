@@ -196,7 +196,14 @@ it.each<[string, () => void, [string, string][]]>([
     "waiting for a refund",
     () =>
       (box.balance = {
-        payments: [{ ...card, refunds: [{ id: "r", state: "pending" }] as never }],
+        payments: [
+          {
+            ...card,
+            refunds: [
+              { id: "r", state: "pending", appliedAmount: "20.00", tipAmount: "0.00" },
+            ] as never,
+          },
+        ],
       }),
     [],
   ],
@@ -1266,6 +1273,7 @@ describe("SumUp refund on the reopened bill", () => {
     const { el } = await waiting("2026-10-17T09:59:01Z");
     const totals = inOwn(el, "[data-bill-totals]")!;
     expect(totals.textContent).toContain("Refund waiting for SumUp");
+    expect(totals.querySelectorAll("[data-waiting-refund], [data-pay-refunding]")).toHaveLength(1);
     expect(totals.textContent).toContain("€8.50");
     expect(totals.textContent).not.toContain("Overpaid");
     expect(inOwn(el, "[data-foot=refund], [data-keep-as-tip]")).toBeNull();
@@ -1282,6 +1290,9 @@ describe("SumUp refund on the reopened bill", () => {
     const actions = () =>
       list()?.querySelector("[data-payment-refunded] till-refund-waiting")?.shadowRoot;
     await expect.poll(() => actions()?.textContent).toContain("Count as not refunded");
+    expect(list()!.querySelectorAll("[data-pay-refunding], [data-payment-refunded]")).toHaveLength(
+      1,
+    );
     actions()!.querySelector<HTMLElement>(".ask-actions wt-button")!.click();
     await expect
       .poll(() => api.checkBillRefund!.mock.calls)

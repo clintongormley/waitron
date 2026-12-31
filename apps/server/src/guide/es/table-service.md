@@ -1546,6 +1546,8 @@ traspaso o de la restauración, la cuenta y su mesa siguen abiertas aunque respo
 
 Si el servidor emite un ticket al cierre del día sin el nombre de nadie del personal, **Ver detalle**, en **Pedidos**, muestra **El servidor, al cierre del día** junto al ticket.
 
+Cuando abres el ticket rectificativo de una cuenta reabierta, una línea encima del ticket te indica si el servidor cerró la cuenta al final del día y a qué hora.
+
 En **Grupo**, si la mesa se cerró al terminar el día, verás **al cerrar el día** después de la hora de cierre. Si la cerró alguien del personal, verás su nombre. Verás **En línea** cuando un pedido desde el móvil siente al grupo.
 
 Si la cuenta se emitió al terminar el día de trabajo, selecciona el día en que se abrió en
@@ -2398,7 +2400,7 @@ para regresar a la cuenta o al pedido de mostrador.
 Si ya se ha emitido el ticket o la factura, puedes devolver
 hasta el importe pagado de más. Antes de que se emita, si introduces un importe mayor, elige un
 motivo. Abre **Ver pagos** en
-la cuenta o en el pedido de mostrador para ver cada pago, cada importe dejado de propina y cada devolución, y consultar los justificantes de devoluciones anteriores. En una cuenta reabierta, **Descuento** muestra la suma de las devoluciones anteriores que reducen el importe pendiente. Cada devolución sigue en el historial de pagos.
+la cuenta o en el pedido de mostrador para ver cada pago, cada importe dejado de propina y cada devolución, y consultar los justificantes de devoluciones anteriores. En una cuenta reabierta, **Descuento** muestra la suma de las devoluciones anteriores que reducen el importe pendiente. Cada devolución sigue en el historial de pagos. Para comprobar cuánto te has quedado, resta **Devuelto** de **Pagado**. No cuentes **Devolución a la tarjeta en curso** hasta que el proveedor de la tarjeta la confirme.
 Si abres la ventana de devolución de la cuenta desde **Ver pagos**, usa el botón o el gesto Atrás
 del navegador para volver a la lista.
 Usa el botón o el gesto Atrás del navegador para volver de **Devolver** a **Cobrar**.

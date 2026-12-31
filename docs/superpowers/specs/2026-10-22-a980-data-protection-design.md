@@ -129,6 +129,11 @@ _2026-12-30, A2691 part 2a: a contract (s8) also has dated terms, `employment_te
 minutes a week, the rule profile, the rules that differ for the person and who recorded them. They are in the
 person's own copy and, without who recorded them, in the configuration export._
 
+_2026-12-31, A2696 part 2a: a contract (s8) also has what the person brought from before Waitron
+(`before_waitron`), hours and holidays put on payroll (`payroll_additions`) and corrections
+(`balance_corrections`), all in the person's own copy. Only `before_waitron` is in the configuration
+export, without who recorded it. `time_off_choices` and `payroll_months` are in neither._
+
 - s1 `persons` (`packages/identity/src/schema/persons.ts:31-37`)
 - s2 `persons.ts:52-62`; `management_account_actions` (`packages/identity/src/schema/management-account-actions.ts:14-19`)
 - s3 `persons.ts:38`

@@ -46,30 +46,38 @@ const en = {
   "staffing.rota.open_swaps":
     "{count} swap requests are open for this week. Open swap requests pause while the rota is in draft.",
 
-  "staffing.rota.labour_count": "{count} labour warnings",
-  "staffing.rota.labour_one": "1 labour warning",
-  "staffing.rota.warnings_error": "The labour warnings could not be loaded.",
+  "staffing.rota.labour_count": "{count} warnings",
+  "staffing.rota.labour_one": "1 warning",
+  "staffing.rota.no_warnings": "No warnings",
+  "staffing.rota.warnings_error": "The warnings could not be loaded.",
   "staffing.rota.publish": "Publish week",
+  "staffing.rota.no_contract": "No contract",
   "staffing.rota.publish_anyway": "Publish anyway",
   "staffing.rota.back": "Back to the rota",
   "staffing.rota.publish_error": "Could not publish the week: {reason}",
-  "staffing.breach.rest_too_short": "{restMinutes} h rest; minimum {requiredMinutes} h",
+  "staffing.breach.rest_overlap":
+    "Shifts overlap by {restMinutes} on {day} at {time}. {source}: at least {requiredMinutes} rest.",
+  "staffing.breach.rest_too_short":
+    "{restMinutes} rest before {day} {time}. {source}: at least {requiredMinutes}.",
   "staffing.breach.exceeds_daily_max":
-    "{workDate}: {plannedMinutes} h planned; daily maximum {maxMinutes} h",
-  "staffing.breach.exceeds_weekly_max": "{plannedMinutes} h planned; weekly maximum {maxMinutes} h",
-  "staffing.breach.weekly_rest_insufficient":
-    "{longestRestMinutes} h weekly rest; minimum {requiredMinutes} h",
-  "staffing.breach.break_owed": "{minBreakMinutes} min break owed after {thresholdMinutes} h",
-  "staffing.breach.night_work": "{nightMinutes} h night work",
+    "{plannedMinutes} planned on {day}. {source}: at most {maxMinutes}.",
+  "staffing.breach.exceeds_weekly_max":
+    "{plannedMinutes} planned this week. {source}: at most {maxMinutes}.",
+  "staffing.breach.over": "{over} over",
+  "staffing.breach.contract": "{over} over. Contract: {contract}.",
+  "staffing.breach.contract_extra": "{over} over. Contract: {contract}, and up to {extra} extra.",
+  "staffing.breach.custom": "Custom rule",
   "staffing.breach.split_segment_too_short":
-    "Split stretch {plannedMinutes} min; minimum {limitMinutes} min",
+    "{plannedMinutes} in one part. {source}: at least {limitMinutes}.",
   "staffing.breach.split_segment_too_long":
-    "Split stretch {plannedMinutes} min; maximum {limitMinutes} min",
+    "{plannedMinutes} in one part. {source}: at most {limitMinutes}.",
   "staffing.breach.split_gap_too_short":
-    "Split gap {gapMinutes} min; minimum {requiredMinutes} min",
+    "{gapMinutes} between parts. {source}: at least {requiredMinutes}.",
   "staffing.breach.split_gap_overlap":
-    "Shifts overlap by {overlapMinutes} min; minimum gap {requiredMinutes} min",
-  "staffing.breach.overtime_cap_exceeded": "{overtimeMinutes} h overtime; cap {capMinutes} h",
+    "Shifts overlap by {overlapMinutes}. {source}: at least {requiredMinutes} between parts.",
+  "staffing.breach.split_gap_too_long":
+    "{gapMinutes} between parts. {source}: at most {maxMinutes}.",
+  "staffing.breach.split_not_allowed": "Split shift. {source}: not allowed.",
 
   "staffing.rota.unfilled_count": "{count} unfilled",
   "staffing.rota.tab": "Rota",
@@ -101,7 +109,6 @@ const en = {
   "staffing.rota.load_error": "The rota could not be loaded.",
   "staffing.rota.save_error": "Could not fill the slot: {reason}",
   "staffing.rota.staff_role": "Staff role",
-  "staffing.rota.would_go_over": "would go over {contract} contract",
   "staffing.rota.hours": "{planned} / {contract}",
   "staffing.rota.draft": "Draft",
   "staffing.rota.season_unavailable": "This season is no longer available.",
@@ -135,7 +142,7 @@ const en = {
   "staffing.rota.open_other": "Other open slots this day",
   "staffing.rota.no_open": "No open slots this day.",
   "staffing.rota.another_shift": "Another shift…",
-  "staffing.rota.would_make": "would make {planned} / {contract}",
+  "staffing.rota.break": "{length} break",
   "staffing.rota.over": "not needed",
   "staffing.rota.free": "free",
   "staffing.rota.leave": "on leave",
@@ -342,31 +349,39 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.open_swaps":
     "Hay {count} solicitudes de cambio abiertas para esta semana. Las solicitudes de cambio abiertas se pausan mientras el cuadrante está en borrador.",
 
-  "staffing.rota.labour_count": "{count} avisos laborales",
-  "staffing.rota.labour_one": "1 aviso laboral",
-  "staffing.rota.warnings_error": "No se pudieron cargar los avisos laborales.",
+  "staffing.rota.labour_count": "{count} avisos",
+  "staffing.rota.labour_one": "1 aviso",
+  "staffing.rota.no_warnings": "Sin avisos",
+  "staffing.rota.warnings_error": "No se pudieron cargar los avisos.",
   "staffing.rota.publish": "Publicar semana",
+  "staffing.rota.no_contract": "Sin contrato",
   "staffing.rota.publish_anyway": "Publicar de todos modos",
   "staffing.rota.back": "Volver al cuadrante",
   "staffing.rota.publish_error": "No se pudo publicar la semana: {reason}",
-  "staffing.breach.rest_too_short": "{restMinutes} h de descanso; mínimo {requiredMinutes} h",
+  "staffing.breach.rest_overlap":
+    "Los turnos se solapan {restMinutes} el {day} a las {time}. {source}: al menos {requiredMinutes} de descanso.",
+  "staffing.breach.rest_too_short":
+    "{restMinutes} de descanso antes del {day} {time}. {source}: al menos {requiredMinutes}.",
   "staffing.breach.exceeds_daily_max":
-    "{workDate}: {plannedMinutes} h previstas; máximo diario {maxMinutes} h",
+    "{plannedMinutes} previstas el {day}. {source}: como máximo {maxMinutes}.",
   "staffing.breach.exceeds_weekly_max":
-    "{plannedMinutes} h previstas; máximo semanal {maxMinutes} h",
-  "staffing.breach.weekly_rest_insufficient":
-    "{longestRestMinutes} h de descanso semanal; mínimo {requiredMinutes} h",
-  "staffing.breach.break_owed": "{minBreakMinutes} min de pausa tras {thresholdMinutes} h",
-  "staffing.breach.night_work": "{nightMinutes} h de trabajo nocturno",
+    "{plannedMinutes} previstas esta semana. {source}: como máximo {maxMinutes}.",
+  "staffing.breach.over": "{over} de más",
+  "staffing.breach.contract": "{over} de más. Contrato: {contract}.",
+  "staffing.breach.contract_extra":
+    "{over} de más. Contrato: {contract} y hasta {extra} adicionales.",
+  "staffing.breach.custom": "Regla personalizada",
   "staffing.breach.split_segment_too_short":
-    "Turno partido de {plannedMinutes} min; mínimo {limitMinutes} min",
+    "{plannedMinutes} en una parte. {source}: al menos {limitMinutes}.",
   "staffing.breach.split_segment_too_long":
-    "Turno partido de {plannedMinutes} min; máximo {limitMinutes} min",
+    "{plannedMinutes} en una parte. {source}: como máximo {limitMinutes}.",
   "staffing.breach.split_gap_too_short":
-    "Pausa entre turnos de {gapMinutes} min; mínimo {requiredMinutes} min",
+    "{gapMinutes} entre partes. {source}: al menos {requiredMinutes}.",
   "staffing.breach.split_gap_overlap":
-    "Los turnos se solapan {overlapMinutes} min; pausa mínima de {requiredMinutes} min",
-  "staffing.breach.overtime_cap_exceeded": "{overtimeMinutes} h extra; límite {capMinutes} h",
+    "Los turnos se solapan {overlapMinutes}. {source}: al menos {requiredMinutes} entre partes.",
+  "staffing.breach.split_gap_too_long":
+    "{gapMinutes} entre partes. {source}: como máximo {maxMinutes}.",
+  "staffing.breach.split_not_allowed": "Turno partido. {source}: no permitido.",
 
   "staffing.rota.unfilled_count": "{count} sin cubrir",
   "staffing.rota.tab": "Turnos",
@@ -398,7 +413,6 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.load_error": "No se pudieron cargar los turnos.",
   "staffing.rota.save_error": "No se ha podido cubrir el puesto: {reason}",
   "staffing.rota.staff_role": "Rol de personal",
-  "staffing.rota.would_go_over": "superaría su contrato de {contract}",
   "staffing.rota.hours": "{planned} / {contract}",
   "staffing.rota.draft": "Borrador",
   "staffing.rota.season_unavailable": "Esta temporada ya no está disponible.",
@@ -432,7 +446,7 @@ const es: Record<keyof typeof en, string> = {
   "staffing.rota.open_other": "Otros puestos libres este día",
   "staffing.rota.no_open": "No hay puestos libres este día.",
   "staffing.rota.another_shift": "Otro turno…",
-  "staffing.rota.would_make": "pasaría a {planned} / {contract}",
+  "staffing.rota.break": "{length} de descanso",
   "staffing.rota.over": "no necesario",
   "staffing.rota.free": "libre",
   "staffing.rota.leave": "de permiso",
@@ -642,33 +656,39 @@ const eu: Record<keyof typeof en, string> = {
     "Aste honetarako truke-eskaera bat dago irekita. Eskaera irekiak etenda geratzen dira txanden egutegia zirriborroa den bitartean.",
   "staffing.rota.open_swaps":
     "Aste honetarako {count} truke-eskaera daude irekita. Eskaera irekiak etenda geratzen dira txanden egutegia zirriborroa den bitartean.",
-  "staffing.rota.labour_count": "Lan-arauei buruzko {count} abisu",
-  "staffing.rota.labour_one": "Lan-arauei buruzko abisu bat",
-  "staffing.rota.warnings_error": "Ezin izan dira lan-arauei buruzko abisuak kargatu.",
+  "staffing.rota.labour_count": "{count} abisu",
+  "staffing.rota.labour_one": "Abisu bat",
+  "staffing.rota.no_warnings": "Ez dago abisurik",
+  "staffing.rota.warnings_error": "Ezin izan dira abisuak kargatu.",
   "staffing.rota.publish": "Argitaratu astea",
+  "staffing.rota.no_contract": "Kontraturik gabe",
   "staffing.rota.publish_anyway": "Argitaratu hala ere",
   "staffing.rota.back": "Itzuli txanden egutegira",
   "staffing.rota.publish_error": "Ezin izan da astea argitaratu: {reason}",
-  "staffing.breach.rest_too_short": "Atsedena: {restMinutes} h. Gutxienez {requiredMinutes} h",
+  "staffing.breach.rest_overlap":
+    "{day} {time}: txandak {restMinutes} gainjartzen dira. {source}: gutxienez {requiredMinutes} atseden.",
+  "staffing.breach.rest_too_short":
+    "{restMinutes} atseden {day} {time} baino lehen. {source}: gutxienez {requiredMinutes}.",
   "staffing.breach.exceeds_daily_max":
-    "{workDate}: {plannedMinutes} h aurreikusita. Egunean gehienez {maxMinutes} h",
+    "{day}: {plannedMinutes} aurreikusita. {source}: gehienez {maxMinutes}.",
   "staffing.breach.exceeds_weekly_max":
-    "{plannedMinutes} h aurreikusita. Astean gehienez {maxMinutes} h",
-  "staffing.breach.weekly_rest_insufficient":
-    "Asteko atsedena: {longestRestMinutes} h. Gutxienez {requiredMinutes} h",
-  "staffing.breach.break_owed":
-    "{thresholdMinutes} h igarota, {minBreakMinutes} min-ko atsedenaldia dagokio",
-  "staffing.breach.night_work": "Gaueko lana: {nightMinutes} h",
+    "{plannedMinutes} aurreikusita aste honetan. {source}: gehienez {maxMinutes}.",
+  "staffing.breach.over": "{over} soberan",
+  "staffing.breach.contract": "{over} soberan. Kontratua: {contract}.",
+  "staffing.breach.contract_extra":
+    "{over} soberan. Kontratua: {contract} eta gehienez {extra} gehiago.",
+  "staffing.breach.custom": "Arau pertsonalizatua",
   "staffing.breach.split_segment_too_short":
-    "Lanaldi zatituaren tartea: {plannedMinutes} min. Gutxienez {limitMinutes} min",
+    "{plannedMinutes} zati batean. {source}: gutxienez {limitMinutes}.",
   "staffing.breach.split_segment_too_long":
-    "Lanaldi zatituaren tartea: {plannedMinutes} min. Gehienez {limitMinutes} min",
+    "{plannedMinutes} zati batean. {source}: gehienez {limitMinutes}.",
   "staffing.breach.split_gap_too_short":
-    "Txanden arteko atsedena: {gapMinutes} min. Gutxienez {requiredMinutes} min",
+    "{gapMinutes} zatien artean. {source}: gutxienez {requiredMinutes}.",
   "staffing.breach.split_gap_overlap":
-    "Txandak {overlapMinutes} min gainjartzen dira. Gutxieneko tartea: {requiredMinutes} min",
-  "staffing.breach.overtime_cap_exceeded":
-    "Aparteko orduak: {overtimeMinutes} h. Muga: {capMinutes} h",
+    "Txandak {overlapMinutes} gainjartzen dira. {source}: gutxienez {requiredMinutes} zatien artean.",
+  "staffing.breach.split_gap_too_long":
+    "{gapMinutes} zatien artean. {source}: gehienez {maxMinutes}.",
+  "staffing.breach.split_not_allowed": "Lanaldi zatitua. {source}: ez dago baimenduta.",
   "staffing.rota.unfilled_count": "{count} bete gabe",
   "staffing.rota.tab": "Txanden egutegia",
   "staffing.rota.week_view": "Astea",
@@ -699,7 +719,6 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.rota.load_error": "Ezin izan da txanden egutegia kargatu.",
   "staffing.rota.save_error": "Ezin izan da lanpostua bete: {reason}",
   "staffing.rota.staff_role": "Lan-rola",
-  "staffing.rota.would_go_over": "kontratuko {contract} gaindituko lituzke",
   "staffing.rota.hours": "{planned} / {contract}",
   "staffing.rota.draft": "Zirriborroa",
   "staffing.rota.season_unavailable": "Denboraldi hau jada ez dago erabilgarri.",
@@ -733,7 +752,7 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.rota.open_other": "Egun honetako beste lanpostu huts batzuk",
   "staffing.rota.no_open": "Egun honetan ez dago lanpostu hutsik.",
   "staffing.rota.another_shift": "Beste txanda bat…",
-  "staffing.rota.would_make": "guztira {planned} / {contract} izango lituzke",
+  "staffing.rota.break": "{length} atseden",
   "staffing.rota.over": "ez da behar",
   "staffing.rota.free": "libre",
   "staffing.rota.leave": "baimenarekin",
@@ -940,32 +959,38 @@ const gl: Record<keyof typeof en, string> = {
     "Hai 1 solicitude de cambio aberta esta semana. As solicitudes de cambio quedan en pausa mentres o cadro de quendas estea en borrador.",
   "staffing.rota.open_swaps":
     "Hai {count} solicitudes de cambio abertas esta semana. As solicitudes de cambio quedan en pausa mentres o cadro de quendas estea en borrador.",
-  "staffing.rota.labour_count": "{count} avisos laborais",
-  "staffing.rota.labour_one": "1 aviso laboral",
-  "staffing.rota.warnings_error": "Non se puideron cargar os avisos laborais.",
+  "staffing.rota.labour_count": "{count} avisos",
+  "staffing.rota.labour_one": "1 aviso",
+  "staffing.rota.no_warnings": "Sen avisos",
+  "staffing.rota.warnings_error": "Non se puideron cargar os avisos.",
   "staffing.rota.publish": "Publica a semana",
+  "staffing.rota.no_contract": "Sen contrato",
   "staffing.rota.publish_anyway": "Publica de todos os xeitos",
   "staffing.rota.back": "Volve ao cadro de quendas",
   "staffing.rota.publish_error": "Non se puido publicar a semana: {reason}",
-  "staffing.breach.rest_too_short": "{restMinutes} h de descanso. Mínimo: {requiredMinutes} h",
+  "staffing.breach.rest_overlap":
+    "As quendas solápanse {restMinutes} o {day} ás {time}. {source}: como mínimo {requiredMinutes} de descanso.",
+  "staffing.breach.rest_too_short":
+    "{restMinutes} de descanso antes do {day} ás {time}. {source}: como mínimo {requiredMinutes}.",
   "staffing.breach.exceeds_daily_max":
-    "{workDate}: {plannedMinutes} h previstas. Máximo diario: {maxMinutes} h",
+    "{plannedMinutes} previstas o {day}. {source}: como máximo {maxMinutes}.",
   "staffing.breach.exceeds_weekly_max":
-    "{plannedMinutes} h previstas. Máximo semanal: {maxMinutes} h",
-  "staffing.breach.weekly_rest_insufficient":
-    "{longestRestMinutes} h de descanso semanal. Mínimo: {requiredMinutes} h",
-  "staffing.breach.break_owed":
-    "Faltan {minBreakMinutes} min de descanso despois de {thresholdMinutes} h",
-  "staffing.breach.night_work": "{nightMinutes} h de traballo nocturno",
+    "{plannedMinutes} previstas esta semana. {source}: como máximo {maxMinutes}.",
+  "staffing.breach.over": "{over} de máis",
+  "staffing.breach.contract": "{over} de máis. Contrato: {contract}.",
+  "staffing.breach.contract_extra": "{over} de máis. Contrato: {contract} e ata {extra} extra.",
+  "staffing.breach.custom": "Regra personalizada",
   "staffing.breach.split_segment_too_short":
-    "Tramo da quenda partida: {plannedMinutes} min. Mínimo: {limitMinutes} min",
+    "{plannedMinutes} nunha parte. {source}: como mínimo {limitMinutes}.",
   "staffing.breach.split_segment_too_long":
-    "Tramo da quenda partida: {plannedMinutes} min. Máximo: {limitMinutes} min",
+    "{plannedMinutes} nunha parte. {source}: como máximo {limitMinutes}.",
   "staffing.breach.split_gap_too_short":
-    "Pausa da quenda partida: {gapMinutes} min. Mínimo: {requiredMinutes} min",
+    "{gapMinutes} entre partes. {source}: como mínimo {requiredMinutes}.",
   "staffing.breach.split_gap_overlap":
-    "As quendas solápanse {overlapMinutes} min. Pausa mínima: {requiredMinutes} min",
-  "staffing.breach.overtime_cap_exceeded": "{overtimeMinutes} h extra. Límite: {capMinutes} h",
+    "As quendas solápanse {overlapMinutes}. {source}: como mínimo {requiredMinutes} entre partes.",
+  "staffing.breach.split_gap_too_long":
+    "{gapMinutes} entre partes. {source}: como máximo {maxMinutes}.",
+  "staffing.breach.split_not_allowed": "Quenda partida. {source}: non permitida.",
   "staffing.rota.unfilled_count": "{count} sen cubrir",
   "staffing.rota.tab": "Cadro de quendas",
   "staffing.rota.week_view": "Semana",
@@ -996,7 +1021,6 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.rota.load_error": "Non se puido cargar o cadro de quendas.",
   "staffing.rota.save_error": "Non se puido cubrir a quenda: {reason}",
   "staffing.rota.staff_role": "Rol do persoal",
-  "staffing.rota.would_go_over": "superaría as {contract} do contrato",
   "staffing.rota.hours": "{planned} / {contract}",
   "staffing.rota.draft": "Borrador",
   "staffing.rota.season_unavailable": "Esta temporada xa non está dispoñible.",
@@ -1030,7 +1054,7 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.rota.open_other": "Outras quendas por cubrir neste día",
   "staffing.rota.no_open": "Non hai quendas por cubrir neste día.",
   "staffing.rota.another_shift": "Outra quenda…",
-  "staffing.rota.would_make": "chegaría a {planned} / {contract}",
+  "staffing.rota.break": "{length} de descanso",
   "staffing.rota.over": "sobra",
   "staffing.rota.free": "libre",
   "staffing.rota.leave": "de permiso",
@@ -1237,32 +1261,38 @@ const ca: Record<keyof typeof en, string> = {
     "Hi ha 1 sol·licitud de canvi de torn oberta per a aquesta setmana. Les sol·licituds obertes queden en pausa mentre el quadrant és un esborrany.",
   "staffing.rota.open_swaps":
     "Hi ha {count} sol·licituds de canvi de torn obertes per a aquesta setmana. Les sol·licituds obertes queden en pausa mentre el quadrant és un esborrany.",
-  "staffing.rota.labour_count": "{count} avisos laborals",
-  "staffing.rota.labour_one": "1 avís laboral",
-  "staffing.rota.warnings_error": "No s’han pogut carregar els avisos laborals.",
+  "staffing.rota.labour_count": "{count} avisos",
+  "staffing.rota.labour_one": "1 avís",
+  "staffing.rota.no_warnings": "Sense avisos",
+  "staffing.rota.warnings_error": "No s’han pogut carregar els avisos.",
   "staffing.rota.publish": "Publica la setmana",
+  "staffing.rota.no_contract": "Sense contracte",
   "staffing.rota.publish_anyway": "Publica igualment",
   "staffing.rota.back": "Torna al quadrant",
   "staffing.rota.publish_error": "No s’ha pogut publicar la setmana: {reason}",
-  "staffing.breach.rest_too_short": "{restMinutes} h de descans, mínim de {requiredMinutes} h",
+  "staffing.breach.rest_overlap":
+    "Els torns se solapen {restMinutes} el {day} a les {time}. {source}: com a mínim {requiredMinutes} de descans.",
+  "staffing.breach.rest_too_short":
+    "{restMinutes} de descans abans del {day} a les {time}. {source}: com a mínim {requiredMinutes}.",
   "staffing.breach.exceeds_daily_max":
-    "{workDate}: {plannedMinutes} h previstes, màxim diari de {maxMinutes} h",
+    "{plannedMinutes} previstes el {day}. {source}: com a màxim {maxMinutes}.",
   "staffing.breach.exceeds_weekly_max":
-    "{plannedMinutes} h previstes, màxim setmanal de {maxMinutes} h",
-  "staffing.breach.weekly_rest_insufficient":
-    "{longestRestMinutes} h de descans setmanal, mínim de {requiredMinutes} h",
-  "staffing.breach.break_owed":
-    "Calen {minBreakMinutes} min de pausa després de {thresholdMinutes} h",
-  "staffing.breach.night_work": "{nightMinutes} h de treball nocturn",
+    "{plannedMinutes} previstes aquesta setmana. {source}: com a màxim {maxMinutes}.",
+  "staffing.breach.over": "{over} de més",
+  "staffing.breach.contract": "{over} de més. Contracte: {contract}.",
+  "staffing.breach.contract_extra": "{over} de més. Contracte: {contract} i fins a {extra} extra.",
+  "staffing.breach.custom": "Regla personalitzada",
   "staffing.breach.split_segment_too_short":
-    "Tram de jornada partida de {plannedMinutes} min, mínim de {limitMinutes} min",
+    "{plannedMinutes} en una part. {source}: com a mínim {limitMinutes}.",
   "staffing.breach.split_segment_too_long":
-    "Tram de jornada partida de {plannedMinutes} min, màxim de {limitMinutes} min",
+    "{plannedMinutes} en una part. {source}: com a màxim {limitMinutes}.",
   "staffing.breach.split_gap_too_short":
-    "Pausa entre trams de {gapMinutes} min, mínim de {requiredMinutes} min",
+    "{gapMinutes} entre parts. {source}: com a mínim {requiredMinutes}.",
   "staffing.breach.split_gap_overlap":
-    "Els torns se superposen {overlapMinutes} min, cal una pausa mínima de {requiredMinutes} min",
-  "staffing.breach.overtime_cap_exceeded": "{overtimeMinutes} h extres, límit de {capMinutes} h",
+    "Els torns se solapen {overlapMinutes}. {source}: com a mínim {requiredMinutes} entre parts.",
+  "staffing.breach.split_gap_too_long":
+    "{gapMinutes} entre parts. {source}: com a màxim {maxMinutes}.",
+  "staffing.breach.split_not_allowed": "Jornada partida. {source}: no permesa.",
   "staffing.rota.unfilled_count": "{count} sense cobrir",
   "staffing.rota.tab": "Quadrant",
   "staffing.rota.week_view": "Setmana",
@@ -1293,7 +1323,6 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.rota.load_error": "No s’ha pogut carregar el quadrant.",
   "staffing.rota.save_error": "No s’ha pogut cobrir la plaça: {reason}",
   "staffing.rota.staff_role": "Rol de personal",
-  "staffing.rota.would_go_over": "superaria les {contract} del contracte",
   "staffing.rota.hours": "{planned} / {contract}",
   "staffing.rota.draft": "Esborrany",
   "staffing.rota.season_unavailable": "Aquesta temporada ja no està disponible.",
@@ -1327,7 +1356,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.rota.open_other": "Altres places lliures aquest dia",
   "staffing.rota.no_open": "No hi ha places lliures aquest dia.",
   "staffing.rota.another_shift": "Un altre torn…",
-  "staffing.rota.would_make": "faria {planned} / {contract}",
+  "staffing.rota.break": "{length} de descans",
   "staffing.rota.over": "no cal",
   "staffing.rota.free": "lliure",
   "staffing.rota.leave": "de permís",
@@ -1496,6 +1525,8 @@ const ca: Record<keyof typeof en, string> = {
 };
 
 const valencia: Partial<typeof ca> = {
+  "staffing.breach.exceeds_weekly_max":
+    "{plannedMinutes} previstes esta setmana. {source}: com a màxim {maxMinutes}.",
   "staffing.rota.this_week": "{hours} esta setmana",
   "staffing.rota.give": "Vols assignar este torn a {name}?",
   "staffing.grid.add": "Afig personal",

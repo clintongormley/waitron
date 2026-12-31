@@ -1,4 +1,5 @@
-import type { RosterBreach, WorkTimeRuleset } from "@waitron/workforce/roster-validation";
+import type { PlannedShift, RosterBreach } from "@waitron/workforce/roster-validation";
+import type { WorkRulesData } from "@waitron/workforce/work-rules";
 import type { DashboardRequest, LiveData, QueryController } from "@waitron/dashboard-kit";
 import type { AreaRef } from "../slots.js";
 import type {
@@ -51,6 +52,12 @@ const seasonPath = (seasonId: string) =>
   `/management-api/staffing/seasons/${encodeURIComponent(seasonId)}`;
 const specialDayPath = (specialDayId: string) =>
   `/management-api/staffing/special-days/${encodeURIComponent(specialDayId)}`;
+
+export interface RotaWarnings {
+  around: PlannedShift[];
+  breaches: RosterBreach[];
+  rules: WorkRulesData;
+}
 
 export class StaffingApi {
   constructor(
@@ -153,28 +160,20 @@ export class StaffingApi {
   watchRotaWarnings(
     queries: QueryController,
     week: string,
-    apply: (read: { breaches: RosterBreach[]; ruleset: WorkTimeRuleset | null }) => void,
+    apply: (read: RotaWarnings) => void,
   ): Promise<void> {
     return queries.watch(
       "rota-warnings",
       {
         key: `staffing:rota-warnings:${week}`,
         dependencies: QUERY_DEPENDENCIES["rota-warnings"].map((type) => ({ type })),
-        read: async () => {
-          try {
-            return await this.request<{ breaches: RosterBreach[]; ruleset: WorkTimeRuleset }>(
-              `/management-api/roster/breaches?period=${encodeURIComponent(week)}`,
-              "GET",
-              undefined,
-              { passive: true },
-            );
-          } catch (error) {
-            // On this read, 409 means that rules are not configured; the host owns its country code.
-            if ((error as { status?: number } | null)?.status === 409)
-              return { breaches: [], ruleset: null };
-            throw error;
-          }
-        },
+        read: () =>
+          this.request<RotaWarnings>(
+            `/management-api/roster/breaches?period=${encodeURIComponent(week)}`,
+            "GET",
+            undefined,
+            { passive: true },
+          ),
       },
       apply,
     );

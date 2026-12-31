@@ -1484,6 +1484,8 @@ switch or restore, the bill and its table stay open even after you answer, until
 
 If the box issues a receipt at day end without a staff name, **View details** in **Orders** shows **The box, at the day close** beside it.
 
+When you open the corrected receipt for a reopened bill, a line above it tells you if the box closed it at the end of the day and at what time.
+
 Under **Party**, a table finished at day end says **when the day closed** after the closing time. If a member of staff finished it, you’ll see their name. You’ll see **Online** when a phone order seats the guests.
 
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
@@ -2290,7 +2292,7 @@ to the bill or the payments list beneath the window. Close the list or go Back a
 the bill or Counter order.
 Once the bill's invoice has been issued, you can refund
 up to the extra. Before it is issued, if you enter more than the excess, choose a reason.
-Open **View payments** on the bill or Counter order to see each payment, kept tip and refund, and to open earlier refund acknowledgments. On a reopened bill, **Discount** shows the total of earlier refunds that reduce the amount due. Each refund still appears in the payment history.
+Open **View payments** on the bill or Counter order to see each payment, kept tip and refund, and to open earlier refund acknowledgments. On a reopened bill, **Discount** shows the total of earlier refunds that reduce the amount due. Each refund still appears in the payment history. To check how much you kept, subtract **Refunded** from **Paid**. Leave out **Card refund in progress** until the card provider confirms it.
 After opening the bill’s refund window from **View payments**, use your browser’s Back button or
 gesture to return to the list.
 Use your browser’s Back button or gesture to return from **Refund** to **Pay**.

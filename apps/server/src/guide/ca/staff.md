@@ -208,6 +208,8 @@ alertes que vas atendre, l’activitat registrada, els correus relacionats amb t
 lliurar i els ajustos que vas desar per última vegada.
 Si vas decidir absències, canvis de torn o respostes d’assistència d’altres persones, o vas publicar
 un quadrant, mira `workforce-decisions.json` per a les referències dels registres i les dates.
+Si vas registrar condicions de contracte per a altres persones, o xifres de perfils de regles,
+aquest fitxer també en dona les referències i les dates.
 
 Mira `menu-publications.json` per a les edicions de carta que vas publicar o programar i les
 cancel·lacions registrades al teu nom. Si Reserves està activat, `bookings-created.json` recull les
@@ -361,6 +363,8 @@ També torna a l’inici de sessió al cap de 30 segons sense cap toc ni cap tec
 ## Planifica el quadrant {#rota}
 
 Obre **Equip** → **Quadrant**, o cerca **Personal**. A **Setmana** és on assignes les persones i publiques el quadrant. Fes servir **Mostra** per triar **Tothom** o una àrea. **Mes** mostra quantes persones necessita cada àrea. A sobre de cada setmana amb quadrant, comprova si hi diu **Publicat** o **Esborrany**. Selecciona una data per veure’n els rols i les hores, i tria **Quadrant d’aquesta setmana** per obrir aquella setmana. **Avui** et torna a la setmana o al mes actual.
+
+Selecciona el nombre d’avisos per veure què has de revisar de cada persona. El torn mostra la durada del descans en gris. Si el descans no compta com a feina, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.
 
 Tria **Rol** per veure qui cobreix cada lloc o **Persona** per revisar la setmana de cadascú. Si tries una àrea, **Persona** mostra qui hi té un torn o un rol que hi cal, amb els torns de les altres àrees. El navegador recorda totes dues opcions. Sempre publiques la setmana sencera.
 

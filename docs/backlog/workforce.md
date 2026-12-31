@@ -56,11 +56,11 @@ Keep saved periods and snapshots intact. The
 they are generic workforce data. Other rules depend on the country, such as Spain's 10% of the
 year's hours that may be moved (below): those come with the country pack, as ready-made rule sets
 the person's contract takes, holding limits such as the most hours a week and a day, rest between
-shifts, weekly rest, breaks and the yearly overtime cap. Today these are
-one `convenio_config` row (`packages/workforce-es/src/schema/convenio-config.ts`);
-moving them per person reaches every reader, so start from `packages/workforce/src/ruleset.ts` and
-grep `convenio`. To ask the owner when that work starts: whether the owner can change a ready-made set or only pick one,
-and which sets ship first.
+shifts, weekly rest, breaks and the yearly overtime cap. The Rota reads each person's contract and
+rule profile (`packages/workforce/src/work-rules.ts`) and checks the longest week and day, rest
+between shifts and split shifts, not weekly rest, breaks, nights or the yearly cap. The automatic
+monthly closing still reads the one `convenio_config` row, for its overtime figures. To ask the owner when that work starts: whether
+the owner can change a ready-made set or only pick one, and which sets ship first.
 
 A586 also owns the yearly-hours ceiling and rota warning, and distinguishing overtime from complementary hours.
 
@@ -224,9 +224,11 @@ assignment names an area and a staff role; own schedules show module description
 when no module describes a shift. The old Team Rota screen and free-text shift/template role are
 retired in part 8. Reset pre-live venues for that contract change.
 
-In Person, you see weekly labour warnings under each name. In Role, the count includes them.
-For one area the count covers the whole week for people with a shift there or a role needed there.
-Publish covers everyone (A2692, 2026-12-30). A rota day's header reads
+In Person, you see weekly labour warnings under each name. In Role, weekly warnings appear in the list.
+In either view, select the warning count to see the list by person. It includes leave and double bookings.
+With no warnings, you see "No warnings" only when somebody shown has a shift and a contract that week.
+For one area the count covers the whole week for current staff with a shift there or a role needed there.
+Warnings for former staff appear only in Everyone and Publish (A2692, 2026-12-30). A rota day's header reads
 "Closed" on a special day when the whole venue is closed. Week keeps assigned shifts and drops
 unfilled places on that day. On a day that is not a special day, the header reads "Closed"
 when no active department opens and the shown area (or Everyone) has no slot (`isClosed`, `packages/staffing/src/dashboard/rota-model.ts`; A763).
@@ -294,12 +296,12 @@ deletion remain refused.
 
 ### Paid breaks and split warnings (A1406-2, owner 2026-11-08)
 
-The first venue sets paid break minutes in the workforce settings. The agreement row sets the split-shift warnings.
+The first venue sets paid break minutes in the workforce settings. A person’s rule profile, or their own difference from it, sets their split-shift warnings.
 Annual limits and their rota warning remain with A586. A closed month keeps the break setting saved at closing
 ([A2691, part 3](../superpowers/plans/2026-12-30-a2691-work-rules.md#3-the-monthly-summary-by-contract-part--full-review-the-frozen-record-migration)).
 
-The additive migration leaves existing agreement values in place; configure the new policy with
-the [first-venue recipe](../operations/first-venue-work-time.md).
+The [first-venue recipe](../operations/first-venue-work-time.md) still sets the paid break. The
+agreement figures it writes give no rota warning.
 
 ### Overtime when a contract changes
 
