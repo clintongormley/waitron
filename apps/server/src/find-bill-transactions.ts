@@ -307,15 +307,17 @@ export function findTransactionsRelation(
   ), invoices as (
     select s.id, s.working_order_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as issued_at,
       sr.code || '/' || s.invoice_number as invoice_number,
-      case when ${receiptCreditSql(sql`s`)} then 'receipt-credit'
+      ${named(
+        "type",
+        sql`case when ${receiptCreditSql(sql`s`)} then 'receipt-credit'
         when s.replaces_original = 1 and s.counterparty_tax_id is not null
           then 'full-replacement'
         when s.replaces_original = 1 then 'replacement'
-        when s.corrects_sale_id is not null and s.counterparty_tax_id is not null
-          then case when ${leavesNoMealSql} then 'full-cancellation' else 'full-correction' end
         when s.corrects_sale_id is not null
-          then case when ${leavesNoMealSql} then 'cancellation' else 'correction' end
-        when s.counterparty_tax_id is not null then 'full-invoice' else 'sale' end as type,
+          then case when s.counterparty_tax_id is not null then 'full-' else '' end
+            || case when ${leavesNoMealSql} then 'cancellation' else 'correction' end
+        when s.counterparty_tax_id is not null then 'full-invoice' else 'sale' end`,
+      )},
       ${named(
         "customer_name",
         sql`(select latest.counterparty_legal_name from sales latest
@@ -377,6 +379,11 @@ const cancelledSale = sql`(${correctedToZero} and ${noMealLeft})`;
 const saleWhere = (holds: SQL) =>
   sql`r.kind = 'sale' and exists(select 1 from sales s where s.id = r.sale_id and ${holds})`;
 const isOriginal = sql`s.corrects_sale_id is null and s.credits_sale_id is null`;
+
+/** The kinds {@link filtered} finds without reading `r.type`. */
+const FOUND_WITHOUT_TYPE = ["bills", "paid", "cancelled", "deferred", "corrective"];
+const typeIfRead = (query?: TransactionsQuery): "type"[] =>
+  query?.type === undefined || FOUND_WITHOUT_TYPE.includes(query.type) ? [] : ["type"];
 
 function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDayClock): SQL {
   const clauses = [sql`1`];
@@ -531,8 +538,8 @@ async function newestFound(
           "original_total",
           "amount_cents",
           "kind",
-          "type",
           "operator_id",
+          ...typeIfRead(query),
         ],
       })} select r.id from transactions r where ${listedFor(found, amountMatch)} and ${filter}`,
     );
@@ -807,9 +814,7 @@ export async function readMixedTransactions<
           "original_total",
           "amount_cents",
           "operator_id",
-          ...(query.type === undefined || byPayment || query.type === "corrective"
-            ? []
-            : (["type"] as const)),
+          ...typeIfRead(query),
           ...(near || query.q === "" || found !== undefined
             ? []
             : ([
