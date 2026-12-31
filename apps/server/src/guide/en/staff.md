@@ -230,7 +230,7 @@ If you decided absences, swaps or attendance answers for other staff, or publish
 look in `workforce-decisions.json` for the record references and dates.
 If you recorded contract terms for other staff, the days and times they cannot work or prefer, or
 rule profile figures, that file gives their record references and dates too.
-It also lists the references and dates for hours or holiday days you added to or removed from payroll for other staff and hours you kept as time off for them.
+It also lists the references and dates for hours or holiday days you added to or removed from payroll for other staff and hours you kept as time off for them. For corrections you made to other people’s hours or holiday balances, you see only the record reference and date.
 
 Look in `menu-publications.json` for the menu editions you published or scheduled and the
 cancellations recorded under your name. If Bookings is on, `bookings-created.json` lists the

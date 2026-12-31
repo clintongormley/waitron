@@ -242,7 +242,7 @@ personas, o publicaste un cuadrante, busca las referencias y las fechas en `work
 Si registraste condiciones de contrato para otras personas, los días y las horas en que no pueden
 trabajar o que prefieren, o cifras de perfiles de reglas, ese archivo también da sus referencias y
 fechas.
-También figuran las referencias y fechas de las horas o los días de vacaciones que añadiste a la nómina de otras personas o retiraste de ella y de las horas que les dejaste para librar.
+También figuran las referencias y fechas de las horas o los días de vacaciones que añadiste a la nómina de otras personas o retiraste de ella y de las horas que les dejaste para librar. Si corregiste el saldo de horas o de vacaciones de otra persona, solo ves la referencia y la fecha de la corrección.
 
 Consulta `menu-publications.json` para ver las ediciones de carta que publicaste o programaste
 y las cancelaciones que constan a tu nombre. Si Reservas está activado, `bookings-created.json`

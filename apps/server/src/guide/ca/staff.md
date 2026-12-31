@@ -237,7 +237,7 @@ un quadrant, mira `workforce-decisions.json` per a les referències dels registr
 Si vas registrar condicions de contracte per a altres persones, els dies i les hores en què no poden
 treballar o que prefereixen, o xifres de perfils de regles, aquest fitxer també en dona les
 referències i les dates.
-També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per compensar amb temps lliure.
+També hi figuren les referències i les dates de les hores o els dies de vacances que vas afegir a la nòmina d’altres persones o en vas treure i de les hores que els vas deixar per compensar amb temps lliure. Si vas corregir el saldo d’hores o de vacances d’una altra persona, només veus la referència i la data de la correcció.
 
 Mira `menu-publications.json` per a les edicions de carta que vas publicar o programar i les
 cancel·lacions registrades al teu nom. Si Reserves està activat, `bookings-created.json` recull les

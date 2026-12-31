@@ -149,7 +149,7 @@ En `handover-activations.json` verás cando cambiaches de servidor e se o cambio
 Busca en `staff-actions.json` as contas, borradores e liñas que se che atribúen, as alertas que atendiches, a actividade rexistrada, o correo relacionado contigo, os tíckets que entregaches e os axustes que gardaches en último lugar. Tamén verás cando creaches unha chave mestra.
 
 Se decidiches sobre ausencias, cambios de quenda ou respostas doutras persoas sobre as súas horas, ou publicaches un cadro de quendas, busca as referencias e datas dos rexistros en `workforce-decisions.json`. Se rexistraches condicións de contrato para outras persoas, os días e as horas en que non poden traballar ou que prefiren, ou cifras de perfís de regras, ese ficheiro tamén dá as súas referencias e datas.
-Tamén figuran as referencias e datas das horas ou dos días de vacacións que engadiches á nómina doutras persoas ou retiraches dela e das horas que lles deixaches para librar.
+Tamén figuran as referencias e datas das horas ou dos días de vacacións que engadiches á nómina doutras persoas ou retiraches dela e das horas que lles deixaches para librar. Se corrixiches o saldo de horas ou de vacacións doutra persoa, só ves a referencia e a data da corrección.
 
 Busca en `menu-publications.json` as edicións da carta que publicaches ou programaches e as cancelacións rexistradas ao teu nome. Se Reservas está activo, `bookings-created.json` recolle as reservas que creaches e `booking-payments-recorded.json` os pagamentos de reservas que rexistraches.
 
