@@ -20,12 +20,15 @@ import {
   invoiceOf,
   openTable,
   orderTakingTill,
+  paymentOf,
   resetBillPayDrafts,
+  splitAmong,
   stubApi,
   tableOrder,
   takeBillPaymentFromDialog,
   takenOf,
   text,
+  type,
   typeCash,
 } from "../test/bill-pay-app.js";
 
@@ -170,6 +173,47 @@ describe("Pay on a closed table bill that still owes money", () => {
     expect(reopenBill).not.toHaveBeenCalled();
     expect(splitAfterPrint).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ["part of it", "contribution", "2.00", "3.00", "[data-part-paid]"],
+    ["one guest's share", "share", "2.50", "2.50", "[data-share-paid]"],
+  ] as const)(
+    "says nothing of a receipt on Paid after %s is taken",
+    async (_, way, applied, left, shown) => {
+      const payment = paymentOf({
+        id: "pay-2",
+        kind: way,
+        shareOf: way === "share" ? 2 : null,
+        applied,
+        tendered: applied,
+      });
+      const owing = refunded("completed");
+      const { el } = await openClosed({
+        api: {
+          previewBillPayment: vi.fn().mockResolvedValue(cash(applied, "0.00")),
+          takeBillPayment: vi.fn().mockResolvedValue(
+            takenOf(payment, {
+              ...owing,
+              outstanding: left,
+              payments: [...owing.payments, payment],
+            }),
+          ),
+        },
+      });
+      await openPay(el);
+      await choosePayWay(el, way);
+      if (way === "share") await splitAmong(el, 2);
+      else await type(el, "amount", applied);
+      await typeCash(el, applied);
+      await takeBillPaymentFromDialog(el);
+      const screen = () =>
+        dialog(el)?.shadowRoot!.querySelector<HTMLElementTagNameMap["till-paid-screen"]>(
+          `till-paid-screen${shown}`,
+        );
+      await expect.poll(() => screen()?.sentence).toBe(`€${applied} in cash`);
+      expect(screen()!.receiptLine).toBe("");
+    },
+  );
 
   it("sends nothing when staff leave Pay", async () => {
     const { el, api, reopenBill, splitAfterPrint } = await openClosed();

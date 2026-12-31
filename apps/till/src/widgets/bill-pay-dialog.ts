@@ -1167,7 +1167,7 @@ export class TillBillPayDialog extends LitElement {
     const email = this.delivery.emailResult(taken?.paymentId);
     const paid = {
       ...paidFeedback(this.paymentSlip, this.#shownRefusal, this.#messages.bottom(), email),
-      ...(this.finishedBill && { emailLine: "" }),
+      ...((this.finishedBill || balance.status === "settled") && { emailLine: "" }),
       balance,
       billName: this.billName,
       place: this.paidBack || this.openingBack || this.tableName || t("action.back"),
