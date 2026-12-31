@@ -6,6 +6,7 @@ import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-f
 import {
   addDay,
   calendarDateKey,
+  customerBookingPath,
   formatBusinessDate,
   formatClockTime,
   formatDateRange,
@@ -22,17 +23,6 @@ import { callRestaurant } from "../call-restaurant.js";
 import { bookingDays } from "./booking-month.js";
 import { bookingApi, type Time, type Place } from "./booking-api.js";
 
-export function bookingPath(language: string, address: string) {
-  return (
-    "/" +
-    encodeURIComponent(language) +
-    "/" +
-    (guestMenuWords(language, "en").language === "en" ? "book" : "reservar") +
-    "/" +
-    encodeURIComponent(address)
-  );
-}
-
 export function bookingPage(main: HTMLElement, front: MenuFront, address: string) {
   const { defaultLanguage } = front;
   const { text: t, language } = guestMenuWords(front.language, defaultLanguage);
@@ -43,7 +33,9 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
   const appearance = applyMenuAppearance(doc, front);
   const languages =
     front.languages.length > 1
-      ? menuLanguages(doc, front, defaultLanguage, (l) => bookingPath(l, address))
+      ? menuLanguages(doc, front, defaultLanguage, (l) =>
+          customerBookingPath(defaultLanguage, l, address),
+        )
       : nothing;
   const api = bookingApi(address, front.language);
   const date = (day: string) => formatBusinessDate(day, language);
@@ -85,7 +77,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
   }
   async function load(refreshDays = true, areaOnly = false, turn?: string) {
     const version = ++revision;
-    const retryingTurn = turn && failed;
+    const retrying = failed;
     turning = turn;
     pending = undefined;
     const stop = watchFirstRead((stage) => {
@@ -97,14 +89,19 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     failed = false;
     busy = true;
     if (!turn) {
-      month = undefined;
+      if (!areaOnly || !wide.matches) month = undefined;
       nearby = [];
     }
     draw();
     try {
-      if (!place) {
-        place = await api.place();
-        party = Math.min(2, place.largestParty);
+      if (refreshDays && !turn) {
+        const current = await api.place();
+        if (version !== revision) return;
+        party = place
+          ? Math.min(party, current.largestParty + 1)
+          : Math.min(2, current.largestParty);
+        place = current;
+        if (day < place.today || day > place.furthest) day = "";
       }
       if (place.state === "off") return;
       if (refreshDays) {
@@ -117,7 +114,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
             .filter((d) => states[d] === "open" && bookable(d))
             .sort();
         if (!turn) {
-          const chosen = day || availableDays()[0] || place.today;
+          const chosen = day || availableDays()[0] || addDay(end, 1);
           const last = limit(monthEnd(chosen.slice(0, 7)));
           if (last > end) {
             Object.assign(
@@ -127,18 +124,18 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
             if (version !== revision) return;
             end = last;
           }
-          day = chosen;
+          day ||= availableDays()[0] ?? place.today;
         }
         const open = availableDays();
         through = end;
         if (turn) {
-          days.push(...open);
+          days.push(...open.filter((d) => !days.includes(d)));
           month = turn;
           turning = undefined;
           return;
         }
         tooMany = party > place.largestParty || states[day] === "too_many";
-        if (open.length || !tooMany) days = open;
+        if (party <= place.largestParty) days = open;
       }
       if (tooMany || !days.includes(day)) {
         times = [];
@@ -149,18 +146,21 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       if (!areaOnly) {
         const slots = await api.times(day, party);
         if (version !== revision) return;
-        const available = [];
-        for (const area of place.zones) {
-          if (
-            slots.some((time) => time.zoneIds.includes(area.id)) ||
-            (await api.days({ ...place, today: day, furthest: day }, party, area.id))[day] ===
-              "full"
-          )
-            available.push(area);
-          if (version !== revision) return;
-        }
+        const available = await Promise.all(
+          place.zones.map(async (area) => {
+            if (
+              area.id === zone ||
+              slots.some((time) => time.zoneIds.includes(area.id)) ||
+              (await api.days({ ...place, today: day, furthest: day }, party, area.id))[day] ===
+                "full"
+            )
+              return area;
+            return undefined;
+          }),
+        );
+        if (version !== revision) return;
         times = slots;
-        areas = available;
+        areas = available.filter((a) => a !== undefined);
       }
       if (!areas.some((a) => a.id === zone)) zone = "";
       selected = matching().find((i) => i.date === selected?.date && i.time === selected.time);
@@ -190,11 +190,17 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       if (version === revision) {
         busy = false;
         draw();
-        if (retryingTurn && !failed) focusMonth();
-        if (turn && failed) {
-          const retry = main.querySelector<HTMLElementTagNameMap["wt-button"]>(
-            ".book-columns section wt-button",
-          );
+        if (retrying && !failed) {
+          if (turn) focusMonth();
+          else
+            main
+              .querySelector<HTMLElement>(".party-count [selected]")
+              ?.shadowRoot?.querySelector("button")
+              ?.focus();
+        }
+        if (failed) {
+          const retry =
+            main.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button:not([href])");
           await retry?.updateComplete;
           if (version === revision) retry?.focus();
         }
@@ -207,6 +213,9 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     day = d;
     zone = z;
     if (party > place.largestParty) {
+      revision++;
+      busy = failed = false;
+      turning = undefined;
       month = undefined;
       draw();
       return;
@@ -245,9 +254,9 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                 ${firstReadNoticeStyles.cssText}
               </style>
               <div class="book-loading">
-                <wt-placeholder style="height: 1.5rem; width: 40%"></wt-placeholder>
+                <wt-placeholder style="height: var(--wt-space-5); width: 40%"></wt-placeholder>
                 <div class="book-times">
-                  ${Array.from({ length: wide.matches ? 6 : 4 }, () => html`<wt-placeholder style="height: 3.5rem"></wt-placeholder>`)}
+                  ${Array.from({ length: wide.matches ? 6 : 4 }, () => html`<wt-placeholder style="height: calc(var(--wt-tap-min) + var(--wt-space-3))"></wt-placeholder>`)}
                 </div>
                 ${pending === "waiting" ? firstReadNotice(pending, readStateCopy(language)) : nothing}
               </div>`
@@ -283,7 +292,13 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
             .join(", ") + (items.length > 2 ? "…" : "")
         }
         chevron
-        @click=${() => pick(items[0]!.businessDay, id)}
+        @click=${() => {
+          pick(items[0]!.businessDay, id);
+          main
+            .querySelector(".book-areas [selected]")
+            ?.shadowRoot?.querySelector("button")
+            ?.focus();
+        }}
       ></wt-menu-row>`;
     }
     const periods = new Map<string, Time[]>();
@@ -310,6 +325,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
               furthest: place.furthest,
               selected: day,
               available: days,
+              locked: (busy || failed) && !turning,
               locale: language,
               month: calendar,
               words: { today: t.today!, previous: t.previous!, next: t.next!, more: t.more! },
@@ -346,7 +362,9 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
           ${calendar && place.next ? html`<p>${release(place.next)}</p>` : nothing}
           ${place.state === "paused" ? html`${t.bookPaused}${!tooMany && options.length && place.venue.phone ? html`<div class="paused-call">${callRestaurant(place.venue.phone, t.callRestaurant!, "secondary")}</div>` : nothing}` : nothing}
         </section>
-        <section class=${month ? "month-open" : ""}>
+        <section
+          class=${month && options.length && !tooMany && (turning || (!busy && !failed)) ? "month-open" : ""}
+        >
           ${
             areas.length > 1
               ? html`<h3 id="book-areas">${t.whereBook}</h3>
@@ -357,13 +375,14 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
           }
           ${
             !turning && (busy || failed)
-              ? notice()
+              ? html`${notice()}${failed ? call : nothing}`
               : tooMany
                 ? html`<span class="party-limit" role="status">${unavailable}</span>${call}`
                 : html`
                     ${
                       !days.length || !options.length
                         ? html`<h3 role="status">${unavailable}</h3>
+                            ${!days.length ? t.bookFull : nothing}
                             ${areas.map((a) => {
                               const items = times.filter((i) => i.zoneIds.includes(a.id));
                               return items.length ? alternative(a.name, items, a.id) : nothing;

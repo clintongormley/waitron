@@ -1,6 +1,6 @@
-import { bookingPage, bookingPath } from "./booking/booking-page.js";
+import { bookingPage } from "./booking/booking-page.js";
 import type { Department } from "./booking/booking-api.js";
-import { formatBusinessDate } from "@waitron/shared";
+import { customerBookingPath, formatBusinessDate } from "@waitron/shared";
 import { repeat } from "lit/directives/repeat.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { applyMenuAppearance } from "./customer-menu-live.js";
@@ -140,7 +140,7 @@ export function showFront(main: HTMLElement, front: MenuFront, booking?: string)
       ${
         choices?.length
           ? html`<h2 lang=${words.language}>${text.bookTable}</h2>
-              ${choices.map(({ name, address, today, nextForTwo }) => row(bookingPath(language, address), name, words.language, nextForTwo ? text.nextTwo!.replace("{at}", (nextForTwo.date === today ? text.today!.toLocaleLowerCase(words.language) : formatBusinessDate(nextForTwo.date, words.language)) + " " + nextForTwo.time) : undefined))}`
+              ${choices.map(({ name, address, today, nextForTwo }) => row(customerBookingPath(defaultLanguage, language, address), name, words.language, nextForTwo ? text.nextTwo!.replace("{at}", (nextForTwo.date === today ? text.today!.toLocaleLowerCase(words.language) : formatBusinessDate(nextForTwo.date, words.language)) + " " + nextForTwo.time) : undefined))}`
           : nothing
       }
       ${

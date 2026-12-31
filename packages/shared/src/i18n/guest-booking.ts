@@ -16,6 +16,7 @@ evening|Table for the rest of the evening|Mesa para el resto de la noche|Taula p
 dayLimit|There is no availability for {guests} on {date}.|No hay disponibilidad para {guests} el {date}.|No hi ha disponibilitat per a {guests} el {date}.|Non hai dispoñibilidade para {guests} o {date}.
 tooMany|There is no availability for {n} or more guests on {date}.|No hay disponibilidad para {n} o más comensales el {date}.|No hi ha disponibilitat per a {n} o més comensals el {date}.|Non hai dispoñibilidade para {n} ou máis comensais o {date}.
 areaFull|{area}: no availability for {guests} on {date}|{area}: sin disponibilidad para {guests} el {date}|{area}: sense disponibilitat per a {guests} el {date}|{area}: sen dispoñibilidade para {guests} o {date}
+bookFull|Online booking is full.|No quedan mesas para reservar en línea.|No queden taules per reservar en línia.|Non quedan mesas para reservar en liña.
 bookOff|No online bookings right now.|Ahora no se aceptan reservas en línea.|Ara no s’accepten reserves en línia.|Agora non se aceptan reservas en liña.
 bookPaused|No online bookings today.|Hoy no se aceptan reservas en línea.|Avui no s’accepten reserves en línia.|Hoxe non se aceptan reservas en liña.
 guestOne|1 guest|1 comensal|1 comensal|1 comensal

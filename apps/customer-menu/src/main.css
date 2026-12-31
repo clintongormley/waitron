@@ -309,27 +309,36 @@ body {
 }
 .booking :is(.party-count, .booking-days, .book-times, .book-areas, .booking-calendar) {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(max(4.25rem, (100% - 24px) / 4), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(calc(var(--wt-tap-min) + var(--wt-space-5)), (100% - var(--wt-space-5)) / 4), 1fr)
+  );
   gap: var(--wt-space-2);
 }
 .booking .party-count wt-choice-tile::part(button) {
   padding-inline: var(--wt-space-1);
 }
 .booking .party-count {
-  grid-template-columns: repeat(auto-fill, minmax(max(3rem, (100% - 32px) / 5), 1fr));
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(calc(var(--wt-tap-min) + var(--wt-space-1)), (100% - var(--wt-space-6)) / 5), 1fr)
+  );
 }
 .booking .book-areas {
-  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(calc(2 * var(--wt-tap-min) + var(--wt-space-4)), 1fr)
+  );
 }
 .booking button {
-  min-height: calc(var(--wt-tap-min) + 12px);
+  min-height: calc(var(--wt-tap-min) + var(--wt-space-3));
   color: inherit;
   background: var(--wt-color-surface);
   border: 1px solid var(--wt-color-border);
   border-radius: var(--wt-radius-md);
   font: inherit;
   font-weight: 600;
-  padding: 4px;
+  padding: var(--wt-space-1);
   cursor: pointer;
 }
 .booking
@@ -370,7 +379,7 @@ body {
 }
 .booking .booking-calendar {
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: var(--wt-space-1);
   text-align: center;
 }
 .booking-calendar span {
@@ -448,10 +457,16 @@ body {
   .book-columns {
     display: grid;
     grid-template-columns: 2fr 3fr;
-    gap: clamp(24px, 4vw, 56px);
+    gap: clamp(var(--wt-space-5), 4vw, var(--wt-space-5) + var(--wt-space-6));
   }
   .booking .book-times {
-    grid-template-columns: repeat(auto-fill, minmax(max(4.25rem, (100% - 40px) / 6), 1fr));
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(
+        max(calc(var(--wt-tap-min) + var(--wt-space-5)), (100% - 5 * var(--wt-space-2)) / 6),
+        1fr
+      )
+    );
   }
 }
 @media (max-width: 839px) {

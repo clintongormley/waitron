@@ -13,6 +13,7 @@ export function bookingDays(options: {
   today: string;
   furthest: string;
   selected: string;
+  locked?: boolean;
   available: readonly string[];
   words: { today: string; more: string; previous: string; next: string };
   month: string | undefined;
@@ -66,7 +67,7 @@ export function bookingDays(options: {
       <button
         type="button"
         aria-label=${words.next}
-        ?disabled=${next > options.furthest.slice(0, 7)}
+        ?disabled=${options.locked || next > options.furthest.slice(0, 7)}
         @click=${() => show(next)}
       >
         ›
