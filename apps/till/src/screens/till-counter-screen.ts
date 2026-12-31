@@ -127,7 +127,6 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) stationMoveLines: StoredLines | null = null;
   @property({ attribute: false }) makeAtStations: Station[] = [];
   @property({ type: Boolean }) customItem = false;
-  /** Each tap requires fresh approval for `order.custom_item`. */
   @property({ type: Boolean }) customItemAsks = false;
   @state() private customItemApprovers?: StaffMember[] | FailedReadView;
   @state() private customItemApproverError: ApproverRefusal | null = null;
@@ -198,11 +197,11 @@ export class TillCounterScreen extends LitElement {
   @property({ attribute: false }) sendingTender: "cash" | "card" | "pay" | null = null;
   @property({ type: Boolean }) payHeld = false;
   @property({ attribute: false }) sentBalance?: BillBalance | null;
-  /** What a part-paid order owes as listed; undefined while not read since the order changed. */
   @property() payRest: string | null | undefined = null;
   @property({ attribute: false }) paymentHistory?: BillBalance;
   @property({ attribute: false }) overpaidBalance: BillBalance | null | undefined = null;
   @property({ type: Boolean }) overpaidBusy = false;
+  @property({ attribute: false }) refundChecks?: import("./bill-money-notice.js").RefundChecks;
   @property({ attribute: false }) refundOutcome?: string;
   @property({ type: Boolean }) keepsTips = false;
   @property() cardProvider: TillTenderPay["cardProvider"] = "none";
@@ -733,6 +732,7 @@ export class TillCounterScreen extends LitElement {
       sentBalance: sent,
       balance: balance ?? closes?.balance ?? history ?? (sendsAlone && sent ? sent : null),
       draftTotal: history ? null : draftTotal,
+      refundChecks: this.refundChecks,
       refundOutcome: this.refundOutcome,
       takesPayment: this.keepsTips,
       busy: this.overpaidBusy,

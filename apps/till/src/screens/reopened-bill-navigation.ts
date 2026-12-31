@@ -381,6 +381,7 @@ export class ReopenedBillNavigation {
       }
       .pay=${session.bill && app.opening().payReopened(session, reopenedBillName(session.bill, session.timeZone))}
       .keeping=${this.#keeping === session}
+      .refundChecks=${{ api: session.api, permissions: app.bill.permissions, capabilities: app.bill.capabilities, refresh: () => session.read() }}
       .moneyMoves=${session.bill !== undefined && moneyMoves(session.bill.balance)}
       .keep=${app.bill.permissions.includes("payment.take") ? (amount: string) => void this.#keep(session, amount) : undefined}
       .retry=${() => session.read()}

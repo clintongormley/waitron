@@ -48,6 +48,15 @@ export class TillRefundWaiting extends LitElement {
   ];
   @property({ attribute: false }) refund!: WaitingRefund;
   @property({ attribute: false }) approval: ApprovalAsked | null = null;
+  @property({ attribute: false }) availableAt = 0;
+  private timer?: ReturnType<typeof setTimeout>;
+  override disconnectedCallback() {
+    clearTimeout(this.timer);
+    super.disconnectedCallback();
+  }
+  @property({ attribute: false }) allowCount = true;
+  @property({ attribute: false }) askApproval?: () => Promise<ApprovalAsked>;
+  @property({ attribute: false }) timeZone?: string;
   @property({ attribute: false }) check!: (id: string) => Promise<void>;
   @property({ attribute: false }) count!: (
     id: string,
@@ -61,7 +70,7 @@ export class TillRefundWaiting extends LitElement {
   @state() private refused: ApproverRefusal | null = null;
   private get canCount() {
     const answer = this.refund.lastLookupAnswer;
-    return answer !== "pending" && answer !== "ambiguous";
+    return this.allowCount && answer !== "pending" && answer !== "ambiguous";
   }
   override willUpdate(changed: PropertyValues<this>) {
     const prior = changed.get("refund");
@@ -81,14 +90,18 @@ export class TillRefundWaiting extends LitElement {
   }
   private async submit(action: "check" | "count", proof?: OverrideConfirmDetail) {
     if (this.busy) return;
-    if (action === "count" && this.approval && !proof) {
-      this.step = "approval";
-      return;
-    }
+
     const { id } = this.refund;
     this.busy = true;
     this.error = "";
     try {
+      if (action === "count" && !proof && (this.askApproval || this.approval)) {
+        const approval = this.askApproval ? await this.askApproval() : this.approval;
+        if (id !== this.refund.id || !this.canCount) return;
+        this.approval = approval;
+        this.step = "approval";
+        return;
+      }
       if (action === "check") {
         await this.check(id);
         this.checked = id === this.refund.id;
@@ -106,7 +119,14 @@ export class TillRefundWaiting extends LitElement {
   }
 
   override render() {
-    const { provider, lastLookupAnswer: answer = "unreachable", lastLookupAt } = this.refund;
+    clearTimeout(this.timer);
+    const remaining = this.availableAt - Date.now();
+    if (remaining > 0) {
+      this.timer = setTimeout(() => this.requestUpdate(), remaining);
+      return nothing;
+    }
+    const { provider, lastLookupAnswer, lastLookupAt } = this.refund;
+    const answer = lastLookupAnswer ?? "unreachable";
     const title =
       answer === "pending"
         ? "refund_waiting.making"
@@ -117,7 +137,7 @@ export class TillRefundWaiting extends LitElement {
               ? "refund_waiting.still"
               : "refund_waiting.missing"
             : "refund_waiting.unclear";
-    const time = lastLookupAt ? clockTime(Date.parse(lastLookupAt)) : "";
+    const time = lastLookupAt ? clockTime(Date.parse(lastLookupAt), this.timeZone) : "";
     const canCount = this.canCount;
     return html`<div class="tone" role="status">
         <div class="tone-title">

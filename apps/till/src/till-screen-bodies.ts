@@ -36,6 +36,18 @@ export class TillScreenBodies {
     this.counterPaidBill = new CounterPaidBill(options);
     this.reopenedBill = new ReopenedBillNavigation(options);
   }
+  #refundChecks(counter = false) {
+    const { app, bill, placement } = this.options;
+    return {
+      api: app.api,
+      permissions: bill.permissions,
+      capabilities: bill.capabilities,
+      refresh: () =>
+        counter
+          ? placement.counterBillBalance.refresh()
+          : this.options.tableReads().loadBillBalance(),
+    };
+  }
   #returnRoom() {
     const { bill, deviceSettings } = this.options;
     const id = this.options.barFloor().find((table) => table.id === bill.activeTableId)?.zoneId;
@@ -181,6 +193,7 @@ export class TillScreenBodies {
         .overpaidBalance=${cancelled ? fresh : this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart())}
         .paymentHistory=${this.options.placement.counterBillBalance.paymentHistory}
         .overpaidBusy=${this.options.overpaidBusy()}
+        .refundChecks=${this.#refundChecks(true)}
         .refundOutcome=${orderRefundOutcome(this.options.refundedOn(), this.options.placement.counterBillBalance.balanceFor(this.options.basketPaidInPart()))}
         .keepsTips=${this.options.bill.permissions.includes("payment.take")}
         .cardProvider=${this.options.cardReader()}
@@ -396,6 +409,7 @@ export class TillScreenBodies {
       .billBalanceFailed=${this.options.failedBillBalanceFor() === this.options.bill.activeTabId}
       .tipsEnabled=${this.options.tipsEnabled()}
       .overpaidBusy=${this.options.overpaidBusy()}
+      .refundChecks=${this.#refundChecks()}
       .refundOutcome=${orderRefundOutcome(this.options.refundedOn(), this.options.billBalance())}
       .paymentConfirmation=${this.options.bill.activeTabId === undefined ? undefined : this.options.found.unanswered.get(this.options.bill.activeTabId)}
       .paidBill=${this.#paidBill}
@@ -538,6 +552,7 @@ export class TillScreenBodies {
           .billBalanceFailed=${this.options.failedBillBalanceFor() === this.options.bill.activeTabId}
           .tipsEnabled=${this.options.tipsEnabled()}
           .overpaidBusy=${this.options.overpaidBusy()}
+          .refundChecks=${this.#refundChecks()}
           .refundOutcome=${orderRefundOutcome(this.options.refundedOn(), this.options.billBalance())}
           .paymentConfirmation=${this.options.bill.activeTabId === undefined ? undefined : this.options.found.unanswered.get(this.options.bill.activeTabId)}
           .paidBill=${this.#paidBill}

@@ -11,7 +11,11 @@ import {
 } from "@waitron/shared";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import "../widgets/refund-waiting.js";
+import type { TillApi } from "../api/client.js";
+import type { OverrideConfirmDetail } from "../widgets/supervisor-override-dialog.js";
+import { readRefundAuthorizers } from "./refund-outcome.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { cancelledRefundAmount, moneyPlus, paidOnBill } from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf, refundableOverpaid } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
@@ -63,7 +67,15 @@ export function bookingPaymentNotice(balance: BillBalance | null): TemplateResul
   )}`;
 }
 
+export interface RefundChecks {
+  api: TillApi;
+  capabilities: readonly string[];
+  permissions: readonly string[];
+  refresh: () => unknown;
+}
+
 interface BillOrderTotals {
+  refundChecks?: RefundChecks | undefined;
   /** A sent Counter order shows its figures here but keeps refund actions inside Pay. */
   sentBalance?: BillBalance | null;
   balance: BillBalance | null;
@@ -147,9 +159,17 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const back = pending || notice.refundInFoot ? null : refundableOverpaid(balance);
   const whole = balance.overpaidInAdvances && balance.overpaid;
   const shownExcess = pending ? null : (full ?? whole ?? excess);
-  const refundPending = balance.payments.some(({ refunds }) =>
-    refunds.some(({ state }) => state === "pending"),
+  const refunds = balance.payments.flatMap((payment) => payment.refunds);
+  const refundPending = refunds.some((refund) => refund.state === "pending");
+  const checks = notice.refundChecks;
+  const waiting = checks
+    ? refunds.filter((r) => r.state === "pending" && r.provider === "sumup" && r.sentAt)
+    : [];
+  const counted = refunds.filter(
+    (r) =>
+      r.countedBy && r.countedAt && r.sentAt && Date.now() - Date.parse(r.sentAt) < 7 * 86400000,
   );
+  const id = balance.workingOrderId;
   const payments = liveRefundPayments(balance, refundPending);
   const first = payments[0];
   const reason = refundPending
@@ -163,31 +183,66 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
       ${paid ? html`<div data-bill-received>${billTotalPair(t("bill_pay.paid"), paidOnBill(balance))}</div>` : nothing}
       ${pending ? html`<div>${billTotalPair(t(countedPaid(balance) ? "bill_pay.counted_pending" : "bill_pay.reserved"), balance.reserved)}</div>` : nothing}
       ${
-        shownExcess !== null
-          ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), shownExcess)}</div>`
-          : difference > 0
-            ? html`<div data-last>${billTotalPair(t("bill_pay.outstanding"), outstanding)}</div>`
-            : nothing
+        waiting.length
+          ? waiting.map(
+              (r) =>
+                html`<div data-waiting-refund>
+                  ${billTotalPair(fill(t("refund_waiting.row"), { provider: "SumUp" }), "-" + moneyPlus(r.appliedAmount, r.tipAmount))}
+                </div>`,
+            )
+          : shownExcess !== null
+            ? html`<div data-last>${billTotalPair(t("bill_pay.overpaid"), shownExcess)}</div>`
+            : difference > 0
+              ? html`<div data-last>${billTotalPair(t("bill_pay.outstanding"), outstanding)}</div>`
+              : nothing
       }
     </dl>
-    ${outcome}
+    ${waiting.length ? nothing : outcome}
+    ${counted.map((r) => html`<div data-counted-refund>${fill(t("refund_waiting.counted"), { amount: formatMoney(moneyPlus(r.appliedAmount, r.tipAmount), currentLocale()), name: r.countedBy!, time: clockTime(Date.parse(r.countedAt!), balance.timeZone) })}<br />${t("refund_waiting.risk")}</div>`)}
     ${
-      notice.balance && !held && (back !== null || keep !== null) && draftTotal === undefined
-        ? html`${
-            !keep && !first
-              ? nothing
-              : overpaidActions(keep ?? back!, {
-                  displayAmount: full ?? back,
-                  busy: notice.busy || refundPending,
-                  keeping: notice.keeping === true,
-                  onGiveBack: first && back ? () => notice.onGiveBack(back) : undefined,
-                  onKeepAsTip: keep ? notice.onKeepAsTip : undefined,
-                })
-          }
-          ${reason && !keep ? html`<p role="status">${reason}</p>` : nothing}`
-        : notice.refundInFoot && refundPending
-          ? html`<p role="status">${reason}</p>`
-          : nothing
+      waiting.length && checks
+        ? waiting.map(
+            (r) =>
+              html`<till-refund-waiting
+                .availableAt=${Date.parse(r.sentAt!) + 60000}
+                .refund=${r}
+                .timeZone=${balance.timeZone}
+                .allowCount=${checks.capabilities.includes("integrated-card-payment")}
+                .askApproval=${
+                  checks.permissions.includes("sale.refund")
+                    ? undefined
+                    : async () => {
+                        const authorizers = await readRefundAuthorizers(checks.api, undefined);
+                        if (!authorizers) throw new Error();
+                        return { authorizers, error: null };
+                      }
+                }
+                .check=${async (refundId: string) => {
+                  await checks.api.checkBillRefund(id, refundId);
+                  await checks.refresh();
+                }}
+                .count=${async (refundId: string, proof?: OverrideConfirmDetail) => {
+                  await checks.api.countBillRefund(id, refundId, proof);
+                  await checks.refresh();
+                }}
+              ></till-refund-waiting>`,
+          )
+        : notice.balance && !held && (back !== null || keep !== null) && draftTotal === undefined
+          ? html`${
+              !keep && !first
+                ? nothing
+                : overpaidActions(keep ?? back!, {
+                    displayAmount: full ?? back,
+                    busy: notice.busy || refundPending,
+                    keeping: notice.keeping === true,
+                    onGiveBack: first && back ? () => notice.onGiveBack(back) : undefined,
+                    onKeepAsTip: keep ? notice.onKeepAsTip : undefined,
+                  })
+            }
+            ${reason && !keep ? html`<p role="status">${reason}</p>` : nothing}`
+          : notice.refundInFoot && refundPending
+            ? html`<p role="status">${reason}</p>`
+            : nothing
     }
     ${history}
   </div>`;
@@ -284,6 +339,13 @@ export const billMoneyNoticeStyles = css`
 
   .bill-order-totals dt {
     color: var(--wt-color-text-muted);
+  }
+
+  .bill-order-totals [data-waiting-refund] dt {
+    color: var(--wt-color-warning);
+  }
+  .bill-order-totals :is(till-refund-waiting, [data-counted-refund]) {
+    margin-block-start: var(--wt-space-2);
   }
 
   .bill-order-totals dd {

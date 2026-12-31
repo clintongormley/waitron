@@ -1107,3 +1107,40 @@ it("keeps a Counter Check again answer across a reader deadline refresh", async 
     vi.useRealTimers();
   }
 });
+
+it("offers Check again for a waiting SumUp refund at the Counter", async () => {
+  const balance = partPaid();
+  const { el } = await payAtCounter(balance, boxClient(balance, []), "reader");
+  const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
+  const payment = cardPaymentOf({});
+  counter.overpaidBalance = {
+    ...balance,
+    received: "140.00",
+    outstanding: "-20.00",
+    overpaid: "20.00",
+    payments: [
+      {
+        ...payment,
+        refunds: [
+          {
+            id: "refund-1",
+            paymentId: payment.id,
+            submissionId: "sent",
+            appliedAmount: "20.00",
+            tipAmount: "0.00",
+            reason: "",
+            createdAt: "2020-01-01T10:00:00Z",
+            state: "pending",
+            completedAt: null,
+            provider: "sumup",
+            sentAt: "2020-01-01T10:00:00Z",
+            lastLookupAnswer: "none",
+          },
+        ],
+      },
+    ],
+  };
+  await counter.updateComplete;
+  const message = counter.shadowRoot!.querySelector("till-refund-waiting");
+  expect(message?.shadowRoot?.textContent ?? "").toContain(t("bill_pay.recheck"));
+});

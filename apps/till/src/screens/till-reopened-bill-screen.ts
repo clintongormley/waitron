@@ -32,7 +32,7 @@ import { sentOrdersStyles } from "../widgets/sent-orders-styles.js";
 import { sentRow, sentRowDiscounts } from "../widgets/sent-row.js";
 import { takenOffDishes, takenOffRow } from "../widgets/taken-off-rows.js";
 import { coursePriceText } from "../widgets/set-menu-presentation.js";
-import { billOrderTotals } from "./bill-money-notice.js";
+import { billOrderTotals, type RefundChecks } from "./bill-money-notice.js";
 import { dayOrTime } from "./find-bill-row.js";
 import { billActionRow, orderBillSheet, orderBillSheetStyles } from "./order-bill-sheet.js";
 import { orderBack, orderColumn, orderTopBar, placeColumnPanels } from "./order-column.js";
@@ -173,6 +173,7 @@ export class TillReopenedBillScreen extends LitElement {
   /** The discount being removed, or what is being put back. */
   @property({ attribute: false }) removing: string | null = null;
   @property({ attribute: false }) keep?: (excess: string) => void;
+  @property({ attribute: false }) refundChecks?: RefundChecks;
   @property({ attribute: false }) refund?: (excess: string) => void;
   @state() private opened: string | null = null;
 
@@ -441,6 +442,7 @@ export class TillReopenedBillScreen extends LitElement {
               busy: this.busy,
               keeping: this.keeping,
               refundInFoot: true,
+              refundChecks: this.refundChecks,
               onGiveBack: () => this.viewPayments(),
               onKeepAsTip: (amount) => this.keep?.(amount),
             })}`
