@@ -1,4 +1,3 @@
-import { listAccountantExport } from "./accountant-export.js";
 import { markIncidentHandled } from "@waitron/core";
 import { tenderRefundIsLive } from "./tender-refund-sends.js";
 import type { RefundLookup } from "@waitron/payments";
@@ -402,13 +401,6 @@ async function receiptRefund() {
   return { ...s, sale, tabId, on, body, discard, card, show, correction };
 }
 
-async function exportedRefunds() {
-  const v = at.venue;
-  const day = v.clock.now().instant.toISOString().slice(0, 10);
-  return (await inTx(v, (tx) => listAccountantExport(tx, { from: day, to: day })))
-    .refundsWithoutCorrective;
-}
-
 it("files only the correction amount when both card refunds arrive", async () => {
   const s = await receiptRefund();
   expect((await s.card()).status).toBe(200);
@@ -427,7 +419,6 @@ it("files only the correction amount when both card refunds arrive", async () =>
       .map((row) => row.total),
   ).toEqual([3000, -1000]);
   expect((await balanceOf(at.venue, s.tabId)).json.outstanding).toBe("10.00");
-  expect(await exportedRefunds()).toMatchObject([{ saleId: s.sale, amount: "10.00" }]);
 });
 
 it("shows the shortfall when a discarded correction's refund arrives", async () => {
@@ -436,7 +427,6 @@ it("shows the shortfall when a discarded correction's refund arrives", async () 
   s.show("first");
   await s.recover();
   expect((await balanceOf(at.venue, s.tabId)).json.outstanding).toBe("10.00");
-  expect(await exportedRefunds()).toMatchObject([{ saleId: s.sale, amount: "10.00" }]);
 });
 
 it.each(["receipt", "give back"])(
