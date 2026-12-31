@@ -832,7 +832,7 @@ describe("holidays", () => {
     const rows = await run((tx) => api.listPendingAbsences(tx, at("2026-12-01")));
     const preview = (id: string) => rows.find((row) => row.id === id)!.holidayBalances;
     expect(preview(excess)).toEqual([{ year: 2027, left: -1, allowance: 33, carried: of2026(3) }]);
-    expect(preview(missing)).toEqual([{ year: 2026, unknown: 2026 }]);
+    expect(preview(missing)).toEqual([{ year: 2026, unknown: 2026, countFrom: "2026-11-01" }]);
     expect(preview(exempt)).toEqual([{ year: 2026, left: 30 }]);
     expect(preview(noContract)).toBeUndefined();
   });

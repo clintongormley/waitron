@@ -24,7 +24,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { absenceKindName } from "../i18n/domain.js";
 import type { DashboardApi } from "../api/client.js";
-import type { PendingAbsence, PendingSwap } from "../api/staff-api.js";
+import type { HolidayBalance, PendingAbsence, PendingSwap } from "../api/staff-api.js";
 import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
@@ -36,6 +36,37 @@ const QUEUE_READS: readonly QueueRead[] = ["listPendingSwaps", "listPendingAbsen
 function shiftLabel(shift: PendingSwap["fromShift"]): TemplateResult {
   const { date, timeRange } = formatScheduledShift(shift, currentLocale());
   return html`<span class="shift-part">${date}</span> <span class="shift-part">${timeRange}</span>`;
+}
+
+function holidayLine(balance: HolidayBalance, several: boolean) {
+  const { contract, year } = balance;
+  const prefix = contract
+    ? formatDateRange(contract.startsOn, contract.ending ?? contract.startsOn, currentLocale()) +
+      (contract.ending ? " · " : " – … · ")
+    : several && ("unknown" in balance || balance.left >= 0)
+      ? year + " · "
+      : "";
+  if ("unknown" in balance)
+    return (
+      prefix +
+      fill("approvals.holiday_unknown", {
+        year: String(balance.unknown),
+        date: formatDateRange(balance.countFrom, balance.countFrom, currentLocale()),
+      })
+    );
+  const days = Math.abs(balance.left);
+  const number = days === 1 ? "one" : "many";
+  if (balance.left >= 0)
+    return prefix + fill(`approvals.holiday_left_${number}`, { days: String(days) });
+  const excess = fill(`approvals.holiday_over_${number}`, {
+    days: String(days),
+    allowance: String(balance.allowance),
+    year: String(year),
+  });
+  const carried = balance.carried?.map((row) =>
+    fill("approvals.holiday_carried", { days: String(row.days), year: String(row.year) }),
+  );
+  return prefix + [excess, ...(carried ?? [])].join(", ");
 }
 
 function absenceShifts(preview: PendingAbsence["preview"], group: "remove" | "keep") {
@@ -534,6 +565,12 @@ export class ApprovalsScreen extends LitElement {
         </header>
         <p>${kind}</p>
         ${a.note ? html`<p class="quote">${hoursText(currentLocale(), "hours.quoted_reason", { reason: a.note })}</p>` : nothing}
+        ${a.holidayBalances?.map(
+          (balance, _, all) =>
+            html`<p class=${"unknown" in balance ? "muted" : ""}>
+              ${holidayLine(balance, all.length > 1)}
+            </p>`,
+        )}
         ${absenceShifts(a.preview, "remove")}${absenceShifts(a.preview, "keep")}
         ${this.#actions("absence-" + a.id, [a.displayName, kind, range].join(", "), fill("approvals.decline_request", { name: a.displayName }), kind + " · " + range, fill("approvals.reason", { name: firstName(a.displayName) }), (decision, reason) => this.#decideAbsence(a, decision, reason))}
       </article>

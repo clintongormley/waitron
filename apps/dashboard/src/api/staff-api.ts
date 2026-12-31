@@ -147,7 +147,16 @@ export interface PendingSwap {
   paused: boolean;
 }
 
+export type HolidayBalance = {
+  year: number;
+  contract?: { startsOn: string; ending: string | null };
+} & (
+  | { left: number; allowance?: number; carried?: { year: number; days: number }[] }
+  | { unknown: number; countFrom: string }
+);
+
 export interface PendingAbsence {
+  holidayBalances?: HolidayBalance[];
   displayName: string;
   preview: { remove: ShiftTiming[]; keep: ShiftTiming[] };
   id: string;
