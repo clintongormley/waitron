@@ -598,6 +598,60 @@ it("keeps the sheet open while the app's command runs, and says there why the di
   );
 });
 
+/** The fired Flan as one of `count` identical one-portion dishes. */
+function firedFlans(count: 1 | 2): Partial<TillTableOrderScreen> {
+  const base = firedFlan("preparing");
+  const ids = ["l-flan", "l-flan-2"].slice(0, count);
+  const orders = base.currentOrders!;
+  const [first] = orders.groups[2]!.rows;
+  orders.groups[2]!.rows = ids.map((lineId, index) => ({
+    ...first!,
+    lineId,
+    lineNo: index + 1,
+    quantity: "1.000",
+  }));
+  const lines = ids.map((id, index) => ({
+    ...base.lines![0]!,
+    id,
+    lineNo: index + 1,
+    quantity: "1.000",
+    portion: true,
+  }));
+  return { ...base, lines };
+}
+
+it("keeps what was typed in the Change dish window when an identical dish joins its row", async () => {
+  const { el, panel } = await openFlan(firedFlans(1));
+  await tap(el, panel, "[data-sent-line-change]");
+  await tap(el, panel, '[data-sent-change-kitchen="can"]');
+  const picker = el.shadowRoot!.querySelector<TillModifierPicker>("[data-sent-change-fields]")!;
+  await picker.updateComplete;
+  await enterCount(picker.shadowRoot!.querySelector("wt-count-row")!, "3");
+  await el.updateComplete;
+  Object.assign(el, firedFlans(2));
+  await el.updateComplete;
+  await panel.updateComplete;
+  await el.updateComplete;
+  expect(windowOpen(el)).toBe(true);
+  expect(el.shadowRoot!.querySelector("[data-sent-change-fields]")).toBe(picker);
+  const changes: unknown[] = [];
+  el.addEventListener("change-line", (event) => changes.push((event as CustomEvent).detail));
+  await userEvent.click(el.shadowRoot!.querySelector("[data-sent-change]")!);
+  expect(changes).toMatchObject([{ lineNo: 1, patch: { quantity: "3", portionLineNos: [] } }]);
+});
+
+it("says why the dish did not go back in a sheet closed and opened again meanwhile", async () => {
+  const { el, panel, settle } = await recallWhileBusy();
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => inSheet(panel, "[data-sent-more][data-open]")).toBeNull();
+  await openSentDetails(panel, "l-flan");
+  await el.updateComplete;
+  await settle({ refused: "bill.payments_received", text: "This bill has taken a payment." });
+  expect(inSheet(panel, '[role="alert"]')?.textContent?.trim()).toBe(
+    "This bill has taken a payment.",
+  );
+});
+
 it("keeps another row's ⋮ disabled while the app's command runs", async () => {
   const { el, panel } = await recallWhileBusy();
   await userEvent.keyboard("{Escape}");

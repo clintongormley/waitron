@@ -1084,8 +1084,9 @@ describe("till-app: Current orders", () => {
       /** Table 4's dish of three sent as three one-portion lines, the first served. Serving a line
        * makes it no longer movable, in its kitchen record as on its bill line, and the bill's lines
        * are read back at once but the current orders `late` ms later, as the app can draw them, so
-       * for that time the served line would stand apart from the rest. */
-      async function threeLines(late = 50) {
+       * for that time the served line would stand apart from the rest. With `served` 0 none is
+       * served yet. */
+      async function threeLines(late = 50, served = 1) {
         const state = structuredClone(orders);
         state.reminder = null;
         const first = state.groups[0]!.rows[0]!;
@@ -1094,15 +1095,15 @@ describe("till-app: Current orders", () => {
           ...first,
           lineId,
           lineNo: index + 1,
-          servedQuantity: index === 0 ? "1.000" : "0.000",
-          servedAt: index === 0 ? "2026-09-28T19:55:00.000Z" : null,
+          servedQuantity: index < served ? "1.000" : "0.000",
+          servedAt: index < served ? "2026-09-28T19:55:00.000Z" : null,
           kitchen: {
             state: "queued",
             phase: "waiting",
             requestedAt: first.requestedAt,
             firedAt: first.firedAt,
             stationId: null,
-            movable: index !== 0,
+            movable: index >= served,
           },
         }));
         const lines: TabLine[] = state.groups[0]!.rows.map((row) => ({
@@ -1148,6 +1149,24 @@ describe("till-app: Current orders", () => {
           Object.assign(lines[0]!, { servedAt: null, movable: true });
           state.revision += 1;
         };
+        /** What another till or the kitchen did to a dish: the bill's lines wait for `reply`. */
+        const elsewhere = (
+          lineId: string,
+          row: Partial<CurrentOrders["ungrouped"][number]>,
+          line: Partial<TabLine>,
+          reply?: Promise<void>,
+        ) => {
+          billReply = reply;
+          Object.assign(
+            state.groups[0]!.rows.find((each) => each.lineId === lineId)!,
+            row,
+          );
+          Object.assign(
+            lines.find((each) => each.id === lineId)!,
+            line,
+          );
+          state.revision += 1;
+        };
         const { el } = await mountApp({
           getTabLines: vi.fn(async () => {
             await billReply;
@@ -1162,7 +1181,7 @@ describe("till-app: Current orders", () => {
         });
         const order = await openPartyTable(el);
         const panel = await visiblePanel(order);
-        return { el, order, panel, markServed, undoFirstOnPeer };
+        return { el, order, panel, markServed, undoFirstOnPeer, elsewhere, state };
       }
 
       it("keeps an opened served portion open through another till's Undo when the current orders are read before the bill's lines", async () => {
@@ -1223,6 +1242,232 @@ describe("till-app: Current orders", () => {
           { submissionId: expect.any(String), expectedPartyRevision: 3 },
         );
         expect(openRows()).toEqual([["line-3", "Wine", ["Serve 1"]]]);
+      });
+
+      type Lines = Awaited<ReturnType<typeof threeLines>>;
+      const servedAt = "2026-09-28T19:59:00.000Z";
+      const servedElsewhere = ({ elsewhere }: Lines, lineId: string, reply?: Promise<void>) =>
+        elsewhere(
+          lineId,
+          { servedAt, servedQuantity: "1.000" },
+          { servedAt, movable: false },
+          reply,
+        );
+      const readyInKitchen = ({ elsewhere, state }: Lines, lineId: string) => {
+        const { kitchen } = state.groups[0]!.rows.find((each) => each.lineId === lineId)!;
+        elsewhere(
+          lineId,
+          { readyAt: servedAt, kitchen: { ...kitchen!, state: "ready", movable: false } },
+          { state: "ready", movable: false },
+        );
+      };
+      const readAgain = async ({ el, order, panel, state }: Lines) => {
+        window.dispatchEvent(new Event("focus"));
+        await expect.poll(() => order.currentOrders?.revision).toBe(state.revision);
+        await flush(el);
+        await panel.updateComplete;
+      };
+      const openSheet = ({ panel }: Lines) => {
+        const sheet = panel.renderRoot.querySelector("li[data-open] [data-sent-more][data-open]");
+        return {
+          dish: sheet?.getAttribute("sheet-label"),
+          filled: sheet?.querySelector("[data-sent-facts]") != null,
+          serves: [...(sheet?.querySelectorAll("[data-sent-serve]") ?? [])].map((button) =>
+            button.textContent!.trim(),
+          ),
+        };
+      };
+      const oneLeft = { dish: "Wine", filled: true, serves: ["Serve 1"] };
+
+      it("keeps the sheet filled when the orders are read again while Serve 1 is being sent", async () => {
+        const view = await threeLines();
+        const { panel, markServed } = view;
+        const serve = markServed.getMockImplementation()!;
+        let answer = () => {};
+        const answered = new Promise<void>((resolve) => (answer = resolve));
+        markServed.mockImplementationOnce(async (...sent) => {
+          const result = await serve(...sent);
+          await answered;
+          return result;
+        });
+        await openSentRow(panel, "line-2");
+        try {
+          await userEvent.click(serveIn(panel, "one"));
+          await readAgain(view);
+          expect({ busy: panel.busy, ...openSheet(view) }).toEqual({ busy: true, ...oneLeft });
+        } finally {
+          answer();
+        }
+        await expect.poll(() => panel.busy).toBe(false);
+        expect(openSheet(view)).toEqual(oneLeft);
+      });
+
+      it("keeps the sheet filled after Serve 1 while the bill is read before the orders", async () => {
+        const view = await threeLines(500);
+        const { el, order, panel } = view;
+        await openSentRow(panel, "line-2");
+        await userEvent.click(serveIn(panel, "one"));
+        await expect
+          .poll(() => panel.lines.find((line) => line.id === "line-2")?.servedAt)
+          .not.toBeNull();
+        await flush(el);
+        await panel.updateComplete;
+        expect(order.currentOrders?.revision).toBe(3);
+        expect(openSheet(view).filled).toBe(true);
+        await expect.poll(() => order.currentOrders?.revision).toBe(4);
+        await flush(el);
+        expect(openSheet(view)).toEqual(oneLeft);
+      });
+
+      it.each([
+        ["another till serves the second dish", (view: Lines) => servedElsewhere(view, "line-3")],
+        ["the kitchen readies the first dish", (view: Lines) => readyInKitchen(view, "line-2")],
+      ])("keeps the sheet filled with the dish left in its row when %s", async (_what, change) => {
+        const view = await threeLines();
+        await openSentRow(view.panel, "line-2");
+        change(view);
+        await readAgain(view);
+        expect(openSheet(view)).toEqual(oneLeft);
+      });
+
+      it("follows a joined twin when another till serves the original dish, and closes once the twin is served", async () => {
+        const view = await threeLines();
+        readyInKitchen(view, "line-2");
+        await readAgain(view);
+        await openSentRow(view.panel, "line-2");
+        expect(openSheet(view)).toEqual(oneLeft);
+        readyInKitchen(view, "line-3");
+        await readAgain(view);
+        expect(openSheet(view)).toEqual({
+          dish: expect.stringMatching(/^Wine\s×\s2$/),
+          filled: true,
+          serves: ["Serve 1", "Serve 2"],
+        });
+        servedElsewhere(view, "line-2");
+        await readAgain(view);
+        expect(openSheet(view)).toEqual(oneLeft);
+        servedElsewhere(view, "line-3");
+        await readAgain(view);
+        expect(view.panel.renderRoot.querySelector("li[data-open]")).toBeNull();
+      });
+
+      it.each([
+        ["the joined twin", "line-3", true],
+        ["the opened dish", "line-2", true],
+        ["a twin there from the start", "line-3", false],
+      ])(
+        "closes once the opened dish is served after %s was given a note",
+        async (_who, noted, joins) => {
+          const view = await threeLines();
+          if (joins) {
+            readyInKitchen(view, "line-2");
+            await readAgain(view);
+          }
+          await openSentRow(view.panel, "line-2");
+          if (joins) {
+            readyInKitchen(view, "line-3");
+            await readAgain(view);
+          }
+          view.elsewhere(noted, {}, { note: "no ice" });
+          await readAgain(view);
+          expect(openSheet(view)).toEqual(oneLeft);
+          servedElsewhere(view, "line-2");
+          await readAgain(view);
+          expect(view.panel.renderRoot.querySelector("li[data-open]")).toBeNull();
+        },
+      );
+
+      it("keeps the sheet filled when the row of three splits twice, its orders read before the bill", async () => {
+        const view = await threeLines(50, 0);
+        const { el, panel } = view;
+        await openSentRow(panel, "line-1");
+        let answerBill = () => {};
+        const reply = new Promise<void>((resolve) => (answerBill = resolve));
+        servedElsewhere(view, "line-3", reply);
+        view.elsewhere("line-2", {}, { note: "no ice" }, reply);
+        try {
+          await readAgain(view);
+          expect(openSheet(view).filled).toBe(true);
+        } finally {
+          answerBill();
+        }
+        await expect
+          .poll(() => panel.lines.find((line) => line.id === "line-2")?.note)
+          .toBe("no ice");
+        await flush(el);
+        await panel.updateComplete;
+        expect(openSheet(view)).toEqual(oneLeft);
+      });
+
+      it("fills the sheet again once the orders can be read after a read of them failed", async () => {
+        const view = await threeLines();
+        const { el, order, panel } = view;
+        await openSentRow(panel, "line-2");
+        order.currentOrdersUnread = true;
+        await flush(el);
+        await panel.updateComplete;
+        order.currentOrdersUnread = false;
+        await flush(el);
+        await panel.updateComplete;
+        expect(openSheet(view)).toEqual({
+          dish: expect.stringMatching(/^Wine\s×\s2$/),
+          filled: true,
+          serves: ["Serve 1", "Serve 2"],
+        });
+      });
+
+      it("asks once for a dish the screen does not take, however often it is drawn", async () => {
+        const view = await threeLines();
+        const { panel } = view;
+        await openSentRow(panel, "line-2");
+        const refuse = vi.fn((event: Event) => event.stopImmediatePropagation());
+        panel.addEventListener("sent-line-info", refuse, true);
+        servedElsewhere(view, "line-3");
+        await readAgain(view);
+        for (let draw = 0; draw < 5; draw += 1) {
+          panel.requestUpdate();
+          await panel.updateComplete;
+        }
+        expect(refuse).toHaveBeenCalledOnce();
+      });
+
+      it.each([
+        {
+          said: "cancels both dishes when an identical one joins the open row",
+          served: 0,
+          action: "void",
+          event: "cancel-item",
+          sent: { lineId: "line-2", lineIds: ["line-2", "line-3"] },
+        },
+        {
+          said: "keeps the which-part step when an identical dish joins the open row, and discounts both",
+          served: 1,
+          action: "comp",
+          then: '[data-sent-part="unserved"]',
+          event: "adjust",
+          sent: { target: { lineIds: ["line-2", "line-3"] } },
+        },
+      ])("$said", async ({ served, then, action, event, sent }) => {
+        const view = await threeLines(50, served);
+        const { el, order, panel } = view;
+        const press = async (selector: string) => {
+          await userEvent.click(panel.renderRoot.querySelector(`li[data-open] ${selector}`)!);
+          await flush(el);
+          await panel.updateComplete;
+        };
+        readyInKitchen(view, "line-2");
+        await readAgain(view);
+        await openSentRow(panel, "line-2");
+        if (then) await press(`[data-sent-line-${action}]`);
+        readyInKitchen(view, "line-3");
+        await readAgain(view);
+        expect(openSheet(view).dish).toMatch(/^Wine\s×\s2$/);
+        const sentOn: unknown[] = [];
+        order.addEventListener(event, (raised) =>
+          sentOn.push((raised as CustomEvent<unknown>).detail),
+        );
+        await press(then ?? `[data-sent-line-${action}]`);
+        expect(sentOn).toMatchObject([sent]);
       });
 
       it.each(["pointer", "keyboard"] as const)(

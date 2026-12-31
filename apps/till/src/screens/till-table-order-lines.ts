@@ -1,5 +1,10 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { conjunctionList, type Decimal, type PlacedDish } from "@waitron/shared";
+import {
+  allowsChangeAfterSending,
+  conjunctionList,
+  type Decimal,
+  type PlacedDish,
+} from "@waitron/shared";
 import type { TabLine, LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { OrderLine } from "../state/working-order.js";
@@ -7,7 +12,6 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { tabLineGross } from "../state/adjust-target.js";
 import { pickGroups, type PickGroups } from "../state/portion-selection.js";
 import { isListed } from "../state/sent-panel.js";
-import { stationAllowsChange } from "./till-table-order-sent-dishes.js";
 import { unsentNutrition } from "../widgets/unsent-nutrition.js";
 import { nutritionIcons } from "../widgets/nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
@@ -23,6 +27,13 @@ export interface LinesIndex {
   children: Map<number, TabLine[]>;
   /** The dishes an extra's station keeps from changing. */
   extraForbidsChange: Set<number>;
+}
+
+export function stationAllowsChange(row: TabLine): boolean {
+  return (
+    row.changesAfterSending === null ||
+    allowsChangeAfterSending(row.changesAfterSending, row.firedAt !== null)
+  );
 }
 
 export function shownName(product: TillProduct): string {

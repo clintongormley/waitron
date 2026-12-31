@@ -61,7 +61,7 @@ export function buildSentModel(
 }
 
 // Wait for the service read before moving a bill line into the served group.
-function groupingLines(current: CurrentOrders, lines: readonly TabLine[]): TabLine[] {
+export function groupingLines(current: CurrentOrders, lines: readonly TabLine[]): TabLine[] {
   const waiting = new Map(
     [...current.ungrouped, ...current.groups.flatMap((group) => group.rows)]
       .filter((row) => row.servedAt === null)

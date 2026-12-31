@@ -130,9 +130,10 @@ const opened = (opening: string, row: SentRow, unfolded: boolean, lands?: string
 /**
  * Which sent row is open in place, one at a time. A serve can join a portion to another row and
  * change which line a row starts with, so the open row is followed (`followRow`) by its portions as
- * it stood when opened or last served from. It closes when the bill or party changes, no row
- * qualifies, or once the last of it is served (`servedOut`). An open portion of an unfolded row
- * follows `keep`'s rules instead, and also closes once it is not drawn, as when its row folds.
+ * last drawn with any left to serve; one opened with none left, by those it had then. It closes
+ * when the bill or party changes, no row qualifies, or once the last of it is served (`servedOut`).
+ * An open portion of an unfolded row follows `keep`'s rules instead, and also closes once it is not
+ * drawn, as when its row folds.
  */
 export class OpenSentRow {
   #open?: Opened;
@@ -190,11 +191,12 @@ export class OpenSentRow {
       this.#open = { ...open, id: open.servedPortion, portion: open.servedPortion };
       return row;
     }
-    this.#open = row && { ...open, id: row.id };
+    const follows = open.left.length > 0 && row !== undefined && row.left.length > 0;
+    this.#open = row && { ...open, id: row.id, ...(follows && rowPortions(row)) };
   }
 
   /** Whether the open row, as followed into `rows` or `portions`, has nothing left to serve though
-   * it had when it was opened or last served from. */
+   * it had when it was opened, last served from or last drawn. */
   servedOut(rows: readonly SentRow[], portions: ReadonlyMap<string, SentRow>): boolean {
     const open = this.#open;
     if (open === undefined || open.left.length === 0) return false;
