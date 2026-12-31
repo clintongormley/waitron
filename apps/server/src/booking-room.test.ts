@@ -8,7 +8,13 @@ import { expect, it, vi } from "vitest";
 import { moduleCoreServices } from "./parties.js";
 import { OPERATOR, seat, inTx, setupPartyVenue } from "./testing/party-venue.js";
 import { beside } from "./booking-room-beside.js";
-import { installChangeFeed, parties, diningTables, tableTypes } from "@waitron/db";
+import {
+  CORE_CHANGE_SOURCES,
+  installChangeFeed,
+  parties,
+  diningTables,
+  tableTypes,
+} from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { readLayout, saveLayout } from "./floor-plan.js";
@@ -24,6 +30,7 @@ import {
   saveSpecialDay,
 } from "@waitron/venue-service";
 import {
+  BOOKINGS_CHANGE_SOURCES,
   BOOKINGS_CUSTOMERS,
   BOOKINGS_TABLE_REMOVAL,
   bookings,
@@ -591,4 +598,61 @@ it("moves tomorrow's automatic booking to B in the first pass after removing A",
   expect(await suite.db.select().from(bookingTables)).toMatchObject([
     { bookingId, tableId: id("B") },
   ]);
+});
+
+it("wakes for booking tables without revisiting later days and retries a real layout change only on the primary", async () => {
+  const { venue, departmentId, id } = await plannedRoom();
+  const { bookingRoom } = moduleCoreServices(venue.cfg, [], () => now, BOOKINGS_CUSTOMERS);
+  const runner = createJobRunner({ now: () => now, log: vi.fn() });
+  const add = vi.spyOn(runner, "add").mockImplementation(() => {});
+  const wake = vi.spyOn(runner, "wake");
+  let primary = true;
+  await installChangeFeed(suite.db, [
+    ...BOOKINGS_CHANGE_SOURCES,
+    ...CORE_CHANGE_SOURCES.filter(({ table }) => table === "dining_tables"),
+  ]);
+  registerBookingRoom(runner, suite.db, bookingRoom, () => primary);
+  const job = add.mock.calls[0]![0];
+  const pass = () => job.pass({ now, signal: new AbortController().signal });
+  try {
+    await inTx(venue, async (tx) => {
+      for (const date of ["2026-10-10", "2026-10-11"]) {
+        await seedBooking(tx, {
+          ...(await bookingSlot(tx, date, "15:00", bookingRoom)),
+          departmentId,
+          createdBy: OPERATOR,
+          partySize: 4,
+          contactName: "Lee",
+          chosenBy: "waitron",
+          tableId: date === "2026-10-10" ? id("A") : null,
+        });
+      }
+    });
+    expect(wake).toHaveBeenCalledWith("booking.room");
+    await pass();
+    expect(await suite.db.select().from(bookingTables)).toHaveLength(1);
+    wake.mockClear();
+    await inTx(venue, async (tx) => {
+      await tx
+        .update(diningTables)
+        .set({ label: "Patio" })
+        .where(eq(diningTables.id, id("B")));
+      await tx
+        .update(bookings)
+        .set({ contactName: "Jo" })
+        .where(eq(bookings.departmentId, departmentId));
+    });
+    expect(wake).toHaveBeenCalledWith("booking.room");
+    primary = false;
+    await pass();
+    expect(await suite.db.select().from(bookingTables)).toHaveLength(1);
+    primary = true;
+    vi.spyOn(bookingRoom, "read").mockRejectedValueOnce(new Error("layout unavailable"));
+    await expect(pass()).rejects.toThrow("layout unavailable");
+    await pass();
+    expect(await suite.db.select().from(bookingTables)).toHaveLength(2);
+  } finally {
+    await job.onStop!();
+    await runner.stopJobs();
+  }
 });

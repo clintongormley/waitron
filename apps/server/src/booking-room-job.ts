@@ -26,7 +26,8 @@ export function registerBookingRoom(
   let future = false;
   let gathering = false;
   const unsubscribe = subscribeToChanges(({ resources }) => {
-    if (resources.some(({ type }) => plans.has(type))) future = true;
+    // The change feed names the written row first. A booking's related table did not change layout.
+    if (resources[0] && plans.has(resources[0].type)) future = true;
     else if (!resources.some(({ type }) => today.has(type))) return;
     if (!gathering) runner.wake("booking.room");
   });
