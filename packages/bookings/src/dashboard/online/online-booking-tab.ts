@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-switch.js";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -55,10 +56,21 @@ export class OnlineBookingTab extends LitElement {
   @property({ attribute: false }) request!: DashboardRequest;
   @property() departmentId = "";
   @property() language = "";
+  @property({ attribute: false }) bookingUrl?: (language: string) => Promise<string | undefined>;
   @property() publicUrl?: string;
   @property({ type: Boolean }) readOnly = false;
   @state() private draft?: Draft;
   @state() private failure?: unknown;
+  @property({ attribute: false }) hasPhone!: () => Promise<boolean>;
+  @property({ attribute: false }) confirmOff?: (
+    open: boolean,
+    title: string,
+    close: () => void,
+    save: () => void,
+    off: boolean,
+    description: string,
+  ) => unknown;
+  @state() private confirming = false;
   @state() private saving = false;
   @state() private error = "";
   private scope?: DraftScope<Draft>;
@@ -83,6 +95,11 @@ export class OnlineBookingTab extends LitElement {
   private async load() {
     const generation = ++this.generation;
     this.failure = undefined;
+    void this.bookingUrl?.(this.language)
+      .catch(() => undefined)
+      .then((url) => {
+        if (generation === this.generation) this.publicUrl = url;
+      });
     try {
       const [view, { profiles }, hours] = await Promise.all([
         this.request<View>(this.base + "/settings", "GET"),
@@ -140,13 +157,25 @@ export class OnlineBookingTab extends LitElement {
       ) || this.renderRoot.querySelector("wt-input")?.value === ""
     );
   }
-  private async save() {
+  private async save(confirmed = false) {
     const scope = this.scope;
     if (!scope?.isDirty() || this.saving || this.invalid) return;
     const doc = { ...this.draft!.doc };
+    if (!confirmed && this.view.doc.enabled && !doc.enabled) {
+      this.confirming = true;
+      return;
+    }
     delete doc.address;
     this.saving = true;
     try {
+      if (doc.enabled && !this.view.doc.enabled) {
+        const phone = await this.hasPhone();
+        if (scope !== this.scope) return;
+        if (!phone) {
+          this.error = t("booking.no_phone");
+          return;
+        }
+      }
       const saved = await this.request<View>(this.base + "/settings", "PUT", {
         doc,
         expectedRevision: this.view.revision,
@@ -217,11 +246,25 @@ export class OnlineBookingTab extends LitElement {
       this.publicUrl && doc.address
         ? this.publicUrl + "/" + encodeURIComponent(doc.address)
         : this.publicUrl;
-    return html` ${opensCard(doc.opens, now, clock, disabled, (opens, opening) => this.edit({ opens }, { opening }), opening)}
-    ${timeLimitsCard(doc, disabled, (name, value) => this.edit({ [name]: Number(value) }, { limits: { ...limits, [name]: value } }), limits)}
-    ${bookingPageCard(doc.message[this.language] ?? "", url, disabled, (value) => this.edit({ message: { ...doc.message, [this.language]: value } }))}
-    ${seasonWarnings(seasons, painted, doc.opens, now, clock, paint)}
-    ${profileList(this.departmentId, this.profiles, this.readOnly, paint(), !!painted.length)}`;
+    return html`<wt-switch
+        label=${t("booking.enable")}
+        .checked=${doc.enabled}
+        ?disabled=${disabled}
+        @wt-change=${({ detail }: CustomEvent<{ checked: boolean }>) => this.edit({ enabled: detail.checked })}
+      ></wt-switch>
+      ${this.confirmOff?.(
+        this.confirming,
+        t("booking.turn_off"),
+        () => (this.confirming = false),
+        () => void this.save(true),
+        true,
+        t("booking.keep_existing"),
+      )}
+      ${seasonWarnings(seasons, painted, doc.opens, now, clock, paint)}
+      ${profileList(this.departmentId, this.profiles, this.readOnly, paint(), !!painted.length)}
+      ${opensCard(doc.opens, now, clock, disabled, (opens, opening) => this.edit({ opens }, { opening }), opening)}
+      ${timeLimitsCard(doc, disabled, (name, value) => this.edit({ [name]: Number(value) }, { limits: { ...limits, [name]: value } }), limits)}
+      ${bookingPageCard(doc.message[this.language] ?? "", url, disabled, (value) => this.edit({ message: { ...doc.message, [this.language]: value } }))}`;
   }
 }
 declare global {

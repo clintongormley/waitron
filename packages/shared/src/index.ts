@@ -720,6 +720,7 @@ export {
 } from "./menu-document/customer-menu-print.js";
 export {
   collectionAddressWord,
+  customerBookingPath,
   customerOrderPath,
   customerMenuPath,
   parseCustomerMenuPath,

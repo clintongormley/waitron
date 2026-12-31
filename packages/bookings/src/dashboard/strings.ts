@@ -12,6 +12,10 @@ import {
 
 /** Carries its own `action.*` labels so `t` needs nothing from the app's string table. */
 const en = {
+  "booking.enable": "Customers can book online",
+  "booking.turn_off": "Turn off online booking?",
+  "booking.keep_existing": "Existing bookings stay in the diary.",
+  "booking.no_phone": "This department has no phone number.",
   ...seatingWords.en,
   ...bookingPaymentWords.en,
   "booking.opens": "When new dates open",
@@ -178,6 +182,10 @@ const en = {
 } as const;
 
 const es: Record<keyof typeof en, string> = {
+  "booking.enable": "Los clientes pueden reservar en línea",
+  "booking.turn_off": "¿Desactivar las reservas en línea?",
+  "booking.keep_existing": "Las reservas existentes se mantienen en la agenda.",
+  "booking.no_phone": "Este departamento no tiene número de teléfono.",
   ...seatingWords.es,
   ...bookingPaymentWords.es,
   "booking.opens": "Cuándo se abren nuevas fechas",
@@ -346,6 +354,10 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const gl: Record<keyof typeof en, string> = {
+  "booking.enable": "Os clientes poden reservar en liña",
+  "booking.turn_off": "Queres desactivar as reservas en liña?",
+  "booking.keep_existing": "As reservas existentes mantéñense na axenda.",
+  "booking.no_phone": "Este departamento non ten número de teléfono.",
   ...seatingWords.gl,
   ...bookingPaymentWords.gl,
   "booking.opens": "Cando se abren novas datas",
@@ -514,6 +526,10 @@ const gl: Record<keyof typeof en, string> = {
 };
 
 const eu: Record<keyof typeof en, string> = {
+  "booking.enable": "Bezeroek linean erreserba dezakete",
+  "booking.turn_off": "Lineako erreserbak desaktibatu?",
+  "booking.keep_existing": "Egindako erreserbak agendan geratuko dira.",
+  "booking.no_phone": "Sail honek ez du telefono-zenbakirik.",
   ...seatingWords.eu,
   ...bookingPaymentWords.eu,
   "booking.opens": "Noiz irekitzen diren data berriak",
@@ -686,6 +702,10 @@ const eu: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "booking.enable": "Els clients poden reservar en línia",
+  "booking.turn_off": "Vols desactivar les reserves en línia?",
+  "booking.keep_existing": "Les reserves existents es mantenen a l’agenda.",
+  "booking.no_phone": "Aquest departament no té número de telèfon.",
   ...seatingWords.ca,
   ...bookingPaymentWords.ca,
   "booking.opens": "Quan s’obren dates noves",
@@ -855,6 +875,7 @@ const ca = {
 } satisfies Record<keyof typeof en, string>;
 
 const valencia = {
+  "booking.no_phone": "Este departament no té número de telèfon.",
   "booking.add_profile": "Afig un perfil",
   "booking.weeks": "Setmanes obertes, inclosa esta",
   "booking.decrease": "Reduïx {label}",

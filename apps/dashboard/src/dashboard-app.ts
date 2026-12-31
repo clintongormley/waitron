@@ -1,3 +1,4 @@
+import { departmentPanel } from "./dashboard-app-department-panel.js";
 import "./dashboard-app-booking-share.js";
 import { ApprovalCount } from "./approval-count.js";
 import * as safeMode from "./dashboard-app-safe-mode.js";
@@ -1835,21 +1836,15 @@ export class DashboardApp extends LitElement {
     this.#searchDestinations();
   }
 
-  #renderPanel = (panel: string, subject: { id: string; name: string }) => {
-    if (panel === "department-phone" && this.#tableCodes)
-      return html`<dashboard-table-codes-page
-        .provider=${this.#tableCodes}
-        .departmentId=${subject.id}
-        .permissionContinuation=${this.#permissionContinuation}
-      ></dashboard-table-codes-page>`;
-    return panel === "department-receipt" && this.#sessionPermissions.includes("venue.configure")
-      ? html`<dashboard-department-receipt-editor
-          .api=${this.api}
-          .venueCountry=${this.#venueCountry}
-          .subject=${subject}
-        ></dashboard-department-receipt-editor>`
-      : null;
-  };
+  #renderPanel = (panel: string, subject: { id: string; name: string }) =>
+    departmentPanel(panel, subject, {
+      api: this.api,
+      venueCountry: this.#venueCountry,
+      configure: this.#sessionPermissions.includes("venue.configure"),
+      tableCodes: this.#tableCodes,
+      continuation: this.#permissionContinuation,
+      bookings: this.#moduleContexts.get("bookings"),
+    });
 
   /** Gathered before any module's screens are created, because each module gets its own `ctx`. */
   #calendarViews(enabled: readonly string[]): CalendarViewEntry[] {

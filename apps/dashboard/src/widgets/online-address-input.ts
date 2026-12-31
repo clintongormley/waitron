@@ -69,12 +69,13 @@ export function onlineLinkConfirmation(
   close: () => void,
   save: () => void,
   turnOff = false,
+  description = t("customer_menu.old_links_stop"),
 ) {
   return html`<wt-modal
     size="compact"
     .open=${open}
     heading=${heading}
-    description=${t("customer_menu.old_links_stop")}
+    description=${description}
     @wt-close=${() => close()}
   >
     <wt-form-actions slot="footer">
