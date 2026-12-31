@@ -1,3 +1,4 @@
+import "@waitron/dashboard-kit/src/testing/ignore-send-signal.js";
 import { describe, expect, it } from "vitest";
 import { DashboardApi } from "./client.js";
 import type { FetchLike } from "@waitron/dashboard-kit";

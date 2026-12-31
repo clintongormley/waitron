@@ -152,11 +152,16 @@ describe("stripe-add-reader", () => {
     await setInput(el, "reader-id", "tmr_ABC123");
     await add(el);
 
-    expect(request).toHaveBeenCalledWith(READERS_PATH, "POST", {
-      providerId: "stripe",
-      name: "Bar terminal",
-      reference: "tmr_ABC123",
-    });
+    expect(request).toHaveBeenCalledWith(
+      READERS_PATH,
+      "POST",
+      {
+        providerId: "stripe",
+        name: "Bar terminal",
+        reference: "tmr_ABC123",
+      },
+      { timeLimitMs: 260_000 },
+    );
     expect(onAdded).toHaveBeenCalledExactlyOnceWith({ id: "row-1", name: "Bar terminal" });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
@@ -354,11 +359,16 @@ describe("stripe-add-reader", () => {
     await setInput(el, "reader-id", "tmr_ABC123");
     await add(el);
 
-    expect(request).toHaveBeenCalledWith(READERS_PATH, "POST", {
-      providerId: "stripe",
-      name: "Bar terminal",
-      reference: "tmr_ABC123",
-    });
+    expect(request).toHaveBeenCalledWith(
+      READERS_PATH,
+      "POST",
+      {
+        providerId: "stripe",
+        name: "Bar terminal",
+        reference: "tmr_ABC123",
+      },
+      { timeLimitMs: 260_000 },
+    );
     expect(await bottomOf(el)).toBe("");
     expect((q(el, "[data-test=add]") as unknown as { loading: boolean }).loading).toBe(false);
   });

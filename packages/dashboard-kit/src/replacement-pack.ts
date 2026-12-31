@@ -7,7 +7,7 @@ import {
   markRecoveryPackReceived,
   getRecoveryPackStatus,
 } from "./recovery-pack.js";
-import { createRequest, type FetchLike } from "./request.js";
+import { BOX_WORK_LIMIT_MS, createRequest, type FetchLike } from "./request.js";
 
 export async function replacementPack(
   credentials: { email: string; password: string },
@@ -51,6 +51,7 @@ export async function markPackUsed(
       keepalive: true,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ masterKey }),
+      signal: AbortSignal.timeout(BOX_WORK_LIMIT_MS),
     });
     return response.status === 204;
   } catch {

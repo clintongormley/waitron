@@ -21,6 +21,9 @@ export interface StripeConnectPayload {
   cancelUrl: string;
 }
 
+/** Above Stripe's three tries of 80 seconds each, with the pauses between them. */
+const STRIPE_LIMIT_MS = 260_000;
+
 export class StripePaymentsClient {
   readonly #request: DashboardRequest;
 
@@ -33,13 +36,19 @@ export class StripePaymentsClient {
       "/management-api/payments/providers/stripe/connect",
       "POST",
       payload,
+      { timeLimitMs: STRIPE_LIMIT_MS },
     );
   }
 
   addReader(input: { name: string; reference: string }): Promise<AddReaderResult> {
-    return this.#request<AddReaderResult>("/management-api/payments/readers", "POST", {
-      providerId: "stripe",
-      ...input,
-    });
+    return this.#request<AddReaderResult>(
+      "/management-api/payments/readers",
+      "POST",
+      {
+        providerId: "stripe",
+        ...input,
+      },
+      { timeLimitMs: STRIPE_LIMIT_MS },
+    );
   }
 }

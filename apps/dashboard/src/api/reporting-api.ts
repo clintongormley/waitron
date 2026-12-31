@@ -1,4 +1,8 @@
-import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
+import {
+  FILE_TIME_LIMIT_MS,
+  type DashboardRequest,
+  type DownloadedFile,
+} from "@waitron/dashboard-kit";
 import type { TimingBand } from "@waitron/shared";
 import type { A4PrintJobPreview } from "./printing-api.js";
 import type { OrderRowDto, OrderStatus } from "./orders-api.js";
@@ -581,7 +585,7 @@ export class ReportingApi extends DevicesApi {
       `/management-api/reports/accountant-export?from=${range.from}&to=${range.to}`,
       "POST",
       undefined,
-      { as: "blob" },
+      { as: "blob", timeLimitMs: FILE_TIME_LIMIT_MS },
     );
   }
   getCategorySales(

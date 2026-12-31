@@ -1,3 +1,4 @@
+import "@waitron/dashboard-kit/src/testing/ignore-send-signal.js";
 import { describe, expect, it, vi } from "vitest";
 import { createRequest, LiveData, QueryController } from "@waitron/dashboard-kit";
 import {

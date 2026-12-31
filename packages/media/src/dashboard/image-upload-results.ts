@@ -1,5 +1,10 @@
 import { framingHref, photoHref, followPhoto } from "./image-address.js";
-import { codeMessage, currentLocale, formatBytes } from "@waitron/dashboard-kit";
+import {
+  codeMessage,
+  currentLocale,
+  formatBytes,
+  isUnreachableReadError,
+} from "@waitron/dashboard-kit";
 import { liveMediaImage } from "@waitron/ui/src/live-media-image.js";
 import { html, nothing } from "lit";
 import { guard } from "lit/directives/guard.js";
@@ -42,11 +47,11 @@ function failure(item: BatchPhoto, actions: Actions) {
     case "image.too_many_pixels":
       return { text: codeMessage(item.error) };
     default: {
-      const text =
-        item.error === "connection.failed"
-          ? t("image.upload_connection")
-          : t("image.upload_refused").replace("{reason}", codeMessage(item.error!));
-      const retry = item.error === "connection.failed" || (item.httpStatus ?? 0) >= 500;
+      const unreachable = isUnreachableReadError({ code: item.error, status: item.httpStatus });
+      const text = unreachable
+        ? t("image.upload_connection")
+        : t("image.upload_refused").replace("{reason}", codeMessage(item.error!));
+      const retry = unreachable || (item.httpStatus ?? 0) >= 500;
       return retry ? { text, label: t("image.retry"), run: () => actions.retry(item) } : { text };
     }
   }

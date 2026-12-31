@@ -1,3 +1,4 @@
+import "@waitron/dashboard-kit/src/testing/ignore-send-signal.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { createRequest, LiveData, type FetchLike } from "@waitron/dashboard-kit";
 import { deviceOrigin } from "@waitron/shared";

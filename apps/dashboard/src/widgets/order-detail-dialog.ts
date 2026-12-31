@@ -356,10 +356,11 @@ export class OrderDetailDialog extends LitElement {
           undefined,
           "target" in request && request.target.kind === "keptTip",
         );
-      if ("refund" in request && (code.startsWith("connection.") || code === "server.internal")) {
+      const noAnswer = code.startsWith("connection.") || code === "server.internal";
+      if (noAnswer) this.api.liveData.invalidate([{ type: "refunds" }]);
+      if ("refund" in request && noAnswer) {
         this.#closeCard();
         if (this.#pendingRefund()) this.#unanswered.delete(request.id);
-        this.api.liveData.invalidate([{ type: "refunds" }]);
         return;
       }
       if ("refund" in request) this.#unanswered.delete(request.id);

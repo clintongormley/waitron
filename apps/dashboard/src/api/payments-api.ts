@@ -1,6 +1,7 @@
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import type { DeleteImpact } from "@waitron/shared";
 import type { EquipmentHolder, ProfileReaderList } from "./devices-api.js";
+import { CARD_PROVIDER_LIMIT_MS } from "./orders-api.js";
 import { ServersApi } from "./servers-api.js";
 import type { StuckTenderRefundRow, TenderRefundView } from "./tender-refund-types.js";
 
@@ -177,9 +178,6 @@ export type BillRecoveryOutcome =
   | { outcome: "not_charged" }
   | { outcome: "completed" }
   | { outcome: "failed" };
-/** Above SumUp's two sequential 20-second status calls. */
-const CARD_PROVIDER_READ_LIMIT_MS = 50_000;
-
 export type TipChoice = { method: "hours" | "equal" | "own"; from: string; personIds: string[] };
 export type TipSharing = {
   today: string;
@@ -255,7 +253,7 @@ export class PaymentsApi extends ServersApi {
       `/management-api/payments/readers/${id}/status`,
       "GET",
       undefined,
-      { timeLimitMs: CARD_PROVIDER_READ_LIMIT_MS },
+      { timeLimitMs: CARD_PROVIDER_LIMIT_MS },
     );
   }
   availableReaders(providerId: string): Promise<AvailableReader[]> {
@@ -263,7 +261,7 @@ export class PaymentsApi extends ServersApi {
       `/management-api/payments/providers/${encodeURIComponent(providerId)}/available-readers`,
       "GET",
       undefined,
-      { timeLimitMs: CARD_PROVIDER_READ_LIMIT_MS },
+      { timeLimitMs: CARD_PROVIDER_LIMIT_MS },
     );
   }
   adoptReader(input: {
@@ -271,7 +269,9 @@ export class PaymentsApi extends ServersApi {
     providerRef: string;
     name: string;
   }): Promise<{ id: string; status: "paired"; outcome: "created" | "restored" | "enabled" }> {
-    return this.#request("/management-api/payments/readers/adopt", "POST", input);
+    return this.#request("/management-api/payments/readers/adopt", "POST", input, {
+      timeLimitMs: CARD_PROVIDER_LIMIT_MS,
+    });
   }
   listReaderProfileChoices(): Promise<{ id: string; name: string; eligible: boolean }[]> {
     return this.#request("/management-api/payments/reader-profile-choices", "GET");
@@ -297,6 +297,8 @@ export class PaymentsApi extends ServersApi {
     return this.#request(
       `/management-api/payments/readers/${id}${options?.acceptRegistrationKept ? "?acceptRegistrationKept=true" : ""}`,
       "DELETE",
+      undefined,
+      { timeLimitMs: CARD_PROVIDER_LIMIT_MS },
     );
   }
   getDeviceReader(id: string): Promise<{ readerId: string | null }> {
@@ -334,6 +336,8 @@ export class PaymentsApi extends ServersApi {
     return this.#request(
       `/management-api/payments/partial-refunds/${encodeURIComponent(paymentId)}/release`,
       "POST",
+      undefined,
+      { timeLimitMs: CARD_PROVIDER_LIMIT_MS },
     );
   }
   retainPartialRefund(
@@ -344,6 +348,7 @@ export class PaymentsApi extends ServersApi {
       `/management-api/payments/partial-refunds/${encodeURIComponent(paymentId)}/retain`,
       "POST",
       allocation,
+      { timeLimitMs: CARD_PROVIDER_LIMIT_MS },
     );
   }
   listStuckTenderRefunds(): Promise<StuckTenderRefundRow[]> {
@@ -389,6 +394,8 @@ export class PaymentsApi extends ServersApi {
     return this.#request<BillRecoveryOutcome>(
       `/management-api/payments/bill-payments/${id}/resolve`,
       "POST",
+      undefined,
+      { timeLimitMs: CARD_PROVIDER_LIMIT_MS },
     );
   }
   attestStuckBillPayment(

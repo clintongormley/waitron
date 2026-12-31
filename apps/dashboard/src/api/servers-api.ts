@@ -1,4 +1,8 @@
-import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
+import {
+  FILE_TIME_LIMIT_MS,
+  type DashboardRequest,
+  type DownloadedFile,
+} from "@waitron/dashboard-kit";
 import { isInstant, type StreamStatusView } from "./backup-api.js";
 import { PrintingApi } from "./printing-api.js";
 
@@ -403,7 +407,7 @@ export class ServersApi extends PrintingApi {
     operationId: string;
     destinationNodeId: string;
   }): Promise<{ handoverPage?: string }> {
-    return this.#request("/management-api/handover", "POST", body);
+    return this.boxWork("/management-api/handover", "POST", body);
   }
   async handoverStatus(operationId: string): Promise<{ handoverPage?: string; state: string }> {
     const response = await this.#request<{ body: { handoverPage?: string; state: string } }>(
@@ -433,7 +437,7 @@ export class ServersApi extends PrintingApi {
     nodeId: string,
     declarations?: { spareSwitchedOff: true; noParallelRecovery: true } | { resetStatement: true },
   ): Promise<{ removed: boolean; term: number }> {
-    return this.#request(
+    return this.boxWork(
       `/management-api/servers/${encodeURIComponent(nodeId)}/remove`,
       "POST",
       declarations,
@@ -459,7 +463,7 @@ export class ServersApi extends PrintingApi {
       `/management-api/servers/${encodeURIComponent(nodeId)}/old-box-data`,
       "POST",
       undefined,
-      { as: "file" },
+      { as: "file", timeLimitMs: FILE_TIME_LIMIT_MS },
     );
   }
   /** Needs a fresh sign-in. */
@@ -477,7 +481,7 @@ export class ServersApi extends PrintingApi {
   }
   /** `cleared` is false when the machine was already cleared and nothing was written. */
   clearServer(nodeId: string): Promise<{ cleared: boolean; term: number }> {
-    return this.#request(`/management-api/servers/${encodeURIComponent(nodeId)}/clear`, "POST");
+    return this.boxWork(`/management-api/servers/${encodeURIComponent(nodeId)}/clear`, "POST");
   }
   // ── Alerts ────────────────────────────────────────────────────────────────────────────────────
 
@@ -600,7 +604,7 @@ export class ServersApi extends PrintingApi {
     return this.#request("/api/box/shutdown", "PATCH", { decision: "backup-saved", name });
   }
   cancelBoxShutdown(): Promise<ShutdownStatus> {
-    return this.#request("/api/box/shutdown", "DELETE", {});
+    return this.boxWork("/api/box/shutdown", "DELETE", {});
   }
   async endSafeMode(turnOn: string[]): Promise<void> {
     await this.#request<Record<string, never>>("/api/box/end-safe-mode", "POST", { turnOn });
@@ -615,7 +619,7 @@ export class ServersApi extends PrintingApi {
     await this.#request<Record<string, never>>("/api/box/system/restart", "POST");
   }
   freeBoxSpace(): Promise<FreedSpaceView> {
-    return this.#request<FreedSpaceView>("/api/box/free-space", "POST", {});
+    return this.boxWork<FreedSpaceView>("/api/box/free-space", "POST", {});
   }
   // ── Card payments (providers + readers) ──────────────────────────────────────────────────────────
 

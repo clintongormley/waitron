@@ -1,3 +1,4 @@
+import "@waitron/dashboard-kit/src/testing/ignore-send-signal.js";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   currentLocale,

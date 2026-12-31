@@ -1,5 +1,11 @@
+import "./testing/ignore-send-signal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequest, isUnreachableReadError, type FetchLike } from "./request.js";
+import {
+  createRequest,
+  isUnreachableReadError,
+  type FetchLike,
+  type RequestOptions,
+} from "./request.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -459,7 +465,7 @@ describe("a download that also hands back the response headers it names (headers
   });
 });
 
-describe("the time limit on a read", () => {
+describe("the time limit on a request", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
@@ -629,16 +635,44 @@ describe("the time limit on a read", () => {
     expect(onError.mock.calls).toEqual([["connection.failed"]]);
   });
 
-  it("puts no limit on a write", async () => {
-    const fetchImpl = hangingFetch();
+  it.each(["POST", "PUT", "PATCH", "DELETE"])(
+    "gives up after 30 seconds on a %s the server never answers, and sends it once",
+    async (method) => {
+      const fetchImpl = hangingFetch();
+      const out = track(createRequest({ fetchImpl })("/management-api/staff", method, { a: 1 }));
+
+      await vi.advanceTimersByTimeAsync(29_999);
+      expect(out.settled).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(out.settled).toEqual({ error: { code: "connection.timed_out" } });
+      expect(fetchImpl).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("gives up after 30 seconds on a send whose answer stops part-way, and sends it once", async () => {
+    const fetchImpl = vi.fn<FetchLike>(async (_url, init) => stalledBody(200, init.signal));
     const out = track(createRequest({ fetchImpl })("/management-api/staff", "POST", { a: 1 }));
 
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(out.settled).toBeUndefined();
-    expect(fetchImpl.mock.calls[0]![1]).not.toHaveProperty("signal");
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(out.settled).toEqual({ error: { code: "connection.timed_out" } });
+    expect(fetchImpl).toHaveBeenCalledOnce();
   });
 
-  it('puts no limit on a file download (as: "blob")', async () => {
+  it.each<[string, unknown, RequestOptions?]>([
+    ["returns bytes", {}, { as: "blob" }],
+    ["returns a named file", {}, { as: "file" }],
+    ["uploads a file", new FormData()],
+  ])("gives up after 120 seconds on a send that %s", async (_what, body, options) => {
+    const fetchImpl = hangingFetch();
+    const out = track(createRequest({ fetchImpl })("/management-api/file", "POST", body, options));
+
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(out.settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(out.settled).toEqual({ error: { code: "connection.timed_out" } });
+  });
+
+  it('puts no limit on a GET file download (as: "blob")', async () => {
     const fetchImpl = hangingFetch();
     const out = track(
       createRequest({ fetchImpl })("/management-api/reports/modelo-303", "GET", undefined, {
@@ -651,7 +685,7 @@ describe("the time limit on a read", () => {
     expect(fetchImpl.mock.calls[0]![1]).not.toHaveProperty("signal");
   });
 
-  it('puts no limit on a file download that keeps its name (as: "file")', async () => {
+  it('puts no limit on a GET file download that keeps its name (as: "file")', async () => {
     const fetchImpl = hangingFetch();
     const out = track(
       createRequest({ fetchImpl })("/management-api/me/personal-data/export", "GET", undefined, {

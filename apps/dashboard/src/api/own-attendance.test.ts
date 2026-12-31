@@ -1,3 +1,4 @@
+import "@waitron/dashboard-kit/src/testing/ignore-send-signal.js";
 import { afterEach, expect, it } from "vitest";
 import { createRequest, LiveData, type FetchLike } from "@waitron/dashboard-kit";
 import type { OwnAttendanceCommand, AttendanceDayView } from "@waitron/dashboard-modules";

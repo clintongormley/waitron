@@ -327,6 +327,9 @@ export interface OrderDeliveries {
   history: OrderDeliveryAttempt[];
 }
 
+/** Above two SumUp calls in turn of 20 seconds each. A Stripe check can take longer; the box carries on with it. */
+export const CARD_PROVIDER_LIMIT_MS = 50_000;
+
 export class OrdersApi extends ReportingApi {
   readonly #request: DashboardRequest;
   constructor(request: DashboardRequest) {
@@ -390,10 +393,15 @@ export class OrdersApi extends ReportingApi {
     return this.#request(`${orderUrl(id)}/money`, "GET", undefined, { passive: true });
   }
   keepOrderOverpayment(id: string, submissionId: string, overpaid: string): Promise<OrderMoney> {
-    return this.#request(`${orderUrl(id)}/overpaid/keep-as-tip`, "POST", {
-      submissionId,
-      overpaid,
-    });
+    return this.#request(
+      `${orderUrl(id)}/overpaid/keep-as-tip`,
+      "POST",
+      {
+        submissionId,
+        overpaid,
+      },
+      { timeLimitMs: CARD_PROVIDER_LIMIT_MS },
+    );
   }
   refundOrderOverpayment(
     id: string,
@@ -416,6 +424,7 @@ export class OrdersApi extends ReportingApi {
       "keptTip" in request
         ? { ...request, appliedAmount: "0.00" }
         : { ...request, tipAmount: "0.00", overpaid: true },
+      { timeLimitMs: CARD_PROVIDER_LIMIT_MS },
     );
   }
   resolveOrderRefund(id: string, refundId: string): Promise<{ outcome: OrderRefund["state"] }> {
