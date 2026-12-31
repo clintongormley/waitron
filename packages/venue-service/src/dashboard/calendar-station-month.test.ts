@@ -1089,6 +1089,12 @@ it.each([390, 1280])("opens Bar's empty Week row at %i", async (width) => {
   expect.soft(bar()!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   if (width === 390) await userEvent.click(bar()!.querySelector(".row-name")!);
   else {
+    expect(text(bar()!.querySelector(".spoken"))).toContain("9 December");
+    expect(getComputedStyle(bar()!).fontSize).toBe("12px");
+    const toggle = el.shadowRoot!.querySelector<HTMLElement>("[data-test=select-days]")!;
+    await userEvent.click(toggle);
+    await expect.poll(() => bar()?.tagName === "DIV" && bar()!.offsetHeight).toBe(44);
+    await userEvent.click(toggle);
     bar()!.focus();
     await userEvent.keyboard("{Enter}");
   }

@@ -187,8 +187,14 @@ export class OpeningHoursWeekView extends LitElement {
       }
       button.row {
         inline-size: 100%;
-        min-block-size: var(--wt-tap-min);
         text-align: start;
+      }
+      button.row,
+      .row[data-online] {
+        min-block-size: var(--wt-tap-min);
+      }
+      button.row:hover {
+        background: var(--wt-color-surface-lifted);
       }
       .day-title-button,
       button.row {
@@ -287,6 +293,7 @@ export class OpeningHoursWeekView extends LitElement {
       .name.holiday {
         color: var(--wt-color-palette-red);
       }
+      button.row,
       .row {
         margin-block-start: var(--wt-space-1);
         font-size: var(--wt-font-size-sm);
@@ -766,6 +773,7 @@ export class OpeningHoursWeekView extends LitElement {
     return html`<div
       class="row ${row.zone ? "zone" : ""}"
       data-row=${row.key}
+      ?data-online=${this.show === "online"}
       @click=${stationRow ? (event: MouseEvent) => this.#openBarDay(day.date, event, stationRow) : nothing}
     >
       ${content}
@@ -933,7 +941,7 @@ export class OpeningHoursWeekView extends LitElement {
         >${row.station ? stationIcon() : nothing}${row.name}</span
       >
       <span class="spoken"
-        >${`${row.station ? t("opening.prep_station") + " " : ""}${row.name}: ${row.words}`}</span
+        >${this.show === "online" ? formatLongDate(day.date) + ", " : nothing}${`${row.station ? t("opening.prep_station") + " " : ""}${row.name}: ${row.words}`}</span
       >
       <span class="lane track-wrap">
         <span
