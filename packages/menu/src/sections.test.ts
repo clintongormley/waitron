@@ -1,3 +1,9 @@
+import {
+  draftSection,
+  editStructure,
+  removeDraftSection,
+  saveSingleInclude,
+} from "../test/menu-structure-fixture.js";
 import { addShortcut } from "../test/menu-home-fixture.js";
 import { createIncludedMenu as createSection } from "../test/included-menu.js";
 import type { SectionInput, MemberRef, SectionMember } from "@waitron/shared";
@@ -11,19 +17,7 @@ import { readMenuHome } from "./menu-home.js";
 import { setProductVariants } from "./variants.js";
 import { writeContentLanguages } from "./content-languages.js";
 import * as sectionStructure from "./section-structure.js";
-import {
-  addMember,
-  addProducts,
-  createSectionIn,
-  deleteSection,
-  deleteSections,
-  listMembers,
-  moveMember,
-  readSection,
-  removeMember,
-  replaceMember,
-  updateSection,
-} from "./sections.js";
+import { addMember, addProducts, createSectionIn, readSection, removeMember } from "./sections.js";
 
 // Section authoring and member writes. The cases with two transactions started together, and the
 // constraint experiments on the tables themselves, are in sections.db.test.ts.
@@ -149,8 +143,19 @@ afterEach(() => {
 });
 
 describe("section details", () => {
+  async function saveDetails(
+    tx: Transaction,
+    menu: string,
+    id: string,
+    patch: Partial<SectionInput>,
+  ) {
+    await editStructure(tx, menu, (rows) => {
+      Object.assign(draftSection(rows, id), patch);
+    });
+    return readSection(tx, id);
+  }
   it("creates, reads and updates an owned section", async () => {
-    await fixture();
+    const f = await fixture();
     await app((tx) =>
       writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "es"] }),
     );
@@ -175,22 +180,25 @@ describe("section details", () => {
     expect(await app((tx) => readSection(tx, drinks.id))).toEqual(drinks);
 
     const updated = await app((tx) =>
-      updateSection(tx, drinks.id, { internalName: "Cold drinks", names: {}, color: null }),
+      saveDetails(tx, f.lunchMenu, drinks.id, {
+        internalName: "Cold drinks",
+        names: {},
+        color: null,
+      }),
     );
     expect(updated).toEqual({ ...drinks, internalName: "Cold drinks", names: {}, color: null });
-    // An absent key leaves its value alone.
-    expect(await app((tx) => updateSection(tx, drinks.id, { color: "grey" }))).toEqual({
+    expect(await app((tx) => saveDetails(tx, f.lunchMenu, drinks.id, { color: "grey" }))).toEqual({
       ...updated,
       color: "grey",
     });
-    expect(await app((tx) => updateSection(tx, drinks.id, {}))).toEqual({
+    expect(await app((tx) => saveDetails(tx, f.lunchMenu, drinks.id, {}))).toEqual({
       ...updated,
       color: "grey",
     });
   });
 
   it("refuses an empty internal name", async () => {
-    await fixture();
+    const f = await fixture();
     const drinks = await owned("Drinks");
     for (const internalName of ["", "   ", 7 as unknown as string]) {
       await expect(app((tx) => createOwned(tx, { internalName }))).rejects.toMatchObject({
@@ -198,19 +206,19 @@ describe("section details", () => {
         params: { field: "internalName" },
       });
       await expect(
-        app((tx) => updateSection(tx, drinks.id, { internalName })),
+        app((tx) => saveDetails(tx, f.lunchMenu, drinks.id, { internalName })),
       ).rejects.toMatchObject({
         code: "menu_section.invalid",
-        params: { field: "internalName" },
+        params: { field: "rows.0.internalName" },
       });
     }
     expect((await app((tx) => readSection(tx, drinks.id))).internalName).toBe("Drinks");
   });
 
   it("refuses malformed customer names, colour and image", async () => {
-    await fixture();
+    const f = await fixture();
     const drinks = await owned("Drinks");
-    const refused: [Parameters<typeof updateSection>[2], object][] = [
+    const refused: [Partial<SectionInput>, { field: string }][] = [
       [{ names: "ES drinks" as unknown as Record<string, string> }, { field: "names" }],
       [{ names: ["ES drinks"] as unknown as Record<string, string> }, { field: "names" }],
       [{ names: null as unknown as Record<string, string> }, { field: "names" }],
@@ -221,25 +229,29 @@ describe("section details", () => {
       [{ image: `${"a".repeat(64)}.jpg` }, { field: "image" }],
     ];
     for (const [patch, params] of refused) {
-      await expect(app((tx) => updateSection(tx, drinks.id, patch))).rejects.toMatchObject({
+      await expect(
+        app((tx) => saveDetails(tx, f.lunchMenu, drinks.id, patch)),
+      ).rejects.toMatchObject({
         code: "menu_section.invalid",
-        params,
+        params: { field: "rows.0." + params.field },
       });
       await expect(
         app((tx) => createOwned(tx, { internalName: "New", ...patch })),
       ).rejects.toMatchObject({ code: "menu_section.invalid", params });
     }
     await expect(
-      app((tx) => updateSection(tx, drinks.id, { names: { en: 7 as unknown as string } })),
+      app((tx) =>
+        saveDetails(tx, f.lunchMenu, drinks.id, { names: { en: 7 as unknown as string } }),
+      ),
     ).rejects.toMatchObject({ code: "content.translation_invalid" });
     await expect(
-      app((tx) => updateSection(tx, drinks.id, { names: { "not a language": "x" } })),
+      app((tx) => saveDetails(tx, f.lunchMenu, drinks.id, { names: { "not a language": "x" } })),
     ).rejects.toMatchObject({ code: "content.language_invalid" });
     expect(await app((tx) => readSection(tx, drinks.id))).toEqual(drinks);
   });
 
   it("saves customer names without default text and permits clearing them", async () => {
-    await fixture();
+    const f = await fixture();
     await app((tx) =>
       writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "es"] }),
     );
@@ -250,48 +262,28 @@ describe("section details", () => {
     expect(created.names).toEqual({ es: "ES drinks" });
     expect((await app((tx) => readSection(tx, created.id))).names).toEqual({ es: "ES drinks" });
     expect(
-      (await app((tx) => updateSection(tx, drinks.id, { names: { es: "ES drinks" } }))).names,
+      (await app((tx) => saveDetails(tx, f.lunchMenu, drinks.id, { names: { es: "ES drinks" } })))
+        .names,
     ).toEqual({ es: "ES drinks" });
     expect(
       (
         await app((tx) =>
-          updateSection(tx, drinks.id, { names: { en: "Drinks", es: "ES drinks" } }),
+          saveDetails(tx, f.lunchMenu, drinks.id, { names: { en: "Drinks", es: "ES drinks" } }),
         )
       ).names,
     ).toEqual({ en: "Drinks", es: "ES drinks" });
-    expect((await app((tx) => updateSection(tx, drinks.id, { names: {} }))).names).toEqual({});
+    expect(
+      (await app((tx) => saveDetails(tx, f.lunchMenu, drinks.id, { names: {} }))).names,
+    ).toEqual({});
   });
 
-  it("refuses to read, change or delete a section that does not exist", async () => {
+  it("refuses to read a section that does not exist", async () => {
     await fixture();
     const missing = crypto.randomUUID();
-    const writes: ((tx: Transaction) => Promise<unknown>)[] = [
-      (tx) => readSection(tx, missing),
-      (tx) => listMembers(tx, missing),
-      (tx) => updateSection(tx, missing, { internalName: "X" }),
-      (tx) => deleteSection(tx, missing),
-    ];
-    for (const write of writes)
-      await expect(app(write)).rejects.toMatchObject({
-        code: "menu_section.not_found",
-        params: { sectionId: missing },
-      });
-  });
-
-  it("refuses to update or delete a menu root or home section", async () => {
-    const f = await fixture();
-    for (const role of ["menu_root", "home_layout"] as const) {
-      const owned = await menuOwned(role, f.lunchMenu);
-      const writes: ((tx: Transaction) => Promise<unknown>)[] = [
-        (tx) => updateSection(tx, owned, { internalName: "X" }),
-        (tx) => deleteSection(tx, owned),
-      ];
-      for (const write of writes)
-        await expect(app(write)).rejects.toMatchObject({
-          code: "menu_section.wrong_role",
-          params: { sectionId: owned },
-        });
-    }
+    await expect(app((tx) => readSection(tx, missing))).rejects.toMatchObject({
+      code: "menu_section.not_found",
+      params: { sectionId: missing },
+    });
   });
 });
 
@@ -314,31 +306,6 @@ describe("membership and order", () => {
     const members = (await app((tx) => readSection(tx, drinks.id))).members;
     expect(refs(members)).toEqual([product(f.lemonade), section(beer.id)]);
     expect(positions(members)).toEqual([0, 1]);
-  });
-
-  it("puts a member at the position asked for and renumbers the list", async () => {
-    const f = await fixture();
-    const drinks = await create("Drinks");
-    await app((tx) => addMember(tx, drinks.id, product(f.lemonade)));
-    await app((tx) => addMember(tx, drinks.id, product(f.water)));
-    await app((tx) => addMember(tx, drinks.id, product(f.lager), 0));
-    await app((tx) => addMember(tx, drinks.id, product(f.bread), 2));
-    const members = (await app((tx) => readSection(tx, drinks.id))).members;
-    expect(refs(members)).toEqual([
-      product(f.lager),
-      product(f.lemonade),
-      product(f.bread),
-      product(f.water),
-    ]);
-    expect(positions(members)).toEqual([0, 1, 2, 3]);
-    // A position past the end appends.
-    const specials = await create("Specials");
-    await app((tx) => addMember(tx, specials.id, product(f.water), 9));
-    expect(positions((await app((tx) => readSection(tx, specials.id))).members)).toEqual([0]);
-    for (const position of [-1, 1.5, "0" as unknown as number])
-      await expect(
-        app((tx) => addMember(tx, drinks.id, product(f.water), position)),
-      ).rejects.toMatchObject({ code: "menu_section.invalid", params: { field: "position" } });
   });
 
   it("refuses a member that is no product, a variant, or a section that does not exist", async () => {
@@ -426,25 +393,30 @@ describe("membership and order", () => {
       await app((tx) => addMember(tx, list, section(beer.id)));
     }
     const beerInDrinks = (await app((tx) => readSection(tx, drinks.id))).members[2]!;
-    const moved = await app((tx) => moveMember(tx, drinks.id, beerInDrinks.id, 0));
+    await app((tx) =>
+      editStructure(tx, drinks.ownerMenuId, (rows) => {
+        rows.unshift(rows.pop()!);
+      }),
+    );
+    const moved = (await app((tx) => readSection(tx, drinks.id))).members;
     expect(refs(moved)).toEqual([section(beer.id), product(f.lemonade), product(f.water)]);
     expect(positions(moved)).toEqual([0, 1, 2]);
-    expect((await app((tx) => readSection(tx, drinks.id))).members).toEqual(moved);
+    expect(moved[0]).toEqual({ ...beerInDrinks, position: 0 });
     expect(refs((await app((tx) => readSection(tx, favourites.id))).members)).toEqual([
       product(f.lemonade),
       product(f.water),
       section(beer.id),
     ]);
-    // Past the end moves it last.
-    expect(refs(await app((tx) => moveMember(tx, drinks.id, beerInDrinks.id, 99)))).toEqual([
+    await app((tx) =>
+      editStructure(tx, drinks.ownerMenuId, (rows) => {
+        rows.push(rows.shift()!);
+      }),
+    );
+    expect(refs((await app((tx) => readSection(tx, drinks.id))).members)).toEqual([
       product(f.lemonade),
       product(f.water),
       section(beer.id),
     ]);
-    for (const to of [-1, 0.5, null as unknown as number])
-      await expect(
-        app((tx) => moveMember(tx, drinks.id, beerInDrinks.id, to)),
-      ).rejects.toMatchObject({ code: "menu_section.invalid", params: { field: "to" } });
   });
 
   it("lists a list's members in order, a menu's own list included", async () => {
@@ -452,11 +424,20 @@ describe("membership and order", () => {
     const root = await menuOwned("menu_root", f.lunchMenu);
     const drinks = await create("Drinks");
     await app((tx) => addProducts(tx, root, [f.water, f.lemonade]));
-    await app((tx) => addMember(tx, root, section(drinks.id), 1));
-    const members = await app((tx) => listMembers(tx, root));
+    await app((tx) =>
+      editStructure(tx, f.lunchMenu, (rows) => {
+        rows.splice(1, 0, {
+          id: crypto.randomUUID(),
+          kind: "include",
+          menuId: drinks.ownerMenuId,
+          folder: { showAsFolder: true, overrides: {} },
+        });
+      }),
+    );
+    const members = (await app((tx) => readSection(tx, root))).members;
     expect(refs(members)).toEqual([product(f.water), section(drinks.id), product(f.lemonade)]);
-    expect(members).toEqual((await app((tx) => readSection(tx, root))).members);
-    expect(await app((tx) => listMembers(tx, drinks.id))).toEqual([]);
+    expect(positions(members)).toEqual([0, 1, 2]);
+    expect((await app((tx) => readSection(tx, drinks.id))).members).toEqual([]);
   });
 
   it("removes a member and renumbers what is left", async () => {
@@ -476,16 +457,10 @@ describe("membership and order", () => {
     const other = await create("Other");
     const held = await app((tx) => addMember(tx, other.id, product(f.water)));
     for (const memberId of [crypto.randomUUID(), held.id]) {
-      const writes: ((tx: Transaction) => Promise<unknown>)[] = [
-        (tx) => removeMember(tx, drinks.id, memberId),
-        (tx) => moveMember(tx, drinks.id, memberId, 0),
-        (tx) => replaceMember(tx, drinks.id, memberId, product(f.lager)),
-      ];
-      for (const write of writes)
-        await expect(app(write)).rejects.toMatchObject({
-          code: "menu_section.not_found",
-          params: { sectionId: drinks.id, memberId },
-        });
+      await expect(app((tx) => removeMember(tx, drinks.id, memberId))).rejects.toMatchObject({
+        code: "menu_section.not_found",
+        params: { sectionId: drinks.id, memberId },
+      });
     }
     expect((await app((tx) => readSection(tx, other.id))).members).toEqual([held]);
   });
@@ -562,8 +537,6 @@ describe("roles", () => {
       (tx) => addMember(tx, layout, product(f.water)),
       (tx) => addProducts(tx, layout, [f.water]),
       (tx) => removeMember(tx, layout, tile),
-      (tx) => moveMember(tx, layout, tile, 0),
-      (tx) => replaceMember(tx, layout, tile, product(f.water)),
     ];
     for (const write of writes)
       await expect(app(write)).rejects.toMatchObject({
@@ -583,7 +556,17 @@ describe("replace", () => {
     const beer = await create("Beer");
     await app((tx) => addProducts(tx, drinks.id, [f.lemonade, f.water, f.bread]));
     const [, water] = (await app((tx) => readSection(tx, drinks.id))).members;
-    const replaced = await app((tx) => replaceMember(tx, drinks.id, water!.id, section(beer.id)));
+    await app((tx) =>
+      editStructure(tx, drinks.ownerMenuId, (rows) => {
+        rows[1] = {
+          id: water!.id,
+          kind: "include",
+          menuId: beer.ownerMenuId,
+          folder: { showAsFolder: true, overrides: {} },
+        };
+      }),
+    );
+    const replaced = (await app((tx) => readSection(tx, drinks.id))).members[1];
     expect(replaced).toEqual({ id: water!.id, position: 1, ref: section(beer.id) });
     expect(refs((await app((tx) => readSection(tx, drinks.id))).members)).toEqual([
       product(f.lemonade),
@@ -591,41 +574,26 @@ describe("replace", () => {
       product(f.bread),
     ]);
     // Back to a product: the section reference is cleared with it.
-    await app((tx) => replaceMember(tx, drinks.id, water!.id, product(f.lager)));
+    await app((tx) =>
+      editStructure(tx, drinks.ownerMenuId, (rows) => {
+        rows[1] = { id: water!.id, kind: "product", productId: f.lager };
+      }),
+    );
     expect(refs((await app((tx) => readSection(tx, drinks.id))).members)).toEqual([
       product(f.lemonade),
       product(f.lager),
       product(f.bread),
     ]);
     // Replacing a member with what it already holds changes nothing.
-    await app((tx) => replaceMember(tx, drinks.id, water!.id, product(f.lager)));
+    await app((tx) =>
+      editStructure(tx, drinks.ownerMenuId, (rows) => {
+        rows[1] = { id: water!.id, kind: "product", productId: f.lager };
+      }),
+    );
     expect(refs((await app((tx) => readSection(tx, drinks.id))).members)).toEqual([
       product(f.lemonade),
       product(f.lager),
       product(f.bread),
-    ]);
-  });
-
-  it("refuses a cycle, a duplicate and an unusable member with the codes addMember uses", async () => {
-    const f = await fixture();
-    const drinks = await create("Drinks");
-    const beer = await create("Beer");
-    await app((tx) => addMember(tx, drinks.id, section(beer.id)));
-    const lager = await app((tx) => addMember(tx, beer.id, product(f.lager)));
-    await app((tx) => addMember(tx, beer.id, product(f.water)));
-    const cases: [MemberRef, object][] = [
-      [section(drinks.id), { code: "menu_section.member_cycle" }],
-      [section(beer.id), { code: "menu_section.member_cycle" }],
-      [product(f.water), { code: "menu_section.member_duplicate" }],
-      [product(f.pint), { code: "menu_section.membership_invalid" }],
-    ];
-    for (const [ref, error] of cases)
-      await expect(app((tx) => replaceMember(tx, beer.id, lager.id, ref))).rejects.toMatchObject(
-        error,
-      );
-    expect(refs((await app((tx) => readSection(tx, beer.id))).members)).toEqual([
-      product(f.lager),
-      product(f.water),
     ]);
   });
 
@@ -640,7 +608,15 @@ describe("replace", () => {
     const inLunch = await app((tx) => addMember(tx, lunchRoot, section(drinks.id)));
     await app((tx) => addMember(tx, dinnerRoot, section(drinks.id)));
     hook.mockClear();
-    await app((tx) => replaceMember(tx, lunchRoot, inLunch.id, section(summer.id)));
+    await app((tx) =>
+      saveSingleInclude(
+        tx,
+        f.lunchMenu,
+        summer.ownerMenuId,
+        { showAsFolder: true, overrides: {} },
+        inLunch.id,
+      ),
+    );
     expect(hook).toHaveBeenCalledTimes(1);
     expect(hook.mock.calls[0]![1]).toEqual([f.lunchMenu]);
   });
@@ -662,7 +638,11 @@ describe("the structure hook", () => {
     expectOneCall();
     await app((tx) => addProducts(tx, drinks.id, [f.lemonade]));
     expectOneCall();
-    await app((tx) => moveMember(tx, drinks.id, water.id, 1));
+    await app((tx) =>
+      editStructure(tx, drinks.ownerMenuId, (rows) => {
+        rows.reverse();
+      }),
+    );
     expectOneCall();
     await app((tx) => removeMember(tx, drinks.id, water.id));
     expectOneCall();
@@ -671,7 +651,7 @@ describe("the structure hook", () => {
     const f = await fixture();
     const drinks = await owned("Drinks");
     hook.mockClear();
-    await app((tx) => deleteSection(tx, drinks.id));
+    await app((tx) => removeDraftSection(tx, f.lunchMenu, drinks.id));
     expect(hook).toHaveBeenCalledTimes(1);
     expect(hook.mock.calls[0]![1]).toEqual([f.lunchMenu]);
   });
@@ -692,7 +672,12 @@ describe("deleting several sections", () => {
     const b = await owned("B");
     const c = await owned("C");
     const d = await owned("D");
-    await app((tx) => deleteSections(tx, [a.id, c.id]));
+    await app((tx) =>
+      editStructure(tx, f.lunchMenu, (rows) => {
+        rows.splice(2, 1);
+        rows.splice(0, 1);
+      }),
+    );
     await gone(a.id);
     await gone(c.id);
     const members = await rootMembers(f);
@@ -707,13 +692,19 @@ describe("deleting several sections", () => {
     const b = await owned("B");
     const c = await owned("C");
     await app((tx) => addMember(tx, root, product(f.lemonade)));
-    await app((tx) => deleteSections(tx, [b.id, c.id]));
+    await app((tx) =>
+      editStructure(tx, f.lunchMenu, (rows) => {
+        rows.splice(1, 2);
+      }),
+    );
+    await gone(b.id);
+    await gone(c.id);
     const members = await rootMembers(f);
     expect(refs(members)).toEqual([section(a.id), product(f.lemonade)]);
     expect(positions(members)).toEqual([0, 1]);
   });
 
-  it("deletes a parent and its own child named together, once each", async () => {
+  it("deletes a parent and all its descendants", async () => {
     const f = await fixture();
     const parent = await owned("Parent");
     const child = await app((tx) => createSectionIn(tx, parent.id, { internalName: "Child" }));
@@ -721,51 +712,13 @@ describe("deleting several sections", () => {
       createSectionIn(tx, child.id, { internalName: "Grandchild" }),
     );
     const kept = await owned("Kept");
-    await app((tx) => deleteSections(tx, [child.id, parent.id, child.id]));
+    await app((tx) => removeDraftSection(tx, f.lunchMenu, parent.id));
     await gone(parent.id);
     await gone(child.id);
     await gone(grandchild.id);
     const members = await rootMembers(f);
     expect(refs(members)).toEqual([section(kept.id)]);
     expect(positions(members)).toEqual([0]);
-  });
-
-  it("refuses an unknown id among good ones and deletes nothing", async () => {
-    const f = await fixture();
-    const a = await owned("A");
-    const b = await owned("B");
-    const before = await rootMembers(f);
-    const missing = crypto.randomUUID();
-    // Caught inside the transaction, against the outside-the-call habit (conventions-data.md, "The
-    // test corollary"): caught outside it, the rollback would hide from these reads any write the
-    // refused call made.
-    await app(async (tx) => {
-      await expect(deleteSections(tx, [a.id, missing, b.id])).rejects.toMatchObject({
-        code: "menu_section.not_found",
-        params: { sectionId: missing },
-      });
-      expect((await readSection(tx, a.id)).id).toBe(a.id);
-      expect((await readSection(tx, b.id)).id).toBe(b.id);
-      expect((await readSection(tx, await lunchRootOf(f))).members).toEqual(before);
-    });
-  });
-
-  it("refuses a menu root or home section among good ones and deletes nothing", async () => {
-    const f = await fixture();
-    const a = await owned("A");
-    const before = await rootMembers(f);
-    for (const role of ["menu_root", "home_layout"] as const) {
-      const listId = await menuOwned(role, f.dinnerMenu);
-      // Caught inside the transaction for the same reason as the unknown-id case above.
-      await app(async (tx) => {
-        await expect(deleteSections(tx, [a.id, listId])).rejects.toMatchObject({
-          code: "menu_section.wrong_role",
-          params: { sectionId: listId },
-        });
-        expect((await readSection(tx, a.id)).id).toBe(a.id);
-        expect((await readSection(tx, await lunchRootOf(f))).members).toEqual(before);
-      });
-    }
   });
 
   it("turns a home shortcut to any deleted section into a Missing one with its path name", async () => {
@@ -777,27 +730,16 @@ describe("deleting several sections", () => {
       await addShortcut(tx, f.lunchMenu, { kind: "section", sectionId: beer.id });
       await addShortcut(tx, f.lunchMenu, { kind: "section", sectionId: wine.id });
     });
-    await app((tx) => deleteSections(tx, [drinks.id, wine.id]));
+    await app((tx) =>
+      editStructure(tx, f.lunchMenu, (rows) => {
+        rows.length = 0;
+      }),
+    );
     const shortcuts = (await app((tx) => readMenuHome(tx, f.lunchMenu))).shortcuts;
     expect(shortcuts.map((t) => [t.position, t.missingName])).toEqual([
       [0, "Lunch menu › Drinks › Beer"],
       [1, "Lunch menu › Wine"],
     ]);
-  });
-
-  it("tells the structure hook once, with the sorted menus of every deleted section", async () => {
-    const f = await fixture();
-    // Named in the reverse of the menus' sorted order, so an unsorted union is always wrong.
-    const [first, second] = [f.lunchMenu, f.dinnerMenu].sort();
-    const ownedIn = async (menuId: string) => {
-      const root = await menuOwned("menu_root", menuId);
-      return (await app((tx) => createSectionIn(tx, root, { internalName: "Drinks" }))).id;
-    };
-    const named = [await ownedIn(second!), await ownedIn(first!)];
-    hook.mockClear();
-    await app((tx) => deleteSections(tx, named));
-    expect(hook).toHaveBeenCalledTimes(1);
-    expect(hook.mock.calls[0]![1]).toEqual([first, second]);
   });
 
   it("deletes a section of an included menu, and the including menu loses its product", async () => {
@@ -813,19 +755,9 @@ describe("deleting several sections", () => {
       (await app((tx) => listMenuOffers(tx, [f.lunchMenu]))).map((offer) => offer.productId);
     expect(await offered()).toContain(f.lemonade);
     hook.mockClear();
-    await app((tx) => deleteSections(tx, [juices.id]));
+    await app((tx) => removeDraftSection(tx, drinks.ownerMenuId, juices.id));
     await gone(juices.id);
     expect(await offered()).toEqual([f.water]);
     expect(hook.mock.calls[0]![1]).toEqual([f.lunchMenu, drinks.ownerMenuId].sort());
-  });
-
-  it("does nothing and tells nobody when no section is named", async () => {
-    const f = await fixture();
-    await owned("A");
-    const before = await rootMembers(f);
-    hook.mockClear();
-    await app((tx) => deleteSections(tx, []));
-    expect(hook).not.toHaveBeenCalled();
-    expect(await rootMembers(f)).toEqual(before);
   });
 });

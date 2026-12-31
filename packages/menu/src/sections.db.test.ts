@@ -6,18 +6,11 @@ import { menus, menuItems, sectionMembers, withTransaction, type Transaction } f
 import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { racePair, seedLegacySellingUnits, useMenuDb } from "../test/fixtures.js";
 import { and } from "drizzle-orm";
-import { readMenuHome } from "./menu-home.js";
+import { draftSection, editStructure, saveSingleInclude } from "../test/menu-structure-fixture.js";
 import { requireMenuRoot } from "./menu-structure.js";
 import { createMenu, createProduct, updateMenuItem } from "./operations.js";
 import { loadSectionGraph, wouldCreateCycle } from "./section-graph.js";
-import {
-  addMember,
-  createSectionIn,
-  moveMembersInto,
-  readSection,
-  removeMembers,
-  replaceMember,
-} from "./sections.js";
+import { addMember, createSectionIn, readSection, removeMembers } from "./sections.js";
 
 /**
  * Sections against the database itself: two member writes started together, and the constraints
@@ -199,7 +192,7 @@ describe("an include's folder setting", () => {
       .update(sectionMembers)
       .set({ showAsFolder: false, ...columnsFromOverrides({ names: { en: "Bar" } }) })
       .where(eq(sectionMembers.id, member.id));
-    return { rootA: a.id, memberId: member.id };
+    return { menuA: a.ownerMenuId, memberId: member.id };
   }
 
   it("loads show_as_folder and folder columns through loadSectionGraph", async () => {
@@ -210,10 +203,12 @@ describe("an include's folder setting", () => {
     });
   });
 
-  it("a replaced include starts as a folder that follows", async () => {
-    const { rootA, memberId } = await includeB();
+  it("saves a replacement include as a folder without the previous overrides", async () => {
+    const { menuA, memberId } = await includeB();
     const c = await app((tx) => createSection(tx, { internalName: "C" }));
-    await app((tx) => replaceMember(tx, rootA, memberId, { kind: "section", sectionId: c.id }));
+    await app((tx) =>
+      saveSingleInclude(tx, menuA, c.ownerMenuId, { showAsFolder: true, overrides: {} }, memberId),
+    );
     const rows = await fx.db.execute<{
       show_as_folder: number;
       folder_names: string | null;
@@ -227,11 +222,9 @@ describe("an include's folder setting", () => {
     ]);
   });
 
-  it("an include replaced by the same menu keeps its folder setting", async () => {
-    const { rootA, memberId } = await includeB();
-    const graph = await app(loadSectionGraph);
-    const held = graph.children(rootA).find((member) => member.id === memberId)!.ref;
-    await app((tx) => replaceMember(tx, rootA, memberId, held));
+  it("saving the same include keeps its folder setting", async () => {
+    const { menuA, memberId } = await includeB();
+    await app((tx) => editStructure(tx, menuA, () => {}));
     expect((await app(loadSectionGraph)).folder(memberId)).toEqual({
       showAsFolder: false,
       overrides: { names: { en: "Bar" } },
@@ -291,12 +284,15 @@ describe("moving and removing several members", () => {
     const held = await app(
       async (tx) => (await addMember(tx, f.c, { kind: "product", productId: f.juice })).id,
     );
-    const moved = await app((tx) =>
-      moveMembersInto(tx, f.c, [
-        { listId: f.b, memberId: f.bBeer },
-        { listId: f.a, memberId: f.aWater },
-      ]),
+    await app((tx) =>
+      editStructure(tx, f.menu, (rows) => {
+        draftSection(rows, f.c).rows.push(
+          draftSection(rows, f.b).rows.shift()!,
+          draftSection(rows, f.a).rows.shift()!,
+        );
+      }),
     );
+    const moved = (await app((tx) => readSection(tx, f.c))).members;
     expect(moved.map((member) => [member.id, member.position])).toEqual([
       [held, 0],
       [f.bBeer, 1],
@@ -313,17 +309,17 @@ describe("moving and removing several members", () => {
 
   it("puts the moved members at a given position", async () => {
     const f = await lists();
-    const moved = await app((tx) =>
-      moveMembersInto(
-        tx,
-        f.root,
-        [
-          { listId: f.b, memberId: f.bBeer },
-          { listId: f.a, memberId: f.aWater },
-        ],
-        1,
-      ),
+    await app((tx) =>
+      editStructure(tx, f.menu, (rows) => {
+        rows.splice(
+          1,
+          0,
+          draftSection(rows, f.b).rows.shift()!,
+          draftSection(rows, f.a).rows.shift()!,
+        );
+      }),
     );
+    const moved = (await app((tx) => readSection(tx, f.root))).members;
     const sectionsAt = (await membersIn(f.root)).map((row) => row.childSectionId ?? row.productId);
     expect(sectionsAt).toEqual([f.a, f.beer, f.water, f.b, f.c]);
     expect(await positions(f.root)).toEqual([0, 1, 2, 3, 4]);
@@ -335,15 +331,9 @@ describe("moving and removing several members", () => {
     const rootIds = await ids(f.root); // A, B, C
     // Moving A (index 0 of the root) and B's beer to position 1 of [B, C] gives B, A, beer, C.
     await app((tx) =>
-      moveMembersInto(
-        tx,
-        f.root,
-        [
-          { listId: f.root, memberId: rootIds[0]! },
-          { listId: f.b, memberId: f.bBeer },
-        ],
-        1,
-      ),
+      editStructure(tx, f.menu, (rows) => {
+        rows.splice(1, 0, rows.shift()!, draftSection(rows, f.b).rows.shift()!);
+      }),
     );
     expect(await ids(f.root)).toEqual([rootIds[1], rootIds[0], f.bBeer, rootIds[2]]);
     expect(await positions(f.root)).toEqual([0, 1, 2, 3]);
@@ -352,7 +342,11 @@ describe("moving and removing several members", () => {
   it("moves an owned section under another, keeping its own children under it", async () => {
     const f = await lists();
     const aInRoot = (await ids(f.root))[0]!;
-    await app((tx) => moveMembersInto(tx, f.c, [{ listId: f.root, memberId: aInRoot }]));
+    await app((tx) =>
+      editStructure(tx, f.menu, (rows) => {
+        draftSection(rows, f.c).rows.push(rows.shift()!);
+      }),
+    );
     expect(await ids(f.c)).toEqual([aInRoot]);
     expect((await membersIn(f.c))[0]!.childSectionId).toBe(f.a);
     expect((await membersIn(f.root)).map((row) => row.childSectionId)).toEqual([f.b, f.c]);
@@ -375,7 +369,12 @@ describe("moving and removing several members", () => {
       )[0]!;
     const before = await offer();
     await app((tx) => updateMenuItem(tx, f.menu, before.id, { grossPrice: "3.10" }));
-    await app((tx) => moveMembersInto(tx, f.b, [{ listId: f.a, memberId: f.aWater }]));
+    await app((tx) =>
+      editStructure(tx, f.menu, (rows) => {
+        draftSection(rows, f.b).rows.push(draftSection(rows, f.a).rows.shift()!);
+      }),
+    );
+    expect(await ids(f.b)).toEqual([f.bBeer, f.aWater]);
     expect(await offer()).toEqual({ id: before.id, grossPrice: 310 });
   });
 
@@ -389,112 +388,15 @@ describe("moving and removing several members", () => {
       .update(sectionMembers)
       .set({ showAsFolder: false, ...columnsFromOverrides({ names: { en: "Bar" } }) })
       .where(eq(sectionMembers.id, include));
-    await app((tx) => moveMembersInto(tx, f.b, [{ listId: f.a, memberId: include }]));
+    await app((tx) =>
+      editStructure(tx, f.menu, (rows) => {
+        draftSection(rows, f.b).rows.push(draftSection(rows, f.a).rows.pop()!);
+      }),
+    );
     expect(await ids(f.b)).toEqual([f.bBeer, include]);
     expect((await app(loadSectionGraph)).folder(include)).toEqual({
       showAsFolder: false,
       overrides: { names: { en: "Bar" } },
-    });
-  });
-
-  describe("refuses the whole move", () => {
-    async function refused(move: (tx: Transaction) => Promise<unknown>, error: object) {
-      const before = await fx.db.select().from(sectionMembers).orderBy(sectionMembers.id);
-      await expect(app(move)).rejects.toMatchObject(error);
-      expect(await fx.db.select().from(sectionMembers).orderBy(sectionMembers.id)).toEqual(before);
-    }
-
-    it("of a section into itself", async () => {
-      const f = await lists();
-      const aInRoot = (await ids(f.root))[0]!;
-      await refused((tx) => moveMembersInto(tx, f.a, [{ listId: f.root, memberId: aInRoot }]), {
-        code: "menu_section.member_cycle",
-        params: { sectionId: f.a, childSectionId: f.a },
-      });
-    });
-
-    it("of a section into its descendant", async () => {
-      const f = await lists();
-      const aInRoot = (await ids(f.root))[0]!;
-      await refused((tx) => moveMembersInto(tx, f.a1, [{ listId: f.root, memberId: aInRoot }]), {
-        code: "menu_section.member_cycle",
-        params: { sectionId: f.a1, childSectionId: f.a },
-      });
-    });
-
-    it("of a product the destination already holds", async () => {
-      const f = await lists();
-      await app((tx) => addMember(tx, f.b, { kind: "product", productId: f.water }));
-      await refused((tx) => moveMembersInto(tx, f.b, [{ listId: f.a, memberId: f.aWater }]), {
-        code: "menu_section.member_duplicate",
-        params: { sectionId: f.b },
-      });
-    });
-
-    it("of two members holding the same product, with the domain code rather than the index's", async () => {
-      const f = await lists();
-      const bWater = await app(
-        async (tx) => (await addMember(tx, f.b, { kind: "product", productId: f.water })).id,
-      );
-      await refused(
-        (tx) =>
-          moveMembersInto(tx, f.c, [
-            { listId: f.a, memberId: f.aWater },
-            { listId: f.b, memberId: bWater },
-          ]),
-        { code: "menu_section.member_duplicate", params: { sectionId: f.c } },
-      );
-    });
-
-    it("of an unknown member", async () => {
-      const f = await lists();
-      await refused((tx) => moveMembersInto(tx, f.c, [{ listId: f.a, memberId: f.bBeer }]), {
-        code: "menu_section.not_found",
-        params: { sectionId: f.a, memberId: f.bBeer },
-      });
-    });
-
-    it("naming a member twice, or none", async () => {
-      const f = await lists();
-      await refused(
-        (tx) =>
-          moveMembersInto(tx, f.c, [
-            { listId: f.a, memberId: f.aWater },
-            { listId: f.a, memberId: f.aWater },
-          ]),
-        { code: "menu_section.invalid", params: { field: "members" } },
-      );
-      await refused((tx) => moveMembersInto(tx, f.c, []), {
-        code: "menu_section.invalid",
-        params: { field: "members" },
-      });
-    });
-
-    it("to a bad position", async () => {
-      const f = await lists();
-      for (const position of [-1, 0.5])
-        await refused(
-          (tx) => moveMembersInto(tx, f.c, [{ listId: f.a, memberId: f.aWater }], position),
-          { code: "menu_section.invalid", params: { field: "position" } },
-        );
-    });
-
-    it("into a list another menu owns", async () => {
-      const f = await lists();
-      const other = await app((tx) => createSection(tx, { internalName: "Other" }));
-      await refused((tx) => moveMembersInto(tx, other.id, [{ listId: f.a, memberId: f.aWater }]), {
-        code: "menu_section.invalid",
-        params: { field: "listId" },
-      });
-    });
-
-    it("into the Device Home Page", async () => {
-      const f = await lists();
-      const home = (await app((tx) => readMenuHome(tx, f.menu))).homeSectionId;
-      await refused((tx) => moveMembersInto(tx, home, [{ listId: f.a, memberId: f.aWater }]), {
-        code: "menu_section.wrong_role",
-        params: { sectionId: home, role: "home_layout" },
-      });
     });
   });
 
