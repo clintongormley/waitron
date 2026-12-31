@@ -1,3 +1,4 @@
+import { openTranslationReview } from "./content-translations-review.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -944,4 +945,49 @@ it("still holds the batch as uncertain when a save fails inside the server", asy
     ),
   );
   expect(button(el, "save").textContent).toContain(t("translations.retry_batch"));
+});
+
+it("reviews one of 150 items across suggestion pages and saves only the shown languages", async () => {
+  const refs = Array.from({ length: 150 }, (_, i) => ({ kind: "product" as const, id: String(i) }));
+  const offers = refs.flatMap(({ id }) =>
+    ["es", "fr"].map((language) => ({
+      id: id + language,
+      kind: "product" as const,
+      itemId: id,
+      language,
+      item: { name: "STAFF " + id },
+      text: "Name " + id + language,
+      placeholder: false,
+      fix: null,
+      offered: true,
+      stale: false,
+      cell: cell(id, language),
+      expected: cell(id, language).expected,
+    })),
+  );
+  const api = {
+    getContentTranslationReferences: async () => refs,
+    getContentSuggestions: async ({ after }: { after?: string } = {}) => {
+      const start = Number(after ?? 0);
+      return {
+        ...suggestions(),
+        suggestions: offers.slice(start, start + 100),
+        next: start + 100 < offers.length ? String(start + 100) : null,
+      };
+    },
+    getContentTranslationTargets: async (query: TranslationQuery) => {
+      if (!("targets" in query)) throw new Error("Expected an exact item");
+      return result(query.targets.map(({ id }) => row(id, query.languages)));
+    },
+  };
+  const review = await openTranslationReview(api, config, ["es"]);
+  expect(review.total).toBe(150);
+  const last = await review.read(149);
+  expect(last.item.cells.map((c) => c.language)).toEqual(["en", "es"]);
+  expect(last.drafts.submission().edits).toEqual([
+    expect.objectContaining({ id: "149", language: "es", text: "Name 149es" }),
+  ]);
+  last.drafts.undoSuggestion(last.item.cells[1]!);
+  expect((await review.read(148)).item.id).toBe("148");
+  expect((await review.read(149)).drafts.value(cell("149"))).toBe("Name 149es");
 });

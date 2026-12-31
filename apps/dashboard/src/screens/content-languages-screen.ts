@@ -1,3 +1,4 @@
+import { suggestionPages } from "../widgets/content-translations-review.js";
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
@@ -286,23 +287,17 @@ export class ContentLanguagesScreen extends LitElement {
     this.accepted = "";
     this.confirmationFailed = null;
     try {
-      let page = this.suggestions;
-      const main = page.config.defaultLanguage;
+      const main = this.suggestions.config.defaultLanguage;
       const blanks: TranslationCellEdit[] = [];
       const replacements: TranslationCellEdit[] = [];
       const corrections: TranslationCellEdit[] = [];
-      for (;;) {
+      for await (const page of suggestionPages(this.api, this.suggestions)) {
+        if (connection !== this.#connection) return;
         for (const { offered, cell, expected, fix, text } of page.suggestions) {
           if (!offered || !cell || !expected) continue;
           const group = !fix ? blanks : cell.language === main ? corrections : replacements;
           group.push({ ...cell, expected, text: fix?.right ?? text });
         }
-        if (!page.next) break;
-        page = await this.api.getContentSuggestions({
-          after: page.next,
-          configuration: page.configuration,
-        });
-        if (connection !== this.#connection) return;
       }
       if (blanks.length || replacements.length || corrections.length)
         this.selection = { main, opener, blanks, replacements, corrections };
