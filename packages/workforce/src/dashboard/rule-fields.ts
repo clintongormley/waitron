@@ -437,8 +437,7 @@ const clock = (minute: number) =>
 
 export function nightSummary(night: RuleFigures["night"], showOff = false) {
   if (nightErrors(night).length) return "";
-  if (night.startMinute === 0 && night.endMinute === 0)
-    return showOff ? premiumText(night.extraBasisPoints) : t("off");
+  if (night.startMinute === 0 && night.endMinute === 0) return t("off");
   const range = keepTimesTogether(
     formatTimeRange(clock(night.startMinute), clock(night.endMinute)),
   );
@@ -708,6 +707,6 @@ export function premiumField(
             }}
           ></wt-price-input>`
     }
-    ${warning ? html`<span style="grid-column:1/-1;color:var(--wt-color-warning)">${warning.note}</span>` : nothing}
+    ${warning ? html`<span role="status" style="grid-column:1/-1;color:var(--wt-color-warning);font-size:var(--wt-font-size-sm)">${warning.note}</span>` : nothing}
   </div>`;
 }

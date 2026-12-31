@@ -1917,3 +1917,16 @@ test("uses the Spanish decimal mark for an agreed year below a thousand hours", 
   await el.updateComplete;
   expect(input.value).toBe("900,5");
 });
+
+test("an end-aligned Basque discount keeps the sign beside the typed percentage", async () => {
+  const { el, input } = await mountPrice(
+    '<wt-price-input label="Discount" unit="%" fixed-unit align-amount-end decimal-locale="eu-ES" value="15" style="width: 350px"></wt-price-input>',
+  );
+  const sign = el.shadowRoot!.querySelector("span.unit")!;
+  const end =
+    input.getBoundingClientRect().right - parseFloat(getComputedStyle(input).paddingRight);
+  const gap =
+    sign.getBoundingClientRect().left + parseFloat(getComputedStyle(sign).paddingLeft) - end;
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(12);
+});

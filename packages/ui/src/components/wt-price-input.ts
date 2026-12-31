@@ -511,7 +511,10 @@ export class WtPriceInput extends WtInput {
             : nothing
         }
       </button>`;
-    const prefix = this.showsPercent && formatPercent(0, this.inputLocale).startsWith("%");
+    const prefix =
+      !this.alignAmountEnd &&
+      this.showsPercent &&
+      formatPercent(0, this.inputLocale).startsWith("%");
     const unit = this.showsPercent ? this.percentSuffix : this.unit;
     const name = prefix ? "unit prefix" : "unit";
     if (!unit) return undefined;

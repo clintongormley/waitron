@@ -127,7 +127,7 @@ Set **Most hours in one stretch** to 5. If you schedule someone in the bar from 
 
 Under **Nights and public holidays**, set **Night hours** and turn on **Warn about night shifts**. With night hours from 22:00 to 06:00, a shift from 15:00 to 23:15 shows 1 h 15 min at night.
 
-If your agreement sets full-time hours for the year, enter that figure. Otherwise leave it blank and Waitron works it out from the holiday allowance. If you give 90 minutes off for each extra hour, choose **Time off** and enter **1.5**. Under **Nights and public holidays**, turn on each premium you pay and enter its percentage.
+If your agreement sets full-time hours for the year, enter that figure. Otherwise leave it blank and Waitron works it out from the holiday allowance. If you give 90 minutes off for each extra hour, choose **Time off** and enter **1.5**. Under **Nights and public holidays**, turn on each kind of extra pay you give and enter its percentage.
 
 If you schedule someone outside their contract dates, the warning gives the contract’s start or end date, even without a rule profile.
 

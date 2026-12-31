@@ -349,7 +349,7 @@ it("offers one stretch and edits night hours as a single custom rule", async () 
   expect(root.textContent).toContain(
     "Night hours: 21:00–\u206005:00 · Warns about night shifts · 25% more at night",
   );
-  expect(root.textContent).toContain("Floor: No extra pay");
+  expect(root.textContent).toContain("Floor: Not checked");
 });
 
 it("adds time off without a Check switch and removes the extra hours override", async () => {
@@ -437,6 +437,11 @@ it("adds a public holiday premium to the contract", async () => {
   change(premium, "74.99");
   await el.updateComplete;
   expect(root.textContent).toContain("The law asks for 75% more, or another day off.");
+  const note = [...root.querySelectorAll('[role="status"]')].find((node) =>
+    node.textContent?.includes("The law asks for 75% more"),
+  );
+  expect(note).toBeDefined();
+  expect(getComputedStyle(note!).fontSize).toBe("12px");
   await press("[data-rule-done]");
   expect(root.textContent).toContain("Extra pay on public holidays: 74.99%");
 });
