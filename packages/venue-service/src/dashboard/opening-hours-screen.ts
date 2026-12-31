@@ -100,7 +100,6 @@ type SpecialAddress = {
 };
 const painterEntryKey = "openingHoursPainter";
 const focusLost = () => !document.activeElement || document.activeElement === document.body;
-/** The other modules' views the Calendar offers beside Opening hours, as the app worked them out. */
 export type CalendarViews = {
   ctx: DashboardModuleContext;
   views: readonly CalendarViewEntry[];
