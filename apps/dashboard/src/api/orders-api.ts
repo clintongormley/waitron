@@ -106,6 +106,7 @@ export interface OrdersPageDto {
 }
 
 export interface OrderRefundDto extends RefundDecision {
+  by?: string;
   method: "cash" | "card" | "outside_waitron";
   applied: string;
   tip: string;

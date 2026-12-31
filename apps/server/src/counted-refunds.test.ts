@@ -190,6 +190,7 @@ it("a till count requires refund authority, waits one minute and keeps the first
   expect((await s.countAt(120000)).json).toMatchObject(result);
   const detail = await inTx(at.venue, (tx) => readOrderDetail(tx, s.tabId, "all", false));
   expect(detail).toMatchObject(result);
+  expect(detail).toMatchObject({ payments: [{ refunds: [{ by: "Anna" }] }] });
   await s.recover(3600001);
   expect(
     at.venue.db.all(sql`select code from incidents where code = 'payment.refund_unresolved'`),

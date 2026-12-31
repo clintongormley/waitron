@@ -1,7 +1,7 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { render } from "lit";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { cardFields, history, orderPayments, refundFields } from "./order-money.js";
 import { setLocale } from "../i18n/t.js";
 import type { OrderMoney } from "../api/orders-api.js";
@@ -287,6 +287,9 @@ it.each([
   "distinguishes the SumUp refund outcome in Orders (%s, %j)",
   async (state, decision, message, note) => {
     setLocale("en");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(new Date("2026-10-01T10:00:00Z"));
     const { balance } = paidOrder("reader");
     const refund = {
       id: "refund",
@@ -332,13 +335,19 @@ it.each([
     const { detail } = paidOrder("reader");
     const payment = {
       ...balance.payments[0],
-      refunds: [{ ...refund, applied: "5.00", tip: "0.00" }],
+      refunds: [{ ...refund, by: "Luis", applied: "5.00", tip: "0.00" }],
     };
     render(
       orderPayments({ ...detail, timeZone: "Europe/Madrid", payments: [payment] } as never, String),
       root,
     );
     const lineText = root.querySelector("li > div")!.textContent!;
+    expect.soft(lineText).toContain("Yesterday\u00a021:14 · by Luis");
+    if ("countedBy" in decision) {
+      expect(lineText).toContain("Yesterday\u00a021:18");
+      expect(root.querySelector("li > div > div")?.textContent).toBe("It may still go through.");
+      expect(lineText.indexOf("Broken")).toBeLessThan(lineText.indexOf("It may still"));
+    }
     if (message) expect(lineText).toContain(message);
     if (note) expect(lineText).toContain(note);
     if ("recordedBy" in decision) expect(lineText).toContain("21:30");

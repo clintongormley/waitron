@@ -16,7 +16,7 @@ export function recentRefundTime(at: string, locale: string, timeZone?: string):
   const now = new Date();
   return calendarDateKey(at, timeZone) === calendarDateKey(now, timeZone)
     ? formatClockTime(Date.parse(at), timeZone, locale)
-    : formatRecentMinute(at, locale, { now, timeZone });
+    : formatRecentMinute(at, locale, { now, timeZone }).replaceAll(" ", "\u00a0");
 }
 
 export function refundMayStillArrive(refund: RefundDecision) {

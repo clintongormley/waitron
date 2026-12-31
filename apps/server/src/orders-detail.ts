@@ -136,6 +136,7 @@ export interface OrderTender {
 }
 
 type OrderRefund = ReturnType<typeof refundDecision> & {
+  by?: string;
   method: "cash" | "card" | "outside_waitron";
   applied: Decimal;
   tip: Decimal;
@@ -753,10 +754,11 @@ async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender
 async function orderRefundMapper(tx: Transaction, refunds: RefundRow[]) {
   const names = await billStaffNames(
     tx,
-    refunds.map((r) => r.attestedBy).filter((id) => id !== null),
+    refunds.flatMap((r) => [r.requestedBy, r.attestedBy]).filter((id) => id !== null),
   );
   return (row: RefundRow): OrderRefund => ({
     ...refundDecision(tx, row, names),
+    ...(row.requestedBy !== null && { by: names.get(row.requestedBy)! }),
     method: row.method,
     applied: centsToDecimal(row.appliedAmount),
     tip: centsToDecimal(row.tipAmount),

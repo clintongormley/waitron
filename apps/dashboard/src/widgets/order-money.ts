@@ -1,3 +1,4 @@
+import { historyAttribution } from "@waitron/ui/src/bill-money/history.js";
 import { refundOutcome, staffBillBalance } from "@waitron/ui/src/bill-money/refund-outcome.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
@@ -322,6 +323,9 @@ export function changedRefund(message: string, close: () => void) {
 
 export const moneyStyles = [
   css`
+    .order-refund + .order-refund {
+      margin-block-start: var(--wt-space-1);
+    }
     [data-refund-limit] {
       ${ui.visuallyHiddenStyles}
     }
@@ -497,12 +501,14 @@ function refundLine(paymentMethod: string, refund: OrderRefundDto, timeZone: str
       : refund.method === "outside_waitron"
         ? "orders.detail.refund_outside"
         : "orders.detail.refund";
-  return html`<div>
+  return html`<div class="order-refund">
     ${label(key, { amount: money(refund.applied) })} ·
     ${label("orders.detail.tip_returned", { amount: money(refund.tip) })} ·
     ${outcome.message ?? stateLabel(refund.state, REFUND_STATES)} ·
-    ${outcome.note ? outcome.note + " · " : nothing}
+    ${!outcome.counted && outcome.note ? outcome.note + " · " : nothing}
+    ${outcome.message || outcome.note ? historyAttribution(refund.createdAt, refund.by, currentLocale(), timeZone) + " · " : nothing}
     ${refund.reason}${refund.note ? ` · ${paymentNoteText(refund.note, currentLocale())}` : ""}
+    ${outcome.counted && outcome.note ? html`<div>${outcome.note}</div>` : nothing}
   </div>`;
 }
 

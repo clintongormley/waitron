@@ -59,6 +59,18 @@ export type DisplayPayment = Omit<HistoryPayment, "refunds"> & {
   refunds: readonly Omit<HistoryRefund, "id">[];
 };
 
+export function historyAttribution(
+  at: string,
+  by: string | undefined,
+  locale: string,
+  timeZone?: string,
+) {
+  const when = formatRecentMinute(at, locale, { timeZone }).replaceAll(" ", "\u00a0");
+  return [when, by && fill(billMoneyWords(locale)["find_page.history_by"], { name: by })]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 export function paymentHistory<P extends DisplayPayment>(
   balance: Pick<BillMoneyBalance, "keeps"> & { payments: readonly P[] },
   locale: string,
@@ -91,10 +103,7 @@ export function paymentHistory<P extends DisplayPayment>(
     state?: "counted" | "pending" | "failed" | "declined" | "drawer",
     message?: string,
   ) {
-    const when = formatRecentMinute(at, locale, { timeZone });
-    const description = [when, by && fill(t("find_page.history_by"), { name: by })]
-      .filter(Boolean)
-      .join(" · ");
+    const description = historyAttribution(at, by, locale, timeZone);
     return html`<wt-menu-row
       data-history
       .label=${label}
