@@ -142,6 +142,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     - Only what was on the receipt stays listed. The amount is the dish's own price; its own discount goes with it and comes back with it.
     - × puts back exactly what was there. There is no × where it cannot go back exactly. It asks for a PIN only where a discount, or a dish's own discount coming back with it, passes a limit together with one given or put back since. That PIN window names the limit passed: the reason's, with how far over it is where there is an amount, or the bill's.
     - On its own screen × beside a discount takes it off, also after a refund; if the bill then owes, Pay collects it. A dish taken off a Counter order can be put back once the order was handed over, or when no station makes it.
+    - A till that may not take orders shows these lines without ×, and offers no Discount, Cancel, Take it off the bill, Move to station or ticking of dishes on a reopened bill; Pay, Refund and Close stay.
 
 ## Patterns
 

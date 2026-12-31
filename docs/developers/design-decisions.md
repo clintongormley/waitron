@@ -137,7 +137,7 @@ The following decisions use the pattern's topic names. The December placements t
 - **Counter** — the watcher, 17 Dec 2026 22:25 and 18 Dec 2026 01:33, A1975, #6411; not an owner decision.
 - **Business-day start** — watcher, 20 Dec 2026 01:30, A1912, built in #6471; not an owner decision.
 - **Floor plan** — the panel, the kept red line and the deleted zone, the watcher, 22 Dec 2026 05:47; the separate names, lane I under the watcher's 07:36; the 12 px, lane P's read 1; #6783; not an owner decision.
-- **Discount, Cancel dish and Cancel extra** — returning to the same reasons with the chosen one marked and no new button, the watcher, 31 Dec 2026 18:10 (A2728, #8139); the panel's inset, the spinning Try again and the dish named once, lane P's reads; not owner decisions.
+- **Discount, Cancel dish and Cancel extra** — returning to the same reasons with the chosen one marked and no new button, the watcher, 31 Dec 2026 18:10 (A2728, #8139); the panel's inset, the spinning Try again and the dish named once, lane P's reads; not owner decisions. One managers' read that never sends again, the watcher, 31 Dec 2026 20:03 (A2728, #8152); the failure line inside the dish's sheet and no ticking on a payment-only till, lane P's read, cleared by the watcher, 31 Dec 2026 20:34; no station moves there, lane F; not owner decisions.
 - **Setup handover** — lane P's read, A1799, #7365; not an owner decision.
 - **Saved** — Staffing, Extras and Scheduled backup — no owner decision recorded.
 - **One per page** — The panel at the top of a page with separately read sections was cleared by the watcher, 14 Dec 2026 21:49, built in #6048 and #6073; not an owner decision.
