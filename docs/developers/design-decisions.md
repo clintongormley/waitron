@@ -6,7 +6,8 @@ and pull requests. They hold the rule; this file holds the receipt. Moved from D
 Short forms are DESIGN.md's (its Current drawings legend): `mockups/` is
 `~/waitron-campaign-shared/mockups/`, `till/` is `mockups/2026-11-26-till-handheld-redesign/`,
 `shots/` is the main checkout's `.impeccable/shots/`, specs are in `docs/superpowers/specs/`, and
-desk files are the owner's answers in `~/waitron-campaign-shared/desk/`.
+desk files are the owner's answers in `~/waitron-campaign-shared/desk/`; finished ones may since have
+been moved to `~/waitron-campaign-shared/archive/` or deleted.
 
 ## Buttons
 
@@ -261,7 +262,7 @@ The following decisions use the pattern's topic names. The December placements t
 
 ## The till's bar and its More sheet
 
-- **Owner decision, the count:** 9 Dec 2026, "leave the dot. put a number on the 'Your time' and 'Your hours' options in the menu"; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d` (`~/waitron-campaign-shared/desk/done/20261211-1817-b-a1979-drawings.md`). Which rows, now that Your time has gone: 12 Dec 2026, "Name and My hours (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0906-d-a2010-amber-count.md`).
+- **Owner decision, the count:** 9 Dec 2026, "leave the dot. put a number on the 'Your time' and 'Your hours' options in the menu"; frames approved 11 Dec 2026, A1979 `h4`, `h4b`, `h4d` (`~/waitron-campaign-shared/archive/desk-done/20261211-1817-b-a1979-drawings.md`). Which rows, now that Your time has gone: 12 Dec 2026, "Name and My hours (Recommended)" (`~/waitron-campaign-shared/desk/done/20261212-0906-d-a2010-amber-count.md`).
 - **Owner decision:** 26 Nov 2026, the till spec §9.1, §9.9, §9.10 and §14; every ☰ alike, 7 Dec 2026, "Yes, like the floor's (Recommended)" (`~/waitron-campaign-shared/desk/done/20261207-1148-p-a1906-till-menus.md`).
 
 ## Lateness on the till's floor (till)
@@ -354,7 +355,7 @@ The following decisions use the pattern's topic names. The December placements t
 - Bills' collection window, paying the bill (one Pay button; the connected reader): Approved 9 Dec: "Build it (Recommended)" (13:39, desk `done/20261208-2210-b-a1957-one-pay-look.md`). The owner's words: "open pay's screen, the back label can just be "Back"" (21:12, desk `done/20261208-2108-b-a1957-1-reader-where.md`) and "don't we just have a single Pay button which links to the standard pay window with the three choices? so we don't have all the choices on the find a bill screen" (21:14, `done/20261208-2108-b-a1957-2-three-buttons.md`).
 - Bills' collection window, paying the bill (one Pay button; the connected reader): set by the bill's state: "there should be no distinction between a counter and a table bill, only if (eg) the bill is already open" (owner, 9 Dec 13:38, same desk file as the approval).
 - Check your times, clocking in and out, My hours, approving hours, drawer, float: (approved 11 Dec, built in #5806)
-- My hours' day: (no frame in that folder; owner, 12 Dec 2026, "(a) Rounded box (Recommended)", desk `done/20261212-0652-o-my-hours-week-wide.md`)
+- My hours' day: (no frame in that folder; owner, 12 Dec 2026, "(a) Rounded box (Recommended)")
 - Check your times, clocking in and out, My hours, approving hours, drawer, float: (same approval; #5857, #5897)
 - Fix my hours, the whole day: (owner, 12 Dec 2026, "Yes, as drawn (Recommended)", desk `done/20261212-1245-o-a1979-add-break-drawing.md`; #5897)
 - Check your times, clocking in and out, My hours, approving hours, drawer, float: (no frame; #5912, the watcher, 13 Dec 2026)
