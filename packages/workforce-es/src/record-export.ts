@@ -12,6 +12,7 @@ import type {
 import {
   localWallClock,
   readTimeRecordWithDayStatuses,
+  stretchesOf,
   type RecordDayStatus,
   type TimeRecord,
   type WorkSession,
@@ -258,22 +259,17 @@ export function formatTimeRecordExport(
     for (const item of closure.snapshot.summaries) {
       const { summary: s, net } = item;
       const total = net ?? s;
-      const savedParts = net?.parts ?? [];
-      const parts: typeof savedParts = [];
-      for (const part of savedParts) {
-        const previous = parts.at(-1);
-        if (
-          previous &&
-          previous.employmentId === part.employmentId &&
-          previous.minutesPerWeek === part.minutesPerWeek &&
-          previous.before === part.from
-        ) {
-          previous.before = part.before;
-          previous.workedMinutes += part.workedMinutes;
-          previous.contractedMinutes += part.contractedMinutes;
-          previous.extraMinutes += part.extraMinutes;
-        } else parts.push({ ...part });
-      }
+      const parts = stretchesOf(net?.parts ?? []).map((stretch) => {
+        const totalOf = (key: "workedMinutes" | "contractedMinutes" | "extraMinutes") =>
+          stretch.reduce((sum, part) => sum + part[key], 0);
+        return {
+          ...stretch[0]!,
+          before: stretch.at(-1)!.before,
+          workedMinutes: totalOf("workedMinutes"),
+          contractedMinutes: totalOf("contractedMinutes"),
+          extraMinutes: totalOf("extraMinutes"),
+        };
+      });
       const whole =
         parts.length === 1 &&
         parts[0]!.from === closure.period.start &&

@@ -119,7 +119,7 @@ export type { WorkTimeRuleset, PaidBreakPolicy } from "./ruleset.js";
 export { parseRuleDifferences, parseRuleFigures, rulesOn } from "./work-rules.js";
 export type { RuleDifferences, RuleSource, RulesOn, WorkRulesData } from "./work-rules.js";
 export { readWorkRules, readCountryWork } from "./work-rules-read.js";
-export { contractHours, contractParts, plannedMinutes } from "./contract-hours.js";
+export { contractHours, contractParts, plannedMinutes, stretchesOf } from "./contract-hours.js";
 export type { ContractHours, ContractPart } from "./contract-hours.js";
 export { validateRoster } from "./roster-validation.js";
 export type {
@@ -236,3 +236,6 @@ export type {
 } from "./hours-owed.js";
 export { earlierPart, holidayYear, yearHours } from "./hours-year.js";
 export type { HolidayYear, YearHours } from "./hours-year.js";
+export { defaultCountFrom, readHoursTotals } from "./hours-totals.js";
+export type { PersonMonth, PersonTotals, RunTotals } from "./hours-totals.js";
+export type { RunHolidays } from "./hours-totals-year.js";

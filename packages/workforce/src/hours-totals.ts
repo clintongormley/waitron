@@ -1,0 +1,559 @@
+import type { CountryWorkRules } from "@waitron/country";
+import { readVenueClock, type Transaction } from "@waitron/db";
+import { addDay, businessDayAt, type BusinessDayClock } from "@waitron/shared";
+import { readHolidays } from "@waitron/venue-service";
+import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { readApprovedLeave } from "./approved-leave.js";
+import {
+  contractHours,
+  contractParts,
+  earliest,
+  latest,
+  plannedMinutes,
+} from "./contract-hours.js";
+import type { ContractHours, LeaveDay } from "./contract-hours.js";
+import { hoursDifferences } from "./hours-differences.js";
+import { difference, hoursOwed } from "./hours-owed.js";
+import type { HoursOwed, OwedMonth } from "./hours-owed.js";
+import { dayInRun, runYear } from "./hours-totals-year.js";
+import type { RunHolidays } from "./hours-totals-year.js";
+import { sum } from "./hours-year.js";
+import type { YearHours } from "./hours-year.js";
+import { readClosureDates } from "./pay-period-reads.js";
+import { readPaidBreakPolicy, resolvePayPeriod } from "./pay-periods.js";
+import { groupByPerson, type Period } from "./projection.js";
+import { entryDate } from "./record-period.js";
+import type { PaidBreakPolicy } from "./ruleset.js";
+import { publishedShifts } from "./schedule-reads.js";
+import type { AbsenceKind } from "./schema/absences.js";
+import {
+  balanceCorrections,
+  beforeWaitron,
+  employments,
+  payrollAdditions,
+  rosterVersions,
+  timeOffChoices,
+} from "./schema/index.js";
+import { readCountryWork, readWorkRules } from "./work-rules-read.js";
+import { rulesOn, type WorkRulesData } from "./work-rules.js";
+import { readWorkedDays, type WorkedDays } from "./worked-days.js";
+
+/** An unbroken run of contracts: each starts no later than the day after the one before ends. */
+export interface RunTotals {
+  employmentIds: string[];
+  startsOn: string;
+  /** The run's last day. */
+  ending: string | null;
+  countFrom: string;
+  owed: HoursOwed;
+  /** The year of the month asked for. */
+  year: YearHours;
+  /** The year under way or, for a run that ended or is still to come, its last or first. */
+  holidays: RunHolidays;
+}
+/**
+ * worked + rota - contract + public holidays + leave - before - without = difference. The contract,
+ * public holidays and leave are those of the days that count.
+ */
+export interface PersonMonth {
+  month: string;
+  /** Every hour of the month, as is `rotaMinutes`. */
+  workedMinutes: number;
+  /** Still to be worked; 0 once the month is closed. */
+  rotaMinutes: number;
+  /** Before public holidays and leave are taken off. */
+  contractMinutes: number;
+  publicHolidays: { days: number; minutes: number };
+  leave: { kind: AbsenceKind; days: number; minutes: number }[];
+  /** `null` when no day that counts has contract hours. */
+  differenceMinutes: number | null;
+  /** Under a contract with hours, before the day counting starts. */
+  beforeCountFromMinutes: number;
+  /** Without a contract, or with 0 hours a week. */
+  withoutHoursMinutes: number;
+}
+export interface PersonTotals {
+  personId: string;
+  month: PersonMonth;
+  /** The running one first, then those that ended, the latest first, then those still to come. */
+  runs: RunTotals[];
+}
+
+type Contract = WorkRulesData["contracts"][number];
+interface Run {
+  contracts: Contract[];
+  startsOn: string;
+  ending: string | null;
+}
+interface DayMinutes {
+  date: string;
+  minutes: number;
+}
+type Choices = Awaited<ReturnType<typeof readChoices>>;
+export interface CountedRun extends Run, Omit<Choices, "before"> {
+  countFrom: string;
+  /** What was saved last of the time before Waitron. */
+  before: Choices["before"][number] | undefined;
+}
+/** One run's part of a month, from the day counting starts. */
+interface RunMonth extends OwedMonth {
+  hours: ContractHours;
+}
+export interface Person {
+  personId: string;
+  runs: CountedRun[];
+  worked: DayMinutes[];
+  rota: DayMinutes[];
+  leave: LeaveDay[];
+}
+export interface Venue {
+  data: WorkRulesData;
+  country: CountryWorkRules;
+  publicHolidays: string[];
+  /** When each closed month closed. */
+  closedAt: ReadonlyMap<string, string>;
+  rotaUntil: string | null;
+  today: string;
+}
+
+const monthOf = (day: string) => day.slice(0, 7);
+const periodOf = (month: string): Period =>
+  resolvePayPeriod({ frequency: "monthly", anchorDate: null }, `${month}-01`);
+const minutesIn = (days: readonly DayMinutes[], from: string, before: string) =>
+  sum(days, ({ date, minutes }) => (from <= date && date < before ? minutes : 0));
+const hasEnded = ({ ending }: Pick<Run, "ending">, today: string) =>
+  ending !== null && ending < today;
+
+/** `contracts` in the order they start. */
+function runsOf(contracts: readonly Contract[]): Run[] {
+  const runs: Run[] = [];
+  for (const contract of contracts) {
+    const { startDate: startsOn, endDate: ending } = contract;
+    const run = runs.at(-1);
+    if (run?.ending && startsOn <= addDay(run.ending, 1)) {
+      run.contracts.push(contract);
+      run.ending = ending;
+    } else runs.push({ contracts: [contract], startsOn, ending });
+  }
+  return runs;
+}
+
+function inOrder<T extends Run>(runs: readonly T[], today: string): T[] {
+  const running = (run: T) => !hasEnded(run, today) && run.startsOn <= today;
+  return [
+    ...runs.filter(running),
+    ...runs.filter((run) => hasEnded(run, today)).reverse(),
+    ...runs.filter((run) => !hasEnded(run, today) && !running(run)),
+  ];
+}
+
+interface FirstClockIns {
+  venue: string | null;
+  person: string | null;
+}
+function defaultDay(startsOn: string, first: FirstClockIns, today: string): string {
+  if (first.venue !== null && startsOn > first.venue) return startsOn;
+  return latest(startsOn, first.person ?? today);
+}
+function firstClockIns(worked: ReadonlyMap<string, WorkedDays>) {
+  const days = [...worked.values()].flatMap(({ firstClockIn }) => firstClockIn ?? []);
+  const venue = days.length > 0 ? earliest(...days) : null;
+  return (personId: string): FirstClockIns => ({
+    venue,
+    person: worked.get(personId)?.firstClockIn ?? null,
+  });
+}
+
+/** The day a person's hours count from when nobody chose one. */
+export async function defaultCountFrom(
+  tx: Transaction,
+  { personId, contractStart, now }: { personId: string; contractStart: string; now: Date },
+): Promise<string> {
+  const policy = await readPaidBreakPolicy(tx);
+  const worked = await readWorkedDays(tx, policy, await readClosureDates(tx));
+  const today = businessDayAt(await readVenueClock(tx), now);
+  return defaultDay(contractStart, firstClockIns(worked)(personId), today);
+}
+
+async function readChoices(
+  tx: Transaction,
+  personIds: readonly string[] | undefined,
+  at: (instant: string) => string,
+) {
+  const rowsOf = async <
+    T extends
+      | typeof beforeWaitron
+      | typeof payrollAdditions
+      | typeof timeOffChoices
+      | typeof balanceCorrections,
+  >(
+    table: T,
+  ) => {
+    const contracts = tx
+      .select({ id: employments.id })
+      .from(employments)
+      .where(inArray(employments.personId, [...(personIds ?? [])]));
+    const rows = await tx
+      .select()
+      .from(table)
+      .where(personIds && inArray(table.employmentId, contracts))
+      .orderBy(asc(table.createdAt), sql`rowid`);
+    return rows.map((row) => {
+      const instant = at(row.createdAt);
+      return { ...row, at: instant, on: instant.slice(0, 10) };
+    });
+  };
+  return {
+    before: await rowsOf(beforeWaitron),
+    payroll: await rowsOf(payrollAdditions),
+    kept: await rowsOf(timeOffChoices),
+    corrections: await rowsOf(balanceCorrections),
+  };
+}
+
+/** The last day of the published weeks that follow each other from today. */
+async function readRotaUntil(tx: Transaction, today: string): Promise<string | null> {
+  const weeks = await tx
+    .select({ start: rosterVersions.periodStart, end: rosterVersions.periodEnd })
+    .from(rosterVersions)
+    .where(and(eq(rosterVersions.status, "published"), gte(rosterVersions.periodEnd, today)))
+    .orderBy(asc(rosterVersions.periodStart));
+  let until: string | null = null;
+  for (const { start, end } of weeks) {
+    if (start > (until === null ? today : addDay(until, 1))) break;
+    until = until === null ? end : latest(until, end);
+  }
+  return until;
+}
+
+/**
+ * What is still on one person's rota, by day. The hours since an open clock-in are not among those
+ * worked, so a shift being worked counts here until they clock out, less what was clocked in it before
+ * a pause. One they already left counts nothing.
+ */
+function rotaLeft(
+  shifts: readonly (Awaited<ReturnType<typeof publishedShifts>>[number]["shift"] & {
+    personId: string;
+  })[],
+  worked: WorkedDays | undefined,
+  { now, today, breakRule }: { now: Date; today: string } & Pick<WorkRulesData, "breakRule">,
+): DayMinutes[] {
+  const planned = plannedMinutes(
+    shifts.map((shift) => ({ ...shift, shiftId: shift.id })),
+    breakRule,
+  );
+  const yesterday = addDay(today, -1);
+  const sessions = worked?.sessions.filter(({ workDate }) => workDate >= yesterday) ?? [];
+  const compared = hoursDifferences({
+    rota: shifts,
+    sessions,
+    open: worked?.open,
+    now: now.getTime(),
+  });
+  /** By shift, whether it is being worked. */
+  const left = new Map<unknown, boolean>();
+  for (const { rota, adjoining = [], startedAt, endedAt } of Object.values(compared).flatMap(
+    (day) => day.shifts,
+  )) {
+    if (endedAt === null)
+      for (const shift of [rota, ...adjoining]) left.set(shift, startedAt !== null);
+  }
+  const clockedIn = (shift: Record<"startsAt" | "endsAt", string>) =>
+    sum(sessions, ({ startedAt, endedAt, workedMinutes }) => {
+      const from = Math.max(Date.parse(startedAt), Date.parse(shift.startsAt));
+      const until = Math.min(Date.parse(endedAt), Date.parse(shift.endsAt));
+      return Math.max(0, Math.min(workedMinutes, Math.floor((until - from) / 60_000)));
+    });
+  return shifts.flatMap((shift) => {
+    const date = entryDate({ eventAt: shift.startsAt, offsetMinutes: shift.startsOffsetMinutes });
+    const isWorked = left.get(shift);
+    const isAhead = date >= today && Date.parse(shift.endsAt) > now.getTime();
+    if (isWorked === undefined || !(isWorked || isAhead)) return [];
+    return [{ date, minutes: Math.max(0, planned.get(shift.id)! - clockedIn(shift)) }];
+  });
+}
+
+function runMonth(
+  { data, country, publicHolidays, closedAt }: Venue,
+  { personId, worked, rota, leave }: Person,
+  { contracts, countFrom }: CountedRun,
+  month: string,
+): RunMonth {
+  const { start, end } = periodOf(month);
+  const period = { start: latest(start, countFrom), end };
+  const parts = contractParts({ ...data, contracts }, personId, period);
+  const hours = contractHours({ parts, leave, publicHolidays, country });
+  return {
+    month,
+    closedAt: closedAt.get(month) ?? null,
+    hours,
+    parts: hours.parts.map(({ part, minutes }) => {
+      const { employmentId, from, before, minutesPerWeek, rules } = part;
+      return {
+        employmentId,
+        from,
+        before,
+        fullTime: rules.fullTime,
+        minutesPerWeek,
+        rules: rules.figures ?? country.noProfile,
+        workedMinutes: minutesIn(worked, from, before),
+        rotaMinutes: minutesIn(rota, from, before),
+        contractMinutes: minutes,
+      };
+    }),
+  };
+}
+
+function runTotals(
+  venue: Venue,
+  person: Person,
+  run: CountedRun,
+  asked: string,
+): { totals: RunTotals; month: RunMonth } {
+  const { data, country, today } = venue;
+  const { contracts, startsOn, ending, countFrom, before } = run;
+  const termsOn = (day: string) => {
+    const terms = rulesOn({ ...data, contracts }, person.personId, dayInRun(run, day));
+    const { extraHours, makeUpMonths, yearToleranceBasisPoints } =
+      terms?.figures ?? country.noProfile;
+    const { backMinutesPerHour } = extraHours;
+    const fullTime = terms?.fullTime ?? false;
+    return { fullTime, backMinutesPerHour, makeUpMonths, yearToleranceBasisPoints };
+  };
+
+  const months: RunMonth[] = [];
+  const year = asked.slice(0, 4);
+  const end = latest(monthOf(today), `${year}-12`);
+  let month = earliest(monthOf(countFrom), `${year}-01`);
+  for (; month <= end; month = monthOf(periodOf(month).end))
+    months.push(runMonth(venue, person, run, month));
+  const last = monthOf(earliest(today, ending ?? today));
+  const counted = months.filter(({ month }) => monthOf(countFrom) <= month && month <= last);
+
+  const { fullTime, backMinutesPerHour } = termsOn(countFrom);
+  const owed = hoursOwed({
+    today,
+    ending,
+    rotaUntil: venue.rotaUntil,
+    before: before?.owedMinutes
+      ? { minutes: before.owedMinutes, by: before.owedBy!, backMinutesPerHour, fullTime }
+      : null,
+    months: counted,
+    payroll: run.payroll.flatMap((row) => {
+      const { id, at, minutes: workedMinutes, answersQuestion, removedAt } = row;
+      if (workedMinutes === null || removedAt !== null) return [];
+      const { makeUpMonths } = termsOn(row.on);
+      return [{ id, at, month: monthOf(row.month), workedMinutes, answersQuestion, makeUpMonths }];
+    }),
+    kept: run.kept.map(({ at, month }) => ({ at, month: monthOf(month) })),
+    corrections: run.corrections.flatMap(({ id, at, on, side, takeBy: by, ...row }) => {
+      if (side === "holidays") return [];
+      const changeMinutes = row.toAmount - row.fromAmount;
+      return [{ id, at, side, changeMinutes, by, month: monthOf(on), ...termsOn(on) }];
+    }),
+  });
+  const toleranceOn = (day: string) => termsOn(day).yearToleranceBasisPoints;
+  return {
+    month: months.find(({ month }) => month === asked)!,
+    totals: {
+      employmentIds: contracts.map(({ employmentId }) => employmentId),
+      startsOn,
+      ending,
+      countFrom,
+      owed,
+      ...runYear(venue, person, run, { asked, counted, months, toleranceOn }),
+    },
+  };
+}
+
+function personMonth(
+  venue: Venue,
+  person: Person,
+  month: string,
+  counted: readonly RunMonth[],
+): PersonMonth {
+  const { start, end } = periodOf(month);
+  const { worked, rota } = person;
+  const both = [...worked, ...rota];
+  const parts = counted.flatMap((run) => run.parts);
+  const lines = counted.flatMap(({ hours }) => hours.parts);
+
+  const leave = new Map<AbsenceKind, PersonMonth["leave"][number]>();
+  for (const { kind, days, minutes } of lines.flatMap((line) => line.leave)) {
+    const old = leave.get(kind) ?? { kind, days: 0, minutes: 0 };
+    leave.set(kind, { kind, days: old.days + days, minutes: old.minutes + minutes });
+  }
+  const publicHolidays = {
+    days: sum(lines, (line) => line.publicHolidayDays),
+    minutes: sum(lines, (line) => line.publicHolidayMinutes),
+  };
+  const hasHours = ({ minutesPerWeek }: { minutesPerWeek: number }) => minutesPerWeek > 0;
+  const inParts = (list: readonly { from: string; before: string; minutesPerWeek: number }[]) =>
+    sum(list.filter(hasHours), ({ from, before }) => minutesIn(both, from, before));
+  const underHours = inParts(contractParts(venue.data, person.personId, { start, end }));
+  return {
+    month,
+    workedMinutes: minutesIn(worked, start, end),
+    rotaMinutes: minutesIn(rota, start, end),
+    contractMinutes:
+      sum(lines, ({ minutes }) => minutes) +
+      publicHolidays.minutes +
+      sum([...leave.values()], ({ minutes }) => minutes),
+    publicHolidays,
+    leave: [...leave.values()],
+    differenceMinutes: parts.some(hasHours) ? sum(parts, difference) : null,
+    beforeCountFromMinutes: underHours - inParts(parts),
+    withoutHoursMinutes: minutesIn(both, start, end) - underHours,
+  };
+}
+
+/** The business day, then the instant for the order inside it. */
+function dayAndInstant(clock: BusinessDayClock) {
+  return (instant: string) => {
+    const date = new Date(instant);
+    return `${businessDayAt(clock, date)}T${date.toISOString()}`;
+  };
+}
+
+/**
+ * What each person worked in `month`, and the hours each run of their contracts is owed today.
+ * Without `personIds`: whoever has a contract day or worked in the month and, while it is open,
+ * whoever left after counting started with hours owed, or with holidays left or not known.
+ */
+export async function readHoursTotals(
+  tx: Transaction,
+  input: {
+    /** "2026-12" */
+    month: string;
+    personIds?: readonly string[];
+    now: Date;
+    policy: PaidBreakPolicy | null;
+  },
+): Promise<PersonTotals[]> {
+  const { month, personIds, now, policy } = input;
+  const clock = await readVenueClock(tx);
+  const today = businessDayAt(clock, now);
+  const at = dayAndInstant(clock);
+  const asked = periodOf(month);
+
+  const data = await readWorkRules(tx, { personIds });
+  const country = await readCountryWork(tx);
+  const closures = await readClosureDates(tx);
+  const worked = await readWorkedDays(tx, policy, closures);
+  const choices = await readChoices(tx, personIds, at);
+  // With the day before and the day after: shifts that touch share one break.
+  const window = {
+    from: addDay(today, -1),
+    to: addDay(periodOf(latest(month, monthOf(today))).end, 1),
+  };
+  const shifts = groupByPerson(
+    (await publishedShifts(tx, window, null)).map(({ personId, shift }) => ({
+      ...shift,
+      personId,
+    })),
+  );
+
+  const closedAt = new Map<string, string>();
+  for (const closure of closures) {
+    const closed = monthOf(closure.start);
+    const { start, end: before } = periodOf(closed);
+    if (closure.start !== start || closure.end !== before) continue;
+    closedAt.set(closed, at(closure.closedAt));
+  }
+
+  const contracts = groupByPerson(data.contracts);
+  const everybody = personIds ?? [...new Set([...contracts.keys(), ...worked.keys()])].sort();
+  const firstOf = firstClockIns(worked);
+  const withoutLeave = everybody.map((personId) => {
+    const first = firstOf(personId);
+    const days = worked.get(personId);
+    const runs = runsOf(contracts.get(personId) ?? [])
+      .filter(({ startsOn }) => startsOn <= today || startsOn < asked.end)
+      .map((run) => {
+        const ids = new Set(run.contracts.map(({ employmentId }) => employmentId));
+        const isOwn = (row: { employmentId: string }) => ids.has(row.employmentId);
+        const countFromOf = (row?: Choices["before"][number]) =>
+          row?.countFrom
+            ? latest(row.countFrom, first.venue ?? run.startsOn, run.startsOn)
+            : defaultDay(run.startsOn, first, today);
+        const saved = choices.before.filter(isOwn);
+        const before = saved.at(-1);
+        const holidayDaysOf = (row: Choices["before"][number] | undefined, year: number) =>
+          row && Number(countFromOf(row).slice(0, 4)) === year ? row.holidayDays : null;
+        /** Typing the days of a year anew replaces the corrections made of it until then. */
+        const isReplaced = ({ holidayYear, at }: Choices["corrections"][number]) =>
+          holidayYear !== null &&
+          saved.some(
+            (row, index) =>
+              row.at >= at &&
+              holidayDaysOf(row, holidayYear) !== holidayDaysOf(saved[index - 1], holidayYear),
+          );
+        return {
+          ...run,
+          countFrom: countFromOf(before),
+          before,
+          payroll: choices.payroll.filter(isOwn),
+          kept: choices.kept.filter(isOwn),
+          corrections: choices.corrections.filter((row) => isOwn(row) && !isReplaced(row)),
+        };
+      });
+    return {
+      personId,
+      runs: inOrder(runs, today),
+      worked: (days?.sessions ?? []).map((session) => ({
+        date: session.workDate,
+        minutes: session.workedMinutes,
+      })),
+      rota: rotaLeft(shifts.get(personId) ?? [], days, {
+        now,
+        today,
+        breakRule: data.breakRule,
+      }).filter(({ date }) => !closedAt.has(monthOf(date))),
+    };
+  });
+
+  const starts = withoutLeave.flatMap(({ runs }) => runs.map(({ countFrom }) => countFrom));
+  const years = {
+    from: Number(earliest(month, ...starts).slice(0, 4)),
+    to: Number(latest(month, today).slice(0, 4)),
+  };
+  const wholeYears = { start: `${years.from}-01-01`, end: `${years.to + 1}-01-01` };
+  const leave = await readApprovedLeave(tx, wholeYears, personIds);
+  const publicHolidays: string[] = [];
+  // One read may not be longer than a year.
+  for (let year = years.from; year <= years.to; year++) {
+    const { facts } = await readHolidays(tx, `${year}-01-01`, `${year}-12-31`);
+    publicHolidays.push(...facts.map(({ date }) => date));
+  }
+  const venue: Venue = {
+    data,
+    country,
+    publicHolidays,
+    closedAt,
+    rotaUntil: await readRotaUntil(tx, today),
+    today,
+  };
+  const people = withoutLeave.map((row): PersonTotals => {
+    const person = { ...row, leave: leave.get(row.personId) ?? [] };
+    const runs = person.runs.map((run) => runTotals(venue, person, run, month));
+    const counted = runs.map((run) => run.month);
+    return {
+      personId: person.personId,
+      month: personMonth(venue, person, month, counted),
+      runs: runs.map(({ totals }) => totals),
+    };
+  });
+  if (personIds !== undefined) return people;
+  return people.filter(({ month: { workedMinutes }, runs }) => {
+    const hasContract = runs.some(
+      ({ startsOn, ending }) => startsOn < asked.end && (ending === null || ending >= asked.start),
+    );
+    // A run that ended before counting starts gave Waitron nothing to settle.
+    const isLeftOwed = runs.some(({ ending, countFrom, owed, holidays }) => {
+      const isOver = ending !== null && countFrom <= ending && ending < today;
+      const isLeft = holidays.left > 0 || holidays.unknown !== null;
+      return isOver && (owed.totalMinutes > 0 || isLeft);
+    });
+    return hasContract || workedMinutes > 0 || (isLeftOwed && !closedAt.has(month));
+  });
+}

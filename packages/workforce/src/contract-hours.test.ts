@@ -234,7 +234,7 @@ describe("contractHours", () => {
         { ...cutAt(40, "2026-12-01", "2026-12-16"), publicHolidaysUseLeave: true },
         "2026-12",
       );
-      parts[1]!.rules.figures = { ...country.profileStart, publicHolidaysUseLeave: false };
+      parts[1]!.figuresOn = () => ({ ...country.profileStart, publicHolidaysUseLeave: false });
       const leave = [...days("holiday", "2026-12-08", 1), ...days("holiday", "2026-12-25", 1)];
       const result = contractHours({
         parts,

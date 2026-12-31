@@ -31,6 +31,7 @@ function part(
   figures: Partial<RuleFigures> | null = {},
 ): ContractPart {
   const terms = { employmentId: "first", termsId: from, minutesPerWeek: mins(week) };
+  const own = figures && { ...country.profileStart, ...figures };
   return {
     ...terms,
     from,
@@ -38,9 +39,10 @@ function part(
     rules: {
       ...terms,
       fullTime: week === 40,
-      figures: figures && { ...country.profileStart, ...figures },
+      figures: own,
       source: () => ({ kind: "contract" }),
     },
+    figuresOn: () => own,
   };
 }
 const dates = (first: string, count: number) =>
