@@ -551,7 +551,11 @@ export async function advancesBeforeIssue(tx: Transaction, billId: string) {
 /** The payment of the advance `saleId` and the bill it is on; undefined when `saleId` is no advance. */
 export async function billOfAdvance(tx: Transaction, saleId: string) {
   const [advance] = await tx
-    .select({ workingOrderId: billPayments.workingOrderId, billPaymentId: billPayments.id })
+    .select({
+      workingOrderId: billPayments.workingOrderId,
+      billPaymentId: billPayments.id,
+      method: billPayments.method,
+    })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
     .where(eq(billAdvances.advanceSaleId, saleId));

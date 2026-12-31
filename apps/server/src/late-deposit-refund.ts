@@ -36,11 +36,17 @@ export async function storeLateDepositRefund(
   providerRefundRef: string,
   completedAt: string,
 ) {
-  const { saleId: sale, requestedBy, authorizedBy } = row;
+  const { saleId: sale, requestedBy } = row;
   const ended = await correctionOfLeg(tx, row.id);
-  if (!ended || !sale || !requestedBy || !authorizedBy) return;
-  if ((await readCorrectionRow(tx, ended)).state !== "discarded") return;
-  const bill = (await billOfAdvance(tx, sale))?.workingOrderId;
+  if (!ended || !sale || !requestedBy || !row.authorizedBy) return;
+  const discarded = await readCorrectionRow(tx, ended);
+  if (discarded.state !== "discarded") return;
+  const advance = await billOfAdvance(tx, sale);
+  const bill = advance?.workingOrderId;
+  const authorizedBy =
+    advance?.method === "booking_advance"
+      ? (discarded.authorizedBy ?? row.authorizedBy)
+      : row.authorizedBy;
   if (
     !bill ||
     ((await advancesTakenOff(tx, [sale])).has(sale) && !(await isReopenedIn(tx, null, bill)))

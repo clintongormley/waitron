@@ -1,3 +1,4 @@
+import { confineTo } from "./testing/session-holding.js";
 import { markIncidentHandled } from "@waitron/core";
 import { tenderRefundIsLive } from "./tender-refund-sends.js";
 import type { RefundLookup } from "@waitron/payments";
@@ -20,7 +21,7 @@ import { startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountOrdersApi } from "./orders-api.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
-import { billPayments, sales, workingOrders } from "@waitron/db";
+import { billPayments, invoiceCorrections, sales, workingOrders } from "@waitron/db";
 import { inTx } from "./testing/bill-venue.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -1985,4 +1986,50 @@ it("keeps multiple matches through an outage until the provider answers", async 
   expect((await s.countAt(181000)).json).toMatchObject({
     payments: [{ refunds: [{ state: "failed", countedBy: "Administrator" }] }],
   });
+});
+
+it("keeps the waiter’s refund approval when a table deposit refund arrives late", async () => {
+  const { advances, onAdvance } = dayCloseReopenedSteps(() => at);
+  const v = at.venue;
+  const id = await advances.seated("Tasting menu", "Salad bowl", "Salad bowl");
+  const sale = await advances.cardDeposit(id, "10.00", "reader");
+  const s = provider();
+  const body = await advances.pressBody(sale, "5.00", await advances.tenderOf(sale));
+  await confineTo(v.db, v.operatorId, [
+    "payment.take",
+    "sale.refund",
+    "sale.view",
+    "order.take",
+    "sale.create",
+  ]);
+  const answer = await advances.press(sale, body);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  const first = await s.count();
+  expect(first.authorizedBy).toBe(v.operatorId);
+  const correction = v.db
+    .select()
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.originalSaleId, sale))
+    .get()!;
+  expect(correction.authorizedBy).toBe(v.adminId);
+  const closed = await send(
+    v.app,
+    v.cookie,
+    "POST",
+    `/api/invoice-corrections/${correction.id}/close`,
+    { override: { personId: v.adminId, pin: "1234" } },
+  );
+  expect(closed.json).toMatchObject({ state: "discarded" });
+  s.events.push({
+    id: "late",
+    amount: decimal("5.00"),
+    status: "REFUNDED",
+    timestamp: first.sentAt!,
+  });
+  await s.recover();
+  expect(
+    v.db.select().from(refunds).where(eq(refunds.lateRefundOf, first.id)).get()?.authorizedBy,
+  ).toBe(first.authorizedBy);
+  await takeContribution(v, id, "155.00");
+  expect((await onAdvance.balance(id)).outstanding).toBe("0.00");
 });
