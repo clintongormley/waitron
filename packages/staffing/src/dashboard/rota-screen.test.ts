@@ -394,7 +394,7 @@ it.each([
 );
 
 it("a refresh cannot reopen a closing shift while Back is pending", async () => {
-  const { screen, request } = await mount(shiftWeek + "everyone");
+  const { screen, request } = await mount(shiftWeek + "everyone/by/person");
   screen.style.width = "1280px";
   const card = () =>
     week(screen)
@@ -417,7 +417,7 @@ it("a refresh cannot reopen a closing shift while Back is pending", async () => 
 });
 
 it.each([
-  [1280, "everyone", "rota-by-person"],
+  [1280, "everyone/by/person", "rota-by-person"],
   [1280, "station%3Akitchen", "rota-by-role"],
   [390, "everyone", "rota-day"],
 ] as const)(
@@ -483,4 +483,116 @@ it.each([
   expect(banner.getBoundingClientRect().top).toBeGreaterThanOrEqual(
     headings()!.getBoundingClientRect().bottom,
   );
+});
+
+it("starts by Role for Everyone, remembers explicit choices and keeps links separate", async () => {
+  localStorage.clear();
+  onTestFinished(() => localStorage.clear());
+  let { screen } = await mount("/rota");
+  const root = () => week(screen)?.shadowRoot;
+  const by = () =>
+    root()?.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "wt-segmented-control[name=by]",
+    );
+  const area = () =>
+    root()?.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=area]");
+  await expect.poll(() => area()?.value).toBe("everyone");
+  expect(by()?.value).toBe("role");
+  await page.elementLocator(by()!).getByRole("radio", { name: "Person" }).click();
+  await expect.poll(() => location.pathname).toContain("/by/person");
+  area()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "station:kitchen" } }));
+  await expect.poll(() => location.pathname).toContain("/area/station%3Akitchen/by/person");
+  await choose(screen, "Month");
+  expect(location.pathname).toContain("/by/person");
+  await choose(screen, "Week");
+  await expect.poll(() => by()?.value).toBe("person");
+  cleanup();
+  ({ screen } = await mount("/rota/view/week/area/department%3Arestaurant/by/role"));
+  await expect.poll(() => area()?.value).toBe("department:restaurant");
+  expect(by()?.value).toBe("role");
+  cleanup();
+  ({ screen } = await mount("/rota"));
+  await expect.poll(() => area()?.value).toBe("station:kitchen");
+  expect(by()?.value).toBe("person");
+  cleanup();
+  ({ screen } = await mount("/rota", managers, (date) => {
+    const read = rotaWeek(date);
+    read.areas.shift();
+    return read;
+  }));
+  await expect.poll(() => area()?.value).toBe("everyone");
+  expect(by()?.value).toBe("person");
+});
+
+it.each(["area", "layout"])("Back restores the first view after choosing %s", async (control) => {
+  localStorage.clear();
+  onTestFinished(() => localStorage.clear());
+  const { screen } = await mount("/rota");
+  const area = () =>
+    week(screen)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox");
+  const by = () =>
+    week(screen)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "[name=by]",
+    );
+  await expect.poll(() => area()?.value).toBe("everyone");
+  if (control === "area")
+    area()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "station:kitchen" } }));
+  else await page.elementLocator(by()!).getByRole("radio", { name: "Person" }).click();
+  await expect
+    .poll(() => location.pathname)
+    .toContain(control === "area" ? "station%3Akitchen" : "by/person");
+  history.back();
+  await expect.poll(() => location.pathname).toContain("/area/everyone/by/role");
+  expect(area()?.value).toBe("everyone");
+  expect(by()?.value).toBe("role");
+});
+
+it("keeps the selected area when opening a person's shift elsewhere", async () => {
+  const { screen } = await mount(
+    shiftWeek + "department%3Arestaurant/by/person/shift/filled",
+    managers,
+    (w) => {
+      const read = rotaWeek(w);
+      read.shifts.push({
+        ...read.shifts[2]!,
+        personId: "ana",
+        shiftId: "bar",
+        area: read.areas[1]!.area,
+      });
+      return read;
+    },
+  );
+  await expect.poll(() => editor(screen)?.open).toBe(true);
+  expect(location.pathname).toBe(shiftWeek + "department%3Arestaurant/by/person/shift/filled");
+});
+
+it("Back twice restores Role when a manager changes week before choosing Person", async () => {
+  localStorage.clear();
+  onTestFinished(() => localStorage.clear());
+  const { screen } = await mount("/rota");
+  const root = () => week(screen)?.shadowRoot;
+  const by = () =>
+    root()?.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>("[name=by]");
+  await expect.poll(() => by()?.value).toBe("role");
+  root()!.querySelector<HTMLElement>("[data-step=next]")!.click();
+  await expect.poll(() => week(screen)?.week).toBe("2026-12-21");
+  await page.elementLocator(by()!).getByRole("radio", { name: "Person" }).click();
+  await expect.poll(() => by()?.value).toBe("person");
+  history.back();
+  await expect.poll(() => by()?.value).toBe("role");
+  history.back();
+  await expect.poll(() => week(screen)?.week).toBe("2026-12-14");
+  expect(by()?.value).toBe("role");
+});
+
+it("keeps a linked Person layout across week steps with nothing saved", async () => {
+  localStorage.clear();
+  const { screen } = await mount(
+    "/rota/view/week/week/2026-11-30/area/station%3Akitchen/by/person",
+  );
+  await expect.poll(() => week(screen)?.layout).toBe("person");
+  week(screen)!.renderRoot.querySelector<HTMLElement>("[data-step=next]")!.click();
+  await expect.poll(() => week(screen)?.week).toBe("2026-12-07");
+  expect(location.pathname).toContain("/by/person");
+  expect(week(screen)?.layout).toBe("person");
 });

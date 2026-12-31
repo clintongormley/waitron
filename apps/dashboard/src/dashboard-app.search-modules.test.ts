@@ -1119,8 +1119,8 @@ it.each(["edit", "save", "delete", "publication", "direct publication", "removal
     const direct = action === "direct publication";
     const publication = direct || action === "publication";
     const path = direct
-      ? "/rota/view/week/week/2026-11-30/area/everyone"
-      : "/rota/view/week/area/everyone";
+      ? "/rota/view/week/week/2026-11-30/area/everyone/by/person"
+      : "/rota/view/week/area/everyone/by/person";
     let refreshed = false;
     const { el, liveData } = await mount({
       path: direct ? path + "/shift/filled" : path,

@@ -103,13 +103,14 @@ function shiftLink(
   content: TemplateResult,
   kind?: string,
   slot?: string,
+  by = "role",
 ) {
   const area = host.show?.kind === "area" ? host.show.key : EVERYONE;
   return itemEditLink({
     test: "edit-shift",
     className: "card",
     data: { shift, kind, slot },
-    href: rotaPath("week", { week: host.week.week, area, shift }),
+    href: rotaPath("week", { week: host.week.week, area, by, shift }),
     disabled: false,
     content,
     open: () => emit(host, "edit-shift", { shiftId: shift }),
@@ -218,7 +219,7 @@ export function notInSlotCard(host: CardHost, n: { shiftId: string; outsideWeek:
   );
 }
 
-/** A person's shift card in Everyone: the staff role's colour, time, "Area · Role" and warnings. */
+/** A shift card in Person: the staff role's colour, time, "Area · Role" and warnings. */
 export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
   const week = host.week;
   const area = week.areas.find((a) => shift.area && areaKey(a.area) === areaKey(shift.area));
@@ -230,7 +231,7 @@ export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
   const content = html`<span
       >${staffRole ? html`<span class="swatch" data-colour=${staffRole.colour}></span>` : nothing}${shiftTime(shift)}</span
     ><small
-      >${area?.name ?? t("staffing.rota.not_in_slot")}${staffRole ? ` · ${staffRole.name}` : ""}</small
+      >${area?.name ?? t("staffing.rota.not_in_slot")}${staffRole && staffRole.name !== area?.name ? ` · ${staffRole.name}` : ""}</small
     >
     ${overflow ? html`<small>${t(shift.businessDay < week.week ? "staffing.rota.previous_week" : "staffing.rota.next_week")}</small>` : nothing}
     ${over ? html`<small>${t("staffing.rota.over")}</small>` : nothing}
@@ -239,7 +240,14 @@ export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
     ${shiftNotes(week, shift.shiftId)} ${warnings(shiftBreaches(host.breaches, shift.shiftId))}`;
   const kind = over ? "over" : uncovered.length > 0 ? "partly_uncovered" : nothing;
   return host.editable
-    ? shiftLink(host, shift.shiftId, content, kind === nothing ? undefined : kind)
+    ? shiftLink(
+        host,
+        shift.shiftId,
+        content,
+        kind === nothing ? undefined : kind,
+        undefined,
+        "person",
+      )
     : html`<div class="card" data-shift=${shift.shiftId} data-kind=${kind}>${content}</div>`;
 }
 

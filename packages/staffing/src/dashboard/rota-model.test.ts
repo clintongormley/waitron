@@ -611,3 +611,52 @@ it.each(["partly", "over"] as const)(
     expect(ids("role")).toEqual(["filled", "part"]);
   },
 );
+
+it("keeps the whole week for someone working in the area and includes holders of a needed role", () => {
+  const read = rotaWeek();
+  const area = read.areas[1]!.area;
+  const ana = read.people.find((p) => p.personId === "ana")!;
+  const shift = read.shifts[0]!;
+  read.shifts.push({ ...shift, shiftId: "bar", area });
+  read.shifts.push({
+    ...shift,
+    shiftId: "previous",
+    personId: "ibra",
+    businessDay: "2026-11-29",
+    area,
+  });
+  const match = read.days[4]!.areas[0]!.match;
+  read.days[4]!.areas.push({
+    area,
+    match: {
+      over: [],
+      slots: [{ ...match.slots[0]!, slot: { ...match.slots[0]!.slot, area, staffRoleId: "sous" } }],
+    },
+  });
+  read.shifts = read.shifts.filter((s) => s.personId !== "joan");
+  const people = peopleInOrder(read, chosenShow(read, "department:restaurant"));
+  expect(people.map((p) => p.personId)).toEqual(["ana", "marc", "joan", "laia"]);
+  expect(people[0]!.plannedMinutes).toBe(2280);
+  expect(ana.staffRoleIds).toEqual(["head"]);
+});
+
+it("keeps all roles after the first shift without erasing its one area", () => {
+  const read = rotaWeek();
+  for (const d of read.days) d.areas = [];
+  read.shifts = read.shifts.slice(0, 1);
+  const model = rotaModel(read, { kind: "everyone" }, "role");
+  expect(model.roles.map((r) => r.id)).toEqual(["head", "sous"]);
+  expect([...model.roleAreas.get("head")!.keys()]).toEqual(["station:kitchen"]);
+  expect(model.roleAreas.get("sous")!.size).toBe(0);
+});
+
+it("includes people needed only on closed days in the chosen area", () => {
+  const read = rotaWeek();
+  read.days[0]!.areas.push({
+    area: read.areas[1]!.area,
+    match: { slots: [], over: [], closedRoleIds: ["head"] },
+  });
+  expect(
+    peopleInOrder(read, chosenShow(read, "department:restaurant")).map((p) => p.personId),
+  ).toEqual(["ana", "marc"]);
+});

@@ -43,6 +43,7 @@ function roleAreas(read: RotaWeek, show: Show) {
       for (const id of match.closedRoleIds ?? []) add(id, area, closed);
       for (const { slot } of match.slots) add(slot.staffRoleId, area);
     }
+  const hasNeeds = areas.size > 0 || closed.size > 0;
   const days = new Set(read.days.map((d) => d.businessDay));
   const active = new Set(read.areas.map((a) => areaKey(a.area)));
   for (const shift of read.shifts)
@@ -54,6 +55,8 @@ function roleAreas(read: RotaWeek, show: Show) {
     )
       add(shift.staffRoleId, shift.area);
   for (const [id, fallback] of closed) if (!areas.has(id)) areas.set(id, fallback);
+  if (show.kind === "everyone" && !hasNeeds && read.areas.length)
+    for (const role of read.staffRoles) if (!areas.has(role.id)) areas.set(role.id, new Map());
   return areas;
 }
 
@@ -87,14 +90,35 @@ export function isClosed(read: RotaWeek, show: Show, businessDay: string): boole
         matchesFor(read, show, businessDay).every((m) => m.slots.length === 0);
 }
 
-/** Everyone groups people by their first role by name, with people without roles last. */
-export function peopleInOrder(read: RotaWeek): RotaWeek["people"] {
+export function peopleShown(read: RotaWeek, show: Show) {
+  if (show.kind === "everyone") return read.people;
+  const roles = new Set(
+    matchesFor(read, show).flatMap((m) => [
+      ...(m.closedRoleIds ?? []),
+      ...m.slots.map(({ slot }) => slot.staffRoleId),
+    ]),
+  );
+  const days = new Set(read.days.map((d) => d.businessDay));
+  const working = new Set(
+    read.shifts
+      .filter((s) => s.area && areaKey(s.area) === show.key && days.has(s.businessDay))
+      .map((s) => s.personId),
+  );
+  return read.people.filter(
+    (p) => working.has(p.personId) || p.staffRoleIds.some((id) => roles.has(id)),
+  );
+}
+
+export function peopleInOrder(
+  read: RotaWeek,
+  show: Show = { kind: "everyone" },
+): RotaWeek["people"] {
   const roleOrder = new Map(
     [...read.staffRoles].sort(compareNamedLabels).map(({ id }, index) => [id, index]),
   );
   const lowest = (p: RotaWeek["people"][number]) =>
     Math.min(Infinity, ...p.staffRoleIds.map((id) => roleOrder.get(id) ?? Infinity));
-  return [...read.people].sort(
+  return [...peopleShown(read, show)].sort(
     (a, b) =>
       lowest(a) - lowest(b) ||
       a.name.localeCompare(b.name) ||

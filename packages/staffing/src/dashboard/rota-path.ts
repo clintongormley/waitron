@@ -7,6 +7,7 @@ export const rotaFields = {
   week: "week",
   month: "month",
   area: "area",
+  by: "by",
   shift: "shift",
   painter: "painter",
   season: "season",

@@ -274,6 +274,7 @@ describe("the Rota by area", () => {
     expect(el.open).toHaveBeenCalledWith("rota", {
       week: "2026-11-30",
       area: "department:restaurant",
+      by: "role",
     });
   });
   it("opens a slot picker, fills the slot with a non-passive request and refreshes", async () => {
@@ -415,7 +416,11 @@ describe("the Rota's Show menu", () => {
     expect(menu.options.map((o) => o.label)).toEqual(["Everyone", "Restaurant", "Kitchen"]);
     expect(menu.options.map((o) => o.group)).toEqual([undefined, "Departments", "Prep stations"]);
     menu.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "everyone" } }));
-    expect(el.open).toHaveBeenCalledWith("rota", { week: "2026-11-30", area: "everyone" });
+    expect(el.open).toHaveBeenCalledWith("rota", {
+      week: "2026-11-30",
+      area: "everyone",
+      by: "role",
+    });
     expect(el.shadowRoot!.querySelector("[data-test=by-area]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=by-person]")).toBeNull();
     el.params = { area: "everyone" };
@@ -488,9 +493,9 @@ describe("the Rota's request lifecycle", () => {
 });
 
 describe("Rota address and person details", () => {
-  it("lists staff roles under each name in Everyone", async () => {
+  it("leaves staff roles off the name in Person", async () => {
     const el = await mount(undefined, "1280px", { area: "everyone" }, "rota-by-person");
-    expect((await everyone(el)).querySelector("[data-person=ana] th")!.textContent).toContain(
+    expect((await everyone(el)).querySelector("[data-person=ana] th")!.textContent).not.toContain(
       "Head chef",
     );
   });
@@ -604,6 +609,7 @@ describe("the Rota's bar", () => {
       q(el, "[data-test=week]")!,
       q(el, "[data-step=next]")!,
       show(el),
+      q(el, "[name=by]")!,
     ];
     const right = [
       q(el, "[data-test=state]")!,
@@ -638,12 +644,13 @@ describe("the Rota's bar", () => {
   }
   // The bar's one-row width depends on the fonts that draw it, and CI's are wider than macOS's.
   async function wordsOf(api: StaffingApi) {
+    await useViewport(4000, 900);
     const el = await mount(api, "4000px");
     await vi.waitFor(() => expect(q(el, "[data-test=labour-count]")).toBeTruthy());
     await el.updateComplete;
     const bar = q(el, "[data-test=bar]")!;
     const gap = parseFloat(getComputedStyle(bar).columnGap);
-    const words = box(show(el)).right - box(bar).left + gap + box(q(el, ".end")!).width;
+    const words = box(q(el, "[name=by]")!).right - box(bar).left + gap + box(q(el, ".end")!).width;
     el.parentElement!.remove();
     return Math.ceil(words);
   }
@@ -654,7 +661,7 @@ describe("the Rota's bar", () => {
     expect(right).toHaveLength(7);
     oneRow([...left, ...right]);
     inOrder([...left, ...right]);
-    expect(box(right[0]!).left - box(show(el)).right).toBeGreaterThanOrEqual(room);
+    expect(box(right[0]!).left - box(q(el, "[name=by]")!).right).toBeGreaterThanOrEqual(room);
   });
   it("a week being changed in a view narrower than its words moves the whole right-hand group below the week and Show, right-aligned, in order, overlapping nothing", async () => {
     const el = await barAt((await wordsOf(changing())) - 64, changing());
@@ -685,7 +692,7 @@ describe("the Rota's bar", () => {
     expect(q(el, "[data-test=still-published]")).toBeNull();
     oneRow([...left, ...right]);
     inOrder([...left, ...right]);
-    expect(box(right[0]!).left - box(show(el)).right).toBeGreaterThanOrEqual(room);
+    expect(box(right[0]!).left - box(q(el, "[name=by]")!).right).toBeGreaterThanOrEqual(room);
   });
   it("the labour count leads with a warning sign and is drawn in the danger colour", async () => {
     const el = await mount(withWarnings().api);
@@ -1455,7 +1462,11 @@ describe("the Rota's empty weeks", () => {
     expect(normal(everyoneButton.textContent!)).toBe("Everyone");
     expect(everyoneButton.variant).toBe("secondary");
     everyoneButton.click();
-    expect(el.open).toHaveBeenLastCalledWith("rota", { week: "2026-11-30", area: "everyone" });
+    expect(el.open).toHaveBeenLastCalledWith("rota", {
+      week: "2026-11-30",
+      area: "everyone",
+      by: "person",
+    });
     expect(normal(q(el, "[data-test=attention]")!.textContent!)).toBe("Nothing to fill");
     const publish = q<Button>(el, "[data-test=publish-week]")!;
     expect(publish.variant).toBe("secondary");
@@ -2371,7 +2382,7 @@ it("links a saved shift in station%3Akitchen and opens it once", async () => {
   grid.addEventListener("edit-shift", edits);
   const card = grid.shadowRoot!.querySelector<HTMLAnchorElement>("a[data-slot=filled]")!;
   expect(card?.getAttribute("href")).toBe(
-    "/rota/view/week/week/2026-11-30/area/station%3Akitchen/shift/filled",
+    "/rota/view/week/week/2026-11-30/area/station%3Akitchen/by/role/shift/filled",
   );
   card.click();
   expect(edits).toHaveBeenCalledTimes(1);
@@ -2591,3 +2602,99 @@ it.each(["1280px", "390px"])(
     ]);
   },
 );
+
+it("counts warnings for the people shown and keeps other areas' shifts and hours", async () => {
+  const api = withWarnings(async (w) => {
+    const read = rotaWeek(w);
+    read.shifts.push({ ...read.shifts[0]!, shiftId: "second", area: read.areas[1]!.area });
+    return read;
+  }).api;
+  const el = await mount(api, "1280px", { area: "department:restaurant" }, "wt-combobox");
+  Object.assign(el, { layout: "person" });
+  await el.updateComplete;
+  const root = await everyone(el);
+  expect(
+    [...root.querySelectorAll<HTMLElement>("[data-person]")].map((r) => r.dataset.person),
+  ).toEqual(["ana"]);
+  expect(root.querySelector("[data-person=ana] th")!.textContent).toContain("38 h / 40 h");
+  expect(root.querySelector("[data-shift=filled]")).toBeTruthy();
+  expect(root.querySelector("[data-shift=second]")).toBeTruthy();
+  expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning");
+});
+
+it("excludes other people's warnings from Show but keeps them for Publish", async () => {
+  const el = await mount(
+    withWarnings().api,
+    "1280px",
+    { area: "department:restaurant" },
+    "wt-combobox",
+  );
+  await vi.waitFor(() =>
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 0 labour warnings"),
+  );
+  q<HTMLElement>(el, "[data-test=publish-week]")!.click();
+  await vi.waitFor(() =>
+    expect(q(el, "rota-publish-dialog")).toMatchObject({ open: true, breaches: [rest] }),
+  );
+});
+
+it("offers Everyone instead of pointing at a missing person row", async () => {
+  const el = await mount(
+    rotaApi(async (w) => noShifts(w)).api,
+    "1280px",
+    { area: "station:kitchen" },
+    "wt-combobox",
+  );
+  Object.assign(el, { layout: "person" });
+  await el.updateComplete;
+  expect(q(el, "[data-test=no-shifts-hint]")).toBeNull();
+  expect(q(el, "rota-by-person")).toBeNull();
+  q<HTMLElement>(el, "[data-test=unpainted] [data-test=show-everyone]")!.click();
+  expect(el.open).toHaveBeenCalledWith("rota", {
+    week: "2026-11-30",
+    area: "everyone",
+    by: "person",
+  });
+});
+
+it("counts a warning for an inactive employee's shift in Everyone", async () => {
+  const client = withWarnings(async (w) => {
+    const read = rotaWeek(w);
+    read.people = read.people.filter((p) => p.personId !== "ana");
+    return read;
+  });
+  const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
+  expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 labour warning");
+});
+
+it("marks a conflict in another area on the phone only when Person shows that shift", async () => {
+  const api = rotaApi(async (w) => {
+    const read = rotaWeek(w);
+    read.shifts.push({
+      ...read.shifts[2]!,
+      personId: "ana",
+      shiftId: "bar",
+      area: read.areas[1]!.area,
+    });
+    const day = read.days[1]!.businessDay;
+    read.absences.push({ personId: "ana", startsOn: day, endsOn: day });
+    return read;
+  }).api;
+  const el = await mount(api, "390px", { area: "department:restaurant" });
+  const marked = () =>
+    q(el, '[data-test=strip] [data-day="2026-12-01"]')!.hasAttribute("data-attention");
+  expect(marked()).toBe(false);
+  Object.assign(el, { layout: "person" });
+  await el.updateComplete;
+  expect(marked()).toBe(true);
+});
+
+it("closes the slot picker when switching layouts in the same area", async () => {
+  const el = await mount();
+  area(el).shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!.click();
+  await el.updateComplete;
+  expect(q(el, "slot-picker")).toBeTruthy();
+  Object.assign(el, { layout: "person" });
+  await el.updateComplete;
+  expect(q(el, "slot-picker")).toBeNull();
+});

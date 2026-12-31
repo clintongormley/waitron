@@ -23,7 +23,7 @@ import {
   type Show,
   type Target,
 } from "./rota-model.js";
-import { t } from "./strings.js";
+import { t, tf } from "./strings.js";
 
 type Day = RotaWeek["days"][number];
 
@@ -53,6 +53,10 @@ export class RotaDay extends LitElement {
       }
       h4 {
         margin-block-end: var(--wt-space-2);
+      }
+      .off {
+        color: var(--wt-color-text-muted);
+        margin-block: var(--wt-space-3) 0;
       }
       .person {
         display: block;
@@ -116,10 +120,16 @@ export class RotaDay extends LitElement {
     }`;
   }
   #everyone(day: Day) {
-    return peopleInOrder(this.week).map((p) => {
-      const label = html`${p.name}<small
-          >${p.staffRoleIds.map((id) => this.week.staffRoles.find((r) => r.id === id)?.name).join(", ")}</small
-        ><small class="hours">${hours(p)}</small>`;
+    const rows = peopleInOrder(this.week, this.show).map((p) => ({
+      p,
+      shifts: personDayShifts(this.week, p.personId, day),
+    }));
+    const working = rows.filter((r) => r.shifts.length);
+    const off = rows.filter((r) => !r.shifts.length);
+    const row = ({ p, shifts }: (typeof rows)[number]) => {
+      const label = html`${p.name}<small class="hours"
+          >${tf("staffing.rota.this_week", { hours: hours(p) })}</small
+        >`;
       return html`<section data-person=${p.personId}>
         ${
           this.editable && this.canAdd
@@ -144,10 +154,11 @@ export class RotaDay extends LitElement {
             : html`<div class="person" data-test="person-name">${label}</div>`
         }
         ${warnings(weekBreaches(this.breaches, p.personId))}
-        ${personDayShifts(this.week, p.personId, day).map((s) => personShiftCard(this, s))}
+        ${shifts.map((s) => personShiftCard(this, s))}
         ${warnings(dailyBreaches(this.breaches, p.personId, day.businessDay))}
       </section>`;
-    });
+    };
+    return html`${working.map(row)}${off.length ? html`<h4 class="off">${t("staffing.rota.not_working")}</h4>` : nothing}${off.map(row)}`;
   }
   override render() {
     const day = this.week?.days.find((d) => d.businessDay === this.businessDay);

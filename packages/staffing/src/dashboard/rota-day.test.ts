@@ -112,7 +112,7 @@ describe("rota-day in an area", () => {
     const edits = heard(el, "edit-shift");
     const card = root.querySelector<HTMLAnchorElement>("a[data-slot=filled]")!;
     expect(card?.getAttribute("href")).toBe(
-      "/rota/view/week/week/2026-11-30/area/station%3Akitchen/shift/filled",
+      "/rota/view/week/week/2026-11-30/area/station%3Akitchen/by/role/shift/filled",
     );
     card.click();
     expect(edits.map((e) => e.detail)).toEqual([{ shiftId: "filled" }]);
@@ -168,8 +168,10 @@ describe("rota-day for Everyone", () => {
     expect(
       add.getBoundingClientRect().top - ana.querySelector(".hours")!.getBoundingClientRect().bottom,
     ).toBeGreaterThanOrEqual(8);
-    expect(text(ana)).toBe("Ana Head chef 38 h / 40 h + Add shift");
-    expect(text(blocks[1]!.querySelector("[data-test=person]"))).toContain("Sous chef, Head chef");
+    expect(text(ana)).toBe("Ana 38 h / 40 h this week + Add shift");
+    expect(text(blocks[1]!.querySelector("[data-test=person]"))).not.toContain(
+      "Sous chef, Head chef",
+    );
     const opens = heard(el, "open-day");
     ana.click();
     expect(opens).toHaveLength(1);
@@ -244,7 +246,7 @@ describe("rota-day for Everyone", () => {
       await el.updateComplete;
       expect(root.querySelector("[data-test=person]")).toBeNull();
       expect(text(root.querySelector("[data-person=ana] [data-test=person-name]"))).toBe(
-        "Ana Head chef 38 h / 40 h",
+        "Ana 38 h / 40 h this week",
       );
       frames.splice(0).forEach((f) => f.remove());
     }
@@ -386,4 +388,19 @@ it("draws nothing before it has a week and a show", async () => {
   onTestFinished(() => el.remove());
   await el.updateComplete;
   expect(el.shadowRoot!.children).toHaveLength(0);
+});
+
+it("puts people without a shift after Not working in Person for one area", async () => {
+  const { el, root } = await mount(kitchen, "2026-12-01");
+  el.layout = "person";
+  await el.updateComplete;
+  const rows = [...root.querySelectorAll<HTMLElement>("section[data-person],h4")];
+  expect(rows.map((r) => r.dataset.person ?? text(r))).toEqual([
+    "ana",
+    "joan",
+    "Not working",
+    "marc",
+    "laia",
+  ]);
+  expect(text(rows[0]!.querySelector(".hours"))).toContain("this week");
 });
