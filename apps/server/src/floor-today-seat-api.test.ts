@@ -1,7 +1,12 @@
 import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
 import { readWaitingBookingPayments } from "./booking-advance-waiting.js";
 import { bookingRoom, bookingRoomFor } from "./booking-room.js";
-import { bookingSlot, seedBooking } from "@waitron/bookings/testing/booking-slot.js";
+import {
+  bookingSlot,
+  keptFor,
+  paintDay,
+  seedBooking,
+} from "@waitron/bookings/testing/booking-slot.js";
 import { issueBookingPayment } from "./testing/booked-party.js";
 import { AppError, isUuid } from "@waitron/shared";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
@@ -16,6 +21,7 @@ import {
   BOOKINGS_ROUTES,
   bookings,
   bookingTables,
+  settleBookingDays,
 } from "@waitron/bookings";
 import { and, eq, isNull } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -33,6 +39,7 @@ import {
   menuPeriods,
   parties,
   partyTables,
+  tableTypes,
   workingOrders,
 } from "@waitron/db";
 import {
@@ -55,6 +62,7 @@ import {
   mergeOf,
   needingMoving,
   plannedZone,
+  setsDepartment,
   withFloorRevision,
   zoneRevisionOf,
 } from "./testing/floor-today-venue.js";
@@ -66,7 +74,9 @@ import {
   observedTableActionBody,
   partyBillEditsForTest,
 } from "./testing/table-action-fixture.js";
+import { floorLabelSuffix } from "./testing/floor-label.js";
 import { finishTable } from "./testing/party-close-fixture.js";
+import { readLayout, saveLayout } from "./floor-plan.js";
 import { listTablesWithState, type TableState } from "./working-order-table-state.js";
 import "./errors.js";
 
@@ -1565,4 +1575,125 @@ it("offers a late pair after service, skipping an earlier booking for just one t
     ).json();
   expect(await drag(c)).toBeNull();
   expect(await drag(b)).toMatchObject({ booking: { id: bookingId }, warnings: [] });
+});
+
+describe("a walk-in whose stay reaches a booking 2 hours away or more", () => {
+  type Warning = { tableLabel: string; time: string; guestName: string };
+
+  /** Two tables for 4. Lunch runs from 12:00 to 15:00, when `kept` is painted for that long. */
+  async function lunchRoom(kept: number | null, now = NOW) {
+    const { departmentId, zoneId, standard, dinnerPeriod } = await setsDepartment(v, now);
+    const layout = { setId: standard, zoneId };
+    const suffix = floorLabelSuffix();
+    const tables = await inTx(v, async (tx) => {
+      await tx
+        .update(menuPeriods)
+        .set({ floorPlanSetId: standard })
+        .where(eq(menuPeriods.id, dinnerPeriod));
+      const [type] = await tx
+        .insert(tableTypes)
+        .values({ departmentId, name: "Four places", seats: 4, lostPerSide: 2 })
+        .returning();
+      const { revision } = await readLayout(tx, layout);
+      const entry = (key: string, x: number) => ({
+        key,
+        label: `${key} ${suffix}`,
+        seats: null,
+        typeId: type!.id,
+        fixed: true,
+        placement: { x, y: 0, width: 8, height: 8, rotation: 0, shape: "rect" as const },
+        partKeys: [],
+      });
+      const both = [entry("W1", 0), entry("W2", 40)];
+      await saveLayout(tx, REMOVALS, layout, { revision, tables: both }, now);
+      if (kept !== null)
+        await paintDay(tx, departmentId, "2026-10-10", { "12:00-15:00": keptFor(kept) });
+      return (await readLayout(tx, layout)).tables;
+    });
+    const live = (key: string) => tables.find((t) => t.label === `${key} ${suffix}`)!.liveTableId!;
+    const till = mountedApi(undefined, now);
+    const reserve = (name: string, time: string, table: string, chosenBy: "waitron" | "person") =>
+      inTx(v, async (tx) =>
+        seedBooking(tx, {
+          ...(await bookingSlot(tx, "2026-10-10", time, bookingRoom)),
+          departmentId,
+          tableId: live(table),
+          contactName: name,
+          partySize: 4,
+          chosenBy,
+          createdBy: OPERATOR,
+        }),
+      );
+    async function warned(query = "") {
+      const answer = await till.request(`/api/tables/${live("W1")}/seat-booking${query}`, {
+        headers: { cookie },
+      });
+      expect(answer.status, await answer.clone().text()).toBe(200);
+      return ((await answer.json()) as { warnings: Warning[] } | null)?.warnings.map(
+        ({ tableLabel, time, guestName }) => [tableLabel.split(" ")[0], time, guestName],
+      );
+    }
+    async function seatAndSettle() {
+      const answer = await till.request(`/api/tables/${live("W1")}/seat`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ guestCount: 2 }),
+      });
+      expect(answer.status, await answer.clone().text()).toBe(200);
+      const { partyId } = (await answer.json()) as { partyId: string };
+      const satDownAt = now.toISOString();
+      await inTx(v, (tx) => tx.update(parties).set({ satDownAt }).where(eq(parties.id, partyId)));
+      const room = bookingRoomFor(() => now, BOOKINGS_CUSTOMERS);
+      await settleBookingDays(v.db, room, now, false, new AbortController().signal);
+    }
+    return { live, reserve, warned, seatAndSettle };
+  }
+
+  it("is silent about one that can move, which moves once the walk-in sits", async () => {
+    const { live, reserve, warned, seatAndSettle } = await lunchRoom(
+      180,
+      new Date("2026-10-10T10:00:00Z"),
+    );
+    const id = await reserve("Ines", "14:30", "W1", "waitron");
+    expect(await warned()).toBeUndefined();
+    expect(await assignedTables(id)).toEqual([{ tableId: live("W1") }]);
+    await seatAndSettle();
+    expect(await assignedTables(id)).toEqual([{ tableId: live("W2") }]);
+  });
+
+  it("names one with no other table free, which keeps its own", async () => {
+    const { live, reserve, warned, seatAndSettle } = await lunchRoom(180);
+    const id = await reserve("Ines", "16:30", "W1", "waitron");
+    await reserve("Jones", "16:30", "W2", "person");
+    expect(await warned()).toEqual([["W1", "16:30", "Ines"]]);
+    expect(await assignedTables(id)).toEqual([{ tableId: live("W1") }]);
+    await seatAndSettle();
+    expect(await assignedTables(id)).toEqual([{ tableId: live("W1") }]);
+  });
+
+  it("names one on a table a person chose, after one less than 2 hours away", async () => {
+    const { reserve, warned } = await lunchRoom(180);
+    await reserve("Ines", "16:30", "W1", "person");
+    await reserve("Early", "15:45", "W1", "waitron");
+    await reserve("Late", "17:00", "W1", "person");
+    expect(await warned()).toEqual([
+      ["W1", "15:45", "Early"],
+      ["W1", "16:30", "Ines"],
+    ]);
+  });
+
+  it("answers as before while a booking is due there, or for guests already seated", async () => {
+    const { reserve, warned } = await lunchRoom(180);
+    await reserve("Ines", "16:30", "W1", "person");
+    expect(await warned("?warningsOnly=1")).toBeUndefined();
+    await reserve("Early", "14:15", "W1", "waitron");
+    expect(await warned()).toEqual([]);
+  });
+
+  it("answers as before where nothing is painted", async () => {
+    const { reserve, warned } = await lunchRoom(null);
+    await reserve("Ines", "16:30", "W1", "person");
+    await reserve("Early", "15:45", "W1", "waitron");
+    expect(await warned()).toEqual([["W1", "15:45", "Early"]]);
+  });
 });

@@ -1,4 +1,4 @@
-import { bookingSlot } from "./testing/booking-slot.js";
+import { bookingSlot, keptFor, paintDay } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { bookingTableNames, decimal } from "@waitron/shared";
 import { randomUUID } from "node:crypto";
@@ -661,6 +661,64 @@ describe("updateBooking", () => {
       await scoped((tx) => updateBooking(tx, id, { notes: "Birthday" }));
       expect(await storedTable(id)).toEqual({ tableId: null, tableLabel: "Window" });
     });
+  });
+});
+
+describe("a booking's end where its hours are painted", () => {
+  const DAY = "2027-01-08";
+  const until = async (id: string) =>
+    (await scoped((tx) => getBooking(tx, id)))!.untilAt.slice(11, 16);
+
+  async function paintedRooms() {
+    const { createdBy } = await setupVenue();
+    const [first, second] = await scoped(async (tx) => {
+      const rooms = await tx
+        .insert(departments)
+        .values(["Room", "Roof"].map((name) => ({ name, tradingName: name })))
+        .returning();
+      await paintDay(tx, rooms[0]!.id, DAY, {
+        "13:00-16:00": keptFor(90),
+        "20:00-23:00": keptFor(150),
+      });
+      await paintDay(tx, rooms[1]!.id, DAY, { "13:00-23:00": keptFor(180) });
+      return rooms.map(({ id }) => id);
+    });
+    const book = async (end?: string) => {
+      const { id } = await scoped((tx) =>
+        createBooking(tx, {
+          departmentId: first,
+          bookingDate: DAY,
+          bookingTime: "14:00",
+          until: end,
+          partySize: 2,
+          contactName: "Guest",
+          createdBy,
+        }),
+      );
+      return id;
+    };
+    const change = (id: string, patch: Parameters<typeof updateBooking>[2]) =>
+      scoped((tx) => updateBooking(tx, id, patch));
+    return { book, change, second };
+  }
+
+  it("is the painted stay, again at a new time, unless staff set it", async () => {
+    const { book, change } = await paintedRooms();
+    const usual = await book();
+    const byHand = await book("17:15");
+    expect([await until(usual), await until(byHand)]).toEqual(["15:30", "17:15"]);
+    await change(usual, { bookingTime: "20:00" });
+    await change(byHand, { bookingTime: "20:00", until: "21:00" });
+    expect([await until(usual), await until(byHand)]).toEqual(["22:30", "21:00"]);
+  });
+
+  it("follows a change of department alone, unless staff set it", async () => {
+    const { book, change, second } = await paintedRooms();
+    const usual = await book();
+    // Two hours: usual only where nothing is painted.
+    const byHand = await book("16:00");
+    for (const id of [usual, byHand]) await change(id, { departmentId: second });
+    expect([await until(usual), await until(byHand)]).toEqual(["17:00", "16:00"]);
   });
 });
 

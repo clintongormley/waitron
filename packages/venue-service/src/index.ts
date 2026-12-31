@@ -1,4 +1,5 @@
-export { rangeSpan } from "./service-range.js";
+export { rangeInForce, rangeSpan, type ServiceRange } from "./service-range.js";
+export { clockAt } from "./day-paint.js";
 export { GUEST_MAIL_SETTINGS, guestMessage } from "./guest-mail-settings.js";
 export { importHours } from "./import-hours.js";
 import "./errors.js";

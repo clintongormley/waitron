@@ -1,3 +1,4 @@
+import type { BookingRoom } from "./booking-room.js";
 import type { CustomerBooking } from "./booking-seats.js";
 import type { Transaction } from "@waitron/db";
 
@@ -76,6 +77,16 @@ export interface FloorAnnotator {
       waitingTotal?: (saleIds: readonly string[]) => Promise<string | undefined>,
       others?: readonly string[],
     ): Promise<(FloorSeatBooking & { tables?: CustomerBooking["tables"] }) | null>;
+    /**
+     * The bookings on `tableIds`, 2 hours away or more, that a walk-in seated there `now` would
+     * still be sitting for, and whether each would still move to another table by itself if they
+     * sat down 5 minutes later. Read only.
+     */
+    walkInReach(
+      tx: Transaction,
+      room: BookingRoom,
+      ask: { departmentId: string; now: Date; tableIds: readonly string[] },
+    ): Promise<ReadonlyMap<string, "moves" | "stays">>;
     open<T extends { tabId: string }>(
       tx: Transaction,
       now: Date,

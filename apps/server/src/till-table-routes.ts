@@ -3,8 +3,8 @@ import { bodyId } from "./menu-request-fields.js";
 import { allowTableOrders, floorGuestPayments, tableGuestOrders } from "./guest-approval.js";
 import { acceptTableOrder, declineTableOrder, payGuestOrder } from "./guest-send.js";
 import { previewFinish } from "./finish-party-pricing.js";
-import { bookingsInWindow } from "./floor-booking-warnings.js";
-import { effectiveTableOrdering, seatBookingWindow } from "@waitron/venue-service";
+import { bookingsToWarnOf } from "./seat-warnings.js";
+import { effectiveTableOrdering } from "@waitron/venue-service";
 import { withIssuanceTransaction } from "@waitron/core";
 import { and, eq, inArray, or, isNull } from "drizzle-orm";
 import {
@@ -350,10 +350,12 @@ export function mountTillTableRoutes(
           await checkZones(tx, session, extra);
           for (const { tableId, name } of extra) labels.set(tableId, name);
         }
-        const window = await seatBookingWindow(tx, first.departmentId, now);
-        const rows = window
-          ? await bookingsInWindow(tx, deps.tableRemovals ?? [], [...labels.keys()], window)
-          : [];
+        const rows = await bookingsToWarnOf(
+          tx,
+          deps,
+          { departmentId: first.departmentId, now, tableIds: [...labels.keys()] },
+          warningsOnly || card ? null : bookingSeating,
+        );
         const unique = new Map<string, { time: string; guestName: string; names: string[] }>();
         for (const { id, tableId, time, guestName } of rows) {
           if (id === card?.id) continue;

@@ -394,7 +394,7 @@ export const basqueSettlement = {
   "found_booking.time": "Ordua",
   "found_booking.choose": "Waitronek aukeratzen du",
   "found_booking.chosen": "Waitronek aukeratzen du: {names}",
-  "found_booking.stay": "Erreserba iritsi eta bi ordura amaituko da (lehen, {until}).",
+  "found_booking.stay": "Waitronek aukeratuko du amaiera-ordua (lehen, {until}).",
   "found_booking.table": "Mahaia",
   "found_booking.notes": "Oharrak",
   "found_booking.change": "Aldatu erreserba",

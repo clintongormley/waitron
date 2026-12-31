@@ -3,7 +3,7 @@ import "./errors.js";
 import { bookingsWhere, heldTables, insertTables } from "./booking-rows.js";
 export { bookingsWhere, heldTables };
 import { SAVE_STEPS, settleRoom } from "./settle-room.js";
-import { usualStay } from "./stay.js";
+import { usualStayAt } from "./stay.js";
 import { createHash } from "node:crypto";
 import { and, asc, eq, exists, inArray, type InferSelectModel } from "drizzle-orm";
 import {
@@ -167,16 +167,27 @@ async function requireArrival(
 ) {
   const arrival = await room.arrival(tx, { date, time });
   if (!arrival) throw new AppError("booking.invalid", { field: "bookingTime" });
-  const stay = usualStay(arrival.instant);
-  if (until !== undefined) {
-    const end = await room.arrival(tx, {
-      date: until <= time ? addDay(date, 1) : date,
-      time: until,
-    });
-    if (!end) throw new AppError("booking.invalid", { field: "until" });
-    stay.untilAt = end.instant.toISOString();
-  }
-  return { businessDay: arrival.businessDay, ...stay };
+  if (until === undefined) return arrival;
+  const end = await room.arrival(tx, {
+    date: until <= time ? addDay(date, 1) : date,
+    time: until,
+  });
+  if (!end) throw new AppError("booking.invalid", { field: "until" });
+  return { ...arrival, untilAt: end.instant.toISOString() };
+}
+
+async function stayFrom(
+  tx: Transaction,
+  departmentId: string,
+  time: string,
+  arrival: Awaited<ReturnType<typeof requireArrival>>,
+) {
+  const { businessDay, instant } = arrival;
+  const untilAt =
+    "untilAt" in arrival
+      ? arrival.untilAt
+      : (await usualStayAt(tx, { departmentId, businessDay, time, arrival: instant })).untilAt;
+  return { businessDay, arrivesAt: instant.toISOString(), untilAt };
 }
 
 export { SAVE_STEPS };
@@ -189,7 +200,7 @@ export async function createBooking(
 ): Promise<{ id: string }> {
   requireValidBooking(input);
   const time = storedTime(input.bookingTime);
-  const stay = await requireArrival(tx, room, input.bookingDate, time, input.until);
+  const arrival = await requireArrival(tx, room, input.bookingDate, time, input.until);
   const ids = input.tables ?? (input.tableId ? [input.tableId] : []);
   const departmentId = await bookingDepartment(tx, input.departmentId, ids[0]);
   if (input.zoneId) await requireZone(tx, departmentId, input.zoneId);
@@ -201,6 +212,7 @@ export async function createBooking(
       time,
     });
   }
+  const stay = await stayFrom(tx, departmentId, time, arrival);
   const [row] = await tx
     .insert(bookings)
     .values({
@@ -452,7 +464,7 @@ export async function updateBooking(
 ): Promise<void> {
   requireValidBooking(patch);
   const time = patch.bookingTime === undefined ? undefined : storedTime(patch.bookingTime);
-  let stay: Awaited<ReturnType<typeof requireArrival>> | undefined;
+  let stay: Awaited<ReturnType<typeof stayFrom>> | undefined;
   let departmentId: string | undefined;
   const stored = await getBooking(tx, id);
   if (stored === undefined) throw new AppError("booking.not_found", { bookingId: id });
@@ -480,13 +492,16 @@ export async function updateBooking(
   const zoneChanges = patch.zoneId !== undefined && patch.zoneId !== stored.wantedZoneId;
   if (patch.zoneId) await requireZone(tx, departmentId ?? stored.departmentId, patch.zoneId);
   if (room && (dateChanges || timeChanges || patch.until !== undefined)) {
-    stay = await requireArrival(
-      tx,
-      room,
-      patch.bookingDate ?? stored.bookingDate,
-      time ?? stored.bookingTime,
-      patch.until,
-    );
+    const nextTime = time ?? stored.bookingTime;
+    const nextDate = patch.bookingDate ?? stored.bookingDate;
+    const arrival = await requireArrival(tx, room, nextDate, nextTime, patch.until);
+    stay = await stayFrom(tx, departmentId ?? stored.departmentId, nextTime, arrival);
+  } else if (departmentId !== undefined && departmentId !== stored.departmentId) {
+    const { businessDay, bookingTime, arrivesAt, untilAt } = stored;
+    const arrival = { businessDay, instant: new Date(arrivesAt) };
+    // An end that is not the usual one is kept: staff may have set it.
+    if (untilAt === (await stayFrom(tx, stored.departmentId, bookingTime, arrival)).untilAt)
+      stay = await stayFrom(tx, departmentId, bookingTime, arrival);
   }
   if (tableChanges || dateChanges || timeChanges)
     for (const tableId of ids) {

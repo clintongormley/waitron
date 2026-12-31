@@ -258,6 +258,7 @@ export interface CustomerBookings {
   ): Promise<{
     found: (CustomerBooking & {
       departmentId: string;
+      businessDay: string;
       chosenBy: "person" | "waitron";
       arrivesAt: string;
       untilAt: string;
