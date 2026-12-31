@@ -2570,8 +2570,10 @@ If the guests leave without ordering, choose **Finish table** to refund the paym
 
 **Refund part of the payment.** When the company paid for more than came to the table, you can
 refund the difference in cash, or choose **Outside Waitron** when you send it back yourself, for example
-by bank transfer. Its receipt or invoice is corrected automatically. Until the bill is
-paid, choose **Refund** beside the payment in **Pay**: it opens the payment's own receipt or invoice
+by bank transfer. Its receipt or invoice is corrected automatically.
+If the booking was paid on Waitron's card reader, you can also refund it to the same card. On an
+overpaid bill, that card is already chosen, unless the guests' own money goes back first.
+Until the bill is paid, choose **Refund** beside the payment in **Pay**: it opens the payment's own receipt or invoice
 ([Refund from a receipt](table-service.md#give-money-back)). Once the bill is paid, use **Finish
 table** to take off the dishes that never came ([Finish a paid table with food still to
 come](table-service.md#finish-paid-table)), and refund the extra. In cash, money the guests paid

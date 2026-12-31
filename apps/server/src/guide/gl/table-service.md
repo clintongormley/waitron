@@ -2765,8 +2765,11 @@ Se marchan sen pedir nada, escolle **Pecha a mesa** para devolver o pagamento ou
 
 **Devolve parte do pagamento.** Se a empresa pagou máis do que chegou á mesa, podes devolver a
 diferenza en efectivo, ou escoller **Fóra de Waitron** se a envías ti, por exemplo por transferencia
-bancaria. O seu tícket ou a súa factura rectifícase automaticamente. Mentres a conta
-non estea pagada, escolle **Devolve** a carón do pagamento en **Cobra**: ábrese o tícket ou a
+bancaria. O seu tícket ou a súa factura rectifícase automaticamente.
+Se a reserva se pagou no lector de tarxetas de Waitron, tamén podes devolver os cartos á mesma
+tarxeta. Nunha conta pagada de máis, esa tarxeta xa está seleccionada, salvo que se devolvan
+primeiro os cartos dos propios comensais.
+Mentres a conta non estea pagada, escolle **Devolve** a carón do pagamento en **Cobra**: ábrese o tícket ou a
 factura do pagamento ([Devolver diñeiro desde un tícket](table-service.md#give-money-back)). Se a
 conta xa está pagada, usa **Pecha a mesa** para quitar os pratos que non chegaron ([Rematar unha
 mesa pagada con pratos por servir](table-service.md#finish-paid-table)) e devolve o que se pagou de

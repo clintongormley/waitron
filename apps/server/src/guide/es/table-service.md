@@ -2690,8 +2690,11 @@ Si se van sin pedir, elige **Cerrar mesa** para devolver el pago o dejarlo de pr
 
 **Devolver parte del pago.** Cuando la empresa pagó más de lo que llegó a la mesa, puedes devolver
 la diferencia en efectivo, o elegir **Fuera de Waitron** si la envías tú, por ejemplo por
-transferencia bancaria. Su ticket o factura se rectifica automáticamente. Mientras la cuenta no
-esté pagada, elige **Devolver** junto al pago en **Cobrar**: se abre el ticket o la factura propios
+transferencia bancaria. Su ticket o factura se rectifica automáticamente.
+Si la reserva se pagó en el lector de tarjetas de Waitron, también puedes devolver el dinero a la
+misma tarjeta. En una cuenta pagada de más, esa tarjeta ya está seleccionada, salvo que se
+devuelva primero el dinero de los propios comensales.
+Mientras la cuenta no esté pagada, elige **Devolver** junto al pago en **Cobrar**: se abre el ticket o la factura propios
 del pago ([Devolución desde un ticket](table-service.md#give-money-back)). Si la cuenta ya está
 pagada, usa **Cerrar mesa** para quitar los platos que no llegaron ([Cerrar una mesa pagada con
 platos aún por llegar](table-service.md#finish-paid-table)) y devuelve lo pagado de más. En efectivo, el

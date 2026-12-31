@@ -2578,6 +2578,9 @@ Si se’n van sense demanar res, tria **Tanca la taula** per retornar el pagamen
 **Retorna una part del pagament.** Quan l’empresa ha pagat més del que ha arribat a la taula, pots
 retornar la diferència en efectiu, o triar **Fora de Waitron** si l’envies tu, per exemple per
 transferència bancària. El seu tiquet o la seva factura es rectifica automàticament.
+Si la reserva es va pagar al lector de targetes de Waitron, també pots retornar els diners a la
+mateixa targeta. En un compte pagat de més, aquesta targeta ja està seleccionada, tret que es
+retornin primer els diners dels mateixos comensals.
 Mentre el compte no estigui pagat, tria **Fes una devolució** al costat del pagament a **Cobra**:
 s’obre el tiquet o la factura propis del pagament ([Retorna diners des d’un
 tiquet](table-service.md#give-money-back)). Si el compte ja està pagat, fes servir **Tanca la
