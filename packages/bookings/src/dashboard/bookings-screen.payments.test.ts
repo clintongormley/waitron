@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData, codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { BOOKINGS_STRINGS, t } from "./strings.js";
-import { cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
+import { bookingRows, cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
 import type { Booking, BookingApi } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./bookings-screen.js";
@@ -111,13 +111,53 @@ describe("a booking's payments", () => {
         },
       ]),
     );
-    const lines = [...el.shadowRoot!.querySelectorAll("[data-test=payment-line]")].map((line) =>
+    const lines = [...bookingRows(el).querySelectorAll("[part=booking-payment-line]")].map((line) =>
       line.textContent!.replace(/\s+/g, " ").trim(),
     );
     expect(lines[0]).toBe(expected);
     expect(lines[1]).toContain(language === "en" ? "Receipt S/118" : "Ticket S/118");
-    const word = el.shadowRoot!.querySelector("[data-test=payment-line] span")!;
+    const word = bookingRows(el).querySelector("[part=booking-payment-line] span")!;
     expect(getComputedStyle(word).whiteSpace).toBe("nowrap");
+  });
+
+  it("keeps Seat clear of the pinned menu beside a payment and a double booking", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-14T18:00:00Z"));
+    const party = {
+      ...ACME,
+      arrivesAt: "2026-12-14T21:00:00Z",
+      untilAt: "2026-12-14T23:00:00Z",
+      diary: {
+        department: "Bar",
+        period: "Dinner",
+        timeZone: "UTC",
+      },
+      seatDay: {
+        startAt: "2026-12-14T06:00:00Z",
+        endAt: "2026-12-15T06:00:00Z",
+      },
+    };
+    const { el, host } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi([
+        { ...party, payments: [F3] },
+        { ...party, id: "other" },
+      ]),
+    });
+    host.style.width = "900px";
+    await flush(el);
+    const row = bookingRows(el).querySelector("tr[data-row-key]")!;
+    expect(row.querySelector("wt-lozenge")?.textContent).toContain("booked twice");
+    const time = row.querySelector("[data-test=row-time]")!;
+    expect(time.textContent).toContain("21:00–23:00");
+    expect(new Set([...time.getClientRects()].map((rect) => rect.top)).size).toBe(1);
+    const seat = row.querySelector("[data-test=seat-bk-acme]")!;
+    const menu = row.querySelector("td[data-actions] wt-row-actions")!;
+    expect.soft(seat.closest("td")).toBe(menu.closest("td"));
+    expect.soft(seat.getAttribute("variant")).toBe("secondary");
+    expect.soft(time.querySelector("strong")?.textContent).toBe("21:00");
+    expect(seat.getBoundingClientRect().right).toBeLessThanOrEqual(
+      menu.getBoundingClientRect().left,
+    );
   });
 
   const KEPT = {
@@ -193,15 +233,15 @@ describe("a booking's payments", () => {
           ? root
               .querySelector("wt-data-table")
               ?.shadowRoot?.querySelector(`[data-row-key="${id}"] wt-button[icon=menu-finish]`)
-          : root.querySelector(`[data-test="complete-${id}"]`);
+          : bookingRows(el).querySelector(`[data-test="complete-${id}"]`);
       await expect.poll(() => complete("returned")).toBeTruthy();
       expect(complete(ACME.id)).toBeNull();
     },
   );
 
   const wideRows = (el: BookingsScreen) =>
-    [...el.shadowRoot!.querySelectorAll(".payment")].map((row) =>
-      [...row.querySelectorAll("[data-test=payment-line], [data-test=payment-state]")].map((line) =>
+    [...bookingRows(el).querySelectorAll("[part=payment]")].map((row) =>
+      [...row.querySelectorAll("[part=booking-payment-line]")].map((line) =>
         line.textContent!.replace(/\s+/g, " ").trim(),
       ),
     );
@@ -212,7 +252,7 @@ describe("a booking's payments", () => {
     expect(wideRows(el)).toEqual([
       ["Advance payment: Receipt S/118 · €1,000.00 · Bar drawer · 7 Dec 2026"],
     ]);
-    expect(el.shadowRoot!.querySelector('[part="booking-drawer-failed"]')?.textContent).toContain(
+    expect(bookingRows(el).querySelector('[part="booking-drawer-failed"]')?.textContent).toContain(
       "Drawer didn’t open",
     );
   });
@@ -221,7 +261,7 @@ describe("a booking's payments", () => {
     const payment = { ...CASH, place: { id: "side", name: "Side", opening: "failed" as const } };
     const el = await mount(stubApi([{ ...ACME, payments: [payment] }]));
     expect(
-      el.shadowRoot!.querySelector('[part="booking-drawer-failed"]')?.nextElementSibling
+      bookingRows(el).querySelector('[part="booking-drawer-failed"]')?.nextElementSibling
         ?.textContent,
     ).toContain("Refunded from Bar drawer");
   });
@@ -240,10 +280,10 @@ describe("a booking's payments", () => {
       .mockResolvedValue(list("failed"));
     liveData.invalidate([{ type: "bookings" }]);
     await vi.advanceTimersByTimeAsync(100);
-    expect(el.shadowRoot!.textContent).toContain("Refunded from Bar drawer");
-    expect(el.shadowRoot!.textContent).not.toContain("Drawer didn’t open");
+    expect(bookingRows(el).textContent).toContain("Refunded from Bar drawer");
+    expect(bookingRows(el).textContent).not.toContain("Drawer didn’t open");
     await vi.advanceTimersByTimeAsync(5100);
-    expect(el.shadowRoot!.textContent).toContain("Drawer didn’t open");
+    expect(bookingRows(el).textContent).toContain("Drawer didn’t open");
     await vi.advanceTimersByTimeAsync(5100);
     expect(api.listBookings).toHaveBeenCalledTimes(3);
   });
@@ -264,7 +304,7 @@ describe("a booking's payments", () => {
       },
     ];
     const el = await mount(stubApi([{ ...ACME, payments }]));
-    expect([...el.shadowRoot!.querySelectorAll(".payment")].at(-1)!.textContent).toMatch(
+    expect([...bookingRows(el).querySelectorAll("[part=payment]")].at(-1)!.textContent).toMatch(
       /Note: Transfer 34.*Refunded outside Waitron.*Note: Return 35/s,
     );
     expect(wideRows(el).map((row) => row[1])).toEqual([
@@ -273,7 +313,7 @@ describe("a booking's payments", () => {
       "Refunded outside Waitron · 14 Dec 2026",
     ]);
     expect(
-      [...el.shadowRoot!.querySelectorAll(".payment")].map((row) =>
+      [...bookingRows(el).querySelectorAll("[part=payment]")].map((row) =>
         row.textContent!.includes("Drawer didn’t open"),
       ),
     ).toEqual([true, false, false]);
@@ -378,7 +418,7 @@ describe("a booking's payments", () => {
     });
     host.style.setProperty("--wt-color-primary-text", PAYMENT_LINK_COLOUR);
     await flush(el);
-    const number = el.shadowRoot!.querySelector("[data-test=payment-line] a");
+    const number = bookingRows(el).querySelector("[part=booking-payment-line] a");
     expect(number?.textContent).toBe("F/3");
     expect(number?.getAttribute("href")).toBe(path);
     expect(getComputedStyle(number!).color).toBe(PAYMENT_LINK_COLOUR);
@@ -478,7 +518,7 @@ describe("a booking's payments", () => {
   it("records a payment on a booked booking through its route and reads the list again", async () => {
     const api = stubApi([ACME]);
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
+    bookingRows(el).querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
     await flush(el);
     const dialog = paymentDialog(el);
     expect(dialog.open).toBe(true);
@@ -510,7 +550,7 @@ describe("a booking's payments", () => {
     const api = stubApi([ACME], { recordBookingPayment: record });
     const el = await mount(api);
     const recordOnce = async () => {
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
+      bookingRows(el).querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
       await flush(el);
       const dialog = paymentDialog(el);
       await dialog.updateComplete;
@@ -544,7 +584,7 @@ describe("a booking's payments", () => {
 
   it("offers Record a payment only on a booked booking", async () => {
     const el = await mount(stubApi([{ ...ACME, status: "seated" }]));
-    expect(el.shadowRoot!.querySelector("[data-test=record-payment-bk-acme]")).toBeNull();
+    expect(bookingRows(el).querySelector("[data-test=record-payment-bk-acme]")).toBeNull();
   });
 
   it("shows a receipt refused over the limit with the limit named, and leaves Record payment enabled", async () => {
@@ -556,7 +596,7 @@ describe("a booking's payments", () => {
       }),
     });
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
+    bookingRows(el).querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
     await flush(el);
     const dialog = paymentDialog(el);
     await dialog.updateComplete;
@@ -583,7 +623,7 @@ describe("a booking's payments", () => {
   it("Email sends the address to the payment's own route", async () => {
     const api = stubApi([{ ...ACME, payments: [F3] }]);
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=email-payment-sale-f3]")!.click();
+    bookingRows(el).querySelector<HTMLElement>("[data-test=email-payment-sale-f3]")!.click();
     await flush(el);
     const email = el.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
     expect(email.open).toBe(true);
@@ -607,7 +647,7 @@ describe("a booking's payments", () => {
       }),
     });
     const el = await mount(api);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=email-payment-sale-f3]")!.click();
+    bookingRows(el).querySelector<HTMLElement>("[data-test=email-payment-sale-f3]")!.click();
     await flush(el);
     const email = el.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
     email.send!("accounts@acme.example");
@@ -619,7 +659,7 @@ describe("a booking's payments", () => {
   const emailDialog = (el: BookingsScreen) =>
     el.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
   const clickEmail = async (el: BookingsScreen, saleId: string) => {
-    el.shadowRoot!.querySelector<HTMLElement>(`[data-test=email-payment-${saleId}]`)!.click();
+    bookingRows(el).querySelector<HTMLElement>(`[data-test=email-payment-${saleId}]`)!.click();
     await flush(el);
   };
   const cancelEmail = async (el: BookingsScreen) => {
@@ -794,7 +834,7 @@ describe("a booking's payments", () => {
       () => new Promise<{ saleId: string }>((resolve) => (finish = () => resolve({ saleId: "s" }))),
     );
     const el = await mount(stubApi([ACME], { recordBookingPayment }));
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
+    bookingRows(el).querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
     await flush(el);
     const record = () =>
       paymentDialog(el).dispatchEvent(

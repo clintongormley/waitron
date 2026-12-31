@@ -41,3 +41,7 @@ export function paymentWays(over: Partial<PaymentDeliveryWays> = {}): PaymentDel
   };
   return { drawers: [], receipt: bar, invoice: bar, emailAvailable: true, ...over };
 }
+
+export function bookingRows(el: HTMLElement) {
+  return el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+}

@@ -41,9 +41,9 @@ describe.each(["light", "dark"] as const)("Booking payment confirmations (%s)", 
     [390, "No-show", "Refund €40.00…"],
     [1280, "No-show", "Refund €40.00…"],
     [390, "Cancel booking", "Refund €40.00…"],
-    [1280, "Cancel", "Refund €40.00…"],
+    [1280, "Cancel booking", "Refund €40.00…"],
     [390, "Refund €40.00 advance payment…", "Record €40.00 refunded"],
-    [1280, "Refund…", "Record €40.00 refunded"],
+    [1280, "Refund €40.00 advance payment…", "Record €40.00 refunded"],
   ])("asks accessibly at %i px after %s", async (width, control, choice) => {
     await page.viewport(width, 900);
     const host = await mountThemed("<div></div>", theme);
@@ -54,7 +54,7 @@ describe.each(["light", "dark"] as const)("Booking payment confirmations (%s)", 
       listBookings: async () => [booking],
     } as unknown as BookingApi;
     host.append(el);
-    if (width === 390) await page.getByRole("button", { name: "Booking actions: Morgan" }).click();
+    await page.getByRole("button", { name: "Booking actions: Morgan" }).click();
     await page.getByRole("button", { name: control, exact: true }).click();
     await expect.element(page.getByRole("dialog")).toBeVisible();
     await expect.element(page.getByRole("button", { name: choice, exact: true })).toBeVisible();

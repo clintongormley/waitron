@@ -2,7 +2,7 @@ import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { bookingRows, cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { Booking, BookingApi, BookingPayment, CloseAnswer } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./bookings-screen.js";
@@ -86,7 +86,9 @@ const modal = (el: BookingsScreen) =>
 
 /** Opens the dialog from the keyboard's point of view: the row's button holds focus first. */
 async function openFrom(el: BookingsScreen, testId: string): Promise<void> {
-  const opener = el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${testId}"]`)!;
+  const opener = bookingRows(el).querySelector<HTMLElement>(`[data-test="${testId}"]`)!;
+  opener.closest("wt-row-actions")!.shadowRoot!.querySelector("button")!.click();
+  await flush(el);
   opener.focus();
   expect(composedContains(opener, deepActiveElement())).toBe(true);
   opener.click();
@@ -104,7 +106,7 @@ async function press(el: BookingsScreen, name: string): Promise<void> {
 async function expectFocusKept(el: BookingsScreen, opener: string): Promise<void> {
   await vi.waitFor(() => expect(modal(el).open).toBe(false));
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector(`[data-test="${opener}"]`)).toBeNull(),
+    expect(bookingRows(el).querySelector(`[data-test="${opener}"]`)).toBeNull(),
   );
   await flush(el);
   await flush(el);

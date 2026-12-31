@@ -1944,7 +1944,8 @@ it("keeps or discards a booking draft on Back and returns focus to Edit", async 
   );
   await navigationGuardFor(window)!.write("/bookings");
   const root = m.app.shadowRoot!.querySelector("dashboard-bookings-screen")!.shadowRoot!;
-  const edit = () => root.querySelector<HTMLElement>("[data-test=edit-bk-late]");
+  const rows = () => root.querySelector("wt-data-table")?.shadowRoot;
+  const edit = () => rows()?.querySelector<HTMLElement>('a[aria-label="Edit: Morgan"]') ?? null;
   await expect.poll(edit).not.toBeNull();
   await userEvent.click(edit()!);
   await expect.poll(() => location.pathname).toBe(address);
@@ -1963,7 +1964,7 @@ it("keeps or discards a booking draft on Back and returns focus to Edit", async 
   await choose(m, "discard");
   await expect.poll(() => location.pathname).toBe("/bookings");
   await expect.poll(() => form.open).toBe(false);
-  await expect.poll(() => root.activeElement).toBe(edit());
+  await expect.poll(() => rows()?.activeElement).toBe(edit());
 });
 
 describe("Options browser history", () => {

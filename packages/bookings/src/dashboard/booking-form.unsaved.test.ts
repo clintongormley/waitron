@@ -6,6 +6,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { setLocale } from "@waitron/dashboard-kit";
 import { BookingApi, type Booking } from "./client.js";
 import type { BookingForm } from "./booking-form.js";
+import { bookingRows } from "./test-helpers.js";
 import "./bookings-screen.js";
 
 const booked: Booking = {
@@ -83,14 +84,14 @@ async function mount(
   document.body.append(app);
   await app.updateComplete;
   const screen = app.shadowRoot!.querySelector("dashboard-bookings-screen")!;
-  await expect.poll(() => screen.shadowRoot?.querySelector("[data-test=row]")).not.toBeNull();
+  await expect
+    .poll(() => bookingRows(screen).querySelector("[data-row-key=booking-one]"))
+    .not.toBeNull();
   return { screen, writes };
 }
 async function open(screen: HTMLElementTagNameMap["dashboard-bookings-screen"], edit = true) {
-  screen
-    .shadowRoot!.querySelector<HTMLElement>(
-      `[data-test=${edit ? "edit-booking-one" : "add-booking"}]`,
-    )!
+  (edit ? bookingRows(screen) : screen.shadowRoot!)
+    .querySelector<HTMLElement>(`[data-test=${edit ? "edit-booking-one" : "add-booking"}]`)!
     .click();
   await screen.updateComplete;
   const form = screen.shadowRoot!.querySelector("dashboard-booking-form")!;
@@ -372,7 +373,7 @@ it("an earlier successful write cannot close a replacement booking editor", asyn
   await field(form, "notes", "First booking submitted");
   await save(form);
   await expect.poll(() => form.busy).toBe(true);
-  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-booking-two]")!.click();
+  bookingRows(screen).querySelector<HTMLElement>("[data-test=edit-booking-two]")!.click();
   await screen.updateComplete;
   await form.updateComplete;
   await field(form, "notes", "Second booking draft");
@@ -445,7 +446,7 @@ it("an earlier refused write cannot put its error on a replacement booking edito
   await field(form, "notes", "First booking submitted");
   await save(form);
   await expect.poll(() => form.busy).toBe(true);
-  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-booking-two]")!.click();
+  bookingRows(screen).querySelector<HTMLElement>("[data-test=edit-booking-two]")!.click();
   await screen.updateComplete;
   await form.updateComplete;
   await field(form, "notes", "Second booking draft");
@@ -491,7 +492,7 @@ it.each([
         },
       ],
     });
-    screen.shadowRoot!.querySelector<HTMLElement>(`[data-test=${action}-booking-one]`)!.click();
+    bookingRows(screen).querySelector<HTMLElement>(`[data-test=${action}-booking-one]`)!.click();
     await expect.poll(() => writes.length).toBe(1);
     await screen.updateComplete;
     expect(writes).toEqual([
@@ -565,7 +566,7 @@ it("a booking reopened on another booking after a put-back save opens quiet with
   await putBack(form);
   await save(form);
   await expect.poll(() => form.open).toBe(false);
-  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-booking-two]")!.click();
+  bookingRows(screen).querySelector<HTMLElement>("[data-test=edit-booking-two]")!.click();
   await screen.updateComplete;
   await form.updateComplete;
   expect(form.open).toBe(true);

@@ -500,7 +500,7 @@ alerts have no button, and neither does one for a full invoice made from a recei
 may not have arrived, when there was no printer for it, when the printer
 could not print the receipt of a bill left unpaid, or when a bill still open at the end of the
 business day has not had its receipt printed: **Go to Orders** opens its order, where you can print it.
-A booking payment's receipt or full invoice, and the correction that **No-show**, **Cancel** or
+A booking payment's receipt or full invoice, and the correction that **No-show**, **Cancel booking** or
 **Refund…** issues for it, have an alert too when they could not be printed or emailed, or are waiting for a printer that is switched off.
 For the payment, **Go to Orders** opens it, where you can print it, unless it is a full invoice still
 waiting for its printer. A full invoice, or its correction, that is waiting for a switched-off receipt
@@ -1308,7 +1308,13 @@ table of a joined table, separate the tables before the booking starts.
 
 If **Bookings** says a table is off the floor plan for your booking time, choose another table or
 change the date or time. If you choose **No table**, Waitron looks for a table when you save.
-In **Bookings**, tap a booked row on a phone or choose **Edit**. To compare bookings
+
+In **Bookings**, look under the service the guest arrives in or under **Other times**.
+On a **Booked** reservation, **No table** means you still need to assign one. If a table is booked twice, the bookings
+overlap. **Seat** appears only on the booking’s business day.
+
+To change a booking marked **Booked**, tap its row or choose **Edit…** from the row menu.
+To compare bookings
 side by side, open their Edit links in separate tabs. In **Edit booking**, choose **Cancel** to
 leave without saving.
 

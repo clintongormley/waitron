@@ -11,7 +11,7 @@ import {
 } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
 import { BOOKINGS_STRINGS } from "./strings.js";
-import { cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
+import { bookingRows, cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
 import type { Booking, BookingApi, BookingPayment, CloseAnswer } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./bookings-screen.js";
@@ -135,14 +135,14 @@ async function press(el: BookingsScreen, name: string): Promise<void> {
 }
 
 async function openRefund(el: BookingsScreen, saleId = "sale-s4"): Promise<void> {
-  el.shadowRoot!.querySelector<HTMLElement>(`[data-test="refund-payment-${saleId}"]`)!.click();
+  bookingRows(el).querySelector<HTMLElement>(`[data-test="refund-payment-${saleId}"]`)!.click();
   await flush(el);
 }
 
 /** The wide row's payment buttons for `saleId`, in order. */
 const rowButtons = (el: BookingsScreen, saleId: string) =>
   [
-    ...el.shadowRoot!.querySelectorAll<HTMLElement>(
+    ...bookingRows(el).querySelectorAll<HTMLElement>(
       `[data-test="refund-payment-${saleId}"], [data-test="email-payment-${saleId}"]`,
     ),
   ].map((b) => b.textContent!.trim());
@@ -152,20 +152,39 @@ describe("Refund… on a booking's payment", () => {
     "shows before Email on a waiting payment of a %s booking",
     async (status) => {
       const el = await mount(stubApi([{ ...ANA, status }]));
-      expect(rowButtons(el, "sale-s4")).toEqual(["Refund…", "Email"]);
+      expect(rowButtons(el, "sale-s4")).toEqual([
+        "Refund €40.00 advance payment…",
+        "Email Receipt S/4…",
+      ]);
     },
   );
 
-  it("sits beside Email at the row's right, 8 px apart", async () => {
+  it.each([390, 1280])("puts Cancel booking last at %i px", async (width) => {
+    await page.viewport(width, 900);
     const el = await mount(stubApi([ANA]));
-    const box = (test: string) =>
-      el.shadowRoot!.querySelector(`[data-test="${test}"]`)!.getBoundingClientRect();
-    const refund = box("refund-payment-sale-s4");
-    const email = box("email-payment-sale-s4");
-    const row = el.shadowRoot!.querySelector(".payment")!.getBoundingClientRect();
-    expect(email.left - refund.right).toBeCloseTo(8, 0);
-    expect(email.right).toBeCloseTo(row.right, 0);
-    expect(refund.top).toBeCloseTo(email.top, 0);
+    await expect
+      .poll(
+        () => el.shadowRoot!.querySelector("wt-data-table")?.hasAttribute("phone-rows") ?? false,
+      )
+      .toBe(width === 390);
+    const root = el.shadowRoot!.querySelector("wt-data-table")?.shadowRoot ?? el.shadowRoot!;
+    const menu = root.querySelector("wt-row-actions");
+    expect(menu).not.toBeNull();
+    await userEvent.click(menu!.shadowRoot!.querySelector("button")!);
+    expect(
+      [...menu!.querySelectorAll("wt-button, a")].map((item) => item.textContent!.trim()),
+    ).toEqual([
+      ...(width === 390 ? ["Seat"] : []),
+      "Record a payment…",
+      "No-show",
+      "Edit…",
+      "Refund €40.00 advance payment…",
+      "Email Receipt S/4…",
+      "Cancel booking",
+    ]);
+    await userEvent.click(page.getByRole("button", { name: "Refund €40.00 advance payment…" }));
+    await flush(el);
+    expect(openDialog(el)?.heading).toBe("Refund advance payment");
   });
 
   it.each([
@@ -174,7 +193,7 @@ describe("Refund… on a booking's payment", () => {
     ["used", { ...S4, waiting: false, left: null, usedOn: { table: "T2" } }],
   ] as const)("does not show on a %s payment", async (_, payment) => {
     const el = await mount(stubApi([{ ...ANA, status: "completed", payments: [payment] }]));
-    expect(rowButtons(el, "sale-s4")).toEqual(["Email"]);
+    expect(rowButtons(el, "sale-s4")).toEqual(["Email Receipt S/4…"]);
   });
 
   it("the phone's ⋮ lists 'Refund €40.00 advance payment…' above that payment's Email item, and it opens the dialog", async () => {
@@ -300,11 +319,13 @@ describe("the refund dialog", () => {
     });
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector('[data-test="payment-state"]')?.textContent).toBe(
-        "Refunded from Bar drawer · 14 Dec 2026",
-      ),
+      expect(
+        bookingRows(el).querySelector(
+          '[part="payment"] > [part="booking-payment-line"]:not(:first-child)',
+        )?.textContent,
+      ).toBe("Refunded from Bar drawer · 14 Dec 2026"),
     );
-    expect(rowButtons(el, "sale-s4")).toEqual(["Email"]);
+    expect(rowButtons(el, "sale-s4")).toEqual(["Email Receipt S/4…"]);
   });
 
   it("gives back only what is left of a partly corrected payment: €25.00 left, the button says €25.00", async () => {

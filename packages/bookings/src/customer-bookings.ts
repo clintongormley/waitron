@@ -2,7 +2,13 @@ import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { readVenueClock } from "@waitron/db";
 import { businessDayAt } from "@waitron/shared";
 import type { CustomerBookings } from "@waitron/module";
-import { advanceStatus, bookingsWhere, updateBooking, withPayments } from "./bookings.js";
+import {
+  advanceStatus,
+  bookingsWhere,
+  updateBooking,
+  withPayments,
+  withSeatDays,
+} from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
@@ -33,7 +39,7 @@ export const BOOKINGS_CUSTOMERS: CustomerBookings = {
       .where(sql`${bookingAdvances.advanceSaleId} in ${oneOf(ids)}`);
     const named = oneOf([...ids, ...paid.map(({ booking }) => booking)]);
     return {
-      found: await bookingsWhere(tx, sql`${bookings.id} in ${named}`),
+      found: await withSeatDays(tx, await bookingsWhere(tx, sql`${bookings.id} in ${named}`)),
       bookingOf: new Map(paid.map(({ sale, booking }) => [sale, booking])),
     };
   },

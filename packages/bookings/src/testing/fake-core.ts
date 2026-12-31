@@ -220,6 +220,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
     },
     bookingRoom: {
       ...unusedBookingRoom(),
+      day: async () => ({ periods: [], zones: [] }),
       async read(tx, { arrivals }) {
         const rows = await tx
           .select({ id: diningTables.id, zoneId: diningTables.zoneId })

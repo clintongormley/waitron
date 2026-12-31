@@ -1,6 +1,16 @@
 export const QUERY_DEPENDENCIES = {
   bookings: [
     "bookings",
+    "opening_hours",
+    "menu_periods",
+    "departments",
+    "seasons",
+    "special_days",
+    "special_day_dates",
+    "settings.business_day",
+    "settings.venue",
+    "day_cutover_changes",
+    "taxpayer",
     "dining_tables",
     "booking_advances",
     "bill_advances",

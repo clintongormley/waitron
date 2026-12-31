@@ -4,7 +4,7 @@ import { LitElement, html } from "lit";
 import { LeaveController, applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import { BookingApi, type Booking, type PaymentDeliveryWays } from "./client.js";
-import { paymentWays } from "./test-helpers.js";
+import { bookingRows, paymentWays } from "./test-helpers.js";
 import "./bookings-screen.js";
 
 const acme: Booking = {
@@ -52,8 +52,10 @@ async function openDialog(ways: PaymentDeliveryWays = paymentWays()) {
   document.body.append(app);
   await app.updateComplete;
   const screen = app.shadowRoot!.querySelector("dashboard-bookings-screen")!;
-  await expect.poll(() => screen.shadowRoot?.querySelector("[data-test=row]")).not.toBeNull();
-  screen.shadowRoot!.querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
+  await expect
+    .poll(() => bookingRows(screen).querySelector("[data-test=record-payment-bk-acme]"))
+    .not.toBeNull();
+  bookingRows(screen).querySelector<HTMLElement>("[data-test=record-payment-bk-acme]")!.click();
   await screen.updateComplete;
   const dialog = screen.shadowRoot!.querySelector("dashboard-booking-payment-dialog")!;
   await dialog.updateComplete;

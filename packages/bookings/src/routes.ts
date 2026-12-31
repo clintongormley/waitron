@@ -21,6 +21,7 @@ import {
   createBooking,
   getBooking,
   isBookingAdvance,
+  bookingsDiary,
   listBookings,
   markNoShow,
   readListedBooking,
@@ -354,11 +355,9 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const date = requirePeriod(c.req.query("date"), "date");
         const rows = await gated(sessionId, (tx) =>
-          listBookings(
-            tx,
-            { date, calendar: c.req.query("calendar") === "true" },
-            core.bookingAdvances,
-          ),
+          c.req.query("calendar") === "true"
+            ? listBookings(tx, { date, calendar: true }, core.bookingAdvances)
+            : bookingsDiary(tx, date, core),
         );
         return c.json(rows);
       }),

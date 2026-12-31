@@ -136,6 +136,24 @@ async function pay(bookingId: string, second = 0) {
   return saleId;
 }
 
+it("returns the stored business day's limits for a customer arriving after midnight", async () => {
+  const id = await book({
+    bookingDate: "2026-12-15",
+    bookingTime: "01:00:00",
+    businessDay: "2026-12-14",
+  });
+  const { found } = await inTx((tx) => BOOKINGS_CUSTOMERS.find(tx, [id]));
+  expect(found).toMatchObject([
+    {
+      id,
+      seatDay: {
+        startAt: "2026-12-14T05:00:00.000Z",
+        endAt: "2026-12-15T05:00:00.000Z",
+      },
+    },
+  ]);
+});
+
 it("finds a booking by its own id or by a payment's sale, once, and gives it its payments as Bookings lists them", async () => {
   const [paid, unpaid] = [await book(), await book({ bookingTime: "22:00:00" })];
   const sales = [await pay(paid), await pay(paid, 1)];

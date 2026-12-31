@@ -1,3 +1,4 @@
+import { TickingClock } from "@waitron/ui/src/ticking-clock.js";
 import { codeMessage, codeOf, type DashboardModuleContext } from "@waitron/dashboard-kit";
 import { encodePathSegment, itemEditLink, rowActionTail } from "@waitron/ui";
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
@@ -38,6 +39,11 @@ import type {
 
 function hasAssignedTable(b: Booking): boolean {
   return b.tables.some((table) => table.id !== null);
+}
+
+export function onBookingDay({ seatDay }: Booking): boolean {
+  const now = Date.now();
+  return !seatDay || (Date.parse(seatDay.startAt) <= now && now < Date.parse(seatDay.endAt));
 }
 
 export function canComplete(b: Booking): boolean {
@@ -120,7 +126,31 @@ export class BookingActions {
   constructor(
     readonly host: LitElement,
     private readonly page: BookingActionsPage,
-  ) {}
+  ) {
+    const boundary = new TickingClock(host, undefined, undefined, { startOnConnect: false });
+    host.addController({
+      hostUpdated: () => {
+        boundary.stop();
+        const now = Date.now();
+        let next = Infinity;
+        for (const { status, seatDay } of page.bookings()) {
+          if (status !== "booked" || !seatDay) continue;
+          for (const at of [Date.parse(seatDay.startAt), Date.parse(seatDay.endAt)]) {
+            if (at > now) next = Math.min(next, at);
+          }
+        }
+        if (next === Infinity) return;
+        boundary.schedule(
+          () => {
+            const seating = page.bookings().find((b) => b.id === this.seatingId);
+            if (seating && !onBookingDay(seating)) this.seatingId = null;
+            host.requestUpdate();
+          },
+          Math.min(next - now, 86_400_000),
+        );
+      },
+    });
+  }
 
   private get api(): BookingApi {
     return this.page.api();
@@ -247,6 +277,7 @@ export class BookingActions {
   /** With no table assigned and none free in the booking's department, seating could only fail, so
    * `booking.table_required` is shown at once rather than after a round trip. */
   seat(b: Booking): void {
+    if (!onBookingDay(b)) return;
     this.#startAction();
     if (hasAssignedTable(b)) {
       void this.#seat(b.id);
@@ -261,6 +292,10 @@ export class BookingActions {
     }
     this.seatingId = b.id;
     this.seatTableId = first.id;
+  }
+
+  seatLabel(b: Booking): string {
+    return `${t("booking.seat")}${!hasAssignedTable(b) && this.#firstFree(b.departmentId) ? "…" : ""}`;
   }
 
   #seatTables(departmentId: string | undefined): DashboardTable[] {
@@ -440,25 +475,41 @@ export class BookingActions {
   };
 
   /** The booking's ⋮, or nothing when it has no action left. */
-  menu(b: Booking): TemplateResult | typeof nothing {
-    if (b.status !== "booked" && b.status !== "seated" && b.payments.length === 0) return nothing;
+  menu(
+    b: Booking,
+    layout: "wide" | "phone" | "customer" = "customer",
+  ): TemplateResult | typeof nothing {
+    const wide = layout === "wide";
+    if (b.status !== "booked" && (wide || !canComplete(b)) && b.payments.length === 0)
+      return nothing;
+    const payments = paymentMenuItems(b, this.#paymentHandlers(b));
     return html`<wt-row-actions label=${`${t("booking.actions")}: ${b.contactName}`}>
       ${
         b.status === "booked"
-          ? html`<wt-button
-                icon="menu-clock-in"
-                data-test=${`seat-${b.id}`}
-                @click=${() => this.seat(b)}
-                >${t("booking.seat")}${!hasAssignedTable(b) && this.#firstFree(b.departmentId) ? "…" : ""}</wt-button
-              >
-              <wt-button icon="menu-cash" @click=${() => this.openPayment(b)}
+          ? html`${
+                !wide && onBookingDay(b)
+                  ? html`<wt-button
+                      icon="menu-clock-in"
+                      data-test=${`seat-${b.id}`}
+                      @click=${() => this.seat(b)}
+                      >${this.seatLabel(b)}</wt-button
+                    > `
+                  : nothing
+              }
+              <wt-button
+                icon="menu-cash"
+                data-test=${`record-payment-${b.id}`}
+                @click=${() => this.openPayment(b)}
                 >${t("payment.record")}…</wt-button
               >
-              <wt-button icon="menu-no-show" @click=${() => this.close(b, "no_show")}
+              <wt-button
+                icon="menu-no-show"
+                data-test=${`no-show-${b.id}`}
+                @click=${() => this.close(b, "no_show")}
                 >${t("booking.no_show")}</wt-button
               >
               ${itemEditLink({
-                test: `phone-edit-${b.id}`,
+                test: `${wide ? "" : "phone-"}edit-${b.id}`,
                 href: bookingHref(b.businessDay ?? b.bookingDate, b.id),
                 disabled: false,
                 content: `${t("action.edit")}…`,
@@ -468,18 +519,19 @@ export class BookingActions {
                   this.page.edit(b);
                 },
               })}`
-          : canComplete(b)
+          : !wide && canComplete(b)
             ? html`<wt-button icon="menu-finish" @click=${() => this.complete(b)}
                 >${t("booking.complete")}</wt-button
               >`
             : nothing
       }
-      ${paymentMenuItems(b, this.paymentHandlers(b))}
+      ${payments}
       ${
         b.status === "booked"
           ? rowActionTail(true, [
               html`<wt-button
                 icon="menu-cancel"
+                data-test=${`cancel-${b.id}`}
                 variant="danger"
                 @click=${() => this.close(b, "cancel")}
                 >${t("booking.cancel_booking")}</wt-button
@@ -550,7 +602,7 @@ export class BookingActions {
     </wt-modal>`;
   }
 
-  paymentHandlers(b: Booking): PaymentHandlers {
+  #paymentHandlers(b: Booking): PaymentHandlers {
     return {
       email: (payment) => this.#openEmail(b.id, payment),
       refund: (payment) => {

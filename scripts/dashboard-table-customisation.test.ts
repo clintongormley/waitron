@@ -107,10 +107,7 @@ const allowed = new Map<string, Reason>([
   ],
   ['apps/dashboard/src/screens/find-customer-screen.ts | ${t("find.title")}', "nothing to offer"],
   ['apps/dashboard/src/widgets/purchase-list.ts | ${t("purchase.title")}', "nothing to offer"],
-  [
-    'packages/bookings/src/dashboard/bookings-screen.ts | ${t("booking.title")}',
-    "nothing to offer",
-  ],
+  ["packages/bookings/src/dashboard/bookings-screen.ts | ${title}", "nothing to offer"],
   ['apps/dashboard/src/screens/units-screen.ts | ${t("units.in_use_title")}', "dialog"],
   [
     'apps/dashboard/src/widgets/menu-document-tree.ts | ${t("menus.tree_heading")}',

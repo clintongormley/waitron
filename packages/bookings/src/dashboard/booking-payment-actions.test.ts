@@ -13,7 +13,7 @@ import {
 import { formatMoney } from "@waitron/shared";
 import { applyTokens } from "@waitron/ui";
 import { BOOKINGS_STRINGS } from "./strings.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { bookingRows, cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { Booking, BookingApi, BookingPayment, CloseAnswer } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./bookings-screen.js";
@@ -123,7 +123,7 @@ async function press(el: BookingsScreen, name: string): Promise<void> {
 }
 
 async function click(el: BookingsScreen, testId: string): Promise<void> {
-  el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${testId}"]`)!.click();
+  bookingRows(el).querySelector<HTMLElement>(`[data-test="${testId}"]`)!.click();
   await flush(el);
 }
 
@@ -428,8 +428,8 @@ describe("closing a booking that holds a waiting payment", () => {
       expect((await formMessageOf(actions))?.textContent?.trim()).toBe(words);
       expect(el.shadowRoot!.querySelectorAll('wt-banner[role="alert"]')).toHaveLength(0);
       expect(buttonNames(el)).toEqual(["Keep €40.00", "Refund €40.00…", "Back"]);
-      expect(el.shadowRoot!.querySelector('[data-test="no-show-bk-acme"]')).not.toBeNull();
-      expect(el.shadowRoot!.querySelector('[data-test="cancel-bk-acme"]')).not.toBeNull();
+      expect(bookingRows(el).querySelector('[data-test="no-show-bk-acme"]')).not.toBeNull();
+      expect(bookingRows(el).querySelector('[data-test="cancel-bk-acme"]')).not.toBeNull();
     },
   );
 });
@@ -667,12 +667,12 @@ describe("sending a choice", () => {
     el.shadowRoot!.querySelector("[data-test=booking-date-picker]")!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "2026-12-15" } }),
     );
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
+    await vi.waitFor(() => expect(bookingRows(el).textContent).toContain("Other Guest"));
     expect(openDialog(el)).not.toBeNull();
     reread([{ ...ACME, payments: [{ ...S4, waiting: false, left: null }] }]);
     await flush(el);
     await flush(el);
-    expect(el.shadowRoot!.textContent).toContain("Other Guest");
+    expect(bookingRows(el).textContent).toContain("Other Guest");
     expect(listRefusal(el)?.message).toBeUndefined();
   });
 
@@ -783,7 +783,7 @@ describe("a corrective the confirmation said is emailed", () => {
   );
 
   it.each([390, 1280])(
-    "at %i px the not-sent notice floats over the first booking and moves nothing when it closes",
+    "at %i px the not-sent notice floats over the first table and moves nothing when it closes",
     async (width) => {
       await page.viewport(width, 900);
       const el = await closeWith(
@@ -794,21 +794,18 @@ describe("a corrective the confirmation said is emailed", () => {
       );
       const root = el.shadowRoot!;
       const firstRow = () =>
-        width === 390
-          ? root
-              .querySelector("wt-data-table")!
-              .shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="bk-acme"]')!
-          : root.querySelector<HTMLElement>("[data-test=row]")!;
+        bookingRows(el).querySelector<HTMLElement>('tr[data-row-key="bk-acme"]')!;
+      const table = root.querySelector("wt-data-table")!;
       const notice = listRefusal(el)!;
       expect(notice.message).toBe("Corrected receipt R/7 for Acme SL: not sent");
       const list = root.querySelector<HTMLElement>(".list")!;
       const places = () =>
-        [list, firstRow()].map((part) => JSON.stringify(part.getBoundingClientRect()));
+        [list, table, firstRow()].map((part) => JSON.stringify(part.getBoundingClientRect()));
       const before = places();
       const box = notice.getBoundingClientRect();
       const under = list.getBoundingClientRect();
       expect([box.left, box.right, box.top]).toEqual([under.left, under.right, under.top]);
-      expect(box.bottom).toBeGreaterThan(firstRow().getBoundingClientRect().top);
+      expect(box.bottom).toBeGreaterThan(table.getBoundingClientRect().top);
       await page.getByRole("button", { name: "Close" }).click();
       await flush(el);
       expect(listRefusal(el)).toBeNull();
@@ -903,16 +900,9 @@ describe("a corrective the confirmation said is emailed", () => {
       for (const scroller of [main, inner])
         if (scroller) scroller.scrollTop = scroller.scrollHeight;
       await flush(el);
-      if (width === 390) {
-        await page.getByRole("button", { name: "Booking actions: Acme SL" }).click();
-        await page.getByRole("button", { name: "No-show", exact: true }).click();
-        await flush(el);
-      } else {
-        await userEvent.click(
-          el.shadowRoot!.querySelector<HTMLElement>('[data-test="no-show-bk-acme"]')!,
-        );
-        await flush(el);
-      }
+      await page.getByRole("button", { name: "Booking actions: Acme SL" }).click();
+      await page.getByRole("button", { name: "No-show", exact: true }).click();
+      await flush(el);
       await press(el, "Keep €40.00");
       await vi.waitFor(() => expect(openDialog(el)).toBeNull());
       await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(2));
@@ -989,12 +979,12 @@ describe("a corrective the confirmation said is emailed", () => {
     history.replaceState(null, "", "/bookings/date/2026-12-15/booking/bk-other");
     window.dispatchEvent(new PopStateEvent("popstate"));
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenLastCalledWith("2026-12-15"));
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
+    await vi.waitFor(() => expect(bookingRows(el).textContent).toContain("Other Guest"));
     answer({ correctives: [{ saleId: "sale-f2", invoiceNumber: "FR/3", emailed: false }] });
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenCalledTimes(3));
     await flush(el);
-    expect(el.shadowRoot!.textContent).toContain("Other Guest");
+    expect(bookingRows(el).textContent).toContain("Other Guest");
     expect(listRefusal(el)?.message).toBeUndefined();
   });
 
@@ -1016,7 +1006,7 @@ describe("a corrective the confirmation said is emailed", () => {
     answer({ correctives: [{ saleId: "sale-f2", invoiceNumber: "FR/3", emailed: false }] });
     await vi.waitFor(() => expect(openDialog(el)).toBeNull());
     read([{ ...ACME, id: "bk-other", contactName: "Other Guest", payments: [] }]);
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
+    await vi.waitFor(() => expect(bookingRows(el).textContent).toContain("Other Guest"));
     await flush(el);
     expect(listRefusal(el)?.message).toBeUndefined();
   });
@@ -1038,7 +1028,7 @@ describe("a corrective the confirmation said is emailed", () => {
       ])
       .mockImplementation(() => new Promise(() => {}));
     picker.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-15" } }));
-    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Other Guest"));
+    await vi.waitFor(() => expect(bookingRows(el).textContent).toContain("Other Guest"));
     picker.dispatchEvent(new CustomEvent("wt-change", { detail: { value: first } }));
     await vi.waitFor(() => expect(api.listBookings).toHaveBeenLastCalledWith(first));
     answer({ correctives: [{ saleId: "sale-f2", invoiceNumber: "FR/3", emailed: false }] });
@@ -1526,7 +1516,7 @@ describe("the money answers stacked over Back", () => {
         ? words["booking.cancel_booking"]
         : words["booking.no_show"];
       await page.getByRole("button", { name, exact: true }).click();
-    } else el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${opener}"]`)!.click();
+    } else bookingRows(el).querySelector<HTMLElement>(`[data-test="${opener}"]`)!.click();
     await flush(el);
     return el;
   }

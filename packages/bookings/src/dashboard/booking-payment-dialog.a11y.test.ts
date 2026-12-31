@@ -6,7 +6,7 @@ import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import type { Booking, BookingApi } from "./client.js";
 import type { BookingPaymentDialog } from "./booking-payment-dialog.js";
 import type { BookingsScreen } from "./bookings-screen.js";
-import { paymentWays } from "./test-helpers.js";
+import { bookingRows, paymentWays } from "./test-helpers.js";
 import "./booking-payment-dialog.js";
 import "./bookings-screen.js";
 
@@ -137,9 +137,7 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
     const el = document.createElement("dashboard-bookings-screen") as BookingsScreen;
     el.api = api;
     box.append(el);
-    await expect
-      .poll(() => el.shadowRoot!.querySelector("[data-test=payment-state]"))
-      .not.toBeNull();
+    await expect.poll(() => bookingRows(el).textContent).toContain("Kept by the restaurant");
     await expectNoA11yViolations(host);
   });
 });

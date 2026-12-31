@@ -105,6 +105,32 @@ describe("a booking on another page", () => {
     );
   });
 
+  it("offers Seat only for results on the current business day", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      const at = (hours: number) => new Date(Date.now() + hours * 3600000).toISOString();
+      const rows = [-24, 0, 24].map((offset, i) => ({
+        ...BO,
+        id: "guest-" + i,
+        seatDay: { startAt: at(offset - 12), endAt: at(offset + 12) },
+      }));
+      const { el, items } = await results(rows);
+      const seats = () =>
+        rows.map(({ id }) =>
+          items(id)
+            .map(text)
+            .some((label) => label.startsWith("Seat")),
+        );
+      expect(seats()).toEqual([false, true, false]);
+      expect(items("guest-2").map(text)).toContain("Edit…");
+      await vi.advanceTimersByTimeAsync(12 * 3600000);
+      await el.updateComplete;
+      expect(seats()).toEqual([false, false, true]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("has the ⋮ of Bookings, and none when no action is left", async () => {
     const { el, view, items } = await results([BO, PAST]);
     await expect

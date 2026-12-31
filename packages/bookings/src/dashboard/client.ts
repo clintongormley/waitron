@@ -1,3 +1,4 @@
+import type { BusinessDayBounds } from "@waitron/shared";
 import type { LiveData } from "@waitron/dashboard-kit";
 import type {
   DashboardBookingPayment,
@@ -14,7 +15,19 @@ import type {
 
 export type BookingPayment = DashboardBookingPayment;
 
-export type Booking = DashboardCustomerBooking & { departmentId?: string };
+export type Booking = DashboardCustomerBooking & {
+  departmentId?: string;
+  businessDay?: string;
+  arrivesAt?: string;
+  untilAt?: string;
+  seatDay?: BusinessDayBounds;
+  diary?: {
+    department: string;
+    period: string | null;
+    periodStart?: string;
+    timeZone: string;
+  };
+};
 
 /** A waiting payment as a No-show, Cancel or Refund… confirmation named it. */
 export interface ConfirmedPayment {

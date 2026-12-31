@@ -62,7 +62,7 @@ emails it, as you choose. When you seat the party from its booking, Waitron adds
 ([Use a booking payment on a bill](table-service.md#booking-payment)).
 You need **Manage bookings**, which managers have by default.
 
-In **Bookings**, find the booking and choose **Record a payment…** (in its row menu on a phone).
+In **Bookings**, open the booking’s row menu and choose **Record a payment…**.
 You can record a payment while the booking is **Booked**.
 Enter the **Amount** and, in **Received
 on**, the day you received the money, which cannot be after today.
@@ -93,21 +93,19 @@ outside Waitron**. If you have access to **Invoices**,
 open the number to see the document over the list for its issue date. You can open it in a new tab
 to keep your place in **Bookings**.
 
-Choose **Email** to send the receipt or invoice to the address you enter. On a phone, choose the
-document by number in the booking's row menu.
+To email a receipt or invoice, open the booking’s row menu, choose the document by number and enter the email address.
 If the contact email is missing, use **Go to Receipts** to add it if you can change venue settings.
 
-When a booking holds a payment no bill has used yet, **No-show** and **Cancel** each open a
+When a booking holds a payment no bill has used yet, **No-show** and **Cancel booking** each open a
 dialog that says what the guest paid. Choose **Keep** to keep the money, or **Refund…** to
 choose where the money comes from. Either way, Waitron corrects the payment's receipt or invoice to zero
-straight away. **Back** in the dialog closes it and leaves the booking as it was. On a phone,
-**Cancel** is **Cancel booking** in the booking's row menu.
+straight away. **Back** in the dialog closes it and leaves the booking as it was.
 
-On such a booking, **No-show** and **Cancel** need the **Issue corrective receipts and invoices**
+On such a booking, **No-show** and **Cancel booking** need the **Issue corrective receipts and invoices**
 permission as well as **Manage bookings**. Without them, the dialog says so and keeps its choices:
 choose one again to sign in as someone who has them, and Waitron then makes that choice.
 
-A payment still waiting has **Refund…**, whatever the booking's status. On a phone, it is in the
+A payment still waiting has **Refund…**, whatever the booking's status. It is in the
 booking's row menu, for example **Refund €40.00 advance payment…**. It opens a dialog that says
 how much to refund to the guest. You refund the whole amount left. Waitron corrects the payment's receipt or invoice to zero straight away. **Refund…** needs
 **Manage bookings** and **Issue corrective receipts and invoices**.

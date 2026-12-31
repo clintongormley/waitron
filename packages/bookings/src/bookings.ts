@@ -12,6 +12,7 @@ import {
   tableInService,
   diningTables,
   departments,
+  readVenueClock,
   floorZones,
   type Transaction,
 } from "@waitron/db";
@@ -19,7 +20,10 @@ import {
   AppError,
   addDay,
   bookingPartyName,
+  businessDayBounds,
   isValidGuestCount,
+  type BusinessDayClock,
+  type BusinessDayBounds,
   type Decimal,
 } from "@waitron/shared";
 import type {
@@ -38,7 +42,7 @@ export type Booking = InferSelectModel<typeof bookings> & Pick<CustomerBooking, 
 
 export type BookingPayment = DescribedAdvance;
 
-export type ListedBooking = Booking & { payments: BookingPayment[] };
+export type ListedBooking = Booking & { payments: BookingPayment[]; seatDay?: BusinessDayBounds };
 
 async function assignTables(tx: Transaction, bookingId: string, ids: string[]) {
   await tx.delete(bookingTables).where(eq(bookingTables.bookingId, bookingId));
@@ -280,16 +284,67 @@ export async function withPayments<T extends { id: string }>(
   return rows.map((row) => ({ ...row, payments: payments.get(row.id) ?? [] }));
 }
 
+export async function withSeatDays(
+  tx: Transaction,
+  rows: Booking[],
+  venueClock?: BusinessDayClock,
+) {
+  if (!rows.some((row) => row.status === "booked")) return rows;
+  const clock = venueClock ?? (await readVenueClock(tx));
+  const days = new Map<string, BusinessDayBounds>();
+  return rows.map((row) => {
+    if (row.status !== "booked") return row;
+    const seatDay = days.get(row.businessDay) ?? businessDayBounds(clock, row.businessDay);
+    days.set(row.businessDay, seatDay);
+    return { ...row, seatDay };
+  });
+}
+
 export async function listBookings(
   tx: Transaction,
-  { date, calendar }: { date: string; calendar?: boolean },
+  { date, clock, calendar }: { date: string; clock?: BusinessDayClock; calendar?: boolean },
   core: Pick<BookingAdvanceServices, "describeAdvances">,
 ): Promise<ListedBooking[]> {
-  return withPayments(
-    tx,
-    await (calendar ? bookingsWhere(tx, eq(bookings.bookingDate, date)) : bookingsOnDay(tx, date)),
-    core,
-  );
+  if (calendar)
+    return withPayments(tx, await bookingsWhere(tx, eq(bookings.bookingDate, date)), core);
+  const rows = await bookingsOnDay(tx, date);
+  return withPayments(tx, await withSeatDays(tx, rows, clock), core);
+}
+
+export async function bookingsDiary(
+  tx: Transaction,
+  businessDay: string,
+  core: Pick<CoreServices, "bookingRoom" | "bookingAdvances">,
+) {
+  const clock = await readVenueClock(tx);
+  const rows = await listBookings(tx, { date: businessDay, clock }, core.bookingAdvances);
+  if (!rows.length) return [];
+  const names = await tx
+    .select({ id: departments.id, name: departments.name })
+    .from(departments)
+    .where(inArray(departments.id, [...new Set(rows.map((row) => row.departmentId))]));
+  const days = new Map<
+    string,
+    { name: string; periods: Awaited<ReturnType<CoreServices["bookingRoom"]["day"]>>["periods"] }
+  >();
+  for (const { id, name } of names) {
+    const { periods } = await core.bookingRoom.day(tx, { departmentId: id, businessDay });
+    days.set(id, { name, periods });
+  }
+  return rows.map((row) => {
+    const { name, periods } = days.get(row.departmentId)!;
+    const at = Date.parse(row.arrivesAt);
+    const period = periods.find((p) => p.startsAt.getTime() <= at && at < p.endsAt.getTime());
+    return {
+      ...row,
+      diary: {
+        timeZone: clock.timeZone,
+        department: name,
+        period: period?.name ?? null,
+        periodStart: period?.startsAt.toISOString(),
+      },
+    };
+  });
 }
 
 /** One booking as {@link listBookings} gives it. */
@@ -298,7 +353,8 @@ export async function readListedBooking(
   id: string,
   core: Pick<BookingAdvanceServices, "describeAdvances">,
 ): Promise<ListedBooking> {
-  const [row] = await withPayments(tx, await bookingsWhere(tx, eq(bookings.id, id)), core);
+  const found = await bookingsWhere(tx, eq(bookings.id, id));
+  const [row] = await withPayments(tx, await withSeatDays(tx, found), core);
   if (!row) throw new AppError("booking.not_found", { bookingId: id });
   return row;
 }
