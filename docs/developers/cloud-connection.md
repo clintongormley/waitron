@@ -328,7 +328,7 @@ dashboard; later starts reuse the saved value.
 Open Cloud services by the box’s name or number. Only Cloud sign-in needs
 `WAITRON_MANAGEMENT_ORIGIN` for both start and return. Other local changes use the
 [shared page check](conventions-data.md#a-change-carrying-the-dashboards-sign-in-cookie-is-checked-for-the-page-that-sent-it).
-Remote changes still require the staff address. Cloud sign-in and owner recovery stay local. An automatic status read leaves your
+Remote Cloud changes still require the staff address. Cloud sign-in and owner recovery stay local. An automatic status read leaves your
 session idle time unchanged. Clicking Check connection or Refresh status counts as your activity.
 
 The box signs each regular `configuration` request with a version-2 body that states its management
