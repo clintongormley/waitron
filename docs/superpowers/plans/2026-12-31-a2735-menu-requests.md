@@ -19,14 +19,14 @@ Reuse A2734's `PUT /management-api/menus/:id/structure` and the retired-price 40
 Remove exactly the [twelve requests in the spec](../specs/2026-12-31-a2734-simpler-menu-save-design.md#a2735-delete-the-menu-requests-no-screen-uses)
 in one PR. Build on #8141 now, rebase onto main once it lands, then request landing. No screen, fiscal or migration changes.
 
-- [ ] Before each deletion, repeat both searches. List commands and findings per method and address in the PR. **Waitron Cloud caller check pending with the watcher.** Wait for that result and resolve any live caller first.
+- [ ] Before each deletion, repeat both searches. List commands and findings per method and address in the PR. The watcher found no Cloud callers at `1b9a7e776` (lane G questions, 31 December 20:30).
 - [ ] Before dropping any old test, prove each rule Save retains in `menu-structure-save.test.ts` or `menu-api.structure-save.test.ts`. Extend “refuses %s at the submitted row” for duplicate includes and set menus alongside dishes, loops and invalid names, colours and photos. Check codes, row paths, permissions and rollback. Preserve order, IDs, prices and folder settings across moves, missing Home shortcuts, updates to including menus, folder inheritance versus clearing, draft translations and published photos. Keep `menu-api.full-manifest.test.ts` checking categories and kitchen routing.
 - [ ] Move ordinary menu setup to Save. Model `menu-structure-fixture.ts` on `menu-home-fixture.ts`. Read with `readMenuStructure` and `menuPrices`, edit only owned rows, then call `saveMenuStructure` with explicit dish and variant prices. For list reads use the members from `readSection`. Keep other editors' translation checks and dashboard assertions that edits wait for Save.
 - [ ] Keep set menus out of that helper (`operations.ts:777` refuses them). In `set-menu-document.test.ts` use `renumber` on reordered members to preserve supplements and the preview assertion. In `set-menus.dishes.test.ts` retire only the move and replace writes from the timestamp case. Keep the stamp check after each remaining write, including remove and add.
 - [ ] In `menu-api.test.ts` require plain `404 Not Found` for all twelve signed-in requests and `false` from `outsideManagement`. Watch both checks fail while the routes exist. Keep both live routes allowed remotely and test permissions, add counts, set-menu lines and removal locally.
 - [ ] Remove the twelve handlers, unused locale argument, body readers, `memberRef`, `numberField`, client methods including `placeSetMenu`, remote entries and two diagnostic paths. Rerun the route tests and `client-routes.test.ts`.
 - [ ] Delete the spec's eight menu functions, `writableMember`, `moveMemberTo`, replacement-only checks and unused exports. Keep `createSectionIn`, `readSection`, `addMember`, `addProducts`, `removeMember` and `removeMembers` for demo data, products and menu deletion. Update the route table and surrounding instructions. Remove A2735 and the “After A2735” note from the backlog.
-- [ ] With the last callers gone, remove the previous-name merge in `checkedOverrides`. Keep `sectionPatchValues` merging stored names for `updateMenuDetails`. Remove the position argument from `createSectionIn`, `addMember` and `insertMember`, their insertion branch, `requirePosition` and `requireIndex`. Preserve the demo locale, add lemonade before Beer in `menus-fixture.ts` and use Save for remaining order-dependent setup. Rerun affected tests and typecheck the callers.
+- [ ] With the last callers gone, remove the previous-name merge in `checkedOverrides`. Keep `sectionPatchValues` merging stored names for `updateMenuDetails`. Remove the position argument from `createSectionIn`, `addMember` and `insertMember`, their insertion branch, `requirePosition` and `requireIndex`. Remove the unused demo language argument from `createSectionIn`, add lemonade before Beer in `menus-fixture.ts` and use Save for remaining order-dependent setup. Rerun affected tests and typecheck the callers.
 - [ ] Rerun the Save pair, all changed suites below, `cloud-remote.test.ts` and `instrument-fetch.test.ts` one package at a time with `pnpm --filter @waitron/<package> exec vitest run <files> --maxWorkers=2`. Check test counts and failures. One Claude read before requesting landing.
 
 Estimated lines added / removed — product 5–35 / 520–680, tests 400–800 / 1,900–2,800, test support 90–150 / 1–5. Documentation is separate.
@@ -34,7 +34,7 @@ Estimated lines added / removed — product 5–35 / 520–680, tests 400–800 
 ```
 Land-check:
 product: 5-35
-tests: 400-800
+tests: 490-950
 files:
 - apps/dashboard/src/api/menu-api.ts
 - apps/dashboard/src/api/client-routes.test.ts
@@ -55,6 +55,7 @@ files:
 - apps/server/src/till-sale.test.ts
 - apps/server/src/working-order.test.ts
 - packages/diagnostics/src/path-patterns.ts
+- packages/diagnostics/src/instrument-fetch.test.ts
 - packages/menu/src/index.ts
 - packages/menu/src/sections.ts
 - packages/menu/src/section-members.ts
