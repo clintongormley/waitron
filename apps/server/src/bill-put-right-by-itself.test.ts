@@ -46,7 +46,6 @@ const nodes = () => ({ old: first.node, spare: second.node, ring });
 const returning = returningOver(nodes);
 const returningOneByOne = returningOver(nodes, ONE_RECORD_A_BATCH);
 
-const DAY = 86_400_000;
 const on = (box: AdvanceVenue) => dayCloseReopenedSteps(() => box);
 const cash = (box: AdvanceVenue, id: string, amount: string) =>
   on(box).settled.pay(id, "cash", amount);
@@ -73,7 +72,7 @@ async function news(old: AdvanceVenue, box: AdvanceVenue, twice = false) {
 
 /** The next night's day close, which `looks` some minutes after its first look. */
 function dayClose(box: AdvanceVenue) {
-  const at = Date.now() + DAY;
+  const at = Date.now() + 86_400_000;
   const stuckBills: { current: readonly string[] } = { current: [] };
   const job = newDayCloseJob(box.venue, { at: new Date(at), stuckBills });
   return { stuckBills, looks: (after: number) => job.pass(new Date(at + after * 60_000)) };
@@ -231,7 +230,6 @@ async function restKeptAsTip(old: AdvanceVenue, billId: string, advanceSaleId: s
   on(old).ok(await send(app, cookie, "POST", url, rest));
 }
 
-/** The meal is paid and 15.00 stands filed for it. */
 async function paidAndFiled(box: AdvanceVenue, billId: string, due: string) {
   await cash(box, billId, due);
   expect(await money(box, billId)).toBe("settled 15.00, 0.00 owed, 0.00 over");
@@ -370,15 +368,16 @@ async function givenBackHalfHeard(here?: Step) {
 
 it.each([
   ["nothing", "confirmed", "abandoned", []],
-  // Both boxes were paid.
   ["a 5.00 card that goes through", "clash", "settled", ["handover.payment_difference"]],
   ["a 5.00 card that is refused", "confirmed", "abandoned", []],
+  ["a day close", "confirmed", "abandoned", []],
 ])("files 15.00 once, %s coming between the two batches", async (between, answer, ...sees) => {
   let card: string | undefined;
   const { box, billId, rest } = await givenBackHalfHeard(async ({ venue }, id) => {
-    if (between !== "nothing") card = await strandedPending(venue, id, 500);
+    if (between.includes("card")) card = await strandedPending(venue, id, 500);
   });
   if (card) await cardEnds(box, card, between);
+  if (between === "a day close") await nights(box);
   expect(documents(box)).toEqual([1000, 500, -1000]);
   expect(await rest()).toBe(answer);
   const alerts = box.venue.db.all<{ code: string }>(sql`select code from incidents`);
@@ -387,11 +386,12 @@ it.each([
   expect(byRate(box)).toEqual({ "10.00": 1500 });
 });
 
-it("corrects the receipt at the day close when the rest never comes", async () => {
+it("leaves the 5.00 receipt at the day close when the rest never comes, for staff to reopen", async () => {
   const { box, billId } = await givenBackHalfHeard();
   await nights(box);
-  expect(await money(box, billId)).toBe("placed 15.00, 15.00 owed, 0.00 over");
-  expect(documents(box)).toEqual([1000, 500, -1000, 1000]);
+  expect(await money(box, billId)).toBe("placed 5.00, -5.00 owed, 5.00 over");
+  expect(documents(box)).toEqual([1000, 500, -1000]);
+  await steps(reopen, print)(box, billId);
   await paidAndFiled(box, billId, "15.00");
 });
 

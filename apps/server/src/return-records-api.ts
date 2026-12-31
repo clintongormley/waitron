@@ -186,7 +186,7 @@ async function closeSoldBills(
 ): Promise<void> {
   try {
     const billIds = await billsSoldOnOldBox(deps.db, deps.tradingContext.nodeId, log);
-    const corrects = last && billsTakingOffTooMuch(deps.db, undefined, true).length > 0;
+    const corrects = last && billsTakingOffTooMuch(deps.db).length > 0;
     if (billIds.length === 0 && !corrects) return;
     const cfg = { ...deps.tradingContext, origin: jobOrigin("handover_return") };
     await withTransaction(deps.db, async (tx) => {

@@ -165,13 +165,9 @@ async function heldHere(
 }
 
 /** The printed, unpaid bills, or only `billId`, whose receipt takes more off for an advance than is
- * left of it since another box's correction of it came back. `whole` leaves out one while only part
- * of that box's records is known to be here: its own correction of the receipt can still come. */
-export function billsTakingOffTooMuch(
-  db: Database | Transaction,
-  billId?: string,
-  whole = false,
-): string[] {
+ * left of it since another box's correction of it came back. Leaves out one while only part of that
+ * box's records is known to be here: its own correction of the receipt can still come. */
+export function billsTakingOffTooMuch(db: Database | Transaction, billId?: string): string[] {
   const correction = correctivesOf(sql`c`, sql`advance.id`);
   const rows = db.all<{ id: string }>(sql`select distinct w.id from working_orders w
     cross join sales own on own.working_order_id = w.id
@@ -181,7 +177,7 @@ export function billsTakingOffTooMuch(
     where w.status = 'placed'
       ${billId === undefined ? sql`` : sql`and w.id = ${billId}`}
       and exists (select 1 from sales c join returned_rows b on b.row_id = c.id where ${correction}
-        ${whole ? sql`and ${returnWholeSql(sql`c.node_id`)}` : sql``})
+        and ${returnWholeSql(sql`c.node_id`)})
       and advance.total + (select coalesce(sum(c.total), 0) from sales c where ${correction})
         + ${standingDeduction(sql`own.id`, sql`advance.id`)} < 0`);
   return rows.map(({ id }) => id);
@@ -201,15 +197,15 @@ export async function correctReceiptTakingOffTooMuch(
   await closeAndDeliverReopenedBill(tx, deps, own, id, null, how, undefined, { asked: false });
 }
 
-/** {@link correctReceiptTakingOffTooMuch} for each `whole` one of {@link billsTakingOffTooMuch}. A
- * refused one is logged and stays as it is until it is asked for again. */
+/** {@link correctReceiptTakingOffTooMuch} for each of {@link billsTakingOffTooMuch}. A refused one
+ * is logged and stays as it is until it is asked for again. */
 export async function correctReceiptsTakingOffTooMuch(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: TradingContext,
   billId?: string,
 ): Promise<void> {
-  for (const id of billsTakingOffTooMuch(tx, billId, true))
+  for (const id of billsTakingOffTooMuch(tx, billId))
     await withRecoverableWrite(
       tx,
       () => correctReceiptTakingOffTooMuch(tx, deps, cfg, id),

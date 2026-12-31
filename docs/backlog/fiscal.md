@@ -1330,9 +1330,10 @@ switch, or has no sent time. What is still wrong:
   receipt to 15.00 by itself and Pay asks 15.00; 10.00 when only 5.00 went back (A2652; the watcher, 30 December 2026,
   not an owner decision). It names nobody and no alert comes. If the guest had paid the 5.00 before the records came, 5.00 stays filed until staff reopen the bill, when Pay
   asks 10.00. Money the old box kept as a charge stays taken: the guest pays 15.00 for the meal as well.
-  It waits until all the old box's records are here. If they stop half way, the day close corrects the receipt; the old
-  box's own correction coming after that night leaves 25.00 filed where 15.00 is right, and Alerts says two boxes
-  corrected the sale (run; before A2652 it ended at 15.00).
+  It waits until all the old box's records are here, at the day close too. If they stop half way and the rest comes
+  after that night, 15.00 is filed. If the rest never comes, 5.00 stays filed and Pay says 5.00 over until staff reopen
+  the bill and close it: 15.00 is then filed and Pay asks 15.00. If the rest comes after staff did that, 25.00 is filed
+  where 15.00 is right, and Alerts says two boxes corrected the sale (run).
   If the correction is refused at the day close, Alerts names the bill and the day close tries again; until then the bill
   can be recorded as left unpaid for 5.00, and that record keeps saying 5.00 (run).
 - A bill staff answered **Not paid** closes by itself, as paid on the old box, when that box's records show it was sold
