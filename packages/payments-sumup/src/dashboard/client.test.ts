@@ -66,3 +66,25 @@ describe("SumUpPaymentsClient.readerStatus", () => {
     expect(settled).toEqual([{ value: status }]);
   });
 });
+
+describe("SumUpPaymentsClient sends", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it.each<[string, (client: SumUpPaymentsClient) => Promise<unknown>]>([
+    ["connect", (client) => client.connect({ apiKey: "k" })],
+    ["pair", (client) => client.addReader({ name: "Bar", code: "c" })],
+    ["delete", (client) => client.deleteReader("r-1")],
+  ])("gives up on %s at 50 seconds", async (_what, send) => {
+    const errors: unknown[] = [];
+    const fetchImpl: FetchLike = () => new Promise(() => {});
+    void send(new SumUpPaymentsClient(createRequest({ fetchImpl }))).catch((error: unknown) =>
+      errors.push(error),
+    );
+
+    await vi.advanceTimersByTimeAsync(49_000);
+    expect(errors).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(errors).toEqual([{ code: "connection.timed_out" }]);
+  });
+});

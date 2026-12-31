@@ -190,7 +190,12 @@ export class CloudApi extends OrdersApi {
     super(request);
     this.#request = request;
   }
-  #boxWork<T>(path: string, method: string, body?: unknown, options?: RequestOptions): Promise<T> {
+  protected boxWork<T>(
+    path: string,
+    method: string,
+    body?: unknown,
+    options?: RequestOptions,
+  ): Promise<T> {
     return this.#request<T>(path, method, body, { ...options, timeLimitMs: BOX_WORK_LIMIT_MS });
   }
   saveProblemReport(
@@ -246,7 +251,7 @@ export class CloudApi extends OrdersApi {
   // ── Backup admin ──────────────────────────────────────────────────────────────────────────────────
 
   refreshCloudConnection(): Promise<CloudConnectionStatus> {
-    return this.#boxWork("/management-api/cloud/refresh", "POST", {});
+    return this.boxWork("/management-api/cloud/refresh", "POST", {});
   }
   setCloudErrorReports(enabled: boolean): Promise<{ enabled: boolean }> {
     return this.#request("/management-api/cloud/error-reports", "POST", { enabled });
@@ -260,7 +265,7 @@ export class CloudApi extends OrdersApi {
     enabled: boolean,
     outside = false,
   ): Promise<{ outsideDashboardEnabled: boolean; isRemote: boolean }> {
-    return this.#boxWork(
+    return this.boxWork(
       "/management-api/cloud/outside-dashboard",
       "POST",
       { enabled },
@@ -268,7 +273,7 @@ export class CloudApi extends OrdersApi {
     );
   }
   setCloudRemoteAccess(enabled: boolean, outside = false): Promise<CloudConnectionStatus> {
-    return this.#boxWork(
+    return this.boxWork(
       "/management-api/cloud/remote-access",
       "POST",
       { enabled },
@@ -276,7 +281,7 @@ export class CloudApi extends OrdersApi {
     );
   }
   revokeCloudConnection(outside = false): Promise<CloudConnectionStatus> {
-    return this.#boxWork(
+    return this.boxWork(
       "/management-api/cloud/revoke",
       "POST",
       {},
@@ -284,13 +289,13 @@ export class CloudApi extends OrdersApi {
     );
   }
   readCloudOwnerRecovery(): Promise<{ requests: CloudOwnerRecoveryRequest[] }> {
-    return this.#boxWork("/management-api/cloud/owner-recovery/read", "POST", {});
+    return this.boxWork("/management-api/cloud/owner-recovery/read", "POST", {});
   }
   decideCloudOwnerRecovery(
     action: "approve" | "refuse",
     request: CloudOwnerRecoveryRequest,
   ): Promise<{ requestId: string; state: "approved" | "refused" }> {
-    return this.#boxWork(`/management-api/cloud/owner-recovery/${action}`, "POST", { request });
+    return this.boxWork(`/management-api/cloud/owner-recovery/${action}`, "POST", { request });
   }
   getCustomerMenuCloudStatus(purpose?: "collection"): Promise<CustomerMenuCloudStatus> {
     const query = purpose === "collection" ? "?purpose=collection" : "";
@@ -313,32 +318,32 @@ export class CloudApi extends OrdersApi {
     return this.#request("/management-api/cloud/billing", "GET");
   }
   startCloudSignIn(tab: string): Promise<{ authorizationUrl?: string }> {
-    return this.#boxWork("/management-api/cloud/sign-in/start", "POST", { tab });
+    return this.boxWork("/management-api/cloud/sign-in/start", "POST", { tab });
   }
   startCloudConnection(restart = false): Promise<CloudConnectionStatus> {
-    return this.#boxWork("/management-api/cloud/start", "POST", { restart });
+    return this.boxWork("/management-api/cloud/start", "POST", { restart });
   }
   reconnectCloudConnection(refusedRequestId?: string): Promise<CloudConnectionStatus> {
     const body = { reconnect: true, refusedRequestId };
-    return this.#boxWork("/management-api/cloud/start", "POST", body);
+    return this.boxWork("/management-api/cloud/start", "POST", body);
   }
   checkCloudConnection(): Promise<CloudConnectionStatus> {
-    return this.#boxWork("/management-api/cloud/check", "POST", {});
+    return this.boxWork("/management-api/cloud/check", "POST", {});
   }
   prepareCloudReplacement(): Promise<CloudConnectionStatus> {
-    return this.#boxWork("/management-api/cloud/replacement/prepare", "POST", {});
+    return this.boxWork("/management-api/cloud/replacement/prepare", "POST", {});
   }
   reissueCloudReplacement(): Promise<CloudConnectionStatus> {
-    return this.#boxWork("/management-api/cloud/replacement/reissue", "POST", {});
+    return this.boxWork("/management-api/cloud/replacement/reissue", "POST", {});
   }
   checkCloudReplacement(): Promise<CloudConnectionStatus> {
-    return this.#boxWork("/management-api/cloud/replacement/check", "POST", {});
+    return this.boxWork("/management-api/cloud/replacement/check", "POST", {});
   }
   completeCloudConnection(choice: {
     requestId: string;
     organisationId: string;
     legalBusinessId: string;
   }): Promise<CloudConnectionStatus> {
-    return this.#boxWork("/management-api/cloud/complete", "POST", choice);
+    return this.boxWork("/management-api/cloud/complete", "POST", choice);
   }
 }

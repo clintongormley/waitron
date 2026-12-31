@@ -259,11 +259,16 @@ describe("sumup-add-reader", () => {
       });
 
       await fillAndPair(el);
-      expect(request).toHaveBeenCalledWith(READERS_PATH, "POST", {
-        providerId: "sumup",
-        name: "Front counter",
-        code: "ABCD1234",
-      });
+      expect(request).toHaveBeenCalledWith(
+        READERS_PATH,
+        "POST",
+        {
+          providerId: "sumup",
+          name: "Front counter",
+          code: "ABCD1234",
+        },
+        { timeLimitMs: 50_000 },
+      );
       expect(request.statusCalls()).toBe(0);
 
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
@@ -403,7 +408,9 @@ describe("sumup-add-reader", () => {
       expect(q(el, "[data-test=try-again]")).not.toBeNull();
       expect(onAdded).not.toHaveBeenCalled();
       // The processing orphan is removed so it cannot be picked as a default reader.
-      expect(request).toHaveBeenCalledWith(DELETE_PATH, "DELETE");
+      expect(request).toHaveBeenCalledWith(DELETE_PATH, "DELETE", undefined, {
+        timeLimitMs: 50_000,
+      });
       expect(request.removeCalls()).toBe(1);
       const requestCount = vi.mocked(request).mock.calls.length;
       await vi.advanceTimersByTimeAsync(PAIRING_POLL_MS);
@@ -701,7 +708,9 @@ describe("sumup-add-reader", () => {
       add.resolve({ id: "r1", status: "processing" });
       await vi.advanceTimersByTimeAsync(PAIRING_LIFETIME_MS);
 
-      expect(request).toHaveBeenCalledWith(DELETE_PATH, "DELETE");
+      expect(request).toHaveBeenCalledWith(DELETE_PATH, "DELETE", undefined, {
+        timeLimitMs: 50_000,
+      });
       expect(request.removeCalls()).toBe(1);
       expect(request.statusCalls()).toBe(1);
       expect(onAdded).not.toHaveBeenCalled();
@@ -762,7 +771,9 @@ describe("sumup-add-reader", () => {
 
       expect(onClose).toHaveBeenCalledTimes(1);
       expect(el.isConnected).toBe(false);
-      expect(request).toHaveBeenCalledWith(DELETE_PATH, "DELETE");
+      expect(request).toHaveBeenCalledWith(DELETE_PATH, "DELETE", undefined, {
+        timeLimitMs: 50_000,
+      });
       expect(request.removeCalls()).toBe(1);
       expect(request.statusCalls()).toBe(2);
       expect(onAdded).not.toHaveBeenCalled();

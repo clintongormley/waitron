@@ -48,7 +48,7 @@ export interface SumUpConnectPayload {
 }
 
 /** Above SumUp's worst case, two calls in turn of 20 seconds each (`timeoutMs` in src/sumup-client.ts). */
-const SUMUP_STATUS_READ_LIMIT_MS = 50_000;
+const SUMUP_LIMIT_MS = 50_000;
 
 /** The SumUp routes as a small class over an injected {@link DashboardRequest}. The connect form and
  * the add-reader dialog each build one from the `request` the panel passes them. */
@@ -67,15 +67,21 @@ export class SumUpPaymentsClient {
       "/management-api/payments/providers/sumup/connect",
       "POST",
       payload,
+      { timeLimitMs: SUMUP_LIMIT_MS },
     );
   }
 
   /** `POST /management-api/payments/readers` — pair a reader by its on-device code. */
   addReader(input: { name: string; code: string }): Promise<AddReaderResult> {
-    return this.#request<AddReaderResult>("/management-api/payments/readers", "POST", {
-      providerId: "sumup",
-      ...input,
-    });
+    return this.#request<AddReaderResult>(
+      "/management-api/payments/readers",
+      "POST",
+      {
+        providerId: "sumup",
+        ...input,
+      },
+      { timeLimitMs: SUMUP_LIMIT_MS },
+    );
   }
 
   /** `GET /management-api/payments/readers/:id/status` — the reader's live status (online + pairing). */
@@ -84,13 +90,15 @@ export class SumUpPaymentsClient {
       `/management-api/payments/readers/${id}/status`,
       "GET",
       undefined,
-      { timeLimitMs: SUMUP_STATUS_READ_LIMIT_MS },
+      { timeLimitMs: SUMUP_LIMIT_MS },
     );
   }
 
   /** `DELETE /management-api/payments/readers/:id` — remove the reader row. */
   deleteReader(id: string): Promise<unknown> {
-    return this.#request<unknown>(`/management-api/payments/readers/${id}`, "DELETE");
+    return this.#request<unknown>(`/management-api/payments/readers/${id}`, "DELETE", undefined, {
+      timeLimitMs: SUMUP_LIMIT_MS,
+    });
   }
 }
 

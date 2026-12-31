@@ -80,12 +80,17 @@ describe("stripe-connect-form", () => {
         }),
       );
       await vi.waitFor(() =>
-        expect(request).toHaveBeenCalledWith(CONNECT_PATH, "POST", {
-          secretKey: "sk_key",
-          webhookSecret: "whsec_key",
-          successUrl: "https://example.test/ok",
-          cancelUrl: "https://example.test/no",
-        }),
+        expect(request).toHaveBeenCalledWith(
+          CONNECT_PATH,
+          "POST",
+          {
+            secretKey: "sk_key",
+            webhookSecret: "whsec_key",
+            successUrl: "https://example.test/ok",
+            cancelUrl: "https://example.test/no",
+          },
+          { timeLimitMs: 260_000 },
+        ),
       );
       await vi.waitFor(() =>
         expect(textOf(el, "[data-test=connected]")).toBe(
@@ -123,12 +128,17 @@ describe("stripe-connect-form", () => {
     await setInput(el, "cancel-url", "https://no");
     await connect(el);
 
-    expect(request).toHaveBeenCalledWith(CONNECT_PATH, "POST", {
-      secretKey: "sk_test_123",
-      webhookSecret: "whsec_1",
-      successUrl: "https://ok",
-      cancelUrl: "https://no",
-    });
+    expect(request).toHaveBeenCalledWith(
+      CONNECT_PATH,
+      "POST",
+      {
+        secretKey: "sk_test_123",
+        webhookSecret: "whsec_1",
+        successUrl: "https://ok",
+        cancelUrl: "https://no",
+      },
+      { timeLimitMs: 260_000 },
+    );
     expect(textOf(el, "[data-test=connected]")).toBe(
       t("payments.stripe.connected_as").replace("{name}", "Deli Gormley"),
     );
@@ -334,6 +344,7 @@ describe("stripe-connect-form", () => {
       CONNECT_PATH,
       "POST",
       expect.objectContaining({ secretKey: "sk_test_1" }),
+      { timeLimitMs: 260_000 },
     );
     expect(await bottomOf(el)).toBe("");
     expect(fieldError(el, "secret-key")).toBe("");

@@ -108,7 +108,12 @@ describe("sumup-connect-form", () => {
       }),
     );
     await vi.waitFor(() =>
-      expect(request).toHaveBeenCalledWith(CONNECT_PATH, "POST", { apiKey: "key" }),
+      expect(request).toHaveBeenCalledWith(
+        CONNECT_PATH,
+        "POST",
+        { apiKey: "key" },
+        { timeLimitMs: 50_000 },
+      ),
     );
     await vi.waitFor(() =>
       expect(text(el, "[data-test=connected]")).toBe(
@@ -142,7 +147,12 @@ describe("sumup-connect-form", () => {
     await setInput(el, "api-key", "sup_sk_live_key");
     await connect(el);
 
-    expect(request).toHaveBeenCalledWith(CONNECT_PATH, "POST", { apiKey: "sup_sk_live_key" });
+    expect(request).toHaveBeenCalledWith(
+      CONNECT_PATH,
+      "POST",
+      { apiKey: "sup_sk_live_key" },
+      { timeLimitMs: 50_000 },
+    );
     expect(text(el, "[data-test=connected]")).toBe(
       t("payments.sumup.connected_as").replace("{name}", "Deli Gormley"),
     );
@@ -191,10 +201,15 @@ describe("sumup-connect-form", () => {
     await el.updateComplete;
     await connect(el);
 
-    expect(request).toHaveBeenLastCalledWith(CONNECT_PATH, "POST", {
-      apiKey: "spans_two_merchants",
-      merchantCode: "M2",
-    });
+    expect(request).toHaveBeenLastCalledWith(
+      CONNECT_PATH,
+      "POST",
+      {
+        apiKey: "spans_two_merchants",
+        merchantCode: "M2",
+      },
+      { timeLimitMs: 50_000 },
+    );
     expect(onConnected).toHaveBeenCalledTimes(1);
     expect(text(el, "[data-test=connected]")).toBe(
       t("payments.sumup.connected_as").replace("{name}", "Deli Two"),
@@ -234,7 +249,12 @@ describe("sumup-connect-form", () => {
     ).toEqual(["apiKey"]);
     await setInput(el, "api-key", "k");
     await connect(el);
-    expect(request).toHaveBeenCalledWith(CONNECT_PATH, "POST", { apiKey: "k" });
+    expect(request).toHaveBeenCalledWith(
+      CONNECT_PATH,
+      "POST",
+      { apiKey: "k" },
+      { timeLimitMs: 50_000 },
+    );
   });
 
   it("marks the API key as a new password, so the browser does not fill the sign-in into the page", async () => {
@@ -385,7 +405,12 @@ describe("sumup-connect-form", () => {
 
     await connect(el);
     expect(request).toHaveBeenCalledTimes(2);
-    expect(request).toHaveBeenLastCalledWith(CONNECT_PATH, "POST", { apiKey: "k" });
+    expect(request).toHaveBeenLastCalledWith(
+      CONNECT_PATH,
+      "POST",
+      { apiKey: "k" },
+      { timeLimitMs: 50_000 },
+    );
     expect(await bottomOf(el)).toBe("");
     expect(fieldError(el, "api-key")).toBe("");
   });
