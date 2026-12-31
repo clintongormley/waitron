@@ -253,15 +253,16 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   Account settings opens over a profile without asking and keeps its unsaved changes. A link to a
   deleted profile opens the list, with "That booking profile no longer exists." in the floating red
   box.
-- **Painting online booking hours (built in part, A1013 stage 2):** the same folder's
-  `05-paint-hours-*`, with `91-es-paint-hours-*` and the dark `94-dark-paint-hours-*`, is built, for a
-  season's week and for a special day. `06-calendar-*` (Online booking under the Calendar's Show) is
-  not. "Calendar on a phone" replaces the grey sentences, the "Shaded: …" line and the phone layout of
-  these pictures, and the rest of the two Calendar entries above stays. Set aside: `first-round/`.
+- **Painting online booking hours (built, A1013 stage 2):** the same folder's `05-paint-hours-*`,
+  with `91-es-paint-hours-*` and the dark `94-dark-paint-hours-*`, is for a season's week and for a
+  special day. `06-calendar-*` is in the next entry. "Calendar on a phone" replaces the grey
+  sentences, the "Shaded: …" line and the phone layout of these pictures, and the rest of the two
+  Calendar entries above stays. Set aside: `first-round/`.
   While online booking is available on the box, the switch has Opening hours, Staffing and Online
   booking; otherwise the painter and its choice do not appear. On a wide screen the department
   stands in its own row, as in Opening hours, in place of the drawn drop-down. Add profile stands
-  after No bookings on a wide screen and opens the department's "New profile" page.
+  after No bookings on a wide screen, and under the day's list on a phone, and opens the department's
+  "New profile" page.
   A block's name and its hours, or its sittings, share one line; a block shorter than an hour
   shows only the name. On a phone, a block with no sitting in it says "No sittings in these
   hours". The opening hours stand behind in Staffing's faint wash, and a day without them says
@@ -275,6 +276,24 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   Paint in several departments is kept and saved together; when one is refused, the message names
   it and those that were saved. After a failed read, "Online booking hours could not be loaded."
   stands under the department, which can still be changed, on a phone in the same pale blue list.
+  On a wide screen the switch, the season and the department stay in their places while hours are
+  read and after a failed read, with Cancel and a greyed Save; on a phone they stay on the screen.
+  The title, stripe and season button name the season asked for.
+- **Online booking on the Calendar (built, A1013 stage 2):** the same folder's `06-calendar-*`.
+  While online booking is available on the box, Online booking is the last line of Show, in Month
+  and Week only, with one row for each department. After its other marks the key names the profiles
+  painted on the days shown, with the department in brackets where two share a name or a colour. In
+  Week the key's grey mark reads "No booking hours", and "Zone closed" is left out. Hours painted
+  outside the opening hours are not drawn, and a sitting at closing time or later is not listed.
+  Opening periods that touch count as one opening. A block in Week gives its profile and its hours,
+  or its sittings; a block too narrow for them gives only the name. In Week an open department with
+  nothing to draw says "No booking hours"; a closed one keeps the Calendar's closed words and has no
+  blocks. Pressing a day, or Enter on one date in Month, opens its season's week, or its special day,
+  with Online booking chosen; it does not open the day window. Pressing a department's row, in Month
+  or in Week, also chooses that department, and a phone opens on the day pressed. In Week the whole
+  row is one button at least 44 px tall, also with no booking hours or on a closed day; while days
+  are being selected it keeps that height but is not a button. The "Now" line stays. On a phone the
+  seasons' row and the key's place follow "Calendar on a phone", not `06-calendar-390`.
 - **Seasons:** `mockups/2026-11-29-seasons-periods/` `b1`, `b2`, `b3`. Spec:
   `2026-11-29-seasons-and-periods-design.md`. Approved 29 Nov.
 - **Periods list:** `mockups/2026-12-01-periods-headings-now/desktop-2130.png`, `desktop-1430`;
