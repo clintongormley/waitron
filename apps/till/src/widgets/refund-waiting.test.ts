@@ -256,6 +256,13 @@ it("does not claim SumUp is offline during an unanswered lookup", async () => {
   expect(fresh).not.toContain("Count as not refunded");
 });
 
+it("keeps an earlier check's date and time together on a narrow phone", async () => {
+  const { el } = await show({ lastLookupAt: "2020-12-01T10:02:00Z" });
+  el.timeZone = "Europe/Madrid";
+  await el.updateComplete;
+  expect(el.shadowRoot!.textContent).toContain("\u00a011:02");
+});
+
 it("pairs the check time with its label", async () => {
   const { el } = await show();
   expect(el.shadowRoot!.textContent).toContain("Last checked\u00a0");

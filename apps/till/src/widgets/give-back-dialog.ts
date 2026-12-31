@@ -23,21 +23,11 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
-import type {
-  GiveBackAsk,
-  GiveBackLine,
-  GiveBackOutcome,
-  GiveBackPreview,
-  GiveBackPurpose,
-  GiveBackRequest,
-  GiveBackRight,
-  GiveBackView,
-  GiveBackWaitReason,
-  GiveBackWay,
-} from "../api/give-back-types.js";
+import type * as Give from "../api/give-back-types.js";
 import { focusFirstControl, refundMaximum } from "./give-back-lines.js";
 import { refundReadNotice } from "./give-back-read.js";
 import {
+  type WaitingBill,
   refundChoices,
   amountLimitError,
   formErrors,
@@ -138,13 +128,15 @@ import {
 
 export type GiveBackApi = GiveBackUnderWayApi &
   Pick<TillApi, "readGiveBack" | "previewGiveBack" | "listAdjustmentReasons" | "listApprovers">;
-export type { GiveBackAsk };
+export type { GiveBackAsk } from "../api/give-back-types.js";
 export type GiveBackCloseDetail = { destination: "find-bill" };
 
 @customElement("till-give-back-dialog")
 export class TillGiveBackDialog extends LitElement {
   static override styles = [baseStyles, typedAmountEntryStyles, giveBackDialogStyles];
   @query("wt-dialog") private refundDialog?: WtDialog;
+  @property({ attribute: false }) waitingBill?: WaitingBill;
+  @state() private waiting?: TemplateResult;
   @property({ attribute: false }) billStatus?: import("./payment-taken.js").ReceiptRefundStatus;
   @property({ attribute: false }) refundBill!: (id: string, excess: string) => void;
   @property({ attribute: false }) api!: GiveBackApi;
@@ -162,17 +154,17 @@ export class TillGiveBackDialog extends LitElement {
   @property({ attribute: false }) receiptPrinter?: RoleEquipment;
   @property({ attribute: false }) tipOnly = false;
   @property({ attribute: false }) cancelCollectionId?: string;
-  @state() private view: GiveBackView | null = null;
+  @state() private view: Give.GiveBackView | null = null;
   @state() private loadRefusal: Refusal | null = null;
   @state() private reasons: AdjustmentReason[] | null = null;
   @state() private reasonsLoading = false;
   @state() private reasonsFailure?: FailedReadView;
-  @state() private purpose: GiveBackPurpose | null = null;
+  @state() private purpose: Give.GiveBackPurpose | null = null;
   @state() private choosingWay = false;
   @state() private draft: Draft = blank();
   @state() private amountTyped = false;
   @state() private preview:
-    { key: string; answer: GiveBackPreview } | { key: string; refusal: Refusal } | null = null;
+    { key: string; answer: Give.GiveBackPreview } | { key: string; refusal: Refusal } | null = null;
   @state() private active = true;
   readonly #drawer = new RefundDrawer(this, () => {
     if (this.sendRefusal?.code === "waiter_float.refund_at_till") this.sendRefusal = null;
@@ -208,7 +200,6 @@ export class TillGiveBackDialog extends LitElement {
   #writing(): boolean {
     return this.sending || this.underWayNow.busy;
   }
-
   override connectedCallback(): void {
     super.connectedCallback();
     if (this.capabilities.includes("take-cash")) void this.#drawer.load(this.api);
@@ -262,15 +253,22 @@ export class TillGiveBackDialog extends LitElement {
     this.#lastStep = step;
     void focusFirstControl(this.shadowRoot!);
   }
-  async #load(): Promise<GiveBackView | undefined> {
+  async #load(clearOnFailure = false): Promise<Give.GiveBackView | undefined> {
     this.loadRefusal = null;
     try {
-      this.view = tipsOf(await readRefundWithLost(this), this.tipOnly);
+      const view = tipsOf(await readRefundWithLost(this), this.tipOnly);
+      const bill = view.billExtra;
+      const refresh = async () => this.#open() && this.#load(true);
+      this.waiting = bill?.pending
+        ? await this.waitingBill?.(bill.workingOrderId, refresh)
+        : undefined;
+      this.view = view;
       if (this.cancelCollectionId) this.#fillCollection(this.view);
       else if (this.tipOnly && !this.purpose && tipReady(this.view, this.#offered("extra")))
         this.#choose("extra");
       return this.view;
     } catch (error) {
+      if (clearOnFailure) this.view = null;
       this.loadRefusal = readRefusalOf(error);
       return undefined;
     }
@@ -285,11 +283,11 @@ export class TillGiveBackDialog extends LitElement {
     }
     this.reasonsLoading = false;
   }
-  #offered(purpose: GiveBackPurpose): GiveBackWay[] {
+  #offered(purpose: Give.GiveBackPurpose): Give.GiveBackWay[] {
     if (this.cancelCollectionId) return this.view!.ways;
     return offeredWays(this.view!, purpose, this.capabilities.includes("take-cash"), this.tipOnly);
   }
-  #way(): GiveBackWay | undefined {
+  #way(): Give.GiveBackWay | undefined {
     if (!this.purpose) return undefined;
     return this.#offered(this.purpose).find((way) => way.way === this.draft.way && usable(way));
   }
@@ -303,14 +301,14 @@ export class TillGiveBackDialog extends LitElement {
       ? way.extraLeft
       : "0.00";
   }
-  #fillCollection(view: GiveBackView): void {
+  #fillCollection(view: Give.GiveBackView): void {
     this.loadRefusal = collectionRefusal(view);
     if (this.loadRefusal) {
       this.#toChoice();
       this.view = null;
     } else this.#choose("goodwill", { amount: view.ways[0]!.moneyLeft, extraOn: true });
   }
-  #choose(purpose: GiveBackPurpose, filled: Partial<Draft> = {}): void {
+  #choose(purpose: Give.GiveBackPurpose, filled: Partial<Draft> = {}): void {
     const offered = this.#offered(purpose);
     const way = offered.find(usable);
     this.purpose = purpose;
@@ -349,7 +347,7 @@ export class TillGiveBackDialog extends LitElement {
     if (!["reasonId", "note", "outsideNote", "corrective"].some((key) => key in change))
       void this.#preview();
   }
-  #pickPortions(line: GiveBackLine, count: number): void {
+  #pickPortions(line: Give.GiveBackLine, count: number): void {
     this.amountTyped = false;
     const portionCounts = { ...this.draft.portionCounts, [line.id]: count };
     this.#set({
@@ -364,7 +362,7 @@ export class TillGiveBackDialog extends LitElement {
     const hasLines = this.purpose !== "dishes" || this.draft.lineIds.length > 0;
     return this.#way() !== undefined && hasLines;
   }
-  #request(): GiveBackRequest | null {
+  #request(): Give.GiveBackRequest | null {
     const { purpose, draft, view } = this;
     if (purpose === null || !this.#chosen() || this.#errors().has("amount")) return null;
     const request = refundRequest(purpose, draft, this.#extra(), view!);
@@ -392,7 +390,7 @@ export class TillGiveBackDialog extends LitElement {
     const request = this.#request();
     return request === null ? null : JSON.stringify(request);
   }
-  #answer(): GiveBackPreview | null {
+  #answer(): Give.GiveBackPreview | null {
     const shown = this.preview;
     return shown !== null && "answer" in shown && shown.key === this.#key() ? shown.answer : null;
   }
@@ -421,7 +419,7 @@ export class TillGiveBackDialog extends LitElement {
     const answer = this.#answer();
     if (answer === null) return;
     const request = this.#request()!;
-    const ask: GiveBackAsk = {
+    const ask: Give.GiveBackAsk = {
       ...(cash && this.#drawer.request),
       request: withCorrective(request, answer.corrective, this.draft.corrective),
       ...reasonAndNotes(this.reasons!, this.draft),
@@ -448,9 +446,9 @@ export class TillGiveBackDialog extends LitElement {
     return !this.changedWhileChecking;
   }
   #pressing(
-    send: (override?: Override) => Promise<GiveBackOutcome>,
+    send: (override?: Override) => Promise<Give.GiveBackOutcome>,
     way: string,
-    needs: GiveBackRight[],
+    needs: Give.GiveBackRight[],
     before?: string,
     rights = needs,
   ): Sending {
@@ -474,7 +472,7 @@ export class TillGiveBackDialog extends LitElement {
       before,
     };
   }
-  #submitting(ask: GiveBackAsk, needs: GiveBackRight[]): Sending {
+  #submitting(ask: Give.GiveBackAsk, needs: Give.GiveBackRight[]): Sending {
     return this.#pressing(
       (override) => this.session.submit(this.saleId, ask, override, needs),
       ask.request.cashInstead ? "cash" : ask.request.way,
@@ -661,13 +659,14 @@ export class TillGiveBackDialog extends LitElement {
     const bill = !this.tipOnly && this.view?.billExtra;
     return bill && positive(bill.overpaid) ? bill : undefined;
   }
-  #choices(view: GiveBackView) {
+  #choices(view: Give.GiveBackView) {
     return refundChoices(view, this.#billExcess, {
       tipOnly: this.tipOnly,
       choose: (purpose) => this.#choose(purpose),
       refundBill: this.refundBill,
       waitText: this.#waitText,
       billStatus: this.billStatus,
+      waiting: view.billExtra?.pending ? this.waiting : undefined,
       pending: this.pendingStatus,
       sent: this.sendRefusal,
       message: this.sendRefusal ? this.#sendRefusalText(this.sendRefusal) : "",
@@ -680,7 +679,7 @@ export class TillGiveBackDialog extends LitElement {
     this.choosingWay = this.#errors(true).size === 0;
     if (!this.choosingWay) void focusPaymentError(this.#feedback, this.shadowRoot!);
   }
-  #details(view: GiveBackView, purpose: GiveBackPurpose) {
+  #details(view: Give.GiveBackView, purpose: Give.GiveBackPurpose) {
     const blocked = this.#refusal();
     if (blocked?.field === "cancelCollectionId")
       return { body: refundReadNotice(blocked, this.fullInvoice) };
@@ -727,7 +726,7 @@ export class TillGiveBackDialog extends LitElement {
       ),
     };
   }
-  #method(purpose: GiveBackPurpose) {
+  #method(purpose: Give.GiveBackPurpose) {
     const answer = this.#answer();
     const refusal = this.#refusal();
     const sent = this.sendRefusal;
@@ -859,7 +858,8 @@ export class TillGiveBackDialog extends LitElement {
     return step.kind === "done" && !waitsForCard(step.outcome) ? step.outcome.underWay : null;
   }
   readonly #wayOf = (step: { way: string }) => this.view?.ways.find((row) => row.way === step.way);
-  readonly #waitText = (r: GiveBackWaitReason) => waitReasonText(r, this.fullInvoice, this.view);
+  readonly #waitText = (r: Give.GiveBackWaitReason) =>
+    waitReasonText(r, this.fullInvoice, this.view);
   readonly #close = () => void this.refundDialog?.requestClose("cancel");
   readonly #findBill = () => {
     this.#closeDestination = { destination: "find-bill" };

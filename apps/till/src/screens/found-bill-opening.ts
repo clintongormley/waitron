@@ -5,7 +5,7 @@ import * as bills from "./find-bill-open.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
 import { ReceiptReopen } from "./receipt-reopen.js";
 import * as collection from "./found-bill-refresh.js";
-import { closedBillHistory } from "../widgets/bill-payments-list.js";
+import { closedBillHistory, waitingForSumUp, waitingLabel } from "../widgets/bill-payments-list.js";
 import { rememberFailedCard } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
 import { definitelyRefused, withinLimit } from "../state/write-answer.js";
@@ -28,6 +28,7 @@ import type { StringKey } from "../i18n/strings.js";
 import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
+import { money } from "../widgets/give-back-result.js";
 import { receiptPrinterOf } from "../widgets/give-back-steps.js";
 import "../widgets/give-back-dialog.js";
 import type { ReceiptRefundStatus } from "../widgets/payment-taken.js";
@@ -400,6 +401,28 @@ export class FoundBillOpening {
     const receipt = this.host.result();
     return html`<till-give-back-dialog
       .collectionNumber=${open.cancelCollectionId && receipt ? orderLabelFor(receipt.orderNumber) : ""}
+      .waitingBill=${async (id: string, refresh: () => Promise<unknown>) => {
+        const api = this.host.api();
+        const balance = await withinLimit(
+          (signal) => api.getBillBalance(id, { signal }),
+          TABLE_REQUEST_LIMIT_MS,
+        ).catch(() => undefined);
+        if (!balance || balance.workingOrderId !== id || this.host.givingBack !== open) return;
+        const waiting = balance.payments.flatMap((p) => p.refunds.filter(waitingForSumUp));
+        if (!waiting.length) return;
+        return html`${waiting.map(
+          (r) =>
+            html`<p role="status">
+                ${waitingLabel()} · ${money(moneyPlus(r.appliedAmount, r.tipAmount))}
+              </p>
+              ${refundActions(balance, r, {
+                api,
+                permissions: this.host.permissions(),
+                capabilities: this.host.capabilities(),
+                refresh,
+              })}`,
+        )}`;
+      }}
       .refundBill=${refund}
       .billStatus=${note}
       .api=${this.host.api()}

@@ -106,6 +106,11 @@ function tippedExtra(view: GiveBackView) {
   return { label, hint, detail, title: detail ? `${label} · ${other}` : label };
 }
 
+export type WaitingBill = (
+  id: string,
+  refresh: () => Promise<unknown>,
+) => Promise<TemplateResult | undefined>;
+
 /** What the refund is for. Check again, while a card refund waits, is pinned with any refusal. */
 export function refundChoices(
   view: GiveBackView,
@@ -116,6 +121,7 @@ export function refundChoices(
     refundBill: (id: string, excess: string) => void;
     waitText: (reason: GiveBackWaitReason) => string;
     billStatus?: ReceiptRefundStatus;
+    waiting?: TemplateResult | undefined;
     pending: string;
     sent: SendRefusal | null;
     message: string;
@@ -150,7 +156,9 @@ export function refundChoices(
   const status = options.pending || billStatus?.said;
   const payers = payerAmounts(billStatus?.repaid ?? [], currentLocale());
   const checkAgain =
-    view.billExtra?.pending || view.ways.some((way) => way.pending) ? options.check : null;
+    (view.billExtra?.pending && !options.waiting) || view.ways.some((way) => way.pending)
+      ? options.check
+      : null;
   const reason = bill?.destinations.find((offer) => offer.reason)?.reason;
   const refusal =
     !bill?.pending && reason && !bill?.destinations.some((offer) => offer.available)
@@ -173,7 +181,7 @@ export function refundChoices(
             <div>${rows}</div>`
     }
     ${bill && tip ? html`<p data-held-tip>${tip.label} <span>${tip.hint}</span></p>` : nothing}
-    ${bill?.pending ? html`<p role="status">${codeMessage("bill.refund_in_progress")}</p>` : nothing}
+    ${options.waiting ?? (bill?.pending ? html`<p role="status">${codeMessage("bill.refund_in_progress")}</p>` : nothing)}
     ${
       checkAgain === null
         ? html`<wt-form-actions .error=${error}>${recovery}</wt-form-actions>`

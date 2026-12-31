@@ -37,7 +37,7 @@ export function refundLookup(
             " {time}",
             "\u00a0{time}",
           ),
-          { time },
+          { time: time.replaceAll(" ", "\u00a0") },
         )
       : "",
   };

@@ -137,6 +137,70 @@ describe("A737 post-invoice refund integration", () => {
     await expect.poll(() => view.equipment).toMatchObject(equipment);
   });
   describe("Give money back", () => {
+    it("checks the waiting SumUp bill refund from Refund and refreshes the choices", async () => {
+      const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00", destinations: [] };
+      const at = "2026-12-01T10:00:00Z";
+      const balance = balanceOf({
+        workingOrderId: bill.workingOrderId,
+        payments: [
+          paymentOf({
+            method: "card",
+            refunds: [
+              {
+                id: "r1",
+                paymentId: "pay-1",
+                submissionId: "request",
+                appliedAmount: "5.00",
+                tipAmount: "0.00",
+                reason: "Extra",
+                state: "pending",
+                createdAt: at,
+                completedAt: null,
+                provider: "sumup",
+                sentAt: at,
+                lastLookupAnswer: "none",
+                lastLookupAt: "2026-12-01T10:02:00Z",
+              },
+            ],
+          }),
+        ],
+      });
+      const checkBillRefund = vi
+        .fn()
+        .mockResolvedValueOnce(balance)
+        .mockResolvedValue(balanceOf({ workingOrderId: "wo-4" }));
+      const { el } = await open(
+        giving({
+          getBillBalance: vi.fn().mockResolvedValue(balance),
+          checkBillRefund,
+          readGiveBack: vi.fn(async () =>
+            checkBillRefund.mock.calls.length > 1
+              ? { ...VIEW, extraPaid: "0.00" }
+              : { ...VIEW, billExtra: { ...bill, pending: true } },
+          ),
+        }),
+      );
+      const root = (await openGiveBack(el)).shadowRoot!;
+      const actions = () => root.querySelector("till-refund-waiting")?.shadowRoot;
+      await expect.poll(() => actions()?.textContent).toContain(t("refund_waiting.count"));
+      expect(root.textContent).toContain(t("refund_waiting.row").replace("{provider}", "SumUp"));
+      expect(root.querySelector("[data-check-pending]")).toBeNull();
+      pastEarlyPress();
+      await userEvent.click(actions()!.querySelector<HTMLElement>("wt-button")!);
+      await expect
+        .poll(() => actions()?.textContent)
+        .toContain(t("refund_waiting.still").replace("{provider}", "SumUp"));
+      pastEarlyPress();
+      await userEvent.click(actions()!.querySelector<HTMLElement>("wt-button")!);
+      await expect.poll(() => root.querySelector("[data-choice=goodwill]")).toBeTruthy();
+      expect(root.querySelector("[data-choice=extra]")).toBeNull();
+      expect(checkBillRefund.mock.calls).toEqual([
+        ["wo-4", "r1", { signal: expect.any(AbortSignal) }],
+        ["wo-4", "r1", { signal: expect.any(AbortSignal) }],
+      ]);
+      expect(actions()).toBeUndefined();
+    });
+
     it("checks a pending day-close refund again and explains a disabled cash offer", async () => {
       const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00" };
       const cash = {
