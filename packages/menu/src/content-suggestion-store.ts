@@ -13,7 +13,8 @@ import {
   readLiveItems,
   readSuggestionGaps,
   suggestionRef,
-  suggestionSource,
+  sameNameSource,
+  storedNameBaseline,
 } from "./content-suggestion-collect.js";
 import {
   readSuggestionRun,
@@ -99,8 +100,9 @@ function validFix(fix: Fix, missing: readonly string[], languages: readonly stri
 
 export type PageStored = "stored" | "complete" | "ended" | "stale";
 
-function nameEvidence(target: TranslationTarget): string {
+function nameEvidence(target: TranslationTarget, staffName?: string): string {
   return JSON.stringify({
+    staffName,
     ...(JSON.parse(target.expected) as Record<string, unknown>),
     field: "name",
   });
@@ -152,9 +154,17 @@ export async function storeSuggestionPage(
     const { missing, source } = job.sent[key]!;
     const live = current.get(key);
     const entry = live?.entry;
-    const submitted = JSON.parse(source) as { staffName: string };
-    const sourceMatches =
-      !!entry && isDeepStrictEqual(submitted, JSON.parse(suggestionSource(entry)));
+    const submitted = JSON.parse(source) as {
+      staffName: string;
+      effectiveDefaultText: string | null;
+      owners: unknown;
+      structure: unknown;
+    };
+    const sameItem =
+      !!entry &&
+      isDeepStrictEqual(submitted.owners, entry.target.owners) &&
+      isDeepStrictEqual(submitted.structure, entry.structure);
+    const sourceMatches = sameItem && submitted.staffName === entry.target.name;
     const rows = new Map<string | null, PlannedRow>();
     let usable = result.placeholder;
     for (const [language, name] of Object.entries(result.names)) {
@@ -168,7 +178,12 @@ export async function storeSuggestionPage(
         continue;
       }
       usable = true;
-      if (!live || !sourceMatches || !languages.includes(language)) {
+      if (
+        !live ||
+        !sameItem ||
+        !sameNameSource(submitted, entry.target, settings) ||
+        !languages.includes(language)
+      ) {
         dropped += 1;
         continue;
       }
@@ -177,7 +192,11 @@ export async function storeSuggestionPage(
         dropped += 1;
         continue;
       }
-      rows.set(language, { ...emptyRow(language), text: trimmed, expected: nameEvidence(target) });
+      rows.set(language, {
+        ...emptyRow(language),
+        text: trimmed,
+        expected: nameEvidence(target, submitted.staffName),
+      });
     }
     const effective: Record<string, string> = entry ? effectiveNames(entry) : {};
     for (const fix of result.corrections) {
@@ -358,6 +377,10 @@ async function projectSuggestions(
     const target = row.language === null ? null : resolved;
     const languageFix = row.fixField !== null && row.fixField !== "internal";
     const evidence = target === null ? null : nameEvidence(target);
+    const baseline =
+      row.text !== null && row.expected
+        ? storedNameBaseline(row.expected, resolved, settings)
+        : row.expected;
     const view: ContentSuggestionView = {
       id: row.id,
       kind: row.kind,
@@ -383,10 +406,10 @@ async function projectSuggestions(
       // content_suggestions_name_ck).
       stale:
         (row.text !== null || languageFix) &&
-        (row.expected === null ||
+        (baseline === null ||
           target === null ||
           (languageFix && target.effectiveSelectedText !== row.fixWrong) ||
-          suggestionStale(row.expected, evidence!, parse)),
+          suggestionStale(baseline, evidence!, parse)),
     };
     suggestions.push({
       view,

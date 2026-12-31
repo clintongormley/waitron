@@ -33,7 +33,7 @@ import {
 
 const { suite, app } = suggestionSuite();
 
-it.each(["unchanged", "staff name", "included-menu move"] as const)(
+it.each(["unchanged", "main name", "staff name", "included-menu move"] as const)(
   "compares collected suggestions with the submitted item: %s",
   async (change) => {
     const venue = await seedSuggestionVenue(suite.db, { ca: "CLIENT-CA Bread" });
@@ -78,6 +78,11 @@ it.each(["unchanged", "staff name", "included-menu move"] as const)(
           })
           .where(eq(contentSuggestionJobs.id, job.id));
       }
+      if (change === "main name")
+        await tx
+          .update(products)
+          .set({ customerName: { ca: "New main" } })
+          .where(eq(products.id, id));
       if (change === "staff name")
         await tx.update(products).set({ name: "STAFF clarified bread" }).where(eq(products.id, id));
       if (change === "included-menu move")
@@ -113,8 +118,10 @@ it.each(["unchanged", "staff name", "included-menu move"] as const)(
     const rows = page.suggestions.filter((row) => row.itemId === id);
     expect(rows.filter((row) => row.text !== null)).toHaveLength(change === "unchanged" ? 1 : 0);
     expect(rows.filter((row) => row.fix?.field === "ca")).toHaveLength(
-      change === "unchanged" ? 1 : 0,
+      change === "unchanged" || change === "main name" ? 1 : 0,
     );
+    if (change === "main name")
+      expect(rows.find((row) => row.fix?.field === "ca")?.stale).toBe(true);
     expect(rows.find((row) => row.fix?.field === "internal")?.fix).toEqual({
       field: "internal",
       wrong: "Staff wording",
@@ -128,7 +135,7 @@ it.each(["unchanged", "staff name", "included-menu move"] as const)(
     expect(stored).toMatchObject({
       done: 1,
       failed: Object.keys(job.sent).length - 1,
-      dropped: change === "unchanged" ? 0 : 2,
+      dropped: change === "unchanged" ? 0 : change === "main name" ? 1 : 2,
     });
   },
 );

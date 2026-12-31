@@ -21,9 +21,22 @@ import {
   startSuggestionRun,
 } from "../src/content-suggestion-jobs.js";
 import type { SuggestionResult } from "../src/content-suggestion-types.js";
+import { resolveTranslationCells } from "../src/content-translation-cells.js";
 import type { TranslationContext } from "../src/content-translation-targets.js";
 
 export const context: TranslationContext = { fallbackLanguage: "ca", required: [] };
+
+export async function productEvidence(tx: Transaction, id: string, language: string) {
+  const { cells } = await resolveTranslationCells(
+    tx,
+    [{ kind: "product", id, language, field: "name" }],
+    context,
+  );
+  return JSON.stringify({
+    staffName: cells[0]!.staffText,
+    ...(JSON.parse(cells[0]!.expected) as Record<string, unknown>),
+  });
+}
 
 export function suggestionSuite() {
   const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });

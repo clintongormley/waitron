@@ -86,9 +86,45 @@ export function effectiveNames(entry: LiveTarget): Record<string, string> {
 export function suggestionSource(entry: LiveTarget): string {
   return JSON.stringify({
     staffName: entry.target.name,
+    effectiveDefaultText: entry.target.effectiveDefaultText,
     owners: entry.target.owners,
     structure: entry.structure,
   });
+}
+
+export function sameNameSource(
+  before: { staffName?: string; effectiveDefaultText?: string | null },
+  target: TranslationTarget,
+  settings: TranslationSettings,
+): boolean {
+  const ownSource = settings.contributions?.some(
+    (c) => c.kind === target.kind && c.suggestionSource,
+  );
+  return (
+    before.staffName !== undefined &&
+    (ownSource || before.staffName === target.name) &&
+    before.effectiveDefaultText !== undefined &&
+    (blankName(before.effectiveDefaultText) ||
+      before.effectiveDefaultText === target.effectiveDefaultText)
+  );
+}
+
+export function storedNameBaseline(
+  expected: string,
+  target: TranslationTarget,
+  settings: TranslationSettings,
+): string | null {
+  try {
+    const source = JSON.parse(expected) as {
+      staffName?: string;
+      effectiveDefaultText?: string | null;
+    };
+    if (!sameNameSource(source, target, settings)) return null;
+    delete source.staffName;
+    return JSON.stringify(source);
+  } catch {
+    return null;
+  }
 }
 
 /** The live items among `refs`, keyed by ref. */
@@ -463,7 +499,12 @@ export async function pruneSuggestions(
         }
         return false;
       }
-      return !gap || !gap.missing.has(row.language!);
+      return (
+        !gap ||
+        !gap.missing.has(row.language!) ||
+        !row.expected ||
+        !storedNameBaseline(row.expected, gap.target, gaps.settings)
+      );
     })
     .map((row) => row.id);
   for (const batch of batches(gone))

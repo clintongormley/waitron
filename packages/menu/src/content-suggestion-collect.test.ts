@@ -1,4 +1,4 @@
-import { missingSent } from "../test/suggestion-fixture.js";
+import { missingSent, productEvidence } from "../test/suggestion-fixture.js";
 import { storedMenuParts } from "../test/menu-parts.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
@@ -439,9 +439,15 @@ describe("the gaps a run starts from", () => {
           itemId: breadId,
           language: "es",
           text: "CLIENT-ES Bread",
-          expected: "{}",
+          expected: await productEvidence(tx, breadId, "es"),
         },
-        { kind: "product", itemId: oilId, language: "es", text: "CLIENT-ES Oil", expected: "{}" },
+        {
+          kind: "product",
+          itemId: oilId,
+          language: "es",
+          text: "CLIENT-ES Oil",
+          expected: await productEvidence(tx, oilId, "es"),
+        },
       ]);
 
       await pruneSuggestions(tx, context, gaps);
