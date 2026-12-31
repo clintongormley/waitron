@@ -119,7 +119,7 @@ També pots obrir un contracte des de **Quadrant**. Tria **Persona**, obri el me
 
 Si diverses persones seguixen les mateixes regles, crea un perfil a **Contractes → Perfils de regles**. Tria’l a cada contracte. Per exemple, si una persona necessita més descans entre jornades, usa **Regles pròpies** al seu contracte. Trau esta regla per a tornar a aplicar el descans del perfil.
 
-Si algú ja treballava ací quan vas començar a usar Waitron, obri **Abans de Waitron** en el seu contracte. Tria des de quin dia vols comptar les hores. Indica les hores treballades i les vacances fetes eixe any abans d’eixa data, i les hores que li quedaven per gaudir eixe dia. En el perfil de regles, tria si els festius que cauen en vacances descompten dies de vacances.
+Si algú ja treballava ací quan vas començar a usar Waitron, obri **Abans de Waitron** en el seu contracte. Tria des de quin dia vols comptar les hores. Indica les hores treballades i les vacances fetes eixe any abans d’eixa data, i les hores de festa pendents a eixa data. En el perfil de regles, activa **Els festius descompten dies de vacances** si vols que els festius que cauen en vacances compten com a dies de vacances. Pots canviar-ho per a una persona en **Regles pròpies**.
 
 A **Descansos i dies lliures**, tria **2 dies seguits** si no n’hi ha prou amb dos dies lliures separats. Si poses 6 a **Màxim de dies seguits**, el quadrant t’avisa del seté dia, encara que caiga la setmana següent.
 

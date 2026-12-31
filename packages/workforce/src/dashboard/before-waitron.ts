@@ -124,7 +124,7 @@ export function earlierBalance(
     replaces,
     show,
     year,
-    fold: !!saved,
+    fold: !!saved || (first.venue !== null && start > first.venue),
     calendar: country.leave.countedIn === "calendar_days",
   };
 }
@@ -194,6 +194,7 @@ export function earlierCard(
   return html`<wt-disclosure
     card
     heading=${t("beforeWaitron")}
+    .summary=${values.countFrom ? t("hoursCountFrom").replace("{date}", formatAbsoluteDate(values.countFrom, currentLocale())) : ""}
     .open=${!fold}
     .hasError=${!!balance.refused || (feedback.attempted && Object.keys(errors).length > 0)}
   >

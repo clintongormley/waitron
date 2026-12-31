@@ -14,6 +14,13 @@ const words = {
     "gl-ES": "Antes de Waitron",
     "eu-ES": "Waitron baino lehen",
   },
+  hoursCountFrom: {
+    en: "Hours count from {date}",
+    es: "Las horas cuentan desde el {date}",
+    "ca-ES": "Les hores compten des del {date}",
+    "gl-ES": "As horas contan desde o {date}",
+    "eu-ES": "Orduak egun honetatik zenbatzen dira: {date}",
+  },
   countFrom: {
     en: "Count hours from",
     es: "Contar las horas desde",
@@ -38,17 +45,18 @@ const words = {
   owedHours: {
     en: "Time off owed as of that day",
     es: "Horas por librar a esa fecha",
-    "ca-ES": "Hores pendents de gaudir en aquella data",
-    "gl-ES": "Horas por librar nesa data",
-    "eu-ES": "Egun hartan zor ziren atseden-orduak",
+    "ca-ES": "Hores de festa pendents a aquella data",
+    "gl-ES": "Horas por librar a esa data",
+    "eu-ES": "Egun hartan zor ziren libre hartzeko orduak",
   },
 
   owedBy: {
     en: "To be taken by",
     es: "Para librar hasta el",
-    "ca-ES": "Per gaudir fins al",
+    "ca-ES": "Per fer festa fins al",
+    "ca-ES-valencia": "Per a fer festa fins al",
     "gl-ES": "Para librar ata o",
-    "eu-ES": "Hartzeko azken eguna",
+    "eu-ES": "Libre hartzeko azken eguna",
   },
 
   workingUnit: {

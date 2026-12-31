@@ -120,7 +120,7 @@ También puedes abrir un contrato desde **Turnos**. Elige **Persona**, abre el m
 
 Si varias personas siguen las mismas reglas, crea un perfil en **Contratos → Perfiles de reglas**. Elígelo en cada contrato. Por ejemplo, si una persona necesita más descanso entre jornadas, usa **Reglas propias** en su contrato. Quita esa regla para volver a usar el descanso del perfil.
 
-Si alguien ya trabajaba aquí cuando empezaste a usar Waitron, abre **Antes de Waitron** en su contrato. Elige desde qué día quieres contar las horas. Indica las horas trabajadas y las vacaciones tomadas ese año antes de esa fecha, y las horas que le quedaban por librar ese día. En el perfil de reglas, elige si los festivos que caen en vacaciones descuentan días de vacaciones.
+Si alguien ya trabajaba aquí cuando empezaste a usar Waitron, abre **Antes de Waitron** en su contrato. Elige desde qué día quieres contar las horas. Indica las horas trabajadas y las vacaciones tomadas ese año antes de esa fecha, y las horas que tenía pendientes de librar a esa fecha. En el perfil de reglas, activa **Los festivos gastan días de vacaciones** si quieres que los festivos que caen en vacaciones cuenten como días de vacaciones. Puedes cambiarlo para una persona en **Reglas propias**.
 
 En **Descansos y días libres**, elige **2 días seguidos** si no bastan dos días libres separados. Si pones 6 en **Máximo de días seguidos**, el cuadrante te avisa del séptimo día, aunque caiga en la semana siguiente.
 

@@ -49,10 +49,19 @@ it("saves earlier figures to the minute with no change of terms or extra date qu
     ],
   });
 });
+it("folds a later hire at the start of employment before any figures are saved", async () => {
+  const { root } = await show([original], "light", undefined, [], false, {
+    firstClockIns: { venue: "2025-12-31", person: "2026-01-05" },
+  });
+  const card = root.querySelector("wt-disclosure")!;
+  expect(card.open).toBe(false);
+  expect(card.summary).toMatch(/Hours count from 1\sJan\s2026/);
+});
 it("folds a saved balance, warns on clearing corrected holidays and requires a date for minutes alone", async () => {
   const { root, type, save, request } = await open({ ...empty, holidayDays: 5 });
   const card = root.querySelector("wt-disclosure")!;
   expect(card.open).toBe(false);
+  expect(card.summary).toMatch(/Hours count from 1\sNov\s2026/);
   card.open = true;
   await card.updateComplete;
   expect(root.textContent).not.toContain("takes away");

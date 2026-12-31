@@ -77,7 +77,7 @@ Tamén podes abrir un contrato desde **Cadro de quendas**. Escolle **Persoa**, a
 
 Se varias persoas seguen as mesmas regras, crea un perfil en **Contratos → Perfís de regras**. Escólleo en cada contrato. Por exemplo, se unha persoa precisa máis descanso entre xornadas, usa **Regras propias** no seu contrato. Retira esa regra para volver aplicar o descanso do perfil.
 
-Se alguén xa traballaba aquí cando empezaches a usar Waitron, abre **Antes de Waitron** no seu contrato. Escolle desde que día queres contar as horas. Indica as horas traballadas e as vacacións gozadas ese ano antes desa data, e as horas que lle quedaban por librar ese día. No perfil de regras, escolle se os festivos que caen nas vacacións descontan días de vacacións.
+Se alguén xa traballaba aquí cando empezaches a usar Waitron, abre **Antes de Waitron** no seu contrato. Escolle desde que día queres contar as horas. Indica as horas traballadas e as vacacións gozadas ese ano antes desa data, e as horas por librar a esa data. No perfil de regras, activa **Os festivos descontan días de vacacións** se queres que os festivos que caen nas vacacións conten como días de vacacións. Podes cambialo para unha persoa en **Regras propias**.
 
 En **Descansos e días libres**, escolle **2 días seguidos** se non abondan dous días libres separados. Se pos 6 en **Máximo de días seguidos**, o cadro de quendas avísate do sétimo día, aínda que caia na semana seguinte.
 
