@@ -286,6 +286,26 @@ it("charges and files the meal when each box refunded half the booking payment",
   expect(await filed(now)).toBe("5.00");
 });
 
+it.each([
+  ["controlled", "6.00"],
+  ["emergency", "0.00"],
+] as const)(
+  "after this switch: %s, offers %s of a 10.00 booking payment when the old box's 4.00 refund comes back",
+  async (scenario, applied) => {
+    const { old, billId, mia } = await tables(2);
+    on(old).ok(await take(old, billId, mia));
+    const now = await takeOverOnCopy(old, "N", scenario);
+    const { ok, onAdvance, settled } = on(old);
+    await onAdvance.cancel(billId, "Small plate");
+    const { id } = (await onAdvance.balance(billId)).payments[0]!;
+    ok(await settled.refund(billId, id, "4.00", { overpaid: true, outside: true }));
+    expect(await returnedTo(now, old)).not.toContain(false);
+    expect((await on(now).onAdvance.balance(billId)).payments).toMatchObject([
+      { left: "6.00", refundable: { applied } },
+    ]);
+  },
+);
+
 it.each(["cash", "day close"])(
   "counts no booking money spent elsewhere on reopening (%s)",
   async (finish) => {

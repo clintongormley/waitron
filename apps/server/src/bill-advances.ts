@@ -358,7 +358,10 @@ export async function readBillAdvances(
         or (${late} and not exists (select 1 from returned_rows where row_id=${refunds.id})
           and coalesce(${invoiceCorrections.state},'') <> 'filed')
         then ${refunds.appliedAmount} else 0 end)`.mapWith(Number),
-      applied: sql<number>`sum(${refunds.appliedAmount})`.mapWith(Number),
+      applied: sql<number>`sum(case when ${returnedRows.rowId} is not null
+        and ${invoiceCorrectionRefunds.id} is null then 0 else ${refunds.appliedAmount} end)`.mapWith(
+        Number,
+      ),
       plain:
         sql<number>`sum(case when ${invoiceCorrectionRefunds.id} is null then ${refunds.appliedAmount} else 0 end)`.mapWith(
           Number,
