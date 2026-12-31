@@ -80,13 +80,7 @@ import {
   type Transaction,
   readVenueClock,
 } from "@waitron/db";
-import {
-  box,
-  readHandoverRestriction,
-  readMirrorLink,
-  readNodeMode,
-  setSingletonRole,
-} from "@waitron/node-db";
+import { box, readMirrorLink, readNodeMode, setSingletonRole } from "@waitron/node-db";
 import { readVenueAuthority } from "./boot-peer-check.js";
 import { placeFirstCopy } from "./spare-copy-placement.js";
 import { startSpareFollow } from "./spare-follow.js";
@@ -94,14 +88,7 @@ import { startSpareJoin } from "./spare-join.js";
 import { runSpareSettings } from "./spare-settings.js";
 import { spareDiskSlotJob } from "./spare-disk-slot.js";
 import { finishPromotedRole } from "./promoted-role.js";
-import {
-  emergencyStop,
-  recordSupersededAtStart,
-  closeSupersededOperation,
-  createMainBoxAsk,
-  repairAtStart,
-  runStartPeerCheck,
-} from "./start-peer-check.js";
+import { createMainBoxAsk, repairAtStart, runStartPeerCheck } from "./start-peer-check.js";
 import { loadKeyRing } from "@waitron/credentials";
 import { registerModulePermissions, withPassiveManagementRead } from "@waitron/identity";
 import { mountDeviceLiveApi } from "./device-live-api.js";
@@ -248,11 +235,11 @@ import {
 import { mountHandoverSourceStartApi } from "./handover-source-start-api.js";
 import { mountHandoverStatusApi } from "./handover-status-api.js";
 import { mountNodeMembershipApi } from "./node-membership-api.js";
-import { readReplacedResetPhase } from "./replaced-reset.js";
 import {
   openStartupWait,
   waitForStartupBucket,
-  watchSilentPeer,
+  startupRecovery,
+  waitForStartupPeer,
   silentPeer,
 } from "./startup-wait.js";
 import {
@@ -1255,32 +1242,9 @@ async function bootServer(
       cloudVenue,
       listenBox,
     });
-  const stop = await readHandoverRestriction(store.node, node.nodeId);
-  const heldAtStop = stop && (await readNodeMembership(db));
-  const restoreOnlyUrl =
-    stop?.kind === "superseded" &&
-    stop.operationId === null &&
-    heldAtStop &&
-    heldAtStop.body.term < stop.membershipTerm &&
-    !heldAtStop.body.revoked?.includes(node.nodeId) &&
-    heldAtStop.body.nodes.some(
-      (row) => row.nodeId === node.nodeId && row.standing === "serving-primary",
-    )
-      ? heldAtStop.body.nodes.find(
-          (row) => row.nodeId === stop.successorNodeId && row.standing === "serving-secondary",
-        )?.contactUrl
-      : undefined;
-  const canRecover = async (record: typeof stop) =>
-    record !== null &&
-    ((restoreOnlyUrl !== undefined &&
-      record.successorNodeId === stop?.successorNodeId &&
-      record.operationId === null) ||
-      emergencyStop(record, await readNodeMembership(db))) &&
-    (await readReplacedResetPhase(config.stateDir)) === null;
-  if (stop) {
-    await closeSupersededOperation({ node: store.node, nodeId: node.nodeId }, log);
-    if (!(await canRecover(stop))) return restrictedStart();
-  }
+  const recovery = await startupRecovery(db, store.node, node.nodeId, config.stateDir, log);
+  const { stop } = recovery;
+  if (stop && !(await recovery.canRecover(stop))) return restrictedStart();
   const replacementHold = async (evidence?: Replacement): Promise<StartedServer> => {
     const runner = createJobRunner({ now, log });
     const stop = () => runner.stopJobs();
@@ -1353,52 +1317,16 @@ async function bootServer(
   if (stop && initialAxes.mode === "mirror") return restrictedStart();
   if (initialAxes.mode !== "mirror") {
     if (!stop) await repairAtStart({ db, node: store.node, nodeId: config.node.nodeId });
-    const watchReplacement = () => {
-      return watchSilentPeer(
-        restrictedStart(),
-        checkAtStart,
-        async () => canRecover(await readHandoverRestriction(store.node, node.nodeId)),
-        restart,
-        log,
-        startupWait.intervalMs,
-      );
-    };
-    let outcome = await checkAtStart();
-    if (stop && !silentPeer(outcome)) return watchReplacement();
-    canCheckBucket = outcome.result === "proceed" && outcome.hasCountedPeer !== true;
-    if (outcome.result === "wait") {
-      const waitingStart = openStartupWait(startupWait, {
-        kind: "peer",
-        emergency: stop ?? undefined,
-        restoreOnlyUrl,
-        waitingOn: outcome.waitingOn ?? [],
-        reply: outcome.reply,
-        pauseSales: outcome.pauseSales,
-        held: await readNodeMembership(db),
-        check: checkAtStart,
-      });
-      announceWaiting(waitingStart.server);
-      const end = await waitingStart.ended;
-      if (end.kind === "stopped") return waitingStart.server;
-      carriedOnWithoutPeer = end.kind === "carried-on";
-      if (stop && !carriedOnWithoutPeer) return watchReplacement();
-      outcome = end.kind === "checked" ? end.outcome : { result: "proceed", successorNodeId: null };
-    }
-    if (outcome.result === "superseded" && outcome.successorNodeId !== null) {
-      // The check saved any newer chart in venue.db first; the restriction goes to node.db after.
-      const held = await readNodeMembership(db);
-      await recordSupersededAtStart(
-        { node: store.node, nodeId: config.node.nodeId },
-        outcome.successorNodeId,
-        held?.body.term ?? 0,
-        outcome.plannedOperationId,
-      );
-      return (await canRecover(await readHandoverRestriction(store.node, node.nodeId)))
-        ? watchReplacement()
-        : restrictedStart();
-    }
-    // `superseded` with no successor comes only from a newer chart that fences this box, which the
-    // check handed to `saveVerifiedMembership`; once saved, the chart read below fences it (Ruling R7).
+    const peer = await waitForStartupPeer(
+      startupWait,
+      recovery,
+      checkAtStart,
+      restrictedStart,
+      announceWaiting,
+    );
+    if ("server" in peer) return peer.server;
+    canCheckBucket = peer.canCheckBucket;
+    carriedOnWithoutPeer = peer.carriedOnWithoutPeer;
   }
   // Read without re-verifying: boot trusts its own held row as it trusts the deployment axes.
   const heldMembership = await readNodeMembership(db);

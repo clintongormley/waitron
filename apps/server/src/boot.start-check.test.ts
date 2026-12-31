@@ -926,6 +926,10 @@ describe("the start check on a real start", () => {
       server = undefined;
       await new Promise<void>((done) => peer!.close(() => done()));
       peer = undefined;
+      const rig = await smtpRig("accepted", false);
+      onTestFinished(() => rig.close().finally(vi.useRealTimers));
+      await saveSmtpForTest(suite.db, loadKeyRing(KEY_ENV), rig.config);
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
       beforeServerStarts();
       server = await startServer(booted.env, booted.env, {
         waitingStart: { intervalMs: 60_000, secure: () => true },
@@ -938,6 +942,8 @@ describe("the start check on a real start", () => {
         acceptingSales: false,
       });
       if (scenario === "emergency") {
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        await vi.waitFor(() => expect(rig.messages).toHaveLength(1), { timeout: 5000 });
         const response = await fetch(base + "/carry-on", {
           method: "POST",
           body: new URLSearchParams({
