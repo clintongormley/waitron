@@ -787,6 +787,39 @@ it.each([false, true])(
   },
 );
 
+it.each([false, true])(
+  "keeps the first part's surplus after a short second part (new contract: %s)",
+  async (separate) => {
+    let id = employmentId;
+    if (separate) {
+      await suite.db.update(api.employments).set({ endDate: "2026-01-14" });
+      const [next] = await suite.db
+        .insert(api.employments)
+        .values({ personId: worker, startDate: "2026-01-15" })
+        .returning();
+      id = next!.id;
+    }
+    await suite.db
+      .insert(api.employmentTerms)
+      .values({
+        employmentId: id,
+        startsOn: "2026-01-15",
+        fullTime: true,
+        minutesPerWeek: 2400,
+        differences: { noticeDays: 7 },
+      });
+    await work(3, Array<number>(23).fill(480));
+    const { snapshot } = await close({ period: january });
+    expect(snapshot.summaries[0]!.net).toMatchObject({
+      extraMinutes: separate ? 960 : 411,
+      parts: [
+        { workedMinutes: 5760, contractedMinutes: 4800, extraMinutes: separate ? 960 : 411 },
+        { workedMinutes: 5280, contractedMinutes: 5829, extraMinutes: 0 },
+      ],
+    });
+  },
+);
+
 it("marks a closed month when the province has no calendar", async () => {
   await run((tx) => saveVenueFields(tx, { province: "Madird" }, null));
   expect((await close()).snapshot.missingHolidayYear).toBe(true);

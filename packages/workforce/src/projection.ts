@@ -38,7 +38,6 @@ export interface WorkSession {
 
 export interface DailyWorkTotal {
   workDate: string;
-  /** All the day's sessions summed, so the daily target is compared against the whole day. */
   workedMinutes: number;
   contractedTargetMinutes: number;
   overtimeMinutes: number;
@@ -53,7 +52,6 @@ export interface PeriodSummary {
   dailyAccrualOvertimeMinutes: number;
   /** `max(0, workedMinutes − contractedMinutes)` — the period-net model (art. 34.2). */
   periodNetOvertimeMinutes: number;
-  /** The headline selected by `headlineModel`. NOT authoritative. */
   overtimeMinutes: number;
   /** Ascending by `workDate`. */
   days: DailyWorkTotal[];

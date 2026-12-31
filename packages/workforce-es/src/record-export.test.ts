@@ -630,6 +630,15 @@ it("retains unknown actor references instead of dropping their decisions", async
 });
 
 it.each([
+  ["gl-ES", "Por riba do contratado (minutos)"],
+  ["ca-ES", "Per sobre del que s’ha contractat (minuts)"],
+  ["ca-ES-valencia", "Per sobre del que s’ha contractat (minuts)"],
+] as const)("labels the monthly excess in %s", async (locale, label) => {
+  const exported = await doc({ locale });
+  const summary = exported.sections.find((s) => s.key === "frozen-summaries")!;
+  expect(summary.columns.find((c) => c.key === "overtimeMinutes")!.label).toBe(label);
+});
+it.each([
   {
     locale: "gl-ES",
     holders: ["Persoa traballadora", "Representantes legais", "Inspección de Traballo"],
