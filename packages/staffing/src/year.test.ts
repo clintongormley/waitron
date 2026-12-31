@@ -79,6 +79,25 @@ it("deducts a break only for the position that continues into the touching block
     return role!.id;
   });
   expect((await read(2026)).seasons[0]!.required[role]).toBe(705);
+  await withTransaction(suite.db, (tx) =>
+    saveSeasonStaffing(tx, v.seasonId, [
+      {
+        area: { kind: "department", id: v.departmentId },
+        weekday: 5,
+        blocks: [
+          ["09:00", "12:00"],
+          ["10:00", "11:00"],
+          ["12:00", "16:00"],
+        ].map(([startsAt, endsAt]) => ({
+          staffRoleId: role,
+          headcount: 1,
+          startsAt: startsAt!,
+          endsAt: endsAt!,
+        })),
+      },
+    ]),
+  );
+  expect((await read(2026)).seasons[0]!.required[role]).toBe(465);
 });
 
 it("splits a May hire by day and uses the same hours only once across two roles", async () => {
@@ -178,6 +197,8 @@ it("deducts booked days once and puts unbooked leave in the season with more spa
   const result = await read(2027);
   expect(result.seasons.map((s) => s.contracted[role])).toEqual([141 * 240, 212 * 240]);
 
+  const later = await read(2029);
+  expect(later.seasons.map((s) => s.contracted[role])).toEqual([139 * 240, 214 * 240]);
   await suite.db.insert(employmentTerms).values({
     employmentId,
     profileId,
@@ -217,12 +238,125 @@ it("can move a shared cook to service when the other cook only doubles as a port
       {
         area: { kind: "station", id: v.stationId },
         weekday: 4,
-        blocks: roles
-          .slice(0, 2)
-          .map((r) => ({ staffRoleId: r.id, headcount: 1, startsAt: "12:00", endsAt: "14:00" })),
+        blocks: roles.slice(0, 2).map((r, i) => ({
+          staffRoleId: r.id,
+          headcount: 1,
+          startsAt: i ? "13:00" : "12:00",
+          endsAt: i ? "15:00" : "14:00",
+        })),
       },
     ]);
     return roles.map((r) => r.id);
   });
   expect((await read(2026)).seasons[0]!.contracted).toEqual({ [cook!]: 240, [server!]: 240 });
+});
+
+it("keeps all four hours for the only porter when a colleague can cover both other roles", async () => {
+  const v = await seedVenueWithStaff(suite.db);
+  const porter = await withTransaction(suite.db, async (tx) => {
+    const roles = await tx
+      .insert(staffRoles)
+      .values([{ name: "Bar" }, { name: "Chef" }, { name: "Porter" }])
+      .returning();
+    const startsOn = "2026-12-31";
+    for (const [index, personId] of [v.ana, v.marc].sort().entries()) {
+      await tx
+        .insert(personStaffRoles)
+        .values(roles.slice(0, 3 - index).map((r) => ({ personId, staffRoleId: r.id })));
+      const [job] = await tx
+        .insert(employments)
+        .values({ personId, startDate: startsOn })
+        .returning();
+      await tx
+        .insert(employmentTerms)
+        .values({ employmentId: job!.id, startsOn, fullTime: false, minutesPerWeek: 1680 });
+    }
+    await saveSeasonStaffing(tx, v.seasonId, [
+      {
+        area: { kind: "station", id: v.stationId },
+        weekday: 4,
+        blocks: roles.map((r, i) => ({
+          staffRoleId: r.id,
+          headcount: 1,
+          startsAt: "12:00",
+          endsAt: ["12:30", "13:00", "15:00"][i]!,
+        })),
+      },
+    ]);
+    return roles[2]!.id;
+  });
+  expect((await read(2026)).seasons[0]!.contracted[porter]).toBe(240);
+});
+
+it.each([false, true])(
+  "places the cook's 80 h of leave without taking needed hours (split %s)",
+  async (split) => {
+    const v = await seedVenueWithStaff(suite.db);
+    const cook = await withTransaction(suite.db, async (tx) => {
+      const [winter] = await tx
+        .insert(seasons)
+        .values({ name: "Winter", startsOn: "01-01" })
+        .returning();
+      const roles = await tx
+        .insert(staffRoles)
+        .values([{ name: "Cook" }, { name: "Waiter" }])
+        .returning();
+      const startsOn = "2027-01-01";
+      const [profile] = await tx
+        .insert(ruleProfiles)
+        .values({ name: "Team", nameFolded: "team" })
+        .returning();
+      const profileId = profile!.id;
+      await tx.insert(ruleProfileVersions).values({
+        profileId,
+        startsOn,
+        figures: { ...(await readCountryWork(tx)).profileStart, holidayDays: 20 },
+      });
+      for (const [i, personId] of [v.ana, v.marc].entries()) {
+        await tx.insert(personStaffRoles).values({ personId, staffRoleId: roles[i]!.id });
+        const [job] = await tx
+          .insert(employments)
+          .values({ personId, startDate: startsOn })
+          .returning();
+        await tx.insert(employmentTerms).values({
+          employmentId: job!.id,
+          startsOn,
+          profileId,
+          fullTime: false,
+          minutesPerWeek: 1680,
+        });
+      }
+      for (const season of [winter!.id, v.seasonId]) {
+        const summer = season === v.seasonId;
+        await saveSeasonStaffing(
+          tx,
+          season,
+          Array.from({ length: 7 }, (_, i) => ({
+            area: { kind: "station" as const, id: v.stationId },
+            weekday: i,
+            blocks: roles.slice(0, summer ? 2 : 1).map((r, index) => ({
+              staffRoleId: r.id,
+              headcount: 1,
+              startsAt: "12:00",
+              endsAt: index ? "16:00" : split ? "15:45" : summer ? "15:00" : "16:00",
+            })),
+          })),
+        );
+      }
+      return roles[0]!.id;
+    });
+    const result = await read(2027);
+    // Summer has 214 days. At 15 minutes spare a day it absorbs 53 h 30 min, leaving 26 h 30 min for winter.
+    expect(result.seasons.map((s) => s.contracted[cook])).toEqual(
+      split ? [34650, 48150] : [36240, 46560],
+    );
+  },
+);
+
+it("keeps the last business day on screen after midnight on New Year’s Eve", async () => {
+  await seedVenueWithStaff(suite.db);
+  const result = await withTransaction(suite.db, (tx) =>
+    readStaffingYear(tx, 2026, new Date("2027-01-01T00:30:00Z")),
+  );
+  expect(result.seasons[0]?.start).toBe("2026-12-31");
 });

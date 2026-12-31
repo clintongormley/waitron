@@ -1,6 +1,6 @@
 import { readVenueClock, type Transaction } from "@waitron/db";
-import { cutoverForBusinessDay } from "@waitron/shared";
-import { addDays, readDayPlan, readSeasons, venueLocalMoment } from "@waitron/venue-service";
+import { businessDayAt, cutoverForBusinessDay } from "@waitron/shared";
+import { addDays, readDayPlan, readSeasons } from "@waitron/venue-service";
 import { serviceMinuteClock } from "./rota-data.js";
 import { resolveStaffing } from "./paint.js";
 import { blockSpan } from "./slots.js";
@@ -9,6 +9,7 @@ import { readBreakRule, readSeasonContracts } from "@waitron/workforce";
 import { plannedMinutes } from "@waitron/workforce/contract-hours";
 
 interface SeasonHours {
+  id: string;
   name: string;
   start: string;
   end: string;
@@ -18,7 +19,7 @@ interface SeasonHours {
 
 export async function readStaffingYear(tx: Transaction, year: number, at: Date) {
   const clock = await readVenueClock(tx);
-  const today = venueLocalMoment(at, clock)?.civilDate;
+  const today = businessDayAt(clock, at);
   const first = year + "-01-01";
   const days: string[] = [];
   for (
@@ -40,6 +41,7 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
     if (!id) continue;
     if (previous !== id) {
       seasons.push({
+        id,
         name: calendar.find((s) => s.id === id)!.name,
         start: day,
         end: day,
@@ -56,17 +58,26 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
     const instant = (wall: number) => new Date((minute?.(wall) ?? wall) * 60_000).toISOString();
     for (const blocks of paint.get(day)!.values()) {
       // Only positions continuing in the same area and role share a break.
+      const ending = new Map<string, string[]>();
       const shifts = blocks.flatMap((block, index) => {
         const { start, end } = blockSpan(block, cutover);
         const startsAt = instant(start);
         const endsAt = instant(end > start ? end : 1440);
-        return Array.from({ length: block.headcount }, (_, position) => ({
-          role: block.staffRoleId,
-          personId: block.staffRoleId + ":" + position,
-          shiftId: index + ":" + position,
-          startsAt,
-          endsAt,
-        }));
+        const key = block.staffRoleId + ":" + endsAt;
+        const positions = ending.get(key) ?? [];
+        ending.set(key, positions);
+        return Array.from({ length: block.headcount }, (_, position) => {
+          const personId =
+            ending.get(block.staffRoleId + ":" + startsAt)?.pop() ?? index + ":" + position;
+          positions.push(personId);
+          return {
+            role: block.staffRoleId,
+            personId,
+            shiftId: index + ":" + position,
+            startsAt,
+            endsAt,
+          };
+        });
       });
       const minutes = plannedMinutes(shifts, rule);
       for (const { role, shiftId } of shifts)
@@ -82,24 +93,8 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
       ids: roles.filter((role) => role.holderIds.includes(personId)).map((role) => role.id),
     }))
     .filter((person) => person.ids.length);
-  const spare = seasons.map(
-    ({ required }, index) =>
-      people.reduce((sum, p) => sum + p.availability[index]!.minutes, 0) -
-      Object.values(required).reduce((a, b) => a + b, 0),
-  );
-  for (const { availability, unbooked } of people) {
-    let remaining = unbooked;
-    for (const i of [...availability.keys()].sort((a, b) => spare[b]! - spare[a]!)) {
-      const season = availability[i]!;
-      if (!season.perDay) continue;
-      const days = Math.min(remaining, season.minutes / season.perDay);
-      const taken = Math.round(days * season.perDay);
-      season.minutes -= taken;
-      spare[i] = spare[i]! - taken;
-      remaining -= days;
-    }
-  }
-  for (const [index, { required, contracted }] of seasons.entries()) {
+  function allocate({ required }: SeasonHours, index: number) {
+    const contracted: Record<string, number> = {};
     const staff = people.map(({ availability, ids }) => ({
       ids,
       left: availability[index]!.minutes,
@@ -118,7 +113,7 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
             if (!used) continue;
             found = cover(other, Math.min(wanted, used), seen);
             if (found > 0) {
-              person.used.set(other, used - found);
+              person.used.set(other, person.used.get(other)! - found);
               break;
             }
           }
@@ -139,9 +134,30 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
       }
       if (needed > left) contracted[id] = needed - left;
     }
+    return { staff, contracted };
+  }
+  // Place leave against each person's unused hours first. Another role's surplus cannot cover them.
+  const provision = seasons.map(allocate);
+  for (const [person, { availability, unbooked }] of people.entries()) {
+    let remaining = unbooked;
+    const free = provision.map(({ staff }) => staff[person]!.left);
+    const order = [...availability.keys()].sort((a, b) => free[b]! - free[a]!);
+    for (const spareOnly of [true, false]) {
+      for (const i of order) {
+        const season = availability[i]!;
+        if (!remaining || !season.perDay) continue;
+        const days = Math.min(remaining, (spareOnly ? free[i]! : season.minutes) / season.perDay);
+        season.minutes -= Math.round(days * season.perDay);
+        remaining -= days;
+      }
+    }
+  }
+  for (const [index, season] of seasons.entries()) {
+    const { staff, contracted } = allocate(season, index);
     for (const { ids, left } of staff) {
       if (left > 0) contracted[ids[0]!] = (contracted[ids[0]!] ?? 0) + left;
     }
+    season.contracted = contracted;
   }
   return {
     seasons,

@@ -1092,6 +1092,7 @@ describe("the staffing year route", () => {
           roles: [{ id: p.waiter, name: "Waiter" }],
           seasons: [
             {
+              id: p.seasonId,
               name: "Summer",
               start: "2026-12-30",
               end: "2026-12-31",

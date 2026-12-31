@@ -408,7 +408,14 @@ export class RotaScreen extends LitElement {
           : area;
     const params: Record<string, string> = { area: chosen ?? "everyone", by: this.choice.by };
     if (view === "year") {
-      this.write(rotaPath("year", { year: this.shownMonth.slice(0, 4), ...params }));
+      const currentWeek =
+        this.view === "week" && this.todayDate && this.shownWeek === mondayOf(this.todayDate);
+      this.write(
+        rotaPath("year", {
+          year: (currentWeek ? this.todayDate : this.shownMonth).slice(0, 4),
+          ...params,
+        }),
+      );
     } else if (view === "month" && this.view === "year") {
       this.write(rotaPath("month", { month: this.shownMonth, ...params }));
     } else if (view === "month") {
@@ -537,7 +544,20 @@ export class RotaScreen extends LitElement {
         view === "year" && month
           ? html`<staffing-year
               .api=${this.api}
-              .needsHref=${needs ? rotaPath("month", needs) : undefined}
+              .needsHref=${
+                this.canMonth
+                  ? (season: string, month: string) => {
+                      const current = new URL(navigationGuardFor(window)?.href ?? location.href);
+                      return keepPainterOrigin(
+                        new URL(
+                          rotaPath("month", { ...params, month, painter: "season", season }),
+                          current,
+                        ),
+                        current,
+                      ).href;
+                    }
+                  : undefined
+              }
               .year=${month.slice(0, 4)}
               .today=${this.todayDate.slice(0, 4)}
               .go=${(year: string) => this.write(rotaPath("year", { year, ...params }))}

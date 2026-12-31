@@ -559,7 +559,7 @@ export async function readSeasonContracts(
       );
       if (!parts.length) return [];
       const hours = contractHours({ parts, country, publicHolidays, leave });
-      const { result } = holidayCalculation(venue, person, run).holidaysOf(year);
+      const { result } = holidayCalculation(venue, person, run, true).holidaysOf(year);
       const seasons = periods.map(({ start, end }) => {
         const lines = hours.parts.filter(({ part }) => part.from >= start && part.from <= end);
         // Until leave has dates, weight each contract by its days in this season.

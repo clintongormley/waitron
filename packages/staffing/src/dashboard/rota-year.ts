@@ -5,7 +5,11 @@ import { currentLocale, QueryController, readFailure } from "@waitron/dashboard-
 import { formatDateRange, formatDayLength } from "@waitron/shared";
 import { baseStyles, periodStepper, periodStepperStyles } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import {
+  listReadShapes,
+  firstReadNotice,
+  firstReadNoticeStyles,
+} from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { FIRST_MONTH, LAST_MONTH } from "@waitron/venue-service/dashboard/calendar-grid";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
@@ -63,6 +67,19 @@ export class RotaYear extends LitElement {
       h3 small {
         display: inline;
       }
+      .phone thead th {
+        font-weight: normal;
+      }
+      .phone :is(td, th):first-child {
+        padding-inline-start: var(--wt-space-3);
+      }
+      .phone :is(td, th):last-child {
+        padding-inline-end: var(--wt-space-3);
+      }
+      .phone th small {
+        max-width: 12ch;
+        margin-inline-start: auto;
+      }
       .phone thead {
         border-top: 1px solid var(--wt-color-border);
       }
@@ -112,7 +129,7 @@ export class RotaYear extends LitElement {
     `,
   ];
   @property({ attribute: false }) api!: StaffingApi;
-  @property() needsHref?: string;
+  @property({ attribute: false }) needsHref?: (season: string, month: string) => string;
   @property() year = "";
   @property() today = "";
   @property({ attribute: false }) go!: (year: string) => void;
@@ -144,15 +161,17 @@ export class RotaYear extends LitElement {
     super.disconnectedCallback();
   }
   override willUpdate(changed: Map<string, unknown>) {
-    if (changed.has("year") || changed.has("api")) this.watch();
+    if (changed.has("year") || changed.has("api")) void this.watch();
   }
-  private watch() {
+  private watch(retry = false) {
     this.stop?.();
-    this.failure = undefined;
-    this.read = undefined;
+    if (!retry) {
+      this.failure = undefined;
+      this.read = undefined;
+    }
     this.stage = "quiet";
     const stop = (this.stop = watchFirstRead((stage) => (this.stage = stage)));
-    void this.api
+    return this.api
       .watchYear(this.queries, Number(this.year), (read) => {
         this.read = read;
         this.failure = undefined;
@@ -177,10 +196,11 @@ export class RotaYear extends LitElement {
           onToday: () => this.go(this.today),
         })}
       </div>
-      ${error ? firstReadNotice(error.unreachable ? "unreachable" : { failed: error.message }, readStateCopy(locale), () => this.watch(), true) : this.read ? this.table(this.read) : firstReadNotice(this.stage, readStateCopy(locale))}`;
+      ${error ? firstReadNotice(error.unreachable ? "unreachable" : { failed: error.message }, readStateCopy(locale), () => this.watch(true), true) : nothing}
+      ${this.read ? this.table(this.read) : error || this.stage === "quiet" ? nothing : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(this.stage, readStateCopy(locale))}</div>`}`;
   }
   private table({ seasons, roles, hasContracts }: StaffingYear) {
-    if (!seasons.length) return nothing;
+    if (!seasons.length) return html`<p>${tf("staffing.year.empty", { year: this.year })}</p>`;
     const locale = currentLocale();
     const total = t("staffing.year.total");
     const all = [...seasons, { name: total, start: seasons[0]!.start, end: seasons.at(-1)!.end }];
@@ -209,14 +229,18 @@ export class RotaYear extends LitElement {
       return {
         name,
         cells: need.map((value, i) => ({
-          required: html`<td>${painted ? hours(value) : "—"}</td>`,
-          contracted: html`<td>${hasContracts ? hours(have[i]!) : "—"}</td>`,
+          required: html`<td class=${painted ? "" : "difference"}>
+            ${painted ? hours(value) : "—"}
+          </td>`,
+          contracted: html`<td class=${hasContracts ? "" : "difference"}>
+            ${hasContracts ? hours(have[i]!) : "—"}
+          </td>`,
           gap: compare ? difference(value - have[i]!) : nothing,
         })),
       };
     });
     const data = { year: this.year };
-    return html` ${painted ? nothing : html`<p>${tf("staffing.year.unpainted", data)} ${this.needsHref ? html`<a href=${this.needsHref}>${t("staffing.rota.needs")}</a>` : nothing}</p>`}
+    return html` ${painted ? nothing : html`<p>${tf("staffing.year.unpainted", data)} ${this.needsHref ? html`<a href=${this.needsHref(seasons[0]!.id, seasons[0]!.start.slice(0, 7))}>${t("staffing.rota.needs")}</a>` : nothing}</p>`}
       ${hasContracts ? nothing : html`<p>${tf("staffing.year.missing", data)} <a href=${contractsHref}>${t("staffing.year.contracts")}</a></p>`}
       <h2>${t("staffing.year.title")}</h2>
       ${
