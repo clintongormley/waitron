@@ -190,11 +190,13 @@ export interface RotaShift {
   endsOffsetMinutes: number;
 }
 export interface AttendanceDayApprovalTarget {
+  openedDay?: true;
   personId: string;
   date: string;
   digest: string;
 }
 export interface FinishedAttendanceDay extends AttendanceDayApprovalTarget {
+  reviewDifferenceMinutes?: number;
   plannedMinutes?: number;
   workedMinutes?: number;
   breakMinutes?: number;

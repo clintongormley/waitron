@@ -724,7 +724,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
     void this.#commands.hold(async () => {
       try {
         await this.#api!.approveDays(
-          [{ personId, date, digest: approval.digest }],
+          [{ personId, date, digest: approval.digest, openedDay: true }],
           this.#commands.writeOptions,
         );
       } catch (error) {

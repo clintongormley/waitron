@@ -60,7 +60,7 @@ declare module "@waitron/shared" {
      * different, which picks the wording.
      */
     "chain.set_aside_on_reset": { nodeId: string; orderId: string; recordsMissing: boolean };
-    "attendance.state_changed": Record<string, never>;
+    "attendance.state_changed": { reason?: "individual_review" };
     "sale.department_missing": Record<string, never>;
     "department.operation_description_required": { departmentId: string | null };
     "table.delivery_in_progress": { tableId: string; workingOrderId: string };

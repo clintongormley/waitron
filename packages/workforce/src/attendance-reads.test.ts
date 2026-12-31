@@ -873,6 +873,60 @@ it("shows paid time and the actual pause in the attendance day", async () => {
   expect(view.record.sessions[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
 });
 
+it("requires individual review for zero minutes even without a rota", async () => {
+  const input = { nodeId, personId, origin, offsetMinutes: 0 };
+  await run((tx) => backend.clockIn(tx, { ...input, at: "2026-01-05T09:00:00Z" }));
+  await run((tx) => backend.clockOut(tx, { ...input, at: "2026-01-05T09:00:20Z" }));
+  const [target] = (await queue()).finishedDays;
+  expect(target?.reviewDifferenceMinutes).toBe(0);
+  await expect(approve([target!])).rejects.toMatchObject({ code: "attendance.state_changed" });
+});
+
+it.each([
+  ["16:01", undefined],
+  ["16:00", 60],
+  ["17:59", undefined],
+  ["18:00", -60],
+] as const)(
+  "checks the published finish at %s before approving a batch",
+  async (finish, difference) => {
+    await shift(other, "2026-01-04");
+    await shift();
+    const [target, ordinary] = (await queue()).finishedDays;
+    expect(target!.personId).toBe(personId);
+    expect(target).not.toHaveProperty("reviewDifferenceMinutes");
+    const rosterVersionId = await insertRosterVersion(suite.db, {});
+    await insertDraftShift(suite.db, {
+      personId,
+      rosterVersionId,
+      startsAt: "2026-01-05T09:00:00Z",
+      endsAt: "2026-01-05T" + finish + ":00Z",
+      startsOffsetMinutes: 0,
+      endsOffsetMinutes: 0,
+    });
+    await suite.db.run(
+      sql`update roster_versions set status = 'published', published_at = '2026-01-01T00:00:00Z' where id = ${rosterVersionId}`,
+    );
+    expect.soft((await queue()).finishedDays[0]?.reviewDifferenceMinutes).toBe(difference);
+    if (difference === undefined) {
+      await approve([target!, ordinary!]);
+    } else {
+      await expect(approve([target!])).rejects.toMatchObject({
+        code: "attendance.state_changed",
+        params: { reason: "individual_review" },
+      });
+      const opened = { ...target!, openedDay: true as const };
+      await expect(approve([ordinary!, opened])).rejects.toMatchObject({
+        code: "attendance.state_changed",
+      });
+      expect((await queue()).finishedDays).toHaveLength(2);
+      await approve([opened]);
+      await approve([ordinary!]);
+    }
+    expect((await queue()).finishedDays).toEqual([]);
+  },
+);
+
 function approve(days: { personId: string; date: string; digest: string }[], actor = manager) {
   return run((tx) =>
     api.approveAttendanceDays(tx, { days, actorPersonId: actor, nodeId, origin, now }),

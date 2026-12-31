@@ -41,7 +41,7 @@ declare module "@waitron/shared" {
     "attendance.return_entry_clash": Record<string, never>;
     /** A returned working-time batch, or an entry in it, that this box cannot store as sent. */
     "attendance.return_entry_invalid": { reason: string };
-    "attendance.state_changed": Record<string, never>;
+    "attendance.state_changed": { reason?: "individual_review" };
     "attendance.not_permitted": { personId: string };
     "attendance.not_pending": { entryId: string };
     "correction.invalid": { reason: string };
