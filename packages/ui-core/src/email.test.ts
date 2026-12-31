@@ -276,6 +276,8 @@ it.each([
   ["javascript:open('https://example.org')", false],
 ])("makes %s a link only when it is safe to open", (url, linked) => {
   const { html } = renderEmail(WAITRON_DEFAULTS, { ...facts, action: { label: "View", url } });
+  const button = html.match(/<a [^>]*href="([^"]*)"[^>]*>View<\/a>/);
+  expect(button?.[1]).toBe(linked ? url : undefined);
   expect(html.includes("<a ")).toBe(linked);
   expect(html).toContain("View");
 });
@@ -305,7 +307,7 @@ const account = (
     { sender: "Bistro", timeZone: "UTC", logo },
   );
 
-it("shows the roles of an invitation and the button of an email change in HTML", () => {
+it("shows an invitation's roles without a button, and the button of an email change, in HTML", () => {
   const invitation = account("invitation").html;
   expect(invitation).toMatch(/Hello Sam<\/h3><p [^>]*>Your roles: Staff\.<\/p>/);
   expect(invitation).not.toContain('class="action" href');

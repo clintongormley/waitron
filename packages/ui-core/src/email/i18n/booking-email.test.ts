@@ -1,6 +1,13 @@
-import { expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { bookingEmail, type BookingEmail } from "../../email.js";
 import { WAITRON_DEFAULTS } from "../../theme/waitron.js";
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-11T22:59:59Z") });
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const facts = {
   businessDay: "2027-01-12",
@@ -35,6 +42,8 @@ const guestReads = {
       booking_cancelled: "Your booking is cancelled",
     },
     oneMinute: "If you’re late, we hold your table for 1 minute.",
+    today: "See you today",
+    night: "When  Saturday night, 00:15\u2060–\u206002:15 (Sun\u00a010\u00a0Jan)",
   },
   es: {
     messages: {
@@ -53,6 +62,8 @@ const guestReads = {
       booking_cancelled: "Tu reserva se ha cancelado",
     },
     oneMinute: "Si llegas tarde, te guardamos la mesa 1 minuto.",
+    today: "Nos vemos hoy",
+    night: "Cuándo  sábado por la noche, 00:15\u2060–\u206002:15 (dom\u00a010\u00a0ene)",
   },
   "ca-ES": {
     messages: {
@@ -71,6 +82,8 @@ const guestReads = {
       booking_cancelled: "La teva reserva s’ha cancel·lat",
     },
     oneMinute: "Si arribes tard, et guardem la taula durant 1 minut.",
+    today: "Ens veiem avui",
+    night: "Quan  dissabte a la nit, 00:15\u2060–\u206002:15 (dg.\u00a010\u00a0de\u00a0gen.)",
   },
   "ca-ES-valencia": {
     messages: {
@@ -89,6 +102,8 @@ const guestReads = {
       booking_cancelled: "La teua reserva s’ha cancel·lat",
     },
     oneMinute: "Si arribes tard, et guardem la taula durant 1 minut.",
+    today: "Ens veiem hui",
+    night: "Quan  dissabte a la nit, 00:15\u2060–\u206002:15 (dg.\u00a010\u00a0de\u00a0gen.)",
   },
   "gl-ES": {
     messages: {
@@ -107,25 +122,36 @@ const guestReads = {
       booking_cancelled: "A túa reserva cancelouse",
     },
     oneMinute: "Se chegas tarde, gardámosche a mesa durante 1 minuto.",
+    today: "Vémonos hoxe",
+    night: "Cando  sábado pola noite, 00:15\u2060–\u206002:15 (dom.\u00a010\u00a0xan.)",
   },
 } as const;
 
-it.each(Object.entries(guestReads))("tells the guest every word in %s", (locale, reads) => {
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-11T22:59:59Z") });
-  onTestFinished(() => void vi.useRealTimers());
-  const render = (kind: string, holdMinutes = facts.holdMinutes) =>
-    bookingEmail(WAITRON_DEFAULTS, {
-      displayName: "Green House",
-      timeZone: "Europe/Madrid",
-      locale,
-      class: kind as BookingEmail["class"],
-      facts: { ...facts, holdMinutes },
-    });
-  for (const [kind, words] of Object.entries(reads.messages)) {
-    const { subject, text } = render(kind);
-    expect(subject + "\n" + text, kind).toBe(words);
-  }
-  for (const [kind, subject] of Object.entries(reads.subjects))
-    expect(render(kind).subject, kind).toBe(subject);
-  expect(render("booking_confirmed", 1).text).toContain(reads.oneMinute);
-});
+it.each(Object.entries(guestReads))(
+  "uses the exact %s wording in booking emails",
+  (locale, reads) => {
+    const render = (kind: string, changed: Partial<BookingEmail["facts"]> = {}) =>
+      bookingEmail(WAITRON_DEFAULTS, {
+        displayName: "Green House",
+        timeZone: "Europe/Madrid",
+        locale,
+        class: kind as BookingEmail["class"],
+        facts: { ...facts, ...changed },
+      });
+    for (const [kind, words] of Object.entries(reads.messages)) {
+      const { subject, text } = render(kind);
+      expect(subject + "\n" + text, kind).toBe(words);
+    }
+    for (const [kind, subject] of Object.entries(reads.subjects))
+      expect(render(kind).subject, kind).toBe(subject);
+    expect(render("booking_confirmed", { holdMinutes: 1 }).text).toContain(reads.oneMinute);
+    const afterMidnight = {
+      businessDay: "2027-01-09",
+      arrival: "2027-01-09T23:15:00Z",
+      until: "2027-01-10T01:15:00Z",
+    };
+    expect(render("booking_confirmed", afterMidnight).text).toContain(reads.night);
+    vi.setSystemTime(new Date("2027-01-12T12:00:00Z"));
+    expect(render("booking_reminder").subject).toBe(reads.today);
+  },
+);
