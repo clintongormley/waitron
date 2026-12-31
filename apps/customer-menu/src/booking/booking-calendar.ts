@@ -22,21 +22,24 @@ function fold(line: string) {
   return result;
 }
 
-export function bookingCalendar({
-  arrivesAt,
-  untilAt,
-  venue,
-}: {
-  arrivesAt: string;
-  untilAt: string | null;
-  venue: { name: string; address: string };
-}) {
+export function bookingCalendar(
+  {
+    arrivesAt,
+    untilAt,
+    venue,
+  }: {
+    arrivesAt: string;
+    untilAt: string | null;
+    venue: { name: string; address: string };
+  },
+  id: string,
+) {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Waitron//Booking//EN",
     "BEGIN:VEVENT",
-    "UID:" + crypto.randomUUID(),
+    "UID:" + id,
     "DTSTAMP:" + instant(new Date()),
     "DTSTART:" + instant(arrivesAt),
     ...(untilAt ? ["DTEND:" + instant(untilAt)] : []),

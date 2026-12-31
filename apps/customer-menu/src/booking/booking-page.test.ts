@@ -306,6 +306,11 @@ it.each(["dark", "light"] as const)(
       )!;
       if (choice === "Nuts") press(root, choice);
       const paint = getComputedStyle(pill);
+      expect(paint.fontWeight).toBe(
+        paint
+          .getPropertyValue(choice === "Nuts" ? "--wt-font-weight-bold" : "--wt-font-weight-normal")
+          .trim(),
+      );
       expect(contrastRatio(hex(paint.color), hex(paint.backgroundColor))).toBeGreaterThanOrEqual(
         4.5,
       );
@@ -871,7 +876,9 @@ async function details(slot = {}, privacyNoticeUrl?: string) {
 
 it("keeps contact details and allergy choices when changing the time", async () => {
   const root = await details({}, "https://example.com/privacy");
-  expect(root.querySelector("a[href='https://example.com/privacy']")).toBeTruthy();
+  expect(
+    root.querySelector("a[href='https://example.com/privacy']")!.getBoundingClientRect().height,
+  ).toBeGreaterThanOrEqual(44);
   expect(root.textContent).not.toContain("Dogs welcome");
   expect(root.textContent).toContain("Sat 9 Jan 21:00");
   const input = fill(root);
@@ -895,8 +902,10 @@ it("keeps contact details and allergy choices when changing the time", async () 
 
 it.each([
   ["always", null, "Bookings must"],
+  ["notice", 1, "Bookings with less than 1 hour’s notice must"],
+  ["partySize", 1, "Bookings for more than 1 guest must"],
   ["partySize", 6, "Bookings for more than 6 guests must"],
-  ["notice", 2, "Bookings with less than 2 hours' notice must"],
+  ["notice", 2, "Bookings with less than 2 hours’ notice must"],
 ])("explains %s before the guest sends a request", async (asks, asksLimit, reason) => {
   const root = await details({ asks, asksLimit });
   expect(root.textContent).toContain(
@@ -926,6 +935,7 @@ const booked = {
   key: "private",
   booking: {
     status: "booked",
+    businessDay: time.businessDay,
     name: "Laura",
     party: 2,
     zone: null,
@@ -974,12 +984,41 @@ it("retries the same booking after losing the answer and downloads the confirmed
   expect(send.mock.calls[1]![1].body).toBe(init.body);
   expect(root.textContent).toContain("laura@example.com");
   expect(root.textContent).toContain("Nuts");
-  expect(root.textContent).toContain("If you're late, we hold your table for 15 minutes.");
+  expect(root.textContent).toContain("If you’re late, we hold your table for 15 minutes.");
   expect(root.textContent).toContain("You can change this booking until 19:00 on Sat 9 Jan.");
   expect(root.querySelector("[href^='tel:']")).toBeTruthy();
   expect(root.querySelector("[href*='maps']")?.getAttribute("href")).toContain("1%20Main%20Street");
-  const calendar = root.querySelector("[download]")!.getAttribute("href")!;
-  expect(decodeURIComponent(calendar)).toContain("DTSTART:20270109T200000Z");
+  expect(root.querySelector("wt-foot-button-bar [icon=pencil]")?.textContent).toContain(
+    "Change booking",
+  );
+  expect(
+    root.querySelector("a[href*='maps']")!.getBoundingClientRect().height,
+  ).toBeGreaterThanOrEqual(44);
+  const files: Blob[] = [];
+  const save = vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+    files.push(blob as Blob);
+    return "blob:test";
+  });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  onTestFinished(() => {
+    save.mockRestore();
+    click.mockRestore();
+  });
+  press(root, "Add to calendar");
+  press(root, "Add to calendar");
+  expect(click.mock.contexts.map((a) => (a as HTMLAnchorElement).download)).toEqual([
+    "booking.ics",
+    "booking.ics",
+  ]);
+  const [first, second] = await Promise.all(files.map((file) => file.text()));
+  expect(first).toContain("DTSTART:20270109T200000Z");
+  expect(first).not.toContain(booked.key);
+  expect(first!.match(/^UID:.+/m)![0]).toBe(second!.match(/^UID:.+/m)![0]);
+  const screen = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...screen));
+  await page.viewport(1200, 844);
+  const foot = root.querySelector("wt-foot-button-bar")!;
+  expect(foot.clientWidth).toBeGreaterThanOrEqual(root.querySelector(".book-row")!.clientWidth);
   expect(root.textContent).toContain("Change booking");
   expect(root.textContent).toContain("Cancel booking");
 });
@@ -1010,6 +1049,10 @@ it("keeps details after now full and uses the box's decision when a new time nee
   vi.stubGlobal("fetch", send);
   press(root, "Book table");
   await expect.poll(() => root.textContent).toContain("21:00 is now full");
+  expect(root.querySelector('wt-menu-row[label="Dining room"]')?.getAttribute("value")).toBe(
+    "21:00",
+  );
+  expect(root.querySelector("h3")).toBeNull();
   const original = [innerWidth, innerHeight] as const;
   onTestFinished(() => page.viewport(...original));
   await page.viewport(390, 844);
@@ -1038,6 +1081,8 @@ it("keeps details after now full and uses the box's decision when a new time nee
   expect(root.textContent).toContain("Withdraw request");
   expect(root.textContent).not.toContain("hold your table");
   expect(root.querySelector("[download]")).toBeNull();
+  expect(root.textContent).not.toContain("Add to calendar");
+  expect(root.querySelector("wt-foot-button-bar")?.textContent).toContain("Withdraw request");
 });
 
 it.each([
@@ -1170,6 +1215,8 @@ it("refreshes availability after a time fills up", async () => {
   press(root, "Book table");
   await expect.poll(() => root.textContent).toContain("21:00 is now full");
   expect.soft(document.activeElement === root.querySelector("h2")).toBe(true);
+  expect(root.textContent).toContain("There is no availability for 2 guests on Sat 9 Jan.");
+  expect(root.textContent).not.toContain("Free for");
   press(root, "Choose another day");
   await expect
     .poll(() => root.querySelector(".book-times wt-choice-tile")?.getAttribute("label"))
@@ -1255,4 +1302,38 @@ it("returns from details to fresh times on browser Back without losing the guest
         ?.getAttribute("aria-pressed"),
     )
     .toBe("true");
+});
+
+it("names the evening as well as the actual arrival date after midnight", async () => {
+  const root = await details();
+  fill(root);
+  press(root, "No");
+  const late = {
+    ...booked.booking,
+    date: "2027-01-10",
+    time: "00:15",
+    until: "02:15",
+    arrivesAt: "2027-01-09T23:15:00Z",
+    untilAt: "2027-01-10T01:15:00Z",
+  };
+  vi.stubGlobal("fetch", async () => Response.json({ ...booked, booking: late }));
+  press(root, "Book table");
+  await expect.poll(() => root.textContent).toContain("Your table is booked");
+  expect(root.textContent.replaceAll("\u2060", "").replaceAll("\u00a0", " ")).toContain(
+    "Saturday night, 00:15–02:15 (Sun 10 Jan)",
+  );
+});
+
+it("fits allergy names at double text size", async () => {
+  const size = document.documentElement.style;
+  const before = size.fontSize;
+  onTestFinished(() => {
+    size.fontSize = before;
+  });
+  const root = await details();
+  size.fontSize = "200%";
+  press(root, "Yes");
+  await document.fonts.ready;
+  for (const pill of root.querySelectorAll(".toggle-pill"))
+    expect(pill.scrollWidth).toBeLessThanOrEqual(pill.clientWidth);
 });

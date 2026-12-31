@@ -1,4 +1,6 @@
-import { calendarDateKey, formatBusinessDate, formatClockTime } from "@waitron/shared";
+import { formatBusinessDate } from "@waitron/shared";
+import { bookingSummary } from "@waitron/ui-core/email";
+import { saveFile } from "@waitron/ui/src/save-file.js";
 import { html, nothing } from "lit";
 import { bookingCalendar } from "./booking-calendar.js";
 import { callRestaurant } from "../call-restaurant.js";
@@ -7,6 +9,7 @@ export type Confirmation = {
   key: string;
   booking: {
     status: "requested" | "booked";
+    businessDay: string;
     date: string;
     time: string;
     until: string | null;
@@ -28,9 +31,27 @@ export function done(
   t: Record<string, string>,
   email: string,
   allergies: string[],
+  eventId: string,
 ) {
   const request = b.status === "requested";
   const { address, phone, timeZone } = b.venue;
+  const { when, deadline, hold } = bookingSummary(
+    language,
+    timeZone,
+    {
+      businessDay: b.businessDay,
+      arrival: b.arrivesAt,
+      holdMinutes: b.lateMinutes,
+      ...(b.untilAt && { until: b.untilAt }),
+      ...(b.changeUntil && { changeUntil: b.changeUntil }),
+    },
+    formatBusinessDate,
+  );
+  const download = () =>
+    saveFile(
+      new Blob([bookingCalendar(b, eventId)], { type: "text/calendar;charset=utf-8" }),
+      "booking.ics",
+    );
   const row = (label: string | undefined, value: string | number) =>
     html`<div class="book-row"><span>${label}</span><strong>${value}</strong></div>`;
   const link = "/_book/b/" + encodeURIComponent(key);
@@ -46,60 +67,46 @@ export function done(
       .book-row strong {
         text-align: end;
       }
-      .booking a {
-        color: var(--wt-color-primary-text);
+      .book-row span,
+      .book-address a {
+        flex-shrink: 0;
       }
-      .booking p {
-        margin-block: var(--wt-space-3);
-      }
-      .booking .book-actions {
-        margin-inline: 0;
-        grid-template-columns: minmax(0, 1fr);
-        --wt-action-text: var(--wt-color-primary-text);
-        --wt-action-border-color: var(--wt-color-primary-text);
-        display: grid;
+      .booking .book-address {
+        display: flex;
+        align-items: center;
         gap: var(--wt-space-2);
-        padding-block: var(--wt-space-3);
+        color: var(--wt-color-text-muted);
       }
-      .book-actions a {
-        border: 1px solid currentColor;
-        border-radius: var(--wt-radius-md);
-        display: grid;
-        align-content: center;
-        min-height: var(--wt-tap-min);
-        text-decoration: none;
-        font-weight: bold;
+      .book-address a {
+        margin-inline-start: auto;
+        display: flex;
+        align-items: center;
+        min-block-size: var(--wt-tap-min);
+        min-inline-size: var(--wt-tap-min);
+        color: var(--wt-color-primary-text);
       }
     </style>
     <h2 tabindex="-1">${request ? t.requestSent : t.tableBooked}</h2>
-    ${row(t.bookWhen, formatBusinessDate(b.date, language) + " " + b.time + (b.until ? "–" + b.until : ""))}
-    ${row(t.bookGuests, b.party)} ${b.zone ? row(t.bookArea, b.zone.name) : nothing}
-    ${row(t.collectionName, b.name)}
+    ${row(t.bookWhen, when)} ${row(t.bookGuests, b.party)}
+    ${b.zone ? row(t.bookArea, b.zone.name) : nothing} ${row(t.collectionName, b.name)}
     ${!request && allergies.length ? row(t.allergicTo, allergies.map((c) => t[c]).join(", ")) : nothing}
     ${
       request
-        ? html`<p>${t.waitStaff}</p>`
-        : html`<p>
-              ${t.bookConfirmation!.replace("{email}", email)}
-              ${t.bookHold!.replace("{n}", String(b.lateMinutes))}
-            </p>
-            <p>
-              ${b.changeUntil ? t.bookDeadline!.replace("{time}", formatClockTime(b.changeUntil, timeZone, language)).replace("{date}", formatBusinessDate(calendarDateKey(b.changeUntil, timeZone), language)) : t.bookLocked}
-            </p>`
+        ? html`<p class="book-message">${t.waitStaff}</p>`
+        : html`<p class="book-message">${t.bookConfirmation!.replace("{email}", email)} ${hold}</p>
+            <p class="book-deadline">${deadline || t.bookLocked}</p>`
     }
-    ${address ? html`<div class="book-row">${address}<a href=${"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address)} rel="noreferrer" target="_blank">${t.map}</a></div>` : nothing}
-    ${callRestaurant(phone, t.callRestaurant!, "secondary")}
-    <footer class="book-actions">
-      ${
-        request
-          ? nothing
-          : html`<a
-                download="booking.ics"
-                href=${"data:text/calendar;charset=utf-8," + encodeURIComponent(bookingCalendar(b))}
-                >${t.bookCalendar}</a
-              >
-              ${b.changeUntil ? html`<wt-button variant="secondary" href=${link + "#change"}>${t.changeBooking}</wt-button>` : nothing}`
-      }
-      ${b.canCancel ? html`<wt-button variant="secondary" href=${link + "#cancel"}>${request ? t.withdrawBooking : t.cancelBooking}</wt-button>` : nothing}
+    ${address ? html`<div class="book-address"><wt-icon name="map-pin" aria-hidden="true"></wt-icon>${address}<a href=${"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address)} rel="noreferrer" target="_blank">${t.map}</a></div>` : nothing}
+    ${callRestaurant(phone, t.callRestaurant!, "link")}
+    <footer>
+      <wt-foot-button-bar>
+        ${
+          request
+            ? nothing
+            : html`<wt-button variant="secondary" @click=${download}>${t.bookCalendar}</wt-button>
+                ${b.changeUntil ? html`<wt-button icon="pencil" variant="secondary" href=${link + "#change"}>${t.changeBooking}</wt-button>` : nothing}`
+        }
+        ${b.canCancel ? html`<wt-button variant="secondary" href=${link + "#cancel"}>${request ? t.withdrawBooking : t.cancelBooking}</wt-button>` : nothing}
+      </wt-foot-button-bar>
     </footer>`;
 }

@@ -448,6 +448,53 @@ export interface BookingEmail {
   };
 }
 
+export function bookingSummary(
+  locale: string,
+  timeZone: string,
+  facts: Pick<
+    BookingEmail["facts"],
+    "businessDay" | "arrival" | "until" | "changeUntil" | "holdMinutes"
+  >,
+  sameDay = formatWeekdayDate,
+) {
+  const language = matchLocale(
+    [{ range: locale, weight: 1, index: 0 }],
+    SUPPORTED_LOCALE_CODES,
+    FALLBACK_LOCALE,
+  );
+  const words = mailWords(bookingWords, mailLanguage(language));
+  const day = (instant: string) => calendarDateKey(instant, timeZone);
+  const time = (instant: string) => formatClockTime(instant, timeZone, language);
+  const count = numberFormat(language, {});
+  const arrivalDay = day(facts.arrival);
+  const arrival = time(facts.arrival);
+  // Keep the clocks together when a narrow email wraps at the dash.
+  const hours = facts.until
+    ? formatTimeRange(arrival + "\u2060", "\u2060" + time(facts.until))
+    : arrival;
+  const when =
+    arrivalDay === facts.businessDay
+      ? sameDay(arrivalDay, language) + " " + hours
+      : fillTemplate(words.night, {
+          day: formatWeekday(facts.businessDay, language, "long"),
+          time: hours,
+          date: formatBusinessDate(arrivalDay, language).replaceAll(" ", "\u00a0"),
+        });
+  const { changeUntil, holdMinutes } = facts;
+  const deadline = changeUntil
+    ? fillTemplate(words.deadline, {
+        time: time(changeUntil),
+        date: formatBusinessDate(day(changeUntil), language).replace(/\.$/, ""),
+      })
+    : "";
+  const hold = !holdMinutes
+    ? ""
+    : holdMinutes === 1
+      ? words.one
+      : fillTemplate(words.hold, { minutes: count.format(holdMinutes) });
+  return { when, deadline, hold };
+}
+
 export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {
   const { class: kind, displayName, locale, timeZone, facts, logo } = input;
   const language = matchLocale(
@@ -460,27 +507,12 @@ export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {
     FALLBACK_LOCALE,
   );
   const words = mailWords(bookingWords, mailLanguage(language));
-  const day = (instant: string) => calendarDateKey(instant, timeZone);
-  const time = (instant: string) => formatClockTime(instant, timeZone, language);
   const count = numberFormat(language, {});
-  const arrivalDay = day(facts.arrival);
+  const { when, deadline, hold } = bookingSummary(language, timeZone, facts);
   const subject =
     kind === "booking_reminder" && calendarDateKey(Date.now(), timeZone) >= facts.businessDay
       ? words.reminderToday
       : words[kind];
-  const arrival = time(facts.arrival);
-  // Keep the clocks together when a narrow email wraps at the dash.
-  const hours = facts.until
-    ? formatTimeRange(arrival + "\u2060", "\u2060" + time(facts.until))
-    : arrival;
-  const when =
-    arrivalDay === facts.businessDay
-      ? formatWeekdayDate(arrivalDay, language) + " " + hours
-      : fillTemplate(words.night, {
-          day: formatWeekday(facts.businessDay, language, "long"),
-          time: hours,
-          date: formatBusinessDate(arrivalDay, language).replaceAll(" ", "\u00a0"),
-        });
   const refused = kind === "booking_declined" || kind === "booking_missed";
   const request = kind === "booking_requested";
   const rows: [string, string][] = [
@@ -495,22 +527,7 @@ export function bookingEmail(defaults: WaitronDefaults, input: BookingEmail) {
 
   let body;
   if (kind === "booking_confirmed" || kind === "booking_changed") {
-    const { changeUntil, holdMinutes } = facts;
-    const sentences = [];
-    if (changeUntil)
-      sentences.push(
-        fillTemplate(words.deadline, {
-          time: time(changeUntil),
-          date: formatBusinessDate(day(changeUntil), language).replace(/\.$/, ""),
-        }),
-      );
-    if (holdMinutes)
-      sentences.push(
-        holdMinutes === 1
-          ? words.one
-          : fillTemplate(words.hold, { minutes: count.format(holdMinutes) }),
-      );
-    body = sentences.join(" ");
+    body = [deadline, hold].filter(Boolean).join(" ");
   } else if (request) body = words.pending;
   else if (kind === "booking_declined") body = facts.message;
   else if (kind === "booking_reminder") body = words.reminder;

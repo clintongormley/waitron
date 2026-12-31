@@ -29,6 +29,7 @@ export const allergenGridStyles = css`
     --allergen-end-space: calc(2 * var(--wt-space-4));
   }
   .allergen-grid {
+    --wt-color-allergen-off: color-mix(in srgb, var(--wt-color-text) 8%, var(--wt-color-surface));
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--wt-space-2);

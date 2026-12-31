@@ -16,6 +16,7 @@ export class BookingDetails {
   contact = { name: "", phone: "", email: "", note: "" };
   allergies = new GuestAllergies();
   #sent?: Confirmation;
+  #eventId = crypto.randomUUID();
   #busy = false;
   #retry = "";
   #error = "";
@@ -146,7 +147,14 @@ export class BookingDetails {
     draw: (focus?: boolean) => void,
   ) {
     if (this.#sent)
-      return done(this.#sent, language, t, this.contact.email.trim(), this.allergies.values!);
+      return done(
+        this.#sent,
+        language,
+        t,
+        this.contact.email.trim(),
+        this.allergies.values!,
+        this.#eventId,
+      );
     const area = place.zones.find((a) => a.id === zone);
     const guests = party === 1 ? t.guestOne : t.guestCount!.replace("{n}", String(party));
     const refusal =
@@ -164,17 +172,22 @@ export class BookingDetails {
         this.#full = undefined;
         choose(time, id);
       };
+      const { times, zones } = this.#full;
+      const available = times.length || zones.length;
+      const message = available ? t.otherTimes! : t.noTableYet! + " " + t.dayLimit!;
       return html`<h2 tabindex="-1">${t.nowFull!.replace("{time}", slot.time)}</h2>
-        <p>
-          ${t.otherTimes!.replace("{guests}", guests!).replace("{date}", formatBusinessDate(slot.date, language))}
+        <p class="book-message">
+          ${message.replace("{guests}", guests!).replace("{date}", formatBusinessDate(slot.businessDay, language))}
         </p>
-        <h3>${area?.name}</h3>
-        <div class="book-times">
-          ${this.#full.times.map((time) => html`<wt-choice-tile centered check-position="hidden" label=${time.time} @click=${() => pick(time, zone)}></wt-choice-tile>`)}
-        </div>
-        <div class="book-areas">
-          ${this.#full.zones.map((a) => html`<wt-choice-tile centered check-position="hidden" label=${a.name} @click=${() => pick(slot, a.id)}></wt-choice-tile>`)}
-        </div>
+        ${
+          times.length
+            ? html`${area ? html`<h3>${area.name}</h3>` : nothing}
+                <div class="book-times">
+                  ${times.map((time) => html`<wt-choice-tile centered check-position="hidden" label=${time.time} @click=${() => pick(time, zone)}>${time.date !== time.businessDay ? html`<small slot="detail">${formatBusinessDate(time.date, language)}</small>` : nothing}</wt-choice-tile>`)}
+                </div>`
+            : nothing
+        }
+        ${zones.map((a) => html`<wt-menu-row action label=${a.name} value=${slot.time} chevron @click=${() => pick(slot, a.id)}></wt-menu-row>`)}
         <footer>
           <wt-foot-button-bar
             ><wt-button variant="secondary" @click=${change}
@@ -215,7 +228,15 @@ export class BookingDetails {
         @wt-change=${update(key)}
       ></wt-input>`;
     const reason = (
-      slot.asks === "notice" ? t.askNotice : slot.asks === "partySize" ? t.askParty : t.askAlways
+      slot.asks === "notice"
+        ? slot.asksLimit === 1
+          ? t.askHour
+          : t.askNotice
+        : slot.asks === "partySize"
+          ? slot.asksLimit === 1
+            ? t.askGuest
+            : t.askParty
+          : t.askAlways
     )!.replace("{n}", String(slot.asksLimit));
     const invalid = Object.entries(errors).find(([, error]) => error)?.[0];
     const valid = !invalid && this.allergies.values;
@@ -265,18 +286,11 @@ export class BookingDetails {
         ${formMessageStyles.cssText} .booking h3:has(+ [aria-invalid="true"]) {
           color: var(--wt-color-danger);
         }
-        ${togglePillStyles.cssText}${allergenGridStyles.cssText} .booking .allergen-grid {
-          --wt-color-allergen-off: color-mix(
-            in srgb,
-            var(--wt-color-text) 8%,
-            var(--wt-color-surface)
-          );
-        }
-        .booking .allergen-grid button.toggle-pill {
-          border-radius: var(--wt-radius-full);
-          font-weight: var(--wt-font-weight-normal);
-        }
-        .booking .book-privacy {
+        ${togglePillStyles.cssText}${allergenGridStyles.cssText} .booking a.book-privacy {
+          min-block-size: var(--wt-tap-min);
+          display: flex;
+          align-items: center;
+          width: fit-content;
           color: var(--wt-color-primary-text);
         }
         .booking .answers {
@@ -303,8 +317,10 @@ export class BookingDetails {
       <div ?inert=${this.#busy || !!this.#retry}>
         <div class="book-summary">
           <div>
-            <strong>${formatBusinessDate(slot.date, language)} ${slot.time}</strong
-            ><br />${guests}${area ? " · " + area.name : ""}
+            <strong>${formatBusinessDate(slot.date, language)} ${slot.time}</strong><br /><span
+              style="color:var(--wt-color-text-muted)"
+              >${guests}${area ? " · " + area.name : ""}</span
+            >
           </div>
           <wt-button variant="secondary" @click=${change}>${t.change}</wt-button>
         </div>
