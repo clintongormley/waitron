@@ -3,6 +3,7 @@ import {
   addProviderNumber,
   awaitingNumber,
   canReview,
+  completedTipAmounts,
   countedOpen,
   shareEqual,
   alertLateRefund,
@@ -371,6 +372,7 @@ async function recordOutcomeIn(
   const update = tx
     .update(refunds)
     .set({
+      ...(outcome === "completed" && completedTipAmounts(tx, refund)),
       state: late && outcome === "pending" ? "failed" : outcome,
       ...(evidence.kind === "lookup" &&
       outcome === "pending" &&
@@ -438,7 +440,6 @@ async function recordOutcomeIn(
   signal.throwIfAborted();
   return saved!;
 }
-
 async function issueAfterBillRefund(tx: Transaction, deps: TenderRefundDeps, refund: RefundRow) {
   const [parent] = await tx
     .select({ workingOrderId: billPayments.workingOrderId })
@@ -458,7 +459,6 @@ async function issueAfterBillRefund(tx: Transaction, deps: TenderRefundDeps, ref
     throw error;
   }
 }
-
 async function settleAfterTenderRefund(tx: Transaction, deps: TenderRefundDeps, refund: RefundRow) {
   const [paid] = await tx
     .select({ workingOrderId: billPayments.workingOrderId })

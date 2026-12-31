@@ -1,3 +1,6 @@
+import { computeDailyClose } from "@waitron/reporting";
+import { businessDayAt } from "@waitron/shared";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { waitingLate } from "./late-deposit-refund.js";
 import { confineTo } from "./testing/session-holding.js";
 import { markIncidentHandled } from "@waitron/core";
@@ -2272,4 +2275,62 @@ it("leaves one alert and no correction to retry on an exhausted deposit", async 
   expect(s.totals()).toEqual([1000, -500, -500]);
   expect.soft(alerts()).toEqual(["bill.refund_found"]);
   expect(at.venue.db.select().from(refunds).where(waitingLate).all()).toEqual([]);
+});
+
+it.each([
+  ["open", "10.00", "10.00"],
+  ["closed", "10.00", "10.00"],
+  ["partial", "6.00", "2.00"],
+])("collects just the excess of a tip refunded twice (%s)", async (kind, tip, owed) => {
+  const v = at.venue;
+  const { tabId: id } = await seatedWith(v, "Octopus", "Croquettes");
+  const kept = kind !== "partial";
+  const payment = await takeContribution(v, id, kept ? "30.00" : "20.00", {
+    method: "card",
+    ...(!kept && { tip: "10.00" }),
+  });
+  const s = provider();
+  if (kept) {
+    expect((await reopenInPlace(v, id)).status).toBe(200);
+    expect((await cancelItemHttp(v.db, v.app, v.cookie, id, 2)).status).toBe(200);
+    const keep = await send(
+      v.app,
+      v.cookie,
+      "POST",
+      `/api/working-orders/${id}/overpaid/keep-as-tip`,
+      {
+        submissionId: randomUUID(),
+        overpaid: "10.00",
+      },
+    );
+    expect(keep.status).toBe(200);
+  } else await takeContribution(v, id, "10.00");
+  const back = (cash = false) =>
+    refundAsManager(v, id, payment, "0.00", {
+      tip,
+      ...(kept && { keptTip: true as const }),
+      ...(cash && { cashInstead: true as const }),
+    });
+  expect((await back()).status).toBe(200);
+  const first = await s.count();
+  expect((await back(true)).status).toBe(200);
+  if (kind === "closed") expect((await pressClose(v, v.cookie, id)).status).toBe(200);
+  s.events.push({
+    id: "first",
+    status: "REFUNDED",
+    amount: decimal(tip),
+    timestamp: first.sentAt!,
+  });
+  await s.recover();
+  expect((await balanceOf(v, id)).json).toMatchObject({ tips: "0.00", outstanding: owed });
+  const day = { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] };
+  const businessDay = businessDayAt(day, v.clock.now().instant);
+  const close = await inTx(v, (tx) =>
+    computeDailyClose(tx, { ...day, businessDay, nodeIds: [v.cfg.nodeId] }),
+  );
+  expect(close.cash.tipTotal).toBe("0.00");
+  if (kind === "open") {
+    await takeContribution(v, id, owed);
+    expect((await balanceOf(v, id)).json.outstanding).toBe("0.00");
+  }
 });

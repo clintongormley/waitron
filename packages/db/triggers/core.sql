@@ -580,9 +580,12 @@ BEGIN
     AND new.submission_id IS old.submission_id
     AND new.fingerprint IS old.fingerprint
     AND new.late_refund_of IS old.late_refund_of
-    AND new.applied_amount IS old.applied_amount
-    AND new.tip_amount IS old.tip_amount
-    AND new.kept_tip_amount IS old.kept_tip_amount
+    AND ((new.applied_amount IS old.applied_amount AND new.tip_amount IS old.tip_amount
+          AND new.kept_tip_amount IS old.kept_tip_amount)
+      OR (old.state <> 'completed' AND new.state = 'completed'
+          AND new.applied_amount + new.tip_amount = old.applied_amount + old.tip_amount
+          AND new.tip_amount < old.tip_amount
+          AND new.kept_tip_amount = min(old.kept_tip_amount, new.tip_amount)))
     AND new.receipt_by IS old.receipt_by
     AND new.receipt_to IS old.receipt_to
     AND new.reason IS old.reason

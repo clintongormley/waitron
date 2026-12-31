@@ -21,6 +21,26 @@ export const awaitingNumber = (r: Row) =>
   r.reviewedBy !== null &&
   (r.providerStatus === null || r.providerStatus === "pending");
 
+// A second refund may have returned the tip while the first waited for the provider.
+// Both the payment and its receipt can carry those returns.
+export function completedTipAmounts(tx: Transaction, row: Row) {
+  if (!row.tipAmount) return;
+  const left = tx.get<{ tip: number }>(sql`
+    select coalesce(p.tip, t.tip_amount) - coalesce((select sum(r.tip_amount) from refunds r
+      left join tenders rt on rt.id = r.tender_id
+      where r.state = 'completed' and (r.bill_payment_id = p.id or rt.bill_payment_id = p.id
+        or r.tender_id = t.id)), 0) as tip
+    from (select 1) left join tenders t on t.id = ${row.tenderId}
+    left join bill_payments p on p.id = coalesce(${row.billPaymentId}, t.bill_payment_id)`)!.tip;
+  const tipAmount = Math.min(row.tipAmount, Math.max(0, left));
+  if (tipAmount === row.tipAmount) return;
+  return {
+    appliedAmount: row.appliedAmount + row.tipAmount - tipAmount,
+    tipAmount,
+    keptTipAmount: Math.min(row.keptTipAmount, tipAmount),
+  };
+}
+
 export async function addProviderNumber(tx: Transaction, id: string, providerRef: string) {
   return (
     await tx
