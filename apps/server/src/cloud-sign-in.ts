@@ -249,14 +249,19 @@ export function readCloudSignInReply(
     return { state: "awaiting_cloud", expiresAt };
   if ((action === "complete" || action === "status") && result.state === "complete") {
     const final = readRegistration(registration);
-    if (
-      !final ||
-      (attempt.provisionalRegistration &&
-        Object.entries(attempt.provisionalRegistration).some(
-          ([key, id]) => final[key as keyof CloudRegistration] !== id,
-        ))
-    )
-      throw new Error();
+    if (!final) throw new Error();
+    const provisional = attempt.provisionalRegistration;
+    if (provisional) {
+      const businessChanged = final.legalBusinessId !== provisional.legalBusinessId;
+      const groupChanged = final.organisationId !== provisional.organisationId;
+      if (
+        final.installationId !== provisional.installationId ||
+        final.venueId !== provisional.venueId ||
+        businessChanged !== groupChanged ||
+        (businessChanged && attempt.setupIntent === "demo")
+      )
+        throw new Error();
+    }
     return { state: "complete", expiresAt, registration: final };
   }
   throw new Error();

@@ -14,6 +14,8 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
   let attemptState = "awaiting_cloud";
   let challenge = "";
   let registered = false;
+  const provisionalBusiness = { organisationId: randomUUID(), legalBusinessId: randomUUID() };
+  let joinExisting = false;
   let loseComplete = false;
   let refuseComplete = false;
   let loseRedeem = false;
@@ -92,6 +94,7 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
         installationId: f.installationId,
         organisationId: f.organisationId,
         legalBusinessId: f.legalBusinessId,
+        ...(!registered && joinExisting && provisionalBusiness),
       };
     res.end(JSON.stringify(answer));
   });
@@ -141,6 +144,9 @@ async function installedSignInFixture(setup = false, provisional = false, freshK
     },
     authorize: async () => {},
     code,
+    joinExistingBusiness: () => {
+      joinExisting = true;
+    },
     loseRedeem: () => {
       loseRedeem = true;
     },
@@ -665,6 +671,33 @@ it.each([
         expect(await f.options.readVenueId()).toBe(f.venueId);
         expect(f.requests).toHaveLength(5);
       }
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it.each([false, true])(
+  "saves the matching business and group after setup (lost reply: %s)",
+  async (lost) => {
+    const f = await installedSignInFixture(true, true);
+    try {
+      f.joinExistingBusiness();
+      const binding = { ...f.binding, kind: "setup" as const };
+      await signIn(f, f.client(), binding);
+      await f.client().publishSetupSignIn(binding, f.nodeId);
+      const restarted = f.restartAsPublished("prepare");
+      if (lost) {
+        f.loseComplete();
+        await expect(restarted.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+      }
+      await restarted.refresh();
+      expect((await f.restartAsPublished("prepare").status()).registration).toEqual({
+        venueId: f.venueId,
+        installationId: f.installationId,
+        organisationId: f.organisationId,
+        legalBusinessId: f.legalBusinessId,
+      });
     } finally {
       await f.close();
     }
