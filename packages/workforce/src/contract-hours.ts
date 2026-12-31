@@ -124,8 +124,10 @@ export function countDays(
 }
 
 /** Touching parts of one contract at the same hours a week. */
-function stretchesOf(parts: readonly ContractPart[]): ContractPart[][] {
-  const stretches: ContractPart[][] = [];
+export function stretchesOf<
+  T extends Pick<ContractPart, "employmentId" | "minutesPerWeek" | "from" | "before">,
+>(parts: readonly T[]): T[][] {
+  const stretches: T[][] = [];
   for (const part of parts) {
     const stretch = stretches.at(-1);
     const last = stretch?.at(-1);

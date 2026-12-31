@@ -25,7 +25,7 @@ import type { PayPeriodAdjustment, PayPeriodClosure } from "./record-types.js";
 import { payPeriodClosures } from "./schema/pay-period-closures.js";
 import { absences } from "./schema/absences.js";
 import { readCountryWork, readWorkRules } from "./work-rules-read.js";
-import { contractHours, contractParts, type LeaveDay } from "./contract-hours.js";
+import { contractHours, contractParts, stretchesOf, type LeaveDay } from "./contract-hours.js";
 import { timeEntries } from "./schema/time-entries.js";
 
 function validatePeriod(period: Period): void {
@@ -225,24 +225,16 @@ export async function closePayPeriod(
     });
     // A profile change can alter deductions without starting a new weekly target.
     // Keep any excess on the earliest dated rows that earned it.
-    for (let start = 0; start < totals.length;) {
-      const first = parts[start]!;
-      let end = start;
-      let balance = 0;
-      while (
-        end < parts.length &&
-        parts[end]!.employmentId === first.employmentId &&
-        parts[end]!.minutesPerWeek === first.minutesPerWeek
-      ) {
-        const row = totals[end++]!;
-        balance += row.workedMinutes - row.contractedMinutes;
-      }
+    for (const stretch of stretchesOf(totals)) {
+      const balance = stretch.reduce(
+        (sum, row) => sum + row.workedMinutes - row.contractedMinutes,
+        0,
+      );
       let remaining = Math.max(0, balance);
-      for (const row of totals.slice(start, end)) {
+      for (const row of stretch) {
         row.extraMinutes = Math.min(row.extraMinutes, remaining);
         remaining -= row.extraMinutes;
       }
-      start = end;
     }
     snapshot.summaries.push({
       personId,
