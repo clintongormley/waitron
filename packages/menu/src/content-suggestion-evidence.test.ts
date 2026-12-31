@@ -1,3 +1,4 @@
+import { saveContentTranslations } from "./content-translations.js";
 import { columnsFromOverrides } from "./include-folder.js";
 import { storedMenuParts } from "../test/menu-parts.js";
 import { describe, expect, it } from "vitest";
@@ -386,9 +387,9 @@ describe("language correction evidence", () => {
     expect(await suite.db.select().from(units)).toEqual(before);
   });
 
-  it("captures inherited correction evidence and invalidates it when the root changes", async () => {
+  async function includedFolder(own = false) {
     const venue = await seedSuggestionVenue(suite.db, { ca: "CLIENT-CA Bread" });
-    const member = await app(async (tx) => {
+    return app(async (tx) => {
       const child = await createMenu(tx, {
         name: "STAFF child",
         names: { ca: "CLIENT inherited" },
@@ -399,10 +400,62 @@ describe("language correction evidence", () => {
       const included = await addMember(tx, root, { kind: "section", sectionId: childRoot });
       await tx
         .update(sectionMembers)
-        .set({ showAsFolder: true, ...columnsFromOverrides({ names: { es: "Own Spanish" } }) })
+        .set({
+          showAsFolder: true,
+          ...columnsFromOverrides({
+            names: own ? { ca: "CLIENT inherited", es: "Own Spanish" } : { es: "Own Spanish" },
+          }),
+        })
         .where(eq(sectionMembers.id, included.id));
       return { id: included.id, childRoot };
     });
+  }
+
+  it.each([true, false])(
+    "keeps English after a menu correction (folder has its own main name: %s)",
+    async (own) => {
+      const member = await includedFolder(own);
+      const job = await runningJob(suite.db);
+      await app((tx) =>
+        storeSuggestionPage(
+          tx,
+          job.id,
+          {
+            state: "done",
+            cursor: 0,
+            nextCursor: null,
+            failed: [],
+            results: [
+              result(
+                `menu:${member.childRoot}`,
+                {},
+                {
+                  corrections: [{ field: "ca", wrong: "CLIENT inherited", right: "CLIENT fixed" }],
+                },
+              ),
+              result(`included_menu:${member.id}`, { en: "English name" }),
+            ],
+          },
+          context,
+        ),
+      );
+      const suggestion = await listed(member.id);
+      expect(suggestion).toMatchObject({ offered: true, text: "English name" });
+      const fix = (await listed(member.childRoot))!;
+      expect(fix.offered).toBe(true);
+      await app((tx) =>
+        saveContentTranslations(
+          tx,
+          { edits: [{ ...fix.cell!, expected: fix.expected!, text: fix.fix!.right }] },
+          context,
+        ),
+      );
+      expect(await listed(member.id)).toMatchObject({ id: suggestion!.id, offered: true });
+    },
+  );
+
+  it("captures inherited correction evidence and invalidates it when the root changes", async () => {
+    const member = await includedFolder();
     const job = await runningJob(suite.db);
     await app((tx) =>
       storeSuggestionPage(

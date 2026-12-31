@@ -445,6 +445,8 @@ describe("saving a name", () => {
     ["Bread", true, "main changed"],
     ["Bread", true, "trailing space"],
     ["Bread", false, "older source"],
+    ["Bread", false, "withdrawn correction"],
+    ["Bread", true, "other source language"],
   ] as const)(
     "after saving %s and Catalan, keeps French only for the offered correction (%s, %s)",
     async (text, keep, scenario) => {
@@ -490,7 +492,13 @@ describe("saving a name", () => {
         (await page()).suggestions.filter((row) => row.itemId === bread && row.offered);
       const before = await waiting();
       expect(before.map((row) => row.language).sort()).toEqual(["ca", "es", "fr"]);
-      if (scenario === "older source") {
+      expect(before.find((row) => row.language === "es")!.fix!.right).toBe("Bread");
+      if (scenario === "withdrawn correction")
+        await suite.db
+          .update(contentSuggestions)
+          .set({ expected: null })
+          .where(eq(contentSuggestions.id, before.find((row) => row.language === "es")!.id));
+      if (scenario === "older source" || scenario === "other source language") {
         const french = (await suite.db.select().from(contentSuggestions)).find(
           (r) => r.itemId === bread && r.language === "fr",
         )!;
@@ -499,7 +507,9 @@ describe("saving a name", () => {
           .set({
             expected: JSON.stringify({
               ...(JSON.parse(french.expected!) as object),
-              effectiveDefaultText: "Cake",
+              ...(scenario === "older source"
+                ? { effectiveDefaultText: "Cake" }
+                : { sourceLanguage: "ca" }),
             }),
           })
           .where(eq(contentSuggestions.id, french.id));
@@ -509,7 +519,8 @@ describe("saving a name", () => {
         .map((row) => ({
           ...row.cell!,
           expected: row.expected!,
-          text: row.language === "es" ? text : row.text,
+          text:
+            row.language === "es" ? text : scenario === "other source language" ? "Bred" : row.text,
         }));
       await app((tx) => saveContentTranslations(tx, { edits }, context));
       await app((tx) => startSuggestionRun(tx, context));

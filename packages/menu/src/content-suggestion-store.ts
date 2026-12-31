@@ -1,7 +1,7 @@
 import { setImmediate } from "node:timers/promises";
 import { isDeepStrictEqual } from "node:util";
 import type { TranslationTarget } from "./content-translation-targets.js";
-import { and, asc, eq, inArray, isNotNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { AppError, TRANSLATION_GAP_KINDS, type TranslationGapKind } from "@waitron/shared";
 import { batches, groupBy } from "./batches.js";
@@ -51,7 +51,7 @@ import {
   type TranslationBaseline,
 } from "./content-translation-baseline.js";
 import "./errors.js";
-import { contentSuggestionJobs, contentSuggestions } from "@waitron/db";
+import { contentSuggestionJobs, contentSuggestions, sectionMembers } from "@waitron/db";
 
 import { invalidTranslationQuery, translationConfiguration } from "./content-translation-cells.js";
 
@@ -248,7 +248,7 @@ export async function storeSuggestionPage(
         placeholder: row.placeholder,
         fixField: row.fix?.field ?? null,
         fixWrong: row.fix?.wrong ?? null,
-        fixRight: row.fix?.right ?? null,
+        fixRight: row.fix?.right.trim() ?? null,
         createdAt: now.toISOString(),
       })),
     );
@@ -595,6 +595,15 @@ export async function advanceCorrectionSources(
       )
     )
       continue;
+    const folders = tx
+      .select({ id: sectionMembers.id })
+      .from(sectionMembers)
+      .where(
+        and(
+          eq(sectionMembers.childSectionId, view.itemId),
+          sql`json_extract(${sectionMembers.folderNames}, '$."' || ${view.language} || '"') is null`,
+        ),
+      );
     await tx
       .update(s)
       .set({
@@ -602,8 +611,12 @@ export async function advanceCorrectionSources(
       })
       .where(
         and(
-          eq(s.kind, view.kind),
-          eq(s.itemId, view.itemId),
+          or(
+            and(eq(s.kind, view.kind), eq(s.itemId, view.itemId)),
+            view.kind === "menu"
+              ? and(eq(s.kind, "included_menu"), inArray(s.itemId, folders))
+              : undefined,
+          ),
           isNotNull(s.text),
           sql`json_extract(${s.expected}, '$.sourceLanguage') = ${view.language}`,
           sql`json_extract(${s.expected}, '$.effectiveDefaultText') = ${view.fix.wrong}`,
