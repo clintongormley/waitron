@@ -5,6 +5,7 @@ import { AppError, businessDayAt } from "@waitron/shared";
 import { bookingSaleIds, getBooking, heldTables, markSeated, updateBooking } from "./bookings.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 import { insertTables } from "./booking-rows.js";
+import { walkInReach } from "./walk-in-reach.js";
 import { safeTimeZone } from "./wall-clock.js";
 
 /** How long a `booked` reservation stays on the floor after its time, for a guest running late. */
@@ -216,6 +217,7 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
       const paid = waitingTotal && (await waitingTotal(await bookingSaleIds(tx, booking.id)));
       return { ...booking, time: booking.time.slice(0, 5), ...(paid && { paid }) };
     },
+    walkInReach,
     async open(tx, now, tableId, bookingId, seat) {
       const date = await floorDay(tx, now);
       const booking = await getBooking(tx, bookingId);

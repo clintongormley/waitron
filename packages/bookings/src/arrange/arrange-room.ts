@@ -65,6 +65,11 @@ function compare(a: number[], b: number[]) {
 function arrival(a: RoomBooking, b: RoomBooking) {
   return a.from - b.from || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
+export function tableZones({ tables, units }: RoomLayout) {
+  const zones = new Map(tables.map((t) => [t.id, t.zoneId]));
+  for (const u of units) for (const id of u.tableIds) zones.set(id, u.zoneId);
+  return zones;
+}
 function options(layout: RoomLayout, alone: ReadonlyMap<RoomTable, Place>, b: RoomBooking) {
   const open = (t: { zoneId: string }) => !b.zoneIds || b.zoneIds.includes(t.zoneId);
   const separate = layout.tables.filter(

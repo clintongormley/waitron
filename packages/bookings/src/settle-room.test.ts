@@ -13,14 +13,15 @@ import {
 import { seedPerson, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { BookingRoom } from "@waitron/module";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { createBooking, getBooking, updateBooking } from "./bookings.js";
-import { settleRoom, settleBookingDays } from "./settle-room.js";
-import { bookingSlot, seedBooking } from "./testing/booking-slot.js";
+import { readRoom, settleRoom, settleBookingDays } from "./settle-room.js";
+import { bookingSlot, keptFor, paintDay, seedBooking, sittings } from "./testing/booking-slot.js";
 import { fakeCore } from "./testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 
 const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS });
+beforeEach(() => seedVenue(suite.db, { timeZone: "UTC" }));
 const businessDay = "2027-01-08";
 const at = (time: string) => new Date(businessDay + "T" + time + "Z");
 
@@ -150,6 +151,15 @@ it("credits Waitron with the replacement when a staff table leaves the plan", as
   });
 });
 
+it("asks the room for the layout of other arrivals beside the bookings", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask } = await oneTable(tx);
+    const id = await book("19:00");
+    const { layoutOf } = await readRoom(tx, room, ask, [["20:15", at("20:15")]]);
+    expect(new Set(layoutOf.keys())).toEqual(new Set([id, "20:15"]));
+  });
+});
+
 it("gives the last table to the earliest waiting booking even inside two hours", async () => {
   await withTransaction(suite.db, async (tx) => {
     const { room, book, ask, id } = await oneTable(tx);
@@ -211,7 +221,6 @@ it.each([
 });
 
 it("fills today's freed table and revisits later days only for a layout change", async () => {
-  await seedVenue(suite.db);
   const { room, ask, id, today, tomorrow, yesterday, inUse } = await withTransaction(
     suite.db,
     async (tx) => {
@@ -253,7 +262,6 @@ it("fills today's freed table and revisits later days only for a layout change",
 });
 
 it("releases the writer between 200 days and emits no changes on a settled pass", async () => {
-  await seedVenue(suite.db);
   const { room, ask } = await withTransaction(suite.db, async (tx) => {
     const setup = await oneTable(tx);
     for (let i = 1; i <= 200; i++)
@@ -345,5 +353,85 @@ it("checks a staff table but releases an automatic table missing from the new la
     await expect(updateBooking(tx, key, { tableId: id }, dinner, room)).rejects.toMatchObject({
       code: "booking.table_off_layout",
     });
+  });
+});
+
+it.each([
+  ["moves by itself to a free table", true, businessDay, "14"],
+  ["stays where it is with no free table", false, businessDay, "12"],
+  ["is left alone by a walk-in of the day before", true, "2027-01-07", "12"],
+] as const)(
+  "a booking three hours away %s when a walk-in stays until the next sitting",
+  async (_, free, since, label) => {
+    await withTransaction(suite.db, async (tx) => {
+      const { room, book, ask, id, inUse, units, zoneId } = await oneTable(tx);
+      if (free) {
+        const [other] = await tx.insert(diningTables).values({ zoneId, label: "14" }).returning();
+        units.push({ tableIds: [other!.id], zoneId, seats: 4, order: 1 });
+      }
+      await paintDay(tx, ask.departmentId, businessDay, {
+        "13:00-23:30": sittings("13:00", "21:30"),
+      });
+      const bookingId = await book("21:00");
+      await tx.insert(bookingTables).values({ bookingId, tableId: id, position: 0 });
+      inUse.push({ tableIds: [id], since: new Date(since + "T17:00Z"), bookingId: null });
+      await settleRoom(tx, room, ask);
+      expect((await getBooking(tx, bookingId))?.tables.map((t) => t.name)).toEqual([label]);
+    });
+  },
+);
+
+it("keeps to the painted profile's zones, unless staff name one or the booking is already elsewhere", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, book, ask, units, zoneId } = await oneTable(tx);
+    const { departmentId } = ask;
+    const bar = await seedZone(tx, { name: "Bar", departmentId });
+    const stools = await tx
+      .insert(diningTables)
+      .values(["B1", "B2", "B3"].map((label) => ({ zoneId: bar.id, label })))
+      .returning();
+    for (const { id } of stools)
+      units.push({ tableIds: [id], zoneId: bar.id, seats: 2, order: units.length });
+    await paintDay(tx, departmentId, businessDay, {
+      "20:00-23:00": { zones: [{ zoneId, sizes: [], walkInTables: 0 }] },
+    });
+    const tables = async (key: string) => (await getBooking(tx, key))?.tables.map((t) => t.name);
+    const unpainted = await book("23:30");
+    const painted = await book("21:00");
+    const named = await book("21:00");
+    await tx.update(bookings).set({ wantedZoneId: bar.id }).where(eq(bookings.id, named));
+    const atBar = await book("21:00");
+    await tx
+      .insert(bookingTables)
+      .values({ bookingId: atBar, tableId: stools[1]!.id, position: 0 });
+    await settleRoom(tx, room, ask);
+    expect(await tables(unpainted)).toEqual(["B1"]);
+    expect(await tables(painted)).toEqual(["12"]);
+    expect(await tables(named)).toEqual(["B1"]);
+    expect(await tables(atBar)).toEqual(["B2"]);
+  });
+});
+
+it("keeps a table booked after midnight as the evening before is painted", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, ask, createdBy } = await oneTable(tx);
+    const { departmentId } = ask;
+    await paintDay(tx, departmentId, businessDay, { "20:00-02:00": keptFor(90) });
+    const instant = new Date("2027-01-09T00:30:00Z");
+    const late = { ...room, arrival: async () => ({ instant, businessDay }) };
+    const { id } = await createBooking(
+      tx,
+      {
+        departmentId,
+        bookingDate: "2027-01-09",
+        bookingTime: "00:30",
+        partySize: 2,
+        contactName: "Taylor",
+        createdBy,
+      },
+      undefined,
+      late,
+    );
+    expect(await getBooking(tx, id)).toMatchObject({ untilAt: "2027-01-09T02:00:00.000Z" });
   });
 });

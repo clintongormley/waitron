@@ -1,5 +1,7 @@
 import {
   bookingSlot,
+  keptFor,
+  paintDay,
   seedBooking,
   type BookingSeed,
 } from "@waitron/bookings/testing/booking-slot.js";
@@ -147,6 +149,20 @@ it("names an automatic choice and a nonstandard end in venue time", async () => 
     untilAt: "2027-01-09T22:30:00.000Z",
   });
   expect((await read(id)).json).toMatchObject({ booking: { chosenBy: "waitron", until: "23:30" } });
+});
+
+it("names no end for the stay painted at the arrival, and names two hours there", async () => {
+  await seedBusinessDay(suite.db, { timeZone: "Europe/Madrid" });
+  const bookingDate = "2027-01-09";
+  const at = { bookingDate, arrivesAt: "2027-01-09T20:00:00.000Z" };
+  const usual = await book({ ...at, untilAt: "2027-01-09T21:30:00.000Z" });
+  const longer = await book({ ...at, untilAt: "2027-01-09T22:00:00.000Z" });
+  const { departmentId } = await stored(usual);
+  await inTx(venue, (tx) =>
+    paintDay(tx, departmentId, bookingDate, { "20:00-23:00": keptFor(90) }),
+  );
+  expect((await read(usual)).json).not.toHaveProperty("booking.until");
+  expect((await read(longer)).json).toMatchObject({ booking: { until: "23:00" } });
 });
 
 it("everybody reads name, phone and note, the payments, and who may approve a change", async () => {

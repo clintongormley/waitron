@@ -1,19 +1,36 @@
 import { setImmediate } from "node:timers/promises";
-import { businessDayAt } from "@waitron/shared";
+import { businessDayAt, formatClockTime } from "@waitron/shared";
 import { readVenueClock, withTransaction, type Database, type Transaction } from "@waitron/db";
 import type { BookingRoom } from "@waitron/module";
 import { and, eq, gte, inArray } from "drizzle-orm";
-import { USUAL_STAY_MINUTES } from "./stay.js";
-import { arrangeRoom } from "./arrange/arrange-room.js";
+import { stayOn, usualStay } from "./stay.js";
+import { profileAt } from "./online/arrival-times.js";
+import { readPaintedDay } from "./online/painted-day.js";
+import { arrangeRoom, tableZones, type RoomQuestion } from "./arrange/arrange-room.js";
 import { bookingsWhere, insertTables } from "./booking-rows.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 
-export async function settleRoom(
+interface RoomDay {
+  departmentId: string;
+  businessDay: string;
+  now: Date;
+}
+
+/** The first arrival at which Waitron may still move a booking whose tables it chose. */
+export function movesFrom(now: Date) {
+  return new Date(now.getTime() + 2 * 60 * 60_000);
+}
+
+/**
+ * What is booked and in use that day, as `arrangeRoom` takes it. `arrivals` are moments, by any
+ * key, whose layout is wanted too.
+ */
+export async function readRoom(
   tx: Transaction,
   room: BookingRoom,
-  ask: { departmentId: string; businessDay: string; now: Date; wanted?: string; steps: number },
+  { departmentId, businessDay, now }: RoomDay,
+  arrivals: Iterable<readonly [string, Date]> = [],
 ) {
-  const { departmentId, now, businessDay } = ask;
   const waiting = await bookingsWhere(
     tx,
     and(
@@ -22,8 +39,11 @@ export async function settleRoom(
       eq(bookings.status, "booked"),
     )!,
   );
-  const arrivals = new Map(waiting.map((b) => [b.id, new Date(b.arrivesAt)]));
-  const { layouts, layoutOf, inUse } = await room.read(tx, { departmentId, now, arrivals });
+  const { layouts, layoutOf, inUse } = await room.read(tx, {
+    departmentId,
+    now,
+    arrivals: new Map([...arrivals, ...waiting.map((b) => [b.id, new Date(b.arrivesAt)] as const)]),
+  });
   const seated = inUse.flatMap((p) => (p.bookingId === null ? [] : [p.bookingId]));
   const ends = new Map(
     (
@@ -33,13 +53,25 @@ export async function settleRoom(
         .where(inArray(bookings.id, seated))
     ).map((b) => [b.id, Date.parse(b.untilAt)]),
   );
-  const { changes, found } = arrangeRoom({
+  const day = await readPaintedDay(tx, departmentId, businessDay);
+  function walkInUntil(since: Date) {
+    if (!day || businessDayAt(day.clock, since) !== businessDay) return usualStay(since).untilAt;
+    return stayOn(day, formatClockTime(since, day.clock.timeZone), since).untilAt;
+  }
+  const zonesOf = new Map([...layouts].map(([key, layout]) => [key, tableZones(layout)]));
+  /** Zones taken out of a profile keep the bookings already made there. */
+  function paintedZones({ id, bookingTime, tables }: (typeof waiting)[number]) {
+    const zones = day && profileAt(day, bookingTime)?.zones;
+    if (!zones) return null;
+    const zoneOf = zonesOf.get(layoutOf.get(id)!)!;
+    const held = tables.flatMap((t) => (t.id === null ? [] : (zoneOf.get(t.id) ?? [])));
+    return [...zones.map(({ zoneId }) => zoneId), ...held];
+  }
+  const question = {
     layouts,
-    steps: ask.steps,
-    wanted: ask.wanted ?? null,
     busy: inUse.map(({ tableIds, since, bookingId }) => {
+      const until = bookingId === null ? Date.parse(walkInUntil(since)) : ends.get(bookingId)!;
       const from = since.getTime();
-      const until = bookingId === null ? from + USUAL_STAY_MINUTES * 60_000 : ends.get(bookingId)!;
       return { tableIds, from, until: until > now.getTime() ? until : now.getTime() + 30 * 60_000 };
     }),
     bookings: waiting.map((b) => ({
@@ -48,11 +80,24 @@ export async function settleRoom(
       from: Date.parse(b.arrivesAt),
       until: Date.parse(b.untilAt),
       layout: layoutOf.get(b.id)!,
-      zoneIds: b.wantedZoneId === null ? null : [b.wantedZoneId],
+      zoneIds: b.wantedZoneId === null ? paintedZones(b) : [b.wantedZoneId],
       held: b.tables.flatMap((t) => (t.id === null ? [] : [t.id])),
-      mayMove:
-        b.chosenBy === "waitron" && Date.parse(b.arrivesAt) >= now.getTime() + 2 * 60 * 60_000,
+      mayMove: b.chosenBy === "waitron" && Date.parse(b.arrivesAt) >= movesFrom(now).getTime(),
     })),
+  };
+  return { waiting, layoutOf, question };
+}
+
+export async function settleRoom(
+  tx: Transaction,
+  room: BookingRoom,
+  ask: RoomDay & { wanted?: string; steps: number },
+) {
+  const { waiting, question } = await readRoom(tx, room, ask);
+  const { changes, found } = arrangeRoom({
+    ...question,
+    steps: ask.steps,
+    wanted: ask.wanted ?? null,
   });
   for (const { id: bookingId, chosenBy, tables } of waiting) {
     const ids = changes.get(bookingId);
@@ -66,6 +111,18 @@ export async function settleRoom(
 }
 
 export const SAVE_STEPS = 100;
+
+/** The tables `settleRoom` would change with a walk-in at `walkIn` too. It writes nothing. */
+export async function arrangeWithWalkIn(
+  tx: Transaction,
+  room: BookingRoom,
+  ask: RoomDay,
+  walkIn: RoomQuestion["busy"][number],
+) {
+  const { question } = await readRoom(tx, room, ask);
+  const busy = [...question.busy, walkIn];
+  return arrangeRoom({ ...question, busy, wanted: null, steps: SAVE_STEPS }).changes;
+}
 
 export async function settleBookingDays(
   db: Database,

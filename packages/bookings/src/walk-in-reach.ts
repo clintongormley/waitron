@@ -1,0 +1,45 @@
+import { readVenueClock, type Transaction } from "@waitron/db";
+import type { FloorAnnotator } from "@waitron/module";
+import { businessDayAt, formatClockTime } from "@waitron/shared";
+import { and, eq, gte, inArray, lt } from "drizzle-orm";
+import { bookings, bookingTables } from "./schema/bookings.js";
+import { arrangeWithWalkIn, movesFrom } from "./settle-room.js";
+import { usualStayAt } from "./stay.js";
+
+type WalkInReach = NonNullable<FloorAnnotator["seating"]>["walkInReach"];
+
+export const walkInReach: WalkInReach = async (tx, room, ask) => {
+  const { departmentId, now, tableIds } = ask;
+  const clock = await readVenueClock(tx);
+  const businessDay = businessDayAt(clock, now);
+  const time = formatClockTime(now, clock.timeZone);
+  const { untilAt } = await usualStayAt(tx, { departmentId, businessDay, time, arrival: now });
+  const reached = await reachedBookings(tx, tableIds, movesFrom(now), untilAt);
+  const byWaitron = new Set(reached.flatMap((b) => (b.chosenBy === "waitron" ? [b.id] : [])));
+  if (byWaitron.size === 0) return new Map(reached.map(({ id }) => [id, "stays"]));
+  const walkIn = { tableIds, from: now.getTime(), until: Date.parse(untilAt) };
+  const changes = await arrangeWithWalkIn(tx, room, { departmentId, businessDay, now }, walkIn);
+  return new Map(
+    reached.map(({ id }) => [id, byWaitron.has(id) && changes.get(id)?.length ? "moves" : "stays"]),
+  );
+};
+
+function reachedBookings(
+  tx: Transaction,
+  tableIds: readonly string[],
+  from: Date,
+  untilAt: string,
+) {
+  return tx
+    .selectDistinct({ id: bookings.id, chosenBy: bookings.chosenBy })
+    .from(bookings)
+    .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
+    .where(
+      and(
+        inArray(bookingTables.tableId, [...tableIds]),
+        eq(bookings.status, "booked"),
+        gte(bookings.arrivesAt, from.toISOString()),
+        lt(bookings.arrivesAt, untilAt),
+      ),
+    );
+}

@@ -1,6 +1,10 @@
 import type { BookingRoom } from "@waitron/module";
-import { departments, type Database, type Transaction } from "@waitron/db";
+import { departments, seasons, type Database, type Transaction } from "@waitron/db";
+import { readSeasons, seasonOn, weekdayOf } from "@waitron/venue-service";
 import { eq } from "drizzle-orm";
+import { saveSeasonPaint } from "../online/paint.js";
+import { STANDARD_PROFILE, type BookingProfileInput } from "../online/profile.js";
+import { createProfile } from "../online/profiles.js";
 import { bookings, bookingTables } from "../schema/bookings.js";
 import { usualStay } from "../stay.js";
 
@@ -38,6 +42,38 @@ export async function bookingSlot(
     ...usualStay(arrival.instant),
   };
 }
+
+/** Paints the season's whole weekday of `businessDay`, one new profile for each "13:00-15:00". */
+export async function paintDay(
+  tx: Transaction,
+  departmentId: string,
+  businessDay: string,
+  hours: Record<string, Partial<BookingProfileInput>>,
+) {
+  const blocks = [];
+  for (const [range, profile] of Object.entries(hours)) {
+    const [startsAt, endsAt] = range.split("-");
+    const { id } = await createProfile(tx, departmentId, {
+      ...STANDARD_PROFILE,
+      name: range,
+      ...profile,
+    });
+    blocks.push({ profileId: id, startsAt, endsAt });
+  }
+  if ((await readSeasons(tx)).length === 0)
+    await tx.insert(seasons).values({ name: "All year", startsOn: "01-01" });
+  const { id: seasonId } = seasonOn(await readSeasons(tx), businessDay)!;
+  const days = [{ weekday: weekdayOf(businessDay), blocks }];
+  await saveSeasonPaint(tx, departmentId, seasonId, days, new Date(`${businessDay}T12:00:00Z`));
+}
+
+export const keptFor = (keptMinutes: number): Partial<BookingProfileInput> => ({
+  arrivals: { ...STANDARD_PROFILE.arrivals, keptMinutes },
+});
+
+export const sittings = (...times: string[]): Partial<BookingProfileInput> => ({
+  arrivals: { kind: "sittings", times },
+});
 
 export type BookingSeed = typeof bookings.$inferInsert & { tableId?: string | null };
 
