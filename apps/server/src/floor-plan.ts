@@ -22,7 +22,7 @@ import type { Placement } from "./floor-reset-plan.js";
 import { placedIdsAsRead } from "./floor-plan-sets.js";
 import { placementOf, resetZone, spareLabels } from "./floor-today-store.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { refusedByAModule, removeLiveTables } from "./table-removal.js";
+import { refusedByAModule, removeLiveTables, tablesTied } from "./table-removal.js";
 import { resolveShortNames } from "./table-short-names.js";
 import "./errors.js";
 
@@ -557,14 +557,16 @@ async function writeSave(
     );
   const masterOf = new Map(masters.map((m) => [m.id, m]));
   if (deleted.length > 0) {
-    const unused = await tx
+    const hidden = await tx
       .select({ id: diningTables.id })
       .from(diningTables)
       .where(and(inArray(diningTables.planTableId, deleted), eq(diningTables.onFloor, false)));
+    const ids = hidden.map((t) => t.id);
+    const tied = await tablesTied(tx, ids);
     await removeLiveTables(
       tx,
       removals,
-      unused.map((t) => t.id),
+      ids.filter((id) => !tied.has(id)),
       now,
     );
     await tx
