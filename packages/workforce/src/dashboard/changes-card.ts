@@ -31,6 +31,7 @@ export function changesCard<T extends Dated>(
   today: string | undefined,
   describe: (row: T) => string,
   open: (row: T) => void,
+  label: (row: T) => string = (row) => changeLabel(row.startsOn),
 ) {
   const current = today === undefined ? undefined : inForce(rows, today);
   return html`<wt-card class="changes" raised
@@ -45,7 +46,7 @@ export function changesCard<T extends Dated>(
             action
             chevron
             ?divider=${i < rows.length - 1}
-            .label=${changeLabel(row.startsOn)}
+            .label=${label(row)}
             .description=${describe(row)}
             .value=${row === current ? html`<wt-lozenge tone="success">${t("now")}</wt-lozenge>` : ""}
             @click=${() => open(row)}

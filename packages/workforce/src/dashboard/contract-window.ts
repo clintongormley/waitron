@@ -1,0 +1,739 @@
+import { NEUTRAL_WORK_RULES } from "@waitron/country";
+import { ruleDraft, splitSummary } from "./rule-fields.js";
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import {
+  codeMessage,
+  codeOf,
+  currentLocale,
+  invalidFieldsMessage,
+  type DashboardRequest,
+} from "@waitron/dashboard-kit";
+import { addDay, formatAbsoluteDate, formatDateRange, formatDayLength } from "@waitron/shared";
+import {
+  baseStyles,
+  draftScopeFor,
+  EMPTY_REQUIRED,
+  FormFeedback,
+  parseDecimalInput,
+  saveActionState,
+  submitOnEnter,
+  type DraftScope,
+  type LeaveCoordinator,
+  type LeaveReason,
+} from "@waitron/ui";
+import type { ContractDraft } from "../contract-draft.js";
+import { inForce, nextAfter } from "../dated-changes.js";
+import { hoursText } from "../hours-ui/strings.js";
+import {
+  changesCardStyles,
+  changeDateWindow,
+  changeDetails,
+  changeLabel,
+  changesCard,
+} from "./changes-card.js";
+import { contractFor, datedContract, withTerms, type Terms } from "./contract-window-dates.js";
+import { contractText as t } from "./i18n/strings/contract-window.js";
+import { contractsText as shared } from "./i18n/strings/contracts.js";
+
+export interface ContractData {
+  today: string;
+  person: { personId: string; name: string };
+  revision: number;
+  contracts: ContractDraft[];
+  profiles: { id: string; name: string }[];
+}
+type Fields = { full: string; hours: string; profile: string; starts?: string; ends?: string };
+type Draft = {
+  contracts: ContractDraft[];
+  index: number;
+  starts: string;
+  initialStart: string;
+  ends: string;
+  fields: Fields;
+};
+type Correction = { index: number; row: Terms; fields: Fields };
+
+function fields(row?: Terms): Fields {
+  return {
+    full: row ? (row.fullTime ? "full" : "part") : "",
+    hours: row ? String(Number((row.minutesPerWeek / 60).toFixed(2))) : "",
+    profile: row?.profileId ?? "",
+  };
+}
+function values(input: Fields) {
+  return {
+    fullTime: input.full === "full",
+    minutesPerWeek: Math.round(Number(parseDecimalInput(input.hours) ?? NaN) * 60),
+    profileId: input.profile || null,
+  };
+}
+function fieldErrors(input: Fields) {
+  const hours = Number(parseDecimalInput(input.hours) ?? NaN);
+  return {
+    full: input.full ? "" : EMPTY_REQUIRED,
+    hours: !input.hours ? EMPTY_REQUIRED : hours >= 0 && hours <= 168 ? "" : t("range"),
+  };
+}
+function displayed(contract: ContractDraft, today: string) {
+  return inForce(contract.terms, today) ?? contract.terms[0]!;
+}
+function draftFor(contracts: ContractDraft[], index: number, today: string): Draft {
+  const contract = contracts[index];
+  return {
+    contracts,
+    index,
+    starts: contract?.startDate ?? today,
+    initialStart: contract?.startDate ?? today,
+    ends: contract?.endDate ?? "",
+    fields: fields(contract && displayed(contract, today)),
+  };
+}
+function newContractFrom(day: string) {
+  return t("newFrom").replace("{date}", formatAbsoluteDate(day, currentLocale()));
+}
+function dates(start: string, end: string | null) {
+  return end ? formatDateRange(start, end, currentLocale()) : changeLabel(start);
+}
+function overlappingContract(rows: ContractDraft[], index: number, starts: string, ends?: string) {
+  return rows.find(
+    (item, i) =>
+      i !== index && (!ends || ends >= item.startDate) && (!item.endDate || item.endDate >= starts),
+  );
+}
+function overlapMessage(startDate: string, endDate: string | null) {
+  return t("overlap").replace(
+    "{dates}",
+    endDate
+      ? dates(startDate, endDate)
+      : changeLabel(startDate).replace(/^./u, (letter) =>
+          letter.toLocaleLowerCase(currentLocale()),
+        ),
+  );
+}
+function sameFields(a: Fields, b: Fields) {
+  return (
+    a.starts === b.starts &&
+    a.ends === b.ends &&
+    a.full === b.full &&
+    a.profile === b.profile &&
+    (a.hours === b.hours || values(a).minutesPerWeek === values(b).minutesPerWeek)
+  );
+}
+function normalized(d: Draft) {
+  return JSON.stringify({
+    ...d,
+    fields: {
+      ...d.fields,
+      hours:
+        parseDecimalInput(d.fields.hours) === null
+          ? d.fields.hours
+          : values(d.fields).minutesPerWeek,
+    },
+  });
+}
+
+@customElement("wt-contract-window")
+export class ContractWindow extends LitElement {
+  static override styles = [
+    baseStyles,
+    changesCardStyles,
+    css`
+      wt-modal.long {
+        --wt-dialog-surface: var(--wt-color-bg);
+      }
+      [data-add] {
+        justify-self: start;
+      }
+      .form,
+      .fields {
+        display: grid;
+        gap: var(--wt-space-5);
+        --wt-form-max-width: 100%;
+        --wt-field-max-width: 100%;
+      }
+      .fields {
+        gap: var(--wt-space-4);
+        container-type: inline-size;
+      }
+      .two {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--wt-space-4);
+        align-items: start;
+      }
+      @container (max-width:26rem) {
+        .two {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      wt-number-stepper {
+        --wt-stepper-field-width: 100%;
+      }
+    `,
+  ];
+  @property({ attribute: false }) request!: DashboardRequest;
+  @property({ attribute: false }) data!: ContractData;
+  @state() private draft!: Draft;
+  @state() private correcting?: Correction;
+  @state() private day?: string;
+  @state() private busy?: "save" | "reload";
+  @state() private dateError?: { field: "starts" | "ends"; message: string };
+  @state() private conflict = false;
+  @state() private refusal = "";
+  private baseline!: Draft;
+  private loaded!: ContractData;
+  private correctionScope?: DraftScope<Fields>;
+  private readonly correctionId = {};
+  private trackCorrection() {
+    if (!this.correcting || this.correctionScope) return;
+    const scope = draftScopeFor<Fields>(this, {
+      id: this.correctionId,
+      parent: this,
+      current: () => this.correcting!.fields,
+      snapshot: (v) => v,
+      equal: sameFields,
+      restore: (fields) => {
+        this.correcting = { ...this.correcting!, fields };
+      },
+    }).scope;
+    scope.commit(this.correctionFields(this.correcting.index, this.correcting.row));
+    this.correctionScope = scope;
+  }
+  private scope?: DraftScope<Draft>;
+  private leave?: LeaveCoordinator;
+  private readonly correctionFeedback = new FormFeedback(this);
+  private readonly feedback = new FormFeedback(this);
+  override connectedCallback() {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
+  override disconnectedCallback() {
+    this.correctionScope?.dispose();
+    this.correctionScope = undefined;
+    this.scope?.dispose();
+    this.scope = undefined;
+    super.disconnectedCallback();
+  }
+  protected override willUpdate() {
+    if (!this.isConnected || this.scope || !this.data) return;
+    if (!this.baseline) this.load(this.data);
+    const { scope, coordinator } = draftScopeFor<Draft>(this, {
+      id: this,
+      current: () => this.draft,
+      snapshot: (v) => v,
+      equal: (a, b) => normalized(a) === normalized(b),
+      restore: (v) => {
+        this.draft = v;
+      },
+    });
+    this.scope = scope;
+    this.leave = coordinator;
+    scope.commit(this.baseline);
+    this.trackCorrection();
+  }
+  private load(data: ContractData) {
+    this.loaded = data;
+    this.baseline = this.draft = draftFor(
+      data.contracts,
+      Math.max(0, contractFor(data.contracts, data.today).index),
+      data.today,
+    );
+    this.scope?.commit(this.baseline);
+    this.conflict = false;
+    this.feedback.reset();
+  }
+  private readonly beforeClose = async (reason: LeaveReason) =>
+    !this.busy &&
+    (!this.leave ||
+      (await this.leave.request({ scopes: [this], reason, proceed() {} })) === "proceeded");
+  private edit(draft: Draft) {
+    this.draft = draft;
+    this.dateError = undefined;
+    this.refusal = "";
+    this.scope!.changed();
+  }
+  private get active() {
+    const { contracts, index, starts, ends } = this.draft;
+    return (
+      contracts[index] &&
+      datedContract(contracts[index], starts || contracts[index].startDate, ends || null)
+    );
+  }
+  private changedTerms() {
+    const active = this.active;
+    return (
+      !!active &&
+      JSON.stringify(values(this.draft.fields)) !==
+        JSON.stringify(values(fields(displayed(active, this.loaded.today))))
+    );
+  }
+  private changeDate(key: "starts" | "ends", value: string) {
+    const keep = this.changedTerms();
+    const draft = { ...this.draft, [key]: value };
+    const source = draft.contracts[draft.index];
+    if (source && !keep)
+      draft.fields = fields(
+        displayed(datedContract(source, draft.starts, draft.ends || null), this.loaded.today),
+      );
+    this.edit(draft);
+  }
+  private contracts() {
+    const { contracts, index, starts, ends, fields } = this.draft;
+    const rows = contracts.slice();
+    rows[index] = this.active ?? {
+      id: null,
+      startDate: starts,
+      endDate: ends || null,
+      terms: [{ id: null, startsOn: starts, ...values(fields), differences: {} }],
+    };
+    return rows;
+  }
+  private get errors() {
+    const { starts, ends, fields } = this.draft;
+    return {
+      ...fieldErrors(fields),
+      starts: !starts ? EMPTY_REQUIRED : "",
+      ends: ends && ends < starts ? t("order") : "",
+    };
+  }
+  private async save(add = false) {
+    if (this.busy || (!add && saveActionState(this.scope).unchanged)) return;
+    if (
+      !add &&
+      !this.active &&
+      this.draft.starts === this.draft.initialStart &&
+      this.loaded.contracts.length &&
+      sameFields(this.draft.fields, fields()) &&
+      !this.draft.ends
+    ) {
+      await this.submit(this.draft.contracts);
+      return;
+    }
+    this.feedback.press();
+    if (Object.values(this.errors).some(Boolean)) {
+      await this.feedback.focus(this.shadowRoot!);
+      return;
+    }
+    const { index, contracts } = this.draft;
+    const active = this.active;
+    if (active && this.changedTerms() && contracts[index]!.startDate <= this.loaded.today) {
+      this.day =
+        active.endDate && active.endDate < this.loaded.today
+          ? active.terms.at(-1)!.startsOn
+          : active.startDate > this.loaded.today
+            ? active.startDate
+            : this.loaded.today;
+      this.addAfterChange = add;
+      return;
+    }
+    await this.accept(active?.startDate, add);
+  }
+  private addAfterChange = false;
+  private async accept(day: string | undefined, add: boolean) {
+    this.day = undefined;
+    const rows = this.contracts();
+    const { index, fields } = this.draft;
+    if (day && this.changedTerms()) {
+      const contract = rows[index]!;
+      const shown = displayed(contract, this.loaded.today);
+      const target = inForce(contract.terms, day)!;
+      const edit = values(fields);
+      rows[index] = withTerms(contract, day, {
+        fullTime: edit.fullTime === shown.fullTime ? target.fullTime : edit.fullTime,
+        minutesPerWeek:
+          edit.minutesPerWeek === shown.minutesPerWeek
+            ? target.minutesPerWeek
+            : edit.minutesPerWeek,
+        profileId: edit.profileId === shown.profileId ? target.profileId : edit.profileId,
+      });
+    }
+    if (add) {
+      this.feedback.reset();
+      this.edit(draftFor(rows, rows.length, addDay(rows[index]!.endDate!, 1)));
+      await this.updateComplete;
+      this.shadowRoot!.querySelector("wt-input")!.focus();
+    } else await this.submit(rows);
+  }
+  private async submit(contracts?: ContractDraft[]) {
+    if (this.busy) return;
+    this.busy = contracts ? "save" : "reload";
+    this.dateError = undefined;
+    this.refusal = "";
+    const url = "/management-api/contracts/" + encodeURIComponent(this.loaded.person.personId);
+    try {
+      if (!contracts) {
+        const data = await this.request<ContractData>(url, "GET");
+        if (this.isConnected) this.load(data);
+        return;
+      }
+      const detail = await this.request<{ revision: number }>(url, "PUT", {
+        revision: this.loaded.revision,
+        contracts,
+      });
+      if (!this.isConnected) return;
+      this.baseline = this.draft;
+      this.scope!.commit(this.baseline);
+      this.dispatchEvent(
+        new CustomEvent("contract-saved", { detail, bubbles: true, composed: true }),
+      );
+    } catch (error) {
+      const code = codeOf(error);
+      if (code === "contract.changed") this.conflict = true;
+      else if (code === "contract.start_closed" || code === "contract.overlaps") {
+        if (code === "contract.start_closed") {
+          const moved =
+            contracts?.filter((row) =>
+              this.loaded.contracts.some(
+                (saved) => saved.id === row.id && row.startDate > saved.startDate,
+              ),
+            ) ?? [];
+          const message = codeMessage(code);
+          if (moved.length !== 1 || moved[0] !== contracts?.[this.draft.index]) {
+            const names = moved.map((row) => dates(row.startDate, row.endDate));
+            this.refusal = [...names, message].join(" — ");
+            return;
+          }
+          this.dateError = { field: "starts", message };
+        } else {
+          const { index, starts, ends } = this.draft;
+          const { startDate, endDate } =
+            (contracts && overlappingContract(contracts, index, starts, ends)) ??
+            (error as { params: { startDate: string; endDate: string | null } }).params;
+          this.dateError = {
+            field: startDate > this.draft.starts ? "ends" : "starts",
+            message: overlapMessage(startDate, endDate),
+          };
+        }
+        this.busy = undefined;
+        await this.feedback.focus(this.shadowRoot!);
+      } else this.refusal = codeMessage(code);
+    } finally {
+      this.busy = undefined;
+    }
+  }
+  private describe(row: Terms, separator = " · ") {
+    const profile = this.loaded.profiles.find((p) => p.id === row.profileId);
+    return [row.minutesPerWeek ? formatDayLength(row.minutesPerWeek) : t("noHours"), profile?.name]
+      .filter(Boolean)
+      .join(separator);
+  }
+  private details(row: Terms) {
+    const parts = [this.describe(row, ", ")];
+    for (const [key, label] of [
+      ["minRestMinutes", "rest"],
+      ["maxDayMinutes", "dayLimit"],
+      ["maxWeekMinutes", "week"],
+      ["maxExtraWeekMinutes", "extraLimit"],
+    ] as const) {
+      const n = row.differences[key];
+      if (n !== undefined)
+        parts.push(
+          n !== null && key === "minRestMinutes"
+            ? t("restBetween").replace("{time}", formatDayLength(n))
+            : shared(label) + ": " + (n === null ? shared("off") : formatDayLength(n)),
+        );
+    }
+    if (row.differences.split) {
+      const start = NEUTRAL_WORK_RULES.profileStart;
+      parts.push(
+        shared("splitTitle") +
+          ": " +
+          splitSummary(ruleDraft({ ...start, split: row.differences.split }, start)),
+      );
+    }
+    return parts.join(", ");
+  }
+  private correctionFields(index: number, row: Terms): Fields {
+    const contract = this.draft.contracts[index];
+    return index !== this.draft.index && contract?.startDate === row.startsOn
+      ? { ...fields(row), starts: contract.startDate, ends: contract.endDate ?? "" }
+      : fields(row);
+  }
+  private correctionErrors(input: Fields) {
+    const starts = input.starts;
+    const ends = input.ends;
+    const errors = {
+      ...fieldErrors(input),
+      starts: starts === "" ? EMPTY_REQUIRED : "",
+      ends: starts && ends && ends < starts ? t("order") : "",
+    };
+    if (starts && !errors.ends) {
+      const rows = this.active ? this.contracts() : this.draft.contracts;
+      const other = overlappingContract(rows, this.correcting!.index, starts, ends);
+      if (other)
+        errors[other.startDate > starts ? "ends" : "starts"] = overlapMessage(
+          other.startDate,
+          other.endDate,
+        );
+    }
+    return errors;
+  }
+  private card(input: Fields, correction = false) {
+    const errors = correction ? this.correctionErrors(input) : this.errors;
+    const feedback = correction ? this.correctionFeedback : this.feedback;
+    const check = feedback.attempted;
+    const change = (key: keyof Fields) => (e: CustomEvent<{ value: string }>) => {
+      e.stopPropagation();
+      if (key === "hours") feedback.editNumber("hours");
+      const fields = { ...input, [key]: e.detail.value };
+      if (correction) {
+        this.correcting = { ...this.correcting!, fields };
+        this.correctionScope!.changed();
+      } else this.edit({ ...this.draft, fields });
+    };
+    const date = (key: "starts" | "ends") =>
+      html`<wt-input
+        type="date"
+        name=${key}
+        label=${t(key)}
+        ?required=${key === "starts"}
+        .value=${correction ? input[key] : this.draft[key]}
+        .error=${!correction && key === this.dateError?.field ? this.dateError.message : check ? errors[key] : ""}
+        @wt-change=${(e: CustomEvent<{ value: string }>) => {
+          e.stopPropagation();
+          if (correction) change(key)(e);
+          else this.changeDate(key, e.detail.value);
+        }}
+      ></wt-input>`;
+    return html`<wt-card raised
+      ><div class="fields">
+        <h3 class="rule-heading">${t("contract")}</h3>
+        ${correction && input.starts === undefined ? nothing : html`<div class="two">${date("starts")}${date("ends")}</div>`}
+        <div class="two">
+          <wt-segmented-control
+            fill
+            equal-width
+            required
+            name="full"
+            label=${t("working")}
+            .value=${input.full}
+            .options=${["full", "part"].map((value) => ({ value, label: t(value === "full" ? "full" : "part") }))}
+            .error=${check ? errors.full : ""}
+            @wt-change=${change("full")}
+          ></wt-segmented-control>
+          <wt-number-stepper
+            required
+            name="hours"
+            unit="h"
+            label=${t("weekly")}
+            .step=${0.5}
+            .max=${168}
+            .decimalLocale=${currentLocale()}
+            .value=${input.hours}
+            .error=${(input.hours ? feedback.checksNumber("hours") : check) ? errors.hours : ""}
+            @focusout=${() => feedback.leaveNumber("hours")}
+            .decreaseLabel=${(name: string) => shared("decrease").replace("{label}", name)}
+            .increaseLabel=${(name: string) => shared("increase").replace("{label}", name)}
+            @wt-change=${change("hours")}
+          ></wt-number-stepper>
+        </div>
+        <wt-combobox
+          preserve-order
+          show-empty-option
+          name="profile"
+          search="auto"
+          label=${t("profile")}
+          .value=${input.profile}
+          .options=${[{ value: "", label: shared("none") }, ...this.loaded.profiles.map((p) => ({ value: p.id, label: p.name }))]}
+          @wt-change=${change("profile")}
+        ></wt-combobox>
+        ${!correction && this.draft.ends && !this.draft.contracts.some((c, i) => i !== this.draft.index && c.startDate >= this.draft.starts) ? html`<wt-button variant="secondary" data-add @click=${() => this.save(true)}>${t("add")}</wt-button>` : nothing}
+      </div></wt-card
+    >`;
+  }
+  private correction(c: Correction, title: string) {
+    const rows = this.draft.contracts.slice();
+    const contract = c.index === this.draft.index ? this.active! : rows[c.index]!;
+    const next = nextAfter(contract.terms, c.row.startsOn);
+    const end = next ? addDay(next.startsOn, -1) : contract.endDate;
+    const modal = () => this.shadowRoot!.querySelectorAll("wt-modal")[1]!;
+    let accepted: Draft | undefined;
+    const close = async (event: Event) => {
+      event.stopPropagation();
+      this.correctionScope?.dispose();
+      this.correctionScope = undefined;
+      this.correcting = undefined;
+      if (!accepted) return;
+      this.edit(accepted);
+      await this.updateComplete;
+      if (
+        !this.draft.contracts.some((item) =>
+          item.terms.some((row) => row.startsOn === c.row.startsOn),
+        )
+      ) {
+        const heading = this.shadowRoot!.getElementById("changes");
+        if (heading) {
+          heading.tabIndex = -1;
+          heading.focus();
+        } else this.shadowRoot!.querySelector("wt-input")!.focus();
+      }
+    };
+    const invalid = Object.values(this.correctionErrors(c.fields)).some(Boolean);
+    const finish = (remove: boolean) => {
+      if (!remove && invalid) {
+        this.correctionFeedback.press();
+        void this.correctionFeedback.focus(modal());
+        return;
+      }
+      const original = rows[c.index]!;
+      const source = inForce(original.terms, c.row.startsOn) ?? original.terms[0]!;
+      const keep = this.changedTerms();
+      const draft = { ...this.draft, contracts: rows };
+      if (remove && contract.terms.length === 1) {
+        rows.splice(c.index, 1);
+        if (c.index === draft.index)
+          Object.assign(
+            draft,
+            draftFor(
+              rows,
+              Math.max(0, contractFor(rows, this.loaded.today).index),
+              this.loaded.today,
+            ),
+          );
+        else if (c.index < draft.index) draft.index--;
+      } else {
+        const terms = remove
+          ? original.terms.filter((row) => row !== source)
+          : original.terms.map((row) => (row === source ? { ...row, ...values(c.fields) } : row));
+        const changed = { ...original, terms, startDate: terms[0]!.startsOn };
+        rows[c.index] =
+          !remove && c.fields.starts
+            ? datedContract(changed, c.fields.starts, c.fields.ends || null)
+            : changed;
+        if (c.index === draft.index) {
+          if (remove && c.row.startsOn === contract.startDate) draft.starts = next!.startsOn;
+          if (!keep)
+            draft.fields = fields(
+              displayed(
+                datedContract(changed, draft.starts, draft.ends || null),
+                this.loaded.today,
+              ),
+            );
+        }
+      }
+      accepted = draft;
+      modal().open = false;
+    };
+    return html`<wt-modal
+      class="long"
+      size="standard"
+      open
+      heading=${title}
+      description-subtitle
+      .description=${c.index > 0 && c.row.startsOn === contract.startDate ? newContractFrom(c.row.startsOn) : dates(c.row.startsOn, end)}
+      .beforeClose=${async (reason: LeaveReason) => !this.leave || (await this.leave.request({ scopes: [this.correctionId], reason, proceed() {} })) === "proceeded"}
+      @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector("[data-done]"))}
+      @wt-close=${close}
+    >
+      ${this.card(c.fields, true)}
+      <wt-form-actions slot="footer">
+        <wt-button slot="cancel" variant="secondary" @click=${() => modal().requestClose("cancel")}
+          >${hoursText(currentLocale(), "action.cancel")}</wt-button
+        >
+        ${c.row.startsOn > this.loaded.today && (c.row.startsOn !== contract.startDate || !this.loaded.contracts.some((saved) => saved.id === contract.id && saved.startDate <= this.loaded.today)) ? html`<wt-button slot="cancel" data-remove variant="danger" @click=${() => finish(true)}>${t(contract.terms.length === 1 ? "removeContract" : "remove")}</wt-button>` : nothing}
+        <wt-button
+          data-done
+          variant=${saveActionState(this.correctionScope).variant}
+          ?disabled=${!this.correctionScope?.isDirty() || (this.correctionFeedback.attempted && invalid)}
+          @click=${() => finish(false)}
+          >${t("done")}</wt-button
+        >
+      </wt-form-actions></wt-modal
+    >`;
+  }
+  override render() {
+    if (!this.draft) return nothing;
+    const s = saveActionState(this.scope);
+    const title = t("title").replace("{name}", () => this.loaded.person.name);
+    const count = this.feedback.attempted ? Object.values(this.errors).filter(Boolean).length : 0;
+    const { today } = this.loaded;
+    const contracts = this.active ? this.contracts() : this.draft.contracts;
+    const rows = contracts
+      .flatMap((c) => c.terms)
+      .sort((a, b) => a.startsOn.localeCompare(b.startsOn));
+    const active = this.active;
+    return html`<wt-modal
+        class="long"
+        size="standard"
+        open
+        heading=${title}
+        description-subtitle
+        .description=${!active && this.draft.index > 0 ? t("newContract") : ""}
+        .dismissible=${!this.busy}
+        .beforeClose=${this.beforeClose}
+        @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector("[data-save]"))}
+      >
+        <div class="form" ?inert=${!!this.busy}>
+          ${this.card(this.draft.fields)}
+          ${
+            rows.length
+              ? changesCard(
+                  rows,
+                  contracts.some((c) => c.startDate <= today && (!c.endDate || c.endDate >= today))
+                    ? today
+                    : undefined,
+                  (row) => this.describe(row),
+                  (row) => {
+                    this.correctionFeedback.reset();
+                    const index = contracts.findIndex((c) => c.terms.includes(row));
+                    this.correcting = { index, row, fields: this.correctionFields(index, row) };
+                    this.trackCorrection();
+                  },
+                  (row) =>
+                    contracts.some((contract, index) => index > 0 && contract.terms[0] === row)
+                      ? newContractFrom(row.startsOn)
+                      : changeLabel(row.startsOn),
+                )
+              : nothing
+          }
+        </div>
+        <wt-form-actions
+          slot="footer"
+          .error=${this.refusal || (this.conflict ? t("conflict") : count ? invalidFieldsMessage(count) : "")}
+        >
+          <wt-button
+            data-cancel
+            slot="cancel"
+            variant="secondary"
+            ?disabled=${!!this.busy}
+            @click=${() => this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel")}
+            >${hoursText(currentLocale(), "action.cancel")}</wt-button
+          >
+          ${this.conflict ? html`<wt-button data-reload slot="cancel" variant="secondary" ?loading=${this.busy === "reload"} @click=${() => this.submit()}>${shared("reload")}</wt-button>` : nothing}
+          <wt-button
+            data-save
+            variant=${s.variant}
+            ?loading=${this.busy === "save"}
+            ?disabled=${s.unchanged || !!count || this.busy === "reload"}
+            @click=${() => this.save()}
+            >${hoursText(currentLocale(), "attendance.save")}</wt-button
+          >
+        </wt-form-actions></wt-modal
+      >
+      ${this.correcting ? this.correction(this.correcting, title) : nothing}
+      ${
+        this.day !== undefined && active
+          ? changeDateWindow({
+              day: this.day,
+              ...(this.addAfterChange ? { saveLabel: t("done") } : {}),
+              min: active.startDate,
+              max: active.endDate,
+              details: changeDetails(active.terms, this.day, today, (row) => this.details(row)),
+              change: (day) => {
+                this.day = day;
+              },
+              cancel: () => {
+                this.day = undefined;
+              },
+              save: (day) => this.accept(day, this.addAfterChange),
+            })
+          : nothing
+      }`;
+  }
+}
+declare global {
+  interface HTMLElementTagNameMap {
+    "wt-contract-window": ContractWindow;
+  }
+}

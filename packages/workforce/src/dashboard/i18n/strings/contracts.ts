@@ -261,7 +261,7 @@ const words = {
   fromDate: {
     en: "From {date}",
     es: "Desde el {date}",
-    "ca-ES": "Des del {date}",
+    "ca-ES": "Des del dia {date}",
     "gl-ES": "Desde o {date}",
     "eu-ES": "{date} egunetik aurrera",
   },
