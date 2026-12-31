@@ -192,7 +192,7 @@ it("removes the previous party's times when there are no tables and keeps the si
   expect(root.querySelector('.book-times [label="21:00"]')).toBeNull();
   expect(root.querySelector("wt-menu-row")).toBeNull();
   expect(root.textContent).toContain("There is no availability for 6 guests on Sun 10 Jan.");
-  expect(root.textContent).toContain("Online booking is full.");
+  expect(root.textContent).toContain("Online booking is full for 6 guests.");
   expect(checkedFebruary).toBe(true);
 });
 it("puts the month in place of times on a phone and beside them on desktop", async () => {
@@ -638,6 +638,13 @@ it.each([390, 1280])("never restores old times on a failed party change at %i", 
     .soft(root.querySelector<HTMLButtonElement>(".booking-month strong + button")!.disabled)
     .toBe(true);
   expect.soft(root.querySelector("[href^='tel:']")?.checkVisibility()).toBe(true);
+  const retry = root.querySelector("wt-button:not([href])")!.getBoundingClientRect();
+  const call = root.querySelector("[href^=tel]")!.getBoundingClientRect();
+  if (width === 390) {
+    expect(call.top - retry.bottom).toBeGreaterThanOrEqual(8);
+    expect(call.width).toBe(root.querySelector("[role=alert]")!.getBoundingClientRect().width);
+    expect(retry.width).toBe(call.width);
+  } else expect(call.left - retry.right).toBeGreaterThanOrEqual(8);
   press(root, "›");
   await new Promise((resolve) => requestAnimationFrame(resolve));
   expect(root.textContent).not.toContain("Dinner");
@@ -745,4 +752,26 @@ it("keeps Call when dates fail on opening", async () => {
   });
   await expect.poll(() => root.querySelector("[role=alert]")).toBeTruthy();
   expect(root.querySelector("[href^=tel]")?.checkVisibility()).toBe(true);
+});
+
+it("keeps Call without declaring a later unread month full", async () => {
+  const root = open({ front }, (url) =>
+    url.pathname.includes("/place/") ? { ...place, furthest: "2027-03-16" } : {},
+  );
+  await expect.poll(() => root.textContent).toContain("no availability for 2 guests");
+  expect(root.querySelector("[href^=tel]")?.checkVisibility()).toBe(true);
+  expect(root.textContent).not.toContain("Online booking is full");
+});
+
+it.each(["ca", "gl", "en"])("ends each unavailable date once in %s", async (language) => {
+  const root = open({ front: { ...front, language } }, (url) =>
+    url.pathname.includes("/place/") ? { ...place, today: "2027-02-02" } : {},
+  );
+  await expect.poll(() => root.querySelector("h3[role=status]")).toBeTruthy();
+  expect.soft(root.querySelector("h3[role=status]")!.textContent).toMatch(/[^.][.]$/);
+  root.querySelectorAll<HTMLElement>(".party-count wt-choice-tile")[8]!.click();
+  await expect.poll(() => root.querySelector(".party-limit")).toBeTruthy();
+  expect(root.querySelector(".party-limit")!.textContent).toMatch(/[^.][.]$/);
+  if (language === "en")
+    expect(root.textContent).toContain("Online booking is full for 9 or more guests.");
 });

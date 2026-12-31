@@ -233,10 +233,12 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     return failed
       ? html`<style>
             ${formMessageStyles.cssText}</style
-          >${formMessage(t.checkFailed!)}<wt-button
-            @click=${() => void load(true, false, turning, true)}
-            >${t.tryAgain}</wt-button
-          >${callRestaurant(place?.venue.phone, t.callRestaurant!, "secondary")}`
+          >${formMessage(t.checkFailed!)}
+          <div class="book-retry">
+            <wt-button @click=${() => void load(true, false, turning, true)}
+              >${t.tryAgain}</wt-button
+            >${callRestaurant(place?.venue.phone, t.callRestaurant!, "secondary")}
+          </div>`
       : turning
         ? pending === "waiting"
           ? html`<style>
@@ -267,12 +269,20 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     if (place.state === "off") return html`${t.bookOff}${call}`;
     const chosenMonth = day.slice(0, 7);
     const calendar = month ?? (wide.matches ? chosenMonth : undefined);
-    const guests = party === 1 ? t.guestOne! : t.guestCount!.replace("{n}", String(party));
+    const overLimit = party > place.largestParty;
+    const guests = (overLimit ? t.guestOrMore : party === 1 ? t.guestOne : t.guestCount)!.replace(
+      "{n}",
+      String(party),
+    );
+    const full =
+      through >= place.furthest && (overLimit || !days.length)
+        ? t.bookFull!.replace("{guests}", guests)
+        : nothing;
     const area = areas.find((a) => a.id === zone);
-    const unavailable = (party > place.largestParty ? t.tooMany : area ? t.areaFull : t.dayLimit)!
+    const unavailable = (area && !overLimit ? t.areaFull : t.dayLimit)!
       .replace("{guests}", guests)
-      .replace("{n}", String(party))
       .replace("{date}", date(day))
+      .replace(/\.\.$/, ".")
       .replace("{area}", area?.name ?? "");
     const options = matching();
     function alternative(label: string, items: Time[], id: string) {
@@ -372,12 +382,12 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
             !turning && (busy || failed)
               ? notice()
               : tooMany
-                ? html`<span class="party-limit" role="status">${unavailable}</span>${call}`
+                ? html`<span class="party-limit" role="status">${unavailable}</span>${full}${call}`
                 : html`
                     ${
                       !days.length || !options.length
                         ? html`<h3 role="status">${unavailable}</h3>
-                            ${!days.length ? t.bookFull : nothing}
+                            ${full}
                             ${areas.map((a) => {
                               const items = times.filter((i) => i.zoneIds.includes(a.id));
                               return items.length ? alternative(a.name, items, a.id) : nothing;

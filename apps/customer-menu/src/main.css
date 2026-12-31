@@ -353,6 +353,11 @@ body {
 .booking .paused-call {
   margin-top: var(--wt-space-3);
 }
+.book-retry {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--wt-space-2);
+}
 .booking .book-loading {
   display: block;
   margin-top: var(--wt-space-6);
@@ -473,6 +478,9 @@ body {
     flex-direction: column;
     padding-bottom: 0;
     padding-inline: max(var(--wt-space-4), (100% - 440px)/2);
+  }
+  .book-retry wt-button {
+    width: 100%;
   }
   .booking .book-columns,
   .booking .book-columns section:last-child:not(.month-open) {
