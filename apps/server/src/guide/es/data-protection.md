@@ -135,19 +135,19 @@ Pregunta a tu asesor si la ley pide una línea de privacidad en la propia factur
 
 ## Qué decir a los clientes que reservan o tienen alergias {#booking-notice}
 
-Una reserva en Waitron guarda el nombre del cliente, un teléfono opcional y notas, y ninguna
-dirección de correo, así que Waitron no escribe al cliente sobre la reserva. Es el personal quien
-toma la reserva, así que el aviso breve es lo que dice al tomarla, por teléfono o en persona. El
-pago que una empresa hace por su reserva antes del día recibe su propio ticket o factura completa,
-que Waitron envía por correo solo a la dirección que indica un encargado
+Una reserva en Waitron guarda el nombre del cliente y, si los da, un teléfono, una dirección de
+correo, el idioma del cliente, sus alergias y notas. Waitron todavía no escribe al cliente sobre la
+reserva. Es el personal quien toma la reserva, así que el aviso breve es lo que dice al tomarla, por
+teléfono o en persona. El pago que una empresa hace por su reserva antes del día recibe su propio
+ticket o factura completa, que Waitron envía por correo solo a la dirección que indica un encargado
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
 
 Copia y adapta el párrafo siguiente:
 
-**Reserva.** _Razón social del local_ guarda su nombre y teléfono para la reserva. Si nos cuenta
-una alergia, la anotamos para preparar su comida con seguridad. Puede pedirnos ver, corregir o
-borrar sus datos, o ejercer sus demás derechos de protección de datos, y tiene más información en
-_dirección de la página de privacidad_.
+**Reserva.** _Razón social del local_ guarda su nombre para la reserva y, si nos los da, su
+teléfono, dirección de correo, idioma y alergias. Anotamos las alergias para preparar su comida con
+seguridad. Puede pedirnos ver, corregir o borrar sus datos, o ejercer sus demás derechos de
+protección de datos, y tiene más información en _dirección de la página de privacidad_.
 
 La caja pide al personal que responda **¿Hay alergias en esta mesa?** antes del primer envío.
 Da el aviso de alergias antes de tomar los datos, tanto si el cliente reservó como si llegó sin
@@ -405,8 +405,10 @@ el nombre y el NIF del proveedor son datos personales si el proveedor es autóno
 
 - Finalidad: guardar una mesa para un cliente.
 - Interesados: los clientes que reservan.
-- Datos: nombre, teléfono si lo da, notas, la fecha, la hora y el número de comensales, y qué
-  persona del personal tomó la reserva. Una reserva no guarda ninguna dirección de correo.
+- Datos: nombre; teléfono, dirección de correo, idioma y alergias si los da; notas, la fecha, la
+  hora y el número de comensales, y qué persona del personal tomó la reserva. Los datos de alergias
+  vinculados a un cliente son datos relativos a la salud; acuerda con tu asesor su base jurídica y su
+  plazo de conservación antes de guardarlos, como en **Alergias** más abajo.
 - Destinatarios: _cualquiera con quien los compartas_.
 - Plazo de conservación: _fijar con tu asesor_.
 - Seguridad: como en todas las entradas. Las notas son texto libre, así que pide al personal que

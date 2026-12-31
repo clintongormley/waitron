@@ -126,18 +126,19 @@ Whether the law asks for a privacy line on the invoice itself is a question for 
 
 ## What to tell guests who book or have allergies {#booking-notice}
 
-A booking in Waitron holds the guest's name, an optional telephone number and notes, and no email
-address, so Waitron does not write to the guest about the booking. Staff take the booking, so the
-short notice is what they say when they take it, by phone or in person. A payment a company makes
-for its booking before the day gets its own receipt or full invoice, which Waitron emails only to
-an address a manager enters ([Record a booking's payment](modules.md#booking-payment-record)).
+A booking in Waitron holds the guest's name and, if given, a telephone number, an email address, the
+guest's language, their allergies and notes. Waitron does not yet write to the guest about the
+booking. Staff take the booking, so the short notice is what they say when they take it, by phone or
+in person. A payment a company makes for its booking before the day gets its own receipt or full
+invoice, which Waitron emails only to an address a manager enters ([Record a booking's
+payment](modules.md#booking-payment-record)).
 
 Copy and adapt the next paragraph:
 
-**Booking.** _Your venue's legal name_ keeps your name and phone number for the booking. If you
-tell us about an allergy, we note it so we can prepare your food safely. You can ask us to see,
-correct or delete your details, or use your other data protection rights, and there is more
-information at _the address of your privacy page_.
+**Booking.** _Your venue's legal name_ keeps your name for the booking and, if you give them to us,
+your phone number, email address, language and allergies. We note allergies so we can prepare your
+food safely. You can ask us to see, correct or delete your details, or use your other data
+protection rights, and there is more information at _the address of your privacy page_.
 
 The till asks staff to answer **Any allergies at this table?** before the first send. Give guests
 the allergy notice before taking their details, whether they booked or walked in. You can put it
@@ -377,8 +378,10 @@ supplier's name and tax number are personal data if the supplier is a sole trade
 
 - Purpose: hold a table for a guest.
 - Whose data: guests who book.
-- What data: name, telephone if given, notes, the date, time and party size, and which member of
-  staff took the booking. A booking holds no email address.
+- What data: name; telephone, email address, language and allergies if given; notes, the date, time
+  and party size, and which member of staff took the booking. Allergy details linked to a guest are
+  health data; agree their legal basis and retention with your adviser before saving them, as for
+  **Allergies** below.
 - Who receives it: _anyone you share it with_.
 - How long: _set with your adviser_.
 - Security: as for every entry. Notes are free text, so ask staff to write only what service needs.
