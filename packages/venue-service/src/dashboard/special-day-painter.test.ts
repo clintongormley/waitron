@@ -2513,11 +2513,19 @@ it("reads the season across New Year for the pressed yearly occurrence", async (
     season,
   });
   expect.soft(season.mock.calls.flat()).toEqual(Object.values(shownDates));
+  expect.soft(frame(painter).heading).toContain("24 Dec 2027, 1 Jan 2028, 6 Jan 2028");
+  expect.soft(chipLabels(painter)).toEqual(["24 Dec 2027", "1 Jan 2028", "6 Jan 2028"]);
   expect(grid(painter).columns.map(({ key, label }) => [key, label])).toEqual([
     ["2026-12-24", "Fri 24 Dec"],
     ["2027-01-01", "Sat 1 Jan"],
     ["2027-01-06", "Thu 6 Jan"],
   ]);
+  for (const name of ["venueClosed", "closed"]) {
+    const input = painter.shadowRoot!.querySelector(`[name="${name}.2027-01-06"]`);
+    expect.soft(input?.getAttribute("aria-label")).toContain("Thursday");
+  }
+  await removeRun(painter, "2027-01-06");
+  expect(chips(painter)).toEqual(["2026-12-24", "2027-01-01"]);
 });
 
 it("saves a closure on the original 6 January after pressing next year's 6 January", async () => {

@@ -285,12 +285,10 @@ export class SpecialDayPainter extends LitElement {
   private shown: Record<string, string> = {};
   private shownDate = (date: string) => this.shown[date] ?? date;
   @property({ attribute: false }) date: LocalDate | null = null;
-  /** A new special day's last date, when it opens on a run from {@link date}. */
   @property({ attribute: false }) lastDate: LocalDate | null = null;
   @property({ attribute: false }) initialDates: readonly LocalDate[] | null = null;
   /** A date added to the stored day's draft, as an unsaved change; a change starts again from it. */
   @property({ attribute: false }) addDate: LocalDate | null = null;
-  /** The public holidays the host knows of on the dates in view, for the Every year note. */
   @property({ attribute: false }) holidays: readonly HolidayFact[] = [];
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) otherView?: PainterAlternate;
@@ -1545,6 +1543,7 @@ export class SpecialDayPainter extends LitElement {
       department && !zone
         ? departmentTick(
             date,
+            this.shownDate(date),
             department.name,
             closed || this.departmentClosed(owner!, date),
             locked || closed,
@@ -1771,6 +1770,7 @@ export class SpecialDayPainter extends LitElement {
     const title = name || (missingName ? t("special.add_name") : "");
     const summary = [title, dateSummary].filter(Boolean).join(" · ");
     const fields = specialDayDetails({
+      shownDate: this.shownDate,
       name: this.draft.name,
       repeatsYearly: this.draft.repeatsYearly,
       dates,
@@ -1912,7 +1912,7 @@ export class SpecialDayPainter extends LitElement {
         .phoneList=${this.phone.matches}
         .open=${this.open}
         .band=${"special"}
-        .heading=${specialDayHeading(this.phone.matches, this.specialDayId === null, this.draft)}
+        .heading=${specialDayHeading(this.phone.matches, this.specialDayId === null, this.draft, this.shownDate)}
         .scope=${this.scope}
         .coordinator=${this.coordinator}
         .dirty=${
@@ -1980,7 +1980,7 @@ export class SpecialDayPainter extends LitElement {
                   locked || this.offered !== undefined,
                   this.offered ? this.offer(this.offered) : this.panel(locked),
                 )
-              : html`${venueClosures(this.draft.dates, locked || this.offered !== undefined, (date, value) => this.setClosed(date, value))}
+              : html`${venueClosures(this.shownDate, this.draft.dates, locked || this.offered !== undefined, (date, value) => this.setClosed(date, value))}
                   ${this.pickerFor()}
                   <div class="edit-layout">
                     ${this.offered ? this.offer(this.offered) : this.panel(locked)}

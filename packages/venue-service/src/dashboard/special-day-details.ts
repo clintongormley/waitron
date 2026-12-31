@@ -129,11 +129,12 @@ export function specialDayHeading(
   phone: boolean,
   fresh: boolean,
   draft: { name: string; dates: readonly { date: LocalDate }[] },
+  shownDate: (date: LocalDate) => LocalDate,
 ): string {
   if (phone) return t(fresh ? "special.new" : "special.edit");
   const name = draft.name.trim();
   if (name) {
-    const dates = formatDateRuns(draft.dates.map(({ date }) => date));
+    const dates = formatDateRuns(draft.dates.map(({ date }) => shownDate(date)));
     return dates
       ? format("painter.special_day", { name, dates })
       : format("painter.special_day_undated", { name });
@@ -142,6 +143,7 @@ export function specialDayHeading(
 }
 
 interface Details {
+  shownDate: (date: LocalDate) => LocalDate;
   name: string;
   repeatsYearly: boolean;
   dates: readonly LocalDate[];
@@ -161,7 +163,7 @@ interface Details {
 
 export function specialDayDetails(details: Details) {
   const { dates, locked, nameError, repeatRefusal, onHoliday, leap } = details;
-  const years = new Set(dates.map((date) => date.slice(0, 4))).size > 1;
+  const years = new Set(dates.map((date) => details.shownDate(date).slice(0, 4))).size > 1;
   return html`<div class="details-fields">
     <wt-input
       name="name"
@@ -182,7 +184,9 @@ export function specialDayDetails(details: Details) {
       <ul aria-labelledby="dates-label">
         ${runsOf(dates).map(([first, last]) => {
           const span = (show: (date: LocalDate) => string) =>
-            first === last ? show(first) : `${show(first)} – ${show(last)}`;
+            first === last
+              ? show(details.shownDate(first))
+              : `${show(details.shownDate(first))} – ${show(details.shownDate(last))}`;
           return html`<li
             class="chip"
             data-test="date-chip"

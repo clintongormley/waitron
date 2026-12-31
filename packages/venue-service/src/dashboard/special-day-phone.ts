@@ -70,6 +70,7 @@ export function phoneDates(options: {
 
 export function departmentTick(
   date: LocalDate,
+  shown: LocalDate,
   department: string,
   checked: boolean,
   disabled: boolean,
@@ -81,7 +82,7 @@ export function departmentTick(
     <input
       type="checkbox"
       name=${`closed.${date}`}
-      aria-label=${`${label}, ${formatLongDate(date)}`}
+      aria-label=${`${label}, ${formatLongDate(shown)}`}
       .checked=${checked}
       ?disabled=${disabled}
       @change=${(event: Event) => change((event.target as HTMLInputElement).checked)}
@@ -216,6 +217,7 @@ export const columnLabel = (date: LocalDate) =>
   `${formatWeekday(date, currentLocale(), "short")} ${formatMonthDay(date.slice(5))}`;
 
 export function venueClosures(
+  shownDate: (date: LocalDate) => LocalDate,
   dates: readonly DateFacts[],
   locked: boolean,
   close: (date: LocalDate, checked: boolean) => void,
@@ -235,11 +237,11 @@ export function venueClosures(
             <input
               type="checkbox"
               name=${`venueClosed.${date}`}
-              aria-label=${`${t("hours.close_whole_venue")}, ${formatLongDate(date)}`}
+              aria-label=${`${t("hours.close_whole_venue")}, ${formatLongDate(shownDate(date))}`}
               .checked=${closedAllDay}
               ?disabled=${locked}
               @change=${(event: Event) => close(date, (event.target as HTMLInputElement).checked)}
-            />${formatShortDate(date, false)}</label
+            />${formatShortDate(shownDate(date), false)}</label
           >
         `,
       )}
