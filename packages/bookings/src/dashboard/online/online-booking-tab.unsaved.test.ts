@@ -211,3 +211,14 @@ it("waits for the person to leave a number before explaining its range", async (
   await tab.updateComplete;
   expect(field.error).toContain("5 to 120");
 });
+
+it("links to this department’s current week and each unpainted season", async () => {
+  const { root } = await mount();
+  const link = [...root.querySelectorAll(".profiles wt-button")].find(
+    (el) => el.textContent?.trim() === "Paint booking hours",
+  );
+  expect.soft(link?.getAttribute("href")).toBe("/opening-hours/view/online/department/d");
+  const warning = root.querySelector("wt-banner");
+  expect.soft(warning?.actionLabel).toBe("Paint Winter");
+  expect(warning?.actionHref).toBe("/opening-hours/view/online/season/s/department/d");
+});

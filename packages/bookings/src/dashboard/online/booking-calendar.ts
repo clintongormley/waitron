@@ -76,7 +76,12 @@ async function load(request: DashboardRequest, host: CalendarViewHost) {
         : null,
       phone
         ? phoneArea({ ...picker, disabled })
-        : painterZonePicker({ ...picker, slot: "row", disabled }),
+        : painterZonePicker({
+            ...picker,
+            department: active.find((d) => d.id === host.params.department) ?? department,
+            slot: "row",
+            disabled,
+          }),
     ],
     source,
     hours,

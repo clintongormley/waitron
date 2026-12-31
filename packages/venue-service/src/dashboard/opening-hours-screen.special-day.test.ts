@@ -245,8 +245,8 @@ describe("the special-day painter's address", () => {
             id,
             labelKey: id,
             readPermission: "venue.view",
-            path: ({ kind, id: day, month }) =>
-              `/opening-hours/view/${id}/month/${month}/${kind}/${day}`,
+            path: ({ kind, id: day, month, departmentId }) =>
+              `/opening-hours/view/${id}/month/${month}/${kind}/${day}/department/${departmentId}`,
           })),
         },
         views: [
@@ -272,6 +272,16 @@ describe("the special-day painter's address", () => {
       },
     );
     const painter = await shownPainter(el);
+    painter.model = {
+      ...painter.model,
+      departments: painter.model.departments.map((d) => ({ ...d, active: true })),
+    };
+    await painter.updateComplete;
+    painter
+      .shadowRoot!.querySelector('[name="department"]')!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "d2" } }));
+    await painter.updateComplete;
+    expect(painter.departmentId).toBe("d2");
     const picker = painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
       'wt-segmented-control[name="calendarView"]',
     )!;
@@ -281,7 +291,9 @@ describe("the special-day painter's address", () => {
     await userEvent.click(buttons[2]!);
     await expect
       .poll(() => location.pathname + location.search)
-      .toBe("/opening-hours/view/online/month/2026-11/special-day/sd1?back=%2Fperiods");
+      .toBe(
+        "/opening-hours/view/online/month/2026-11/special-day/sd1/department/d2?back=%2Fperiods",
+      );
     await expect.poll(() => el.shadowRoot!.querySelector('[data-test="online"]')).toBeTruthy();
     el.shadowRoot!.querySelector<HTMLElement>('[data-test="online"]')!.click();
     const returned = await shownPainter(el);

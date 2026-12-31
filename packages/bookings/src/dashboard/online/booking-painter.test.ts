@@ -381,3 +381,82 @@ test("Enter offers clock quarters even when the business day starts between them
   expect.soft(from.value).toBe("05:15");
   expect(from.options.map((o) => o.value)).not.toContain("05:07");
 });
+
+test("painting the same profile keeps a date following its season", async ({ onTestFinished }) => {
+  const { editor, frame, grid } = await mount();
+  onTestFinished(() => editor.remove());
+  grid.dispatchEvent(
+    new CustomEvent("paint-change", {
+      detail: { key: "first", day: [...grid.days.get("first")!] },
+    }),
+  );
+  await editor.updateComplete;
+  expect(frame.dirty).toBe(false);
+  expect(grid.following.has("first")).toBe(true);
+});
+
+test("copying identical hours on a phone keeps the destination following", async ({
+  onTestFinished,
+}) => {
+  const { editor, frame } = await mount();
+  onTestFinished(async () => {
+    editor.remove();
+    await page.viewport(1280, 900);
+  });
+  editor.model = {
+    ...editor.model,
+    target: "pair",
+    columns: [...editor.model.columns, { key: "second", label: "Saturday" }],
+    source: [day, { ...day, dateId: "second", date: "2027-01-09" }],
+  };
+  await page.viewport(390, 844);
+  const root = editor.shadowRoot!;
+  await vi.waitFor(() => expect(root.querySelector("painter-day-strip")?.days).toHaveLength(2));
+  root.querySelector<HTMLElement>(".day-heading wt-button[icon=menu-copy]")!.click();
+  await editor.updateComplete;
+  const popup = root.querySelector("wt-modal")!;
+  popup.querySelector<HTMLInputElement>("[name=copyTo-second]")!.click();
+  await editor.updateComplete;
+  popup.querySelectorAll("wt-button")[1]!.click();
+  await editor.updateComplete;
+  expect(frame.dirty).toBe(false);
+});
+
+test("Add hours wraps past the last bookable quarter on the phone", async ({ onTestFinished }) => {
+  const { editor } = await mount();
+  onTestFinished(async () => {
+    editor.remove();
+    await page.viewport(1280, 900);
+  });
+  editor.model = {
+    ...editor.model,
+    target: "night",
+    cutover: "05:07",
+    source: [{ ...day, seasonBlocks: [{ ...quiet, startsAt: "19:00", endsAt: "05:00" }] }],
+  };
+  await page.viewport(390, 844);
+  const root = editor.shadowRoot!;
+  await vi.waitFor(() => expect(root.querySelector("[data-test=add-hours]")).toBeTruthy());
+  root.querySelector<HTMLElement>("[data-test=add-hours]")!.click();
+  await editor.updateComplete;
+  expect(
+    [...root.querySelectorAll("wt-combobox")]
+      .filter((c) => ["from", "to"].includes(c.name))
+      .map((c) => c.value),
+  ).toEqual(["05:15", "05:30"]);
+});
+
+test("a special day without dates says so on the phone", async ({ onTestFinished }) => {
+  const { editor } = await mount();
+  onTestFinished(async () => {
+    editor.remove();
+    await page.viewport(1280, 900);
+  });
+  await page.viewport(390, 844);
+  await vi.waitFor(() => expect(editor.shadowRoot!.querySelector("painter-day-list")).toBeTruthy());
+  editor.model = { ...editor.model, target: "empty", band: "special", columns: [], source: [] };
+  await editor.updateComplete;
+  expect(editor.shadowRoot!.textContent).toContain("No special dates.");
+  expect(editor.shadowRoot!.querySelector("painter-frame")!.heading).toBe("Festival: special day");
+  expect(editor.shadowRoot!.querySelector("[data-test=add-hours]")).toBeNull();
+});

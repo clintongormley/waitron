@@ -178,9 +178,12 @@ export class BookingPainter extends LitElement {
     if (this.drafts.size) this.leave.scope.changed();
   }
 
-  private edit(key: string, day: readonly Paint[] | null) {
+  private edit(key: string, day: readonly Paint[] | null, clear = false) {
     if (this.readOnly || this.busy) return;
     const { days, following } = bookingDays(this.source);
+    const current = bookingDays(this.source, this.changes);
+    if (day && !clear && current.following.has(key) && samePaint(current.days.get(key)!, day))
+      return;
     const next = new Map(this.changes);
     if (day === null ? following.has(key) : !following.has(key) && samePaint(days.get(key)!, day))
       next.delete(key);
@@ -276,6 +279,7 @@ export class BookingPainter extends LitElement {
               )
           : undefined,
         following.has(key) && !ranges.length ? t("booking.paint.follows") : t("booking.paint.none"),
+        true,
       );
       return {
         ...data,
@@ -342,7 +346,7 @@ export class BookingPainter extends LitElement {
               ? columnMenu(
                   day.title,
                   {
-                    clear: () => this.edit(day.key, []),
+                    clear: () => this.edit(day.key, [], true),
                     copy: week.length > 1 ? () => void this.chooser.open(day.key) : undefined,
                   },
                   this.source[0] && "dateId" in this.source[0]
@@ -375,7 +379,10 @@ export class BookingPainter extends LitElement {
         : "";
     const title =
       band === "special"
-        ? format("painter.special_day", { name: heading, dates })
+        ? format(dates ? "painter.special_day" : "painter.special_day_undated", {
+            name: heading,
+            dates,
+          })
         : band
           ? format("painter.week", { season: heading })
           : heading;
@@ -398,6 +405,7 @@ export class BookingPainter extends LitElement {
         ${
           this.failed
             ? html`<div slot="row">
+                ${this.model?.pickers?.(this.busy)}
                 ${firstReadNotice(
                   this.failed.unreachable ? "unreachable" : { failed: this.failed.message },
                   readStateCopy(currentLocale()),
@@ -411,7 +419,7 @@ export class BookingPainter extends LitElement {
                   ${this.model.views ? painterViewSwitch(this.model.views, "online", this.busy) : nothing}
                   ${this.phone.matches ? nothing : this.model.pickers?.(this.busy)}
                   ${
-                    this.readOnly || this.phone.matches
+                    this.readOnly || this.phone.matches || !this.model.columns.length
                       ? nothing
                       : paintRow({
                           slot: "row",
@@ -434,20 +442,22 @@ export class BookingPainter extends LitElement {
                         })
                   }
                   ${
-                    this.phone.matches
-                      ? this.phoneView(dates, paint)
-                      : bookingGrid({
-                          ...this.model,
-                          ...paint,
-                          changeHours: this.changeHours,
-                          chosen: this.chosen,
-                          readOnly: this.readOnly || this.busy,
-                          edit: (key, day) => this.edit(key, day),
-                          follow:
-                            this.source[0] && "dateId" in this.source[0]
-                              ? (key) => this.edit(key, null)
-                              : undefined,
-                        })
+                    !this.model.columns.length
+                      ? html`<p>${format("menu.no_dates")}</p>`
+                      : this.phone.matches
+                        ? this.phoneView(dates, paint)
+                        : bookingGrid({
+                            ...this.model,
+                            ...paint,
+                            changeHours: this.changeHours,
+                            chosen: this.chosen,
+                            readOnly: this.readOnly || this.busy,
+                            edit: (key, day, clear) => this.edit(key, day, clear),
+                            follow:
+                              this.source[0] && "dateId" in this.source[0]
+                                ? (key) => this.edit(key, null)
+                                : undefined,
+                          })
                   }
                 `
         }

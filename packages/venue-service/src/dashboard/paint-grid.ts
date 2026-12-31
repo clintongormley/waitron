@@ -45,6 +45,7 @@ export interface PaintPeriod {
 export interface PaintChange {
   key: string;
   day: Paint[];
+  clear?: boolean;
 }
 
 const DAY = 1440;
@@ -358,10 +359,10 @@ export class PaintGrid extends LitElement {
     if (selected === null) return -1;
     return this.#day(selected.key).findIndex(({ startsAt }) => startsAt === selected.startsAt);
   }
-  #emit(key: string, day: Paint[]): void {
+  #emit(key: string, day: Paint[], clear = false): void {
     this.dispatchEvent(
       new CustomEvent<PaintChange>("paint-change", {
-        detail: { key, day },
+        detail: clear ? { key, day, clear } : { key, day },
         bubbles: true,
         composed: true,
       }),
@@ -580,7 +581,8 @@ export class PaintGrid extends LitElement {
   }
 
   #clear(key: string): void {
-    if (this.#day(key).length > 0 || this.following.has(key)) this.#emit(key, []);
+    if (this.#day(key).length > 0) this.#emit(key, []);
+    else if (this.following.has(key)) this.#emit(key, [], true);
   }
 
   #position(start: number, end: number) {

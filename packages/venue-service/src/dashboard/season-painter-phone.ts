@@ -100,6 +100,7 @@ export function phoneDay(
   refusedRow?: number,
   edit?: Edit,
   empty = t("hours.closed"),
+  quartersOnly = false,
 ) {
   const bounds = {
     dayCutover: day.dayCutover,
@@ -169,16 +170,19 @@ export function phoneDay(
             !samePaint(day.ranges, paintStretch(day.ranges, other, day.dayCutover, true))
           )
             return edit(other.startsAt, other.endsAt);
-          let start = last?.end ?? 0;
-          if (start === 1440) {
-            start = 0;
+          const steps = quarterSteps(day.dayCutover, quartersOnly);
+          const first = steps[0]!;
+          const limit = steps.at(-1)!;
+          let start = last?.end ?? first;
+          if (start === limit) {
+            start = first;
             for (const range of ranges) {
               if (range.start > start) break;
               start = range.end;
             }
-            if (start === 1440) start = 0;
+            if (start === limit) start = first;
           }
-          const end = quarterSteps(day.dayCutover).find((step) => step > start)!;
+          const end = steps.find((step) => step > start)!;
           edit(clockAt(start, day.dayCutover), clockAt(end, day.dayCutover));
         }
       : undefined;

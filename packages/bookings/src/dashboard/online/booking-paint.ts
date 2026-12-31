@@ -87,7 +87,7 @@ export function bookingGrid(
   > & {
     profiles: readonly (PaintPeriod & Pick<BookingProfile, "arrivals">)[];
     follow?(key: string): void;
-    edit(key: string, day: readonly Paint[]): void;
+    edit(key: string, day: readonly Paint[], clear?: boolean): void;
   },
 ) {
   const { profiles } = options;
@@ -113,7 +113,7 @@ export function bookingGrid(
       const profile = profiles.find((p) => p.id === paint.periodId);
       return profile && blockDetail(paint, cutover, profile.arrivals, day);
     }}
-    @paint-change=${({ detail }: CustomEvent<PaintChange>) => options.edit(detail.key, detail.day)}
+    @paint-change=${({ detail }: CustomEvent<PaintChange>) => options.edit(detail.key, detail.day, detail.clear)}
     >${[...options.following].map((key) => html`<span style="color:var(--wt-color-text-muted)" slot=${"column-head-" + key}>${t("booking.paint.follows")}</span>`)}</paint-grid
   >`;
 }

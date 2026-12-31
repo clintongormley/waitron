@@ -213,6 +213,7 @@ test("Calendar opens the requested department week, then shades the special date
     .soft(rootOfEditor.querySelector(".day-heading")!.textContent)
     .toContain("Open 12:00–16:00");
   await page.viewport(1280, 900);
+  host.canWrite = true;
   host.params = { "special-day": "fair" };
   render(handle.render(true), root);
   await expect.poll(() => editor()?.model?.heading).toBe("Fair");
@@ -246,8 +247,14 @@ test("Calendar opens the requested department week, then shades the special date
   await editor()!.updateComplete;
   expect.soft(special.querySelector(".day-heading")!.textContent).toContain("Closed");
   await page.viewport(1280, 900);
+  await expect.poll(() => !!special.querySelector("paint-grid")).toBe(true);
+  special
+    .querySelector("paint-grid")!
+    .dispatchEvent(new CustomEvent("paint-change", { detail: { key: "fri", day: [] } }));
+  await editor()!.updateComplete;
+  expect(frame.dirty).toBe(true);
   refuse = true;
-  host.params = { season: "winter", department: "hall" };
+  host.params = { "special-day": "fair", department: "bar" };
   render(handle.render(true), root);
   const retry = () => editor()?.shadowRoot?.querySelector<HTMLElement>("[data-first-read-retry]");
   await expect.poll(() => !!retry()).toBe(true);
@@ -255,6 +262,20 @@ test("Calendar opens the requested department week, then shades the special date
   expect(notice.getBoundingClientRect().height).toBeLessThan(window.innerHeight / 2);
   expect(retry()!.getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
   expect(currentFrame()).toBe(frame);
+  expect
+    .soft(
+      special.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>('[name="department"]')
+        ?.value,
+    )
+    .toBe("bar");
+  special
+    .querySelector('[name="department"]')
+    ?.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "hall" } }));
+  expect.soft(host.pickDepartment).toHaveBeenCalledWith("hall");
+  host.params = { season: "winter", department: "hall" };
+  render(handle.render(true), root);
+  await editor()!.updateComplete;
+  await expect.poll(() => !!retry()).toBe(true);
   refuse = false;
   retry()!.click();
   await expect.poll(() => editor()?.model?.heading).toBe("Winter");

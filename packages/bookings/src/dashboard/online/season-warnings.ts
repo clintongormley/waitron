@@ -1,4 +1,4 @@
-import { html } from "lit";
+import { html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-banner.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import {
@@ -11,6 +11,7 @@ import {
 } from "@waitron/shared";
 import { byStart, seasonOnSorted } from "@waitron/venue-service/painter";
 import { opensAt, type Opens } from "../../online/opens.js";
+import { calendarViewPath } from "@waitron/venue-service/dashboard/opening-hours-paths";
 import { tf } from "../strings.js";
 
 export function seasonWarnings(
@@ -20,6 +21,7 @@ export function seasonWarnings(
   now: Date,
   clock: BusinessDayClock,
   anyPaint = painted.length > 0,
+  department?: string,
 ) {
   if (!anyPaint) return [];
   const today = businessDayAt(clock, now);
@@ -51,7 +53,11 @@ export function seasonWarnings(
               ),
               time: formatClockTime(at, clock.timeZone),
             });
-    return html`<wt-banner tone="warning" style="border-radius: var(--wt-radius-md)"
+    return html`<wt-banner
+      tone="warning"
+      action-label=${department ? tf("booking.paint.season", { name }) : nothing}
+      action-href=${department ? calendarViewPath("online", { season: season.id, department }) : nothing}
+      style="border-radius: var(--wt-radius-md)"
       ><span slot="message" style="font-weight: var(--wt-font-weight-normal)"
         >${message}</span
       ></wt-banner

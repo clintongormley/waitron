@@ -1158,10 +1158,11 @@ export class OpeningHoursScreen extends LitElement {
         id: alternate.id,
         label: tKit(alternate.labelKey),
         open: () => {
+          const special = this.shadowRoot?.querySelector("special-day-painter");
           const path = alternate.path({
             kind,
             id,
-            departmentId,
+            departmentId: special?.departmentId || departmentId,
             month: this.painterMonth(kind) ?? this.moduleMonth(),
           });
           const current = new URL(navigationGuardFor(window)?.href ?? location.href);

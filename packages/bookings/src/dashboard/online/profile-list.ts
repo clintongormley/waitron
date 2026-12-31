@@ -1,3 +1,4 @@
+import { calendarViewPath } from "@waitron/venue-service/dashboard/opening-hours-paths";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import { isCalendarColour } from "@waitron/shared";
@@ -57,6 +58,11 @@ export function profileList(
               @click=${follow()}
               href=${bookingProfilePath(departmentId)}
               >${t("booking.add_profile")}</wt-button
+            >
+            <wt-button
+              variant="secondary"
+              href=${calendarViewPath("online", { department: departmentId })}
+              >${t("booking.paint.hours")}</wt-button
             >
           </div>`
     }
