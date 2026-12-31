@@ -4,6 +4,7 @@ import type { DaysOffPattern, RuleFigures } from "@waitron/country";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED, parseDecimalInput, type FormFeedback } from "@waitron/ui";
 import { SHOWN_RULES } from "../shown-rules.js";
+import { contractText } from "./i18n/strings/contract-window.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
 const patterns: DaysOffPattern[] = ["two_together", "day_and_half", "two_days", "day_and_half_day"];
@@ -19,6 +20,11 @@ const labels = {
   maxGapMinutes: "longGap",
 } as const;
 type NumberKey = keyof typeof labels;
+const mostHours: Partial<Record<NumberKey, number>> = {
+  maxDayMinutes: 24,
+  maxWeekMinutes: 168,
+  minRestMinutes: 24,
+};
 type NumericField = { on: boolean; value: string };
 export type RuleDraft = Record<NumberKey, NumericField> & {
   allowed: boolean;
@@ -52,7 +58,8 @@ function numberValue({ on, value }: NumericField, key?: NumberKey) {
   if (key === "maxDaysInRow")
     return Number.isInteger(hours) && hours >= 1 && hours <= 14 ? hours : undefined;
   const result = Math.round(hours * 60);
-  return hours >= 0 && Number.isSafeInteger(result) ? result : undefined;
+  const most = (key && mostHours[key]) ?? Infinity;
+  return hours >= 0 && hours <= most && Number.isSafeInteger(result) ? result : undefined;
 }
 
 export function ruleFigures(draft: RuleDraft) {
@@ -105,6 +112,10 @@ export function ruleField(
   const field = draft[key];
   const label = t(key === "daysOff" ? key : labels[key]);
   const days = key === "maxDaysInRow";
+  const most = key === "daysOff" ? undefined : mostHours[key];
+  const refusal = most
+    ? contractText("range").replace("{max}", String(most))
+    : t(days ? "dayRange" : "positiveHours");
   const change = (patch: { on: boolean } | { value: string }) =>
     edit({ ...draft, [key]: { ...field, ...patch } });
   return html`<div class="rule">
@@ -136,7 +147,7 @@ export function ruleField(
               }}
             ></wt-combobox>`
           : html`<wt-number-stepper
-              .error=${(field.value ? feedback?.checksNumber(key) : feedback?.attempted) && numberValue(draft[key], key) === undefined ? (field.value ? t(days ? "dayRange" : "positiveHours") : EMPTY_REQUIRED) : ""}
+              .error=${(field.value ? feedback?.checksNumber(key) : feedback?.attempted) && numberValue(draft[key], key) === undefined ? (field.value ? refusal : EMPTY_REQUIRED) : ""}
               @focusout=${() => feedback?.leaveNumber(key)}
               required
               ?hide-label=${!switchLabel}
@@ -144,7 +155,7 @@ export function ruleField(
               label=${fieldLabel ?? label}
               unit=${days ? dayUnit(Number(field.value)) : "h"}
               .min=${days ? 1 : 0}
-              .max=${days ? 14 : null}
+              .max=${days ? 14 : (most ?? null)}
               .step=${days ? 1 : 0.5}
               .decimalLocale=${currentLocale()}
               .value=${field.value}

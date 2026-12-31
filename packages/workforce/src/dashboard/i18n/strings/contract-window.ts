@@ -144,11 +144,11 @@ const words = {
     "eu-ES": "Amaiera-data hasiera-data baino lehenagokoa da.",
   },
   range: {
-    en: "Hours must be between 0 and 168.",
-    es: "Las horas deben estar entre 0 y 168.",
-    "ca-ES": "Les hores han d’estar entre 0 i 168.",
-    "gl-ES": "As horas deben estar entre 0 e 168.",
-    "eu-ES": "Ordu kopuruak 0 eta 168 artean egon behar du.",
+    en: "Hours must be between 0 and {max}.",
+    es: "Las horas deben estar entre 0 y {max}.",
+    "ca-ES": "Les hores han d’estar entre 0 i {max}.",
+    "gl-ES": "As horas deben estar entre 0 e {max}.",
+    "eu-ES": "Ordu kopuruak 0 eta {max} artean egon behar du.",
   },
 };
 export function contractText(key: keyof typeof words) {

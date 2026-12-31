@@ -95,10 +95,13 @@ const count: Parse<number> = (value, field) =>
 
 const countFromOne: Parse<number> = (value, field) => count(value, field) || invalid(field);
 
-const minuteOfDay: Parse<number> = (value, field) => {
-  const minute = count(value, field);
-  return minute <= 1440 ? minute : invalid(field);
-};
+const upTo =
+  (most: number): Parse<number> =>
+  (value, field) => {
+    const minutes = count(value, field);
+    return minutes <= most ? minutes : invalid(field);
+  };
+const withinDay = upTo(1440);
 
 const flag: Parse<boolean> = (value, field) =>
   typeof value === "boolean" ? value : invalid(field);
@@ -143,11 +146,11 @@ const group =
     parseAll(fields, value, field, `${field}.`);
 
 const FIGURES: Fields<RuleFigures> = {
-  maxDayMinutes: orOff(count),
-  maxWeekMinutes: orOff(count),
+  maxDayMinutes: orOff(withinDay),
+  maxWeekMinutes: orOff(upTo(10080)),
   maxExtraWeekMinutes: orOff(count),
   fullTimeYearMinutes: orOff(count),
-  minRestMinutes: orOff(count),
+  minRestMinutes: orOff(withinDay),
   daysOff: orOff(
     oneOf<DaysOffPattern>({
       two_together: true,
@@ -168,8 +171,8 @@ const FIGURES: Fields<RuleFigures> = {
     maxGapMinutes: orOff(count),
   }),
   night: group({
-    startMinute: minuteOfDay,
-    endMinute: minuteOfDay,
+    startMinute: withinDay,
+    endMinute: withinDay,
     extraBasisPoints: orOff(count),
     warn: flag,
   }),

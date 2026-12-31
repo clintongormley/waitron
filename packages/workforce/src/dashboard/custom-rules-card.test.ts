@@ -132,6 +132,22 @@ it("explains an empty rule after the first press of Done", async () => {
   expect(done.disabled).toBe(true);
 });
 
+it("refuses a custom rule of more hours than a day holds", async () => {
+  const { press, ready, root, type, el } = await show();
+  await press("[data-add-rule]");
+  await ready();
+  change(root.querySelector("[name=rule]")!, "maxDayMinutes");
+  await el.updateComplete;
+  await type("maxDayMinutes", "25");
+  await press("[data-rule-done]");
+  const field = root.querySelector('wt-number-stepper[name="maxDayMinutes"]')!;
+  expect(field).toHaveProperty("error", "Hours must be between 0 and 24.");
+  expect(root.querySelector("[data-rule-done]")).toHaveProperty("disabled", true);
+  await type("maxDayMinutes", "24");
+  await press("[data-rule-done]");
+  expect(root.textContent).toContain("Most hours in a day: 24 h");
+});
+
 it("keeps Save disabled after restoring the same two rules in reverse order", async () => {
   const { press, ready, root, button, el, type, save, request } = await show([
     {
