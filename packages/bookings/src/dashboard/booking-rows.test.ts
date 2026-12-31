@@ -248,6 +248,39 @@ it("names a phone row in a sitting by the guest alone", async () => {
   expect(words(row("bk-1").querySelector('[part="phone-row-title"]')!)).toBe("Morgan");
 });
 
+it.each([1280, 390])(
+  "says when a party in a sitting comes at another time, at %i px",
+  async (width) => {
+    const { row } = await list(
+      [
+        sitting({ id: "first" }, "20:30"),
+        sitting({ id: "between", bookingTime: "21:15:00" }, "20:30"),
+        sitting({ id: "seconds", bookingTime: "20:30:00" }, "20:30"),
+        sitting(
+          {
+            id: "night",
+            bookingTime: "00:15",
+            bookingDate: "2026-08-21",
+            businessDay: "2026-08-20",
+          },
+          "20:30",
+        ),
+      ],
+      width,
+    );
+    const title = (id: string) =>
+      row(id).querySelector(width === 390 ? '[part="phone-row-title"]' : "td")!;
+    expect(["first", "between", "seconds", "night"].map((id) => words(title(id)))).toEqual([
+      "Morgan",
+      "21:15 Morgan",
+      "Morgan",
+      expect.stringMatching(/21.* 00:15 Morgan$/),
+    ]);
+    const [time, name] = title("between").querySelectorAll("strong");
+    expect(getComputedStyle(time!).font).toBe(getComputedStyle(name!).font);
+  },
+);
+
 it("keeps the same sitting of two departments apart, and a sitting outside every period in its place", async () => {
   const { headings } = await list([
     sitting({ id: "a" }, "20:30"),

@@ -35,7 +35,12 @@ export function isLate(b: Booking): boolean {
 }
 
 export function bookingName(b: Booking) {
-  return html`<strong data-test="row-name">${b.contactName}</strong
+  const sitting = b.diary?.sitting;
+  const start =
+    sitting && !b.bookingTime.startsWith(sitting)
+      ? html`<strong>${bookingTimeText({ ...b, openEnded: true })}</strong> `
+      : nothing;
+  return html`${start}<strong data-test="row-name">${b.contactName}</strong
     >${isLate(b) ? html` <span part="booking-late">${t("booking.late")}</span>` : nothing}`;
 }
 
