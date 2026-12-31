@@ -139,3 +139,31 @@ export function restoreReview(tx: Transaction, first: ReturnRow) {
     review_note=${first.review_note} where id=${first.id} and state='failed' and counted=1
     and reviewed_by is null and coalesce(provider_status,'pending')='pending'`);
 }
+
+// A review is an update to a counted request. A provider number can arrive after either decision.
+export function beforeReview(row: ReturnRow) {
+  return {
+    ...row,
+    state: "failed",
+    completed_at: null,
+    reviewed_by: null,
+    reviewed_at: null,
+    review_note: null,
+    ...(row.provider_status === "completed" && {
+      provider_status: null,
+      provider_refund_ref: null,
+    }),
+  };
+}
+
+export function restoreCompletion(tx: Transaction, row: ReturnRow) {
+  if (row.provider_status === "completed") {
+    restoreReview(tx, row);
+    tx.run(sql`update refunds set state='completed', completed_at=${row.completed_at},
+      provider_status='completed', provider_refund_ref=${row.provider_refund_ref} where id=${row.id}`);
+  } else {
+    tx.run(sql`update refunds set state='completed', completed_at=${row.completed_at},
+      reviewed_by=${row.reviewed_by}, reviewed_at=${row.reviewed_at}, review_note=${row.review_note}
+      where id=${row.id}`);
+  }
+}

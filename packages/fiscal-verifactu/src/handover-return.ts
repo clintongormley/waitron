@@ -240,7 +240,10 @@ async function insertRow(tx: Transaction, table: string, row: ReturnRow) {
 
 /** Inserts a row, and in `returned_rows` when it arrived. */
 async function insertReturned(tx: Transaction, now: Date, table: string, row: ReturnRow) {
-  await insertRow(tx, table, row);
+  if (table === "refunds" && row.reviewed_by) {
+    await insertRow(tx, table, found.beforeReview(row));
+    found.restoreCompletion(tx, row);
+  } else await insertRow(tx, table, row);
   await tx.insert(returnedRows).values({ rowId: String(row.id), returnedAt: now.toISOString() });
 }
 

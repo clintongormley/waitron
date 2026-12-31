@@ -121,7 +121,6 @@ async function fileCorrection(deps: TenderRefundDeps, row: typeof refunds.$infer
     if (await correctionOfLeg(tx, row.id)) return;
     if (row.attestedBy) {
       const first = tx.select().from(refunds).where(eq(refunds.id, row.lateRefundOf!)).get()!;
-      if (first.providerStatus === "failed") return;
       if (
         !first.providerRefundRef &&
         tx.get(sql`select 1 from refunds

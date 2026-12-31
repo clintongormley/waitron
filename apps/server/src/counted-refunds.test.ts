@@ -524,7 +524,7 @@ async function countOnTill(id: string) {
   return first;
 }
 
-async function receiptRefund(tillCount = false) {
+async function receiptRefund(tillCount = false, beforeSend?: () => Promise<void>) {
   const v = at.venue;
   const on = dayCloseReopenedSteps(() => at).advances;
   const { tabId } = await seatedWith(v, "Octopus", "Croquettes");
@@ -532,6 +532,7 @@ async function receiptRefund(tillCount = false) {
   const sale = v.db.select().from(sales).where(eq(sales.workingOrderId, tabId)).get()!.id;
   const tenderId = await on.tenderOf(sale);
   const s = provider();
+  await beforeSend?.();
   const body = () => on.pressBody(sale, "10.00", tenderId);
   expect((await on.press(sale, await body())).status).toBe(200);
   const first = tillCount ? await countOnTill(tabId) : await s.count();
@@ -567,6 +568,44 @@ async function receiptRefund(tillCount = false) {
     });
   return { ...s, sale, tabId, on, body, discard, card, show, correction };
 }
+
+it.each(["manager", "manager then number", "failed then number", "provider"])(
+  "returns a correction to a copy before receipt refund: %s",
+  async (order) => {
+    const old = at;
+    await stampDeployment(old.venue.db, "preproduction");
+    let spare!: AdvanceVenue;
+    const s = await receiptRefund(true, async () => {
+      spare = await takeOverOnCopy(old);
+    });
+    if (order !== "provider")
+      expect(
+        (await reviewCounted(order === "failed then number" ? "failed" : "completed")).status,
+      ).toBe(200);
+    if (order !== "manager") s.show("number");
+    await s.recover(240000);
+    const now = new Date(old.venue.clock.now().instant.getTime() + 900000);
+    await comesBack(old, spare, now);
+    await comesBack(old, spare, now);
+    const v = spare.venue;
+    expect(v.db.select().from(refunds).all()).toMatchObject([
+      {
+        state: "completed",
+        reviewedBy: order === "provider" ? null : old.venue.adminId,
+        providerRefundRef: order === "manager" ? null : "number",
+      },
+    ]);
+    expect(
+      v.db
+        .select()
+        .from(sales)
+        .orderBy(sql`rowid`)
+        .all()
+        .map((r) => r.total),
+    ).toEqual([3000, -1000]);
+    expect((await balanceOf(v, s.tabId)).json.outstanding).toBe("0.00");
+  },
+);
 
 it("reviews a counted refund on an ordinary payment with a receipt", async () => {
   const s = await receiptRefund(true);
@@ -1498,6 +1537,7 @@ it.each([true, false])(
     const s = await lateAdvance("single", undefined, undefined, true);
     expect((await reviewCounted("completed")).status).toBe(200);
     if (filed) await s.recover();
+    expect(s.totals()).toEqual(filed ? [1000, -500] : [1000]);
     s.show();
     s.events[0]!.status = "FAILED";
     await s.recover(240000);
@@ -1511,7 +1551,11 @@ it.each([true, false])(
         sql`select code from incidents where code = 'payment.tender_refund_outcome_conflict'`,
       ),
     ).toHaveLength(1);
-    expect(s.totals()).toEqual(filed ? [1000, -500] : [1000]);
+    await s.print();
+    expect(s.totals()).toEqual([1000, -500, 0]);
+    expect(
+      at.venue.db.select().from(workingOrders).where(eq(workingOrders.id, s.id)).get()!.status,
+    ).toBe("settled");
   },
 );
 
