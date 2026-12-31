@@ -11,6 +11,9 @@ import type { PlannedShift, RosterBreach } from "@waitron/workforce/roster-valid
 import { rulesOn, type WorkRulesData } from "@waitron/workforce/work-rules";
 import { t, tf } from "./strings.js";
 export type RotaRules = WorkRulesData & { clock: import("@waitron/shared").BusinessDayClock };
+export function breachTone(breach: RosterBreach) {
+  return breach.kind === "limit" && breach.preference ? "warning" : "danger";
+}
 export function breachText(breach: RosterBreach, short = false, week?: string): string {
   if (breach.kind === "limit") return limitSentence(breach.limits);
   if (breach.kind === "exceeds_weekly_max") {

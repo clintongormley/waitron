@@ -6,6 +6,7 @@ import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import { barProfile, rotaApi, rotaWeek } from "../testing/rota-fixture.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
+import type { PublishDialog } from "./publish-dialog.js";
 import "./rota-view.js";
 import { STAFFING_STRINGS, tf } from "./strings.js";
 const frames: HTMLElement[] = [];
@@ -751,8 +752,8 @@ it("shows the break once at the end of two touching shifts", async () => {
   );
 });
 
-it("shows a broken limit in red and an unmet preference in amber on the same shift", async () => {
-  const { grid, root } = await mount();
+it("shows a broken limit in red and an unmet preference in amber on the shift and in Publish", async () => {
+  const { el, grid, root } = await mount();
   grid.breaches = (["cannot", "prefers_not"] as const).map((kind) => ({
     kind: "limit",
     source: { kind: "limit" },
@@ -774,6 +775,11 @@ it("shows a broken limit in red and an unmet preference in amber on the same shi
     ],
   }));
   await grid.updateComplete;
+  const dialog = el.shadowRoot!.querySelector<PublishDialog>("rota-publish-dialog")!;
+  dialog.week = grid.week;
+  dialog.breaches = grid.breaches;
+  dialog.open = true;
+  await dialog.updateComplete;
   const probe = document.createElement("span");
   root.append(probe);
   for (const [text, token] of [
@@ -784,5 +790,10 @@ it("shows a broken limit in red and an unmet preference in amber on the same shi
     expect(line, text).toBeDefined();
     probe.style.color = "var(--wt-color-" + token + ")";
     expect(getComputedStyle(line!).color).toBe(getComputedStyle(probe).color);
+    const item = [...dialog.shadowRoot!.querySelectorAll(".person-warnings li")].find(
+      (li) => li.textContent === text,
+    );
+    expect(item, text).toBeDefined();
+    expect(getComputedStyle(item!).color, text).toBe(getComputedStyle(probe).color);
   }
 });
