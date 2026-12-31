@@ -429,9 +429,7 @@ it.each<[string, There, boolean, string, number[]]>([
     const closed = { status: "settled", outstanding: "0.00", overpaid: "0.00" };
     expect(await balance(box, billId)).toMatchObject(closed);
     await expect(payInCash(box.venue, billId, "1.00")).rejects.toThrow("working_order.not_open");
-    const filed = box.venue.db.all<{ total: number }>(
-      sql`select total from sales order by rowid`,
-    );
+    const filed = box.venue.db.all<{ total: number }>(sql`select total from sales order by rowid`);
     const last = asked === "30.00" ? 3000 : 2000;
     expect(filed.map(({ total }) => total)).toEqual([1000, ...takenBack, last]);
     await standsFiled(box, billId, { "10.00": 2000 });
