@@ -78,9 +78,11 @@ For a person with split stretches on the same local start day, the rota warns ab
 shorter than 180 or longer than 300 minutes, or gaps shorter than 90 minutes. Touching assignments
 form one continuous stretch. These warnings do not prevent publishing a rota.
 
-Working-time PDF summaries call the calculated amounts minutes above their daily or period target.
-These figures do not decide whether the excess is overtime or complementary hours. Existing record
-keys and recorded amounts stay the same, including the column keys in the Excel file.
+**31 December 2026.** In your working-time export, **Above contract (minutes)** shows the total
+for the month and a breakdown by date. A new weekly target starts a separate calculation.
+Changing the rule profile alone keeps the same target. Earlier closings keep their recorded
+figures and daily or period columns. These figures do not decide whether the excess is overtime
+or complementary hours.
 
 The additive migration was rehearsed on one populated agreement row with `node:sqlite`: its
 original fields survived and the four new fields were null before configuration. No table was

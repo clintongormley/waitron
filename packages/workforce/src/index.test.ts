@@ -127,8 +127,6 @@ describe("the public surface", () => {
         "projectTimeRecord",
         "readLatestLiveEntry",
         "readTimeRecordWithDayStatuses",
-        "summarisePeriod",
-        "dailyContractedTargetMinutes",
         "localWallClock",
       ].sort(),
     );
@@ -147,7 +145,6 @@ describe("employments constraint declarations (forces the lazy extraConfig callb
     expect(fkNames).toContain("employments_person_fk");
 
     const checkNames = config.checks.map((c) => c.name);
-    expect(checkNames).toContain("employments_contracted_minutes_ck");
     expect(checkNames).toContain("employments_dates_ck");
   });
 });

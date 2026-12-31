@@ -1,8 +1,9 @@
 import { setImmediate } from "node:timers/promises";
 import type { PaidBreakPolicy } from "./ruleset.js";
-import { and, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { newId, type Database, type Transaction } from "@waitron/db";
 import {
+  addDay,
   AppError,
   businessDayBoundaryAt,
   SOURCES,
@@ -10,6 +11,7 @@ import {
   type JobOrigin,
   type Origin,
 } from "@waitron/shared";
+import { readHolidays } from "@waitron/venue-service";
 import { computeClosureHash } from "./pay-period-chain.js";
 import { readClosures } from "./pay-period-reads.js";
 import { invalidPeriod, readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
@@ -18,11 +20,12 @@ import { recordInPeriod } from "./record-period.js";
 import { projectTimeRecord } from "./record-projection.js";
 import { readPeriodEntries, readTimeRecord } from "./record-reads.js";
 import { automaticEntryIdsWithoutMarker } from "./effective-entries.js";
-import { dailyContractedTargetMinutes, summarisePeriod, type Period } from "./projection.js";
+import { type Period } from "./projection.js";
 import type { PayPeriodAdjustment, PayPeriodClosure } from "./record-types.js";
-import type { WorkSummaryRuleset } from "./clocking.js";
 import { payPeriodClosures } from "./schema/pay-period-closures.js";
-import { employments } from "./schema/employments.js";
+import { absences } from "./schema/absences.js";
+import { readCountryWork, readWorkRules } from "./work-rules-read.js";
+import { contractHours, contractParts, type LeaveDay } from "./contract-hours.js";
 import { timeEntries } from "./schema/time-entries.js";
 
 function validatePeriod(period: Period): void {
@@ -95,7 +98,6 @@ export async function closePayPeriod(
     clock: BusinessDayClock;
     now: string;
     scheduledCloseAt?: string;
-    ruleset: WorkSummaryRuleset | null;
     paidBreakPolicy: PaidBreakPolicy | null;
     preparedAdjustments?: Awaited<ReturnType<typeof preparePayPeriodAdjustments>>;
     origin: JobOrigin;
@@ -143,7 +145,12 @@ export async function closePayPeriod(
     input.period,
   );
   const unmarked = automaticEntryIdsWithoutMarker(entries);
+  const lastDay = addDay(input.period.end, -1);
+  const calendar = await readHolidays(tx, input.period.start, lastDay);
   const snapshot: PayPeriodClosure["snapshot"] = {
+    ...(calendar.coverage.some((year) => year.nationalRegional !== "complete") && {
+      missingHolidayYear: true,
+    }),
     sessions: record.sessions,
     entries: record.entries,
     summaries: [],
@@ -160,53 +167,92 @@ export async function closePayPeriod(
     ...(input.paidBreakPolicy === null ? {} : { paidBreakPolicy: input.paidBreakPolicy }),
     ...(adjustments.length === 0 ? {} : { adjustments }),
   };
-  const people = [...new Set(snapshot.entries.map((e) => e.entry.personId))].sort();
-  const { ruleset } = input;
-  const dayMs = 86400000;
-  const lastDay = new Date(Date.parse(input.period.end) - dayMs).toISOString().slice(0, 10);
-  for (const personId of people) {
-    if (ruleset === null) {
-      snapshot.summaries.push({ personId, summary: null });
+  const data = await readWorkRules(tx);
+  const country = await readCountryWork(tx);
+  const publicHolidays = calendar.facts.map(({ date }) => date);
+  const approved = await tx
+    .select()
+    .from(absences)
+    .where(
+      and(
+        eq(absences.status, "approved"),
+        lt(absences.startsOn, input.period.end),
+        gte(absences.endsOn, input.period.start),
+      ),
+    );
+  const people = new Set(snapshot.entries.map((e) => e.entry.personId));
+  for (const contract of data.contracts) {
+    if (
+      contract.startDate < input.period.end &&
+      (contract.endDate === null || contract.endDate >= input.period.start)
+    )
+      people.add(contract.personId);
+  }
+  for (const personId of [...people].sort()) {
+    const parts = contractParts(data, personId, input.period);
+    if (!parts.length) {
+      snapshot.summaries.push({ personId, summary: null, net: null });
       continue;
     }
-    const [employment] = await tx
-      .select()
-      .from(employments)
-      .where(
-        and(
-          eq(employments.personId, personId),
-          lt(employments.startDate, input.period.end),
-          or(isNull(employments.endDate), gte(employments.endDate, input.period.start)),
-        ),
-      )
-      .orderBy(desc(employments.startDate))
-      .limit(1);
+    const leave: LeaveDay[] = [];
+    for (const row of approved) {
+      if (row.personId !== personId) continue;
+      const start = row.startsOn < input.period.start ? input.period.start : row.startsOn;
+      for (let date = start; date <= row.endsOn && date < input.period.end; date = addDay(date, 1))
+        leave.push({ date, kind: row.kind });
+    }
+    const hours = contractHours({ parts, leave, publicHolidays, country });
+    const sessions = record.sessions.filter((s) => s.personId === personId);
+    const worked = (from: string, before: string) =>
+      sessions.reduce(
+        (sum, s) => sum + (s.workDate >= from && s.workDate < before ? s.workedMinutes : 0),
+        0,
+      );
+    const totals = hours.parts.map(({ part, minutes, publicHolidayDays, leave }) => {
+      const { from, before, minutesPerWeek } = part;
+      const workedMinutes = worked(from, before);
+      return {
+        employmentId: part.employmentId,
+        from,
+        before,
+        minutesPerWeek,
+        workedMinutes,
+        contractedMinutes: minutes,
+        extraMinutes: minutesPerWeek === 0 ? 0 : Math.max(0, workedMinutes - minutes),
+        publicHolidayDays,
+        leaveDays: leave.reduce((sum, line) => sum + line.days, 0),
+      };
+    });
+    // A profile change can alter deductions without starting a new weekly target.
+    // Keep any excess on the earliest dated rows that earned it.
+    for (let start = 0; start < totals.length;) {
+      const first = parts[start]!;
+      let end = start;
+      let balance = 0;
+      while (
+        end < parts.length &&
+        parts[end]!.employmentId === first.employmentId &&
+        parts[end]!.minutesPerWeek === first.minutesPerWeek
+      ) {
+        const row = totals[end++]!;
+        balance += row.workedMinutes - row.contractedMinutes;
+      }
+      let remaining = Math.max(0, balance);
+      for (const row of totals.slice(start, end)) {
+        row.extraMinutes = Math.min(row.extraMinutes, remaining);
+        remaining -= row.extraMinutes;
+      }
+      start = end;
+    }
     snapshot.summaries.push({
       personId,
-      summary:
-        employment === undefined ||
-        employment.startDate > input.period.start ||
-        (employment.endDate !== null && employment.endDate < lastDay)
-          ? null
-          : summarisePeriod(
-              record.sessions.filter((s) => s.personId === personId),
-              input.period,
-              {
-                periodMinutes: Math.round(
-                  (employment.contractedMinutesPerWeek *
-                    (Date.parse(input.period.end) - Date.parse(input.period.start))) /
-                    dayMs /
-                    7,
-                ),
-                dailyTargetMinutes:
-                  ruleset.dailyTargetMinutes ??
-                  dailyContractedTargetMinutes(
-                    employment.contractedMinutesPerWeek,
-                    ruleset.workingDaysPerWeek,
-                  ),
-              },
-              ruleset.overtimeModel,
-            ),
+      summary: null,
+      net: {
+        workedMinutes: worked(input.period.start, input.period.end),
+        contractedMinutes: hours.minutes,
+        extraMinutes: totals.reduce((sum, part) => sum + part.extraMinutes, 0),
+        parts: totals,
+      },
     });
   }
   const [previous] = await tx

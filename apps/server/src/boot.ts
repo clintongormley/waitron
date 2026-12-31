@@ -2190,7 +2190,6 @@ async function bootServer(
     jobRunner.add(
       attendanceJob({
         db,
-        exporter: timeRecordExporter,
         nodeId: tradingContext.nodeId,
         clockUnconfirmed: () => monthCloseClockUnconfirmed(),
         now,

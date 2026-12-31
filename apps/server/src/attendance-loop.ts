@@ -6,7 +6,6 @@ import {
   closePayPeriod,
   preparePayPeriodAdjustments,
   processAttendanceDay,
-  type WorkSummaryRuleset,
   type PaidBreakPolicy,
   readStaffActivityFacts,
   readPlannedAttendanceShifts,
@@ -16,7 +15,6 @@ import type { JobDefinition } from "./job-runner.js";
 import { businessDayBounds, jobOrigin } from "@waitron/shared";
 import { nextMonthlyHoursClose } from "./monthly-hours-close.js";
 import { monthlyHoursReminderAt, queueMonthlyHoursReminder } from "./monthly-hours-reminder.js";
-import type { ModuleTimeRecordExport } from "@waitron/module";
 
 export type AttendancePassDeps = {
   db: Database;
@@ -70,7 +68,6 @@ export async function nextAttendanceDueAt(db: Database, now: Date): Promise<Date
 export function attendanceJob(
   deps: AttendancePassDeps & {
     maxSleepMs: number;
-    exporter?: ModuleTimeRecordExport;
     clockUnconfirmed: () => boolean;
   },
 ): JobDefinition {
@@ -111,15 +108,12 @@ export function attendanceJob(
           if (await attendanceWorkPending(tx, closingAt)) return;
           const due = await nextMonthlyHoursClose(tx);
           if (due === null || new Date(due.scheduledCloseAt) > closingAt) return;
-          const ruleset: WorkSummaryRuleset | null =
-            (await deps.exporter?.workSummaryRules?.(tx)) ?? null;
           const paidBreakPolicy: PaidBreakPolicy | null = await readPaidBreakPolicy(tx);
           if (!isPrimary() || deps.clockUnconfirmed()) return;
           await closePayPeriod(tx, {
             ...due,
             nodeId: deps.nodeId,
             now: closingAt.toISOString(),
-            ruleset,
             paidBreakPolicy,
             preparedAdjustments,
             origin: jobOrigin("business_day_close"),

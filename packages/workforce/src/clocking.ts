@@ -35,22 +35,9 @@ import { shifts } from "./schema/shifts.js";
 import { withdrawOpenSwaps } from "./shift-swaps.js";
 import type { AutomaticCloseInput, AutomaticConfirmationInput } from "./automatic-entries.js";
 export type { AutomaticCloseInput, AutomaticConfirmationInput } from "./automatic-entries.js";
-import {
-  readLatestLiveEntry,
-  readPeriodEntries,
-  readTimeRecord,
-  type TimeRecordQuery,
-} from "./record-reads.js";
+import { readLatestLiveEntry, readTimeRecord, type TimeRecordQuery } from "./record-reads.js";
 import type { TimeRecord } from "./record-types.js";
-import {
-  dailyContractedTargetMinutes,
-  projectWorkSessions,
-  summarisePeriod,
-  type OvertimeModel,
-  type Period,
-  type PeriodSummary,
-  type WorkforceEntryKind,
-} from "./projection.js";
+import type { WorkforceEntryKind } from "./projection.js";
 import {
   validateRoster,
   weekStartOf,
@@ -73,25 +60,6 @@ export interface ClockEventInput {
   origin: Origin;
   /** Who recorded it; defaults to the subject (self-service clock-in). */
   recordedByPersonId?: string;
-}
-
-export interface WorkSummaryQuery {
-  personId: string;
-  /** The pay period, as a half-open local-date window `[start, end)`. */
-  period: Period;
-}
-
-/** Resolved from a `convenio_config` row by `packages/workforce-es`; its defaults live in that
- * table's column defaults, not here. */
-export interface WorkSummaryRuleset {
-  /** The daily-target denominator when `dailyTargetMinutes` is null. */
-  workingDaysPerWeek: number;
-  /** Which overtime reading is the headline. Changing it moves only the headline, never the two
-   * underlying figures. */
-  overtimeModel: OvertimeModel;
-  /** When non-null it IS the daily-accrual target; null derives it as the weekly working time ÷
-   * `workingDaysPerWeek`. */
-  dailyTargetMinutes: number | null;
 }
 
 export interface PublishRosterInput {
@@ -160,8 +128,6 @@ type ShiftState = "out" | "working" | "on_break";
 
 type LiveEntryKind = "in" | "out" | "break_start" | "break_end";
 
-const MS_PER_DAY = 86_400_000;
-
 const STATE_AFTER: Record<LiveEntryKind, ShiftState> = {
   in: "working",
   break_end: "working",
@@ -203,32 +169,6 @@ export class WorkforceBackend {
     const state = await this.currentState(tx, input.personId);
     if (state !== "on_break") throw this.noOpenEntry(input);
     await this.append(tx, input, "break_end");
-  }
-
-  /**
-   * Returns BOTH overtime models plus the per-day breakdown; `ruleset.overtimeModel` picks the
-   * headline. Which model binds for an employment is a collective-agreement decision, not made here.
-   */
-  async workSummary(
-    tx: Transaction,
-    query: WorkSummaryQuery,
-    ruleset: WorkSummaryRuleset,
-  ): Promise<PeriodSummary> {
-    const { workingDaysPerWeek, overtimeModel, dailyTargetMinutes } = ruleset;
-    const contractedPerWeek = await this.contractedMinutesPerWeek(tx, query.personId);
-    const entries = await readPeriodEntries(tx, query);
-    const sessions = projectWorkSessions(entries);
-    const periodDays = (Date.parse(query.period.end) - Date.parse(query.period.start)) / MS_PER_DAY;
-    return summarisePeriod(
-      sessions,
-      query.period,
-      {
-        periodMinutes: Math.round((contractedPerWeek * periodDays) / 7),
-        dailyTargetMinutes:
-          dailyTargetMinutes ?? dailyContractedTargetMinutes(contractedPerWeek, workingDaysPerWeek),
-      },
-      overtimeModel,
-    );
   }
 
   timeRecord(
@@ -582,19 +522,6 @@ export class WorkforceBackend {
         },
       },
     );
-  }
-
-  private async contractedMinutesPerWeek(tx: Transaction, personId: string): Promise<number> {
-    const { rows } = await tx.execute<{ contracted: number }>(sql`
-      select contracted_minutes_per_week as contracted from employments
-      where person_id = ${personId}
-      order by start_date desc
-      limit 1`);
-    const employment = rows[0];
-    if (employment === undefined) {
-      throw new AppError("employment.not_found", { personId });
-    }
-    return employment.contracted;
   }
 
   private alreadyOpen(input: ClockEventInput): AppError {

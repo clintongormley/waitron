@@ -1,6 +1,7 @@
 import { readVenueClock, type Transaction } from "@waitron/db";
 import { AppError, businessDayAt, foldForUniqueness, isCalendarDate } from "@waitron/shared";
 import { notInArray } from "drizzle-orm";
+import { refuseOverlaps, type ContractDates } from "./contract-overlaps.js";
 import "./errors.js";
 import { employments } from "./schema/employments.js";
 import { tipMembers, tipRules } from "./schema/tip-sharing.js";
@@ -70,9 +71,22 @@ function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): vo
   if (new Set(versions.map((version) => version.profile_id)).size < profileIds.size)
     refuse("rule_profile_versions.profile_id");
 
-  const contractStarts = new Map(
-    (tables.employments ?? []).map(({ id, start_date: startDate }) => [id, startDate]),
-  );
+  const contractStarts = new Map<unknown, string>();
+  const byPerson = new Map<unknown, ContractDates[]>();
+  for (const { id, person_id, start_date, end_date } of tables.employments ?? []) {
+    if (typeof start_date !== "string" || !isCalendarDate(start_date))
+      refuse("employments.start_date");
+    if (
+      end_date !== null &&
+      (typeof end_date !== "string" || !isCalendarDate(end_date) || end_date < start_date)
+    )
+      refuse("employments.end_date");
+    contractStarts.set(id, start_date);
+    const contracts = byPerson.get(person_id) ?? [];
+    contracts.push({ id: null, startDate: start_date, endDate: end_date });
+    byPerson.set(person_id, contracts);
+  }
+  for (const contracts of byPerson.values()) refuseOverlaps([], contracts);
   const firstTerms = new Map<unknown, string>();
   const terms = tables.employment_terms ?? [];
   for (const { employment_id: contract, starts_on: startsOn, ...term } of terms) {
@@ -89,8 +103,8 @@ function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): vo
     if (first === undefined || startsOn < first) firstTerms.set(contract, startsOn);
   }
   refuseRepeated("employment_terms", terms, ["employment_id", "starts_on"]);
-  for (const [contract, first] of firstTerms)
-    if (first !== contractStarts.get(contract)) refuse("employment_terms.starts_on");
+  for (const [contract, start] of contractStarts)
+    if (firstTerms.get(contract) !== start) refuse("employment_terms.starts_on");
 }
 
 export const WORKFORCE_CONFIGURATION_TRANSFER = {

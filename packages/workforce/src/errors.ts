@@ -20,9 +20,8 @@ declare module "@waitron/shared" {
     "rule_profile.in_use": { people: number };
     "rule_profile.not_found": Record<string, never>;
     "rule_profile.changed": Record<string, never>;
+    "contract.overlaps": { startDate: string; endDate: string | null };
     "pay_period.not_due": { closeAt: string };
-    /** No `employments` row for this person, so there is no overtime baseline. */
-    "employment.not_found": { personId: string };
     /** A clock-in while clocked in, or a break-start while already on break. */
     "attendance.already_open": { personId: string };
     "attendance.invalid": { reason: string };

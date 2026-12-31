@@ -821,7 +821,7 @@ it("names the clock-in of the next shift that starts after the day's own shifts"
   expect(await day("2026-01-06")).not.toHaveProperty("nextClockIn");
 });
 
-it("shows paid time and the actual pause in the attendance day", async () => {
+async function shiftWithBreak() {
   for (const [kind, at] of [
     ["clockIn", "09:00"],
     ["breakStart", "12:00"],
@@ -831,13 +831,45 @@ it("shows paid time and the actual pause in the attendance day", async () => {
     await run((tx) =>
       backend[kind](tx, { nodeId, personId, at: `2026-01-05T${at}:00Z`, offsetMinutes: 0, origin }),
     );
-  const view = await run((tx) =>
-    api.readAttendanceDay(
-      tx,
-      { personId, date: "2026-01-05" },
-      { thresholdMinutes: 300, allowanceMinutes: 20, splitGapMinutes: 90 },
-    ),
-  );
+}
+const paid = { thresholdMinutes: 300, allowanceMinutes: 20, splitGapMinutes: 90 };
+
+it.each([true, false])(
+  "keeps the closed break in approvals and edits (paid %s)",
+  async (wasPaid) => {
+    await shiftWithBreak();
+    await run((tx) =>
+      api.closePayPeriod(tx, {
+        nodeId,
+        origin,
+        now: now.toISOString(),
+        period: { start: "2026-01-01", end: "2026-02-01" },
+        clock: { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] },
+        paidBreakPolicy: wasPaid ? paid : null,
+      }),
+    );
+    const paidBreakPolicy = wasPaid ? null : paid;
+    const approvals = () => run((tx) => api.readAttendanceManagerQueue(tx, { paidBreakPolicy }));
+    const read = () =>
+      run((tx) =>
+        api.readAttendanceDay(tx, { personId, date: "2026-01-05", manager: true }, paidBreakPolicy),
+      );
+    const view = await read();
+    const minutes = wasPaid ? 400 : 380;
+    const { previewDayMinutes, dayEditorRows } = await import("./attendance-day-edit.js");
+    expect.soft((await approvals()).finishedDays[0]?.workedMinutes).toBe(minutes);
+    expect.soft(previewDayMinutes(view, dayEditorRows(view, []))).toBe(minutes);
+    await request(
+      view.record.entries.find(({ entry }) => entry.entryKind === "out")!.entry.entryId,
+    );
+    expect.soft((await approvals()).items[0]?.comparison?.clocked.minutes).toEqual([minutes]);
+    expect((await read()).items[0]?.comparison?.clocked.minutes).toEqual([minutes]);
+  },
+);
+
+it("shows paid time and the actual pause in the attendance day", async () => {
+  await shiftWithBreak();
+  const view = await run((tx) => api.readAttendanceDay(tx, { personId, date: "2026-01-05" }, paid));
   expect(view.record.sessions[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
 });
 

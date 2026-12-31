@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { WorkforceBackend, type ClockEventInput } from "./clocking.js";
 
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
-import { seedEmployment, seedFixtureVenue, seedPerson } from "../test/fixtures.js";
+import { recordedMinutes, seedFixtureVenue, seedPerson } from "../test/fixtures.js";
 
 const backend = new WorkforceBackend();
 
@@ -77,25 +77,14 @@ async function insertApprovedCorrection(row: {
     insert into time_entries (
       id, captured_by_source, person_id, node_id, entry_kind, event_at, event_offset_minutes,
       recorded_by_person_id, recorded_at, corrects_entry_id, correction_reason, correction_status,
-      correction_actor_id, entry_hash, prev_entry_hash, sequence_no, is_first_entry)
+      correction_actor_id, entry_hash, prev_entry_hash, sequence_no, is_first_entry, author_kind, correction_direction)
     values (${newId()}, 'dashboard', ${row.personId}, ${row.node}, 'correction', ${row.eventAt}, 0,
       ${row.actorId}, ${row.recordedAt}, ${row.correctsEntryId}, 'cross-node merge', 'approved',
-      ${row.actorId}, ${"A".repeat(64)}, ${"B".repeat(64)}, ${row.sequenceNo}, false)`);
+      ${row.actorId}, ${"A".repeat(64)}, ${"B".repeat(64)}, ${row.sequenceNo}, false, 'manager', 'worker_request')`);
 }
 
 async function workedMinutes(personId: string): Promise<number> {
-  await seedEmployment(suite.db, { personId });
-  const summary = await run((tx) =>
-    backend.workSummary(
-      tx,
-      {
-        personId,
-        period: { start: "2026-01-05", end: "2026-01-12" },
-      },
-      { workingDaysPerWeek: 5, overtimeModel: "daily-accrual", dailyTargetMinutes: null },
-    ),
-  );
-  return summary.workedMinutes;
+  return run((tx) => recordedMinutes(tx, personId, { start: "2026-01-05", end: "2026-01-12" }));
 }
 
 describe("requestCorrection", () => {

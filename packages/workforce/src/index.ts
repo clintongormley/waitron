@@ -107,8 +107,6 @@ export type {
   CorrectionDecisionInput,
   AutomaticCloseInput,
   AutomaticConfirmationInput,
-  WorkSummaryQuery,
-  WorkSummaryRuleset,
 } from "./clocking.js";
 export type { WorkTimeRuleset, PaidBreakPolicy } from "./ruleset.js";
 export { parseRuleDifferences, parseRuleFigures, rulesOn } from "./work-rules.js";
@@ -134,14 +132,8 @@ export {
   type HoursDifference,
   type HoursComparison,
 } from "./hours-differences.js";
-export {
-  dailyContractedTargetMinutes,
-  localWallClock,
-  projectWorkSessions,
-  summarisePeriod,
-} from "./projection.js";
+export { localWallClock, projectWorkSessions } from "./projection.js";
 export type {
-  ContractedTerms,
   CorrectionStatus,
   DailyWorkTotal,
   OvertimeModel,

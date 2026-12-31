@@ -31,10 +31,10 @@ export const galicianReadme: ReadmeWords = {
     },
     "employment.json": {
       holds:
-        "os teus contratos de traballo, co tipo de contrato, os minutos contratados por semana, as datas de inicio e fin e a tarifa salarial, e desde cada data en que cambiaron: xornada completa ou parcial, minutos por semana, o perfil de regras, as regras que son distintas para ti e quen os rexistrou.",
-      use: "O local usa estes datos para xestionar o teu emprego e o teu salario. Os minutos contratados son a base para calcular as horas extra.",
+        "as datas de inicio e fin dos teus contratos, e as súas condicións desde cada data de efecto: xornada completa ou parcial, minutos semanais, o perfil de regras, as regras distintas para ti e quen rexistrou as condicións.",
+      use: "O local usa os teus minutos contratados para calcular as horas adicionais.",
       sentTo: [
-        "Un responsable ou administrador pode descargar unha exportación da configuración cos teus contratos de traballo e a tarifa salarial, mesmo despois de que deixes de traballar no local.",
+        "Un responsable ou administrador pode descargar unha exportación da configuración cos teus contratos de traballo, mesmo despois de que deixes de traballar no local.",
       ],
       kept: ["O servidor non elimina os contratos de traballo."],
     },

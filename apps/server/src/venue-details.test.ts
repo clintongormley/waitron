@@ -1391,10 +1391,7 @@ describe("workforce facts after venue corrections", () => {
     const personId = rows[0]!.id;
     await suite.db.insert(employments).values({
       personId,
-      contractedMinutesPerWeek: 2400,
-      contractType: "full_time",
       startDate: "2026-01-01",
-      payRate: 1500,
     });
     const versionId = await withTransaction(suite.db, (tx) =>
       backend.createRosterVersion(tx, { period: "2026-10-05" }),
@@ -1443,12 +1440,8 @@ describe("workforce facts after venue corrections", () => {
           .hours.days.filter((day) => day.comparison)
           .map(({ date, comparison }) => ({ date, comparison }));
       }),
-      summary: await withTransaction(suite.db, (tx) =>
-        backend.workSummary(
-          tx,
-          { personId, period: { start: "2026-10-06", end: "2026-10-07" } },
-          { workingDaysPerWeek: 5, overtimeModel: "daily-accrual", dailyTargetMinutes: null },
-        ),
+      record: await withTransaction(suite.db, (tx) =>
+        backend.timeRecord(tx, { personId, period: { start: "2026-10-06", end: "2026-10-07" } }),
       ),
     });
     const retained = () => ({
@@ -1457,6 +1450,7 @@ describe("workforce facts after venue corrections", () => {
       versions: suite.db.all(sql`select * from roster_versions`),
     });
     const before = await readCurrent();
+    expect(before.record.sessions.map((s) => s.workedMinutes)).toEqual([60]);
     expect(before.comparison).toMatchObject([
       {
         date: "2026-10-06",

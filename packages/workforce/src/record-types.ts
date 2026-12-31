@@ -30,10 +30,26 @@ export interface PayPeriodAdjustment {
   sourcePeriodStart: string;
   workedMinutes: number;
 }
+export interface NetHours {
+  workedMinutes: number;
+  contractedMinutes: number;
+  extraMinutes: number;
+}
+export interface NetSummary extends NetHours {
+  parts: (NetHours & {
+    employmentId: string;
+    from: string;
+    before: string;
+    minutesPerWeek: number;
+    publicHolidayDays: number;
+    leaveDays: number;
+  })[];
+}
 export interface PayPeriodSnapshot {
+  missingHolidayYear?: true;
   sessions: WorkSession[];
   entries: ProjectedRecordEntry[];
-  summaries: { personId: string; summary: PeriodSummary | null }[];
+  summaries: { personId: string; summary: PeriodSummary | null; net?: NetSummary | null }[];
   markedAutomaticEntryIds: string[];
   paidBreakPolicy?: PaidBreakPolicy;
   adjustments?: PayPeriodAdjustment[];

@@ -6,7 +6,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 
 import { deviceOrigin, jobOrigin } from "@waitron/shared";
-import { seedEmployment, seedFixtureVenue } from "../test/fixtures.js";
+import { recordedMinutes, seedFixtureVenue } from "../test/fixtures.js";
 import { WorkforceBackend } from "./clocking.js";
 import { readChain } from "./chain.js";
 import { verifyChain } from "./chain-hash.js";
@@ -38,20 +38,11 @@ beforeEach(async () => {
     { displayName: "Manager", pinHash: "scrypt$00$00", role: "manager" },
   ]);
   [personId, other, manager] = rows.map((r) => r.id) as [string, string, string];
-  await seedEmployment(suite.db, { personId });
   await run((tx) => backend.clockIn(tx, event("2026-01-05T09:00:00Z")));
   openEntryId = (await suite.db.select().from(timeEntries))[0]!.id;
 });
 async function minutes() {
-  return (
-    await run((tx) =>
-      backend.workSummary(
-        tx,
-        { personId, period: { start: "2026-01-05", end: "2026-01-12" } },
-        { workingDaysPerWeek: 5, overtimeModel: "daily-accrual", dailyTargetMinutes: null },
-      ),
-    )
-  ).workedMinutes;
+  return run((tx) => recordedMinutes(tx, personId, { start: "2026-01-05", end: "2026-01-12" }));
 }
 async function unchanged(action: () => Promise<unknown>, code: string) {
   const before = await suite.db.select().from(timeEntries);

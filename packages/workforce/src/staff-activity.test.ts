@@ -315,7 +315,6 @@ it("keeps an overnight order on the same business day when the month closes", as
       period: { start: "2026-01-01", end: "2026-02-01" },
       clock: { timeZone: "UTC", dayCutover: "04:00", cutoverChanges: [] },
       now: "2026-02-01T04:00:00Z",
-      ruleset: { workingDaysPerWeek: 5, overtimeModel: "daily-accrual", dailyTargetMinutes: null },
       paidBreakPolicy: null,
       origin: automatic.origin,
     }),

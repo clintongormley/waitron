@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f1868c0b-4ca4-4912-adb3-49c6b42baa4d",
+  "id": "e3a73c01-03af-474b-b05d-0affaa1c3154",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "absences": {
@@ -917,20 +917,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "contracted_minutes_per_week": {
-          "name": "contracted_minutes_per_week",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "contract_type": {
-          "name": "contract_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
         "start_date": {
           "name": "start_date",
           "type": "text",
@@ -943,13 +929,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false,
-          "autoincrement": false
-        },
-        "pay_rate": {
-          "name": "pay_rate",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
           "autoincrement": false
         },
         "created_at": {
@@ -987,10 +966,6 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
-        "employments_contracted_minutes_ck": {
-          "name": "employments_contracted_minutes_ck",
-          "value": "\"employments\".\"contracted_minutes_per_week\" >= 0"
-        },
         "employments_dates_ck": {
           "name": "employments_dates_ck",
           "value": "\"employments\".\"end_date\" is null or \"employments\".\"end_date\" >= \"employments\".\"start_date\""

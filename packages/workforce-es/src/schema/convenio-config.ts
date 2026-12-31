@@ -19,16 +19,12 @@ export const convenioConfig = table(
   {
     id: count("id").primaryKey(),
 
-    /** Ordinary working days per week — the daily-target denominator. */
     workingDaysPerWeek: count("working_days_per_week").notNull().default(5),
-    /** Which overtime reading binds as the headline. Default daily-accrual (art. 35); the asesor
-     * flips it to period_net where a convenio allows distribución irregular. */
     overtimeModel: overtimeModel("overtime_model").notNull().default("daily_accrual"),
     /** art. 34.2 reference period, only meaningful under period_net; null otherwise. */
     referencePeriodDays: count("reference_period_days"),
     /** art. 34.2 compensation window, only under period_net; null otherwise. */
     compensationWindowDays: count("compensation_window_days"),
-    /** Explicit per-day target override; null falls back to weekly ÷ working_days_per_week. */
     dailyTargetMinutes: count("daily_target_minutes"),
 
     /** art. 34.1 average weekly cap. */
@@ -69,8 +65,6 @@ export const convenioConfig = table(
   },
   (t) => [
     check("convenio_config_singleton_ck", sql`${t.id} = 1`),
-    // The projection divides the contracted week by working_days_per_week, so it must be 1..7
-    // (never zero) or a resolved ruleset would produce a NaN daily target.
     check("convenio_config_working_days_ck", sql`${t.workingDaysPerWeek} between 1 and 7`),
     // The column is plain text and refuses nothing on its own (see enumText in
     // packages/db/src/schema/columns.ts).

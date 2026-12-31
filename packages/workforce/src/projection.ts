@@ -1,12 +1,6 @@
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { compareEvents, effectiveClockEntries, originalEntry } from "./effective-entries.js";
 import type { RecordAttribution } from "./record-types.js";
-/**
- * Overtime has TWO lawful readings, and the code returns BOTH rather than choosing: which one binds
- * for an employment is a collective-agreement decision, not a code decision. The article
- * attributions below guide the model; they are NOT a legal opinion.
- */
-
 /** `correction` supersedes an earlier entry's timestamp rather than mutating it. */
 export type WorkforceEntryKind =
   "in" | "out" | "break_start" | "break_end" | "correction" | "confirmation" | "day_approval";
@@ -42,25 +36,14 @@ export interface WorkSession {
   workedMinutes: number;
 }
 
-/** Exposed so any overtime rule is DERIVABLE from the data rather than baked into this module. */
 export interface DailyWorkTotal {
   workDate: string;
-  /** All the day's sessions summed, so the daily target is compared against the whole day. */
   workedMinutes: number;
   contractedTargetMinutes: number;
   overtimeMinutes: number;
 }
 
 export type OvertimeModel = "daily-accrual" | "period-net";
-
-/** The two baselines come from different aggregations, so they are supplied separately and may not
- * be mutually derivable. */
-export interface ContractedTerms {
-  /** The period-net baseline: ordinary working time scaled across the whole pay period. */
-  periodMinutes: number;
-  /** The daily-accrual baseline. */
-  dailyTargetMinutes: number;
-}
 
 export interface PeriodSummary {
   workedMinutes: number;
@@ -69,7 +52,6 @@ export interface PeriodSummary {
   dailyAccrualOvertimeMinutes: number;
   /** `max(0, workedMinutes − contractedMinutes)` — the period-net model (art. 34.2). */
   periodNetOvertimeMinutes: number;
-  /** The headline selected by `headlineModel`. NOT authoritative. */
   overtimeMinutes: number;
   /** Ascending by `workDate`. */
   days: DailyWorkTotal[];
@@ -121,12 +103,11 @@ function finishBreak(open: OpenShift, at: string) {
   open.breakStartedAt = undefined;
 }
 
-function closeShift(
-  personId: string,
-  open: OpenShift,
-  out: TimeEntryRecord,
-  policy: PaidBreakPolicy | null,
-) {
+export type BreakPolicy = PaidBreakPolicy | null | ((workDate: string) => PaidBreakPolicy | null);
+
+function closeShift(personId: string, open: OpenShift, out: TimeEntryRecord, rule: BreakPolicy) {
+  const workDate = localDate(open.start.eventAt, open.start.offsetMinutes);
+  const policy = typeof rule === "function" ? rule(workDate) : rule;
   const spanMs = Date.parse(out.eventAt) - Date.parse(open.start.eventAt);
   const creditMs =
     policy !== null &&
@@ -137,7 +118,7 @@ function closeShift(
       : 0;
   const session = {
     personId,
-    workDate: localDate(open.start.eventAt, open.start.offsetMinutes),
+    workDate,
     startedAt: open.start.eventAt,
     startOffsetMinutes: open.start.offsetMinutes,
     endedAt: out.eventAt,
@@ -167,7 +148,7 @@ export function groupByPerson<T extends { personId: string }>(
  */
 export function projectWorkSessions(
   entries: readonly TimeEntryRecord[],
-  policy: PaidBreakPolicy | null = null,
+  policy: BreakPolicy = null,
   visit?: (
     session: WorkSession,
     entryId: string,
@@ -206,63 +187,4 @@ export function projectWorkSessions(
     }
   }
   return sessions;
-}
-
-export function dailyContractedTargetMinutes(
-  contractedMinutesPerWeek: number,
-  workingDaysPerWeek: number,
-): number {
-  // `convenio_config`'s CHECK already pins this to 1..7, but this helper is public. `> 0` also rejects
-  // NaN. A plain Error: a programmer error, never a till-facing condition.
-  if (!(workingDaysPerWeek > 0)) {
-    throw new Error(
-      `dailyContractedTargetMinutes: workingDaysPerWeek must be positive, received ${workingDaysPerWeek}`,
-    );
-  }
-  return Math.round(contractedMinutesPerWeek / workingDaysPerWeek);
-}
-
-/**
- * Both models clamp at zero: undertime is a deficit, not negative overtime.
- *
- * `headlineModel` defaults to `daily-accrual` as a CONSERVATIVE default, not an authoritative one:
- * `Σ max(0, x_d) ≥ max(0, Σ x_d)` when both are measured against the same per-day targets. That can be
- * crossed when `periodMinutes` is scaled independently of the daily targets, which is why BOTH
- * figures are returned.
- */
-export function summarisePeriod(
-  sessions: readonly WorkSession[],
-  period: Period,
-  contracted: ContractedTerms,
-  headlineModel: OvertimeModel = "daily-accrual",
-): PeriodSummary {
-  const inPeriod = sessions.filter((s) => s.workDate >= period.start && s.workDate < period.end);
-
-  const workedByDate = new Map<string, number>();
-  for (const s of inPeriod) {
-    workedByDate.set(s.workDate, (workedByDate.get(s.workDate) ?? 0) + s.workedMinutes);
-  }
-
-  const days: DailyWorkTotal[] = [...workedByDate.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([workDate, workedMinutes]) => ({
-      workDate,
-      workedMinutes,
-      contractedTargetMinutes: contracted.dailyTargetMinutes,
-      overtimeMinutes: Math.max(0, workedMinutes - contracted.dailyTargetMinutes),
-    }));
-
-  const workedMinutes = inPeriod.reduce((total, s) => total + s.workedMinutes, 0);
-  const dailyAccrualOvertimeMinutes = days.reduce((total, d) => total + d.overtimeMinutes, 0);
-  const periodNetOvertimeMinutes = Math.max(0, workedMinutes - contracted.periodMinutes);
-
-  return {
-    workedMinutes,
-    contractedMinutes: contracted.periodMinutes,
-    dailyAccrualOvertimeMinutes,
-    periodNetOvertimeMinutes,
-    overtimeMinutes:
-      headlineModel === "period-net" ? periodNetOvertimeMinutes : dailyAccrualOvertimeMinutes,
-    days,
-  };
 }

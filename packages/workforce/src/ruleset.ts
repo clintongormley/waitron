@@ -5,13 +5,10 @@ import type { OvertimeModel } from "./projection.js";
  * resolves its configuration row into this shape.
  */
 export interface WorkTimeRuleset {
-  /** The daily-target denominator when `dailyTargetMinutes` is null. */
   workingDaysPerWeek: number;
-  /** Which overtime reading is the headline figure; it never changes the two underlying figures. */
   overtimeModel: OvertimeModel;
   referencePeriodDays: number | null;
   compensationWindowDays: number | null;
-  /** The daily-accrual target; null derives it as weekly contracted minutes ÷ `workingDaysPerWeek`. */
   dailyTargetMinutes: number | null;
   maxWeeklyMinutes: number;
   minInterShiftRestMinutes: number;

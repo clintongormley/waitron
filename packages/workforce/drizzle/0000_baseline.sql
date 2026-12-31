@@ -127,14 +127,10 @@ CREATE INDEX `employment_terms_profile_idx` ON `employment_terms` (`profile_id`)
 CREATE TABLE `employments` (
 	`id` text PRIMARY KEY NOT NULL,
 	`person_id` text NOT NULL,
-	`contracted_minutes_per_week` integer NOT NULL,
-	`contract_type` text NOT NULL,
 	`start_date` text NOT NULL,
 	`end_date` text,
-	`pay_rate` integer NOT NULL,
 	`created_at` text NOT NULL,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "employments_contracted_minutes_ck" CHECK("employments"."contracted_minutes_per_week" >= 0),
 	CONSTRAINT "employments_dates_ck" CHECK("employments"."end_date" is null or "employments"."end_date" >= "employments"."start_date")
 );
 --> statement-breakpoint

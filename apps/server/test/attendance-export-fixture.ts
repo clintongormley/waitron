@@ -72,7 +72,6 @@ export async function seedAttendanceExport(db: Database) {
       period,
       clock: { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] },
       now: "2026-02-01T06:00:00Z",
-      ruleset: { workingDaysPerWeek: 5, overtimeModel: "daily-accrual", dailyTargetMinutes: null },
       origin,
     }),
   );

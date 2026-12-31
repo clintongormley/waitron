@@ -4054,6 +4054,15 @@ describe("restore and configuration outcomes", () => {
     return bottomOf(await screenHost(el, "live-source"));
   };
 
+  it("explains overlapping contracts in a configuration export", async () => {
+    expect(
+      await refusedWith("en-GB", {
+        code: "contract.overlaps",
+        params: { startDate: "2025-01-01", endDate: "2026-01-01" },
+      }),
+    ).toBe("This export has two contracts with overlapping dates for the same person.");
+  });
+
   it.each([
     ["en-GB", "This export assigns tables to a counter."],
     ["es-ES", setupEs["shell.configuration.counter_tables"]],

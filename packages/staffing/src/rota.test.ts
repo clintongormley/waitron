@@ -77,10 +77,7 @@ async function venue() {
       .insert(employments)
       .values({
         personId: v.ana,
-        contractedMinutesPerWeek: 2400,
-        contractType: "permanent",
         startDate: "2026-01-01",
-        payRate: 0,
       })
       .returning();
     await t.insert(employmentTerms).values({
@@ -655,9 +652,6 @@ describe("reviewed Rota boundaries", () => {
           .values({
             personId,
             startDate: "2026-12-03",
-            contractedMinutesPerWeek: 1200,
-            contractType: "temporary",
-            payRate: 0,
           })
           .returning();
         await t.insert(employmentTerms).values([
@@ -708,11 +702,8 @@ describe("reviewed Rota boundaries", () => {
         .insert(employments)
         .values({
           personId: v.marc,
-          contractedMinutesPerWeek: 1200,
-          contractType: "temporary",
           startDate: "2026-01-01",
           endDate: "2026-11-29",
-          payRate: 0,
         })
         .returning();
       await t.insert(employmentTerms).values({

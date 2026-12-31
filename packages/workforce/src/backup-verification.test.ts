@@ -20,7 +20,6 @@ import { WORKFORCE_OWN_CLASSIFICATION } from "./classification.js";
 import { WORKFORCE_BACKUP_VERIFICATION as OWNER } from "./index.js";
 import { appendToChain, type TimeEntryAppend } from "./chain.js";
 import { closePayPeriod } from "./pay-period-close.js";
-import { makeRuleset } from "../test/fixtures.js";
 import { timeEntries } from "./schema/time-entries.js";
 import { payPeriodClosures } from "./schema/pay-period-closures.js";
 import { payPeriodSettings } from "./schema/pay-period-settings.js";
@@ -134,7 +133,6 @@ beforeEach(async () => {
         period: { start, end },
         clock: { timeZone: "UTC", dayCutover: "00:00", cutoverChanges: [] },
         now: `2026-0${index + 1}-01T00:00:01.000Z`,
-        ruleset: makeRuleset(),
         origin: jobOrigin("dashboard"),
       }),
     );
@@ -146,7 +144,6 @@ beforeEach(async () => {
       period: { start: "2026-04-01", end: "2026-05-01" },
       clock: { timeZone: "UTC", dayCutover: "00:00", cutoverChanges: [] },
       now: "2026-05-01T00:00:01.000Z",
-      ruleset: makeRuleset(),
       origin: jobOrigin("dashboard"),
     }),
   );
@@ -303,7 +300,6 @@ describe("complete captured workforce backup evidence", () => {
         period: { start: "2026-05-01", end: "2026-06-01" },
         clock: { timeZone: "UTC", dayCutover: "00:00", cutoverChanges: [] },
         now: "2026-06-01T00:00:01.000Z",
-        ruleset: makeRuleset(),
         origin: jobOrigin("dashboard"),
       }),
     );

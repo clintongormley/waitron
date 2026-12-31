@@ -12,7 +12,7 @@ import type {
 } from "./attendance-contract.js";
 import { readRecordedEntries, readTimeRecord } from "./record-reads.js";
 import { compareRecording } from "./effective-entries.js";
-import { recordRoot } from "./record-projection.js";
+import { breakPolicyForDate, recordRoot } from "./record-projection.js";
 import { isRecordDate } from "./record-dates.js";
 import type { TimeEntryRecord } from "./projection.js";
 import { nextClockInAfter, openShiftEntriesAfterDay } from "./open-shift-context.js";
@@ -201,6 +201,7 @@ export async function readAttendanceDay(
     },
     policy,
   );
+  const dayPolicy = breakPolicyForDate(record.closures, policy)(scope.date);
   const finished = approvalsForPerson(record.entries.map(({ entry }) => entry)).get(scope.date);
   const approval = finished?.approval;
   record.entries = record.entries.filter(({ entry }) => entry.entryKind !== "day_approval");
@@ -252,7 +253,7 @@ export async function readAttendanceDay(
         (scope.manager && item.status === "waiting-worker")),
   );
   if (pending.length) {
-    const compare = comparisonsForPerson(entries, policy);
+    const compare = comparisonsForPerson(entries, dayPolicy);
     for (const item of pending) item.comparison = compare(item, rotaShifts);
   }
   return {
@@ -263,7 +264,7 @@ export async function readAttendanceDay(
     record,
     ...(clockOutPreviewEntries.length > 0 && { clockOutPreviewEntries }),
     ...(nextIn && { nextClockIn: { at: nextIn.eventAt, offsetMinutes: nextIn.offsetMinutes } }),
-    ...(policy && { paidBreakPolicy: policy }),
+    ...(dayPolicy && { paidBreakPolicy: dayPolicy }),
     ...(approval && { approval }),
     ...(rotaShifts.length > 0 && { rotaShifts }),
     items,

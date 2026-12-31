@@ -147,7 +147,6 @@ it("scopes frozen snapshots and current entries to the session person", async ()
       period: { start: "2026-01-01", end: "2026-02-01" },
       clock: { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
       now: "2026-02-01T04:00:00Z",
-      ruleset: { workingDaysPerWeek: 5, overtimeModel: "daily-accrual", dailyTargetMinutes: null },
       origin: { source: "dashboard", deviceId: null },
     });
   });

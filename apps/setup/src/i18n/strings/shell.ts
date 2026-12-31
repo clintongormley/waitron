@@ -175,6 +175,8 @@ export const shellEn = {
   "shell.configuration.failed": "Request unsuccessful, please try again.",
   "shell.configuration.request_invalid": "The box rejected the configuration import request.",
   "shell.configuration.department_deleted": "This export refers to a deleted department.",
+  "shell.configuration.contract_overlaps":
+    "This export has two contracts with overlapping dates for the same person.",
   "shell.configuration.zone_deleted": "This export contains a deleted service zone.",
   "shell.configuration.file_rejected": "The box could not accept this configuration file.",
   "shell.configuration.language_invalid":
@@ -383,6 +385,8 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "El servidor ha rechazado la solicitud para importar la configuración.",
   "shell.configuration.department_deleted":
     "Esta exportación hace referencia a un departamento eliminado.",
+  "shell.configuration.contract_overlaps":
+    "Esta exportación contiene dos contratos de la misma persona con fechas que se solapan.",
   "shell.configuration.zone_deleted": "Esta exportación contiene una zona de servicio eliminada.",
   "shell.configuration.file_rejected": "El servidor no pudo aceptar este archivo de configuración.",
   "shell.configuration.language_invalid":
@@ -591,6 +595,8 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El servidor ha rebutjat la sol·licitud per importar la configuració.",
   "shell.configuration.department_deleted":
     "El fitxer exportat fa referència a un departament eliminat.",
+  "shell.configuration.contract_overlaps":
+    "El fitxer exportat conté dos contractes de la mateixa persona amb dates que se solapen.",
   "shell.configuration.zone_deleted": "El fitxer exportat conté una zona de servei eliminada.",
   "shell.configuration.file_rejected":
     "El servidor no ha pogut acceptar aquest fitxer de configuració.",

@@ -56,10 +56,7 @@ async function venueWithContracts() {
     .values(
       [ana!.id, by].map((personId) => ({
         personId,
-        contractedMinutesPerWeek: 2400,
-        contractType: "full_time",
         startDate: "2026-01-01",
-        payRate: 1500,
       })),
     )
     .returning();
@@ -120,6 +117,47 @@ it("brings profiles, their versions, contracts and their terms, and not who type
   expect(await target.db.select().from(contractRevisions)).toEqual([]);
 });
 
+it("imports a returning employee but refuses two contracts covering the same day", async () => {
+  const from = await venueWithContracts();
+  const { bundle, contract } = from;
+  const previous = {
+    ...bundle.tables.employments!.find((row) => row.id === contract.id),
+    id: crypto.randomUUID(),
+    start_date: "2025-01-01",
+    end_date: "2026-01-01",
+  };
+  const returning = {
+    ...bundle,
+    tables: {
+      ...bundle.tables,
+      employments: [...bundle.tables.employments!, previous],
+      employment_terms: [
+        ...bundle.tables.employment_terms!,
+        {
+          ...bundle.tables.employment_terms![0],
+          id: crypto.randomUUID(),
+          employment_id: previous.id,
+          starts_on: previous.start_date,
+        },
+      ],
+    },
+  };
+  expect(() => validateConfigurationBundle(returning, ALL_MODULES, bundle.modules)).toThrow(
+    expect.objectContaining({
+      code: "contract.overlaps",
+      params: { startDate: "2025-01-01", endDate: "2026-01-01" },
+    }),
+  );
+
+  previous.end_date = "2025-12-31";
+  await setUpImporting(target, from.importInto(returning));
+  const rows = await target.db.select().from(employments);
+  expect(rows.map((row) => [row.personId, row.startDate]).sort()).toEqual([
+    [contract.personId, "2025-01-01"],
+    [contract.personId, "2026-01-01"],
+  ]);
+});
+
 it("refuses a file whose profiles or terms the box could not have written, naming the field", async () => {
   const { bundle } = await venueWithContracts();
   const check = (tables: ConfigurationBundle["tables"]) =>
@@ -129,8 +167,6 @@ it("refuses a file whose profiles or terms the box could not have written, namin
       bundle.modules,
     );
   expect(() => check({})).not.toThrow();
-  // Contracts made before terms existed have none.
-  expect(() => check({ employment_terms: [] })).not.toThrow();
 
   /** The file with its table's first row changed; `again` adds a changed copy under another id. */
   const edit = (table: string, change: Record<string, unknown>, again = false) => {
@@ -164,6 +200,8 @@ it("refuses a file whose profiles or terms the box could not have written, namin
       "employment_terms.split.allowed",
     ],
     [edit("rule_profile_versions", {}, true), "rule_profile_versions.starts_on"],
+    [edit("employments", { end_date: "2025-01-01" }), "employments.end_date"],
+    [{ employment_terms: [] }, "employment_terms.starts_on"],
     [edit("employment_terms", {}, true), "employment_terms.starts_on"],
     [
       edit("employment_terms", { employment_id: crypto.randomUUID() }),

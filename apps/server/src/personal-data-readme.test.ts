@@ -346,7 +346,7 @@ Contact $& Bar to ask. Its privacy notice: https://examplebar.example/privacy
 What each file holds
 ${PROFILE_LINE}
 ${SIGN_IN_LINE}
-- employment.json: your employment contracts: the contract type, contracted minutes per week, start and end dates and pay rate, and from each date they changed: full or part time, minutes per week, the rule profile, the rules that differ for you and who recorded them. Used to manage your employment and pay; your contracted minutes are the baseline for overtime.
+- employment.json: the start and end dates of your contracts, and their terms from each date they took effect: full or part time, minutes per week, the rule profile, any rules that differ for you and who recorded the terms. The venue uses your contracted minutes to calculate extra hours.
 - rota.json: your shifts (their times and the state of the rota each is on), the availability recorded for you, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave. Used to plan the rota.
 - absences.json: your absences: the kind (holiday, sick leave, other leave or unpaid), the dates, whether it was approved, who decided it and any note. If a manager declined your request, you also get any reason they gave. Used to plan the rota around your time off.
 - attendance.json: the questions the box asked you about missing clock-in or clock-out times or an automatic clock-out, the reminder email about a question on missing times, if the box prepared one, the answers you or a supervisor, manager or admin gave and who authorised them, and the activity (sign-ins, orders, payments, breaks) the box records to notice them. Used to keep your working-time record complete.
@@ -362,7 +362,7 @@ ${BACKUP}
 ${CONFIG_EXPORT}
 ${EMAIL}
 ${GOOGLE}
-- A manager or admin can download a configuration export that holds your employment contracts, pay rate included, including after you leave.
+- A manager or admin can download a configuration export that holds your employment contracts, including after you leave.
 - A manager or admin can download a configuration export that holds your availability, including after you leave.
 - Reminder emails are sent through the email service the venue set up, when it has one.
 - A manager or admin can download a configuration export that holds the staff roles you can fill, including after you leave.

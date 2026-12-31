@@ -200,6 +200,52 @@ function rich(): PayPeriodClosure {
     },
   });
 }
+it("still verifies the January closing with a daily summary", () => {
+  const row = rich();
+  row.closureHash = "A32CBC1CAE3B69F9BFF3653A600538AF9D8688F47B9A05127B7654CE527EAEF5";
+  expect(api.verifyPayPeriodClosures([row])).toEqual({ ok: true });
+});
+
+it("verifies each monthly total and each contract part field independently", () => {
+  const row = rich();
+  const part = {
+    employmentId: "contract",
+    from: "2026-01-05",
+    before: "2026-01-12",
+    minutesPerWeek: 420,
+    workedMinutes: 480,
+    contractedMinutes: 420,
+    extraMinutes: 60,
+    publicHolidayDays: 0,
+    leaveDays: 0,
+  };
+  row.snapshot.summaries = [
+    {
+      personId: "p",
+      summary: null,
+      net: { workedMinutes: 480, contractedMinutes: 420, extraMinutes: 60, parts: [part] },
+    },
+  ];
+  row.closureHash = computeClosureHash(row);
+  expect(api.verifyPayPeriodClosures([row])).toEqual({ ok: true });
+  const net = row.snapshot.summaries[0]!.net!;
+  const { parts, ...totals } = net;
+  for (const [target, fields] of [
+    [net, totals],
+    [parts[0]!, part],
+  ] as const) {
+    for (const [key, value] of Object.entries(fields)) {
+      Object.assign(target, { [key]: typeof value === "string" ? "2026-01-09" : value + 1 });
+      expect(api.verifyPayPeriodClosures([row]), key).toEqual({
+        ok: false,
+        reason: "hash_mismatch",
+        sequenceNo: 1,
+      });
+      Object.assign(target, { [key]: value });
+    }
+  }
+});
+
 it("canonicalizes object and collection order without omitting optional entry fields", () => {
   const row = rich();
   const first = computeClosureHash(row);

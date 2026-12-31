@@ -26,11 +26,6 @@ const suite = useVenueDb({
 const run = <T>(body: (tx: Transaction) => Promise<T>) => withTransaction(suite.db, body);
 let personId: string, manager: string, other: string, nodeId: string;
 const january = { start: "2026-01-01", end: "2026-02-01" };
-const rules = {
-  workingDaysPerWeek: 5,
-  overtimeModel: "daily-accrual" as const,
-  dailyTargetMinutes: null,
-};
 const event = (at: string, subject = personId) => ({
   nodeId,
   personId: subject,
@@ -161,8 +156,6 @@ it("reads a January target answered in March with the actual recorder metadata",
 it("does not lose a correction that moves an end outside the requested window", async () => {
   const target = await day();
   const ids = await correct(target, "2026-02-02T18:00:00Z");
-  const summary = await run((tx) => backend.workSummary(tx, { personId, period: january }, rules));
-  expect(summary.workedMinutes).toBe(40860);
   const actual = await run((tx) =>
     readPersonHours(tx, {
       personId,
@@ -193,10 +186,6 @@ it("follows both versions when a whole session moves into the next month", async
       )
     ).sessions[0]!.workedMinutes,
   ).toBe(480);
-  expect(
-    (await run((tx) => backend.workSummary(tx, { personId, period: january }, rules)))
-      .workedMinutes,
-  ).toBe(0);
 });
 it("keeps another node's proposal and answer attached to the original worker day", async () => {
   const target = await day();

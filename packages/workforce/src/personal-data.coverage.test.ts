@@ -19,14 +19,7 @@ const CLASSIFIED: Record<string, Classification> = {
   tip_assignments: { in: [], out: ["entry_id", "changes"] },
   tip_members: { in: [], out: ["department_id", "person_id", "starts_on", "ends_before"] },
   employments: {
-    in: [
-      "contract_type",
-      "contracted_minutes_per_week",
-      "start_date",
-      "end_date",
-      "pay_rate",
-      "created_at",
-    ],
+    in: ["start_date", "end_date", "created_at"],
     out: ["id", "person_id"],
   },
   employment_terms: {

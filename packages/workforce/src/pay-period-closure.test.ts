@@ -1,7 +1,7 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { beforeEach, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
-import { CORE_MIGRATIONS, withTransaction, type Transaction } from "@waitron/db";
+import { CORE_MIGRATIONS, saveVenueFields, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 
@@ -20,12 +20,7 @@ const backend = new api.WorkforceBackend();
 const origin = jobOrigin("dashboard");
 const period = { start: "2026-10-01", end: "2026-11-01" };
 const clock = { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] };
-const ruleset = {
-  workingDaysPerWeek: 5,
-  overtimeModel: "daily-accrual" as const,
-  dailyTargetMinutes: null,
-};
-let nodeId: string, worker: string, manager: string, other: string;
+let employmentId: string, nodeId: string, worker: string, manager: string, other: string;
 beforeEach(async () => {
   await seedTaxpayer(suite.db);
   await seedFixtureVenue(suite.db);
@@ -36,7 +31,10 @@ beforeEach(async () => {
     { displayName: "Other", pinHash: "scrypt$00$00", role: "staff" },
   ]);
   [worker, manager, other] = rows.map((r) => r.id) as [string, string, string];
-  await seedEmployment(suite.db, { personId: worker });
+  employmentId = await seedEmployment(suite.db, { personId: worker });
+  await suite.db
+    .insert(api.employmentTerms)
+    .values({ employmentId, startsOn: "2026-01-01", fullTime: true, minutesPerWeek: 2400 });
 });
 const event = (at: string, personId = worker) => ({
   nodeId,
@@ -53,7 +51,6 @@ const close = (patch: Partial<Parameters<typeof api.closePayPeriod>[1]> = {}) =>
       period,
       clock,
       now: "2026-11-01T05:00:00Z",
-      ruleset,
       origin,
       ...patch,
     }),
@@ -145,7 +142,7 @@ it("freezes an already counted automatic end without a worker response or change
     confirmedByWorker: false,
     effective: true,
   });
-  expect(frozen.snapshot.summaries[0]!.summary).toMatchObject({ workedMinutes: 480 });
+  expect(frozen.snapshot.summaries[0]!.net).toMatchObject({ workedMinutes: 480 });
   const record = await run((tx) => backend.timeRecord(tx, { period, personId: worker }));
   expect(record.sessions[0]!.workedMinutes).toBe(480);
   expect(record.closedPeriodImpacts).toEqual([]);
@@ -228,12 +225,28 @@ it("freezes the same boundary-crossing history as the full period read", async (
     summaries: [
       {
         personId: worker,
-        summary: api.summarisePeriod(full.sessions, period, {
-          periodMinutes: Math.round((2400 * 31) / 7),
-          dailyTargetMinutes: 480,
-        }),
+        summary: null,
+        net: {
+          workedMinutes: 240,
+          contractedMinutes: 10629,
+          extraMinutes: 0,
+          parts: [
+            {
+              employmentId,
+              from: period.start,
+              before: period.end,
+              minutesPerWeek: 2400,
+              workedMinutes: 240,
+              contractedMinutes: 10629,
+              extraMinutes: 0,
+              publicHolidayDays: 0,
+              leaveDays: 0,
+            },
+          ],
+        },
       },
     ],
+    missingHolidayYear: true as const,
     markedAutomaticEntryIds: [edge],
   };
   const closure = await close();
@@ -252,10 +265,12 @@ it("retains actual time without an employment and uses a null summary", async ()
   await automatic(other);
   const frozen = await close();
   expect(frozen.snapshot.sessions[0]!.workedMinutes).toBe(480);
-  expect(frozen.snapshot.summaries).toEqual([{ personId: other, summary: null }]);
-  await expect(
-    run((tx) => backend.workSummary(tx, { personId: other, period }, ruleset)),
-  ).rejects.toMatchObject({ code: "employment.not_found" });
+  expect(frozen.snapshot.summaries).toContainEqual({ personId: other, summary: null, net: null });
+  expect(
+    (await run((tx) => backend.timeRecord(tx, { personId: other, period }))).sessions.map(
+      (row) => row.workedMinutes,
+    ),
+  ).toEqual([480]);
 });
 it("does not append another marker for an already confirmed automatic end", async () => {
   const entryId = await automatic();
@@ -269,7 +284,7 @@ it("does not append another marker for an already confirmed automatic end", asyn
     (await suite.db.select().from(api.timeEntries)).filter((e) => e.entryKind === "confirmation"),
   ).toHaveLength(1);
 });
-it("replays the original snapshot after clock settings and rules change without appending", async () => {
+it("replays the original snapshot after clock and pay period settings change without appending", async () => {
   await automatic();
   const frozen = await close();
   const rows = await suite.db.select().from(api.timeEntries);
@@ -277,7 +292,6 @@ it("replays the original snapshot after clock settings and rules change without 
   expect(
     await close({
       clock: { ...clock, dayCutover: "08:00" },
-      ruleset: { ...ruleset, dailyTargetMinutes: 1 },
     }),
   ).toEqual(frozen);
   expect(await suite.db.select().from(api.timeEntries)).toEqual(rows);
@@ -608,13 +622,10 @@ it("uses the employment that overlaps the period instead of a newer one", async 
   await suite.db.insert(api.employments).values({
     personId: worker,
     startDate: "2026-11-01",
-    contractedMinutesPerWeek: 3000,
-    contractType: "full_time",
-    payRate: 1500,
   });
   const { snapshot } = await close();
   expect(snapshot.summaries).toMatchObject([
-    { personId: worker, summary: { contractedMinutes: 10629, workedMinutes: 480 } },
+    { personId: worker, summary: null, net: { contractedMinutes: 10629, workedMinutes: 480 } },
   ]);
 });
 
@@ -627,17 +638,33 @@ it.each(["ends", "changes"])(
       .set({ endDate: "2026-10-29" })
       .where(eq(api.employments.personId, worker));
     if (caseName === "changes") {
-      await suite.db.insert(api.employments).values({
-        personId: worker,
-        startDate: "2026-10-30",
-        contractedMinutesPerWeek: 300,
-        contractType: "full_time",
-        payRate: 1500,
+      const [next] = await suite.db
+        .insert(api.employments)
+        .values({
+          personId: worker,
+          startDate: "2026-10-30",
+        })
+        .returning();
+      await suite.db.insert(api.employmentTerms).values({
+        employmentId: next!.id,
+        startsOn: next!.startDate,
+        fullTime: false,
+        minutesPerWeek: 300,
       });
     }
     const { snapshot } = await close();
     expect(snapshot.sessions).toMatchObject([{ personId: worker, workedMinutes: 480 }]);
-    expect(snapshot.summaries).toEqual([{ personId: worker, summary: null }]);
+    expect(snapshot.summaries).toMatchObject([
+      {
+        personId: worker,
+        summary: null,
+        net: {
+          workedMinutes: 480,
+          contractedMinutes: caseName === "changes" ? 10029 : 9943,
+          extraMinutes: 0,
+        },
+      },
+    ]);
   },
 );
 
@@ -681,9 +708,11 @@ it("offers the month after the latest closed one, and nothing to close for a wee
 
 it("freezes completed hours when no work-time rules are configured", async () => {
   await automatic();
-  const { snapshot } = await close({ ruleset: null });
+  const { snapshot } = await close();
   expect(snapshot.sessions).toMatchObject([{ personId: worker, workedMinutes: 480 }]);
-  expect(snapshot.summaries).toEqual([{ personId: worker, summary: null }]);
+  expect(snapshot.summaries).toMatchObject([
+    { personId: worker, summary: null, net: { workedMinutes: 480, contractedMinutes: 10629 } },
+  ]);
 });
 
 it("freezes explicit paid-break totals and replays the saved closure unchanged", async () => {
@@ -698,11 +727,11 @@ it("freezes explicit paid-break totals and replays the saved closure unchanged",
     paidBreakPolicy: { thresholdMinutes: 300, allowanceMinutes: 20, splitGapMinutes: 90 },
   });
   expect(saved.snapshot.sessions[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
-  expect(
-    saved.snapshot.summaries.find((row) => row.personId === worker)!.summary!.workedMinutes,
-  ).toBe(400);
+  expect(saved.snapshot.summaries.find((row) => row.personId === worker)!.net!.workedMinutes).toBe(
+    400,
+  );
   const record = await run((tx) => backend.timeRecord(tx, { period, personId: worker }, null));
-  expect(record.sessions[0]).toMatchObject({ workedMinutes: 380, breakMinutes: 20 });
+  expect(record.sessions[0]).toMatchObject({ workedMinutes: 400, breakMinutes: 20 });
   expect(record.closedPeriodImpacts).toEqual([]);
   expect(await close({ paidBreakPolicy: null })).toEqual(saved);
   const november = await close({
@@ -711,4 +740,251 @@ it("freezes explicit paid-break totals and replays the saved closure unchanged",
     paidBreakPolicy: null,
   });
   expect(november.snapshot).not.toHaveProperty("adjustments");
+});
+
+it("records a missing holiday year on the closing and verifies that marker", async () => {
+  await run((tx) => saveVenueFields(tx, { province: "Madrid" }, null));
+  expect((await close()).snapshot).not.toHaveProperty("missingHolidayYear");
+  const future = { start: "2099-01-01", end: "2099-02-01" };
+  const closed = await close({ period: future, now: "2099-02-02T00:00:00Z" });
+  const [stored] = await api.readPayPeriodClosures(suite.db, { period: future });
+  expect(stored!.snapshot.missingHolidayYear).toBe(true);
+  delete stored!.snapshot.missingHolidayYear;
+  expect(computeClosureHash(stored!)).not.toBe(closed.closureHash);
+});
+
+const january = { start: "2026-01-01", end: "2026-02-01" };
+async function work(firstDay: number, minutes: number[]) {
+  await run(async (tx) => {
+    for (const [index, duration] of minutes.entries()) {
+      const start = Date.UTC(2026, 0, firstDay + index, 8);
+      await backend.clockIn(tx, event(new Date(start).toISOString()));
+      await backend.clockOut(tx, event(new Date(start + duration * 60000).toISOString()));
+    }
+  });
+}
+
+it.each([false, true])(
+  "keeps the same weekly hours together (profile added mid-month: %s)",
+  async (change) => {
+    if (change) {
+      const [profile] = await suite.db
+        .insert(api.ruleProfiles)
+        .values({ name: "Winter", nameFolded: "winter" })
+        .returning();
+      await suite.db.insert(api.employmentTerms).values({
+        employmentId,
+        startsOn: "2026-01-15",
+        fullTime: true,
+        minutesPerWeek: 2400,
+        profileId: profile!.id,
+      });
+    }
+    await work(10, Array<number>(18).fill(480));
+    const { snapshot } = await close({ period: january });
+    const net = snapshot.summaries[0]!.net!;
+    expect(net).toMatchObject({ workedMinutes: 8640, contractedMinutes: 10629, extraMinutes: 0 });
+    expect(net.parts.map((part) => part.extraMinutes)).toEqual(change ? [0, 0] : [0]);
+  },
+);
+
+it.each([false, true])(
+  "keeps the first part's surplus after a short second part (new contract: %s)",
+  async (separate) => {
+    let id = employmentId;
+    if (separate) {
+      await suite.db.update(api.employments).set({ endDate: "2026-01-14" });
+      const [next] = await suite.db
+        .insert(api.employments)
+        .values({ personId: worker, startDate: "2026-01-15" })
+        .returning();
+      id = next!.id;
+    }
+    await suite.db.insert(api.employmentTerms).values({
+      employmentId: id,
+      startsOn: "2026-01-15",
+      fullTime: true,
+      minutesPerWeek: 2400,
+      differences: { noticeDays: 7 },
+    });
+    await work(3, Array<number>(23).fill(480));
+    const { snapshot } = await close({ period: january });
+    expect(snapshot.summaries[0]!.net).toMatchObject({
+      extraMinutes: separate ? 960 : 411,
+      parts: [
+        { workedMinutes: 5760, contractedMinutes: 4800, extraMinutes: separate ? 960 : 411 },
+        { workedMinutes: 5280, contractedMinutes: 5829, extraMinutes: 0 },
+      ],
+    });
+  },
+);
+
+it("marks a closed month when the province has no calendar", async () => {
+  await run((tx) => saveVenueFields(tx, { province: "Madird" }, null));
+  expect((await close()).snapshot.missingHolidayYear).toBe(true);
+});
+
+it("keeps January's extra hours when shorter weeks after a terms change fall short", async () => {
+  await suite.db.insert(api.employmentTerms).values({
+    employmentId,
+    startsOn: "2026-01-15",
+    fullTime: false,
+    minutesPerWeek: 1200,
+  });
+  await work(5, Array<number>(10).fill(510));
+  await work(15, Array<number>(7).fill(400));
+  const { snapshot } = await close({ period: january });
+  expect(snapshot.summaries).toEqual([
+    {
+      personId: worker,
+      summary: null,
+      net: {
+        workedMinutes: 7900,
+        contractedMinutes: 7714,
+        extraMinutes: 300,
+        parts: [
+          {
+            employmentId,
+            from: january.start,
+            before: "2026-01-15",
+            minutesPerWeek: 2400,
+            workedMinutes: 5100,
+            contractedMinutes: 4800,
+            extraMinutes: 300,
+            publicHolidayDays: 0,
+            leaveDays: 0,
+          },
+          {
+            employmentId,
+            from: "2026-01-15",
+            before: january.end,
+            minutesPerWeek: 1200,
+            workedMinutes: 2800,
+            contractedMinutes: 2914,
+            extraMinutes: 0,
+            publicHolidayDays: 0,
+            leaveDays: 0,
+          },
+        ],
+      },
+    },
+  ]);
+});
+
+it("keeps work before the contract in the record but out of extra hours", async () => {
+  await suite.db.update(api.employments).set({ startDate: "2026-01-20" });
+  await suite.db
+    .update(api.employmentTerms)
+    .set({ startsOn: "2026-01-20", fullTime: false, minutesPerWeek: 1200 });
+  await work(19, [600, 600, 600, 600, 557]);
+  const { snapshot } = await close({ period: january });
+  expect(snapshot.summaries[0]!.net).toMatchObject({
+    workedMinutes: 2957,
+    contractedMinutes: 2057,
+    extraMinutes: 300,
+    parts: [{ from: "2026-01-20", workedMinutes: 2357, extraMinutes: 300 }],
+  });
+});
+
+it("keeps worked minutes but owes no extra hours at zero hours a week", async () => {
+  await suite.db.update(api.employmentTerms).set({ minutesPerWeek: 0 });
+  await automatic();
+  expect((await close()).snapshot.summaries[0]!.net).toMatchObject({
+    workedMinutes: 480,
+    contractedMinutes: 0,
+    extraMinutes: 0,
+    parts: [{ extraMinutes: 0 }],
+  });
+});
+
+it("counts approved leave once across New Year and deducts only the other public holiday", async () => {
+  await run((tx) => saveVenueFields(tx, { province: "Madrid" }, null));
+  await suite.db.insert(api.absences).values([
+    {
+      personId: other,
+      kind: "holiday",
+      status: "approved",
+      startsOn: "2026-01-15",
+      endsOn: "2026-01-17",
+    },
+    {
+      personId: worker,
+      kind: "sick_leave",
+      status: "approved",
+      startsOn: "2025-12-29",
+      endsOn: "2026-01-03",
+    },
+    {
+      personId: worker,
+      kind: "holiday",
+      status: "requested",
+      startsOn: "2026-01-09",
+      endsOn: "2026-01-11",
+    },
+  ]);
+  const { snapshot } = await close({ period: january });
+  expect(snapshot.summaries).toMatchObject([
+    {
+      personId: worker,
+      net: {
+        workedMinutes: 0,
+        contractedMinutes: 9200,
+        parts: [{ publicHolidayDays: 1, leaveDays: 3 }],
+      },
+    },
+  ]);
+});
+
+it("deducts two weeks of leave before comparing two 50-hour weeks with the contract", async () => {
+  await suite.db.insert(api.absences).values({
+    personId: worker,
+    kind: "holiday",
+    status: "approved",
+    startsOn: january.start,
+    endsOn: "2026-01-14",
+  });
+  await work(15, Array<number>(10).fill(600));
+  expect((await close({ period: january })).snapshot.summaries[0]!.net).toMatchObject({
+    workedMinutes: 6000,
+    contractedMinutes: 5829,
+    extraMinutes: 171,
+    parts: [{ leaveDays: 14 }],
+  });
+});
+
+it("asks for no hours during a whole month of leave including three public holidays", async () => {
+  await run((tx) => saveVenueFields(tx, { province: "Madrid" }, null));
+  const december = { start: "2026-12-01", end: "2027-01-01" };
+  await suite.db.insert(api.absences).values({
+    personId: worker,
+    kind: "sick_leave",
+    status: "approved",
+    startsOn: december.start,
+    endsOn: "2027-01-08",
+  });
+  const { snapshot } = await close({ period: december, now: "2027-01-02T00:00:00Z" });
+  expect(snapshot.summaries[0]!.net).toMatchObject({
+    contractedMinutes: 0,
+    extraMinutes: 0,
+    parts: [{ leaveDays: 31, publicHolidayDays: 0 }],
+  });
+});
+
+it("asks for no hours when the only contract day is a public holiday", async () => {
+  await run((tx) => saveVenueFields(tx, { province: "Madrid" }, null));
+  await suite.db.update(api.employments).set({ endDate: january.start });
+  expect((await close({ period: january })).snapshot.summaries[0]!.net).toMatchObject({
+    contractedMinutes: 0,
+    extraMinutes: 0,
+    parts: [{ publicHolidayDays: 1 }],
+  });
+});
+
+it("does not turn four long days a week into daily overtime", async () => {
+  for (const firstDay of [1, 8, 15, 22]) await work(firstDay, [600, 600, 600, 600]);
+  expect((await close({ period: january })).snapshot.summaries[0]!.net).toMatchObject({
+    workedMinutes: 9600,
+    contractedMinutes: 10629,
+    extraMinutes: 0,
+  });
 });

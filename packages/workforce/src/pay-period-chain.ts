@@ -93,7 +93,7 @@ function canonicalSnapshot(snapshot: PayPeriodSnapshot) {
           compare(a.entry.entryId, b.entry.entryId),
       ),
     summaries: snapshot.summaries
-      .map(({ personId, summary }) => ({
+      .map(({ personId, summary, net }) => ({
         personId,
         summary:
           summary === null
@@ -111,6 +111,27 @@ function canonicalSnapshot(snapshot: PayPeriodSnapshot) {
                   overtimeMinutes: d.overtimeMinutes,
                 })),
               },
+        ...(net !== undefined && {
+          net:
+            net === null
+              ? null
+              : {
+                  workedMinutes: net.workedMinutes,
+                  contractedMinutes: net.contractedMinutes,
+                  extraMinutes: net.extraMinutes,
+                  parts: net.parts.map((part) => ({
+                    employmentId: part.employmentId,
+                    from: part.from,
+                    before: part.before,
+                    minutesPerWeek: part.minutesPerWeek,
+                    workedMinutes: part.workedMinutes,
+                    contractedMinutes: part.contractedMinutes,
+                    extraMinutes: part.extraMinutes,
+                    publicHolidayDays: part.publicHolidayDays,
+                    leaveDays: part.leaveDays,
+                  })),
+                },
+        }),
       }))
       .sort((a, b) => compare(a.personId, b.personId)),
     markedAutomaticEntryIds: [...snapshot.markedAutomaticEntryIds].sort(compare),
@@ -120,6 +141,9 @@ function canonicalSnapshot(snapshot: PayPeriodSnapshot) {
         allowanceMinutes: snapshot.paidBreakPolicy.allowanceMinutes,
         splitGapMinutes: snapshot.paidBreakPolicy.splitGapMinutes,
       },
+    }),
+    ...(snapshot.missingHolidayYear !== undefined && {
+      missingHolidayYear: snapshot.missingHolidayYear,
     }),
     ...(snapshot.adjustments !== undefined && {
       adjustments: snapshot.adjustments

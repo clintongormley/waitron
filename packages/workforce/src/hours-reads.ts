@@ -59,7 +59,7 @@ import {
 import { isRecordDate, nextDate } from "./record-dates.js";
 import { entriesFromOpenShift, openShiftsFor } from "./open-shift-context.js";
 import { monthlyIssues } from "./hours-monthly-issues.js";
-import { projectTimeRecord, recordRoot } from "./record-projection.js";
+import { breakPolicyForDate, projectTimeRecord, recordRoot } from "./record-projection.js";
 import {
   readRecordedEntries,
   readPeriodEntries,
@@ -607,7 +607,7 @@ export async function readTipMinutes(
   }
   projectWorkSessions(
     entries,
-    policy,
+    breakPolicyForDate(await readClosures(tx, { period: window }), policy),
     ({ startedAt, endedAt, personId }, entryId, pauses, credit) => {
       const day = businessDayAt(clock, new Date(startedAt));
       if (day < period.start || day >= period.end) return;

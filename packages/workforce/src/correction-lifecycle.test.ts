@@ -7,7 +7,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 
 import { jobOrigin } from "@waitron/shared";
-import { seedFixtureVenue, seedEmployment } from "../test/fixtures.js";
+import { recordedMinutes, seedFixtureVenue } from "../test/fixtures.js";
 import { WorkforceBackend } from "./clocking.js";
 import { readChain } from "./chain.js";
 import { verifyChain } from "./chain-hash.js";
@@ -31,7 +31,6 @@ beforeEach(async () => {
     { displayName: "Other worker", pinHash: "scrypt$00$00", role: "staff" },
   ]);
   [personId, manager, other] = rows.map((r) => r.id) as [string, string, string];
-  await seedEmployment(suite.db, { personId });
 });
 const event = (at: string) => ({ nodeId, personId, at, offsetMinutes: 0, origin });
 it("refuses a missing clock-in overlapping the person's completed work", async () => {
@@ -136,15 +135,7 @@ const decision = (correctionId: string, actorPersonId = personId) => ({
   origin,
 });
 async function minutes() {
-  return (
-    await run((tx) =>
-      backend.workSummary(
-        tx,
-        { personId, period: { start: "2026-01-05", end: "2026-01-12" } },
-        { workingDaysPerWeek: 5, overtimeModel: "daily-accrual", dailyTargetMinutes: null },
-      ),
-    )
-  ).workedMinutes;
+  return run((tx) => recordedMinutes(tx, personId, { start: "2026-01-05", end: "2026-01-12" }));
 }
 async function intact() {
   expect(verifyChain(await readChain(suite.db, { nodeId }))).toEqual({ ok: true });

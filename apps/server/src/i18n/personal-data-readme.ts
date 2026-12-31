@@ -66,11 +66,9 @@ const catalanReadme: ReadmeWords = {
     },
     "employment.json": {
       holds:
-        "els teus contractes: el tipus de contracte, els minuts setmanals contractats, les dates d’inici i de fi i la retribució, i des de cada data en què van canviar: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles que són diferents per a tu i qui els va registrar.",
-      use: "Serveix per gestionar el teu contracte i la teva retribució; els teus minuts contractats són la base per calcular les hores extres.",
-      sentTo: [
-        `${CONFIG_EXPORT} els teus contractes, amb la retribució, també després que te’n vagis.`,
-      ],
+        "les dates d’inici i de fi dels teus contractes, i les seves condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i qui va registrar les condicions.",
+      use: "El local fa servir els teus minuts contractats per calcular les hores addicionals.",
+      sentTo: [`${CONFIG_EXPORT} els teus contractes, també després que te’n vagis.`],
       kept: [`${KEPT_BY_NOTHING} un contracte.`],
     },
     "rota.json": {
@@ -257,10 +255,10 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "employment.json": {
         holds:
-          "your employment contracts: the contract type, contracted minutes per week, start and end dates and pay rate, and from each date they changed: full or part time, minutes per week, the rule profile, the rules that differ for you and who recorded them.",
-        use: "Used to manage your employment and pay; your contracted minutes are the baseline for overtime.",
+          "the start and end dates of your contracts, and their terms from each date they took effect: full or part time, minutes per week, the rule profile, any rules that differ for you and who recorded the terms.",
+        use: "The venue uses your contracted minutes to calculate extra hours.",
         sentTo: [
-          "A manager or admin can download a configuration export that holds your employment contracts, pay rate included, including after you leave.",
+          "A manager or admin can download a configuration export that holds your employment contracts, including after you leave.",
         ],
         kept: ["Nothing in the box deletes an employment contract."],
       },
@@ -447,10 +445,10 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "employment.json": {
         holds:
-          "tus contratos: el tipo de contrato, los minutos semanales contratados, las fechas de inicio y fin y la retribución, y desde cada fecha en que cambiaron: jornada completa o parcial, minutos semanales, el perfil de reglas, las reglas que son distintas para ti y quién los registró.",
-        use: "Sirve para gestionar tu contrato y tu retribución; tus minutos contratados son la base para calcular las horas extra.",
+          "las fechas de inicio y fin de tus contratos, y sus condiciones desde cada fecha de efecto: jornada completa o parcial, minutos semanales, el perfil de reglas, las reglas distintas para ti y quién registró las condiciones.",
+        use: "El local usa tus minutos contratados para calcular las horas adicionales.",
         sentTo: [
-          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos, con la retribución, también después de que te vayas.",
+          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tus contratos, también después de que te vayas.",
         ],
         kept: ["Nada en el servidor Waitron del local borra un contrato."],
       },
@@ -644,10 +642,10 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "employment.json": {
         ...ca["employment.json"]!,
-        use: "Servix per a gestionar el teu contracte i la teua retribució; els teus minuts contractats són la base per a calcular les hores extres.",
-        sentTo: [
-          `${CONFIG_EXPORT} els teus contractes, amb la retribució, també després que te’n vages.`,
-        ],
+        holds:
+          "les dates d’inici i de fi dels teus contractes, i les seues condicions des de cada data d’efecte: jornada completa o parcial, minuts setmanals, el perfil de regles, les regles diferents per a tu i qui va registrar les condicions.",
+        use: "El local utilitza els teus minuts contractats per a calcular les hores addicionals.",
+        sentTo: [`${CONFIG_EXPORT} els teus contractes, també després que te’n vages.`],
       },
       "rota.json": {
         holds:
