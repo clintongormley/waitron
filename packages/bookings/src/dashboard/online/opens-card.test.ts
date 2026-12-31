@@ -1,7 +1,8 @@
+import { render } from "lit";
 import { expect, it } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { Opens } from "../../online/opens.js";
-import { openingPreview } from "./opens-card.js";
+import { openingPreview, opensCard } from "./opens-card.js";
 
 const clock = { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] };
 
@@ -18,4 +19,66 @@ it.each<[Opens, string]>([
 ])("previews %j before the venue changes business day", (opens, expected) => {
   setLocale("en");
   expect(openingPreview(opens, new Date("2027-01-10T01:00Z"), clock)).toBe(expected);
+});
+
+it("changes the booking window and drops the preview while a required field is empty", async () => {
+  setLocale("en");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const show = (opens: Opens, edits = {}): void => {
+    render(opensCard(opens, new Date("2027-01-10T01:00Z"), clock, false, show, edits), host);
+  };
+  const change = (name: string, value: string) =>
+    host
+      .querySelector(`[name="${name}"]`)!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+  try {
+    show({ kind: "daily", days: 60 });
+    const card = host.querySelector("wt-disclosure")!;
+    expect(card.summary).toContain("60");
+    const mode = host.querySelector("wt-segmented-control")!;
+    await mode.updateComplete;
+    mode.shadowRoot!.querySelectorAll("button")[1]!.click();
+    expect(host.querySelector("wt-combobox")!.value).toBe("1");
+    expect(host.textContent).toContain("The week of Mon 1 Feb");
+    change("weekday", "0");
+    change("at", "11:30");
+    expect(card.summary).toContain("Sun");
+    expect(host.textContent).toContain("11:30");
+    change("kind", "monthly");
+    change("day", "31");
+    change("months", "2");
+    expect(host.textContent).toContain("All of March opens on Sun 31 Jan 2027 at 10:00.");
+    const months =
+      host.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>('[name="months"]')!;
+    await months.updateComplete;
+    const input = months.shadowRoot!.querySelector("input")!;
+    for (const text of ["4", "", "1"]) {
+      input.value = text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await months.updateComplete;
+      expect(input.value).toBe(text);
+      expect(input.getAttribute("aria-invalid")).toBe(String(text !== "1"));
+      expect(host.textContent?.includes("All of")).toBe(text === "1");
+    }
+  } finally {
+    render(null, host);
+    host.remove();
+  }
+});
+
+it("disables every weekly control for a reader", () => {
+  const host = document.createElement("div");
+  render(
+    opensCard(
+      { kind: "weekly", weekday: 3, weeks: 5, at: "12:00" },
+      new Date(),
+      clock,
+      true,
+      () => {},
+    ),
+    host,
+  );
+  expect(host.querySelectorAll("[name][disabled]")).toHaveLength(4);
+  render(null, host);
 });
