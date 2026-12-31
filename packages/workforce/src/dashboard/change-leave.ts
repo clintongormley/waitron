@@ -1,6 +1,7 @@
 import { isCalendarDate } from "@waitron/shared";
 import {
   draftScopeFor,
+  submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
@@ -49,6 +50,7 @@ export class LeaveDraft {
         name="lastDay"
         required
         .label=${hoursText(locale, "hours.leave_last")}
+        .badInputMessage=${hoursText(locale, "attendance.date_required")}
         .value=${this.lastDay}
         .error=${error}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -133,7 +135,7 @@ export class ChangeLeave extends LitElement {
   @property({ attribute: false }) save!: (edit: NonNullable<LeaveDraft["edit"]>) => Promise<void>;
   @state() private conflict = false;
   @state() private asking = false;
-  @state() private busy = false;
+  @state() private busy: false | "cancel" | "reload" | "save" = false;
   @state() private error = "";
   @property() locale!: string;
   @property({ type: Number }) cardYear!: number;
@@ -178,7 +180,7 @@ export class ChangeLeave extends LitElement {
 
   private readonly select = async (day: string | null) => {
     this.error = "";
-    if (day === null) this.busy = true;
+    if (day === null) this.busy = "cancel";
     const preview = this.draft.select(day);
     this.scope?.changed();
     this.requestUpdate();
@@ -196,7 +198,7 @@ export class ChangeLeave extends LitElement {
   };
 
   private async reload() {
-    this.busy = true;
+    this.busy = "reload";
     this.error = "";
     try {
       const current = await this.read();
@@ -223,7 +225,7 @@ export class ChangeLeave extends LitElement {
   private async submit() {
     const edit = this.draft.edit;
     if (!edit || this.busy) return;
-    this.busy = true;
+    this.busy = "save";
     this.error = "";
     try {
       await this.save(edit);
@@ -268,7 +270,10 @@ export class ChangeLeave extends LitElement {
         .dismissible=${!this.busy}
         .beforeClose=${this.beforeClose}
       >
-        <div ?inert=${this.busy}>
+        <div
+          ?inert=${this.busy}
+          @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector("[data-save]"))}
+        >
           ${this.draft.fields(this.locale, this.cardYear, this.todayLabel, this.select)}
         </div>
         <wt-form-actions slot="footer" .error=${this.asking ? "" : refusal}>
@@ -294,7 +299,7 @@ export class ChangeLeave extends LitElement {
             @click=${() => this.select(null)}
             >${cancel}…</wt-button
           >
-          ${n === 1 ? null : html`<wt-button data-save ?loading=${this.draft.reading === "pending"} variant=${this.draft.edit ? "primary" : "secondary"} ?disabled=${this.busy || !this.draft.edit} @click=${this.submit}>${hoursText(this.locale, "attendance.save")}</wt-button>`}
+          ${n === 1 ? null : html`<wt-button data-save ?loading=${this.draft.reading === "pending" || (this.busy === "save" && !this.asking)} variant=${this.draft.edit ? "primary" : "secondary"} ?disabled=${this.busy || !this.draft.edit} @click=${this.submit}>${hoursText(this.locale, "attendance.save")}</wt-button>`}
         </wt-form-actions>
       </wt-modal>
       ${
@@ -320,6 +325,7 @@ export class ChangeLeave extends LitElement {
                 <wt-button
                   variant="danger"
                   ?disabled=${this.busy || !this.draft.edit}
+                  ?loading=${this.busy === "save"}
                   @click=${this.submit}
                   >${cancel}</wt-button
                 >

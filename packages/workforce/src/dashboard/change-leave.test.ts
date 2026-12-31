@@ -1,3 +1,4 @@
+import { userEvent } from "vitest/browser";
 import { afterEach, expect, it } from "vitest";
 import { LeaveDraft } from "./change-leave.js";
 import { hoursText } from "../hours-ui/strings.js";
@@ -201,16 +202,30 @@ it("submits a single day only after confirmation, without a second Save", async 
   await expect.poll(() => edits).toEqual([{ ...one, lastDay: null, changeId: expect.any(String) }]);
 });
 
-it("keeps a refused edit until Reload and closes if the booking has since gone", async () => {
+type Editor = HTMLElementTagNameMap["wt-change-leave"];
+async function openEditor(actions: Pick<Editor, "read"> & Partial<Pick<Editor, "save">>) {
   const parent = await mount("<div></div>");
   const editor = document.createElement("wt-change-leave");
-  const latest = { ...dates, endsOn: "2027-08-09" };
-  let gone = false;
   Object.assign(editor, {
     booking: { ...dates, displayName: "Ana Vega" },
     locale: "en-GB",
     cardYear: 2027,
     todayLabel: "Holidays left today",
+    ...actions,
+  });
+  parent.append(editor);
+  await editor.updateComplete;
+  const root = editor.shadowRoot!;
+  const field = root.querySelector("wt-input")!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  return { editor, root, input };
+}
+
+it("keeps a refused edit until Reload and closes if the booking has since gone", async () => {
+  const latest = { ...dates, endsOn: "2027-08-09" };
+  let gone = false;
+  const { editor, root, input } = await openEditor({
     read: async (day?: string | null) => {
       if (gone) throw Object.assign(new Error(), { code: "absence.not_found" });
       return day === undefined ? latest : { ...dates, preview: [released] };
@@ -219,12 +234,6 @@ it("keeps a refused edit until Reload and closes if the booking has since gone",
       throw Object.assign(new Error(), { code: "absence.changed" });
     },
   });
-  parent.append(editor);
-  await editor.updateComplete;
-  const root = editor.shadowRoot!;
-  const field = root.querySelector("wt-input")!;
-  await field.updateComplete;
-  const input = field.shadowRoot!.querySelector("input")!;
   input.value = "2027-08-08";
   input.dispatchEvent(new Event("input", { bubbles: true }));
   const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save]")!;
@@ -284,29 +293,17 @@ it("does not blame another editor for an invalid preview with unchanged dates", 
 });
 
 it("retries the same last day after a failed preview", async () => {
-  const parent = await mount("<div></div>");
-  const editor = document.createElement("wt-change-leave");
   let rejectRead!: (error: Error) => void;
   const current = new Promise<never>((_, reject) => {
     rejectRead = reject;
   });
   let attempt = 0;
-  Object.assign(editor, {
-    booking: { ...dates, displayName: "Ana Vega" },
-    locale: "en-GB",
-    cardYear: 2027,
-    todayLabel: "Holidays left today",
-    read: async (day: string) => {
+  const { editor, root, input } = await openEditor({
+    read: async (day) => {
       if (day !== "2027-08-08" || !attempt++) return current;
       return { ...dates, preview: [released] };
     },
   });
-  parent.append(editor);
-  await editor.updateComplete;
-  const root = editor.shadowRoot!;
-  const field = root.querySelector("wt-input")!;
-  await field.updateComplete;
-  const input = field.shadowRoot!.querySelector("input")!;
   input.value = "2027-08-08";
   input.dispatchEvent(new Event("input", { bubbles: true }));
   await editor.updateComplete;
@@ -333,4 +330,37 @@ it("does not report a failed read for a superseded date", async () => {
   await draft.select("2027-08-08");
   await expect(first).resolves.toBeUndefined();
   expect(draft.edit?.lastDay).toBe("2027-08-08");
+});
+
+it("keeps the other date segments while replacing one part of Last day", async () => {
+  const { root, input } = await openEditor({ read: async () => dates });
+  input.focus();
+  await userEvent.keyboard("{Backspace}");
+  expect(input.validity.badInput).toBe(true);
+  expect(root.querySelector("[data-save]")?.hasAttribute("disabled")).toBe(true);
+});
+
+it("saves a valid shortening with Enter and shows the pending save", async () => {
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const edits: unknown[] = [];
+  const { root, input } = await openEditor({
+    read: async () => ({ ...dates, preview: [released] }),
+    save: async (edit) => {
+      edits.push(edit);
+      await pending;
+    },
+  });
+  const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-save]")!;
+  input.value = "2027-08-08";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await expect.poll(() => save.disabled).toBe(false);
+  input.focus();
+  await userEvent.keyboard("{Enter}");
+  const loading = save.loading;
+  finish();
+  expect(edits).toEqual([{ ...dates, lastDay: "2027-08-08", changeId: expect.any(String) }]);
+  expect(loading).toBe(true);
 });
