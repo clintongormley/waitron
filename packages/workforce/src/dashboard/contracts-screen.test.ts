@@ -71,7 +71,7 @@ it("refreshes the visible list after a person changes and releases it on leaving
 });
 
 it("retries a failed first read and keeps the list if the box goes away", async () => {
-  const { show, liveData, fetchImpl } = mount();
+  const { show, liveData, fetchImpl, el } = mount();
   fetchImpl.mockResolvedValueOnce(
     Response.json({ error: { code: "server.internal" } }, { status: 500 }),
   );
@@ -83,6 +83,9 @@ it("retries a failed first read and keeps the list if the box goes away", async 
   liveData.invalidate([{ type: "employments" }]);
   await expect.element(page.getByText("Can't reach the box.")).toBeVisible();
   const alert = page.getByText("Can't reach the box.").element();
+  const panel = el.shadowRoot!.querySelector(".first-read-notice")!;
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  expect(table.getBoundingClientRect().top - panel.getBoundingClientRect().bottom).toBeCloseTo(12);
   const name = page.getByText("Ana", { exact: true }).first().element();
   expect(alert.getBoundingClientRect().bottom).toBeLessThanOrEqual(
     name.getBoundingClientRect().top,
@@ -91,9 +94,12 @@ it("retries a failed first read and keeps the list if the box goes away", async 
 });
 
 it("opens the profiles address directly and gives each tab its own address", async () => {
-  const { show } = mount("/contracts/view/profiles");
+  const { show, el } = mount("/contracts/view/profiles");
   show();
   await expect.element(page.getByText("For the whole venue")).toBeVisible();
+  const card = el.shadowRoot!.querySelector(".settings-card")!;
+  const table = el.shadowRoot!.querySelector('[slot="profiles"] wt-data-table')!;
+  expect(table.getBoundingClientRect().top - card.getBoundingClientRect().bottom).toBeCloseTo(24);
   await page.getByRole("tab", { name: "Contracts" }).click();
   expect(location.pathname).toBe("/contracts");
   await expect.element(page.getByText("Ana", { exact: true }).first()).toBeVisible();
@@ -240,7 +246,7 @@ it.each([
   ["/contracts", "/contracts", "The contracts could not be loaded."],
   ["/contracts/view/profiles", "/rule-profiles", "The rule profiles could not be loaded."],
   ["/contracts/person/ana", "/ana", "This contract could not be opened."],
-])("shows a placeholder before naming a failed read at %s", async (address, suffix, message) => {
+])("shows loading in place before naming a failed read at %s", async (address, suffix, message) => {
   const { show, fetchImpl, el } = mount(address);
   let finish!: (value: Response) => void;
   const pending = new Promise<Response>((resolve) => {
@@ -250,17 +256,31 @@ it.each([
   fetchImpl.mockImplementation((url, options) =>
     String(url).endsWith(suffix) ? pending : read(url, options),
   );
-  show();
-  await expect
-    .poll(
-      () =>
-        (suffix === "/contracts"
-          ? el.shadowRoot!.querySelector("wt-data-table")?.shadowRoot
-          : el.shadowRoot
-        )?.querySelector("wt-placeholder"),
-      { timeout: 1400 },
-    )
-    .toBeTruthy();
+  if (suffix === "/ana") {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      show();
+      await vi.advanceTimersByTimeAsync(400);
+      expect(el.shadowRoot!.querySelector("wt-placeholder")).toBeNull();
+      expect(el.shadowRoot!.textContent).not.toContain("Still waiting");
+      await vi.advanceTimersByTimeAsync(4600);
+      expect(el.shadowRoot!.textContent).toContain("Still waiting for the box…");
+    } finally {
+      vi.useRealTimers();
+    }
+  } else {
+    show();
+    await expect
+      .poll(
+        () =>
+          (suffix === "/contracts"
+            ? el.shadowRoot!.querySelector("wt-data-table")?.shadowRoot
+            : el.shadowRoot
+          )?.querySelector("wt-placeholder"),
+        { timeout: 1400 },
+      )
+      .toBeTruthy();
+  }
   finish(Response.json({ error: { code: "server.internal" } }, { status: 500 }));
   await expect.element(page.getByText(message)).toBeVisible();
   await expect.element(page.getByRole("tab", { name: "Rule profiles" })).toBeVisible();

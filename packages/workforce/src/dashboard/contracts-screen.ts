@@ -51,6 +51,12 @@ export class ContractsScreen extends LitElement {
     firstReadNoticeStyles,
     FirstListRead.styles,
     css`
+      .first-read-notice.inline {
+        margin-block-end: var(--wt-space-3);
+      }
+      .settings-card + wt-data-table {
+        margin-block-start: var(--wt-space-5);
+      }
       wt-data-table::part(note) {
         font-size: var(--wt-font-size-sm);
         display: block;
@@ -289,7 +295,7 @@ export class ContractsScreen extends LitElement {
                   true,
                 )
               : this.person && !this.contract
-                ? this.pending.render()
+                ? firstReadNotice(this.pending.view, copy, undefined, true)
                 : nothing
           }
           ${
