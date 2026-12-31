@@ -126,13 +126,12 @@ function readView(value: unknown, state: SavedCloudState): CloudPairingView {
       legalBusinessId: r.legalBusinessId as string,
     };
   }
-  if (
-    state.view?.organisationId &&
-    (view.organisationId !== state.view.organisationId ||
-      (view.legalBusinessId !== state.view.legalBusinessId &&
-        !(state.goLive?.automatic && view.state === "complete")))
-  )
-    throw new AppError("cloud.unavailable", {});
+  if (state.view?.organisationId) {
+    const changedBusiness = view.legalBusinessId !== state.view.legalBusinessId;
+    const switching = changedBusiness && state.goLive?.automatic && view.state === "complete";
+    if (!switching && (changedBusiness || view.organisationId !== state.view.organisationId))
+      throw new AppError("cloud.unavailable", {});
+  }
   if (
     state.view?.registration &&
     JSON.stringify(view.registration) !== JSON.stringify(state.view.registration)

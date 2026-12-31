@@ -907,7 +907,8 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 - **A2581. Keep the Cloud connection when you go live.** Built on the box. Before Waitron Cloud
   switches it on for restaurants, settle billing when another business already has a Live venue. Run
   the box against the test Cloud and check the printed menu address, email, snapshot upload and
-  restore across the switch.
+  restore across the switch. Include a switch to another business in a different Cloud group
+  (D846) and check that the other venues stay with the original business.
 
 - **A1438. Code Waitron and Cloud share, published like ui-core (owner, 2026-11-08).** Remaining: the sign-in
   rules (with A1437 and Cloud's D608), then the message list and texts (with Cloud's D610 and the

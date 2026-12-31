@@ -171,6 +171,60 @@ it("accepts a changed Live business only on the completed registration", async (
   );
 });
 
+it("recovers a completed switch to another business and group after losing the reply", async () => {
+  const f = await pending();
+  f.loseCompletion();
+  await expect(f.tick()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.pairingRequests.at(-1)?.[11]).toEqual([f.organisationId, f.legalBusinessId]);
+  const business = { organisationId: randomUUID(), legalBusinessId: randomUUID() };
+  const registration = { ...business, venueId: f.venueId, installationId: f.installationId };
+  f.patchReply({ ...business, registration });
+  await f.tick();
+  expect(f.actions()).toEqual(["status", "complete", "status"]);
+  const client = createCloudConnection(f.options);
+  expect((await client.status()).registration).toEqual(registration);
+  expect(f.finish).toHaveBeenCalledExactlyOnceWith(f.venueId, f.confirmedBy);
+
+  f.patchReply({ ...business, registration: { ...registration, installationId: randomUUID() } });
+  await expect(client.check()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect((await createCloudConnection(f.options).status()).registration).toEqual(registration);
+});
+
+it.each([
+  "manual group",
+  "manual business",
+  "pending group",
+  "same business",
+  "registration group",
+  "registration business",
+  "registration venue",
+  "venue",
+  "request",
+] as const)("refuses a changed Go live reply (%s)", async (change) => {
+  const manual = change.startsWith("manual");
+  const f = await pending(!manual);
+  const business = {
+    organisationId: change === "manual business" ? f.organisationId : randomUUID(),
+    legalBusinessId: ["manual group", "pending group", "same business"].includes(change)
+      ? f.legalBusinessId
+      : randomUUID(),
+  };
+  const registration = { ...business, venueId: f.venueId, installationId: f.installationId };
+  if (change === "registration group") registration.organisationId = f.organisationId;
+  if (change === "registration business") registration.legalBusinessId = f.legalBusinessId;
+  if (change === "registration venue") registration.venueId = randomUUID();
+  f.patchReply({
+    ...business,
+    ...(change !== "pending group" && { state: "complete", registration }),
+    ...(change === "venue" && { venueId: randomUUID() }),
+    ...(change === "request" && { requestId: randomUUID() }),
+  });
+  const result = manual ? createCloudConnection(f.options).check() : f.tick();
+  await expect(result).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.actions()).toEqual(["status"]);
+  expect(f.finish).not.toHaveBeenCalled();
+});
+
 it("keeps the signed attempt out of the manual flow until Cloud refuses it", async () => {
   const f = await pending();
   const client = createCloudConnection(f.options);

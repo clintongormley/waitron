@@ -52,8 +52,8 @@ on the box and completion with a test Cloud service.
 
 With `goLive.automatic` set, the primary asks for signed status before it
 confirms the saved organisation and business. If Cloud already registered the box, the
-job uses that reply. The Live registration can name a different business in the same
-organisation. A browser-approved import has no automatic flag.
+job uses that reply. The box accepts a different business only in the completed automatic
+registration. The organisation can change with the business. A browser-approved import has no automatic flag.
 
 On the main box, **Cloud services** shows **Connecting to Waitron Cloud** while
 the job tries each minute. You can keep selling. If the request is missing or a key
