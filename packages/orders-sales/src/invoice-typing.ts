@@ -48,9 +48,9 @@ export interface DatedInvoice {
 }
 
 /**
- * A document that takes the invoice it corrects or credits to zero prints one line per VAT rate
- * instead of its dishes: in the restaurant-service words, or the takeaway words for a bill taken
- * away.
+ * A correction that leaves nothing of the meal on its invoice, or a receipt's credit, prints one
+ * line per VAT rate instead of its dishes: in the restaurant-service words, or the takeaway words
+ * for a bill taken away.
  */
 export type OneLine = "service" | "takeaway";
 
@@ -188,7 +188,7 @@ async function diningOf(tx: Transaction, invoiceId: string): Promise<string | nu
 }
 
 /**
- * {@link OneLine} for a document taking `invoiceId` to zero, by the dining of the order that
+ * {@link OneLine} for a document cancelling `invoiceId`, by the dining of the order that
  * invoice comes from ("service" when there is none). An advance's own document keeps its one
  * payment-on-account line, which names what was paid.
  */
@@ -207,7 +207,7 @@ async function oneLineFor(tx: Transaction, invoiceId: string): Promise<{ oneLine
  * `recordCorrection` checks what is left: from the invoice it names, over the corrections written
  * up to and including this one, or the first it repeats.
  */
-async function takesToZero(
+async function cancelsInvoice(
   tx: Transaction,
   sale: TypedSale,
   correctsSaleId: string,
@@ -294,7 +294,9 @@ async function correctedVersion(
       tx,
       repeatsSaleId ?? versionNamedBySql(sql`${sale.id}`, sql`${correctsSaleId}`),
     )),
-    ...((await takesToZero(tx, sale, correctsSaleId)) ? await oneLineFor(tx, correctsSaleId) : {}),
+    ...((await cancelsInvoice(tx, sale, correctsSaleId))
+      ? await oneLineFor(tx, correctsSaleId)
+      : {}),
   };
 }
 

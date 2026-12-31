@@ -1626,6 +1626,11 @@ corrections of one receipt out of order (D9;
 [when that happens](replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)). Built on
 our reading ahead of the adviser's answer to question 1(b) of the 5 December email; an answer asking
 for the dishes reverses it.
+_2026-12-31 (A2705): not when an advance still pays for dishes on the invoice. A correction that leaves it at 0.00
+then prints its own lines under "Corrects invoice", and Bills, Orders, the print queue and the returned invoices list
+call it a correction. Zero alone still decides when a correction counted that changed the total came back without its
+lines, and once the bill's dishes were copied to a new bill (**Reopen bill** when it cancels the receipt, or
+**Pay for items** when it copies the bill)._
 [Plan](../superpowers/plans/2026-12-05-a1884-one-line-corrective.md).
 
 **Cancelling a bill with no receipt and nothing served needs Void sales (the watcher's decision of

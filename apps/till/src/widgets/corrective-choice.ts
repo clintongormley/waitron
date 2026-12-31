@@ -108,7 +108,7 @@ export function correctiveError(
   );
 }
 
-/** The document the line's way is for: a corrective invoice, one that takes its invoice to zero,
+/** The document the line's way is for: a corrective invoice, one that cancels its invoice,
  * or the new invoice of a move. */
 export type WayDocument = "corrective" | "cancellation" | "invoice";
 

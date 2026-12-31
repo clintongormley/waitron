@@ -1561,7 +1561,7 @@ describe("Find a bill after a receipt is made a full invoice", () => {
   });
 });
 
-describe("Find a bill names a corrective leaving nothing owing a cancellation", () => {
+describe("Find a bill names a corrective leaving nothing of the meal a cancellation", () => {
   const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Customer SL" };
   const typeOf = async (saleId: string) =>
     (await list()).rows.find((r) => r.transactionId === `sale:${saleId}`)?.type;
@@ -1865,7 +1865,7 @@ describe("Find a bill names a corrective leaving nothing owing a cancellation", 
   });
 });
 
-describe("Find a bill marks a receipt or full invoice whose corrections leave nothing owing", () => {
+describe("Find a bill marks a receipt or full invoice whose corrections leave nothing of its meal", () => {
   const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Customer SL" };
   const unpaid = (values: Partial<typeof sales.$inferInsert> = {}) => invoice(values, false);
   const marked = async () =>

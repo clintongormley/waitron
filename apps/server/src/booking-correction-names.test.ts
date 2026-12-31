@@ -19,6 +19,7 @@ import {
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
+import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { useDepartmentPrinters } from "./testing/venue-printing.js";
 import "./errors.js";
 
@@ -129,44 +130,64 @@ const CANCELLATION = {
   underCancelled: true,
 };
 
+/** What each document's correction shows: its names, and the lines its paper prints. */
+const TICKET = {
+  correction: CORRECTION,
+  cancellation: CANCELLATION,
+  paellaOff: `${PAELLA} (customer) × -1 -18,90`,
+};
+const FULL_INVOICE = {
+  correction: { ...CORRECTION, bills: "full-correction", queue: "corrective_invoice" },
+  cancellation: { ...CANCELLATION, bills: "full-cancellation", queue: "cancellation_invoice" },
+  paellaOff: `-1 ${PAELLA} (customer) 17,18 -17,18`,
+};
+
 async function paperOf(billId: string) {
   return printed(await advances.readTicket((await correctionsOf(billId)).at(-1)!.id));
 }
 
-const PAELLA_OFF = `${PAELLA} (customer) × -1 -18,90`;
-
-async function expectNamesThePaella(billId: string) {
+async function expectNamesThePaella(billId: string, { correction, paellaOff } = TICKET) {
   const paper = await paperOf(billId);
   expect(paper).toContain(spanish.correctsInvoice);
   expect(paper).not.toContain(spanish.correctsInvoiceInFull);
-  expect(paper).toContain(PAELLA_OFF);
-  expect(paper.join("\n")).not.toContain(spanish.restaurantService);
+  expect(paper).toContain(paellaOff);
+  // A full invoice wraps the service's name, so only its first words are on one line.
+  expect(paper.join("\n")).not.toContain("Servicio de");
   expect(paper).toContain("TOTAL 0,00 €");
-  expect(await named(billId)).toEqual(CORRECTION);
+  expect(await named(billId)).toEqual(correction);
 }
 
-async function expectCancelled(billId: string, service: string) {
+async function expectCancelled(billId: string, serviceOff: string, { cancellation } = TICKET) {
   const paper = await paperOf(billId);
   expect(paper).toContain(spanish.correctsInvoiceInFull);
-  expect(paper).toContain(`${spanish.restaurantService} ${service}`);
-  expect(await named(billId)).toEqual(CANCELLATION);
+  expect(paper).toContain(serviceOff);
+  expect(paper).toContain("TOTAL 0,00 €");
+  expect(await named(billId)).toEqual(cancellation);
 }
 
-it("names the dish staff take off a meal its booking paid whole, and then the rest a cancellation", async () => {
-  const billId = await booked("29.70");
-  ok(await pressClose(venue(), venue().cookie, billId));
-  await reopen(billId);
-  await onAdvance.cancel(billId, PAELLA);
-  await giveBack(billId, "18.90");
-  ok(await onAdvance.close(billId));
-  await expectNamesThePaella(billId);
+it.each([
+  { document: "ticket", names: TICKET, serviceOff: `${spanish.restaurantService} -10,80` },
+  // The paper wraps the service's name onto a second line.
+  { document: "full invoice", names: FULL_INVOICE, serviceOff: "-1 Servicio de 9,82 -9,82" },
+])(
+  "names the dish staff take off a meal its booking paid whole, and then the rest a cancellation: $document",
+  async ({ names, serviceOff }) => {
+    const billId = await booked("29.70");
+    if (names === FULL_INVOICE) await chooseFullInvoice(venue(), billId);
+    ok(await pressClose(venue(), venue().cookie, billId));
+    await reopen(billId);
+    await onAdvance.cancel(billId, PAELLA);
+    await giveBack(billId, "18.90");
+    ok(await onAdvance.close(billId));
+    await expectNamesThePaella(billId, names);
 
-  await reopen(billId);
-  for (const dish of [BEER, CROQUETTES]) await onAdvance.cancel(billId, dish);
-  await giveBack(billId, "10.80");
-  ok(await onAdvance.close(billId));
-  await expectCancelled(billId, "-10,80");
-});
+    await reopen(billId);
+    for (const dish of [BEER, CROQUETTES]) await onAdvance.cancel(billId, dish);
+    await giveBack(billId, "10.80");
+    ok(await onAdvance.close(billId));
+    await expectCancelled(billId, serviceOff, names);
+  },
+);
 
 it("names the dish the day close takes off a meal its booking paid whole", async () => {
   await useDepartmentPrinters(venue());
@@ -183,7 +204,7 @@ it("names every dish off and the booking's payment given back a cancellation", a
   for (const dish of [BEER, CROQUETTES, PAELLA]) await onAdvance.cancel(billId, dish);
   await giveBack(billId, "29.70");
   ok(await onAdvance.close(billId));
-  await expectCancelled(billId, "-29,70");
+  await expectCancelled(billId, `${spanish.restaurantService} -29,70`);
 });
 
 it("names the dish that brings a part-covered receipt to 0.00 with a meal still standing", async () => {
@@ -196,7 +217,7 @@ it("names the dish that brings a part-covered receipt to 0.00 with a meal still 
 
   const paper = await paperOf(billId);
   expect(paper).toContain(spanish.correctsInvoice);
-  expect(paper).toContain(PAELLA_OFF);
+  expect(paper).toContain(TICKET.paellaOff);
   expect(paper).toContain("TOTAL -18,90 €");
   expect(await named(billId)).toEqual(CORRECTION);
 });

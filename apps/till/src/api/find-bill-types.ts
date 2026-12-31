@@ -153,7 +153,8 @@ export interface TransactionRow {
   issuedAt: string;
   invoiceNumber: string | null;
   type: TransactionType | "tip" | "overpaid";
-  /** A receipt or full invoice whose corrections leave nothing owing. */
+  /** A receipt or full invoice whose corrections leave nothing of its meal: it stands at zero and no
+   * advance still pays for part of it. */
   cancelled?: true;
   tableName: string | null;
   /** The tables alone, where `tableName` may hold a guest's name. */

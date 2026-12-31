@@ -165,8 +165,8 @@ export async function leavesNoMeal(
   );
 }
 
-/** What the dishes on `targetId` stand at, in cents: {@link standsAtCents} with what advances still
- * pay of them added back. */
+/** {@link standsAtCents} with what advances still pay for added back, in cents; the same as
+ * {@link standsAtCents} where `advancesStillTakenOff` cannot tell. */
 export async function mealStandsAtCents(tx: Transaction, targetId: SaleId): Promise<number> {
   return (await standsAtCents(tx, targetId)) - (await takenOffForAdvances(tx, targetId));
 }

@@ -124,12 +124,16 @@ function correctivesOf(bill: string) {
     .orderBy(sql`${sales}.rowid`);
 }
 
-/** What Find a bill, the dashboard's report and the till's ticket on this box call the corrective. */
-async function namesHere(nodeId: string, { id, number }: { id: string; number: string }) {
+/** What this box calls `correctives`: each one's type in Find a bill, and the numbers the dashboard's
+ * report and the till's ticket call a cancellation. */
+async function namesHere(nodeId: string, correctives: { id: string; number: string }[]) {
+  const till: string[] = [];
+  for (const { id, number } of correctives)
+    if (await withTransaction(current.db, (tx) => cancelsWhatItCorrects(tx, id))) till.push(number);
   return {
-    findABill: (await findABillNames())[number],
-    dashboard: (await dashboardCancellations(nodeId)).includes(number),
-    till: await withTransaction(current.db, (tx) => cancelsWhatItCorrects(tx, id)),
+    findABill: await findABillNames(),
+    dashboard: await dashboardCancellations(nodeId),
+    till,
   };
 }
 
@@ -142,9 +146,13 @@ it("names a give-back of all but what an advance paid by the receipt's total, it
   await credit(venue, tabId, "11.82", "-13.00");
   await returnOwn(venue.cfg.nodeId, new Date());
 
-  const [giveBack] = await correctivesOf(tabId);
-  const names = await namesHere(venue.cfg.nodeId, giveBack!);
-  expect(names).toEqual({ findABill: "cancellation", dashboard: true, till: true });
+  const correctives = await correctivesOf(tabId);
+  const { number } = correctives[0]!;
+  expect(await namesHere(venue.cfg.nodeId, correctives)).toEqual({
+    findABill: { [number]: "cancellation" },
+    dashboard: [number],
+    till: [number],
+  });
 });
 
 describe.each([
@@ -182,18 +190,13 @@ describe.each([
       if (boxes === 2) await returnOthers();
       else await returnOwn(firstBox);
 
-      const [earlier, later] = await correctivesOf(bill);
-      expect
-        .soft(await findABillNames())
-        .toEqual({ [earlier!.number]: "correction", [later!.number]: "cancellation" });
-      expect.soft(await dashboardCancellations(firstBox)).toEqual([later!.number]);
-      for (const [corrective, cancels] of [
-        [earlier!, false],
-        [later!, true],
-      ] as const)
-        expect
-          .soft(await withTransaction(current.db, (tx) => cancelsWhatItCorrects(tx, corrective.id)))
-          .toBe(cancels);
+      const correctives = await correctivesOf(bill);
+      const [earlier, later] = correctives.map(({ number }) => number);
+      expect(await namesHere(firstBox, correctives)).toEqual({
+        findABill: { [earlier!]: "correction", [later!]: "cancellation" },
+        dashboard: [later],
+        till: [later],
+      });
     },
   );
 });

@@ -134,10 +134,10 @@ const correctedSale = sql`case when t.replaces_original = 1 then t.corrects_sale
 const firstRowid = sql`(select f.rowid from sales f where f.id = ${firstOfRepeatsSql(sql`s.id`)})`;
 
 /** True when the corrective `s` leaves nothing of the meal on the sale it corrects, by the rule
- * `takesToZero` uses for the printed document: that sale's stored total plus each corrective of it
+ * `cancelsInvoice` uses for the printed document: that sale's stored total plus each corrective of it
  * written no later than `s`, or than the first correction it repeats, is zero and no advance still
  * pays for part of it. */
-export const leavesNothingOwing = sql`(select t.total + (
+export const leavesNoMealSql = sql`(select t.total + (
     select coalesce(sum(k.total), 0) from sales k
     where ${correctivesOf(sql`k`, correctedSale)} and k.rowid <= ${firstRowid}) = 0
     and ${advancesStillTakenOff(correctedSale, firstRowid)} = 0
@@ -312,9 +312,9 @@ export function findTransactionsRelation(
           then 'full-replacement'
         when s.replaces_original = 1 then 'replacement'
         when s.corrects_sale_id is not null and s.counterparty_tax_id is not null
-          then case when ${leavesNothingOwing} then 'full-cancellation' else 'full-correction' end
+          then case when ${leavesNoMealSql} then 'full-cancellation' else 'full-correction' end
         when s.corrects_sale_id is not null
-          then case when ${leavesNothingOwing} then 'cancellation' else 'correction' end
+          then case when ${leavesNoMealSql} then 'cancellation' else 'correction' end
         when s.counterparty_tax_id is not null then 'full-invoice' else 'sale' end as type,
       ${named(
         "customer_name",
@@ -625,7 +625,8 @@ async function tipHistory(tx: Transaction, ids: string[]) {
 }
 
 /** Those of `saleIds`, each a receipt or a full invoice and none a corrective, that have a
- * correction and nothing of their meal left. */
+ * correction and nothing of their meal left ({@link cancelledSale}). Two reads, so the lines are read only
+ * for sales standing at zero. */
 async function cancelledIds(tx: Transaction, saleIds: string[]): Promise<Set<string>> {
   let ids = saleIds;
   for (const holds of [correctedToZero, noMealLeft]) {
