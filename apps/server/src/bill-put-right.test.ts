@@ -349,7 +349,10 @@ const cardDepositOf =
   (old, id) =>
     on(old).advances.cardDeposit(id, amount, "reader");
 const lateWine = { deposit: "10.00", before: steps(wineOff, unansweredBack("10.00")) };
-const lateSalad = { deposit: "20.00", before: steps(reopen, takeOff("Salad bowl"), unansweredBack("20.00")) };
+const lateSalad = {
+  deposit: "20.00",
+  before: steps(reopen, takeOff("Salad bowl"), unansweredBack("20.00")),
+};
 /** The bill the old box asked the card company to refund, counted as failed here and found here before
  * the old box's records are back; what it did once it knew is `there`. */
 const foundEarly = ({ there = print, ...bill }: Partial<Parameters<typeof switched>[0]>) =>
@@ -370,9 +373,19 @@ it.each<[string, Parameters<typeof foundEarly>[0], Step, Record<string, number>]
     print,
     { "10.00": 2000 },
   ],
-  ["a full invoice there", { ...lateWine, there: steps(print, madeFull) }, print, { "10.00": 2000 }],
+  [
+    "a full invoice there",
+    { ...lateWine, there: steps(print, madeFull) },
+    print,
+    { "10.00": 2000 },
+  ],
   ["10.00 of 15.00", { ...lateWine, deposit: "15.00" }, print, { "10.00": 2000 }],
-  ["two deposits", { ...lateWine, beforePaid: cardDepositOf("10.00"), deposit: "5.00" }, print, { "10.00": 2000 }],
+  [
+    "two deposits",
+    { ...lateWine, beforePaid: cardDepositOf("10.00"), deposit: "5.00" },
+    print,
+    { "10.00": 2000 },
+  ],
   ["the wine kept at 21%", { ...lateSalad, takeaway: true }, print, { "21.00": 1000 }],
   [
     "4.00 back before, 8.00, then 2.00 more there",

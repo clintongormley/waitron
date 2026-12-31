@@ -127,7 +127,9 @@ it.each(WAYS)(
       on(box).settled.refund(billId, paid.id, amount, { overpaid: true, ...how });
     const given = payments.find(({ saleId }) => saleId === deposit)!;
     const rest = payments.find(({ saleId }) => saleId !== deposit)!;
-    expect(await refund(given, "0.01")).toMatchObject({ json: { code: "tender.refund_unavailable" } });
+    expect(await refund(given, "0.01")).toMatchObject({
+      json: { code: "tender.refund_unavailable" },
+    });
     on(box).ok(await refund(rest, "5.00"));
     expect(await money(box, billId)).toBe("open 15.00, 0.00 owed, 0.00 over");
     await print(box, billId);
