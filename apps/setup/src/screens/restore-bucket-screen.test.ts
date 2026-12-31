@@ -528,25 +528,37 @@ describe("the backup location's page before", () => {
     );
   });
 
-  it("reviews a live backup with the saved storage secret", async () => {
-    const { bucket, region, accessKeyId } = REVIEWED_BUCKET.bucket;
-    const { el, api, previewBucketRestore } = await mount({
-      savedBucket: { bucket, region, accessKeyId, prefix: "venue" },
-    });
-    const selected = { kind: "live" as const, prefix: "venue", nodeId: "box", takenAt: LAST_WRITE };
-    vi.spyOn(api, "findStorageBackups").mockResolvedValue({
-      backups: [selected],
-      selected,
-      incomplete: false,
-    });
-    press(el);
-    await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
-    await typeMasterKey(el, REVIEWED_BUCKET.masterKey);
-    await el.updateComplete;
-    press(el);
-    await vi.waitFor(() => expect(previewBucketRestore).toHaveBeenCalledOnce());
-    await checkShown(el);
-  });
+  it.each(["venue", "venue/main"])(
+    "uses the saved storage secret only in the saved folder (%s)",
+    async (prefix) => {
+      const { bucket, region, accessKeyId } = REVIEWED_BUCKET.bucket;
+      const { el, api, previewBucketRestore } = await mount({
+        savedBucket: { bucket, region, accessKeyId, prefix: "venue" },
+      });
+      const selected = { kind: "live" as const, prefix, nodeId: "box", takenAt: LAST_WRITE };
+      vi.spyOn(api, "findStorageBackups").mockResolvedValue({
+        backups: [selected],
+        selected,
+        incomplete: false,
+      });
+      press(el);
+      await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
+      await typeMasterKey(el, REVIEWED_BUCKET.masterKey);
+      await el.updateComplete;
+      press(el);
+      if (prefix !== "venue") {
+        await el.updateComplete;
+        expect(q<HTMLInputElement>(el, "[data-test=prefix]")?.value).toBe(prefix);
+        expect(q<HTMLElement & { error: string }>(el, "[data-test=secretAccessKey]")?.error).toBe(
+          EMPTY_REQUIRED,
+        );
+        expect(previewBucketRestore).not.toHaveBeenCalled();
+        return;
+      }
+      await vi.waitFor(() => expect(previewBucketRestore).toHaveBeenCalledOnce());
+      await checkShown(el);
+    },
+  );
 
   it.each([true, false])("reviews the chosen folder (incomplete %s)", async (incomplete) => {
     const { el, api, previewBucketRestore } = await mount();

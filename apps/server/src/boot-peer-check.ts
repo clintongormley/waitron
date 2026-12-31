@@ -237,7 +237,7 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
     const silent = (reason: SilentWhy): PeerAnswer => ({ ...of("S"), why: reason });
     const verdict = verdicts.get(index);
     const chart = status?.heldMembership ?? reply?.refusalChart;
-    const retaken =
+    const signedNewerList =
       held?.signerNodeId === nodeId &&
       verdict?.accepted === false &&
       verdict.reason === "not_newer" &&
@@ -246,7 +246,7 @@ export async function checkPeersAtStart(deps: CheckPeersDeps): Promise<StartChec
     if (
       status !== null &&
       operationFences(status.openOperation, nodeId) &&
-      !((deps.watching || retaken) && status.openOperation?.state === "emergency_declared")
+      !((deps.watching || signedNewerList) && status.openOperation?.state === "emergency_declared")
     )
       return status.openOperation?.scenario === "controlled"
         ? { ...of("F", true), plannedOperationId: status.openOperation.operationId }

@@ -387,6 +387,15 @@ export class SetupRestoreBucketScreen extends LitElement {
   }
 
   #review(): void {
+    if (
+      this.reviewBucket &&
+      this.#saved("secretAccessKey") &&
+      !this.#saved("secretAccessKey", this.reviewBucket)
+    ) {
+      this.bucket = this.reviewBucket;
+      this.results = undefined;
+      this.reviewBucket = undefined;
+    }
     this.feedback.press("refusal");
     if (this.search || this.#incomplete()) {
       void this.feedback.focus(this.shadowRoot!);

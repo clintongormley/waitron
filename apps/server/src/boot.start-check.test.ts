@@ -1,3 +1,6 @@
+import * as restoreRequest from "./restore-request.js";
+import { AppError } from "@waitron/shared";
+import { TEST_MASTER_KEY } from "../test/bucket-restore-command.js";
 import { readNodeModeRow } from "@waitron/node-db";
 import { failedTradingPage, reportAndPage } from "./testing/start-failure-report.js";
 import { seedModuleSettings } from "../test/module-settings.js";
@@ -643,6 +646,40 @@ describe("the start check on a real start", () => {
             expect((await post("/setup-api/restore-bucket")).status).toBe(409);
             answering = false;
             expect((await post("/setup-api/restore-bucket")).status).toBe(400);
+            const lastCheck = vi.fn();
+            const stage = vi
+              .spyOn(restoreRequest, "stageStreamRestore")
+              .mockImplementationOnce(async (input) => {
+                answering = true;
+                lastCheck(await input.emergencyRestore?.());
+                throw new AppError("setup.not_ready", {});
+              });
+            try {
+              await fetch(base + "/setup-api/restore-bucket", {
+                method: "POST",
+                headers: { cookie, "content-type": "application/json" },
+                body: JSON.stringify({
+                  bucket: { ...settings.savedBucket, secretAccessKey: "" },
+                  masterKey: TEST_MASTER_KEY,
+                  selectedSourceId: "stream:reviewed-copy",
+                  recoveryOperation: {
+                    binding: {
+                      module: "test-regime",
+                      action: "restore",
+                      eventId: randomUUID(),
+                      sourceId: "stream:reviewed-copy",
+                      targetNodeId: SPARE.nodeId,
+                    },
+                    input: {},
+                  },
+                  nodeRecoverySecret: "node-paper-key",
+                }),
+              });
+              expect(lastCheck).toHaveBeenCalledExactlyOnceWith(false);
+            } finally {
+              stage.mockRestore();
+              answering = false;
+            }
             await stoppedPage("failed restore");
             for (const route of [
               "/setup-api/provision",
