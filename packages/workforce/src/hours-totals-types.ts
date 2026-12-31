@@ -87,6 +87,16 @@ export interface PersonHoursTotals extends Omit<PersonTotals, "runs"> {
   displayName: string;
   tips?: number;
   runs: (Omit<RunTotals, "owed" | "payroll" | "holidayCorrectionDays"> & {
+    corrections?: {
+      id: string;
+      on: string;
+      by: string | null;
+      reason: string;
+      side: "time_off" | "make_up" | "holidays";
+      holidayYear: number | null;
+      fromAmount: number;
+      toAmount: number;
+    }[];
     owed: Omit<HoursOwed, "extraByMonth" | "givenByPayroll" | "paid">;
   })[];
 }

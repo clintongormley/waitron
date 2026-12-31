@@ -5,6 +5,7 @@ import { registerModulePermissions } from "@waitron/identity";
 import { eq } from "drizzle-orm";
 import {
   balanceCorrections,
+  beforeWaitron,
   employmentTerms,
   payrollAdditions,
   recordPayrollMonth,
@@ -557,4 +558,55 @@ it("reduces hours to make up to four and then zero without deleting the first co
   expect((await save(-240, 0)).status).toBe(204);
   expect(await balance()).toBe(0);
   expect(await suite.db.select().from(balanceCorrections)).toHaveLength(2);
+});
+
+it("keeps the author and reason in history when earlier holiday days replace a correction", async () => {
+  const countFrom = "2026-11-01";
+  const { personId, employmentId } = await counted(
+    { from: "2026-01-01" },
+    { countFrom, holidayDays: 20, createdAt: at("2026-12-10").toISOString() },
+  );
+  const manager = await sessionHolding(suite.db, ["schedule.manage"], { displayName: "Jo" });
+  const row = {
+    employmentId,
+    side: "holidays" as const,
+    holidayYear: 2026,
+    fromAmount: 10,
+    toAmount: 12,
+    createdAt: at("2026-12-11").toISOString(),
+    reason: "Two days worked",
+    createdByPersonId: manager.personId,
+  };
+  const id = crypto.randomUUID();
+  const other = await counted({ from: "2026-01-01" });
+  await suite.db.insert(balanceCorrections).values([
+    { ...row, id },
+    { ...row, employmentId: other.employmentId, reason: "Private" },
+  ]);
+  await suite.db.insert(beforeWaitron).values({
+    employmentId,
+    countFrom,
+    holidayDays: 22,
+    createdAt: at("2026-12-13").toISOString(),
+  });
+  const response = await app.request(
+    "/management-api/attendance/totals/" + personId + "?month=2026-12",
+    {
+      headers: { cookie: manager.cookie },
+    },
+  );
+  const { runs } = (await response.json()) as import("@waitron/workforce").PersonHoursTotals;
+  expect(runs[0]!.holidays.left).toBe(8);
+  expect(runs[0]!.corrections).toEqual([
+    {
+      id,
+      on: "2026-12-11",
+      by: "Jo",
+      reason: row.reason,
+      holidayYear: 2026,
+      fromAmount: 10,
+      toAmount: 12,
+      side: "holidays",
+    },
+  ]);
 });

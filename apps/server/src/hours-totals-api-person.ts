@@ -75,8 +75,36 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
               run.removable ||
               hasToSettle(run, today),
           );
+          // A change to days taken before Waitron can replace a correction in the sum, never in the history.
+          const entry = balanceCorrections;
+          const history = await tx
+            .select({
+              employmentId: entry.employmentId,
+              id: entry.id,
+              createdAt: entry.createdAt,
+              by: persons.displayName,
+              reason: entry.reason,
+              side: entry.side,
+              holidayYear: entry.holidayYear,
+              fromAmount: entry.fromAmount,
+              toAmount: entry.toAmount,
+            })
+            .from(entry)
+            .leftJoin(persons, eq(persons.id, entry.createdByPersonId))
+            .where(
+              inArray(
+                entry.employmentId,
+                visible.flatMap((run) => run.employmentIds),
+              ),
+            )
+            .orderBy(entry.createdAt, entry.id);
           const runs = visible.map(({ owed, ...run }) => ({
             employmentIds: run.employmentIds,
+            corrections: history.flatMap(({ employmentId, createdAt, ...row }) =>
+              run.employmentIds.includes(employmentId)
+                ? [{ ...row, on: businessDayAt(clock, new Date(createdAt)) }]
+                : [],
+            ),
             prices: run.prices,
             removable: run.removable,
             startsOn: run.startsOn,
@@ -264,14 +292,12 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
               const needsDate = side === "time_off" && to > fromAmount;
               if (!needsDate && takeBy != null) throw invalid;
               if (to !== fromAmount)
-                await tx
-                  .insert(balanceCorrections)
-                  .values({
-                    ...common,
-                    side: hoursSide,
-                    fromAmount,
-                    takeBy: needsDate ? requirePeriod(takeBy, "takeBy") : null,
-                  });
+                await tx.insert(balanceCorrections).values({
+                  ...common,
+                  side: hoursSide,
+                  fromAmount,
+                  takeBy: needsDate ? requirePeriod(takeBy, "takeBy") : null,
+                });
             }
           }
           return;
