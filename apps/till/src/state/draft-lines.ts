@@ -17,6 +17,7 @@ import type { SetMenuOfferLookup } from "./set-menus.js";
 import { notReviewed, setMenuDish } from "./menu-refresh.js";
 import { optionSnapshotOf } from "./held-options.js";
 import {
+  customProduct,
   displayQuantity,
   lineGross,
   productAsVariant,
@@ -33,6 +34,8 @@ export function lineKey(input: DraftLineInput): string {
   return JSON.stringify([
     input.sourceLineId ?? null,
     input.menuItemId,
+    input.custom?.name,
+    input.custom?.unitPriceGross,
     input.variantId,
     input.menuVersionId,
     input.setMenuId ?? null,
@@ -83,13 +86,17 @@ export function toDraftLineInput(line: OrderLine): DraftLineInput {
       : {}),
   };
   const { product } = line;
-  if (product.menuItemId === undefined) {
+  const menuItemId = line.custom === true ? "" : product.menuItemId;
+  if (menuItemId === undefined) {
     throw new Error(`product ${product.id} has no menu item to order it by`);
   }
   return {
     ...common,
     ...(line.draftLineId === undefined ? {} : { id: line.draftLineId }),
-    menuItemId: product.menuItemId,
+    menuItemId,
+    ...(line.custom === true
+      ? { custom: { name: product.name, unitPriceGross: product.unitPrice } }
+      : {}),
     variantId: product.variantId ?? null,
     menuVersionId: product.menuVersionId ?? null,
     options: line.options ?? [],
@@ -153,7 +160,11 @@ export function fromDraftLine(
     selected !== undefined
       ? setMenuDish(selected, line.menuVersionId)
       : offer && menuOfferToTillProduct(offer, line.menuVersionId ?? undefined);
-  const offered = dish === undefined ? unofferedProduct(line) : asVariant(dish, line.variantId);
+  const offered = line.custom
+    ? customProduct(line.id!, line.custom)
+    : dish === undefined
+      ? unofferedProduct(line)
+      : asVariant(dish, line.variantId);
   const unit = productUnit(offered);
   const fits = quantityPlaces(line.quantity) <= unit.precision;
   const product = fits ? offered : { ...offered, unit: { ...unit, precision: QUANTITY_SCALE } };
@@ -183,7 +194,11 @@ export function fromDraftLine(
         : {}),
     quantity:
       offer === undefined ? trimQuantity(line.quantity) : displayQuantity(product, line.quantity),
-    ...(offer === undefined ? { notOffered: true as const, blocked: "removed" as const } : {}),
+    ...(line.custom
+      ? { custom: true as const }
+      : offer === undefined
+        ? { notOffered: true as const, blocked: "removed" as const }
+        : {}),
     ...(fits ? {} : { blocked: "unit_changed" as const }),
     ...(extras.length === 0 ? {} : { extras }),
     ...(line.options.length === 0 ? {} : { options: line.options }),

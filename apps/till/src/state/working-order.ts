@@ -9,7 +9,7 @@ import { addDecimal, compareDecimal, decimal, newRowId, sumDecimals } from "@wai
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import type { Decimal, Dining } from "@waitron/shared";
 import { moveDraftCourse, type LayoutGroup } from "./draft-layout.js";
-import { lineGross, takesExtras } from "./order-line.js";
+import { customProduct, lineGross, takesExtras } from "./order-line.js";
 import { editedOrderTotal, savedOrderTotal } from "./bill-total.js";
 import { draftPortionKey } from "./draft-lines.js";
 import { putBackLines, snapshotLines, type LinesSnapshot } from "./lines-snapshot.js";
@@ -445,14 +445,7 @@ export class WorkingOrderStore {
    * it was added. */
   addCustomItem(custom: CustomLine, makeAt: string | null): boolean {
     if (this.#refusesEdits || this.canAddCustomItem?.() === false) return false;
-    const product: TillProduct = {
-      id: newRowId(),
-      name: custom.name,
-      pricingUnit: "each",
-      unitPrice: custom.unitPriceGross,
-      category: null,
-      allergens: null,
-    };
+    const product = customProduct(newRowId(), custom);
     const line: OrderLine = { product, quantity: "1", custom: { ...custom } };
     if (makeAt !== null) line.makeAt = makeAt;
     this.#lines.push(line);

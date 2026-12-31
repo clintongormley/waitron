@@ -5,7 +5,7 @@ import type { StoredLines } from "../widgets/basket.js";
 import { deriveExtraSelections } from "./held-extras.js";
 import { deriveOptionSelections } from "./held-options.js";
 import { setMenuDish } from "./menu-refresh.js";
-import { displayQuantity, offeredListsOf } from "./order-line.js";
+import { customProduct, displayQuantity, offeredListsOf } from "./order-line.js";
 import type { SetMenuOfferLookup } from "./set-menus.js";
 import type { OrderLine } from "./working-order.js";
 
@@ -22,14 +22,7 @@ function wordedUnit(stored: TillProduct, live: TillProduct | undefined): Partial
  * so no offer can withdraw it, and its station is kept even when no longer active. Its id is the
  * line's own: every custom item shares its hidden product with others of the same rate. */
 function storedCustomLine(line: HeldCustomLine): OrderLine {
-  const product: TillProduct = {
-    id: line.workingOrderLineId,
-    name: line.name,
-    pricingUnit: "each",
-    unitPrice: line.unitPriceGross,
-    category: null,
-    allergens: null,
-  };
+  const product = customProduct(line.workingOrderLineId, line);
   return {
     product,
     quantity: displayQuantity(product, line.quantity),

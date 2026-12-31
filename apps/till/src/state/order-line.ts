@@ -16,6 +16,20 @@ import type { OrderLine, SelectedExtra } from "./working-order.js";
 import { productDishUnit, quantityText, trimQuantity } from "../widgets/dish-format.js";
 import { productUnit, soldByTheUnit } from "../widgets/product-name.js";
 
+export function customProduct(
+  id: string,
+  { name, unitPriceGross }: { name: string; unitPriceGross: string },
+): TillProduct {
+  return {
+    id,
+    name,
+    pricingUnit: "each",
+    unitPrice: unitPriceGross,
+    category: null,
+    allergens: null,
+  };
+}
+
 type PricedPick = Pick<SelectedExtra, "price" | "quantity">;
 
 /**
