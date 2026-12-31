@@ -1,5 +1,5 @@
 import { addDay } from "@waitron/shared";
-import { contractParts, earliest, latest } from "./contract-hours.js";
+import { countDays, contractParts, earliest, latest } from "./contract-hours.js";
 import type { ContractPart } from "./contract-hours.js";
 import type { OwedMonth } from "./hours-owed.js";
 import type { CountedRun, Person, RunMonth, Venue } from "./hours-totals.js";
@@ -87,7 +87,7 @@ function holidayCalculation(
     }
   };
 
-  return { holidaysOf, earlier, holidayDays, ofHolidays, first, until };
+  return { holidaysOf, ofHolidays, earlier, holidayDays, first, until, partsIn };
 }
 
 export interface HolidayChange {
@@ -146,11 +146,27 @@ export function runYear(
   const { country, publicHolidays, today, rotaUntil } = venue;
   const { leave } = person;
   const { countFrom, before } = run;
-  const { holidaysOf, earlier, holidayDays, ofHolidays, first, until } = holidayCalculation(
-    venue,
-    person,
-    run,
-  );
+  const { holidaysOf, ofHolidays, earlier, holidayDays, first, until, partsIn } =
+    holidayCalculation(venue, person, run);
+  const bookings = venue.bookings?.flatMap((booking) => {
+    const dates = leave.filter(
+      ({ absenceId, date }) =>
+        absenceId === booking.absenceId &&
+        date > today &&
+        date >= countFrom &&
+        dayInRun(run, date) === date,
+    );
+    return [...new Set(dates.map(({ date }) => yearOf(date)))].map((year) => {
+      const part = dates.filter(({ date }) => yearOf(date) === year);
+      const from = part[0]!.date;
+      const through = part.at(-1)!.date;
+      const days = sum(
+        partsIn({ start: from, end: addDay(through, 1) }),
+        (contract) => countDays(contract, part, publicHolidays, country).leave.get("holiday") ?? 0,
+      );
+      return { ...booking, from, through, days };
+    });
+  });
   const shown = yearOf(dayInRun(run, today));
   const { result, brought, holidayCorrectionDays } = holidaysOf(shown);
   const early = ofHolidays.filter((row) => row.on < january(shown));
@@ -220,6 +236,7 @@ export function runYear(
     }),
     holidays: {
       ...result,
+      ...(bookings && { bookings }),
       ...(correctionChanges.length ? { correctionChanges } : {}),
       cameIn: lines((year) => daysOf(stood, year)),
       correctedSince: lines((year) => daysOf(brought, year) - daysOf(stood, year)),

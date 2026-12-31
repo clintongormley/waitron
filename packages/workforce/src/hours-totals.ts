@@ -22,8 +22,14 @@ import type { ContractHours } from "./contract-hours.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
 import type { GivenMonth, HoursOwed, OwedMonth } from "./hours-owed.js";
-import { dayInRun, holidayBalances, runYear, previewHoliday, type HolidayChange } from "./hours-totals-year.js";
-import type { PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
+import {
+  dayInRun,
+  holidayBalances,
+  runYear,
+  previewHoliday,
+  type HolidayChange,
+} from "./hours-totals-year.js";
+import type { HolidayBooking, PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
 import { sum } from "./hours-year.js";
 import { nightMinutes } from "./night-minutes.js";
 import { readClosureDates } from "./pay-period-reads.js";
@@ -70,6 +76,7 @@ export interface Person {
   leave: ApprovedDay[];
 }
 export interface Venue {
+  bookings?: HolidayBooking[];
   data: WorkRulesData;
   country: CountryWorkRules;
   publicHolidays: string[];
@@ -481,6 +488,7 @@ export async function readHoursTotals(
     /** "2026-12" */
     month: string;
     personIds?: readonly string[];
+    bookings?: HolidayBooking[];
     includePayrollPrices?: boolean;
     includeRemovable?: boolean;
     /** A choice on a future renewal would prevent the manager from cancelling it. */
@@ -621,7 +629,14 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     from: Number(
       earliest(addDay(start, -1), input.holidayChange?.startsOn ?? start, ...starts).slice(0, 4),
     ),
-    to: Number(latest(month, today, input.holidayChange?.endsOn ?? today).slice(0, 4)),
+    to: Number(
+      latest(
+        month,
+        today,
+        input.holidayChange?.endsOn ?? today,
+        ...(input.bookings ?? []).map((row) => row.endsOn),
+      ).slice(0, 4),
+    ),
   };
   const wholeYears = { start: `${years.from}-01-01`, end: `${years.to + 1}-01-01` };
   const leave = await readApprovedLeave(tx, wholeYears, personIds);
@@ -632,6 +647,7 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     publicHolidays.push(...facts.map(({ date }) => date));
   }
   const venue: Venue = {
+    bookings: input.bookings,
     data,
     country,
     publicHolidays,

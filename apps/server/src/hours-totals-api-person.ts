@@ -9,6 +9,7 @@ import {
 } from "@waitron/server-kit";
 import { addDay, AppError, businessDayAt } from "@waitron/shared";
 import {
+  absences,
   balanceCorrections,
   employments,
   payrollAdditions,
@@ -23,7 +24,7 @@ import {
   readPaidBreakPolicy,
   resolvePayPeriod,
 } from "@waitron/workforce";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gt, inArray } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import type { Logger } from "./logger.js";
 import { run } from "./management-api-errors.js";
@@ -62,16 +63,35 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
           const clock = await readVenueClock(tx);
           const now = deps.now();
           const canAdd = !own && holds(authority, "schedule.manage");
+          const today = businessDayAt(clock, now);
+          const bookings = canAdd
+            ? await tx
+                .select({
+                  absenceId: absences.id,
+                  startsOn: absences.startsOn,
+                  endsOn: absences.endsOn,
+                })
+                .from(absences)
+                .where(
+                  and(
+                    eq(absences.personId, personId),
+                    eq(absences.kind, "holiday"),
+                    eq(absences.status, "approved"),
+                    gt(absences.endsOn, today),
+                  ),
+                )
+                .orderBy(absences.startsOn)
+            : undefined;
           const [totals] = await readHoursTotals(tx, {
             month,
             personIds: [personId],
+            bookings,
             omitFutureRenewals: canAdd,
             includeRemovable: canAdd,
             includePayrollPrices: canAdd && holds(authority, "staff_pay.manage"),
             now,
             policy,
           });
-          const today = businessDayAt(clock, now);
           const { end } = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
           const visible = totals!.runs.filter(
             (run) =>
