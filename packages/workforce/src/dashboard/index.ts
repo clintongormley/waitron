@@ -27,7 +27,6 @@ export const WORKFORCE_DASHBOARD: DashboardContribution & DashboardFurtherScreen
         navLabelKey: "nav.contracts",
         group: "team",
         order: 65,
-        icon: "menu-contract",
         requiresPermission: "schedule.manage",
       },
       create: ({ request, liveData }) => ({

@@ -31,6 +31,10 @@ function figure(key: Key, values: RuleDifferences) {
   const minutes = values[key];
   return minutes == null ? t("off") : formatDayLength(minutes);
 }
+function shownFigure(key: Key, values: RuleDifferences) {
+  const value = figure(key, values);
+  return key !== "split" && values[key] != null ? html`<span>${value}</span>` : value;
+}
 export function customRules(values: RuleDifferences) {
   return keys
     .filter((key) => values[key] !== undefined)
@@ -63,7 +67,7 @@ export function customRulesCard(
   profile: string,
   figures: RuleFigures,
   values: RuleDifferences,
-  change: (rules: RuleDifferences) => void,
+  change: (rules: RuleDifferences) => Promise<boolean>,
   add: (edit: RuleEdit) => void,
 ) {
   const rows = customRules(values);
@@ -75,32 +79,37 @@ export function customRulesCard(
       figures,
       choices,
       draft: ruleDraft(figures, figures),
-      done: (patch) => change({ ...values, ...patch }),
+      done: (patch) => void change({ ...values, ...patch }),
     });
   return html`<wt-card raised
     ><div class="fields">
       <h3 class="rule-heading">${page("custom")}</h3>
       ${
         rows.length
-          ? rows.map(
-              ({ key, text }) =>
-                html`<div class="difference">
-                  <div>
-                    <strong>${text}</strong><small>${profile}: ${figure(key, figures)}</small>
-                  </div>
-                  <wt-button
-                    variant="secondary"
-                    data-remove-rule
-                    aria-label=${page("remove") + ": " + text}
-                    @click=${() => {
-                      const next = { ...values };
-                      delete next[key];
-                      change(next);
-                    }}
-                    >${page("remove")}</wt-button
-                  >
-                </div>`,
-            )
+          ? html`<div>
+              ${rows.map(
+                ({ key, text }) =>
+                  html`<div class="difference">
+                    <div>
+                      <strong>${t(labels[key])}: ${shownFigure(key, values)}</strong
+                      ><small>${profile}: ${shownFigure(key, figures)}</small>
+                    </div>
+                    <wt-button
+                      variant="secondary"
+                      data-remove-rule
+                      aria-label=${page("remove") + ": " + text}
+                      @click=${async (event: Event) => {
+                        const card = (event.currentTarget as HTMLElement).closest("wt-card")!;
+                        const next = { ...values };
+                        delete next[key];
+                        await change(next);
+                        card.querySelector<HTMLElement>("[data-add-rule]")?.focus();
+                      }}
+                      >${page("remove")}</wt-button
+                    >
+                  </div>`,
+              )}
+            </div>`
           : page("noRules")
       }
       ${choices.length ? html`<div class="add-rule"><wt-button variant="secondary" data-add-rule @click=${() => start(choices[0]!)}>${page("add")}</wt-button></div>` : nothing}
@@ -152,7 +161,7 @@ export function ruleWindow(
           update({ ...state, key: event.detail.value, draft: ruleDraft(figures, figures) });
         }}
       ></wt-combobox>
-      ${key === "split" ? splitFields(draft, edit, feedback) : hourRule(key, draft, edit, feedback, NOT_SWITCHABLE.includes(key) ? undefined : page("check"))}
+      ${key === "split" ? splitFields(draft, edit, feedback) : hourRule(key, draft, edit, feedback, NOT_SWITCHABLE.includes(key) ? undefined : page("check"), page(key === "minRestMinutes" ? "minimum" : "maximum"))}
       ${settingsRows([{ label: profile, value: figure(key, figures), dataTest: "profile" }])}
     </div>
     <wt-form-actions slot="footer"

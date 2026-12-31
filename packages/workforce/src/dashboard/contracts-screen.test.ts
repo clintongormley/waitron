@@ -76,12 +76,17 @@ it("retries a failed first read and keeps the list if the box goes away", async 
     Response.json({ error: { code: "server.internal" } }, { status: 500 }),
   );
   show();
-  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  await expect.element(page.getByText("The contracts could not be loaded.")).toBeVisible();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect.element(page.getByText("Ana", { exact: true }).first()).toBeVisible();
   fetchImpl.mockRejectedValueOnce(new TypeError("offline"));
   liveData.invalidate([{ type: "employments" }]);
   await expect.element(page.getByText("Can't reach the box.")).toBeVisible();
+  const alert = page.getByText("Can't reach the box.").element();
+  const name = page.getByText("Ana", { exact: true }).first().element();
+  expect(alert.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    name.getBoundingClientRect().top,
+  );
   await expect.element(page.getByText("Ana", { exact: true }).first()).toBeVisible();
 });
 
@@ -229,4 +234,50 @@ it("replaces a deleted profile on Forward without a second Back", async () => {
   await expect.element(page.getByText("This rule profile could not be opened.")).toBeVisible();
   expect(back).not.toHaveBeenCalled();
   expect(location.pathname).toBe("/contracts/view/profiles");
+});
+
+it.each([
+  ["/contracts", "/contracts", "The contracts could not be loaded."],
+  ["/contracts/view/profiles", "/rule-profiles", "The rule profiles could not be loaded."],
+  ["/contracts/person/ana", "/ana", "This contract could not be opened."],
+])("shows a placeholder before naming a failed read at %s", async (address, suffix, message) => {
+  const { show, fetchImpl, el } = mount(address);
+  let finish!: (value: Response) => void;
+  const pending = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  const read = fetchImpl.getMockImplementation()!;
+  fetchImpl.mockImplementation((url, options) =>
+    String(url).endsWith(suffix) ? pending : read(url, options),
+  );
+  show();
+  await expect
+    .poll(
+      () =>
+        (suffix === "/contracts"
+          ? el.shadowRoot!.querySelector("wt-data-table")?.shadowRoot
+          : el.shadowRoot
+        )?.querySelector("wt-placeholder"),
+      { timeout: 1400 },
+    )
+    .toBeTruthy();
+  finish(Response.json({ error: { code: "server.internal" } }, { status: 500 }));
+  await expect.element(page.getByText(message)).toBeVisible();
+  await expect.element(page.getByRole("tab", { name: "Rule profiles" })).toBeVisible();
+});
+
+it("returns focus to Ana on Back", async () => {
+  const { show, el } = mount();
+  show();
+  await page.getByRole("link", { name: "Ana", exact: true }).first().click({ timeout: 1800 });
+  await expect.element(page.getByText("Contract for Ana")).toBeVisible();
+  history.back();
+  await expect.poll(() => location.pathname).toBe("/contracts");
+  await expect
+    .poll(() =>
+      el
+        .shadowRoot!.querySelector("wt-data-table")!
+        .shadowRoot!.activeElement?.getAttribute("href"),
+    )
+    .toBe("/contracts/person/ana");
 });

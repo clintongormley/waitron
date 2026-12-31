@@ -22,8 +22,10 @@ it("keeps the difference across profiles, but updates the inherited figure and h
   expect(root.textContent).not.toContain("Custom rules");
 });
 it("removes the key from the selected date, keeping earlier terms", async () => {
-  const { press, save, ready, apply, request } = await show();
+  const { press, save, ready, apply, request, root } = await show();
+  root.querySelector<HTMLElement>("[data-remove-rule]")!.focus();
   await press("[data-remove-rule]");
+  expect(root.activeElement).toBe(root.querySelector("[data-add-rule]"));
   await save();
   await ready();
   await apply();
@@ -111,6 +113,8 @@ it("explains an empty rule after the first press of Done", async () => {
   await ready();
   const done = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-rule-done]")!;
   const field = done.closest("wt-modal")!.querySelector("wt-number-stepper")!;
+  expect.soft(field.label).toBe("At most");
+  expect.soft(field.clientWidth).toBeLessThan(field.parentElement!.clientWidth);
   change(field, "");
   await el.updateComplete;
   expect(done.disabled).toBe(false);
@@ -131,6 +135,7 @@ it("keeps Save disabled after restoring the same two rules in reverse order", as
   await press("[data-add-rule]");
   await ready();
   const modal = root.querySelector("[data-rule-done]")!.closest("wt-modal")!;
+  expect(modal.querySelector("wt-number-stepper")!.label).toBe("At least");
   change(modal.querySelector("wt-number-stepper")!, "10");
   await el.updateComplete;
   await press("[data-rule-done]");

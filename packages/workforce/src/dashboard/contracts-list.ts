@@ -1,3 +1,4 @@
+import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
 import { html, nothing } from "lit";
 import { currentLocale, t as tableText, tableNoMatches } from "@waitron/dashboard-kit";
 import { formatAbsoluteDate, formatDayLength } from "@waitron/shared";
@@ -20,9 +21,11 @@ export interface ContractsData {
 }
 
 export function contractsList(
-  { today, profiles, people }: ContractsData,
+  data: ContractsData | undefined,
   open: (id: string, opener: HTMLElement) => void,
+  error?: TableReadError,
 ) {
+  const { today, profiles, people } = data ?? { today: "", profiles: [], people: [] };
   const rows = people.map(({ personId: id, name, contracts }) => {
     const contract = contracts[contractFor(contracts, today).index];
     const terms = contract && (inForce(contract.terms, today) ?? contract.terms[0]);
@@ -79,6 +82,8 @@ export function contractsList(
     rowLinkColumn<Row>(shared("open")),
   ];
   return html`<wt-data-table
+    .loading=${!data && !error}
+    .readError=${error}
     wrap-to-fit
     searchable
     searchLabel=${t("search")}

@@ -1672,6 +1672,7 @@ it("puts Contracts after Users and opens Rule profiles from search", async () =>
   );
   expect(items).toContain("nav-staff");
   expect(items[items.indexOf("nav-staff") + 1]).toBe("nav-contracts");
+  expect(root.querySelector("[data-test=nav-contracts]")!.querySelector("wt-icon")).toBeNull();
   await search(el, "rule profiles");
   const link = result(el, "contracts:profiles")!;
   expect(link.textContent).toContain("Rule profiles");

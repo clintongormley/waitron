@@ -1,3 +1,4 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
 import { LitElement, css, html, nothing } from "lit";
@@ -48,8 +49,10 @@ export class ContractsScreen extends LitElement {
     settingsCardStyles,
     ListRefusalActions.styles,
     firstReadNoticeStyles,
+    FirstListRead.styles,
     css`
       wt-data-table::part(note) {
+        font-size: var(--wt-font-size-sm);
         display: block;
       }
       wt-data-table::part(note),
@@ -75,6 +78,15 @@ export class ContractsScreen extends LitElement {
     this,
     () => this.liveData,
     () => this.requestUpdate(),
+  );
+  private opener?: HTMLElement;
+  private readonly pending = new FirstListRead(
+    this,
+    () =>
+      this.active === "rule-profiles"
+        ? !this.rules && !this.queries.failing("list")
+        : !!this.person && !this.contract && !this.queries.failing("person"),
+    { locale: currentLocale },
   );
   private readonly url = new UrlStateController(this, () => this.restore(), {
     basePath: "",
@@ -113,13 +125,23 @@ export class ContractsScreen extends LitElement {
       this.editing = undefined;
       this.active = active;
       this.rules = undefined;
+      this.queries.release("list");
       void this.load();
     }
     this.restoreProfile();
     const id = active === "contracts" ? this.url.read("person") : null;
     if (id !== this.person) {
-      this.person = id;
+      const closing = this.contract && !id && active === "contracts";
       this.contract = undefined;
+      if (closing) {
+        const opener = this.opener;
+        void this.updateComplete.then(() => {
+          if (this.isConnected && !this.person)
+            (opener?.isConnected ? opener : this.shadowRoot?.querySelector("h1"))?.focus();
+        });
+      }
+      if (!id) this.opener = undefined;
+      this.person = id;
       this.queries.release("person");
       if (id) {
         this.notice = "";
@@ -204,10 +226,20 @@ export class ContractsScreen extends LitElement {
     const profiles = this.active === "rule-profiles";
     const copy = readStateCopy(currentLocale());
     const detail = this.queries.failure("person");
-    const error = detail ?? this.queries.failure("list");
-    const failure = error && readFailure(error.error);
+    const error = this.queries.failure("list");
+    const failure = error && {
+      ...readFailure(error.error, t(profiles ? "profilesFailed" : "listFailed")),
+      retry: () => this.load(),
+    };
+    const alert = failure
+      ? firstReadNotice(
+          failure.unreachable ? "unreachable" : { failed: failure.message },
+          copy,
+          failure.retry,
+          true,
+        )
+      : nothing;
     const profile = this.profile;
-    const data = profiles ? this.rules : this.list;
     return html`<h1 tabindex="-1">
         ${t("contracts")}
         <wt-help-tooltip
@@ -245,16 +277,37 @@ export class ContractsScreen extends LitElement {
             : nothing
         }
         <div slot="contracts">
+          ${!profiles && this.list ? alert : nothing}
           ${
-            this.list
-              ? contractsList(this.list, async (id) => {
-                  await this.people.push(id);
-                  this.restore();
-                })
+            detail
+              ? firstReadNotice(
+                  readFailure(detail.error).unreachable
+                    ? "unreachable"
+                    : { failed: t("unavailable") },
+                  copy,
+                  () => this.open(this.person!),
+                  true,
+                )
+              : this.person && !this.contract
+                ? this.pending.render()
+                : nothing
+          }
+          ${
+            !profiles
+              ? contractsList(
+                  this.list,
+                  async (id, opener) => {
+                    this.opener = opener;
+                    await this.people.push(id);
+                    this.restore();
+                  },
+                  this.list ? undefined : failure,
+                )
               : nothing
           }
         </div>
         <div slot="profiles">
+          ${profiles ? alert : nothing}
           ${
             this.rules
               ? ruleProfilesTab(
@@ -267,11 +320,12 @@ export class ContractsScreen extends LitElement {
                     this.restore();
                   },
                 )
-              : nothing
+              : profiles && !failure
+                ? this.pending.render()
+                : nothing
           }
         </div>
       </wt-tabs>
-      ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, copy, () => (detail ? this.open(this.person!) : this.load()), !!data) : nothing}
       ${
         this.contract
           ? html`<wt-contract-window

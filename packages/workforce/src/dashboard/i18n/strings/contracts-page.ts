@@ -1,5 +1,19 @@
 import { pickLocale } from "@waitron/dashboard-kit";
 const words = {
+  listFailed: {
+    en: "The contracts could not be loaded.",
+    es: "No se han podido cargar los contratos.",
+    "ca-ES": "No s’han pogut carregar els contractes.",
+    "gl-ES": "Non se puideron cargar os contratos.",
+    "eu-ES": "Ezin izan dira kontratuak kargatu.",
+  },
+  profilesFailed: {
+    en: "The rule profiles could not be loaded.",
+    es: "No se han podido cargar los perfiles de reglas.",
+    "ca-ES": "No s’han pogut carregar els perfils de regles.",
+    "gl-ES": "Non se puideron cargar os perfís de regras.",
+    "eu-ES": "Ezin izan dira arau-profilak kargatu.",
+  },
   profileUnavailable: {
     en: "This rule profile could not be opened.",
     es: "No se ha podido abrir este perfil de reglas.",
@@ -24,19 +38,42 @@ const words = {
     "eu-ES": "Ezin izan da kontratu hau ireki.",
   },
   rule: { en: "Rule", es: "Regla", "ca-ES": "Regla", "gl-ES": "Regra", "eu-ES": "Araua" },
+  maximum: {
+    en: "At most",
+    es: "Como máximo",
+    "ca-ES": "Com a màxim",
+    "gl-ES": "Como máximo",
+    "eu-ES": "Gehienez",
+  },
+  minimum: {
+    en: "At least",
+    es: "Como mínimo",
+    "ca-ES": "Com a mínim",
+    "gl-ES": "Como mínimo",
+    "eu-ES": "Gutxienez",
+  },
   add: {
     en: "Add rule",
     es: "Añadir regla",
     "ca-ES": "Afegeix una regla",
-    "gl-ES": "Engadir regra",
+    "ca-ES-valencia": "Afig una regla",
+    "gl-ES": "Engade unha regra",
     "eu-ES": "Gehitu araua",
   },
-  remove: { en: "Remove", es: "Quitar", "ca-ES": "Treu", "gl-ES": "Quitar", "eu-ES": "Kendu" },
+  remove: {
+    en: "Remove",
+    es: "Quitar",
+    "ca-ES": "Treu",
+    "ca-ES-valencia": "Trau",
+    "gl-ES": "Retira",
+    "eu-ES": "Kendu",
+  },
   check: {
     en: "Check this rule",
     es: "Comprobar esta regla",
     "ca-ES": "Comprova aquesta regla",
-    "gl-ES": "Comprobar esta regra",
+    "ca-ES-valencia": "Comprova esta regla",
+    "gl-ES": "Comproba esta regra",
     "eu-ES": "Egiaztatu arau hau",
   },
   help: {
@@ -62,7 +99,8 @@ const words = {
     en: "Search contracts",
     es: "Buscar contratos",
     "ca-ES": "Cerca contractes",
-    "gl-ES": "Buscar contratos",
+    "ca-ES-valencia": "Busca contractes",
+    "gl-ES": "Busca contratos",
     "eu-ES": "Bilatu kontratuak",
   },
   empty: {
@@ -82,7 +120,7 @@ const words = {
   ended: {
     en: "Ended {date}",
     es: "Terminó el {date}",
-    "ca-ES": "Va acabar el {date}",
+    "ca-ES": "Va acabar el dia {date}",
     "gl-ES": "Rematou o {date}",
     "eu-ES": "Amaiera: {date}",
   },

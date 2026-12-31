@@ -175,16 +175,16 @@ export class ContractWindow extends LitElement {
         justify-content: space-between;
         gap: var(--wt-space-3);
         padding-block: var(--wt-space-2);
-      }
-      .difference + .difference {
-        border-block-start: 1px solid var(--wt-color-border);
+        border-block-end: 1px solid var(--wt-color-border);
       }
       .difference small {
+        margin-block-start: var(--wt-space-1);
+        font-size: var(--wt-font-size-sm);
         display: block;
         color: var(--wt-color-text-muted);
       }
-      .add-rule {
-        margin-block-start: var(--wt-space-3);
+      .difference span {
+        white-space: nowrap;
       }
       .rule {
         display: grid;
@@ -212,7 +212,10 @@ export class ContractWindow extends LitElement {
           grid-template-columns: minmax(0, 1fr);
         }
       }
-      wt-number-stepper {
+      .rule wt-number-stepper {
+        justify-self: start;
+      }
+      wt-number-stepper[name="hours"] {
         --wt-stepper-field-width: 100%;
       }
     `,
@@ -565,6 +568,7 @@ export class ContractWindow extends LitElement {
           this.correcting = { ...correction, fields };
           this.correctionScope!.changed();
         } else this.edit({ ...this.draft, fields });
+        return this.updateComplete;
       },
       (rule) => {
         this.ruleFeedback.reset();

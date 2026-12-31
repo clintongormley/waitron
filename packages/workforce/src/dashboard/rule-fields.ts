@@ -72,6 +72,7 @@ export function hourRule(
   edit: (next: RuleDraft) => void,
   feedback?: FormFeedback,
   switchLabel?: string,
+  fieldLabel?: string,
 ) {
   const field = draft[key];
   const label = t(labels[key]);
@@ -94,7 +95,7 @@ export function hourRule(
             required
             ?hide-label=${!switchLabel}
             name=${key}
-            label=${label}
+            label=${fieldLabel ?? label}
             unit="h"
             .step=${0.5}
             .decimalLocale=${currentLocale()}
