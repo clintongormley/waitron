@@ -122,21 +122,19 @@ it.each([
 ])("checks status before retrying %s", async (error, code) => {
   const f = await pending();
   const send = globalThis.fetch;
-  const spy = vi
-    .spyOn(globalThis, "fetch")
-    .mockImplementation((url, init) =>
-      String(url).endsWith("/complete")
-        ? Promise.resolve(
-            Response.json(
-              { error },
-              {
-                status:
-                  error === "transfer_pending" ? 409 : error === "permission_denied" ? 403 : 400,
-              },
-            ),
-          )
-        : send(url, init),
-    );
+  const spy = vi.spyOn(globalThis, "fetch").mockImplementation((url, init) =>
+    String(url).endsWith("/complete")
+      ? Promise.resolve(
+          Response.json(
+            { error },
+            {
+              status:
+                error === "transfer_pending" ? 409 : error === "permission_denied" ? 403 : 400,
+            },
+          ),
+        )
+      : send(url, init),
+  );
   try {
     await expect(f.tick()).rejects.toMatchObject({
       code,
