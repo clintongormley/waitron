@@ -152,3 +152,23 @@ it("links help to the contracts section of the staff guide", async () => {
     .poll(() => el.shadowRoot?.querySelector("wt-help-tooltip")?.getAttribute("guide-href"))
     .toBe("/help/en/staff#contracts");
 });
+
+it("puts the end date on a muted line below the weekly hours", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...size));
+  await page.viewport(1280, 800);
+  const { original } = await import("../../test/contract-window.js");
+  const { el, show, fetchImpl } = mount();
+  fetchImpl.mockResolvedValueOnce(
+    Response.json({
+      today,
+      profiles: [],
+      people: [{ ...person, contracts: [{ ...original, endDate: "2026-12-20" }] }],
+    }),
+  );
+  show();
+  await expect.element(page.getByText("Ended 20 Dec 2026", { exact: true }).first()).toBeVisible();
+  const note = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelector("small")!;
+  expect(getComputedStyle(note).display).toBe("block");
+  expect(getComputedStyle(note).color).not.toBe(getComputedStyle(note.parentElement!).color);
+});

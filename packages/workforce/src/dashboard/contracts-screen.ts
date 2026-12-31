@@ -1,6 +1,6 @@
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import { guideHref } from "./help-guide.js";
-import { LitElement, html, nothing } from "lit";
+import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   QueryController,
@@ -48,6 +48,15 @@ export class ContractsScreen extends LitElement {
     settingsCardStyles,
     ListRefusalActions.styles,
     firstReadNoticeStyles,
+    css`
+      wt-data-table::part(note) {
+        display: block;
+      }
+      wt-data-table::part(note),
+      wt-data-table::part(muted) {
+        color: var(--wt-color-text-muted);
+      }
+    `,
   ];
   @property({ attribute: false }) request!: DashboardRequest;
   @property({ attribute: false }) liveData?: LiveData;
