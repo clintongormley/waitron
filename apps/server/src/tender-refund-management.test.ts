@@ -104,13 +104,18 @@ async function originalFacts() {
     fiscal: (await tx.execute(sql`select * from verifactu_records order by id`)).rows,
   }));
 }
-async function target(method: "cash" | "card" = "cash", manual = false) {
+async function target(method: "cash" | "card" = "cash", manual = false, booking = false) {
   const saleId = randomUUID(),
     tenderId = randomUUID(),
     orderId = randomUUID();
   await inTx(venue, async (tx) => {
     await seedWorkingOrder(tx, {
       id: orderId,
+      ...(booking && {
+        advanceBookingId: randomUUID(),
+        advanceBookingDate: "2026-12-30",
+        advancePartySize: 4,
+      }),
       source: "device",
       deviceId: venue.deviceId,
       nodeId: venue.cfg.nodeId,
@@ -177,8 +182,8 @@ async function pending(method: "cash" | "card" = "card", manual = false) {
   });
   return { ...t, id: created.json.id as string };
 }
-async function unsent() {
-  const t = await target("card"),
+async function unsent(booking = false) {
+  const t = await target("card", false, booking),
     id = randomUUID();
   const [capture] = await store.db.select().from(payments).where(eq(payments.saleId, t.saleId));
   await store.db.insert(refunds).values({
@@ -677,4 +682,9 @@ it("lets a person holding Give cash refunds but not Manage devices and printers 
     await attest(recorded.id, { outcome: "completed", note, pin: "4321" }, cookie),
   ).toMatchObject({ status: 200, json: { outcome: "completed" } });
   expect(await row(recorded.id)).toMatchObject({ state: "completed", attestedBy: personId });
+});
+
+it("links a pending booking refund to its invoice instead of the hidden bill", async () => {
+  const { saleId } = await unsent(true);
+  expect((await list()).json).toMatchObject([{ saleId, workingOrderId: null }]);
 });

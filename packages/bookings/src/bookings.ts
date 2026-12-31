@@ -15,11 +15,18 @@ import {
 import {
   billAdvances,
   billPayments,
+  workingOrders,
   tableInService,
   diningTables,
   type Transaction,
 } from "@waitron/db";
-import { AppError, bookingPartyName, isValidGuestCount, type Decimal } from "@waitron/shared";
+import {
+  AppError,
+  bookingPartyName,
+  centsToDecimal,
+  isValidGuestCount,
+  type Decimal,
+} from "@waitron/shared";
 import type {
   BookingAdvanceServices,
   BookingDocumentDelivery,
@@ -263,6 +270,35 @@ async function requireWayChosen(
     throw new AppError("management.request_invalid", { field: "delivery" });
 }
 
+export async function pendingReaderPayment(tx: Transaction, id: string) {
+  const [pending] = await tx
+    .select({
+      billId: workingOrders.id,
+      submissionId: billPayments.submissionId,
+      applied: billPayments.applied,
+    })
+    .from(workingOrders)
+    .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
+    .where(and(eq(workingOrders.advanceBookingId, id), eq(billPayments.state, "pending")))
+    .limit(1);
+  if (!pending) return undefined;
+  return {
+    billId: pending.billId,
+    submissionId: pending.submissionId,
+    amount: centsToDecimal(pending.applied),
+  };
+}
+
+async function pendingCard(
+  tx: Transaction,
+  id: string,
+  onPending: "refuse" | "keep_open" = "refuse",
+): Promise<boolean> {
+  const pending = await pendingReaderPayment(tx, id);
+  if (pending && onPending === "refuse") throw new AppError("booking.payments_changed", {});
+  return pending !== undefined;
+}
+
 /**
  * Issues a payment a booked booking received before its day, and links its sale to the booking.
  * A submission id already used answers its first payment when the request is the same, before any
@@ -292,6 +328,7 @@ export async function recordBookingAdvance(
   if (booking.status !== "booked") {
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
+  await pendingCard(tx, id);
   const delivery = input.delivery ?? null;
   if (delivery === null) await requireWayChosen(tx, input.invoice.kind, booking.tableId, core);
   const { saleId } = await core.issueBookingAdvance(tx, {
@@ -307,7 +344,7 @@ export async function recordBookingAdvance(
     delivery,
     operatorId: input.recordedBy,
   });
-  await tx.insert(bookingAdvances).values({
+  await storeBookingAdvance(tx, {
     bookingId: id,
     advanceSaleId: saleId,
     recordedBy: input.recordedBy,
@@ -406,7 +443,9 @@ export async function advanceStatus(
   id: string,
   from: readonly ("booked" | "seated" | "completed" | "no_show" | "cancelled")[],
   to: "seated" | "completed" | "no_show" | "cancelled",
+  onPending: "refuse" | "keep_open" = "refuse",
 ): Promise<void> {
+  if (to !== "seated" && (await pendingCard(tx, id, onPending))) return;
   const updated = await tx
     .update(bookings)
     .set({ status: to })
@@ -563,9 +602,8 @@ export async function completeBooking(tx: Transaction, id: string): Promise<void
   await advanceStatus(tx, id, ["seated"], "completed");
 }
 
-/** Completes the booking `id` once a bill has used its payments; refuses unless booked or seated. */
 export async function completeAfterUse(tx: Transaction, id: string): Promise<void> {
-  await advanceStatus(tx, id, ["booked", "seated"], "completed");
+  await advanceStatus(tx, id, ["booked", "seated"], "completed", "keep_open");
 }
 
 /**
@@ -627,4 +665,11 @@ export async function bookingSaleIds(tx: Transaction, id: string): Promise<strin
     .where(eq(bookingAdvances.bookingId, id))
     .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
   return links.map((link) => link.saleId);
+}
+
+export async function storeBookingAdvance(
+  tx: Transaction,
+  advance: typeof bookingAdvances.$inferInsert,
+): Promise<void> {
+  await tx.insert(bookingAdvances).values(advance);
 }

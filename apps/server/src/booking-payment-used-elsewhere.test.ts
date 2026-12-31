@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
+import { abandonBookingCard } from "./booking-advance.js";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
@@ -150,6 +152,9 @@ it.each([true, false])(
     await answerNotPaid(now, billId);
     expect(await offered(now, billId)).toEqual(["4.00"]);
     on(now).ok(await take(now, billId, second));
+    expect(await offered(now, other)).toEqual(["10.00"]);
+    const charge = await seedWorkingOrder(now.venue.db, { advanceBookingId: bookingId });
+    await inTx(now.venue, (tx) => abandonBookingCard(tx, charge.id));
     expect(await offered(now, other)).toEqual(["10.00"]);
     await cash(now, billId, "11.00");
     expect(await filed(now)).toBe("30.00");

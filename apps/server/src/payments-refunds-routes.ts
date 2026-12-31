@@ -1,3 +1,4 @@
+import { bookingAdvanceOrder } from "./sale-originals.js";
 import "./errors.js";
 import {
   type Transaction,
@@ -172,7 +173,9 @@ export function mountPaymentsRefundRoutes(
           tx
             .select({
               refund: refundRows,
-              workingOrderId: sales.workingOrderId,
+              workingOrderId: sql<
+                string | null
+              >`case when ${bookingAdvanceOrder(sql`${sales.workingOrderId}`)} then null else ${sales.workingOrderId} end`,
               invoiceNumber: sales.invoiceNumber,
               seriesCode: invoiceSeries.code,
             })

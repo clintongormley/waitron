@@ -4425,6 +4425,25 @@ for (const locale of ["en", "es"] as const) {
         { name: "copied_fingerprint", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
       );
       for (const row of Object.values(retainedOrders.rows)) row.copied_fingerprint = null;
+      const advanceColumns = [
+        "advance_booking_id",
+        "advance_booking_date",
+        "advance_party_size",
+        "advance_table_id",
+      ];
+      retainedOrders.columns.splice(
+        retainedOrders.columns.findIndex((column) => column.name === "order_number"),
+        0,
+        ...advanceColumns.map((name) => ({
+          name,
+          type: name === "advance_party_size" ? "INTEGER" : "TEXT",
+          notnull: 0,
+          dflt_value: null,
+          pk: 0,
+        })),
+      );
+      for (const row of Object.values(retainedOrders.rows))
+        for (const name of advanceColumns) row[name] = null;
       const parking = ["parked_at", "parked_by"];
       retainedOrders.columns.splice(
         retainedOrders.columns.findIndex((column) => column.name === "opened_at"),

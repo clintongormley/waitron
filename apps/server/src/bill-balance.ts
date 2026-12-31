@@ -44,6 +44,8 @@ import {
   moneyOf,
   fundsOf,
   canChooseReaderPayment,
+  isBookingPayment,
+  billOutstanding,
   readBillFigures,
   tipsHeld,
 } from "./bill-payment-rows.js";
@@ -107,6 +109,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   payer?: string;
   keptTip?: Decimal;
   canChoose?: true;
+  replaceOnly?: true;
   readerChoice?: NonNullable<PaymentRow["readerChoice"]>;
   readerCheckedAt?: string;
   externalRef?: string;
@@ -477,7 +480,10 @@ function toView(
       payment.readerChoice && { readerChoice: payment.readerChoice }),
     ...(payment.state === "pending" &&
       payment.readerCheckedAt && { readerCheckedAt: payment.readerCheckedAt }),
-    ...(canChooseReaderPayment(payment, card, choices.now) && { canChoose: true as const }),
+    ...(canChooseReaderPayment(payment, card, choices.now) && {
+      canChoose: true as const,
+      ...(isBookingPayment(choices.tx, payment.id) && { replaceOnly: true as const }),
+    }),
     ...outsideCardDetails(manual ?? {}),
     ...(manual?.externalRef == null ? {} : { externalRef: manual.externalRef }),
     ...(payment.phoneId &&
@@ -673,7 +679,11 @@ export async function readBillBalance(
   const owed = (closed ?? reopened)?.owed;
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
-  const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
+  const outstanding = billOutstanding(
+    tx,
+    subtractDecimal(subtractDecimal(funds.total, received), funds.reserved),
+    current,
+  );
   // Until the first dish, the booking pays for the next order. Finish table handles a departure.
   const booking = current.filter(({ row }) => row.method === "booking_advance");
   const waitingForFood =

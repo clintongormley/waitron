@@ -1,3 +1,10 @@
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { ALL_ALERT_CLAIMS } from "./modules.js";
+import { jobAndBillAlertSources } from "./boot-alerts.js";
+import { createAlertRegistry, readOpenAlerts } from "./alerts.js";
+import { readFindBill } from "./find-bill-bills.js";
+import { bookingAdvances, bookings } from "@waitron/bookings";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { CARD_PROVIDERS } from "@waitron/composition";
@@ -12,7 +19,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  incidents,
   refunds,
+  sales,
   tenders,
   billPayments,
   devices,
@@ -694,6 +703,30 @@ async function strandBillPayment(
   return billPaymentId;
 }
 
+async function advanceOrder(v: Venue, trustedOpenedAt?: string) {
+  const [booking] = await suite.db
+    .insert(bookings)
+    .values({
+      bookingDate: "2026-09-28",
+      bookingTime: "21:00",
+      partySize: 2,
+      contactName: "Guest",
+      createdBy: v.managerId,
+    })
+    .returning();
+  return (
+    await seedWorkingOrder(suite.db, {
+      source: "device",
+      deviceId: v.deviceId,
+      nodeId: v.cfg.nodeId,
+      trustedOpenedAt,
+      advanceBookingId: booking!.id,
+      advanceBookingDate: booking!.bookingDate,
+      advancePartySize: 2,
+    })
+  ).id;
+}
+
 async function billPaymentOf(id: string) {
   const [row] = await suite.db
     .select({
@@ -1004,6 +1037,152 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
       params: { paymentId: id, reason: "ambiguous", providerStatus: "failed" },
     });
     expect((await billPaymentOf(id)).state).toBe("pending");
+  });
+
+  it("leaves a restored booking charge without a provider record for a manager to confirm", async () => {
+    const v = await setup();
+    const at = "2026-09-28T15:00:00.000Z";
+    const orderId = await advanceOrder(v, at);
+    const id = await strandBillPayment(v, orderId, { kind: "none" }, "10.00", v.deviceId, {
+      personId: v.managerId,
+      at,
+    });
+    const alerts = (elapsed: number) =>
+      withTransaction(suite.db, async (tx) => {
+        const now = new Date(Date.parse(at) + elapsed);
+        const sources = jobAndBillAlertSources(
+          () => ({}),
+          () => now,
+          { current: [orderId] },
+        );
+        const registry = createAlertRegistry({ claims: [], sources });
+        return (
+          await readOpenAlerts(
+            tx,
+            { registry, now, log: noopLog },
+            new Set(["hardware.manage", "report.view"]),
+          )
+        ).filter(
+          (row) => row.code === "payment.booking_unresolved" || row.code === "bill.day_close_stuck",
+        );
+      });
+    await suite.db
+      .update(workingOrders)
+      .set({ beforeRestore: true })
+      .where(eq(workingOrders.id, orderId));
+    expect(await withTransaction(suite.db, (tx) => readFindBill(tx, orderId))).toMatchObject({
+      pendingReader: true,
+      restoredCardIds: [id],
+    });
+    expect(await alerts(3_599_999)).toEqual([]);
+    expect(await alerts(3_600_000)).toMatchObject([
+      {
+        screen: "check-card-payments",
+        since: at,
+        params: { billPaymentId: id, amount: "10.00" },
+      },
+    ]);
+    expect(await alerts(86_400_000)).toMatchObject([{ screen: "check-card-payments" }]);
+    const list = await send(v, "GET", "/management-api/payments/bill-payments");
+    expect(await list.json()).toMatchObject([
+      { billPaymentId: id, provider: null, applied: "10.00", bookingPayment: true },
+    ]);
+    expect((await send(v, "POST", billResolvePath(id))).status).toBe(409);
+    expect((await billPaymentOf(id)).state).toBe("pending");
+    expect(await suite.db.select().from(bookingAdvances)).toEqual([]);
+    const answer = await post(v, attestPath(id), {
+      outcome: "received",
+      note: "Checked",
+      pin: "1234",
+    });
+    expect(await answer.json()).toMatchObject({ outcome: "received" });
+    expect(await alerts(3_600_001)).toEqual([]);
+    expect(await suite.db.select().from(bookingAdvances)).toMatchObject([
+      { advanceSaleId: saleIdsFor(orderId)[0] },
+    ]);
+  });
+
+  it("alerts when a provider confirms a booking charge failed after the reader stopped answering", async () => {
+    const v = await setup();
+    const orderId = await advanceOrder(v);
+    const id = await strandBillPayment(v, orderId, {
+      kind: "attempting",
+      intent: { status: "requires_payment_method" },
+    });
+    expect(await (await send(v, "POST", billResolvePath(id))).json()).toEqual({
+      outcome: "not_charged",
+    });
+    expect(
+      await suite.db.select().from(incidents).where(eq(incidents.workingOrderId, orderId)),
+    ).toMatchObject([
+      {
+        code: "payment.booking_failed",
+        params: { billPaymentId: id, bookingId: expect.any(String), amount: "1.50" },
+      },
+    ]);
+  });
+
+  it("alerts once for each booking whose captured advance cannot be invoiced", async () => {
+    const v = await setup();
+    const orders = [await advanceOrder(v), await advanceOrder(v)];
+    for (const order of orders)
+      await strandBillPayment(v, order, { kind: "captured", amount: "1.50" });
+    const settle = () =>
+      settlePendingBillPayments({
+        db: suite.db,
+        cfg: v.cfg,
+        clock,
+        backend,
+        admission: testTradingAdmission(),
+      });
+    suite.db.run(
+      sql`create trigger refuse_advances before insert on sales begin select raise(abort, 'refused for the test'); end`,
+    );
+    try {
+      expect((await settle()).errors).toHaveLength(2);
+      await settle();
+    } finally {
+      suite.db.run(sql`drop trigger refuse_advances`);
+    }
+    const rows = await suite.db
+      .select()
+      .from(incidents)
+      .where(eq(incidents.code, "payment.booking_settle_failed"));
+    expect(rows.map((row) => row.workingOrderId).sort()).toEqual(orders.sort());
+    const now = new Date(Date.now() + 3_601_000);
+    const registry = createAlertRegistry({
+      claims: ALL_ALERT_CLAIMS,
+      sources: jobAndBillAlertSources(
+        () => ({}),
+        () => now,
+        { current: [] },
+      ),
+    });
+    const alerts = await withTransaction(suite.db, (tx) =>
+      readOpenAlerts(tx, { registry, now, log: noopLog }, new Set(["hardware.manage"])),
+    );
+    expect.soft(alerts.filter((a) => a.code === "payment.booking_unresolved")).toEqual([]);
+    expect(alerts.filter((a) => a.code === "payment.booking_settle_failed")).toMatchObject([
+      { screen: "check-card-payments" },
+      { screen: "check-card-payments" },
+    ]);
+    expect((await settle()).received).toBe(2);
+  });
+
+  it("invoices only the nine euros captured on a ten euro booking request", async () => {
+    const v = await setup();
+    const orderId = await advanceOrder(v);
+    const id = await strandBillPayment(v, orderId, { kind: "captured", amount: "9.00" }, "10.00");
+    const result = await send(v, "POST", billResolvePath(id));
+    expect(await result.json()).toMatchObject({ outcome: "received" });
+    expect(
+      await suite.db
+        .select({ total: sales.total, tender: tenders.amount })
+        .from(sales)
+        .innerJoin(bookingAdvances, eq(bookingAdvances.advanceSaleId, sales.id))
+        .innerJoin(tenders, eq(tenders.saleId, sales.id))
+        .where(eq(tenders.billPaymentId, id)),
+    ).toEqual([{ total: 900, tender: 900 }]);
   });
 
   it("completes a stored short bill capture without inventing a full payment", async () => {
@@ -1841,6 +2020,7 @@ describe("provider-confirmed partial-refund release", () => {
   const releasePath = (id: string) => `/management-api/payments/partial-refunds/${id}/release`;
   async function partial(
     options: {
+      booking?: boolean;
       bill?: "pending" | "failed";
       placed?: boolean;
       unidentified?: boolean;
@@ -1862,7 +2042,7 @@ describe("provider-confirmed partial-refund release", () => {
       lookupCompletedRefunds: lookup,
     });
     const v = await setup({ extra: provider, partialRefundRelease: options.supported ?? true });
-    const orderId = await openOrder(v);
+    const orderId = options.booking ? await advanceOrder(v) : await openOrder(v);
     const bill = options.bill
       ? await strandBillPayment(v, orderId, { kind: "captured" }, options.amount)
       : null;
@@ -1962,6 +2142,29 @@ describe("provider-confirmed partial-refund release", () => {
       (await post(v, retainPath(payment.id), { ...allocation, applied: "1.00", remaining: "1.00" }))
         .status,
     ).toBe(400);
+  });
+
+  it("retains a booking advance after a partial refund without treating it as a tip", async () => {
+    const { v, payment, evidence } = await partial({ bill: "pending", booking: true });
+    evidence.refunds.pop();
+    const list = await send(v, "GET", "/management-api/payments/bill-payments");
+    expect(await list.json()).toMatchObject([
+      { retention: { ...allocation, outstanding: "0.00" } },
+    ]);
+    for (let i = 0; i < 2; i++) {
+      const result = await post(v, retainPath(payment.id), allocation);
+      expect(await result.json()).toMatchObject({
+        outcome: "retained",
+        ...allocation,
+        outstanding: "0.00",
+      });
+    }
+    expect(
+      await suite.db
+        .select({ total: sales.total })
+        .from(sales)
+        .innerJoin(bookingAdvances, eq(bookingAdvances.advanceSaleId, sales.id)),
+    ).toEqual([{ total: 110 }]);
   });
 
   it("retains net money and collects only the remainder", async () => {

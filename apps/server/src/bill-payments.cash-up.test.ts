@@ -1,4 +1,7 @@
 import { readBillEditState } from "./bill-editing.js";
+import { bookingAdvances, bookings } from "@waitron/bookings";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -141,6 +144,70 @@ describe("the cash-up counts money on the day it is reported and the device it m
         byOrigin: [{ deviceId: venue.deviceId, cashTakings: amount }],
       });
     }
+  });
+
+  it("counts a December booking charge once in January when confirmed, keeping December on the invoice", async () => {
+    const [guest] = await venue.db
+      .insert(bookings)
+      .values({
+        bookingDate: "2027-01-02",
+        bookingTime: "21:00",
+        partySize: 2,
+        contactName: "Guest",
+        createdBy: venue.adminId,
+      })
+      .returning();
+    const { id } = await seedWorkingOrder(venue.db, {
+      source: "device",
+      deviceId: venue.deviceId,
+      nodeId: venue.cfg.nodeId,
+      advanceBookingId: guest!.id,
+      advanceBookingDate: guest!.bookingDate,
+      advancePartySize: 2,
+    });
+    const billPaymentId = await strandedPending(venue, id, 1000, 0, venue);
+    await withTransaction(venue.db, (tx) =>
+      insertCapturedPayment(tx, {
+        provider: "stripe",
+        paymentRef: randomUUID(),
+        origin: deviceOrigin(venue.deviceId),
+        nodeId: venue.cfg.nodeId,
+        workingOrderId: brandOrderId(id),
+        billPaymentId,
+        amount: decimal("10.00"),
+        settledAt: new Date("2026-12-31T21:00:00Z"),
+      }),
+    );
+    const { submissionId } = (await paymentRows(venue, id))[0]!;
+    const answer = await post(
+      "2027-01-01",
+      venue.cookie,
+      `/api/working-orders/${id}/payments/${submissionId}/check`,
+      {},
+    );
+    expect(answer.json).toMatchObject({ outcome: "received" });
+    const [link] = await venue.db
+      .select()
+      .from(bookingAdvances)
+      .where(eq(bookingAdvances.bookingId, guest!.id));
+    expect(filedInvoiceOf(venue.db, link!.advanceSaleId)).toMatchObject({
+      issuedOn: "01-01-2027",
+      operationDate: "31-12-2026",
+      total: "10.00",
+    });
+    expect((await dailyClose("2026-12-31")).cash.byOrigin).toEqual([]);
+    const report = await dailyClose("2027-01-01");
+    expect(report.departmentTakings.map((row) => row.billsClosed)).toEqual([
+      { count: 0, total: "0.00" },
+    ]);
+    expect(report.cash.byOrigin).toEqual([
+      {
+        source: "device",
+        deviceId: venue.deviceId,
+        cashTakings: "0.00",
+        byMethod: [{ method: "card", amount: "10.00", tip: "0.00" }],
+      },
+    ]);
   });
 
   it("counts a smaller charge confirmed the next day on that day and leaves the difference owed", async () => {
