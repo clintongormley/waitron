@@ -99,12 +99,18 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Contracts, Rule profiles, the Rota by person or role, and Hours' Totals tab:** `~/waitron-campaign-shared/mockups/2026-12-30-contracts-and-rota-rules/pictures/`, with `design.md` beside the folder; its other folders are earlier rounds. Spec: `2026-12-30-contracts-and-rota-rules-design.md`. Contracts, a Team page: `01` to `09`, and `14` after Add user. Rule profiles: `10` to `13`. Open contract… in a person's menu in Users: `15`. The Rota with Person | Role, its warnings and its cost: `16` to `23`. Hours' Totals tab, beside Days: `24` to `29b`. The Time off and holidays card on one person's Hours and in My hours: `30` to `32`. No drawing: Add contract, two dates in a limit's grey line, Booked under Taken, and "contract ended" in the cost's list. Built so far: the Rota's Person | Role, without hours over the contract, No contract, a person's menu, the list behind the warning count or the staff cost.
 - **Approvals, the shifts an absence affects:** `~/waitron-campaign-p/designs/a2528/pictures/`. Under its first line, an absence request lists the person's shifts that approving removes ("Shifts that will be removed:" / «Turnos que se quitarán:»), then the published ones that stay because they have started ("Already started, stay:" / «Ya empezados, se mantienen:»). Each label has its own form for one shift. Each shift is one line with its day and times, earliest first, small and muted; where the row is too narrow, the times go under the day. All are listed, never "and N more". A shift whose draft and published hours differ has a line for each, and a draft is not marked. A group with no shifts has no label. Set aside: the line that starts with a dot in `1-two-shifts`, `2-none`, `4-all` and `5-two-weeks` in Spanish at 390; the dot stays with the word before it (`phoneRowJoined`) and the date stays whole. (The lists, their words and their look: owner, 27 Dec 2026, "Yes, as drawn (Recommended)". Only published shifts under "Already started", and both sets of hours: the watcher, 27 Dec 2026 18:42; the dot: the watcher, 27 Dec 2026 18:58; not owner decisions; A2528, #7559.)
 - **Connecting a live box in place of its preparation box (Cloud services):**
-  `mockups/2026-12-23-practice-to-live/` `1-connect-live-*`. Between the business and the buttons,
+  `mockups/2026-12-23-practice-to-live/` `1-connect-live-*`. Between the venue and the buttons,
   the page says what the press ends, then "This can't be undone." in bold on its own line. There is no
   second window, and an ordinary connection shows neither line. Chosen by the owner, 23 Dec 2026
   12:05, "Keep 30 days, words only (Recommended)" (desk
   `done/20261223-0930-b-a2305-1-practice-to-live.md`). Set aside: `1b`, and the words about deleted
   backups in `1`; the final words are the watcher's (A2305, #6939).
+- **Cloud services, the business and the venue:** connecting a venue, reconnecting a restored box and
+  Recover a Cloud owner account show "Business" («Negocio») with the legal name, then "Venue"
+  («Local») with the venue's own name, in the label words of Venue settings. The page never says
+  "organisation" and never shows a shared name for a person's businesses. A restored box shows
+  Previous installation first. Recovery shows Cloud account first and Request expires last, with the
+  ID under the email and under each name. A row with nothing to show is left out.
 - **After going live while connected (Cloud services):** the box moves its Cloud connection over by
   itself, and until then the page is the "Not connected" card with the reports switch. On the main
   box the state line says "Connecting to Waitron Cloud" («Conectando con Waitron Cloud») while the

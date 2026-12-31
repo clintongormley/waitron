@@ -1372,8 +1372,8 @@ forms before release.
   para todos tus negocios»); where one is chosen or shown with a label, "Businesses" («Negocios»).
   Where it heads a group or stands in a list and nobody has given one, it is "Unnamed" («Sin
   nombre»); above the form that adds a business, no name means no line. A business is the legal
-  owner with the tax ID («NIF»); a venue is one restaurant. Connecting a venue and reconnecting a
-  restored box show one line, "Business" («Negocio»), with the legal name. The group's name shows
+  owner with the tax ID («NIF»); a venue is one restaurant. On Waitron Cloud's pages, connecting a
+  venue and reconnecting a restored box show one line, "Business" («Negocio»), with the legal name. The group's name shows
   only in the list to choose from when connecting, before two businesses with the same name and
   country: "Playa · Sol SL (ES)".
 - **Owner decision:** no "organisation", 29 Dec 2026 15:52, "Yes, and land it (Recommended)". The
