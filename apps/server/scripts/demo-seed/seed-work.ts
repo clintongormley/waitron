@@ -153,8 +153,8 @@ export async function seedWork(
           dates.length * person.minutes;
         for (const day of dates.reverse()) {
           if (!remaining) break;
-          // A month-end adjustment must not put this week's rota over contract.
-          if (remaining > 0 && day >= currentWeek) continue;
+          // Keep this week's shifts at their usual length across month boundaries.
+          if (day >= currentWeek) continue;
           const change = Math.max(
             -person.minutes,
             Math.min(

@@ -96,6 +96,23 @@ for (const [today, start, draft] of [
           published.shifts.filter((s) => s.businessDay === "2027-01-01").map((s) => s.personId),
         ).toEqual([ids[4]]);
       }
+      if (today === "2027-01-03") {
+        const december = published.shifts.filter((s) => s.businessDay < "2027-01-01");
+        expect(
+          ids
+            .slice(0, 4)
+            .map((id) =>
+              december
+                .filter((s) => s.personId === id)
+                .map((s) => (Date.parse(s.endsAt) - Date.parse(s.startsAt)) / 60000),
+            ),
+        ).toEqual([
+          [360, 360],
+          [495, 495, 495, 495],
+          [360, 360, 360],
+          [495, 495, 495, 495],
+        ]);
+      }
       const pay = await readContractPay(suite.db);
       expect
         .soft(
