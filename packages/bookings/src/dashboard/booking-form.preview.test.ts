@@ -743,16 +743,134 @@ it("compares the next save with the last one when the person kept typing", async
   expect(await patched(el)).toStrictEqual({ contactName: "Ana" });
   await set(el, "contact-name", "Ines Prats");
   await set(el, "booking-time", "21:00");
-  expect(await patched(el)).toStrictEqual({
-    ...SLOT,
-    bookingTime: "21:00",
-    until: "23:45",
-    untilFor: "20:30",
-  });
+  expect(await patched(el)).toStrictEqual({ ...SLOT, bookingTime: "21:00" });
   const moved = el.writeCompletion();
   await set(el, "contact-name", "Ana");
   expect(moved.succeeded()).toBe(false);
   expect(await patched(el)).toStrictEqual({ contactName: "Ana" });
+});
+
+/** Until 23:45 is typed and saved, with these fields set while the save runs. */
+async function savedUntil(el: BookingForm, during: Record<string, string>) {
+  await set(el, "booking-until", "23:45");
+  await saved(el);
+  const write = el.writeCompletion();
+  for (const [id, value] of Object.entries(during)) await set(el, id, value);
+  expect(write.succeeded()).toBe(false);
+  await el.updateComplete;
+}
+const shownUntil = (el: BookingForm) => field(el, "booking-until").value;
+
+it.each<[changed: string, change: (el: BookingForm) => Promise<unknown>, sent: BookingPatch]>([
+  ["time", (el) => set(el, "booking-time", "21:00"), { ...SLOT, bookingTime: "21:00" }],
+  [
+    "department",
+    (el) => chooseOption(department(el), "bar"),
+    { departmentId: "bar", tables: null, zoneId: null },
+  ],
+])("previews and saves a later %s without the Until already saved", async (_, change, sent) => {
+  const preview = answers();
+  const el = await mount(preview, { tables: [...TABLES, BAR] });
+  await savedUntil(el, { "contact-name": "Ana" });
+  await set(el, "contact-name", "Ines Prats");
+  await change(el);
+  await el.updateComplete;
+  await vi.waitFor(() => expect(preview.mock.lastCall![0]).toMatchObject(sent));
+  expect(preview.mock.lastCall![0]).not.toHaveProperty("until");
+  expect(preview.mock.lastCall![0]).not.toHaveProperty("untilFor");
+  expect(await patched(el)).toStrictEqual(sent);
+});
+
+it("keeps showing a saved Until before the box answers again", async () => {
+  const preview = vi
+    .fn<Preview>()
+    .mockResolvedValueOnce(CHOSEN)
+    .mockReturnValue(new Promise(() => {}));
+  const el = await mount(preview);
+  await expect.poll(() => shownUntil(el)).toBe("22:30");
+  await savedUntil(el, { "contact-name": "Ana" });
+  expect(shownUntil(el)).toBe("23:45");
+  await vi.waitFor(() => expect(preview.mock.lastCall![0]).not.toHaveProperty("until"));
+  expect(shownUntil(el)).toBe("23:45");
+});
+
+it("keeps showing a saved Until when the time is emptied during the save", async () => {
+  const el = await mount(answers());
+  await savedUntil(el, { "booking-time": "" });
+  expect(shownUntil(el)).toBe("23:45");
+});
+
+it("asks the box again after a save when Until was cleared during it", async () => {
+  const preview = answers();
+  const el = await mount(preview);
+  await set(el, "booking-until", "23:45");
+  await saved(el);
+  const write = el.writeCompletion();
+  preview.mockResolvedValue({ ...CHOSEN, until: "01:50" });
+  await set(el, "booking-until", "");
+  field(el, "booking-until").dispatchEvent(new FocusEvent("focusout"));
+  await set(el, "booking-time", "23:50");
+  await expect.poll(() => shownUntil(el)).toBe("01:50");
+  preview.mockResolvedValue({ ...CHOSEN, until: "01:50", lostUntil: "23:45" });
+  expect(write.succeeded()).toBe(false);
+  await expect.poll(() => shownUntil(el)).toBe("01:50");
+  expect(el.shadowRoot!.textContent).toContain(
+    BOOKINGS_STRINGS.en["booking.end_lost"].replace("{until}", "23:45"),
+  );
+});
+
+it("shows the box's own end after saving an Until the box could not keep", async () => {
+  const preview = vi
+    .fn<Preview>()
+    .mockResolvedValueOnce(CHOSEN)
+    .mockResolvedValueOnce({ ...CHOSEN, until: "01:45", lostUntil: "23:45" })
+    .mockReturnValue(new Promise(() => {}));
+  const el = await mount(preview);
+  await set(el, "booking-until", "23:45");
+  await set(el, "booking-time", "23:50");
+  await expect.poll(() => shownUntil(el)).toBe("01:45");
+  await saved(el);
+  const write = el.writeCompletion();
+  await set(el, "contact-name", "Ana");
+  expect(write.succeeded()).toBe(false);
+  await el.updateComplete;
+  expect(shownUntil(el)).toBe("01:45");
+  expect(await patched(el)).toStrictEqual({ contactName: "Ana" });
+});
+
+it("keeps, shows and sends an Until retyped during the save, even back to the saved one", async () => {
+  const el = await mount(answers());
+  await savedUntil(el, { "booking-until": "23:55" });
+  expect([shownUntil(el), save(el).disabled]).toEqual(["23:55", false]);
+  expect(await patched(el)).toStrictEqual({ ...SLOT, until: "23:55" });
+  await set(el, "booking-time", "21:00");
+  expect(await patched(el)).toStrictEqual({
+    ...SLOT,
+    bookingTime: "21:00",
+    until: "23:55",
+    untilFor: "20:30",
+  });
+  await set(el, "booking-time", "20:30");
+  await set(el, "booking-until", "23:45");
+  expect(await patched(el)).toStrictEqual({ ...SLOT, until: "23:45" });
+});
+
+it("has nothing to save once only the saved Until is left, and closes when nothing newer was typed", async () => {
+  const el = await mount(answers({ ...CHOSEN, until: "23:45" }));
+  await savedUntil(el, { "contact-name": "Ana" });
+  await set(el, "contact-name", "Ines Prats");
+  expect([shownUntil(el), save(el).disabled]).toEqual(["23:45", true]);
+  await set(el, "booking-until", "23:55");
+  await saved(el);
+  expect(el.writeCompletion().succeeded()).toBe(true);
+  expect(el.open).toBe(false);
+});
+
+it("keeps a new booking's typed Until when the window stays open", async () => {
+  const el = await add(answers());
+  await fillAdd(el);
+  await savedUntil(el, { "contact-name": "Ana" });
+  expect(await saved(el)).toMatchObject({ until: "23:45", contactName: "Ana" });
 });
 
 it("marks Time or Until for a time that does not exist, until it changes", async () => {

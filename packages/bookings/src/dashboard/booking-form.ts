@@ -297,7 +297,7 @@ export class BookingForm extends LitElement {
     this.#asked = undefined;
   }
 
-  /** The tables saving sends: none where staff did not change them. */
+  /** The tables saving sends: only where staff changed them or the department. */
   #changedChoice(): ReturnType<typeof sentChoice> {
     const saved = this.booking ? this.#baseline : undefined;
     const moved = saved !== undefined && saved.departmentId !== this.departmentId;
@@ -328,8 +328,6 @@ export class BookingForm extends LitElement {
     if (same("date", "time", "until")) {
       delete patch.bookingDate;
       delete patch.bookingTime;
-      delete patch.until;
-      delete patch.untilFor;
     }
     for (const field of [
       "partySize",
@@ -446,6 +444,7 @@ export class BookingForm extends LitElement {
           this.#baseline = { ...submitted };
           scope?.commit(submitted);
           if (scope?.isDirty()) {
+            if (this.booking && submitted.until !== "") this.#handOverUntil(submitted, scope);
             if (holdsNoTable(this.choice) && !holdsNoTable(submitted.choice)) {
               this.#choose(submitted.departmentId === this.departmentId ? submitted.choice : []);
               // The question may read as it did, and its answer was just cleared.
@@ -460,6 +459,21 @@ export class BookingForm extends LitElement {
         return true;
       },
     };
+  }
+
+  /** An end the box holds is not a typed one: the box applies its own rule to it, and the field
+   * shows it from `answer`. */
+  #handOverUntil(submitted: BookingDraft, scope: DraftScope<BookingDraft>): void {
+    if (!this.answer?.lostUntil)
+      this.answer = {
+        ...(this.answer ?? savedAnswer(this.booking, [])!),
+        until: submitted.until,
+      };
+    if (this.until === submitted.until) this.until = "";
+    // The question may read as it did, and its answer may be from before the save.
+    else if (this.until === "") this.#stopAsking();
+    this.#baseline = { ...submitted, until: "" };
+    scope.commit(this.#baseline);
   }
 
   override willUpdate(changed: PropertyValues): void {
