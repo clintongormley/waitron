@@ -412,6 +412,8 @@ Si alguien no puede trabajar el martes por la tarde de esta semana, cambia a **P
 
 Si puedes ver los salarios, pulsa un importe subrayado del coste de personal para ver el desglose y quién queda fuera. Al elegir un área, los totales del día y de la semana solo incluyen esa área. Para consultar la semana completa de una persona en todas las áreas, abre **Horas y coste de esta semana…** junto a su nombre.
 
+Antes de asignar un turno, mira en **Persona** las fechas en ámbar bajo el nombre de la persona para saber hasta cuándo puede librar.
+
 Para empezar una semana vacía, elige **Copiar la semana anterior**. Obtendrás un borrador de todas las áreas, aunque solo estés viendo una. Se copian los turnos publicados o, si no se publicaron, los del borrador. Antes de publicar, revisa los huecos por permisos aprobados, cuentas inactivas u horarios que no encajan ese día.
 
 Para consultar el personal sin salir de la semana, haz clic en **Personal necesario** mientras mantienes pulsada la tecla Ctrl (Cmd en Mac). En **Mes**, selecciona una fecha y haz lo mismo con una temporada o un día especial.
@@ -460,7 +462,7 @@ solicitudes pendientes de aprobación.
 
 Para rechazar una solicitud, pulsa **Rechazar…**, comprueba los datos y pulsa **Rechazar solicitud**. Puedes indicar el motivo. Lo verá quien hizo la solicitud. Si es un cambio de turno, lo verán las dos personas.
 
-En **Aprobaciones**, comprueba qué turnos tendrás que cubrir antes de aprobar una ausencia. Al aprobarla, se quitan los turnos futuros del borrador y del cuadrante publicado. Los que ya han empezado se mantienen. No puedes aprobar un cambio que asigne a alguien un turno que empiece en un día de ausencia aprobado.
+En **Aprobaciones**, comprueba qué turnos tendrás que cubrir antes de aprobar una ausencia. Si pide vacaciones, comprueba cuántos días le quedarían si las aprobaras. Al aprobarla, se quitan los turnos futuros del borrador y del cuadrante publicado. Los que ya han empezado se mantienen. No puedes aprobar un cambio que asigne a alguien un turno que empiece en un día de ausencia aprobado.
 
 Al aprobar una ausencia, también se retiran los cambios abiertos de los turnos que se quitan. Si alguien ya ha aceptado uno, decide primero sobre ese cambio.
 

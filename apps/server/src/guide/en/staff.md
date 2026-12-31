@@ -391,6 +391,8 @@ If someone can’t work on Tuesday evening this week, switch to **Person**. Open
 
 If you can see pay, select an underlined staff cost to see the breakdown and who’s left out. Choosing an area limits the day and week totals to that area. To check someone’s whole week across all areas, open **Hours and cost this week…** beside their name.
 
+Before assigning a shift, check the amber dates under the person’s name in **Person** to see when they need to take time off.
+
 To start an empty week, choose **Copy previous week**. You get a draft for all areas, even if you’re viewing just one. It uses the published shifts, or the draft if nothing was published. Before publishing, check for gaps where someone is on leave, their account is inactive or their hours no longer fit that day.
 
 To check staffing without leaving the week, Ctrl-click **Staffing needs** (Cmd-click on a Mac). In **Month**, you can do the same with a season or special day after selecting a date.
@@ -437,7 +439,7 @@ also withdraws offers waiting for a manager’s decision.
 
 To decline a request, choose **Decline…**, check the details and choose **Decline request**. You can give a reason. The person who asked will see it. For a shift swap, both people will see it.
 
-In **Approvals**, check which shifts you’ll need to cover before you approve time off. Approval removes future shifts from the draft and published rota. Shifts that have started stay. You can’t approve a swap that gives someone a shift starting on an approved day off.
+In **Approvals**, check which shifts you’ll need to cover before you approve time off. For a holiday request, check how many days the person would have left if you approved it. Approval removes future shifts from the draft and published rota. Shifts that have started stay. You can’t approve a swap that gives someone a shift starting on an approved day off.
 
 Approving time off also withdraws open swaps for the shifts it removes. If a colleague has already accepted one, decide that swap first.
 

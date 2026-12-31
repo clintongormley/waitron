@@ -400,6 +400,8 @@ Si algú no pot treballar el dimarts de vesprada d’esta setmana, canvia a **Pe
 
 Si pots vore els sous, prem un import subratllat del cost de personal per a vore el desglossament i qui en queda fora. Si tries una àrea, els totals del dia i de la setmana només inclouen eixa àrea. Per a consultar la setmana sencera d’una persona en totes les àrees, obri **Hores i cost d’esta setmana…** al costat del seu nom.
 
+Abans d’assignar un torn, mira en **Persona** les dates en ambre davall del nom de la persona per a saber fins quan pot fer festa.
+
 Per a començar una setmana buida, tria **Copia la setmana anterior**. Tindràs un esborrany de totes les àrees, encara que només en veges una. Es copien els torns publicats o, si no es van publicar, els de l’esborrany. Abans de publicar, revisa els buits per permisos aprovats, comptes inactius o horaris que no encaixen aquell dia.
 
 Per a consultar el personal sense eixir de la setmana, fes Ctrl-clic a **Necessitats de personal** (Cmd-clic en un Mac). A **Mes**, pots fer el mateix amb una temporada o un dia especial després de seleccionar una data.
@@ -446,7 +448,7 @@ persones. Això també retira les ofertes que esperen la decisió d’un respons
 
 Per a rebutjar una sol·licitud, tria **Rebutja…**, comprova les dades i tria **Rebutja la sol·licitud**. Pots indicar el motiu. El veurà qui ha fet la sol·licitud. Si és un canvi de torn, el veuran les dos persones.
 
-En **Aprovacions**, comprova quins torns hauràs de cobrir abans d’aprovar una absència. Quan l’aproves, es lleven els torns futurs de l’esborrany i del quadrant publicat. Els que ja han començat es mantenen. No pots aprovar un canvi que assigne a algú un torn que comence en un dia d’absència aprovat.
+En **Aprovacions**, comprova quins torns hauràs de cobrir abans d’aprovar una absència. Si demana vacances, comprova quants dies li quedarien si les aprovares. Quan l’aproves, es lleven els torns futurs de l’esborrany i del quadrant publicat. Els que ja han començat es mantenen. No pots aprovar un canvi que assigne a algú un torn que comence en un dia d’absència aprovat.
 
 En aprovar una absència, també es retiren els canvis oberts dels torns que es lleven. Si algú ja n’ha acceptat un, decidix primer sobre eixe canvi.
 
