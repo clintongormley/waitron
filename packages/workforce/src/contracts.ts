@@ -288,7 +288,7 @@ function refuseChangedPay(stored: readonly StoredContract[], drafts: readonly Co
             after ? { ...after, toCheck: false } : null,
           )
         )
-          throw new AppError("contract.pay_change", {});
+          throw new AppError("contract.pay_change", { startsOn: day });
       }
     }
   }
