@@ -2658,6 +2658,12 @@ async function bootServer(
   });
   type BoxRoutes = ModuleRouteContext & Required<Pick<ModuleRouteContext, "phonePaymentAvailable">>;
   const bookings = enabledCustomerBookings(enabledAtStart);
+  const issuing = {
+    admission: tradingAdmission,
+    backend: nodeBackend,
+    clock: tillClock,
+    invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
+  };
   const routeCtx: BoxRoutes = {
     phonePaymentAvailable: (tx) =>
       phonePaymentAvailable(tx, {
@@ -2692,13 +2698,7 @@ async function bootServer(
     renderReceiptLogo: drawLogoRasters,
     core: {
       ...moduleCoreServices(tradingContext, tableRemovals, () => tillClock.now().instant, bookings),
-      bookingAdvances: bookingAdvanceServices(tradingContext, {
-        admission: tradingAdmission,
-        backend: nodeBackend,
-        clock: tillClock,
-        log,
-        invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
-      }),
+      bookingAdvances: bookingAdvanceServices(tradingContext, { ...issuing, log }),
     },
     fiscalDrain: {
       filing: filesRecords,
@@ -2725,12 +2725,7 @@ async function bootServer(
       wake: wakeFiscalDrain,
       now,
       tradingContext,
-      trading: {
-        admission: tradingAdmission,
-        backend: nodeBackend,
-        clock: tillClock,
-        invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
-      },
+      trading: issuing,
     },
     log,
   );
