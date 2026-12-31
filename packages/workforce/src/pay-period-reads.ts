@@ -1,4 +1,4 @@
-import { and, asc, desc, gt, lt, lte, sql } from "drizzle-orm";
+import { and, asc, desc, gt, inArray, lt, lte, sql } from "drizzle-orm";
 import type { Database, Transaction } from "@waitron/db";
 import type { Period } from "./projection.js";
 import type { PayPeriodClosure } from "./record-types.js";
@@ -39,15 +39,18 @@ export async function readClosureDates(tx: Transaction) {
     .orderBy(asc(payPeriodClosures.closedAt), asc(payPeriodClosures.id));
 }
 
-export async function readClosurePolicies(tx: Transaction) {
+export async function readClosurePolicies(tx: Transaction, closureIds: string[]) {
   const rows = await tx
     .select({
+      id: payPeriodClosures.id,
       start: payPeriodClosures.periodStart,
       end: payPeriodClosures.periodEnd,
       policy: sql<string | null>`json_extract(${payPeriodClosures.snapshot}, '$.paidBreakPolicy')`,
     })
-    .from(payPeriodClosures);
-  return rows.map(({ start, end, policy }) => ({
+    .from(payPeriodClosures)
+    .where(inArray(payPeriodClosures.id, closureIds));
+  return rows.map(({ id, start, end, policy }) => ({
+    id,
     period: { start, end },
     snapshot: policy === null ? {} : { paidBreakPolicy: JSON.parse(policy) as PaidBreakPolicy },
   }));

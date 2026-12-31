@@ -101,6 +101,8 @@ export async function closePayPeriod(
     paidBreakPolicy: PaidBreakPolicy | null;
     preparedAdjustments?: Awaited<ReturnType<typeof preparePayPeriodAdjustments>>;
     origin: JobOrigin;
+    /** Runs in the same transaction, and not when the period was already closed. */
+    afterClose?: (tx: Transaction, closure: PayPeriodClosure) => Promise<void>;
   },
 ): Promise<PayPeriodClosure> {
   validatePeriod(input.period);
@@ -253,5 +255,6 @@ export async function closePayPeriod(
   await tx
     .insert(payPeriodClosures)
     .values({ ...closure, periodStart: input.period.start, periodEnd: input.period.end });
+  await input.afterClose?.(tx, closure);
   return closure;
 }

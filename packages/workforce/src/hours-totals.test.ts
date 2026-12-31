@@ -1,147 +1,41 @@
-import type { CountryWorkRules, RuleFigures } from "@waitron/country";
-import {
-  CORE_MIGRATIONS,
-  saveVenueFields,
-  withTransaction,
-  type Database,
-  type Transaction,
-} from "@waitron/db";
-import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
+import { CORE_MIGRATIONS, withTransaction, type Transaction } from "@waitron/db";
+import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { jobOrigin } from "@waitron/shared";
 import { eq, sql } from "drizzle-orm";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { StatementSync } from "node:sqlite";
+import { setImmediate } from "node:timers/promises";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  appendChainEntries,
   copyRows,
   insertAbsence,
   insertDraftShift,
   seedPerson,
   seedRosterWeek,
 } from "../test/fixtures.js";
+import {
+  at,
+  clock,
+  close,
+  closeMonth,
+  counted,
+  hire,
+  hm,
+  mins,
+  owedBy,
+  read,
+  run,
+  suite,
+  totals,
+  winter,
+  work,
+} from "../test/hours-fixtures.js";
 import * as api from "./index.js";
+import { readRecordedEntriesForPeople } from "./record-reads.js";
 
-const migrations = [CORE_MIGRATIONS, api.WORKFORCE_MIGRATIONS];
-const suite = useVenueDb({ migrations });
-const second = useVenueDb({ migrations });
-const run = <T>(body: (tx: Transaction) => Promise<T>) => withTransaction(suite.db, body);
+vi.mock("./record-reads.js", { spy: true });
 
-let nodeId: string;
-/** Madrid has no public holiday in September 2026, one in August, October and November, and three in
- * December. */
-beforeEach(async () => {
-  await seedVenue(suite.db, { timeZone: "Europe/Madrid", dayCutover: "06:00" });
-  await run((tx) => saveVenueFields(tx, { province: "Madrid" }, null));
-  nodeId = await seedNode(suite.db);
-});
-
-/** "3:30", "-1:24" or "12" as minutes. */
-function mins(time: string): number {
-  const [hours, minutes = "0"] = time.replace(/^-/, "").split(":");
-  return (time.startsWith("-") ? -1 : 1) * (Number(hours) * 60 + Number(minutes));
-}
-/** Minutes as "3:30". */
-function hm(minutes: number): string {
-  const size = Math.abs(minutes);
-  return `${minutes < 0 ? "-" : ""}${Math.floor(size / 60)}:${String(size % 60).padStart(2, "0")}`;
-}
-/** A time of day in winter in Madrid, as the instant. */
-const winter = (day: string, time: string) => new Date(`${day}T${time}:00+01:00`).toISOString();
-const at = (day: string, time = "13:00") => new Date(winter(day, time));
-
-interface Terms {
-  from: string;
-  to?: string;
-  hours: string;
-  extra?: RuleFigures["extraHours"]["kind"];
-  figures?: Partial<RuleFigures>;
-}
-let profiles = 0;
-/** One contract, whose terms change at each further `later` row. */
-async function hire(personId: string, terms: Terms, ...later: Terms[]): Promise<string> {
-  const { db } = suite;
-  const [contract] = await db
-    .insert(api.employments)
-    .values({ personId, startDate: terms.from, endDate: terms.to ?? null })
-    .returning();
-  const employmentId = contract!.id;
-  const { profileStart }: CountryWorkRules = await api.readCountryWork(db);
-  for (const { from: startsOn, hours, extra = "time_off", figures } of [terms, ...later]) {
-    const name = `Profile ${++profiles}`;
-    const [profile] = await db
-      .insert(api.ruleProfiles)
-      .values({ name, nameFolded: name.toLowerCase() })
-      .returning();
-    const profileId = profile!.id;
-    const extraHours = { ...profileStart.extraHours, kind: extra };
-    await db.insert(api.ruleProfileVersions).values({
-      profileId,
-      startsOn: "2026-01-01",
-      figures: { ...profileStart, extraHours, ...figures },
-    });
-    await db.insert(api.employmentTerms).values({
-      employmentId,
-      startsOn,
-      fullTime: mins(hours) >= mins("40"),
-      minutesPerWeek: mins(hours),
-      profileId,
-    });
-  }
-  return employmentId;
-}
-
-const clock = (
-  personId: string,
-  entryKind: "in" | "out" | "break_start" | "break_end",
-  eventAt: string,
-  db: Database | Transaction = suite.db,
-) =>
-  appendChainEntries(db, nodeId, [
-    {
-      personId,
-      entryKind,
-      eventAt,
-      eventOffsetMinutes: 60,
-      recordedByPersonId: personId,
-      extension: {
-        authorKind: "worker",
-        direction: null,
-        missingEntryKind: null,
-        respondsToEntryId: null,
-        payPeriodClosureId: null,
-      },
-      origin: jobOrigin("dashboard"),
-    },
-  ]);
-/** Works `time` from `day` on, at most 8 hours a day from 9:00. */
-async function work(personId: string, day: string, time: string, tx?: Transaction): Promise<void> {
-  if (tx === undefined) return run((own) => work(personId, day, time, own));
-  const date = new Date(`${day}T08:00:00Z`);
-  for (let left = mins(time); left > 0; left -= 480) {
-    await clock(personId, "in", date.toISOString(), tx);
-    const ends = new Date(date.getTime() + Math.min(left, 480) * 60_000);
-    await clock(personId, "out", ends.toISOString(), tx);
-    date.setUTCDate(date.getUTCDate() + 1);
-  }
-}
-
-/** On the 4th of the month after, at 10:00. */
-async function close(...months: string[]): Promise<void> {
-  for (const month of months) {
-    const period = api.resolvePayPeriod({ frequency: "monthly", anchorDate: null }, `${month}-01`);
-    await run((tx) =>
-      api.closePayPeriod(tx, {
-        nodeId,
-        period,
-        clock: { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] },
-        now: `${period.end.slice(0, 7)}-04T09:00:00.000Z`,
-        paidBreakPolicy: null,
-        origin: jobOrigin("dashboard"),
-      }),
-    );
-  }
-}
+const second = useVenueDb({ migrations: [CORE_MIGRATIONS, api.WORKFORCE_MIGRATIONS] });
 
 const plan = (personId: string, day: string, starts: string, ends: string) =>
   insertDraftShift(suite.db, {
@@ -159,14 +53,6 @@ async function publish(...mondays: string[]): Promise<void> {
       .set({ status: "published", publishedAt: "2026-12-01T09:00:00.000Z" })
       .where(eq(api.rosterVersions.id, id));
   }
-}
-
-const read = (month: string, now: Date, personIds?: string[]) =>
-  run((tx) => api.readHoursTotals(tx, { month, now, personIds, policy: null }));
-async function totals(personId: string, month: string, now: Date): Promise<api.PersonTotals> {
-  const [person, ...others] = await read(month, now, [personId]);
-  expect(others).toEqual([]);
-  return person!;
 }
 
 /** The month with its minutes as text, after checking that the card's lines add up. */
@@ -192,21 +78,6 @@ function monthOf({ month }: api.PersonTotals) {
     without: hm(month.withoutHoursMinutes),
   };
 }
-function owedBy({ runs }: api.PersonTotals, index = 0) {
-  const { owed } = runs[index]!;
-  const { monthEnd, question, forPayroll } = owed;
-  return {
-    total: hm(owed.totalMinutes),
-    owed: owed.owed.map(({ minutes, by }) => `${hm(minutes)} by ${by}`),
-    makeUp: owed.makeUp.map(({ minutes, month, by }) => `${hm(minutes)} from ${month} by ${by}`),
-    lines: owed.lines.map((line) => `${line.kind} ${hm(line.minutes)}`),
-    monthEnd: monthEnd && `${hm(monthEnd.differenceMinutes)} leaves ${hm(monthEnd.totalMinutes)}`,
-    question: question && `${hm(question.minutes)} from ${question.months.join(", ")}`,
-    start: hm(forPayroll.startMinutes),
-    most: hm(forPayroll.mostMinutes),
-  };
-}
-
 describe("the design's people", () => {
   describe("Javier, Either", () => {
     let javier: string;
@@ -753,17 +624,6 @@ describe("a month", () => {
   });
 });
 
-/** Hired and counted from `from`, unless `before` says otherwise. */
-async function counted(
-  { from, hours = "40", ...terms }: Partial<Terms> & { from: string },
-  before: Partial<typeof api.beforeWaitron.$inferInsert> = {},
-  ...later: Terms[]
-): Promise<{ personId: string; employmentId: string }> {
-  const personId = await seedPerson(suite.db, `Person ${profiles}`);
-  const employmentId = await hire(personId, { from, hours, ...terms }, ...later);
-  await suite.db.insert(api.beforeWaitron).values({ employmentId, countFrom: from, ...before });
-  return { personId, employmentId };
-}
 const holiday = (personId: string, startsOn: string, endsOn = startsOn) =>
   insertAbsence(suite.db, { personId, startsOn, endsOn, status: "approved" });
 
@@ -1031,9 +891,9 @@ describe("holidays", () => {
     expect(await holidaysOf(personId, now)).toMatchObject({ payroll: 1, left: 2 });
     await suite.db.insert(api.payrollAdditions).values({ ...paid, days: 2 });
     expect(await holidaysOf(personId, now)).toMatchObject({ payroll: 3, left: 0 });
-    expect(await listed()).toEqual([unsure.personId]);
+    expect(await listed()).toEqual([personId, unsure.personId].sort());
     await correct(unsure.employmentId, 0, 0, "2027-02-11T10:00:00.000Z");
-    expect(await listed()).toEqual([]);
+    expect(await listed()).toEqual([personId]);
   });
 
   it("do not keep somebody whose contract ended before counting starts", async () => {
@@ -1060,12 +920,8 @@ describe("the hours kept between reads", () => {
     eva = await seedPerson(suite.db, "Eva");
     await work(eva, "2026-12-01", "8");
   });
-
-  it("are read again only for the person with a new entry", async () => {
-    const ben = await seedPerson(suite.db, "Ben");
-    await work(ben, "2026-12-01", "40");
-    await run((tx) => worked(tx));
-    await work(eva, "2026-12-02", "2");
+  /** How many clock entries each read of whole people had while `body` ran. */
+  async function entriesRead(body: () => Promise<void>): Promise<number[]> {
     const all = StatementSync.prototype.all;
     const sizes: number[] = [];
     const spy = vi.spyOn(StatementSync.prototype, "all").mockImplementation(function (
@@ -1077,11 +933,22 @@ describe("the hours kept between reads", () => {
       return rows;
     });
     try {
-      expect(await run((tx) => worked(tx))).toBe("10:00");
-      expect(await run((tx) => worked(tx, ben))).toBe("40:00");
+      await body();
     } finally {
       spy.mockRestore();
     }
+    return sizes;
+  }
+
+  it("are read again only for the person with a new entry", async () => {
+    const ben = await seedPerson(suite.db, "Ben");
+    await work(ben, "2026-12-01", "40");
+    await run((tx) => worked(tx));
+    await work(eva, "2026-12-02", "2");
+    const sizes = await entriesRead(async () => {
+      expect(await run((tx) => worked(tx))).toBe("10:00");
+      expect(await run((tx) => worked(tx, ben))).toBe("40:00");
+    });
     expect(sizes).toEqual([4]);
   });
 
@@ -1097,26 +964,120 @@ describe("the hours kept between reads", () => {
     expect(await run((tx) => worked(tx))).toBe("11:00");
   });
 
-  it("follow the paid break, and the one a closed month had", async () => {
-    await run(async (tx) => {
-      for (const day of ["2026-11-02", "2026-12-02"]) {
-        await clock(eva, "in", winter(day, "09:00"), tx);
-        await clock(eva, "break_start", winter(day, "12:00"), tx);
-        await clock(eva, "break_end", winter(day, "12:15"), tx);
-        await clock(eva, "out", winter(day, "17:00"), tx);
-      }
-    });
+  describe("with a paid break", () => {
     const policy = { thresholdMinutes: 360, allowanceMinutes: 15 };
     const hours = async (month: string, paid: typeof policy | null) => {
       const input = { month, now: at("2026-12-20"), personIds: [eva], policy: paid };
       const [person] = await run((tx) => api.readHoursTotals(tx, input));
       return hm(person!.month.workedMinutes);
     };
-    expect(await hours("2026-12", null)).toBe("15:45");
-    expect(await hours("2026-12", policy)).toBe("16:00");
-    expect(await hours("2026-11", policy)).toBe("8:00");
-    await close("2026-11");
-    expect(await hours("2026-11", policy)).toBe("7:45");
+    beforeEach(() =>
+      run(async (tx) => {
+        for (const day of ["2026-11-02", "2026-12-02"]) {
+          await clock(eva, "in", winter(day, "09:00"), tx);
+          await clock(eva, "break_start", winter(day, "12:00"), tx);
+          await clock(eva, "break_end", winter(day, "12:15"), tx);
+          await clock(eva, "out", winter(day, "17:00"), tx);
+        }
+      }),
+    );
+
+    it("follow it, and the one a closed month had", async () => {
+      expect(await hours("2026-12", null)).toBe("15:45");
+      expect(await hours("2026-12", policy)).toBe("16:00");
+      expect(await hours("2026-11", policy)).toBe("8:00");
+      await close("2026-11");
+      const sizes = await entriesRead(async () => {
+        expect(await hours("2026-11", policy)).toBe("7:45");
+        expect(await hours("2026-12", policy)).toBe("16:00");
+      });
+      expect(sizes).toEqual([10]);
+    });
+
+    it("are not read again when a month closes with the same one", async () => {
+      expect(await hours("2026-11", policy)).toBe("8:00");
+      await closeMonth("2026-11", { paidBreakPolicy: policy });
+      const sizes = await entriesRead(async () => {
+        expect(await hours("2026-11", policy)).toBe("8:00");
+        expect(await hours("2026-12", policy)).toBe("16:00");
+      });
+      expect(sizes).toEqual([]);
+    });
+
+    it("follow a change made after a month closed with the same one", async () => {
+      expect(await hours("2026-11", policy)).toBe("8:00");
+      await closeMonth("2026-11", { paidBreakPolicy: policy });
+      expect(await hours("2026-11", policy)).toBe("8:00");
+      expect(await hours("2026-11", null)).toBe("8:00");
+      expect(await hours("2026-12", null)).toBe("15:45");
+    });
+  });
+
+  it("are filled one person at a time, letting other work run between them", async () => {
+    const ben = await seedPerson(suite.db, "Ben");
+    await work(ben, "2026-12-01", "40");
+    const turns: number[] = [];
+    let isDone = false;
+    const sizes = await entriesRead(async () => {
+      const filling = api.prepareWorkedDays(suite.db).then(() => (isDone = true));
+      for (let turn = 1; !isDone; turn++) {
+        turns.push(turn);
+        await setImmediate();
+      }
+      await filling;
+    });
+    expect([...sizes].sort((a, b) => a - b)).toEqual([2, 10]);
+    expect(turns.length).toBeGreaterThan(2);
+    await work(eva, "2026-12-02", "2");
+    const later = await entriesRead(async () => {
+      expect(await run((tx) => worked(tx))).toBe("10:00");
+      expect(await run((tx) => worked(tx, ben))).toBe("40:00");
+    });
+    expect(later).toEqual([4]);
+  });
+
+  describe("while a transaction adds 5 hours, with somebody to read again", () => {
+    let ben: string;
+    beforeEach(async () => {
+      ben = await seedPerson(suite.db, "Ben");
+      await run((tx) => worked(tx));
+      await work(ben, "2026-12-01", "2");
+    });
+    /** The answer of `held`, which waits at its read of the entries until `other` has its own. */
+    async function beside(held: () => Promise<string>, other: () => Promise<string>) {
+      const real = await vi.importActual<typeof import("./record-reads.js")>("./record-reads.js");
+      let answer = "";
+      vi.mocked(readRecordedEntriesForPeople).mockImplementationOnce(async (...args) => {
+        const entries = await real.readRecordedEntriesForPeople(...args);
+        answer = await other();
+        return entries;
+      });
+      return { held: await held(), other: answer };
+    }
+    const added = (body: (inside: () => Promise<string>, tx: Transaction) => Promise<void>) =>
+      run(async (tx) => {
+        const here = AsyncLocalStorage.snapshot();
+        await work(eva, "2026-12-02", "5", tx);
+        await body(() => here(() => worked(tx)), tx);
+      });
+
+    it("give a read outside it the hours without them", async () => {
+      const here = AsyncLocalStorage.snapshot();
+      const outside = () => here(() => worked(suite.db));
+      await added(async (inside) => {
+        expect(await beside(outside, inside)).toEqual({ held: "8:00", other: "13:00" });
+      });
+    });
+
+    it("give its own read the hours with them", async () => {
+      const here = AsyncLocalStorage.snapshot();
+      const outside = () => here(() => worked(suite.db));
+      await added(async (inside, tx) => {
+        expect(await inside()).toBe("13:00");
+        await work(ben, "2026-12-02", "1", tx);
+        expect(await beside(inside, outside)).toEqual({ held: "13:00", other: "8:00" });
+      });
+    });
   });
 
   it("belong to one database", async () => {

@@ -22,7 +22,10 @@ import {
   WorkforceBackend,
   attendanceDays,
   attendanceQuestions,
+  employments,
+  employmentTerms,
   payPeriodClosures,
+  payrollMonths,
   readChain,
   rosterVersions,
   setPayPeriodCloseGraceDays,
@@ -774,6 +777,119 @@ describe("attendance runner job", () => {
       }
     },
   );
+
+  it("saves what the month gives payroll as it closes, and leaves it open when that fails", async () => {
+    const [contract] = await suite.db
+      .insert(employments)
+      .values({ personId, startDate: "2026-01-01" })
+      .returning();
+    const employmentId = contract!.id;
+    await suite.db.insert(employmentTerms).values({
+      employmentId,
+      startsOn: "2026-01-01",
+      fullTime: false,
+      minutesPerWeek: 60,
+    });
+    await withTransaction(suite.db, async (tx) => {
+      const event = { nodeId, personId, origin: jobOrigin("dashboard"), offsetMinutes: 60 };
+      await backend.clockIn(tx, { ...event, at: "2026-01-05T09:00:00Z" });
+      await backend.clockOut(tx, { ...event, at: "2026-01-05T17:00:00Z" });
+    });
+    await settle();
+    const { attendanceJob } = await import("./attendance-loop.js");
+    const at = new Date("2026-02-05T04:00:00Z");
+    const job = attendanceJob({ ...deps(), now: () => at, maxSleepMs: 86_400_000 });
+    const pass = () => job.pass({ now: at, signal: new AbortController().signal });
+
+    await suite.db.execute(sql`create trigger reject_payroll before insert on payroll_months
+      begin select raise(abort, 'payroll refused'); end`);
+    await expect(pass()).rejects.toThrow();
+    expect(await suite.db.select().from(payPeriodClosures)).toEqual([]);
+
+    await suite.db.execute(sql`drop trigger reject_payroll`);
+    await pass();
+    const [closure] = await suite.db.select().from(payPeriodClosures);
+    expect(await suite.db.select().from(payrollMonths)).toMatchObject([
+      {
+        employmentId,
+        month: "2026-01-01",
+        closureId: closure!.id,
+        // 8 hours, less an hour a week for the 27 days from the first clock-in.
+        extraPartTimeMinutes: 249,
+        extraFullTimeMinutes: 0,
+        changesPartTimeMinutes: 0,
+        changesFullTimeMinutes: 0,
+      },
+    ]);
+  });
+
+  it("works everybody's hours out before its write turn, and again for a shift added since", async () => {
+    const [ben] = await seedPersons(suite.db, { displayName: "Ben", role: "staff" });
+    const people = [personId, ben!.id];
+    const contracts = await suite.db
+      .insert(employments)
+      .values(people.map((id) => ({ personId: id, startDate: "2026-01-01" })))
+      .returning();
+    await suite.db.insert(employmentTerms).values(
+      contracts.map(({ id: employmentId }) => ({
+        employmentId,
+        startsOn: "2026-01-01",
+        fullTime: false,
+        minutesPerWeek: 60,
+      })),
+    );
+    const shift = (person: string, day: string) =>
+      withTransaction(suite.db, async (tx) => {
+        const origin = jobOrigin("dashboard");
+        const event = { nodeId, personId: person, origin, offsetMinutes: 60 };
+        await backend.clockIn(tx, { ...event, at: `${day}T09:00:00Z` });
+        await backend.clockOut(tx, { ...event, at: `${day}T17:00:00Z` });
+      });
+    for (const person of people) await shift(person, "2026-01-05");
+    await settle();
+    const { attendanceJob } = await import("./attendance-loop.js");
+    const at = new Date("2026-02-05T04:00:00Z");
+    const job = attendanceJob({ ...deps(), now: () => at, maxSleepMs: 86_400_000 });
+
+    const all = StatementSync.prototype.all;
+    let inTurn = false;
+    const read: [inTurn: boolean, person: unknown][] = [];
+    const statements = vi.spyOn(StatementSync.prototype, "all").mockImplementation(function (
+      this: StatementSync,
+      ...args
+    ) {
+      if (
+        /"event_at".* from "time_entries" where "time_entries"."person_id" in/i.test(this.sourceSQL)
+      )
+        read.push(...args.map((person): [boolean, unknown] => [inTurn, person]));
+      return Reflect.apply(all, this, args) as ReturnType<typeof all>;
+    });
+    const withWriteLock = suite.db.withWriteLock.bind(suite.db);
+    const lock = vi.spyOn(suite.db, "withWriteLock").mockImplementationOnce(async (body) => {
+      await shift(personId, "2026-01-06");
+      await settle();
+      inTurn = true;
+      return withWriteLock(body);
+    });
+    try {
+      await job.pass({ now: at, signal: new AbortController().signal });
+    } finally {
+      lock.mockRestore();
+      statements.mockRestore();
+    }
+    expect(
+      read
+        .filter(([during]) => !during)
+        .map(([, person]) => person)
+        .sort(),
+    ).toEqual([...people].sort());
+    expect(read.filter(([during]) => during)).toEqual([[true, personId]]);
+    const rows = await suite.db.select().from(payrollMonths);
+    const extra = contracts.map(
+      ({ id }) => rows.find((row) => row.employmentId === id)!.extraPartTimeMinutes,
+    );
+    expect(extra[0]! - extra[1]!).toBe(480);
+  });
 
   it("processes an outstanding clock-out before freezing the month", async () => {
     await seed();
