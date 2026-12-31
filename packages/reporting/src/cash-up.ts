@@ -135,7 +135,7 @@ const GIVEN_BACK = sql`case when ${USED} then 0 else r.applied_amount + r.tip_am
 const refundedBy = (paid: SQL) => sql`case when ${USED} then ${paid} else r.method end`;
 
 // Match each keep or payout to the oldest unused cents, including earlier days.
-// Booking receipts and tips used a second time keep the cash fallback.
+// A booking's receipt no card reader took, and tips used a second time, keep the cash fallback.
 function attributedMovements(input: DailyCloseInput) {
   return sql`
     with moves as materialized (${cashMovements(input)}),

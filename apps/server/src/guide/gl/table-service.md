@@ -938,8 +938,8 @@ teléfono a unha persoa supervisora ou responsable para que escolla o seu nome e
 introduza o seu PIN e prema **Autoriza**.
 
 Ás veces os cartos non se devolven desde un punto de venda: unha empresa pagou a súa reserva por
-transferencia bancaria e devólveslle os cartos do mesmo xeito. Para o pagamento dunha reserva podes
-escoller **Fóra de Waitron**, mesmo nun punto de venda que non admite efectivo. Envía ti os cartos,
+transferencia bancaria e devólveslle os cartos do mesmo xeito. Para o pagamento dunha reserva que non
+se cobrou no lector de tarxetas de Waitron podes escoller **Fóra de Waitron**, mesmo nun punto de venda que non admite efectivo. Envía ti os cartos,
 porque Waitron só rexistra a devolución e rectifica o tícket ou a factura. O botón di entón, por
 exemplo, **Rexistra 8,00 € devoltos**. Podes engadir unha referencia en **Nota**. Precisas **Fai
 devolucións en efectivo**, igual que para devolver en efectivo.
@@ -2767,7 +2767,7 @@ Se marchan sen pedir nada, escolle **Pecha a mesa** para devolver o pagamento ou
 diferenza en efectivo, ou escoller **Fóra de Waitron** se a envías ti, por exemplo por transferencia
 bancaria. O seu tícket ou a súa factura rectifícase automaticamente.
 Se a reserva se pagou no lector de tarxetas de Waitron, tamén podes devolver os cartos á mesma
-tarxeta. Nunha conta pagada de máis, esa tarxeta xa está seleccionada, salvo que se devolvan
+tarxeta. Cando unha conta pagada de máis ofrece esa tarxeta, xa está seleccionada, salvo que se devolvan
 primeiro os cartos dos propios comensais.
 Mentres a conta non estea pagada, escolle **Devolve** a carón do pagamento en **Cobra**: ábrese o tícket ou a
 factura do pagamento ([Devolver diñeiro desde un tícket](table-service.md#give-money-back)). Se a

@@ -436,7 +436,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   - Paid offers no payment slip for a tip. The guest’s receipt lists a tip from a booking
     payment by its receipt number (“Tip from advance payment A/1”) and keeps a card tip in the
     original card amount (watcher, 31 December 2026, 14:29).
-  - The day report looks back one payment, oldest first, so it counts tips from booking payments as cash and
+  - The day report looks back one payment, oldest first, so it counts tips from booking payments not taken on the card reader as cash and
     a €1 card tip used, kept again and then used or returned can leave +€1 in card tips and −€1 in
     cash tips, with €1 missing from cash given back for cards if returned in cash (watcher, 2026-12-31).
   - "Bills closed" counts a bill closed after its tip was used at the moment of that use, not of

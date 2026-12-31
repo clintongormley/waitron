@@ -265,8 +265,8 @@ export function choiceAvailability(
   return { dishes, goodwill, extra };
 }
 
-/** Whether a payment's money goes back on the cash way: a guest's cash, and a booking's payment,
- * however the booking paid. */
+/** Whether a payment's money goes back on the cash way: a guest's cash, and a booking's payment
+ * no card reader took. */
 export const onCashWay = (payment: { method: string }) => payment.method !== "card";
 
 export const OUTSIDE_WAITRON = "outside_waitron";

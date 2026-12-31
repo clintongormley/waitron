@@ -871,8 +871,8 @@ a un responsable o encarregat. Esta persona tria el seu nom en **Qui ho aprova**
 PIN i tria **Autoritza**.
 
 De vegades els diners no es retornen des d’una caixa: una empresa va pagar la reserva per transferència
-bancària i li retornes els diners de la mateixa manera. Per al pagament d’una reserva pots triar **Fora
-de Waitron**, fins i tot en una caixa que no accepta efectiu. Envia tu els diners, perquè Waitron només
+bancària i li retornes els diners de la mateixa manera. Per al pagament d’una reserva que no es va
+cobrar en el lector de targetes de Waitron pots triar **Fora de Waitron**, fins i tot en una caixa que no accepta efectiu. Envia tu els diners, perquè Waitron només
 registra la devolució i rectifica el tiquet o la factura. Aleshores el botó diu, per exemple, **Registra
 8,00 € retornats**. Pots afegir una referència a **Nota**. Et cal **Fes devolucions en efectiu**, igual
 que per a retornar en efectiu.
@@ -2732,7 +2732,7 @@ Si se’n van sense demanar res, tria **Tanca la taula** per a retornar el pagam
 retornar la diferència en efectiu, o triar **Fora de Waitron** si l’envies tu, per exemple per
 transferència bancària. El seu tiquet o la seua factura es rectifica automàticament.
 Si la reserva es va pagar en el lector de targetes de Waitron, també pots retornar els diners a la
-mateixa targeta. En un compte pagat de més, eixa targeta ja està seleccionada, llevat que es
+mateixa targeta. Quan un compte pagat de més oferix eixa targeta, ja està seleccionada, llevat que es
 retornen primer els diners dels mateixos comensals.
 Mentre el compte no estiga pagat, tria **Fes una devolució** al costat del pagament en **Cobra**:
 s’obri el tiquet o la factura propis del pagament ([Retorna diners des d’un
