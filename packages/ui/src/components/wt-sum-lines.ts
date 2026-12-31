@@ -1,10 +1,11 @@
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 
 export interface SumLine {
   label: string;
   value: string;
+  action?: TemplateResult | undefined;
   detail?: string | undefined;
 }
 
@@ -30,6 +31,27 @@ export class WtSumLines extends LitElement {
       dt {
         padding-inline-end: var(--wt-space-4);
         overflow-wrap: anywhere;
+      }
+
+      dt:has(wt-button) {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: var(--wt-space-4);
+      }
+
+      dt:has(wt-button) small {
+        flex-basis: 100%;
+      }
+
+      /* Adjacent actions need separate press areas. */
+      dt:has(wt-button) + dd + dt:has(wt-button) {
+        padding-block-start: var(--wt-space-4);
+      }
+
+      dt wt-button {
+        position: relative;
+        margin-block: calc(-1 * var(--wt-space-3));
       }
 
       dd {
@@ -61,8 +83,8 @@ export class WtSumLines extends LitElement {
   override render() {
     return html`<dl aria-label=${this.label || nothing}>
       ${this.lines.map(
-        ({ label, value, detail }) =>
-          html`<dt>${label} ${detail ? html`<small>${detail}</small>` : nothing}</dt>
+        ({ label, value, detail, action }) =>
+          html`<dt>${label}${action ?? " "}${detail ? html`<small>${detail}</small>` : nothing}</dt>
             <dd>${value}</dd>`,
       )}
       <dt class="total">${this.totalLabel}</dt>

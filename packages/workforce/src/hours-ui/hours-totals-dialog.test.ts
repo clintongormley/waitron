@@ -533,6 +533,29 @@ it("keeps Marta's six hours to make up separate from the forecast in both langua
   expect(es.notes).toContain("30 nov 2027");
 });
 
+it("keeps the original payroll hours beside the reduction after a correction", async () => {
+  const result = await balance({
+    lines: [
+      { kind: "month", month: "2026-12", minutes: 300 },
+      {
+        kind: "payroll",
+        month: "2026-12",
+        minutes: -300,
+        id: "p",
+        reduction: { original: 330, less: 30 },
+      },
+    ],
+    owed: [],
+    makeUp: [],
+    totalMinutes: 0,
+    monthEnd: null,
+  });
+  expect(result.figures.slice(2, 4)).toEqual([
+    "On December’s payroll 5 h 30 min, 30 min less since",
+    "−5 h",
+  ]);
+});
+
 it("accounts for carried time, payroll, corrections and lapsed hours and shows a short month", async () => {
   const result = await balance({
     lines: [
@@ -550,7 +573,7 @@ it("accounts for carried time, payroll, corrections and lapsed hours and shows a
   expect(result.figures).toEqual([
     "Before 1 Aug 2026",
     "+4 h",
-    "On September 2026 payroll",
+    "On September’s payroll",
     "−4 h",
     "October 2026",
     "−1 h",

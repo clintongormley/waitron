@@ -125,6 +125,31 @@ it("distinguishes hours to make up and uses the selected year even in January", 
   expect(text(row.phone)).toBe("6 h to make up by 31 Jan · 190 h over in 2026");
 });
 
+it("puts the payroll choice before the deadlines, unless a previous contract needs settling", () => {
+  const active = { ...balance, totalMinutes: 210, payChoice: true };
+  const row = balanceFigures("2026-12-28", "2026-12", active);
+  const host = document.createElement("div");
+  render(row.phone, host);
+  expect(host.textContent).toContain("5\u00a0days");
+  expect(text(row.phone)).toBe("Pay or time off? · 5 days of holiday left");
+  expect(text(row.timeOff)).toBe("3 h 30 min Pay or time off?");
+  const both = balanceFigures("2026-12-28", "2026-12", { ...active, endedDue: ["2026-12-10"] });
+  expect(text(both.phone)).toBe("Contract ended");
+  expect(text(both.timeOff)).toContain("Contract ended 10 Dec 2026");
+  expect(text(both.holidays)).toBe("5 days by 31 Dec 2026");
+});
+
+it("replaces deadlines with the end date even when only holidays are left", () => {
+  const row = balanceFigures("2026-12-28", "2026-12", {
+    ...balance,
+    ended: true,
+    endedDue: ["2026-12-20"],
+  });
+  expect(text(row.timeOff)).toBe("— Contract ended 20 Dec 2026");
+  expect(text(row.holidays)).toBe("5 days");
+  expect(text(row.phone)).toBe("Contract ended");
+});
+
 it("leaves a quiet phone row when there is nothing to settle", () => {
   const row = balanceFigures("2026-12-02", "2026-12", balance);
   expect(text(row.phone)).toBe("");

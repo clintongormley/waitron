@@ -25,7 +25,12 @@ import { staffActivity, attendanceQuestions } from "./schema/attendance.js";
 import { absences } from "./schema/absences.js";
 import { personLimits } from "./schema/person-limits.js";
 import { employments } from "./schema/employments.js";
-import { balanceCorrections, beforeWaitron, payrollAdditions } from "./schema/hours-owed.js";
+import {
+  balanceCorrections,
+  beforeWaitron,
+  payrollAdditions,
+  timeOffChoices,
+} from "./schema/hours-owed.js";
 import { employmentTerms, ruleProfiles } from "./schema/work-rules.js";
 import { shifts } from "./schema/shifts.js";
 import { rosterVersions } from "./schema/roster-versions.js";
@@ -924,6 +929,11 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
       },
       { employmentId: theirs, ...hours, minutes: 7777 },
     ]);
+    await suite.db.insert(timeOffChoices).values([
+      { ...by, month: "2025-12-01", createdAt: early },
+      { ...by, month: "2025-11-01", createdAt: late },
+      { employmentId: theirs, month: "2025-10-01" },
+    ]);
     await suite.db.insert(balanceCorrections).values([
       { ...by, ...timeOff, takeBy: "2026-06-30", reason: "Agreed", createdAt: late },
       { employmentId, ...left, reason: "Counted wrong", createdAt: early },
@@ -934,10 +944,11 @@ describe("WORKFORCE_PERSONAL_DATA", () => {
     const { employments: contracts } = JSON.parse((await download(marta))[0]!.text) as {
       employments: object[];
     };
-    const lists = ["beforeWaitron", "payrollAdditions", "corrections"];
+    const lists = ["beforeWaitron", "payrollAdditions", "corrections", "keptAsTimeOff"];
     expect(contracts.filter((contract) => lists.some((list) => list in contract))).toEqual([
       expect.objectContaining({
         startDate: "2025-03-01",
+        keptAsTimeOff: ["2025-11-01", "2025-12-01"],
         beforeWaitron: [
           {
             countFrom: null,
@@ -1330,6 +1341,7 @@ describe("prepare's reads", () => {
       }));
     });
     expect(plans.map((p) => p.from)).toEqual([
+      "employments",
       "employments",
       "employments",
       "employments",

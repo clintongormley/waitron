@@ -1,4 +1,6 @@
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
+import { pageToast } from "../widgets/page-toast.js";
+import { PayrollWindow } from "./hours-payroll.js";
 import {
   personTotalsModal,
   personTotalsFailure,
@@ -8,7 +10,7 @@ import { monthlyClose } from "./attendance-corrections-screen-close.js";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { QueryController, type LiveData } from "@waitron/dashboard-kit";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { totalsContent } from "@waitron/dashboard-modules/hours-ui";
+import { totalsContent, hoursText } from "@waitron/dashboard-modules/hours-ui";
 import { contractHref } from "@waitron/dashboard-modules";
 import type { HoursTotals, ManagerHours, PersonHoursTotals } from "@waitron/dashboard-modules";
 import { formatMonthTitle, calendarDateKey, isCalendarDate } from "@waitron/shared";
@@ -63,8 +65,10 @@ export class HoursTabs {
       this.host.requestUpdate();
     }
   }
+  #payroll?: PayrollWindow;
   #person?: PersonHoursTotals;
   #personKey = "";
+  #choice: { busy: boolean; saved?: boolean; error?: string } = { busy: false };
   #totalsEntry: DialogEntryHistory;
   #totalsOpener: HTMLElement | null = null;
   #today?: string;
@@ -204,14 +208,76 @@ export class HoursTabs {
     this.#queries.release("person");
     this.#person = undefined;
     this.#personKey = key;
+    this.#payroll?.dispose();
+    this.#payroll = undefined;
+    this.#choice = { busy: false };
     if (id) void this.#readPerson(month, id);
   }
 
   #readPerson(month: string, id: string) {
     return watchPersonTotals(this.#queries, this.#api!.personTotalsQuery(month, id), (data) => {
+      const focused = this.host.shadowRoot?.activeElement;
+      const job = focused?.getAttribute("data-add-payroll");
       this.#person = data;
+      this.#payroll?.refresh(data);
       this.host.requestUpdate();
+      if (job)
+        void this.host.updateComplete.then(() => {
+          if (!focused?.isConnected) this.#focusPayroll(job);
+        });
     });
+  }
+
+  #focusPayroll(job: string) {
+    const root = this.host.shadowRoot!;
+    const id = CSS.escape(job);
+    const target =
+      root.querySelector<HTMLElement>(`[data-add-payroll="${id}"]`) ??
+      root.querySelector<HTMLElement>(`[data-owed="${id}"]`);
+    target?.focus();
+  }
+
+  async #save(
+    personId: string,
+    job: string,
+    action: "remove" | "keep" | "add",
+    send: () => Promise<void>,
+    opener?: HTMLElement,
+  ) {
+    if (this.#choice.busy) return;
+    const choice = (this.#choice = { busy: true });
+    this.host.requestUpdate();
+    try {
+      await send();
+      if (this.#choice !== choice) return;
+      this.#payroll?.dispose();
+      this.#payroll = undefined;
+      this.#choice = { busy: false, saved: action !== "remove" };
+      if (!this.host.liveData) {
+        void this.#readPerson(this.#personMonth(), personId);
+        if (this.active) this.#read();
+      }
+    } catch (error) {
+      if (this.#choice !== choice) return;
+      const code = codeOf(error);
+      if (code === "hours_owed.changed" || code === "hours_owed.month_closed") {
+        const closed = code === "hours_owed.month_closed";
+        this.#payroll?.refuse(closed ? "closed" : "changed");
+        this.#choice = {
+          busy: false,
+          error: hoursText(currentLocale(), closed ? "hours.pay_closed" : "hours.pay_changed"),
+        };
+        void this.#readPerson(this.#personMonth(), personId);
+      } else this.#choice = { busy: false, error: codeMessage(code) };
+      this.host.requestUpdate();
+      return;
+    }
+    const saved = this.#choice;
+    this.host.requestUpdate();
+    await this.host.updateComplete;
+    if (this.#choice !== saved) return;
+    if (opener?.isConnected) opener.focus();
+    else this.#focusPayroll(job);
   }
 
   personDialog() {
@@ -224,21 +290,66 @@ export class HoursTabs {
     const failure =
       id && personTotalsFailure(this.#queries, () => this.#readPerson(this.#personMonth(), id));
     const data = this.#person;
-    return personTotalsModal(
+    return html`${personTotalsModal(
       !!id,
       this.#totalsOpener,
       data ? personTotalsTitle(data.displayName) : t("hours.totals"),
       close,
-      failure ||
+      html`${pageToast(!!this.#choice.saved, hoursText(currentLocale(), "hours.pay_saved"), () => {
+        this.#choice.saved = false;
+        this.host.requestUpdate();
+      })}${
+        (!this.#payroll && failure) ||
         (data
-          ? totalsContent(data, currentLocale(), t("hours.total_difference"))
+          ? totalsContent(data, currentLocale(), t("hours.total_difference"), false, {
+              busy: this.#choice.busy,
+              remove: (rowId, job) =>
+                void this.#save(id!, job, "remove", () => this.#api!.removeFromPayroll(id!, rowId)),
+              keep: (employmentId, months) =>
+                void this.#save(id!, employmentId, "keep", () =>
+                  this.#api!.keepAsTimeOff(id!, { employmentId, months }),
+                ),
+              add: (run, opener, answersQuestion) => {
+                this.#choice = { busy: false };
+                const payroll = new PayrollWindow(
+                  this.host,
+                  run,
+                  { ...data.payroll!, ended: !!run.ending && run.ending < data.today },
+                  answersQuestion,
+                  opener,
+                  () => {
+                    if (this.#payroll !== payroll) return;
+                    this.#payroll?.dispose();
+                    this.#payroll = undefined;
+                    this.#choice = { busy: false };
+                    this.host.requestUpdate();
+                    void this.host.updateComplete.then(() => {
+                      if (opener.isConnected) opener.focus();
+                      else this.#focusPayroll(run.employmentIds.at(-1)!);
+                    });
+                  },
+                  (body) =>
+                    void this.#save(
+                      id!,
+                      body.employmentId,
+                      "add",
+                      () => this.#api!.addToPayroll(id!, body),
+                      opener,
+                    ),
+                );
+                this.#payroll = payroll;
+                this.host.requestUpdate();
+              },
+            })
           : id
             ? this.#personLoading.render()
-            : nothing),
+            : nothing)
+      }`,
       id && !failure && data?.canOpenContract && !data.runs.length
         ? html`<wt-button href=${contractHref(id)}>${t("person.open_contract")}</wt-button>`
         : nothing,
-    );
+      this.#payroll ? "" : this.#choice.error,
+    )}${this.#payroll?.render(this.#choice.busy, this.#choice.error, failure || undefined)}`;
   }
 
   #totals() {

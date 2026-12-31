@@ -13,6 +13,8 @@ export type ScheduleDecision = {
  */
 declare module "@waitron/shared" {
   interface ErrorParams {
+    "hours_owed.month_closed": Record<string, never>;
+    "hours_owed.changed": Record<string, never>;
     "pay_period.invalid": { reason: string };
     /** A profile's figures or a person's differences; an inner field is dotted (`split.allowed`). */
     "work_rules.invalid": { field: string };

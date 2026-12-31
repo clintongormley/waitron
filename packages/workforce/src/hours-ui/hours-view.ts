@@ -869,4 +869,4 @@ declare global {
 }
 
 export type { HoursTotals, PersonHoursTotals } from "../hours-totals-types.js";
-export { totalsContent, totalsStyles } from "./hours-totals-dialog.js";
+export { owedToday, totalsContent, totalsStyles } from "./hours-totals-dialog.js";

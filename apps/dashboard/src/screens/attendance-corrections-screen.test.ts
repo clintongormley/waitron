@@ -17,6 +17,8 @@ import { day, item, lookups } from "../../test/manager-day-fixtures.js";
 
 type Screen = LitElement & { request: ReturnType<typeof createRequest>; liveData?: LiveData };
 const dayRefusal = (root: ShadowRoot) => dayWindow(root)?.querySelector("wt-form-actions")?.error;
+const confirmation = (root: ShadowRoot) =>
+  root.querySelector("wt-toast[open]")?.shadowRoot?.querySelector(".message")?.textContent;
 let locale: string;
 beforeEach(() => {
   locale = currentLocale();
@@ -87,10 +89,18 @@ async function mount(
     heldLookups?: Promise<typeof lookups>;
     workerName?: string;
     carriedDays?: number;
+    unknownYear?: number;
+    daysOnly?: boolean;
+    owedMinutes?: number;
+    removed?: string[];
+    splitPayment?: boolean;
+    keep?: { separate?: boolean; payroll?: boolean; reduced: boolean; requests: unknown[] };
+    prices?: { extraHourCents: number | null; holidayDayCents: number | null };
     totalsToday?: string;
     beforeJob?: boolean;
     priorYear?: boolean;
     ending?: string;
+    countFrom?: string;
   } = {},
 ) {
   const data = {
@@ -115,7 +125,23 @@ async function mount(
   let held: { path: string; promise: Promise<unknown> } | null = null;
   const request = createRequest({
     fetchImpl: async (path, init) => {
+      if (init.method === "DELETE" && options.removed) {
+        options.removed.push(path);
+        return new Response(null, { status: 204 });
+      }
       if (init.method === "POST") {
+        if (
+          options.keep &&
+          path ===
+            "/management-api/attendance/totals/worker/" +
+              (options.keep.payroll ? "payroll" : "keep")
+        ) {
+          options.keep.requests.push(JSON.parse(init.body as string));
+          if (failWrite) return Response.json({ error: { code: failWrite } }, { status: 409 });
+          if (!options.keep.separate && options.keep.requests.length === 1)
+            throw new Error("response lost");
+          return new Response(null, { status: 204 });
+        }
         const command = JSON.parse(init.body as string) as AttendanceCommand;
         commands.push(command);
         if (failWrite === "lost") throw new Error("response lost");
@@ -153,11 +179,14 @@ async function mount(
         if (lookupFailure) throw new Error("lookup offline");
         return Response.json(await (options.heldLookups ?? data.lookups));
       }
+      const extra = options.removed && !options.removed.some((url) => url.endsWith("/extra"));
+      const leave = options.removed && !options.removed.some((url) => url.endsWith("/leave"));
       if (path === "/management-api/attendance/totals/worker?month=2026-10")
         return Response.json({
           displayName: "Ana Worker",
           hasContract: !options.beforeJob,
           yearWorkedMinutes: 480,
+          payroll: options.keep && { month: "2026-10", payableDuringContract: false },
           today: options.totalsToday ?? "2026-10-16",
           personId: "worker",
           month: {
@@ -169,21 +198,94 @@ async function mount(
           },
           runs: [
             {
-              countFrom: options.beforeJob ? jobStart : "2026-01-01",
+              countFrom: options.beforeJob ? jobStart : (options.countFrom ?? "2026-01-01"),
+              employmentIds: ["job"],
+              removable:
+                options.removed &&
+                [
+                  ...(options.splitPayment
+                    ? [{ id: "first", month: "2026-10", minutes: 60, days: null }]
+                    : []),
+                  {
+                    id: "extra",
+                    month: "2026-10",
+                    minutes: options.splitPayment ? 90 : 150,
+                    days: null,
+                  },
+                  { id: "leave", month: "2026-10", minutes: null, days: 3, holidayYear: 2026 },
+                ].filter((row) => !options.removed!.some((url) => url.endsWith("/" + row.id))),
+              prices: options.keep?.payroll
+                ? (options.prices ?? {
+                    extraHourCents: 1260,
+                    holidayDayCents: options.ending ? 5143 : null,
+                  })
+                : undefined,
               ending: options.ending ?? null,
               owed: {
-                totalMinutes: 270,
-                owed: [
-                  { minutes: 240, by: "2026-12-31" },
-                  { minutes: 30, by: "2027-01-31" },
-                ],
-                lines: [],
+                forPayroll: {
+                  startMinutes: options.daysOnly
+                    ? 0
+                    : options.ending || options.keep?.separate
+                      ? 270
+                      : options.keep?.reduced
+                        ? 126
+                        : 210,
+                  mostMinutes: options.daysOnly ? 0 : (options.owedMinutes ?? 270),
+                  canAddSeparately: options.keep?.separate || !!options.keep?.requests.length,
+                },
+                question:
+                  !options.ending &&
+                  options.keep &&
+                  (options.keep.separate || !options.keep.requests.length)
+                    ? {
+                        minutes: options.keep.reduced ? 126 : 210,
+                        months: options.keep.reduced ? ["2026-08", "2026-09"] : ["2026-09"],
+                        reduced: options.keep.reduced,
+                      }
+                    : null,
+                totalMinutes:
+                  options.removed && !extra
+                    ? 495
+                    : options.daysOnly
+                      ? 0
+                      : (options.owedMinutes ?? 270),
+                owed: options.daysOnly
+                  ? []
+                  : [
+                      { minutes: 240, by: options.ending ? null : "2026-12-31" },
+                      { minutes: 30, by: options.ending ? null : "2027-01-31" },
+                    ],
+                lines: options.removed
+                  ? [
+                      { kind: "month", month: "2026-09", minutes: 495 },
+                      ...(options.splitPayment
+                        ? [{ kind: "payroll", id: "first", month: "2026-10", minutes: -90 }]
+                        : []),
+                      ...(extra
+                        ? [
+                            {
+                              kind: "payroll",
+                              id: "extra",
+                              month: "2026-10",
+                              minutes: options.splitPayment ? -135 : -225,
+                            },
+                          ]
+                        : []),
+                    ]
+                  : [],
               },
               holidays: {
+                taken: options.removed ? 22 : 0,
+                payroll: leave ? 3 : 0,
                 year: 2026,
-                left: options.carriedDays ? 30 + options.carriedDays : 5,
+                left:
+                  options.removed && !leave
+                    ? 8
+                    : options.carriedDays
+                      ? 30 + options.carriedDays
+                      : 5,
                 forYear: 30,
-                unknown: null,
+                unknown: options.unknownYear ?? null,
                 by: "2026-12-31",
                 earlier: options.carriedDays ? [{ year: 2025, days: options.carriedDays }] : [],
                 cameIn: [],
@@ -261,7 +363,9 @@ async function mount(
   });
   expect(mounted.el.shadowRoot, "the Hours screen must render the manager's people").not.toBeNull();
   const root = mounted.el.shadowRoot!;
-  if (lookupFailure)
+  if (location.pathname.startsWith("/hours/tab/totals/"))
+    await expect.poll(() => root.querySelector("wt-button[data-payroll]")).toBeTruthy();
+  else if (lookupFailure)
     await expect.poll(() => root.querySelector("[data-read-error]")).not.toBeNull();
   else
     await expect
@@ -1394,4 +1498,400 @@ it("retries Days and the balance from a single page notice", async () => {
   m.allowReads();
   await click(m.root, "[data-read-error] [data-first-read-retry]");
   await expect.poll(() => card()?.querySelector("dd")).toBeTruthy();
+});
+
+function openWorkerTotals() {
+  const prior = location.href;
+  onTestFinished(() => history.replaceState(null, "", prior));
+  history.replaceState(null, "", "/hours/month/2026-10/person/worker/totals-person/worker");
+}
+
+it.each([
+  [true, "Pay the 2 h 6 min left from August and September, or give time off?"],
+  [false, "Pay 3 h 30 min from September, or give time off?"],
+] as const)("confirms Keep after a lost reply (reduced %s)", async (reduced, question) => {
+  openWorkerTotals();
+  const requests: unknown[] = [];
+  const { root } = await mount({ keep: { reduced, requests } });
+  const dialog = () => root.querySelector("[data-person-totals][open]");
+  const text = () => dialog()?.textContent.replace(/\s+/g, " ");
+  await expect.poll(text).toContain(question);
+  const keep = () =>
+    Array.from(dialog()!.querySelectorAll("wt-button")).find(
+      (b) => b.textContent.trim() === "Keep as time off",
+    );
+  expect(text()?.match(/Add to payroll…/g)).toHaveLength(1);
+  keep()!.click();
+  const footer = () => dialog()?.querySelector("wt-form-actions")?.error;
+  await expect.poll(footer).toBe("This browser could not connect to Waitron.");
+  expect(text()).not.toContain("This browser could not connect to Waitron.");
+  keep()!.click();
+  await expect.poll(() => confirmation(root)).toBe("Saved");
+  await expect.poll(keep).toBeUndefined();
+  await expect.poll(() => root.activeElement?.textContent.trim()).toBe("Add to payroll…");
+  expect(text()).not.toContain(question);
+  await expect.poll(text).toContain("Add to payroll…");
+  const choice = { employmentId: "job", months: reduced ? ["2026-08", "2026-09"] : ["2026-09"] };
+  expect(requests).toEqual([choice, choice]);
+});
+
+it("retries the same payroll addition after losing the answer and confirms it was saved", async () => {
+  openWorkerTotals();
+  const requests: unknown[] = [];
+  const { root } = await mount({ keep: { payroll: true, reduced: true, requests } });
+  const button = (label: string) =>
+    Array.from(root.querySelectorAll<HTMLElement>("wt-modal[open] wt-button")).find(
+      (b) => b.textContent.trim() === label,
+    );
+  await expect.poll(() => button("Keep as time off")).toBeTruthy();
+  expect(button("Add to payroll…")).toBeTruthy();
+  button("Add to payroll…")!.click();
+  await expect.poll(() => button("Cancel")).toBeTruthy();
+  button("Cancel")!.click();
+  await expect.poll(() => root.querySelector("[data-payroll]")).toBeNull();
+  expect(root.activeElement).toBe(button("Add to payroll…"));
+  button("Add to payroll…")!.click();
+  const windowText = () =>
+    root.querySelector("wt-modal[data-payroll]")?.shadowRoot?.querySelector("[role=alert]")
+      ?.textContent;
+  await expect
+    .poll(() => root.querySelector("wt-modal[data-payroll]")?.querySelector("wt-sum-lines")?.total)
+    .toBe("€26.46");
+  const payroll = root.querySelector("wt-modal[data-payroll]")!;
+  const minutes = payroll.querySelectorAll("wt-number-stepper")[1]!;
+  minutes.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "5" } }));
+  await expect.poll(() => payroll.querySelector("wt-sum-lines")?.total).toBe("€26.25");
+  button("Save")!.click();
+  await expect.poll(windowText).toContain("This browser could not connect to Waitron.");
+  button("Save")!.click();
+  await expect.poll(() => confirmation(root)).toBe("Saved");
+  expect(button("Keep as time off")).toBeUndefined();
+  expect(root.querySelector("wt-modal[data-payroll]")).toBeNull();
+  await expect.poll(() => root.activeElement?.textContent.trim()).toBe("Add to payroll…");
+  expect(requests[0]).toEqual({
+    id: expect.stringMatching(/^[a-f0-9-]{36}$/),
+    employmentId: "job",
+    month: "2026-10",
+    workedMinutes: 125,
+    holidayDays: 0,
+    answersQuestion: true,
+    seen: { totalMinutes: 270, holidaysLeft: 5 },
+  });
+  expect(requests).toEqual([requests[0], requests[0]]);
+});
+
+it("shows the updated balance after another manager answers and returns to the available action", async () => {
+  openWorkerTotals();
+  history.replaceState(null, "", "/hours/tab/totals/month/2026-10/totals-person/worker");
+  const options = { owedMinutes: 270, keep: { payroll: true, reduced: false, requests: [] } };
+  const { root, refuse } = await mount(options);
+  const add = () => root.querySelector<HTMLElement>("[data-add-payroll]");
+  await expect.poll(add).toBeTruthy();
+  add()!.click();
+  const panel = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-modal"]>("wt-modal[data-payroll]");
+  await expect.poll(panel).toBeTruthy();
+  const modal = panel()!;
+  options.owedMinutes = 60;
+  refuse("hours_owed.changed");
+  const save = modal.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "wt-button[variant=primary]",
+  )!;
+  save.click();
+  await expect.poll(() => modal.textContent).toContain("1 h");
+  expect(save.disabled).toBe(true);
+  modal.querySelector<HTMLElement>("[slot=cancel]")!.click();
+  await expect.poll(panel).toBeNull();
+  expect(modal.open).toBe(false);
+  await expect.poll(() => root.activeElement).toBe(add());
+});
+
+it("can still pay days when another manager has settled the hours", async () => {
+  openWorkerTotals();
+  const requests: unknown[] = [];
+  const options = {
+    ending: "2026-10-10",
+    daysOnly: false,
+    keep: { payroll: true, reduced: false, requests },
+  };
+  const { root, refuse } = await mount(options);
+  const add = () => root.querySelector<HTMLElement>("[data-add-payroll]");
+  await expect.poll(add).toBeTruthy();
+  add()!.click();
+  const panel = () => root.querySelector("wt-modal[data-payroll]")!;
+  await expect.poll(panel).toBeTruthy();
+  const save = () => panel().querySelector<HTMLElement>("wt-button[variant=primary]")!;
+  options.daysOnly = true;
+  refuse("hours_owed.changed");
+  save().click();
+  await expect.poll(() => panel().querySelectorAll("wt-number-stepper").length).toBe(1);
+  refuse(null);
+  save().click();
+  await expect.poll(() => requests[1]).toMatchObject({ workedMinutes: 0, holidayDays: 5 });
+});
+
+it("keeps the typed hours against a refreshed balance and stops saving a closed month", async () => {
+  openWorkerTotals();
+  const requests: unknown[] = [];
+  const options = {
+    owedMinutes: 270,
+    keep: { separate: true, payroll: true, reduced: false, requests },
+  };
+  const { root, refuse, failReads, allowReads } = await mount(options);
+  const add = () =>
+    Array.from(root.querySelectorAll<HTMLElement>("[data-person-totals] wt-button"))
+      .filter((b) => b.textContent.trim() === "Add to payroll…")
+      .at(-1);
+  await expect.poll(add).toBeTruthy();
+  add()!.click();
+  const panel = () => root.querySelector("wt-modal[data-payroll]")!;
+  await expect.poll(panel).toBeTruthy();
+  panel()
+    .querySelector("wt-number-stepper")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1" } }));
+  await expect.poll(() => panel().querySelector("wt-sum-lines")?.total).toBe("€18.90");
+  const save = () =>
+    panel().querySelector("wt-button[variant=primary]") as HTMLElement & { disabled: boolean };
+  const message = () => panel().shadowRoot?.querySelector("[role=alert]")?.textContent;
+  options.owedMinutes = 150;
+  failReads();
+  refuse("hours_owed.changed");
+  save().click();
+  await expect.poll(message).toContain("The hours owed have changed.");
+  const retry = () => panel().querySelector<HTMLElement>("[data-first-read-retry]");
+  await expect.poll(retry).toBeTruthy();
+  expect(save().disabled).toBe(true);
+  allowReads();
+  retry()!.click();
+  await expect.poll(() => panel().textContent).toContain("2 h 30 min");
+  expect(save().disabled).toBe(false);
+  refuse("hours_owed.month_closed");
+  save().click();
+  await expect.poll(message).toContain("The month is closed.");
+  expect(requests[1]).toMatchObject({ workedMinutes: 90, seen: { totalMinutes: 150 } });
+  expect(save().disabled).toBe(true);
+});
+
+it("adds hours below the total without answering the pending question", async () => {
+  openWorkerTotals();
+  const requests: unknown[] = [];
+  const { root } = await mount({
+    keep: { separate: true, payroll: true, reduced: false, requests },
+  });
+  const buttons = () =>
+    Array.from(root.querySelectorAll<HTMLElement>("[data-person-totals] wt-button")).filter(
+      (b) => b.textContent.trim() === "Add to payroll…",
+    );
+  await expect.poll(buttons).toHaveLength(2);
+  buttons()[1]!.click();
+  await expect
+    .poll(() => root.querySelector("[data-payroll]")?.querySelector("wt-sum-lines")?.total)
+    .toBe("€56.70");
+  const payroll = root.querySelector("[data-payroll]")!;
+  payroll
+    .querySelector("wt-number-stepper")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0" } }));
+  await expect.poll(() => payroll.querySelector("wt-sum-lines")?.total).toBe("€6.30");
+  root.querySelector<HTMLElement>("[data-payroll] wt-button[variant=primary]")!.click();
+  await expect.poll(() => requests[0]).toMatchObject({ workedMinutes: 30, answersQuestion: false });
+  const text = () => root.querySelector("[data-person-totals]")?.textContent;
+  await expect.poll(() => confirmation(root)).toBe("Saved");
+  expect(text()).toContain("Keep as time off");
+  await expect.poll(() => root.activeElement).toBe(buttons()[1]);
+});
+
+async function endedTotals(options: Parameters<typeof mount>[0] = {}) {
+  openWorkerTotals();
+  const requests: unknown[] = [];
+  const { root } = await mount({
+    ending: "2026-10-10",
+    keep: { payroll: true, reduced: false, requests },
+    ...options,
+  });
+  return { root, requests, first: () => root.querySelector("[data-person-totals] wt-card") };
+}
+
+it("rejects fractional hours even when the combined minutes are whole", async () => {
+  const { root, first, requests } = await endedTotals();
+  await expect.poll(() => first()?.querySelector("wt-button")).toBeTruthy();
+  first()!.querySelector("wt-button")!.click();
+  const field = () => root.querySelector("[data-payroll]")?.querySelector("wt-number-stepper");
+  await expect.poll(field).toBeTruthy();
+  const input = field()!.shadowRoot!.querySelector("input")!;
+  input.value = "0.5";
+  input.dispatchEvent(new Event("input"));
+  await expect.poll(() => field()!.value).toBe("0.5");
+  root.querySelector<HTMLElement>("[data-payroll] wt-button[variant=primary]")!.click();
+  await expect.poll(() => !!field()?.error || requests.length > 0).toBe(true);
+  expect.soft(requests).toEqual([]);
+  expect(field()?.error).toContain("4 h 30 min");
+});
+
+it.each([null, 0])(
+  "distinguishes an hourly rate of %s from missing pay",
+  async (extraHourCents) => {
+    const { root, first } = await endedTotals({
+      prices: { extraHourCents, holidayDayCents: 5143 },
+    });
+    await expect.poll(() => first()?.querySelector("wt-button")).toBeTruthy();
+    first()!.querySelector("wt-button")!.click();
+    const sum = () => root.querySelector("[data-payroll]")?.querySelector("wt-sum-lines");
+    await expect.poll(() => sum()?.total).toBe("€257.15");
+    expect(sum()!.totalLabel).toBe(extraHourCents === null ? "Holidays" : "Gross pay");
+    expect(sum()!.lines).toHaveLength(extraHourCents === null ? 1 : 2);
+  },
+);
+
+it("keeps the settlement warning without a price", async () => {
+  const { root, first } = await endedTotals({
+    prices: { extraHourCents: null, holidayDayCents: null },
+  });
+  await expect.poll(() => first()?.querySelector("wt-button")).toBeTruthy();
+  first()!.querySelector("wt-button")!.click();
+  await expect
+    .poll(() => root.querySelector("[data-payroll]")?.textContent)
+    .toContain("Not the whole final settlement.");
+  expect(root.querySelector("[data-payroll] wt-sum-lines")).toBeNull();
+});
+
+it("settles an ended contract in one window and can pay just the remaining holidays", async () => {
+  const { root, first, requests } = await endedTotals();
+  await expect.poll(() => first()?.textContent).toContain("Contract ended");
+  expect(first()?.textContent).toContain("Still owed: 4 h 30 min and 5 days of holiday");
+  first()!.querySelector("wt-button")!.click();
+  const panel = () => root.querySelector("[data-payroll]");
+  await expect.poll(() => panel()?.querySelector("wt-sum-lines")?.total).toBe("€313.85");
+  expect(panel()?.textContent).toContain("Not the whole final settlement.");
+  expect.soft(panel()?.textContent).toContain("4 h 30 min and 5 days of holiday");
+  const [hours, minutes, days] = panel()!.querySelectorAll("wt-number-stepper");
+  expect(days!.value).toBe("5");
+  const change = (field: HTMLElement, value: string) =>
+    field.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+  change(days!, "6");
+  const save = () =>
+    panel()!.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[variant=primary]")!;
+  await expect.poll(() => panel()?.querySelector("wt-sum-lines")).toBeNull();
+  expect(days!.error).toBe("");
+  expect(save().disabled).toBe(false);
+  save().click();
+  await expect.poll(() => save().disabled).toBe(true);
+  expect(days!.error).toBe("Enter up to 5 days.");
+  expect(requests).toHaveLength(0);
+  change(hours!, "0");
+  change(minutes!, "0");
+  change(days!, "3");
+  await expect.poll(() => panel()?.querySelector("wt-sum-lines")?.total).toBe("€154.29");
+  save().click();
+  await expect
+    .poll(() => requests[0])
+    .toMatchObject({
+      employmentId: "job",
+      workedMinutes: 0,
+      holidayDays: 3,
+      answersQuestion: false,
+    });
+});
+
+it("leaves days empty when holiday taken before the contract count is unknown", async () => {
+  const { root, first } = await endedTotals({ unknownYear: 2026 });
+  await expect.poll(() => first()?.textContent).toContain("Days left of 2026 not known");
+  expect(first()?.textContent).not.toContain("5 days");
+  first()!.querySelector("wt-button")!.click();
+  const panel = () => root.querySelector("[data-payroll]");
+  await expect.poll(() => panel()?.textContent).toContain("Days left of 2026 not known");
+  const days = panel()!.querySelectorAll("wt-number-stepper")[2]!;
+  expect(days.value).toBe("");
+  expect(days.error).toBe("");
+  const save = panel()!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    "wt-button[variant=primary]",
+  )!;
+  expect(save.disabled).toBe(false);
+  save.click();
+  await expect.poll(() => save.disabled).toBe(true);
+  expect(days.error).not.toBe("");
+});
+
+it("offers no settlement when counting began after the contract ended", async () => {
+  const { root, first } = await endedTotals({ daysOnly: true, countFrom: "2026-10-11" });
+  await expect.poll(first).toBeTruthy();
+  expect(root.querySelector("[data-add-payroll]")).toBeNull();
+});
+
+it("offers only days when the ended contract has no hours left", async () => {
+  const { root, first } = await endedTotals({ daysOnly: true, countFrom: "2026-10-10" });
+  await expect.poll(() => first()?.textContent).toContain("Still owed: 5 days of holiday");
+  first()!.querySelector("wt-button")!.click();
+  const panel = () => root.querySelector("[data-payroll]");
+  await expect.poll(() => panel()?.querySelector("wt-sum-lines")?.total).toBe("€257.15");
+  expect(panel()!.querySelectorAll("wt-number-stepper")).toHaveLength(1);
+  const days = panel()!.querySelector("wt-number-stepper")!;
+  days.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0" } }));
+  await expect.poll(() => panel()!.querySelector("wt-sum-lines")).toBeNull();
+  panel()!.querySelector<HTMLElement>("wt-button[variant=primary]")!.click();
+  await expect.poll(() => days.error).toBe("Enter at least 1 day.");
+});
+
+it("removes the selected payroll entry on its own card and reloads the person", async () => {
+  const removed: string[] = [];
+  const { root } = await endedTotals({ removed });
+  const buttons = () =>
+    Array.from(
+      root.querySelector("[data-person-totals]")?.querySelectorAll("wt-sum-lines") ?? [],
+    ).flatMap((sum) => Array.from(sum.shadowRoot!.querySelectorAll("wt-button")));
+  await expect.poll(() => buttons().length).toBe(2);
+  const [hours, days] = buttons();
+  expect((days!.getRootNode() as ShadowRoot).host.closest("wt-card")?.textContent).toContain(
+    "Holidays in 2026",
+  );
+  for (const [button, amount] of [
+    [hours!, "−3 h 45 min"],
+    [days!, "−3 days"],
+  ] as const) {
+    expect(button.variant).toBe("link");
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(button.closest("dt")!.getBoundingClientRect().height).toBeLessThan(30);
+    expect(button.textContent.trim()).toBe("Remove");
+    expect(button.ariaLabel).toBe("Remove On October’s payroll " + amount);
+    expect(button.closest("dt")?.nextElementSibling?.textContent).toBe(amount);
+  }
+  expect(root.querySelector("[data-person-totals]")?.textContent).not.toContain("2 h 30 min");
+  buttons()[1]!.click();
+  await expect.poll(() => buttons().length).toBe(1);
+  expect(removed).toEqual(["/management-api/attendance/totals/worker/payroll/leave"]);
+  expect(buttons()[0]!.ariaLabel).toContain("−3 h 45 min");
+  buttons()[0]!.click();
+  await expect.poll(() => buttons().length).toBe(0);
+  await expect.poll(() => root.activeElement?.textContent.trim()).toBe("Add to payroll…");
+  expect(root.querySelector("[data-person-totals]")?.textContent).not.toContain("Saved");
+  expect(root.querySelector("wt-toast[open]")).toBeNull();
+  expect(removed[1]).toBe("/management-api/attendance/totals/worker/payroll/extra");
+  expect(
+    Array.from(
+      root.querySelector("[data-person-totals]")?.querySelectorAll("wt-sum-lines") ?? [],
+      (sum) => sum.total,
+    ),
+  ).toEqual(expect.arrayContaining(["8 h 15 min", "8 days"]));
+});
+
+it("keeps adjacent payroll Remove buttons apart on a phone", async () => {
+  const previous = { width: innerWidth, height: innerHeight };
+  onTestFinished(() => page.viewport(previous.width, previous.height));
+  await page.viewport(390, 1050);
+  setLocale("es-ES");
+  const removed: string[] = [];
+  const { root } = await endedTotals({ removed, splitPayment: true });
+  const buttons = () =>
+    Array.from(root.querySelectorAll("[data-person-totals] wt-sum-lines"), (sum) =>
+      sum.shadowRoot!.querySelectorAll("wt-button"),
+    ).find((group) => group.length === 2);
+  await expect.poll(() => buttons()?.length).toBe(2);
+  const [first, second] = [...buttons()!].map((button) => button.getBoundingClientRect());
+  expect(second!.top).toBeGreaterThanOrEqual(first!.bottom);
+  await userEvent.click(buttons()![0]!, {
+    position: { x: first!.width / 2, y: first!.height - 1 },
+    force: true,
+  });
+  await expect
+    .poll(() => removed)
+    .toEqual(["/management-api/attendance/totals/worker/payroll/first"]);
 });

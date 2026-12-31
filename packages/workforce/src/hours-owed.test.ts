@@ -128,15 +128,20 @@ function owed(input: Partial<HoursOwedInput>) {
     owed: result.owed.map((entry) => `${hm(entry.minutes)} by ${entry.by}`),
     makeUp: result.makeUp.map((e) => `${hm(e.minutes)} from ${e.month} by ${e.by}`),
     lines: result.lines.map((line) => {
+      if (line.kind === "payroll")
+        return ["payroll", line.id, line.month, hm(line.minutes)].join(" ");
       const { minutes, kind, ...rest } = line;
       return [kind, ...Object.values(rest), hm(minutes)].join(" ");
     }),
     monthEnd:
       monthEnd &&
       `${monthEnd.month} ${hm(monthEnd.differenceMinutes)} leaves ${hm(monthEnd.totalMinutes)}`,
+    reduced: question?.reduced,
     question: question && `${hm(question.minutes)} from ${question.months.join(", ")}`,
+    entries: forPayroll.entries,
     start: hm(forPayroll.startMinutes),
     most: hm(forPayroll.mostMinutes),
+    canAddSeparately: forPayroll.canAddSeparately,
     given: [...result.givenByPayroll].map(([id, minutes]) => `${id} ${hm(minutes)}`),
     paid: [...result.extraByMonth].map(
       ([month, p]) => `${month} part ${hm(p.partTimeMinutes)} full ${hm(p.fullTimeMinutes)}`,
@@ -179,6 +184,7 @@ describe("Javier, Either", () => {
     expect(owed({ months: [...before, rota] })).toMatchObject({
       owed: ["3:30 by 2027-03-31"],
       monthEnd: "2026-12 -1:24 leaves 2:06",
+      reduced: true,
       question: "2:06 from 2026-11",
       start: "2:06",
       most: "3:30",
@@ -187,7 +193,13 @@ describe("Javier, Either", () => {
   });
   it("sees no month end while the rota is not published to the end of the month", () => {
     const rota = open("2026-12", part("0", EITHER, hours("32", "157:09", "48")));
-    const figures = { monthEnd: null, question: "3:30 from 2026-11", start: "3:30", most: "3:30" };
+    const figures = {
+      reduced: false,
+      monthEnd: null,
+      question: "3:30 from 2026-11",
+      start: "3:30",
+      most: "3:30",
+    };
     const input = { today: "2026-12-05", months: [...before, rota] };
     expect(owed({ ...input, rotaUntil: "2026-12-13" })).toMatchObject(figures);
     expect(owed({ ...input, rotaUntil: "2026-12-30" })).toMatchObject(figures);
@@ -258,6 +270,51 @@ describe("the question of Either", () => {
     open("2026-12", part("0", EITHER)),
   ];
   const before = brought(120);
+  it("offers a separate payroll action only with hours outside the pending choice", () => {
+    expect(owed({ months }).canAddSeparately).toBe(false);
+    expect(owed({ months, before }).canAddSeparately).toBe(true);
+    expect(
+      owed({ months, before, today: "2026-12-22", ending: "2026-12-20" }).canAddSeparately,
+    ).toBe(false);
+    expect(owed({}).canAddSeparately).toBe(false);
+  });
+  it("compares the waiting months together in hours worked, leaving paid hours out", () => {
+    const october = closed("2026-10", part("+6", rules("either", 90)));
+    const november = closed(
+      "2026-11",
+      part("+3", EITHER),
+      part("+2", PAID, { minutesPerWeek: mins("30") }),
+    );
+    expect(owed({ months: [october, november] })).toMatchObject({
+      question: "9:00 from 2026-10, 2026-11",
+      reduced: false,
+    });
+    expect(owed({ months: [october, november, open("2026-12", part("-1"))] })).toMatchObject({
+      question: "8:20 from 2026-10, 2026-11",
+      reduced: true,
+    });
+  });
+  it("uses each contract's rate when they touch in one month", () => {
+    const november = closed(
+      "2026-11",
+      part("+2", rules("either", 90), { before: "2026-11-15" }),
+      part("+3", EITHER, { employmentId: "second", from: "2026-11-15" }),
+    );
+    expect(owed({ months: [november] })).toMatchObject({
+      question: "5:00 from 2026-11",
+      reduced: false,
+    });
+  });
+  it("allows a minute of rounding only below an hour back per hour", () => {
+    const november = closed("2026-11", part("+1:01", rules("either", 30)));
+    expect(owed({ months: [november] })).toMatchObject({
+      question: "1:01 from 2026-11",
+      reduced: false,
+    });
+    expect(owed({ months: [...months.slice(0, 2), open("2026-12", part("-0:01"))] })).toMatchObject(
+      { question: "4:59 from 2026-10, 2026-11", reduced: true },
+    );
+  });
   it("covers every month that waits, and Keep as time off ends it for one", () => {
     expect(owed({ months })).toMatchObject({ question: "5:00 from 2026-10, 2026-11" });
     expect(owed({ months, kept: [{ at: at("2026-12-10"), month: "2026-10" }] })).toMatchObject({
@@ -294,6 +351,16 @@ describe("the question of Either", () => {
 });
 
 describe("an hour that gives 1½ hours back", () => {
+  it("gives the payroll window the worked minutes and rate of each balance in order", () => {
+    const months = [
+      closed("2026-10", part("+1", TIME_OFF)),
+      closed("2026-11", part("+4", rules("either", 90))),
+    ];
+    expect(owed({ months }).entries).toEqual([
+      { minutes: 60, workedMinutes: 60, backMinutesPerHour: 60, waiting: false },
+      { minutes: 360, workedMinutes: 240, backMinutesPerHour: 90, waiting: true },
+    ]);
+  });
   it("owes 9 hours for 6, and 4 on payroll take 6 of them", () => {
     const months = [closed("2026-11", part("+6", rules("time_off", 90)))];
     expect(owed({ months })).toMatchObject({ total: "9:00", start: "6:00", most: "6:00" });
@@ -792,6 +859,15 @@ describe("a contract that has ended", () => {
         ],
       });
     });
+  });
+  it("keeps the payroll line when a leaver's corrected hours give payroll nothing", () => {
+    expect(
+      owed({
+        ending: "2026-12-20",
+        months: [closed("2026-11", part("0"))],
+        payroll: [toPayroll("2026-12-22", "2")],
+      }),
+    ).toMatchObject({ total: "0:00", lines: ["payroll pay 2026-12 0:00"] });
   });
   it("lowers the newest of several rows first", () => {
     expect(

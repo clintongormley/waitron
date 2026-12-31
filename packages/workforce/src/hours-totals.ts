@@ -3,6 +3,8 @@ import { readVenueClock, type Transaction } from "@waitron/db";
 import { addDay, businessDayAt, businessDayBounds, type BusinessDayClock } from "@waitron/shared";
 import { readHolidays } from "@waitron/venue-service";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { readContractPay } from "./contract-pay.js";
+import { extraHour, holidayDayPay, roundCents } from "./work-cost.js";
 import { readApprovedLeave } from "./approved-leave.js";
 import {
   contractHours,
@@ -97,14 +99,18 @@ const hasEnded = ({ ending }: Pick<Run, "ending">, today: string) =>
   ending !== null && ending < today;
 
 /**
- * Whether a run that is over has anything on the payroll of the month asked for, or left to settle:
+ * Whether a run has anything on this payroll or has ended with something left to settle:
  * hours owed, or holidays left or not known.
  */
-export function hasToSettle(run: RunTotals, today: string): boolean {
-  if (!hasEnded(run, today)) return false;
+export function hasToSettle(
+  run: RunTotals,
+  today: string,
+  scope: "listed" | "outstanding" = "listed",
+): boolean {
   const { extra, changes } = run.payroll;
   const onPayroll = [...Object.values(extra), ...Object.values(changes), run.payrollHolidayDays];
-  if (onPayroll.some((amount) => amount !== 0)) return true;
+  if (scope === "listed" && onPayroll.some((amount) => amount !== 0)) return true;
+  if (!hasEnded(run, today)) return false;
   // A run that ended before counting starts gave Waitron nothing to settle.
   if (run.countFrom > run.ending!) return false;
   const { owed, holidays } = run;
@@ -487,8 +493,8 @@ function dayAndInstant(clock: BusinessDayClock) {
 /**
  * What each person worked in `month`, and the hours each run of their contracts is owed today.
  * Without `personIds`: whoever has a contract day or worked in the month; once it is closed, whoever
- * its closing has a row for; and while it is open, whoever left with something on its payroll or,
- * after counting started, with hours owed, or with holidays left or not known.
+ * its closing has a row for; and while it is open, whoever has something on its payroll or,
+ * after counting started, left with hours owed or holidays left or not known.
  */
 export async function readHoursTotals(
   tx: Transaction,
@@ -496,6 +502,10 @@ export async function readHoursTotals(
     /** "2026-12" */
     month: string;
     personIds?: readonly string[];
+    includePayrollPrices?: boolean;
+    includeRemovable?: boolean;
+    /** A choice on a future renewal would prevent the manager from cancelling it. */
+    omitFutureRenewals?: boolean;
     now: Date;
     policy: PaidBreakPolicy | null;
   },
@@ -515,6 +525,7 @@ export async function readHoursHistory(
 
   const data = await readWorkRules(tx, { personIds });
   const country = await readCountryWork(tx);
+  const pay = input.includePayrollPrices ? await readContractPay(tx, { personIds }) : undefined;
   const closures = await readClosureDates(tx);
   const worked = await readWorkedDays(tx, policy, closures);
   const choices = await readChoices(tx, personIds, at);
@@ -644,7 +655,7 @@ export async function readHoursHistory(
     firstMonth,
     closedAt,
     everybody,
-    totals: (key: string) => totalsForMonth(venue, persons, key, choices, personIds),
+    totals: (key: string) => totalsForMonth(venue, persons, key, choices, input, pay),
   };
 }
 
@@ -653,15 +664,44 @@ function totalsForMonth(
   persons: Person[],
   month: string,
   choices: Choices,
-  personIds?: readonly string[],
+  input: Parameters<typeof readHoursTotals>[1],
+  pay: Awaited<ReturnType<typeof readContractPay>> | undefined,
 ) {
-  const { closedAt, today } = venue;
+  const { personIds } = input;
+  const { closedAt, today, data, country } = venue;
   const asked = periodOf(month);
   const year = Number(month.slice(0, 4));
   const people = persons.map((person): PersonTotals => {
     const runs = person.runs
       .filter(({ startsOn }) => startsOn <= today || startsOn < asked.end)
-      .map((run) => runTotals(venue, person, run, month));
+      .map((run) => {
+        const result = runTotals(venue, person, run, month);
+        if (input.omitFutureRenewals)
+          result.totals.employmentIds = run.contracts
+            .filter(({ startDate }, index) => index === 0 || startDate <= today)
+            .map(({ employmentId }) => employmentId);
+        if (input.includeRemovable) {
+          const rows = run.payroll.flatMap(
+            ({ id, month, minutes, days, holidayYear, removedAt }) =>
+              removedAt === null && !closedAt.has(monthOf(month))
+                ? [{ id, month: monthOf(month), minutes, days, holidayYear }]
+                : [],
+          );
+          if (rows.length) result.totals.removable = rows;
+        }
+        if (!pay || run.startsOn > today) return result;
+        const terms = rulesOn(data, person.personId, dayInRun(run, today));
+        if (!terms) return result;
+        const wage = pay.get(terms.termsId);
+        if (!wage) return result;
+        const hour = extraHour(wage, terms, country);
+        const day = holidayDayPay(wage, terms, country);
+        result.totals.prices = {
+          extraHourCents: hour === null ? null : roundCents(hour),
+          holidayDayCents: day === null ? null : roundCents(day),
+        };
+        return result;
+      });
     const hasContract = runs.some(
       ({ totals: { startsOn, ending } }) =>
         startsOn < asked.end && (ending === null || ending >= asked.start),

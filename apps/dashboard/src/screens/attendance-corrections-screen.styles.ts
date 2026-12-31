@@ -5,6 +5,30 @@ import { pageToastStyles } from "../widgets/page-toast.js";
 import { css } from "lit";
 
 const screenStyles = css`
+  [data-person-totals] .page-toast {
+    bottom: calc(2.5 * var(--wt-tap-min) + env(safe-area-inset-bottom));
+  }
+  .payroll-fields,
+  .payroll-duration {
+    display: grid;
+    gap: var(--wt-space-4);
+  }
+  .payroll-fields {
+    --wt-stepper-field-width: 100%;
+  }
+  @media (min-width: 641px) {
+    .payroll-fields > div:has(> .muted) {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--wt-space-2);
+    }
+  }
+  .payroll-duration {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+  .payroll-fields .muted {
+    color: var(--wt-color-text-muted);
+  }
   :host {
     display: block;
     color: var(--wt-color-text);

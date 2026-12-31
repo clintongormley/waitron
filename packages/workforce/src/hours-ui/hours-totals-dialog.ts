@@ -1,10 +1,11 @@
 import type { YearHours } from "../hours-year.js";
 import { lastDay } from "../hours-owed.js";
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import type { PersonMonth, RunHolidays } from "../hours-totals-types.js";
 import {
   addDay,
   capitaliseFirst,
+  conjunctionList,
   formatDateRange,
   formatDayAndMonth,
   formatDayLength,
@@ -12,11 +13,11 @@ import {
   formatMonthName,
   formatPercent,
   formatMonthTitle,
-  formatMonthInSentence,
   centsToDecimal,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-sum-lines.js";
+import type { SumLine } from "@waitron/ui/src/components/wt-sum-lines.js";
 import { hoursText } from "./strings.js";
 
 export const totalsStyles = css`
@@ -45,10 +46,44 @@ export const totalsStyles = css`
     margin-top: var(--wt-space-2);
     color: var(--wt-color-text-muted);
   }
+  .pay-choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+    margin-block: var(--wt-space-3) var(--wt-space-4);
+  }
+  .ended-pay {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
+  }
+  .ended-pay wt-button {
+    flex: none;
+  }
+  @media (max-width: 640px) {
+    .ended-pay {
+      flex-direction: column;
+      align-items: start;
+    }
+  }
+  wt-card .warning + wt-button,
+  wt-card .muted + wt-button {
+    margin-top: var(--wt-space-3);
+  }
   wt-card .warning {
     color: var(--wt-color-warning);
   }
 `;
+
+function unknownDays(h: RunHolidays, countFrom: string, locale: string) {
+  const t = hoursText.bind(null, locale);
+  return h.unknown === null
+    ? nothing
+    : html`<div class="muted">
+        ${t("hours.holiday_unknown", { year: String(h.unknown), date: formatDateRange(countFrom, countFrom, locale) })}
+      </div>`;
+}
 
 export function holidayCard(
   h: RunHolidays,
@@ -56,6 +91,7 @@ export function holidayCard(
   today: string,
   locale: string,
   ended = false,
+  removal?: Removal,
 ) {
   const t = hoursText.bind(null, locale);
   const days = (n: number, signed = false) => {
@@ -64,7 +100,7 @@ export function holidayCard(
   };
   const year = String(h.year);
   const title = t("hours.holiday_title", { year });
-  const lines = [
+  const lines: SumLine[] = [
     ...h.cameIn.map((item) => ({
       label: t("hours.holiday_from", { year: String(item.year) }),
       value: days(item.days, true),
@@ -75,10 +111,28 @@ export function holidayCard(
     })),
     { label: t("hours.holiday_for", { year }), value: days(h.forYear) },
   ];
+  let paid = h.payroll;
+  const previous = [];
+  for (const row of removal?.run.removable ?? []) {
+    if (row.days === null) continue;
+    const label = t("hours.owed_payroll", {
+      month: formatMonthName(Number(row.month.slice(5)), locale),
+    });
+    if (row.holidayYear !== h.year) {
+      const value = days(row.days);
+      previous.push(
+        html`<div>${label} ${value} ${removeButton(removal!, row.id, label, value, locale)}</div>`,
+      );
+      continue;
+    }
+    paid -= row.days;
+    const value = days(-row.days);
+    lines.push({ label, value, action: removeButton(removal!, row.id, label, value, locale) });
+  }
   for (const [key, count] of [
     ["hours.holiday_taken", -h.taken],
     ["hours.holiday_booked", -h.booked],
-    ["hours.holiday_payroll", -h.payroll],
+    ["hours.holiday_payroll", -paid],
     ["hours.holiday_corrected", h.corrected],
   ] as const) {
     if (count) lines.push({ label: t(key), value: days(count, true) });
@@ -100,7 +154,7 @@ export function holidayCard(
         : nothing
     }
     ${h.earlier.map((item) => html`<div class="warning">${t("hours.holiday_earlier", { year: String(item.year), days: days(item.days) })}</div>`)}
-    ${h.unknown === null ? nothing : html`<div class="muted">${t("hours.holiday_unknown", { year: String(h.unknown), date: formatDateRange(countFrom, countFrom, locale) })}</div>`}
+    ${unknownDays(h, countFrom, locale)} ${previous}
   </wt-card>`;
 }
 
@@ -229,7 +283,111 @@ type Balance = Pick<
   "lines" | "totalMinutes" | "owed" | "makeUp" | "monthEnd"
 >;
 
-export function owedCard(b: Balance, countFrom: string, today: string, locale: string) {
+type Run = import("../hours-totals-types.js").PersonHoursTotals["runs"][number];
+type Choice = {
+  add: (run: Run, opener: HTMLElement, answersQuestion: boolean) => void;
+  remove: (id: string, employmentId: string) => void;
+  keep: (employmentId: string, months: readonly string[]) => void;
+  busy: boolean;
+};
+
+function addButton(run: Run, choice: Choice, locale: string, answersQuestion: boolean) {
+  return html`<wt-button
+    variant="secondary"
+    data-add-payroll=${run.employmentIds.at(-1)}
+    .disabled=${choice.busy}
+    @click=${(event: Event) => choice.add(run, event.currentTarget as HTMLElement, answersQuestion)}
+    >${hoursText(locale, "hours.pay_add")}</wt-button
+  >`;
+}
+
+export function owedToday(
+  totalMinutes: number,
+  h: Pick<RunHolidays, "year" | "left" | "unknown">,
+  locale: string,
+) {
+  const t = hoursText.bind(null, locale);
+  const amounts: string[] = [];
+  if (totalMinutes > 0) amounts.push(formatDayLength(totalMinutes, locale));
+  if (h.unknown !== h.year && h.left > 0) {
+    const days = t(h.left === 1 ? "hours.one_day" : "hours.many_days", { n: String(h.left) });
+    amounts.push(t("hours.pay_holiday", { days }));
+  }
+  return amounts.length ? conjunctionList(amounts, locale) : "";
+}
+
+function endedCard(run: Run, choice: Choice, locale: string) {
+  const { ending, holidays: h, owed, countFrom } = run;
+  const t = hoursText.bind(null, locale);
+  const amount = owedToday(owed.totalMinutes, h, locale);
+  if (!ending || ending < countFrom || (!amount && h.unknown === null)) return nothing;
+  return html`<wt-card raised>
+    <div slot="header">${t("hours.ended")}</div>
+    <div class="ended-pay">
+      <div>
+        <div class="warning">
+          ${t("hours.ended_on", { date: formatDateRange(ending, ending, locale) })}
+          ${amount ? t("hours.still_owed", { amount }) : nothing}
+        </div>
+        ${unknownDays(h, countFrom, locale)}
+      </div>
+      ${addButton(run, choice, locale, false)}
+    </div>
+  </wt-card>`;
+}
+
+type Removal = { run: Run; choice: Choice };
+
+function removeButton(
+  { choice, run }: Removal,
+  id: string,
+  label: string,
+  value: string,
+  locale: string,
+) {
+  const remove = hoursText(locale, "hours.pay_remove");
+  return html`<wt-button
+    variant="link"
+    align="start"
+    aria-label=${[remove, label, value].join(" ")}
+    .disabled=${choice.busy}
+    @click=${() => choice.remove(id, run.employmentIds.at(-1)!)}
+    >${remove}</wt-button
+  >`;
+}
+
+function payrollChoice(run: Run, choice: Choice, locale: string) {
+  const question = run.owed.question;
+  const id = run.employmentIds.at(-1)!;
+  const t = hoursText.bind(null, locale);
+  if (!question) return nothing;
+  const months = question.months.map((m) => formatMonthName(Number(m.slice(5)), locale));
+  return html` <div class="warning">
+      ${t(question.reduced ? "hours.pay_left" : "hours.pay_question", {
+        time: formatDayLength(question.minutes, locale),
+        months: conjunctionList(months, locale),
+      })}
+    </div>
+    <div class="pay-choices">
+      ${addButton(run, choice, locale, true)}
+      <wt-button
+        variant="secondary"
+        .loading=${choice.busy}
+        @click=${() => choice.keep(id, question.months)}
+        >${t("hours.keep_time")}</wt-button
+      >
+    </div>`;
+}
+
+export function owedCard(
+  b: Balance,
+  countFrom: string,
+  today: string,
+  locale: string,
+  choice: TemplateResult | typeof nothing = nothing,
+  after: TemplateResult | typeof nothing = nothing,
+  removal?: Removal,
+) {
   const t = hoursText.bind(null, locale);
   const date = (day: string) => formatDateRange(day, day, locale);
   const time = (minutes: number) => formatDayLength(minutes, locale);
@@ -241,21 +399,39 @@ export function owedCard(b: Balance, countFrom: string, today: string, locale: s
         return formatMonthTitle(line.month, locale);
       case "before":
         return t("hours.before_date", { date: date(countFrom) });
-      case "payroll":
-        return t("hours.owed_payroll", { month: formatMonthInSentence(line.month, locale) });
+      case "payroll": {
+        const month = formatMonthName(Number(line.month.slice(5)), locale);
+        return line.reduction
+          ? t("hours.pay_reduced", {
+              month,
+              original: time(line.reduction.original).replaceAll(" ", "\u00a0"),
+              less: time(line.reduction.less).replaceAll(" ", "\u00a0"),
+            })
+          : t("hours.owed_payroll", { month });
+      }
       case "correction":
         return t("hours.holiday_corrected");
       case "lapsed":
         return t("hours.owed_lapsed", { date: date(line.on) });
     }
   };
-  const lines = b.lines.map((line) => ({
-    label: label(line),
-    value: (line.minutes > 0 ? "+" : "") + time(line.minutes),
-  }));
+  const lines = b.lines.map((line) => {
+    const text = label(line);
+    const value = (line.minutes > 0 ? "+" : "") + time(line.minutes);
+    const action =
+      removal && line.kind === "payroll" && removal.run.removable?.some((row) => row.id === line.id)
+        ? removeButton(removal, line.id, text, value, locale)
+        : undefined;
+    return { label: text, value, action };
+  });
   const end = b.monthEnd;
-  return html`<wt-card raised>
+  return html`<wt-card
+    raised
+    tabindex="-1"
+    data-owed=${removal?.run.employmentIds.at(-1) ?? nothing}
+  >
     <div slot="header">${title}</div>
+    ${choice}
     <wt-sum-lines
       .label=${title}
       .lines=${lines}
@@ -264,6 +440,7 @@ export function owedCard(b: Balance, countFrom: string, today: string, locale: s
     ></wt-sum-lines>
     ${end ? html`<div class="muted">${figure(t(end.differenceMinutes > 0 ? "hours.forecast_over" : "hours.forecast_short", { month: formatMonthName(Number(end.month.slice(5)), locale), time: time(Math.abs(end.differenceMinutes)) }), time(short ? -end.totalMinutes : end.totalMinutes))}</div>` : nothing}
     ${(short ? b.makeUp : b.owed).map(({ minutes, by }) => (by ? html`<div class=${today >= addDay(by, -28) ? "warning" : "muted"}>${figure(t(short ? "hours.makeup_by" : "hours.owed_by", { date: date(by) }), time(minutes))}</div>` : nothing))}
+    ${after}
   </wt-card>`;
 }
 
@@ -272,8 +449,10 @@ export function totalsContent(
   locale: string,
   pastDifference: string,
   own = false,
+  choice?: Choice,
 ) {
   const { month, runs, today, tips } = data;
+  const actions = !own && data.payroll ? choice : undefined;
   const year = month.month.slice(0, 4);
   const countsInYear = (run: (typeof runs)[number]) => run.countFrom.slice(0, 4) <= year;
   const difference = !data.hasContract
@@ -282,13 +461,14 @@ export function totalsContent(
       ? hoursText(locale, "hours.month_difference")
       : pastDifference;
   return html`<div class="person-totals">
+    ${actions ? runs.map((run) => (run.ending && run.ending < today ? endedCard(run, actions, locale) : nothing)) : nothing}
     ${runs.length || own ? monthCard(month, runs[0]?.countFrom ?? month.month + "-01", locale, tips, difference) : nothing}
     ${
       runs.length
         ? runs.map(
             (run) => html`
-              ${owedCard(run.owed, run.countFrom, today, locale)}
-              ${holidayCard(run.holidays, run.countFrom, today, locale, !!run.ending && run.ending < today)}
+              ${owedCard(run.owed, run.countFrom, today, locale, actions ? payrollChoice(run, actions, locale) : nothing, actions && run.owed.forPayroll.canAddSeparately ? addButton(run, actions, locale, false) : nothing, actions && { run, choice: actions })}
+              ${holidayCard(run.holidays, run.countFrom, today, locale, !!run.ending && run.ending < today, actions && { run, choice: actions })}
               ${countsInYear(run) ? yearCard(run.year, year, run.countFrom, locale, year < today.slice(0, 4) || (!!run.ending && run.ending < today)) : nothing}
             `,
           )

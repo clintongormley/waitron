@@ -1,0 +1,459 @@
+import { Hono } from "hono";
+import * as packs from "@waitron/country-packs";
+import { beforeEach, expect, it, vi } from "vitest";
+import { registerModulePermissions } from "@waitron/identity";
+import { eq } from "drizzle-orm";
+import {
+  employmentTerms,
+  payrollAdditions,
+  recordPayrollMonth,
+  timeOffChoices,
+} from "@waitron/workforce";
+import { seedPerson } from "@waitron/workforce/test/fixtures.js";
+import {
+  at,
+  close,
+  closeMonth,
+  counted,
+  hire,
+  nodeId,
+  suite,
+  totals,
+  work,
+} from "@waitron/workforce/test/hours-fixtures.js";
+import { mountManagementAttendanceApi } from "./management-attendance-api.js";
+import { ALL_MODULES } from "./modules.js";
+import { sessionHolding } from "./testing/session-holding.js";
+
+let now: Date;
+let app: Hono;
+beforeEach(() => {
+  now = at("2026-12-28");
+  registerModulePermissions(ALL_MODULES.flatMap((m) => m.permissions ?? []));
+  app = new Hono();
+  mountManagementAttendanceApi(app, { db: suite.db, cfg: { nodeId }, now: () => now }, () => {});
+});
+
+async function listed(cookie: string, person: string, month = "2026-12") {
+  const response = await app.request("/management-api/attendance/totals?month=" + month, {
+    headers: { cookie },
+  });
+  const { people } = (await response.json()) as import("@waitron/workforce").HoursTotals;
+  return people.find((row) => row.personId === person)?.balance;
+}
+
+function keep(cookie: string, personId: string, employmentId: string, months = ["2026-11"]) {
+  return app.request("/management-api/attendance/totals/" + personId + "/keep", {
+    method: "POST",
+    headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ employmentId, months }),
+  });
+}
+
+async function novemberOvertime() {
+  const person = await seedPerson(suite.db, "Javier");
+  const employmentId = await hire(person, { from: "2026-11-01", hours: "40", extra: "either" });
+  await work(person, "2026-11-01", "168:16");
+  await close("2026-11");
+  return { person, employmentId };
+}
+
+it("only a schedule manager can keep the requested person's waiting hours as time off", async () => {
+  const { person, employmentId: contract } = await novemberOvertime();
+  await work(person, "2026-12-01", "155:45");
+  const balance = async () => (await totals(person, "2026-12", now)).runs[0]!.owed;
+  expect(await balance()).toMatchObject({ totalMinutes: 210, question: { months: ["2026-11"] } });
+  const reader = await sessionHolding(suite.db, ["workforce.correct"]);
+  const manager = await sessionHolding(suite.db, ["schedule.manage"]);
+  expect(await listed(manager.cookie, person)).toMatchObject({ payChoice: true });
+  expect((await keep(reader.cookie, person, contract)).status).toBe(403);
+  expect((await keep(manager.cookie, reader.personId, contract)).status).toBe(400);
+  expect((await keep(manager.cookie, person, contract, ["2026-12"])).status).toBe(400);
+  expect(await suite.db.select().from(timeOffChoices)).toEqual([]);
+  expect((await keep(manager.cookie, person, contract)).status).toBe(204);
+  expect((await keep(manager.cookie, person, contract)).status).toBe(204);
+  expect((await keep(manager.cookie, person, contract, [])).status).toBe(400);
+  expect((await keep(manager.cookie, person, contract, ["2026-11", "2026-12"])).status).toBe(400);
+  expect(await balance()).toMatchObject({ totalMinutes: 210, question: null });
+  expect(await listed(manager.cookie, person)).not.toHaveProperty("payChoice");
+  expect(await suite.db.select().from(timeOffChoices)).toMatchObject([
+    {
+      employmentId: contract,
+      month: "2026-11-01",
+      createdByPersonId: manager.personId,
+      createdAt: now.toISOString(),
+    },
+  ]);
+});
+
+it("keeps a future renewal out of payroll and time-off choices until it starts", async () => {
+  const person = await seedPerson(suite.db, "Javier");
+  const current = await hire(person, {
+    from: "2026-11-01",
+    to: "2026-12-31",
+    hours: "40",
+    extra: "either",
+  });
+  const renewal = await hire(person, { from: "2027-01-01", hours: "30" });
+  await work(person, "2026-11-01", "168:16");
+  await close("2026-11");
+  const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+  const windowIds = async () => {
+    const response = await app.request(
+      "/management-api/attendance/totals/" + person + "?month=2026-12",
+      {
+        headers: { cookie },
+      },
+    );
+    const { runs } = (await response.json()) as import("@waitron/workforce").PersonHoursTotals;
+    return runs[0]!.employmentIds;
+  };
+  const expectFutureRefused = async (id: string) => {
+    const refused = await keep(cookie, person, id);
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      error: { code: "management.request_invalid", params: { field: "employmentId" } },
+    });
+  };
+  now = at("2026-10-31");
+  expect(await windowIds()).toEqual([current]);
+  await expectFutureRefused(current);
+  now = at("2026-12-28");
+  expect(await windowIds()).toEqual([current]);
+  await expectFutureRefused(renewal);
+  expect((await keep(cookie, person, current)).status).toBe(204);
+  now = at("2027-01-01");
+  expect(await windowIds()).toEqual([current, renewal]);
+});
+
+it("Remove restores the person's hours only for a schedule manager before the month closes", async () => {
+  const { person, employmentId } = await novemberOvertime();
+  const reader = await sessionHolding(suite.db, ["workforce.correct"]);
+  const manager = await sessionHolding(suite.db, ["schedule.manage"]);
+  const [hours, days] = await suite.db
+    .insert(payrollAdditions)
+    .values([
+      { employmentId, month: "2026-12-01", kind: "hours", minutes: 210, answersQuestion: true },
+      { employmentId, month: "2026-12-01", kind: "holidays", days: 1, holidayYear: 2026 },
+    ])
+    .returning();
+  const remove = (cookie: string, who: string, id: string) =>
+    app.request("/management-api/attendance/totals/" + who + "/payroll/" + id, {
+      method: "DELETE",
+      headers: { cookie },
+    });
+  const balance = async () => (await totals(person, "2026-12", now)).runs[0]!.owed;
+  expect((await remove(reader.cookie, person, hours!.id)).status).toBe(403);
+  expect((await remove(manager.cookie, reader.personId, hours!.id)).status).toBe(404);
+  expect((await balance()).totalMinutes).toBe(0);
+  expect((await remove(manager.cookie, person, hours!.id)).status).toBe(204);
+  const removedAt = now.toISOString();
+  now = at("2026-12-29");
+  const second = await sessionHolding(suite.db, ["schedule.manage"]);
+  expect((await remove(second.cookie, person, hours!.id)).status).toBe(204);
+  expect(await balance()).toMatchObject({ totalMinutes: 210, question: { months: ["2026-11"] } });
+  await close("2026-12");
+  const refused = await remove(manager.cookie, person, days!.id);
+  expect(refused.status).toBe(409);
+  expect(await refused.json()).toMatchObject({ error: { code: "hours_owed.month_closed" } });
+  expect(await suite.db.select().from(payrollAdditions)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: hours!.id,
+        removedByPersonId: manager.personId,
+        removedAt,
+      }),
+      expect.objectContaining({ id: days!.id, removedAt: null }),
+    ]),
+  );
+});
+
+function add(cookie: string, person: string, body: object) {
+  return app.request("/management-api/attendance/totals/" + person + "/payroll", {
+    method: "POST",
+    headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+it("puts a leaver's hours and days on the oldest open payroll once, even after a retry", async () => {
+  const person = await seedPerson(suite.db, "Hugo");
+  const employmentId = await hire(person, {
+    from: "2026-11-01",
+    to: "2026-12-20",
+    hours: "40",
+    extra: "either",
+    figures: { holidayDays: 22 },
+  });
+  const manager = await sessionHolding(suite.db, ["schedule.manage"]);
+  await work(person, "2026-11-01", "167:16");
+  await close("2026-11");
+  await work(person, "2026-12-01", "100:57");
+  const balance = async () => (await totals(person, "2026-12", now)).runs[0]!;
+  expect(await balance()).toMatchObject({ owed: { totalMinutes: 150 }, holidays: { left: 3 } });
+  const reader = await sessionHolding(suite.db, ["workforce.correct"]);
+  const body = {
+    id: crypto.randomUUID(),
+    employmentId,
+    month: "2026-12",
+    workedMinutes: 150,
+    holidayDays: 3,
+    answersQuestion: false,
+    seen: { totalMinutes: 150, holidaysLeft: 3 },
+  };
+  const former = await seedPerson(suite.db, "Former");
+  const old = await hire(former, { from: "2026-09-01", to: "2026-10-31", hours: "40" });
+  const early = await add(manager.cookie, former, {
+    ...body,
+    employmentId: old,
+    workedMinutes: 0,
+    holidayDays: 1,
+    seen: { totalMinutes: 0, holidaysLeft: 5 },
+  });
+  expect(early.status).toBe(400);
+  expect(await listed(manager.cookie, person)).toMatchObject({
+    endedDue: ["2026-12-20"],
+    ended: true,
+  });
+  expect((await add(reader.cookie, person, body)).status).toBe(403);
+  expect((await add(manager.cookie, reader.personId, body)).status).toBe(400);
+  const stale = await add(manager.cookie, person, {
+    ...body,
+    seen: { ...body.seen, holidaysLeft: 4 },
+  });
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toMatchObject({ error: { code: "hours_owed.changed" } });
+  for (const change of [
+    { answersQuestion: true },
+    { month: "2027-01" },
+    { holidayDays: 4 },
+    { workedMinutes: 151 },
+    { workedMinutes: 0, holidayDays: 0 },
+    { holidayDays: 1.5 },
+  ]) {
+    expect((await add(manager.cookie, person, { ...body, ...change })).status).toBe(400);
+  }
+  expect(await suite.db.select().from(payrollAdditions)).toEqual([]);
+  expect((await add(manager.cookie, person, body)).status).toBe(204);
+  expect((await add(manager.cookie, person, body)).status).toBe(204);
+  expect(await balance()).toMatchObject({ owed: { totalMinutes: 0 }, holidays: { left: 0 } });
+  expect(await listed(manager.cookie, person)).not.toHaveProperty("endedDue");
+  const common = {
+    employmentId,
+    month: "2026-12-01",
+    createdByPersonId: manager.personId,
+    createdAt: now.toISOString(),
+  };
+  expect(await suite.db.select().from(payrollAdditions)).toMatchObject([
+    { ...common, id: body.id, kind: "hours", minutes: 150 },
+    { ...common, kind: "holidays", holidayYear: 2026, days: 3 },
+  ]);
+  now = at("2027-01-04");
+  const url = "/management-api/attendance/totals/" + person;
+  const headers = { cookie: manager.cookie };
+  const january = async () => (await app.request(url + "?month=2027-01", { headers })).json();
+  const days = (await suite.db.select().from(payrollAdditions)).find((row) => row.days === 3)!;
+  expect(await january()).toMatchObject({
+    runs: [
+      {
+        removable: [
+          { id: body.id, minutes: 150, days: null, month: "2026-12" },
+          { id: days.id, minutes: null, days: 3, month: "2026-12", holidayYear: 2026 },
+        ],
+      },
+    ],
+  });
+  expect(
+    (await app.request(url + "/payroll/" + days.id, { method: "DELETE", headers })).status,
+  ).toBe(204);
+  expect(await january()).toMatchObject({
+    runs: [
+      {
+        removable: [{ id: body.id }],
+        owed: { totalMinutes: 0 },
+        holidays: { left: 3 },
+      },
+    ],
+  });
+  const next = await hire(person, { from: "2027-01-01", hours: "30" });
+  const reused = await add(manager.cookie, person, { ...body, employmentId: next });
+  expect(reused.status).toBe(400);
+  expect(await reused.json()).toMatchObject({
+    error: { code: "management.request_invalid", params: { field: "id" } },
+  });
+});
+
+it("refuses holidays during employment and a second manager's stale answer", async () => {
+  const { person, employmentId } = await novemberOvertime();
+  const first = await sessionHolding(suite.db, ["schedule.manage"]);
+  const second = await sessionHolding(suite.db, ["schedule.manage"]);
+  const body = {
+    id: crypto.randomUUID(),
+    employmentId,
+    month: "2026-12",
+    workedMinutes: 60,
+    holidayDays: 0,
+    answersQuestion: true,
+    seen: { totalMinutes: 210, holidaysLeft: 5 },
+  };
+  expect((await add(first.cookie, person, { ...body, holidayDays: 1 })).status).toBe(400);
+  const responses = await Promise.all(
+    [first, second].map(({ cookie }) => add(cookie, person, { ...body, id: crypto.randomUUID() })),
+  );
+  expect(responses.map((r) => r.status).sort()).toEqual([204, 409]);
+  expect(await responses.find((r) => r.status === 409)!.json()).toMatchObject({
+    error: { code: "hours_owed.changed" },
+  });
+  expect((await totals(person, "2026-12", now)).runs[0]!.owed).toMatchObject({
+    totalMinutes: 150,
+    question: null,
+  });
+});
+
+it("offers December payroll on 4 January until December closes, only to schedule managers", async () => {
+  now = at("2027-01-04");
+  const { person, employmentId } = await novemberOvertime();
+  await work(person, "2026-12-01", "155:45");
+  const manager = await sessionHolding(suite.db, ["schedule.manage"]);
+  const reader = await sessionHolding(suite.db, ["workforce.correct"]);
+  const read = async (cookie: string, route = "attendance/totals/" + person) => {
+    const response = await app.request("/management-api/" + route + "?month=2027-01", {
+      headers: { cookie },
+    });
+    expect(response.status).toBe(200);
+    return response.json();
+  };
+  expect(await read(manager.cookie)).toMatchObject({
+    payroll: { month: "2026-12", payableDuringContract: false },
+  });
+  expect(await read(reader.cookie)).not.toHaveProperty("payroll");
+  expect(await read(manager.cookie, "me/attendance/totals")).not.toHaveProperty("payroll");
+  const id = crypto.randomUUID();
+  const body = {
+    id,
+    employmentId,
+    month: "2026-12",
+    workedMinutes: 60,
+    holidayDays: 0,
+    answersQuestion: true,
+    seen: { totalMinutes: 210, holidaysLeft: 35 },
+  };
+  const saved = await add(manager.cookie, person, body);
+  expect(saved.status).toBe(204);
+  expect(await suite.db.select().from(payrollAdditions)).toMatchObject([
+    { id, month: "2026-12-01" },
+  ]);
+  expect(await read(reader.cookie)).not.toHaveProperty("runs.0.removable");
+  await close("2026-12");
+  expect((await add(manager.cookie, person, body)).status).toBe(204);
+  const late = await add(manager.cookie, person, { ...body, id: crypto.randomUUID() });
+  expect(await late.json()).toMatchObject({ error: { code: "hours_owed.month_closed" } });
+  expect(late.status).toBe(409);
+  expect(await read(manager.cookie)).not.toHaveProperty("runs.0.removable");
+  expect(await read(manager.cookie)).toMatchObject({ payroll: { month: "2027-01" } });
+});
+
+it("shows only pay managers the last terms of an ended contract separately from today's pay", async () => {
+  const person = await seedPerson(suite.db, "Hugo");
+  const old = await hire(person, { from: "2026-11-01", to: "2026-12-10", hours: "30" });
+  const current = await hire(person, { from: "2026-12-20", hours: "0" });
+  await suite.db
+    .update(employmentTerms)
+    .set({ payUnit: "hour", payAmount: 1200, extraHourPay: 1450 })
+    .where(eq(employmentTerms.employmentId, old));
+  await suite.db
+    .update(employmentTerms)
+    .set({ payUnit: "hour", payAmount: 1800, extraHourPay: 2200 })
+    .where(eq(employmentTerms.employmentId, current));
+  const read = async (permissions: string[]) => {
+    const { cookie } = await sessionHolding(suite.db, permissions);
+    const response = await app.request(
+      "/management-api/attendance/totals/" + person + "?month=2026-12",
+      { headers: { cookie } },
+    );
+    expect(response.status).toBe(200);
+    return response.text();
+  };
+  expect(await read(["schedule.manage"])).not.toMatch(
+    /prices|extraHourCents|holidayDayCents|payAmount|amountCents/,
+  );
+  const manager = await sessionHolding(suite.db, ["schedule.manage"]);
+  expect(await listed(manager.cookie, person)).not.toHaveProperty("endedDue");
+  await work(person, "2026-11-01", "8:00");
+  const row = await listed(manager.cookie, person);
+  expect(row).toMatchObject({ endedDue: ["2026-12-10"] });
+  expect(row).not.toHaveProperty("ended");
+  const body = await read(["schedule.manage", "staff_pay.manage"]);
+  expect(JSON.parse(body).runs).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        employmentIds: [old],
+        prices: { extraHourCents: 1450, holidayDayCents: 5143 },
+      }),
+      expect.objectContaining({
+        employmentIds: [current],
+        prices: { extraHourCents: 2200, holidayDayCents: null },
+      }),
+    ]),
+  );
+});
+
+it("offers and pays holidays during employment when the country allows it", async () => {
+  const { person, employmentId } = await novemberOvertime();
+  const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+  const pack = packs.getCountryPack("ES")!;
+  const lookup = vi.spyOn(packs, "getCountryPack").mockReturnValue({
+    ...pack,
+    work: { ...pack.work!, leave: { ...pack.work!.leave, payableDuringContract: true } },
+  });
+  try {
+    const response = await app.request(
+      "/management-api/attendance/totals/" + person + "?month=2026-12",
+      { headers: { cookie } },
+    );
+    expect(await response.json()).toMatchObject({ payroll: { payableDuringContract: true } });
+    const body = {
+      id: crypto.randomUUID(),
+      employmentId,
+      month: "2026-12",
+      workedMinutes: 0,
+      holidayDays: 1,
+      answersQuestion: false,
+      seen: { totalMinutes: 210, holidaysLeft: 5 },
+    };
+    expect((await add(cookie, person, body)).status).toBe(204);
+    expect((await add(cookie, person, body)).status).toBe(204);
+    expect(await suite.db.select().from(payrollAdditions)).toMatchObject([
+      { id: body.id, kind: "holidays", days: 1 },
+    ]);
+  } finally {
+    lookup.mockRestore();
+  }
+});
+
+it("lists carried hours on the oldest open payroll even before the first contract day", async () => {
+  now = at("2026-12-03");
+  await close("2026-10");
+  const { personId, employmentId } = await counted(
+    { from: "2026-12-01", extra: "either" },
+    { owedMinutes: 300, owedBy: "2027-03-31" },
+  );
+  const { cookie } = await sessionHolding(suite.db, ["schedule.manage"]);
+  const november = () => listed(cookie, personId, "2026-11");
+  expect(await november()).toBeUndefined();
+  const { holidays } = (await totals(personId, "2026-12", now)).runs[0]!;
+  const response = await add(cookie, personId, {
+    id: crypto.randomUUID(),
+    employmentId,
+    month: "2026-11",
+    workedMinutes: 300,
+    holidayDays: 0,
+    answersQuestion: false,
+    seen: { totalMinutes: 300, holidaysLeft: holidays.left },
+  });
+  expect(response.status).toBe(204);
+  expect(await november()).toMatchObject({ payrollExtraMinutes: 300 });
+  await closeMonth("2026-11", { afterClose: recordPayrollMonth });
+  now = at("2026-12-05");
+  expect(await november()).toMatchObject({ payrollExtraMinutes: 300 });
+});

@@ -5,6 +5,8 @@ import {
   attendanceAnswers,
   employments,
   employmentTerms,
+  payrollAdditions,
+  timeOffChoices,
   personLimits,
   rosterVersions,
   ruleProfileVersions,
@@ -72,20 +74,19 @@ async function workforceDecisions(db: Database, personId: string) {
       )
       .all(),
   );
-  const contractTerms = await readHistory(db, employmentTerms, (range) =>
-    db
-      .select({ id: employmentTerms.id, at: employmentTerms.createdAt })
-      .from(employmentTerms)
-      .innerJoin(employments, eq(employments.id, employmentTerms.employmentId))
-      .where(
-        and(
-          range,
-          eq(employmentTerms.createdByPersonId, personId),
-          ne(employments.personId, personId),
-        ),
-      )
-      .all(),
-  );
+  const contractDecisions = (
+    table: typeof employmentTerms | typeof payrollAdditions | typeof timeOffChoices,
+    actor = table.createdByPersonId,
+    at: typeof table.createdAt | typeof payrollAdditions.removedAt = table.createdAt,
+  ) =>
+    readHistory(db, table, (range) =>
+      db
+        .select({ id: table.id, at })
+        .from(table)
+        .innerJoin(employments, eq(employments.id, table.employmentId))
+        .where(and(range, eq(actor, personId), ne(employments.personId, personId)))
+        .all(),
+    );
   const profileVersions = await readHistory(db, ruleProfileVersions, (range) =>
     db
       .select({ id: ruleProfileVersions.id, at: ruleProfileVersions.createdAt })
@@ -112,7 +113,16 @@ async function workforceDecisions(db: Database, personId: string) {
     swaps: swaps.sort(byTime),
     rotas: rotas.sort(byTime),
     attendance: attendance.sort(byTime),
-    contractTerms: contractTerms.sort(byTime),
+    contractTerms: (await contractDecisions(employmentTerms)).sort(byTime),
+    payrollAdditions: (await contractDecisions(payrollAdditions)).sort(byTime),
+    payrollRemovals: (
+      await contractDecisions(
+        payrollAdditions,
+        payrollAdditions.removedByPersonId,
+        payrollAdditions.removedAt,
+      )
+    ).sort(byTime),
+    keptAsTimeOff: (await contractDecisions(timeOffChoices)).sort(byTime),
     ruleProfileVersions: profileVersions.sort(byTime),
     personLimits: limits.sort(byTime),
   };

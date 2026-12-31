@@ -725,7 +725,9 @@ export class AttendanceCorrectionsScreen extends LitElement {
   }
   @state() private message = "";
   override updated() {
-    syncPageToast(this.renderRoot.querySelector("wt-toast.page-toast"));
+    this.renderRoot
+      .querySelectorAll<HTMLElementTagNameMap["wt-toast"]>("wt-toast.page-toast")
+      .forEach(syncPageToast);
   }
   #saved(key: HoursMessage, day?: HoursDay) {
     if (!day) return;
