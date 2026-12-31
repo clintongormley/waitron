@@ -69,7 +69,8 @@ export async function readRefundReceipt(
 }
 
 /** The document a reopened bill closed with ({@link closingDocument}), whether the bill's invoice is
- * now a full one, and how it first went out: no `way` when no delivery of it is found. */
+ * now a full one, and how it went out, as {@link firstDeliveryOf} reads it: no `way` when no
+ * delivery of it is found. */
 export interface ClosingCorrection {
   saleId: string;
   fullInvoice: boolean;

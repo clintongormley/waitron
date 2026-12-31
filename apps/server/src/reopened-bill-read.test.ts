@@ -1082,7 +1082,7 @@ describe("who may read GET /api/working-orders/:id/reopening", () => {
     });
   });
 
-  it("says a correction was printed when its email failed, also once a copy is emailed", async () => {
+  it("says a correction was printed when its email could not be queued, also once a copy is emailed", async () => {
     const bill = await finished();
     await reopen(bill.tabId);
     ok(await discountDish(bill.tabId, "Octopus", "9.50"));

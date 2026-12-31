@@ -121,7 +121,7 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
     bill: string;
     opened: string;
     guestHold: string | null;
-    /** When staff last closed it again, if it is now off its table. */
+    /** When staff closed it again, if theirs was the last close and it is now off its table. */
     closedAgain: string | null;
     tableName: string | null;
     billName: string | null;
