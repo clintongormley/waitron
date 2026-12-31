@@ -319,7 +319,7 @@ it.each([
     "department",
     "one booking on two tables as one line",
     [booked("b1", "t1"), booked("b1", "t2")],
-    [bookedLine],
+    ["Bookings in this department: Marta · 2026-12-31 21:00."],
   ],
   [
     "zone",
