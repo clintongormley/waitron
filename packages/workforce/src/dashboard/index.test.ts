@@ -66,3 +66,9 @@ it("refreshes contracts when a person, a contract, its terms or a profile change
     ]),
   });
 });
+
+it("refreshes contracts and rule profiles when a person's limits change", async () => {
+  const { QUERY_DEPENDENCIES } = await import("./live-queries.js");
+  expect(QUERY_DEPENDENCIES.contracts).toContain("person_limits");
+  expect(QUERY_DEPENDENCIES["rule-profiles"]).toContain("person_limits");
+});

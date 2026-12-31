@@ -21,6 +21,7 @@ export const QUERY_DEPENDENCIES = {
     ...CALENDAR_MONTH_PLAN_READS,
   ],
   "rota-warnings": [
+    "person_limits",
     "shifts",
     "roster_versions",
     "persons",

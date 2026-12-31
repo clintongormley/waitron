@@ -5,6 +5,7 @@ import {
   attendanceAnswers,
   employments,
   employmentTerms,
+  personLimits,
   rosterVersions,
   ruleProfileVersions,
   shiftSwaps,
@@ -92,6 +93,19 @@ async function workforceDecisions(db: Database, personId: string) {
       .where(and(range, eq(ruleProfileVersions.createdByPersonId, personId)))
       .all(),
   );
+  const limits = await readHistory(db, personLimits, (range) =>
+    db
+      .select({ id: personLimits.id, at: personLimits.createdAt })
+      .from(personLimits)
+      .where(
+        and(
+          range,
+          eq(personLimits.createdByPersonId, personId),
+          ne(personLimits.personId, personId),
+        ),
+      )
+      .all(),
+  );
 
   return {
     absences: absenceDecisions.sort(byTime),
@@ -100,6 +114,7 @@ async function workforceDecisions(db: Database, personId: string) {
     attendance: attendance.sort(byTime),
     contractTerms: contractTerms.sort(byTime),
     ruleProfileVersions: profileVersions.sort(byTime),
+    ...(limits.length > 0 && { personLimits: limits.sort(byTime) }),
   };
 }
 

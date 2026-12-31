@@ -69,6 +69,7 @@ describe("QUERY_DEPENDENCIES", () => {
       "special_day_dates",
       "opening_hours",
     ]);
+    expect(QUERY_DEPENDENCIES["rota-warnings"]).toContain("person_limits");
     expect(Object.keys(QUERY_DEPENDENCIES)).toEqual([
       "staff-roles",
       "painter-staff-roles",

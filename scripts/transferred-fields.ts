@@ -7,9 +7,6 @@ const columns = (names: string): readonly string[] => names.trim().split(/\s+/);
 export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   adjustment_reasons: columns(`
     id name names kind actions max_percent max_amount note_required position created_at`),
-  availability: columns(`
-    id person_id weekday available_from_minute available_to_minute effective_from effective_to
-    created_at`),
   categories: columns(`id name created_at updated_at parent_id color`),
   convenio_config: columns(`
     id working_days_per_week overtime_model reference_period_days compensation_window_days
@@ -46,6 +43,8 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     id employment_id starts_on full_time minutes_per_week profile_id differences created_at`),
   before_waitron: columns(`
     id employment_id count_from worked_minutes holiday_days owed_minutes owed_by created_at`),
+  person_limits: columns(`
+    id person_id kind weekdays starts_at ends_at from_date until_date created_at`),
   extra_list_items: columns(`id list_id product_id sort max_quantity preselected price portion`),
   extra_lists: columns(`id name customer_name kitchen_name min_picks max_picks sort active`),
   floor_plan_placements: columns(`id plan_id plan_table_id x y width height shape rotation`),

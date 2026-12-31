@@ -75,11 +75,13 @@ const catalanReadme: ReadmeWords = {
     },
     "rota.json": {
       holds:
-        "els teus torns (les seves hores i l’estat de l’horari en què és cadascun), la disponibilitat registrada per a tu i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
+        "els teus torns (les seves hores i l’estat de l’horari en què és cadascun), els dies i les hores en què no pots treballar o que prefereixes, amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
       use: "Serveix per planificar els torns.",
-      sentTo: [`${CONFIG_EXPORT} la teva disponibilitat, també després que te’n vagis.`],
+      sentTo: [
+        `${CONFIG_EXPORT} els dies i les hores en què no pots treballar o que prefereixes, també després que te’n vagis.`,
+      ],
       kept: [
-        "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’ofereixen; res del servidor Waitron del local no esborra la teva disponibilitat ni els teus altres canvis de torn.",
+        "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’ofereixen; res del servidor Waitron del local no esborra els teus altres canvis de torn. Un encarregat o un administrador pot treure els dies i les hores en què no pots treballar o que prefereixes.",
       ],
     },
     "absences.json": {
@@ -153,7 +155,7 @@ const catalanReadme: ReadmeWords = {
     },
     "workforce-decisions.json": {
       holds:
-        "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer. De les condicions de contracte que vas registrar per a altres persones, i de les xifres de perfils de regles que vas registrar, dona les referències dels registres i les dates i hores.",
+        "les decisions que vas prendre sobre absències, canvis de torn i assistència d’altres persones, amb les referències dels registres, els resultats i les dates i hores de les decisions. També recull els períodes dels horaris que vas publicar i quan ho vas fer. De les condicions de contracte i dels dies i les hores en què no poden treballar o tenen preferència que vas registrar per a altres persones, i de les xifres de perfils de regles que vas registrar, dona les referències dels registres i les dates i hores.",
       use: "Serveix per justificar les decisions sobre el personal del local.",
     },
     "handover-activations.json": {
@@ -266,13 +268,13 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "your shifts (their times and the state of the rota each is on), the availability recorded for you, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave.",
+          "your shifts (their times and the state of the rota each is on), the days and times you cannot work or prefer, with who recorded them, and the shift swaps you asked for or were offered, with the other person's name and who decided them. If a manager declined a swap, you also get any reason they gave.",
         use: "Used to plan the rota.",
         sentTo: [
-          "A manager or admin can download a configuration export that holds your availability, including after you leave.",
+          "A manager or admin can download a configuration export that holds the days and times you cannot work or prefer, including after you leave.",
         ],
         kept: [
-          "A shift can be deleted only while its rota is a draft or while it is on no rota, and deleting it deletes the swaps that offer it; nothing in the box deletes your availability or your other swaps.",
+          "A shift can be deleted only while its rota is a draft or while it is on no rota, and deleting it deletes the swaps that offer it; nothing in the box deletes your other swaps. A manager or admin can remove the days and times you cannot work or prefer.",
         ],
       },
       "absences.json": {
@@ -346,7 +348,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "workforce-decisions.json": {
         holds:
-          "the absence, swap and attendance decisions you made about other staff, with record references, outcomes and decision times. It also lists the rota periods you published and when. For contract terms you recorded for other staff, and rule profile figures you recorded, it gives the record references and times.",
+          "the absence, swap and attendance decisions you made about other staff, with record references, outcomes and decision times. It also lists the rota periods you published and when. For contract terms and days and times they cannot work or prefer that you recorded for other staff, and rule profile figures you recorded, it gives the record references and times.",
         use: "Used to account for workforce decisions at the venue.",
       },
       "handover-activations.json": {
@@ -456,13 +458,13 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "tus turnos (sus horas y el estado del cuadrante en que está cada uno), la disponibilidad registrada para ti y los cambios de turno que pediste o te ofrecieron, con el nombre de la otra persona y de quien los decidió. Si se rechazó un cambio, también se incluye el motivo si se indicó.",
+          "tus turnos (sus horas y el estado del cuadrante en que está cada uno), los días y las horas en que no puedes trabajar o que prefieres, con quién los registró, y los cambios de turno que pediste o te ofrecieron, con el nombre de la otra persona y de quien los decidió. Si se rechazó un cambio, también se incluye el motivo si se indicó.",
         use: "Sirve para planificar el cuadrante.",
         sentTo: [
-          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene tu disponibilidad, también después de que te vayas.",
+          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene los días y las horas en que no puedes trabajar o que prefieres, también después de que te vayas.",
         ],
         kept: [
-          "Un turno solo se puede borrar mientras su cuadrante es un borrador o mientras no está en ningún cuadrante, y al borrarlo se borran los cambios de turno que lo ofrecen; nada en el servidor Waitron del local borra tu disponibilidad ni tus demás cambios de turno.",
+          "Un turno solo se puede borrar mientras su cuadrante es un borrador o mientras no está en ningún cuadrante, y al borrarlo se borran los cambios de turno que lo ofrecen; nada en el servidor Waitron del local borra tus demás cambios de turno. Un encargado o un administrador puede quitar los días y las horas en que no puedes trabajar o que prefieres.",
         ],
       },
       "absences.json": {
@@ -540,7 +542,7 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "workforce-decisions.json": {
         holds:
-          "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste. De las condiciones de contrato que registraste para otras personas, y de las cifras de perfiles de reglas que registraste, da las referencias de los registros y las fechas y horas.",
+          "las decisiones que tomaste sobre ausencias, cambios de turno y asistencia de otras personas, con las referencias de los registros, los resultados y las fechas y horas de las decisiones. También recoge los períodos de los cuadrantes que publicaste y cuándo lo hiciste. De las condiciones de contrato y de los días y las horas en que no pueden trabajar o que prefieren que registraste para otras personas, y de las cifras de perfiles de reglas que registraste, da las referencias de los registros y las fechas y horas.",
         use: "Sirve para dar cuenta de las decisiones sobre el personal del local.",
       },
       "handover-activations.json": {
@@ -653,11 +655,13 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
       },
       "rota.json": {
         holds:
-          "els teus torns (les seues hores i l’estat de l’horari en què és cada un), la disponibilitat registrada per a tu i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
+          "els teus torns (les seues hores i l’estat de l’horari en què és cada un), els dies i les hores en què no pots treballar o que preferixes, amb qui els va registrar, i els canvis de torn que vas demanar o que et van oferir, amb el nom de l’altra persona i de qui els va decidir. Si es va rebutjar un canvi, també hi consta el motiu si es va indicar.",
         use: "Servix per a planificar els torns.",
-        sentTo: [`${CONFIG_EXPORT} la teua disponibilitat, també després que te’n vages.`],
+        sentTo: [
+          `${CONFIG_EXPORT} els dies i les hores en què no pots treballar o que preferixes, també després que te’n vages.`,
+        ],
         kept: [
-          "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’oferixen; res del servidor Waitron del local no esborra la teua disponibilitat ni els teus altres canvis de torn.",
+          "Un torn només es pot esborrar mentre el seu horari és un esborrany o mentre no és en cap horari, i en esborrar-lo s’esborren els canvis de torn que l’oferixen; res del servidor Waitron del local no esborra els teus altres canvis de torn. Un encarregat o un administrador pot llevar els dies i les hores en què no pots treballar o que preferixes.",
         ],
       },
       "absences.json": {

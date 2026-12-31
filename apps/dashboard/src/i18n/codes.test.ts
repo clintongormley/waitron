@@ -1846,6 +1846,11 @@ it("distinguishes an older edit from a profile that is in use", () => {
   expect(codeMessage("rule_profile.in_use", "en")).toBe("This rule profile is in use.");
 });
 
+it("calls a limit a rule, as the window that adds one does", () => {
+  expect(codeMessage("person_limit.invalid", "en")).toBe("The rule is invalid.");
+  expect(codeMessage("person_limit.invalid", "es")).toBe("La regla no es válida.");
+});
+
 it("says which way a contract could not be saved", () => {
   expect(
     ["changed", "overlaps", "started", "start_closed", "invalid"].map((reason) =>

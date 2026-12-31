@@ -3,7 +3,12 @@ import { authorizeManager, holds, withManagementRead } from "@waitron/identity";
 import type { ModuleRoutes } from "@waitron/module";
 import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
-import { readContracts, readPersonContracts, savePersonContracts } from "./contracts.js";
+import {
+  addPersonLimit,
+  readContracts,
+  readPersonContracts,
+  savePersonContracts,
+} from "./contracts.js";
 import { setBreakRule, WORKFORCE_SETTINGS } from "./pay-periods.js";
 import {
   createRuleProfile,
@@ -17,6 +22,7 @@ const profiles = "/management-api/rule-profiles";
 const profilePath = "/management-api/rule-profiles/:id";
 const contracts = "/management-api/contracts";
 const contractPath = "/management-api/contracts/:personId";
+const limitsPath = "/management-api/contracts/:personId/limits";
 const run = createErrorBoundary(
   {
     "management_session.required": 401,
@@ -80,6 +86,17 @@ export const WORKFORCE_ROUTES: ModuleRoutes = {
         return c.json(
           await manage(session, (tx, managerId, canManagePay) =>
             savePersonContracts(tx, managerId, c.req.param("personId"), body, canManagePay),
+          ),
+        );
+      }),
+    );
+    app.post(limitsPath, (c) =>
+      run(c, log, async () => {
+        const session = requireManagementSession(c);
+        const body = await readJsonBody<Record<string, unknown>>(c);
+        return c.json(
+          await manage(session, (tx, managerId) =>
+            addPersonLimit(tx, managerId, c.req.param("personId"), body),
           ),
         );
       }),

@@ -113,8 +113,8 @@ regional and local. Gated on the labour advisor; not fiscal.
 
 "can't work Wednesdays"; "Anna only works
 mornings, Monday to Thursday" (owner, 2026-10-22). A preference warns as a broken rule does, in
-words that say it is the person's preference, not their contract. The `availability` table
-exists unused. Shown in A585's picker and warnings. After A586.
+words that say it is the person's preference, not their contract. The `person_limits` table
+holds them; no screen or warning reads it yet. Shown in A585's picker and warnings. After A586.
 
 ## Decisions and deliberate limits
 

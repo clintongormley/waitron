@@ -3,6 +3,7 @@ import { AppError, businessDayAt, foldForUniqueness, isCalendarDate } from "@wai
 import { notInArray } from "drizzle-orm";
 import { refuseOverlaps, type ContractDates } from "./contract-overlaps.js";
 import "./errors.js";
+import { parseLimit } from "./person-limits.js";
 import { employments } from "./schema/employments.js";
 import { beforeWaitron } from "./schema/hours-owed.js";
 import { tipMembers, tipRules } from "./schema/tip-sharing.js";
@@ -29,6 +30,8 @@ function checkRules(
     if (error instanceof SyntaxError) refuse(`${table}.${column}`);
     if (error instanceof AppError && error.code === "work_rules.invalid")
       refuse(`${table}.${error.params.field}`);
+    if (error instanceof AppError && error.code === "person_limit.invalid")
+      refuse(`${table}.${error.params.field.replace(/[A-Z]/g, (at) => `_${at.toLowerCase()}`)}`);
     throw error;
   }
 }
@@ -120,6 +123,24 @@ function validateWorkRules(tables: Readonly<Record<string, readonly Row[]>>): vo
   }
 }
 
+function validateLimits(rows: readonly Row[], dayCutover: string): void {
+  for (const { weekdays: stored, ...row } of rows)
+    checkRules("person_limits", "weekdays", stored, (weekdays) => {
+      const limit = parseLimit(
+        {
+          kind: row.kind,
+          weekdays,
+          startsAt: row.starts_at,
+          endsAt: row.ends_at,
+          fromDate: row.from_date,
+          untilDate: row.until_date,
+        },
+        dayCutover,
+      );
+      if (JSON.stringify(limit.weekdays) !== stored) refuse("person_limits.weekdays");
+    });
+}
+
 export const WORKFORCE_CONFIGURATION_TRANSFER = {
   kind: "tables",
   tables: [
@@ -145,11 +166,18 @@ export const WORKFORCE_CONFIGURATION_TRANSFER = {
       ],
     },
     { name: "before_waitron", omit: ["created_by_person_id"] },
-    { name: "availability" },
+    { name: "person_limits", omit: ["created_by_person_id"] },
     { name: "pay_period_settings" },
     { name: "shift_templates" },
   ],
-  validate: validateWorkRules,
+  validate(
+    tables: Readonly<Record<string, readonly Row[]>>,
+    bundle?: { readonly dayCutover: string },
+  ) {
+    validateWorkRules(tables);
+    // The import always gives the file's own venue.
+    validateLimits(tables.person_limits ?? [], bundle!.dayCutover);
+  },
   async afterImport(tx: Transaction, now: Date) {
     // The import leaves out the exporting person's own contracts.
     const contracts = tx.select({ id: employments.id }).from(employments);

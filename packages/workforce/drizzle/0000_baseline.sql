@@ -81,24 +81,6 @@ CREATE TABLE `attendance_questions` (
 CREATE UNIQUE INDEX `attendance_questions_shift_uq` ON `attendance_questions` (`person_id`,`shift_key`);--> statement-breakpoint
 CREATE UNIQUE INDEX `attendance_questions_subject_uq` ON `attendance_questions` (`id`,`person_id`);--> statement-breakpoint
 CREATE INDEX `attendance_questions_own_day_idx` ON `attendance_questions` (`person_id`,`active`,`resolved_by_entry_id`,`attendance_day_id`,`id`);--> statement-breakpoint
-CREATE TABLE `availability` (
-	`id` text PRIMARY KEY NOT NULL,
-	`person_id` text NOT NULL,
-	`weekday` integer NOT NULL,
-	`available_from_minute` integer NOT NULL,
-	`available_to_minute` integer NOT NULL,
-	`effective_from` text NOT NULL,
-	`effective_to` text,
-	`created_at` text NOT NULL,
-	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "availability_weekday_ck" CHECK("availability"."weekday" between 0 and 6),
-	CONSTRAINT "availability_from_minute_ck" CHECK("availability"."available_from_minute" between 0 and 1440),
-	CONSTRAINT "availability_to_minute_ck" CHECK("availability"."available_to_minute" between 0 and 1440),
-	CONSTRAINT "availability_window_ck" CHECK("availability"."available_to_minute" > "availability"."available_from_minute"),
-	CONSTRAINT "availability_effective_ck" CHECK("availability"."effective_to" is null or "availability"."effective_to" >= "availability"."effective_from")
-);
---> statement-breakpoint
-CREATE INDEX `availability_person_idx` ON `availability` (`person_id`);--> statement-breakpoint
 CREATE TABLE `balance_corrections` (
 	`id` text PRIMARY KEY NOT NULL,
 	`employment_id` text NOT NULL,
@@ -274,6 +256,25 @@ CREATE TABLE `payroll_months` (
 );
 --> statement-breakpoint
 CREATE INDEX `payroll_months_closure_idx` ON `payroll_months` (`closure_id`);--> statement-breakpoint
+CREATE TABLE `person_limits` (
+	`id` text PRIMARY KEY NOT NULL,
+	`person_id` text NOT NULL,
+	`kind` text NOT NULL,
+	`weekdays` text NOT NULL,
+	`starts_at` text,
+	`ends_at` text,
+	`from_date` text,
+	`until_date` text,
+	`created_by_person_id` text,
+	`created_at` text NOT NULL,
+	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	FOREIGN KEY (`created_by_person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "person_limits_kind_ck" CHECK("person_limits"."kind" in ('cannot', 'works_only', 'prefers_not', 'prefers')),
+	CONSTRAINT "person_limits_times_ck" CHECK(case when "person_limits"."starts_at" is null then "person_limits"."ends_at" is null else "person_limits"."ends_at" is not null and "person_limits"."ends_at" <> "person_limits"."starts_at" end),
+	CONSTRAINT "person_limits_dates_ck" CHECK("person_limits"."until_date" >= "person_limits"."from_date")
+);
+--> statement-breakpoint
+CREATE INDEX `person_limits_person_idx` ON `person_limits` (`person_id`);--> statement-breakpoint
 CREATE TABLE `roster_versions` (
 	`id` text PRIMARY KEY NOT NULL,
 	`period_start` text NOT NULL,

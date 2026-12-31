@@ -399,6 +399,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se atopou o perfil de regras.",
     "eu-ES": "Ez da aurkitu arau-profila.",
   },
+  "person_limit.invalid": {
+    en: "The rule is invalid.",
+    es: "La regla no es válida.",
+    "ca-ES": "La regla no és vàlida.",
+    "ca-ES-valencia": "La regla no és vàlida.",
+    "gl-ES": "A regra non é válida.",
+    "eu-ES": "Araua ez da baliozkoa.",
+  },
   "work_rules.invalid": {
     en: "The rule is invalid.",
     es: "La regla no es válida.",

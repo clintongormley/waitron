@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { CORE_MIGRATIONS, newId, withTransaction } from "@waitron/db";
-import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
+import { seedBusinessDay, seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -12,7 +12,9 @@ import { seedFixtureVenue } from "../test/fixtures.js";
 import { type ContractDraft, readPersonContracts, savePersonContracts } from "./contracts.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
 import { closePayPeriod } from "./pay-period-close.js";
+import type { LimitValues, PersonLimit } from "./person-limits.js";
 import { employments } from "./schema/employments.js";
+import { personLimits } from "./schema/person-limits.js";
 import { employmentTerms, ruleProfiles, ruleProfileVersions } from "./schema/work-rules.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
@@ -66,6 +68,7 @@ interface Window {
   person: { personId: string; name: string; status: string };
   revision: number;
   contracts: (ContractDraft & { id: string })[];
+  limits: PersonLimit[];
   profiles: { id: string; name: string; versions: unknown[] }[];
 }
 
@@ -109,6 +112,17 @@ async function manager() {
   };
 }
 
+const limit = (values: Partial<LimitValues & { id: string | null }> = {}) => ({
+  id: null as string | null,
+  kind: "cannot",
+  weekdays: [2],
+  startsAt: null,
+  endsAt: null,
+  fromDate: null,
+  untilDate: null,
+  ...values,
+});
+
 const invalid = (field: string) => ({ status: 400, code: "contract.invalid", params: { field } });
 
 it.each([2250, 2265, 0, 10_080])("saves and reads %i minutes a week", async (minutesPerWeek) => {
@@ -119,6 +133,7 @@ it.each([2250, 2265, 0, 10_080])("saves and reads %i minutes a week", async (min
     person: { personId: ana, name: "Ana", status: "active" },
     revision: 0,
     contracts: [],
+    limits: [],
     profiles: [
       {
         id: profile.id,
@@ -423,9 +438,15 @@ it("lists active and invited people by name with their contracts", async () => {
   expect(await list.json()).toEqual({
     today: TODAY,
     people: [
-      { personId: ana, name: "Ana", status: "active", contracts },
-      { personId: zoe, name: "Zoe", status: "pending", contracts: [] },
-      { personId: expect.any(String), name: "manager", status: "active", contracts: [] },
+      { personId: ana, name: "Ana", status: "active", contracts, limits: [] },
+      { personId: zoe, name: "Zoe", status: "pending", contracts: [], limits: [] },
+      {
+        personId: expect.any(String),
+        name: "manager",
+        status: "active",
+        contracts: [],
+        limits: [],
+      },
     ],
     profiles: [{ id: profile.id, name: "Floor" }],
   });
@@ -856,3 +877,154 @@ it.each(["end", "start", "cancel", "replace terms"])(
     });
   },
 );
+
+describe("limits", () => {
+  it("saves them for somebody without a contract, and keeps them when a save leaves them out", async () => {
+    const { ana, request, read, save } = await manager();
+    const evenings = limit({ weekdays: [5, 1], startsAt: "19:00", endsAt: "02:00" });
+    const past = limit({ kind: "prefers", fromDate: "2026-01-01", untilDate: "2026-06-30" });
+    const body = { revision: 0, contracts: [], limits: [evenings, past] };
+    const saved = await request("PUT", "/" + ana, body);
+    expect([saved.status, await saved.json()]).toEqual([200, { revision: 1 }]);
+    const { contracts, limits } = await read();
+    expect(contracts).toEqual([]);
+    const own = { id: expect.any(String), personId: ana };
+    expect(limits).toHaveLength(2);
+    expect(limits).toEqual(
+      expect.arrayContaining([
+        { ...evenings, ...own, weekdays: [1, 5] },
+        { ...past, ...own },
+      ]),
+    );
+    const [typedBy] = await suite.db
+      .select({ name: persons.displayName })
+      .from(personLimits)
+      .innerJoin(persons, eq(personLimits.createdByPersonId, persons.id));
+    expect(typedBy).toEqual({ name: "manager" });
+
+    expect((await save(1, [contract("2026-01-01")])).status).toBe(200);
+    expect((await read()).limits).toEqual(limits);
+    const list = (await (await request("GET", "")).json()) as {
+      people: { personId: string; limits: PersonLimit[] }[];
+    };
+    expect(list.people.map(({ personId, limits: listed }) => [personId, listed])).toEqual([
+      [ana, limits],
+      [expect.any(String), []],
+    ]);
+  });
+
+  it("changes, adds and removes them as one set", async () => {
+    const { ana, request, read } = await manager();
+    const put = (revision: number, limits: unknown) =>
+      request("PUT", "/" + ana, { revision, contracts: [], limits });
+    await put(0, [limit(), limit({ weekdays: [3] })]);
+    const [kept] = (await read()).limits;
+    expect(
+      (await put(1, [{ ...kept, kind: "prefers_not" }, limit({ weekdays: [6] })])).status,
+    ).toBe(200);
+    const after = (await read()).limits;
+    expect(after).toHaveLength(2);
+    expect(after).toContainEqual({ ...kept, kind: "prefers_not" });
+    expect(after).toContainEqual({
+      ...limit({ weekdays: [6] }),
+      id: expect.any(String),
+      personId: ana,
+    });
+    expect((await put(2, [])).status).toBe(200);
+    expect((await read()).limits).toEqual([]);
+  });
+
+  it.each<[string, unknown]>([
+    ["limits", null],
+    ["limits", [null]],
+    ["id", [limit({ id: undefined })]],
+    ["id", [limit({ id: "nobody's" })]],
+    ["untilDate", [limit({ untilDate: undefined })]],
+    ["endsAt", [limit(), limit({ startsAt: "22:00", endsAt: "12:00" })]],
+  ])("refuses a set wrong at %s and saves nothing of it", async (field, limits) => {
+    const { ana, request, read, refusal } = await manager();
+    const before = await read();
+    const body = { revision: 0, contracts: [contract("2026-01-01")], limits };
+    expect(await refusal(await request("PUT", "/" + ana, body))).toEqual({
+      status: 400,
+      code: "person_limit.invalid",
+      params: { field },
+    });
+    expect(await read()).toEqual(before);
+  });
+
+  it("refuses the id of another person's limit and leaves it alone", async () => {
+    const { ana, request, read, refusal } = await manager();
+    const ben = await worker("Ben");
+    await request("PUT", "/" + ben, { revision: 0, contracts: [], limits: [limit()] });
+    const theirs = await read(ben);
+    const body = { revision: 0, contracts: [], limits: [{ ...theirs.limits[0], kind: "prefers" }] };
+    expect(await refusal(await request("PUT", "/" + ana, body))).toEqual({
+      status: 400,
+      code: "person_limit.invalid",
+      params: { field: "id" },
+    });
+    expect(await read(ben)).toEqual(theirs);
+    expect((await read()).limits).toEqual([]);
+  });
+
+  it("adds one, and then refuses a contract save from before it with both limits still there", async () => {
+    const { ana, request, read, refusal } = await manager();
+    await request("PUT", "/" + ana, { revision: 0, contracts: [], limits: [limit()] });
+    const open = await read();
+    const evening = limit({ startsAt: "19:00", endsAt: "00:00", fromDate: "2027-01-04" });
+    const added = await request("POST", `/${ana}/limits`, { ...evening, revision: 1 });
+    const answer = (await added.json()) as { limit: PersonLimit };
+    expect([added.status, answer]).toEqual([
+      200,
+      { revision: 2, limit: { ...evening, id: expect.any(String), personId: ana } },
+    ]);
+
+    const stale = { revision: 1, contracts: [], limits: open.limits };
+    const refused = await refusal(await request("PUT", "/" + ana, stale));
+    expect(refused).toEqual({ status: 409, code: "contract.changed", params: {} });
+    const after = await read();
+    expect(after.revision).toBe(2);
+    expect(after.limits).toHaveLength(2);
+    expect(after.limits).toEqual(expect.arrayContaining([...open.limits, answer.limit]));
+  });
+
+  it("refuses to add one from an older reading, a wrong one, or one for nobody", async () => {
+    const { ana, request, read, save, refusal } = await manager();
+    await save(0, []);
+    const add = async (body: unknown, personId = ana) =>
+      refusal(await request("POST", `/${personId}/limits`, body));
+    expect(await add({ ...limit(), revision: 0 })).toMatchObject({
+      status: 409,
+      code: "contract.changed",
+    });
+    expect(await add({ ...limit({ weekdays: [] }), revision: 1 })).toEqual({
+      status: 400,
+      code: "person_limit.invalid",
+      params: { field: "weekdays" },
+    });
+    expect(await add({ ...limit(), revision: 0 }, newId())).toMatchObject({
+      status: 404,
+      code: "person.not_found",
+    });
+    expect(await read()).toMatchObject({ revision: 1, limits: [] });
+  });
+
+  it("checks new times against the changeover in force, and keeps an unchanged limit it cuts", async () => {
+    const { ana, request, read, refusal } = await manager();
+    const put = (revision: number, limits: unknown) =>
+      request("PUT", "/" + ana, { revision, contracts: [], limits });
+    const night = limit({ startsAt: "22:00", endsAt: "05:00" });
+    await seedBusinessDay(suite.db, { dayCutover: "06:00" });
+    expect((await put(0, [night])).status).toBe(200);
+    await seedBusinessDay(suite.db, { dayCutover: "04:00" });
+    const { limits } = await read();
+    expect((await put(1, limits)).status).toBe(200);
+    expect((await read()).limits).toEqual(limits);
+    for (const wrong of [night, { ...limits[0], weekdays: [3] }])
+      expect(await refusal(await put(2, [wrong]))).toMatchObject({
+        code: "person_limit.invalid",
+        params: { field: "endsAt" },
+      });
+  });
+});

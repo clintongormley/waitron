@@ -22,6 +22,7 @@ describe.each(["staff", "supervisor"] as const)("%s without schedule.manage", (r
     ["GET", "/contracts"],
     ["GET", "/contracts/ana"],
     ["PUT", "/contracts/ana"],
+    ["POST", "/contracts/ana/limits"],
   ])("requires a management session and schedule management for %s %s", async (method, suffix) => {
     const { app, cookie } = await routed(suite.db, role);
     const url = api + suffix;

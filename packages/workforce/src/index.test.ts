@@ -90,7 +90,7 @@ describe("the public surface", () => {
         "absences",
         "absenceKind",
         "absenceStatus",
-        "availability",
+        "personLimits",
         "shiftTemplates",
         "shiftSwaps",
         "shiftSwapStatus",
@@ -244,22 +244,6 @@ describe("absences constraint declarations (forces the lazy extraConfig callback
     );
 
     expect(config.checks.map((c) => c.name)).toContain("absences_range_ck");
-  });
-});
-
-describe("availability constraint declarations (forces the lazy extraConfig callback)", () => {
-  it("declares availability's foreign keys and its window/effective checks", () => {
-    const config = getTableConfig(api.availability);
-
-    const fkNames = config.foreignKeys.map((fk) => fk.getName());
-    expect(fkNames).toEqual(expect.arrayContaining(["availability_person_fk"]));
-
-    const checkNames = config.checks.map((c) => c.name);
-    expect(checkNames).toContain("availability_weekday_ck");
-    expect(checkNames).toContain("availability_from_minute_ck");
-    expect(checkNames).toContain("availability_to_minute_ck");
-    expect(checkNames).toContain("availability_window_ck");
-    expect(checkNames).toContain("availability_effective_ck");
   });
 });
 

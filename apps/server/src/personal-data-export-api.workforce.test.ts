@@ -42,9 +42,9 @@ import {
   absences,
   staffActivity,
   attendanceQuestions,
-  availability,
   employments,
   localWallClock,
+  personLimits,
   rosterVersions,
   shiftSwaps,
   shifts,
@@ -102,7 +102,7 @@ const COLLEAGUE = {
   employmentCreatedAt: "2023-05-25T07:30:00.000Z",
   absenceNote: "Colleague moving house",
   shift: { startsAt: "2026-03-05T02:17:00Z", offsetMinutes: 60 },
-  availabilityCreatedAt: "2026-02-27T06:56:00.000Z",
+  limitCreatedAt: "2026-02-27T06:56:00.000Z",
   swapCreatedAt: "2026-04-04T04:04:00.000Z",
   questionCreatedAt: "2026-04-26T04:02:00.000Z",
   reminderRecipient: "ruiz.mail@example.test",
@@ -176,7 +176,7 @@ const COLLEAGUE_VALUES = [
   COLLEAGUE.employmentCreatedAt,
   COLLEAGUE.absenceNote,
   localWallClock(COLLEAGUE.shift.startsAt, COLLEAGUE.shift.offsetMinutes),
-  COLLEAGUE.availabilityCreatedAt,
+  COLLEAGUE.limitCreatedAt,
   COLLEAGUE.swapCreatedAt,
   COLLEAGUE.questionCreatedAt,
   COLLEAGUE.reminderRecipient,
@@ -321,24 +321,26 @@ beforeEach(async () => {
     ])
     .returning({ id: shifts.id });
 
-  await suite.db.insert(availability).values([
+  await suite.db.insert(personLimits).values([
     {
       personId: marthaId,
-      weekday: 2,
-      availableFromMinute: 1050,
-      availableToMinute: 1305,
-      effectiveFrom: "2026-02-01",
-      effectiveTo: "2026-06-30",
+      kind: "cannot",
+      weekdays: [2],
+      startsAt: "17:30",
+      endsAt: "21:45",
+      fromDate: "2026-02-01",
+      untilDate: "2026-06-30",
       createdAt: "2026-01-25T09:35:00.000Z",
     },
     {
       personId: colleagueId,
-      weekday: 3,
-      availableFromMinute: 370,
-      availableToMinute: 710,
-      effectiveFrom: "2026-03-03",
-      effectiveTo: "2026-09-09",
-      createdAt: COLLEAGUE.availabilityCreatedAt,
+      kind: "works_only",
+      weekdays: [3],
+      startsAt: "06:15",
+      endsAt: "11:45",
+      fromDate: "2026-03-03",
+      untilDate: "2026-09-09",
+      createdAt: COLLEAGUE.limitCreatedAt,
     },
   ]);
 

@@ -124,13 +124,15 @@ const CLASSIFIED: Record<string, Classification> = {
     ],
     out: ["id", "person_id"],
   },
-  availability: {
+  person_limits: {
     in: [
-      "weekday",
-      "available_from_minute",
-      "available_to_minute",
-      "effective_from",
-      "effective_to",
+      "kind",
+      "weekdays",
+      "starts_at",
+      "ends_at",
+      "from_date",
+      "until_date",
+      "created_by_person_id",
       "created_at",
     ],
     out: ["id", "person_id"],

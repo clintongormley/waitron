@@ -42,6 +42,7 @@ export const PATH_PATTERNS = [
   "/management-api/content-translations",
   "/management-api/contracts",
   "/management-api/contracts/:id",
+  "/management-api/contracts/:id/limits",
   "/management-api/courses",
   "/management-api/demo-printer/jobs",
   "/management-api/demo-reader/payments",

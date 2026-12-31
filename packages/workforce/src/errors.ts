@@ -24,6 +24,7 @@ declare module "@waitron/shared" {
     /** A later start would drop a day of the contract that a closed month holds. */
     "contract.start_closed": Record<string, never>;
     "contract.invalid": { field: string };
+    "person_limit.invalid": { field: string };
     "rule_profile.name_taken": Record<string, never>;
     "rule_profile.in_use": { people: number };
     "rule_profile.not_found": Record<string, never>;

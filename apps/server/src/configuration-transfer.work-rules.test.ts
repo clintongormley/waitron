@@ -10,6 +10,7 @@ import {
   contractRevisions,
   employmentTerms,
   employments,
+  personLimits,
   ruleProfiles,
   ruleProfileVersions,
 } from "@waitron/workforce";
@@ -103,8 +104,32 @@ async function venueWithContracts() {
       { employmentId: admins!.id, workedMinutes: 60, createdByPersonId: by },
     ])
     .returning();
+  const limits = await source.db
+    .insert(personLimits)
+    .values(
+      [ana!.id, by].map((personId) => ({
+        personId,
+        kind: "works_only" as const,
+        weekdays: [1, 5],
+        startsAt: "22:00",
+        endsAt: "05:00",
+        fromDate: "2026-01-01",
+        untilDate: "2026-01-31",
+        createdByPersonId: by,
+      })),
+    )
+    .returning();
   const bundle = await practice.exported();
-  return { ...practice, profile: profile!, versions, contract: hers!, terms, before, bundle };
+  return {
+    ...practice,
+    profile: profile!,
+    versions,
+    contract: hers!,
+    terms,
+    before,
+    limits,
+    bundle,
+  };
 }
 
 const byDay = (a: { startsOn: string }, b: { startsOn: string }) =>
@@ -126,7 +151,7 @@ it("leaves all dated pay fields out of the file", async () => {
       expect(row).not.toHaveProperty(field);
 });
 
-it("brings profiles, their versions, contracts and their terms, and not who typed them", async () => {
+it("brings profiles, their versions, contracts, their terms and limits, and not who typed them", async () => {
   const from = await venueWithContracts();
   await setUpImporting(target, from.importInto(from.bundle));
 
@@ -149,6 +174,9 @@ it("brings profiles, their versions, contracts and their terms, and not who type
   const terms = (await target.db.select().from(employmentTerms)).sort(byDay);
   expect(terms).toEqual(unnamed(from.terms.slice(0, 2)));
   expect(terms[0]!.differences).toEqual({ noticeDays: 0, makeUpMonths: null });
+  expect(await target.db.select().from(personLimits)).toEqual([
+    { ...from.limits[0], createdByPersonId: null },
+  ]);
   expect(await target.db.select().from(contractRevisions)).toEqual([]);
 });
 
@@ -210,7 +238,7 @@ it("brings every save of what a contract had before Waitron, and no decision abo
   ).toEqual(from.before.slice(0, 2).map((row) => ({ ...row, createdByPersonId: null })));
 });
 
-it("refuses a file whose profiles or terms the box could not have written, naming the field", async () => {
+it("refuses a file whose profiles, terms or limits the box could not have written, naming the field", async () => {
   const { bundle } = await venueWithContracts();
   const check = (tables: ConfigurationBundle["tables"]) =>
     validateConfigurationBundle(
@@ -287,9 +315,34 @@ it("refuses a file whose profiles or terms the box could not have written, namin
       edit("rule_profiles", { name: "KITCHEN", name_folded: "kitchen" }, true),
       "rule_profiles.name_folded",
     ],
+    [edit("person_limits", { kind: "never" }), "person_limits.kind"],
+    [edit("person_limits", { weekdays: "[7]" }), "person_limits.weekdays"],
+    [edit("person_limits", { weekdays: "[5,1]" }), "person_limits.weekdays"],
+    [edit("person_limits", { weekdays: "[" }), "person_limits.weekdays"],
+    [edit("person_limits", { starts_at: null }), "person_limits.starts_at"],
+    [edit("person_limits", { ends_at: "05:05" }), "person_limits.ends_at"],
+    [edit("person_limits", { from_date: "2026-1-1" }), "person_limits.from_date"],
+    [edit("person_limits", { until_date: "2025-12-31" }), "person_limits.until_date"],
   ];
   for (const [index, [tables, field]] of cases.entries())
     expect
       .soft(() => check(tables), `case ${index}: ${field}`)
       .toThrow(expect.objectContaining({ code: "setup.request_invalid", params: { field } }));
+});
+
+it("checks an imported limit's times against the changeover of the venue in the file", async () => {
+  const { bundle } = await venueWithContracts();
+  const check = (dayCutover: string) =>
+    validateConfigurationBundle(
+      { ...bundle, venue: { ...bundle.venue, dayCutover } },
+      ALL_MODULES,
+      bundle.modules,
+    );
+  expect(() => check("05:00:00")).not.toThrow();
+  expect(() => check("04:00:00")).toThrow(
+    expect.objectContaining({
+      code: "setup.request_invalid",
+      params: { field: "person_limits.ends_at" },
+    }),
+  );
 });

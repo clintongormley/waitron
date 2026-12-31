@@ -510,6 +510,7 @@ const ADDED_TABLES = [
 ];
 const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations", "service_steps"];
 const REMOVED_TABLES = [
+  "availability",
   "adjustment_refunds",
   "service_step_completions",
   "fiscal_certificate_reminders",
@@ -844,6 +845,7 @@ for (const locale of ["en", "es"] as const) {
     delete historicalSeeded.tables.time_off_choices;
     delete historicalSeeded.tables.balance_corrections;
     delete historicalSeeded.tables.payroll_months;
+    delete historicalSeeded.tables.person_limits;
     delete historicalSeeded.tables.tip_openings;
     delete historicalSeeded.tables.tip_members;
     delete historicalSeeded.tables.tip_rules;
@@ -4116,6 +4118,22 @@ for (const locale of ["en", "es"] as const) {
             { ...personKey("closure_id", 0), table: "pay_period_closures" },
             { ...personKey("employment_id", 1), table: "employments" },
           ],
+          rows: {},
+        },
+        person_limits: {
+          columns: [
+            tipColumn("id", 1),
+            tipColumn("person_id", 0),
+            tipColumn("kind", 0),
+            tipColumn("weekdays", 0),
+            tipColumn("starts_at", 0, 0),
+            tipColumn("ends_at", 0, 0),
+            tipColumn("from_date", 0, 0),
+            tipColumn("until_date", 0, 0),
+            createdBy,
+            tipColumn("created_at", 0),
+          ],
+          foreignKeys: [personKey("created_by_person_id", 0), personKey("person_id", 1)],
           rows: {},
         },
       };

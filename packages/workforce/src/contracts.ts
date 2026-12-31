@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from "node:util";
 import { asc, eq, inArray, ne } from "drizzle-orm";
-import { nowIso, type Transaction } from "@waitron/db";
+import { nowIso, readVenueClock, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { addDay, AppError } from "@waitron/shared";
+import { addDay, AppError, businessDayAt, cutoverForBusinessDay } from "@waitron/shared";
 import { refuseOverlaps } from "./contract-overlaps.js";
 import { type Dated, inForce, nextAfter } from "./dated-changes.js";
 import "./errors.js";
@@ -14,9 +14,11 @@ import {
   savedPay,
   payColumns,
 } from "./contract-pay.js";
+import { invalidLimit, parseLimit, type LimitValues, type PersonLimit } from "./person-limits.js";
 import { isRecordDate } from "./record-dates.js";
 import { readProfileVersions, venueToday } from "./rule-profiles.js";
 import { employments } from "./schema/employments.js";
+import { personLimits } from "./schema/person-limits.js";
 import { contractRevisions, employmentTerms } from "./schema/work-rules.js";
 import { SHOWN_RULES } from "./shown-rules.js";
 import { parseRuleDifferences, type RuleDifferences } from "./work-rules.js";
@@ -84,6 +86,29 @@ async function readStored(tx: Transaction, personIds: string[], withPay: boolean
   return byPerson;
 }
 
+const limitColumns = {
+  id: personLimits.id,
+  personId: personLimits.personId,
+  kind: personLimits.kind,
+  weekdays: personLimits.weekdays,
+  startsAt: personLimits.startsAt,
+  endsAt: personLimits.endsAt,
+  fromDate: personLimits.fromDate,
+  untilDate: personLimits.untilDate,
+};
+
+/** Every limit of these people, those over too, in the order recorded. */
+async function readLimits(tx: Transaction, personIds: string[]) {
+  const rows: PersonLimit[] = await tx
+    .select(limitColumns)
+    .from(personLimits)
+    .where(inArray(personLimits.personId, personIds))
+    .orderBy(asc(personLimits.createdAt), asc(personLimits.id));
+  const byPerson = new Map<string, PersonLimit[]>(personIds.map((id) => [id, []]));
+  for (const row of rows) byPerson.get(row.personId)!.push(row);
+  return byPerson;
+}
+
 const person = { personId: persons.id, name: persons.displayName, status: persons.status };
 
 export async function readContracts(tx: Transaction, withPay = false) {
@@ -92,15 +117,17 @@ export async function readContracts(tx: Transaction, withPay = false) {
     .from(persons)
     .where(ne(persons.status, "suspended"))
     .orderBy(asc(persons.displayName), asc(persons.id));
-  const contracts = await readStored(
-    tx,
-    people.map(({ personId }) => personId),
-    withPay,
-  );
+  const personIds = people.map(({ personId }) => personId);
+  const contracts = await readStored(tx, personIds, withPay);
+  const limits = await readLimits(tx, personIds);
   return {
     today: await venueToday(tx),
     ...(withPay && { socialSecurityBasisPoints: await readSocialSecurity(tx) }),
-    people: people.map((row) => ({ ...row, contracts: contracts.get(row.personId)! })),
+    people: people.map((row) => ({
+      ...row,
+      contracts: contracts.get(row.personId)!,
+      limits: limits.get(row.personId)!,
+    })),
     profiles: (await readProfileVersions(tx)).map(({ id, name }) => ({ id, name })),
   };
 }
@@ -113,7 +140,8 @@ async function requirePerson(tx: Transaction, personId: string, withPay = false)
     .from(contractRevisions)
     .where(eq(contractRevisions.personId, personId));
   const contracts = (await readStored(tx, [personId], withPay)).get(personId)!;
-  return { person: found, revision: saved?.revision ?? 0, contracts };
+  const limits = (await readLimits(tx, [personId])).get(personId)!;
+  return { person: found, revision: saved?.revision ?? 0, contracts, limits };
 }
 
 export async function readPersonContracts(tx: Transaction, personId: string, withPay = false) {
@@ -131,10 +159,14 @@ function record(value: unknown, field: string): Record<string, unknown> {
 }
 
 /** The stored row an id names, or `undefined` for a new one. Each row may be named once. */
-function claim<T extends { id: string }>(id: unknown, unclaimed: Map<string, T>): T | undefined {
+function claim<T extends { id: string }>(
+  id: unknown,
+  unclaimed: Map<string, T>,
+  refuse: (field: string) => never = invalid,
+): T | undefined {
   if (id === null) return undefined;
   const row = typeof id === "string" ? unclaimed.get(id) : undefined;
-  if (!row) invalid("id");
+  if (!row) refuse("id");
   unclaimed.delete(row.id);
   return row;
 }
@@ -294,6 +326,76 @@ function refuseChangedPay(stored: readonly StoredContract[], drafts: readonly Co
   }
 }
 
+async function changeoverInForce(tx: Transaction): Promise<string> {
+  const clock = await readVenueClock(tx);
+  return cutoverForBusinessDay(clock, businessDayAt(clock, new Date()));
+}
+
+type LimitDraft = LimitValues & { id: string | null };
+
+function parseLimits(input: unknown, stored: readonly PersonLimit[], dayCutover: string) {
+  if (!Array.isArray(input)) invalidLimit("limits");
+  const unclaimed = byId(stored);
+  return input.map((item: unknown): LimitDraft => {
+    if (typeof item !== "object" || item === null) invalidLimit("limits");
+    const existing = claim((item as { id?: unknown }).id, unclaimed, invalidLimit);
+    // A changeover moved since then may cut a stored limit, which must not stop every later save.
+    if (existing && isDeepStrictEqual({ personId: existing.personId, ...item }, existing))
+      return existing;
+    return { id: existing?.id ?? null, ...parseLimit(item, dayCutover) };
+  });
+}
+
+async function insertLimit(
+  tx: Transaction,
+  managerId: string,
+  personId: string,
+  values: LimitValues,
+): Promise<PersonLimit> {
+  const [added] = await tx
+    .insert(personLimits)
+    .values({ ...values, personId, createdByPersonId: managerId })
+    .returning(limitColumns);
+  return added!;
+}
+
+async function saveLimits(
+  tx: Transaction,
+  managerId: string,
+  personId: string,
+  stored: readonly PersonLimit[],
+  drafts: readonly LimitDraft[],
+) {
+  for (const { id } of stored)
+    if (!drafts.some((draft) => draft.id === id))
+      await tx.delete(personLimits).where(eq(personLimits.id, id));
+  for (const { id, ...values } of drafts)
+    if (id) await tx.update(personLimits).set(values).where(eq(personLimits.id, id));
+    else await insertLimit(tx, managerId, personId, values);
+}
+
+async function raiseRevision(tx: Transaction, personId: string, current: number) {
+  const revision = current + 1;
+  await tx
+    .insert(contractRevisions)
+    .values({ personId, revision })
+    .onConflictDoUpdate({ target: contractRevisions.personId, set: { revision } });
+  return revision;
+}
+
+export async function addPersonLimit(
+  tx: Transaction,
+  managerId: string,
+  personId: string,
+  body: Record<string, unknown>,
+) {
+  const { revision: current } = await requirePerson(tx, personId);
+  if (body.revision !== current) throw new AppError("contract.changed", {});
+  const values = parseLimit(body, await changeoverInForce(tx));
+  const limit = await insertLimit(tx, managerId, personId, values);
+  return { revision: await raiseRevision(tx, personId, current), limit };
+}
+
 export async function savePersonContracts(
   tx: Transaction,
   managerId: string,
@@ -301,7 +403,8 @@ export async function savePersonContracts(
   body: Record<string, unknown>,
   canManagePay = false,
 ) {
-  const { revision: current, contracts: stored } = await requirePerson(tx, personId, true);
+  const found = await requirePerson(tx, personId, true);
+  const { revision: current, contracts: stored } = found;
   if (body.revision !== current) throw new AppError("contract.changed", {});
   const profiles = await readProfileVersions(tx);
   const drafts = parseContracts(
@@ -315,6 +418,10 @@ export async function savePersonContracts(
   await refuseClosedStartLeftOut(tx, stored, drafts);
   refuseOverlaps(stored, drafts);
   if (!canManagePay) refuseChangedPay(stored, drafts);
+  if (body.limits !== undefined) {
+    const limits = parseLimits(body.limits, found.limits, await changeoverInForce(tx));
+    await saveLimits(tx, managerId, personId, found.limits, limits);
+  }
 
   // Rows left out go first: a new row may take the unique day of one that is removed.
   const keptTerms = new Set(drafts.flatMap(({ terms }) => terms.map(({ id }) => id)));
@@ -363,10 +470,5 @@ export async function savePersonContracts(
       }
     }
   }
-  const revision = current + 1;
-  await tx
-    .insert(contractRevisions)
-    .values({ personId, revision })
-    .onConflictDoUpdate({ target: contractRevisions.personId, set: { revision } });
-  return { revision };
+  return { revision: await raiseRevision(tx, personId, current) };
 }

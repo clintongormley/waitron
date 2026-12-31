@@ -291,6 +291,8 @@ it("forwards only listed management paths with their Dashboard methods", async (
     ["GET", "contracts", 200],
     ["GET", "contracts/one", 200],
     ["PUT", "contracts/one", 200],
+    ["POST", "contracts/one/limits", 200],
+    ["GET", "contracts/one/limits", 404],
     ["PUT", "contracts", 404],
     ["DELETE", "contracts/one", 404],
     ["GET", "rule-profiles", 200],

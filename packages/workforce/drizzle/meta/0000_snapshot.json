@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f7c579af-0285-46af-a666-47ac53c8f8ef",
+  "id": "c6a67af7-360d-4115-95ff-f0722504a89f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "absences": {
@@ -610,115 +610,6 @@
         "attendance_questions_automatic_ck": {
           "name": "attendance_questions_automatic_ck",
           "value": "(\"attendance_questions\".\"kind\" = 'automatic-out' and \"attendance_questions\".\"open_entry_id\" is not null and \"attendance_questions\".\"automatic_entry_id\" is not null and json_array_length(\"attendance_questions\".\"missing_kinds\") = 0) or (\"attendance_questions\".\"kind\" = 'missing-times' and \"attendance_questions\".\"automatic_entry_id\" is null and json_array_length(\"attendance_questions\".\"missing_kinds\") > 0)"
-        }
-      }
-    },
-    "availability": {
-      "name": "availability",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "person_id": {
-          "name": "person_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "weekday": {
-          "name": "weekday",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "available_from_minute": {
-          "name": "available_from_minute",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "available_to_minute": {
-          "name": "available_to_minute",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "effective_from": {
-          "name": "effective_from",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "effective_to": {
-          "name": "effective_to",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "availability_person_idx": {
-          "name": "availability_person_idx",
-          "columns": [
-            "person_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "availability_person_fk": {
-          "name": "availability_person_fk",
-          "tableFrom": "availability",
-          "tableTo": "persons",
-          "columnsFrom": [
-            "person_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "availability_weekday_ck": {
-          "name": "availability_weekday_ck",
-          "value": "\"availability\".\"weekday\" between 0 and 6"
-        },
-        "availability_from_minute_ck": {
-          "name": "availability_from_minute_ck",
-          "value": "\"availability\".\"available_from_minute\" between 0 and 1440"
-        },
-        "availability_to_minute_ck": {
-          "name": "availability_to_minute_ck",
-          "value": "\"availability\".\"available_to_minute\" between 0 and 1440"
-        },
-        "availability_window_ck": {
-          "name": "availability_window_ck",
-          "value": "\"availability\".\"available_to_minute\" > \"availability\".\"available_from_minute\""
-        },
-        "availability_effective_ck": {
-          "name": "availability_effective_ck",
-          "value": "\"availability\".\"effective_to\" is null or \"availability\".\"effective_to\" >= \"availability\".\"effective_from\""
         }
       }
     },
@@ -1760,6 +1651,134 @@
         "payroll_months_minutes_ck": {
           "name": "payroll_months_minutes_ck",
           "value": "typeof(\"payroll_months\".\"extra_part_time_minutes\") = 'integer' and typeof(\"payroll_months\".\"extra_full_time_minutes\") = 'integer'\n  and typeof(\"payroll_months\".\"changes_part_time_minutes\") = 'integer' and typeof(\"payroll_months\".\"changes_full_time_minutes\") = 'integer'"
+        }
+      }
+    },
+    "person_limits": {
+      "name": "person_limits",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "weekdays": {
+          "name": "weekdays",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "ends_at": {
+          "name": "ends_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "from_date": {
+          "name": "from_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "until_date": {
+          "name": "until_date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_by_person_id": {
+          "name": "created_by_person_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "person_limits_person_idx": {
+          "name": "person_limits_person_idx",
+          "columns": [
+            "person_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "person_limits_person_id_persons_id_fk": {
+          "name": "person_limits_person_id_persons_id_fk",
+          "tableFrom": "person_limits",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "person_limits_created_by_person_id_persons_id_fk": {
+          "name": "person_limits_created_by_person_id_persons_id_fk",
+          "tableFrom": "person_limits",
+          "tableTo": "persons",
+          "columnsFrom": [
+            "created_by_person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "person_limits_kind_ck": {
+          "name": "person_limits_kind_ck",
+          "value": "\"person_limits\".\"kind\" in ('cannot', 'works_only', 'prefers_not', 'prefers')"
+        },
+        "person_limits_times_ck": {
+          "name": "person_limits_times_ck",
+          "value": "case when \"person_limits\".\"starts_at\" is null then \"person_limits\".\"ends_at\" is null else \"person_limits\".\"ends_at\" is not null and \"person_limits\".\"ends_at\" <> \"person_limits\".\"starts_at\" end"
+        },
+        "person_limits_dates_ck": {
+          "name": "person_limits_dates_ck",
+          "value": "\"person_limits\".\"until_date\" >= \"person_limits\".\"from_date\""
         }
       }
     },

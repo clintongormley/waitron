@@ -70,7 +70,7 @@ export { rosterVersions, rosterVersionStatus } from "./schema/roster-versions.js
 export { shifts } from "./schema/shifts.js";
 export { absences, absenceKind, absenceStatus } from "./schema/absences.js";
 export type { AbsenceKind, AbsenceStatus } from "./schema/absences.js";
-export { availability } from "./schema/availability.js";
+export { personLimits } from "./schema/person-limits.js";
 export { shiftTemplates } from "./schema/shift-templates.js";
 export { shiftSwaps, shiftSwapStatus } from "./schema/shift-swaps.js";
 export type { ShiftSwapStatus } from "./schema/shift-swaps.js";

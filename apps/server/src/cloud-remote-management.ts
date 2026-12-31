@@ -81,7 +81,7 @@ allow(
 departments/:id/table-types
 absences/:absenceId/decide access-roles account-actions/complete address-lookup
 adjustments/reasons alerts/incidents/:id/handled attendance/approve-days attendance/commands
-attendance/month-close bookings bookings/:id/cancel bookings/:id/complete bookings/:id/no-show
+contracts/:personId/limits attendance/month-close bookings bookings/:id/cancel bookings/:id/complete bookings/:id/no-show
 bookings/:id/payments bookings/:id/payments/:saleId/give-back
 bookings/:id/payments/:saleId/invoice-deliveries bookings/:id/seat categories cloud/check
 cloud/complete cloud/error-reports cloud/owner-recovery/approve cloud/owner-recovery/read

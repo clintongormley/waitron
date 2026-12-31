@@ -11,6 +11,7 @@ import {
   absences,
   employments,
   employmentTerms,
+  personLimits,
   rosterVersions,
   ruleProfiles,
   ruleProfileVersions,
@@ -210,6 +211,13 @@ it("lists the contract terms a manager recorded for others and their rule profil
         createdByPersonId: "dina",
       },
     ]);
+    const limit = { ...recorded, kind: "cannot" as const, weekdays: [2] };
+    await tx.insert(personLimits).values([
+      { ...limit, id: "second-limit", personId: "bea" },
+      { ...limit, id: "first-limit", personId: "bea", createdAt: earlier },
+      { ...limit, id: "own-limit", personId: "ana" },
+      { ...limit, id: "other-limit", personId: "bea", createdByPersonId: "clara" },
+    ]);
   });
 
   const files = await (await prepareWorkforceDecisions("ana"))();
@@ -226,6 +234,10 @@ it("lists the contract terms a manager recorded for others and their rule profil
     ruleProfileVersions: [
       { id: "first-version", at: "2026-11-20T19:00:00.000Z" },
       { id: "second-version", at: AT },
+    ],
+    personLimits: [
+      { id: "first-limit", at: "2026-11-20T19:00:00.000Z" },
+      { id: "second-limit", at: AT },
     ],
   });
   await expect((await prepareWorkforceDecisions("dina"))()).resolves.toEqual([]);
