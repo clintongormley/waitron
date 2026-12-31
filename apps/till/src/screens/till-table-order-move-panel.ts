@@ -373,6 +373,7 @@ export class TableOrderMoveDishes {
             return lines;
           },
           ids,
+          lockedQuantity: first.custom === undefined ? undefined : Number(first.quantity),
           current,
           back,
           restore: (picks) => {
@@ -388,9 +389,10 @@ export class TableOrderMoveDishes {
             offer?.();
             return !!this.#draft;
           },
-          name: soldByTheUnit(first.product)
-            ? lineProductName(first.product)
-            : draftDishText(lineProductName(first.product), first),
+          name:
+            first.custom === undefined && soldByTheUnit(first.product)
+              ? lineProductName(first.product)
+              : draftDishText(lineProductName(first.product), first),
           details: draftDishChoices(first),
           price: formatMoney(draftLinePrice(first), currentLocale()),
         };

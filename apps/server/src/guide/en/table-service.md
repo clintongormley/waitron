@@ -88,7 +88,7 @@ the bill or open it from the menu. To remove it, tap **Clear**, then **Save**.
 
 ## Ring up something not on the menu {#counter-custom-item}
 
-On **Counter**, choose **Custom item** on the menu's **Home** page to sell something that is not
+At a table or on **Counter**, choose **Custom item** on the menu's **Home** page to sell something that is not
 on the menu. Enter its **Name** and **Price**, choose the station that makes it in **Send to**, or
 **Nowhere**, then choose **Add**. On a takeaway order, also choose its **Takeaway VAT**. If you
 change the order to **Take away** afterwards, the till asks for it: straight away on a saved
@@ -1146,7 +1146,7 @@ read. Table actions wait for a fresh read.
 ## Take an order before choosing a table {#order-first}
 
 If your device serves just one counter and no tables, **Send** goes straight to that counter.
-Otherwise, to use **Custom item**, start the order from the counter list.
+Otherwise, to use **Custom item**, start the order at the table or from the counter list.
 
 If you start in **Menu** without a table, tap **Send** when you know where the order goes.
 A dish picked from a set menu can only go to a table, bill or counter that has it in the same set menu.
@@ -2543,6 +2543,8 @@ send the receipt or invoice when you close.
 ## Use a booking payment on a bill {#booking-payment}
 
 Before you seat the party from its booking, check the amount already paid. Waitron adds it to the bill automatically. If the guests order €17.50 on their phone and have already paid €10.00, the phone asks for €7.50 ([Record a booking's payment](modules.md#booking-payment-record)).
+
+A company agreed to a €100.00 minimum spend and paid it when booking. The dishes come to €80.00. At the table, add a [custom item](table-service.md#counter-custom-item) called **Minimum spend as agreed** for €20.00. Choose **Nowhere** so it stays out of the kitchen. Send the order and close the bill. The advance covers the full €100.00.
 
 While a booking's payment is waiting, **Pay** shows **Put a booking payment on this bill** at the top. It lists the
 payments of today's and yesterday's bookings that are booked or seated and that no bill has used

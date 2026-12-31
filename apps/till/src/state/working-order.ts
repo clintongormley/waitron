@@ -218,6 +218,13 @@ export class WorkingOrderStore {
     return this.#lastAddition;
   }
 
+  markDraftAddition(id: string): void {
+    this.#lastAdded = this.#lines.find((line) => line.draftLineId === id);
+    if (!this.#lastAdded) return;
+    this.#lastAddition++;
+    this.emit("changed");
+  }
+
   get persisted(): boolean {
     return this.#persisted;
   }

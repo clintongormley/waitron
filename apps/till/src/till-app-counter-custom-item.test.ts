@@ -23,7 +23,7 @@ import {
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { deferred } from "../test/clock-app.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
-import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
+import { DraftStore, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import {
   emit,
   flush,
@@ -86,20 +86,19 @@ async function counterApp(
   return { el, api: api as TillApi, counter };
 }
 
-const browser = (counter: TillCounterScreen) =>
-  counter.shadowRoot!.querySelector("till-menu-browser");
+const browser = (counter: Element) => counter.shadowRoot!.querySelector("till-menu-browser");
 const tile = (host: Element | null | undefined) =>
   host?.shadowRoot?.querySelector<HTMLElement>('[data-kind="custom_item"]') ?? null;
-const windowOf = (counter: TillCounterScreen) =>
+const windowOf = (counter: Element) =>
   counter.shadowRoot!.querySelector<TillCustomItemDialog>("till-custom-item-dialog");
 
-async function openWindow(el: TillApp, counter: TillCounterScreen): Promise<TillCustomItemDialog> {
+async function openWindow(el: TillApp, counter: Element): Promise<TillCustomItemDialog> {
   tile(browser(counter))!.click();
   await flush(el);
   return windowReady(counter);
 }
 
-async function windowReady(counter: TillCounterScreen): Promise<TillCustomItemDialog> {
+async function windowReady(counter: Element): Promise<TillCustomItemDialog> {
   const dialog = windowOf(counter)!;
   await dialog.updateComplete;
   await dialog.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
@@ -190,12 +189,12 @@ function pinApp(options: { api?: Record<string, unknown>; offers?: ZoneOffers } 
   });
 }
 
-const approval = (counter: TillCounterScreen) =>
+const approval = (counter: Element) =>
   counter.shadowRoot!.querySelector<TillSupervisorOverrideDialog>(
     "till-supervisor-override-dialog",
   );
 
-async function askPin(el: TillApp, counter: TillCounterScreen) {
+async function askPin(el: TillApp, counter: Element) {
   tile(browser(counter))!.click();
   await flush(el);
   const dialog = approval(counter);
@@ -249,7 +248,7 @@ describe("the Counter's custom item tile", () => {
     expect(dialog).not.toBeNull();
   });
 
-  it("is not on a table's order screen", async () => {
+  it("offers Custom item on a table’s Home menu", async () => {
     const api = stubApi();
     const { el } = await mountWidget<TillApp>("till-app", { api });
     const order = await openTable(el, ["order.custom_item"]);
@@ -258,7 +257,119 @@ describe("the Counter's custom item tile", () => {
     await order.updateComplete;
     const menu = order.shadowRoot!.querySelector("till-menu-browser");
     expect(menu).not.toBeNull();
-    expect(tile(menu)).toBeNull();
+    expect(tile(menu)).not.toBeNull();
+    const dialog = await openWindow(el, order);
+    expect(dialog.takeaway).toBe(false);
+    const cancelled = new Promise((resolve) =>
+      dialog.addEventListener("custom-item-cancel", resolve, { once: true }),
+    );
+    dialog.shadowRoot!.querySelector<HTMLElement>("[data-custom-cancel]")!.click();
+    await cancelled;
+    await flush(el);
+    expect(windowOf(order)).toBeNull();
+    expect(order.draftStore!.lines).toEqual([]);
+  });
+
+  it("asks for takeaway VAT on a takeaway bill moved to a table", async () => {
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue({ ...till, takeawayVat: true, takeawayVatRates: RATES }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const order = await openTable(el, ["order.custom_item"]);
+    emit(order, "menu-selected", { id: "cat-default" });
+    await flush(el);
+    order.dining = "takeaway";
+    await order.updateComplete;
+    const dialog = await openWindow(el, order);
+    expect(dialog.shadowRoot!.querySelector("wt-combobox[name=takeawayRate]")).not.toBeNull();
+  });
+
+  it("dismisses the custom window when the table bill closes elsewhere", async () => {
+    const { el } = await mountWidget<TillApp>("till-app", { api: stubApi() });
+    const order = await openTable(el, ["order.custom_item"]);
+    emit(order, "menu-selected", { id: "cat-default" });
+    await flush(el);
+    await openWindow(el, order);
+    const store = order.draftStore;
+    if (!(store instanceof DraftStore)) throw new Error("Missing table draft");
+    store.billStatus = "settled";
+    el.requestUpdate();
+    await flush(el);
+    await order.updateComplete;
+    expect(windowOf(order)).toBeNull();
+  });
+
+  it("disabling ordering dismisses the table custom window", async () => {
+    const { el } = await mountWidget<TillApp>("till-app", { api: stubApi() });
+    const order = await openTable(el, ["order.custom_item"]);
+    emit(order, "menu-selected", { id: "cat-default" });
+    await flush(el);
+    await openWindow(el, order);
+    order.orderingAllowed = false;
+    await order.updateComplete;
+    expect(tile(browser(order))).toBeNull();
+    expect(windowOf(order)).toBeNull();
+  });
+
+  it("holds the fields and Cancel while the table Add waits", async () => {
+    const reply = deferred<void>();
+    const api = stubApi({ addDraftCustomItem: () => reply.promise });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const order = await openTable(el, ["order.custom_item"]);
+    emit(order, "menu-selected", { id: "cat-default" });
+    await flush(el);
+    const dialog = await openWindow(el, order);
+    await fillIn(el, dialog, { name: "Flowers", price: "5.00" }, false);
+    const root = dialog.shadowRoot!;
+    const unlock = order.draftStore!.lockEdits();
+    await pressAdd(el, dialog);
+    expect(dialog.refusal).not.toBe("");
+    unlock();
+    await pressAdd(el, dialog);
+    try {
+      expect(root.querySelector("wt-form-actions")!.error).toBe("");
+      expect(root.querySelector("[data-custom-add]")).toMatchObject({ loading: true });
+      expect(root.querySelector("[data-custom-cancel]")).toMatchObject({ disabled: true });
+      expect(root.querySelector(".layout")).toMatchObject({ inert: true });
+      await root.querySelector("wt-dialog")!.requestClose("cancel");
+      expect(windowOf(order)).toBe(dialog);
+    } finally {
+      reply.reject({ code: "draft.out_of_date" });
+      await flush(el);
+    }
+    expect(root.querySelector("[data-custom-add]")).toMatchObject({ loading: false });
+    expect(root.querySelector(".layout")).toMatchObject({ inert: false });
+  });
+
+  it("uses the PIN only for the table Add and leaves a refused item out of the draft", async () => {
+    const addDraftCustomItem = vi.fn().mockRejectedValue({ code: "draft.out_of_date" });
+    const api = stubApi({
+      addDraftCustomItem,
+      listApprovers: vi.fn().mockResolvedValue(APPROVERS),
+      approveCustomItem: vi.fn().mockResolvedValue(undefined),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const order = await openTable(el, []);
+    emit(order, "menu-selected", { id: "cat-default" });
+    await flush(el);
+    await enterPin(el, (await askPin(el, order))!);
+    const dialog = await windowReady(order);
+    await fillIn(el, dialog, { name: "Minimum spend as agreed", price: "20.00" });
+    expect(addDraftCustomItem).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      expect.objectContaining({
+        ...byMarta,
+        billId: order.orderId,
+        expectedEdit: expect.any(Object),
+        custom: { name: "Minimum spend as agreed", unitPriceGross: "20.00", takeawayRateBp: null },
+        makeAt: null,
+      }),
+      { signal: expect.any(AbortSignal) },
+    );
+    expect(windowOf(order)?.refusal).toBe(t("table.draft_changed_elsewhere"));
+    expect(windowOf(order)!.shadowRoot!.querySelector(".layout")).toMatchObject({ inert: false });
+    expect(order.draftStore!.lines).toEqual([]);
+    expect(order.draftStore!.customItemApproval).toBeUndefined();
   });
 });
 
@@ -280,6 +391,11 @@ describe("adding a custom item at the Counter", () => {
     const shown = text(rows[0]);
     expect(shown).toContain("Birthday cake");
     expect(shown).toContain("€12.50");
+    const increase = rows[0]!.querySelector<HTMLElement>(".step-inc")!;
+    expect(increase).toMatchObject({ disabled: false });
+    increase.click();
+    await flush(el);
+    expect(counter().store.lines[0]!.quantity).toBe("2");
   });
 
   it("closes the window as Add is handled, so a second Add in the same moment adds nothing more", async () => {

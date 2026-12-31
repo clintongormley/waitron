@@ -1,3 +1,4 @@
+import { customItemTileStyles, tillMenuTileStyles } from "../widgets/menu-tiles.js";
 import { sentRowStyles } from "../widgets/sent-row.js";
 import { tableWarningBandStyles } from "../widgets/table-status.js";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
@@ -549,6 +550,8 @@ export const tableOrderStyleSheets = [
   allergyMarkStyles,
   tableServicePeriodStyles,
   tableMenuSheetStyles,
+  tillMenuTileStyles,
+  customItemTileStyles,
   tableOrderScreenStyles,
   orderColumnStyles,
   draftTitleStyles,

@@ -4091,7 +4091,7 @@ describe("an ended menu still offered to a table that ordered during its period"
     await userEvent.click(menuBoxRows(switcher)[1]!);
     await flush(el);
     expect(menuBoxName(switcher)).toBe("Breakfast menu");
-    expect(tileNames(browser)).toEqual(["Omelette"]);
+    expect(tileNames(browser)).toEqual(["Omelette", "Custom item"]);
     await userEvent.click(browser.shadowRoot!.querySelector<HTMLElement>("wt-button.tile")!);
     await flush(el);
 
@@ -4118,7 +4118,7 @@ describe("an ended menu still offered to a table that ordered during its period"
 
     await vi.waitFor(() => expect(menuBoxName(switcher)).toBe("Lunch"), { timeout: 4_000 });
     await flush(el);
-    expect(tileNames(browser)).toEqual(["Steak", "Coffee"]);
+    expect(tileNames(browser)).toEqual(["Steak", "Coffee", "Custom item"]);
   });
 
   it("goes back to the running menu at the Counter when the chosen ended menu stops being offered", async () => {
@@ -4173,7 +4173,7 @@ describe("an ended menu still offered to a table that ordered during its period"
     const until = clockTime(from + 30 * 60_000);
 
     expect(lastOrders).toHaveBeenCalledWith("zone-dining-room", "wo-7", expect.anything());
-    expect(tileNames(browser)).toEqual(["Steak"]);
+    expect(tileNames(browser)).toEqual(["Steak", "Custom item"]);
     const switcher = switcherOf(screen(el));
     expect(menuBoxName(switcher)).toBe("Lunch");
     await openMenuBox(switcher);
@@ -4338,7 +4338,7 @@ describe("an ended menu still offered to a table that ordered during its period"
       await flush(el);
 
       const shown = screen(el).querySelector<HTMLElement>("till-menu-browser")!;
-      expect(tileNames(shown)).toEqual(["Steak", "Coffee"]);
+      expect(tileNames(shown)).toEqual(["Steak", "Coffee", "Custom item"]);
       expect(tile(shown, "Steak").dataset.lastOrders).toBe("stopped");
       expect(line(shown)).toBe("Lunch ended · Kitchen closed");
       expect(menuBoxName(switcherOf(screen(el)))).toBe("Lunch");
@@ -4430,7 +4430,7 @@ describe("an ended menu still offered to a table that ordered during its period"
       await flush(el);
 
       const shown = screen(el).querySelector<HTMLElement>("till-menu-browser")!;
-      expect(tileNames(shown)).toEqual(["Steak", "Coffee"]);
+      expect(tileNames(shown)).toEqual(["Steak", "Coffee", "Custom item"]);
       expect(line(shown)).toBe("Lunch ended · Kitchen closed");
     });
 
@@ -4459,7 +4459,7 @@ describe("an ended menu still offered to a table that ordered during its period"
       await flush(el);
 
       const shown = screen(el).querySelector<HTMLElement>("till-menu-browser")!;
-      expect(tileNames(shown)).toEqual(["Steak", "Coffee"]);
+      expect(tileNames(shown)).toEqual(["Steak", "Coffee", "Custom item"]);
       expect(line(shown)).toBe("Lunch ended");
       expect(names()).toEqual(["Coffee"]);
     });
@@ -4497,7 +4497,7 @@ describe("an ended menu still offered to a table that ordered during its period"
 
       const reopened = await openTable();
 
-      expect(tileNames(reopened)).toEqual(["Coffee"]);
+      expect(tileNames(reopened)).toEqual(["Coffee", "Custom item"]);
       const switcher = switcherOf(screen(el));
       await openMenuBox(switcher);
       expect(rowNames(switcher)).toEqual([`Lunch, until ${clockTime(from + 40 * 60_000)}`]);
@@ -4519,7 +4519,7 @@ describe("an ended menu still offered to a table that ordered during its period"
       await flush(el);
 
       const shown = screen(el).querySelector<HTMLElement>("till-menu-browser")!;
-      expect(tileNames(shown)).toEqual(["Coffee"]);
+      expect(tileNames(shown)).toEqual(["Coffee", "Custom item"]);
       expect(line(shown)).toBeUndefined();
     });
 

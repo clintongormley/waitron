@@ -1,3 +1,4 @@
+import { canIncreaseLine } from "../state/order-line.js";
 import type { TransferSource } from "../screens/counter-transfer-menu.js";
 import { counterTopBar, type orderBack } from "../screens/order-column.js";
 import {
@@ -645,7 +646,7 @@ export class TillBasket extends LitElement {
               ? dishCancellation(this, line, index, cancellable, busy, this.#listedById)
               : undefined;
           if (
-            line.custom === undefined &&
+            (line.custom === undefined || !this.counterTicket) &&
             (!this.counterTicket ||
               line.setMenuId === undefined ||
               line.placementReview?.before !== undefined ||
@@ -754,9 +755,7 @@ export class TillBasket extends LitElement {
             rowBlocked: this.#rowBlocked(),
             counterRound: this.counterRound,
             quantityBlocked: this.store.editsLocked || this.orderInFlight,
-            canSelectProduct: () =>
-              line.blocked !== "unavailable" &&
-              this.store.canSelectProduct?.(line.product) !== false,
+            canSelectProduct: () => canIncreaseLine(this.store, line),
             onPointerDown: (event: PointerEvent) => {
               this.#pressedLine =
                 this.lineDetails &&

@@ -1,10 +1,10 @@
-import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { CustomItemEntry } from "./custom-item-entry.js";
 import { orderPreviewStyles } from "../widgets/order-preview.js";
 import { counterAddition } from "../state/counter-round.js";
 import { leaveCounterBasket, parksOnLeave, showsQueue } from "../till-tab-switch.js";
 import { orderRefusals, type RefusalFoot } from "../widgets/refusal-box.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
-import { heldAsItLeaves, leavingSheet } from "../widgets/leaving-sheet.js";
+import { heldAsItLeaves } from "../widgets/leaving-sheet.js";
 import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState, TillApi } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
@@ -16,7 +16,6 @@ import { counterSetMenuPrices, menuAmountOf } from "./counter-set-menu-prices.js
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { MediaQueryController, menuGrid } from "@waitron/ui";
-import { t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -53,15 +52,6 @@ import { discountedTotalOut } from "../state/bill-total.js";
 import { opensCounterPay, type TillTenderPay } from "../widgets/tender-pay.js";
 import { menuSwitcher } from "../widgets/menu-switcher.js";
 import { MenuCover } from "../widgets/menu-cover.js";
-import "../widgets/custom-item-dialog.js";
-import type { CustomItemDetail } from "../widgets/custom-item-dialog.js";
-import {
-  approverRefusal,
-  type ApproverRefusal,
-  type OverrideConfirmDetail,
-} from "../widgets/supervisor-override-dialog.js";
-import type { CustomItemApproval } from "../api/order-types.js";
-import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { DirectCounterBalance } from "../state/counter-owed.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import { CounterPaidOrder } from "./counter-paid-order.js";
@@ -71,7 +61,7 @@ import { counterLastAddedView } from "./counter-last-added-view.js";
 import type { CounterWaitingOrder, HeldOrderSummary, OrderFlow } from "../api/orders-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { Station } from "../api/kitchen-api.js";
-import type { StaffMember, TillActiveReader } from "../api/device-session-api.js";
+import type { TillActiveReader } from "../api/device-session-api.js";
 import type {
   DiningChoice,
   ServiceZoneSummary,
@@ -86,7 +76,7 @@ import {
   portionNeedsOwnRow,
   splitDraftLine,
 } from "../widgets/draft-portions.js";
-import { editRefusal } from "../state/held-refusal.js";
+
 import { LastOrdersRead } from "../state/last-orders-read.js";
 import { lastOrdersClosed, menusOffered } from "../state/ended-menus.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
@@ -99,7 +89,7 @@ export class TillCounterScreen extends LitElement {
     new LocaleChangeController(this);
     new OrderFootPresses(this);
     new StoreChangeController(this, () => this.store);
-    this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
+
     new MenuCover(this);
     this.#refusals = orderRefusals(this);
     this.#band = new KeyboardBand(this, () => this.store, {
@@ -126,15 +116,8 @@ export class TillCounterScreen extends LitElement {
   @property({ type: Boolean }) customItem = false;
   /** Each tap requires fresh approval for `order.custom_item`. */
   @property({ type: Boolean }) customItemAsks = false;
-  @state() private customItemApprovers?: StaffMember[] | FailedReadView;
-  @state() private customItemApproverError: ApproverRefusal | null = null;
-  #customItemAsk = 0;
   readonly #direct = new DirectCounterBalance(this);
-  #customItemPin?: CustomItemApproval["override"];
-  #basketAsk?: { prompt: StringKey; answer: (approved: boolean) => void };
   @property({ attribute: false }) takeawayVatRates: readonly string[] = [];
-  @state() private customItemOpen = false;
-  @state() private customItemRefusal = "";
   @property({ type: Boolean }) orderInFlight = false;
   @property({ attribute: false }) products: TillProduct[] = [];
   @property({ attribute: false }) continueOrder?: () => void;
@@ -304,26 +287,6 @@ export class TillCounterScreen extends LitElement {
     });
   }
 
-  /** Close immediately to prevent a second Add. Cancelling a refused Add preserves the input. */
-  #addCustomItem(event: CustomEvent<CustomItemDetail>): void {
-    if (!this.customItemOpen) return event.preventDefault();
-    const { name, unitPriceGross, takeawayRateBp, makeAt } = event.detail;
-    const added = this.store.addCustomItem({ name, unitPriceGross, takeawayRateBp }, makeAt);
-    if (added) {
-      if (this.#customItemPin !== undefined) this.store.customItemApproval = this.#customItemPin;
-      this.#closeCustomItem();
-      return;
-    }
-    event.preventDefault();
-    const { editsHeld, editsLocked, sending } = this.store;
-    this.customItemRefusal =
-      sending && !editsHeld
-        ? t("custom_item.order_sending")
-        : editsLocked
-          ? t(editRefusal(this.store))
-          : "";
-  }
-
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("overpaidBalance") && this.overpaidBalance)
       this.#direct.accept(this.overpaidBalance, false);
@@ -335,10 +298,7 @@ export class TillCounterScreen extends LitElement {
     if (changed.has("counterFloor") || changed.has("selectedServiceZoneId") || changed.has("stage"))
       this.menuOpen = false;
     if (this.#undo.store !== undefined && !this.#undoAllowed()) this.#undo.end();
-    if (!this.#takesCustomItems()) {
-      if (this.customItemOpen) this.#closeCustomItem();
-      if (this.customItemApprovers !== undefined) this.#closeCustomItemPin();
-    }
+    if (!this.#takesCustomItems()) this.#entry.close();
     const reopen = this.counterFloor && !this.floorBasket && this.store.persisted;
     if (reopen && !this.orderInFlight && parksOnLeave(this)) this.openBasket("basket");
     this.#paidOrder.sync();
@@ -415,127 +375,25 @@ export class TillCounterScreen extends LitElement {
     this.#direct.clear();
     this.paidBill?.leave();
     this.#paneResize.disconnect();
-    this.#closeCustomItem();
-    this.#closeCustomItemPin();
+
     super.disconnectedCallback();
   }
 
-  #closeCustomItem(): void {
-    this.customItemOpen = false;
-    this.customItemRefusal = "";
-    this.#customItemPin = undefined;
-  }
+  readonly #entry = new CustomItemEntry(this, {
+    store: () => this.store,
+    stations: () => this.makeAtStations,
+    takeaway: () => this.store.dining === "takeaway",
+    rates: () => this.takeawayVatRates,
+    asks: () => this.customItemAsks,
+    enabled: () => this.#takesCustomItems(),
+  });
 
-  #onCustomItemTap(): void {
-    if (this.customItemAsks) void this.#askCustomItemPin();
-    else this.customItemOpen = true;
-  }
-
-  /** Asks for the PIN of someone who holds `order.custom_item` for the basket's unsaved custom
-   * lines; true once a right PIN is the store's approval. Closed or cancelled, false. */
-  askCustomItemApproval(prompt: StringKey): Promise<boolean> {
-    this.#closeCustomItemPin();
-    return new Promise((answer) => {
-      this.#basketAsk = { prompt, answer };
-      void this.#askCustomItemPin();
-    });
-  }
-
-  async #askCustomItemPin(): Promise<void> {
-    const ask = ++this.#customItemAsk;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const approvers = await this.api.listApprovers("order.custom_item", { signal: limit.signal });
-      if (ask !== this.#customItemAsk) return;
-      if (!this.#takesCustomItems()) return this.#closeCustomItemPin();
-      this.customItemApproverError = null;
-      this.customItemApprovers = approvers;
-    } catch (error) {
-      if (ask !== this.#customItemAsk) return;
-      if (!this.#takesCustomItems()) return this.#closeCustomItemPin();
-      this.customItemApprovers = failedTillRead(error, "custom_item.approvers_failed");
-    } finally {
-      limit.done();
-    }
-  }
-
-  async #onCustomItemPin(event: CustomEvent<OverrideConfirmDetail>): Promise<void> {
-    event.stopPropagation();
-    const ask = this.#customItemAsk;
-    const { personId, pin } = event.detail;
-    this.customItemApproverError = null;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      await this.api.approveCustomItem(personId, pin, { signal: limit.signal });
-      if (ask !== this.#customItemAsk) return;
-      const basketAsk = this.#basketAsk;
-      this.#basketAsk = undefined;
-      this.#closeCustomItemPin();
-      if (basketAsk === undefined) {
-        this.#customItemPin = { personId, pin };
-        this.customItemOpen = true;
-        return;
-      }
-      this.store.customItemApproval = { personId, pin };
-      basketAsk.answer(this.store.customItemApproval !== undefined);
-    } catch (error) {
-      if (ask === this.#customItemAsk)
-        this.customItemApproverError = approverRefusal(error, personId);
-    } finally {
-      limit.done();
-    }
-  }
-
-  #closeCustomItemPin(): void {
-    this.#basketAsk?.answer(false);
-    this.#basketAsk = undefined;
-    this.#customItemAsk++;
-    this.customItemApprovers = undefined;
-    this.customItemApproverError = null;
-  }
-
-  #customItemPinDialog() {
-    const list = this.customItemApprovers;
-    if (list === undefined) return leavingSheet(nothing);
-    return leavingSheet(
-      html`<till-supervisor-override-dialog
-        data-order-panel
-        .authorizers=${Array.isArray(list) ? list : []}
-        .error=${this.customItemApproverError}
-        .sheet=${{
-          heading: t("override.title"),
-          failure: Array.isArray(list)
-            ? undefined
-            : { view: list, retry: () => this.#askCustomItemPin() },
-          prompt: t(this.#basketAsk?.prompt ?? "custom_item.approval_prompt"),
-        }}
-        @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) =>
-          void this.#onCustomItemPin(event)}
-        @override-cancel=${(event: Event) => {
-          event.stopPropagation();
-          this.#closeCustomItemPin();
-        }}
-      ></till-supervisor-override-dialog>`,
-    );
+  askCustomItemApproval(prompt: StringKey) {
+    return this.#entry.askCustomItemApproval(prompt);
   }
 
   #takesCustomItems(): boolean {
     return this.customItem && !this.store.unplaced && this.#editsDraft;
-  }
-
-  #customItemWindow(): TemplateResult | typeof nothing {
-    if (!this.customItemOpen) return nothing;
-    // The order's own way decides, never its department's: a saved bill keeps its way.
-    return html`<till-custom-item-dialog
-      data-order-panel
-      .takeaway=${this.store.dining === "takeaway"}
-      .stations=${this.makeAtStations.filter((station) => station.active)}
-      .rates=${this.takeawayVatRates}
-      .refusal=${this.customItemRefusal}
-      @custom-item-add=${(event: CustomEvent<CustomItemDetail>) => this.#addCustomItem(event)}
-      @custom-item-edit=${() => (this.customItemRefusal = "")}
-      @custom-item-cancel=${() => this.#closeCustomItem()}
-    ></till-custom-item-dialog>`;
   }
 
   #emit(name: string, detail: object): void {
@@ -985,8 +843,7 @@ export class TillCounterScreen extends LitElement {
         else if (this.weigher === sender) this.weigher = null;
       }}
     >
-      ${this.#gridBody()} ${bill.counterMovePicker(this)} ${this.#customItemWindow()}
-      ${this.#customItemPinDialog()}
+      ${this.#gridBody()} ${bill.counterMovePicker(this)} ${this.#entry.render()}
     </div>`;
   }
 }

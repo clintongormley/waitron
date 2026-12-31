@@ -4,7 +4,7 @@ import { TableOrderDraftControls } from "./till-table-order-draft-controls.js";
 import { TableOrderTopBar, type TopBarOptions } from "./till-table-order-top-bar.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { TableOrderLines, shownName, type LinesIndex } from "./till-table-order-lines.js";
-import { TableOrderMenuPane } from "./till-table-order-menu-pane.js";
+import { TableOrderMenuPane, tableEntryProperty } from "./till-table-order-menu-pane.js";
 import { TableOrderBillDocuments } from "./till-table-order-bill-documents.js";
 import { TableOrderSentView } from "./till-table-order-sent-view.js";
 import { TableOrderNaming } from "./till-table-order-naming.js";
@@ -331,6 +331,7 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) api?: TillApi;
   @property({ attribute: false })
   closedOrder?: import("../api/drafts-api.js").DraftPreviewOptions["closedOrder"];
+  @property(tableEntryProperty) customEntry?: import("./custom-item-entry.js").TableEntry;
   @property() zoneId = "";
   @property({ type: Boolean }) orderingAllowed = true;
   /** Sending, moving and changing New order lines; unset, they follow `orderingAllowed`. */
@@ -349,10 +350,8 @@ export class TillTableOrderScreen extends LitElement {
   /** Owned by the app; a switcher pick bubbles up as `menu-selected`. */
   @property() selectedMenuId = "";
   @property({ type: Boolean }) menuSelectionRequired = false;
-  /** The venue's ACTIVE kitchen courses, in `displayOrder`. */
   @property({ attribute: false }) courses: TillCourse[] = [];
   @property({ attribute: false }) stations: Station[] = [];
-  /** The party's order groups, read with {@link lines}. */
   @property({ attribute: false }) groups: OrderGroup[] = [];
   @property({ attribute: false }) currentOrders: CurrentOrders | null = null;
   @property({ type: Boolean }) currentOrdersUnread = false;
@@ -362,7 +361,6 @@ export class TillTableOrderScreen extends LitElement {
   /** The party's kitchen tickets that have not printed; they never hold up ordering. */
   @property({ attribute: false }) printProblems: PrintProblem[] = [];
   #unprintedLineIds = new Set<string>();
-  /** Injectable clock for a fired group's age; unset reads the ticking clock. */
   @property({ attribute: false }) now?: number;
   @property({ type: Number }) serviceVisit = 0;
   @property() orderId?: string;
@@ -382,7 +380,7 @@ export class TillTableOrderScreen extends LitElement {
   @state() private orderRead: FirstReadView = "quiet";
   readonly #orderRead = new TableOrderRead((stage) => (this.orderRead = stage));
   /** The keypad that last said it is weighing, held only while it is still drawn. */
-  @state() private weigher: Element | null = null;
+  @state() weigher: Element | null = null;
   @property({ attribute: false }) paymentConfirmation?: RetainedTender;
   /** A bill payment on the bill on screen is being sent or got no answer: a tap on a bill-payment
    * control reopens it rather than starting one. */
@@ -618,7 +616,7 @@ export class TillTableOrderScreen extends LitElement {
   get footBar(): Element | null {
     return this.renderRoot.querySelector("[data-order-foot-bar]");
   }
-  readonly #readOrderSheetInsets = () => this.orderSheetInsets;
+  readonly readOrderSheetInsets = () => this.orderSheetInsets;
   /** Below that width, which of browsing and the order is shown. */
   @state() private view: "menu" | "order" = "menu";
   readonly #wideWindow = new MediaQueryController(this, POS_WIDE, (wide) =>
@@ -981,8 +979,10 @@ export class TillTableOrderScreen extends LitElement {
 
   get #draftStore(): WorkingOrderStore | null {
     const store = this.draftStore === undefined ? this.#ownDraft : this.draftStore;
-    if (store !== null)
+    if (store !== null) {
       store.canSelectProduct = (product, setMenuId) => this.#canSelect(product, setMenuId);
+      store.canAddCustomItem = () => this.orderingAllowed;
+    }
     return store;
   }
 
@@ -1041,7 +1041,7 @@ export class TillTableOrderScreen extends LitElement {
     view: () => this.view,
     heldGroupIds: () => this.#heldGroupIds,
     heldInOrder: () => this.#heldInOrder,
-    sheetInsets: this.#readOrderSheetInsets,
+    sheetInsets: this.readOrderSheetInsets,
   });
 
   readonly #names = TillTableOrderScreen.naming(this);
@@ -1211,6 +1211,7 @@ export class TillTableOrderScreen extends LitElement {
     const switched = changed.has("orderId") && changed.get("orderId") !== undefined;
     const pickedOnOrder =
       switched && this.orderId !== undefined && this.orderId === this.#billPickedOnOrder;
+    if (switched || !this.customEntry || !this.orderingAllowed) this.#menuPane.entry.close();
     if (switched) {
       this.#billPickedOnOrder = undefined;
       this.#opening.cancel();
@@ -1344,8 +1345,6 @@ export class TillTableOrderScreen extends LitElement {
     setMenu: () => this.#setMenu,
     draftDishes: () => this.#draftDishes,
     notices: () => this.#notices(),
-    isWeighing: () => this.weigher !== null,
-    readOrderSheetInsets: this.#readOrderSheetInsets,
     openNextRound: (billId, pick) => this.#topBar.openNextRound(billId, pick),
     requestOrder: () => this.#viewScroll.requestPane("order"),
     money: (amount) => this.#money(amount),
@@ -1378,9 +1377,10 @@ export class TillTableOrderScreen extends LitElement {
           : this.#orderRows(draft),
       panel: this.#actionWindow.actionPanel(),
       ...this.#dock.render(draft, this.#billDocuments.finishRefusal()),
-      dialogs: html`${this.#sent.dialog()} ${this.#serviceDialogs.fireGroupDialog()}
-      ${this.#serviceDialogs.serveDialog()} ${this.#takeOver.dialog()} ${this.#names.nameDialog()}
-      ${this.#names.billNameDialog()} ${this.#names.guestsDialog()} ${this.#billDocuments.windows()}`,
+      dialogs: html`${this.#menuPane.entry.render()} ${this.#sent.dialog()}
+      ${this.#serviceDialogs.fireGroupDialog()} ${this.#serviceDialogs.serveDialog()}
+      ${this.#takeOver.dialog()} ${this.#names.nameDialog()} ${this.#names.billNameDialog()}
+      ${this.#names.guestsDialog()} ${this.#billDocuments.windows()}`,
     });
   }
 
@@ -1528,7 +1528,7 @@ export class TillTableOrderScreen extends LitElement {
       this.#controls.selectionSent = true;
     },
     payOffered: () => this.#pay.payAndSendOffered(),
-    readOrderSheetInsets: this.#readOrderSheetInsets,
+    readOrderSheetInsets: this.readOrderSheetInsets,
     showOrder: () => this.#viewScroll.showOrder(),
     shownName,
     sizeDockBeforeReveal: this.#dock.beforeReveal,

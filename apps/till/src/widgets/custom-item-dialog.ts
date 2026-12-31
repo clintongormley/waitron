@@ -117,8 +117,9 @@ export class TillCustomItemDialog extends LitElement {
   @property({ attribute: false }) stations: readonly Pick<Station, "id" | "name">[] = [];
   /** The area's takeaway VAT rates as decimal strings (`"21.00"`), from the start read. */
   @property({ attribute: false }) rates: readonly string[] = [];
-  /** Why the parent refused the last Add, shown above the buttons until a field changes. */
   @property() refusal = "";
+  @property({ type: Boolean }) busy = false;
+  @property({ type: Boolean }) unanswered = false;
   /** Where the order's column starts, when the window opens over that column alone. */
   @property({ attribute: false }) panelInset = 0;
 
@@ -128,6 +129,7 @@ export class TillCustomItemDialog extends LitElement {
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
+    !this.busy &&
     (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
 
   override connectedCallback(): void {
@@ -196,6 +198,7 @@ export class TillCustomItemDialog extends LitElement {
 
   #change(patch: Partial<Draft>): void {
     if (!this.isConnected || !this.active) return;
+    if (this.busy || this.unanswered) return;
     this.draft = { ...this.draft, ...patch };
     this.#scope?.changed();
     if (this.refusal === "") return;
@@ -211,7 +214,7 @@ export class TillCustomItemDialog extends LitElement {
   }
 
   #add(): void {
-    if (!this.isConnected || !this.active || this.#noRates()) return;
+    if (!this.isConnected || !this.active || this.busy || this.#noRates()) return;
     if (saveActionState(this.#scope).unchanged) return;
     this.#feedback.press();
     if (this.#nameError() !== "" || this.#priceError() !== "" || this.#rateError() !== "") {
@@ -251,9 +254,10 @@ export class TillCustomItemDialog extends LitElement {
     this.dispatchEvent(new CustomEvent("custom-item-cancel", { bubbles: true, composed: true }));
   }
 
-  #rateField(error: string) {
+  #rateField(error: string, disabled: boolean) {
     if (!this.takeaway || this.#noRates()) return nothing;
     return html`<wt-combobox
+      .disabled=${disabled}
       name="takeawayRate"
       label=${t("custom_item.rate")}
       search="never"
@@ -278,7 +282,9 @@ export class TillCustomItemDialog extends LitElement {
     const { unchanged } = saveActionState(this.#scope);
     const footer = noRates ? t("custom_item.no_takeaway_rates") : this.refusal;
     const pressAdd = () => pressIfEnabled(this.renderRoot.querySelector("[data-custom-add]"));
+    const disabled = this.busy || this.unanswered;
     const price = amountEntry({
+      disabled,
       name: "price",
       label: t("custom_item.price"),
       required: true,
@@ -301,9 +307,10 @@ export class TillCustomItemDialog extends LitElement {
       .heading=${t("custom_item.title")}
       @wt-close=${(event: Event) => this.#closed(event)}
     >
-      <div class="layout">
+      <div class="layout" ?inert=${disabled}>
         <div class="fields">
           <wt-input
+            .disabled=${disabled}
             name="name"
             autocomplete="off"
             required
@@ -317,6 +324,7 @@ export class TillCustomItemDialog extends LitElement {
             @keydown=${(event: KeyboardEvent) => this.#onNameKey(event)}
           ></wt-input>
           <wt-combobox
+            .disabled=${disabled}
             name="makeAt"
             label=${t("custom_item.send_to")}
             search="never"
@@ -330,7 +338,7 @@ export class TillCustomItemDialog extends LitElement {
               this.#change({ makeAt: event.detail.value });
             }}
           ></wt-combobox>
-          ${this.#rateField(rateError)}
+          ${this.#rateField(rateError, disabled)}
         </div>
         <div class="pad-wrap" tabindex="-1" role="group" aria-label=${t("custom_item.price")}>
           ${price.field} ${price.pad}
@@ -340,6 +348,7 @@ export class TillCustomItemDialog extends LitElement {
         <wt-button
           slot="cancel"
           data-custom-cancel
+          ?disabled=${this.busy}
           variant="secondary"
           @click=${() => this.#cancel()}
         >
@@ -347,6 +356,7 @@ export class TillCustomItemDialog extends LitElement {
         </wt-button>
         <wt-button
           data-custom-add
+          .loading=${this.busy}
           variant=${unchanged || noRates ? "secondary" : "primary"}
           ?disabled=${unchanged || noRates || marked}
           @click=${() => this.#add()}

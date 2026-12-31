@@ -421,6 +421,27 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
     expect(appRefusal(el)).toBeNull();
   });
 
+  it("identifies a table draft item beside a stored item in the takeaway question", async () => {
+    const switchDining = vi
+      .fn()
+      .mockRejectedValueOnce({
+        ...RATE_REQUIRED,
+        lineIds: [L1, L2],
+        draftItems: [{ lineId: L2, displayName: "Flowers", price: "5.00" }],
+      })
+      .mockResolvedValueOnce({ revision: 3 });
+    const { el } = await savedApp(switchDining);
+    await chooseCounterDining(el);
+    const dialog = await ratesReady(el);
+    expect(askedNames(dialog)).toEqual(["Birthday cake", "Flowers"]);
+    expect(dialog.items[1]?.price).toBe("5.00");
+    await chooseRates(el, dialog, ["21.00", "10.00"]);
+    expect(switchDining.mock.calls[1]![4]).toEqual([
+      { lineId: L1, takeawayRateBp: 2100 },
+      { lineId: L2, takeawayRateBp: 1000 },
+    ]);
+  });
+
   it("asks two cakes rung apart one rate each, numbered, and switches with both", async () => {
     const switchDining = vi
       .fn()

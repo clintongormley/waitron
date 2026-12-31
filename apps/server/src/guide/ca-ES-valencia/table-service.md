@@ -88,7 +88,7 @@ del compte o obri-la des del menú. Per a llevar-la, toca **Esborra** i després
 
 ## Cobra un article que no és en la carta {#counter-custom-item}
 
-En **Taulell**, tria **Article fora de carta** en la pàgina **Inici** de la carta per a vendre una cosa que no
+En una taula o en **Taulell**, tria **Article fora de carta** en la pàgina **Inici** de la carta per a vendre una cosa que no
 és en la carta. Introduïx el **Nom** i el **Preu**, tria en **Envia a** l’estació que el prepara, o
 **Enlloc**, i després tria **Afig**. En una comanda per a emportar, tria també el seu **IVA per a emportar**. Si
 després canvies la comanda a **Per a emportar**, la caixa te’l demana: immediatament si la comanda ja
@@ -1182,7 +1182,7 @@ llista i quan es van llegir. Les accions de les taules esperen una lectura nova.
 ## Pren una comanda abans de triar taula {#order-first}
 
 Si el dispositiu només atén un taulell i no té taules, **Envia** envia la comanda directament al taulell.
-En els altres casos, per a usar **Article fora de carta**, comença la comanda des de la llista del taulell.
+En els altres casos, per a usar **Article fora de carta**, comença la comanda a la taula o des de la llista del taulell.
 
 Si comences en **Carta** sense haver triat taula, toca **Envia** quan sàpies on va la comanda.
 Un plat triat d’un menú tancat només pot anar a una taula, un compte o un taulell que el tinga en el mateix menú tancat.
@@ -2702,6 +2702,8 @@ En tancar-lo, tria com entregar el tiquet o la factura.
 ## Aplica el pagament d’una reserva a un compte {#booking-payment}
 
 Abans d’asseure el grup des de la reserva, comprova quant ha pagat. Waitron afig el pagament al compte automàticament. Si els comensals fan una comanda de 17,50 € des del mòbil i ja han pagat 10,00 €, el mòbil els demana 7,50 € ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
+
+Una empresa va acordar un consum mínim de 100,00 € i el va pagar en reservar. Els plats sumen 80,00 €. A la taula, afig un [article fora de carta](table-service.md#counter-custom-item) amb el nom **Consum mínim acordat** per 20,00 €. Tria **Enlloc** perquè no arribe a la cuina. Envia la comanda i tanca el compte. La bestreta cobrix els 100,00 €.
 
 Mentre el pagament d’una reserva espera, **Cobra** mostra **Posa el pagament d’una reserva en este compte** a la part de
 dalt. Hi apareixen els pagaments de les reserves de hui i d’ahir que estan reservades o assegudes i

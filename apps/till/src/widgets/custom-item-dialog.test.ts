@@ -112,6 +112,27 @@ describe("till-custom-item-dialog fields", () => {
     expect(rateField(el)).toBeNull();
   });
 
+  it("disables every field and the keypad while saving or waiting for a retry", async () => {
+    const { el } = await mountDialog({ takeaway: true });
+    const controls = [
+      nameField(el),
+      sendTo(el),
+      rateField(el)!,
+      priceField(el),
+      el.shadowRoot!.querySelector("till-numeric-pad")!,
+    ];
+    for (const [busy, unanswered] of [
+      [true, false],
+      [false, true],
+      [false, false],
+    ] as const) {
+      el.busy = busy;
+      el.unanswered = unanswered;
+      await el.updateComplete;
+      for (const control of controls) expect(control.disabled).toBe(busy || unanswered);
+    }
+  });
+
   it("asks a takeaway order's rate as bare percentages, highest first, none chosen", async () => {
     const { el } = await mountDialog({ takeaway: true });
     const field = rateField(el)!;

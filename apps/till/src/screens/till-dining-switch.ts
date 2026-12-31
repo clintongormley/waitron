@@ -65,7 +65,8 @@ export class TillDiningSwitch {
             ? this.options.api().switchDining(id, dining, store.revision, edit)
             : this.options.api().switchDining(id, dining, store.revision, edit, rates);
         },
-        (lineIds) => customRates.basketRateQuestion(lineIds, store.lines, t("custom_item.title")),
+        (lineIds, draftItems) =>
+          customRates.basketRateQuestion(lineIds, store.lines, t("custom_item.title"), draftItems),
         this.options.rates.ask,
         current,
         store,

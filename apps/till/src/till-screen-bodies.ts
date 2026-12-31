@@ -1,3 +1,4 @@
+import { tableEntry } from "./state/custom-item-command.js";
 import { finishOverpaidSheet } from "./widgets/finish-overpaid-sheet.js";
 import { formatMoney } from "@waitron/shared";
 import { orderLabelFor } from "./state/counter-paid-settlement.js";
@@ -386,6 +387,7 @@ export class TillScreenBodies {
       .billEdit=${this.options.openingHost.draftReady() ? (this.options.draftSync?.expectedEdit ?? null) : null}
       .discountRemoving=${this.options.placement.billDiscounts.removing}
       .routingRevision=${this.options.tableDraftSend().draftRoutingRevision(draft)}
+      .customEntry=${tableEntry(this.options, draft)}
       .draftStore=${draft}
       .otherDrafts=${this.options.tableDraftFlow().otherDrafts(draft)}
       .retainedDraft=${draft === this.options.draftSync?.store ? this.options.draftSync.candidate : null}
@@ -530,6 +532,7 @@ export class TillScreenBodies {
           .billEdit=${this.options.openingHost.draftReady() ? (this.options.draftSync?.expectedEdit ?? null) : null}
           .discountRemoving=${this.options.placement.billDiscounts.removing}
           .routingRevision=${this.options.tableDraftSend().draftRoutingRevision(draft)}
+          .customEntry=${tableEntry(this.options, draft)}
           .draftStore=${draft}
           .otherDrafts=${this.options.tableDraftFlow().otherDrafts(draft)}
           .retainedDraft=${draft === this.options.draftSync?.store ? this.options.draftSync.candidate : null}
