@@ -2069,8 +2069,8 @@ it.each([
   ],
   [
     "nothing_left",
-    "Everything on this receipt has been refunded, so there is nothing to invoice.",
-    "Todo lo de este ticket se ha devuelto, así que no hay nada que facturar.",
+    "There is nothing left to invoice on this receipt.",
+    "No queda nada que facturar en este ticket.",
   ],
   [
     "correction_open",
@@ -2091,6 +2091,17 @@ it.each([
   const params = { saleId: "s1", reason };
   expect(codeMessage("sale.reissue_not_admitted", "en", params)).toBe(en);
   expect(codeMessage("sale.reissue_not_admitted", "es", params)).toBe(es);
+});
+
+it("words nothing_left in the other languages", () => {
+  const word = (locale: string) =>
+    codeMessage("sale.reissue_not_admitted", locale, { reason: "nothing_left" });
+  expect(["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"].map(word)).toEqual([
+    "No queda res per facturar en aquest tiquet.",
+    "No queda res per a facturar en este tiquet.",
+    "Non queda nada que facturar neste tícket.",
+    "Tiket honetan ez da ezer geratzen fakturatzeko.",
+  ]);
 });
 
 it("words already_reissued the same when the refusal names the full invoice", () => {

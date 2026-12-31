@@ -11,6 +11,7 @@ import { billStaffNames, keptTipShares } from "./kept-tip-shares.js";
 import { sql, type SQL } from "drizzle-orm";
 import {
   receivedBeforeTip,
+  advancesStillTakenOff,
   correctivesOf,
   firstOfRepeatsSql,
   readVenueClock,
@@ -130,14 +131,18 @@ export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL 
     select 1 from scope_orders so where not (${inZones(sql`so.order_id`)}))`;
 }
 
-/** True when the corrective `s` takes the sale it corrects to zero, by the rule `takesToZero` uses
- * for the printed document: that sale's stored total plus each corrective of it written no later
- * than `s`, or than the first correction it repeats. */
-export const leavesNothingOwing = sql`(select t.total + (
+const correctedSale = sql`case when t.replaces_original = 1 then t.corrects_sale_id else t.id end`;
+const firstRowid = sql`(select f.rowid from sales f where f.id = ${firstOfRepeatsSql(sql`s.id`)})`;
+
+/** True when the corrective `s` leaves nothing of the meal on the sale it corrects, by the rule
+ * `cancelsInvoice` uses for the printed document: that sale's stored total plus each corrective of it
+ * written no later than `s`, or than the first correction it repeats, is zero and no advance still
+ * pays for part of it. */
+export const leavesNoMealSql = sql`(select t.total + (
     select coalesce(sum(k.total), 0) from sales k
-    where ${correctivesOf(sql`k`, sql`case when t.replaces_original = 1 then t.corrects_sale_id else t.id end`)}
-      and k.rowid <= (select f.rowid from sales f where f.id = ${firstOfRepeatsSql(sql`s.id`)}))
-  from sales t where t.id = s.corrects_sale_id) = 0`;
+    where ${correctivesOf(sql`k`, correctedSale)} and k.rowid <= ${firstRowid}) = 0
+    and ${advancesStillTakenOff(correctedSale, firstRowid)} = 0
+  from sales t where t.id = s.corrects_sale_id)`;
 
 /** True when the sale `row` is the credit of a receipt made a full invoice, or that credit's
  * replacement. */
@@ -303,15 +308,17 @@ export function findTransactionsRelation(
   ), invoices as (
     select s.id, s.working_order_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as issued_at,
       sr.code || '/' || s.invoice_number as invoice_number,
-      case when ${receiptCreditSql(sql`s`)} then 'receipt-credit'
+      ${named(
+        "type",
+        sql`case when ${receiptCreditSql(sql`s`)} then 'receipt-credit'
         when s.replaces_original = 1 and s.counterparty_tax_id is not null
           then 'full-replacement'
         when s.replaces_original = 1 then 'replacement'
-        when s.corrects_sale_id is not null and s.counterparty_tax_id is not null
-          then case when ${leavesNothingOwing} then 'full-cancellation' else 'full-correction' end
         when s.corrects_sale_id is not null
-          then case when ${leavesNothingOwing} then 'cancellation' else 'correction' end
-        when s.counterparty_tax_id is not null then 'full-invoice' else 'sale' end as type,
+          then case when s.counterparty_tax_id is not null then 'full-' else '' end
+            || case when ${leavesNoMealSql} then 'cancellation' else 'correction' end
+        when s.counterparty_tax_id is not null then 'full-invoice' else 'sale' end`,
+      )},
       ${named(
         "customer_name",
         sql`(select latest.counterparty_legal_name from sales latest
@@ -361,7 +368,20 @@ export function findTransactionsRelation(
 }
 
 // With no correction the sum is NULL, so a free receipt is not cancelled.
-const cancelledSale = sql`s.total + (select sum(k.total) from sales k where ${correctivesOf(sql`k`, sql`s.id`)}) = 0`;
+const correctedToZero = sql`s.total + (select sum(k.total) from sales k where ${correctivesOf(sql`k`, sql`s.id`)}) = 0`;
+const noMealLeft = sql`${advancesStillTakenOff(sql`s.id`)} = 0`;
+const cancelledSale = sql`(${correctedToZero} and ${noMealLeft})`;
+
+/** True of a sale's own row `r`, never a refund's, when its sale `s` meets `holds`. Reading `r.type`
+ * instead works out, for every correction, whether it cancels its bill. */
+const saleWhere = (holds: SQL) =>
+  sql`r.kind = 'sale' and exists(select 1 from sales s where s.id = r.sale_id and ${holds})`;
+const isOriginal = sql`s.corrects_sale_id is null and s.credits_sale_id is null`;
+
+/** The kinds {@link filtered} finds without reading `r.type`. */
+const UNTYPED = ["bills", "paid", "cancelled", "deferred", "corrective", "full-invoice", "refund"];
+const typeIfRead = (query?: TransactionsQuery): "type"[] =>
+  query?.type === undefined || UNTYPED.includes(query.type) ? [] : ["type"];
 
 function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDayClock): SQL {
   const clauses = [sql`1`];
@@ -376,20 +396,18 @@ function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDa
         : sql`(r.issued_at >= ${dates.startAt} and r.issued_at < ${dates.endAt})`,
     );
   }
-  if (query.type === "corrective")
-    clauses.push(
-      sql`r.type in ('correction', 'full-correction', 'cancellation', 'full-cancellation',
-        'replacement', 'full-replacement', 'receipt-credit')`,
-    );
+  if (query.type === "corrective") clauses.push(saleWhere(sql`not (${isOriginal})`));
+  else if (query.type === "full-invoice")
+    clauses.push(saleWhere(sql`${isOriginal} and s.counterparty_tax_id is not null`));
+  else if (query.type === "refund") clauses.push(sql`r.kind = 'refund'`);
   else if (query.type === "bills") clauses.push(sql`r.kind = 'sale'`);
   else if (query.type === "paid")
-    clauses.push(sql`r.type in ('sale','full-invoice')
+    clauses.push(sql`${saleWhere(isOriginal)}
       and exists(select 1 from sale_settlements ss where ss.sale_id = r.sale_id)
       and not exists(select 1 from deferred_closures dc where dc.sale_id = r.sale_id)
       and not exists(select 1 from sales s where s.id = r.sale_id and ${cancelledSale})`);
   else if (query.type === "cancelled")
-    clauses.push(sql`r.type in ('sale','full-invoice') and exists(
-      select 1 from sales s where s.id = r.sale_id and ${cancelledSale})`);
+    clauses.push(saleWhere(sql`${isOriginal} and ${cancelledSale}`));
   else if (query.type === "deferred")
     clauses.push(sql`r.kind = 'sale' and exists(
       select 1 from deferred_closures dc where dc.sale_id = r.sale_id)`);
@@ -502,8 +520,8 @@ async function newestFound(
           "original_total",
           "amount_cents",
           "kind",
-          "type",
           "operator_id",
+          ...typeIfRead(query),
         ],
       })} select r.id from transactions r where ${listedFor(found, amountMatch)} and ${filter}`,
     );
@@ -598,13 +616,17 @@ async function tipHistory(tx: Transaction, ids: string[]) {
 }
 
 /** Those of `saleIds`, each a receipt or a full invoice and none a corrective, that have a
- * correction and stand at zero. */
+ * correction and nothing of their meal left ({@link cancelledSale}). Two reads, so the lines are read only
+ * for sales standing at zero. */
 async function cancelledIds(tx: Transaction, saleIds: string[]): Promise<Set<string>> {
-  if (saleIds.length === 0) return new Set();
-  const { rows } = await tx.execute<{ id: string }>(sql`select s.id from sales s
-    where s.id in ${idSet(saleIds)}
-      and ${cancelledSale}`);
-  return new Set(rows.map((row) => row.id));
+  let ids = saleIds;
+  for (const holds of [correctedToZero, noMealLeft]) {
+    if (ids.length === 0) break;
+    const { rows } = await tx.execute<{ id: string }>(sql`select s.id from sales s
+      where s.id in ${idSet(ids)} and ${holds}`);
+    ids = rows.map((row) => row.id);
+  }
+  return new Set(ids);
 }
 
 /** `found`, when the list of customers answered, takes the place of matching the words here; it is
@@ -777,7 +799,7 @@ export async function readMixedTransactions<
           "original_total",
           "amount_cents",
           "operator_id",
-          ...(query.type === undefined ? [] : (["type"] as const)),
+          ...typeIfRead(query),
           ...(near || query.q === "" || found !== undefined
             ? []
             : ([

@@ -1753,7 +1753,7 @@ comensais e escolle unha resposta. Se tocas **Volve á conta**, arrastras a asa 
 tocas fóra do panel, a pregunta queda sen responder. Volverás vela a próxima vez que traballes
 con esa conta.
 
-Nunha conta reaberta, **Devolve** pregunta **Xa se devolveu?**, porque pode que os cartos se devolvesen no servidor anterior. Escolle **Vai á devolución** para continuar. Se o pagado de máis xa se devolveu alí, escolle **Fóra de Waitron** na xanela de devolución para rexistralo.
+Nunha conta reaberta, **Devolve** pregunta **Xa se devolveu?**, porque pode que os cartos se devolvesen no servidor anterior. Escolle **Vai á devolución** para continuar. Se o pagado de máis xa se devolveu alí, escolle **Fóra de Waitron** na xanela de devolución para rexistralo. **Deixa 5,00 € de propina** fai a mesma pregunta: escolle **Non se devolveu** e volve escoller **Deixa 5,00 € de propina**, ou volve á conta e escolle **Devolve** se os cartos xa se devolveron.
 
 - **Sen pagar: conta normal** volve deixar a conta coma calquera outra. Cobra con **Cobra** como
   de costume. Se a conta é dun día anterior e o seu tícket non se emitiu antes do cambio ou da restauración,

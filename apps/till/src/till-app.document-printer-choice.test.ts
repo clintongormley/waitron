@@ -1085,6 +1085,7 @@ it("an orderless R5 from Find a bill reads no delivery status and keeps its plai
     getTransactionReceipt: vi
       .fn()
       .mockResolvedValue({ ...invoiceOf("12.00"), invoiceType: "R5", locale: "en-GB" }),
+    previewFullInvoice: vi.fn().mockReturnValue(new Promise(() => {})),
     reprintTransaction: vi.fn().mockResolvedValue(undefined),
   });
   expect(part(el, "original-delivery")).toBeNull();
@@ -1100,6 +1101,7 @@ it("an orderless R5's Reprint refused on an unavailable receipt printer says so"
     getTransactionReceipt: vi
       .fn()
       .mockResolvedValue({ ...invoiceOf("12.00"), invoiceType: "R5", locale: "en-GB" }),
+    previewFullInvoice: vi.fn().mockReturnValue(new Promise(() => {})),
     reprintTransaction: vi
       .fn()
       .mockRejectedValue({ code: "receipt.printer_unavailable", status: 409 }),

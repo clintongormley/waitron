@@ -39,10 +39,12 @@ const takesOrders = [...till.capabilities, "take-orders" as const];
 async function openReceipt(
   previewFullInvoice: ReturnType<typeof vi.fn>,
   capabilities: typeof till.capabilities = takesOrders,
+  receipt: object = { ...invoiceOf("120.00"), invoiceType: "F2" },
+  workingOrderId: string | null = "wo-4",
 ) {
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({ ...till, capabilities }),
-    getTransactionReceipt: vi.fn().mockResolvedValue({ ...invoiceOf("120.00"), invoiceType: "F2" }),
+    getTransactionReceipt: vi.fn().mockResolvedValue(receipt),
     getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
     getRefundableTenders: vi.fn().mockResolvedValue([cash]),
     previewFullInvoice,
@@ -52,7 +54,7 @@ async function openReceipt(
   emit(shell(el), "find-bill");
   await flush(el);
   emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", {
-    row: transactionRow({ saleId: "receipt-1", workingOrderId: "wo-4" }),
+    row: transactionRow({ saleId: "receipt-1", workingOrderId }),
   });
   await flush(el);
   const ticket = el.shadowRoot!.querySelector("till-ticket-view")!;
@@ -110,4 +112,24 @@ it("reads the preview again after Refund closes", async () => {
   emit(giving, "give-back-close");
   await flush(el);
   expect(previewFullInvoice).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  ["a corrected receipt", { invoiceType: "R5", billId: "wo-4" }],
+  ["a first receipt opened without its bill", { invoiceType: "F2", workingOrderId: "wo-4" }],
+])("offers the delivery choices of its bill when pressed on %s", async (_name, over) => {
+  const previewFullInvoice = vi.fn().mockResolvedValue({
+    number: "A/1",
+    total: "8.00",
+    lines: [],
+    operationDay: "2026-10-15",
+  });
+  const receipt = { ...invoiceOf("8.00"), ...over };
+  const { api, el, offer } = await openReceipt(previewFullInvoice, takesOrders, receipt, null);
+  const make = () => offer()?.shadowRoot!.querySelector<HTMLElement>("[data-full-invoice-make]");
+  await vi.waitFor(() => expect(make()).toBeTruthy());
+  expect(api.getInvoiceDeliveryOptions).not.toHaveBeenCalled();
+  make()!.click();
+  await flush(el);
+  expect(api.getInvoiceDeliveryOptions).toHaveBeenCalledExactlyOnceWith("wo-4", expect.anything());
 });

@@ -12,9 +12,12 @@ import {
 import { bookings, BOOKINGS_CUSTOMERS, BOOKINGS_PAYMENTS } from "@waitron/bookings";
 import { saleLines, sales, tenders, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { saleId as brandSaleId } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { advancesTakenOff } from "./advance-taken-off.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
+import { formatMoney } from "./receipt-money.js";
 import { advanceBills, printed, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send, statusOf } from "./testing/bill-venue.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
@@ -25,7 +28,7 @@ import {
   venueToday,
 } from "./testing/booked-party.js";
 import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
-import { openCorrection } from "./testing/invoice-correction.js";
+import { adminSessionOf, fileCorrectiveOf, openCorrection } from "./testing/invoice-correction.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import "./errors.js";
@@ -146,7 +149,7 @@ async function billsOf(billId: string) {
 }
 
 describe("Booking payments waiting on the bill balance", () => {
-  it("keeps the booking payment method on the printed ticket and emailed attachment", async () => {
+  it("says Other on the printed ticket and emailed attachment of a booking's payment taken outside Waitron", async () => {
     const { advanceSaleId } = await bookedParty(at, "Set dinner", { invoice: "ticket" });
     const ticket = await readTicket(advanceSaleId);
     const document = await inTx(venue(), (tx) =>
@@ -159,6 +162,84 @@ describe("Booking payments waiting on the bill balance", () => {
     for (const lines of [printed(ticket), page]) {
       expect.soft(lines.join(" ")).not.toContain(labels.card);
       expect.soft(lines.join(" ")).toContain(labels.otherPayment);
+    }
+  });
+
+  /** What the sale's paper and its emailed attachment say, in `locale`. */
+  async function papersOf(saleId: string, locale = "es-ES", duplicate = false) {
+    const document = await inTx(venue(), (tx) =>
+      readReceiptEmailDocument(venue().backend, tx, venue().cfg, saleId),
+    );
+    const page = layoutA4Invoice({ ...document, invoiceLocale: locale }).flatMap(({ elements }) =>
+      elements.flatMap((element) => (element.kind === "text" ? [element.text] : [])),
+    );
+    const paper = printed({ ...(await readTicket(saleId)), locale }, duplicate);
+    return [paper, page].map((lines) => lines.join(" ").replace(/\s+/g, " "));
+  }
+  const drawerId = async () => (await inTx(venue(), readRefundDrawers))[0]!.id;
+  const amountOf = (label: string, amount: string, locale = "es-ES") =>
+    `${label} ${formatMoney(amount, locale)}`.replace(/\s+/g, " ");
+
+  it.each(["ticket", "full"] as const)(
+    "says Cash with the amount on the %s of a booking's payment put in a drawer, in each receipt language",
+    async (invoice) => {
+      const { advanceSaleId } = await bookedParty(at, "Set dinner", {
+        invoice,
+        amount: "40.00",
+        place: await drawerId(),
+      });
+      for (const locale of ["es-ES", "en-GB", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"]) {
+        const { cash, change, otherPayment } = receiptLabelsFor(locale);
+        for (const text of await papersOf(advanceSaleId, locale)) {
+          expect.soft(text).toContain(amountOf(cash, "40.00", locale));
+          expect.soft(text).not.toMatch(new RegExp(`(^| )(${otherPayment}|${change})( |$)`));
+        }
+      }
+    },
+  );
+
+  it("says Cash when printed again after a part refund, and with what is left once made a full invoice", async () => {
+    const { advanceSaleId } = await bookedParty(at, "Set dinner", {
+      invoice: "ticket",
+      amount: "10.00",
+      place: await drawerId(),
+    });
+    const correctiveId = await fileCorrectiveOf(
+      venue(),
+      brandSaleId(advanceSaleId),
+      "3.00",
+      await adminSessionOf(venue()),
+    );
+    const { cash, otherPayment } = receiptLabelsFor("es-ES");
+
+    for (const text of await papersOf(advanceSaleId, "es-ES", true))
+      expect.soft(text).toContain(amountOf(cash, "10.00"));
+    const { invoiceSaleId } = await madeFullInvoice(advanceSaleId);
+    for (const text of await papersOf(invoiceSaleId))
+      expect.soft(text).toContain(amountOf(cash, "7.00"));
+    for (const text of await papersOf(correctiveId)) {
+      expect.soft(text).not.toContain(cash);
+      expect.soft(text).not.toContain(otherPayment);
+    }
+  });
+
+  it("says Cash on the full invoice a receipt is made into; the meal's receipt names the payment taken off, not Cash", async () => {
+    const party = await bookedParty(at, "Set dinner", {
+      invoice: "ticket",
+      place: await drawerId(),
+    });
+    const { creditSaleId, invoiceSaleId } = await madeFullInvoice(party.advanceSaleId);
+    const { cash } = receiptLabelsFor("es-ES");
+
+    for (const text of await papersOf(invoiceSaleId))
+      expect.soft(text).toContain(amountOf(cash, "1000.00"));
+    for (const text of await papersOf(creditSaleId)) expect.soft(text).not.toContain(cash);
+    expect((await takeOff(party.billId, party.advanceSaleId)).status).toBe(200);
+    expect((await payByCard(party.billId, "400.00")).status).toBe(200);
+    const words = await caption(invoiceSaleId);
+    for (const text of await papersOf(await invoiceOf(party.billId))) {
+      expect.soft(text).toContain(words);
+      expect.soft(text).not.toContain(cash);
     }
   });
 

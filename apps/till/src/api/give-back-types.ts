@@ -142,7 +142,7 @@ export interface GiveBackPreview {
   needs: GiveBackRight[];
   manual: boolean;
   /** Present only when the give-back files a corrective full invoice: where it would go, and
-   * `cancellation` when it would take the invoice to zero. */
+   * `cancellation` when it would leave nothing of its meal. */
   corrective?: CorrectiveChoice & { cancellation?: true };
 }
 
@@ -219,8 +219,8 @@ export interface GiveBackOutcome {
     correctionId?: string;
     returned?: string;
     corrective?: SentCorrective;
-    /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists
-     * it as a cancellation receipt or invoice. */
+    /** Find a bill lists the corrective this correction filed as a cancellation receipt or
+     * invoice. */
     cancellation?: true;
     /** How the receipts a correction's filing printed stand; absent until it is filed, when each has
      * an email delivery that has not failed or is addressed to a named customer, or when the box could

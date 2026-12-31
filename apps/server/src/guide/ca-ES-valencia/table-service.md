@@ -1708,7 +1708,7 @@ tria una resposta. **Torna al compte**, lliscar cap avall des de la nansa o toca
 deixa la pregunta sense resposta. La caixa ho torna a preguntar la pròxima vegada que treballes amb
 el compte.
 
-En un compte reobert, **Retorna** pregunta **Ja s’ha retornat?**, perquè és possible que els diners es retornaren en el servidor anterior. Tria **Ves a la devolució** per a continuar. Si l’import pagat de més ja s’hi va retornar, tria **Fora de Waitron** en la finestra de devolució per a registrar-lo.
+En un compte reobert, **Retorna** pregunta **Ja s’ha retornat?**, perquè és possible que els diners es retornaren en el servidor anterior. Tria **Ves a la devolució** per a continuar. Si l’import pagat de més ja s’hi va retornar, tria **Fora de Waitron** en la finestra de devolució per a registrar-lo. **Conserva com a propina** fa la mateixa pregunta: tria **No s’ha retornat** i torna a triar **Conserva com a propina**, o torna al compte i tria **Retorna** si els diners ja es van retornar.
 
 - **No ha pagat: compte normal** el torna a convertir en un compte normal. Cobra amb **Cobra** com
   sempre. Si el compte és d’un dia anterior i el tiquet no es va emetre abans del canvi o de la

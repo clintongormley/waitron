@@ -53,6 +53,7 @@ import {
 } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
+import { cancellingIds, cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { ownFigures, printed, spanish } from "./testing/advance-bills.js";
 import { discountRowsHeldOn, holdDiscount } from "./testing/bill-discounts.js";
@@ -2039,6 +2040,26 @@ describe("closing it", () => {
       expect(await departureOf(bill)).toMatchObject([{ amount: owed }]);
 
       expect(await paid((await reopened(bill)).bill, owed)).toMatchObject({ kind: "F2", total });
+    });
+
+    it("names the credit of a bill part paid on account a cancellation, and the close's correction not", async () => {
+      const bill = await soupServed(["Burger", "Soup"]);
+      await hold({ workingOrderId: bill.tabId, ...amountOff(500) });
+      await payCash(bill, "3.00", true);
+      await print(bill);
+      const { filed } = await closed(bill);
+      const { credit } = await reopened(bill);
+
+      expect(await linesOf(bill, credit[0]!.saleId)).toMatchObject([[1000, -121, -133, null]]);
+      for (const [{ saleId }, cancels] of [
+        [filed[0]!, false],
+        [credit[0]!, true],
+      ] as const) {
+        expect(await inTx(venue, (tx) => cancelsWhatItCorrects(tx, saleId))).toBe(cancels);
+        expect(await inTx(venue, (tx) => cancellingIds(tx, [saleId]))).toEqual(
+          new Set(cancels ? [saleId] : []),
+        );
+      }
     });
 
     it("asks for what was owed, percentages off the bill and off the dish", async () => {

@@ -3335,8 +3335,11 @@ describe("Make it a full invoice on a past receipt", () => {
   };
   const offer = (el: TillTicketView) => el.shadowRoot!.querySelector("till-receipt-full-invoice");
 
-  it("asks for the preview of a past receipt and offers it", async () => {
-    const { mounted, previewFullInvoice } = mountPast({ invoiceType: "F2" });
+  it.each([
+    ["a past receipt", { invoiceType: "F2" }],
+    ["a corrected receipt", { invoiceType: "R5", total: "8.00" }],
+  ] as const)("asks for the preview of %s and offers it", async (_name, over) => {
+    const { mounted, previewFullInvoice } = mountPast(over);
     const { el } = await mounted;
     await vi.waitFor(() =>
       expect(offer(el)?.shadowRoot!.querySelector("[data-full-invoice-make]")).not.toBeNull(),
@@ -3354,7 +3357,8 @@ describe("Make it a full invoice on a past receipt", () => {
 
   it.each([
     ["a full invoice", { invoiceType: "F1" }, true],
-    ["a corrective", { invoiceType: "R5" }, true],
+    ["a corrected receipt left at nothing", { invoiceType: "R5", total: "0.00" }, true],
+    ["a correction taking the bill to nothing", { invoiceType: "R5", total: "-12.00" }, true],
     ["a credit", { invoiceType: "F2", credits }, true],
     ["a new sale's receipt", { invoiceType: "F2" }, false],
   ] as const)("asks nothing for %s", async (_name, over, historical) => {

@@ -2790,12 +2790,12 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string } & Regional
       "Non se pode converter nunha factura completa o abono que se emitiu ao converter o tícket.",
   },
   nothing_left: {
-    "eu-ES": "Tiket honetako guztia itzuli da. Ez dago zer fakturatu.",
-    en: "Everything on this receipt has been refunded, so there is nothing to invoice.",
-    es: "Todo lo de este ticket se ha devuelto, así que no hay nada que facturar.",
-    "ca-ES": "Ja s’ha retornat tot l’import del tiquet i no hi ha res per facturar.",
-    "ca-ES-valencia": "Ja s’ha retornat tot l’import del tiquet i no hi ha res per a facturar.",
-    "gl-ES": "Xa se devolveu todo o importe deste tícket. Non hai nada que facturar.",
+    "eu-ES": "Tiket honetan ez da ezer geratzen fakturatzeko.",
+    en: "There is nothing left to invoice on this receipt.",
+    es: "No queda nada que facturar en este ticket.",
+    "ca-ES": "No queda res per facturar en aquest tiquet.",
+    "ca-ES-valencia": "No queda res per a facturar en este tiquet.",
+    "gl-ES": "Non queda nada que facturar neste tícket.",
   },
   correction_open: {
     "eu-ES": "Tiket honetako itzulketa bat abian da.",

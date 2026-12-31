@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { correctionTargetNamesACustomer, previewReissue } from "@waitron/core";
 import { withTransaction, type Transaction } from "@waitron/db";
@@ -42,6 +43,16 @@ export interface FullInvoiceReissueAnswer {
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 
+/** The sale a correction corrects; any other sale, a replacement included, is its own. One step is
+ * enough: the database refuses a correction of a correction. */
+function correctedSale(tx: Transaction, saleId: SaleId): SaleId {
+  const [row] = tx.all<{ id: string }>(
+    sql`select corrects_sale_id as id from sales
+        where id = ${saleId} and corrects_sale_id is not null and replaces_original = 0`,
+  );
+  return row === undefined ? saleId : brandSaleId(row.id);
+}
+
 /** Make it a full invoice: its preview, which files nothing, and its write, which with no recipient
  * takes back one still waiting for its bill to close. */
 export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Logger): void {
@@ -57,13 +68,14 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
   );
 
   /** The clock first, so a box waiting for its time reads no sale; then the session, read again
-   * inside this transaction; then the receipt's orders, which it answers; then, writing nothing,
-   * what would stop a reopened bill closing ({@link refuseClosingFirst}). The receipt itself is
-   * judged after: the close that a waiting customer is tried on can change what it stands at. */
-  async function admit(tx: Transaction, session: Session, id: SaleId) {
+   * inside this transaction; then the receipt's orders; then, writing nothing, what would stop a
+   * reopened bill closing ({@link refuseClosingFirst}). Answers those orders and `id`, the sale to
+   * act on, looked up only once the zones are checked. The caller judges that sale: the close that a
+   * waiting customer is tried on can change what it stands at. */
+  async function admit(tx: Transaction, session: Session, asked: SaleId) {
     await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
     const current = await recheckFireSession(tx, session);
-    const { workingOrderIds } = await resolveTransactionScope(tx, id);
+    const { workingOrderIds } = await resolveTransactionScope(tx, asked);
     await refuseUnansweredCopiedBill(tx, workingOrderIds);
     await checkZones(
       tx,
@@ -71,15 +83,16 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       workingOrderIds.map((orderId) => ({ orderId })),
     );
     await refuseClosingFirst(tx, workingOrderIds, session.personId);
-    return workingOrderIds;
+    return { id: correctedSale(tx, asked), workingOrderIds };
   }
 
   app.post("/api/transactions/:saleId/full-invoice/preview", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
-      const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
+      const asked = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const result = await withTransaction(deps.db, async (tx) => {
-        const reopened = await reopenedBillOf(tx, id, await admit(tx, session, id));
+        const { id, workingOrderIds } = await admit(tx, session, asked);
+        const reopened = await reopenedBillOf(tx, id, workingOrderIds);
         const { standing } = await previewReissue(tx, deps.backend, id);
         return {
           number: standing.number,
@@ -97,10 +110,10 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
     run(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
       const cfg = requestCfg(deps.cfg, session);
-      const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
+      const asked = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const body = asObject(await readRawJsonBody<unknown>(c));
       const result = await withTransaction(deps.db, async (tx) => {
-        const workingOrderIds = await admit(tx, session, id);
+        const { id, workingOrderIds } = await admit(tx, session, asked);
         await requireEconomicWrite(tx, cfg, deps.admission);
         const reopened = await reopenedBillOf(tx, id, workingOrderIds);
         if (reopened === undefined && body.reopened === true) {

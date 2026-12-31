@@ -174,6 +174,83 @@ it("asks before Refund on a reopened table bill from the copy, then opens Refund
   await expect.poll(() => refund()?.suggested).toBe("1.80");
 });
 
+const UNANSWERED = { code: "copied_bill.unanswered", status: 409, workingOrderId: "wo-4" };
+
+/** A reopened table bill from the copy, paid €3.00 too much, whose Keep as tip the box first refuses. */
+async function pressKeep(refusal: object = UNANSWERED) {
+  const extra = { outstanding: "-3.00", overpaid: "3.00" };
+  const row = { ...marked, ...extra, hasPayments: true, reopened: true };
+  const money = balanceOf({
+    ...extra,
+    received: "123.00",
+    payments: [paymentOf({ applied: "123.00", tendered: "123.00" })],
+  });
+  const kept = {
+    ...money,
+    received: "120.00",
+    tips: "3.00",
+    outstanding: "0.00",
+    overpaid: "0.00",
+  };
+  const { el, order } = await openMarked({
+    getPartyBills: vi.fn().mockResolvedValue([row]),
+    getBillBalance: vi.fn().mockResolvedValue(money),
+    keepOverpaidAsTip: vi.fn().mockRejectedValueOnce(refusal).mockResolvedValue(kept),
+  });
+  const keep = () =>
+    order.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-keep-as-tip]");
+  await expect.poll(() => keep()?.disabled).toBe(false);
+  keep()!.click();
+  await flush(el, 6);
+  return { el, keep, row };
+}
+
+/** The question's heading, text and buttons, in order. */
+const asked = (el: TillApp) =>
+  [...sheet(el)!.shadowRoot!.querySelectorAll("h2, [data-copied-body], wt-button")].map(text);
+
+const REFUNDED = [
+  "Already refunded?",
+  "This bill came from the copy this box started from. The money may have been refunded on the old box after that.",
+  "Not refunded",
+  "Back to the bill",
+];
+
+it("asks whether it was refunded when Keep as tip is refused on a reopened bill, and keeps the tip only when pressed again", async () => {
+  const { el, keep, row } = await pressKeep();
+  await expect.poll(() => sheet(el)).not.toBeNull();
+  await sheet(el)!.updateComplete;
+  expect(asked(el)).toEqual(REFUNDED);
+  expect(appText(el)).not.toContain(codeMessage("server.internal"));
+
+  vi.mocked(api.getPartyBills).mockResolvedValue([{ ...row, fromCopy: undefined, revision: 6 }]);
+  const reads = vi.mocked(api.getPartyBills).mock.calls.length;
+  await inSheet(el, "[data-copied-normal]");
+  expect(answers()).toEqual([["wo-4", expect.objectContaining({ answer: "normal" })]]);
+  expect(vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(reads);
+  expect(api.keepOverpaidAsTip).toHaveBeenCalledOnce();
+
+  await expect.poll(() => keep()?.disabled).toBe(false);
+  keep()!.click();
+  await flush(el, 6);
+  expect(api.keepOverpaidAsTip).toHaveBeenCalledTimes(2);
+  expect(sheet(el)).toBeNull();
+});
+
+it("sends nothing when staff go back from the question Keep as tip opened", async () => {
+  const { el } = await pressKeep();
+  await inSheet(el, "[data-copied-back]");
+  await expect.poll(() => sheet(el)).toBeNull();
+  expect(api.answerCopiedBill).not.toHaveBeenCalled();
+  expect(api.keepOverpaidAsTip).toHaveBeenCalledOnce();
+});
+
+it("shows any other refusal of Keep as tip on a reopened copied bill as before", async () => {
+  const { el } = await pressKeep({ code: "bill.below_advances", status: 409 });
+  expect(sheet(el)).toBeNull();
+  await expect.poll(() => appText(el)).toContain(t("bill_refund.tip_on_advance"));
+});
+
 it("opens Refund at once on an ordinary bill from the copy, which the box does not refuse", async () => {
   const extra = { outstanding: "-1.80", overpaid: "1.80" };
   const { el, order } = await openMarked({
@@ -655,6 +732,24 @@ it("asks before Pay on a Counter order from the copy, naming an unnamed one Coun
   ]);
   expect(vi.mocked(api.retrieveWorkingOrder).mock.calls.length).toBeGreaterThan(reads);
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+});
+
+it("asks when Keep as tip is refused at the Counter, and sends it no second time by itself", async () => {
+  const el = await payHeldCounterOrder(true, {
+    keepOverpaidAsTip: vi.fn().mockRejectedValue({ ...UNANSWERED, workingOrderId: "wo-9" }),
+  });
+  await inSheet(el, "[data-copied-back]");
+  await expect.poll(() => sheet(el)).toBeNull();
+  emit(el.shadowRoot!.querySelector("till-counter-screen")!, "counter-keep-as-tip", {
+    overpaid: "3.00",
+  });
+  await expect.poll(() => sheet(el)).not.toBeNull();
+  await sheet(el)!.updateComplete;
+  expect(asked(el)).toEqual(REFUNDED);
+  expect(appText(el)).not.toContain(t("sale.error"));
+  await inSheet(el, "[data-copied-normal]");
+  expect(answers()).toEqual([["wo-9", expect.objectContaining({ answer: "normal" })]]);
+  expect(api.keepOverpaidAsTip).toHaveBeenCalledOnce();
 });
 
 const closing = (el: TillApp) => el.shadowRoot!.querySelector("till-deferred-close-dialog");

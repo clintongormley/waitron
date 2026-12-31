@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import {
+  advancesStillTakenOff,
   cameBackSql,
   correctivesOf,
   firstOfRepeatsSql,
@@ -88,6 +89,9 @@ async function replacementsOf(
   return replacements;
 }
 
+const boundOf = (upTo: SaleId) =>
+  sql`(select bound.rowid from ${sales} bound where bound.id = ${firstOfRepeatsSql(sql`${upTo}`)})`;
+
 /**
  * The condition selecting the `sales` rows {@link earlierCorrectionsOf} reads for `targetId`,
  * bounded by `upTo` when given, and the invoice `targetId` replaced, if it is a replacement.
@@ -107,9 +111,7 @@ async function correctionsSelection(
       : null;
   const ofTarget = and(
     correctivesOf(sql`${sales}`, sql`${replaced ?? targetId}`),
-    upTo === undefined
-      ? undefined
-      : sql`${sales}.rowid <= (select bound.rowid from ${sales} bound where bound.id = ${firstOfRepeatsSql(sql`${upTo}`)})`,
+    upTo === undefined ? undefined : sql`${sales}.rowid <= ${boundOf(upTo)}`,
   );
   return { ofTarget, replaced };
 }
@@ -139,6 +141,34 @@ export async function standsAtCents(
   upTo?: SaleId,
 ): Promise<number> {
   return decimalToCents((await standingFigures(tx, targetId, upTo)).total);
+}
+
+/** What `targetId` and the correctives {@link standsAtCents} counts still take off for advances
+ * (`advancesStillTakenOff`). */
+async function takenOffForAdvances(tx: Transaction, targetId: SaleId, upTo?: SaleId) {
+  const { replaced } = await correctionsSelection(tx, targetId, upTo);
+  return tx.get<{ cents: number }>(
+    sql`select ${advancesStillTakenOff(sql`${replaced ?? targetId}`, upTo && boundOf(upTo))} as cents`,
+  )!.cents;
+}
+
+/** Whether nothing of the meal on `targetId` stands: the invoice stands at zero ({@link standsAtCents})
+ * and no advance still pays for part of it. */
+export async function leavesNoMeal(
+  tx: Transaction,
+  targetId: SaleId,
+  upTo: SaleId,
+): Promise<boolean> {
+  return (
+    (await standsAtCents(tx, targetId, upTo)) === 0 &&
+    (await takenOffForAdvances(tx, targetId, upTo)) === 0
+  );
+}
+
+/** {@link standsAtCents} with what advances still pay for added back, in cents; the same as
+ * {@link standsAtCents} where `advancesStillTakenOff` cannot tell. */
+export async function mealStandsAtCents(tx: Transaction, targetId: SaleId): Promise<number> {
+  return (await standsAtCents(tx, targetId)) - (await takenOffForAdvances(tx, targetId));
 }
 
 /** What {@link standsAtCents} counts, with its VAT split. */

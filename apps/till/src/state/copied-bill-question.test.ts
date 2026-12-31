@@ -67,16 +67,22 @@ it.each([
   expect(sheet()!.bill).toEqual({ label: "Bill 1", reopened: true });
 });
 
-it("says the question no longer needs answering when the read after a refusal finds nothing to ask", async () => {
-  const retrieveWorkingOrder = vi.fn().mockResolvedValue({ id: "wo-4", revision: 9 });
-  const { asking, host, sheet } = await question({ retrieveWorkingOrder }, { fromCopy: false });
+it.each([
+  ["a refusal", undefined],
+  ["a refused Keep as tip", "tip" as const],
+])(
+  "says the question no longer needs answering when the read after %s finds nothing to ask",
+  async (_, action) => {
+    const retrieveWorkingOrder = vi.fn().mockResolvedValue({ id: "wo-4", revision: 9 });
+    const { asking, host, sheet } = await question({ retrieveWorkingOrder }, { fromCopy: false });
 
-  asking.refused(unanswered);
+    asking.refused(unanswered, undefined, undefined, action);
 
-  await vi.waitFor(() => expect(host.say).toHaveBeenCalledWith("copied_bill.answered_elsewhere"));
-  expect(host.say).toHaveBeenCalledOnce();
-  expect(sheet()).toBeNull();
-});
+    await vi.waitFor(() => expect(host.say).toHaveBeenCalledWith("copied_bill.answered_elsewhere"));
+    expect(host.say).toHaveBeenCalledOnce();
+    expect(sheet()).toBeNull();
+  },
+);
 
 it("says the bill could not be read again when the read after a refusal fails", async () => {
   const retrieveWorkingOrder = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
