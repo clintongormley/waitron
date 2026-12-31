@@ -1294,9 +1294,11 @@ switch, or has no sent time. What is still wrong:
   no alert.
 - Two refusals stay, the same on a box that never switched, each met on one of 932 made-up bills: a close with
   `sale.correction_reopening_invalid`, and a discount that no longer holds, `adjustment.no_longer_applies` (run).
-- Giving back 5.00 of a 15.00 payment on account on a printed 30.00 bill of this kind can be refused, with nothing
-  filed (`sale.correction_breakdown_invalid`, run): a refund's own close never files the difference, the watcher's
-  choice of 30 December 2026. Doing so filed the right amounts in one trial.
+- Giving back 5.00 of a 15.00 payment on account on a printed, unpaid 30.00 bill of this kind is refused, with no money
+  given back and nothing filed (`sale.correction_breakdown_invalid` or `sale.correction_history_unusable`, run): a
+  refund's own close never files the difference, the watcher's choice of 30 December 2026. Closing it first, or printing
+  it again with or without a dish taken off, does not help. Staff reopen the bill, discount it by 20.00, press
+  **Refund €5.00**, take the discount off and print: 30.00 stays filed and Pay asks 20.00 (run).
 - Both boxes took a 20.00 salad off, and a 14.00 set menu was sold here: Pay says 20.00 over where 6.00 is right, until
   the bill is reopened (run).
 - **Print** can ask how to send a corrected receipt and then file nothing, when both boxes took the same
