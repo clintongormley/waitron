@@ -1,3 +1,4 @@
+import type { TranslationBatch } from "@waitron/menu";
 import type { ContentLanguages } from "@waitron/shared";
 import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
 import type { ContentSuggestionRead, DashboardApi } from "../api/client.js";
@@ -16,7 +17,10 @@ export async function* suggestionPages(api: Suggestions, first: ContentSuggestio
 
 export async function openTranslationReview(
   api: Suggestions &
-    Pick<DashboardApi, "getContentTranslationReferences" | "getContentTranslationTargets">,
+    Pick<
+      DashboardApi,
+      "getContentTranslationReferences" | "getContentTranslationTargets" | "saveContentTranslations"
+    >,
   config: ContentLanguages,
   selected: string[],
 ) {
@@ -25,13 +29,19 @@ export async function openTranslationReview(
     ...selected.filter((code) => code !== config.defaultLanguage),
   ];
   const refs = await api.getContentTranslationReferences({ languages, show: "review" });
-  const offers: ContentSuggestionView[] = [];
+  let offers: ContentSuggestionView[] = [];
   if (refs.length) {
     for await (const page of suggestionPages(api, await api.getContentSuggestions()))
       offers.push(...page.suggestions);
   }
   return {
     total: refs.length,
+    async save(batch: TranslationBatch) {
+      const result = await api.saveContentTranslations(batch);
+      const dismissed = new Set(batch.edits.map((edit) => edit.suggestionId));
+      offers = offers.filter((offer) => !dismissed.has(offer.id));
+      return result;
+    },
     async read(index: number) {
       const target = refs[index]!;
       const page = await api.getContentTranslationTargets({ languages, targets: [target] });

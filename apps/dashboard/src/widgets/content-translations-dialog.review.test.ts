@@ -966,6 +966,9 @@ it("reviews one of 150 items across suggestion pages and saves only the shown la
     })),
   );
   const api = {
+    saveContentTranslations: vi
+      .fn(async () => ({ saved: [cell("149")] }))
+      .mockRejectedValueOnce(new Error("offline")),
     getContentTranslationReferences: async () => refs,
     getContentSuggestions: async ({ after }: { after?: string } = {}) => {
       const start = Number(after ?? 0);
@@ -990,4 +993,15 @@ it("reviews one of 150 items across suggestion pages and saves only the shown la
   last.drafts.undoSuggestion(last.item.cells[1]!);
   expect((await review.read(148)).item.id).toBe("148");
   expect((await review.read(149)).drafts.value(cell("149"))).toBe("Name 149es");
+  const dismissal = last.drafts.submission();
+  await expect(review.save(dismissal)).rejects.toThrow("offline");
+  expect((await review.read(149)).drafts.value(cell("149"))).toBe("Name 149es");
+  await review.save(dismissal);
+  expect(api.saveContentTranslations).toHaveBeenLastCalledWith({
+    edits: [
+      expect.objectContaining({ id: "149", language: "es", text: null, suggestionId: "149es" }),
+    ],
+  });
+  expect((await review.read(149)).drafts.staged()).toEqual([]);
+  expect((await review.read(148)).drafts.value(cell("148"))).toBe("Name 148es");
 });
