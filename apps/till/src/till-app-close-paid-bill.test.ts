@@ -826,6 +826,7 @@ describe("Close on a reopened bill with money left to pay or give back", () => {
     await expect.poll(() => customerPage()).not.toBeNull();
     await customerPage()!.updateComplete;
     expect(customerPage()!.backLabel).toBe("Close");
+    await pageEntry(/\/bill\/wo-4\/window\/2$/);
     history.back();
     await expect.poll(() => customerPage()).toBeNull();
     await expect
@@ -2156,6 +2157,7 @@ it("closes nothing between a changed customer's save and the bill being read aga
 
 /** Goes back from the customer page, dropping what was typed. */
 async function leavePage(el: TillApp) {
+  await pageEntry(/\/bill\/wo-4\/window\/1$/);
   history.back();
   await flush(el, 6);
   const question = el.shadowRoot!.querySelector("wt-unsaved-changes");
@@ -2239,6 +2241,7 @@ it("reads the bill again when a changed customer's save gets no answer", async (
 it("gives focus back to Change when staff leave the customer page", async () => {
   const { el } = await openPaid(FREE);
   await openPage(el);
+  await pageEntry(/\/bill\/wo-4\/window\/1$/);
   history.back();
   await expect.poll(() => page(el)).toBeNull();
   await onChange(el);
@@ -2960,6 +2963,7 @@ describe("the customer box of a reopened bill", () => {
     const { el, api } = await openReopened({ ...setup, bill }, FULL);
     open(el);
     await expect.poll(() => changes(el)?.change.view.customer).toEqual(ACME_SL);
+    await pageEntry(/\/bill\/wo-4\/window\/1$/);
     history.back();
     await expect.poll(() => changes(el)).toBeNull();
     if (box) await expect.poll(() => off(el)).toEqual([false, false]);
