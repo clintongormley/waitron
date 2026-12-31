@@ -65,6 +65,11 @@ If the new box says **The main box removed this box**, open **System → Servers
 and sign in. If its row still says **Removed**, choose **Clear from list**. On the new box, choose
 **Start again** and confirm. After it restarts, open its setup page to ask for a new code.
 
+If the new box says **This box cannot join**, open **System → Servers** on the main box. On the new
+box's row, choose **Remove from venue**, then **Clear from list**. [Install Waitron](another-box.md#install)
+on the new box from a USB stick with the main box's version or a newer one, then add it again as above.
+Follow only that part of the page, and leave the main box on.
+
 On the main box, open **System → Servers** and find the **Main box** and **Spare box** rows. On the spare's row, check its delay in seconds and **Last copy received**.
 Keep both boxes switched on. If the copy is more than a minute behind or **The box cannot tell how recent the copy is** stays on screen,
 check that the spare is connected to the restaurant's network. **Rebuilding the copy** means you should leave both boxes on while the copy is restored.

@@ -168,7 +168,7 @@ página del principal permite a un administrador elegir
 [**Tomar el relevo como servidor principal**](servers.md#carry-on).
 
 La campana avisa a los encargados y administradores cuando una actualización no ha
-terminado y el servidor ha vuelto a la versión anterior, cuando una actualización automática ha
+terminado y el servidor ha vuelto a la versión anterior, cuando el servidor de reserva no se ha podido actualizar, cuando una actualización automática ha
 instalado una versión nueva que al principio no arrancó bien, cuando no se ha instalado una versión
 nueva porque no se ha podido confirmar que haya una copia de seguridad al día fuera del servidor,
 o cuando una versión nueva lleva más

@@ -163,7 +163,7 @@ páxina do principal permite que un administrador escolla
 [**Toma o relevo como servidor principal**](servers.md#carry-on).
 
 A campá avisa os responsables e administradores cando unha actualización non se completou
-e o servidor volveu á versión anterior, cando unha actualización automática instalou unha versión
+e o servidor volveu á versión anterior, cando o servidor de reserva non se puido actualizar, cando unha actualización automática instalou unha versión
 nova que ao principio non arrancou ben, cando non se instalou unha versión nova porque non se puido
 confirmar que haxa unha copia de seguridade actualizada fóra do servidor, ou cando unha versión nova leva máis de 14 días en espera.
 

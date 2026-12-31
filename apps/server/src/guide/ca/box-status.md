@@ -167,7 +167,7 @@ pàgina del principal permet a un administrador triar
 [**Pren el relleu com a servidor principal**](servers.md#carry-on).
 
 La campana avisa els responsables i administradors quan una actualització no s’ha
-completat i el servidor ha tornat a la versió anterior, quan una actualització automàtica ha
+completat i el servidor ha tornat a la versió anterior, quan el servidor de reserva no s’ha pogut actualitzar, quan una actualització automàtica ha
 instal·lat una versió nova que al principi no va arrencar bé, quan no s’ha instal·lat una versió nova
 perquè no s’ha pogut confirmar que hi hagi una còpia de seguretat al dia fora del servidor,
 o quan fa més de 14 dies que una

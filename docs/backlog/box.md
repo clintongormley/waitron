@@ -106,8 +106,8 @@ installation to keep up with security updates."
   that has waited ten minutes for its spare emails the managers through the restaurant's own mail
   server. A main box installs a build without a release number by hand only while its spare is silent.
   The sixth is built: the main box says when a version did not work on its spare, and the join page says
-  when the new box has an older version than the main box. The rehearsal is open, and two real boxes
-  have not been tried.
+  when the new box has an older version than the main box, if the new box's own Waitron already has
+  this change. The rehearsal is open, and two real boxes have not been tried.
 - **Update the main box's system by itself at night too**, in the hours and with the switch that automatic
   upgrades already have. A spare already does, between 03:00 and 05:00
   ([plan](../superpowers/plans/2026-12-30-a-a2412-spare.md)); no two real boxes have been tried.
