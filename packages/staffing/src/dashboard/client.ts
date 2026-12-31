@@ -55,6 +55,7 @@ const specialDayPath = (specialDayId: string) =>
 
 export interface RotaWarnings {
   around: PlannedShift[];
+  clock: import("@waitron/shared").BusinessDayClock;
   breaches: RosterBreach[];
   rules: WorkRulesData;
 }

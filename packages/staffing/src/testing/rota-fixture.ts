@@ -163,7 +163,7 @@ export function workRules(
     maxWeekMinutes: 2400,
   },
   minutesPerWeek: Record<string, number> = { ana: 2400, marc: 2400, laia: 2400, joan: 2400 },
-): WorkRulesData {
+): import("../dashboard/rota-warnings.js").RotaRules {
   const off: RuleFigures = {
     maxDayMinutes: null,
     maxWeekMinutes: null,
@@ -215,6 +215,8 @@ export function workRules(
         },
       ],
     })),
+    limits: [],
+    clock: { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] },
     breakRule: { minutes: 0, overMinutes: 0, counts: false },
   };
 }
@@ -245,8 +247,10 @@ export function rotaApi(
   const request = vi.fn(async (path: string, method: string, body: unknown) => {
     if (method === "GET" && path.includes("/rota?"))
       return read(decodeURIComponent(path.split("week=")[1]!));
-    if (method === "GET" && path.includes("/roster/breaches?"))
-      return { breaches: [], rules: workRules({}, {}) };
+    if (method === "GET" && path.includes("/roster/breaches?")) {
+      const rules = workRules({}, {});
+      return { breaches: [], rules, clock: rules.clock };
+    }
     if (method === "POST" && path.endsWith("/rota/shifts")) return { shiftId: "new" };
     throw new Error(`unexpected ${method} ${path} ${JSON.stringify(body)}`);
   });

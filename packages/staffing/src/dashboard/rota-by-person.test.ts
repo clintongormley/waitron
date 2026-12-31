@@ -750,3 +750,39 @@ it("shows the break once at the end of two touching shifts", async () => {
     "Kitchen · Head chef · 15 min break",
   );
 });
+
+it("shows a broken limit in red and an unmet preference in amber on the same shift", async () => {
+  const { grid, root } = await mount();
+  grid.breaches = (["cannot", "prefers_not"] as const).map((kind) => ({
+    kind: "limit",
+    source: { kind: "limit" },
+    personId: "ana",
+    shiftId: "filled",
+    businessDay: "2026-12-01",
+    preference: kind === "prefers_not",
+    limits: [
+      {
+        id: kind,
+        kind,
+        personId: "ana",
+        weekdays: [2],
+        startsAt: null,
+        endsAt: null,
+        fromDate: null,
+        untilDate: null,
+      },
+    ],
+  }));
+  await grid.updateComplete;
+  const probe = document.createElement("span");
+  root.append(probe);
+  for (const [text, token] of [
+    ["Cannot work on Tuesdays.", "danger"],
+    ["Prefers not to work on Tuesdays.", "warning"],
+  ] as const) {
+    const line = [...root.querySelectorAll("small")].find((el) => el.textContent === text);
+    expect(line, text).toBeDefined();
+    probe.style.color = "var(--wt-color-" + token + ")";
+    expect(getComputedStyle(line!).color).toBe(getComputedStyle(probe).color);
+  }
+});

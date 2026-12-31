@@ -399,3 +399,23 @@ it("describes overlapping working days without a negative rest length", () => {
     }),
   ).toBe("Shifts overlap by 1 h on Tue at 09:00. Bar: at least 12 h rest.");
 });
+
+it("checks an after-midnight candidate against Tuesday's limit without a contract", () => {
+  const rules = workRules(null, {});
+  rules.limits = [
+    {
+      id: "one",
+      personId: "ana",
+      kind: "cannot",
+      weekdays: [2],
+      startsAt: null,
+      endsAt: null,
+      fromDate: null,
+      untilDate: null,
+    },
+  ];
+  const { week, slot } = preview("2026-12-01", "00:30", "02:00");
+  expect(candidateWarnings(week, slot, "ana", rules).map((b) => breachText(b))).toEqual([
+    "Cannot work on Tuesdays.",
+  ]);
+});

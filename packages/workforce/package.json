@@ -24,6 +24,7 @@
     "./person-limits": "./src/person-limits.ts",
     "./projection": "./src/projection.ts",
     "./test/fixtures.js": "./test/fixtures.ts",
+    "./dashboard/limit-text": "./src/dashboard/limit-text.ts",
     "./dashboard": "./src/dashboard/index.ts",
     "./roster-validation": "./src/roster-validation.ts",
     "./schema/staffing.js": "./src/schema/staffing/index.ts"

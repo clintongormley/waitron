@@ -56,8 +56,7 @@ const eu = {
   from: "Hasiera: ",
   until: "Amaiera: ",
   days: "igandeetan astelehenetan astearteetan asteazkenetan ostegunetan ostiraletan larunbatetan",
-  range: (a: string, b: string) =>
-    a.replace(/e?a$/, "") + "etik " + b.replace(/e?a$/, "") + "era",
+  range: (a: string, b: string) => a.replace(/e?a$/, "") + "etik " + b.replace(/e?a$/, "") + "era",
 };
 export function limitWords(locale: string) {
   switch (locale.split("-")[0]) {

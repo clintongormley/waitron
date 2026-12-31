@@ -1,5 +1,6 @@
 import { currentLocale } from "@waitron/dashboard-kit";
 import { formatDayLength, formatWeekday } from "@waitron/shared";
+import { limitSentence } from "@waitron/workforce/dashboard/limit-text";
 import { offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import { wall, type Slot } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
@@ -9,7 +10,9 @@ import { validateRoster, weekStartOf } from "@waitron/workforce/roster-validatio
 import type { PlannedShift, RosterBreach } from "@waitron/workforce/roster-validation";
 import { rulesOn, type WorkRulesData } from "@waitron/workforce/work-rules";
 import { t, tf } from "./strings.js";
+export type RotaRules = WorkRulesData & { clock: import("@waitron/shared").BusinessDayClock };
 export function breachText(breach: RosterBreach, short = false, week?: string): string {
+  if (breach.kind === "limit") return limitSentence(breach.limits);
   if (breach.kind === "exceeds_weekly_max") {
     const over = formatDayLength(breach.plannedMinutes - breach.maxMinutes);
     if (short) return tf("staffing.breach.over", { over });
@@ -100,11 +103,11 @@ function keyed(breaches: readonly RosterBreach[]): { breach: RosterBreach; key: 
 /** The week's warnings before any candidate, which `candidateWarnings` leaves out. */
 export function rosterBaseline(
   week: RotaWeek,
-  rules: WorkRulesData,
+  rules: RotaRules,
   around: readonly PlannedShift[] = [],
 ): ReadonlySet<string> {
   const shifts = around.length ? [...around, ...week.shifts] : week.shifts;
-  const breaches = validateRoster(shifts, { data: rules, weeks: [week.week] });
+  const breaches = validateRoster(shifts, { data: rules, clock: rules.clock, weeks: [week.week] });
   return new Set(keyed(breaches).map(({ key }) => key));
 }
 
@@ -114,7 +117,7 @@ export function candidateWarnings(
   week: RotaWeek,
   slot: Slot,
   personId: string,
-  rules: WorkRulesData | null,
+  rules: RotaRules | null,
   baseline?: ReadonlySet<string>,
   around: readonly PlannedShift[] = [],
 ): RosterBreach[] {
@@ -124,7 +127,7 @@ export function candidateWarnings(
   const before = baseline ?? rosterBaseline(week, rules, around);
   const shifts = [...around, ...week.shifts].filter((s) => s.personId === personId);
   shifts.push(candidate);
-  return keyed(validateRoster(shifts, { data: rules, weeks: [week.week] }))
+  return keyed(validateRoster(shifts, { data: rules, clock: rules.clock, weeks: [week.week] }))
     .filter(({ key }) => !before.has(key))
     .map(({ breach }) => breach);
 }

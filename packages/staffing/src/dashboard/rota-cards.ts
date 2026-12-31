@@ -90,7 +90,12 @@ function cardWarning(breach: RosterBreach) {
     .map((part, i) => (i % 2 ? html`<span style="white-space: nowrap">${part}</span>` : part));
 }
 export function warnings(breaches: RosterBreach[]) {
-  return breaches.map((b) => html`<small class="danger">${cardWarning(b)}</small>`);
+  return breaches.map(
+    (b) =>
+      html`<small class=${b.kind === "limit" && b.preference ? "warning" : "danger"}
+        >${cardWarning(b)}</small
+      >`,
+  );
 }
 /** A person's warnings about one business day. */
 export function dailyBreaches(breaches: RosterBreach[], personId: string, businessDay: string) {
