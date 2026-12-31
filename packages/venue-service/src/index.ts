@@ -124,12 +124,13 @@ export {
 
 export { serviceDayContext } from "./service-day-context.js";
 export { minuteOfServiceDay, parseRanges, serviceMinuteInstant } from "./service-day.js";
-export { serviceMomentAt } from "./service-day.js";
+export { serviceMomentAt, rangeSpanInDay } from "./service-day.js";
 
 export {
   readDayPlan,
   readSpecialDayPlan,
   resolveDepartmentsDays,
+  resolveZoneClosedDays,
   type DayPlan,
 } from "./day-resolver.js";
 export { readSeasons } from "./seasons.js";

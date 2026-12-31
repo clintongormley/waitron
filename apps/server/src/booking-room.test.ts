@@ -13,8 +13,8 @@ import { resetZone } from "./floor-today-store.js";
 import { takeOffToday } from "./floor-today-edits.js";
 import { writeMerge } from "./floor-today-merges.js";
 import { roomAt, roomDay } from "./booking-room.js";
-import { standardAndDinner } from "./testing/floor-today-venue.js";
-import { replaceZoneClosedWeek, saveSpecialDay } from "@waitron/venue-service";
+import { setsDepartment, standardAndDinner } from "./testing/floor-today-venue.js";
+import { replaceMenuWeek, replaceZoneClosedWeek, saveSpecialDay } from "@waitron/venue-service";
 import { BOOKINGS_CUSTOMERS, bookings } from "@waitron/bookings";
 import { bookingSlot } from "@waitron/bookings/testing/booking-slot.js";
 
@@ -107,6 +107,7 @@ async function plannedRoom() {
           entry("A", 0),
           entry("B", 9),
           entry("C", 30),
+          entry("Spare", null),
           entry("D", null),
           entry("E", null),
           { ...entry("Long", 50), typeId: undefined, seats: 7, partKeys: ["D", "E"] },
@@ -188,6 +189,19 @@ it("shows both plans over the day, with the dinner join only at dinner", async (
     const dinner = await roomAt(tx, d.departmentId, now, new Date("2026-10-11T19:00Z"));
     expect(dinner.layout.units).toMatchObject([{ tableIds: [live("a"), live("b")], seats: 4 }]);
     expect(dinner.layout.tables).toEqual([]);
+    await replaceZoneClosedWeek(
+      tx,
+      d.zoneId,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        ranges: [
+          { startsAt: "12:00", endsAt: "13:00" },
+          { startsAt: "20:00", endsAt: "20:30" },
+        ],
+      })),
+      1,
+      now,
+    );
     const day = await roomDay(tx, d.departmentId, now, "2026-10-11");
     expect(day.periods).toEqual([
       {
@@ -244,6 +258,10 @@ it("keeps tables on a closed special day but excludes a zone during its own clos
       tables: [],
       units: [],
     });
+    expect((await roomAt(tx, departmentId, now, new Date("2026-10-11T18:00Z"))).layout).toEqual({
+      tables: [],
+      units: [],
+    });
     const day = await roomDay(tx, departmentId, now, "2026-10-11");
     expect(day.periods).toEqual([]);
     expect(day.zones.find((zone) => zone.id === zoneId)?.tables).toHaveLength(4);
@@ -283,8 +301,10 @@ it("links each arrival to its layout and counts a seated booking once across its
       arrivals: new Map([
         ["lunch", now],
         ["next", tomorrow],
+        ["later", new Date("2026-10-11T12:15Z")],
       ]),
     });
+    expect(result.layouts.size).toBe(2);
     expect(result.inUse).toHaveLength(2);
     expect(result.inUse).toEqual(
       expect.arrayContaining([
@@ -307,5 +327,50 @@ it("links each arrival to its layout and counts a seated booking once across its
     ]);
     const day = await room.day(tx, { departmentId, businessDay: "2026-10-10" });
     expect(day.zones.flatMap((z) => z.tables.map((t) => t.name))).not.toContain("C");
+  });
+});
+
+it("ends a late service at the spring jump and at the second autumn 02:30", async () => {
+  const venue = await setupPartyVenue(suite.db);
+  const painted = new Date("2026-03-01T10:00Z");
+  const { departmentId, dinnerPeriod } = await setsDepartment(venue, painted);
+  await inTx(venue, async (tx) => {
+    await replaceMenuWeek(
+      tx,
+      departmentId,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        slots: [{ periodId: dinnerPeriod, startsAt: "00:30", endsAt: "02:30" }],
+      })),
+      painted,
+      1,
+    );
+    expect((await roomDay(tx, departmentId, painted, "2026-03-28")).periods).toEqual([
+      {
+        name: "Dinner",
+        startsAt: new Date("2026-03-28T23:30Z"),
+        endsAt: new Date("2026-03-29T01:00Z"),
+      },
+    ]);
+    expect((await roomDay(tx, departmentId, painted, "2026-10-24")).periods).toEqual([
+      {
+        name: "Dinner",
+        startsAt: new Date("2026-10-24T22:30Z"),
+        endsAt: new Date("2026-10-25T01:30Z"),
+      },
+    ]);
+  });
+});
+
+it("leaves out a planned join until every member has a working id", async () => {
+  const { venue, departmentId, id } = await plannedRoom();
+  await inTx(venue, async (tx) => {
+    await tx
+      .update(diningTables)
+      .set({ planTableId: null })
+      .where(eq(diningTables.id, id("D")));
+    const room = await roomAt(tx, departmentId, now, tomorrow);
+    expect(room.layout.units).toEqual([]);
+    expect(room.zones.flatMap((zone) => zone.tables.map((t) => t.name))).toEqual(["A", "B", "C"]);
   });
 });
