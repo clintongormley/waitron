@@ -1,3 +1,4 @@
+export { contractQuery, contractTitle, contractUnavailable } from "./contract-query.js";
 import "./contracts-screen.js";
 import { html } from "lit";
 import { createRef, ref } from "lit/directives/ref.js";

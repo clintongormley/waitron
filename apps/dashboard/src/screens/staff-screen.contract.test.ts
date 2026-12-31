@@ -32,13 +32,18 @@ afterEach(async () => {
 
 const url = "/management-api/contracts/cy";
 const address = "/staff/contract/cy";
-async function mount(route = "/staff", canManageSchedule = true, enabledModules = ["workforce"]) {
+async function mount(
+  route = "/staff",
+  canManageSchedule = true,
+  enabledModules = ["workforce"],
+  canAdminister = true,
+) {
   history.replaceState(null, "", route);
   const person = {
     personId: "cy",
     displayName: "Cy Young",
     roleIds: ["staff"],
-    status: "active",
+    status: "pending",
     email: "cy@x.com",
     hasPassword: false,
     hasTotp: false,
@@ -55,20 +60,18 @@ async function mount(route = "/staff", canManageSchedule = true, enabledModules 
     listAccessRoles: async () => accessRoleChoices,
     listJobRoles: async () => [],
   } as unknown as DashboardApi);
-  const request = vi
-    .fn()
-    .mockResolvedValue({
-      person: { personId: "cy", name: "Cy Young" },
-      today: "2026-12-31",
-      revision: 0,
-      contracts: [],
-      profiles: [],
-    });
+  const request = vi.fn().mockResolvedValue({
+    person: { personId: "cy", name: "Cy Young" },
+    today: "2026-12-31",
+    revision: 0,
+    contracts: [],
+    profiles: [],
+  });
   const props = {
     api,
     request,
     viewerRoleIds: ["admin"],
-    canAdminister: true,
+    canAdminister,
     canManageSchedule,
     enabledModules,
     viewerPermissions: ["person.manage", "person.admin", "person.email"],
@@ -247,4 +250,83 @@ it("is accessible at phone width in Spanish", async () => {
     t("live_declarations.not_now"),
   );
   await expectNoA11yViolations(host);
+});
+
+it("shows a wait and a named failure above Users, then retries the same contract", async () => {
+  const { add, request, root, opened } = await mount();
+  const hold = deferred<unknown>();
+  request.mockReturnValueOnce(hold.promise);
+  await add();
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+  const notice = () => root.querySelector('[slot="toolbar-bottom"] .first-read-notice');
+  await expect
+    .poll(() => notice()?.textContent, { timeout: 6500 })
+    .toContain("Still waiting for the box");
+  hold.reject({ code: "server.internal" });
+  await vi.waitFor(() =>
+    expect(notice()?.textContent).toContain("This contract could not be opened."),
+  );
+  await page.getByRole("button", { name: "Try again" }).click();
+  await opened();
+  expect(request.mock.calls[1]![0]).toBe(url);
+}, 10000);
+
+it("clears a missing person's address without a permanent retry", async () => {
+  const { add, request, root } = await mount();
+  request.mockRejectedValueOnce({ code: "person.not_found" });
+  await add();
+  await vi.waitFor(() =>
+    expect(root.querySelector(".list-refusal wt-banner")?.getAttribute("role")).toBe("alert"),
+  );
+  await expect.element(page.getByText(t("staff.address_unavailable"))).toBeVisible();
+  expect(location.pathname).toBe("/staff");
+});
+
+it("shows one retry when both Users and the contract lose the box", async () => {
+  const { add, request, listStaff, opened } = await mount();
+  const offline = { code: "connection.failed" };
+  request.mockRejectedValueOnce(offline);
+  await vi.waitFor(() => expect(listStaff).toHaveBeenCalled());
+  listStaff.mockRejectedValueOnce(offline);
+  await add();
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect.element(retry).toBeVisible();
+  await retry.click();
+  await opened();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("row", { name: /Cy Young/ })).toBeVisible();
+});
+
+it("returns focus to Users after Escape without Add user", async () => {
+  const { opened, root } = await mount(address, true, ["workforce"], false);
+  await opened();
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(location.pathname).toBe("/staff"));
+  expect(root.activeElement).toBe(root.querySelector("h1"));
+});
+
+it("drops a slow contract when Add user starts again", async () => {
+  const { add, request, root, contract } = await mount();
+  const hold = deferred<unknown>();
+  request.mockReturnValueOnce(hold.promise);
+  await add();
+  await vi.waitFor(() =>
+    expect(root.querySelector("[slot=toolbar-bottom]")?.textContent).toContain(
+      "Contract for Cy Young",
+    ),
+  );
+  root.querySelector<HTMLElement>("[data-test=add]")!.click();
+  await vi.waitFor(() => expect(location.pathname).toBe("/staff"));
+  hold.resolve({
+    person: { personId: "cy", name: "Cy Young" },
+    today: "2026-12-31",
+    revision: 0,
+    contracts: [],
+    profiles: [],
+  });
+  await hold.promise;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(root.querySelector("dashboard-person-form")!.open).toBe(true);
+  expect(contract()).toBeFalsy();
 });

@@ -1,5 +1,8 @@
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { contractQuery, contractTitle, contractUnavailable } from "@waitron/dashboard-modules";
+import type { PersonSummary } from "../api/staff-api.js";
 import { html, nothing } from "lit";
-import { QueryController, readFailure } from "@waitron/dashboard-kit";
+import { QueryController, isUnreachableReadError, codeOf } from "@waitron/dashboard-kit";
 import { ItemAddress } from "@waitron/ui/src/item-address.js";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -13,15 +16,24 @@ export class StaffContractStep {
   private person: string | null = null;
   private data?: HTMLElementTagNameMap["wt-contract-window"]["data"];
 
+  private readonly pending: FirstListRead;
+  private added?: { id: string; name: string };
+
   constructor(
     private readonly host: StaffScreen,
     url: UrlStateController,
+    private readonly missing: () => void,
   ) {
     this.address = new ItemAddress(url, "staff", "contract");
     this.queries = new QueryController(
       host,
       () => host.api.liveData,
       () => host.requestUpdate(),
+    );
+    this.pending = new FirstListRead(
+      host,
+      () => !!this.person && !this.data && !this.queries.failing("contract"),
+      { locale: currentLocale },
     );
     host.addController({
       hostUpdate: () => this.restore(),
@@ -36,8 +48,9 @@ export class StaffContractStep {
     return this.host.canManageSchedule && this.host.enabledModules.includes("workforce");
   }
 
-  async open(id: string) {
+  async open(id: string, name: string) {
     if (!this.allowed || !this.address.onList) return;
+    this.added = { id, name };
     await this.address.open(id);
     this.restore();
   }
@@ -54,31 +67,33 @@ export class StaffContractStep {
     if (closing)
       void this.host.updateComplete.then(() => {
         if (this.host.isConnected && !this.person)
-          this.host.shadowRoot?.querySelector<HTMLElement>("[data-test=add]")?.focus();
+          (
+            this.host.shadowRoot?.querySelector<HTMLElement>("[data-test=add]") ??
+            this.host.shadowRoot?.querySelector("h1")
+          )?.focus();
       });
   }
 
+  async drop() {
+    if (!this.person || this.data) return;
+    const id = this.person;
+    this.queries.release("contract");
+    await this.address.clear(id);
+    this.restore();
+  }
+
   private async load(id: string) {
-    await this.queries
-      .watch(
-        "contract",
-        {
-          key: "workforce:contract:" + id,
-          dependencies: [],
-          read: () =>
-            this.host.request<NonNullable<typeof this.data>>(
-              "/management-api/contracts/" + encodeURIComponent(id),
-              "GET",
-              undefined,
-              { passive: true },
-            ),
-        },
-        (data) => {
-          this.data = data;
-          this.host.requestUpdate();
-        },
-      )
-      .catch(() => undefined);
+    try {
+      await this.queries.watch("contract", contractQuery(this.host.request, id), (data) => {
+        this.data = data;
+        this.host.requestUpdate();
+      });
+    } catch (error) {
+      if (this.person === id && codeOf(error) === "person.not_found") {
+        await this.drop();
+        this.missing();
+      }
+    }
   }
 
   private readonly close = async () => {
@@ -86,19 +101,31 @@ export class StaffContractStep {
     this.restore();
   };
 
-  render() {
-    const failure = this.queries.failure("contract");
+  get offline() {
+    return isUnreachableReadError(this.queries.failure("contract")?.error);
+  }
+
+  notice(people: readonly PersonSummary[], retryList?: () => unknown) {
     const id = this.person;
-    if (!this.allowed || !id) return nothing;
-    if (failure) {
-      const error = readFailure(failure.error);
-      return firstReadNotice(
-        error.unreachable ? "unreachable" : { failed: error.message },
-        readStateCopy(currentLocale()),
-        () => this.load(id),
-        true,
-      );
-    }
+    if (!this.allowed || !id || this.data) return nothing;
+    const name =
+      this.added?.id === id ? this.added.name : people.find((p) => p.personId === id)?.displayName;
+    const view = this.queries.failing("contract")
+      ? this.offline
+        ? "unreachable"
+        : { failed: contractUnavailable() }
+      : this.pending.view;
+    return html`<div slot="toolbar-bottom">
+      <strong>${contractTitle(name)}</strong>
+      <wt-button variant="secondary" @click=${this.close}
+        >${t("live_declarations.not_now")}</wt-button
+      >
+      ${firstReadNotice(view, readStateCopy(currentLocale()), () => Promise.all([this.load(id), retryList?.()]), true)}
+    </div>`;
+  }
+
+  render() {
+    if (!this.allowed) return nothing;
     return this.data
       ? html`<wt-contract-window
           .data=${this.data}

@@ -32,6 +32,9 @@ export {
 } from "@waitron/fiscal-verifactu/src/dashboard/filing-case-address.js";
 
 export {
+  contractQuery,
+  contractTitle,
+  contractUnavailable,
   ATTENDANCE_QUERY_DEPENDENCIES,
   effectiveClockEntries,
   originalEntry,
