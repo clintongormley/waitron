@@ -27,6 +27,7 @@ const run = createErrorBoundary(
     "contract.changed": 409,
     "contract.overlaps": 409,
     "contract.started": 409,
+    "contract.start_closed": 409,
     "rule_profile.changed": 409,
     "rule_profile.in_use": 409,
     "rule_profile.name_taken": 409,

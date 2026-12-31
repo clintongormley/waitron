@@ -343,6 +343,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Non se poden quitar condicións dun contrato que xa comezaron.",
     "eu-ES": "Ezin dira kendu hasita dauden kontratu-baldintzak.",
   },
+  "contract.start_closed": {
+    en: "This start date would leave out days in a closed month.",
+    es: "Esta fecha de inicio dejaría fuera días de un mes cerrado.",
+    "ca-ES": "Aquesta data d’inici deixaria fora dies d’un mes tancat.",
+    "ca-ES-valencia": "Esta data d’inici deixaria fora dies d’un mes tancat.",
+    "gl-ES": "Esta data de inicio deixaría fóra días dun mes pechado.",
+    "eu-ES": "Hasiera-data honek itxitako hilabete bateko egunak kanpoan utziko lituzke.",
+  },
   "contract.invalid": {
     en: "The contract is invalid.",
     es: "El contrato no es válido.",

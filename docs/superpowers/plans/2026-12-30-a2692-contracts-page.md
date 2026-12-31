@@ -56,7 +56,7 @@ export function ruleProfileHref(profileId: string): string; // /contracts/view/p
 | `PUT /management-api/rule-profiles/:id` | `{ revision, name, versions: { id, startsOn, figures }[] }` |
 | `DELETE /management-api/rule-profiles/:id` | — |
 
-Refusals: `contract.changed` 409, `contract.overlaps` 409 `{ startDate, endDate }` of the other one, `contract.started` 409, `contract.invalid` 400 `{ field }`, `rule_profile.changed` 409, `rule_profile.name_taken` 409, `rule_profile.in_use` 409 `{ people }`, `rule_profile.not_found` 404, `person.not_found` 404.
+Refusals: `contract.changed` 409, `contract.overlaps` 409 `{ startDate, endDate }` of the other one, `contract.started` 409, `contract.start_closed` 409 when a later start would leave out days in a closed month, `contract.invalid` 400 `{ field }`, `rule_profile.changed` 409, `rule_profile.name_taken` 409, `rule_profile.in_use` 409 `{ people }`, `rule_profile.not_found` 404, `person.not_found` 404.
 
 Screen files, in `packages/workforce/src/dashboard/`: `contracts-screen.ts`, `contracts-list.ts`, `contract-window.ts`, `changes-card.ts` (the Changes card and the Save changes window, for both), `custom-rules-card.ts`, `rule-window.ts` (Add rule), `rule-fields.ts` (one entry for each `RuleKey`: its words, field, figure as text), `rule-profiles-tab.ts`, `rule-profile-window.ts`, `venue-rules-window.ts`, `contracts-client.ts`, `i18n/strings/contracts.ts`. Step 5 adds its Pay card to `contract-window.ts` between Contract and Custom rules, step 6 Before Waitron between Custom rules and Changes.
 

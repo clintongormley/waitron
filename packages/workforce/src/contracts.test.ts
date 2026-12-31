@@ -2,13 +2,16 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { CORE_MIGRATIONS, newId, withTransaction } from "@waitron/db";
+import { seedNode, seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { jobOrigin } from "@waitron/shared";
 import { routed } from "../test/contracts.js";
 import { seedFixtureVenue } from "../test/fixtures.js";
 import { type ContractDraft, readPersonContracts, savePersonContracts } from "./contracts.js";
 import { WORKFORCE_MIGRATIONS } from "./migrations.js";
+import { closePayPeriod } from "./pay-period-close.js";
 import { employments } from "./schema/employments.js";
 import { employmentTerms, ruleProfiles, ruleProfileVersions } from "./schema/work-rules.js";
 
@@ -418,18 +421,24 @@ it("takes the business day, not the calendar day, as today", async () => {
   expect((await read()).today).toBe(TODAY);
 });
 
-it("keeps today's weekly hours where the rota and the monthly closing still read them", async () => {
+it("stores an ended contract's terms and the next one's under their own contracts", async () => {
   const { start, save } = await manager();
   const stored = () =>
     suite.db
       .select({
-        minutes: employments.contractedMinutesPerWeek,
-        type: employments.contractType,
+        start: employments.startDate,
+        minutes: employmentTerms.minutesPerWeek,
+        fullTime: employmentTerms.fullTime,
       })
-      .from(employments)
-      .orderBy(sql`${employments.startDate}`);
+      .from(employmentTerms)
+      .innerJoin(employments, eq(employmentTerms.employmentId, employments.id))
+      .orderBy(employmentTerms.startsOn);
   const [saved] = await start([three()]);
-  expect(await stored()).toEqual([{ minutes: 1200, type: "part_time" }]);
+  expect(await stored()).toEqual([
+    { start: "2026-01-01", minutes: 2400, fullTime: false },
+    { start: "2026-01-01", minutes: 1200, fullTime: false },
+    { start: "2026-01-01", minutes: 2160, fullTime: false },
+  ]);
   const ended = {
     ...saved,
     endDate: "2026-02-28",
@@ -438,9 +447,82 @@ it("keeps today's weekly hours where the rota and the monthly closing still read
   const next = contract("2027-01-01", null, [terms("2027-01-01", { minutesPerWeek: 300 })]);
   expect((await save(1, [ended, next])).status).toBe(200);
   expect(await stored()).toEqual([
-    { minutes: 2400, type: "full_time" },
-    { minutes: 300, type: "part_time" },
+    { start: "2026-01-01", minutes: 2400, fullTime: true },
+    { start: "2027-01-01", minutes: 300, fullTime: false },
   ]);
+});
+
+async function closeNovember() {
+  await seedTaxpayer(suite.db);
+  const nodeId = await seedNode(suite.db);
+  await withTransaction(suite.db, (tx) =>
+    closePayPeriod(tx, {
+      nodeId,
+      period: { start: "2026-11-01", end: "2026-12-01" },
+      clock: { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] },
+      now: "2026-12-01T05:00:00Z",
+      paidBreakPolicy: null,
+      origin: jobOrigin("dashboard"),
+    }),
+  );
+}
+
+/** Every row of every table, by table. */
+function everything() {
+  const tables = suite.db.all<{ name: string }>(
+    sql`select name from sqlite_master where type = 'table' order by name`,
+  );
+  return tables.map(({ name }) => [name, suite.db.all(sql`select * from ${sql.identifier(name)}`)]);
+}
+
+const startingOn = (saved: ContractDraft, startDate: string): ContractDraft => ({
+  ...saved,
+  startDate,
+  terms: [{ ...saved.terms[0]!, startsOn: startDate }],
+});
+
+it.each<[string, string, string | null, string]>([
+  ["a whole closed month", "2026-11-01", null, "2026-12-01"],
+  ["days before the last closed day", "2026-11-01", null, "2026-11-30"],
+  ["the last closed day", "2026-11-30", null, "2026-12-01"],
+  ["the first closed day", "2026-10-01", null, "2026-11-02"],
+  ["the last day of an ended contract", "2026-10-01", "2026-11-01", "2026-12-15"],
+  ["every day it had begun, by starting tomorrow", "2026-11-01", null, "2026-12-31"],
+])("refuses a later start that leaves out %s", async (_, from, endDate, to) => {
+  const { start, save, refusal } = await manager();
+  const [saved] = await start([contract(from, endDate)]);
+  await closeNovember();
+  const before = everything();
+  const moved = { ...startingOn(saved!, to), endDate: endDate && "2026-12-31" };
+  expect(await refusal(await save(1, [moved]))).toEqual({
+    status: 409,
+    code: "contract.start_closed",
+    params: {},
+  });
+  expect(everything()).toEqual(before);
+});
+
+it.each<[string, string, string | null, string]>([
+  ["later, after the closed month", "2026-12-01", null, "2026-12-15"],
+  ["later, up to the first closed day", "2026-10-01", null, "2026-11-01"],
+  ["later, over a closed month it had ended before", "2026-10-01", "2026-10-31", "2026-12-01"],
+  ["earlier, before the closed month", "2026-11-01", null, "2026-10-01"],
+  ["earlier, into the closed month", "2026-12-01", null, "2026-11-15"],
+])("moves a start %s", async (_, from, endDate, to) => {
+  const { start, save, read } = await manager();
+  const [saved] = await start([contract(from, endDate)]);
+  await closeNovember();
+  const moved = { ...startingOn(saved!, to), endDate: endDate && "2026-12-31" };
+  expect((await save(1, [moved])).status).toBe(200);
+  expect(await read()).toMatchObject({ revision: 2, contracts: [moved] });
+});
+
+it("moves a start past a month nobody has closed", async () => {
+  const { start, save, read } = await manager();
+  const [saved] = await start([contract("2026-11-01")]);
+  const moved = startingOn(saved!, "2026-12-01");
+  expect((await save(1, [moved])).status).toBe(200);
+  expect((await read()).contracts).toEqual([moved]);
 });
 
 const split = NEUTRAL_WORK_RULES.profileStart.split;

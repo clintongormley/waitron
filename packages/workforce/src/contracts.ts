@@ -2,9 +2,11 @@ import { isDeepStrictEqual } from "node:util";
 import { asc, eq, inArray, ne } from "drizzle-orm";
 import { nowIso, type Transaction } from "@waitron/db";
 import { persons } from "@waitron/identity";
-import { AppError } from "@waitron/shared";
+import { addDay, AppError } from "@waitron/shared";
+import { refuseOverlaps } from "./contract-overlaps.js";
 import { type Dated, inForce, nextAfter } from "./dated-changes.js";
 import "./errors.js";
+import { readClosures } from "./pay-period-reads.js";
 import { isRecordDate } from "./record-dates.js";
 import { readProfileVersions, venueToday } from "./rule-profiles.js";
 import { employments } from "./schema/employments.js";
@@ -204,18 +206,19 @@ function refuseStartedLeftOut(
   }
 }
 
-function refuseOverlaps(stored: readonly StoredContract[], drafts: readonly ContractDraft[]) {
-  const ordered = [...drafts].sort((a, b) => (a.startDate < b.startDate ? -1 : 1));
-  const unchanged = (draft: ContractDraft) =>
-    stored.some(
-      ({ id, startDate, endDate }) =>
-        id === draft.id && startDate === draft.startDate && endDate === draft.endDate,
-    );
-  for (const [i, later] of ordered.entries()) {
-    const earlier = ordered[i - 1];
-    if (!earlier || (earlier.endDate !== null && earlier.endDate < later.startDate)) continue;
-    const { startDate, endDate } = unchanged(later) ? later : earlier;
-    throw new AppError("contract.overlaps", { startDate, endDate });
+/** Moving a start later may leave out only days that no closed month holds. */
+async function refuseClosedStartLeftOut(
+  tx: Transaction,
+  stored: readonly StoredContract[],
+  drafts: readonly ContractDraft[],
+) {
+  for (const { id, startDate: start, endDate } of stored) {
+    const draft = drafts.find((row) => row.id === id);
+    if (!draft || draft.startDate <= start) continue;
+    const end =
+      endDate !== null && endDate < draft.startDate ? addDay(endDate, 1) : draft.startDate;
+    if ((await readClosures(tx, { period: { start, end } })).length)
+      throw new AppError("contract.start_closed", {});
   }
 }
 
@@ -231,6 +234,7 @@ export async function savePersonContracts(
   const drafts = parseContracts(body.contracts, stored, new Set(profiles.map(({ id }) => id)));
   const today = await venueToday(tx);
   refuseStartedLeftOut(stored, drafts, today);
+  await refuseClosedStartLeftOut(tx, stored, drafts);
   refuseOverlaps(stored, drafts);
 
   // Rows left out go first: a new row may take the unique day of one that is removed.
@@ -243,21 +247,14 @@ export async function savePersonContracts(
   }
   const storedTerms = byId(stored.flatMap(({ terms }) => terms));
   for (const { id, startDate, endDate, terms } of drafts) {
-    const now = inForce(terms, today) ?? terms[0]!;
-    const values = {
-      startDate,
-      endDate,
-      // The rota and the monthly closing read these two until A2691 part 3 removes them.
-      contractedMinutesPerWeek: now.minutesPerWeek,
-      contractType: now.fullTime ? "full_time" : "part_time",
-    };
+    const values = { startDate, endDate };
     let employmentId = id;
     if (employmentId) {
       await tx.update(employments).set(values).where(eq(employments.id, employmentId));
     } else {
       const [added] = await tx
         .insert(employments)
-        .values({ ...values, personId, payRate: 0 })
+        .values({ ...values, personId })
         .returning({ id: employments.id });
       employmentId = added!.id;
     }

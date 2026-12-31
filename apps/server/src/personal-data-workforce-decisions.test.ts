@@ -166,10 +166,7 @@ it("lists the contract terms a manager recorded for others and their rule profil
   await withTransaction(suite.db, async (tx) => {
     for (const id of ["ana", "bea", "clara", "dina"]) await seedPerson(tx, { id, displayName: id });
     const contract = {
-      contractType: "full_time",
-      contractedMinutesPerWeek: 2400,
       startDate: "2026-01-01",
-      payRate: 1200,
     };
     await tx.insert(employments).values([
       { ...contract, id: "ana-contract", personId: "ana" },

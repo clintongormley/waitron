@@ -20,6 +20,8 @@ declare module "@waitron/shared" {
     "contract.changed": Record<string, never>;
     /** A contract, or terms still inside its dates, was left out after its first day. */
     "contract.started": Record<string, never>;
+    /** A later start would drop a day of the contract that a closed month holds. */
+    "contract.start_closed": Record<string, never>;
     "contract.invalid": { field: string };
     "rule_profile.name_taken": Record<string, never>;
     "rule_profile.in_use": { people: number };
