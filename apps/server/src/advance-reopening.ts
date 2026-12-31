@@ -146,7 +146,8 @@ export async function approvalOfRefunds(
  * Once the advance `saleId`'s correction is filed, files the correction of the printed bill that
  * took it off, by reopening that bill and closing it again, on the approval `who` holds, the
  * correction's own. Does nothing when no unpaid bill did, or when that bill is reopened already: its
- * own close files its correction. A bill whose change is refused keeps the advance's correction open.
+ * own close files its correction. When the reopening or the close is refused, the advance's
+ * correction stays open.
  */
 export async function correctBillOfAdvance(
   tx: Transaction,

@@ -258,8 +258,9 @@ export interface AdvancePaymentMoney {
    * shows and Refund opens; the money stays on `saleId`. */
   fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
-  /** A booking refund from the old box reduces a zeroed advance's payment only once the
-   * receipt stops deducting it. On reopening, money spent on another bill pays nothing here. */
+  /** For an advance standing at 0.00, a refund from the old box comes off this only once the receipt
+   * stops deducting the advance; when that box took any of it back with no refund coming back for
+   * it, this is 0.00 at once. On reopening, money spent on another bill pays nothing here. */
   left: Decimal;
   /** Still part of the issued advance until the correction is filed. */
   waitingTip?: Decimal;
@@ -267,7 +268,8 @@ export interface AdvancePaymentMoney {
   tipGivenBack: number;
   /** Refunded cents still included in `left` outside an invoice correction. */
   givenBack: number;
-  /** A late card refund that the advance can no longer cover with a correction. */
+  /** A late card refund that the advance can no longer cover with a correction, less what the old
+   * box took back with no refund coming back for it. */
   lateRefund?: number;
   /** The applied cents of its completed refunds that no filed correction takes off. */
   toCorrect: number;

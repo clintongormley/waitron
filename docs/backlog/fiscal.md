@@ -1292,20 +1292,30 @@ switch, or has no sent time. What is still wrong:
 - A set menu taken off and ordered again here before the old box's records are back closes the bill with
   nothing filed. If the old box had taken that menu off, for 14.00, the agency then holds 14.00 too little with
   no alert.
-- Two refusals stay, the same on a box that never switched, each met on one of 932 made-up bills: a close with
+- Two refusals stay besides the late card refund below, the same on a box that never switched, each met on one of 932 made-up bills: a close with
   `sale.correction_reopening_invalid`, and a discount that no longer holds, `adjustment.no_longer_applies` (run).
 - Money given back from a payment on account of a printed, unpaid bill of this kind is filed the same way, but only where
   it would otherwise be refused (the watcher, 31 December 2026, not an owner decision). 5.00 of 15.00 on a 30.00 bill
   leaves 30.00 filed, and Pay asks 20.00 (run). What is still wrong with it (all run):
-  - A 10.00 wine the old box took off and nobody here did is filed and charged again by the refund, as **Reopen bill** and
-    **Print** do: Pay asks 25.00 where 15.00 is right. The refund window does not say so; an alert comes afterwards. Taking
-    the wine off here first gives the right amounts.
+  - On a 35.00 bill, a 10.00 wine the old box took off and nobody here did is filed and charged again by the refund, as
+    **Reopen bill** and **Print** do: Pay asks 25.00 where 15.00 is right. The refund window does not say so; an alert comes
+    afterwards. Taking the wine off here, or discounting it in full once it is served, and pressing **Print** before the
+    refund gives the right amounts.
   - Once the bill is paid and closed, the refund is refused, from the payment and from the bill's own receipt. A box that
     never switched gives it back from the bill's receipt.
 - Both boxes took a 20.00 salad off, and a 14.00 set menu was sold here: Pay says 20.00 over where 6.00 is right, until
   the bill is reopened (run).
 - **Print** can ask how to send a corrected receipt and then file nothing, when both boxes took the same
   wine off or sold it again at another VAT rate (run). The receipts print again.
+- **Print** on an unchanged bill whose last paper still waits is refused once, then prints the receipts again.
+- The old box asked for a card refund of a deposit just before the switch, the card company did not answer, staff here
+  counted it as failed, and it did go through (all run):
+  - All of a 10.00 deposit, a 20.00 salad then sold here. Found here once the old box's records are back, Pay asks the right
+    20.00, but the closed bill says 10.00 is owed. Found here before they are back, Pay asks 30.00. 20.00 is filed either way.
+  - A paid bill reopened with its wine off, nothing owed: Pay asks 10.00. Found here before the records are back,
+    Close is also refused (`sale.correction_history_unusable`) and the bill stays open.
+  - Only 3.00 of a 5.00 deposit, a 20.00 salad then sold here, found here once the old box's records are back: Pay asks
+    21.00 where 18.00 is right. A 3.00 discount makes Pay ask 18.00, but 17.00 is then filed for that salad.
 - A 3.00 beer the old box had filed on a 30.00 bill, taken off here once its records are back, closes at the right
   30.00 (A2652).
 - What this box's bill says is filed, so a change the old box made and staff here do not enter is lost: a 10.00 wine
@@ -1313,6 +1323,8 @@ switch, or has no sent time. What is still wrong:
   gave away is charged again with that snack, 34.00 where 29.00 is right (A2652, run). An alert comes for both.
 - 10.00 given back here as goodwill for a wine then taken off here leaves 10.00 filed for a 20.00 salad (run).
 - Both boxes giving back the same 5.00 of a paid 30.00 bill leaves 20.00 filed where 25.00 is right, with an alert (run).
+  When that 5.00 is for a 5.00 plate taken off a paid 35.00 bill, 25.00 is filed where 30.00 is right, and **Reopen bill**
+  and **Close** do not put it right (run).
 - Money the old box took after its last copy is not on the main box: the closed bill says it is owed, and
   staff choose **Leave unpaid**.
 - Until it is closed, the bill shows what its own dishes come to. After 5.00 the old box gave back it asks for
@@ -1362,8 +1374,8 @@ switch, or has no sent time. What is still wrong:
   the 10.00 back but never closed the bill, nothing is asked here and 15.00 stays filed (run).
 - After the old box took the 10.00 wine off and gave a 10.00 payment on account back, with no full invoice, a 4.00
   snack sold here makes Pay ask 14.00, which counts the 10.00 again. The bill closes with 34.00 filed where 24.00 is
-  right, and an alert; on a takeaway bill that is 24.00 at 10% and 10.00 at 21%. With the wine taken off here too, Pay
-  asks 4.00 and 24.00 is filed; without the snack, nothing more is filed and 20.00 stays (run).
+  right, and an alert; on a takeaway bill that is 24.00 at 10% and 10.00 at 21%. With the wine taken off here too, or
+  discounted in full once served, Pay asks 4.00 and 24.00 is filed; without the snack, nothing more is filed and 20.00 stays (run).
 - A printed, unpaid 30.00 bill the old box made a full invoice, with a 4.00 snack filed here before that came back:
   when every dish is then moved to another bill, it closes and the agency keeps 4.00 for it where nothing is right,
   with no alert (run, on `main` too).
@@ -1373,7 +1385,8 @@ switch, or has no sent time. What is still wrong:
   reopen and pay here meanwhile, 10.00 is filed again: 30.00 where 20.00 is right, with no alert (run, on `main` too;
   sending both together would probably cure it, not tried).
 - After two switches, a bill open at the first, whose wine the middle box took off and whose 10.00 it gave back:
-  Pay here asks 10.00 the guest does not owe and takes it. 20.00 stays filed, which is right (run, on `main` too).
+  Pay here asks 10.00 the guest does not owe and takes it. 20.00 stays filed, which is right (run, on `main` too, but
+  not run again since a deposit the old box gave back stopped counting as paid).
 - When both boxes took the same 12.00 salad off a 37.00 bill, 12.00 is filed twice (A2469). The bill then
   closes at 13.00 with 25.00 of food on it. Alerts says more than one box corrected the sale on the receipt.
 - Money given back on such a bill is counted once only when both boxes took the same line off whole, or when the

@@ -316,7 +316,7 @@ it.each<[string, Step[], number[], number, number, boolean?]>([
 });
 
 type There = "refund" | "tip" | "counted" | "whole";
-// The box is asked 10.00 too much, and files it off, when it finds the refund before the records come.
+// Found here before the records come, the refund is asked of the guest again and filed off twice.
 it.each<[string, There, boolean, string, number[]]>([
   ["10.00, unanswered until its records are here", "refund", false, "20.00", [-1000]],
   ["8.00 so, 2.00 kept as a tip", "tip", false, "20.00", [-800, -200]],

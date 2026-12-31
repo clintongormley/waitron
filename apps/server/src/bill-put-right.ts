@@ -209,7 +209,8 @@ export async function differenceFromFiled(
 const sameRate = (left: string, right: string) =>
   decimalToBasisPoints(decimal(left)) === decimalToBasisPoints(decimal(right));
 
-/** The lines reversing what the invoice `saleId` still takes off for advances wholly given back. */
+/** The lines reversing what the invoice `saleId` still takes off for advances whose own receipts
+ * now come to 0.00. */
 async function endedAdvances(tx: Transaction, saleId: SaleId) {
   const rows = await tx
     .select()
