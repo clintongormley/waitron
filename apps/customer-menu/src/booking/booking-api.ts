@@ -36,6 +36,7 @@ export function bookingApi(address: string, language: string, changing?: string)
         (query ? "?" + new URLSearchParams(query) : ""),
       {
         credentials: "omit",
+        signal: AbortSignal.timeout(10000),
         cache: "no-store",
         headers: {
           "Accept-Language": language,

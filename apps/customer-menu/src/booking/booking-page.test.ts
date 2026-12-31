@@ -247,6 +247,13 @@ it.each(["dark", "light"] as const)(
       );
     }
     expect(contrastRatio(hex(style.color), hex(style.backgroundColor))).toBeGreaterThanOrEqual(4.5);
+    vi.stubGlobal("fetch", async () => Response.error());
+    root.querySelectorAll<HTMLElement>(".party-count wt-choice-tile")[3]!.click();
+    await expect.poll(() => root.querySelector(".form-message")).toBeTruthy();
+    const error = getComputedStyle(root.querySelector(".form-message")!);
+    expect(
+      contrastRatio(hex(error.color), menuAppearances[theme].pageColor),
+    ).toBeGreaterThanOrEqual(4.5);
   },
 );
 it("keeps Call at the bottom of a short phone page when online booking is off", async () => {
@@ -479,8 +486,12 @@ it.each([390, 1280])("reads only new dates past a full month at %i", async (widt
   if (width === 390) press(root, "More…");
   expect(root.querySelector(".book-times")).toBeNull();
   expect(root.textContent).toContain("January 2027");
+  const arrow = () =>
+    root.querySelector(".booking-month strong + button")!.getBoundingClientRect().left;
+  const january = arrow();
   press(root, "›");
   await expect.poll(() => root.querySelector('[label="20"]:not([disabled])')).toBeTruthy();
+  expect(arrow()).toBe(january);
   press(root, "‹");
   press(root, "›");
   press(root, "20");
@@ -591,4 +602,33 @@ it("never restores two-person times on a turn after four guests failed to load",
   await new Promise((resolve) => requestAnimationFrame(resolve));
   expect(root.textContent).not.toContain("Dinner");
   expect(root.querySelector("[role=alert]")).toBeTruthy();
+});
+
+it("lets a guest retry when the next month never answers", async () => {
+  await viewport(1280, 844);
+  const root = open({ front }, (url) =>
+    url.pathname.includes("/place/")
+      ? place
+      : url.pathname.includes("/days/")
+        ? { [place.today]: "open" }
+        : [time],
+  );
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  const deadline = vi
+    .spyOn(AbortSignal, "timeout")
+    .mockImplementation((ms) => timeout(ms === 10000 ? 1 : ms));
+  onTestFinished(() => {
+    deadline.mockRestore();
+  });
+  vi.spyOn(window, "fetch").mockImplementationOnce(
+    (_, init) =>
+      new Promise((_, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      }),
+  );
+  press(root, "›");
+  await expect.poll(() => root.querySelector("wt-button")).toBeTruthy();
+  root.querySelector<HTMLElement>("wt-button")!.click();
+  await expect.poll(() => root.textContent).toContain("February 2027");
 });

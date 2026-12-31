@@ -410,6 +410,8 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       html`<article
         lang=${language}
         class="menu-front booking"
+        data-wt-theme-root
+        data-theme=${appearance?.scheme ?? "light"}
         style=${styleMap(appearance?.tokens ?? {})}
       >
         <header>

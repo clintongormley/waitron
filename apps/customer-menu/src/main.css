@@ -404,6 +404,10 @@ body {
   padding-inline: var(--wt-space-3);
   min-inline-size: var(--wt-tap-min);
 }
+.booking-month strong {
+  flex: 0 1 14ch;
+  text-align: center;
+}
 .booking-month :last-child {
   margin-inline-start: auto;
 }
