@@ -96,7 +96,7 @@ function correctionDetail(row: NonNullable<Run["corrections"]>[number]) {
   return [row.reason, row.by].filter(Boolean).join(" · ");
 }
 
-function bookingDates(from: string, through: string, locale: string) {
+export function bookingDates(from: string, through: string, locale: string) {
   return formatDateRange(from, through, locale)
     .replace("– ", "–\u00a0")
     .replace(/–(?=\d)/, "–\u2060");

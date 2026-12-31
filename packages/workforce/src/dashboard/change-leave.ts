@@ -1,5 +1,8 @@
 import { isCalendarDate } from "@waitron/shared";
-import type { holidayPreview } from "../hours-ui/hours-totals-dialog.js";
+import { html } from "lit";
+import "@waitron/ui/src/components/wt-input.js";
+import { hoursText } from "../hours-ui/strings.js";
+import { bookingDates, holidayPreview } from "../hours-ui/hours-totals-dialog.js";
 
 type Dates = { startsOn: string; endsOn: string };
 type Preview = Parameters<typeof holidayPreview>[0];
@@ -19,6 +22,31 @@ export class LeaveDraft {
     private read: (day: string | null) => Promise<Dates & { preview?: Preview }>,
   ) {
     this.shortening = { lastDay: dates.endsOn };
+  }
+
+  fields(locale: string, cardYear: number, todayLabel: string, select: (day: string) => void) {
+    const { startsOn, endsOn } = this.dates;
+    if (startsOn === endsOn) return null;
+    const dates = bookingDates(startsOn, endsOn, locale);
+    const [from, to] = dates.split(/\s*–[\s\u2060]*/);
+    const error = !this.invalid
+      ? ""
+      : this.lastDay && isCalendarDate(this.lastDay)
+        ? hoursText(locale, "hours.leave_outside", { dates, from: from!, to: to! })
+        : hoursText(locale, "attendance.date_required");
+    return html`<wt-input
+        type="date"
+        name="lastDay"
+        required
+        .label=${hoursText(locale, "hours.leave_last")}
+        .value=${this.lastDay}
+        .error=${error}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          select(event.detail.value);
+        }}
+      ></wt-input>
+      ${holidayPreview(this.shortening.preview ?? [], cardYear, locale, todayLabel)}`;
   }
 
   get lastDay() {
