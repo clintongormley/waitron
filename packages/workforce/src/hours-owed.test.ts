@@ -342,13 +342,19 @@ describe("hours worked, whatever an hour gives back", () => {
     // September has 35 minutes off left, for 47 worked, and October still has its 2.
     expect(owed({ months })).toMatchObject({ total: "0:37", most: "0:49" });
   });
-  it("leaves alone time off worth less than a minute worked, unless hours are to be made up", () => {
+  it("turns corrected time off into hours worked at its own rate", () => {
+    const three = correct("2026-12-10", "time_off", "+3", "2027-04-30");
+    const corrections = [{ ...three, backMinutesPerHour: 90 }];
+    expect(owed({ corrections })).toMatchObject({ total: "3:00", most: "2:00" });
+  });
+  it("uses up time off that rounds to no minute worked, which no row could pay", () => {
     const before = { minutes: 1, by: "2027-06-30", backMinutesPerHour: 180, fullTime: true };
     const months = [closed("2026-11", part("0:05"))];
-    const paying = (minutes: number) =>
-      owed({ before, months, payroll: [added("2026-12-10", minutes)] });
-    expect(paying(5)).toMatchObject({ owed: ["0:01 by 2027-06-30"], makeUp: [], most: "0:00" });
-    expect(paying(9)).toMatchObject({ makeUp: ["0:03 from 2026-12 by 2027-12-31"] });
+    const paying = (minutes: number, ending: string | null = null) =>
+      owed({ before, months, ending, payroll: [added("2026-12-10", minutes)] });
+    expect(paying(5)).toMatchObject({ owed: [], makeUp: [], total: "0:00" });
+    expect(paying(5, "2026-12-09")).toMatchObject({ owed: [], given: ["2026-12-10 0:05"] });
+    expect(paying(9)).toMatchObject({ owed: [], makeUp: ["0:04 from 2026-12 by 2027-12-31"] });
   });
 });
 

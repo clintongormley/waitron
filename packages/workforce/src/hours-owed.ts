@@ -24,8 +24,8 @@ export interface OwedMonth {
 }
 /**
  * One unbroken run of contracts: after a gap, the next contract has a sum of its own. Every `at` and
- * `closedAt` is written in one format, because they are put in order as text, and the first ten
- * characters of an `at` are read as its day.
+ * `closedAt` is written in one format, because they are put in order as text. The first ten
+ * characters of an `at` are read as its business day; a UTC time can name another day.
  */
 export interface HoursOwedInput {
   /** The business day. */
@@ -38,6 +38,7 @@ export interface HoursOwedInput {
   before: { minutes: number; by: string; backMinutesPerHour: number; fullTime: boolean } | null;
   /** From the month counting starts to the month under way, in order. */
   months: readonly OwedMonth[];
+  /** Without the rows somebody removed. */
   payroll: readonly {
     id: string;
     at: string;
@@ -228,7 +229,8 @@ function addToPayroll(
     const order = [...books.owed.filter(isFirst), ...books.owed.filter((entry) => !isFirst(entry))];
     for (const entry of order) {
       const used = Math.min(entry.workedMinutes, left);
-      if (used === 0) continue;
+      // Time off that rounds to no minute worked goes with any row: nothing else could pay it.
+      if (used === 0 && entry.workedMinutes > 0) continue;
       entry.workedMinutes -= used;
       entry.minutes = timeOff(entry.workedMinutes, entry.backMinutesPerHour);
       entry.waiting = false;
@@ -247,8 +249,7 @@ function addToPayroll(
     const inForce = parts.filter((part) => part.from <= day).at(-1);
     pay(books, row.month, inForce?.fullTime ?? false, left);
     const by = makeUpBy(row.month, row.makeUpMonths);
-    // With hours left over, only time off worth less than a minute worked can still be owed.
-    add(books.makeUp, { minutes: take(books.owed, left), month: row.month, by });
+    add(books.makeUp, { minutes: left, month: row.month, by });
   });
 }
 
