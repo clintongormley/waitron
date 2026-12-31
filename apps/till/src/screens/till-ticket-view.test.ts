@@ -499,7 +499,7 @@ describe("till-ticket-view", () => {
     expect(el.shadowRoot!.querySelector("[data-test=original-delivery]")?.textContent).toContain(
       "The original has not been sent to a printer.",
     );
-    expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).toBeNull();
   });
 
   it("emits original retry and status check events while preserving the filed result", async () => {
@@ -1647,6 +1647,25 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       const { el } = await mountF1({
         deliveries: { ...statusOf(email), history: [email, ...before] },
         originalReceiptPrint: print,
+      });
+      expect(button(el, "original-delivery")).not.toBeNull();
+      expect(button(el, "refresh-receipt") !== null).toBe(offered);
+    },
+  );
+
+  it.each([
+    ["the list holds nothing", {}, false],
+    ["the list could not be read", { deliveriesReadFailed: true }, true],
+    ["the print status could not be read", { originalReceiptReadFailed: true }, true],
+    ["the list is not here yet", { deliveries: null }, true],
+  ] satisfies [string, Partial<TillTicketView>, boolean][])(
+    "decides on Check print status for a print never queued, when %s",
+    async (_name, over, offered) => {
+      const { el } = await mountF1({
+        deliveries: statusOf(null),
+        originalReceiptPrint: { status: "not_queued" },
+        receiptCopiesOnly: true,
+        ...over,
       });
       expect(button(el, "original-delivery")).not.toBeNull();
       expect(button(el, "refresh-receipt") !== null).toBe(offered);

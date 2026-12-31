@@ -5,6 +5,7 @@ import {
   billsReadFailure,
   retryStatus,
 } from "../screens/receipt-printer-note.js";
+import { paidDeliveryStyles } from "./paid-delivery-styles.js";
 import { renderOpenInvoiceEmailDialog } from "./invoice-email-dialog.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult, type PropertyValues } from "lit";
 import { repeat } from "lit/directives/repeat.js";
@@ -215,24 +216,6 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         font-size: var(--wt-font-size-md);
       }
 
-      .paid-delivery {
-        margin: var(--wt-space-3);
-      }
-
-      .paid-delivery > .form-message {
-        max-width: var(--wt-modal-compact-width);
-        margin-inline: auto;
-      }
-
-      .paid-delivery > .form-message + .form-message {
-        margin-top: var(--wt-space-3);
-      }
-
-      .paid-delivery [data-test="retry-receipt"] {
-        inline-size: 100%;
-        margin-block-end: var(--wt-space-2);
-      }
-
       .document-actions:has(> .open-drawer) {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
@@ -269,6 +252,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         display: block;
       }
     `,
+    paidDeliveryStyles,
   ];
 
   protected override get autoRefreshDelivery(): boolean {

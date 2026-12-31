@@ -77,7 +77,7 @@ al menú de la fila o amb **Edita** als detalls per obrir l’editor en una altr
 Si és una impressora de tiquets, també ho pots fer amb **Calibra la impressora** als detalls.
 
 A dalt veuràs quan s’ha enviat l’últim treball i si s’ha detectat cap error.
-Si hi ha treballs pendents, tria el nombre de tiquets en espera per obrir la **Cua d’impressió**
+Si hi ha treballs pendents, tria el nombre de treballs per obrir la **Cua d’impressió**
 d’aquesta impressora. A **Imprimeix**, busca el tipus de document que necessites.
 Obre l’enllaç del perfil, departament o estació per comprovar-ne l’assignació.
 A **Connexió**, consulta **Connectada per** per veure l’adreça o l’identificador

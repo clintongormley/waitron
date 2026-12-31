@@ -352,7 +352,7 @@ export class CounterPaidOrder {
           : nothing,
       foot: html`${
         ready || message !== nothing
-          ? html`<wt-foot-button-bar data-order-foot-bar>
+          ? html`<wt-foot-button-bar class="foot-bar" data-order-foot-bar>
               ${message}
               ${ready ? counterHandOverButton(waitingScope(order), "primary", handOver) : nothing}
             </wt-foot-button-bar>`

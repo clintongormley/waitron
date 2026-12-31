@@ -303,7 +303,7 @@ one and check the filled address before saving. You can also enter the whole add
 When suggestions are on, Waitron Cloud sends the street text it searches for and any suggestion
 you choose to Google Maps.
 
-At the Counter, choose **Full invoice** from **⋮** on the order ticket, or choose **Full invoice
+At the Counter, choose **Full invoice** from **⋮** on the order, or choose **Full invoice
 instead** in **Pay**. If the order is over the simplified-invoice limit, you see a message when you
 choose **Pay** or **Send**, or when you try to leave the order. Choose **Full invoice** there,
 enter the customer details and try again. Paying the order in full issues the invoice.
@@ -1078,7 +1078,7 @@ chevron beside the row and open each portion separately. Use **Pay** as soon as 
 to pay, or **Send** to start preparation before payment. Open the sent order from
 **Waiting** to take payment. Use your browser’s Back button to close a separate
 **Pay** window and return to the order. Go back again to leave the order in **Waiting**. On a narrow
-screen, **Menu** opens the dishes and **Order** brings you back to the ticket.
+screen, **Menu** opens the dishes and **Order** brings you back to the order.
 
 If **Pay** or **Send** asks for a **Name for collection**, enter the name you’ll call when the
 order is ready. Check **Eat here** or **Take away** if both are offered. If **Pay** or **Send** asks

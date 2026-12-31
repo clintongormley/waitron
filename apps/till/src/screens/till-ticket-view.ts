@@ -795,12 +795,13 @@ export class TillTicketView extends LitElement {
       !uncertain &&
       !this.#handoverConfirmed;
     if (closingPrints && !deliversAsFullInvoice(this.result)) return this.renderDelivery();
-    const emailedOnly =
+    const nothingPrinted =
       notQueued &&
+      !this.originalReceiptReadFailed &&
       !this.deliveriesReadFailed &&
-      this.deliveries?.current != null &&
+      this.deliveries != null &&
       [this.deliveries.current, ...this.deliveries.history].every(
-        ({ medium }) => medium === "email",
+        (attempt) => attempt === null || attempt.medium === "email",
       );
     const statusShown = printStatusShown(this, this.printAgainOn, failedButSuperseded);
     return html`
@@ -858,7 +859,7 @@ export class TillTicketView extends LitElement {
               ${
                 closingPrints ||
                 this.autoRefreshDelivery ||
-                emailedOnly ||
+                nothingPrinted ||
                 !statusShown ||
                 ((this.originalReceiptReadFailed || this.deliveriesReadFailed) &&
                   !this.#rereadsByItself)

@@ -983,9 +983,7 @@ for (const invoiceType of ["F2", "F1"] as const)
       expect(
         el.shadowRoot!.textContent?.includes("The original has not been sent to a printer."),
       ).toBe(!promisesPrint);
-      expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]") !== null).toBe(
-        !promisesPrint && invoiceType === "F2",
-      );
+      expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]")).toBeNull();
       // A full invoice's box still says it is undelivered; a receipt's box would hold nothing.
       expect(delivery !== null).toBe(!promisesPrint || invoiceType === "F1");
       if (invoiceType === "F1")
@@ -1550,13 +1548,70 @@ describe("delivery after payment", () => {
       );
       await openReceiptOptions(el);
       const box = el.shadowRoot!.querySelector<HTMLElement>(".paid-delivery")!;
-      const space = tokenLength(box, "--wt-space-2");
+      const space = tokenLength(
+        box.querySelector<HTMLElement>(".invoice-printer")!,
+        "--wt-space-2",
+      );
       expect(space).toBeGreaterThan(0);
       const row = box.querySelector(".invoice-printer")!.getBoundingClientRect();
       for (const name of ["print-receipt", "email-invoice"])
         expect(
           box.querySelector(`[data-test=${name}]`)!.getBoundingClientRect().top - row.bottom,
         ).toBeGreaterThanOrEqual(space);
+    },
+  );
+
+  it.each([
+    ["no print and no email was sent", {}, false],
+    [
+      "a print failed",
+      { originalReceiptPrint: { status: "failed", jobId: "original", canRetry: true } },
+      true,
+    ],
+  ] satisfies [string, Partial<TillSettlementDocumentDialog>, boolean][])(
+    "offers Check print status without a receipt printer only for a print, when %s",
+    async (_name, over, offered) => {
+      const { el } = await mountWidget<TillSettlementDocumentDialog>(
+        "till-settlement-document-dialog",
+        { ...unsent, receiptEquipment: roleOf("receipt", null, [bar]), ...over },
+      );
+      await openReceiptOptions(el);
+      expect(el.shadowRoot!.querySelector("[data-test=original-delivery]")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=refresh-receipt]") !== null).toBe(offered);
+    },
+  );
+
+  it.each([
+    [1180, "Bar"],
+    [390, "Bar"],
+    [390, "Dining room near the garden entrance"],
+  ])(
+    "keeps a token's space between Print and Send by email at %i px, printing on %s",
+    async (width, name) => {
+      await pageAt(width, 844);
+      onTestFinished(resetPage);
+      const printer = { ...bar, name };
+      const { el } = await mountWidget<TillSettlementDocumentDialog>(
+        "till-settlement-document-dialog",
+        { ...unsent, receiptEquipment: roleOf("receipt", printer, [printer]) },
+      );
+      await openReceiptOptions(el);
+      const box = el.shadowRoot!.querySelector<HTMLElement>(".paid-delivery")!;
+      const [print, email] = ["print-receipt", "email-invoice"].map((test) =>
+        box.querySelector(`[data-test=${test}]`)!.getBoundingClientRect(),
+      );
+      const space = tokenLength(
+        box.querySelector<HTMLElement>(".invoice-printer")!,
+        "--wt-space-2",
+      );
+      expect(space).toBeGreaterThan(0);
+      if (name === "Bar") {
+        expect(email!.top).toBe(print!.top);
+        expect(email!.left - print!.right).toBeCloseTo(space, 1);
+      } else {
+        expect(email!.left).toBe(print!.left);
+        expect(email!.top - print!.bottom).toBeCloseTo(space, 1);
+      }
     },
   );
 

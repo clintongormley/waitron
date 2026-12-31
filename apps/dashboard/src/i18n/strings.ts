@@ -2783,8 +2783,8 @@ export const en = {
   "printers.connection_network_short": "Network",
   "printers.prints_no_tills": "No tills",
   "printers.job_failed_details": "Printing failed on {printer}.",
-  "printers.summary_waiting_one": "1 ticket is waiting.",
-  "printers.summary_waiting": "{count} tickets are waiting.",
+  "printers.summary_waiting_one": "1 job is waiting.",
+  "printers.summary_waiting": "{count} jobs are waiting.",
   "printers.details_drawer_none": "None",
   "printers.details_portable": "Portable",
   "printers.queue_help":
@@ -8484,8 +8484,8 @@ export const es: Record<StringKey, string> = {
   "printers.connection_network_short": "Red",
   "printers.prints_no_tills": "Sin cajas",
   "printers.job_failed_details": "La impresión falló en {printer}.",
-  "printers.summary_waiting_one": "Hay 1 ticket en espera.",
-  "printers.summary_waiting": "Hay {count} tickets en espera.",
+  "printers.summary_waiting_one": "Hay 1 trabajo en espera.",
+  "printers.summary_waiting": "Hay {count} trabajos en espera.",
   "printers.details_drawer_none": "Ninguno",
   "printers.details_portable": "Portátil",
   "printers.queue_help":

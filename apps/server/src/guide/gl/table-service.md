@@ -339,7 +339,7 @@ escolle unha e revisa o enderezo antes de gardalo. Tamén podes escribilo todo �
 suxestións activadas, Waitron Cloud envíalle a Google Maps o texto da rúa que busca e a suxestión
 que escollas.
 
-No Mostrador, escolle **Factura completa** en **⋮** no tícket do pedido ou **Usa unha factura
+No Mostrador, escolle **Factura completa** en **⋮** no pedido ou **Usa unha factura
 completa** en **Cobra**. Se o pedido supera o límite da factura simplificada, verás un aviso ao
 escoller **Cobra** ou **Envía** ou ao tentar saír do pedido. Escolle alí **Factura completa**,
 introduce os datos do cliente e téntao de novo. A factura emítese ao cobrar todo o pedido.
@@ -1174,7 +1174,7 @@ cliente queira pagar ou **Envía** para que empecen a preparar o pedido antes de
 pedido enviado en **En preparación** para cobrar. Usa o botón de retroceso do navegador para pechar
 unha xanela de **Cobra** aberta á parte e volver ao pedido. Volve atrás outra vez para deixar o
 pedido en **En preparación**. Nunha pantalla estreita, **Carta** abre os pratos e **Pedido** devólvete
-ao tícket.
+ao pedido.
 
 Se ao tocar **Cobra** ou **Envía** se che pide un **Nome para recoller**, escribe o nome que
 dirás en voz alta cando estea listo o pedido. Comproba **Para comer aquí** ou **Para levar** se

@@ -420,6 +420,40 @@ describe("Counter's order column", () => {
       },
     );
 
+    it.each([
+      [1180, 820, "till"],
+      [390, 844, "phone-portrait"],
+    ] as const)(
+      "gives Handed over the open order's foot at %i × %i",
+      async (width, height, formFactor) => {
+        const foot = (bar: HTMLElement, button: HTMLElement) => {
+          const outer = rect(bar);
+          const inner = rect(button);
+          return {
+            height: outer.height,
+            above: inner.top - outer.top,
+            below: outer.bottom - inner.bottom,
+            side: outer.right - inner.right,
+            font: getComputedStyle(button.shadowRoot!.querySelector("button")!).fontSize,
+          };
+        };
+        const ready = { ...paidOrder, counts: { ...paidOrder.counts, waiting: 0, ready: 2 } };
+        const paid = await openPaid(width, height, formFactor, { counterWaiting: [ready] });
+        const handOver = foot(
+          inShadow(paid.el, "[data-order-foot-bar]")!,
+          inShadow(paid.el, "[data-order-foot-bar] [data-waiting-hand-over]")!,
+        );
+        cleanupWidgets();
+        const { el } = await inCounterShell(width, height, formFactor, sending);
+        await settled(el);
+        const pay = inShadow(el, "till-tender-pay")!;
+        const buttons = [
+          ...pay.shadowRoot!.querySelectorAll<HTMLElement>("[data-order-foot-bar] > wt-button"),
+        ];
+        expect(handOver).toEqual(foot(inShadow(pay, "[data-order-foot-bar]")!, buttons.at(-1)!));
+      },
+    );
+
     it("fills an upright phone", async () => {
       const { el } = await openPaid(390, 844, "phone-portrait");
       for (const part of ["[data-order-top-bar]", "[data-draft-pane]"])

@@ -121,7 +121,8 @@ export const catalanRecovery = {
   "staff_notice.fiscal.records_unsent_one": "1 venda pendent d’enviar a Hisenda",
   "staff_notice.printer.jobs_waiting": "La impressora «{printer}» no imprimeix",
   "staff_notice.station.no_output": "{station} no té cap impressora ni pantalla d’estació en ús",
-  "staff_notice.printer.ticket_failed": "La impressora «{printer}» no ha pogut imprimir un tiquet",
+  "staff_notice.printer.ticket_failed":
+    "La impressora «{printer}» no ha pogut imprimir alguna cosa",
   "staff_notice.since": "des de les {time}",
   "staff_notice.unknown": "El servidor necessita atenció",
   "staff_notice.tell_manager": "Avisa un responsable",
@@ -374,7 +375,7 @@ export const galicianRecovery = {
   "staff_notice.fiscal.records_unsent_one": "1 venda pendente de enviar á Axencia Tributaria",
   "staff_notice.printer.jobs_waiting": "A impresora «{printer}» non imprime",
   "staff_notice.station.no_output": "{station} non ten impresora nin pantalla de estación en uso",
-  "staff_notice.printer.ticket_failed": "A impresora «{printer}» non puido imprimir un tícket",
+  "staff_notice.printer.ticket_failed": "A impresora «{printer}» non puido imprimir algo",
   "staff_notice.since": "desde as {time}",
   "staff_notice.unknown": "O servidor necesita atención",
   "staff_notice.tell_manager": "Avisa unha persoa responsable",
@@ -555,7 +556,7 @@ export const basqueRecovery = {
   "staff_notice.printer.jobs_waiting": "«{printer}» inprimagailuak ez du inprimatzen",
   "staff_notice.station.no_output":
     "{station} partidak ez du inprimagailurik erabiltzen, ezta partidaren pantailarik ere",
-  "staff_notice.printer.ticket_failed": "«{printer}» inprimagailuak ezin izan du tiketa inprimatu",
+  "staff_notice.printer.ticket_failed": "«{printer}» inprimagailuak ezin izan du zerbait inprimatu",
   "staff_notice.since": "{time} orduaz geroztik",
   "staff_notice.unknown": "Waitron zerbitzariak arreta behar du",
   "staff_notice.tell_manager": "Abisatu arduradun bati",

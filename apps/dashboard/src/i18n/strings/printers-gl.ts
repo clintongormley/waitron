@@ -230,8 +230,8 @@ export const galicianPrinters = {
   "printers.connection_network_short": "Rede",
   "printers.prints_no_tills": "Sen puntos de venda",
   "printers.job_failed_details": "Fallou a impresión en {printer}.",
-  "printers.summary_waiting_one": "Hai 1 tícket pendente.",
-  "printers.summary_waiting": "Hai {count} tíckets pendentes.",
+  "printers.summary_waiting_one": "Hai 1 traballo pendente.",
+  "printers.summary_waiting": "Hai {count} traballos pendentes.",
   "printers.details_drawer_none": "Ningún",
   "printers.details_portable": "Portátil",
   "printers.queue_help":
