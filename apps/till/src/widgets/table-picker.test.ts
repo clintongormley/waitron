@@ -4,7 +4,7 @@ import type { WtChoiceTile } from "@waitron/ui/src/components/wt-choice-tile.js"
 import { pickableTables, tablePicker } from "./table-picker.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
-import type { FloorZone, TableParty, TableState } from "../api/floor-api.js";
+import type { FloorZone, TableParty, TableState, TableToday } from "../api/floor-api.js";
 
 const tableRow = (id: string, label: string, over: Partial<TableState> = {}): TableState => ({
   id,
@@ -257,5 +257,33 @@ describe("pickableTables", () => {
     );
 
     expect(picked.map((table) => table.id)).toEqual(["d2", "d10", "t1", "b1", "b2", "x1"]);
+  });
+
+  it("gives a free table the booking of a table it is joined to, and leaves other tables as they are", () => {
+    const today: TableToday = {
+      placement: null,
+      seats: 4,
+      fixed: false,
+      takenOff: false,
+      joinId: "j1",
+      joinSeats: 6,
+      zoneRevision: 0,
+    };
+    const apart = tableRow("t5", "5", { today: { ...today, joinId: null, joinSeats: null } });
+    const picked = pickableTables(
+      [
+        tableRow("t2", "2", { today, nextReservation: { time: "21:00" } }),
+        tableRow("t3", "3", { today }),
+        apart,
+      ],
+      [zone("z1")],
+    );
+
+    expect(tiles(draw(picked)).map(({ label, hint }) => [label, hint])).toEqual([
+      ["2", "Booked for 21:00"],
+      ["3", "Booked for 21:00"],
+      ["5", "Free"],
+    ]);
+    expect(picked[2]).toBe(apart);
   });
 });

@@ -11,7 +11,7 @@ import type { TableState } from "../api/floor-api.js";
 import { countText, elapsedAgo, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { heldChip, seatingText } from "../widgets/signal-chips.js";
-import { needsMovingToday } from "./floor-today.js";
+import { joinMembersById, needsMovingToday } from "./floor-today.js";
 import {
   fireWarningAge,
   fireWarningWords,
@@ -208,6 +208,16 @@ export function soonestBooking(members: readonly TableState[]): TableState["next
   return (
     members.filter((m) => m.nextReservation).sort(compareReservations)[0]?.nextReservation ?? null
   );
+}
+
+/** Each table with the soonest booking of its join today, since seating one of them seats them all;
+ * a table in no join as it is. `tables` must hold every table of each join. */
+export function withJoinedBookings(tables: readonly TableState[]): TableState[] {
+  const joins = joinMembersById(tables);
+  return tables.map((table) => {
+    const members = joins.get(table.today?.joinId ?? "");
+    return members === undefined ? table : { ...table, nextReservation: soonestBooking(members) };
+  });
 }
 
 function unavailableDishes(members: readonly TableState[]): string {
