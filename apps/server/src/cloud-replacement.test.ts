@@ -1105,3 +1105,42 @@ it.each([
     }).prepare(),
   ).rejects.toMatchObject({ code: "cloud.unavailable" });
 });
+
+it.each([
+  ["a venue before the owner agreed", "status", (good: object) => ({ ...good, registration })],
+  [
+    "another venue",
+    "complete",
+    (good: object) => ({ ...good, registration: { ...registration, venueId: randomUUID() } }),
+  ],
+  ["another business", "status", (good: object) => ({ ...good, legalBusinessName: "Other SL" })],
+  ["a server fault", "status", (good: object) => Response.json(good, { status: 500 })],
+] as const)(
+  "keeps the waiting replacement when Cloud answers with %s",
+  async (_what, mode, bad) => {
+    const f = await fixture();
+    await createCloudReplacement({ ...f.options, connection: f.connection }).prepare();
+    const path = join(f.stateDir, "cloud/replacement.json");
+    const before = await readFile(path, "utf8");
+    if (mode === "complete") f.setMode("complete");
+    const fetching = (async (url, init) => {
+      const answer = bad((await (await f.options.fetch(url, init)).json()) as object);
+      return answer instanceof Response ? answer : Response.json(answer);
+    }) as typeof fetch;
+    await expect(
+      createCloudReplacement({ ...f.options, fetch: fetching, connection: f.connection }).check(),
+    ).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(await readFile(path, "utf8")).toBe(before);
+    expect(await f.connection.status()).toMatchObject({ state: "not_connected" });
+  },
+);
+
+it("refuses a saved replacement whose two keys are not a pair", async () => {
+  const f = await fixture();
+  const client = createCloudReplacement({ ...f.options, connection: f.connection });
+  await client.prepare();
+  const path = join(f.stateDir, "cloud/replacement.json");
+  const saved = JSON.parse(await readFile(path, "utf8"));
+  await writeFile(path, JSON.stringify({ ...saved, view: undefined, publicKey: f.publicKey }));
+  await expect(client.status()).rejects.toMatchObject({ code: "cloud.replacement_state_invalid" });
+});

@@ -13,6 +13,7 @@ import type {
   TaxOfficeQuery,
 } from "../api/reporting-api.js";
 import { en, es, regionalDashboardCatalogues } from "../i18n/strings.js";
+import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { clockTime, monthName } from "../tax-office-download.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -2136,4 +2137,21 @@ it("names AEAT's R1 a corrective invoice, its R4 one for other causes and its R5
   expect(en["tax_office.kind.R4"]).toBe("Corrective invoice (other causes)");
   expect(en["tax_office.kind.R5"]).toBe("Corrective receipt");
   expect(es["tax_office.kind.R4"]).not.toBe(es["tax_office.kind.R1"]);
+});
+
+it("says why the PDF was not downloaded and lets the person press again", async () => {
+  const downloadTaxOfficeInvoicePdf = vi.fn().mockRejectedValue({ code: "connection.failed" });
+  const el = await mount({
+    listTaxOfficeInvoices: vi.fn().mockResolvedValue(page([twoRates])),
+    getTaxOfficeInvoicePreview: vi.fn().mockResolvedValue(preview()),
+    downloadTaxOfficeInvoicePdf,
+  });
+  await userEvent.click(await previewOpener(el));
+  const dialog = await visiblePreview(el);
+  const actions = dialog.querySelector("wt-form-actions")!;
+  const download = dialog.querySelector<HTMLElement>("[data-test=preview-download]")!;
+  await userEvent.click(download);
+  await expect.poll(() => actions.error).toBe(codeMessage("connection.failed"));
+  await userEvent.click(download);
+  await expect.poll(() => downloadTaxOfficeInvoicePdf.mock.calls.length).toBe(2);
 });

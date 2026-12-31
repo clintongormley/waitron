@@ -982,6 +982,27 @@ it.each([
   expect(await readOpenHandoverOperation(placed.node, standby.nodeId)).toBeNull();
 });
 
+it.each([
+  ["body", "declare", []],
+  ["body", "preview", []],
+  ["body", "followed", []],
+  ["operationId", "declare", { operationId: "1" }],
+  ["expectedCopy.source", "declare", { source: "cloud" }],
+  ["expectedCopy.sourceId", "declare", { source: "followed-copy", sourceId: "1" }],
+] as const)(
+  "names %s when %s is asked with it wrong, recording nothing",
+  async (field, step, change) => {
+    const expectedCopy = { ...request.expectedCopy, ...change };
+    const body = "source" in change ? { ...request, expectedCopy } : { ...request, ...change };
+    const answer = await service().post(Array.isArray(change) ? change : body, true, step);
+    expect(answer).toMatchObject({
+      status: 400,
+      body: { error: { code: "handover.request_invalid", params: { field } } },
+    });
+    expect(await readOpenHandoverOperation(placed.node, standby.nodeId)).toBeNull();
+  },
+);
+
 it("refuses a different copy identifier even with the same activity date", async () => {
   const identifier =
     request.expectedCopy.identifier === "f".repeat(64) ? "e".repeat(64) : "f".repeat(64);

@@ -782,6 +782,41 @@ describe("confirming the new master key", () => {
     },
   );
 
+  it("says from Overview that the box kept the current key, and lets the person make one again", async () => {
+    setLocale("en-GB");
+    const api = stubApi();
+    api.makeRecoveryPack.mockResolvedValue({
+      pdf: pdf(),
+      number: 4,
+      madeAt: "2026-11-23T09:00:00.000Z",
+      masterKey: { key: KEY, name: NAME },
+    });
+    api.markRecoveryPackReceived.mockRejectedValue(lost);
+    api.getRecoveryPackStatus.mockResolvedValue(HELD);
+    const { el } = await mountWidget<RecoveryPackDialog>("dashboard-recovery-pack-dialog", {
+      api: api as unknown as DashboardApi,
+    });
+    el.downloadPendingPack();
+    await expect.poll(() => bottom(el)).toBe(t("recovery_pack_dialog.not_kept"));
+    expect(inBox(el, "master-key")).toBeNull();
+    expect(button(el, "make-pack")!.disabled).toBe(false);
+  });
+
+  it("says the disk service failed, and a key downloaded meanwhile counts as used", async () => {
+    const { el, api } = await unconfirmed(
+      status({ ...HELD, newKeyWaiting: true }),
+      "not-known",
+      "en-GB",
+      { code: "box_host.busy" },
+    );
+    expect(words(el.shadowRoot!.querySelector("[data-test=not-known]"))).toBe(
+      t("recovery_pack_dialog.disk_host_retry"),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    inBox(el, "download")!.click();
+    await expect.poll(() => api.reportSetupPackUse.mock.calls).toEqual([[KEY]]);
+  });
+
   it("Make a new master key from not kept goes back to the form", async () => {
     const { el } = await unconfirmed(HELD, "not-kept");
     button(el, "remake-pack")!.click();
@@ -1403,4 +1438,17 @@ it("marks the typed key as wrong when the backup check does not accept it", asyn
   button(el, "make-pack")!.click();
   await expect.poll(() => field(el)!.error).toBe(t("backup_check.wrong_key"));
   expect(bottom(el)).toBe("");
+});
+
+it("closes the window when reporting a problem with a backup's secrets", async () => {
+  const { el, api, dialog } = await open({ kind: "check" });
+  api.checkBackup.mockRejectedValue({ code: "backup.check_secrets_unopenable" });
+  const report = vi.fn();
+  el.addEventListener("backup-check-report", report);
+  await type(el);
+  button(el, "make-pack")!.click();
+  await page.getByRole("button", { name: t("problem_report.title") }).click();
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(report).toHaveBeenCalledOnce();
+  expect(el.isOpen).toBe(false);
 });

@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { CollectionProvider, CollectionView } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
 import { type CollectionDialog } from "./ways-to-order-dialog.js";
 import "./ways-to-order-dialog.js";
@@ -552,4 +553,24 @@ it("retries the public address without losing the edited word", async () => {
     .poll(() => root.querySelector<HTMLAnchorElement>("a:not([href='/opening-hours'])")?.href)
     .toBe("https://cafe.example/order/deli");
   expect(root.querySelector("wt-input")!.value).toBe("terrace");
+});
+
+it.each([
+  ["the save itself", "server.unavailable", 0],
+  ["the read after a newer change", "settings.out_of_date", 1],
+])("keeps the edit and says why when %s fails", async (_, code, reads) => {
+  const save = vi.fn().mockRejectedValue({ code });
+  const read = vi.fn().mockRejectedValue({ code: "server.unavailable" });
+  const { el, publish } = await mountEditor({ save, read });
+  publish({ ...view, counters: [view.counters[0]!] });
+  await el.updateComplete;
+  const dialog = el.shadowRoot!;
+  const enabled = dialog.querySelector("wt-switch")!;
+  const actions = dialog.querySelector("wt-form-actions")!;
+  await userEvent.click(enabled.shadowRoot!.querySelector("label")!);
+  await userEvent.click(saveButton(dialog));
+  await expect.poll(() => actions.error).toBe(codeMessage("server.unavailable"));
+  expect(read).toHaveBeenCalledTimes(reads);
+  expect(enabled.checked).toBe(true);
+  expect(saveButton(dialog).disabled).toBe(false);
 });

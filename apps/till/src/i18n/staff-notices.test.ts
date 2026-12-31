@@ -426,3 +426,14 @@ it("names the station with no output", () => {
     hint: "",
   });
 });
+
+it("still says a notice is there when it leaves out the bill, station or parts it is about", () => {
+  setLocale("en-GB");
+  const main = (code: string) => staffNoticeText({ code, params: {} }).main;
+  expect(main("card.not_charged")).toBe(en["staff_notice.unknown"]);
+  expect(main("station.no_output")).toBe(en["staff_notice.unknown"]);
+  expect(staffNoticeText({ code: "box.safe_mode", params: {} })).toEqual({
+    main: en["staff_notice.box.safe_mode"],
+    hint: "",
+  });
+});

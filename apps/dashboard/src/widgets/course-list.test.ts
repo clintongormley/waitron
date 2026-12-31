@@ -1166,6 +1166,20 @@ describe("settling", () => {
     expect([settled, el.unsaved]).toEqual([true, false]);
   });
 
+  it("takes away a course somebody else deleted first, and says so", async () => {
+    const api = stubApi({ deleteCourse: vi.fn().mockRejectedValue({ code: "course.not_found" }) });
+    const { el } = await mount(api);
+    q(el, '[data-test="remove-c1"]')!.click();
+    await settle(el);
+    vi.mocked(api.listCourses).mockResolvedValue(copy(COURSES.slice(1)));
+    await confirmDelete(el);
+    await settle(el);
+    expect(deleteDialog(el)).toBeNull();
+    expect(rowIds(el)).toEqual(["c2", "c3"]);
+    expect(alertText(el)).toBe(codeMessage("course.not_found"));
+    expect(api.listCourses).toHaveBeenCalledTimes(2);
+  });
+
   it("settles with the confirmation still open when its Delete is refused", async () => {
     let refuse!: (reason: unknown) => void;
     const api = stubApi({
@@ -2357,4 +2371,15 @@ it("shows saved Hold without warning and Fire now any time, and saves Hold with 
     fireAnyTime: false,
     warnMinutes: 15,
   });
+});
+
+it("says a new timing was refused and shows the saved one again", async () => {
+  const api = stubApi({ updateCourse: vi.fn().mockRejectedValue({ code: "connection.failed" }) });
+  const { el } = await mount(api);
+  el.showCourseSettings = true;
+  const mains = page.getByRole("combobox", { name: /when ordered at a table.*mains/i });
+  await mains.click();
+  await page.getByRole("option", { name: "Fire now, any time" }).click();
+  await vi.waitFor(() => expect(alertText(el)).toBe(codeMessage("connection.failed")));
+  await expect.element(mains).toMatchTextContent(/hold/i);
 });
