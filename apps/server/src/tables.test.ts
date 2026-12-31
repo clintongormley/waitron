@@ -27,7 +27,8 @@ import { AppError, nodeId as brandNodeId, jobOrigin } from "@waitron/shared";
 import type { OriginConfig } from "./trading-context.js";
 
 import { listTables, listZones, updateZone } from "./tables.js";
-import { saveLayout, type ZonePlanSave } from "./floor-plan.js";
+import { readLayout, saveLayout, type ZonePlanSave } from "./floor-plan.js";
+import { resetZone } from "./floor-today-store.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
 import { listTablesWithState } from "./working-order-table-state.js";
@@ -94,6 +95,47 @@ describe("table CRUD", () => {
         planTableId: null,
       }),
     ]);
+  });
+});
+
+describe("a table deleted from the plan while it still stands", () => {
+  it("says which business day it can still be booked for, in both lists", async () => {
+    await setupVenue();
+    const now = new Date("2026-10-09T11:00:00Z");
+    const removals = enabledTableRemovals(ALL_MODULES);
+    const { deleted, kept, planless } = await withTransaction(db, async (tx) => {
+      const { id: zoneId } = await createZone(tx, { name: "Patio" });
+      const { id: bare } = await createZone(tx, { name: "Bar" });
+      const planless = await createTable(tx, { label: "Bar 1", zoneId: bare });
+      const layout = await defaultLayout(tx, zoneId);
+      const entry = (key: string, x: number) => ({
+        key,
+        label: key,
+        seats: 4,
+        fixed: false,
+        partKeys: [],
+        placement: { x, y: 0, width: 8, height: 8, shape: "rect" as const, rotation: 0 },
+      });
+      const first = { revision: 0, tables: [entry("P1", 0), entry("P2", 10)] };
+      const { ids, revision } = await saveLayout(tx, removals, layout, first, now);
+      const { tables } = await readLayout(tx, layout);
+      const live = (key: string) => tables.find((t) => t.id === ids[key])!.liveTableId!;
+      await resetZone(tx, removals, zoneId, now, "due");
+      const second = { revision, tables: [{ ...entry("P2", 10), id: ids.P2! }] };
+      await saveLayout(tx, removals, layout, second, now);
+      return { deleted: live("P1"), kept: live("P2"), planless: planless.id };
+    });
+    for (const list of [
+      await withTransaction(db, (tx) => listTables(tx, now)),
+      await withTransaction(db, (tx) => listTablesWithState(tx, [], now)),
+    ]) {
+      const row = (id: string) => list.find((table) => table.id === id);
+      expect(row(deleted)).toMatchObject({ onlyOn: "2026-10-09" });
+      expect(row(kept)).toBeDefined();
+      expect(row(kept)).not.toHaveProperty("onlyOn");
+      expect(row(planless)).toBeDefined();
+      expect(row(planless)).not.toHaveProperty("onlyOn");
+    }
   });
 });
 

@@ -76,6 +76,7 @@ import {
 } from "./testing/table-action-fixture.js";
 import { floorLabelSuffix } from "./testing/floor-label.js";
 import { finishTable } from "./testing/party-close-fixture.js";
+import { defaultLayout } from "./testing/floor-sets.js";
 import { readLayout, saveLayout } from "./floor-plan.js";
 import { listTablesWithState, type TableState } from "./working-order-table-state.js";
 import "./errors.js";
@@ -759,24 +760,207 @@ it("releases the table split off on the floor plan", async () => {
   expect(await assignedTables(bookingId)).toEqual([{ tableId: a }]);
 });
 
-it("follows the original bill to another party through Move bill", async () => {
-  const { a, c } = await threeTables(true);
-  const bookingId = await book(a, "Robin");
-  const { partyId, tabId, revision } = await (
-    await post(`/api/tables/${a}/seat`, { bookingId })
-  ).json();
+async function seatBooked(tableId: string, name: string) {
+  const bookingId = await book(tableId, name);
+  const answer = await post(`/api/tables/${tableId}/seat`, { bookingId });
+  expect(answer.status, await answer.clone().text()).toBe(200);
+  const { partyId, tabId } = (await answer.json()) as { partyId: string; tabId: string };
+  return { bookingId, partyId, tabId };
+}
+
+async function moveBillTo(tabId: string, partyId: string, tableId: string): Promise<string> {
   const route = `/api/bills/${tabId}/move`;
-  const response = await post(
+  const answer = await post(
     route,
     await observedMoveBillBody(v.db, route, {
       partyId,
-      expectedPartyRevision: revision,
-      otherPartyId: null,
-      to: { tableId: c },
+      expectedPartyRevision: await inTx(v, (tx) => partyRevision(tx, partyId)),
+      otherPartyId: (await holders(tableId))[0],
+      to: { tableId },
     }),
   );
-  expect(response.status, await response.clone().text()).toBe(200);
-  expect(await assignedTables(bookingId)).toEqual([{ tableId: c }]);
+  expect(answer.status, await answer.clone().text()).toBe(200);
+  return (await holders(tableId))[0]!;
+}
+
+async function movePartyTo(partyId: string, tableId: string): Promise<void> {
+  const route = `/api/parties/${partyId}/move`;
+  const answer = await post(
+    route,
+    await observedTableActionBody(v.db, route, {
+      expectedPartyRevision: await inTx(v, (tx) => partyRevision(tx, partyId)),
+      otherPartyId: null,
+      toTableId: tableId,
+    }),
+  );
+  expect(answer.status, await answer.clone().text()).toBe(200);
+}
+
+async function bookingInUse(bookingId: string, ...tableIds: string[]) {
+  const { departmentId } = (await v.db
+    .select()
+    .from(bookings)
+    .where(eq(bookings.id, bookingId))
+    .get())!;
+  const { inUse } = await inTx(v, (tx) =>
+    bookingRoomFor(() => NOW, BOOKINGS_CUSTOMERS).read(tx, {
+      departmentId,
+      now: NOW,
+      arrivals: new Map(),
+    }),
+  );
+  return tableIds.map((id) => inUse.find((p) => p.tableIds.includes(id))?.bookingId);
+}
+
+async function expectSeatedAt(bookingId: string, tabId: string, tableId: string) {
+  expect(await assignedTables(bookingId)).toEqual([{ tableId }]);
+  expect(await v.db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
+    status: "seated",
+    tabId,
+  });
+}
+
+it("stays at the party's own table when its bill moves to another, until the party finishes", async () => {
+  const { a, c } = await threeTables(true);
+  const { bookingId, partyId, tabId } = await seatBooked(a, "Robin");
+  const destination = await moveBillTo(tabId, partyId, c);
+  await expectSeatedAt(bookingId, tabId, a);
+  expect(await bookingInUse(bookingId, a, c)).toEqual([bookingId, null]);
+
+  await finishAtTill(destination);
+  await expectSeatedAt(bookingId, tabId, a);
+  await finishAtTill(partyId);
+  await expectCompleted(bookingId);
+});
+
+it("completes when the party's own table finishes, though its moved bill is still open", async () => {
+  const { a, c } = await threeTables(true);
+  const { bookingId, partyId, tabId } = await seatBooked(a, "Olga");
+  const destination = await moveBillTo(tabId, partyId, c);
+  await finishAtTill(partyId);
+  await expectCompleted(bookingId);
+  expect(await holders(a, c)).toEqual([null, destination]);
+  expect(await bookingInUse(bookingId, a, c)).toEqual([undefined, null]);
+
+  await finishAtTill(destination);
+  expect(await holders(c)).toEqual([null]);
+  await expectCompleted(bookingId);
+});
+
+it("follows the party to a new table after its bill has moved away", async () => {
+  const { a, b, c } = await threeTables(true);
+  const { bookingId, partyId, tabId } = await seatBooked(a, "Joan");
+  await moveBillTo(tabId, partyId, c);
+  await movePartyTo(partyId, b);
+  await expectSeatedAt(bookingId, tabId, b);
+  expect(await bookingInUse(bookingId, b, c)).toEqual([bookingId, null]);
+});
+
+it("stays at the party's own table when its bill moves twice", async () => {
+  const { a, b, c } = await threeTables(true);
+  const { bookingId, partyId, tabId } = await seatBooked(a, "Ines");
+  const second = await moveBillTo(tabId, partyId, b);
+  const third = await moveBillTo(tabId, second, c);
+  await expectSeatedAt(bookingId, tabId, a);
+  expect(await bookingInUse(bookingId, a, b, c)).toEqual([bookingId, null, null]);
+
+  await finishAtTill(second);
+  await finishAtTill(third);
+  await expectSeatedAt(bookingId, tabId, a);
+  await finishAtTill(partyId);
+  await expectCompleted(bookingId);
+});
+
+it("follows the party into the one it joins after its bill has moved away", async () => {
+  const { a, b, c } = await threeTables(true);
+  const { bookingId, partyId, tabId } = await seatBooked(a, "Nuria");
+  const destination = await moveBillTo(tabId, partyId, c);
+  const { partyId: joined } = await (await post(`/api/tables/${b}/seat`, { guestCount: 2 })).json();
+  await inTx(v, (tx) =>
+    combineParties(tx, v.cfg, { from: partyId, into: joined, tables: "leave", operatorId }),
+  );
+  await expectSeatedAt(bookingId, tabId, b);
+  expect(await bookingInUse(bookingId, b, c)).toEqual([bookingId, null]);
+  await finishAtTill(destination);
+  await expectSeatedAt(bookingId, tabId, b);
+  await finishAtTill(joined);
+  await expectCompleted(bookingId);
+});
+
+it("follows its bill once the party has finished with a booking payment still waiting", async () => {
+  const { a, b, c } = await threeTables(true);
+  const { bookingId, partyId, tabId } = await seatBooked(a, "Pau");
+  await issueBookingPayment(
+    { venue: { ...v, adminId: OPERATOR } },
+    { bookingId, tableId: a, day: "2026-10-10" },
+    { invoice: "ticket", amount: "10.00" },
+  );
+  const destination = await moveBillTo(tabId, partyId, c);
+  await expectSeatedAt(bookingId, tabId, a);
+  await finishAtTill(partyId);
+  await expectSeatedAt(bookingId, tabId, c);
+  expect(await bookingInUse(bookingId, c)).toEqual([bookingId]);
+  await movePartyTo(destination, b);
+  await expectSeatedAt(bookingId, tabId, b);
+});
+
+async function splitBooked() {
+  const { a, b, bookingId } = await bookPair();
+  const { partyId, tabId } = await (await post(`/api/tables/${a}/seat`, { bookingId })).json();
+  const route = `/api/parties/${partyId}/split-table`;
+  const answer = await post(
+    route,
+    await observedTableActionBody(v.db, route, {
+      expectedPartyRevision: await inTx(v, (tx) => partyRevision(tx, partyId)),
+      tableId: b,
+      selection: { wholeBillIds: [tabId], loose: [] },
+    }),
+  );
+  expect(answer.status, await answer.clone().text()).toBe(200);
+  const [leaving] = await holders(b);
+  await expectSeatedAt(bookingId, tabId, a);
+  return { a, b, bookingId, tabId, staying: partyId as string, leaving: leaving! };
+}
+
+it("completes when the first party finishes, though the table split off is still in use", async () => {
+  const { a, b, bookingId, staying, leaving } = await splitBooked();
+  expect(await bookingInUse(bookingId, a, b)).toEqual([bookingId, null]);
+  await finishAtTill(staying);
+  await expectCompleted(bookingId);
+  expect(await bookingInUse(bookingId, a, b)).toEqual([undefined, null]);
+  await finishAtTill(leaving);
+  await expectCompleted(bookingId);
+});
+
+it("stays with the first party when the table split off finishes first", async () => {
+  const { a, b, bookingId, tabId, staying, leaving } = await splitBooked();
+  await finishAtTill(leaving);
+  await expectSeatedAt(bookingId, tabId, a);
+  expect(await bookingInUse(bookingId, a, b)).toEqual([bookingId, undefined]);
+  await finishAtTill(staying);
+  await expectCompleted(bookingId);
+});
+
+it("passes over a party that has finished on the way to the one its bill is with", async () => {
+  const { a, b, c } = await threeTables(true);
+  const { bookingId, partyId, tabId } = await seatBooked(a, "Mireia");
+  await issueBookingPayment(
+    { venue: { ...v, adminId: OPERATOR } },
+    { bookingId, tableId: a, day: "2026-10-10" },
+    { invoice: "ticket", amount: "10.00" },
+  );
+  const second = await moveBillTo(tabId, partyId, b);
+  const third = await moveBillTo(tabId, second, c);
+  await finishAtTill(second);
+  await finishAtTill(partyId);
+  await expectSeatedAt(bookingId, tabId, c);
+  expect(await bookingInUse(bookingId, c)).toEqual([bookingId]);
+  await finishAtTill(third);
+  expect(await assignedTables(bookingId)).toEqual([]);
+  expect(await v.db.select().from(bookings).where(eq(bookings.id, bookingId)).get()).toMatchObject({
+    status: "seated",
+    tabId,
+  });
 });
 
 it("adds both a free table and another party’s table to the seated booking", async () => {
@@ -1419,6 +1603,35 @@ it("moves a later booking on a free joined table outside its group", async () =>
   );
   expect(await assignedTables(bookingId)).toEqual([{ tableId: c }]);
   expect(booking).toMatchObject({ status: "booked" });
+});
+
+it("moves today's booking to a table deleted from the plan that still stands", async () => {
+  const { a, b, zoneId } = await threeTables();
+  const bookingId = await book(a);
+  expect((await post(`/api/tables/${a}/seat`, { guestCount: 2 })).status).toBe(200);
+  const [approver] = await inTx(v, (tx) =>
+    seedPersons(tx, {
+      displayName: "Manager for the deleted table",
+      pinHash: fixturePinHash("7777"),
+      role: "manager",
+    }),
+  );
+  await inTx(v, async (tx) => {
+    const layout = await defaultLayout(tx, zoneId);
+    const { revision, tables } = await readLayout(tx, layout);
+    const kept = tables
+      .filter((t) => t.liveTableId !== b)
+      .map((t) => ({ ...t, key: t.id, partKeys: t.partIds, shortName: undefined }));
+    await saveLayout(tx, REMOVALS, layout, { revision, tables: kept }, NOW);
+  });
+  const answer = await post(`/api/tables/${a}/move-booking`, {
+    bookingId,
+    time: "13:45",
+    targetId: b,
+    override: { personId: approver!.id, pin: "7777" },
+  });
+  expect(answer.status, await answer.clone().text()).toBe(204);
+  expect(await assignedTables(bookingId)).toEqual([{ tableId: b }]);
 });
 
 it("refuses a destination with a booking at the same time when staff choose it", async () => {

@@ -12,6 +12,7 @@ import {
   UNIQUE_VIOLATION,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
+import type { SQL, SQLWrapper } from "drizzle-orm";
 
 /** `createdAt` is an ISO string. */
 export interface DiningTable {
@@ -21,6 +22,18 @@ export interface DiningTable {
   department: { id: string; name: string };
   planTableId: string | null;
   createdAt: string;
+  /** The one business day a table deleted from its zone's plan can still be booked for. */
+  onlyOn?: string;
+}
+
+export function tableOnlyOn(tableId: SQLWrapper): SQL<string | null> {
+  return sql`(
+    select z.today_business_day
+    from dining_tables t
+    inner join floor_zones z on z.id = t.zone_id
+    where t.id = ${tableId} and t.plan_table_id is null
+      and exists (select 1 from floor_plans p where p.zone_id = z.id)
+  )`;
 }
 
 export async function listTables(
@@ -28,7 +41,7 @@ export async function listTables(
   _now: Date,
   options: { includeDisabled?: boolean | "planned" } = {},
 ): Promise<DiningTable[]> {
-  return tx
+  const rows = await tx
     .select({
       id: diningTables.id,
       department: { id: departments.id, name: departments.name },
@@ -36,6 +49,7 @@ export async function listTables(
       zoneId: sql<string>`${diningTables.zoneId}`,
       planTableId: diningTables.planTableId,
       createdAt: diningTables.createdAt,
+      onlyOn: tableOnlyOn(diningTables.id),
     })
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
@@ -51,6 +65,7 @@ export async function listTables(
       ),
     )
     .orderBy(diningTables.label);
+  return rows.map(({ onlyOn, ...table }) => ({ ...table, ...(onlyOn !== null && { onlyOn }) }));
 }
 
 export interface FloorZone {

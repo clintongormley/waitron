@@ -5684,6 +5684,7 @@ it("opens a booking's window, and reads the results again once it was cancelled"
     expect(found?.shadowRoot!.querySelector("dl")).toBeTruthy();
     return found!;
   });
+  expect(dialog.timeZone).toBe(billOptions.timeZone);
   const reads = requests(fetcher).length;
   gone = true;
   pastEarlyPress();

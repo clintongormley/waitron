@@ -47,6 +47,9 @@ export interface RoomQuestion {
   /** The booking being made or changed; null puts the room in order. */
   wanted: string | null;
   steps: number;
+  /** Earlier passes tried to place these, so this one does not. It may still move those that have a
+   * table. Only for putting the room in order. */
+  looked?: ReadonlySet<string>;
 }
 export interface RoomAnswer {
   /** Only bookings whose tables change. */
@@ -55,6 +58,8 @@ export interface RoomAnswer {
   found: boolean;
   /** False when the steps ran out before every arrangement was seen. */
   complete: boolean;
+  /** For the next pass's `looked`; absent when this pass left no booking out. */
+  looked?: ReadonlySet<string>;
 }
 function same(a: readonly string[], b: readonly string[]) {
   return a.length === b.length && a.every((id) => b.includes(id));
@@ -307,6 +312,17 @@ function arrange(q: RoomQuestion, facts: RoomFacts, stopWhenFound: boolean): Roo
     const first = choices(b, true).next();
     if (!first.done) put(b, first.value);
   }
+  const looked = new Set(q.looked);
+  const before = looked.size;
+  let leftOut = false;
+  function lookAt(b: RoomBooking) {
+    if (looked.has(b.id)) return;
+    const held = assigned.get(b);
+    if (left >= 0) giveFree(b);
+    // The first of a pass had all its steps, so another pass would get no further with it.
+    if (left >= 0 || assigned.get(b) !== held || looked.size === before) looked.add(b.id);
+    else leftOut = true;
+  }
   const frozen = new Set<RoomBooking>();
   for (const [b, p] of assigned) {
     if (b !== wanted && (!b.mayMove || taken(b, p))) frozen.add(b);
@@ -314,14 +330,14 @@ function arrange(q: RoomQuestion, facts: RoomFacts, stopWhenFound: boolean): Roo
   for (const b of ordered) {
     const p = assigned.get(b);
     if (p && b !== wanted && !frozen.has(b) && busy(b, p)) {
-      giveFree(b);
+      lookAt(b);
       if (assigned.get(b) === p) frozen.add(b);
     }
   }
   if (wanted) {
     if (!locked) giveFree(wanted);
   } else {
-    for (const b of ordered) if (!assigned.has(b) && left >= 0) giveFree(b);
+    for (const b of ordered) if (!assigned.has(b)) lookAt(b);
   }
   function improve(group: RoomBooking[]) {
     // Each booking placed takes a step, so they cannot all be placed with fewer.
@@ -397,5 +413,10 @@ function arrange(q: RoomQuestion, facts: RoomFacts, stopWhenFound: boolean): Roo
     (locked
       ? locked.seats >= wanted.party && !taken(wanted, locked) && !busy(wanted, locked)
       : assigned.has(wanted));
-  return { changes, found, complete: left >= 0 };
+  return {
+    changes,
+    found,
+    complete: left >= 0,
+    looked: leftOut ? looked : undefined,
+  };
 }

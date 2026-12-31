@@ -303,6 +303,8 @@ The cost of an arrangement is added over all bookings and compared in this order
 7. A booking that had a table always has one in the answer. Otherwise the arrangement is not an answer.
 8. With `wanted` null: after 4, give tables to bookings that have none, earliest arrival first, also to those that may not move. Then improve the rest, one group of overlapping bookings at a time.
 
+> 31 December 2026 (A2720): the job of part 7 repeats a department's day in further short transactions until it has tried every booking without a table.
+
 - [ ] `join-tables.test.ts`: three free tables for 4 take 8 and not 9; with one not Moveable still 8; with two, 6 and not 7; a table for 2 beside one for 4 takes 5; tables of two zones never join; a side-by-side pair comes before a pair that must be carried; a unit is never part of a join.
 - [ ] `arrange-room.test.ts`, one case for each line of "Stage 1 is done when" that is about arranging, with the spec's numbers: 5 on the table for 8 move for a party of 8; they stay when `mayMove` is false and the answer is `found: false`; a party of 12 without a table does not stop a party of 2; a couple at a table for 2 is not moved for another couple; the couple on the table for 8 goes to the freed table for 2.
 - [ ] "a joined table is taken while one of its tables is in use" with two layouts in one evening.
@@ -848,6 +850,8 @@ it stays with the party that still holds the table. Finish, Pay and finish
 and Leave unpaid complete the booking when they close the party, unless
 a payment is still waiting. Then release the tables but keep the booking
 Seated so Pay still lists the payment (watcher, 11:26 on 31 December).
+
+> 31 December 2026 (A2720): a seated booking stays with the first party its bill was with that still holds a table, also when **Move this bill** takes the bill to another table. It is completed as soon as that party's own table finishes, also when the bill is still open at another table (watcher, 13:55), unless a booking payment is still waiting: then it goes on to the next party its bill was with that holds a table.
 
 Check that
 automatic bookings can move off a removed table and staff choices survive.

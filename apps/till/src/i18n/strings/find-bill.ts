@@ -126,6 +126,7 @@ export const catalanFindBill = {
   "found_booking.title": "Reserva",
   "found_booking.date": "Data",
   "found_booking.time": "Hora",
+  "found_booking.time_passed": "Aquesta hora ja ha passat.",
   "found_booking.choose": "Waitron tria",
   "found_booking.chosen": "Waitron tria: {names}",
   "found_booking.stay": "Waitron triarà l’hora de finalització (abans, {until}).",
@@ -232,6 +233,7 @@ export const catalanFindBill = {
 
 export const valencianFindBill = {
   "find_page.coming_up": "Pròximes",
+  "found_booking.time_passed": "Esta hora ja ha passat.",
   "found_booking.has_advance": "Esta reserva té un pagament a compte de {amount}.",
   "found_booking.closed": "Esta reserva ja no es pot canviar.",
   "find_bill.receipt_gone": "Este tiquet ja no està disponible.",

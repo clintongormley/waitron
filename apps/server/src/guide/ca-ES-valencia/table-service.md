@@ -2183,7 +2183,7 @@ Si la distribució elimina una taula que ha triat Waitron, Waitron en busca una 
 
 Per a fer espai, mantín premuda una taula lliure o un grup de taules unides i arrossega’l fins a
 **Retira**. També pots mantindre-la premuda i soltar-la per a triar **Retira** en el seu menú. Una
-reserva en el servei manté la taula en el plànol. Per a una reserva de hui, tria **Mou la reserva** en
+reserva en el servei per al qual està preparat el plànol manté la taula en el plànol. Per a una reserva de hui, tria **Mou la reserva** en
 el missatge, tria una altra taula i confirma el canvi. Després pots tornar a provar **Retira**.
 
 Toca **Més**, després **Distribució de {zone}** i **Retirades** per a vore quan va eixir del plànol

@@ -276,6 +276,64 @@ it("fills today's freed table and revisits later days only for a layout change",
   expect(await held()).toEqual([[], [id], [id]]);
 });
 
+it("looks at every booking of a crowded day, one short transaction at a time", async () => {
+  const { room, ask, read } = await withTransaction(suite.db, async (tx) => {
+    const setup = await oneTable(tx);
+    const rows = await tx
+      .insert(diningTables)
+      .values(
+        Array.from({ length: 60 }, (_, i) => ({
+          zoneId: setup.zoneId,
+          label: `T${i}`,
+          onFloor: true,
+        })),
+      )
+      .returning();
+    const tables = rows.map(({ id, zoneId }, order) => ({
+      id,
+      zoneId,
+      order,
+      seats: 4,
+      lostPerSide: 1,
+      moveable: true,
+      beside: { across: [], down: [] },
+    }));
+    const read = vi.fn<BookingRoom["read"]>(async (_, { arrivals }) => ({
+      layoutOf: new Map([...arrivals.keys()].map((key) => [key, "front"])),
+      layouts: new Map([["front", { units: [], tables }]]),
+      inUse: [],
+    }));
+    const book = async (partySize: number, time: string) => {
+      const key = await setup.book(time);
+      await tx.update(bookings).set({ partySize }).where(eq(bookings.id, key));
+      return key;
+    };
+    await book(1000, "19:00");
+    for (let i = 0; i < 7; i++) await book(6, "19:01");
+    for (let i = 0; i < 22; i++) await book(4, "19:02");
+    return { ...setup, room: { ...setup.room, read }, read };
+  });
+  const placed = async () =>
+    withTransaction(
+      suite.db,
+      async (tx) => new Set((await tx.select().from(bookingTables)).map((t) => t.bookingId)).size,
+    );
+  const controller = new AbortController();
+  read.mockImplementationOnce(async (...args) => {
+    controller.abort();
+    return read(...args);
+  });
+  await settleBookingDays(suite.db, room, ask.now, true, controller.signal);
+  expect(await placed()).toBe(1);
+  read.mockClear();
+  await settleBookingDays(suite.db, room, ask.now, true, new AbortController().signal);
+  expect(await placed()).toBe(29);
+  expect(read.mock.calls.length).toBeGreaterThan(1);
+  read.mockClear();
+  await settleBookingDays(suite.db, room, ask.now, true, new AbortController().signal);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
 it("releases the writer between 200 days and emits no changes on a settled pass", async () => {
   const { room, ask } = await withTransaction(suite.db, async (tx) => {
     const setup = await oneTable(tx);

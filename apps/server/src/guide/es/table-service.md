@@ -2153,8 +2153,8 @@ Antes de actualizar o restablecer el plano, comprueba la hora y la mesa de cada 
 aparezca en los avisos. Si el plano elimina una mesa que eligió Waitron, Waitron busca otra. La reserva puede quedarse sin mesa.
 
 Para dejar espacio, mantén pulsada una mesa libre o un grupo de mesas unidas y arrástralo a
-**Quitar**. También puedes mantener pulsado, soltar y elegir **Quitar** en su menú. Si hay una
-reserva en ese servicio, la mesa se queda en el plano. Si la reserva es para hoy, elige
+**Quitar**. También puedes mantener pulsado, soltar y elegir **Quitar** en su menú. Si la mesa
+tiene una reserva en el servicio para el que está preparado el plano, se queda en el plano. Si la reserva es para hoy, elige
 **Mover la reserva** en el aviso, selecciona otra mesa y confirma el cambio. Después puedes
 volver a elegir **Quitar**.
 

@@ -1,6 +1,6 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { deferred } from "../../test/clock-app.js";
 import { TillApi } from "../api/client.js";
@@ -35,16 +35,17 @@ async function opened(
     reads: 0,
     down: false,
     tables: Promise.resolve(),
+    listed: [
+      { id: "table-3", label: "Terrace 3" },
+      { id: "table-5", label: "Terrace 5" },
+    ] as { id: string; label: string; onlyOn?: string }[],
     writes: [] as Write[],
   };
   const fetcher = vi.fn<typeof fetch>(async (url, init) => {
     const path = new URL(String(url), location.origin).pathname;
     if (path === "/api/tables/state" && !box.down) {
       await box.tables;
-      return json([
-        { id: "table-3", label: "Terrace 3" },
-        { id: "table-5", label: "Terrace 5" },
-      ]);
+      return json(box.listed);
     }
     if (path.endsWith("/also-booked")) {
       const query = new URL(String(url), location.origin).searchParams;
@@ -65,6 +66,7 @@ async function opened(
   const { el } = await mountWidget<TillFoundBookingDialog>("till-found-booking-dialog", {
     api: new TillApi("", fetcher),
     bookingId: "booking-1",
+    timeZone: "Europe/Madrid",
   });
   const closed: boolean[] = [];
   el.addEventListener("found-booking-close", (event) => closed.push(event.detail.changed));
@@ -302,6 +304,59 @@ it.each([
   await vi.waitFor(() => expect(root.querySelector("[data-error]")?.textContent).toBe(message));
 });
 
+const drawn = (el: TillFoundBookingDialog) =>
+  [...field(el, "wt-combobox", "tableId").shadowRoot!.querySelectorAll('[role="option"]')].map(
+    words,
+  );
+
+it.each<[string, Partial<FoundBooking>, string[]]>([
+  ["a person's table", {}, ["Waitron chooses"]],
+  [
+    "a table Waitron chose",
+    { chosenBy: "waitron" },
+    ["Waitron chooses", "Waitron chooses: Terrace 3"],
+  ],
+  [
+    "a set of tables",
+    {
+      tables: [
+        { id: "table-3", name: "Terrace 3" },
+        { id: "table-5", name: "Terrace 5" },
+      ],
+    },
+    ["Waitron chooses", "Terrace 3, Terrace 5"],
+  ],
+])("draws the choices that are not one table first for %s", async (_, booking, first) => {
+  const { el, box } = await opened(booking);
+  box.listed.push({ id: "bar", label: "Bar" });
+  await changing(el);
+  expect(drawn(el)).toEqual([...first, "Bar", "Terrace 3", "Terrace 5"]);
+});
+
+it("offers a table that stands in one service only on its date, unless it is the booking's or chosen", async () => {
+  const { el, box } = await opened();
+  box.listed = [
+    { id: "table-3", label: "Terrace 3", onlyOn: "2027-01-08" },
+    { id: "table-5", label: "Terrace 5" },
+    { id: "extra", label: "Extra", onlyOn: "2027-01-09" },
+    { id: "spare", label: "Spare", onlyOn: "2027-01-10" },
+  ];
+  await changing(el);
+  const table = field(el, "wt-combobox", "tableId");
+  const offered = () => table.options.slice(1).map(({ label }) => label);
+  const date = async (value: string) => {
+    send(field(el, "wt-input", "bookingDate"), "wt-change", { value });
+    await el.updateComplete;
+  };
+  expect(offered()).toEqual(["Terrace 3", "Terrace 5", "Extra"]);
+  await date("2027-01-10");
+  expect(offered()).toEqual(["Terrace 3", "Terrace 5", "Spare"]);
+  send(table, "wt-change", { value: "spare" });
+  await date("2027-01-09");
+  expect(offered()).toEqual(["Terrace 3", "Terrace 5", "Extra", "Spare"]);
+  expect(table.value).toBe("spare");
+});
+
 it.each(["bookingDate", "bookingTime"] as const)(
   "marks a time skipped by the clock until %s changes",
   async (name) => {
@@ -322,6 +377,61 @@ it.each(["bookingDate", "bookingTime"] as const)(
     expect(time.error).toBe(name === "bookingTime" ? EMPTY_REQUIRED : "");
   },
 );
+
+it("says when a changed time is over, by the venue's clock, and still saves it", async () => {
+  vi.setSystemTime("2027-01-09T21:30:40.000Z");
+  onTestFinished(() => void vi.useRealTimers());
+  const { el, box } = await opened({ until: "23:30" });
+  await changing(el);
+  const time = field(el, "wt-input", "bookingTime");
+  const ends = "Waitron will choose the end time (was 23:30).";
+  const said = () => words(el.shadowRoot!.querySelector("[data-time-passed]"));
+  const type = async (name: "bookingDate" | "bookingTime", value: string) => {
+    send(field(el, "wt-input", name), "wt-change", { value });
+    await el.updateComplete;
+    return said();
+  };
+  expect(said()).toBe("");
+  await guests(el, 6);
+  expect(said()).toBe("");
+  expect(await type("bookingTime", "22:30")).toBe("");
+  expect(time.helpText).toBe(ends);
+  expect(words(el.shadowRoot!.querySelector('.fields [role="status"]'))).toBe("");
+  expect(await type("bookingTime", "22:29")).toBe("This time has passed.");
+  expect(words(el.shadowRoot!.querySelector('.fields [role="status"]'))).toBe(
+    `This time has passed. ${ends}`,
+  );
+  expect(time.helpText).toBe("");
+  expect(time.error).toBe("");
+  expect(await type("bookingTime", "")).toBe("");
+  expect(await type("bookingTime", "21:00")).toBe("");
+  expect(await type("bookingTime", "00:45")).toBe("This time has passed.");
+  expect(await type("bookingDate", "")).toBe("");
+  expect(await type("bookingDate", "2027-01-10")).toBe("");
+  expect(await type("bookingDate", "2027-01-09")).toBe("This time has passed.");
+  await press(el, "save");
+  await vi.waitFor(() =>
+    expect(box.writes[0]?.body).toEqual({
+      bookingDate: "2027-01-09",
+      bookingTime: "00:45",
+      partySize: 6,
+    }),
+  );
+});
+
+it("says nothing about a minute the clock change skips", async () => {
+  vi.setSystemTime("2027-06-01T12:00:00.000Z");
+  onTestFinished(() => void vi.useRealTimers());
+  const { el } = await opened({ bookingDate: "2027-03-28", bookingTime: "13:00:00" });
+  await changing(el);
+  const passed = async (value: string) => {
+    send(field(el, "wt-input", "bookingTime"), "wt-change", { value });
+    await el.updateComplete;
+    return el.shadowRoot!.querySelector("[data-time-passed]") !== null;
+  };
+  expect(await passed("02:30")).toBe(false);
+  expect(await passed("03:30")).toBe(true);
+});
 
 it("marks a missing date on Save and sends a corrected date with its time", async () => {
   const { el, box } = await opened();
