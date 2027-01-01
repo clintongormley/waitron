@@ -403,7 +403,8 @@ export async function stopDepartureKitchen(
         (work.get(family.dish.id) ?? []).some(
           (item) => (everyDish || remote.has(item.workingOrderLineId)) && isStarted(item.state),
         ),
-        stoppedAt,
+        // A row that already holds a kept charge keeps its time, so it still counts as charged.
+        family.prior?.cancelledAt ?? stoppedAt,
       );
   }
   return { kitchenBillIds, cancelledBillIds };

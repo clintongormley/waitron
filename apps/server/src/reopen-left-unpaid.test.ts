@@ -156,7 +156,7 @@ const cancellable = async ({ venue }: AdvanceVenue, billId: string) =>
   "cancellable" in (await send(venue.app, venue.cookie, "GET", `/api/bills/${billId}`)).json;
 
 const keepCharge =
-  (dish: string): Step =>
+  (dish: string, quantity?: string): Step =>
   async ({ venue }, billId) => {
     const { lineNo } = (await dishesOf(venue, billId)).find(({ name }) => name === dish)!;
     const answer = await cancelItemHttp(
@@ -165,7 +165,7 @@ const keepCharge =
       venue.cookie,
       billId,
       lineNo,
-      undefined,
+      quantity,
       {
         outcome: "keep_charge",
         preparationStarted: true,
@@ -250,6 +250,30 @@ it.each([
     await expectNoCancel(box, billId);
   },
 );
+
+it("one of two measures taken off with its charge kept, the other stopped when a person left the bill, then reopened: no Cancel bill after the night", async () => {
+  const box = await provisionOldBox(main.db);
+  const { venue } = box;
+  const { tabId: billId } = await seatedWith(venue, "Octopus", "Croquettes", "Small beer");
+  await on(box).moveToNewBill(billId, 3);
+  // A dish sold by a measure keeps one row for its whole quantity.
+  venue.db.run(sql`update working_order_lines set quantity = 2000, line_total = 2000
+    where working_order_id = ${billId} and name = 'Croquettes'`);
+  venue.db.run(sql`update ticket_items set quantity = 2000 where working_order_line_id in
+    (select id from working_order_lines where working_order_id = ${billId} and name = 'Croquettes')`);
+  await keepCharge("Croquettes", "1")(box, billId);
+  await KINDS["a table with another bill open"]!.leave(box, billId);
+  expect(
+    venue.db.all(sql`select c.quantity from line_service_cancellations c
+      join working_order_lines l on l.id = c.line_id
+      where l.working_order_id = ${billId} and l.name = 'Croquettes'`),
+  ).toEqual([{ quantity: 2000 }]);
+  await reopen(box, billId);
+  await night(box, 2);
+
+  await expectNoCancel(box, billId);
+  expect(await stands(box, billId)).toMatchObject({ held: "40.00", left: true, times: 2 });
+});
 
 it("a dish the night took off as never sent, a moment before leaving the bill: does not count as charged, and Cancel bill is offered", async () => {
   const box = await provisionOldBox(main.db);
