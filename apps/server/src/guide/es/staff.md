@@ -175,6 +175,10 @@ Asigna los roles a las personas en **Usuarios**, en **Roles de acceso — lo que
 y guarda allí. Crear un rol no se lo asigna a nadie. Mantén al menos un Administrador activo que pueda
 entrar en el panel.
 
+Para ver quién aplicó un descuento, abre **Registro de actividad** en **Sistema**. Necesitas el permiso **Gestionar permisos del personal**.
+Busca el número de pedido y elige **Pedidos** en **Qué ocurrió**. El registro abarca los últimos 30 días.
+Abre una fila con flecha para ver el pedido.
+
 ## Tu propia cuenta {#own-account}
 
 En el terminal, abre **Más** y elige tu nombre. En **Tú** puedes consultar tus horas o tu horario,

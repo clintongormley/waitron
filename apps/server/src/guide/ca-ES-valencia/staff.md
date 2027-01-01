@@ -175,6 +175,10 @@ Assigna els rols a les persones a **Usuaris**, a **Rols d’accés — què pot 
 canvis. Crear un rol no l’assigna a ningú. Mantín com a mínim un Administrador actiu que puga
 iniciar la sessió al tauler.
 
+Per a vore qui ha aplicat un descompte, obri **Registre d’activitat** en **Sistema**. Necessites el permís **Gestiona els permisos del personal**.
+Busca el número de comanda i tria **Comandes** en **Què ha passat**. El registre inclou els últims 30 dies.
+Obri una fila amb fletxa per a vore la comanda.
+
 ## El teu compte {#own-account}
 
 A la caixa, obri **Més** i tria el teu nom. A **Tu**, pots obrir les teues hores o el teu horari,

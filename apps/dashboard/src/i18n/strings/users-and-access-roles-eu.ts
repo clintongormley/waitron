@@ -73,7 +73,7 @@ export const basqueUsersAndAccessRoles = {
   "permission.person.manage.help":
     "Editatu izenak eta harremanetarako datuak «Erabiltzaileak» atalean. Beste pertsona baten PINa, saio-hasierak, gonbidapenak eta kontuaren egoera kudeatzeko, «Kudeatu langileen baimenak» eta pertsona horren baimen guztiak ere behar dituzu. Haren helbide elektronikoa aldatzeko, «Aldatu besteen helbide elektronikoak» baimena ere behar duzu.",
   "permission.person.admin.help":
-    "Sortu eta editatu sarbide-rolak, eta esleitu edo kendu «Erabiltzaileak» atalean. Rol bat aldatzeko edo esleitzeko, rol horrek ematen dituen baimen guztiak izan behar dituzu.",
+    "Sortu eta editatu sarbide-rolak, eta esleitu edo kendu «Erabiltzaileak» atalean. Rol bat aldatzeko edo esleitzeko, rol horrek ematen dituen baimen guztiak izan behar dituzu. Ikusi jarduera-erregistroa.",
   "permission.person.email.help":
     "Aldatu beste pertsona baten helbide elektronikoa «Erabiltzaileak» atalean. «Kudeatu langileen datuak», «Kudeatu langileen baimenak» eta pertsona horren baimen guztiak behar dituzu. Aurreko helbidera abisua bidaliko da.",
   "permission.schedule.manage.help":

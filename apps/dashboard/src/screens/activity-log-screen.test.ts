@@ -1,4 +1,6 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { NavigationGuard } from "@waitron/ui";
+import { page, userEvent } from "vitest/browser";
+import { afterEach, onTestFinished, expect, it, vi } from "vitest";
 import { DashboardApi } from "../api/client.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
@@ -83,3 +85,125 @@ it("retries an unavailable log and reads the next page from the server", async (
   await vi.waitFor(() => expect(table()?.textContent).toContain("Earlier entry"));
   expect(table()?.textContent).not.toContain("Latest entry");
 });
+
+it("combines a number with Who, What and dates, restoring the selection on Back", async () => {
+  setLocale("en-GB");
+  history.replaceState(null, "", "/activity-log/period/today/who/guest/group/orders/q/214");
+  const reads: Record<string, string>[] = [];
+  const api = new DashboardApi("", async (input) => {
+    const params = new URL(String(input), location.href).searchParams;
+    reads.push(Object.fromEntries(params));
+    return Response.json({ page: 0, total: 0, people: [{ id: "guest", name: "Guest" }], rows: [] });
+  });
+  const { el } = await mountWidget<HTMLElement & { api: DashboardApi }>(
+    "dashboard-activity-log-screen",
+    { api },
+  );
+  const root = el.shadowRoot!;
+  const change = (selector: string, name: string, detail: object) =>
+    root.querySelector(selector)!.dispatchEvent(new CustomEvent(name, { detail }));
+  await vi.waitFor(() => expect(reads.length).toBeGreaterThan(0));
+  expect(reads.at(-1)).toMatchObject({
+    period: "today",
+    who: "guest",
+    group: "orders",
+    search: "214",
+  });
+  const table = root.querySelector("wt-data-table")!;
+  await vi.waitFor(() => expect(table.shadowRoot?.textContent).toContain("Guest"));
+  expect(table.shadowRoot?.textContent).toContain("Orders");
+  change("wt-input", "wt-change", { value: "215" });
+  await vi.waitFor(() => expect(reads.at(-1)?.search).toBe("215"));
+  expect(location.pathname).toContain("/q/215");
+  change("wt-data-table", "wt-filters-clear", {});
+  await vi.waitFor(() => expect(reads.at(-1)).not.toHaveProperty("who"));
+  expect(reads.at(-1)).not.toHaveProperty("group");
+  expect(reads.at(-1)).toMatchObject({ period: "today", search: "215" });
+  history.back();
+  await vi.waitFor(() =>
+    expect(reads.at(-1)).toMatchObject({ who: "guest", group: "orders", search: "215" }),
+  );
+  change('[name="group"]', "wt-change", { value: "service" });
+  await vi.waitFor(() => expect(reads.at(-1)?.group).toBe("service"));
+  const dates = "wt-date-range-filter";
+  change(dates, "wt-date-preset", { key: "custom" });
+  change(dates, "wt-date-edit", { field: "from", value: "2026-12-29" });
+  change(dates, "wt-date-edit", { field: "to", value: "2026-12-31" });
+  await vi.waitFor(() =>
+    expect(reads.at(-1)).toMatchObject({ from: "2026-12-29", to: "2026-12-31", group: "service" }),
+  );
+  expect(reads.at(-1)).not.toHaveProperty("period");
+  change(dates, "wt-date-preset", { key: "all" });
+  await vi.waitFor(() => expect(reads.at(-1)).not.toHaveProperty("from"));
+  expect(reads.at(-1)).not.toHaveProperty("to");
+});
+
+it.each([390, 1280])(
+  "links only available subjects and opens an order by keyboard at %i",
+  async (width) => {
+    setLocale("en-GB");
+    await page.viewport(width, 900);
+    history.replaceState(null, "", "/activity-log/q/214");
+    const guard = new NavigationGuard(window, {
+      isDirty: () => false,
+      request: async (proceed) => {
+        await proceed();
+        return "proceeded";
+      },
+    });
+    onTestFinished(() => guard.dispose());
+    const rows = ["working_order", "person", "access_role", "job_role", "product", null].map(
+      (kind, i) => ({
+        id: String(i),
+        who: "Marta",
+        at: "2026-09-30T12:00:00.000Z",
+        sentence: "Entry " + i,
+        detail: "Reason for change",
+        target: kind ? { kind, id: "a/b" } : undefined,
+      }),
+    );
+    const api = new DashboardApi("", async () =>
+      Response.json({ rows, total: rows.length, page: 0, people: [] }),
+    );
+    const { el } = await mountWidget<
+      HTMLElement & {
+        api: DashboardApi;
+        canOpen: (screen: string) => boolean;
+        permissions: string[];
+      }
+    >("dashboard-activity-log-screen", {
+      api,
+      canOpen: (screen) => screen !== "products",
+      permissions: ["person.admin", "menu.manage"],
+    });
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    const links = () =>
+      Array.from(table.shadowRoot!.querySelectorAll("a.row-activate[href]"), (a) =>
+        a.getAttribute("href"),
+      );
+    await vi.waitFor(() => expect(table.shadowRoot!.textContent).toContain("Entry 5"));
+    expect(links()).toEqual(["/orders/order/a%2Fb", "/access-roles/role/a%2Fb"]);
+    el.permissions = [...el.permissions, "schedule.manage", "person.manage"];
+    el.canOpen = () => true;
+    await vi.waitFor(() =>
+      expect(links()).toEqual([
+        "/orders/order/a%2Fb",
+        "/staff/person/a%2Fb",
+        "/access-roles/role/a%2Fb",
+        "/staff-roles/role/a%2Fb",
+        "/products/product/a%2Fb",
+      ]),
+    );
+    if (width === 390) {
+      expect(table.hasAttribute("phone-rows")).toBe(true);
+      expect(table.shadowRoot!.querySelector("tr[data-row-key]")!.textContent).toMatch(
+        /Entry 0.*Reason for change.*Marta ·/s,
+      );
+    }
+    table.shadowRoot!.querySelector<HTMLElement>("a.row-activate[href]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(location.pathname).toBe("/orders/order/a%2Fb"));
+    history.back();
+    await vi.waitFor(() => expect(location.pathname).toBe("/activity-log/q/214"));
+  },
+);

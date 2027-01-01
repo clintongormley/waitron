@@ -118,6 +118,10 @@ Activa **Axuda** na cabeceira do panel e abre o globo dun permiso para ver que p
 
 Asigna os roles en **Usuarios**, en **Roles de acceso — que pode facer**, e gárdaos alí. Ao crear un rol aínda non o ten ninguén. Mantén activa polo menos unha conta de administración con acceso ao panel.
 
+Para ver quen aplicou un desconto, abre **Rexistro de actividade** en **Sistema**. Precisas o permiso **Xestiona os permisos do persoal**.
+Busca o número de pedido e escolle **Pedidos** en **Que ocorreu**. O rexistro abrangue os últimos 30 días.
+Abre unha fila con frecha para ver o pedido.
+
 ## A túa conta {#own-account}
 
 No punto de venda, abre **Máis** e escolle o teu nome. En **Ti** podes consultar as horas ou o horario, cambiar o PIN, escoller o idioma ou actualizar o teléfono. Cando cambias o PIN, o punto de venda volve á pantalla de inicio de sesión. Usa alí o PIN novo.
