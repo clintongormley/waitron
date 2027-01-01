@@ -744,7 +744,8 @@ export async function patchLiveMenu(
   await assertMenuWritable(tx, menuId);
   const at = options.at ?? now();
   await settleDue(tx, at, [menuId]);
-  const live = (await liveVersions(tx, [menuId], "document", at)).get(menuId)!;
+  const live = (await liveVersions(tx, [menuId], "document", at)).get(menuId);
+  if (live === undefined) throw new AppError("menu_patch.not_published", { menuId });
   const parsed = parseMenuPatch(changes);
   const languages = await readContentLanguages(tx, options.fallbackLanguage ?? FALLBACK_LOCALE);
   const { document, skipped } = applyMenuPatch(live.document!, parsed, languages);

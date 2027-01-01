@@ -25,7 +25,7 @@ import {
   listMenuPublications,
   queueMenuPublication,
 } from "./menu-schedule.js";
-import { updateMenuItem, updateProduct } from "./operations.js";
+import { createMenu, updateMenuItem, updateProduct } from "./operations.js";
 import { setProductVariants } from "./variants.js";
 import { writeContentLanguages } from "./content-languages.js";
 
@@ -401,6 +401,23 @@ describe("patchLiveMenu", () => {
       await refuses(async () => patch(await priceChange("5.5"), NOW, missing), {
         code: "menu.not_found",
         params: { menuId: missing },
+      });
+    });
+
+    it("a menu never published", async () => {
+      await refuses(async () => patch(await priceChange("5.5"), NOW, f.dinner), {
+        code: "menu_patch.not_published",
+        params: { menuId: f.dinner },
+      });
+    });
+
+    it("a set menu", async () => {
+      const set = await app((tx) =>
+        createMenu(tx, { name: "Lunch set", kind: "set_menu", setPrice: "20" }),
+      );
+      await refuses(async () => patch(await priceChange("5.5"), NOW, set.id), {
+        code: "menu_patch.not_published",
+        params: { menuId: set.id },
       });
     });
 

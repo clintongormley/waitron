@@ -12,7 +12,7 @@ import { menusFixture, offerOf, product, section } from "../test/menus-fixture.j
 import { writeContentLanguages } from "./content-languages.js";
 import { saveMenuStructure } from "./index.js";
 import { readMenuHome } from "./menu-home.js";
-import { readMenuStructure } from "./menu-structure.js";
+import { readMenuStructure, requireMenuRoot } from "./menu-structure.js";
 import { deleteProducts } from "./delete.js";
 import {
   createMenu,
@@ -240,6 +240,15 @@ it.each([
   ["missing photo", "menu_section.invalid", "rows.0.image"],
   ["folder color", "menu_section.invalid", "rows.0.rows.1.folder.color"],
   ["section name", "menu_section.invalid", "rows.0.internalName"],
+  ["variant as a dish", "menu_section.membership_invalid", "rows.0.productId"],
+  ["ordinary menu as a set menu", "set_menu.not_found", "rows.0.menuId"],
+  ["set menu as an included menu", "set_menu.wrong_place", "rows.0.menuId"],
+  ["repeated dish price", "product.invalid", "prices.1.price"],
+  ["repeated variant price", "product.invalid", "prices.1.price"],
+  ["another dish's variant price", "product.variant_not_found", "prices.0.variantId"],
+  ["another menu's section", "menu_section.wrong_role", "rows.0.sectionId"],
+  ["row id repeated in another list", "menu_section.membership_invalid", "rows.1.id"],
+  ["section's row id repeated inside it", "menu_section.membership_invalid", "rows.0.id"],
 ] as const)("refuses %s at the submitted row", async (caseName, code, field) => {
   const f = await menusFixture(fx.db);
   const a = newId();
@@ -304,11 +313,115 @@ it.each([
         ]),
       ];
       break;
+    case "variant as a dish":
+      draft.rows = [member(product(f.large))];
+      break;
+    case "ordinary menu as a set menu":
+      draft.rows = [{ id: newId(), kind: "set_menu", menuId: f.dinner }];
+      break;
+    case "set menu as an included menu": {
+      const set = await app((tx) =>
+        createMenu(tx, { name: "Lunch set", kind: "set_menu", setPrice: "20" }),
+      );
+      draft.rows = [{ id: newId(), kind: "include", menuId: set.id, folder }];
+      break;
+    }
+    case "repeated dish price":
+      draft.rows = [member(product(f.soup))];
+      draft.prices = [
+        { productId: f.soup, price: "6.00" },
+        { productId: f.soup, price: "7.00" },
+      ];
+      break;
+    case "repeated variant price":
+      draft.rows = [member(product(f.lemonade))];
+      draft.prices = [
+        { productId: f.lemonade, variantId: f.large, price: "6.00" },
+        { productId: f.lemonade, variantId: f.large, price: "7.00" },
+      ];
+      break;
+    case "another dish's variant price":
+      draft.rows = [member(product(f.soup))];
+      draft.prices = [{ productId: f.soup, variantId: f.large, price: "6.00" }];
+      break;
+    case "another menu's section":
+      draft.rows = [draftSection(f.mains)];
+      break;
+    case "row id repeated in another list":
+      draft.rows = [
+        draftSection(newId(), [member(product(f.soup), a)]),
+        member(product(f.lager), a),
+      ];
+      break;
+    case "section's row id repeated inside it":
+      draft.rows = [draftSection(newId(), [member(product(f.soup), a)], a)];
+      break;
   }
+  await app(async (tx) =>
+    updateMenuItem(tx, f.lunch, await offerOf(tx, f.lunch, f.soup), { grossPrice: "5.50" }),
+  );
   const before = await app((tx) => readMenuStructure(tx, f.lunch));
+  const prices = await app((tx) => menuPrices(tx, f.lunch));
+  expect(prices.find(({ productId }) => productId === f.soup)?.override).toBe("5.50");
   await expect(save(f.lunch, draft)).rejects.toMatchObject({ code, params: { field } });
   expect(await app((tx) => readMenuStructure(tx, f.lunch))).toEqual(before);
+  expect(await app((tx) => menuPrices(tx, f.lunch))).toEqual(prices);
 });
+
+it("refuses a set menu sent as an ordinary menu and keeps its supplements", async () => {
+  const f = await menusFixture(fx.db);
+  const { set, dish } = await app(async (tx) => {
+    const set = await createMenu(tx, { name: "Lunch set", kind: "set_menu", setPrice: "20" });
+    const dish = await addMember(tx, await requireMenuRoot(tx, set.id), product(f.soup));
+    await updateMenuItem(tx, set.id, await offerOf(tx, set.id, f.soup), { grossPrice: "3.50" });
+    return { set, dish };
+  });
+  const items = () => fx.db.select().from(menuItems).where(eq(menuItems.menuId, set.id));
+  const before = await items();
+  expect(before).toMatchObject([{ productId: f.soup, grossPrice: 350 }]);
+  await expect(
+    save(set.id, { rows: [member(product(f.soup), dish.id)], prices: [] }),
+  ).rejects.toMatchObject({ code: "set_menu.wrong_place", params: { menuId: set.id } });
+  expect(await items()).toEqual(before);
+});
+
+it("drops a variant deleted meanwhile, as a row and as a price", async () => {
+  const f = await menusFixture(fx.db);
+  const lemonade = member(product(f.lemonade));
+  const large = member(product(f.large));
+  await app((tx) => deleteProducts(tx, [f.large]));
+  expect(
+    await save(f.lunch, {
+      rows: [lemonade, large],
+      prices: [{ productId: f.lemonade, variantId: f.large, price: "4.00" }],
+    }),
+  ).toEqual({
+    dropped: [
+      { memberId: large.id, reason: "deleted" },
+      { productId: f.lemonade, variantId: f.large, reason: "deleted" },
+    ],
+  });
+});
+
+it.each(["first", "second"] as const)(
+  "drops a deleted dish's row sharing a kept row's id, sent %s",
+  async (deletedAt) => {
+    const f = await menusFixture(fx.db);
+    const id = newId();
+    const kept = member(product(f.soup), id);
+    const deleted = member(product(f.lager), id);
+    await app((tx) => deleteProducts(tx, [f.lager]));
+    expect(
+      await save(f.lunch, {
+        rows: deletedAt === "first" ? [deleted, kept] : [kept, deleted],
+        prices: [],
+      }),
+    ).toEqual({ dropped: [{ memberId: id, reason: "deleted" }] });
+    expect((await app((tx) => readMenuStructure(tx, f.lunch))).nodes).toMatchObject([
+      { memberId: id, ref: product(f.soup) },
+    ]);
+  },
+);
 
 it("refuses saves addressed to a deleted menu", async () => {
   const f = await menusFixture(fx.db);

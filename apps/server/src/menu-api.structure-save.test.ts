@@ -9,6 +9,7 @@ import {
   addMember,
   createMenu,
   createProduct,
+  createSectionIn,
   deleteProductItems,
   requireMenuRoot,
   menuPrices,
@@ -325,6 +326,58 @@ it("refuses an absent target but names missing rows and prices in a successful s
   expect(await (await f.send("GET", f.lunch.id)).json()).toMatchObject({
     nodes: [{ memberId: f.member.id }],
   });
+});
+
+it("refuses another menu's section and a menu of the wrong kind, and changes nothing", async () => {
+  const f = await fixture();
+  const { dinner, section, set } = await withTransaction(suite.db, async (tx) => {
+    const dinner = await createMenu(tx, { name: "Dinner" });
+    return {
+      dinner,
+      section: await createSectionIn(tx, await requireMenuRoot(tx, dinner.id), {
+        internalName: "Mains",
+      }),
+      set: await createMenu(tx, { name: "Lunch Set", kind: "set_menu", setPrice: "20" }),
+    };
+  });
+  const structures = async () => [
+    await (await f.send("GET", f.lunch.id)).json(),
+    await (await f.send("GET", set.id)).json(),
+  ];
+  const before = await structures();
+  const id = crypto.randomUUID();
+  const drafted = { internalName: "Mains", names: {}, image: null, color: null, rows: [] };
+  const folder = { showAsFolder: true, overrides: {} };
+  const refusals = [
+    [
+      f.lunch.id,
+      [{ id, kind: "section", sectionId: section.id, ...drafted }],
+      400,
+      "menu_section.wrong_role",
+      { sectionId: section.id, role: "section", field: "rows.0.sectionId" },
+    ],
+    [
+      f.lunch.id,
+      [{ id, kind: "set_menu", menuId: dinner.id }],
+      400,
+      "set_menu.not_found",
+      { menuId: dinner.id, field: "rows.0.menuId" },
+    ],
+    [
+      f.lunch.id,
+      [{ id, kind: "include", menuId: set.id, folder }],
+      409,
+      "set_menu.wrong_place",
+      { menuId: set.id, field: "rows.0.menuId" },
+    ],
+    [set.id, [], 409, "set_menu.wrong_place", { menuId: set.id }],
+  ] as const;
+  for (const [menuId, rows, status, code, params] of refusals) {
+    const response = await f.send("PUT", menuId, { rows, prices: [] });
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error: { code, params } });
+  }
+  expect(await structures()).toEqual(before);
 });
 
 it("accepts an explicitly empty menu", async () => {

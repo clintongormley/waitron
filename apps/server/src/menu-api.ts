@@ -47,7 +47,7 @@ import type { Logger } from "./logger.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { takeawayVatToday } from "./takeaway-vat-day.js";
 import { type MenuApiDeps, translationContextFor } from "./menu-api-deps.js";
-import { run, runBodyMenu } from "./menu-api-errors.js";
+import { run, runBodyMenu, runStructureSave } from "./menu-api-errors.js";
 import { requireUuidParam, idList } from "./menu-request-fields.js";
 import { mountListSurface } from "./menu-list-routes.js";
 import { mountSectionRoutes } from "./menu-sections-routes.js";
@@ -196,7 +196,7 @@ export function mountMenuApi(app: Hono, deps: MenuApiDeps, log: Logger): void {
   });
 
   mountSectionRoutes(app, gated, log);
-  mountMenuStructureSaveRoute(app, gated, log, run);
+  mountMenuStructureSaveRoute(app, gated, log, runStructureSave);
   mountMenuHomeRoutes(app, gated, log);
   mountSetMenuRoutes(app, gated, log);
   mountContentTranslationsApi(app, gated, log, translationContextFor(deps));
