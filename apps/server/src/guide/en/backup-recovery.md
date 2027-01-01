@@ -199,7 +199,7 @@ reads the facts again and does not turn backups on, and **Stop** closes the pane
 nothing either; to replace the saved settings, choose the destinations again and apply them. Keep
 your backup encryption keys and existing backup files.
 
-If the live backup says its settings could not be used safely, open **Live backup** in
+If the live backup says the box couldn’t use the saved settings, open **Live backup** in
 **Backups** and choose **Change location**. Correct the fields it marks. **Test** checks access, safe writes and encryption without changing settings.
 It reads a test file with the right key and checks that a wrong key or no key fails.
 If the provider lets you read the file without the right key, choose another provider.

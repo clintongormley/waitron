@@ -229,7 +229,7 @@ secret. De la clau de xifratge només en mostra l’empremta.
 no repara res. Per substituir els ajustos guardats, torna a triar les destinacions i aplica els canvis. Conserva les
 claus de xifratge i els fitxers de les còpies.
 
-Si la còpia en directe indica que no s’han pogut fer servir els ajustos amb seguretat, obri **Còpia en directe** a
+Si la còpia en directe indica que el servidor no ha pogut usar els ajustos guardats, obri **Còpia en directe** a
 **Còpies de seguretat** i tria **Canvia la ubicació**. Corregix els camps marcats. **Prova** comprova l’accés, l’escriptura segura i el xifratge sense canviar els ajustos.
 Llig un fitxer de prova amb la clau correcta i comprova que no es puga llegir amb una clau incorrecta ni sense clau.
 Si el proveïdor permet llegir el fitxer sense la clau correcta, tria un altre proveïdor.

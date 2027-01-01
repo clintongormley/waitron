@@ -619,6 +619,9 @@ describe("which fault the first line names", () => {
     const empty = front(status(["bucket", EMPTY], ["primary", LATE]));
     expect(empty.line).toBe("Backups to the folder on this box are overdue");
     const none = front(status(["bucket", FIRST], ["primary", FAILED]));
+    expect(placeOf(none, "primary")?.reason).toContain(
+      "Timed out saving this backup to the folder on this box.",
+    );
     expect(none.line).toBe(`No backup to ${OFF_BOX} yet`);
     const late = front(status(["bucket", FAILED], ["primary", LATE]));
     expect(line(late)).toEqual(["danger", empty.line, "run_now"]);
@@ -637,7 +640,7 @@ describe("which fault the first line names", () => {
     ]);
     expect(found.continuous?.badge).toBeNull();
     expect(found.continuous?.reason).toMatch(
-      /^New changes aren't being saved to your backup location, but you can keep selling\./,
+      /^New changes aren't being saved to your backup location\./,
     );
     expect(found.scheduled?.places.map(({ id, badge }) => [id, badge])).toEqual([
       ["bucket", "failed"],
@@ -982,6 +985,7 @@ it.each([...LANGUAGES, "eu-ES"])(
       const bell = alertMessage("backup.stream_refused", params, locale);
       expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
       expect(bell).toContain(t("backup.front.change_location", locale));
+      expect(bell).toContain(t("stream.status.state", locale));
       expect(bell.includes("Waitron Cloud")).toBe(!!params.toCloud);
     }
   },

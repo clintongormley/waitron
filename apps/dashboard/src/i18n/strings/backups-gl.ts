@@ -183,13 +183,13 @@ export const galicianBackups = {
   "backup.fault.stream_starting.first": "Estase a iniciar a copia en directo",
   "backup.fault.stream_starting_spare.first": "Estase a iniciar a copia no servidor de reserva",
   "backup.fault.stream_stopped_cloud.reason":
-    "Os cambios novos non se están a gardar en Waitron Cloud, pero podes seguir vendendo.{cause}",
+    "Os cambios novos non se están a gardar en Waitron Cloud.{cause}",
   "backup.fault.stream_stopped.first": "A copia en directo está detida",
   "backup.fault.stream_stopped.reason":
-    "Os cambios novos non se están a gardar na localización da copia de seguridade, pero podes seguir vendendo.{cause}",
+    "Os cambios novos non se están a gardar na localización da copia de seguridade.{cause}",
   "backup.fault.stream_stopped_spare.first": "A copia no servidor de reserva non funciona",
   "backup.fault.stream_stopped_spare.reason":
-    "Os cambios novos non se están a gardar no servidor de reserva, pero podes seguir vendendo.{cause}",
+    "Os cambios novos non se están a gardar no servidor de reserva.{cause}",
   "backup.fault.stream_new_key.first":
     "As copias en directo detivéronse porque a chave das copias deste servidor é dun tipo antigo",
   "backup.fault.stream_new_key.reason":
@@ -199,9 +199,9 @@ export const galicianBackups = {
     "Este servidor deixou de copiar no servidor de reserva",
   "backup.fault.stream_settings.first": "A copia en directo non se iniciou",
   "backup.fault.stream_settings.reason":
-    "Este servidor non puido usar os axustes gardados da copia en directo, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo. Volve introducir os axustes con «Cambia a localización» para iniciar as copias en directo.",
+    "Este servidor non puido usar os axustes gardados da copia en directo, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo. Volve introducir os axustes con «Cambia a localización» en Copia en directo para iniciar as copias en directo.",
   "backup.fault.stream_settings_folder.reason":
-    "O cartafol da localización da copia de seguridade contén unha copia doutro local ou unha copia que esta versión de Waitron non pode usar. Esa copia non se modificou. Configura un cartafol sen usar con «Cambia a localización» para iniciar as copias en directo.",
+    "O cartafol da localización da copia de seguridade contén unha copia doutro local ou unha copia que esta versión de Waitron non pode usar. Esa copia non se modificou. Configura un cartafol sen usar con «Cambia a localización» en Copia en directo para iniciar as copias en directo.",
   "backup.fault.stream_settings_spare.first": "A copia no servidor de reserva non se iniciou",
   "backup.fault.stream_settings_cloud.reason":
     "Este servidor non puido usar os axustes da copia en directo que recibiu de Waitron Cloud, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo.",
@@ -211,11 +211,11 @@ export const galicianBackups = {
   "backup.fault.location_refused_cloud.reason":
     "Pode que os cambios novos non se garden en Waitron Cloud, pero podes seguir vendendo. Este servidor seguirá tentándoo automaticamente.",
   "backup.fault.stream_refused_cloud.reason":
-    "Pode que outro servidor gardase un ficheiro na copia en directo deste local en Waitron Cloud. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura outra localización con «Cambia a localización».",
+    "Pode que outro servidor gardase un ficheiro na copia en directo deste local en Waitron Cloud. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura outra localización con «Cambia a localización» en Copia en directo.",
   "backup.fault.location_refused.first":
     "A localización das copias de seguridade está a rexeitar este servidor",
   "backup.fault.location_refused.reason":
-    "Pode que a chave de acceso xa non sexa válida ou que a localización da copia de seguridade non superase unha comprobación de seguridade. Podes seguir vendendo, pero pode que os cambios novos non se garden alí. Este servidor seguirao intentando automaticamente. Se a mensaxe persiste, configura unha nova chave de acceso ou localización con «Cambia a localización».",
+    "Pode que a chave de acceso xa non sexa válida ou que a localización da copia de seguridade non superase unha comprobación de seguridade. Podes seguir vendendo, pero pode que os cambios novos non se garden alí. Este servidor seguirao intentando automaticamente. Se a mensaxe persiste, configura unha nova chave de acceso ou localización con «Cambia a localización» en Copia en directo.",
   "backup.fault.location_refused_spare.first":
     "O servidor de reserva non está a recibir os datos deste local",
   "backup.fault.location_refused_spare.reason":

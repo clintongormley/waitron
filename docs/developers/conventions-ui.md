@@ -49,7 +49,12 @@ the same reason; it is stated at both sites. The till's Payments are paused dial
 (`apps/till/src/widgets/payments-paused-dialog.ts`) shows the strip's own words, hint included, and
 points at the strip's statement.
 
-A third exception, the owner's of 2026-10-28 (A1167 slice 1): the two backup-room alerts name no
+_2027-01-01, A2785. The low-space refusal in the bell now tells you to free disk space and
+says when scheduled backups restart. The email still gives the two sizes without a next step
+(`apps/dashboard/src/i18n/alert-messages.ts`, `backup.run_stopped`, and
+`packages/ui-core/src/email/i18n/box-emails.ts`, `BACKUP_REFUSED_EMAIL_WORDS`)._
+
+A third exception, the owner's of 2026-10-28 (A1167 slice 1): the two backup-room alerts originally named no
 next step. They are «Low disk space: the box deleted its oldest backup ({date}).» (or its {count}
 oldest backups), with «({date} to {lastDate})» when they were taken on different days and «Backup not made: it needs {needed} free and the disk has {available}.», on the
 bell and in their emails (`backup.archives_deleted` and the `spaceLow` variant of
@@ -93,7 +98,7 @@ For example, `setup.not_ready` can mean an absent Cloud recovery service
 (`apps/server/src/backup-sweep.ts:108`), yet its alert substitution says to contact support.
 _2026-11-04, A1131bc slice 4: `first-setup-backup-source.ts` is deleted; that cause of
 `setup.not_ready` is gone._
-_2026-10-28, A1167 slice 1: those staging-space words are gone; the bell now draws the owner's
+_2026-10-28, A1167 slice 1: those staging-space words are gone; the bell then drew the owner's
 «Backup not made: …» sentence with the sizes (the third exception above)._
 Those reads demonstrate why wording must follow the actual cause; they do not qualify a recovery
 procedure. Its [14:02 correction](../backlog/self-service-refusals.md#owner-correction-2026-10-25)

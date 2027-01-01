@@ -3388,13 +3388,13 @@ export const en = {
   "backup.fault.stream_starting.first": "The live backup is starting",
   "backup.fault.stream_starting_spare.first": "The copy to the spare box is starting",
   "backup.fault.stream_stopped_cloud.reason":
-    "New changes aren't being saved to Waitron Cloud, but you can keep selling.{cause}",
+    "New changes aren't being saved to Waitron Cloud.{cause}",
   "backup.fault.stream_stopped.first": "The live backup is stopped",
   "backup.fault.stream_stopped.reason":
-    "New changes aren't being saved to your backup location, but you can keep selling.{cause}",
+    "New changes aren't being saved to your backup location.{cause}",
   "backup.fault.stream_stopped_spare.first": "The copy to the spare box is not running",
   "backup.fault.stream_stopped_spare.reason":
-    "New changes aren't being saved to the spare box, but you can keep selling.{cause}",
+    "New changes aren't being saved to the spare box.{cause}",
   "backup.fault.stream_new_key.first":
     "Live backups have stopped because this box's backup key is an old type",
   "backup.fault.stream_new_key.reason":
@@ -3403,9 +3403,9 @@ export const en = {
   "backup.fault.stream_refused_spare.first": "This box has stopped copying to the spare box",
   "backup.fault.stream_settings.first": "The live backup has not started",
   "backup.fault.stream_settings.reason":
-    "This box couldn't use the saved live backup settings, so new changes aren't being saved there. You can keep selling. Enter the settings again with Change location to start live backups.",
+    "This box couldn't use the saved live backup settings, so new changes aren't being saved there. You can keep selling. Enter the settings again with Change location in Live backup to start live backups.",
   "backup.fault.stream_settings_folder.reason":
-    "The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location to start live backups.",
+    "The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location in Live backup to start live backups.",
   "backup.fault.stream_settings_spare.first": "The copy to the spare box has not started",
   "backup.fault.stream_settings_cloud.reason":
     "This box couldn't use the live backup settings it received from Waitron Cloud, so new changes aren't being saved there. You can keep selling.",
@@ -3415,10 +3415,10 @@ export const en = {
   "backup.fault.location_refused_cloud.reason":
     "New changes may not be saved to Waitron Cloud, but you can keep selling. This box will keep trying automatically.",
   "backup.fault.stream_refused_cloud.reason":
-    "Another box may have saved a file to this venue's live backup in Waitron Cloud. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a different backup location with Change location.",
+    "Another box may have saved a file to this venue's live backup in Waitron Cloud. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a different backup location with Change location in Live backup.",
   "backup.fault.location_refused.first": "Your backup location is refusing this box",
   "backup.fault.location_refused.reason":
-    "The access key may no longer be valid, or the backup location may have failed a safety check. You can keep selling, but new changes may not be saved there. This box will keep trying automatically. If this message stays, configure a new access key or backup location with Change location.",
+    "The access key may no longer be valid, or the backup location may have failed a safety check. You can keep selling, but new changes may not be saved there. This box will keep trying automatically. If this message stays, configure a new access key or backup location with Change location in Live backup.",
   "backup.fault.location_refused_spare.first": "The spare box isn't receiving this venue's data",
   "backup.fault.location_refused_spare.reason":
     "This box can't contact the spare box, or the spare box is refusing this box. You can keep selling. Ensure that both boxes are on and connected to the network; copying will restart automatically.",
@@ -9162,13 +9162,13 @@ export const es: Record<StringKey, string> = {
   "backup.fault.stream_starting_spare.first":
     "La copia en el servidor de reserva se está iniciando",
   "backup.fault.stream_stopped_cloud.reason":
-    "Los cambios nuevos no se están guardando en Waitron Cloud, pero puedes seguir vendiendo.{cause}",
+    "Los cambios nuevos no se están guardando en Waitron Cloud.{cause}",
   "backup.fault.stream_stopped.first": "La copia en directo está detenida",
   "backup.fault.stream_stopped.reason":
-    "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo.{cause}",
+    "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad.{cause}",
   "backup.fault.stream_stopped_spare.first": "La copia en el servidor de reserva no está en marcha",
   "backup.fault.stream_stopped_spare.reason":
-    "Los cambios nuevos no se están guardando en el servidor de reserva, pero puedes seguir vendiendo.{cause}",
+    "Los cambios nuevos no se están guardando en el servidor de reserva.{cause}",
   "backup.fault.stream_new_key.first":
     "Las copias en directo se han detenido porque la clave de las copias de este servidor es de un tipo antiguo",
   "backup.fault.stream_new_key.reason":
@@ -9178,9 +9178,9 @@ export const es: Record<StringKey, string> = {
     "Este servidor ha dejado de copiar en el servidor de reserva",
   "backup.fault.stream_settings.first": "La copia en directo no se ha iniciado",
   "backup.fault.stream_settings.reason":
-    "Este servidor no ha podido usar los ajustes guardados de la copia en directo, así que los cambios nuevos no se están guardando. Puedes seguir vendiendo. Vuelve a introducir los ajustes con «Cambiar la ubicación» para iniciar las copias en directo.",
+    "Este servidor no ha podido usar los ajustes guardados de la copia en directo, así que los cambios nuevos no se están guardando. Puedes seguir vendiendo. Vuelve a introducir los ajustes con «Cambiar la ubicación» en Copia en directo para iniciar las copias en directo.",
   "backup.fault.stream_settings_folder.reason":
-    "La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» para iniciar las copias en directo.",
+    "La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» en Copia en directo para iniciar las copias en directo.",
   "backup.fault.stream_settings_spare.first":
     "La copia en el servidor de reserva no se ha iniciado",
   "backup.fault.stream_settings_cloud.reason":
@@ -9191,11 +9191,11 @@ export const es: Record<StringKey, string> = {
   "backup.fault.location_refused_cloud.reason":
     "Puede que los cambios nuevos no se guarden en Waitron Cloud, pero puedes seguir vendiendo. Este servidor lo seguirá intentando automáticamente.",
   "backup.fault.stream_refused_cloud.reason":
-    "Puede que otro servidor haya guardado un archivo en la copia en directo de este local en Waitron Cloud. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura otra ubicación con «Cambiar la ubicación».",
+    "Puede que otro servidor haya guardado un archivo en la copia en directo de este local en Waitron Cloud. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura otra ubicación con «Cambiar la ubicación» en Copia en directo.",
   "backup.fault.location_refused.first":
     "Tu ubicación de la copia de seguridad está rechazando este servidor",
   "backup.fault.location_refused.reason":
-    "Puede que la clave de acceso ya no sea válida, o que la ubicación no haya superado una comprobación de seguridad. Puedes seguir vendiendo, pero puede que los cambios nuevos no se guarden allí. Este servidor lo seguirá intentando automáticamente. Si el mensaje sigue, configura una clave de acceso o una ubicación nueva con «Cambiar la ubicación».",
+    "Puede que la clave de acceso ya no sea válida, o que la ubicación no haya superado una comprobación de seguridad. Puedes seguir vendiendo, pero puede que los cambios nuevos no se guarden allí. Este servidor lo seguirá intentando automáticamente. Si el mensaje sigue, configura una clave de acceso o una ubicación nueva con «Cambiar la ubicación» en Copia en directo.",
   "backup.fault.location_refused_spare.first":
     "El servidor de reserva no está recibiendo los datos de este local",
   "backup.fault.location_refused_spare.reason":

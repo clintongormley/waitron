@@ -71,6 +71,6 @@ it.each([
 it("explains the saved settings failure before naming the repair in Spanish", () => {
   setLocale("es-ES");
   expect(t("backup.fault.stream_settings.reason")).toBe(
-    "Este servidor no ha podido usar los ajustes guardados de la copia en directo, así que los cambios nuevos no se están guardando. Puedes seguir vendiendo. Vuelve a introducir los ajustes con «Cambiar la ubicación» para iniciar las copias en directo.",
+    "Este servidor no ha podido usar los ajustes guardados de la copia en directo, así que los cambios nuevos no se están guardando. Puedes seguir vendiendo. Vuelve a introducir los ajustes con «Cambiar la ubicación» en Copia en directo para iniciar las copias en directo.",
   );
 });

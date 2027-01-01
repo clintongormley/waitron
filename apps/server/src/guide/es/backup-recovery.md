@@ -222,7 +222,7 @@ esté en marcha. Si el aviso sigue, un encargado o administrador puede
 usar **Estado del servidor → Servidor**, **Reiniciar el servidor** cuando no estéis atendiendo. Esto inicia una
 copia completa con un marcador nuevo; las cajas dejan de vender durante el reinicio.
 
-Si la copia en directo indica que no se han podido usar sus ajustes de forma segura, abre
+Si la copia en directo indica que el servidor no ha podido usar los ajustes guardados, abre
 **Copia en directo** en **Copias de seguridad** y elige **Cambiar la ubicación**. Corrige los campos señalados. **Probar** comprueba el acceso, la escritura segura y el cifrado sin cambiar los ajustes.
 Lee un archivo de prueba con la clave correcta y comprueba que no se pueda leer con una clave incorrecta ni sin clave.
 Si el proveedor permite leer el archivo sin la clave correcta, elige otro proveedor.

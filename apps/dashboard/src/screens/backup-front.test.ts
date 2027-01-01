@@ -168,7 +168,7 @@ it("a spare box's row opens nothing", async () => {
 const SLOW =
   "Timed out saving this backup to the off-box storage. Ensure that both this box and the off-box storage are online and can talk to each other. Backups will restart automatically at the next scheduled time.";
 const STOPPED =
-  "New changes aren't being saved to your backup location, but you can keep selling. The live backup failed to start. Restart live backups with Start the copy again, in Backups.";
+  "New changes aren't being saved to your backup location. The live backup failed to start. Restart live backups with Start the copy again, in Backups.";
 it.each<[State, string, string, string]>([
   ["continuous-stopped", "continuous", "1 day ago", STOPPED],
   ["continuous-starting", "continuous", "Starting", ""],

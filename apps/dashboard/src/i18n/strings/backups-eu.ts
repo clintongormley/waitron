@@ -190,13 +190,13 @@ export const basqueBackups = {
   "backup.fault.stream_starting_spare.first":
     "Ordezko Waitron zerbitzarirako kopia abiarazten ari da",
   "backup.fault.stream_stopped_cloud.reason":
-    "Aldaketa berriak ez dira Waitron Cloud zerbitzuan gordetzen ari, baina saltzen jarrai dezakezu.{cause}",
+    "Aldaketa berriak ez dira Waitron Cloud zerbitzuan gordetzen ari.{cause}",
   "backup.fault.stream_stopped.first": "Zuzeneko kopia geldituta dago",
   "backup.fault.stream_stopped.reason":
-    "Aldaketa berriak ez dira segurtasun-kopiaren kokapenean gordetzen ari, baina saltzen jarrai dezakezu.{cause}",
+    "Aldaketa berriak ez dira segurtasun-kopiaren kokapenean gordetzen ari.{cause}",
   "backup.fault.stream_stopped_spare.first": "Ordezko Waitron zerbitzarirako kopia ez dago abian",
   "backup.fault.stream_stopped_spare.reason":
-    "Aldaketa berriak ez dira ordezko Waitron zerbitzarian gordetzen ari, baina saltzen jarrai dezakezu.{cause}",
+    "Aldaketa berriak ez dira ordezko Waitron zerbitzarian gordetzen ari.{cause}",
   "backup.fault.stream_new_key.first":
     "Zuzeneko kopiak gelditu egin dira zerbitzari honen segurtasun-kopien gakoa mota zaharrekoa delako",
   "backup.fault.stream_new_key.reason":
@@ -206,9 +206,9 @@ export const basqueBackups = {
     "Zerbitzari honek ordezko zerbitzarian kopiatzeari utzi dio",
   "backup.fault.stream_settings.first": "Zuzeneko kopia ez da hasi",
   "backup.fault.stream_settings.reason":
-    "Zerbitzari honek ezin izan ditu erabili zuzeneko kopiaren gordetako ezarpenak. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu. Sartu berriro ezarpenak «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
+    "Zerbitzari honek ezin izan ditu erabili zuzeneko kopiaren gordetako ezarpenak. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu. Sartu berriro ezarpenak «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
   "backup.fault.stream_settings_folder.reason":
-    "Segurtasun-kopien kokapeneko karpetan beste lokal baten kopia bat dago, edo Waitronen bertsio honek erabili ezin duen kopia bat. Kopia hori ez da aldatu. Konfiguratu erabili gabeko karpeta bat «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
+    "Segurtasun-kopien kokapeneko karpetan beste lokal baten kopia bat dago, edo Waitronen bertsio honek erabili ezin duen kopia bat. Kopia hori ez da aldatu. Konfiguratu erabili gabeko karpeta bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
   "backup.fault.stream_settings_spare.first": "Ordezko Waitron zerbitzarirako kopia ez da hasi",
   "backup.fault.stream_settings_cloud.reason":
     "Zerbitzari honek ezin izan ditu Waitron Cloud zerbitzutik jasotako zuzeneko kopiaren ezarpenak erabili. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu.",
@@ -219,11 +219,11 @@ export const basqueBackups = {
   "backup.fault.location_refused_cloud.reason":
     "Baliteke aldaketa berriak Waitron Cloud zerbitzuan ez gordetzea, baina saltzen jarrai dezakezu. Zerbitzari honek automatikoki saiatzen jarraituko du.",
   "backup.fault.stream_refused_cloud.reason":
-    "Baliteke beste zerbitzari batek fitxategi bat gorde izana lokal honetako zuzeneko kopian Waitron Cloud zerbitzuan. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu beste kokapen bat «Aldatu kokapena» erabiliz.",
+    "Baliteke beste zerbitzari batek fitxategi bat gorde izana lokal honetako zuzeneko kopian Waitron Cloud zerbitzuan. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu beste kokapen bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz.",
   "backup.fault.location_refused.first":
     "Zure segurtasun-kopien kokapenak sarbidea ukatzen dio Waitron zerbitzari honi",
   "backup.fault.location_refused.reason":
-    "Baliteke sarbide-gakoa jada baliozkoa ez izatea edo segurtasun-kopien kokapenak segurtasun-egiaztapen bat gainditu ez izatea. Saltzen jarrai dezakezu, baina baliteke aldaketa berriak han ez gordetzea. Zerbitzari honek automatikoki jarraituko du saiatzen. Mezuak jarraitzen badu, konfiguratu sarbide-gako edo kokapen berri bat «Aldatu kokapena» erabiliz.",
+    "Baliteke sarbide-gakoa jada baliozkoa ez izatea edo segurtasun-kopien kokapenak segurtasun-egiaztapen bat gainditu ez izatea. Saltzen jarrai dezakezu, baina baliteke aldaketa berriak han ez gordetzea. Zerbitzari honek automatikoki jarraituko du saiatzen. Mezuak jarraitzen badu, konfiguratu sarbide-gako edo kokapen berri bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz.",
   "backup.fault.location_refused_spare.first":
     "Ordezko zerbitzaria ez da lokal honetako datuak jasotzen ari",
   "backup.fault.location_refused_spare.reason":

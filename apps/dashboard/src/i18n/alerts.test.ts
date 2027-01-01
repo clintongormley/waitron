@@ -958,8 +958,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_stopped",
       { reason: "start_failed" },
-      "The copy to the spare box is not running. New changes aren't being saved to the spare box, but you can keep selling. The live backup failed to start. Restart live backups with Start the copy again, in Backups.",
-      "La copia en el servidor de reserva no está en marcha. Los cambios nuevos no se están guardando en el servidor de reserva, pero puedes seguir vendiendo. La copia en directo no se ha podido iniciar. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
+      "The copy to the spare box is not running. New changes aren't being saved to the spare box. The live backup failed to start. Restart live backups with Start the copy again, in Backups.",
+      "La copia en el servidor de reserva no está en marcha. Los cambios nuevos no se están guardando en el servidor de reserva. La copia en directo no se ha podido iniciar. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_refused",
@@ -1021,44 +1021,44 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_settings_unusable",
       "folder_in_use",
-      "The live backup has not started. The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location to start live backups.",
-      "La copia en directo no se ha iniciado. La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» para iniciar las copias en directo.",
+      "The live backup has not started. The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location in Live backup to start live backups.",
+      "La copia en directo no se ha iniciado. La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» en Copia en directo para iniciar las copias en directo.",
     ],
     [
       "backup.stream_stopped",
       "litestream_unavailable",
-      "New changes aren't being saved to your backup location, but you can keep selling. This box couldn't run the live backup program. Restart live backups with Start the copy again, in Backups.",
-      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. Este servidor no ha podido ejecutar el programa de copia en directo. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
+      "New changes aren't being saved to your backup location. This box couldn't run the live backup program. Restart live backups with Start the copy again, in Backups.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. Este servidor no ha podido ejecutar el programa de copia en directo. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_stopped",
       "supervisor_failed",
-      "New changes aren't being saved to your backup location, but you can keep selling. The live backup program failed. Restart live backups with Start the copy again, in Backups.",
-      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. El programa de copia en directo ha fallado. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
+      "New changes aren't being saved to your backup location. The live backup program failed. Restart live backups with Start the copy again, in Backups.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. El programa de copia en directo ha fallado. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_stopped",
       "reseal_required",
-      "New changes aren't being saved to your backup location, but you can keep selling. This box couldn't save the locked copy of its keys and settings. Live backups will restart automatically once that copy is saved.",
-      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. Este servidor no ha podido guardar la copia cifrada de sus claves y ajustes. Las copias en directo se reanudarán automáticamente cuando se guarde.",
+      "New changes aren't being saved to your backup location. This box couldn't save the locked copy of its keys and settings. Live backups will restart automatically once that copy is saved.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. Este servidor no ha podido guardar la copia cifrada de sus claves y ajustes. Las copias en directo se reanudarán automáticamente cuando se guarde.",
     ],
     [
       "backup.stream_stopped",
       "no_membership",
-      "New changes aren't being saved to your backup location, but you can keep selling. This box has no record linking this box to this venue.",
-      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. Este servidor no tiene ningún registro que lo vincule a este local.",
+      "New changes aren't being saved to your backup location. This box has no record linking this box to this venue.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. Este servidor no tiene ningún registro que lo vincule a este local.",
     ],
     [
       "backup.stream_stopped",
       "pointer_missing",
-      "New changes aren't being saved to your backup location, but you can keep selling. The file that marks the current copy couldn't be found or saved. Restart live backups with Start the copy again, in Backups.",
-      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. No se ha podido encontrar ni guardar el archivo que marca la copia actual. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
+      "New changes aren't being saved to your backup location. The file that marks the current copy couldn't be found or saved. Restart live backups with Start the copy again, in Backups.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. No se ha podido encontrar ni guardar el archivo que marca la copia actual. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_stopped",
       "unknown_reason",
-      /^The live backup is stopped\. New changes aren't being saved to your backup location, but you can keep selling\.$/,
-      /^La copia en directo está detenida\. Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo\.$/,
+      /^The live backup is stopped\. New changes aren't being saved to your backup location\.$/,
+      /^La copia en directo está detenida\. Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad\.$/,
     ],
   ])("explains %s with reason %s in both languages", (code, reason, en, es) => {
     expect(alertMessage(code, { reason }, "en")).toMatch(en);
@@ -1068,12 +1068,12 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
   it.each([
     [
       "en",
-      "New changes aren't being saved to your backup location, but you can keep selling.",
+      "New changes aren't being saved to your backup location.",
       "This box couldn't save the locked copy of its keys and settings. Live backups will restart automatically once that copy is saved.",
     ],
     [
       "es",
-      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad.",
       "Este servidor no ha podido guardar la copia cifrada de sus claves y ajustes. Las copias en directo se reanudarán automáticamente cuando se guarde.",
     ],
   ])("names the stopped copy’s consequences and cause in %s", (lang, consequence, cause) => {
@@ -2002,11 +2002,11 @@ describe("regional backup and box alerts", () => {
   it.each([
     [
       "ca-ES",
-      "La còpia en directe està aturada. Els canvis nous no s’estan desant a la ubicació de la còpia de seguretat, però pots continuar venent.",
+      "La còpia en directe està aturada. Els canvis nous no s’estan desant a la ubicació de la còpia de seguretat.",
     ],
     [
       "ca-ES-valencia",
-      "La còpia en directe està parada. Els canvis nous no s’estan guardant a la ubicació de la còpia de seguretat, però pots continuar venent.",
+      "La còpia en directe està parada. Els canvis nous no s’estan guardant a la ubicació de la còpia de seguretat.",
     ],
   ] as const)("adds a stopped-copy reason only when known in %s", (locale, lead) => {
     expect(alertMessage("backup.stream_stopped", { reason: "start_failed" }, locale)).toBe(
@@ -3030,7 +3030,7 @@ it("says what the card provider refunded in Basque", () => {
 
 it("describes the spare copy separately from the live backup in Galician", () => {
   expect(alertMessage("backup.stream_retention_blocked", { toSpare: true }, "gl-ES")).toContain(
-    "mentres a copia funcione con normalidade",
+    "mentres a copia estea en marcha",
   );
 });
 

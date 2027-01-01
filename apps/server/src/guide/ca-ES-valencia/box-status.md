@@ -299,7 +299,7 @@ Això només s’aplica als canvis que fa el servidor mateix, no als que fa el s
 
 Des d’esta pàgina no pots eliminar altres fitxers ni traslladar les dades a un disc més gran.
 
-Si la campana indica que no s’ha fet una còpia, obri **Estat del servidor → Servidor** i comprova **Espai
+Si la campana indica que no s’ha guardat l’última còpia per falta d’espai al disc, obri **Estat del servidor → Servidor** i comprova **Espai
 al disc**. Prem **Allibera** si està disponible o ix sense prémer-lo per a deixar els fitxers
 com estan. Alliberar espai no inicia cap còpia. Si no n’hi ha prou, conserva la base de dades,
 la clau de xifratge i les còpies guardades.

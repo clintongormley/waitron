@@ -46,7 +46,7 @@ const RETRY_DELETE_ES =
 const RETRY_DELETE_EU =
   " Horrek ez ditu kopia berriak eragozten, eta lehengo kopiak seguru daude. Zerbitzari hau egunero saiatuko da berriro kopia martxan dagoen bitartean. Mezuak jarraitzen badu, berrabiarazi zerbitzari hau «Waitron zerbitzariaren egoera» ataletik.";
 const RETRY_DELETE_GL =
-  " Isto non impide facer novas copias e as que xa tes están a salvo. Este servidor volverá tentalo cada día mentres a copia funcione con normalidade. Se a mensaxe persiste, reinicia este servidor desde Estado do servidor.";
+  " Isto non impide facer novas copias e as que xa tes están a salvo. Este servidor volverá tentalo cada día mentres a copia estea en marcha. Se a mensaxe persiste, reinicia este servidor desde Estado do servidor.";
 const RETRY_DELETE_CA =
   " Això no impedeix fer còpies noves i les que ja tens estan segures. Aquest servidor ho tornarà a provar cada dia mentre la còpia estigui en marxa. Si el missatge persisteix, reinicia aquest servidor des d’Estat del servidor.";
 const RETRY_DELETE_VA =
@@ -638,16 +638,16 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toCloud: {
         mode: "replace",
-        en: "This box has stopped its live backup. Another box may have saved a file to this venue's live backup in Waitron Cloud. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a different backup location with Change location.",
-        es: "Este servidor ha detenido su copia en directo. Puede que otro servidor haya guardado un archivo en la copia en directo de este local en Waitron Cloud. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura otra ubicación con «Cambiar la ubicación».",
+        en: "This box has stopped its live backup. Another box may have saved a file to this venue's live backup in Waitron Cloud. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a different backup location with Change location in Live backup.",
+        es: "Este servidor ha detenido su copia en directo. Puede que otro servidor haya guardado un archivo en la copia en directo de este local en Waitron Cloud. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura otra ubicación con «Cambiar la ubicación» en Copia en directo.",
         "eu-ES":
-          "Zerbitzari honek zuzeneko kopia gelditu du. Baliteke beste zerbitzari batek fitxategi bat gorde izana lokal honetako zuzeneko kopian Waitron Cloud zerbitzuan. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu beste kokapen bat «Aldatu kokapena» erabiliz.",
+          "Zerbitzari honek zuzeneko kopia gelditu du. Baliteke beste zerbitzari batek fitxategi bat gorde izana lokal honetako zuzeneko kopian Waitron Cloud zerbitzuan. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu beste kokapen bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz.",
         "gl-ES":
-          "Este servidor detivo a súa copia en directo. Pode que outro servidor gardase un ficheiro na copia en directo deste local en Waitron Cloud. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura outra localización con «Cambia a localización».",
+          "Este servidor detivo a súa copia en directo. Pode que outro servidor gardase un ficheiro na copia en directo deste local en Waitron Cloud. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura outra localización con «Cambia a localización» en Copia en directo.",
         "ca-ES":
-          "Aquest servidor ha aturat la còpia en directe. Pot ser que un altre servidor hagi desat un fitxer a la còpia en directe d’aquest local a Waitron Cloud. Les còpies en directe d’aquest servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació».",
+          "Aquest servidor ha aturat la còpia en directe. Pot ser que un altre servidor hagi desat un fitxer a la còpia en directe d’aquest local a Waitron Cloud. Les còpies en directe d’aquest servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació» a Còpia en directe.",
         "ca-ES-valencia":
-          "Este servidor ha aturat la còpia en directe. Pot ser que un altre servidor haja guardat un fitxer a la còpia en directe d’este local a Waitron Cloud. Les còpies en directe d’este servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si este servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació».",
+          "Este servidor ha aturat la còpia en directe. Pot ser que un altre servidor haja guardat un fitxer a la còpia en directe d’este local a Waitron Cloud. Les còpies en directe d’este servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si este servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació» a Còpia en directe.",
       },
       toSpare: {
         mode: "replace",
@@ -700,16 +700,16 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_bucket_unusable": {
-    en: "Your backup location is refusing this box. The access key may no longer be valid, or the backup location may have failed a safety check. You can keep selling, but new changes may not be saved there. This box will keep trying automatically. If this message stays, configure a new access key or backup location with Change location.",
-    es: "Tu ubicación de la copia de seguridad está rechazando este servidor. Puede que la clave de acceso ya no sea válida, o que la ubicación no haya superado una comprobación de seguridad. Puedes seguir vendiendo, pero puede que los cambios nuevos no se guarden allí. Este servidor lo seguirá intentando automáticamente. Si el mensaje sigue, configura una clave de acceso o una ubicación nueva con «Cambiar la ubicación».",
+    en: "Your backup location is refusing this box. The access key may no longer be valid, or the backup location may have failed a safety check. You can keep selling, but new changes may not be saved there. This box will keep trying automatically. If this message stays, configure a new access key or backup location with Change location in Live backup.",
+    es: "Tu ubicación de la copia de seguridad está rechazando este servidor. Puede que la clave de acceso ya no sea válida, o que la ubicación no haya superado una comprobación de seguridad. Puedes seguir vendiendo, pero puede que los cambios nuevos no se guarden allí. Este servidor lo seguirá intentando automáticamente. Si el mensaje sigue, configura una clave de acceso o una ubicación nueva con «Cambiar la ubicación» en Copia en directo.",
     "eu-ES":
-      "Zure segurtasun-kopien kokapenak sarbidea ukatzen dio Waitron zerbitzari honi. Baliteke sarbide-gakoa jada baliozkoa ez izatea edo segurtasun-kopien kokapenak segurtasun-egiaztapen bat gainditu ez izatea. Saltzen jarrai dezakezu, baina baliteke aldaketa berriak han ez gordetzea. Zerbitzari honek automatikoki jarraituko du saiatzen. Mezuak jarraitzen badu, konfiguratu sarbide-gako edo kokapen berri bat «Aldatu kokapena» erabiliz.",
+      "Zure segurtasun-kopien kokapenak sarbidea ukatzen dio Waitron zerbitzari honi. Baliteke sarbide-gakoa jada baliozkoa ez izatea edo segurtasun-kopien kokapenak segurtasun-egiaztapen bat gainditu ez izatea. Saltzen jarrai dezakezu, baina baliteke aldaketa berriak han ez gordetzea. Zerbitzari honek automatikoki jarraituko du saiatzen. Mezuak jarraitzen badu, konfiguratu sarbide-gako edo kokapen berri bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz.",
     "gl-ES":
-      "A localización das copias de seguridade está a rexeitar este servidor. Pode que a chave de acceso xa non sexa válida ou que a localización da copia de seguridade non superase unha comprobación de seguridade. Podes seguir vendendo, pero pode que os cambios novos non se garden alí. Este servidor seguirao intentando automaticamente. Se a mensaxe persiste, configura unha nova chave de acceso ou localización con «Cambia a localización».",
+      "A localización das copias de seguridade está a rexeitar este servidor. Pode que a chave de acceso xa non sexa válida ou que a localización da copia de seguridade non superase unha comprobación de seguridade. Podes seguir vendendo, pero pode que os cambios novos non se garden alí. Este servidor seguirao intentando automaticamente. Se a mensaxe persiste, configura unha nova chave de acceso ou localización con «Cambia a localización» en Copia en directo.",
     "ca-ES":
-      "La ubicació de la còpia de seguretat rebutja aquest servidor. Pot ser que la clau d’accés ja no sigui vàlida o que la ubicació de la còpia de seguretat no hagi superat una comprovació de seguretat. Pots continuar venent, però pot ser que els canvis nous no s’hi desin. Aquest servidor ho continuarà intentant automàticament. Si el missatge persisteix, configura una clau d’accés o una ubicació nova amb «Canvia la ubicació».",
+      "La ubicació de la còpia de seguretat rebutja aquest servidor. Pot ser que la clau d’accés ja no sigui vàlida o que la ubicació de la còpia de seguretat no hagi superat una comprovació de seguretat. Pots continuar venent, però pot ser que els canvis nous no s’hi desin. Aquest servidor ho continuarà intentant automàticament. Si el missatge persisteix, configura una clau d’accés o una ubicació nova amb «Canvia la ubicació» a Còpia en directe.",
     "ca-ES-valencia":
-      "La ubicació de la còpia de seguretat rebutja este servidor. Pot ser que la clau d’accés ja no siga vàlida o que la ubicació de la còpia de seguretat no haja superat una comprovació de seguretat. Pots continuar venent, però pot ser que els canvis nous no s’hi guarden. Este servidor ho continuarà intentant automàticament. Si el missatge persistix, configura una clau d’accés o una ubicació nova amb «Canvia la ubicació».",
+      "La ubicació de la còpia de seguretat rebutja este servidor. Pot ser que la clau d’accés ja no siga vàlida o que la ubicació de la còpia de seguretat no haja superat una comprovació de seguretat. Pots continuar venent, però pot ser que els canvis nous no s’hi guarden. Este servidor ho continuarà intentant automàticament. Si el missatge persistix, configura una clau d’accés o una ubicació nova amb «Canvia la ubicació» a Còpia en directe.",
     variants: {
       toCloud: {
         mode: "replace",
@@ -740,16 +740,16 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_stopped": {
-    en: "The live backup is stopped. New changes aren't being saved to your backup location, but you can keep selling.{reason:bucket_copy_stop}",
-    es: "La copia en directo está detenida. Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo.{reason:bucket_copy_stop}",
+    en: "The live backup is stopped. New changes aren't being saved to your backup location.{reason:bucket_copy_stop}",
+    es: "La copia en directo está detenida. Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad.{reason:bucket_copy_stop}",
     "eu-ES":
-      "Zuzeneko kopia geldituta dago. Aldaketa berriak ez dira segurtasun-kopiaren kokapenean gordetzen ari, baina saltzen jarrai dezakezu.{reason:bucket_copy_stop}",
+      "Zuzeneko kopia geldituta dago. Aldaketa berriak ez dira segurtasun-kopiaren kokapenean gordetzen ari.{reason:bucket_copy_stop}",
     "gl-ES":
-      "A copia en directo está detida. Os cambios novos non se están a gardar na localización da copia de seguridade, pero podes seguir vendendo.{reason:bucket_copy_stop}",
+      "A copia en directo está detida. Os cambios novos non se están a gardar na localización da copia de seguridade.{reason:bucket_copy_stop}",
     "ca-ES":
-      "La còpia en directe està aturada. Els canvis nous no s’estan desant a la ubicació de la còpia de seguretat, però pots continuar venent.{reason:bucket_copy_stop}",
+      "La còpia en directe està aturada. Els canvis nous no s’estan desant a la ubicació de la còpia de seguretat.{reason:bucket_copy_stop}",
     "ca-ES-valencia":
-      "La còpia en directe està parada. Els canvis nous no s’estan guardant a la ubicació de la còpia de seguretat, però pots continuar venent.{reason:bucket_copy_stop}",
+      "La còpia en directe està parada. Els canvis nous no s’estan guardant a la ubicació de la còpia de seguretat.{reason:bucket_copy_stop}",
     variants: {
       numberedKeyRequired: {
         mode: "replace",
@@ -766,29 +766,29 @@ export const ALERT_MESSAGES: Readonly<
       },
       toCloud: {
         mode: "replace",
-        en: "The live backup is stopped. New changes aren't being saved to Waitron Cloud, but you can keep selling.{reason:bucket_copy_stop}",
-        es: "La copia en directo está detenida. Los cambios nuevos no se están guardando en Waitron Cloud, pero puedes seguir vendiendo.{reason:bucket_copy_stop}",
+        en: "The live backup is stopped. New changes aren't being saved to Waitron Cloud.{reason:bucket_copy_stop}",
+        es: "La copia en directo está detenida. Los cambios nuevos no se están guardando en Waitron Cloud.{reason:bucket_copy_stop}",
         "eu-ES":
-          "Zuzeneko kopia geldituta dago. Aldaketa berriak ez dira Waitron Cloud zerbitzuan gordetzen ari, baina saltzen jarrai dezakezu.{reason:bucket_copy_stop}",
+          "Zuzeneko kopia geldituta dago. Aldaketa berriak ez dira Waitron Cloud zerbitzuan gordetzen ari.{reason:bucket_copy_stop}",
         "gl-ES":
-          "A copia en directo está detida. Os cambios novos non se están a gardar en Waitron Cloud, pero podes seguir vendendo.{reason:bucket_copy_stop}",
+          "A copia en directo está detida. Os cambios novos non se están a gardar en Waitron Cloud.{reason:bucket_copy_stop}",
         "ca-ES":
-          "La còpia en directe està aturada. Els canvis nous no s’estan desant a Waitron Cloud, però pots continuar venent.{reason:bucket_copy_stop}",
+          "La còpia en directe està aturada. Els canvis nous no s’estan desant a Waitron Cloud.{reason:bucket_copy_stop}",
         "ca-ES-valencia":
-          "La còpia en directe està parada. Els canvis nous no s’estan guardant a Waitron Cloud, però pots continuar venent.{reason:bucket_copy_stop}",
+          "La còpia en directe està parada. Els canvis nous no s’estan guardant a Waitron Cloud.{reason:bucket_copy_stop}",
       },
       toSpare: {
         mode: "replace",
-        en: "The copy to the spare box is not running. New changes aren't being saved to the spare box, but you can keep selling.{reason:bucket_copy_stop}",
-        es: "La copia en el servidor de reserva no está en marcha. Los cambios nuevos no se están guardando en el servidor de reserva, pero puedes seguir vendiendo.{reason:bucket_copy_stop}",
+        en: "The copy to the spare box is not running. New changes aren't being saved to the spare box.{reason:bucket_copy_stop}",
+        es: "La copia en el servidor de reserva no está en marcha. Los cambios nuevos no se están guardando en el servidor de reserva.{reason:bucket_copy_stop}",
         "eu-ES":
-          "Ordezko Waitron zerbitzarirako kopia ez dago abian. Aldaketa berriak ez dira ordezko Waitron zerbitzarian gordetzen ari, baina saltzen jarrai dezakezu.{reason:bucket_copy_stop}",
+          "Ordezko Waitron zerbitzarirako kopia ez dago abian. Aldaketa berriak ez dira ordezko Waitron zerbitzarian gordetzen ari.{reason:bucket_copy_stop}",
         "gl-ES":
-          "A copia no servidor de reserva non funciona. Os cambios novos non se están a gardar no servidor de reserva, pero podes seguir vendendo.{reason:bucket_copy_stop}",
+          "A copia no servidor de reserva non funciona. Os cambios novos non se están a gardar no servidor de reserva.{reason:bucket_copy_stop}",
         "ca-ES":
-          "La còpia al servidor de reserva no funciona. Els canvis nous no s’estan desant al servidor de reserva, però pots continuar venent.{reason:bucket_copy_stop}",
+          "La còpia al servidor de reserva no funciona. Els canvis nous no s’estan desant al servidor de reserva.{reason:bucket_copy_stop}",
         "ca-ES-valencia":
-          "La còpia al servidor de reserva no funciona. Els canvis nous no s’estan guardant al servidor de reserva, però pots continuar venent.{reason:bucket_copy_stop}",
+          "La còpia al servidor de reserva no funciona. Els canvis nous no s’estan guardant al servidor de reserva.{reason:bucket_copy_stop}",
       },
     },
   },
@@ -2615,28 +2615,28 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "Another box may have saved a file to the same backup location. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a new backup location with Change location to restart live backups.",
-        es: "Puede que otro servidor haya guardado un archivo en la misma ubicación de la copia de seguridad. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura una ubicación nueva con «Cambiar la ubicación» para reanudar las copias en directo.",
+        en: "Another box may have saved a file to the same backup location. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a new backup location with Change location in Live backup to restart live backups.",
+        es: "Puede que otro servidor haya guardado un archivo en la misma ubicación de la copia de seguridad. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura una ubicación nueva con «Cambiar la ubicación» en Copia en directo para reanudar las copias en directo.",
         "eu-ES":
-          "Baliteke beste zerbitzari batek fitxategi bat segurtasun-kopien kokapen berean gorde izana. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu kokapen berri bat «Aldatu kokapena» erabiliz zuzeneko kopiak berrabiarazteko.",
+          "Baliteke beste zerbitzari batek fitxategi bat segurtasun-kopien kokapen berean gorde izana. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu kokapen berri bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz zuzeneko kopiak berrabiarazteko.",
         "gl-ES":
-          "Pode que outro servidor gardase un ficheiro na mesma localización das copias de seguridade. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura unha localización nova con «Cambia a localización» para retomar as copias en directo.",
+          "Pode que outro servidor gardase un ficheiro na mesma localización das copias de seguridade. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura unha localización nova con «Cambia a localización» en Copia en directo para retomar as copias en directo.",
         "ca-ES":
-          "Pot ser que un altre servidor hagi desat un fitxer a la mateixa ubicació de la còpia de seguretat. Les còpies en directe d’aquest servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara dona servei al local, configura una ubicació nova amb «Canvia la ubicació» per reprendre les còpies en directe.",
+          "Pot ser que un altre servidor hagi desat un fitxer a la mateixa ubicació de la còpia de seguretat. Les còpies en directe d’aquest servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara dona servei al local, configura una ubicació nova amb «Canvia la ubicació» a Còpia en directe per reprendre les còpies en directe.",
         "ca-ES-valencia":
-          "Pot ser que un altre servidor haja guardat un fitxer a la mateixa ubicació de la còpia de seguretat. Les còpies en directe d’este servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si este servidor encara dona servei al local, configura una ubicació nova amb «Canvia la ubicació» per reprendre les còpies en directe.",
+          "Pot ser que un altre servidor haja guardat un fitxer a la mateixa ubicació de la còpia de seguretat. Les còpies en directe d’este servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si este servidor encara dona servei al local, configura una ubicació nova amb «Canvia la ubicació» a Còpia en directe per reprendre les còpies en directe.",
       },
       pointer_newer_term: {
-        en: "Another box may have taken over this venue's live backup. Live backups on this box have been paused, and restarting this box won't restart them. If this box still serves your venue, configure a new, unused backup location or folder with Change location.",
-        es: "Puede que otro servidor haya tomado el relevo de la copia en directo de este local. Las copias en directo de este servidor se han pausado y no se reanudarán aunque lo reinicies. Si este servidor sigue atendiendo el local, configura una ubicación o una carpeta nueva y sin usar con «Cambiar la ubicación».",
+        en: "Another box may have taken over this venue's live backup. Live backups on this box have been paused, and restarting this box won't restart them. If this box still serves your venue, configure a new, unused backup location or folder with Change location in Live backup.",
+        es: "Puede que otro servidor haya tomado el relevo de la copia en directo de este local. Las copias en directo de este servidor se han pausado y no se reanudarán aunque lo reinicies. Si este servidor sigue atendiendo el local, configura una ubicación o una carpeta nueva y sin usar con «Cambiar la ubicación» en Copia en directo.",
         "eu-ES":
-          "Baliteke beste zerbitzari batek hartu izana lokal honetako zuzeneko kopiaren ardura. Zerbitzari honetako zuzeneko kopiak eten dira, eta zerbitzaria berrabiarazita ere ez dira berrabiaraziko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu erabili gabeko kokapen edo karpeta berri bat «Aldatu kokapena» erabiliz.",
+          "Baliteke beste zerbitzari batek hartu izana lokal honetako zuzeneko kopiaren ardura. Zerbitzari honetako zuzeneko kopiak eten dira, eta zerbitzaria berrabiarazita ere ez dira berrabiaraziko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu erabili gabeko kokapen edo karpeta berri bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz.",
         "gl-ES":
-          "Pode que outro servidor se fixese cargo da copia en directo deste local. As copias en directo deste servidor puxéronse en pausa e non se retomarán aínda que o reinicies. Se este servidor segue atendendo o local, configura unha localización ou un cartafol novos e sen usar con «Cambia a localización».",
+          "Pode que outro servidor se fixese cargo da copia en directo deste local. As copias en directo deste servidor puxéronse en pausa e non se retomarán aínda que o reinicies. Se este servidor segue atendendo o local, configura unha localización ou un cartafol novos e sen usar con «Cambia a localización» en Copia en directo.",
         "ca-ES":
-          "Pot ser que un altre servidor hagi pres el relleu de la còpia en directe d’aquest local. Les còpies en directe d’aquest servidor s’han posat en pausa i no es reprendran encara que el reiniciïs. Si aquest servidor encara dona servei al local, configura una ubicació o una carpeta nova i sense usar amb «Canvia la ubicació».",
+          "Pot ser que un altre servidor hagi pres el relleu de la còpia en directe d’aquest local. Les còpies en directe d’aquest servidor s’han posat en pausa i no es reprendran encara que el reiniciïs. Si aquest servidor encara dona servei al local, configura una ubicació o una carpeta nova i sense usar amb «Canvia la ubicació» a Còpia en directe.",
         "ca-ES-valencia":
-          "Pot ser que un altre servidor haja pres el relleu de la còpia en directe d’este local. Les còpies en directe d’este servidor s’han posat en pausa i no es reprendran encara que el reinicies. Si este servidor encara dona servei al local, configura una ubicació o una carpeta nova i sense usar amb «Canvia la ubicació».",
+          "Pot ser que un altre servidor haja pres el relleu de la còpia en directe d’este local. Les còpies en directe d’este servidor s’han posat en pausa i no es reprendran encara que el reinicies. Si este servidor encara dona servei al local, configura una ubicació o una carpeta nova i sense usar amb «Canvia la ubicació» a Còpia en directe.",
       },
     },
     otherwise: {
@@ -2684,29 +2684,29 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_settings: {
     words: {
       folder_in_use: {
-        en: "The live backup has not started. The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location to start live backups.",
-        es: "La copia en directo no se ha iniciado. La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» para iniciar las copias en directo.",
+        en: "The live backup has not started. The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location in Live backup to start live backups.",
+        es: "La copia en directo no se ha iniciado. La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» en Copia en directo para iniciar las copias en directo.",
         "eu-ES":
-          "Zuzeneko kopia ez da hasi. Segurtasun-kopien kokapeneko karpetan beste lokal baten kopia bat dago, edo Waitronen bertsio honek erabili ezin duen kopia bat. Kopia hori ez da aldatu. Konfiguratu erabili gabeko karpeta bat «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
+          "Zuzeneko kopia ez da hasi. Segurtasun-kopien kokapeneko karpetan beste lokal baten kopia bat dago, edo Waitronen bertsio honek erabili ezin duen kopia bat. Kopia hori ez da aldatu. Konfiguratu erabili gabeko karpeta bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
         "gl-ES":
-          "A copia en directo non se iniciou. O cartafol da localización da copia de seguridade contén unha copia doutro local ou unha copia que esta versión de Waitron non pode usar. Esa copia non se modificou. Configura un cartafol sen usar con «Cambia a localización» para iniciar as copias en directo.",
+          "A copia en directo non se iniciou. O cartafol da localización da copia de seguridade contén unha copia doutro local ou unha copia que esta versión de Waitron non pode usar. Esa copia non se modificou. Configura un cartafol sen usar con «Cambia a localización» en Copia en directo para iniciar as copias en directo.",
         "ca-ES":
-          "La còpia en directe no s’ha iniciat. La carpeta de la ubicació de la còpia de seguretat conté una còpia d’un altre local o una còpia que aquesta versió de Waitron no pot fer servir. Aquesta còpia no s’ha modificat. Configura una carpeta sense usar amb «Canvia la ubicació» per iniciar les còpies en directe.",
+          "La còpia en directe no s’ha iniciat. La carpeta de la ubicació de la còpia de seguretat conté una còpia d’un altre local o una còpia que aquesta versió de Waitron no pot fer servir. Aquesta còpia no s’ha modificat. Configura una carpeta sense usar amb «Canvia la ubicació» a Còpia en directe per iniciar les còpies en directe.",
         "ca-ES-valencia":
-          "La còpia en directe no s’ha iniciat. La carpeta de la ubicació de la còpia de seguretat conté una còpia d’un altre local o una còpia que esta versió de Waitron no pot usar. Esta còpia no s’ha modificat. Configura una carpeta sense usar amb «Canvia la ubicació» per a iniciar les còpies en directe.",
+          "La còpia en directe no s’ha iniciat. La carpeta de la ubicació de la còpia de seguretat conté una còpia d’un altre local o una còpia que esta versió de Waitron no pot usar. Esta còpia no s’ha modificat. Configura una carpeta sense usar amb «Canvia la ubicació» a Còpia en directe per a iniciar les còpies en directe.",
       },
     },
     otherwise: {
-      en: "The live backup has not started. This box couldn't use the saved live backup settings, so new changes aren't being saved there. You can keep selling. Enter the settings again with Change location to start live backups.",
-      es: "La copia en directo no se ha iniciado. Este servidor no ha podido usar los ajustes guardados de la copia en directo, así que los cambios nuevos no se están guardando. Puedes seguir vendiendo. Vuelve a introducir los ajustes con «Cambiar la ubicación» para iniciar las copias en directo.",
+      en: "The live backup has not started. This box couldn't use the saved live backup settings, so new changes aren't being saved there. You can keep selling. Enter the settings again with Change location in Live backup to start live backups.",
+      es: "La copia en directo no se ha iniciado. Este servidor no ha podido usar los ajustes guardados de la copia en directo, así que los cambios nuevos no se están guardando. Puedes seguir vendiendo. Vuelve a introducir los ajustes con «Cambiar la ubicación» en Copia en directo para iniciar las copias en directo.",
       "eu-ES":
-        "Zuzeneko kopia ez da hasi. Zerbitzari honek ezin izan ditu erabili zuzeneko kopiaren gordetako ezarpenak. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu. Sartu berriro ezarpenak «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
+        "Zuzeneko kopia ez da hasi. Zerbitzari honek ezin izan ditu erabili zuzeneko kopiaren gordetako ezarpenak. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu. Sartu berriro ezarpenak «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
       "gl-ES":
-        "A copia en directo non se iniciou. Este servidor non puido usar os axustes gardados da copia en directo, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo. Volve introducir os axustes con «Cambia a localización» para iniciar as copias en directo.",
+        "A copia en directo non se iniciou. Este servidor non puido usar os axustes gardados da copia en directo, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo. Volve introducir os axustes con «Cambia a localización» en Copia en directo para iniciar as copias en directo.",
       "ca-ES":
-        "La còpia en directe no s’ha iniciat. Aquest servidor no ha pogut fer servir els ajustos desats de la còpia en directe, de manera que els canvis nous no s’hi estan desant. Pots continuar venent. Torna a introduir els ajustos amb «Canvia la ubicació» per iniciar les còpies en directe.",
+        "La còpia en directe no s’ha iniciat. Aquest servidor no ha pogut fer servir els ajustos desats de la còpia en directe, de manera que els canvis nous no s’hi estan desant. Pots continuar venent. Torna a introduir els ajustos amb «Canvia la ubicació» a Còpia en directe per iniciar les còpies en directe.",
       "ca-ES-valencia":
-        "La còpia en directe no s’ha iniciat. Este servidor no ha pogut usar els ajustos guardats de la còpia en directe, de manera que els canvis nous no s’hi estan guardant. Pots continuar venent. Torna a introduir els ajustos amb «Canvia la ubicació» per a iniciar les còpies en directe.",
+        "La còpia en directe no s’ha iniciat. Este servidor no ha pogut usar els ajustos guardats de la còpia en directe, de manera que els canvis nous no s’hi estan guardant. Pots continuar venent. Torna a introduir els ajustos amb «Canvia la ubicació» a Còpia en directe per a iniciar les còpies en directe.",
     },
   },
   // These sentences extend the stopped-copy message only for a recognised reason.

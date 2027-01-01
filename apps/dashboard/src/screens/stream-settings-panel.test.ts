@@ -1,5 +1,5 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
-import { alert } from "../testing/backup-answers-fixture.js";
+import { alert, STATES } from "../testing/backup-answers-fixture.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -683,7 +683,7 @@ describe("stream-settings-panel: once set up", () => {
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
       expect(text(el, "wt-lozenge")).toBe("Stopped");
       expect(text(el, "[data-test=stream-state]")).toContain(
-        "New changes aren't being saved to your backup location, but you can keep selling.",
+        "New changes aren't being saved to your backup location.",
       );
       expect(q(el, "[data-test=restart]")).not.toBeNull();
     },
@@ -704,7 +704,7 @@ describe("stream-settings-panel: once set up", () => {
       ),
     );
     expect(text(el, "[data-test=stream-state]")).toContain(
-      "New changes aren't being saved to the spare box, but you can keep selling.",
+      "New changes aren't being saved to the spare box.",
     );
     expect(q(el, "[data-test=stream-last]")).toBeNull();
     expect(q(el, "[data-test=stream-lag]")).toBeNull();
@@ -874,6 +874,19 @@ describe("stream-settings-panel: once set up", () => {
     },
   );
 
+  it("keeps the Cloud failure but hides Connect again during editing", async () => {
+    const { el } = await mount(
+      stubApi({}, { ...ON, bucket: null, status: { ...STREAMING, toCloud: true } }),
+      { scheduled: STATES["cloud-disconnected"].status },
+    );
+    expect(text(el, "[data-test=stream-state]")).toContain(t("cloud.connect_again"));
+    await press(el, "change");
+    expect(text(el, "[data-test=stream-state]")).toContain(
+      t("backup.fault.cloud_disconnected.reason"),
+    );
+    expect(text(el, "[data-test=stream-state]")).not.toContain(t("cloud.connect_again"));
+  });
+
   it("links a refused Cloud upload to Cloud services and leaves out access key advice", async () => {
     const bucketProblem = { reason: "access_denied", since: STREAMING.stateSince };
     const { el } = await mount(
@@ -894,11 +907,11 @@ describe("stream-settings-panel: once set up", () => {
   it.each([
     [
       "pointer_changed",
-      "Another box may have saved a file to the same backup location. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a new backup location with Change location to restart live backups.",
+      "Another box may have saved a file to the same backup location. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a new backup location with Change location in Live backup to restart live backups.",
     ],
     [
       "pointer_newer_term",
-      "Another box may have taken over this venue's live backup. Live backups on this box have been paused, and restarting this box won't restart them. If this box still serves your venue, configure a new, unused backup location or folder with Change location.",
+      "Another box may have taken over this venue's live backup. Live backups on this box have been paused, and restarting this box won't restart them. If this box still serves your venue, configure a new, unused backup location or folder with Change location in Live backup.",
     ],
   ])("gives the matching guidance after %s", async (reason, hint) => {
     const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state: "refused", reason })));
@@ -913,11 +926,11 @@ describe("stream-settings-panel: once set up", () => {
   it.each([
     [
       "en-GB",
-      "The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location to start live backups.",
+      "The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location in Live backup to start live backups.",
     ],
     [
       "es-ES",
-      "La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» para iniciar las copias en directo.",
+      "La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» en Copia en directo para iniciar las copias en directo.",
     ],
   ])("explains an occupied bucket folder in %s", async (locale, message) => {
     const previous = currentLocale();
@@ -945,7 +958,7 @@ describe("stream-settings-panel: once set up", () => {
       const { el } = await mount(stubApi({}, withStatus(status)));
       expect(text(el, "[data-test=stream-state]")).toBe(
         "reason" in status
-          ? "New changes aren't being saved to your backup location, but you can keep selling. This box has no record linking this box to this venue."
+          ? "New changes aren't being saved to your backup location. This box has no record linking this box to this venue."
           : t("stream.state.not_running"),
       );
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
@@ -1387,12 +1400,12 @@ describe("stream-settings-panel: Start the copy again", () => {
   it.each([
     [
       "en-GB",
-      "New changes aren't being saved to your backup location, but you can keep selling. The file that marks the current copy couldn't be found or saved. Restart live backups with Start the copy again, in Backups.",
+      "New changes aren't being saved to your backup location. The file that marks the current copy couldn't be found or saved. Restart live backups with Start the copy again, in Backups.",
       "Start the copy again",
     ],
     [
       "es-ES",
-      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad, pero puedes seguir vendiendo. No se ha podido encontrar ni guardar el archivo que marca la copia actual. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. No se ha podido encontrar ni guardar el archivo que marca la copia actual. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
       "Volver a iniciar la copia",
     ],
   ])("explains the missing pointer and offers recovery in %s", async (locale, message, label) => {
@@ -1423,7 +1436,7 @@ describe("stream-settings-panel: Start the copy again", () => {
     await press(el, "change");
     expect(q(el, "[data-test=restart]")).toBeNull();
     expect(text(el, "[data-test=stream-state]")).toBe(
-      "New changes aren't being saved to your backup location, but you can keep selling. The live backup failed to start.",
+      "New changes aren't being saved to your backup location. The live backup failed to start.",
     );
   });
 
