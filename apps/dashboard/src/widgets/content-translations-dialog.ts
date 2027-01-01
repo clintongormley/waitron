@@ -76,6 +76,7 @@ export class ContentTranslationsDialog extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) config: ContentLanguages | null = null;
   @property() language = "";
+  @property() reviewLanguage = "";
   @property({ type: Boolean }) allNames = false;
   @property({ type: Boolean }) languageView = false;
   @property({ type: Boolean }) reviewNames = false;
@@ -152,7 +153,8 @@ export class ContentTranslationsDialog extends LitElement {
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (
       changed.has("open") ||
-      ((changed.has("language") || changed.has("allNames")) && this.open)
+      ((changed.has("reviewLanguage") || changed.has("language") || changed.has("allNames")) &&
+        this.open)
     ) {
       this.#generation++;
       this.reader?.close();
@@ -178,7 +180,7 @@ export class ContentTranslationsDialog extends LitElement {
       this.anchor = this.language;
       this.showEveryLanguage = !this.languageView;
       this.missing = this.allNames ? "all" : this.language;
-      this.#reviewLanguages = undefined;
+      this.#reviewLanguages = this.reviewLanguage ? [this.reviewLanguage] : undefined;
       this.#reviewTarget = undefined;
       this.#showChanged = false;
       if (this.open) void this.#open();

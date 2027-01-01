@@ -29,7 +29,10 @@ export async function openTranslationReview(
     config.defaultLanguage,
     ...selected.filter((code) => code !== config.defaultLanguage),
   ];
-  const refs = await api.getContentTranslationReferences({ languages, show: "review" });
+  const refs = await api.getContentTranslationReferences({
+    languages: selected.length ? selected : [config.defaultLanguage],
+    show: "review",
+  });
   let offers: ContentSuggestionView[] = [];
   async function loadOffers() {
     const fresh: ContentSuggestionView[] = [];

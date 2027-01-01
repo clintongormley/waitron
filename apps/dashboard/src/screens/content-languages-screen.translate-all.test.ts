@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { onTestFinished, afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { ContentSuggestionRead, DashboardApi, SuggestionRunView } from "../api/client.js";
@@ -427,6 +427,57 @@ describe("Translate all on the Translations page", () => {
     await nextTask();
     expect(api.getContentSuggestions).toHaveBeenCalledTimes(reads);
   });
+
+  it.each([
+    ["en", "1 to review", ["en"]],
+    ["es", "2 to review", ["en", "es"]],
+  ] as const)(
+    "opens only the items counted for %s with the main language visible",
+    async (code, label, shown) => {
+      const url = location.href;
+      const state = history.state;
+      onTestFinished(() => history.replaceState(state, "", url));
+      history.replaceState(null, "", "/translations");
+      setLocale("en-GB");
+      const { el, api } = await mount({
+        getContentTranslationGaps: async () => [
+          { language: "en", count: 0 },
+          { language: "es", count: 1 },
+        ],
+        getContentSuggestions: async () =>
+          read({
+            run: run({ state: "done", waiting: 3, waitingByLanguage: { en: 1, es: 2 } }),
+          }),
+      });
+      await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-data-table")).toBeTruthy());
+      const link = () =>
+        el
+          .shadowRoot!.querySelector("wt-data-table")!
+          .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+            `[data-test=review-translations-${code}]`,
+          );
+      await vi.waitFor(() => expect(link()?.textContent?.trim()).toBe(label));
+      const table = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+      expect.soft(table.textContent).not.toContain("Nothing missing");
+      expect(table.querySelector("[data-test=missing-translations-es]")?.textContent?.trim()).toBe(
+        "1 missing",
+      );
+      expect(link()!.querySelector('wt-icon[name="chevron-right"]')).toBeTruthy();
+      expect(link()!.href).toBe(`/translations/language/${code}/view/review`);
+      await userEvent.click(link()!);
+      await vi.waitFor(() =>
+        expect(api.getContentTranslationReferences).toHaveBeenCalledExactlyOnceWith({
+          languages: [code],
+          show: "review",
+        }),
+      );
+      expect(api.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
+        languages: shown,
+        targets: [{ kind: "product", id: "one" }],
+      });
+      expect(api.startContentSuggestions).not.toHaveBeenCalled();
+    },
+  );
 
   it("reviews waiting suggestions across the languages without another Translate all button", async () => {
     const { el, api } = await mount({

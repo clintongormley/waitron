@@ -125,6 +125,7 @@ export const galicianLanguageSettings = {
   "translations.save": "Garda os cambios",
   "translations.save_next": "Garda e seguinte",
   "translations.review_title": "Revisa as traducións",
+  "translations.review_count": "{count} por revisar",
   "translations.review_complete": "Non queda nada por revisar",
   "translations.languages_all": "Todos",
   "translations.languages_none": "Ningún",

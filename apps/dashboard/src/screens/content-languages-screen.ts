@@ -53,7 +53,7 @@ import "../widgets/content-accept-dialog.js";
 import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
 import type { TranslationCellEdit } from "@waitron/menu/src/content-translation-types.js";
 import { saveAcceptedNames } from "../widgets/content-accept-save.js";
-import { runActive } from "../widgets/content-suggestions-bar.js";
+import { formatCount, runActive } from "../widgets/content-suggestions-bar.js";
 import "../widgets/content-translations-dialog.js";
 
 function sameFinishedRun(a: SuggestionRunView | null, b: SuggestionRunView | null): boolean {
@@ -68,8 +68,9 @@ const baseName = (code: string) =>
 
 const languageName = (code: string) => html`<span part="language-name">${contentName(code)}</span>`;
 
-const languageHref = (code: string, allNames: boolean) =>
-  `/translations/language/${encodePathSegment(code)}${allNames ? "" : "/view/missing"}`;
+type LanguageView = "missing" | "review" | null;
+const languageHref = (code: string, view: LanguageView) =>
+  `/translations/language/${encodePathSegment(code)}${view ? `/view/${view}` : ""}`;
 
 @customElement("dashboard-content-languages-screen")
 export class ContentLanguagesScreen extends LitElement {
@@ -161,7 +162,7 @@ export class ContentLanguagesScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canViewVenue = false;
   @state() private allNames = false;
-  @state() private review = false;
+  @state() private review: "all" | "language" | false = false;
   @state() private suggestions: ContentSuggestionRead | null = null;
   @state() private suggestionReadError: { error: unknown } | null = null;
   @state() private suggestionActionError = "";
@@ -410,14 +411,10 @@ export class ContentLanguagesScreen extends LitElement {
     }
   }
 
-  #openAddress(code: string, allNames: boolean, opener: HTMLElement): void {
+  #openAddress(code: string, view: LanguageView, opener: HTMLElement): void {
     this.#listRefusals.clear();
     this.opener = opener;
-    void this.#languageEntry.writeStep(
-      code,
-      { dashboard: "translations", view: allNames ? null : "missing" },
-      { start: true },
-    );
+    void this.#languageEntry.writeStep(code, { dashboard: "translations", view }, { start: true });
     if (!navigationGuardFor(window)) this.#restoreAddress();
   }
 
@@ -425,14 +422,16 @@ export class ContentLanguagesScreen extends LitElement {
     if (this.#url.read("dashboard") !== "translations") return;
     const code = this.#url.read("language");
     if (code === null) {
-      if (!this.review) this.translating = false;
+      if (this.review !== "all") this.translating = false;
       return;
     }
     if (!this.config || !this.rules) return;
-    const allNames = this.#url.read("view") !== "missing";
+    const view = this.#url.read("view");
+    const allNames = view !== "missing";
+    const review = view === "review" ? "language" : false;
     if (
       this.translating &&
-      !this.review &&
+      this.review === review &&
       this.translationLanguage === code &&
       this.allNames === allNames
     )
@@ -445,12 +444,12 @@ export class ContentLanguagesScreen extends LitElement {
       return;
     }
     this.languageLinkUnavailable = false;
-    this.#open(code, allNames, false, this.opener);
+    this.#open(code, allNames, review, this.opener);
   }
 
   #closed(): void {
     this.translating = false;
-    if (!this.review) {
+    if (this.review !== "all") {
       void this.#languageEntry.close(this.translationLanguage, ["view"]);
     }
   }
@@ -458,7 +457,7 @@ export class ContentLanguagesScreen extends LitElement {
   #open(
     language: string,
     allNames: boolean,
-    review = false,
+    review: "language" | "all" | false,
     opener: HTMLElement | null = null,
   ): void {
     if (!this.config || !this.rules) return;
@@ -538,8 +537,8 @@ export class ContentLanguagesScreen extends LitElement {
           ),
         })}
         .rowKey=${(code: string) => code}
-        .rowHref=${(code: string) => languageHref(code, true)}
-        .rowClick=${(code: string, opener: HTMLElement) => this.#openAddress(code, true, opener)}
+        .rowHref=${(code: string) => languageHref(code, null)}
+        .rowClick=${(code: string, opener: HTMLElement) => this.#openAddress(code, null, opener)}
         .rowClickLabel=${(code: string) => `${t("content_languages.edit_all")}: ${contentName(code)}`}
         .rowCellParts=${() => "language-cell"}
         >${this.#listRefusals.render(
@@ -585,31 +584,38 @@ export class ContentLanguagesScreen extends LitElement {
     return this.gaps?.find((entry) => entry.language === code)?.count ?? 0;
   }
 
-  #missing(code: string, rules: TranslationLanguageRules) {
+  #countLink(code: string, view: "missing" | "review", label: string, required = false) {
     return html`<wt-button
-      part=${rules.required.includes(code) ? "required-count" : "missing-count"}
+      part=${required ? "required-count" : "missing-count"}
       size="sm"
-      data-test=${`missing-translations-${code}`}
+      data-test=${`${view}-translations-${code}`}
       data-own-click
-      .href=${languageHref(code, false)}
-      aria-label=${`${contentName(code)}, ${this.#completeness(code)}`}
+      .href=${languageHref(code, view)}
+      aria-label=${`${contentName(code)}, ${label}`}
       @click=${(event: MouseEvent) => {
         if (leftToBrowser(event)) return;
         event.preventDefault();
-        this.#openAddress(code, false, event.currentTarget as HTMLElement);
+        this.#openAddress(code, view, event.currentTarget as HTMLElement);
       }}
-      >${this.#completeness(code)} <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
+      >${label} <wt-icon name="chevron-right" aria-hidden="true"></wt-icon>
     </wt-button>`;
   }
 
   #names(code: string, rules: TranslationLanguageRules) {
+    const waiting = this.suggestions?.run?.waitingByLanguage?.[code];
+    if (!waiting) return this.#gaps(code, rules);
+    return html`${this.#countLink(code, "review", fill("translations.review_count", { count: formatCount(waiting) }))}
+    ${this.#count(code) || isRegionalContentLanguage(code) ? this.#gaps(code, rules) : nothing}`;
+  }
+
+  #gaps(code: string, rules: TranslationLanguageRules) {
     if (this.gapsFailed && !isRegionalContentLanguage(code)) return nothing;
     if (!this.gaps && !isRegionalContentLanguage(code))
       return this.#gapRead.view === "quiet"
         ? nothing
         : html`<wt-placeholder part="gaps-loading"></wt-placeholder>`;
     return this.#count(code)
-      ? this.#missing(code, rules)
+      ? this.#countLink(code, "missing", this.#completeness(code), rules.required.includes(code))
       : html`<span part="language-meta">${this.#completeness(code)}</span>`;
   }
 
@@ -695,7 +701,7 @@ export class ContentLanguagesScreen extends LitElement {
         .reviewDisabled=${!this.config || !this.rules || (this.accepting && !this.selection)}
         @accept-all=${(event: CustomEvent<HTMLElement>) => void this.#confirmNames(event.detail)}
         @translate-all=${() => void this.#startRun()}
-        @review-suggestions=${() => this.#open(this.config?.defaultLanguage ?? "", true, true)}
+        @review-suggestions=${() => this.#open(this.config?.defaultLanguage ?? "", true, "all")}
         ><h1 slot="heading">${t("content_languages.title")}</h1>
         <p class="help" slot="intro">
           ${
@@ -768,7 +774,8 @@ export class ContentLanguagesScreen extends LitElement {
                 .allNames=${this.allNames}
                 .opener=${this.opener}
                 .languageView=${!this.review}
-                .reviewNames=${this.review}
+                .reviewNames=${!!this.review}
+                .reviewLanguage=${this.review === "language" ? this.translationLanguage : ""}
                 @translation-reviewed=${this.#refreshTranslations}
                 @translations-closed=${(event: Event) => {
                   event.stopPropagation();
