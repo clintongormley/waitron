@@ -110,7 +110,7 @@ export class TranslationsApi extends CatalogApi {
   suggestDraftNames(
     draft: DraftSuggestionInput,
     signal: AbortSignal,
-  ): Promise<{ names: Record<string, string> }> {
+  ): Promise<{ names: Record<string, string>; placeholder: boolean }> {
     return this.#request("/management-api/content-suggestions/item", "POST", draft, {
       signal,
       timeLimitMs: FILE_TIME_LIMIT_MS,

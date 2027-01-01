@@ -114,7 +114,7 @@ export function mountContentSuggestionsApi(
       });
       const reply = runner!.draft(JSON.stringify(job), c.req.raw.signal);
       deps.wake();
-      return c.json({ names: await reply });
+      return c.json(await reply);
     }),
   );
 

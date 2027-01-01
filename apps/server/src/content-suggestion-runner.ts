@@ -180,7 +180,10 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
 
   const drafts = new Set<(signal?: AbortSignal) => Promise<RunnerStep>>();
 
-  function draft(body: string, client: AbortSignal): Promise<Record<string, string>> {
+  function draft(
+    body: string,
+    client: AbortSignal,
+  ): Promise<{ names: Record<string, string>; placeholder: boolean }> {
     return new Promise((resolve, reject) => {
       client.throwIfAborted();
       const id = randomUUID();
@@ -209,7 +212,7 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
           finished = true;
           const result = page?.results[0];
           if (!result) throw new AppError("cloud.request_unavailable", {});
-          resolve(result.names);
+          resolve({ names: result.names, placeholder: result.placeholder });
         } catch (error) {
           if (started && !finished && !submitRefusal(error))
             await translation.abandon(id, signal).catch(() => undefined);

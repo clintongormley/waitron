@@ -1517,13 +1517,13 @@ it("waits for bulk release and returns drafts privately in order, skipping a can
     const served: string[] = [];
     const first = runner
       .draft(OTHER_BODY, new AbortController().signal)
-      .then((names) => served.push(names.en!));
+      .then(({ names }) => served.push(names.en!));
     const dropped = runner.draft(OTHER_BODY, cancelled.signal);
     cancelled.abort();
     await expect(dropped).rejects.toMatchObject({ name: "AbortError" });
     const last = runner
       .draft(OTHER_BODY.replace("STAFF Other", "STAFF Soup"), new AbortController().signal)
-      .then((names) => served.push(names.en!));
+      .then(({ names }) => served.push(names.en!));
     expect(runner.hasDrafts()).toBe(true);
     await runToIdle(runner);
     await Promise.all([first, last]);
@@ -1558,7 +1558,7 @@ it("abandons a running draft on disconnect and releases a failed job before serv
     f.providerDown(false);
     const next = runner.draft(OTHER_BODY, new AbortController().signal);
     await runToIdle(runner);
-    expect(await next).toEqual({ en: "EN STAFF Other" });
+    expect(await next).toEqual({ names: { en: "EN STAFF Other" }, placeholder: false });
   } finally {
     await f.close();
   }

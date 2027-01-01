@@ -684,3 +684,22 @@ it("sends the draft variant with its parent and stages the translated name", asy
   await page.getByRole("button", { name: t("action.done"), exact: true }).click();
   expect(el.shadowRoot!.textContent).toContain("Small plate");
 });
+
+it("leaves manual translation available before naming the parent product", async () => {
+  const el = await mountForm({
+    productName: "",
+    api: {
+      ...stubApi(),
+      getContentSuggestions: vi.fn().mockResolvedValue({ service: "on" }),
+      suggestDraftNames: vi.fn(),
+    },
+  });
+  await change(el, "name", "Small");
+  await page.getByRole("button", { name: t("content_languages.edit_translations") }).click();
+  await expect
+    .element(page.getByRole("button", { name: t("action.done"), exact: true }))
+    .toBeVisible();
+  expect(
+    page.getByRole("button", { name: t("suggestions.translate"), exact: true }).query(),
+  ).toBeNull();
+});

@@ -13,9 +13,9 @@ afterEach(() => {
   setLocale(initial);
 });
 
-async function open(saved = true, api = {}) {
+async function open(saved = true, api = {}, languages = ["en", "fr"]) {
   setLocale("en");
-  const config = { defaultLanguage: "en", languages: ["en", "fr"] };
+  const config = { defaultLanguage: "en", languages };
   const id = saved ? "cup" : "";
   const owners = { kind: "product", parentId: null } as const;
   const item: TranslationItem = {
@@ -162,15 +162,19 @@ it("undo returns only the dismissal of the waiting offer and no link back into t
 });
 
 const translate = () => page.getByRole("button", { name: "Translate", exact: true });
-async function paid(saved = false) {
-  const reply = deferred<{ names: Record<string, string> }>();
+async function paid(saved = false, languages?: string[]) {
+  const reply = deferred<{ names: Record<string, string>; placeholder?: boolean }>();
   const suggestDraftNames = vi.fn<(draft: unknown, signal: AbortSignal) => typeof reply.promise>(
     () => reply.promise,
   );
-  const form = await open(saved, {
-    getContentSuggestions: async () => ({ service: "on" }),
-    suggestDraftNames,
-  });
+  const form = await open(
+    saved,
+    {
+      getContentSuggestions: async () => ({ service: "on" }),
+      suggestDraftNames,
+    },
+    languages,
+  );
   const input = form.fields.querySelectorAll("wt-input")[1]!;
   return { ...form, input, reply, suggestDraftNames };
 }
@@ -290,4 +294,46 @@ it("cancels the request when the window closes without Done", async () => {
   reply.resolve({ names: { fr: "Late" } });
   await reply.promise;
   expect(done).not.toHaveBeenCalled();
+});
+
+it("keeps regional names editable without asking for them", async () => {
+  const { suggestDraftNames, reply, fields } = await paid(false, ["en", "fr", "en-GB"]);
+  await translate().click();
+  expect(suggestDraftNames.mock.calls[0]![0]).toMatchObject({ names: { fr: "" } });
+  expect(suggestDraftNames.mock.calls[0]![0]).not.toHaveProperty("names.en-GB");
+  reply.resolve({ names: { fr: "Cup" } });
+  await vi.waitFor(() => expect(translate().query()).toBeNull());
+  await userEvent.fill(
+    fields.querySelectorAll("wt-input")[2]!.shadowRoot!.querySelector("input")!,
+    "Mug",
+  );
+});
+
+it("keeps Undo after typing over a private suggestion", async () => {
+  const { input, reply, button } = await paid();
+  await translate().click();
+  reply.resolve({ names: { fr: "Cup" } });
+  await vi.waitFor(() => expect(input.value).toBe("Cup"));
+  await userEvent.fill(input.shadowRoot!.querySelector("input")!, "Mug");
+  expect(input.suggestion).toBeFalsy();
+  await page.getByRole("button", { name: "Undo suggestion" }).click({ timeout: 1500 });
+  expect(input.value).toBe("");
+  await expect.element(button).toBeDisabled();
+});
+
+it("shows Translate working beside the item details", async () => {
+  const { fields, reply } = await paid();
+  await translate().click();
+  const action = fields.querySelector("slot")!.assignedElements()[0];
+  expect(action?.hasAttribute("loading")).toBe(true);
+  reply.resolve({ names: {} });
+});
+
+it("explains a blank when Cloud cannot identify the item", async () => {
+  const { reply } = await paid();
+  await translate().click();
+  reply.resolve({ names: {}, placeholder: true });
+  await expect
+    .element(page.getByText("This name doesn't say what it is, so there is no suggestion."))
+    .toBeVisible();
 });

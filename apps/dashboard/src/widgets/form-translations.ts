@@ -3,7 +3,7 @@ import { customElement, property } from "lit/decorators.js";
 import { draftScopeFor, saveActionState, type DraftScope, type LeaveReason } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import type { ContentLanguages } from "@waitron/shared";
+import { isRegionalContentLanguage, type ContentLanguages } from "@waitron/shared";
 import type {
   TranslationBatch,
   TranslationRef,
@@ -506,7 +506,11 @@ export class FormTranslations extends LitElement {
     return Object.fromEntries(
       this.item.cells.flatMap((cell) => {
         const text = this.#drafts.value(cell).trim();
-        return cell.eligible && (text || !cell.inheritedText) ? [[cell.language, text]] : [];
+        return cell.eligible &&
+          !isRegionalContentLanguage(cell.language) &&
+          (text || !cell.inheritedText)
+          ? [[cell.language, text]]
+          : [];
       }),
     );
   }
@@ -533,6 +537,7 @@ export class FormTranslations extends LitElement {
         request.signal,
       );
       if (request.signal.aborted) return;
+      this.#drafts.unnamed = reply.placeholder;
       for (const cell of this.item.cells) {
         const text = reply.names[cell.language];
         if (this.#pending?.has(cell.language) && text) this.#drafts.suggestBlank(cell, text);
@@ -574,6 +579,7 @@ export class FormTranslations extends LitElement {
           if (event.key === "Enter") event.stopPropagation();
         }}
         .rows=${[this.item]}
+        .contextName=${this.item.kind === "product" ? this.category : undefined}
         .languages=${this.config.languages}
         .drafts=${this.#drafts}
         .width=${phone ? "phone" : "desktop"}
@@ -592,9 +598,24 @@ export class FormTranslations extends LitElement {
           this.#descriptions = event.detail;
           this.#change();
         }}
-      ></dashboard-content-translation-window>
+      >
+        ${
+          this.#paid &&
+          this.item.name.trim() &&
+          (this.item.kind === "product" ||
+            (this.item.kind === "variant" && this.parentName?.trim())) &&
+          Object.values(this.#names()).includes("")
+            ? html`<wt-button
+                size="sm"
+                variant=${action.unchanged ? "primary" : "secondary"}
+                ?loading=${!!this.#request}
+                @click=${this.#translate}
+                >${t("suggestions.translate")}</wt-button
+              >`
+            : nothing
+        }
+      </dashboard-content-translation-window>
       <wt-form-actions slot="footer" .error=${this.#error}>
-        ${this.#paid && this.item.name.trim() && Object.values(this.#names()).includes("") ? html`<wt-button slot="secondary" variant=${action.unchanged ? "primary" : "secondary"} ?disabled=${!!this.#request} @click=${this.#translate}>${t("suggestions.translate")}</wt-button>` : nothing}
         <wt-button
           slot="cancel"
           variant="secondary"

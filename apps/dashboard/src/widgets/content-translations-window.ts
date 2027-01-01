@@ -229,6 +229,7 @@ export class ContentTranslationWindow extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) contextName?: string | null;
   @property({ type: Boolean }) fieldsOnly = false;
   @property({ attribute: false }) descriptions?: Record<string, string>;
   @property({ attribute: false }) parentDescriptions?: Record<string, string> | null;
@@ -460,7 +461,7 @@ export class ContentTranslationWindow extends LitElement {
             this.drafts.reviewing
               ? html`<div class="item-details">
                   <span class="image-file"
-                    >${t(`content_gaps.kind_${row.kind}`)}${row.parent && row.parent.name !== row.name ? ` · ${row.parent.name}` : nothing}</span
+                    >${t(`content_gaps.kind_${row.kind}`)}${this.contextName ? ` · ${this.contextName}` : row.parent && row.parent.name !== row.name ? ` · ${row.parent.name}` : nothing}</span
                   >
                   <slot></slot>
                 </div>`

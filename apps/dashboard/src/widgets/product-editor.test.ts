@@ -8468,7 +8468,8 @@ it("sends the draft staff name and category from the product editor", async () =
     } as never,
   });
   await input(el, "name", "New coffee");
-  await translationFields(el);
+  const fields = await translationFields(el);
+  expect(fields.querySelector(".item-details")?.textContent).toContain("Appetisers");
   await page
     .getByRole("button", { name: t("suggestions.translate"), exact: true })
     .click({ timeout: 2000 });

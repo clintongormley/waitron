@@ -684,7 +684,10 @@ it("keeps an outside draft request open through polling and refuses a competing 
       "content.suggestion_job_running",
     );
     await runToIdle(runner);
-    expect(await (await reply).json()).toEqual({ names: { en: "EN STAFF Soup" } });
+    expect(await (await reply).json()).toEqual({
+      names: { en: "EN STAFF Soup" },
+      placeholder: false,
+    });
     expect(await jobRows()).toEqual([]);
   } finally {
     await f.close();
