@@ -826,7 +826,7 @@ describe("the season days read", () => {
       ],
     });
     const read = await run((tx) =>
-      readSeasonDays(tx, ["2030-12-24", "2030-11-30", "2030-12-01", "2030-12-24"], AT),
+      readSeasonDays(tx, ["2030-12-24", "2030-11-30", "2030-12-01", "2030-12-24"]),
     );
     const barDepartment = {
       departmentId: v.barDepartment,
@@ -893,7 +893,7 @@ describe("the season days read", () => {
       effectiveBusinessDay: "2030-12-10",
       dayCutover: "07:00:00",
     });
-    const read = await run((tx) => readSeasonDays(tx, ["2030-12-09", "2030-12-10"], AT));
+    const read = await run((tx) => readSeasonDays(tx, ["2030-12-09", "2030-12-10"]));
     expect(read.days.map(({ date, dayCutover }) => ({ date, dayCutover }))).toEqual([
       { date: "2030-12-09", dayCutover: "06:00" },
       { date: "2030-12-10", dayCutover: "07:00" },
@@ -965,7 +965,7 @@ describe("a past day's range around a start change", () => {
       closed: day.departments[0]!.zones[0]!.closed,
     };
   };
-  const seasonDays = (dates: string[]) => run((tx) => readSeasonDays(tx, dates, AFTER_RETURN));
+  const seasonDays = (dates: string[]) => run((tx) => readSeasonDays(tx, dates));
   const seasonDay = (read: Awaited<ReturnType<typeof seasonDays>>, date: string) => {
     const day = read.days.find((d) => d.date === date)!;
     return {
@@ -975,13 +975,13 @@ describe("a past day's range around a start change", () => {
     };
   };
 
-  it("draws it cut at the day's own changeover, and a day under today's start as stored", async () => {
+  it("keeps stored hours and closures under both starts", async () => {
     const v = await lateSaturday();
     const month = await october();
     expect(onSaturday(month, "2026-10-24")).toEqual({
       dayCutover: "03:00",
-      ranges: [{ periodId: v.dinner, startsAt: "22:00", endsAt: "03:00" }],
-      closed: [{ startsAt: "23:00", endsAt: "03:00" }],
+      ranges: [{ periodId: v.dinner, startsAt: "22:00", endsAt: "04:30" }],
+      closed: [{ startsAt: "23:00", endsAt: "04:00" }],
     });
     expect(onSaturday(month, "2026-10-31")).toEqual({
       dayCutover: "05:00",
@@ -990,14 +990,14 @@ describe("a past day's range around a start change", () => {
     });
   });
 
-  it("gives the special-day painter's season days the same cut as the Calendar", async () => {
+  it("gives the special-day painter's season days the same hours as the Calendar", async () => {
     const v = await lateSaturday();
     const month = await october();
     const read = await seasonDays(["2026-10-24", "2026-10-31"]);
     expect(seasonDay(read, "2026-10-24")).toEqual({
       dayCutover: "03:00",
-      ranges: [{ periodId: v.dinner, startsAt: "22:00", endsAt: "03:00" }],
-      closed: [{ startsAt: "23:00", endsAt: "03:00" }],
+      ranges: [{ periodId: v.dinner, startsAt: "22:00", endsAt: "04:30" }],
+      closed: [{ startsAt: "23:00", endsAt: "04:00" }],
     });
     expect(seasonDay(read, "2026-10-31")).toEqual({
       dayCutover: "05:00",
@@ -1010,7 +1010,7 @@ describe("a past day's range around a start change", () => {
     ]);
   });
 
-  it("cuts the painter's season days against the start in force, not the venue's first start", async () => {
+  it("keeps the saved hours when neither earlier start fits", async () => {
     // From 2026-10-28 the start is 07:00; these hours fit 07:00 but not the first start, 05:00.
     const v = await lateSaturday({
       dayCutover: "07:00:00",
@@ -1021,22 +1021,22 @@ describe("a past day's range around a start change", () => {
     const saturday = seasonDay(await seasonDays(["2026-10-24"]), "2026-10-24");
     expect(saturday).toEqual({
       dayCutover: "03:00",
-      ranges: [{ periodId: v.dinner, startsAt: "22:00", endsAt: "03:00" }],
-      closed: [{ startsAt: "23:00", endsAt: "03:00" }],
+      ranges: [{ periodId: v.dinner, startsAt: "22:00", endsAt: "06:30" }],
+      closed: [{ startsAt: "23:00", endsAt: "06:00" }],
     });
     expect(saturday).toEqual(onSaturday(month, "2026-10-24"));
   });
 
-  it("cuts a range fitting a shortened day's own start at that day's end", async () => {
+  it("keeps the saved closing time on a shortened day", async () => {
     const v = await lateSaturday();
     const tuesday = (await october()).days.find((d) => d.date === "2026-10-20")!;
     expect({ dayCutover: tuesday.dayCutover, ranges: tuesday.departments[0]!.ranges }).toEqual({
       dayCutover: "05:00",
-      ranges: [{ periodId: v.dinner, startsAt: "22:00", endsAt: "03:00" }],
+      ranges: [{ periodId: v.dinner, startsAt: "22:00", endsAt: "04:30" }],
     });
   });
 
-  it("keeps the season's cut dinner beside a special day's painted lunch", async () => {
+  it("uses the special day's lunch without a dinner crossing its start", async () => {
     const v = await lateSaturday();
     await run((tx) =>
       saveSpecialDay(
@@ -1060,11 +1060,10 @@ describe("a past day's range around a start change", () => {
     );
     expect(onSaturday(await october(), "2026-10-24").ranges).toEqual([
       { periodId: v.lunch, startsAt: "12:00", endsAt: "15:00" },
-      { periodId: v.dinner, startsAt: "22:00", endsAt: "03:00" },
     ]);
   });
 
-  it("counts the cut range as open in the year, under a special day with no paint", async () => {
+  it("shows a special day as closed when its only range crosses its start", async () => {
     await lateSaturday();
     await run((tx) =>
       saveSpecialDay(
@@ -1087,7 +1086,7 @@ describe("a past day's range around a start change", () => {
     for (const date of ["2026-10-24", "2026-10-27"])
       expect(year.days.find((day) => day.date === date)).toMatchObject({
         tone: "special_day",
-        closed: false,
+        closed: true,
       });
   });
 });

@@ -3,7 +3,6 @@ import { departments, readVenueClock, type Transaction } from "@waitron/db";
 import type { BusinessDayClock } from "@waitron/shared";
 import { type CalendarDay, type HolidayFact, type LocalDate } from "./hours-types.js";
 import type { Season } from "./season-rules.js";
-import { calendarCutAnchor } from "./calendar-cut.js";
 import { readDayPlan, resolveDepartmentsDays } from "./day-resolver.js";
 import { isReadableZone } from "./hours-clock.js";
 import "./errors.js";
@@ -15,15 +14,13 @@ export interface SpecialDayClosing {
 
 /** Each date's special day, public holidays and tone. A date is closed when its special day closes
  *  it all day or no active department has hours on it; a public holiday's tone wins over a special
- *  day's, and an official local holiday's does not. Given `at`, each day's hours are drawn as the
- *  calendar draws them, cut at a past day's own ends. */
+ *  day's, and an official local holiday's does not. */
 export async function calendarDays(
   tx: Transaction,
   dates: readonly LocalDate[],
   holidays: readonly HolidayFact[],
   stored?: BusinessDayClock,
   seasons?: readonly Season[],
-  at?: Date,
 ): Promise<{
   days: CalendarDay[];
   seasonIdOn: ReadonlyMap<LocalDate, string | null>;
@@ -46,7 +43,6 @@ export async function calendarDays(
     dates,
     clock,
     plan,
-    at === undefined ? undefined : { anchor: calendarCutAnchor(stored, at) },
   );
   const closingOn = new Map<LocalDate, SpecialDayClosing[]>();
   for (const { id, name } of active) {
