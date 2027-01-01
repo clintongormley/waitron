@@ -37,6 +37,7 @@ import {
   routeToDemoPrinter,
   demoPrinterJob,
 } from "./demo-printer.js";
+import { deleteStation } from "./station-delete.js";
 import { deletePrinter } from "./printer-delete.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -139,6 +140,25 @@ describe("the Demo printer", () => {
     expect(jobs.find((job) => job.printerId === otherId)?.status).toBe("queued");
     expect(await devicePrinters(deviceId)).toEqual({ receipt: null, paymentSlip: null });
     expect(await profileLists(profileId)).toEqual(demoEverywhere(demo!.printerId));
+  });
+
+  it("leaves a deleted station unassigned when Demo starts again", async () => {
+    await venue();
+    const [grill, bar] = await suite.db
+      .insert(kitchenStations)
+      .values([{ name: "Grill" }, { name: "Bar" }])
+      .returning({ id: kitchenStations.id });
+    await configureDemoPrinter(suite.db, true);
+    await withTransaction(suite.db, (tx) => deleteStation(tx, grill!.id));
+
+    const demo = await configureDemoPrinter(suite.db, true);
+
+    expect(
+      await suite.db
+        .select({ stationId: stationPrinterPairs.stationId })
+        .from(stationPrinterPairs)
+        .where(eq(stationPrinterPairs.printerId, demo!.printerId)),
+    ).toEqual([{ stationId: bar!.id }]);
   });
 
   it("removes the pretend printer in Live mode and cannot claim its waiting jobs", async () => {

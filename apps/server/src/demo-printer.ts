@@ -10,17 +10,16 @@ import { AppError } from "@waitron/shared";
 import {
   setEquipmentNotNeeded,
   deviceProfiles,
-  kitchenStations,
   printAgents,
   isReceiptPrinter,
   printers,
-  withPrinter,
   withTransaction,
   type Database,
   type Transaction,
 } from "@waitron/db";
 import { readProfilePrinterLists, setProfilePrinterLists } from "@waitron/layouts";
 import { createPrinter, PULL_BATCH_LIMIT } from "@waitron/printing";
+import { putPrinterOnEveryStation } from "./station-printers.js";
 import { deletePrinter } from "./printer-delete.js";
 import { claimInvoicePrintJobs, reportInvoicePrintJob } from "./invoice-print.js";
 
@@ -138,15 +137,7 @@ export async function routeToDemoPrinter(tx: Transaction, printerId: string): Pr
         lists.cashDrawerPrinterDefaultId ?? (opensDrawer ? printerId : null),
     });
   }
-  const stations = await tx
-    .select({ id: kitchenStations.id, printerIds: kitchenStations.printerIds })
-    .from(kitchenStations);
-  for (const station of stations) {
-    await tx
-      .update(kitchenStations)
-      .set({ printerIds: withPrinter(station.printerIds, printerId) })
-      .where(eq(kitchenStations.id, station.id));
-  }
+  await putPrinterOnEveryStation(tx, printerId);
 }
 
 export async function deliverDemoPrinterJobs(
