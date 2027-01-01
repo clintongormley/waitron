@@ -34,6 +34,7 @@ import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settl
 import { cashChangePanel, cashChangePanelStyles } from "./cash-change-panel.js";
 import { trackDialog } from "./track-dialog.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
+import { printerSwitchedOff } from "./equipment-labels.js";
 import "./paid-screen.js";
 import {
   pendingReplacements,
@@ -826,7 +827,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         (status !== undefined && status !== "not_queued" && status !== "failed"))
     )
       return { why: "", controls: nothing };
-    const printer = (full ? this.invoiceEquipment : this.receiptEquipment)?.resolved;
+    const role = full ? this.invoiceEquipment : this.receiptEquipment;
+    const printer = role?.resolved;
     const print = full
       ? this.invoicePrintersEnabled && this.savedA4Retry === undefined
         ? this.renderInvoicePrint()
@@ -838,9 +840,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           ? why
           : printer.available
             ? ""
-            : full
-              ? fill(t("equipment.printer_switched_off"), { item: printer.name })
-              : why,
+            : (printerSwitchedOff(role!) ?? why),
       controls: html`${this.renderInvoicePrinter()}${print}`,
     };
   }

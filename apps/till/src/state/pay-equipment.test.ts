@@ -246,7 +246,7 @@ describe("payPrinterOf", () => {
 
   // `apps/server/src/device-equipment.test.ts`, "reads a portable default printer another device
   // holds, then switched off, as resolving to nothing with no choices".
-  it("a portable default printer another device holds, switched off, is unset and opens the row", () => {
+  it("a portable default printer another device holds, unavailable, is unset and opens the row", () => {
     const read = equipment({
       selection: "default",
       chosenId: null,

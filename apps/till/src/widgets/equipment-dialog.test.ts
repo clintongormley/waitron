@@ -627,25 +627,65 @@ describe("till-equipment-dialog", () => {
     expect(bottom(el)).toBe(codeMessage("device.binding_invalid"));
   });
 
-  it("a switched-off chosen printer stays shown as chosen, marked switched off", async () => {
-    const off = { ...P2, kind: "receipt" as const, available: false };
+  it.each([
+    ["receipt", "receiptPrinterId"],
+    ["payment_slip", "paymentSlipPrinterId"],
+    ["cash_drawer", "cashDrawerPrinterId"],
+    ["invoice", "invoicePrinterId"],
+  ] as const)(
+    "an unavailable receipt printer chosen for %s is drawn with its paper alone, and no sentence above it",
+    async (role, field) => {
+      const off = { ...P2, kind: "receipt" as const, available: false };
+      const el = await mountDialog({
+        equipment: equipment({ [role]: onItem(role, off, [P1], P1) }),
+      });
+
+      expect(combobox(el, field)!.value).toBe("P2");
+      expect(combobox(el, field)!.options.at(-1)).toEqual({
+        value: "P2",
+        fixed: true,
+        label: "Bar printer",
+        trailing: "receipt paper",
+      });
+      expect(contextText(el, role)).toBeUndefined();
+    },
+  );
+
+  it("a switched-off chosen A4 printer stays shown as chosen, marked switched off", async () => {
+    const off = { ...A4, available: false };
     const el = await mountDialog({
-      equipment: equipment({ receipt: onItem("receipt", off, [P1], P1) }),
+      equipment: equipment({ invoice: onItem("invoice", off, [P1], P1) }),
     });
 
-    const picker = combobox(el, "receiptPrinterId")!;
-    expect(picker.value).toBe("P2");
+    const picker = combobox(el, "invoicePrinterId")!;
+    expect(picker.value).toBe("A4");
     expect(picker.options[0]?.valueLabel).toBe("Counter printer");
     expect(picker.options.at(-1)).toEqual({
-      value: "P2",
+      value: "A4",
       fixed: true,
-      label: "Bar printer",
-      trailing: "receipt paper · switched off",
+      label: "Office HP",
+      trailing: "A4 · switched off",
     });
-    expect(resolvedText(el, "receipt")).toBeUndefined();
-    expect(contextText(el, "receipt")).toBe(
-      t("equipment.switched_off").replace("{item}", "Bar printer"),
+    expect(resolvedText(el, "invoice")).toBeUndefined();
+    expect(contextText(el, "invoice")).toBe(
+      t("equipment.printer_switched_off").replace("{item}", "Office HP"),
     );
+  });
+
+  it("an A4 printer inherited for invoices says it is switched off above its row and after its paper", async () => {
+    const off = { ...A4, available: false };
+    const el = await mountDialog({
+      equipment: equipment({ invoice: onDefault("invoice", off, [P1]) }),
+    });
+
+    expect(combobox(el, "invoicePrinterId")!.options[0]).toEqual({
+      value: "",
+      inherited: true,
+      label: "Inherit: Office HP",
+      valueLabel: "Office HP",
+      trailing: "A4 · switched off",
+    });
+    expect(contextText(el, "invoice")).toBe("Office HP is switched off");
   });
 
   it("Inherit on a role with its own choice reads the profile default's paper after its name", async () => {
@@ -663,22 +703,28 @@ describe("till-equipment-dialog", () => {
     });
   });
 
-  it("Inherit on a role with its own choice says the profile default is switched off after its paper", async () => {
-    const counter = { ...P1, kind: "receipt" as const, available: false };
-    const el = await mountDialog({
-      equipment: equipment({ receipt: onItem("receipt", P2, [counter, P2], counter) }),
-    });
+  it.each([
+    ["receipt", "receipt", "receipt paper", "receiptPrinterId"],
+    ["invoice", "a4", "A4 · switched off", "invoicePrinterId"],
+  ] as const)(
+    "Inherit on %s with its own choice draws an unavailable %s profile default as %s",
+    async (role, kind, trailing, field) => {
+      const counter = { ...P1, kind, available: false };
+      const el = await mountDialog({
+        equipment: equipment({ [role]: onItem(role, P2, [P2], counter) }),
+      });
 
-    expect(combobox(el, "receiptPrinterId")!.options[0]).toEqual({
-      value: "",
-      inherited: true,
-      label: "Inherit: Counter printer",
-      valueLabel: "Counter printer",
-      trailing: "receipt paper · switched off",
-    });
-  });
+      expect(combobox(el, field)!.options[0]).toEqual({
+        value: "",
+        inherited: true,
+        label: "Inherit: Counter printer",
+        valueLabel: "Counter printer",
+        trailing,
+      });
+    },
+  );
 
-  it("in Spanish, a chosen printer both switched off and held elsewhere reads switched off, not busy", async () => {
+  it("in Spanish, a chosen receipt printer both unavailable and held elsewhere reads busy", async () => {
     setLocale("es-ES");
     const offAndHeld = { ...PP, kind: "receipt" as const, available: false, heldBy: BAR };
     const el = await mountDialog({
@@ -689,21 +735,22 @@ describe("till-equipment-dialog", () => {
       value: "PP",
       fixed: true,
       label: "Portable printer",
-      trailing: "papel de ticket · desactivada",
+      trailing: "papel de ticket · ocupada",
     });
   });
 
-  it("in Spanish, the sentence above a switched-off printer is feminine and above a switched-off reader masculine", async () => {
+  it("in Spanish, a switched-off A4 printer's state and sentence are feminine and a switched-off reader's sentence masculine", async () => {
     setLocale("es-ES");
     const el = await mountDialog({
       equipment: equipment({
-        receipt: onItem("receipt", { ...P2, kind: "receipt" as const, available: false }, [P1], P1),
+        invoice: onItem("invoice", { ...A4, available: false }, [P1], P1),
         card_terminal: onItem("card_terminal", { ...R2, available: false }, [R1], R1),
       }),
     });
 
-    expect(contextText(el, "receipt")).toBe(
-      es["equipment.printer_switched_off"].replace("{item}", "Bar printer"),
+    expect(combobox(el, "invoicePrinterId")!.options.at(-1)!.trailing).toBe("A4 · desactivada");
+    expect(contextText(el, "invoice")).toBe(
+      es["equipment.printer_switched_off"].replace("{item}", "Office HP"),
     );
     expect(contextText(el, "card_terminal")).toBe(
       es["equipment.switched_off"].replace("{item}", "Reader two"),

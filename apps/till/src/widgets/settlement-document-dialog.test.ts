@@ -3225,6 +3225,16 @@ describe("after a close whose document has not gone out", () => {
     expect(parts(el)[1]).toBe("Office is switched off");
   });
 
+  it("keeps saying why beside a receipt printer picked for a full invoice that is not available", async () => {
+    const off = { ...bar, available: false };
+    const { el } = await closedWindow({
+      result: { ...invoiceOf("40.50"), invoiceType: "F1" },
+      invoiceEquipment: roleOf("invoice", off, [office]),
+    });
+    expect(parts(el)[1]).toBe(why);
+    expect(el.shadowRoot!.textContent).not.toContain("switched off");
+  });
+
   it("keeps saying an email did not go beside the printer this device already has", async () => {
     const { el } = await closedWindow({
       undelivered: {

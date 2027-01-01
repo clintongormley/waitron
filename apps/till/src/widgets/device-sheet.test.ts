@@ -275,7 +275,7 @@ describe("till-device-sheet", () => {
     ]);
   });
 
-  it("draws a saved switched-off printer that is no longer listed with its paper and state", async () => {
+  it("draws a saved unavailable receipt printer that is no longer listed with its paper alone", async () => {
     const backBar = equipmentItem("p7", "Back bar", { kind: "receipt", available: false });
     const base = equipment();
     const { el } = await mountSheet({
@@ -292,7 +292,7 @@ describe("till-device-sheet", () => {
       value: "p7",
       fixed: true,
       label: "Back bar",
-      trailing: "receipt paper · switched off",
+      trailing: "receipt paper",
     });
   });
 

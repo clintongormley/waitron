@@ -18,10 +18,10 @@ function optionLabel(item: EquipmentItem): string {
   return item.name;
 }
 
-/** A printer's paper and, switched off outranking held, its state. */
+/** A printer's paper and state; only an A4 printer is ever switched off. */
 function printerTrailing(item: EquipmentItem | null | undefined): string {
   let state: PrinterState | undefined;
-  if (item?.available === false) state = "switched_off";
+  if (item?.kind === "a4" && !item.available) state = "switched_off";
   else if (item?.heldBy) state = "busy";
   return printerDetail(currentLocale(), { paper: item?.kind, state });
 }
@@ -40,7 +40,6 @@ export function equipmentOption(role: EquipmentRole, item: EquipmentItem): Combo
   return item.busy ? { ...option, disabled: true } : option;
 }
 
-/** "None" for a role; some languages give printers and other equipment different words. */
 /** The choice a role holds that its list no longer offers, drawn as the list would draw it. */
 export function savedChoiceOption(
   role: RoleEquipment | undefined,
@@ -52,6 +51,7 @@ export function savedChoiceOption(
   return { value: shown.id, label: shown.name, ...printer, fixed: true };
 }
 
+/** "None" for a role; some languages give printers and other equipment different words. */
 export function noneFor(role: EquipmentRole): string {
   const printer = role === "receipt" || role === "payment_slip" || role === "invoice";
   return t(printer ? "equipment.none_printer" : "equipment.none");
@@ -67,6 +67,22 @@ export function freeToChoose(role: RoleEquipment | undefined): boolean {
     !item.busy &&
     item.heldBy === null
   );
+}
+
+/** The printer a role resolves to; `resolved` carries no paper, so it is found by id. */
+function resolvedPrinter(equipment: RoleEquipment): EquipmentItem | null | undefined {
+  const id = equipment.resolved?.id;
+  return [equipment.chosen, equipment.default, ...equipment.choices].find(
+    (item) => item?.id === id,
+  );
+}
+
+/** The sentence for a role whose A4 printer is switched off; `null` for any other printer. */
+export function printerSwitchedOff(equipment: RoleEquipment): string | null {
+  const printer = resolvedPrinter(equipment);
+  return printer?.kind === "a4" && !printer.available
+    ? fill(t("equipment.printer_switched_off"), { item: printer.name })
+    : null;
 }
 
 export function inheritEquipmentOption(equipment: RoleEquipment): ComboboxOption {
