@@ -965,6 +965,7 @@ it("reviews one of 150 items across suggestion pages and saves only the shown la
       expected: cell(id, language).expected,
     })),
   );
+  let changed = false;
   const api = {
     saveContentTranslations: vi
       .fn(async () => ({ saved: [cell("149")] }))
@@ -974,13 +975,21 @@ it("reviews one of 150 items across suggestion pages and saves only the shown la
       const start = Number(after ?? 0);
       return {
         ...suggestions(),
-        suggestions: offers.slice(start, start + 100),
+        suggestions: offers
+          .slice(start, start + 100)
+          .map((o) => (changed && o.itemId === "148" ? { ...o, expected: "corrected" } : o)),
         next: start + 100 < offers.length ? String(start + 100) : null,
       };
     },
     getContentTranslationTargets: async (query: TranslationQuery) => {
       if (!("targets" in query)) throw new Error("Expected an exact item");
-      return result(query.targets.map(({ id }) => row(id, query.languages)));
+      return result(
+        query.targets.map(({ id }) => {
+          const item = row(id, query.languages);
+          if (changed && id === "148") item.cells[1]!.expected = "corrected";
+          return item;
+        }),
+      );
     },
   };
   const review = await openTranslationReview(api, config, ["es"]);
@@ -997,6 +1006,7 @@ it("reviews one of 150 items across suggestion pages and saves only the shown la
   await expect(review.save(dismissal)).rejects.toThrow("offline");
   expect((await review.read(149)).drafts.value(cell("149"))).toBe("Name 149es");
   await review.save(dismissal);
+  changed = true;
   expect(api.saveContentTranslations).toHaveBeenLastCalledWith({
     edits: [
       expect.objectContaining({ id: "149", language: "es", text: null, suggestionId: "149es" }),
@@ -1066,10 +1076,11 @@ it("keeps Undo when typing over a correction and restores the saved name before 
   );
   await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Chocolate cake");
   expect(field.suggestion).toBe("");
-  expect(drafts.hasTyping).toBe(true);
+  expect(drafts.personalSubmission().edits).toHaveLength(1);
   await userEvent.click(page.getByRole("button", { name: "Undo suggestion" }));
+  expect.soft(root.activeElement).toBe(field);
   expect(field.value).toBe("Cakee");
-  expect(drafts.hasTyping).toBe(false);
+  expect(drafts.personalSubmission().edits).toHaveLength(0);
   expect(root.textContent).not.toContain("Was: Cakee");
   expect(field.querySelector("wt-icon-button")).toBeNull();
   expect(drafts.submission().edits).toEqual([
@@ -1093,6 +1104,12 @@ it("shows every review language in pairs on desktop and a single column on a pho
       (input) => input.getBoundingClientRect().top,
     );
   const [main, second, third] = positions();
+  expect
+    .soft(el.shadowRoot!.querySelector("a")!.getBoundingClientRect().top)
+    .toBeLessThan(el.shadowRoot!.querySelector(".item-details")!.getBoundingClientRect().bottom);
+  expect
+    .soft(el.shadowRoot!.querySelector("a")!.getBoundingClientRect().bottom)
+    .toBeGreaterThan(el.shadowRoot!.querySelector(".item-details")!.getBoundingClientRect().top);
   expect(second).toBe(main);
   expect(third).toBeGreaterThan(main!);
   el.width = "phone";
@@ -1108,6 +1125,7 @@ it("jumps to the first review language below the phone viewport and clears the l
   await page.viewport(390, 650);
   const languages = ["en", "es", "fr", "it", "de", "pt", "nl"];
   const settings = { ...config, languages };
+  const slow = deferred<void>();
   const { el } = await mountWidget<ContentTranslationsDialog>(
     "dashboard-content-translations-dialog",
     {
@@ -1116,7 +1134,10 @@ it("jumps to the first review language below the phone viewport and clears the l
       config: settings,
       reviewNames: true,
       api: {
-        getContentTranslationReferences: async () => [{ kind: "product", id: "001" }],
+        getContentTranslationReferences: async ({ languages: shown }: { languages: string[] }) => {
+          if (shown.length === 6) await slow.promise;
+          return [{ kind: "product", id: "001" }];
+        },
         getContentSuggestions: async () => ({ ...suggestions(), config: settings, next: null }),
         getContentTranslationTargets: async () => ({
           ...result([row("001", languages)]),
@@ -1154,5 +1175,16 @@ it("jumps to the first review language below the phone viewport and clears the l
   await userEvent.click(jump()!);
   expect(windowFor(el).shadowRoot!.activeElement?.textContent.trim()).toBe(first);
   await vi.waitFor(() => expect(jump()).toBeNull());
+  const picker = el.shadowRoot!.querySelector("wt-combobox")!;
+  const list = picker.shadowRoot!;
+  list.querySelector<HTMLElement>(".trigger")!.click();
+  await vi.waitFor(() => expect(list.querySelector("[role=option]")).toBeTruthy());
+  for (const length of [5, 4]) {
+    list.querySelectorAll<HTMLElement>("[role=option]")[length]!.click();
+    await vi.waitFor(() => expect(picker.values).toHaveLength(length));
+    if (length === 4) slow.resolve();
+    expect(list.querySelector(":popover-open")).toBeTruthy();
+  }
+  await vi.waitFor(() => expect(windowFor(el)?.languages).toHaveLength(5));
   await page.viewport(1280, 900);
 });

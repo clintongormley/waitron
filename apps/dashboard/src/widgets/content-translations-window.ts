@@ -162,6 +162,16 @@ export class ContentTranslationWindow extends LitElement {
         align-items: center;
         gap: var(--wt-space-3);
       }
+      :host([width="desktop"]) .row:has(.item-link) {
+        display: grid;
+        grid-template-columns: minmax(0, auto) minmax(35%, 1fr);
+        column-gap: var(--wt-space-3);
+      }
+      .staff-note,
+      .fields.review {
+        grid-column: 1 / -1;
+        margin-block-start: var(--wt-space-3);
+      }
       .item-link {
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
@@ -172,7 +182,6 @@ export class ContentTranslationWindow extends LitElement {
         align-items: center;
         justify-content: space-between;
         gap: var(--wt-space-2);
-        margin-block-end: var(--wt-space-3);
       }
       .item-details span {
         font-size: var(--wt-font-size-sm);
@@ -336,8 +345,10 @@ export class ContentTranslationWindow extends LitElement {
     this.requestUpdate();
   }
   #restore(cell: TranslationCell): void {
-    if (this.drafts.reviewing) this.drafts.undoSuggestion(cell);
-    else this.drafts.unstage(cell);
+    if (this.drafts.reviewing) {
+      this.drafts.undoSuggestion(cell);
+      void this.focusCell(cell);
+    } else this.drafts.unstage(cell);
     const rejected = new Map(this.rejected);
     rejected.delete(translationCellKey(cell));
     this.rejected = rejected;

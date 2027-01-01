@@ -932,13 +932,13 @@ describe("one item under review", () => {
     );
     expect(drafts.value(main)).toBe("Cake");
     expect(drafts.value(blank)).toBe("Cake slice");
-    expect(drafts.hasTyping).toBe(false);
+    expect(drafts.personalSubmission().edits).toHaveLength(0);
     drafts.edit(blank, "Slice");
     expect(drafts.origin(blank)).toBe("personal");
-    expect(drafts.hasTyping).toBe(true);
+    expect(drafts.personalSubmission().edits).toHaveLength(1);
     drafts.undoSuggestion(blank);
     expect(drafts.value(blank)).toBe("");
-    expect(drafts.hasTyping).toBe(false);
+    expect(drafts.personalSubmission().edits).toHaveLength(0);
     expect(drafts.submission().edits).toContainEqual({
       ...ref(main),
       expected: "original",
@@ -946,7 +946,7 @@ describe("one item under review", () => {
     });
     drafts.undoSuggestion(main);
     expect(drafts.value(main)).toBe("Cakee");
-    expect(drafts.hasTyping).toBe(false);
+    expect(drafts.personalSubmission().edits).toHaveLength(0);
     expect(drafts.submission().edits).toEqual(
       expect.arrayContaining([
         { ...ref(blank), expected: "original", text: null, suggestionId: "fill" },
@@ -955,7 +955,7 @@ describe("one item under review", () => {
     );
     expect(drafts.submission().edits).toHaveLength(2);
     drafts.edit(main, "Chocolate cake");
-    expect(drafts.hasTyping).toBe(true);
+    expect(drafts.personalSubmission().edits).toHaveLength(1);
     expect(drafts.submission().edits).toContainEqual({
       ...ref(main),
       expected: "original",
@@ -979,7 +979,7 @@ it("keeps an unconfirmed Undo for retry when the blank still stands, without tre
   expect(drafts.submission().edits).toEqual([
     { ...ref(blank), expected: "original", text: null, suggestionId: "original-offer" },
   ]);
-  expect(drafts.hasTyping).toBe(false);
+  expect(drafts.personalSubmission().edits).toHaveLength(0);
 });
 
 it("shows a conflict when another person filled a suggested blank during an uncertain save", () => {
@@ -989,5 +989,5 @@ it("shows a conflict when another person filled a suggested blank during an unce
   drafts.receive(page([cell({ text: "Pie", effectiveText: "Pie", expected: "new" })]));
   expect(drafts.changed(blank)).toBe(true);
   expect(drafts.value(blank)).toBe("Cake");
-  expect(drafts.hasTyping).toBe(false);
+  expect(drafts.personalSubmission().edits).toHaveLength(0);
 });

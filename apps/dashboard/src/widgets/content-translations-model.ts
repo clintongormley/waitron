@@ -77,9 +77,6 @@ export class TranslationDrafts {
       }
     }
   }
-  get hasTyping(): boolean {
-    return [...this.#drafts.values()].some((draft) => draft.origin === "personal");
-  }
   get reviewing(): boolean {
     return this.#reviewing;
   }
@@ -399,7 +396,9 @@ export class TranslationDrafts {
     return batch;
   }
   personalSubmission(): Batch {
-    return this.submission((_, origin) => origin !== "suggested");
+    return this.submission((_, origin) =>
+      this.#reviewing ? origin === "personal" : origin !== "suggested",
+    );
   }
   beginReview(submitted: Batch): boolean {
     const snapshots = this.#submitted.get(submitted);

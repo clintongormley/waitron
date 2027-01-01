@@ -31,12 +31,20 @@ export async function openTranslationReview(
   ];
   const refs = await api.getContentTranslationReferences({ languages, show: "review" });
   let offers: ContentSuggestionView[] = [];
-  if (refs.length) {
+  async function loadOffers() {
+    const fresh: ContentSuggestionView[] = [];
     for await (const page of suggestionPages(api, await api.getContentSuggestions()))
-      offers.push(...page.suggestions);
+      fresh.push(...page.suggestions);
+    offers = fresh;
   }
+  if (refs.length) await loadOffers();
   return {
     languages,
+    indexOf: (item?: { kind: string; id: string }) =>
+      Math.max(
+        0,
+        refs.findIndex((ref) => ref.kind === item?.kind && ref.id === item.id),
+      ),
     total: refs.length,
     async save(batch: TranslationBatch) {
       const result = await writer.saveContentTranslations(batch);
@@ -48,12 +56,26 @@ export async function openTranslationReview(
       const target = refs[index]!;
       const page = await api.getContentTranslationTargets({ languages, targets: [target] });
       const item = page.rows[0]!;
-      const drafts = new TranslationDrafts(
-        page.config,
-        item.cells,
-        offers.filter((offer) => offer.kind === target.kind && offer.itemId === target.id),
-      );
-      return { item, drafts, page, required: page.required };
+      const forItem = () =>
+        offers.filter((offer) => offer.kind === target.kind && offer.itemId === target.id);
+      let current = forItem();
+      if (
+        current.some(
+          (offer) =>
+            offer.expected &&
+            item.cells.some(
+              (cell) =>
+                cell.language === offer.language &&
+                cell.field === offer.cell?.field &&
+                cell.expected !== offer.expected,
+            ),
+        )
+      ) {
+        await loadOffers();
+        current = forItem();
+      }
+      const drafts = new TranslationDrafts(page.config, item.cells, current);
+      return { item, drafts, page };
     },
   };
 }

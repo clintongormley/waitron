@@ -176,13 +176,14 @@ export class ContentTranslationsDialog extends LitElement {
       this.showEveryLanguage = !this.languageView;
       this.missing = this.allNames ? "all" : this.language;
       this.#reviewLanguages = undefined;
+      this.#reviewTarget = undefined;
       this.#showChanged = false;
       if (this.open) void this.#open();
     }
     if (this.open && this.reader && !this.#scope) {
       const { scope, coordinator } = draftScopeFor<Batch>(this, {
         id: this,
-        current: () => this.#personalEdits(),
+        current: () => this.reader!.drafts.personalSubmission(),
         snapshot: (value) => structuredClone(value),
         equal: sameValue,
         restore: () => {
@@ -204,6 +205,7 @@ export class ContentTranslationsDialog extends LitElement {
     }
   }
   #reviewLanguages?: string[];
+  #reviewTarget?: TranslationRef;
   async #open(): Promise<void> {
     const generation = this.#generation;
     this.loading = true;
@@ -230,7 +232,7 @@ export class ContentTranslationsDialog extends LitElement {
         );
         if (generation !== this.#generation || !this.open || !this.isConnected) return;
         this.reader = reader;
-        await this.#read(() => reader.moveTo(0));
+        await this.#read(() => reader.moveTo(reader.review!.indexOf(this.#reviewTarget)));
         return;
       }
       this.reader = reader;
@@ -342,17 +344,18 @@ export class ContentTranslationsDialog extends LitElement {
     this.#notifyDraft();
     this.requestUpdate();
   }
-  #personalEdits() {
-    const drafts = this.reader!.drafts;
-    return this.reviewNames
-      ? drafts.submission((_, origin) => origin === "personal")
-      : drafts.personalSubmission();
+  async #advance(reader: TranslationPages, index: number) {
+    await this.#read(() => reader.moveTo(index));
+    await this.updateComplete;
+    const window = this.#window();
+    await window?.updateComplete;
+    window?.shadowRoot?.querySelector("a")?.focus();
   }
   async #move(index: number, languages?: string[]) {
     const reader = this.reader!;
     if (
       this.busy ||
-      this.reading ||
+      (this.reading && !languages) ||
       this.uncertain ||
       !(await this.#beforeClose("navigation")) ||
       reader !== this.reader
@@ -363,6 +366,9 @@ export class ContentTranslationsDialog extends LitElement {
     this.attempted = false;
     this.batchReview = [];
     if (languages) {
+      this.#generation++;
+      this.reading = false;
+      if (reader) this.#reviewTarget = reader.page?.rows[0];
       this.#reviewLanguages = languages;
       this.#scope?.dispose();
       this.#scope = undefined;
@@ -370,11 +376,11 @@ export class ContentTranslationsDialog extends LitElement {
       this.reader = undefined;
       this.readError = null;
       await this.#open();
-    } else await this.#read(() => reader.moveTo(index));
+    } else await this.#advance(reader, index);
   }
   #notifyDraft(): void {
     this.#window()?.requestUpdate();
-    const personal = JSON.stringify(this.#personalEdits());
+    const personal = JSON.stringify(this.reader!.drafts.personalSubmission());
     if (personal === this.#personal) return;
     this.#personal = personal;
     this.#scope?.changed();
@@ -459,7 +465,7 @@ export class ContentTranslationsDialog extends LitElement {
       if (reader.review) {
         this.dispatchEvent(new CustomEvent("translation-reviewed"));
         this.attempted = false;
-        await this.#read(() => reader.moveTo(reader.index + 1));
+        await this.#advance(reader, reader.index + 1);
         return;
       }
       this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
@@ -942,7 +948,7 @@ export class ContentTranslationsDialog extends LitElement {
       @wt-close=${this.#closed}
       @keydown=${(event: KeyboardEvent) => !this.reviewNames && submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=save]"))}
     >
-      ${review && config ? this.#languages(config, review.languages, locked || this.reading) : nothing}
+      ${this.reviewNames && config && !(finished && review.total) ? this.#languages(config, this.#reviewLanguages ?? review?.languages ?? config.languages, locked) : nothing}
       ${
         closeOnly
           ? html`<div data-test="complete">
@@ -1202,7 +1208,7 @@ export class ContentTranslationsDialog extends LitElement {
               >`
             : nothing
         }
-        ${review && !finished ? html`<wt-button data-test="skip" slot="secondary" variant="secondary" ?disabled=${locked || this.reading} @click=${() => void this.#move(reader.index + 1)}>${t("add_to_menus.skip")}</wt-button>` : nothing}
+        ${review && !finished ? html`<wt-button data-test="skip" slot="secondary" variant="secondary" ?disabled=${locked || this.reading || !!this.readError} @click=${() => void this.#move(reader.index + 1)}>${t("add_to_menus.skip")}</wt-button>` : nothing}
         <wt-button
           data-test="close"
           slot="cancel"

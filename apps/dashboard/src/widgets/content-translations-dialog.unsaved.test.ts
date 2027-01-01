@@ -528,6 +528,9 @@ it("reviews one item, prompts only for typing, and saves only on Save and next",
   await vi.waitFor(() => expect(current()).toEqual(["cake"]));
   button("previous").click();
   await vi.waitFor(() => expect(field(form)?.value).toBe("Soup"));
+  expect(
+    root.querySelector("dashboard-content-translation-window")!.shadowRoot!.activeElement?.tagName,
+  ).toBe("A");
   expect(api.saveContentTranslations).not.toHaveBeenCalled();
   expect(button("save").textContent?.trim()).toBe("Save and next");
   button("save").click();
@@ -537,6 +540,7 @@ it("reviews one item, prompts only for typing, and saves only on Save and next",
   });
   button("save").click();
   await vi.waitFor(() => expect(root.textContent).toContain("Nothing left to review"));
+  expect(root.querySelector("wt-combobox")).toBeNull();
   expect(api.saveContentTranslations).toHaveBeenCalledTimes(2);
   await closeUnasked(app, form);
 });
@@ -548,6 +552,9 @@ it("retries the next read without resending the saved name", async () => {
   vi.mocked(api.getContentTranslationTargets).mockRejectedValueOnce({ code: "connection.failed" });
   root.querySelector<HTMLElement>("wt-button[data-test=save]")!.click();
   await vi.waitFor(() => expect(root.querySelector("[data-test=read-error]")).toBeTruthy());
+  expect(root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=skip]")!.disabled).toBe(
+    true,
+  );
   root.querySelector<HTMLElement>("[data-test=read-error] wt-button")!.click();
   await vi.waitFor(() =>
     expect(root.querySelector("dashboard-content-translation-window")?.rows[0]?.id).toBe("cake"),
