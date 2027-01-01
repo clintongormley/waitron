@@ -1,4 +1,4 @@
-import type { BookingRoom } from "../booking-room.js";
+import type { BookingRoom } from "@waitron/module";
 
 export function unusedBookingRoom(): BookingRoom {
   const unused = () => Promise.reject(new Error("unused booking room"));

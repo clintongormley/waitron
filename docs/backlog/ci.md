@@ -386,11 +386,12 @@ The bundle still needs a full-day queue measurement. Keep the corrected v41 cont
 
 ## Bundle: Vitest settings: remaining measurements
 
-2 entries, size M. The remaining work is:
+3 entries, size M. The remaining work is:
 
 - **Worker limits (A490):** compare each unqualified one-worker setting on a loaded runner; isolated package pairs do not recreate the reported condition.
 - **Dependency optimizer:** qualify the remaining Vite 8 behavior; the setup control was inconclusive and dashboard, till and UI remain unmeasured.
   [Detail](dependencies.md#a-dependency-optimizer-receipt-taken-on-vite-6-was-not-re-measured).
+- **A clock one year ahead (A2746, 1 January 2027):** the nightly could run the Dashboard, till and setup tests this way once a month, so a test that depends on the current year fails a year early; about 80 of some 38,000 tests set the clock themselves, clash with a moved one, and need a list or a small change first.
 
 
 ## Decisions and deliberate limits

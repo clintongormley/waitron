@@ -4,7 +4,12 @@ import "./booking-profile-screen.js";
 import { afterEach, expect, it } from "vitest";
 import { LitElement, html } from "lit";
 import { EMPTY_REQUIRED, LeaveController } from "@waitron/ui";
-import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
+import {
+  codeMessage,
+  currentLocale,
+  setLocale,
+  type DashboardRequest,
+} from "@waitron/dashboard-kit";
 import type { BookingProfile } from "../../online/profile.js";
 
 const original = currentLocale();
@@ -21,6 +26,7 @@ const saved = { ...fields, id: "p1", departmentId: "d1" };
 class Host extends LitElement {
   readonly leave = new LeaveController(this);
   profile: BookingProfile | null = saved;
+  zones = [{ id: "z", name: "Terrace" }];
   writes: unknown[] = [];
   closed: boolean[] = [];
   refusal?: unknown;
@@ -35,7 +41,7 @@ class Host extends LitElement {
         .profile=${this.profile}
         .request=${this.send}
         .capacity=${8}
-        .zones=${[{ id: "z", name: "Terrace" }]}
+        .zones=${this.zones}
         @profile-close=${(e: CustomEvent<boolean>) => this.closed.push(e.detail)}
       ></booking-profile-screen>
       ${this.leave.render({ heading: "Unsaved changes", message: "Discard unsaved changes?", keepLabel: "Keep editing", discardLabel: "Discard changes" })}`;
@@ -400,4 +406,49 @@ it("offers only the parent link in place of editing actions for a viewer", async
   expect(root.querySelector("wt-form-actions")).toBeNull();
   action(root, "Online booking").click();
   expect(host.closed).toEqual([false]);
+});
+
+it("saves a new colour when Enter is pressed in the name", async () => {
+  const root = await open();
+  root
+    .querySelector("wt-colour-chooser")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "blue" } }));
+  await expect
+    .poll(() => root.querySelector<HTMLButtonElement>("[data-save]")!.disabled)
+    .toBe(false);
+  root
+    .querySelector("wt-input")!
+    .shadowRoot!.querySelector("input")!
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }));
+  await expect.poll(() => host.writes).toMatchObject([{ method: "PUT", body: { colour: "blue" } }]);
+});
+
+it("requires a zone once every zone is taken off", async () => {
+  const root = await open();
+  host.zones = [...host.zones, { id: "y", name: "Room" }];
+  host.requestUpdate();
+  const zones = () =>
+    root.querySelector("wt-combobox[multiple]") as HTMLElementTagNameMap["wt-combobox"];
+  await expect.poll(zones).toBeTruthy();
+  zones().dispatchEvent(new CustomEvent("wt-change", { detail: { values: [] } }));
+  await expect
+    .poll(() => root.querySelector<HTMLButtonElement>("[data-save]")!.disabled)
+    .toBe(false);
+  action(root, "Save").click();
+  await expect.poll(() => zones().error).toBe(EMPTY_REQUIRED);
+  expect(host.writes).toEqual([]);
+});
+
+it("sends one Delete however often it is confirmed, and forgets its refusal on Cancel", async () => {
+  const root = await open();
+  const dialog = () => root.querySelector("wt-delete-dialog");
+  host.refusal = { code: "connection.failed" };
+  action(root, "Delete…").click();
+  await expect.poll(dialog).toBeTruthy();
+  for (let n = 0; n < 2; n++) dialog()!.dispatchEvent(new CustomEvent("wt-delete-confirm"));
+  await expect.poll(() => dialog()!.actionError).toBe(codeMessage("connection.failed"));
+  expect(host.writes).toEqual([{ path: url + "/p1", method: "DELETE", body: undefined }]);
+  dialog()!.dispatchEvent(new CustomEvent("wt-close"));
+  await expect.poll(dialog).toBeNull();
+  expect(root.querySelector("wt-form-actions")!.error).toBe("");
 });

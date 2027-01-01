@@ -19,13 +19,10 @@ class CalendarApp extends LitElement {
 }
 customElements.define("booking-leave-app", CalendarApp);
 
-test("leaving a changed week asks first, keeps the edit on Stay and restores saved hours on Discard", async ({
-  onTestFinished,
-}) => {
+async function mount() {
   await page.viewport(1280, 900);
   const app = new CalendarApp();
   document.body.append(app);
-  onTestFinished(() => app.remove());
   await app.updateComplete;
   const editor = document.createElement("booking-painter");
   editor.model = {
@@ -51,6 +48,14 @@ test("leaving a changed week asks first, keeps the edit on Stay and restores sav
   await editor.updateComplete;
   const grid = editor.shadowRoot!.querySelector("paint-grid")!;
   await grid.updateComplete;
+  return { app, editor, grid };
+}
+
+test("leaving a changed week asks first, keeps the edit on Stay and restores saved hours on Discard", async ({
+  onTestFinished,
+}) => {
+  const { app, editor, grid } = await mount();
+  onTestFinished(() => app.remove());
   grid.shadowRoot!.querySelector<HTMLElement>("wt-button[icon=menu-clear]")!.click();
   await editor.updateComplete;
   expect(grid.days.get("1")).toEqual([]);
@@ -70,4 +75,20 @@ test("leaving a changed week asks first, keeps the edit on Stay and restores sav
   }
   expect(proceed).toHaveBeenCalledOnce();
   expect(grid.days.get("1")).toEqual([{ periodId: "lunch", startsAt: "12:00", endsAt: "15:00" }]);
+});
+
+test("unsaved hours still ask before the page closes after the editor moves in the page", async ({
+  onTestFinished,
+}) => {
+  const { app, editor, grid } = await mount();
+  onTestFinished(() => app.remove());
+  grid.shadowRoot!.querySelector<HTMLElement>("wt-button[icon=menu-clear]")!.click();
+  await editor.updateComplete;
+  app.shadowRoot!.append(document.createElement("div"));
+  app.shadowRoot!.lastElementChild!.append(editor);
+  await editor.updateComplete;
+  const closing = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(closing);
+  expect(closing.defaultPrevented).toBe(true);
+  expect(grid.days.get("1")).toEqual([]);
 });

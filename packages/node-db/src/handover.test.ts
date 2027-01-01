@@ -17,6 +17,7 @@ import {
   advanceHandoverOperationTx,
   appendHandoverEventTx,
   beginHandoverOperationTx,
+  clearEmergencyStopTx,
   readHandoverEvent,
   readHandoverEvents,
   readHandoverOperation,
@@ -471,6 +472,18 @@ describe("node.db's handover tables", () => {
       await record({ ...RESTRICTION, nodeId: OTHER, kind: "superseded" });
       expect((await readHandoverRestriction(suite.node, NODE))?.kind).toBe("handed-over");
       expect((await readHandoverRestriction(suite.node, OTHER))?.kind).toBe("superseded");
+    });
+
+    it("removes this box's emergency stop and leaves another box's in place", async () => {
+      const stop = { ...RESTRICTION, operationId: null, kind: "superseded" } as const;
+      await record(stop);
+      await record({ ...stop, nodeId: OTHER });
+      await withNodeTransaction(suite.node, (tx) => clearEmergencyStopTx(tx, NODE));
+      expect(await readHandoverRestriction(suite.node, NODE)).toBeNull();
+      expect(await readHandoverRestriction(suite.node, OTHER)).toMatchObject({
+        ...stop,
+        nodeId: OTHER,
+      });
     });
 
     it("the database refuses a kind outside its vocabulary", async () => {

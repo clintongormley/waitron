@@ -821,15 +821,18 @@ it("puts five at a chosen table for four without a problem", async () => {
 it("refuses what a save refuses", async () => {
   const both = { tables: [tables["4"].id, tables.T1.id] };
   const refused = async (more: Body, status: number, error: Body) => {
+    const before = await stored();
     expect(await preview(more)).toEqual({ status, body: { error } });
     const { bookingId, ...rest } = more;
     const saved = bookingId
       ? await send("PATCH", `${PATH}/${bookingId as string}`, slot(rest))
       : await send("POST", PATH, slot({ contactName: "Taylor", ...rest }));
     expect(saved).toEqual({ status, body: { error } });
+    expect(await stored()).toEqual(before);
   };
   const invalid = (params: Body) => ({ code: "booking.invalid", params });
   await refused({ bookingTime: "02:30" }, 400, invalid({ field: "bookingTime" }));
+  await refused({ bookingTime: "01:30", until: "02:30" }, 400, invalid({ field: "until" }));
   await refused({ partySize: 0 }, 400, invalid({ partySize: 0 }));
   await refused({ zoneId: randomUUID() }, 400, invalid({ field: "zoneId" }));
   const zones = {

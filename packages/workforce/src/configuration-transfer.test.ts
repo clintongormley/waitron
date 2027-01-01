@@ -119,3 +119,41 @@ it("drops the terms and figures of a contract that stayed behind, and keeps the 
     expect(rows.map(({ employmentId }) => employmentId)).toEqual([contract!.id]);
   }
 });
+
+const limit = {
+  kind: "cannot",
+  weekdays: "[2]",
+  starts_at: null,
+  ends_at: null,
+  from_date: null,
+  until_date: null,
+};
+const terms = (change: Row): Record<string, Row[]> => ({
+  employment_terms: [file.employment_terms[0]!, { ...file.employment_terms[1]!, ...change }],
+});
+
+it.each<[string, Record<string, Row[]>]>([
+  [
+    "employments.start_date",
+    { employments: [{ ...file.employments[0]!, start_date: "2026-02-30" }, file.employments[1]!] },
+  ],
+  [
+    "employments.end_date",
+    { employments: [{ ...file.employments[0]!, end_date: "2026-06-31" }, file.employments[1]!] },
+  ],
+  ["employment_terms.differences", terms({ differences: ["{}"] })],
+  ["employment_terms.starts_on", terms({ starts_on: "2026-06-02" })],
+  ["employment_terms.pay", terms({ pay_unit: "year", pay_amount: 2_000_000.5 })],
+  ["employment_terms.pay", terms({ extra_hour_pay: 1500 })],
+  ["person_limits.until_date", { person_limits: [limit, { ...limit, until_date: "2026-02-30" }] }],
+])("refuses a wrong %s, naming it", (field, tables) => {
+  expect(() => validate({ ...file, ...tables })).toThrow(
+    expect.objectContaining({ code: "setup.request_invalid", params: { field } }),
+  );
+});
+
+it("takes a yearly wage still to check, and a limit for some hours of a day", () => {
+  const yearly = terms({ pay_unit: "year", pay_amount: 2_000_000, pay_to_check: 1 });
+  const evening = { ...limit, starts_at: "19:00", ends_at: "23:00" };
+  expect(() => validate({ ...file, ...yearly, person_limits: [limit, evening] })).not.toThrow();
+});

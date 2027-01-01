@@ -1,5 +1,5 @@
 import { render } from "lit";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import { bookingProfilePath } from "./booking-profile-path.js";
 import { profileList } from "./profile-list.js";
@@ -10,7 +10,7 @@ afterEach(() => {
   host.remove();
 });
 
-function show() {
+function show(open?: Parameters<typeof profileList>[3]) {
   setLocale("en");
   document.body.append(host);
   render(
@@ -30,6 +30,8 @@ function show() {
         },
       ],
       false,
+      "d1",
+      open,
     ),
     host,
   );
@@ -49,4 +51,28 @@ it("shows arrival summaries without links to unavailable editors", () => {
   expect(rows[1]?.textContent).toContain("Every 15 min");
   expect(host.querySelector("a, wt-row-actions, wt-button")).toBeNull();
   expect(host.textContent).toContain("No booking hours are painted yet.");
+});
+
+it("opens a profile in place, and leaves a click for a new tab to the browser", () => {
+  const open = vi.fn();
+  show(open);
+  const [link, edit] = host.querySelectorAll<HTMLElement>("li:first-child a");
+  // Seen after the list's own handler, so the test page never follows the link.
+  let left = false;
+  host.addEventListener("click", (event) => {
+    left = !event.defaultPrevented;
+    event.preventDefault();
+  });
+  const click = (on: HTMLElement, init: MouseEventInit = {}) =>
+    on.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init }));
+  click(link!, { metaKey: true, ctrlKey: true });
+  expect(left).toBe(true);
+  expect(open).not.toHaveBeenCalled();
+  click(link!);
+  expect(left).toBe(false);
+  click(edit!);
+  expect(open.mock.calls).toEqual([
+    ["busy", false],
+    ["busy", true],
+  ]);
 });

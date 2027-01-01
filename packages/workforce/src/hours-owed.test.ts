@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hoursOwed } from "./hours-owed.js";
+import { hoursOwed, payrollTimeOff } from "./hours-owed.js";
 import type { HoursOwedInput, MonthPart, OwedMonth, OwedRules } from "./hours-owed.js";
 
 /** "3:30", "-1:24" or "12" as minutes. */
@@ -1117,4 +1117,16 @@ describe("Correct…", () => {
       lines: ["month 2026-11 -6:00", "correction fix 3:00", "lapsed 2027-11-30 3:00"],
     });
   });
+});
+
+it("takes off the time owed for the hours paid, the asked-about ones first only when answering", () => {
+  // 2 h worked that give back 3 h, and 1 h asked about that gives back 1 h.
+  const entries = [
+    { minutes: 180, workedMinutes: 120, backMinutesPerHour: 90, waiting: false },
+    { minutes: 60, workedMinutes: 60, backMinutesPerHour: 60, waiting: true },
+  ];
+  expect(payrollTimeOff(entries, 60, true)).toBe(60);
+  expect(payrollTimeOff(entries, 60, false)).toBe(90);
+  expect(payrollTimeOff(entries, 150, true)).toBe(195);
+  expect(payrollTimeOff(entries, 180, false)).toBe(240);
 });

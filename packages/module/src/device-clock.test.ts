@@ -1,5 +1,10 @@
 import { expect, it } from "vitest";
-import { AGREEMENT_MS, keptInstantMs, measureDeviceReading } from "./index.js";
+import {
+  AGREEMENT_MS,
+  deviceClockSetRequest,
+  keptInstantMs,
+  measureDeviceReading,
+} from "./index.js";
 
 const issued = { wall: 1_000_000, monotonic: 500 };
 
@@ -75,4 +80,25 @@ it.each([
   ["the wall clock was put forward", kept, 1_061_001],
 ])("carries no time forward when %s", (_, before, wallMs) => {
   expect(keptInstantMs(before, later, wallMs)).toBeUndefined();
+});
+
+it("asks to move the box's clock by its difference from the device half way through the round trip", () => {
+  const boxAt = Date.parse("2026-10-20T08:00:00.000Z");
+  const reading = measureDeviceReading(
+    { wall: boxAt, monotonic: 500 },
+    boxAt + 120_000,
+    { wall: boxAt + 401, monotonic: 901 },
+    false,
+  );
+  if (reading.result !== "usable") throw new Error(reading.reason);
+  expect(deviceClockSetRequest(reading)).toEqual({
+    offsetMs: 119_800,
+    agreesWithinMs: AGREEMENT_MS,
+    measuredAt: { wallMs: boxAt + 200.5, monoMs: 700.5 },
+    reading: {
+      boxAt: "2026-10-20T08:00:00.201Z",
+      witnessAt: "2026-10-20T08:02:00.000Z",
+      uncertaintyMs: 201,
+    },
+  });
 });

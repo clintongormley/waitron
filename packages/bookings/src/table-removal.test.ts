@@ -368,3 +368,57 @@ describe("BOOKINGS_TABLE_REMOVAL.bookingsOnTables", () => {
     ).toEqual([]);
   });
 });
+
+describe("BOOKINGS_TABLE_REMOVAL for a department", () => {
+  const departmentOf = async (id: string) => (await inTx((tx) => getBooking(tx, id)))!.departmentId;
+
+  it("moves a zone's coming bookings with it, and no past, seated or other zone's booking", async () => {
+    await setupVenue();
+    const table = await makeTable("Terrace");
+    const elsewhere = await makeTable("Room");
+    const [row] = await db.select().from(diningTables).where(eq(diningTables.id, table));
+    const coming = await insertBooking({ tableId: table, date: "2026-09-16" });
+    const stay = [
+      await insertBooking({ tableId: table, date: "2026-09-14" }),
+      await insertBooking({ tableId: table, date: "2026-09-16", status: "seated" }),
+      await insertBooking({ tableId: elsewhere, date: "2026-09-16" }),
+    ];
+    const before = await departmentOf(coming);
+    const bar = "booking-bar";
+    await db.insert(departments).values({ id: bar, name: "Bar", tradingName: "Bar" });
+
+    await inTx((tx) =>
+      BOOKINGS_TABLE_REMOVAL.moveZoneBookings!(tx, row!.zoneId!, bar, AFTER_MADRID_MIDNIGHT),
+    );
+
+    expect(await departmentOf(coming)).toBe(bar);
+    for (const id of stay) expect(await departmentOf(id)).toBe(before);
+  });
+
+  it("refuses for its bookings without a table too, naming each booking once", async () => {
+    await setupVenue();
+    const tableId = await makeTable("Window");
+    const refusals = (departmentId: string) =>
+      inTx((tx) =>
+        BOOKINGS_TABLE_REMOVAL.deleteRefusals!(tx, [tableId], AFTER_MADRID_MIDNIGHT, departmentId),
+      );
+    const onTable = await insertBooking({ tableId, date: "2026-09-16" });
+    const department = await departmentOf(onTable);
+    expect((await refusals(department)).map(({ code }) => code)).toEqual(["table.booked"]);
+
+    const loose = [
+      await insertBooking({ tableId, date: "2026-09-17", contact: "Eva" }),
+      await insertBooking({ tableId, date: "2026-09-15" }),
+      await insertBooking({ tableId, date: "2026-09-17", status: "cancelled" }),
+    ];
+    for (const id of loose) await db.delete(bookingTables).where(eq(bookingTables.bookingId, id));
+
+    const both = await refusals(department);
+    expect(both).toHaveLength(2);
+    expect(both[1]).toEqual({
+      code: "department.booked",
+      params: { departmentId: department },
+      targets: [{ id: loose[0], name: "Eva", booking: { date: "2026-09-17", time: "20:00" } }],
+    });
+  });
+});

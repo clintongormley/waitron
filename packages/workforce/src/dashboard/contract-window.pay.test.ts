@@ -776,3 +776,18 @@ it("prices the person's own year and uses their extra-hour arrangement", async (
     "Extra hour, if paid",
   );
 });
+
+it.each([
+  ["extra", "12,345", "up to two decimals"],
+  ["payments", "17", "12"],
+  ["rate", "101", "100"],
+])("marks a wrong %s on leaving its field, before any Save", async (name, value, reason) => {
+  const pay = { ...hourly, unit: "month" as const, amountCents: 150000, paymentsPerYear: 14 };
+  const { root, el, type } = await showPaid([{ ...first, pay }]);
+  const field = root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(`[name="${name}"]`)!;
+  await type(name, value);
+  expect(field.error).toBe("");
+  field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  await el.updateComplete;
+  expect(field.error).toContain(reason);
+});

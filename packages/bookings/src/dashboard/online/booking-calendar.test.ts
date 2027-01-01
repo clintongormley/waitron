@@ -507,6 +507,30 @@ test("Calendar shows the season, inherited, cleared and replaced dates in the pr
   expect(result.ranges).toEqual([[quiet], [], [quiet], [], [{ ...quiet, startsAt: "14:00" }]]);
 });
 
+test("Calendar shows no booking hours outside opening hours or outside every season", async () => {
+  const request = createRequest({
+    fetchImpl: async (url) =>
+      Response.json(replies.get(String(url).replace("/management-api/", ""))),
+  });
+  const show = BOOKINGS_DASHBOARD.calendarPainter![0]!.show!;
+  const monday = { date: "2027-01-04", weekday: 1, specialDay: null, dayCutover: "05:00" };
+  const { ranges } = await show(request, "hall", [
+    { ...monday, seasonId: "winter", open: [{ startsAt: "19:00", endsAt: "23:00" }, slot] },
+    { ...monday, seasonId: null, open: [slot] },
+  ]);
+  expect(ranges).toEqual([[{ periodId: "quiet", startsAt: "13:00", endsAt: "15:00" }], []]);
+});
+
+test("Calendar fails instead of showing a day the box left out as empty", async () => {
+  const request = createRequest({
+    fetchImpl: async () => Response.json({ days: [], profiles: [] }),
+  });
+  const show = BOOKINGS_DASHBOARD.calendarPainter![0]!.show!;
+  const day = { date, weekday: 5, seasonId: "winter", dayCutover: "05:00", open: [slot] };
+  for (const specialDay of [null, { id: "fair", name: "Fair" }])
+    await expect(show(request, "hall", [{ ...day, specialDay }])).rejects.toThrow();
+});
+
 test("Calendar only lists sittings inside the painted block", async () => {
   const request = createRequest({
     fetchImpl: async (url) =>
