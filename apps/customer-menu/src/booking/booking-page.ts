@@ -147,21 +147,19 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       if (!areaOnly) {
         const slots = await api.times(day, party);
         if (version !== revision) return;
-        const available = await Promise.all(
-          place.zones.map(async (area) => {
-            if (
-              area.id === zone ||
-              slots.some((time) => time.zoneIds.includes(area.id)) ||
-              (await api.days({ ...place, today: day, furthest: day }, party, area.id))[day] ===
-                "full"
-            )
-              return area;
-            return undefined;
-          }),
-        );
-        if (version !== revision) return;
+        const available: Place["zones"] = [];
+        for (const area of place.zones) {
+          if (
+            area.id === zone ||
+            slots.some((time) => time.zoneIds.includes(area.id)) ||
+            (await api.days({ ...place, today: day, furthest: day }, party, area.id))[day] ===
+              "full"
+          )
+            available.push(area);
+          if (version !== revision) return;
+        }
         times = slots;
-        areas = available.filter((a) => a !== undefined);
+        areas = available;
       }
       if (!areas.some((a) => a.id === zone)) zone = "";
       selected = matching().find((i) => i.date === selected?.date && i.time === selected.time);

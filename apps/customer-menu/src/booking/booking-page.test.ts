@@ -125,6 +125,24 @@ it("omits Call without a phone and does not offer a time when switched off", asy
   await expect.poll(() => root.textContent).toContain("No online bookings right now.");
   expect(root.querySelector("[href^='tel:'],wt-choice-tile")).toBeNull();
 });
+it("keeps the dining room time available when three other areas are full", async () => {
+  const zones = [...place.zones, { id: "bar", name: "Bar" }, { id: "garden", name: "Garden" }];
+  let pending = 0;
+  const root = open({ front }, async (url) => {
+    if (url.pathname.includes("/place/")) return { ...place, zones };
+    if (url.pathname.includes("/times/")) return [{ ...time, zoneIds: ["room"] }];
+    if (!url.searchParams.has("zone")) return { [restaurant.today]: "open" };
+    if (pending === 2) throw new Error("429");
+    pending++;
+    await Promise.resolve();
+    pending--;
+    return { [restaurant.today]: "full" };
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  expect(root.querySelector('.book-areas [label="Garden"]')).toBeTruthy();
+  press(root, "21:00");
+  expect(root.textContent).toContain("The table is yours until 23:00.");
+});
 it.each(["on", "paused"])("offers the other area before free days (%s)", async (state) => {
   const full = state === "paused" ? "2027-01-10" : "2027-01-09";
   const root = open({ booking: "sol", front }, (url) => {
