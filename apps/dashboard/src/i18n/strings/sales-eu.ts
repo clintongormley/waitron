@@ -126,12 +126,4 @@ export const basqueSales = {
   "source.readiness_test": "Prestasun-proba",
   "source.operator_script": "Operadorearen scripta",
   "source.business_day_close": "Negozio-egunaren itxiera",
-  "handover_warning.unconfirmed":
-    "Waitron zerbitzarien larrialdiko aldaketa bat erregistratu da. Egiaztatu eskualdatzearen datak datu hauek erabili aurretik.",
-  "handover_warning.returned":
-    "Beste Waitron zerbitzari nagusi batetik itzulitako fakturak daude. Abisu hau ez dago hemen hautatutako daten mende. Ez gehitu zerrendako zenbatekoak txostenetako guztizkoei.",
-  "handover_warning.unavailable":
-    "Ezin izan da eskualdatzearen egoera egiaztatu. Baliteke beste Waitron zerbitzari bateko salmentak falta izatea.",
-  "handover_warning.check": "Egiaztatu eskualdatze-tarteak",
-  "handover_warning.refresh": "Freskatu eskualdatzearen egoera",
 } satisfies Partial<Record<StringKey, string>>;

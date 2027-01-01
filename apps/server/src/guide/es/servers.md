@@ -242,6 +242,11 @@ principal anterior devuelva sus registros de facturación y horas trabajadas**, 
 traspasar el local ni retirar ese servidor. La página del propio servidor anterior puede seguir
 diciendo que está enviando después de que esa fila deje de esperar; déjalo encendido.
 
+Si el servidor anterior deja de enviar antes de que esa fila deje de esperar, reinícialo para que
+reenvíe sus registros. Si la página del servidor anterior dice que el servidor principal no ha podido
+guardar algunas de sus horas trabajadas, reiniciarlo no sirve: descarga sus datos
+([cómo](servers.md#handed-over)).
+
 Las ventas y los pagos que devuelve cuentan en **Ventas y recaudación** el día en que llegan, porque los
 totales de un día ya no cambian una vez escrito su informe. Si el servidor anterior vendió 123,45 € el día 23 y los devuelve el
 24, el informe del 24 incluye esos 123,45 € y lo indica debajo del dinero recibido y debajo de
@@ -408,37 +413,8 @@ La página usa el idioma que prefiera tu navegador entre español, inglés, cata
 
 ## Comprobar los intervalos del traspaso {#reconciliation}
 
-Después de un traspaso de emergencia, abre **Intervalos del traspaso** en **Sistema** para
-comprobar el período cuya actividad podría faltar. Necesitas permiso para ver informes. La lista
-muestra los servidores principal anterior y nuevo, la última hora de venta o pedido en la copia, las horas
-de declaración y activación, y el motivo indicado al tomar el relevo. Todas las horas usan la zona
-horaria del local. **Desconocida** significa que la copia no tenía ventas ni pedidos fechados; no significa
-que no falte dinero.
-
-Ventas, el arqueo, los informes por categorías y el IVA muestran un aviso de traspaso con un enlace
-a esta lista. Comprueba las fechas del traspaso antes de decidir si las cifras cubren el período que
-necesitas. Pulsa **Actualizar el estado del traspaso** para comprobarlo de nuevo. El aviso se mantiene
-tras recibir un inventario.
-
-Pulsa **Actualizar intervalos** para comprobar la recepción del inventario. **Recepción del inventario
-confirmada** significa que el nuevo servidor ha contabilizado todos los lotes de un inventario anunciado
-por el anterior. No confirma la actividad que falte ni los importes, ni reconstruye los arqueos. Una
-recepción sin confirmar necesita una devolución completa; si el servidor anterior ya dejó de enviar,
-reinícialo mientras sigue restringido para que reenvíe los datos. Si la página del servidor anterior
-dice que el servidor principal no ha podido guardar algunas de sus horas trabajadas, reiniciarlo no
-sirve: descarga sus datos ([cómo](servers.md#handed-over)).
-
-Debajo de los intervalos, **Facturas devueltas** muestra cada factura recibida por primera vez
-con el servidor de origen, la instalación que la generó, la fecha de expedición original y los
-importes registrados. Las filas de facturas muestran un tipo legible junto a su código original.
-Las correcciones y las facturas anuladas aparecen por separado. **No consta** indica que ese importe no
-figura en el registro. Usa el buscador para encontrar facturas devueltas, ordénalas por **Primera recepción** y usa los botones de página
-para seguir leyendo; **Actualizar facturas** vuelve a la primera página.
-
-El seguimiento empieza con esta función. No se añaden las facturas que ya estaban en una copia,
-por lo que una lista vacía no es un historial completo de devoluciones anteriores. Para encontrar
-una cuenta facturada en los dos servidores, usa **Cuentas de antes de un traspaso o una
-restauración**, más abajo.
+Después de un traspaso de emergencia o una restauración, abre **Intervalos del traspaso** en
+**Sistema**. Necesitas permiso para ver informes. Todas las horas usan la zona horaria del local.
 
 **Cuentas de antes de un traspaso o una restauración** muestra cada cuenta que estaba abierta o
 impresa en la copia con la que arrancó este servidor, y cómo terminó. **Sin responder** indica que
@@ -449,12 +425,6 @@ devuelve el pago de este servidor ([cómo](table-service.md#give-money-back)). S
 exportar informes, **Descargar hoja de cálculo** guarda la misma lista para tu gestor.
 
 Responde por los [pedidos en línea para recoger](table-service.md#copied-collection) en **Cuentas**.
-
-El aviso de los informes también indica si hay facturas devueltas registradas, independientemente
-de las fechas que selecciones. Sigue el enlace **Comprobar los intervalos del traspaso** del aviso;
-**Facturas devueltas** está debajo de los intervalos. Comprueba las fechas de expedición originales
-de las facturas. Usa las cifras que muestra cada informe; no añadas los importes de la lista a los
-totales del informe.
 
 ## Este servidor no puede conectar con el servidor de reserva {#waiting}
 

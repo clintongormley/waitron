@@ -126,14 +126,6 @@ export const catalanSales = {
   "source.readiness_test": "Prova de preparació",
   "source.operator_script": "Script de l’operador",
   "source.business_day_close": "Tancament de la jornada",
-  "handover_warning.unconfirmed":
-    "S’ha registrat un traspàs d’emergència. Comprova les dates del traspàs abans de fer servir aquestes xifres.",
-  "handover_warning.returned":
-    "S’han registrat factures retornades des d’un altre servidor principal. Aquest avís és independent de les dates seleccionades. Els imports de la llista no s’han de sumar als totals de l’informe.",
-  "handover_warning.unavailable":
-    "No s’ha pogut comprovar l’estat del traspàs. Poden faltar vendes d’un altre servidor.",
-  "handover_warning.check": "Comprova els intervals del traspàs",
-  "handover_warning.refresh": "Actualitza l’estat del traspàs",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSales = {
@@ -155,8 +147,4 @@ export const valencianSales = {
     "L’interval inclou les dos dates. Els pagaments ajornats es compten en la jornada en què es va tancar el compte. Les factures, les compres, els terminals i les devolucions usen dates del calendari. Si la factura es va emetre més tard, s’utilitza la data de la venda.",
   "sales.drawer_empty": "No hi ha recomptes de calaix per a estes dates.",
   "sales.drawer_unassigned": "Este calaix no està assignat a cap caixa.",
-  "handover_warning.unconfirmed":
-    "S’ha registrat un traspàs d’emergència. Comprova les dates del traspàs abans d’utilitzar estes xifres.",
-  "handover_warning.returned":
-    "S’han registrat factures retornades des d’un altre servidor principal. Este avís és independent de les dates seleccionades. Els imports de la llista no s’han de sumar als totals de l’informe.",
 } satisfies Partial<Record<keyof typeof catalanSales, string>>;

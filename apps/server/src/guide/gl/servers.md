@@ -119,6 +119,8 @@ Usa o novo servidor principal cando arranque. Conserva o que fallou e os seus da
 
 Acende o servidor anterior e manteno conectado. Devolve automaticamente os rexistros de facturación e as horas traballadas. Tamén envía rexistros de facturación de servidores principais anteriores que o novo principal aínda non ten. Ata que cheguen os seus propios rexistros, na súa fila en **Sistema → Servidores** no novo principal aparece **Agardando a que o servidor principal anterior devolva os rexistros de facturación e as horas traballadas**. Mentres tanto non se pode volver traspasar o local nin retirar ese servidor. A propia páxina do servidor anterior pode seguir indicando que está a enviar datos despois de que a fila deixe de indicar que agarda. Déixao acendido.
 
+Se o servidor anterior deixa de enviar antes de que esa fila deixe de indicar que agarda, reiníciao para que volva enviar os datos. Se a súa páxina indica que o principal non puido gardar parte das horas traballadas, reiniciar non resolve o problema. Descarga os seus datos ([como facelo](servers.md#handed-over)).
+
 As vendas e os pagamentos que devolve contan en **Vendas e cobramentos** o día en que chegan, porque os totais dun día xa non cambian unha vez escrito o seu informe. Se o servidor anterior vendeu 123,45 € o día 23 e os devolve o 24, o informe do 24 inclúe eses 123,45 € e indícao debaixo do diñeiro recibido e debaixo de **Total bruto**. O efectivo que amosa o 24 inclúe entón diñeiro que entrou nun caixón, ou foi ao banco, o 23, así que non esperes atopalo no caixón o 24. Cada factura conserva a súa data, e a declaración do IVE cóntaa no período en que se emitiu.
 
 Se se engadiu unha persoa no servidor anterior despois da copia, a súa conta volve desactivada, coas súas horas pero sen enderezo de correo. Engade o seu nome, apelidos e correo electrónico con **Edita…** e [volve activar a súa conta](staff.md#account-access). Se xa engadiches esa persoa outra vez, deixa desactivada a conta devolta. Waitron impide activala mentres outra conta teña o mesmo nome. A exportación das horas traballadas enumera as horas das dúas contas baixo ese nome.
@@ -189,21 +191,11 @@ A páxina usa o idioma que prefira o navegador entre inglés, castelán, catalá
 
 ## Comproba os intervalos do traspaso {#reconciliation}
 
-Despois dun cambio de emerxencia, abre **Intervalos do traspaso** en **Sistema** para comprobar o período do que podería faltar actividade. Precisas permiso para ver informes. A lista amosa o servidor principal anterior e o novo, a hora da última venda ou pedido da copia, as horas da declaración e da activación e o motivo indicado ao facerse cargo do local. Todas as horas usan o fuso horario do local. **Descoñecida** significa que a copia non contiña ningunha venda nin pedido con data. Pode faltar diñeiro igualmente.
-
-**Vendas e cobramentos**, o arqueo, os informes por categorías e o IVE amosan un aviso de traspaso cun enlace a esta lista. Comproba as datas do traspaso antes de decidir se as cifras cobren o período que precisas. Usa **Actualiza o estado do traspaso** para volver comprobalo. O aviso permanece despois de recibir un inventario.
-
-Usa **Actualiza os intervalos** para comprobar a recepción do inventario. **Recepción do inventario confirmada** significa que o novo servidor contabilizou todos os lotes dun inventario anunciado polo anterior. Isto deixa pendentes a comprobación da actividade e dos importes que poidan faltar, así como a reconstrución dos arqueos. Para confirmar a recepción, fai falta unha devolución completa. Se o servidor anterior xa deixou de enviar, reiníciao mentres siga restrinxido para que volva enviar os datos. Se a súa páxina indica que o principal non puido gardar parte das horas traballadas, reiniciar non resolve o problema. Descarga os seus datos ([como facelo](servers.md#handed-over)).
-
-Debaixo dos intervalos, **Facturas devoltas** amosa cada factura recibida por primeira vez co servidor de orixe, a instalación que a emitiu, a data de emisión orixinal e os importes rexistrados. Na fila de cada factura aparece o tipo en palabras xunto ao código orixinal. As correccións e as facturas anuladas aparecen por separado. **Sen rexistrar** indica que ese importe non figura no rexistro. Usa o buscador para atopar facturas devoltas, ordénaas por **Primeira recepción** e usa os botóns de páxina para seguir lendo. **Actualiza as facturas** volve á primeira páxina.
-
-O seguimento comeza con esta función. Non se engaden as facturas que xa estaban nunha copia. Aínda que a lista estea baleira, pode haber devolucións anteriores. Para atopar unha conta facturada nos dous servidores, usa **Contas anteriores a un traspaso ou a unha restauración**, máis abaixo.
+Despois dun cambio de emerxencia ou dunha restauración, abre **Intervalos do traspaso** en **Sistema**. Precisas permiso para ver informes. Todas as horas usan o fuso horario do local.
 
 **Contas anteriores a un traspaso ou a unha restauración** amosa cada conta que estaba aberta ou impresa na copia da que arrancou este servidor e como rematou. **Sen resposta aínda** significa que o punto de venda aínda pregunta [**Pagou esta mesa?**](table-service.md#copied-bill) para esa conta. Respóndea na súa mesa ou no Mostrador. **Dúas facturas** significa que se cobrou a conta no servidor anterior e que este tamén emitiu unha factura por ela. Se a clientela pagou nos dous servidores, devolve o pagamento rexistrado neste servidor ([como facelo](table-service.md#give-money-back)). Se podes exportar informes, **Descarga a folla de cálculo** garda a mesma lista para a túa asesoría.
 
 Responde polos [pedidos en liña para recoller](table-service.md#copied-collection) en **Contas**.
-
-O aviso dos informes tamén indica se hai facturas devoltas rexistradas, independentemente das datas que selecciones. Segue o enlace **Comproba os intervalos do traspaso** do aviso. **Facturas devoltas** está debaixo dos intervalos. Comproba as datas de emisión orixinais das facturas. Usa as cifras que amosa cada informe sen engadir os importes da lista aos totais.
 
 ## Este servidor non pode conectar co servidor de reserva {#waiting}
 

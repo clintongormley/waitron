@@ -222,6 +222,10 @@ yet. Until its own records arrive, its row in **System → Servers** on the new 
 cannot be handed over again or that box removed. The old box's own page can keep saying it is
 sending after that row stops waiting; leave it switched on.
 
+If the old box stops sending before that row stops waiting, restart it so that it sends its records
+again. If the old box's page says the main box could not store some of its working hours,
+restarting does not help: download its data instead ([how](servers.md#handed-over)).
+
 The sales and payments it returns count in **Sales & takings** on the day they arrive, because the totals
 of a day no longer change once its report is written. If the old box sold €123.45 on the 23rd and returns it on the
 24th, the report for the 24th includes that €123.45 and says so under the money received and under
@@ -373,32 +377,8 @@ The page uses the language your browser prefers among English, Spanish, Catalan 
 
 ## Check handover intervals {#reconciliation}
 
-After an emergency switch, open **Handover intervals** under **System**, to check the period
-whose activity may be missing. You need permission to view reports. The list shows the previous
-and new main boxes, the latest sale or order time in the copy, the declaration and activation times, and
-the reason entered at takeover. All times use the venue's time zone. **Unknown** means the copy
-held no dated sale or order; it does not mean that no money is missing.
-
-Sales, cash-up, category reports and VAT show a handover warning with a link to this list. Check
-the handover dates before deciding whether the figures cover the period you need. Use **Refresh
-handover status** to check again. The warning stays after an inventory is received.
-
-Use **Refresh intervals** to check the inventory receipt. **Inventory receipt confirmed** means
-the new box accounted for all batches in an inventory advertised by the old box. It does not
-confirm missing activity or amounts, or reconstruct cash-ups. An unconfirmed receipt needs a
-complete return; if the old box already stopped sending, restart it while it remains restricted
-to resend. If the old box's page says the main box could not store some of its working hours,
-restarting does not help: download its data instead ([how](servers.md#handed-over)).
-
-Below the intervals, **Returned invoices** shows each newly received invoice with its source
-box, generating installation, original issue date and recorded amounts. Invoice rows show a
-readable kind beside their original type code. Corrections and cancelled invoices appear separately.
-**Not recorded** means that amount is absent from the record. Use the search box to find returned invoices, sort by **First received**, and use the page buttons to
-read more; **Refresh invoices** returns to the first page.
-
-Tracking starts with this feature. Invoices already held in a copy are not added, so an empty
-list is not a complete history of earlier returns. To find a bill invoiced on both boxes, use
-**Bills from before a switch or restore** below.
+After an emergency switch or a restore, open **Handover intervals** under **System**. You need
+permission to view reports. All times use the venue's time zone.
 
 **Bills from before a switch or restore** lists every bill that was open or printed in the copy
 this box started from, and how it ended. **Not answered yet** means the till still asks
@@ -409,11 +389,6 @@ it. If the guests paid on both boxes, refund this box's payment
 saves the same list for your accountant.
 
 Answer for [online orders for collection](table-service.md#copied-collection) in **Bills**.
-
-The report notice also tells you when returned invoices are recorded, independently of the dates
-you select. Follow the notice’s **Check handover intervals** link; **Returned invoices** is below
-the intervals. Check the invoices’ original issue dates. Use the figures displayed in each report;
-do not add the list’s amounts to report totals.
 
 ## This box cannot reach the spare box {#waiting}
 

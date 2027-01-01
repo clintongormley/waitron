@@ -249,6 +249,10 @@ Fins que hi arribin els seus, a **Sistema → Servidors** del nou hi diu **S’e
 Mentrestant no pots tornar a traspassar el local ni retirar l’antic. Si a la pàgina de l’antic
 encara hi diu que envia dades quan el nou ja no espera, deixa’l encès.
 
+Si l’antic deixa d’enviar dades abans que el nou deixi d’esperar, reinicia’l perquè les torni a
+enviar. Si diu que el principal no ha pogut desar algunes hores, reiniciar-lo no serveix.
+[Descarrega’n les dades](servers.md#handed-over).
+
 Les vendes i els pagaments que retorna l’antic compten a **Vendes i cobraments** el dia que arriben, perquè
 els totals d’un dia ja no canvien un cop escrit l’informe. Si l’antic va vendre 123,45 € el dia 23 i els retorna el 24, l’informe
 del 24 inclou aquests 123,45 € i ho indica sota els diners rebuts i sota **Total brut**. L’efectiu que
@@ -406,47 +410,18 @@ La pàgina fa servir la llengua que prefereix el navegador entre l’anglès, el
 
 ## Comprova els intervals del traspàs {#reconciliation}
 
-Després d’un canvi d’emergència, obre **Intervals del traspàs** a **Sistema** per revisar el període
-del qual pot faltar activitat. Et cal permís per veure informes. Hi trobaràs el principal anterior
-i el nou, l’hora de l’última venda o comanda de la còpia, les hores de declaració i activació
-i el motiu del canvi. Totes les hores són les del local. Si l’hora és desconeguda, la còpia
-no contenia cap venda ni comanda amb data. Encara hi poden faltar diners.
+Després d’un canvi d’emergència o d’una restauració, obre **Intervals del traspàs** a **Sistema**.
+Et cal permís per veure informes. Totes les hores són les del local.
 
-Els informes de vendes, arqueig, categories i IVA mostren un avís de traspàs amb un enllaç
-a la llista. Revisa les dates abans de decidir si les xifres cobreixen el període que necessites.
-Actualitza l’estat del traspàs per tornar-ho a comprovar. L’avís es manté després de rebre l’inventari.
-
-Actualitza els intervals per comprovar la recepció de l’inventari. Si està confirmada, el nou
-servidor ha comptabilitzat tots els lots anunciats per l’antic. Això no confirma l’activitat
-ni els imports que falten, ni reconstrueix els arquejos. Si falta la confirmació, cal completar
-el retorn. Si l’antic ha deixat d’enviar dades, reinicia’l mentre encara té l’accés restringit
-perquè les torni a enviar. Si diu que el principal no ha pogut desar algunes hores, reiniciar-lo
-no serveix. [Descarrega’n les dades](servers.md#handed-over).
-
-Sota els intervals, **Factures retornades** mostra cada factura rebuda amb el servidor d’origen,
-la instal·lació que la va generar, la data d’emissió original i els imports registrats.
-Al costat del codi de tipus hi ha la descripció. Les rectificacions i les factures anul·lades
-apareixen per separat. **No consta** indica que falta l’import al registre. Cerca les factures,
-ordena-les per **Primera recepció** i fes servir els botons de pàgina per veure’n més.
-**Actualitza les factures** torna a la primera pàgina.
-
-El seguiment comença amb aquesta funció. No s’hi afegeixen les factures que ja eren a la còpia.
-Una llista buida no descarta retorns anteriors. Per trobar un compte facturat als dos servidors,
-consulta els comptes anteriors al canvi o la restauració, més avall.
-
-Hi veuràs com ha acabat cada compte que estava obert o imprès a la còpia inicial.
-Si encara falta la resposta a [**La taula ja ha pagat?**](table-service.md#copied-bill),
+**Comptes d’abans d’un traspàs o d’una restauració** mostra com ha acabat cada compte que estava
+obert o imprès a la còpia inicial. Si encara falta la resposta a
+[**La taula ja ha pagat?**](table-service.md#copied-bill),
 respon al punt de venda des de la taula o des del Taulell. Si hi ha dues factures, l’antic va cobrar el compte
 i el nou també en va emetre una factura. Si els clients van pagar als dos servidors,
 [retorna el pagament del nou](table-service.md#give-money-back).
 Si pots exportar informes, descarrega el full de càlcul amb la mateixa llista per a la gestoria.
 
 Respon per les [comandes en línia per recollir](table-service.md#copied-collection) a **Comptes**.
-
-L’avís dels informes també indica si hi ha factures retornades registrades, independentment
-de les dates triades. Segueix **Comprova els intervals del traspàs** i, a sota, revisa les dates
-d’emissió originals a **Factures retornades**. Fes servir les xifres de cada informe sense
-sumar-hi els imports de la llista.
 
 ## Aquest servidor no pot connectar amb el servidor de reserva {#waiting}
 
