@@ -25,6 +25,7 @@ import { businessDayNow } from "./rota-format.js";
 import { formatDayNumber, formatWeekday } from "@waitron/shared";
 import {
   baseStyles,
+  buttonRowStyles,
   ListRefusalActions,
   HorizontalSwipe,
   periodStepper,
@@ -160,7 +161,7 @@ export class RotaView extends LitElement {
       .unpainted h3 {
         margin: 0 0 var(--wt-space-2);
       }
-      .unpainted h3:has(+ .actions),
+      .unpainted h3:has(+ .button-row),
       .unpainted p {
         margin: 0 0 var(--wt-space-3);
       }
@@ -185,12 +186,8 @@ export class RotaView extends LitElement {
         justify-content: flex-start;
         margin-inline-start: 0;
       }
-      .unpainted .actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
     `,
+    buttonRowStyles,
     dayStripStyles,
   ];
   @property({ attribute: false }) api!: StaffingApi;
