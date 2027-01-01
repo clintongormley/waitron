@@ -436,7 +436,9 @@ queued and running jobs require the current attempt's label.
 After validating the inventory, the watchdog ends the wait early if a queued server job
 without a runner has already waited at least five minutes. It measures from `started_at`,
 falling back to `created_at` when the start is null or missing. A job without a usable
-timestamp follows ordinary polling. After the wait the watchdog dispatches
+timestamp follows ordinary polling. Dispatching sooner can request a health check
+for a job that would have found a runner during the remaining polls.
+After the wait the watchdog dispatches
 `server-health.yml` on `main`. A valid waiting inventory and accepted dispatch pass this
 watchdog; incomplete inventories and refused dispatches fail it. The shell retains its
 1,260-second outer deadline inside a 22-minute job. Timeout selection prefers

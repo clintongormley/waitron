@@ -1466,6 +1466,18 @@ exit "$status"
     expect(result.sleeps).toEqual(sleeps);
     expect(recoveryDispatches(result)).toHaveLength(1);
   });
+  it.each([
+    ["in_progress", 0],
+    ["queued", 9],
+  ])("keeps polling an old %s job with runner id %i", (status, runner_id) => {
+    const jobs = inventory((entries) => {
+      Object.assign(entries[0], { status, runner_id, created_at: "1970-01-01T00:01:40Z" });
+    });
+    const result = runWatch({ now: 400, polls: [pages(jobs)] }, { SLEEP_OVERRUN: "0" });
+    expect(result.status, result.output).toBe(0);
+    expect(result.elapsed).toBe(700);
+    expect(recoveryDispatches(result)).toHaveLength(1);
+  });
   it("waits five minutes before requesting independent recovery of a queued run", () => {
     const result = runWatch({}, { SLEEP_OVERRUN: "0" });
     expect(result.status, result.output).toBe(0);
