@@ -202,7 +202,7 @@ async function storedLines(
 }
 
 /**
- * Refuses a line no cell at this address may store. The menu check passes over a line the cell
+ * The menu check passes over a line the cell
  * already stores with the same target: a later menu change does not invalidate a saved line.
  */
 async function validatePeriodLines(

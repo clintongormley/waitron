@@ -3317,7 +3317,7 @@ describe("saving a cell's period choices", () => {
       expect(await storedLines(tx)).toEqual([]);
     }));
 
-  it("checks the route and its period stations in one read", async () =>
+  it("reads stations once when saving a route with an upper-case period station id", async () =>
     scoped(async (tx) => {
       const f = await choicesFixture(tx);
       const session = (
@@ -3326,7 +3326,7 @@ describe("saving a cell's period choices", () => {
       const prepared = vi.spyOn(session, "prepareQuery");
       try {
         await setRoutingCell(tx, everyZone(f), station(f.upstairs), [
-          line(f.lunch, station(f.downstairs)),
+          line(f.lunch, station(f.downstairs.toUpperCase())),
         ]);
         expect(
           prepared.mock.calls.filter(([query]) => query.sql.includes('from "kitchen_stations"')),
