@@ -30,7 +30,8 @@ Line numbers and trial patches: lane O, `receipts/a2771/entry6-lines.txt`.
   emails move, without an address. Cloud lists such a box's access as `unconfigured`, and B reads that,
   so the boxes send each other nothing new. A restaurant that turned access on and later off does not
   move in a planned change, nor in an emergency once A has renewed: **Connect to Cloud** there. Turning
-  access off sends that renewal at once; if Cloud cannot be reached, the next renewal tells it.
+  access off sends that renewal at once, and turning it on again sends one that names B; if Cloud
+  cannot be reached, the next renewal tells it.
 
 ## How Cloud knows the switch is genuine
 

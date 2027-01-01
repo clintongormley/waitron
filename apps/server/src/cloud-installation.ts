@@ -474,7 +474,8 @@ export function installationClient<T extends CloudInstallationCredentials>(
   const c = (state.lifecycle ??= { unavailable: false, revoked: false });
   async function currentRenewalBody() {
     const body = await renewalBody(state, validateEmergencySpare);
-    if (body === "{}") delete state.emergencySpare;
+    // Kept while access is off, so that turning it on can name the spare at once.
+    if (body === "{}" && canHandOver(state)) delete state.emergencySpare;
     return body;
   }
   async function exchange(

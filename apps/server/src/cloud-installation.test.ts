@@ -379,7 +379,7 @@ it("names a spare source unless access was turned on and later off, and forgets 
   }
 });
 
-it("tells Cloud at once, without waiting for it, that turning access off withdraws the spare", async () => {
+it("tells Cloud at once, without waiting for it, when turning access off or on withdraws or names the spare", async () => {
   const f = await installationFixture(undefined, {
     remoteAccess: () => ({ state: "ready", configuration: {} }),
   });
@@ -427,16 +427,43 @@ it("tells Cloud at once, without waiting for it, that turning access off withdra
     await idle();
 
     await client.setRemoteAccess(false, async () => {});
-    await client.setRemoteAccess(true, async () => {});
     expect(sent()).toEqual([withdrawn]);
+    await client.setRemoteAccess(true, async () => {});
+    await vi.waitFor(() => expect(sent()).toEqual([withdrawn, named]));
+    await idle();
+    await client.setRemoteAccess(true, async () => {});
+    await client.setOutsideDashboard(false, async () => {});
+    expect(sent()).toEqual([withdrawn, named]);
+
+    // Off for longer than a lease: the ordinary renewal in between still leaves the spare to name.
+    await client.setRemoteAccess(false, async () => {});
+    await idle();
+    const off = await saved();
+    delete off.lifecycle.lease;
+    await writeFile(path, JSON.stringify(off));
+    await client.refresh();
+    f.requests.length = 0;
+    const brokenTunnel = createCloudConnection({
+      ...f.options,
+      tunnelDir: path,
+      validateEmergencySpare: async () => true,
+    });
+    await expect(brokenTunnel.setRemoteAccess(true, async () => {})).rejects.toThrow();
+    await idle();
+    expect(sent()).toEqual([withdrawn]);
+    f.requests.length = 0;
+    await client.setRemoteAccess(true, async () => {});
+    await vi.waitFor(() => expect(sent()).toEqual([named]));
+    await idle();
+    f.requests.length = 0;
 
     f.offline();
     await client.setRemoteAccess(false, async () => {});
     await vi.waitFor(async () => expect((await saved()).lifecycle.unavailable).toBe(true));
-    expect(sent()).toEqual([withdrawn, withdrawn]);
+    expect(sent()).toEqual([withdrawn]);
     f.online();
     await client.refresh(new AbortController().signal);
-    expect(sent().slice(0, 3)).toEqual([withdrawn, withdrawn, withdrawn]);
+    expect(sent().slice(0, 2)).toEqual([withdrawn, withdrawn]);
     await idle();
   } finally {
     await f.close();

@@ -144,10 +144,11 @@ the spare would use, and names them in its renewal, on a practice or a Live box 
 offers its connection in a planned handover, only while access from outside is on or Cloud lists
 `remote_access` as `unconfigured`. The new box turns access on unless Cloud answers `unconfigured`. If
 access was turned on and later off, you use **Connect to Cloud** on the new box. If the main box holds a
-spare to name, turning access off sends a renewal that names none at once, without waiting for the
-answer. If Cloud cannot be reached at that moment, the next renewal tells it, tried about once a minute.
-If the main box fails before Cloud has that renewal, the connection still moves and access is on. After
-an emergency takeover
+spare, turning access off or on sends a renewal at once, without waiting for the answer: off names
+none, on names the spare. If Cloud cannot be reached at that moment, the next renewal tells it, tried
+about once a minute. If the main box fails before Cloud has the renewal for off, the connection still
+moves and access is on. A spare that joined while access was off is named at the first ordinary renewal
+after access is turned on, up to about 50 minutes later. After an emergency takeover
 the spare sends Cloud the new signed list with those keys and saves the connection Cloud gives it. Cloud
 then returns that list as `emergencyChart` on a revoked reply to the old main box, which
 [stops](conventions-data.md#a-main-box-stops-on-its-spares-list-from-cloud) if the list passes

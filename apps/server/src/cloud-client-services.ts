@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { encodeEmergencySpareRenewal } from "@waitron/contract";
 import { AppError } from "@waitron/shared";
 import { registeredAddressLookup } from "./cloud-address-lookup.js";
 import { fetchBillingDisplay, type BillingDisplay, type BillingRefusal } from "./cloud-billing.js";
@@ -211,17 +212,20 @@ export function createCloudClientServices({
 
   return {
     runSwitch,
-    /** Until a renewal names no spare, Cloud would open the address again on a spare that takes over. */
+    /** Until a renewal says so, Cloud would open the address on a spare after "off", or refuse it after "on". */
     async saveRemoteAccess(state: SavedCloudState, enabled: boolean) {
-      const named = state.emergencySpare && canHandOver(state);
+      const named = canHandOver(state);
       state.remoteAccessEnabled = enabled;
-      const withdrawn = named && !canHandOver(state);
-      if (withdrawn)
-        (state.lifecycle ??= { unavailable: false, revoked: false }).pending =
-          pendingRequest("renew");
+      const changed = state.emergencySpare && named !== canHandOver(state);
+      if (changed)
+        (state.lifecycle ??= { unavailable: false, revoked: false }).pending = pendingRequest(
+          "renew",
+          undefined,
+          named ? "{}" : encodeEmergencySpareRenewal(state.emergencySpare!),
+        );
       await save(state);
       // Not awaited: the switch never waits for Cloud. The connection job sends a failed one again.
-      if (withdrawn) void leaseState().catch(() => {});
+      if (changed) void leaseState().catch(() => {});
     },
     leaseState,
     recordRefusal,
