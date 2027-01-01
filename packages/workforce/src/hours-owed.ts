@@ -466,6 +466,16 @@ function settledBooks(input: HoursOwedInput, extraWorked: MonthlyExtras) {
   return books;
 }
 
+export function previewTimeOff(input: HoursOwedInput, draft: OwedMonth[]) {
+  const books = settledBooks(input, new Map());
+  lapse(books, addDay(input.today, -1));
+  for (const month of draft) settleMonth(books, month, input.ending);
+  return {
+    totalMinutes: total(books),
+    owed: books.owed.map(({ minutes, by }) => ({ minutes, by })),
+  };
+}
+
 /** The oldest month still to settle, when no more hours can be planned in it. */
 function knownOpenMonth(input: HoursOwedInput): OwedMonth | null {
   const { months, today, ending, rotaUntil } = input;

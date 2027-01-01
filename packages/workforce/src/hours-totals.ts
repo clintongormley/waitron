@@ -22,7 +22,7 @@ import type { ContractHours } from "./contract-hours.js";
 import { closedPayrollTotals, combineChanges, payrollAdjustments } from "./hours-totals-payroll.js";
 import type { RotaShift } from "./attendance-contract.js";
 import { hoursDifferences } from "./hours-differences.js";
-import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
+import { difference, hoursOwed, previewTimeOff, payrollMonth, totalHours } from "./hours-owed.js";
 import type { GivenMonth, HoursOwed, MonthlyExtras, OwedMonth } from "./hours-owed.js";
 import {
   dayInRun,
@@ -231,6 +231,7 @@ async function readRotaUntil(tx: Transaction, today: string): Promise<string | n
 
 type PlanningShift = RotaShift & { personId: string; id: string };
 export interface RosterPlan {
+  draft?: boolean;
   data: WorkRulesData;
   shifts: readonly PlanningShift[];
 }
@@ -286,9 +287,13 @@ function runMonth(
   { contracts, countFrom, given }: CountedRun,
   month: string,
   allowanceMonths: number,
+  week?: string,
 ): RunMonth {
   const { start, end } = periodOf(month);
-  const period = { start: latest(start, countFrom), end };
+  const period = {
+    start: latest(start, countFrom, week ?? start),
+    end: week ? earliest(end, addDay(week, 7)) : end,
+  };
   const parts = contractParts({ ...data, contracts }, personId, period);
   const hours = contractHours({ parts, leave, publicHolidays, country });
   return {
@@ -439,7 +444,13 @@ export function runTotals(
   person: Person,
   run: CountedRun,
   asked: string,
-): { totals: RunTotals; month: RunMonth; counted: RunMonth[]; extraWorked: MonthlyExtras } {
+): {
+  totals: RunTotals;
+  month: RunMonth;
+  counted: RunMonth[];
+  extraWorked: MonthlyExtras;
+  preview: (week: string) => ReturnType<typeof previewTimeOff>;
+} {
   const { data, country, today } = venue;
   const { contracts, startsOn, ending, countFrom, before } = run;
   const rulesAt = (day: string) =>
@@ -528,6 +539,15 @@ export function runTotals(
     extraWorked.set(month, { over, counted: over, projected });
   }
   return {
+    preview(week) {
+      const keys = new Set([monthOf(week), monthOf(addDay(week, 6))]);
+      const draft = [...keys]
+        .filter((key) => key >= monthOf(today) && !venue.closedAt.has(key))
+        .map((key) =>
+          runMonth(venue, person, run, key, eligible.get(Number(key.slice(0, 4))) ?? 0, week),
+        );
+      return previewTimeOff(input, draft);
+    },
     extraWorked,
     counted,
     month: months.find(({ month }) => month === asked)!,

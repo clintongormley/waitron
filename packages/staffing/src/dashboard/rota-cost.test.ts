@@ -244,11 +244,18 @@ it.each([true, false])(
     expect(getComputedStyle(deadlines[0]!).color).not.toBe(getComputedStyle(deadlines[2]!).color);
     grid.rules = {
       ...grid.rules,
+      draftTimeOff: {
+        ana: {
+          totalMinutes: 212 * 60,
+          owed: [...grid.timeOff!.get("ana")!.owed, { minutes: 360, by: "2027-03-31" }],
+        },
+      },
       yearExtra: { ana: { includePlan: false, usedMinutes: 16 * 60, limitMinutes: 18 * 60 } },
     };
     await grid.updateComplete;
     await content.updateComplete;
     expect(year!.lines).toEqual([{ label: "Worked and planned", value: "16 / 18 h" }]);
+    expect(owed!.total).toBe("212\u00a0h");
     grid.rules = workRules({ maxExtraWeekMinutes: 360 }, { ana: 1800 });
     await grid.updateComplete;
     await content.updateComplete;

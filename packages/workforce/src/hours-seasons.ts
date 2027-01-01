@@ -222,7 +222,8 @@ export async function readWeekRules(
       profile.fullTime && (profile.figures ?? country.noProfile).extraHours.kind === "paid";
     const checkPaid =
       paysExtra(rules) && (rules.figures ?? country.noProfile).maxPaidYearMinutes !== null;
-    if (!allowance && !checkPartTime && !checkPaid) continue;
+    const preview = planning.draft && rota.some(({ date }) => weekStartOf(date) === week);
+    if (!allowance && !checkPartTime && !checkPaid && !preview) continue;
     const eligible = yearParts(terms, personId, {
       start: year + "-01-01",
       end: year + 1 + "-01-01",
@@ -232,6 +233,8 @@ export async function readWeekRules(
     );
     const { allowanceMinutes } = yearLimits(rules, country, months);
     const summary = runTotals(venue, person, run, month);
+    if (preview) (data.draftTimeOff ??= {})[personId] = summary.preview(week);
+    if (!allowance && !checkPartTime && !checkPaid) continue;
     const payroll = rules.fullTime
       ? paidYear(venue, run, summary.totals.owed, month, rules, summary.totals.payroll)
       : undefined;

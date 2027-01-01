@@ -1614,6 +1614,60 @@ describe("roster warnings while planning", () => {
     }
   });
 
+  it("previews six hours off for the selected draft alone and leaves the saved balance alone", async () => {
+    await seedRules({
+      extraHours: { kind: "time_off", months: 4, backMinutesPerHour: 60 },
+    });
+    await busy("2026-03-23", "published");
+    await busy("2026-03-02", "draft");
+    const [job] = await suite.db
+      .select()
+      .from(employments)
+      .where(eq(employments.personId, personId));
+    const prior = { minutes: 44 * 60, by: "2026-05-31" };
+    await suite.db.insert(workforce.beforeWaitron).values({
+      employmentId: job!.id,
+      countFrom: "2026-01-01",
+      owedMinutes: prior.minutes,
+      owedBy: prior.by,
+    });
+    await busy("2026-03-23", "draft");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
+      const session = await withTransaction(suite.db, (tx) =>
+        startManagementSession(tx, { method: "password", personId }),
+      );
+      const response = await read("2026-03-23", `${MANAGEMENT_COOKIE}=${session.token}`);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        rules: {
+          draftTimeOff: {
+            [personId]: {
+              totalMinutes: 50 * 60,
+              owed: [prior, { minutes: 360, by: "2026-07-31" }],
+            },
+          },
+        },
+      });
+      const saved = await send(
+        mountApp(),
+        "GET",
+        "/management-api/roster/time-off?week=2026-03-23",
+        {
+          cookie: MANAGEMENT_COOKIE + "=" + session.token,
+        },
+      );
+      expect(await saved.json()).toContainEqual({
+        personId,
+        totalMinutes: prior.minutes,
+        owed: [prior],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps day/week warnings in the requested week", async () => {
     await seedRules({ maxDayMinutes: 60, maxWeekMinutes: 120 });
     for (const day of ["2026-02-24", "2026-03-03", "2026-03-10"])

@@ -12,6 +12,7 @@ export type RuleSource =
   | { kind: "limit" }
   | { kind: "contract" };
 export interface WorkRulesData {
+  draftTimeOff?: Record<string, Pick<import("./hours-owed.js").HoursOwed, "totalMinutes" | "owed">>;
   /** Yearly allowance left before counting the selected week, by Monday and person. */
   weekAllowanceMinutes?: Record<string, Record<string, number>>;
   /** Finished months already include the worked hours for the selected week. */

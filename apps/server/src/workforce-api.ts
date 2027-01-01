@@ -179,13 +179,14 @@ async function readRosterBreaches(
   const data = await readWorkRules(tx, { personIds });
   const today = businessDayAt(clock, now);
   const year = week.slice(0, 4);
-  const { byWeek } = await readRotaRows(
+  const { byWeek, selected } = await readRotaRows(
     tx,
     weekStartOf(latest(year + "-01-01", addDay(today, -1))),
     weekStartOf(year + "-12-31"),
   );
   const rules = await readWeekRules(tx, week, personIds, now, {
     data,
+    draft: selected.get(week)?.status === "draft",
     shifts: [...byWeek.values()].flat().map(({ shiftId: id, ...shift }) => ({ ...shift, id })),
   });
   return {
