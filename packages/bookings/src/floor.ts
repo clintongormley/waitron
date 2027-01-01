@@ -1,16 +1,14 @@
-import { and, asc, count, eq, gte, inArray, lt, ne } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import { tableExists, readVenueClock, type Transaction } from "@waitron/db";
 import type { FloorAnnotator, FloorDestinationBooking } from "@waitron/module";
 import { AppError, businessDayAt } from "@waitron/shared";
 import { bookingSaleIds, getBooking, heldTables, markSeated, updateBooking } from "./bookings.js";
 import { HOLDS_TABLES } from "./holds-tables.js";
+import { readLateAt } from "./online/settings.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 import { insertTables } from "./booking-rows.js";
 import { walkInReach } from "./walk-in-reach.js";
 import { safeTimeZone } from "./wall-clock.js";
-
-/** How long a reservation stays on the floor after its time, for a guest running late. */
-const RESERVATION_GRACE_MINUTES = 30;
 
 async function floorDay(tx: Transaction, now: Date) {
   const clock = await readVenueClock(tx);
@@ -25,16 +23,17 @@ function bookedOn(day: string) {
   return and(inArray(bookings.status, HOLDS_TABLES), eq(bookings.businessDay, day));
 }
 
-export function floorGraceStart(now: Date) {
-  return minute(now, -RESERVATION_GRACE_MINUTES);
+/** A party is expected until the end of its stay, however late. */
+export function stayNotOver(now: Date) {
+  return gt(bookings.untilAt, now.toISOString());
 }
 
 function bookedFrom(day: string, now: Date) {
-  return and(bookedOn(day), gte(bookings.arrivesAt, floorGraceStart(now)));
+  return and(bookedOn(day), stayNotOver(now));
 }
 
 function due(now: Date) {
-  return and(gte(bookings.arrivesAt, floorGraceStart(now)), lt(bookings.arrivesAt, minute(now, 1)));
+  return and(stayNotOver(now), lt(bookings.arrivesAt, minute(now, 1)));
 }
 
 function bookedAtMinute(tableId: string, date: string, time: string) {
@@ -64,10 +63,7 @@ async function refuseBookedAtMinute(
 
 export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
   async annotate(tx, now, tableIds) {
-    const result = new Map<
-      string,
-      { reservedTime: string | null; nextDay?: true; reservationDue?: true }
-    >();
+    const result: Awaited<ReturnType<FloorAnnotator["annotate"]>> = new Map();
     for (const id of tableIds) result.set(id, { reservedTime: null });
     if (tableIds.length === 0) return result;
 
@@ -79,22 +75,30 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         bookingTime: bookings.bookingTime,
         bookingDate: bookings.bookingDate,
         arrivesAt: bookings.arrivesAt,
+        departmentId: bookings.departmentId,
+        status: bookings.status,
       })
       .from(bookings)
       .innerJoin(bookingTables, eq(bookingTables.bookingId, bookings.id))
       .where(and(inArray(bookingTables.tableId, tableIds), bookedFrom(date, now)))
       .orderBy(bookingTables.tableId, asc(bookings.arrivesAt));
 
+    if (rows.length === 0) return result;
+    // The floor is polled, and nobody is late before they are due.
+    const arrived = rows.some((r) => r.arrivesAt <= now.toISOString());
+    const lateAt = arrived ? await readLateAt(tx) : () => null;
     for (const r of rows) {
       if (r.tableId === null) continue;
       // Rows are ordered by time within each table, so the first one seen wins.
       const existing = result.get(r.tableId);
       if (existing !== undefined && existing.reservedTime === null) {
         const reservedTime = r.bookingTime.slice(0, 5);
+        const lateFrom = lateAt(r);
         result.set(r.tableId, {
           reservedTime,
           ...(r.bookingDate > date ? { nextDay: true as const } : {}),
           ...(r.arrivesAt < minute(now, 1) ? { reservationDue: true as const } : {}),
+          ...(lateFrom !== null && now.toISOString() >= lateFrom ? { late: true as const } : {}),
         });
       }
     }
@@ -212,7 +216,11 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
             lt(bookings.arrivesAt, minute(now, 31)),
           ),
         )
-        .orderBy(asc(bookings.arrivesAt), asc(bookings.id))
+        .orderBy(
+          sql`abs(unixepoch(${bookings.arrivesAt}) - unixepoch(${now.toISOString()}))`,
+          desc(bookings.arrivesAt),
+          asc(bookings.id),
+        )
         .limit(1);
       if (booking === undefined) return null;
       const paid = waitingTotal && (await waitingTotal(await bookingSaleIds(tx, booking.id)));

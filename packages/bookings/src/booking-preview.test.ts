@@ -14,7 +14,7 @@ import { localTimeOccurrences } from "@waitron/venue-service";
 import { BOOKINGS_PERMISSIONS } from "./permissions.js";
 import { BOOKINGS_ROUTES } from "./routes.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
-import { keptFor, paintDay } from "./testing/booking-slot.js";
+import { keptFor, paintDay, sittings } from "./testing/booking-slot.js";
 import { fakeCore, type FakeCore } from "./testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 
@@ -136,6 +136,10 @@ const stored = async () => ({
 async function savedTables(id: string) {
   const reply = await app.request(`${PATH}/${id}`, { headers: { cookie: manager } });
   return ((await reply.json()) as { tables: unknown }).tables;
+}
+async function savedEnd(id: string) {
+  const { untilAt, untilSet } = (await stored()).bookings.find((b) => b.id === id)!;
+  return [untilAt.slice(11, 16), untilSet];
 }
 /** A couple Waitron put at `name`, with every other table shown again afterwards. */
 async function placed(contactName: string, name: keyof typeof tables, more?: Body) {
@@ -417,6 +421,45 @@ it.each([
   },
 );
 
+it("gives a booking its usual end again once staff empty the one they set", async () => {
+  await withTransaction(suite.db, (tx) =>
+    paintDay(tx, dining.departmentId, DAY, { "20:00-23:30": keptFor(150) }),
+  );
+  const bookingId = await book("Ines", { until: "23:00" });
+  const other = await book("Lee", { until: "23:00" });
+  const change = async (id: string, more: Body, until: string, untilSet: boolean) => {
+    const slotOnly = { bookingDate: DAY, bookingTime: "20:00", bookingId: id, ...more };
+    expect((await answer(slotOnly)).until).toBe(until);
+    expect((await send("POST", `${PATH}/preview`, slotOnly)).body.until).toBe(until);
+    expect(await send("PATCH", `${PATH}/${id}`, more)).toMatchObject({ status: 204 });
+    const row = (await stored()).bookings.find((b) => b.id === id)!;
+    const untilAt = new Date(`${DAY}T${until}+01:00`).toISOString();
+    expect(row).toMatchObject({ untilAt, untilSet });
+  };
+  await change(bookingId, { until: "22:00" }, "22:00", true);
+  await change(bookingId, { partySize: 3 }, "22:00", true);
+  await change(bookingId, { until: null }, "22:30", false);
+  await change(bookingId, { bookingTime: "21:00" }, "23:30", false);
+  await change(other, { until: null, bookingTime: "21:00" }, "23:30", false);
+  expect((await answer({ until: null })).until).toBe("22:30");
+  expect(await savedEnd(await book("Added", { until: null }))).toEqual(["21:30", false]);
+});
+
+it("gives no end for the last sitting, as the save stores it", async () => {
+  await withTransaction(suite.db, (tx) =>
+    paintDay(tx, dining.departmentId, DAY, { "20:00-23:30": sittings("20:30", "22:30") }),
+  );
+  const bookingId = await book("Ines", { bookingTime: "20:30" });
+  const last = { bookingId, bookingTime: "22:30" };
+  expect((await answer({ bookingId, bookingTime: "20:30" })).until).toBe("22:30");
+  for (const more of [last, { ...last, partySize: undefined }, { bookingTime: "22:30" }])
+    expect((await answer(more)).until).toBeNull();
+  expect((await answer({ ...last, until: "23:45" })).until).toBe("23:45");
+  expect((await send("PATCH", `${PATH}/${bookingId}`, { bookingTime: "22:30" })).status).toBe(204);
+  expect((await stored()).bookings[0]).toMatchObject({ openEnded: true });
+  expect((await answer(last)).until).toBeNull();
+});
+
 it("chooses in the zones painted at the new time, as the save does", async () => {
   await withTransaction(suite.db, (tx) =>
     paintDay(tx, dining.departmentId, DAY, {
@@ -549,6 +592,20 @@ it.each(["person", "waitron"])("names a booking a %s put at the chosen table", a
   });
   expect(await savedTables(await book("Three", body))).toEqual([tables["4"]]);
   expect(await savedTables(other)).toEqual([tables["4"]]);
+});
+
+it("gives no end for a booking at the chosen table that is open ended", async () => {
+  await withTransaction(suite.db, (tx) =>
+    paintDay(tx, dining.departmentId, DAY, { "20:00-23:30": sittings("20:30") }),
+  );
+  const at = { bookingTime: "20:30", tables: [tables["4"].id] };
+  await book("Ines Prats", at);
+  expect((await answer(at)).problem).toMatchObject({
+    kind: "taken",
+    from: "20:30",
+    until: null,
+    guestName: "Ines Prats",
+  });
 });
 
 it("offers a table free without a move, in the taken table's zone before the others", async () => {

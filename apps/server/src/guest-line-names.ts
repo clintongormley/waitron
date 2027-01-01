@@ -1,5 +1,5 @@
 import type { Transaction } from "@waitron/db";
-import { readContentLanguages, readReceiptLanguage } from "@waitron/menu";
+import { readGuestLanguages } from "@waitron/menu";
 import type { ZoneMenuOffer } from "@waitron/module";
 import {
   matchLocale,
@@ -14,8 +14,7 @@ import {
 import { sameStaffAnswer } from "./modifier-selection.js";
 
 export async function readGuestLanguage(tx: Transaction, acceptLanguage: string | undefined) {
-  const { locale: fallback } = await readReceiptLanguage(tx);
-  const languages = await readContentLanguages(tx, fallback);
+  const { languages, fallback } = await readGuestLanguages(tx);
   const locale = matchLocale(
     parseAcceptLanguage(acceptLanguage),
     languages.languages,

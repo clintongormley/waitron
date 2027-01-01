@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
@@ -11,15 +12,18 @@ import {
 } from "@waitron/db";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { hashPin, startManagementSession } from "@waitron/identity";
+import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { BOOKINGS_PERMISSIONS } from "../permissions.js";
 import { BOOKINGS_ROUTES } from "../routes.js";
 import { bookingPaintDays } from "../schema/booking-paint.js";
 import { bookingProfiles } from "../schema/booking-profiles.js";
 import { fakeCore } from "../testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "../testing/migrations.js";
 import { STANDARD_PROFILE, type BookingProfile } from "./profile.js";
+
+registerModulePermissions(BOOKINGS_PERMISSIONS);
 
 const suite = useVenueDb({ migrations: BOOKINGS_TEST_MIGRATIONS, timeoutMs: 60_000 });
 
@@ -168,6 +172,110 @@ describe("the online booking settings routes", () => {
       body: { error: { code, params } },
     });
     expect(await send("GET", settings(room))).toMatchObject({ body: { revision: 0 } });
+  });
+});
+
+describe("the pause routes", () => {
+  const PAUSES = "/management-api/bookings/pauses";
+  const at = (departmentId: string, what = "pause") =>
+    `/management-api/bookings/departments/${departmentId}/${what}`;
+  const turn = async (departmentId: string, enabled: boolean, expectedRevision: number) => {
+    const doc = {
+      enabled,
+      opens: { kind: "daily", days: 60 },
+      lastBookingMinutes: 60,
+      lastChangeMinutes: 120,
+      lateMinutes: 15,
+      message: {},
+    };
+    const saved = await send("PUT", at(departmentId, "settings"), { doc, expectedRevision });
+    expect(saved.status).toBe(200);
+  };
+  const listed = (...rows: [departmentId: string, department: string, paused: boolean][]) => ({
+    status: 200,
+    body: rows.map(([departmentId, department, paused]) => ({ departmentId, department, paused })),
+  });
+
+  it("pause and resume one department, and say whether it takes online bookings", async () => {
+    const is = (enabled: boolean, paused: boolean) => ({ status: 200, body: { enabled, paused } });
+    await turn(room, true, 0);
+    expect(await send("GET", PAUSES)).toEqual(listed([room, "Room", false]));
+    expect(await send("POST", at(room), { paused: true })).toEqual(is(true, true));
+    expect(await send("GET", PAUSES)).toEqual(listed([room, "Room", true]));
+    expect(await send("POST", at(bar), { paused: false })).toEqual(is(false, false));
+    expect(await send("POST", at(room), { paused: false })).toEqual(is(true, false));
+    expect(await send("GET", PAUSES)).toEqual(listed([room, "Room", false]));
+  });
+
+  it("pause nothing while online booking is off, so that none starts when it is switched on", async () => {
+    const isOff = { status: 200, body: { enabled: false, paused: false } };
+    expect(await send("POST", at(room), { paused: true })).toEqual(isOff);
+    await turn(room, true, 0);
+    expect(await send("GET", PAUSES)).toEqual(listed([room, "Room", false]));
+
+    await send("POST", at(room), { paused: true });
+    await turn(room, false, 1);
+    expect(await send("POST", at(room), { paused: false })).toEqual(isOff);
+    await turn(room, true, 2);
+    expect(await send("GET", PAUSES)).toEqual(listed([room, "Room", false]));
+  });
+
+  it("list the departments that take online bookings, the default one first, then by name", async () => {
+    expect(await send("GET", PAUSES)).toEqual(listed());
+    await turn(room, true, 0);
+    await turn(bar, true, 1);
+    await send("POST", at(room), { paused: true });
+    expect(await send("GET", PAUSES)).toEqual(listed([bar, "Bar", false], [room, "Room", true]));
+    await suite.db.update(departments).set({ isDefault: true }).where(eq(departments.id, room));
+    expect(await send("GET", PAUSES)).toEqual(listed([room, "Room", true], [bar, "Bar", false]));
+    await turn(room, false, 2);
+    expect(await send("GET", PAUSES)).toEqual(listed([bar, "Bar", false]));
+  });
+
+  it("leave out a deleted department, and a pause of an earlier day", async () => {
+    await turn(room, true, 0);
+    await turn(bar, true, 1);
+    await suite.db.insert(storedSettings).values({
+      module: "online_booking_pause",
+      version: 1,
+      revision: 1,
+      doc: { [bar]: { businessDay: "2020-01-01" } },
+    });
+    await suite.db.update(departments).set({ active: false }).where(eq(departments.id, room));
+    expect(await send("GET", PAUSES)).toEqual(listed([bar, "Bar", false]));
+  });
+
+  it("refuse a person without the bookings permission", async () => {
+    const denied = refused(403, "authorization.not_permitted");
+    expect(await send("GET", PAUSES, undefined, staff)).toMatchObject(denied);
+    expect(await send("POST", at(room), { paused: true }, staff)).toMatchObject(denied);
+    // The manager keeps every other permission.
+    await withTransaction(suite.db, (tx) =>
+      removeBuiltInPermissionForTest(tx, "manager", "booking.manage"),
+    );
+    expect(await send("GET", PAUSES)).toMatchObject(denied);
+    expect(await send("POST", at(room), { paused: true })).toMatchObject(denied);
+    expect(await suite.db.select().from(storedSettings)).not.toContainEqual(
+      expect.objectContaining({ module: "online_booking_pause" }),
+    );
+  });
+
+  it("refuse an unknown department", async () => {
+    const missing = refused(404, "department.not_found");
+    expect(await send("POST", at(newId()), { paused: true })).toMatchObject(missing);
+  });
+
+  it.each([
+    ["other", { paused: true, other: 1 }],
+    ["paused", { paused: "yes" }],
+    ["paused", {}],
+  ])("refuse a wrong %s in the body", async (field, body) => {
+    await turn(room, true, 0);
+    expect(await send("POST", at(room), body)).toMatchObject({
+      status: 400,
+      body: { error: { code: "management.request_invalid", params: { field } } },
+    });
+    expect(await send("GET", PAUSES)).toEqual(listed([room, "Room", false]));
   });
 });
 

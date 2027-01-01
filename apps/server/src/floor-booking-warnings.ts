@@ -95,12 +95,18 @@ export async function bookingsForDay(
   tx: Transaction,
   removals: readonly TableRemoval[],
   ids: readonly string[],
-  window: Pick<FloorBookingWindow, "fromDate" | "throughDate"> & { includeSeated?: boolean },
+  {
+    fromDate,
+    throughDate,
+    now,
+  }: Pick<FloorBookingWindow, "fromDate" | "throughDate"> & {
+    /** Null: everybody of those days, as `bookingsOnTables` says. */
+    now: Date | null;
+  },
 ) {
-  const { fromDate, throughDate, includeSeated } = window;
   const result = [];
   for (const removal of removals) {
-    const rows = await removal.bookingsOnTables?.(tx, ids, fromDate, throughDate, includeSeated);
+    const rows = await removal.bookingsOnTables?.(tx, ids, fromDate, throughDate, now);
     if (rows) result.push(...rows);
   }
   return result;

@@ -10,7 +10,7 @@ export { BOOKINGS_CLASSIFICATION } from "./classification.js";
 export { BOOKINGS_CONFIGURATION_TRANSFER } from "./configuration-transfer.js";
 export { BOOKINGS_CUSTOMERS } from "./customer-bookings.js";
 export { BOOKINGS_GUEST_SAVES, changeableUntil } from "./online/guest-booking.js";
-export { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
+export { BOOKINGS_FLOOR_ANNOTATIONS, stayNotOver } from "./floor.js";
 export { BOOKINGS_PAYMENTS } from "./payments-seat.js";
 export { BOOKINGS_MIGRATIONS } from "./migrations.js";
 export { BOOKINGS_PERMISSIONS } from "./permissions.js";
@@ -25,6 +25,7 @@ export { saveSeasonPaint, saveSpecialDayPaint } from "./online/paint.js";
 export type { OfferedTime } from "./online/offer.js";
 export { checkOffer, offerDay, offerDays } from "./online/read-offer.js";
 export type { BookingRefusal } from "./online/refusals.js";
+export { ONLINE_BOOKING_PAUSE, setPause } from "./online/pause.js";
 export { createProfile, deleteProfile } from "./online/profiles.js";
 export {
   guestRules,

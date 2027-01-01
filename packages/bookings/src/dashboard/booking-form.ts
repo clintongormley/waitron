@@ -107,8 +107,8 @@ interface BookingDraft {
   contactPhone: string;
   notes: string;
   departmentId: string;
-  /** Empty while it follows the time. */
-  until: string;
+  /** Empty while nobody has changed it, null once staff emptied the one they had set. */
+  until: string | null;
   choice: TableChoice;
 }
 
@@ -123,7 +123,8 @@ function savedAnswer(booking: Booking | null, tables: NamedTable[]): BookingPrev
     Date.parse(`1970-01-01T${booking.bookingTime}Z`) +
     Date.parse(booking.untilAt ?? "") -
     Date.parse(booking.arrivesAt ?? "");
-  const until = Number.isNaN(end) ? null : new Date(end).toISOString().slice(11, 16);
+  const until =
+    booking.openEnded || Number.isNaN(end) ? null : new Date(end).toISOString().slice(11, 16);
   const notes = { closedTables: [], lostUntil: null, evening: null, past: false };
   return { tables, until, problem: null, alsoBooked: [], ...notes };
 }
@@ -208,7 +209,7 @@ export class BookingForm extends LitElement {
   @state() private contactPhone = "";
   @state() private notes = "";
   @state() private departmentId = "";
-  @state() private until = "";
+  @state() private until: string | null = "";
   @state() private choice: TableChoice = [];
   /** The box's last answer, kept until the next one arrives; null while there is none. */
   @state() private answer: BookingPreview | null = null;
@@ -245,6 +246,7 @@ export class BookingForm extends LitElement {
 
   get #end(): Pick<BookingPreviewInput, "until" | "untilFor"> {
     if (this.until === "") return {};
+    if (this.until === null) return { until: null };
     const from = this.#untilTypedAt;
     return { until: this.until, ...(from && from !== this.time ? { untilFor: from } : {}) };
   }
@@ -580,6 +582,10 @@ export class BookingForm extends LitElement {
       this.#choose([]);
     }
     this[field] = event.detail.value;
+    if (field === "until" && this.until === "" && this.booking?.untilSet) {
+      this.until = null;
+      this.answer &&= { ...this.answer, until: null };
+    }
     this.#scope?.changed();
   }
 

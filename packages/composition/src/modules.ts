@@ -72,6 +72,7 @@ import {
   BOOKINGS_PERSONAL_DATA,
   BOOKINGS_ROUTES,
   BOOKINGS_SEARCH_SOURCE,
+  ONLINE_BOOKING_PAUSE,
   ONLINE_BOOKING_SETTINGS,
 } from "@waitron/bookings";
 import { HANDOVER_BACKUP_VERIFICATION, HANDOVER_PERSONAL_DATA } from "@waitron/handover";
@@ -410,7 +411,7 @@ export const ALL_MODULES: readonly WaitronModule[] = [
       from: "../bookings/drizzle",
     },
     classification: BOOKINGS_CLASSIFICATION,
-    settings: [ONLINE_BOOKING_SETTINGS],
+    settings: [ONLINE_BOOKING_SETTINGS, ONLINE_BOOKING_PAUSE],
     backup: { verification: BOOKINGS_BACKUP_VERIFICATION },
     changes: BOOKINGS_CHANGE_SOURCES,
     routes: BOOKINGS_ROUTES,

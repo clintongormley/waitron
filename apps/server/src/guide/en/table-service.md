@@ -1945,7 +1945,7 @@ are joined and Garcia booked table 4, the warning names table 4 so you know whic
 separate. If the bookings don’t load, you can retry or seat a walk-in.
 
 If the table is still taken when the booking is due, the jobs list on a wide screen shows the table and **Booking due at**
-with the booking time for up to 30 minutes. On the map, press and hold the table.
+with the booking time. On the map, press and hold the table.
 Tap **Move the booking**. Look for the booking time beside
 a table with a booking still waiting or due later that day. The row can also show the guest’s name
 and party size. Choose a table and confirm. A table booked at the same time cannot take this booking.

@@ -1952,7 +1952,7 @@ estan ajuntades i Garcia ha reservat la taula 4, l’avís indica la taula 4 per
 separar. Si les reserves no es carreguen, ho pots tornar a provar o asseure un grup sense reserva.
 
 Si la taula encara està ocupada a l’hora de la reserva, en una pantalla ampla la llista de tasques mostra la taula i **Reserva a les**
-amb l’hora de la reserva durant un màxim de 30 minuts. Al plànol, mantén premuda la taula.
+amb l’hora de la reserva. Al plànol, mantén premuda la taula.
 Toca **Mou la reserva**. Cerca l’hora de la reserva al costat
 d’una taula que tingui una reserva pendent o prevista per a més tard aquell dia. La fila també pot mostrar el nom del client
 i el nombre de comensals. Tria una taula i confirma. Una taula reservada a la mateixa hora no pot acollir aquesta reserva.

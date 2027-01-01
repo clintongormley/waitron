@@ -6,7 +6,7 @@ import {
   type Database,
   type Transaction,
 } from "@waitron/db";
-import { AppError, hasCode, isUuid, isValidEmail } from "@waitron/shared";
+import { AppError, hasCode, isGuestEmail, isUuid } from "@waitron/shared";
 import { collectionDepartments, readCollectionTimes } from "@waitron/venue-service";
 
 import { createOrderKey } from "./collection-key.js";
@@ -96,7 +96,7 @@ function parse(value: unknown, sending: boolean) {
   if (wantedAt !== null && !isIsoTime(wantedAt)) invalid("at");
   const guest = { name: guestName(name), email: trimmed(email) };
   if (needed(name) && (!guest.name || [...guest.name].length > 80)) invalid("name");
-  if (needed(email) && (guest.email.length > 320 || !isValidEmail(guest.email))) invalid("email");
+  if (needed(email) && !isGuestEmail(guest.email)) invalid("email");
   if (typeof language !== "string" || !/^[a-zA-Z0-9-]{2,35}$/.test(language)) invalid("language");
   return {
     body,

@@ -14,10 +14,11 @@ import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
-import { AppError } from "@waitron/shared";
+import { addDay, AppError } from "@waitron/shared";
 import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import type { ModuleRouteContext } from "@waitron/module";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
+import { paintDay, sittings } from "./testing/booking-slot.js";
 import { fakeCore, type FakeCore } from "./testing/fake-core.js";
 import { BOOKINGS_PERMISSIONS } from "./permissions.js";
 import { bookingTables, bookings } from "./schema/bookings.js";
@@ -375,6 +376,95 @@ describe("Bookings API (routes, gates and request screens)", () => {
     expect(rows).toEqual([
       expect.objectContaining({ id: first!.id, emailFailed: true }),
       expect.not.objectContaining({ emailFailed: expect.anything() }),
+    ]);
+  });
+
+  it("gives each booking its sitting, when it turns late and whether its end is open", async () => {
+    const { ctx, managerCookie, core } = await setupVenue();
+    const app = mountApp(ctx);
+    core.bookingRoom.day = async (_, { businessDay: day }) => {
+      const [startsAt, endsAt] = [new Date(`${day}T17:00Z`), new Date(`${day}T23:30Z`)];
+      return { zones: [], periods: [{ name: "Dinner", startsAt, endsAt, zones: [] }] };
+    };
+    const [department] = await suite.db.select().from(departments);
+    const facts = async (date: string) =>
+      (
+        (await listOn(app, managerCookie, date)) as unknown as {
+          lateAt: string | null;
+          openEnded: boolean;
+          diary: { sitting: string | null };
+        }[]
+      ).map(({ lateAt, openEnded, diary }) => [diary.sitting, lateAt, openEnded]);
+    await withTransaction(suite.db, (tx) =>
+      paintDay(tx, department!.id, "2026-08-20", { "20:00-23:00": sittings("20:30", "22:30") }),
+    );
+    const cancelled = await createBooking(app, managerCookie, { bookingTime: "20:00" });
+    await createBooking(app, managerCookie, { bookingTime: "21:00" });
+    await createBooking(app, managerCookie, { bookingTime: "22:30" });
+    await createBooking(app, managerCookie, { bookingDate: "2026-08-21", bookingTime: "21:00" });
+    await suite.db.update(bookings).set({ status: "cancelled" }).where(eq(bookings.id, cancelled));
+    expect(await facts("2026-08-20")).toEqual([
+      [null, null, false],
+      ["20:30", "2026-08-20T21:15:00.000Z", false],
+      ["22:30", "2026-08-20T22:45:00.000Z", true],
+    ]);
+    expect(await facts("2026-08-21")).toEqual([[null, "2026-08-21T21:15:00.000Z", false]]);
+  });
+
+  it("gives a booking in a service period no sitting from before the period", async () => {
+    const { ctx, managerCookie, core } = await setupVenue();
+    const app = mountApp(ctx);
+    const [department] = await suite.db.select().from(departments);
+    const madrid = (date: string, time: string) => new Date(`${date}T${time}+02:00`);
+    core.bookingRoom.arrival = async (_, { date, time }) => ({
+      instant: madrid(date, time),
+      businessDay: time < "06:00" ? addDay(date, -1) : date,
+    });
+    core.bookingRoom.day = async (_, { businessDay: day }) => ({
+      zones: [],
+      periods: [
+        { name: "Lunch", startsAt: madrid(day, "12:00"), endsAt: madrid(day, "16:00"), zones: [] },
+        {
+          name: "Dinner",
+          startsAt: madrid(day, "20:00"),
+          endsAt: madrid(addDay(day, 1), "02:00"),
+          zones: [],
+        },
+      ],
+    });
+    const [thursday, friday] = ["2026-08-20", "2026-08-21"];
+    await withTransaction(suite.db, async (tx) => {
+      await paintDay(tx, department!.id, thursday, { "12:00-16:00": sittings("13:00", "15:00") });
+      await paintDay(tx, department!.id, friday, {
+        "12:00-15:30": sittings("13:00"),
+        "20:00-01:30": sittings("20:30", "23:00"),
+      });
+    });
+    const grouped = async (date: string) =>
+      (await listOn(app, managerCookie, date)).map((row) => {
+        const { bookingTime, diary } = row as unknown as {
+          bookingTime: string;
+          diary: { period: string | null; sitting: string | null };
+        };
+        return [bookingTime.slice(0, 5), diary.period, diary.sitting];
+      });
+    for (const bookingTime of ["14:30", "19:45", "21:00"])
+      await createBooking(app, managerCookie, { bookingDate: thursday, bookingTime });
+    for (const bookingTime of ["20:15", "21:00"])
+      await createBooking(app, managerCookie, { bookingDate: friday, bookingTime });
+    await createBooking(app, managerCookie, {
+      bookingDate: addDay(friday, 1),
+      bookingTime: "00:45",
+    });
+    expect(await grouped(thursday)).toEqual([
+      ["14:30", "Lunch", "13:00"],
+      ["19:45", null, null],
+      ["21:00", "Dinner", null],
+    ]);
+    expect(await grouped(friday)).toEqual([
+      ["20:15", "Dinner", null],
+      ["21:00", "Dinner", "20:30"],
+      ["00:45", "Dinner", "23:00"],
     ]);
   });
 
@@ -775,6 +865,118 @@ describe("Bookings API (routes, gates and request screens)", () => {
     expect(res.status).toBe(404);
     expect((await res.json()) as { error: { code: string } }).toMatchObject({
       error: { code: "booking.not_found", params: { bookingId: absent } },
+    });
+  });
+
+  describe("a guest's email, language and allergens", () => {
+    const setup = async () => {
+      const { ctx, managerCookie } = await setupVenue();
+      const app = mountApp(ctx);
+      return {
+        create: (fields: Record<string, unknown>) => createBooking(app, managerCookie, fields),
+        post: (fields: Record<string, unknown>) =>
+          send(app, "POST", "/management-api/bookings", managerCookie, bookingBody(fields)),
+        patch: (id: string, fields: Record<string, unknown>) =>
+          send(app, "PATCH", `/management-api/bookings/${id}`, managerCookie, fields),
+        stored: async (id: string) =>
+          (await listOn(app, managerCookie, "2026-08-20")).find((row) => row.id === id),
+      };
+    };
+    const set = (id: string, fields: Partial<typeof bookings.$inferInsert>) =>
+      suite.db.update(bookings).set(fields).where(eq(bookings.id, id));
+    const refusal = (field: string) => ({
+      error: { code: "management.request_invalid", params: { field } },
+    });
+    const given = { email: "ann@example.com", language: "es", allergens: ["nuts", "milk"] };
+
+    it("stores them on a create, and never a source staff send", async () => {
+      const { create, stored } = await setup();
+      const id = await create({ ...given, email: " ann@example.com ", source: "online" });
+      expect(await stored(id)).toMatchObject({ ...given, source: "staff" });
+    });
+
+    it.each([
+      [{}, null],
+      [{ email: null, language: null, allergens: null }, null],
+      [{ email: "", language: "", allergens: [] }, []],
+    ])("stores nothing for %j but an answered No", async (fields, allergens) => {
+      const { create, stored } = await setup();
+      expect(await stored(await create(fields))).toMatchObject({
+        email: null,
+        language: null,
+        allergens,
+      });
+    });
+
+    it("changes only the ones an edit names", async () => {
+      const { create, patch, stored } = await setup();
+      const id = await create(given);
+      expect((await patch(id, { allergens: [] })).status).toBe(204);
+      expect(await stored(id)).toMatchObject({ ...given, allergens: [] });
+      expect((await patch(id, { email: " bea@example.com " })).status).toBe(204);
+      expect(await stored(id)).toMatchObject({ email: "bea@example.com", language: "es" });
+      expect((await patch(id, { email: "", language: "", allergens: null })).status).toBe(204);
+      expect(await stored(id)).toMatchObject({ email: null, language: null, allergens: null });
+      expect((await patch(id, { email: "ann@example.com", language: "es" })).status).toBe(204);
+      expect(await stored(id)).toMatchObject({ email: "ann@example.com", language: "es" });
+      expect(await (await patch(id, { source: "online" })).json()).toEqual(refusal("patch"));
+    });
+
+    it("refuses a wrong one by its field and stores nothing", async () => {
+      const { create, post, patch, stored } = await setup();
+      const id = await create(given);
+      for (const [field, values] of Object.entries({
+        email: ["ann", 1, `${"a".repeat(309)}@example.com`],
+        language: ["de", "es ", 1],
+        allergens: ["nuts", ["pollen"], ["nuts", "nuts"], [1]],
+      }))
+        for (const value of values)
+          for (const answer of [
+            await post({ ...given, [field]: value }),
+            await patch(id, { [field]: value }),
+          ]) {
+            expect(answer.status, `${field} ${JSON.stringify(value)}`).toBe(400);
+            expect(await answer.json()).toEqual(refusal(field));
+          }
+      expect(await stored(id)).toMatchObject(given);
+      expect(await suite.db.select().from(bookings)).toHaveLength(1);
+    });
+
+    it("needs a language with an email, on the booking as the save leaves it", async () => {
+      const { create, post, patch } = await setup();
+      const refused = async (answer: Response) => {
+        expect(answer.status).toBe(400);
+        expect(await answer.json()).toEqual(refusal("language"));
+      };
+      await refused(await post({ email: given.email }));
+      await refused(await patch(await create({}), { email: given.email }));
+      await refused(await patch(await create(given), { language: null }));
+      expect((await patch(await create({ language: "es" }), { email: given.email })).status).toBe(
+        204,
+      );
+    });
+
+    it("lets an edit pass over an older booking's email without a language", async () => {
+      const { create, patch, stored } = await setup();
+      const id = await create({});
+      await set(id, { email: given.email });
+      expect((await patch(id, { notes: "Window" })).status).toBe(204);
+      expect(
+        (await patch(id, { email: given.email, language: null, notes: "Terrace" })).status,
+      ).toBe(204);
+      expect(await stored(id)).toMatchObject({ email: given.email, notes: "Terrace" });
+      expect(await (await patch(id, { email: "bea@example.com" })).json()).toEqual(
+        refusal("language"),
+      );
+    });
+
+    it("keeps a stored language the venue no longer offers, but takes no other", async () => {
+      const { create, patch, stored } = await setup();
+      const id = await create({});
+      await set(id, { language: "fr" });
+      expect((await patch(id, { language: "fr", email: given.email })).status).toBe(204);
+      expect(await stored(id)).toMatchObject({ language: "fr", email: given.email });
+      expect(await (await patch(id, { language: "de" })).json()).toEqual(refusal("language"));
     });
   });
 
@@ -1345,6 +1547,7 @@ describe("Bookings API: a booking's payments", () => {
       diary: {
         department: "Test floor department",
         period: null,
+        sitting: null,
         timeZone: "Europe/Madrid",
       },
     });

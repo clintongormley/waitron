@@ -1,5 +1,5 @@
 import { test, expect } from "vitest";
-import { isValidEmail } from "./email.js";
+import { isGuestEmail, isValidEmail } from "./email.js";
 
 test("isValidEmail accepts a plain address and rejects malformed", () => {
   expect(isValidEmail("owner@x.com")).toBe(true);
@@ -51,4 +51,11 @@ test("isValidEmail refuses a crafted 200,000-character address within one second
   const started = performance.now();
   expect(isValidEmail(crafted)).toBe(false);
   expect(performance.now() - started).toBeLessThan(1000);
+});
+
+test("isGuestEmail takes a valid address of up to 320 characters", () => {
+  const long = (length: number) => "g".repeat(length - "@x.com".length) + "@x.com";
+  expect(isGuestEmail(long(320))).toBe(true);
+  expect(isGuestEmail(long(321))).toBe(false);
+  expect(isGuestEmail("guest@example")).toBe(false);
 });

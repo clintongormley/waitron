@@ -15,6 +15,7 @@ import {
   listDepartments,
   parseAddress,
 } from "@waitron/venue-service";
+import type { Booking } from "../bookings.js";
 import { whole, wrongField, type Checks } from "./checks.js";
 import type { OnlineBookingSettings } from "./booking-settings.js";
 export type { OnlineBookingSettings } from "./booking-settings.js";
@@ -81,6 +82,21 @@ export async function readOnlineBookingSettings(tx: Transaction, departmentId: s
 export async function readRetainedOnlineBookingSettings(tx: Transaction, departmentId: string) {
   const { doc, revision } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
   return { revision, doc: doc[departmentId] ?? standard() };
+}
+
+/** Reads the settings once; the answer gives the instant a booking is late from, null unless booked. */
+export async function readLateAt(tx: Transaction) {
+  const { doc } = await readSettings(tx, ONLINE_BOOKING_SETTINGS);
+  const usual = standard().lateMinutes;
+  return ({
+    status,
+    departmentId,
+    arrivesAt,
+  }: Pick<Booking, "status" | "departmentId" | "arrivesAt">) => {
+    if (status !== "booked") return null;
+    const minutes = doc[departmentId]?.lateMinutes ?? usual;
+    return new Date(Date.parse(arrivesAt) + minutes * 60_000).toISOString();
+  };
 }
 
 /** Every department's settings, and the departments with an address, also while switched off. */

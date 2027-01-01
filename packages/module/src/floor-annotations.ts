@@ -29,12 +29,17 @@ export interface FloorBookingMove {
 }
 
 export interface FloorAnnotator {
-  /** One entry per requested table, with a venue-local HH:MM or null. */
+  /**
+   * One entry per requested table, with a venue-local HH:MM or null. `late` says the time its
+   * department holds a table for is over.
+   */
   annotate(
     tx: Transaction,
     now: Date,
     tableIds: string[],
-  ): Promise<Map<string, { reservedTime: string | null; nextDay?: true; reservationDue?: true }>>;
+  ): Promise<
+    Map<string, { reservedTime: string | null; nextDay?: true; reservationDue?: true; late?: true }>
+  >;
   relocation?: {
     read(
       tx: Transaction,

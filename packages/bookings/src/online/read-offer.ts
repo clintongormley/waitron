@@ -1,5 +1,6 @@
 import { readVenueClock, type Transaction } from "@waitron/db";
 import type { BookingRoom, GuestTimeAsk } from "@waitron/module";
+import { businessDayAt } from "@waitron/shared";
 import { addDays, rangeDates, resolveDepartmentsDays } from "@waitron/venue-service";
 import { and, eq } from "drizzle-orm";
 import { bookingsWhere } from "../booking-rows.js";
@@ -18,6 +19,7 @@ import {
 } from "./offer.js";
 import { openDates } from "./opens.js";
 import { readPaintedDays } from "./painted-day.js";
+import { pausedDay } from "./pause.js";
 import { activeZoneIds } from "./profiles.js";
 import { arrivalsOn, type BookingRefusal } from "./refusals.js";
 import { readOnlineBookingSettings } from "./settings.js";
@@ -53,7 +55,7 @@ async function changedBooking(
   );
 }
 
-/** Reads what `days` share. A day on which no guest can arrive is answered with the reason. */
+/** Reads what `days` share. A day on which no guest can book is answered with the reason. */
 async function dayReader(
   tx: Transaction,
   room: BookingRoom,
@@ -66,16 +68,18 @@ async function dayReader(
   const { doc: settings } = await readOnlineBookingSettings(tx, departmentId);
   const clock = await readVenueClock(tx);
   const { furthest } = openDates(settings.opens, now, clock);
+  const paused = await pausedDay(tx, departmentId, businessDayAt(clock, now));
   const open = settings.enabled ? days.filter((day) => day <= furthest) : [];
   const painted = await readPaintedDays(tx, departmentId, open);
   const hours = await resolveDepartmentsDays(tx, [departmentId], [...painted.keys()], clock);
   const noSuchZone = zoneId !== null && !(await activeZoneIds(tx, departmentId)).has(zoneId);
 
-  async function read(businessDay: string): Promise<BookingDay | "off" | "not_open"> {
+  async function read(businessDay: string): Promise<BookingDay | "off" | "not_open" | "paused"> {
     const day = painted.get(businessDay);
     const { ranges } = hours.get(departmentId)?.get(businessDay) ?? { ranges: [] };
     let arrivals = day ? arrivalsOn(day, ranges, businessDay, clock.timeZone) : [];
     if (!day || arrivals.length === 0) return settings.enabled ? "not_open" : "off";
+    if (businessDay === paused) return "paused";
     // A profile without a list of zones takes guests in all of them, so also in one that is gone.
     if (noSuchZone)
       arrivals = arrivals.map((each) => ({ ...each, profile: { ...each.profile, zones: [] } }));

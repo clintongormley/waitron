@@ -1,4 +1,4 @@
-import { bookings, bookingTables } from "@waitron/bookings";
+import { bookings, bookingTables, setPause } from "@waitron/bookings";
 import { keptFor, sittings } from "@waitron/bookings/testing/booking-slot.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -6,9 +6,16 @@ import { asc } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, onTestFinished } from "vitest";
 import { createCustomerMenuApp } from "../customer-menu-public.js";
 import { ALL_MODULES } from "../modules.js";
-import { asked, bookingRestaurant, bookingView, friday } from "../testing/booking-restaurant.js";
+import {
+  asked,
+  bookingRestaurant,
+  bookingView,
+  friday,
+  monday,
+} from "../testing/booking-restaurant.js";
 import { customerMenuHttps } from "../testing/customer-menu-https.js";
 import { guestBuild } from "../testing/guest-build.js";
+import { inTx, OPERATOR } from "../testing/party-venue.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -16,10 +23,13 @@ const suite = useVenueDb({
 });
 type Restaurant = Awaited<ReturnType<typeof bookingRestaurant>>;
 type Profile = NonNullable<Parameters<Restaurant["paint"]>[1]>;
+const [today, tomorrow] = ["2026-10-12", "2026-10-13"];
 let r: Restaurant;
 beforeAll(async () => {
   r = await bookingRestaurant(suite.db, { inside: [4, 4], terrace: [4] });
   await r.save({ address: "room" });
+  await r.paint(today);
+  await r.paint(tomorrow);
 });
 beforeEach(async () => {
   await suite.db.delete(bookingTables);
@@ -307,4 +317,60 @@ it("lets a guest book, read, move by half an hour and cancel", async () => {
   expect(cancelled).toEqual({ status: 200, answer: gone });
   expect(await open()).toEqual(cancelled);
   expect(await times()).toEqual(expect.arrayContaining(["21:00", "21:30"]));
+});
+
+const paused = { status: 409, answer: { error: { code: "booking.paused", params: {} } } };
+
+/** A guest booked for `date`, before staff pause today. */
+async function bookedThenPaused(date: string) {
+  const send = await guest();
+  const made = await send(BOOK, asked({ date }));
+  expect(made.status).toBe(201);
+  const { key, booking } = made.answer as { key: string; booking: object };
+  const pause = (on: boolean) =>
+    inTx(r.venue, (tx) => setPause(tx, r.departmentId, on, { now: monday, personId: OPERATOR }));
+  onTestFinished(async () => void (await pause(false)));
+  await pause(true);
+  const change = (over: object) =>
+    send("/_book/api/booking/change", { party: 2, zone: null, time: "21:00", ...over }, key);
+  const open = () => send("/_book/api/booking", undefined, key);
+  const cancel = () => send("/_book/api/booking/cancel", {}, key);
+  return { send, booking, change, open, cancel };
+}
+
+it("refuses a booking for today while today is paused, and takes one for tomorrow", async () => {
+  const { send } = await bookedThenPaused(tomorrow);
+  const before = await stored();
+  expect(await send(BOOK, asked({ date: today }))).toEqual(paused);
+  expect(await stored()).toEqual(before);
+  expect(await send(BOOK, asked({ date: tomorrow }))).toMatchObject({
+    status: 201,
+    answer: { booking: { status: "booked", date: tomorrow } },
+  });
+});
+
+it.each([
+  ["into today", tomorrow, { date: today }],
+  ["within today", today, { date: today, time: "21:30" }],
+])("refuses a change %s while today is paused, and keeps the booking", async (_, date, wish) => {
+  const { booking, change, open } = await bookedThenPaused(date);
+  const before = [await stored(), await suite.db.select().from(bookingTables)];
+  expect(await change(wish)).toEqual(paused);
+  expect([await stored(), await suite.db.select().from(bookingTables)]).toEqual(before);
+  expect(await open()).toEqual({ status: 200, answer: booking });
+});
+
+it("moves a booking from a paused today to tomorrow", async () => {
+  const { change } = await bookedThenPaused(today);
+  expect(await change({ date: tomorrow })).toMatchObject({
+    status: 200,
+    answer: { status: "booked", date: tomorrow, time: "21:00" },
+  });
+});
+
+it("still reads and cancels a booking for today while today is paused", async () => {
+  const { booking, open, cancel } = await bookedThenPaused(today);
+  expect(await open()).toEqual({ status: 200, answer: booking });
+  expect(await cancel()).toMatchObject({ status: 200, answer: { status: "cancelled" } });
+  expect(await stored()).toMatchObject([{ status: "cancelled" }]);
 });

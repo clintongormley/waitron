@@ -1,8 +1,8 @@
 import { markIncidentHandled, recordIncident } from "@waitron/core";
-import { AppError, businessDayAt, jobOrigin } from "@waitron/shared";
-import { and, eq, gte, inArray, isNull, isNotNull, notExists } from "drizzle-orm";
-import { HOLDS_TABLES, bookings, bookingTables } from "@waitron/bookings";
-import { incidents, readVenueClock, type Transaction } from "@waitron/db";
+import { AppError, jobOrigin } from "@waitron/shared";
+import { and, eq, inArray, isNull, isNotNull, notExists } from "drizzle-orm";
+import { HOLDS_TABLES, bookings, bookingTables, stayNotOver } from "@waitron/bookings";
+import { incidents, type Transaction } from "@waitron/db";
 
 declare module "@waitron/shared" {
   interface ErrorParams {
@@ -18,7 +18,6 @@ export async function refreshBookingWarning(tx: Transaction, losses: Set<string>
     .where(and(eq(incidents.code, code), isNull(incidents.acknowledgedAt)));
   const ids = [...losses, ...((open?.params.bookingIds as string[]) ?? [])];
   if (!ids.length) return;
-  const today = businessDayAt(await readVenueClock(tx), now);
   const rows = await tx
     .select({ id: bookings.id, day: bookings.businessDay })
     .from(bookings)
@@ -26,7 +25,7 @@ export async function refreshBookingWarning(tx: Transaction, losses: Set<string>
       and(
         inArray(bookings.id, ids),
         inArray(bookings.status, HOLDS_TABLES),
-        gte(bookings.businessDay, today),
+        stayNotOver(now),
         notExists(
           tx
             .select()

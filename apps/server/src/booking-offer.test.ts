@@ -17,7 +17,9 @@ import {
   bookings,
   bookingTables,
   BOOKINGS_GUEST_SAVES,
+  ONLINE_BOOKING_PAUSE,
   ONLINE_BOOKING_SETTINGS,
+  setPause,
   settleBookingDays,
 } from "@waitron/bookings";
 import { seeded } from "@waitron/bookings/testing/seeded.js";
@@ -29,7 +31,7 @@ import {
   friday,
   monday,
 } from "./testing/booking-restaurant.js";
-import { inTx, seat } from "./testing/party-venue.js";
+import { inTx, OPERATOR, seat } from "./testing/party-venue.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
@@ -84,6 +86,57 @@ it("takes a booking until its exact notice, and one after midnight for the eveni
     "20:00 20:30 21:00 21:30 22:00 22:30 23:00 23:30 00:00 00:30",
   );
   expect(evening.at(-1)).toEqual(late);
+});
+
+it("takes no booking and no change for the paused day, its hours after midnight included, but still a cancellation", async () => {
+  const r = await restaurant({ inside: [4], terrace: [] });
+  const [today, tomorrow] = ["2026-10-12", "2026-10-13"];
+  await r.paint(today);
+  await r.paint(tomorrow);
+  const tonight = await r.book(2, "23:00", r.table("A1"), today);
+  const next = await r.book(2, "20:00", r.table("A1"), tomorrow);
+  expect(await r.check(couple, "20:30", today)).toMatchObject({ businessDay: today });
+  const pause = { [r.departmentId]: { businessDay: today } };
+  await inTx(r.venue, (tx) =>
+    saveSettings(tx, ONLINE_BOOKING_PAUSE, { doc: pause, expectedRevision: 0, personId: null }),
+  );
+  expect(await r.check(couple, "20:30", today)).toBe("paused");
+  expect(await r.check(couple, "20:30", today, new Date("2026-10-12T18:00Z"))).toBe("paused");
+  expect(await r.check(couple, "20:10", today)).toBe("paused");
+  expect(await r.check(couple, "00:30", tomorrow)).toBe("paused");
+  expect(await r.check({ ...couple, changing: next }, "20:30", today)).toBe("paused");
+  expect(await r.check({ ...couple, changing: tonight }, "20:30", today)).toBe("paused");
+  expect(await r.check({ ...couple, changing: tonight }, "22:30", tomorrow)).toMatchObject({
+    businessDay: tomorrow,
+  });
+  expect(await r.day(couple, today)).toEqual([]);
+  expect([...(await r.days(couple, today, tomorrow))]).toEqual([
+    [today, "closed"],
+    [tomorrow, "open"],
+  ]);
+  expect(await inTx(r.venue, (tx) => BOOKINGS_GUEST_SAVES.cancel(tx, tonight, monday))).toEqual({
+    freed: true,
+  });
+});
+
+it("says online booking is off, or the day not open, before saying that it is paused", async () => {
+  const r = await restaurant({ inside: [4], terrace: [] });
+  const [closed, open] = ["2026-10-14", "2026-10-15"];
+  await r.paint(closed);
+  await r.paint(open);
+  const answers = async (day: string) => {
+    const doc = { [r.departmentId]: { businessDay: day } };
+    await inTx(r.venue, async (tx) => {
+      const { revision } = await readSettings(tx, ONLINE_BOOKING_PAUSE);
+      const change = { doc, expectedRevision: revision, personId: null };
+      await saveSettings(tx, ONLINE_BOOKING_PAUSE, change);
+    });
+    return r.check(couple, "21:00", day, new Date(`${day}T10:00Z`));
+  };
+  expect(await answers(closed)).toBe("not_open");
+  expect(await answers(open)).toBe("paused");
+  await r.save({ enabled: false });
+  expect(await answers(open)).toBe("off");
 });
 
 it("offers an area only with a table or a join for the party, and none in use then", async () => {
@@ -354,6 +407,36 @@ it("offers the painted dinner through the installed guest reader and keeps the s
   await r.save({ enabled: false, address: "room" });
   expect(await read({ ...ask, kind: "place" })).toMatchObject({ state: "off" });
   expect(await read({ ...ask, kind: "times" })).toEqual([]);
+});
+
+it("tells the guest that today is paused, offers tomorrow, and is on again when the day is over", async () => {
+  const r = await restaurant({ inside: [4], terrace: [] });
+  const [today, tomorrow] = ["2026-10-12", "2026-10-13"];
+  const reader = ALL_MODULES.find((m) => m.bookingGuests)!.bookingGuests!;
+  const ask = { address: "room", party: 2, day: today, from: today, to: tomorrow };
+  const read = (kind: "place" | "days" | "times", now = monday) =>
+    suite.db.withReadTransaction((tx) =>
+      reader(tx, r.room, now, { ...ask, kind }, { defaultLanguage: "en", languages: ["en"] }),
+    );
+  await r.save({ address: "room" });
+  await r.paint(today);
+  await r.paint(tomorrow);
+  expect(await read("place")).toMatchObject({
+    state: "on",
+    departments: [{ nextForTwo: { date: today, time: "20:00" } }],
+  });
+  await inTx(r.venue, (tx) =>
+    setPause(tx, r.departmentId, true, { now: monday, personId: OPERATOR }),
+  );
+  expect(await read("place")).toMatchObject({
+    state: "paused",
+    departments: [{ nextForTwo: { date: tomorrow, time: "20:00" } }],
+  });
+  expect(await read("days")).toEqual({ [today]: "closed", [tomorrow]: "open" });
+  expect(await read("times")).toEqual([]);
+  expect(await read("place", new Date("2026-10-13T10:00Z"))).toMatchObject({ state: "on" });
+  await r.save({ enabled: false, address: "room" });
+  expect(await read("place")).toMatchObject({ state: "off" });
 });
 
 it("serves the short booking page and public place through the live menu, closing while the clock waits", async () => {

@@ -3,7 +3,14 @@ import { bookingsDiary, readListedBooking } from "./booking-list.js";
 import { settleRoom } from "./settle-room.js";
 import { previewBooking, previewEnd } from "./booking-preview.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { AppError, decimal, isValidEmail, type Decimal } from "@waitron/shared";
+import {
+  AppError,
+  decimal,
+  isAllergenList,
+  isGuestEmail,
+  isValidEmail,
+  type Decimal,
+} from "@waitron/shared";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
 import { authorizeManager, holds } from "@waitron/identity";
 import type {
@@ -267,7 +274,8 @@ function screenChoices(v: Record<string, unknown>) {
   if (v.departmentId !== undefined)
     choices.departmentId = requireBodyUuid(v.departmentId, "departmentId").toLowerCase();
   if (v.tables !== undefined) choices.tables = readTables(v);
-  if (v.until !== undefined) choices.until = requireTime(v.until, "until");
+  if (v.until !== undefined)
+    choices.until = v.until === null ? null : requireTime(v.until, "until");
   if (v.untilFor !== undefined) choices.untilFor = requireTime(v.untilFor, "untilFor");
   if (v.zoneId !== undefined)
     choices.zoneId = requireNullableBodyUuid(v.zoneId, "zoneId")?.toLowerCase() ?? null;
@@ -281,6 +289,24 @@ function screenSlot(v: Record<string, unknown>) {
   };
 }
 
+/** Which language is offered, and whether the email needs one, are the verbs' checks. */
+function readGuestFields(v: Record<string, unknown>) {
+  const fields: Pick<UpdateBookingPatch, "email" | "language" | "allergens"> = {};
+  if (v.email !== undefined) {
+    fields.email = requireNullableString(v.email, "email")?.trim() || null;
+    if (fields.email && !isGuestEmail(fields.email))
+      throw new AppError("management.request_invalid", { field: "email" });
+  }
+  if (v.language !== undefined)
+    fields.language = requireNullableString(v.language, "language") || null;
+  if (v.allergens !== undefined) {
+    if (v.allergens !== null && !isAllergenList(v.allergens))
+      throw new AppError("management.request_invalid", { field: "allergens" });
+    fields.allergens = v.allergens;
+  }
+  return fields;
+}
+
 /**
  * On a create there is nothing to clear, so an explicit `null` — what the dashboard form sends for a
  * blank optional field — means absent. On a PATCH, `null` clears.
@@ -290,6 +316,7 @@ function screenCreate(v: Record<string, unknown>): Omit<CreateBookingInput, "cre
     ...screenSlot(v),
     partySize: requireInteger(v.partySize, "partySize"),
     contactName: requireString(v.contactName, "contactName"),
+    ...readGuestFields(v),
   };
   if (v.contactPhone !== undefined && v.contactPhone !== null)
     input.contactPhone = requireString(v.contactPhone, "contactPhone");
@@ -302,7 +329,7 @@ function screenCreate(v: Record<string, unknown>): Omit<CreateBookingInput, "cre
 /** An empty patch is refused here: `updateBooking`'s all-`undefined` `set(...)` would throw a raw
  * Drizzle error. */
 function screenPatch(v: Record<string, unknown>): UpdateBookingPatch {
-  const patch: UpdateBookingPatch = {};
+  const patch: UpdateBookingPatch = readGuestFields(v);
   if (v.bookingDate !== undefined) patch.bookingDate = requirePeriod(v.bookingDate, "bookingDate");
   if (v.bookingTime !== undefined) patch.bookingTime = requireTime(v.bookingTime, "bookingTime");
   if (v.partySize !== undefined) patch.partySize = requireInteger(v.partySize, "partySize");

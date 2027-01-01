@@ -120,7 +120,7 @@ const due = async (
   );
 
 describe("booking warning window", () => {
-  it("checks the current service and the next two hours without a saved plan", async () => {
+  it("checks the current service, the next two hours and what is already due without a saved plan", async () => {
     const f = await fixture();
     await run(async (tx) => {
       await tx
@@ -135,21 +135,41 @@ describe("booking warning window", () => {
         window?.includes(FRIDAY, time),
       );
     };
-    expect(await check("14:00")).toEqual(["13:30", "14:59", "15:00"]);
-    expect(await check("18:00")).toEqual([]);
-    expect(await check("18:30")).toEqual(["20:00", "20:01"]);
+    expect(await check("14:00")).toEqual(["13:29", "13:30", "14:59", "15:00"]);
+    const lunch = ["13:29", "13:30", "14:59", "15:00"];
+    expect(await check("18:00")).toEqual(lunch);
+    expect(await check("18:30")).toEqual([...lunch, "20:00", "20:01"]);
   });
 
-  it("includes Lunch bookings up to 30 minutes late and stops at the end of Lunch", async () => {
+  it("includes every Lunch booking, however late, and stops at the end of Lunch", async () => {
     const f = await fixture();
     const windows = await run((tx) => floorBookingWindows(tx, f.restaurant, at("14:00")));
     const window = windows.get(f.standard);
     expect(window).toBeDefined();
     expect(
-      ["13:29", "13:30", "14:40", "15:00", "20:00"].filter((time) =>
+      ["11:59", "12:00", "14:40", "15:00", "20:00"].filter((time) =>
         window!.includes(FRIDAY, time),
       ),
-    ).toEqual(["13:30", "14:40"]);
+    ).toEqual(["12:00", "14:40"]);
+  });
+
+  it("counts every booking already due on the floor's own layout, but not on a saved one", async () => {
+    const f = await fixture();
+    const now = at("20:30");
+    const occurrence = key(f.restaurant, FRIDAY, f.dinner, "20:00");
+    const included = (window: Awaited<ReturnType<typeof seatBookingWindow>>) =>
+      ["05:59", "14:40", "20:00", "20:31", "23:00"].filter((time) =>
+        window!.includes(FRIDAY, time),
+      );
+    const [saved, onFloor, edited] = await run(async (tx) => [
+      await floorBookingWindows(tx, f.restaurant, now),
+      await floorBookingWindows(tx, f.restaurant, now, { setId: f.dinnerSet, occurrence }),
+      // The timetable changed after this layout was applied, so its service is no longer there.
+      await floorBookingWindows(tx, f.restaurant, now, { setId: f.dinnerSet, occurrence: null }),
+    ]);
+    expect(included(saved!.get(f.dinnerSet))).toEqual(["20:00", "20:31"]);
+    expect(included(onFloor!.get(f.dinnerSet))).toEqual(["14:40", "20:00", "20:31"]);
+    expect(included(edited!.get(f.dinnerSet))).toEqual(["14:40", "20:00"]);
   });
 
   it("looks at Dinner when setting up between periods, through midnight", async () => {
@@ -199,17 +219,6 @@ describe("booking warning window", () => {
     );
     expect(recorded.get(f.dinnerSet)?.includes(SUNDAY, "14:40")).toBe(true);
     expect(recorded.has(f.standard)).toBe(false);
-  });
-
-  it("counts a repeated local minute if its later occurrence is still within the grace period", async () => {
-    const f = await fixture("04:00");
-    // 02:15 after the clock moved back. The first 02:10 was over an hour ago.
-    const now = new Date("2026-10-25T01:15:00Z");
-    const windows = await run((tx) => floorBookingWindows(tx, f.restaurant, now));
-    const window = windows.get(f.dinnerSet);
-    expect(window).toBeDefined();
-    expect(window!.includes("2026-10-25", "02:10")).toBe(true);
-    expect(window!.includes("2026-10-25", "01:59")).toBe(false);
   });
 });
 

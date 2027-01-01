@@ -15,7 +15,7 @@ import {
 import { HOLDS_TABLES } from "./holds-tables.js";
 import { bookings } from "./schema/bookings.js";
 import { readRoom, type RoomGuest } from "./settle-room.js";
-import { venueWallClockAt } from "./wall-clock.js";
+import { shownEnd, venueWallClockAt } from "./wall-clock.js";
 
 export type PreviewBookingInput = Pick<
   CreateBookingInput,
@@ -55,7 +55,7 @@ async function plan(tx: Transaction, { bookingId, ...input }: PreviewBookingInpu
   }
   const next = await planBookingUpdate(tx, bookingId, input, ...checks);
   if (next.assigns) await requireOneZone(tx, next.ids);
-  const { arrivesAt, untilAt } = next.stay ?? next.stored;
+  const { arrivesAt, untilAt, openEnded } = next.stay ?? next.stored;
   return {
     id: bookingId,
     ids: next.ids,
@@ -65,6 +65,7 @@ async function plan(tx: Transaction, { bookingId, ...input }: PreviewBookingInpu
     bookingTime: next.time ?? next.stored.bookingTime,
     arrivesAt,
     untilAt,
+    openEnded,
     lostUntil: next.lostUntil,
     wantedZoneId: next.wantedZoneId,
     arranges: next.arranges,
@@ -103,7 +104,7 @@ export async function previewEnd(
   core: Core,
 ) {
   const stay = await planStay(tx, slot, core.bookingRoom);
-  const until = (await venueWallClockAt(tx, new Date(stay.untilAt))).time;
+  const until = await shownEnd(tx, stay);
   const notes = arrivalNotes(stay, slot, new Date());
   const { lostUntil, departmentId } = stay;
   const closedTables =
@@ -172,7 +173,7 @@ export async function previewBooking(tx: Transaction, input: PreviewBookingInput
           kind: "taken" as const,
           tableName: table.name,
           from: await clock(booking?.arrivesAt ?? new Date(other.from)),
-          until: booking ? await clock(booking.untilAt) : null,
+          until: booking ? await shownEnd(tx, booking) : null,
           guestName: booking?.contactName ?? null,
           free: await freeTables(table.zoneId),
         },
@@ -237,7 +238,7 @@ export async function previewBooking(tx: Transaction, input: PreviewBookingInput
       : [];
   return {
     tables: tables.map(shown),
-    until: await clock(rest.untilAt),
+    until: await shownEnd(tx, rest),
     lostUntil,
     problem: clashing?.problem ?? (arranges && tables.length === 0 ? await noneFree() : null),
     alsoBooked: sameDay

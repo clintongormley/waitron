@@ -132,7 +132,7 @@ describe("the hours a new venue starts with", () => {
     expect(times(await stored())).toEqual(times(before));
   });
 
-  it("includes nearby bookings outside opening hours and the rest of the current service", async () => {
+  it("includes bookings already due, nearby ones outside opening hours and the rest of the current service", async () => {
     const { departmentId } = await newVenue("04:00");
     const warned = async (now: string) => {
       const window = await withTransaction(db, (tx) =>
@@ -153,9 +153,10 @@ describe("the hours a new venue starts with", () => {
         .map(([, time]) => time);
     };
     expect(await warned("2026-07-05T09:00:00")).toEqual(["09:45", "10:00"]);
-    expect(await warned("2026-07-05T09:59:00")).toEqual(["10:00"]);
-    expect(await warned("2026-07-05T10:00:00")).toEqual(["10:00", "21:00", "23:59"]);
-    expect(await warned("2026-07-05T23:59:00")).toEqual(["23:59", "00:00", "00:15"]);
-    expect(await warned("2026-07-06T00:00:00")).toEqual(["00:00", "00:15"]);
+    expect(await warned("2026-07-05T09:59:00")).toEqual(["09:45", "10:00"]);
+    const today = ["09:45", "10:00", "21:00", "23:59"];
+    expect(await warned("2026-07-05T10:00:00")).toEqual(today);
+    expect(await warned("2026-07-05T23:59:00")).toEqual([...today, "00:00", "00:15"]);
+    expect(await warned("2026-07-06T00:00:00")).toEqual([...today, "00:00", "00:15"]);
   });
 });

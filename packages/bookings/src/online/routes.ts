@@ -19,6 +19,7 @@ import {
   saveSeasonPaint,
   saveSpecialDayPaint,
 } from "./paint.js";
+import { listPauses, setPause } from "./pause.js";
 import { parseBookingProfile } from "./profile.js";
 import { createProfile, deleteProfile, readProfileList, saveProfile } from "./profiles.js";
 import {
@@ -47,12 +48,13 @@ const runRead = createErrorBoundary({ ...STATUS, "settings.invalid": 500 }, "boo
 
 const DEPARTMENT = "/management-api/bookings/departments/:departmentId";
 const SETTINGS = `${DEPARTMENT}/settings`;
+const PAUSE = `${DEPARTMENT}/pause`;
 const PROFILES = `${DEPARTMENT}/profiles`;
 
 export function mountOnlineBooking(app: Hono, { db }: ModuleRouteContext, log: Logger): void {
   const gated = <T>(
     managementSessionId: string,
-    permission: "venue.view" | "venue.configure",
+    permission: "venue.view" | "venue.configure" | "booking.manage",
     work: (tx: Transaction, personId: string) => Promise<T>,
   ): Promise<T> =>
     withTransaction(db, async (tx) => {
@@ -91,6 +93,32 @@ export function mountOnlineBooking(app: Hono, { db }: ModuleRouteContext, log: L
             tx,
             await saveOnlineBookingSettings(tx, departmentId, { ...change, personId }),
           ),
+        ),
+      );
+    }),
+  );
+
+  app.get("/management-api/bookings/pauses", (c) =>
+    runRead(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      return c.json(await gated(sessionId, "booking.manage", (tx) => listPauses(tx, new Date())));
+    }),
+  );
+
+  // No field of this body reaches a settings document, so `settings.invalid` is a stored one.
+  app.post(PAUSE, (c) =>
+    runRead(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const departmentId = requireUuidParam(c.req.param("departmentId"), "DepartmentId");
+      const body = await readJsonBody<Record<string, unknown>>(c);
+      onlyKeys(body, ["paused"]);
+      const { paused } = body;
+      if (typeof paused !== "boolean")
+        throw new AppError("management.request_invalid", { field: "paused" });
+      const now = new Date();
+      return c.json(
+        await gated(sessionId, "booking.manage", (tx, personId) =>
+          setPause(tx, departmentId, paused, { now, personId }),
         ),
       );
     }),

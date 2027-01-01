@@ -13,7 +13,7 @@ import {
 } from "../bookings.js";
 import { arrangeAfterClosure } from "../routes.js";
 import type { GuestPlaces } from "../settle-room.js";
-import { venueWallClockAt } from "../wall-clock.js";
+import { shownEnd } from "../wall-clock.js";
 import { queueBookingEmail } from "./guest-mail.js";
 import { alternatives, checkOffer } from "./read-offer.js";
 import { guestRules, readAddressed } from "./settings.js";
@@ -105,7 +105,7 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
       date: bookingDate,
       time,
       part: partOf(businessDay, bookingDate, time),
-      until: openEnded ? null : (await venueWallClockAt(tx, new Date(untilAt))).time,
+      until: await shownEnd(tx, booking),
       open_ended: openEnded,
       arrivesAt,
       untilAt: openEnded ? null : untilAt,

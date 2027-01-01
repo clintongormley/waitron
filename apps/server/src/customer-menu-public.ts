@@ -18,7 +18,7 @@ import {
   customerMenuPath,
   parseCustomerMenuPath,
   isUuid,
-  isValidEmail,
+  isGuestEmail,
   isValidGuestCount,
   reportContentUrl,
 } from "@waitron/shared";
@@ -186,8 +186,7 @@ function paymentPress(
   const { email, language } = receipt;
   if (
     typeof email !== "string" ||
-    email.length > 320 ||
-    !isValidEmail(email) ||
+    !isGuestEmail(email) ||
     typeof language !== "string" ||
     !/^[a-zA-Z0-9-]{2,35}$/.test(language)
   )

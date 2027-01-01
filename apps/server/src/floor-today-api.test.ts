@@ -33,12 +33,13 @@ import {
   menuPeriods,
   replaceMenuWeek,
 } from "@waitron/venue-service";
+import { bookingRoom } from "./booking-room.js";
 import { readLayout, saveLayout } from "./floor-plan.js";
 import { floorDeletionFor } from "./floor-delete.js";
 import { resetZone } from "./floor-today-store.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { defaultLayout } from "./testing/floor-sets.js";
-import { ALL_MODULES, enabledTableRemovals } from "./modules.js";
+import { ALL_MODULES, enabledFloorAnnotators, enabledTableRemovals } from "./modules.js";
 
 import { mountTillApi } from "./till-api.js";
 import {
@@ -100,6 +101,7 @@ beforeAll(async () => {
       clock,
       cfg: v.cfg,
       tableRemovals: REMOVALS,
+      floorAnnotators: enabledFloorAnnotators(ALL_MODULES),
       secureCookies: false,
       venueLocale: v.cfg.locale,
     },
@@ -1713,7 +1715,7 @@ describe("Update layout", () => {
     return inTx(v, async (tx) =>
       seedBooking(tx, {
         tableId,
-        ...(await bookingSlot(tx, date, time)),
+        ...(await bookingSlot(tx, date, time, bookingRoom)),
         partySize: 2,
         contactName: "Taylor",
         createdBy: await seedPerson(tx, { displayName: randomUUID() }),
@@ -1743,6 +1745,113 @@ describe("Update layout", () => {
     expect(await zoneRevisionOf(v, d.zoneId)).toBe(revision);
     expect(await floorToday(live("one"))).toMatchObject({ takenOff: false });
     expect(await floorToday(live("three"))).toMatchObject({ takenOff: false });
+  });
+
+  it("holds a late Lunch guest's table after Dinner starts, until the end of the stay", async () => {
+    const { d, live } = await ownersExample();
+    await inTx(v, (tx) =>
+      replaceMenuWeek(
+        tx,
+        d.departmentId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          slots: [
+            { periodId: d.lunchPeriod, startsAt: "12:00", endsAt: "15:00" },
+            { periodId: d.dinnerPeriod, startsAt: "15:00", endsAt: "23:00" },
+          ],
+        })),
+        fixedAt,
+        1,
+      ),
+    );
+    const tableId = live("nine");
+    const moveBookingId = await book(tableId, "14:50:00");
+    const warnings = async () => {
+      const path = `/api/zones/${d.zoneId}/today/layout-warnings?action=reset`;
+      return (await send("GET", path)).json();
+    };
+    fixedAt = new Date("2026-10-12T15:10:00+02:00");
+    await floorToday(tableId);
+    expect(await recordOf(d.zoneId)).toMatchObject({ setId: d.dinner });
+    await expectRevision(
+      v,
+      today(live("three"), "merge", { targetId: tableId, side: "right", seats: 8 }),
+    );
+    for (const time of ["15:10", "16:49"]) {
+      fixedAt = new Date(`2026-10-12T${time}:00+02:00`);
+      await floorToday(tableId);
+      expect(await warnings()).toMatchObject([{ guestName: "Taylor", time: "14:50" }]);
+      expect(await refusal(today(tableId, "take-off"))).toEqual({
+        status: 409,
+        body: {
+          error: {
+            code: "table.booked",
+            params: { tableId, date: "2026-10-12", time: "14:50", moveBookingId },
+          },
+        },
+      });
+    }
+
+    fixedAt = new Date("2026-10-12T16:50:00+02:00");
+    expect(await warnings()).toEqual([]);
+    await expectRevision(v, today(tableId, "take-off"));
+    expect(await floorToday(tableId)).toMatchObject({ takenOff: true });
+  });
+
+  it("offers to move a guest still late after midnight, and moves them", async () => {
+    const { d, live } = await ownersExample();
+    await inTx(v, (tx) =>
+      replaceMenuWeek(
+        tx,
+        d.departmentId,
+        [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+          weekday,
+          slots: [{ periodId: d.dinnerPeriod, startsAt: "20:00", endsAt: "02:00" }],
+        })),
+        fixedAt,
+        1,
+      ),
+    );
+    const tableId = live("nine");
+    const targetId = live("one");
+    const moveBookingId = await book(tableId, "23:15:00");
+    const [approver] = await inTx(v, (tx) =>
+      seedPersons(tx, {
+        displayName: "Night manager",
+        pinHash: hashPin("6666"),
+        role: "manager",
+      }),
+    );
+    fixedAt = new Date("2026-10-13T00:01:00+02:00");
+    await floorToday(tableId);
+    expect(await refusal(today(tableId, "take-off"))).toEqual({
+      status: 409,
+      body: {
+        error: {
+          code: "table.booked",
+          params: { tableId, date: "2026-10-12", time: "23:15", moveBookingId },
+        },
+      },
+    });
+
+    const path = `/api/tables/${tableId}/move-booking`;
+    const read = await send("GET", `${path}?time=23:15&takeOff=true&bookingId=${moveBookingId}`);
+    expect(await read.json()).toMatchObject({
+      booking: { id: moveBookingId, time: "23:15", name: "Taylor" },
+    });
+    const moved = await send("POST", path, {
+      bookingId: moveBookingId,
+      time: "23:15",
+      targetId,
+      takeOff: true,
+      override: { personId: approver!.id, pin: "6666" },
+    });
+    expect(moved.status, await moved.clone().text()).toBe(204);
+    await expectRevision(v, today(tableId, "take-off"));
+    expect(await refusal(today(targetId, "take-off"))).toMatchObject({
+      status: 409,
+      body: { error: { code: "table.booked", params: { tableId: targetId, moveBookingId } } },
+    });
   });
 
   it("only offers to move the overnight booking once its local date starts", async () => {
@@ -1813,10 +1922,13 @@ describe("Update layout", () => {
     await book(live("four"), "21:00:00");
     await book(live("nine"), "21:30:00");
     const revision = await zoneRevisionOf(v, d.zoneId);
-    expect(await read("reset")).toEqual([
+    const lunch = [
       { guestName: "Taylor", tableLabel: expect.stringMatching(/^1 /), time: "14:30" },
-    ]);
+    ];
+    expect(await read("reset")).toEqual(lunch);
     fixedAt = AFTER_LUNCH;
+    expect(await read("reset")).toEqual(lunch);
+    fixedAt = new Date("2026-10-12T16:30:00+02:00");
     expect(await read("reset")).toEqual([]);
     expect(await read("update")).toEqual([
       { guestName: "Taylor", tableLabel: expect.stringMatching(/^4 /), time: "21:00" },

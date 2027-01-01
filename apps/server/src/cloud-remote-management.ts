@@ -17,7 +17,7 @@ adjustments/report adjustments/report/entries adjustments/settings alerts alerts
 attendance/commands/:commandId attendance/day attendance/export attendance/hours attendance/totals attendance/totals.xlsx
 attendance/lookups attendance/month-close attendance/queue attendance/totals/:personId bookings bookings/:id
 bookings/:id/payment-delivery bookings/departments/:departmentId/paint/seasons/:id bookings/departments/:departmentId/paint/special-days/:id
-bookings/departments/:departmentId/profiles bookings/departments/:departmentId/settings
+bookings/departments/:departmentId/profiles bookings/departments/:departmentId/settings bookings/pauses
 categories
 categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
 cloud/outside-dashboard/mail cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
@@ -88,7 +88,7 @@ attendance/totals/:personId/keep
 attendance/totals/:personId/corrections
 attendance/totals/:personId/payroll
 contracts/:personId/limits attendance/month-close bookings bookings/preview bookings/:id/cancel bookings/:id/complete bookings/:id/no-show
-bookings/departments/:departmentId/profiles
+bookings/departments/:departmentId/pause bookings/departments/:departmentId/profiles
 bookings/:id/payments bookings/:id/payments/:saleId/give-back
 bookings/:id/payments/:saleId/invoice-deliveries bookings/:id/seat categories cloud/check
 cloud/complete cloud/error-reports cloud/owner-recovery/approve cloud/owner-recovery/read

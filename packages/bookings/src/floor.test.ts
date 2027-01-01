@@ -25,9 +25,11 @@ import {
 } from "@waitron/db/testing/seed.js";
 import { cancelBooking, completeSeatedBill, getBooking, seatBooking } from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
+import { createDepartment } from "@waitron/venue-service";
 import { bookingTables, bookings } from "./schema/bookings.js";
 import { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
 import { fakeCore } from "./testing/fake-core.js";
+import { readOnlineBookingSettings, saveOnlineBookingSettings } from "./online/settings.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import "./errors.js";
 
@@ -64,6 +66,7 @@ async function insertBooking(fields: {
   date: string;
   time: string;
   status?: string;
+  departmentId?: string;
 }): Promise<string> {
   const id = newId();
   await withTransaction(db, async (tx) => {
@@ -77,7 +80,7 @@ async function insertBooking(fields: {
       insert into bookings
         (department_id, business_day, arrives_at, until_at, id, created_at, booking_date, booking_time, party_size, contact_name, created_by, status)
       values
-        (${slot.departmentId}, ${slot.businessDay}, ${slot.arrivesAt}, ${slot.untilAt}, ${id}, ${nowIso()}, ${fields.date}, ${fields.time}, 2, 'Ana', ${personId}, ${fields.status ?? "booked"})`);
+        (${fields.departmentId ?? slot.departmentId}, ${slot.businessDay}, ${slot.arrivesAt}, ${slot.untilAt}, ${id}, ${nowIso()}, ${fields.date}, ${fields.time}, 2, 'Ana', ${personId}, ${fields.status ?? "booked"})`);
     if (fields.tableId !== null)
       await tx
         .insert(bookingTables)
@@ -89,7 +92,7 @@ async function insertBooking(fields: {
 function annotate(
   now: Date,
   tableIds: string[],
-): Promise<Map<string, { reservedTime: string | null }>> {
+): Promise<Map<string, { reservedTime: string | null; late?: true }>> {
   return withTransaction(db, async (tx: Transaction) => {
     return BOOKINGS_FLOOR_ANNOTATIONS.annotate(tx, now, tableIds);
   });
@@ -109,6 +112,7 @@ describe("BOOKINGS_FLOOR_ANNOTATIONS.annotate", () => {
     expect(await at(midnight.toISOString())).toEqual({
       reservedTime: "23:50",
       reservationDue: true,
+      late: true,
     });
     expect(
       await withTransaction(db, (tx) =>
@@ -123,7 +127,7 @@ describe("BOOKINGS_FLOOR_ANNOTATIONS.annotate", () => {
     expect(await at("2026-09-16T04:00:00Z")).toEqual({ reservedTime: null });
   });
 
-  it("marks a table's reservation as due from its venue minute through the grace window", async () => {
+  it("marks a table's reservation as due from its venue minute until the end of its stay", async () => {
     await setupVenue();
     const tableId = await makeTable("7");
     await insertBooking({ tableId, date: "2026-09-15", time: "12:00" });
@@ -134,11 +138,12 @@ describe("BOOKINGS_FLOOR_ANNOTATIONS.annotate", () => {
       reservedTime: "12:00",
       reservationDue: true,
     });
-    expect((await annotate(new Date("2026-09-15T10:30:59Z"), [tableId])).get(tableId)).toEqual({
+    expect((await annotate(new Date("2026-09-15T11:59:59.999Z"), [tableId])).get(tableId)).toEqual({
       reservedTime: "12:00",
       reservationDue: true,
+      late: true,
     });
-    expect((await annotate(new Date("2026-09-15T10:31:00Z"), [tableId])).get(tableId)).toEqual({
+    expect((await annotate(new Date("2026-09-15T12:00:00Z"), [tableId])).get(tableId)).toEqual({
       reservedTime: null,
     });
   });
@@ -225,30 +230,89 @@ describe("BOOKINGS_FLOOR_ANNOTATIONS.annotate", () => {
   });
 
   it("derives venue-local 'now' from the saved venue zone (hour boundary)", async () => {
-    // Same instant/tz → venue now is 2026-09-02 13:00. 12:00 (before) excluded; 14:00 (after) surfaces.
+    // Same instant/tz → venue now is 2026-09-02 13:00. 11:00 (its two hours over) excluded; 14:00 (after) surfaces.
     await setupVenue({ timeZone: "Pacific/Kiritimati" });
     const clock = new Date("2026-09-01T23:00:00Z");
     const t = await makeTable("12");
-    await insertBooking({ tableId: t, date: "2026-09-02", time: "12:00" });
+    await insertBooking({ tableId: t, date: "2026-09-02", time: "11:00" });
     await insertBooking({ tableId: t, date: "2026-09-02", time: "14:00" });
     const m = await annotate(clock, [t]);
     expect(m.get(t)).toEqual({ reservedTime: "14:00" });
   });
 
-  it("keeps a just-passed reservation within the grace window (inclusive floor), drops it beyond", async () => {
-    // now = Madrid 12:00, grace 30 min → grace floor 11:30. 11:45 (within) surfaces; 11:15 (beyond) gone;
-    // 11:30 (the exact inclusive floor) STILL surfaces — a `>=`→`>` regression would drop it.
+  it("keeps a passed reservation until its stay ends, and drops it at that moment", async () => {
     await setupVenue();
     const within = await makeTable("14");
-    const beyond = await makeTable("15");
-    const boundary = await makeTable("16");
+    const over = await makeTable("15");
+    const lastMinute = await makeTable("16");
     await insertBooking({ tableId: within, date: "2026-09-15", time: "11:45" });
-    await insertBooking({ tableId: beyond, date: "2026-09-15", time: "11:15" });
-    await insertBooking({ tableId: boundary, date: "2026-09-15", time: "11:30" });
-    const m = await annotate(MADRID_NOON, [within, beyond, boundary]);
-    expect(m.get(within)).toEqual({ reservedTime: "11:45", reservationDue: true });
-    expect(m.get(beyond)).toEqual({ reservedTime: null });
-    expect(m.get(boundary)).toEqual({ reservedTime: "11:30", reservationDue: true });
+    await insertBooking({ tableId: over, date: "2026-09-15", time: "10:00" });
+    await insertBooking({ tableId: lastMinute, date: "2026-09-15", time: "10:01" });
+    const m = await annotate(MADRID_NOON, [within, over, lastMinute]);
+    const passed = { reservationDue: true, late: true };
+    expect(m.get(within)).toEqual({ reservedTime: "11:45", ...passed });
+    expect(m.get(over)).toEqual({ reservedTime: null });
+    expect(m.get(lastMinute)).toEqual({ reservedTime: "10:01", ...passed });
+  });
+
+  it("marks a booking late once its department's own minutes are over", async () => {
+    await setupVenue();
+    const [standard, patient] = [await makeTable("Bar"), await makeTable("Hall")];
+    await insertBooking({ tableId: standard, date: "2026-09-15", time: "12:00" });
+    const departmentId = await withTransaction(db, async (tx) => {
+      const { id } = await createDepartment(tx, { name: "Hall" });
+      const { doc } = await readOnlineBookingSettings(tx, id);
+      await saveOnlineBookingSettings(tx, id, {
+        doc: { ...doc, lateMinutes: 40 },
+        expectedRevision: 0,
+        personId: "booking-reader",
+      });
+      return id;
+    });
+    await insertBooking({ tableId: patient, date: "2026-09-15", time: "12:00", departmentId });
+    const lateAt = async (utc: string) => {
+      const m = await annotate(new Date(`2026-09-15T${utc}Z`), [standard, patient]);
+      return [m.get(standard)?.late, m.get(patient)?.late];
+    };
+    expect(await lateAt("10:14:59.999")).toEqual([undefined, undefined]);
+    expect(await lateAt("10:15:00")).toEqual([true, undefined]);
+    expect(await lateAt("10:15:01")).toEqual([true, undefined]);
+    expect(await lateAt("10:39:59.999")).toEqual([true, undefined]);
+    expect(await lateAt("10:40:00")).toEqual([true, true]);
+  });
+
+  it("never marks a guest's request late", async () => {
+    await setupVenue();
+    const t = await makeTable("19");
+    await insertBooking({ tableId: t, date: "2026-09-15", time: "10:01", status: "requested" });
+    expect((await annotate(MADRID_NOON, [t])).get(t)).toEqual({
+      reservedTime: "10:01",
+      reservationDue: true,
+    });
+  });
+
+  it("labels the table with a late booking until it is closed, while seating offers the nearer next one", async () => {
+    await setupVenue();
+    const t = await makeTable("18");
+    const late = await insertBooking({ tableId: t, date: "2026-09-15", time: "11:00" });
+    const next = await insertBooking({ tableId: t, date: "2026-09-15", time: "12:15" });
+    const shown = async () => {
+      const seat = await withTransaction(db, (tx) =>
+        BOOKINGS_FLOOR_ANNOTATIONS.seating!.read(tx, MADRID_NOON, t),
+      );
+      return [(await annotate(MADRID_NOON, [t])).get(t), seat?.id];
+    };
+    expect(await shown()).toEqual([
+      { reservedTime: "11:00", reservationDue: true, late: true },
+      next,
+    ]);
+    expect(
+      await withTransaction(db, (tx) =>
+        BOOKINGS_FLOOR_ANNOTATIONS.relocation!.read(tx, MADRID_NOON, t, "12:15", next),
+      ),
+    ).toMatchObject({ id: next });
+    await db.update(bookings).set({ status: "no_show" }).where(eq(bookings.id, late));
+    expect(await shown()).toEqual([{ reservedTime: "12:15" }, next]);
   });
 
   it("builds each format once per zone and reuses it across floor polls", async () => {
@@ -303,7 +367,7 @@ describe("booking for seating", () => {
     await insertBooking({ tableId, date: "2026-09-14", time: "11:35" });
     await insertBooking({ tableId, date: "2026-09-15", time: "11:31", status: "cancelled" });
     await insertBooking({ tableId: otherTable, date: "2026-09-15", time: "11:32" });
-    await insertBooking({ tableId, date: "2026-09-15", time: "11:29" });
+    await insertBooking({ tableId, date: "2026-09-15", time: "10:00" });
     await insertBooking({ tableId, date: "2026-09-15", time: "11:45" });
     await insertBooking({ tableId, date: "2026-09-15", time: "12:20" });
 
@@ -314,7 +378,24 @@ describe("booking for seating", () => {
     expect((await annotate(MADRID_NOON, [tableId])).get(tableId)).toEqual({
       reservedTime: "11:45",
       reservationDue: true,
+      late: true,
     });
+  });
+
+  it("offers the booking nearest to now, and the later of two equally near", async () => {
+    await setupVenue();
+    const tableId = await makeTable("Seating");
+    for (const time of ["20:00", "22:00", "13:00", "13:30"])
+      await insertBooking({ tableId, date: "2026-09-15", time });
+    const offered = async (utc: string) =>
+      (
+        await withTransaction(db, (tx) =>
+          BOOKINGS_FLOOR_ANNOTATIONS.seating!.read(tx, new Date(`2026-09-15T${utc}Z`), tableId),
+        )
+      )?.time;
+    expect(await offered("18:20:00")).toBe("20:00");
+    expect(await offered("19:45:00")).toBe("22:00");
+    expect(await offered("11:15:00")).toBe("13:30");
   });
 
   it.each([
@@ -418,7 +499,7 @@ describe("moving a due booking", () => {
     const elsewhere = await makeTable("Terrace");
     const excluded = await makeTable("Window");
     const date = "2026-09-15";
-    await insertBooking({ tableId, date, time: "11:29" });
+    await insertBooking({ tableId, date, time: "10:00" });
     await insertBooking({ tableId, date, time: "11:30:45" });
     await insertBooking({ tableId, date, time: "12:30" });
     await insertBooking({ tableId: elsewhere, date, time: "18:30" });
@@ -462,7 +543,7 @@ describe("moving a due booking", () => {
     expect(await read(source, time, cancelled)).toBeNull();
   });
 
-  it.each(["11:00", "20:00"])("does not move the %s booking when it is not due", async (time) => {
+  it.each(["10:00", "20:00"])("does not move the %s booking when it is not due", async (time) => {
     await setupVenue();
     const sourceId = await makeTable("Source");
     const targetId = await makeTable("Target");
@@ -536,18 +617,21 @@ describe("moving a due booking", () => {
     });
   });
 
-  it.each(["booked", "requested"])("moves a due %s party to the destination", async (status) => {
+  it.each([
+    ["10:01", "booked"],
+    ["11:45", "booked"],
+    ["11:45", "requested"],
+  ])("moves the %s party, %s, to the destination table", async (time, status) => {
     await setupVenue();
     const sourceId = await makeTable("Source");
     const targetId = await makeTable("Target");
-    const time = "11:45";
     const id = await insertBooking({ tableId: sourceId, date: "2026-09-15", time, status });
     await withTransaction(db, (tx) =>
       BOOKINGS_FLOOR_ANNOTATIONS.relocation!.move(tx, MADRID_NOON, {
         id,
         sourceId,
         targetId,
-        time: "11:45",
+        time,
       }),
     );
     expect(await getBooking(db, id)).toMatchObject({
@@ -579,7 +663,7 @@ describe("moving a due booking", () => {
 
   it.each([
     ["not yet due", "12:30", "12:30", "booked"],
-    ["past its grace window", "11:15", "11:15", "booked"],
+    ["past the end of its stay", "10:00", "10:00", "booked"],
     ["shown at another minute", "11:45", "11:50", "booked"],
     ["cancelled", "11:45", "11:45", "cancelled"],
   ])("reads no booking to move when it is %s", async (_case, time, shownTime, status) => {

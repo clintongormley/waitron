@@ -36,7 +36,12 @@ export interface AllergenDeclaration {
 // Keep the record string-keyed to match the database JSON type; validateAllergens checks codes.
 export type ProductAllergens = Record<string, AllergenDeclaration>;
 
-const CODES = new Set<string>(ALLERGEN_CODES);
+const CODES = new Set<unknown>(ALLERGEN_CODES);
+
+export const isAllergenList = (value: unknown): value is AllergenCode[] =>
+  Array.isArray(value) &&
+  new Set(value).size === value.length &&
+  value.every((code) => CODES.has(code));
 
 export function allergenKinds(code: string): readonly string[] {
   if (code === "gluten") return CEREAL_KINDS;

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import type { KeyRing } from "@waitron/credentials";
 import { withTransaction, type Database, type Transaction } from "@waitron/db";
+import { offersGuestLanguage } from "@waitron/menu";
 import type {
   AsksStaff,
   BookingAdvanceServices,
@@ -13,18 +14,17 @@ import type {
 import { readPrivacyContact } from "@waitron/provisioning";
 import type { Logger } from "@waitron/server-kit";
 import {
-  ALLERGEN_CODES,
   AppError,
   hasCode,
+  isAllergenList,
   isCalendarDate,
-  isValidEmail,
+  isGuestEmail,
   isValidGuestCount,
   isValidTelephone,
   type AllergenCode,
 } from "@waitron/shared";
 
 import { answer, guestName, refuse, trimmed } from "../collection-send.js";
-import { readGuestLanguage } from "../guest-line-names.js";
 import { only } from "../guest-order.js";
 import { invalid, nullOrUuid, object } from "../menu-request-fields.js";
 import { runServiceCommand } from "../parties.js";
@@ -45,15 +45,8 @@ export interface GuestBookingDeps {
   log: Logger;
 }
 
-const allergenCodes = new Set<unknown>(ALLERGEN_CODES);
-
 function readAllergens(value: unknown): AllergenCode[] {
-  if (
-    !Array.isArray(value) ||
-    new Set(value).size !== value.length ||
-    !value.every((code): code is AllergenCode => allergenCodes.has(code))
-  )
-    invalid("allergens");
+  if (!isAllergenList(value)) invalid("allergens");
   return value;
 }
 
@@ -96,7 +89,7 @@ function parse(value: unknown) {
   };
   if (!guest.name || [...guest.name].length > 100) invalid("name");
   if (guest.phone.length > 40 || !isValidTelephone(guest.phone)) invalid("phone");
-  if (guest.email.length > 320 || !isValidEmail(guest.email)) invalid("email");
+  if (!isGuestEmail(guest.email)) invalid("email");
   if (typeof (note ?? "") !== "string" || [...(guest.note ?? "")].length > 500) invalid("note");
   if (typeof language !== "string") invalid("language");
   return { address, ask: { ...ask, kind: wanted, guest: { ...guest, language } } };
@@ -184,8 +177,7 @@ export function placeBooking(deps: GuestBookingDeps, value: unknown) {
         {},
         async () => {
           const { address, ask } = parse(value);
-          const { languages } = await readGuestLanguage(tx, undefined);
-          if (!languages.languages.includes(ask.guest.language)) invalid("language");
+          if (!(await offersGuestLanguage(tx, ask.guest.language))) invalid("language");
           // Refused, not dropped: the guest must know that the venue has not been told.
           if (ask.guest.allergens.length && !(await readPrivacyContact(tx))?.privacyNoticeUrl)
             invalid("allergens");

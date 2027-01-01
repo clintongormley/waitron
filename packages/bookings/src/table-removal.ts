@@ -3,7 +3,7 @@ import { diningTables, noteChange } from "@waitron/db";
 import type { TableRemoval } from "@waitron/module";
 import { AppError, type DeleteImpactRefusal } from "@waitron/shared";
 import "./errors.js";
-import { floorGraceStart } from "./floor.js";
+import { stayNotOver } from "./floor.js";
 import { HOLDS_TABLES } from "./holds-tables.js";
 import { bookings, bookingTables } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
@@ -14,7 +14,7 @@ function holdsTable(today: string, now: Date) {
     and(
       inArray(bookings.status, HOLDS_TABLES),
       eq(bookings.chosenBy, "person"),
-      or(gte(bookings.bookingDate, today), gte(bookings.arrivesAt, floorGraceStart(now))),
+      or(gte(bookings.bookingDate, today), stayNotOver(now)),
     ),
   );
 }
@@ -25,10 +25,7 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
       .select({ id: diningTables.id })
       .from(diningTables)
       .where(eq(diningTables.zoneId, zoneId));
-    const coming = and(
-      inArray(bookings.status, HOLDS_TABLES),
-      gte(bookings.arrivesAt, floorGraceStart(now)),
-    );
+    const coming = and(inArray(bookings.status, HOLDS_TABLES), stayNotOver(now));
     await tx
       .update(bookings)
       .set({ departmentId })
@@ -45,7 +42,7 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
         ),
       );
   },
-  async bookingsOnTables(tx, tableIds, fromDate, throughDate, includeSeated) {
+  async bookingsOnTables(tx, tableIds, fromDate, throughDate, expectedAt) {
     if (tableIds.length === 0) return [];
     const rows = await tx
       .select({
@@ -61,9 +58,9 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
       .where(
         and(
           inArray(bookingTables.tableId, [...tableIds]),
-          includeSeated
+          expectedAt === null
             ? inArray(bookings.status, [...HOLDS_TABLES, "seated"])
-            : inArray(bookings.status, HOLDS_TABLES),
+            : and(inArray(bookings.status, HOLDS_TABLES), stayNotOver(expectedAt)),
           gte(bookings.bookingDate, fromDate),
           lte(bookings.bookingDate, throughDate),
         ),
@@ -117,7 +114,10 @@ export const BOOKINGS_TABLE_REMOVAL: TableRemoval = {
             eq(bookings.departmentId, departmentId),
             or(
               eq(bookings.status, "seated"),
-              and(inArray(bookings.status, HOLDS_TABLES), gte(bookings.bookingDate, date)),
+              and(
+                inArray(bookings.status, HOLDS_TABLES),
+                or(gte(bookings.bookingDate, date), stayNotOver(now)),
+              ),
             ),
           ),
         );

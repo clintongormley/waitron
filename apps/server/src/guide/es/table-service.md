@@ -2024,7 +2024,7 @@ para que sepas cuál separar. Si no se cargan las reservas, puedes volver a inte
 a un grupo sin reserva.
 
 Si la mesa sigue ocupada a la hora de la reserva, en una pantalla ancha la lista de tareas muestra la mesa y **Reserva a las**
-con la hora de la reserva durante 30 minutos como máximo. En el plano, mantén pulsada la mesa.
+con la hora de la reserva. En el plano, mantén pulsada la mesa.
 Toca **Mover la reserva**. Busca la
 hora de la reserva junto a las mesas con una reserva pendiente o para más tarde ese día. La fila
 puede mostrar también el nombre y el número de comensales. Elige una mesa y confirma. Una mesa
