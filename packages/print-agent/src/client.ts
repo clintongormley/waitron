@@ -13,6 +13,7 @@ import type { PrintTransport } from "./transport.js";
  * address-check results (`scanned`).
  */
 export interface AgentInventory {
+  busyPrinterIds?: string[];
   host?: string;
   setupUrl?: string | null;
   setupPort?: number;
@@ -622,7 +623,7 @@ export function createClient(opts: {
     pullJobs(url, token, inventory, signal) {
       return foldFetch(
         opts.fetch,
-        `${url}/print-api/agent/jobs?wait=25`,
+        `${url}/print-api/agent/jobs${inventory.busyPrinterIds?.length ? "" : "?wait=25"}`,
         30_000,
         {
           method: "POST",

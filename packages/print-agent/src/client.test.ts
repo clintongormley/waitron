@@ -434,6 +434,15 @@ describe("createClient — pullJobs", () => {
     expect(fetchImpl.mock.calls[0]![1].headers.authorization).toBe("Bearer a1.secret");
   });
 
+  it("asks for an immediate reply while a printer is busy", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(reply(200, { nodeId: "n", servers: [], jobs: [] }));
+    await createClient({ fetch: fetchImpl }).pullJobs(URL_A, "a1.secret", {
+      ...NO_INVENTORY,
+      busyPrinterIds: ["bar"],
+    });
+    expect(fetchImpl.mock.calls[0]![0]).toBe(URL_A + "/print-api/agent/jobs");
+  });
+
   it("decodes bounded address probes without letting a malformed target block jobs", async () => {
     const target = { host: "192.168.20.247", port: 9100, expiresInMs: 30000 };
     const fetchImpl = vi.fn().mockResolvedValue(

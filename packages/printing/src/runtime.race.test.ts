@@ -5,7 +5,7 @@ import { CORE_MIGRATIONS, printAgents, printJobs, withTransaction } from "@waitr
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
-import { claimPrintJobs } from "./runtime.js";
+import { claimPrintJobs, reportPrintJob } from "./runtime.js";
 import type { ClaimedJob } from "./runtime.js";
 import { createPrinter } from "./printers.js";
 import { enqueuePrintJob } from "./outbox.js";
@@ -177,16 +177,23 @@ describe("double-pull race", () => {
     );
 
     expect(aResult).toHaveLength(1);
-    expect(bResult).toHaveLength(1);
-    const claimedIds = [...aResult.map((j) => j.id), ...bResult.map((j) => j.id)];
-    for (let pull = 2; pull < N; pull += 1) {
-      const next = await withTransaction(suite.db, (tx) =>
-        claimPrintJobs(tx, pull % 2 === 0 ? agentA : agentB, {
-          visibleKeys: [],
-        }),
-      );
-      expect(next).toHaveLength(1);
-      claimedIds.push(next[0]!.id);
+    expect(bResult).toEqual([]);
+    const claimedIds = [aResult[0]!.id];
+    for (let pull = 0; pull < N; pull += 1) {
+      const agentId = pull % 2 === 0 ? agentA : agentB;
+      await withTransaction(suite.db, async (tx) => {
+        if (pull > 0) {
+          const next = await claimPrintJobs(tx, agentId, { visibleKeys: [] });
+          expect(next).toHaveLength(1);
+          claimedIds.push(next[0]!.id);
+        }
+        const jobId = claimedIds[pull]!;
+        const [stamp] = await tx.select().from(printJobs).where(eq(printJobs.id, jobId));
+        expect(stamp).toMatchObject({ status: "printing", claimedBy: agentId });
+        expect(await reportPrintJob(tx, { agentId, jobId, outcome: { status: "done" } })).toEqual({
+          updated: true,
+        });
+      });
     }
     expect(new Set(claimedIds).size).toBe(claimedIds.length);
     expect(claimedIds).toHaveLength(N);
@@ -203,6 +210,6 @@ describe("double-pull race", () => {
       .select({ id: printJobs.id, claimedBy: printJobs.claimedBy, status: printJobs.status })
       .from(printJobs)
       .where(eq(printJobs.printerId, printerId));
-    expect(stamped.filter((r) => r.status === "printing" && r.claimedBy !== null)).toHaveLength(N);
+    expect(stamped.filter((r) => r.status === "done" && r.claimedBy !== null)).toHaveLength(N);
   });
 });

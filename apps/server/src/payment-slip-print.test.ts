@@ -1140,6 +1140,15 @@ describe("a payment after the ticket was issued", () => {
         .values({ name: `Agent ${randomUUID()}`, tokenHash: "scrypt$fixture" })
         .returning({ id: printAgents.id });
     });
+    // The next test uses the same printer with a different agent.
+    onTestFinished(async () => {
+      await withTransaction(venue.db, (tx) =>
+        tx
+          .update(printJobs)
+          .set({ status: "done" })
+          .where(and(eq(printJobs.claimedBy, agent!.id), eq(printJobs.status, "printing"))),
+      );
+    });
     try {
       for (;;) {
         const [claimed] = await withTransaction(venue.db, (tx) =>

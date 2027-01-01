@@ -716,6 +716,79 @@ describe("the deleted enrol/codes routes are gone", () => {
 });
 
 describe("remote agents with an aged print queue", () => {
+  it("reports the bar ticket while USB is still writing past its lease, then opens the drawer once", async () => {
+    const app = mountApp({ bus: new LiveEvents() });
+    app.get("/api/node", (c) =>
+      c.json({ nodeId: cfg.nodeId, term: 1, acceptingSales: true, environment: "preproduction" }),
+    );
+    const { token } = await joinAndAccept(app, "Both printers");
+    const kitchen = await createUsbPrinter(app, "SN-1");
+    const bar = await createNetworkPrinter(app, "10.0.0.8", 9100, "Bar");
+    const first = await enqueue(kitchen, new Uint8Array([1]));
+    const drawer = await withTransaction(suite.db, (tx) =>
+      enqueuePrintJob(tx, kitchen, esc().kick().bytes(), null, { kind: "drawer" }),
+    );
+    const ticket = await enqueue(bar, new Uint8Array([2]));
+    const sink = new FakeSink();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let pulls = 0;
+    let reports = 0;
+    const agent = createAgent({
+      host: fakeHost({
+        token,
+        config: { serverUrl: "http://box.test", name: "Both printers" },
+        sleep: () => new Promise<void>(() => {}),
+        visibleDevices: async () => [{ transport: "usb", localKey: "SN-1", name: "Kitchen" }],
+        fetch: async (url, init) => {
+          if (new URL(String(url)).pathname.endsWith("/agent/jobs") && ++pulls === 2) {
+            await withTransaction(suite.db, (tx) =>
+              tx
+                .update(printJobs)
+                .set({ claimedAt: new Date(Date.now() - 61_000).toISOString() })
+                .where(eq(printJobs.id, first)),
+            );
+          }
+          if (String(url).endsWith(first + "/result") && ++reports === 1)
+            return new Response(null, { status: 503 });
+          return app.request(String(url), init);
+        },
+        transport: {
+          send: async (target, payload) => {
+            await sink.send(target, payload);
+            if (payload[0] === 1) await gate;
+          },
+        },
+      }),
+    });
+    const loop = agent.start();
+    try {
+      await vi.waitFor(async () => expect((await jobRow(ticket)).status).toBe("done"), {
+        timeout: 3000,
+      });
+      expect(pulls).toBeGreaterThanOrEqual(2);
+      expect(sink.written.map((entry) => [...entry.bytes])).toEqual([[1], [2]]);
+      expect((await jobRow(drawer.jobId)).status).toBe("queued");
+      release();
+      await vi.waitFor(async () => expect((await jobRow(drawer.jobId)).status).toBe("done"), {
+        timeout: 5000,
+      });
+      expect((await jobRow(first)).status).toBe("done");
+      expect(reports).toBe(2);
+    } finally {
+      release();
+      agent.stop();
+      await loop;
+    }
+    expect(sink.written.map((entry) => [...entry.bytes])).toEqual([
+      [1],
+      [2],
+      [...esc().kick().bytes()],
+    ]);
+  });
+
   it.each(["document", "drawer"] as const)(
     "hands the unsent %s to only one of two agents",
     async (kind) => {
@@ -786,6 +859,7 @@ describe("remote agents with an aged print queue", () => {
             .where(eq(printJobs.id, tail)),
         );
         await secondAgent.runOnce();
+        expect((await jobRow(tail)).status).toBe("queued");
       } finally {
         release();
         await running;

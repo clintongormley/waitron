@@ -149,10 +149,11 @@ export function createAgent(opts: AgentOptions): Agent {
   let nextScanAt = 0;
   // One claim loop at a time, with any number of A4 jobs out: the server hands out at most one job
   // per printer, so the agent keeps no lock of its own.
-  let pageServer: { url: string; token: string } | undefined;
+  let reportServer: { url: string; token: string } | undefined;
   let claiming = false;
   let claimAgain = false;
   let unsent: PrintReport[] = [];
+  const busyPrinters = new Map<string, Promise<boolean>>();
 
   function wallDeadline(steadyDeadline: number): number {
     return host.now() + (steadyDeadline - steady());
@@ -183,6 +184,7 @@ export function createAgent(opts: AgentOptions): Agent {
   }
 
   function resetRuntimeState(): void {
+    reportServer = undefined;
     unsent = [];
     router = undefined;
     approved = false;
@@ -271,7 +273,7 @@ export function createAgent(opts: AgentOptions): Agent {
       const target = await host.resolve(job);
       await host.transport.send(target, job.payload);
       outcome = { status: "done" };
-      status = { ...status, lastJobAt: host.now() };
+      if (reportServer?.token === token) status = { ...status, lastJobAt: host.now() };
     } catch (error) {
       const reason = printSendFailureCode(error);
       const diagnostic = job.invoiceClaim === undefined ? describeRejection(error) : undefined;
@@ -280,7 +282,8 @@ export function createAgent(opts: AgentOptions): Agent {
         error: reason,
         ...(diagnostic === undefined ? {} : { diagnostic }),
       };
-      status = { ...status, lastError: diagnostic ?? "transport_failed" };
+      if (reportServer?.token === token)
+        status = { ...status, lastError: diagnostic ?? "transport_failed" };
       failed = true;
     }
     if (job.invoiceClaim !== undefined) outcome = { ...outcome, invoiceClaim: job.invoiceClaim };
@@ -337,6 +340,8 @@ export function createAgent(opts: AgentOptions): Agent {
       command = bluetoothQueue.shift()
     ) {
       const generation = bluetoothGeneration;
+      if (busyPrinters.size) await Promise.all(busyPrinters.values());
+      if (generation !== bluetoothGeneration) continue;
       const outcome = await runBluetoothCommand(command);
       if (generation === bluetoothGeneration) {
         bluetoothOutcomes = [...bluetoothOutcomes, outcome];
@@ -531,7 +536,7 @@ export function createAgent(opts: AgentOptions): Agent {
       : await client.report(url, token, item.id, item.outcome);
     if (sent.ok) return;
     const retry = REPORT_RETRIED.has(sent.failure.kind);
-    if (retry) unsent.push(item);
+    if (retry && reportServer?.token === token) unsent.push(item);
     if (item.page) {
       host.log.warn(retry ? "page job report dropped" : "page job report refused", {
         job: item.job.id,
@@ -582,13 +587,13 @@ export function createAgent(opts: AgentOptions): Agent {
    * whose job the running loop is already doing. */
   async function claimPageJobs(fromPull: boolean): Promise<void> {
     const printPage = host.printPage?.bind(host);
-    if (printPage === undefined || pageServer === undefined) return;
+    if (printPage === undefined || reportServer === undefined) return;
     if (claiming) {
       if (!fromPull) claimAgain = true;
       return;
     }
     claiming = true;
-    const { url, token } = pageServer;
+    const { url, token } = reportServer;
     try {
       do {
         claimAgain = false;
@@ -805,6 +810,12 @@ export function createAgent(opts: AgentOptions): Agent {
       }
     }
 
+    if (reportServer?.token !== token) {
+      reportServer = undefined;
+      unsent = [];
+    }
+    // A report lost during inventory gets its retry before this printer becomes eligible again.
+    const busyPrinterIds = [...busyPrinters.keys()];
     if (unsent.length) await resendReports(current, token);
     // Taken before the paired listing starts, so every outcome this pull sends finished before its
     // paired list was read: the server clears an unpaired device before recording that list.
@@ -846,6 +857,7 @@ export function createAgent(opts: AgentOptions): Agent {
     const setupPort = host.setupPort?.();
     const bluetooth = bluetoothState(host.bluetoothAvailability?.());
     const inventory = {
+      ...(busyPrinterIds.length ? { busyPrinterIds } : {}),
       visible,
       scanned,
       ...(pairedBluetooth === undefined ? {} : { pairedBluetooth }),
@@ -894,23 +906,35 @@ export function createAgent(opts: AgentOptions): Agent {
       expiresAt: receivedAt + target.expiresInMs,
     }));
     probeServer = current;
-    pageServer = { url: current, token };
+    reportServer = { url: current, token };
     void claimPageJobs(true);
-    let anyFailed = false;
-    for (const job of pulled.value.jobs) {
+    const sends = pulled.value.jobs.map((job) => {
       // A failure from an earlier attempt could otherwise fail this new claim.
       unsent = unsent.filter((item) => item.page || item.id !== job.id);
-      if (await push(job, token, current, receivedAt)) anyFailed = true;
-    }
+      const work = push(job, token, current, receivedAt)
+        .catch((error: unknown) => {
+          host.log.error("print job failed", { error: describeRejection(error) });
+          return true;
+        })
+        .finally(() => {
+          busyPrinters.delete(job.printerId);
+          // A pull may already have claimed a drawer. Only interrupt the local sleep.
+          wakeResolve();
+          if (reportServer?.token === token) host.status(status);
+        });
+      busyPrinters.set(job.printerId, work);
+      return work;
+    });
+    acceptBluetoothCommands(pulled.value.bluetoothCommands ?? []);
+    const anyFailed = !running && (await Promise.all(sends)).some(Boolean);
     report({
       phase: "running",
       serverUrl: config.serverUrl,
       current,
       verificationCode: undefined,
-      ...(anyFailed ? {} : { lastError: undefined }),
+      ...(anyFailed || busyPrinterIds.length ? {} : { lastError: undefined }),
     });
-    acceptBluetoothCommands(pulled.value.bluetoothCommands ?? []);
-    return true;
+    return sends.length > 0 || busyPrinterIds.length === 0;
   }
 
   async function runOnce(): Promise<boolean> {
@@ -944,6 +968,7 @@ export function createAgent(opts: AgentOptions): Agent {
           replaceWakeSignal();
         }
       }
+      await Promise.all(busyPrinters.values());
     },
     stop() {
       running = false;

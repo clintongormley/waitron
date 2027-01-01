@@ -1632,6 +1632,143 @@ describe("createAgent — push and report", () => {
     expect(c.report).toHaveBeenCalledTimes(2);
   });
 
+  it("drains the original send on stop while setup changes boxes and never retries it there", async () => {
+    const write = deferred();
+    const host = fakeHost({
+      config: CONFIG,
+      token: "a1.s",
+      transport: { send: () => write.promise },
+    });
+    const held = heldPulls();
+    const c = client({ pullJobs: held.pull.mockResolvedValueOnce(batch(job("ticket"))) });
+    vi.mocked(c.report).mockResolvedValueOnce(failR({ kind: "rate_limited" }));
+    const agent = createAgent({ host, client: c });
+    let drained = false;
+    const loop = agent.start().then(() => {
+      drained = true;
+    });
+    try {
+      await vi.waitFor(() => expect(held.pull).toHaveBeenCalledTimes(2));
+      expect(held.pull.mock.calls[1]![2].busyPrinterIds).toEqual(["p1"]);
+      agent.stop();
+      await host.saveToken(null);
+      expect(await agent.configure({ serverUrl: "http://b.test", name: "bar" })).toBe(true);
+      await host.saveToken("a2.s");
+      expect(drained).toBe(false);
+    } finally {
+      agent.stop();
+      held.finish();
+      write.resolve();
+      await loop;
+    }
+    expect(c.report).toHaveBeenCalledExactlyOnceWith(A, "a1.s", "ticket", { status: "done" });
+    expect(agent.status.lastJobAt).toBeUndefined();
+    held.pull.mockResolvedValueOnce(batch());
+    await agent.runOnce();
+    expect(c.pullJobs).toHaveBeenLastCalledWith("http://b.test", "a2.s", expect.anything());
+    expect(c.report).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the printer busy for a pull when its report is lost during device discovery", async () => {
+    const write = deferred();
+    const listing = deferred();
+    const visibleDevices = vi
+      .fn(async () => [])
+      .mockResolvedValueOnce([])
+      .mockImplementationOnce(async () => {
+        await listing.promise;
+        return [];
+      });
+    const host = fakeHost({
+      config: CONFIG,
+      token: "a1.s",
+      visibleDevices,
+      transport: { send: () => write.promise },
+    });
+    const held = heldPulls();
+    const c = client({ pullJobs: held.pull.mockResolvedValueOnce(batch(job("ticket"))) });
+    vi.mocked(c.report).mockResolvedValueOnce(failR({ kind: "rate_limited" }));
+    const agent = createAgent({ host, client: c });
+    const loop = agent.start();
+    try {
+      await vi.waitFor(() => expect(visibleDevices).toHaveBeenCalledTimes(2));
+      write.resolve();
+      await vi.waitFor(() => expect(c.report).toHaveBeenCalledOnce());
+      listing.resolve();
+      await vi.waitFor(() => expect(held.waits).toHaveLength(1));
+      expect(held.pull.mock.calls[1]![2].busyPrinterIds).toEqual(["p1"]);
+      held.waits[0]!.resolve(batch());
+      await vi.waitFor(() => expect(held.waits).toHaveLength(2));
+      expect(c.report).toHaveBeenCalledTimes(2);
+      expect(held.pull.mock.calls[2]![2].busyPrinterIds).toBeUndefined();
+    } finally {
+      write.resolve();
+      listing.resolve();
+      agent.stop();
+      held.finish();
+      await loop;
+    }
+  });
+
+  it("retries a late failed report on the new primary with the same token", async () => {
+    const B = "http://b.test";
+    const write = deferred();
+    const host = fakeHost({
+      sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+      config: CONFIG,
+      token: "a1.s",
+      transport: { send: () => write.promise },
+    });
+    const held = heldPulls();
+    let promoted = false;
+    const c = client({
+      probeNode: vi.fn(async (url) =>
+        okR({
+          ...primary,
+          nodeId: url === B ? "n2" : "n1",
+          term: promoted ? 2 : 1,
+          acceptingSales: promoted ? url === B : url === A,
+        }),
+      ),
+      pullJobs: held.pull.mockImplementationOnce(async () => {
+        promoted = true;
+        return okR<PullReply>({
+          nodeId: "n1",
+          servers: [{ url: B, nodeId: "n2" }],
+          jobs: [job("ticket")],
+          discoveryExpiresInMs: null,
+        });
+      }),
+    });
+    vi.mocked(c.report).mockResolvedValueOnce(failR({ kind: "rate_limited" }));
+    const agent = createAgent({ host, client: c });
+    const loop = agent.start();
+    try {
+      await vi.waitFor(() => expect(held.waits).toHaveLength(1));
+      expect(held.pull.mock.calls[1]![0]).toBe(B);
+      write.resolve();
+      await vi.waitFor(() =>
+        expect(c.report).toHaveBeenCalledWith(A, "a1.s", "ticket", { status: "done" }),
+      );
+      held.waits[0]!.resolve(
+        okR<PullReply>({
+          nodeId: "n2",
+          servers: [{ url: B, nodeId: "n2" }],
+          jobs: [],
+          discoveryExpiresInMs: null,
+        }),
+      );
+      await vi.waitFor(() => expect(held.waits).toHaveLength(2));
+    } finally {
+      agent.stop();
+      held.finish();
+      write.resolve();
+      await loop;
+    }
+    expect(c.report).toHaveBeenCalledTimes(2);
+    expect(c.report).toHaveBeenLastCalledWith(B, "a1.s", "ticket", { status: "done" });
+  });
+
   it("does not send kept ticket reports to a newly configured box", async () => {
     const B = "http://b.test";
     const host = fakeHost({ config: CONFIG, token: "a1.s" });
@@ -3714,6 +3851,45 @@ describe("createAgent — Bluetooth commands", () => {
     expect(outcomesOn(c, 4)).toStrictEqual([{ id: "c1", ok: true }]);
   });
 
+  it("waits locally after an empty busy pull and runs a repeated Forget once after reporting", async () => {
+    const write = deferred();
+    const sleep = deferred();
+    const forgetFn = vi.fn(async () => ({ ok: true }));
+    const host = fakeHost({
+      config: CONFIG,
+      token: "a1.s",
+      forgetBluetooth: forgetFn,
+      transport: { send: () => write.promise },
+      sleep: vi.fn(() => sleep.promise),
+    });
+    const held = heldPulls();
+    const bluetoothCommands = [forget("c1")];
+    const c = client({
+      pullJobs: held.pull
+        .mockResolvedValueOnce(reply({ jobs: [job("bar")], bluetoothCommands }))
+        .mockResolvedValueOnce(reply({ bluetoothCommands })),
+    });
+    const agent = createAgent({ host, client: c });
+    const loop = agent.start();
+    try {
+      await settle();
+      expect(forgetFn).not.toHaveBeenCalled();
+      expect(host.sleep).toHaveBeenCalledWith(2000);
+      expect(held.pull).toHaveBeenCalledTimes(2);
+      write.resolve();
+      await vi.waitFor(() => expect(held.waits.length).toBeGreaterThan(0));
+      expect(forgetFn).toHaveBeenCalledOnce();
+      expect(c.report).toHaveBeenCalledBefore(forgetFn);
+      expect(sentOn(c, 2).busyPrinterIds).toBeUndefined();
+    } finally {
+      agent.stop();
+      write.resolve();
+      sleep.resolve();
+      held.finish();
+      await loop;
+    }
+  });
+
   it("ends a held pull to send an outcome as soon as its command finishes", async () => {
     const paired = heldPair();
     const host = fakeHost({ config: CONFIG, token: "a1.s", pair: paired.fn });
@@ -3860,6 +4036,55 @@ describe("createAgent — A4 page jobs", () => {
     });
     return { host, renewals, others, sleeps };
   }
+
+  it("reports a failed write and frees only its printer while the office page goes through", async () => {
+    const kitchen = deferred();
+    const bar = deferred();
+    const { host } = pageHost(async () => SENT, {
+      transport: {
+        send: async (target) => {
+          if (target.id === "p-receipt") return kitchen.promise;
+          await bar.promise;
+          throw new Error("bar offline");
+        },
+      },
+    });
+    const held = heldPulls();
+    const c = client({
+      pullJobs: held.pull
+        .mockResolvedValueOnce(pull([receipt("kitchen")]))
+        .mockResolvedValueOnce(pull([{ ...receipt("bar"), printerId: "p-bar" }])),
+      claimPageJob: vi.fn().mockResolvedValueOnce(okR(PAGE_JOB)).mockResolvedValue(okR(null)),
+    });
+    const agent = createAgent({ host, client: c });
+    const loop = agent.start();
+    try {
+      await vi.waitFor(() => expect(held.waits).toHaveLength(1));
+      expect(held.pull.mock.calls[2]![2].busyPrinterIds).toEqual(["p-receipt", "p-bar"]);
+      await vi.waitFor(() => expect(c.reportPageJob).toHaveBeenCalledOnce());
+      bar.resolve();
+      await vi.waitFor(() =>
+        expect(c.report).toHaveBeenCalledWith(
+          A,
+          "a1.s",
+          "bar",
+          expect.objectContaining({ status: "failed" }),
+        ),
+      );
+      expect(host.statuses.at(-1)?.lastError).toBe("bar offline");
+      held.waits[0]!.resolve(pull());
+      await vi.waitFor(() => expect(held.waits).toHaveLength(2));
+      expect(held.pull.mock.calls[3]![2].busyPrinterIds).toEqual(["p-receipt"]);
+      expect(host.statuses.at(-1)?.lastError).toBe("bar offline");
+    } finally {
+      agent.stop();
+      held.finish();
+      kitchen.resolve();
+      bar.resolve();
+      await loop;
+    }
+    expect(c.report).toHaveBeenCalledWith(A, "a1.s", "kitchen", { status: "done" });
+  });
 
   it("a host without printPage claims nothing", async () => {
     const { host } = pageHost(undefined);

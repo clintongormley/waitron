@@ -153,6 +153,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
   const waitForJobs = async (
     agentId: string,
     visibleKeys: string[],
+    busyPrinterIds: string[],
     firstClaim: () => ReturnType<typeof claimInvoicePrintJobs>,
     wait: number,
     signal: AbortSignal,
@@ -201,7 +202,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
       return withTransaction(deps.db, (tx) =>
         ended
           ? Promise.resolve([])
-          : claimInvoicePrintJobs(tx, agentId, { visibleKeys }, deps.now?.()),
+          : claimInvoicePrintJobs(tx, agentId, { visibleKeys, busyPrinterIds }, deps.now?.()),
       );
     };
     try {

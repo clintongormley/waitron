@@ -262,10 +262,14 @@ describe("runAgentOnce (pull → push → report)", () => {
     const deadAgentId = await seedAgent("Crashed agent");
     await withTransaction(suite.db, async (tx) => {
       const printerId = await seedPrinter(tx);
-      const { jobId: live } = await enqueuePrintJob(tx, printerId, new Uint8Array([1]), null);
+      const other = await createPrinter(tx, {
+        name: "Bar",
+        transport: "network_tcp",
+        host: "10.0.0.10",
+      });
+      const { jobId: live } = await enqueuePrintJob(tx, other.id, new Uint8Array([1]), null);
+      const { jobId: waiting } = await enqueuePrintJob(tx, other.id, new Uint8Array([3]), null);
       const { jobId: stale } = await enqueuePrintJob(tx, printerId, new Uint8Array([2]), null);
-      // Both rows sit in `printing`, claimed by ANOTHER agent. One second either side of the lease,
-      // so the two cases differ only in which side of the cutoff they fall.
       const claimedAgo = (ms: number) => new Date(Date.now() - ms).toISOString();
       const held = { status: "printing" as const, claimedBy: deadAgentId };
       await tx
@@ -287,6 +291,7 @@ describe("runAgentOnce (pull → push → report)", () => {
 
       expect(result).toEqual({ claimed: 1, delivered: 1, failed: 0 });
       expect(sink.written).toEqual([{ printerId, bytes: new Uint8Array([2]) }]);
+      expect((await jobRow(tx, waiting)).status).toBe("queued");
       expect((await jobRow(tx, stale)).status).toBe("done");
       expect((await jobRow(tx, live)).status).toBe("printing");
       expect((await jobRow(tx, live)).deliveredAt).toBeNull();

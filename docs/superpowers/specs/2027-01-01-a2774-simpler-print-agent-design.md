@@ -53,6 +53,13 @@ not run: a Bluetooth printer can take about 25 seconds. A kitchen ticket retries
 - A drawer never opens twice, and doesn't open later than today.
 - Stopping, a setup reset and a switch to another box behave as today with a send still out.
 
+**1 January 2027, part 2.** The watcher cleared the [parallel printing plan](../plans/2027-01-01-i-a2774-parallel.md)
+at 18:09. In `runtime.race.test.ts`, the second agent waits for the first report before taking the next job on
+the same printer. The two agents still deliver eight distinct jobs. In `runtime.test.ts`, the live and expired
+claims are on different printers. The live claim blocks the next job on its printer while the other can proceed.
+The agent lists printers still in use even past 60 seconds. Another agent can still take over after 60 seconds.
+Part 2 adds no resend on silence.
+
 ## 3. Fault: "it printed" is sent once, then dropped
 
 `agent[1]`. If the box doesn't answer within 3 seconds, a receipt's or ticket's report is dropped; an A4 page's is kept and sent again. After 60
