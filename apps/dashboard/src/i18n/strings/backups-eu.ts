@@ -80,9 +80,9 @@ export const basqueBackups = {
   "backup.status.not_primary":
     "Segurtasun-kopien ezarpenak Waitron zerbitzari nagusian soilik alda daitezke.",
   "backup.reload_failed_after_save":
-    "Ezarpenak gorde dira, baina Waitron zerbitzariak ezin izan ditu kargatu.",
+    "Aldaketak gorde dira, baina zerbitzari honek ezin izan ditu kargatu. Baliteke programatutako kopiak desaktibatuta egotea ezarpen berriak kargatu arte.",
   "backup.reload_failed_retry":
-    "Waitron zerbitzaria berriro saiatuko da hurrengo abioan eta programatutako kopiak aktibatu, aldatu edo desaktibatzen diren bakoitzean.",
+    "Zerbitzari hau berrabiaraztean edo programatutako kopien ezarpenak berriro gordetzean saiatuko da berriz.",
   "backup.destination.local": "Zerbitzari honetan",
   "backup.destination.prune_failed": "Ezin izan dira helmuga honetako kopia zaharrak ezabatu",
   "backup.destination.title": "Non",
@@ -92,27 +92,31 @@ export const basqueBackups = {
   "backup.destination.choice_local": "Zerbitzari honetako karpeta bat",
   "backup.destination.remove_cloud": "Kendu Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "Gordetzean, Waitron Cloudeko zuzeneko kopia ere eten egingo da.",
+    "Ezarpen hauek gordetzean, Waitron Cloud-eko zuzeneko kopia ere geldituko da.",
   "backup.front.next_backup": "Hurrengo segurtasun-kopia",
   "backup.destination.weekly": "astero",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3rekin bateragarria den biltegiratzea",
-  "backup.destination.secret_keep": "Utzi hutsik ez aldatzeko.",
+  "backup.destination.secret_keep":
+    "Utzi eremua hutsik gordetako sarbide-gako sekretua mantentzeko.",
   "backup.destination.secret_refused":
-    "Zerbitzariak ezin izan du gordetako sarbide-gako sekretua mantendu.",
+    "Gordetako sarbide-gako sekretua beste biltegiratze bati edo beste sarbide-gako baten IDari dagokio. Horregatik ez dira ezarpen hauek gorde. Sartu sarbide-gako sekretua.",
   "backup.destination.secret_characters":
     "Erabili azenturik gabeko letrak, zenbakiak, zuriuneak eta teklatuko oinarrizko ikurrak soilik. Ez erabili zuriunerik hasieran edo amaieran, ezta komatxo bakunik ere (').",
   "backup.destination.folder_scratch_refused":
-    "Karpeta hau {folder} karpetaren barruan dago eta Waitron zerbitzariak abioan hustu egiten du azken hori.",
-  "backup.destination.folder_unreadable": "Waitron zerbitzariak ezin izan du karpeta hau irakurri.",
+    "Karpeta hau {folder} barruan dago. Zerbitzari hau abiarazten den bakoitzean hustu egiten da, eta bertan gordetako kopiak ezabatuko lirateke. Aukeratu beste karpeta bat.",
+  "backup.destination.folder_unreadable":
+    "Zerbitzari honek ezin izan du karpeta hau irakurri, eta ez dira ezarpen hauek gorde. Egiaztatu bide-izena eta diskoa.",
   "backup.destination.folder_relative":
-    "Karpetaren bide-izena osatu gabe dago edo ez da / ikurrarekin hasten.",
+    "Sartu karpetaren bide-izen osoa, / karakterearekin hasita.",
   "backup.destination.folder_refused":
     "Karpetaren bide-izenak ezin du tabulaziorik, lerro-jauzirik edo bestelako kontrol-karaktererik izan.",
+  "backup.archive_test.timed_out":
+    "Probaren denbora agortu da 30 segundo igarota. Egiaztatu zerbitzari hau eta biltegiratzea linean daudela eta elkarrekin komunikatu daitezkeela, eta gorde berriro ezarpenak.",
   "backup.archive_test.read_mismatch":
-    "Irakurritako proba-fitxategia ez dator bat idatzitakoarekin.",
+    "Probako fitxategia gorde da, baina biltegiratzeak bestelako edukia itzuli du. Egiaztatu biltegiratzearen ezarpenak edo konfiguratu beste biltegiratze bat.",
   "backup.archive_test.not_listed":
-    "Proba-fitxategia idatzi da, baina biltegiak ez du zerrendan erakutsi.",
+    "Probako fitxategia gorde da, baina biltegiratzeak ez du fitxategien zerrendan sartu. Egiaztatu biltegiratzearen ezarpenak edo konfiguratu beste biltegiratze bat.",
   "backup.front.last_backup": "Azken segurtasun-kopia",
   "backup.front.not_configured": "Konfiguratu gabe",
   "backup.front.not_yet": "Oraindik ez",

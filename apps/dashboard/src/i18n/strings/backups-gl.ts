@@ -77,9 +77,10 @@ export const galicianBackups = {
   "backup.download.page.go": "Preme «{button}» para tentalo de novo.",
   "backup.status.not_primary":
     "A configuración das copias de seguridade só se pode cambiar no servidor principal.",
-  "backup.reload_failed_after_save": "Gardouse a configuración, pero o servidor non puido cargala.",
+  "backup.reload_failed_after_save":
+    "Gardáronse os cambios, pero este servidor non os puido cargar. As copias programadas poden estar desactivadas ata que se cargue a nova configuración.",
   "backup.reload_failed_retry":
-    "O servidor volverá tentalo no próximo arranque e cada vez que se activen, se cambien ou se desactiven as copias programadas.",
+    "Este servidor volverá tentalo cando se reinicie ou cando se garde de novo a configuración das copias programadas.",
   "backup.destination.local": "Neste servidor",
   "backup.destination.prune_failed": "Non se puideron eliminar as copias antigas deste destino",
   "backup.destination.title": "Onde",
@@ -89,25 +90,30 @@ export const galicianBackups = {
   "backup.destination.choice_local": "Un cartafol neste servidor",
   "backup.destination.remove_cloud": "Retira Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "Ao gardar, tamén se detén a copia en directo en Waitron Cloud.",
+    "Ao gardar esta configuración tamén se detén a copia en directo en Waitron Cloud.",
   "backup.front.next_backup": "Próxima copia",
   "backup.destination.weekly": "semanal",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamento compatible con S3",
-  "backup.destination.secret_keep": "Déixaa baleira para non cambiala.",
+  "backup.destination.secret_keep":
+    "Deixa o campo baleiro para conservar a chave de acceso secreta gardada.",
   "backup.destination.secret_refused":
-    "O servidor non puido conservar a chave de acceso secreta gardada.",
+    "A chave de acceso secreta gardada é doutro almacenamento ou doutro ID de chave de acceso, polo que non se gardou esta configuración. Introduce a chave de acceso secreta.",
   "backup.destination.secret_characters":
     "Usa só letras sen acentos, cifras, espazos e símbolos básicos do teclado. Non uses espazos ao principio ou ao final nin comiñas simples (').",
   "backup.destination.folder_scratch_refused":
-    "Este cartafol está dentro de {folder}, que o servidor baleira ao arrancar.",
-  "backup.destination.folder_unreadable": "O servidor non puido ler este cartafol.",
-  "backup.destination.folder_relative": "A ruta deste cartafol non é completa ou non comeza por /.",
+    "Este cartafol está dentro de {folder}, que se baleira cada vez que arranca este servidor, polo que se borrarían as copias gardadas alí. Escolle outro cartafol.",
+  "backup.destination.folder_unreadable":
+    "Este servidor non puido ler este cartafol, polo que non se gardou esta configuración. Comproba a ruta e o disco.",
+  "backup.destination.folder_relative": "Introduce a ruta completa do cartafol, comezando por /.",
   "backup.destination.folder_refused":
     "A ruta do cartafol non pode conter tabulacións, saltos de liña nin outros caracteres de control.",
-  "backup.archive_test.read_mismatch": "O ficheiro de proba lido non coincide co que se escribiu.",
+  "backup.archive_test.timed_out":
+    "A proba esgotou o tempo tras 30 segundos. Comproba que este servidor e o almacenamento estean en liña e poidan comunicarse e volve gardar a configuración.",
+  "backup.archive_test.read_mismatch":
+    "Gardouse o ficheiro de proba, pero o almacenamento devolveu un contido distinto. Revisa a configuración do almacenamento ou configura outro.",
   "backup.archive_test.not_listed":
-    "Escribiuse o ficheiro de proba, pero o almacenamento non o mostrou na lista.",
+    "Gardouse o ficheiro de proba, pero o almacenamento non o incluíu na lista de ficheiros. Revisa a configuración do almacenamento ou configura outro.",
   "backup.front.last_backup": "Última copia",
   "backup.front.not_configured": "Sen configurar",
   "backup.front.not_yet": "Aínda non",

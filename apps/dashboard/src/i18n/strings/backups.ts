@@ -55,9 +55,9 @@ export const catalanBackups = {
   "backup.status.not_primary":
     "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.reload_failed_after_save":
-    "S’han desat els ajustos nous, però el servidor no els ha pogut carregar.",
+    "S’han desat els canvis, però aquest servidor no els ha pogut carregar. Pot ser que les còpies programades estiguin desactivades fins que es carreguin els ajustos nous.",
   "backup.reload_failed_retry":
-    "El servidor ho torna a provar el pròxim cop que s’iniciï i cada cop que s’activin, es canviïn o es desactivin les còpies programades.",
+    "Aquest servidor ho tornarà a provar quan es reiniciï o quan es tornin a desar els ajustos de les còpies programades.",
   "backup.destination.local": "En aquest servidor",
   "backup.destination.prune_failed":
     "No s’han pogut esborrar les còpies antigues d’aquesta destinació",
@@ -68,27 +68,31 @@ export const catalanBackups = {
   "backup.destination.choice_local": "Una carpeta d’aquest servidor",
   "backup.destination.remove_cloud": "Treu Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "En desar, també s’atura la còpia en directe a Waitron Cloud.",
+    "En desar aquests ajustos, també s’atura la còpia en directe a Waitron Cloud.",
   "backup.front.next_backup": "Pròxima còpia",
   "backup.destination.weekly": "setmanal",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Emmagatzematge compatible amb S3",
-  "backup.destination.secret_keep": "Deixa-la buida per no canviar-la.",
+  "backup.destination.secret_keep":
+    "Deixa el camp buit per conservar la clau d’accés secreta desada.",
   "backup.destination.secret_refused":
-    "El servidor no ha pogut conservar la clau d’accés secreta desada.",
+    "La clau d’accés secreta desada és d’un altre emmagatzematge o d’un altre ID de clau d’accés, i per això no s’han desat aquests ajustos. Introdueix la clau d’accés secreta.",
   "backup.destination.secret_characters":
     "Fes servir només lletres sense accent, xifres, espais i símbols bàsics del teclat, sense cap espai al principi ni al final. No es pot fer servir la cometa simple (').",
   "backup.destination.folder_scratch_refused":
-    "Aquesta carpeta és dins de {folder}, que el servidor buida en arrencar.",
-  "backup.destination.folder_unreadable": "El servidor no ha pogut llegir aquesta carpeta.",
+    "Aquesta carpeta és dins de {folder}, que es buida cada vegada que s’engega aquest servidor, i per això s’esborrarien les còpies desades allà. Tria una altra carpeta.",
+  "backup.destination.folder_unreadable":
+    "Aquest servidor no ha pogut llegir aquesta carpeta i per això no s’han desat aquests ajustos. Comprova la ruta i el disc.",
   "backup.destination.folder_relative":
-    "Aquesta carpeta no és una ruta completa que comenci per /.",
+    "Introdueix la ruta completa de la carpeta, començant per /.",
   "backup.destination.folder_refused":
     "La ruta de la carpeta no pot contenir tabuladors, salts de línia ni altres caràcters de control.",
+  "backup.archive_test.timed_out":
+    "La prova ha esgotat el temps després de 30 segons. Comprova que tant aquest servidor com l’emmagatzematge estiguin en línia i es puguin comunicar, i torna a desar els ajustos.",
   "backup.archive_test.read_mismatch":
-    "El fitxer de prova que s’ha llegit no és el que s’ha escrit.",
+    "S’ha desat el fitxer de prova, però l’emmagatzematge ha retornat un contingut diferent. Revisa els ajustos de l’emmagatzematge o configura’n un altre.",
   "backup.archive_test.not_listed":
-    "S’ha escrit el fitxer de prova, però l’emmagatzematge no l’ha inclòs a la llista.",
+    "S’ha desat el fitxer de prova, però l’emmagatzematge no l’ha inclòs a la llista de fitxers. Revisa els ajustos de l’emmagatzematge o configura’n un altre.",
   "backup.front.last_backup": "Última còpia",
   "backup.front.not_configured": "Sense configurar",
   "backup.front.not_yet": "Encara no",
@@ -348,9 +352,9 @@ export const valencianBackups = {
   "backup.status.not_primary":
     "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.reload_failed_after_save":
-    "S’han guardat els ajustos nous, però el servidor no els ha pogut carregar.",
+    "S’han guardat els canvis, però este servidor no els ha pogut carregar. Pot ser que les còpies programades estiguen desactivades fins que es carreguen els ajustos nous.",
   "backup.reload_failed_retry":
-    "El servidor ho torna a provar la pròxima vegada que s’inicie i cada vegada que s’activen, es canvien o es desactiven les còpies programades.",
+    "Este servidor ho tornarà a provar quan es reinicie o quan es tornen a guardar els ajustos de les còpies programades.",
   "backup.destination.local": "En este servidor",
   "backup.destination.prune_failed":
     "No s’han pogut esborrar les còpies antigues d’esta destinació",
@@ -358,16 +362,25 @@ export const valencianBackups = {
   "backup.destination.choice_local": "Una carpeta d’este servidor",
   "backup.destination.remove_cloud": "Trau Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "En guardar, també es para la còpia en directe a Waitron Cloud.",
-  "backup.destination.secret_keep": "Deixa-la buida per a no canviar-la.",
+    "En guardar estos ajustos, també es para la còpia en directe a Waitron Cloud.",
+  "backup.destination.secret_keep":
+    "Deixa el camp buit per a conservar la clau d’accés secreta guardada.",
   "backup.destination.secret_refused":
-    "El servidor no ha pogut conservar la clau d’accés secreta guardada.",
+    "La clau d’accés secreta guardada és d’un altre emmagatzematge o d’un altre ID de clau d’accés, i per això no s’han guardat estos ajustos. Introduïx la clau d’accés secreta.",
   "backup.destination.folder_scratch_refused":
-    "Esta carpeta està dins de {folder}, que el servidor buida en arrancar.",
-  "backup.destination.folder_unreadable": "El servidor no ha pogut llegir esta carpeta.",
-  "backup.destination.folder_relative": "Esta carpeta no és una ruta completa que comence per /.",
+    "Esta carpeta està dins de {folder}, que es buida cada vegada que arranca este servidor, i per això s’esborrarien les còpies guardades allí. Tria una altra carpeta.",
+  "backup.destination.folder_unreadable":
+    "Este servidor no ha pogut llegir esta carpeta i per això no s’han guardat estos ajustos. Comprova la ruta i el disc.",
+  "backup.destination.folder_relative":
+    "Introduïx la ruta completa de la carpeta, començant per /.",
   "backup.destination.folder_refused":
     "La ruta de la carpeta no pot contindre tabuladors, salts de línia ni altres caràcters de control.",
+  "backup.archive_test.timed_out":
+    "La prova ha esgotat el temps després de 30 segons. Comprova que tant este servidor com l’emmagatzematge estiguen en línia i es puguen comunicar, i torna a guardar els ajustos.",
+  "backup.archive_test.read_mismatch":
+    "S’ha guardat el fitxer de prova, però l’emmagatzematge ha tornat un contingut diferent. Revisa els ajustos de l’emmagatzematge o configura’n un altre.",
+  "backup.archive_test.not_listed":
+    "S’ha guardat el fitxer de prova, però l’emmagatzematge no l’ha inclòs en la llista de fitxers. Revisa els ajustos de l’emmagatzematge o configura’n un altre.",
   "backup.front.print": "Imprimix",
   "backup.fault.only_on_box.first": "Còpies només en este servidor",
   "backup.fault.cloud_disconnected.first": "Este servidor ja no està connectat a Waitron Cloud",

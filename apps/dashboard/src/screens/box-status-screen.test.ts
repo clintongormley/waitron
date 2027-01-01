@@ -1114,10 +1114,10 @@ describe("dashboard-box-status-screen", () => {
     await flush(el);
     expect(backups().querySelector(".dot")).toBeNull();
     expect(q(el, "[data-test=row-clock]")!.closest("[data-test=load-error]")).toBeNull();
-    expect(text(backups())).toContain("The backup status could not be loaded.");
-    expect(
-      el.shadowRoot!.textContent!.match(/The backup status could not be loaded/g),
-    ).toHaveLength(1);
+    expect(text(backups())).toContain("The backup status couldn't be loaded.");
+    expect(el.shadowRoot!.textContent!.match(/The backup status couldn't be loaded/g)).toHaveLength(
+      1,
+    );
     expect(q(el, "[data-first-read-retry]")).not.toBeNull();
   });
 
@@ -1170,7 +1170,7 @@ describe("dashboard-box-status-screen", () => {
     api.liveData.refresh();
     await flush(el);
     expect(q(el, "[data-test=load-error]")).toBeNull();
-    expect(line()).toContain("The backup status could not be loaded.");
+    expect(line()).toContain("The backup status couldn't be loaded.");
     await userEvent.click(q(el, "[data-first-read-retry]")!);
     await expect.poll(line).toContain("Up to date");
   });

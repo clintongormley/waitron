@@ -3157,7 +3157,7 @@ export const en = {
   "backup.page.scheduled": "Scheduled backup",
   "backup.page.keys": "Keys and backup check",
   "backup.guide": "Backups guide",
-  "backup.status_load_error": "The backup status could not be loaded.",
+  "backup.status_load_error": "The backup status couldn't be loaded.",
   "backup.configuration.title": "Configuration export",
   "backup.configuration.explanation": "Sales are not included.",
   "backup.configuration.no_pay":
@@ -3284,9 +3284,10 @@ export const en = {
     "This account can no longer manage the box, so these facts cannot be shown. Signing in as an administrator signs you out here first.",
   "backup_evidence.read_again": "Read again",
   "backup_evidence.stop": "Stop",
-  "backup.reload_failed_after_save": "Saved, but the box could not load the new settings.",
+  "backup.reload_failed_after_save":
+    "Your changes have been saved, but this box couldn't load them. Scheduled backups may be off until the new settings are loaded.",
   "backup.reload_failed_retry":
-    "The box tries again the next time it starts, and each time scheduled backups are turned on, changed or turned off.",
+    "This box will try again when it restarts, or when the scheduled backup settings are saved again.",
   "backup.destination.local": "On this box",
   "backup.destination.prune_failed": "Old backups here could not be removed",
   "backup.destination.title": "Where",
@@ -3295,23 +3296,30 @@ export const en = {
   "backup.destination.bucket_none": "None",
   "backup.destination.choice_local": "A folder on this box",
   "backup.destination.remove_cloud": "Remove Waitron Cloud",
-  "backup.destination.stop_cloud_copy": "Saving also stops the live backup to Waitron Cloud.",
+  "backup.destination.stop_cloud_copy":
+    "Saving these settings also stops the live backup to Waitron Cloud.",
   "backup.front.next_backup": "Next backup",
   "backup.destination.weekly": "weekly",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3-compatible storage",
-  "backup.destination.secret_keep": "Leave empty to keep it.",
-  "backup.destination.secret_refused": "The box could not keep the saved secret access key.",
+  "backup.destination.secret_keep": "Leave empty to keep the saved secret access key.",
+  "backup.destination.secret_refused":
+    "The saved secret access key belongs to different storage or a different access key ID, so these settings weren't saved. Enter the secret access key.",
   "backup.destination.secret_characters":
     "Use only unaccented letters, digits, spaces and basic keyboard symbols, with no space at the start or end. A single quote (') cannot be used.",
   "backup.destination.folder_scratch_refused":
-    "This folder is inside {folder}, which the box empties at startup.",
-  "backup.destination.folder_unreadable": "The box could not read this folder.",
-  "backup.destination.folder_relative": "This folder is not a full path starting with /.",
+    "This folder is inside {folder}, which is emptied every time this box starts, so backups saved there would be deleted. Choose another folder.",
+  "backup.destination.folder_unreadable":
+    "This box couldn't read this folder, so these settings weren't saved. Check the path and the drive.",
+  "backup.destination.folder_relative": "Enter the full path of the folder, starting with /.",
   "backup.destination.folder_refused":
     "The folder path cannot contain tabs, line breaks or other control characters.",
-  "backup.archive_test.read_mismatch": "The test file read back was not the one written.",
-  "backup.archive_test.not_listed": "The test file was written but the storage did not list it.",
+  "backup.archive_test.timed_out":
+    "The test timed out after 30 seconds. Ensure that both this box and the storage are online and can talk to each other, then save again.",
+  "backup.archive_test.read_mismatch":
+    "The test file was saved, but the storage returned different contents. Check the storage's settings, or configure different storage.",
+  "backup.archive_test.not_listed":
+    "The test file was saved, but the storage didn't include it in its list of files. Check the storage's settings, or configure different storage.",
   "backup.front.last_backup": "Last backup",
   "backup.front.not_configured": "Not configured",
   "backup.front.not_yet": "Not yet",
@@ -3419,7 +3427,7 @@ export const en = {
   "backup.schedule.invalid_time": "Enter a valid time.",
   "backup.schedule.at": "Time of day",
   "backup.retention.count": "Keep at most (backups)",
-  "backup.retention.days": "Delete anything older than (days)",
+  "backup.retention.days": "Delete backups older than (days)",
   "backup.retention_invalid": "Enter a whole number of at least 1.",
   "backup.apply": "Turn on backups",
   "backup.edit.save": "Save changes",
@@ -9012,9 +9020,9 @@ export const es: Record<StringKey, string> = {
   "backup_evidence.read_again": "Leer de nuevo",
   "backup_evidence.stop": "Parar",
   "backup.reload_failed_after_save":
-    "Se ha guardado, pero el servidor no ha podido cargar los ajustes nuevos.",
+    "Los cambios se han guardado, pero este servidor no ha podido cargarlos. Puede que las copias programadas estén desactivadas hasta que se carguen los ajustes nuevos.",
   "backup.reload_failed_retry":
-    "El servidor lo vuelve a intentar la próxima vez que se inicie y cada vez que se activen, cambien o desactiven las copias programadas.",
+    "Este servidor lo volverá a intentar cuando se reinicie o cuando se vuelvan a guardar los ajustes de las copias programadas.",
   "backup.destination.local": "En este servidor",
   "backup.destination.prune_failed": "No se han podido borrar las copias antiguas de aquí",
   "backup.destination.title": "Dónde",
@@ -9024,25 +9032,31 @@ export const es: Record<StringKey, string> = {
   "backup.destination.choice_local": "Una carpeta de este servidor",
   "backup.destination.remove_cloud": "Quitar Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "Al guardar, también se detiene la copia en directo en Waitron Cloud.",
+    "Al guardar estos ajustes, también se detiene la copia en directo en Waitron Cloud.",
   "backup.front.next_backup": "Próxima copia",
   "backup.destination.weekly": "semanal",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamiento compatible con S3",
-  "backup.destination.secret_keep": "Déjala vacía para no cambiarla.",
+  "backup.destination.secret_keep":
+    "Déjalo vacío para conservar la clave de acceso secreta guardada.",
   "backup.destination.secret_refused":
-    "El servidor no ha podido conservar la clave de acceso secreta guardada.",
+    "La clave de acceso secreta guardada es de otro almacenamiento o de otro ID de clave de acceso, así que estos ajustes no se han guardado. Introduce la clave de acceso secreta.",
   "backup.destination.secret_characters":
     "Usa solo letras sin tilde, cifras, espacios y símbolos básicos del teclado, sin espacios al principio ni al final. No se puede usar la comilla simple (').",
   "backup.destination.folder_scratch_refused":
-    "Esta carpeta está dentro de {folder}, que el servidor vacía al arrancar.",
-  "backup.destination.folder_unreadable": "El servidor no ha podido leer esta carpeta.",
-  "backup.destination.folder_relative": "Esta carpeta no es una ruta completa que empiece por /.",
+    "Esta carpeta está dentro de {folder}, que se vacía cada vez que arranca este servidor, así que las copias guardadas allí se borrarían. Elige otra carpeta.",
+  "backup.destination.folder_unreadable":
+    "Este servidor no ha podido leer esta carpeta, así que estos ajustes no se han guardado. Comprueba la ruta y el disco.",
+  "backup.destination.folder_relative":
+    "Introduce la ruta completa de la carpeta, empezando por /.",
   "backup.destination.folder_refused":
     "La ruta de la carpeta no puede contener tabuladores, saltos de línea ni otros caracteres de control.",
-  "backup.archive_test.read_mismatch": "El archivo de prueba leído no era el que se escribió.",
+  "backup.archive_test.timed_out":
+    "La prueba ha agotado el tiempo después de 30 segundos. Comprueba que tanto este servidor como el almacenamiento estén en línea y puedan comunicarse, y vuelve a guardar.",
+  "backup.archive_test.read_mismatch":
+    "El archivo de prueba se ha guardado, pero el almacenamiento ha devuelto un contenido distinto. Revisa los ajustes del almacenamiento o configura otro.",
   "backup.archive_test.not_listed":
-    "El archivo de prueba se escribió, pero el almacenamiento no lo ha listado.",
+    "El archivo de prueba se ha guardado, pero el almacenamiento no lo ha incluido en su lista de archivos. Revisa los ajustes del almacenamiento o configura otro.",
   "backup.front.last_backup": "Última copia",
   "backup.front.not_configured": "Sin configurar",
   "backup.front.not_yet": "Todavía no",
@@ -9160,7 +9174,7 @@ export const es: Record<StringKey, string> = {
   "backup.schedule.invalid_time": "Introduce una hora válida.",
   "backup.schedule.at": "Hora del día",
   "backup.retention.count": "Guardar como máximo (copias)",
-  "backup.retention.days": "Borrar todo lo anterior a (días)",
+  "backup.retention.days": "Borrar las copias de más de (días)",
   "backup.retention_invalid": "Introduce un número entero de al menos 1.",
   "backup.apply": "Activar las copias",
   "backup.edit.save": "Guardar cambios",

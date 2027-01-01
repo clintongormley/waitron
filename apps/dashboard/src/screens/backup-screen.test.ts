@@ -121,7 +121,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
     setLocale("en-GB");
     const english = keys.map((key) => t(key));
     expect(english).toEqual([
-      "The backup status could not be loaded.",
+      "The backup status couldn't be loaded.",
       "The backup location settings could not be loaded.",
       "The recovery pack could not be loaded.",
     ]);
@@ -1491,6 +1491,10 @@ describe("A1089 unreadable archive settings choices", () => {
         });
         expect(hasCodeMessage("unknown")).toBe(false);
         expect(line).not.toContain(codeMessage("unknown"));
+        if (locale === "en-GB")
+          expect(line).toBe(
+            "Your changes have been saved, but this box couldn't load them. Scheduled backups may be off until the new settings are loaded. This box will try again when it restarts, or when the scheduled backup settings are saved again.",
+          );
         expect(line).toBe(
           `${t("backup.reload_failed_after_save")} ${t("backup.reload_failed_retry")}`,
         );

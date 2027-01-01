@@ -294,14 +294,16 @@ it("draws the form in the approved order, with the approved words", async () => 
     "Days",
     "Time",
     "Keep at most (backups)",
-    "Delete anything older than (days)",
+    "Delete backups older than (days)",
     "Save changes",
     "Turn off",
   ]);
   expect(q(el, "#backup-body p")).toBeNull();
   const time = q(el, "[data-test=time-mode]") as HTMLElementTagNameMap["wt-combobox"];
   expect(time.options[0]!.label).toBe("After closing");
-  expect(customField(el, "secret-access-key").hint).toBe("Leave empty to keep it.");
+  expect(customField(el, "secret-access-key").hint).toBe(
+    "Leave empty to keep the saved secret access key.",
+  );
 });
 
 describe("a write whose reload failed", () => {
@@ -698,11 +700,24 @@ describe("choosing where backups go", () => {
     expect(await buttonState(el, "apply")).toEqual(["primary", false]);
   });
 
-  it("a failed bucket test says why in the bottom message", async () => {
+  it.each([
+    [
+      "timed_out",
+      "The test timed out after 30 seconds. Ensure that both this box and the storage are online and can talk to each other, then save again.",
+    ],
+    [
+      "read_mismatch",
+      "The test file was saved, but the storage returned different contents. Check the storage's settings, or configure different storage.",
+    ],
+    [
+      "not_listed",
+      "The test file was saved, but the storage didn't include it in its list of files. Check the storage's settings, or configure different storage.",
+    ],
+  ])("a failed bucket test explains %s in the bottom message", async (reason, explanation) => {
     const { el } = await openConfigure({
       applyBackup: vi
         .fn()
-        .mockRejectedValue({ code: "backup.archive_test_failed", params: { reason: "timed_out" } }),
+        .mockRejectedValue({ code: "backup.archive_test_failed", params: { reason } }),
     });
     await setFolder(el, false);
     await choose(el, "custom-s3");
@@ -710,7 +725,7 @@ describe("choosing where backups go", () => {
     q(el, "[data-test=apply]")!.click();
     await vi.waitFor(async () =>
       expect(await bottomOf(el, "apply-actions")).toBe(
-        `${codeMessage("backup.archive_test_failed")} ${"The storage did not answer in time."}`,
+        `${codeMessage("backup.archive_test_failed")} ${explanation}`,
       ),
     );
     expect(await buttonState(el, "apply")).toEqual(["primary", false]);
@@ -1449,7 +1464,9 @@ describe("switching off", () => {
       if (choice === "remove") await press(el, "remove-cloud");
       else await toggle.click();
       expect(note()).toBe(
-        choice === "own storage" ? "" : "Saving also stops the live backup to Waitron Cloud.",
+        choice === "own storage"
+          ? ""
+          : "Saving these settings also stops the live backup to Waitron Cloud.",
       );
       if (choice === "switch") {
         await toggle.click();
@@ -2029,10 +2046,14 @@ it.each([
   [
     "scratch",
     "/var/lib/waitron/state/scratch/backups",
-    "This folder is inside /var/lib/waitron/state/scratch, which the box empties at startup.",
+    "This folder is inside /var/lib/waitron/state/scratch, which is emptied every time this box starts, so backups saved there would be deleted. Choose another folder.",
   ],
-  ["unreadable", "/var/backups", "The box could not read this folder."],
-  ["relative", "backups", "This folder is not a full path starting with /."],
+  [
+    "unreadable",
+    "/var/backups",
+    "This box couldn't read this folder, so these settings weren't saved. Check the path and the drive.",
+  ],
+  ["relative", "backups", "Enter the full path of the folder, starting with /."],
 ])("a %s folder refusal names the problem", async (reason, folder, expected) => {
   const before = currentLocale();
   try {
