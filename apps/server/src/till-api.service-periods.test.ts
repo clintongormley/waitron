@@ -1339,6 +1339,9 @@ describe("service periods gate only added dishes and added stored quantities", (
         },
       },
     };
+    expect((await sendAsTill(v, "GET", "/api/default-service-zone/offers")).body).toMatchObject(
+      expected,
+    );
     expect(first.body).toMatchObject(expected);
     expect(
       (await sendAsTill(v, "GET", `/api/service-zones/${v.barZone}/offers`)).body,

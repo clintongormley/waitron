@@ -55,7 +55,7 @@ import type {
   LineContextInput,
   OrderServiceContext,
   PreparedServiceDay,
-  PreviousServices,
+  ClosedOrderOptions,
   ServiceMode,
   ZoneMenuState,
   ZoneOffers,
@@ -987,7 +987,7 @@ export async function listZoneOffers(
     includeProductMatches?: boolean;
     at?: Date;
     withDefault?: false;
-    previous?: PreviousServices;
+    closedOrders?: ClosedOrderOptions;
   } = {},
 ): Promise<ServiceZoneOffers> {
   const context = await resolveZoneContext(tx, zoneId);
@@ -1005,7 +1005,7 @@ export async function listZoneOffers(
           context.departmentId,
           at,
           context.serviceMode === "table_tab" ? "table" : "counter",
-          options.previous,
+          options.closedOrders,
           published,
         );
   const requested = options.menuItemIds === undefined ? undefined : new Set(options.menuItemIds);
@@ -1140,7 +1140,7 @@ export async function menuState(
   tx: Transaction,
   zoneId: string,
   at: Date = new Date(),
-  previous?: PreviousServices,
+  closedOrders?: ClosedOrderOptions,
 ): Promise<ZoneMenuState> {
   const [zone] = await tx
     .select({
@@ -1174,7 +1174,7 @@ export async function menuState(
     zone.departmentId,
     at,
     zone.zoneStart ?? "table",
-    previous,
+    closedOrders,
     published,
   );
   const ended = new Map(service.endedMenus.map((menu) => [menu.menuId, menu]));
@@ -1691,7 +1691,7 @@ async function zoneServiceState(
   departmentId: string,
   at: Date,
   mode: OrderStart | "collection",
-  previous?: PreviousServices,
+  closedOrders?: ClosedOrderOptions,
   published: readonly { menuId: string }[] = [],
 ) {
   const prepared = await readServiceDay(tx, at);
@@ -1708,9 +1708,9 @@ async function zoneServiceState(
     zoneOpen,
     closedZoneName: zoneOpen ? null : zoneDay.zones.get(zoneId)!.name,
   };
-  if (!previous || !published.length || !zoneOpen || today.service.open)
+  if (!closedOrders || !published.length || !zoneOpen || today.service.open)
     return { ...state, closedOrder: undefined };
-  const run = await closedOrderForDay(tx, at, zone, today, previous);
+  const run = await closedOrderForDay(tx, at, zone, today, closedOrders.previous);
   const ids = new Set(published.map((menu) => menu.menuId));
   const menuIds = run?.menuIds.filter((id) => ids.has(id));
   const closedOrder =

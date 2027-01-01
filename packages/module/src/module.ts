@@ -561,10 +561,12 @@ export type LineContextColumns = Pick<
   | "offerCategoryName"
 >;
 
-export type PreviousServices = Map<
-  string,
-  { day: string; checkedAt: number; run: { periodId: string; occurrenceKey: string } | null }
->;
+export interface ClosedOrderOptions {
+  previous: Map<
+    string,
+    { day: string; checkedAt: number; run: { periodId: string; occurrenceKey: string } | null }
+  >;
+}
 
 /** Venue-service decisions consumed by generic ordering code inside its existing transaction. */
 export interface VenueServiceContribution {
@@ -691,7 +693,6 @@ export interface VenueServiceContribution {
     tx: Transaction,
     zoneId: string,
     at: Date,
-    previous?: PreviousServices,
   ): Promise<{ occurrenceKey: string; menuIds: readonly string[] } | undefined>;
   resolveDepartmentService(
     tx: Transaction,
@@ -858,7 +859,7 @@ export interface VenueServiceContribution {
       includeProductMatches?: boolean;
       at?: Date;
       withDefault?: false;
-      previous?: PreviousServices;
+      closedOrders?: ClosedOrderOptions;
     },
   ): Promise<ZoneOffers>;
   /** `listZoneOffers`' set menus at `when` (now when absent), without serving the zone's other
@@ -872,7 +873,7 @@ export interface VenueServiceContribution {
     tx: Transaction,
     zoneId: string,
     at?: Date,
-    previous?: PreviousServices,
+    closedOrders?: ClosedOrderOptions,
   ): Promise<ZoneMenuState>;
   resolveNewOrderZone(
     tx: Transaction,

@@ -1,7 +1,7 @@
 import { parseClosedZoneConfirmation } from "./till-request-fields.js";
 import { pricedDishUnit } from "./staff-unit-names.js";
 import { counterMenuDishes } from "./party-allergy.js";
-import type { AllergyDish, MakerResolver, PreviousServices } from "@waitron/module";
+import type { AllergyDish, MakerResolver, ClosedOrderOptions } from "@waitron/module";
 import {
   withTransaction,
   workingOrders,
@@ -61,7 +61,7 @@ import type { Logger } from "./logger.js";
 import "./errors.js";
 
 export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): void {
-  const previous: PreviousServices = new Map();
+  const closedOrders: ClosedOrderOptions = { previous: new Map() };
   async function withPublicationStatus<
     T extends { menus: readonly unknown[]; service: MenuState["service"] },
   >(tx: Transaction, result: T, at: Date) {
@@ -106,7 +106,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           ),
           ...(await withPublicationStatus(
             tx,
-            await VENUE_SERVICE.listZoneOffers(tx, context.zoneId, { at, previous }),
+            await VENUE_SERVICE.listZoneOffers(tx, context.zoneId, { at, closedOrders }),
             at,
           )),
         };
@@ -136,7 +136,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
           },
           ...(await withPublicationStatus(
             tx,
-            await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at, previous }),
+            await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at, closedOrders }),
             at,
           )),
         };
@@ -163,7 +163,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const at = new Date();
         const menuState = await withPublicationStatus(
           tx,
-          await VENUE_SERVICE.menuState(tx, zone, at, previous),
+          await VENUE_SERVICE.menuState(tx, zone, at, closedOrders),
           at,
         );
         const setupRead = await readTillSetup(tx, deps, device);

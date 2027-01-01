@@ -1,5 +1,5 @@
 import type { Transaction } from "@waitron/db";
-import type { PreviousServices } from "@waitron/module";
+import type { ClosedOrderOptions } from "@waitron/module";
 import { resolveDepartmentDays } from "./day-resolver.js";
 import { occurrenceKey } from "./floor-layout-due.js";
 import { addDays } from "./hours-rules.js";
@@ -9,12 +9,7 @@ import { resolveZoneContext } from "./operations.js";
 import { rangeSpanInDay } from "./service-day.js";
 import { serviceDayContext } from "./service-day-context.js";
 
-export async function closedOrderMenus(
-  tx: Transaction,
-  zoneId: string,
-  at: Date,
-  previous?: PreviousServices,
-) {
+export async function closedOrderMenus(tx: Transaction, zoneId: string, at: Date) {
   const { departmentId, serviceMode } = await resolveZoneContext(tx, zoneId);
   const zone = { zoneId, counter: serviceMode !== "table_tab" };
   return closedOrderForDay(
@@ -22,7 +17,6 @@ export async function closedOrderMenus(
     at,
     zone,
     await departmentServiceDay(tx, departmentId, at, { zone }),
-    previous,
   );
 }
 
@@ -31,7 +25,7 @@ export async function closedOrderForDay(
   at: Date,
   zone: { zoneId: string; counter: boolean },
   { clock, moment, day, service }: Awaited<ReturnType<typeof departmentServiceDay>>,
-  previous?: PreviousServices,
+  previous?: ClosedOrderOptions["previous"],
 ) {
   if (!moment || service.open || !day.periods.length) return;
   const { departmentId } = service;
