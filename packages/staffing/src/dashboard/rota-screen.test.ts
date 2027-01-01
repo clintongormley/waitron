@@ -44,7 +44,7 @@ async function mount(
   history.replaceState(null, "", path);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(initialTime));
-  const request = vi.fn(async (pathname: string) => {
+  const request = vi.fn(async (pathname: string): Promise<unknown> => {
     const url = new URL(pathname, location.origin);
     if (url.pathname.endsWith("/absences/january/change"))
       return {
@@ -689,7 +689,7 @@ it("reopens the same card after saving a shift opened by address", async () => {
   onTestFinished(() => guard.dispose());
   const answer = request.getMockImplementation()!;
   request.mockImplementation(async (path) => {
-    if (path.includes("/rota/shifts/")) return {};
+    if (path.endsWith("/rota/shifts/filled")) return;
     return answer(path);
   });
   const root = editor(screen)!.shadowRoot!;
