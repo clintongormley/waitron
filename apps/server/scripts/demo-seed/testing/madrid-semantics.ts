@@ -237,6 +237,9 @@ export async function canonicalMadridSemantics(
       case "attendance_days":
         key = parts("business_day");
         break;
+      case "before_waitron":
+        key = parts("employment_id");
+        break;
       case "employment_terms":
         key = parts("employment_id", "starts_on");
         break;

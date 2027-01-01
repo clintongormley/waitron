@@ -1,12 +1,7 @@
 import { ownsDemoDataSet, type DemoDataSet } from "./data-set.js";
 import { readVenue, readTaxpayer, readVenueClock, type Transaction } from "@waitron/db";
 import { addDay, businessDayAt, jobOrigin, timeZoneOffsetMinutes } from "@waitron/shared";
-import {
-  addRotaShift,
-  listStaffingAreas,
-  listStaffRoles,
-  saveSeasonStaffing,
-} from "@waitron/staffing";
+import { addRotaShift, listStaffingAreas, saveSeasonStaffing } from "@waitron/staffing";
 import { readHolidayFacts, readSeasons, seasonOn, weekdayOf } from "@waitron/venue-service";
 import {
   approveAttendanceDays,
@@ -32,9 +27,11 @@ export async function seedWork(
   tx: Transaction,
   dataSet: DemoDataSet,
   staff: string[],
+  shiftRoles: ReadonlyMap<string, string>,
   nodeId: string,
   locale: SeedLocale,
   administrator: string,
+  kitchenId: string,
 ) {
   const { work } = dataSet;
   if (!work) return;
@@ -83,6 +80,13 @@ export async function seedWork(
           {
             id: null,
             startDate: first,
+            beforeWaitron: {
+              countFrom: null,
+              workedMinutes: null,
+              holidayDays: 0,
+              owedMinutes: null,
+              owedBy: null,
+            },
             endDate: null,
             terms: [
               {
@@ -170,7 +174,7 @@ export async function seedWork(
     for (const [day, minutes] of days) if (minutes) shifts.push({ day, minutes, personId });
   }
   const area = (await listStaffingAreas(tx)).find((item) => item.area.kind === "department")!.area;
-  const role = (await listStaffRoles(tx)).find((r) => r.holderIds.includes(staff[4]!))!;
+  const kitchen = shiftRoles.get(staff[4]!)!;
   const placeDay = addDay(draft, weekdayOf(today) === 3 ? 3 : 2);
   const season = seasonOn(await readSeasons(tx), placeDay)!;
   await saveSeasonStaffing(tx, season.id, [
@@ -179,7 +183,7 @@ export async function seedWork(
       weekday: weekdayOf(placeDay),
       blocks: [
         {
-          staffRoleId: role.id,
+          staffRoleId: kitchen,
           headcount: 1,
           startsAt: "12:00",
           endsAt: "18:00",
@@ -205,25 +209,20 @@ export async function seedWork(
     const rule = country.breakRule;
     const pause = minutes > rule.overMinutes ? rule.minutes : 0;
     const duration = minutes + (rule.counts ? 0 : pause);
-    if (personId === staff[4] && weekdayOf(day) === weekdayOf(placeDay) && day < draft) {
-      await addRotaShift(tx, {
-        personId,
-        week: period,
-        businessDay: day,
-        area,
-        staffRoleId: role.id,
-        startsAt: "12:00",
-        endsAt: "18:00",
-      });
-    } else
-      await workforce.addShift(tx, {
-        versionId: versions.get(period)!,
-        personId,
-        startsAt: at(0),
-        endsAt: at(duration),
-        startsOffsetMinutes: offsetMinutes,
-        endsOffsetMinutes: offsetMinutes,
-      });
+    const role = shiftRoles.get(personId)!;
+    const coversSlot =
+      personId === staff[4] && weekdayOf(day) === weekdayOf(placeDay) && day < draft;
+    // The rota takes quarter hours. Clock entries keep the exact month-end adjustment.
+    const planned = Math.max(15, Math.round(duration / 15) * 15);
+    await addRotaShift(tx, {
+      personId,
+      week: period,
+      businessDay: day,
+      area: role === kitchen && !coversSlot ? { kind: "station", id: kitchenId } : area,
+      staffRoleId: role,
+      startsAt: "12:00",
+      endsAt: new Date(noon.getTime() + planned * 60000).toISOString().slice(11, 16),
+    });
     if (day >= today) continue;
     entries.push({ personId, at: at(0), offsetMinutes, action: "clockIn" });
     if (pause) {

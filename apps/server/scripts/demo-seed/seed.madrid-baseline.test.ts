@@ -752,6 +752,7 @@ for (const locale of ["en", "es"] as const) {
     const workRows = {
       absences: 1,
       attendance_days: 67,
+      before_waitron: 4,
       contract_revisions: 4,
       employment_terms: 4,
       employments: 4,
@@ -780,8 +781,8 @@ for (const locale of ["en", "es"] as const) {
     }
     expect(createHash("sha256").update(stable(normalizedWork)).digest("hex")).toBe(
       {
-        en: "bceb0155372dfdfa06358ec34539878e8a50812efa767dfaf135a0d21c2ed3e1",
-        es: "376c9ea23e32e4d21265ce3589072b049ce297334e9787314f2bc28e8e7d631d",
+        en: "b7033991a1960bf915cf12c26c3a54feadd5cbbd65c84d969db64e19cd7380bf",
+        es: "74e9301d9f00c79b623b714772042b551b63764bbaf066f8e77dbbb81dc02ba0",
       }[locale],
     );
     const photoSizes = new Map<string, { width: number; height: number }>();

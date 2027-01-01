@@ -69,5 +69,12 @@ export async function seedStaff(tx: Transaction, { dataSet, locale = "en" }: See
       })),
     );
   }
-  return staffIds;
+  const shiftRoles = new Map(
+    staffIds.map((id, index) => {
+      const jobs = dataSet.staff[index]!.jobRoles;
+      const job = jobs.includes("Manager on duty") ? "Manager on duty" : jobs[0]!;
+      return [id, roles.get(job)!] as const;
+    }),
+  );
+  return { staffIds, shiftRoles };
 }
