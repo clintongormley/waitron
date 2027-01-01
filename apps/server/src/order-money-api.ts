@@ -26,7 +26,7 @@ import { AppError, decimal, jobOrigin } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { diskFullBeforePayment } from "./bill-payments.js";
-import { reopenBillForStaff } from "./bill-reopen-actions.js";
+import { closeReopenedOnDashboard, reopenBillForStaff } from "./bill-reopen-actions.js";
 import { refuseForDiskStop } from "./disk-full-state.js";
 import { mayReopenBill } from "./reopened-bill-read.js";
 import { requireRevision } from "./till-request-fields.js";
@@ -123,6 +123,24 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
         const operator = { personId, sessionId, dashboard };
         const fiscal = { ...money, backend: deps.backend };
         await reopenBillForStaff(tx, fiscal, cfg, id, expectedRevision, operator);
+      });
+      return c.body(null, 204);
+    }),
+  );
+  app.post("/management-api/orders/:id/close-reopened", (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const id = requireBillParam(c.req.param("id").toLowerCase());
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      const expectedRevision = requireRevision(body.expectedRevision, "expectedRevision");
+      if (await diskFullBeforePayment(money)) refuseForDiskStop(log, id);
+      const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
+      await withTransaction(deps.db, async (tx) => {
+        const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
+        const dashboard = (await checkBillActor(tx, cfg, { personId, sessionId }))!;
+        requireDashboardPermission(dashboard, "payment.take");
+        const fiscal = { ...money, db: deps.db, backend: deps.backend, log };
+        await closeReopenedOnDashboard(tx, fiscal, cfg, id, expectedRevision, personId);
       });
       return c.body(null, 204);
     }),

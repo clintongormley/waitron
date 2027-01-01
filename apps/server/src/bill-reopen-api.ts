@@ -6,18 +6,16 @@ import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-k
 import { AppError, diskFullIn, isAppError } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { asObject } from "./bill-payments-api.js";
-import { reopenBillForStaff } from "./bill-reopen-actions.js";
+import { reopenBillForStaff, requireClosable } from "./bill-reopen-actions.js";
 import {
   closeAndDeliverReopenedBill,
   closeAndPrintReopenedBill,
   closeReopenedBill,
   emailClosedBill,
   ownSaleOf,
-  refuseClosing,
   type ReopenCloseHow,
 } from "./bill-reopen-close.js";
 import { owesMoney } from "./bill-reopen-pressed.js";
-import { requireRevisionOf } from "./bill-reopen-state.js";
 import { readEmailNow } from "./corrective-delivery.js";
 import { assertMayReopenPrinted } from "./device-session.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
@@ -153,10 +151,8 @@ export function mountBillReopenApi(
         deps.db,
         async (tx) => {
           await checkZones(tx, session, [{ orderId: id }]);
-          const bill = await requireRevisionOf(tx, id, expectedRevision);
-          await refuseClosing(tx, id, session.personId);
           // Asked before the close, so that a box waiting for its time raises no alert.
-          await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
+          const bill = await requireClosable(tx, deps, id, expectedRevision, session.personId);
           const owes = how !== "unchanged" && (await owesOffTable(tx, id));
           const closing = (changed: boolean) => {
             if (changed && owes) throw invalid("amount");

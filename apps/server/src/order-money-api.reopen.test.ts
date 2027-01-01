@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { AppError, decimal } from "@waitron/shared";
+import { AppError, decimal, jobOrigin } from "@waitron/shared";
+import { refuseChangedSinceLastClose } from "./bill-reopen-actions.js";
 import { createDiskFullState, type DiskFullState } from "./disk-full-state.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { mountOrdersApi } from "./orders-api.js";
@@ -37,7 +38,9 @@ useVenueDb({
   },
 });
 
-const { advances, onAdvance, receipts, settled, partyOf } = dayCloseReopenedSteps(() => box);
+const { advances, onAdvance, receipts, settled, partyOf, reopeningOf } = dayCloseReopenedSteps(
+  () => box,
+);
 
 interface Dashboard {
   clock?: TrustedClock;
@@ -79,6 +82,15 @@ const press = (
 const reopen = async (billId: string, how?: Press) =>
   press(billId, "reopen", { expectedRevision: await billRevisionOf(box.venue, billId) }, how);
 
+/** Presses Close bill on the Dashboard at the revision the bill stands at. */
+const close = async (billId: string, how?: Press) =>
+  press(
+    billId,
+    "close-reopened",
+    { expectedRevision: await billRevisionOf(box.venue, billId) },
+    how,
+  );
+
 /** What the Dashboard reads of the bill's money. */
 async function moneyOf(billId: string, { cookie = cashier.cookie, app = dashboard() }: Press = {}) {
   const read = await send(app, cookie, "GET", `/management-api/orders/${billId}/money`);
@@ -107,6 +119,30 @@ async function paidBill() {
   return { id, paymentId };
 }
 
+/** {@link paidBill} of three days ago, which only `report.view` still lists while it is closed. */
+async function olderPaidBill() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(Date.now() - 3 * 86_400_000);
+  try {
+    return (await paidBill()).id;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+/** A disk found full, until `free` is called. */
+function fullDisk() {
+  let bavail = 0;
+  const disk = createDiskFullState({
+    dir: "/unused",
+    now: () => new Date(),
+    log: () => {},
+    statfs: async () => ({ bavail, frsize: 1 }),
+  });
+  disk.noteRefused();
+  return { disk, free: () => void (bavail = Number.MAX_SAFE_INTEGER) };
+}
+
 const papers = () => ({
   ...box.venue.db.get<object>(sql`select (select count(*) from sales) as sales,
     (select count(*) from print_jobs) as jobs,
@@ -119,6 +155,39 @@ const reopeningsOf = (billId: string) =>
     sql`select reopened_by as reopenedBy, authorized_by as authorizedBy, closed_at as closedAt
       from bill_reopenings where working_order_id = ${billId} order by rowid`,
   );
+
+/** A paid bill, reopened on the Dashboard. */
+async function reopenedBill() {
+  const bill = await paidBill();
+  expect((await reopen(bill.id)).status).toBe(204);
+  return bill;
+}
+
+/** All a close could write of the bill, its reopenings aside, and what the venue filed and sent. */
+const written = (billId: string) => ({
+  ...papers(),
+  ...box.venue.db.get<object>(sql`select status, revision,
+    (select count(*) from bill_payments) as payments,
+    (select count(*) from drawer_entries) as entries,
+    (select count(*) from incidents) as incidents
+    from working_orders where id = ${billId}`),
+  dishes: box.venue.db.all(
+    sql`select * from working_order_lines where working_order_id = ${billId} order by line_no`,
+  ),
+});
+
+/** Expects `answer` to refuse with `refusal`, writing nothing and leaving the bill reopened. */
+async function expectStillReopened(
+  billId: string,
+  answer: () => Promise<{ status: number; json: Record<string, unknown> }>,
+  refusal: { status: number; json: Record<string, unknown> },
+) {
+  const before = written(billId);
+  expect(await answer()).toMatchObject(refusal);
+  expect(written(billId)).toEqual(before);
+  expect(before).toMatchObject({ status: "open" });
+  expect(reopeningsOf(billId)).toMatchObject([{ closedAt: null }]);
+}
 
 /** Expects `answer` to refuse with `refusal`, and the bill to be as closed as it was. */
 async function expectRefused(
@@ -179,14 +248,7 @@ describe("Reopen bill on the Dashboard", () => {
   });
 
   it("refuses a bill that is not on the person's Orders list as not found", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(Date.now() - 3 * 86_400_000);
-    let id: string;
-    try {
-      ({ id } = await paidBill());
-    } finally {
-      vi.useRealTimers();
-    }
+    const id = await olderPaidBill();
     await expectRefused(id, reopen(id, { cookie: corrector.cookie }), {
       status: 404,
       json: { code: "working_order.not_found", params: { workingOrderId: id } },
@@ -230,19 +292,12 @@ describe("Reopen bill on the Dashboard", () => {
       status: 409,
       json: { code: "venue.time_zone_not_ready" },
     });
-    let bavail = 0;
-    const disk = createDiskFullState({
-      dir: "/unused",
-      now: () => new Date(),
-      log: () => {},
-      statfs: async () => ({ bavail, frsize: 1 }),
-    });
-    disk.noteRefused();
+    const { disk, free } = fullDisk();
     await expectRefused(id, reopen(id, { app: dashboard({ disk }) }), {
       status: 507,
       json: { code: "storage.disk_full" },
     });
-    bavail = Number.MAX_SAFE_INTEGER;
+    free();
     expect((await reopen(id, { app: dashboard({ disk }) })).status).toBe(204);
   });
 
@@ -262,6 +317,167 @@ describe("Reopen bill on the Dashboard", () => {
     expect(box.venue.db.all(sql`select total from sales where corrects_sale_id = ${sale}`)).toEqual(
       [{ total: 360 }],
     );
+  });
+});
+
+describe("Close bill on the Dashboard", () => {
+  it("closes a bill paid in full, filing, printing and emailing nothing", async () => {
+    const { id } = await reopenedBill();
+    const before = papers();
+
+    const answer = await close(id);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(204);
+    expect(await statusOf(box.venue, id)).toBe("settled");
+    expect(papers()).toEqual(before);
+    expect(reopeningOf(id)).toMatchObject({
+      how: "unchanged",
+      closedBy: cashier.personId,
+      filed: null,
+    });
+  });
+
+  it("closes a bill that owes, which goes on owing and may be reopened", async () => {
+    const { id, paymentId } = await reopenedBill();
+    await refundedInApp(paymentId, "2.00");
+    const before = papers();
+
+    const answer = await close(id);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(204);
+    expect(papers()).toEqual(before);
+    expect(await moneyOf(id)).toMatchObject({ outstanding: "2.00", mayReopen: true });
+    expect((await reopen(id)).status).toBe(204);
+  });
+
+  it("refuses a bill with a dish added at a till since it was last closed, writing nothing", async () => {
+    const { id } = await reopenedBill();
+    await receipts.sendDish(partyOf(id), id, box.offerFor("Snack"));
+    await expectStillReopened(id, () => close(id), {
+      status: 409,
+      json: { code: "bill.changed_since_last_close", params: { workingOrderId: id } },
+    });
+  });
+
+  it("refuses a bill whose booking payment was partly given back at a till, writing nothing", async () => {
+    const id = await advances.seated("House paella", ["Snack", "2"]);
+    const advanceId = await advances.advance(id, "20.00");
+    await settled.pay(id, "cash", "6.90");
+    expect((await reopen(id)).status).toBe(204);
+    await onAdvance.cancel(id, "Snack");
+    onAdvance.ok(await onAdvance.refundAdvance(id, advanceId, "1.00"));
+    await expectStillReopened(id, () => close(id), {
+      status: 409,
+      json: { code: "bill.changed_since_last_close" },
+    });
+  });
+
+  it("checks a bill with a discount for changes without touching the discount", async () => {
+    const { venue } = box;
+    const id = await advances.seated("House paella", ["Snack", "2"]);
+    await compWholeBill(venue, id, 1000);
+    await settled.pay(id, "card", "24.21");
+    expect((await reopen(id)).status).toBe(204);
+    const discounts = () =>
+      venue.db.all(sql`select * from bill_discounts where working_order_id = ${id}`);
+    const before = discounts();
+    expect(before).toHaveLength(1);
+
+    const cfg = { ...venue.cfg, origin: jobOrigin("dashboard") };
+    await inTx(venue, (tx) => refuseChangedSinceLastClose(tx, venue, cfg, id));
+
+    expect(discounts()).toEqual(before);
+  });
+
+  it("refuses while a waiter is editing the bill at a till", async () => {
+    const { id } = await reopenedBill();
+    await receipts.draft(partyOf(id), id, box.offerFor("Snack"));
+    await expectStillReopened(id, () => close(id), {
+      status: 409,
+      json: { code: "draft.taken_over" },
+    });
+  });
+
+  it("refuses a second press, and a bill never closed, as not reopened", async () => {
+    const { id } = await reopenedBill();
+    expect((await close(id)).status).toBe(204);
+    const closed = written(id);
+    const neverClosed = await advances.seated("Snack");
+    for (const billId of [id, neverClosed])
+      expect(await close(billId)).toMatchObject({
+        status: 409,
+        json: { code: "bill.not_reopened", params: { workingOrderId: billId } },
+      });
+    expect(written(id)).toEqual(closed);
+  });
+
+  it("refuses a person who may not take payments, whatever else they may do", async () => {
+    const { id } = await reopenedBill();
+    const { cookie } = await sessionHolding(box.venue.db, ["report.view", "sale.rectify"]);
+    await expectStillReopened(id, () => close(id, { cookie }), {
+      status: 403,
+      json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
+    });
+  });
+
+  it("refuses a bill that is not on the person's Orders list as not found", async () => {
+    const id = await olderPaidBill();
+    const { cookie } = await sessionHolding(box.venue.db, [
+      "payment.take",
+      "sale.rectify",
+      "report.view",
+    ]);
+    await expectRefused(id, close(id), {
+      status: 404,
+      json: { code: "working_order.not_found", params: { workingOrderId: id } },
+    });
+    await expectRefused(id, close(id, { cookie }), {
+      status: 409,
+      json: { code: "bill.not_reopened" },
+    });
+    expect((await reopen(id, { cookie })).status).toBe(204);
+    expect((await close(id)).status).toBe(204);
+  });
+
+  it("refuses a bill that changed since the page read it, and a request naming no revision", async () => {
+    const { id } = await reopenedBill();
+    const revision = await billRevisionOf(box.venue, id);
+    await expectStillReopened(
+      id,
+      () => press(id, "close-reopened", { expectedRevision: revision + 1 }),
+      {
+        status: 409,
+        json: { code: "working_order.out_of_date", params: { workingOrderId: id, revision } },
+      },
+    );
+    await expectStillReopened(id, () => press(id, "close-reopened", {}), {
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "expectedRevision" } },
+    });
+  });
+
+  it("refuses while the box waits for its time, may not trade, or has a full disk", async () => {
+    const { id } = await reopenedBill();
+    const clock = vi
+      .spyOn(box.venue.backend, "refuseUntilRecordable")
+      .mockRejectedValue(new AppError("clock.unconfirmed", {}));
+    try {
+      await expectStillReopened(id, () => close(id), {
+        status: 409,
+        json: { code: "clock.unconfirmed" },
+      });
+    } finally {
+      clock.mockRestore();
+    }
+    const noTrading = dashboard({ admission: new TradingAdmission() });
+    await expectStillReopened(id, () => close(id, { app: noTrading }), {
+      status: 409,
+      json: { code: "venue.time_zone_not_ready" },
+    });
+    await expectStillReopened(id, () => close(id, { app: dashboard({ disk: fullDisk().disk }) }), {
+      status: 507,
+      json: { code: "storage.disk_full" },
+    });
   });
 });
 
