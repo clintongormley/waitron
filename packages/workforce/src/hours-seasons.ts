@@ -222,7 +222,7 @@ export async function readWeekRules(
       profile.fullTime && (profile.figures ?? country.noProfile).extraHours.kind === "paid";
     const checkPaid =
       paysExtra(rules) && (rules.figures ?? country.noProfile).maxPaidYearMinutes !== null;
-    const preview = planning.draft && rota.some(({ date }) => weekStartOf(date) === week);
+    const preview = rota.some(({ date }) => weekStartOf(date) === week);
     if (!allowance && !checkPartTime && !checkPaid && !preview) continue;
     const eligible = yearParts(terms, personId, {
       start: year + "-01-01",

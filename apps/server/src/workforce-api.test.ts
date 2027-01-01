@@ -1614,7 +1614,7 @@ describe("roster warnings while planning", () => {
     }
   });
 
-  it("previews six hours off for the selected draft alone and leaves the saved balance alone", async () => {
+  it("previews only weekly excess for drafts and published weeks without spending saved time off", async () => {
     await seedRules({
       extraHours: { kind: "time_off", months: 4, backMinutesPerHour: 60 },
     });
@@ -1631,25 +1631,33 @@ describe("roster warnings while planning", () => {
       owedMinutes: prior.minutes,
       owedBy: prior.by,
     });
-    await busy("2026-03-23", "draft");
+    await planned(
+      "2026-03-09T08:00:00Z",
+      "2026-03-09T13:00:00Z",
+      await version("2026-03-09", "draft"),
+    );
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
       const session = await withTransaction(suite.db, (tx) =>
         startManagementSession(tx, { method: "password", personId }),
       );
-      const response = await read("2026-03-23", `${MANAGEMENT_COOKIE}=${session.token}`);
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({
-        rules: {
-          draftTimeOff: {
-            [personId]: {
-              totalMinutes: 50 * 60,
-              owed: [prior, { minutes: 360, by: "2026-07-31" }],
-            },
-          },
-        },
-      });
+      const preview = async (week: string) => {
+        const res = await read(week, MANAGEMENT_COOKIE + "=" + session.token);
+        expect(res.status).toBe(200);
+        return ((await res.json()) as { rules: { draftTimeOff?: Record<string, unknown> } }).rules
+          .draftTimeOff?.[personId];
+      };
+      expect
+        .soft(await preview("2026-03-09"))
+        .toEqual({ totalMinutes: prior.minutes, owed: [prior] });
+      const expected = {
+        totalMinutes: 50 * 60,
+        owed: [prior, { minutes: 360, by: "2026-07-31" }],
+      };
+      expect(await preview("2026-03-23")).toEqual(expected);
+      await busy("2026-03-23", "draft");
+      expect(await preview("2026-03-23")).toEqual(expected);
       const saved = await send(
         mountApp(),
         "GET",
