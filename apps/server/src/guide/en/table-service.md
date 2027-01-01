@@ -142,11 +142,14 @@ drawer now.
 
 Type the cash you want to leave for the next service on the keypad and check **For the bank** before
 taking the rest out. Choose **Finish and print the slip**, or **Finish close** if the printer is off. You can
-reprint a slip from [Sales](sales.md#drawer-close-history). When you see **Drawer closed**, go back
-to **Tables** or choose **Clock out** to finish your shift.
+reprint a slip from [Sales](sales.md#drawer-close-history).
 
-If cash moves before you finish, Waitron keeps the amount you typed. Check the new amount
+If cash moves before you finish, the drawer stays open and
+Waitron keeps the amount you typed. Check the new amount
 **For the bank** before you finish again.
+
+When you see **Drawer closed**, go back
+to **Tables** or choose **Clock out** to finish your shift.
 
 ## Use another card machine {#outside-card}
 

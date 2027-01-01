@@ -142,11 +142,14 @@ en el calaix.
 
 Escriu en el teclat numèric l’efectiu que vols deixar per al servei següent i comprova **Per al banc** abans
 de retirar la resta. Tria **Acaba i imprimix el justificant**, o **Acaba el tancament** si la impressora està apagada. Pots
-reimprimir un justificant des de [Vendes](sales.md#drawer-close-history). Quan veges **Calaix tancat**, torna
-a **Taules** o tria **Fitxa l’eixida** per a acabar el torn.
+reimprimir un justificant des de [Vendes](sales.md#drawer-close-history).
 
-Si hi ha moviments d’efectiu abans d’acabar, Waitron conserva l’import que has escrit. Comprova
+Si hi ha moviments d’efectiu abans d’acabar, el calaix no es tanca i
+Waitron conserva l’import que has escrit. Comprova
 el nou import **Per al banc** abans de tornar a acabar el tancament.
+
+Quan veges **Calaix tancat**, torna
+a **Taules** o tria **Fitxa l’eixida** per a acabar el torn.
 
 ## Usa un altre datàfon {#outside-card}
 

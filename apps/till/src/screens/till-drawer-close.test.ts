@@ -628,7 +628,9 @@ it("keeps the typed amount and updates For the bank when cash moves before Finis
   expect(words(el)).toMatch(/For the bank\s*€36\.00/);
   await press(el, "finish");
   await vi.waitFor(() => expect(words(el)).toMatch(/For the bank\s*€39\.00/));
-  expect(footerError(el)).toBe("Cash moved after the count.");
+  expect(footerError(el)).toBe(
+    "Not closed: cash moved after the count (+€3.00). Check For the bank, then finish again.",
+  );
   await press(el, "finish");
   expect(requests.finishDrawerClose).toHaveBeenLastCalledWith("first", {
     amountLeft: "6.00",

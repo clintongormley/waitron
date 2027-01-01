@@ -155,11 +155,14 @@ introduce canto hai agora no caixón.
 Introduce no teclado canto queres deixar para o seguinte servizo e comproba **Para o banco**
 antes de retirar o resto. Escolle **Remata e imprime o xustificante** ou, se a impresora está
 apagada, **Remata o peche**. Podes volver imprimir o xustificante desde
-[Vendas](sales.md#drawer-close-history). Cando vexas **Caixón pechado**, volve a **Mesas** ou
-escolle **Ficha a saída** para rematar a quenda.
+[Vendas](sales.md#drawer-close-history).
 
-Se hai movementos de efectivo antes de rematar, Waitron conserva o importe que escribiches.
+Se hai movementos de efectivo antes de rematar, o caixón non se pecha e
+Waitron conserva o importe que escribiches.
 Comproba o novo importe **Para o banco** antes de volver rematar o peche.
+
+Cando vexas **Caixón pechado**, volve a **Mesas** ou
+escolle **Ficha a saída** para rematar a quenda.
 
 ## Cobrar con outro datáfono {#outside-card}
 

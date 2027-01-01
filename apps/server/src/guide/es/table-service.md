@@ -149,11 +149,14 @@ e indica cuánto hay ahora en el cajón.
 Escribe en el teclado numérico el efectivo que quieres dejar para el próximo servicio y comprueba el
 importe **Para el banco** antes de retirar el resto. Elige **Finalizar e imprimir el justificante**, o **Finalizar
 cierre** si la impresora está apagada. Puedes reimprimir el justificante en
-[Ventas](sales.md#drawer-close-history). Cuando veas **Cajón cerrado**, vuelve a **Mesas** o elige
-**Fichar salida** para terminar tu turno.
+[Ventas](sales.md#drawer-close-history).
 
-Si se mueve efectivo antes de finalizar, Waitron conserva el importe que has escrito. Comprueba
+Si se mueve efectivo antes de finalizar, el cajón no se cierra y
+Waitron conserva el importe que has escrito. Comprueba
 el nuevo importe **Para el banco** antes de volver a finalizar.
+
+Cuando veas **Cajón cerrado**, vuelve a **Mesas** o elige
+**Fichar salida** para terminar tu turno.
 
 ## Usar otro datáfono {#outside-card}
 
