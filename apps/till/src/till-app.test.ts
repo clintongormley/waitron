@@ -287,7 +287,7 @@ describe("till-app", () => {
   });
 
   it.each(["prepay", "ticket_then_pay", "ticket_then_pay"] as const)(
-    "%s previews the basket before opening payment when nothing needs sending",
+    "%s previews the basket once and opens payment when nothing needs sending",
     async (orderFlow) => {
       const previewSale = vi.fn().mockResolvedValue({
         sends: false,
