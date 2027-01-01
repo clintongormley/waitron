@@ -655,7 +655,7 @@ describe("the request that uses a tip on a reopened bill", () => {
     const paid = { workingOrderId: id, ...PAID_OFF };
     const answer = {
       status: 200,
-      json: { outcome: "received", balance: paid },
+      json: { outcome: "received", balance: paid, invoice: expect.anything() },
     };
     expect(await ask(id, "2.00", "2.00", more)).toMatchObject(answer);
     const once = stored(id);
