@@ -879,7 +879,6 @@ describe("createClient — report", () => {
 });
 
 const DELIVERY = "0f8fad5b-d9cb-469f-a165-70867728950e";
-const CLAIM_TOKEN = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 const PRINTER = {
   id: "9b2d3c4e-1111-4222-8333-444455556666",
   host: "192.168.20.40",
@@ -891,16 +890,13 @@ const PRINTER = {
 } as const;
 const PAGE_JOB: PageJob = {
   id: DELIVERY,
-  token: CLAIM_TOKEN,
   printer: PRINTER,
 };
 const CLAIM_LOST = { error: { code: "invoice_delivery.claim_lost", params: {} } };
 
 describe("createClient — page jobs", () => {
   it("claims with the Bearer and reads the claim and its printer", async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(reply(200, { id: DELIVERY, token: CLAIM_TOKEN, printer: PRINTER }));
+    const fetchImpl = vi.fn().mockResolvedValue(reply(200, { id: DELIVERY, printer: PRINTER }));
     const client = createClient({ fetch: fetchImpl });
     expect(await client.claimPageJob(URL_A, "a1.s")).toEqual({ ok: true, value: PAGE_JOB });
     const [url, init] = fetchImpl.mock.calls[0]!;
@@ -916,7 +912,6 @@ describe("createClient — page jobs", () => {
 
   it.each([
     ["a non-uuid id", { id: "d1" }],
-    ["a non-uuid token", { token: "t" }],
     ["no printer", { printer: null }],
     ["a printer port of 0", { printer: { ...PRINTER, port: 0 } }],
     ["a printer port past 65535", { printer: { ...PRINTER, port: 65_536 } }],
@@ -930,7 +925,6 @@ describe("createClient — page jobs", () => {
     const client = createClient({
       fetch: stub(200, {
         id: DELIVERY,
-        token: CLAIM_TOKEN,
         printer: PRINTER,
         ...change,
       }),
@@ -941,7 +935,7 @@ describe("createClient — page jobs", () => {
     });
   });
 
-  it("fetches the document with the claim in the body and returns its bytes", async () => {
+  it("fetches the document by job id and returns its bytes", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       new Response(new Uint8Array([0x25, 0x50, 0x44, 0x46]), {
         status: 200,
@@ -958,7 +952,7 @@ describe("createClient — page jobs", () => {
     expect(init.method).toBe("POST");
     expect(init.headers.authorization).toBe("Bearer a1.s");
     expect(init.headers["content-type"]).toBe("application/json");
-    expect(JSON.parse(init.body as string)).toEqual({ token: CLAIM_TOKEN });
+    expect(JSON.parse(init.body as string)).toEqual({});
   });
 
   it("waits longer for the document than for any other call", async () => {
@@ -988,7 +982,7 @@ describe("createClient — page jobs", () => {
   });
 
   it.each(["paper_out", null] as const)(
-    "renews with the claim and the hold %j in the body and resolves on 204",
+    "renews with the hold %j in the body and resolves on 204",
     async (hold) => {
       const fetchImpl = vi.fn().mockResolvedValue(reply(204));
       const client = createClient({ fetch: fetchImpl });
@@ -1000,7 +994,7 @@ describe("createClient — page jobs", () => {
       expect(url).toBe(`${URL_A}/print-api/agent/page-jobs/${DELIVERY}/renew`);
       expect(init.method).toBe("POST");
       expect(init.headers.authorization).toBe("Bearer a1.s");
-      expect(JSON.parse(init.body as string)).toEqual({ token: CLAIM_TOKEN, hold });
+      expect(JSON.parse(init.body as string)).toEqual({ hold });
     },
   );
 
@@ -1008,7 +1002,7 @@ describe("createClient — page jobs", () => {
     [{ status: "sent" }],
     [{ status: "failed", failureCode: "document_unavailable" }],
     [{ status: "unknown", failureCode: "timeout" }],
-  ] as const)("reports %j with the claim and resolves on 204", async (outcome) => {
+  ] as const)("reports %j by job id and resolves on 204", async (outcome) => {
     const fetchImpl = vi.fn().mockResolvedValue(reply(204));
     const client = createClient({ fetch: fetchImpl });
     expect(await client.reportPageJob(URL_A, "a1.s", PAGE_JOB, outcome)).toEqual({
@@ -1020,7 +1014,6 @@ describe("createClient — page jobs", () => {
     expect(init.method).toBe("POST");
     expect(init.headers.authorization).toBe("Bearer a1.s");
     expect(JSON.parse(init.body as string)).toEqual({
-      token: CLAIM_TOKEN,
       ...outcome,
     });
   });

@@ -75,6 +75,26 @@ function spyOnNoSocketOpened() {
 }
 
 describe("enqueuePrintJob (never-block outbox)", () => {
+  it("queues a test page for the office printer without a sale or stored document", async () => {
+    await setup();
+    await withTransaction(suite.db, async (tx) => {
+      const office = await insertA4Printer(tx);
+      const { jobId } = await enqueueA4PrintJob(tx, office, null, "2026-11-19T00:00:00.000Z");
+      expect(await tx.select().from(printJobs)).toMatchObject([
+        {
+          id: jobId,
+          printerId: office,
+          kind: "a4",
+          pageDocument: "test_page",
+          printoutKind: "test_page",
+          saleId: null,
+          payload: null,
+          status: "queued",
+        },
+      ]);
+    });
+  });
+
   it("queues an office job only for an active office printer", async () => {
     await setup();
     const { saleId } = await seedCashSale(suite.db);

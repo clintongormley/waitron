@@ -1,7 +1,7 @@
 import { releaseCollectionNumber } from "./joined-receipt.js";
 import "./errors.js";
-import { createHash, randomUUID } from "node:crypto";
-import { and, desc, eq, inArray, lte, isNull, gt, ne, or, sql, type SQL } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, desc, eq, inArray, lte, isNull, gt, or, sql, type SQL } from "drizzle-orm";
 import {
   enqueueMail,
   invoiceDeliveries,
@@ -311,10 +311,9 @@ function queueInvoiceEmail(
 export type InvoiceDeliveryClaim = {
   deliveryId: string;
   generation: number;
-  token: string;
   holder: string;
 };
-type InvoiceReceiptClaim = { printJobId: string; token: string; holder: string };
+type InvoiceReceiptClaim = { printJobId: string; holder: string };
 
 export type InvoiceDeliveryOutcome =
   | { status: "sent" }
@@ -340,11 +339,7 @@ function claimLapsed(now: Date): SQL {
   )!;
 }
 
-export function tokenHash(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
-
-export function queuedA4Print(): SQL {
+function queuedA4Print(): SQL {
   return and(eq(printJobs.kind, "a4"), eq(printJobs.status, "queued"))!;
 }
 
@@ -367,9 +362,22 @@ export function a4DeliveryClaim(claim: InvoiceDeliveryClaim): SQL {
     eq(invoiceDeliveries.id, claim.deliveryId),
     eq(invoiceDeliveries.generation, claim.generation),
     sql`exists (select 1 from ${printJobs} where ${printJobs.id} = ${invoiceDeliveries.printJobId}
-      and ${printJobs.kind} = 'a4' and ${printJobs.claimedBy} = ${claim.holder}
-      and ${printJobs.claimTokenHash} = ${tokenHash(claim.token)})`,
+      and ${printJobs.kind} = 'a4' and ${printJobs.claimedBy} = ${claim.holder})`,
   )!;
+}
+
+export async function claimA4Job(tx: Transaction, jobId: string, holder: string, now: Date) {
+  const [job] = await tx
+    .update(printJobs)
+    .set({
+      status: "printing",
+      attempts: sql`${printJobs.attempts} + 1`,
+      claimedBy: holder,
+      claimedAt: now.toISOString(),
+    })
+    .where(and(eq(printJobs.id, jobId), queuedA4Print()))
+    .returning({ id: printJobs.id });
+  return job !== undefined;
 }
 
 export async function claimInvoiceDelivery(
@@ -384,42 +392,31 @@ export async function claimInvoiceDelivery(
     .where(eq(invoiceDeliveries.id, deliveryId));
   if (delivery?.medium !== "a4" || delivery.status !== "queued" || delivery.printJobId === null)
     return undefined;
-  const token = randomUUID();
-  const [job] = await tx
-    .update(printJobs)
-    .set({
-      status: "printing",
-      attempts: sql`${printJobs.attempts} + 1`,
-      claimTokenHash: tokenHash(token),
-      claimedBy: holder,
-      claimedAt: now.toISOString(),
-    })
-    .where(and(eq(printJobs.id, delivery.printJobId), queuedA4Print()))
-    .returning({ id: printJobs.id });
-  if (job === undefined) return undefined;
+  if (!(await claimA4Job(tx, delivery.printJobId, holder, now))) return undefined;
   await tx
     .update(invoiceDeliveries)
     .set({ status: "sending" })
     .where(eq(invoiceDeliveries.id, deliveryId));
-  return { deliveryId, generation: delivery.generation, token, holder };
+  return { deliveryId, generation: delivery.generation, holder };
 }
 
-function expiringClaims(now: Date, restart = false) {
-  return and(
-    eq(invoiceDeliveries.status, "sending"),
-    ne(invoiceDeliveries.medium, "email"),
-    restart
-      ? undefined
-      : sql`exists (select 1 from ${printJobs}
-          where ${printJobs.id} = ${invoiceDeliveries.printJobId} and ${claimLapsed(now)})`,
+export function officePrintJobs(): SQL {
+  return sql`${printJobs.printerId} in (select ${printers.id} from ${printers} where ${isA4Printer()})`;
+}
+
+export function activePrintClaims() {
+  return or(
+    and(eq(printJobs.status, "printing"), officePrintJobs()),
+    sql`${printJobs.id} in (select ${invoiceDeliveries.printJobId} from ${invoiceDeliveries}
+      where ${invoiceDeliveries.medium} = 'receipt' and ${invoiceDeliveries.status} = 'sending')`,
   );
 }
 
 export async function invoiceDeliveryClaimsDue(tx: Transaction, now: Date): Promise<boolean> {
   const [row] = await tx
-    .select({ id: invoiceDeliveries.id })
-    .from(invoiceDeliveries)
-    .where(expiringClaims(now))
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(and(activePrintClaims(), claimLapsed(now)))
     .limit(1);
   return row !== undefined;
 }
@@ -429,26 +426,23 @@ export async function expireInvoiceDeliveryClaims(
   now = new Date(),
   restart = false,
 ): Promise<number> {
+  const reason = restart ? "restart" : "timeout";
   const expired = await tx
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(and(activePrintClaims(), restart ? undefined : claimLapsed(now)));
+  if (expired.length === 0) return 0;
+  const ids = expired.map((job) => job.id);
+  await tx
+    .update(printJobs)
+    .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS, lastError: reason })
+    .where(and(inArray(printJobs.id, ids), notEndedByDelete()));
+  await tx
     .update(invoiceDeliveries)
-    .set({
-      status: "unknown",
-      expiredAt: now.toISOString(),
-      failureCode: restart ? "restart" : "timeout",
-    })
-    .where(expiringClaims(now, restart))
-    .returning({ id: invoiceDeliveries.id, printJobId: invoiceDeliveries.printJobId });
-  const jobIds = expired.flatMap((row) => (row.printJobId === null ? [] : [row.printJobId]));
-  if (jobIds.length > 0) {
-    await tx
-      .update(printJobs)
-      .set({
-        status: "failed",
-        attempts: MAX_DELIVERY_ATTEMPTS,
-        lastError: restart ? "restart" : "timeout",
-      })
-      .where(and(inArray(printJobs.id, jobIds), notEndedByDelete()));
-  }
+    .set({ status: "unknown", expiredAt: now.toISOString(), failureCode: reason })
+    .where(
+      and(eq(invoiceDeliveries.status, "sending"), inArray(invoiceDeliveries.printJobId, ids)),
+    );
   return expired.length;
 }
 
@@ -525,14 +519,13 @@ export async function reportInvoiceDelivery(
   outcome: InvoiceDeliveryOutcome,
   now = new Date(),
 ): Promise<{ updated: boolean; historical: boolean }> {
-  const hash = tokenHash(claim.token);
   const identity =
     "printJobId" in claim
       ? and(
           eq(invoiceDeliveries.medium, "receipt"),
           eq(invoiceDeliveries.printJobId, claim.printJobId),
           sql`exists (select 1 from ${printJobs} where ${printJobs.id} = ${claim.printJobId}
-            and ${printJobs.claimedBy} = ${claim.holder} and ${printJobs.claimTokenHash} = ${hash})`,
+            and ${printJobs.claimedBy} = ${claim.holder})`,
         )
       : a4DeliveryClaim(claim);
   const [delivery] = await tx
@@ -622,33 +615,51 @@ async function recordDeliveryReport(
       );
   }
   if (!historical && delivery.printJobId !== null && holder !== undefined) {
-    let lastDeliveryFailure = outcome.status === "sent" ? undefined : outcome.printFailure;
-    if (delivery.medium === "a4" && outcome.status === "failed") {
-      lastDeliveryFailure =
-        outcome.failureCode === "printer_unreachable"
-          ? "print_job.could_not_connect"
-          : "print_job.delivery_failed";
-    }
-    await tx
-      .update(printJobs)
-      .set(
-        outcome.status === "sent"
-          ? { status: "done", deliveredAt: now.toISOString(), lastError: null }
-          : {
-              status: "failed",
-              attempts: MAX_DELIVERY_ATTEMPTS,
-              lastError: outcome.printFailure ?? outcome.failureCode,
-              ...(lastDeliveryFailure === undefined
-                ? {}
-                : {
-                    lastDeliveryFailure,
-                    lastDeliveryFailureAt: now.toISOString(),
-                  }),
-            },
-      )
-      .where(and(eq(printJobs.id, delivery.printJobId), eq(printJobs.claimedBy, holder)));
+    await recordPrintResult(
+      tx,
+      delivery.printJobId,
+      holder,
+      outcome,
+      now,
+      delivery.medium === "a4",
+    );
   }
   return { updated: !historical, historical };
+}
+
+export async function recordPrintResult(
+  tx: Transaction,
+  jobId: string,
+  holder: string,
+  outcome: InvoiceDeliveryOutcome,
+  now: Date,
+  a4: boolean,
+) {
+  let lastDeliveryFailure = outcome.status === "sent" ? undefined : outcome.printFailure;
+  if (a4 && outcome.status === "failed") {
+    lastDeliveryFailure =
+      outcome.failureCode === "printer_unreachable"
+        ? "print_job.could_not_connect"
+        : "print_job.delivery_failed";
+  }
+  await tx
+    .update(printJobs)
+    .set(
+      outcome.status === "sent"
+        ? { status: "done", deliveredAt: now.toISOString(), lastError: null }
+        : {
+            status: "failed",
+            attempts: MAX_DELIVERY_ATTEMPTS,
+            lastError: outcome.printFailure ?? outcome.failureCode,
+            ...(lastDeliveryFailure === undefined
+              ? {}
+              : {
+                  lastDeliveryFailure,
+                  lastDeliveryFailureAt: now.toISOString(),
+                }),
+          },
+    )
+    .where(and(eq(printJobs.id, jobId), eq(printJobs.claimedBy, holder)));
 }
 
 export async function settleInvoiceEmail(

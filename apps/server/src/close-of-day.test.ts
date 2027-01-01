@@ -663,7 +663,7 @@ describe("issueBillAtClose", () => {
       inTx(venue, (tx) => tx.select().from(printJobs).where(eq(printJobs.saleId, saleId)));
 
     const listedAt = async (saleId: string, now: Date) =>
-      (await inTx(venue, (tx) => readUndeliveredInvoices(tx, now, { holdOn: () => null }))).some(
+      (await inTx(venue, (tx) => readUndeliveredInvoices(tx, now))).some(
         ({ sale }) => sale.id === saleId,
       );
 

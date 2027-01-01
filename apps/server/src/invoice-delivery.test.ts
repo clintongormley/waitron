@@ -35,6 +35,7 @@ import {
 } from "@waitron/db/testing/seed.js";
 import {
   createPrinter,
+  enqueueA4PrintJob,
   enqueuePrintJob,
   claimPrintJobs,
   endDeletedPrinterJobs,
@@ -72,6 +73,7 @@ import type { InvoiceDeliveryOutcome } from "./invoice-delivery.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import {
   abandonInvoiceEmail,
+  activePrintClaims,
   reserveInvoiceDelivery,
   startInvoiceEmail,
   claimInvoiceDelivery,
@@ -549,6 +551,60 @@ async function expire(restart = false) {
 }
 
 describe("invoice delivery claims", () => {
+  it("looks up printing jobs by printer and status without reading completed A4 jobs", async () => {
+    const query = suite.db.select({ id: printJobs.id }).from(printJobs).where(activePrintClaims());
+    const plan = await suite.db.execute<{ detail: string }>(
+      sql`explain query plan ${query.getSQL()}`,
+    );
+    expect(plan.rows.map((row) => row.detail)).toContain(
+      "SEARCH print_jobs USING INDEX print_jobs_pull_idx (printer_id=? AND status=?)",
+    );
+  });
+
+  it.each(["timeout", "restart"] as const)(
+    "releases a held office test page on %s and leaves ordinary receipts to retry",
+    async (reason) => {
+      await queuedPrint();
+      const { jobId, receiptId } = await withTransaction(suite.db, async (tx) => {
+        const office = await insertA4Printer(tx, { agentId: "server-one" });
+        const { jobId } = await enqueueA4PrintJob(tx, office, null, start.toISOString());
+        const roll = await createPrinter(tx, {
+          name: "Receipt",
+          transport: "network_tcp",
+          host: "printer.test",
+        });
+        const receipt = await enqueuePrintJob(tx, roll.id, new Uint8Array([27, 64]), null);
+        const held = {
+          status: "printing",
+          claimedAt: start.toISOString(),
+          claimedBy: "server-one",
+        } as const;
+        await tx
+          .update(printJobs)
+          .set({ ...held, printerHold: "paper_out" })
+          .where(eq(printJobs.id, jobId));
+        await tx.update(printJobs).set(held).where(eq(printJobs.id, receipt.jobId));
+        return { jobId, receiptId: receipt.jobId };
+      });
+      const sweep = invoiceMail({ db: suite.db, readDocument: documentFor }).sweep!;
+      if (reason === "restart") {
+        expect(await expire(true)).toBe(1);
+      } else {
+        expect(await sweep.due(suite.db, start)).toEqual({ now: false, nextAt: expired });
+        expect(await invoiceDeliveryClaimsDue(suite.db, expired)).toBe(true);
+        await withTransaction(suite.db, (tx) => sweep.run(tx, expired));
+      }
+      const jobs = await suite.db.select().from(printJobs);
+      expect(jobs.find((job) => job.id === jobId)).toMatchObject({
+        status: "failed",
+        lastError: reason,
+        printerHold: "paper_out",
+      });
+      expect(jobs.find((job) => job.id === receiptId)?.status).toBe("printing");
+      expect(await sweep.due(suite.db, expired)).toEqual({ now: false, nextAt: null });
+    },
+  );
+
   it("detects only sending claims outside their lease without changing them", async () => {
     const { delivery } = await queuedPrint();
     const due = (now: Date) =>
@@ -565,16 +621,15 @@ describe("invoice delivery claims", () => {
     expect(await due(expired)).toBe(false);
   });
 
-  it("claims once, hashes its fresh token and excludes another worker before expiry", async () => {
+  it("claims once and excludes another worker before expiry", async () => {
     const { delivery } = await queuedPrint();
     const held = await claim(delivery.id);
     expect(held).toMatchObject({ deliveryId: delivery.id, generation: 1, holder: "server-one" });
-    expect(held!.token).toMatch(/^[0-9a-f-]{36}$/);
     expect(await claim(delivery.id, "server-two")).toBeUndefined();
     expect(await rows()).toMatchObject([{ status: "sending" }]);
     const job = await printOf(delivery.id);
     expect(job).toMatchObject({ attempts: 1, claimedAt: start.toISOString() });
-    expect(job.claimTokenHash).not.toBe(held!.token);
+    expect(job.claimedBy).toBe("server-one");
   });
 
   it("keeps a queued print reserved against another delivery", async () => {
@@ -626,7 +681,7 @@ describe("invoice delivery claims", () => {
     });
   });
 
-  it.each(["deliveryId", "generation", "token", "holder"] as const)(
+  it.each(["deliveryId", "generation", "holder"] as const)(
     "ignores a report with the wrong %s",
     async (field) => {
       const { delivery } = await queuedPrint();
@@ -708,7 +763,7 @@ describe("invoice delivery claims", () => {
         retryState === "queued" ? undefined : (await claim(next.id, "server-one", expired))!;
       if (retry !== undefined) {
         expect(retry).toMatchObject({ generation: 2, holder: "server-one" });
-        expect(retry.token).not.toBe(held.token);
+        expect(retry.deliveryId).not.toBe(held.deliveryId);
         if (retryState === "sent" || retryState === "failed") {
           await withTransaction(suite.db, (tx) =>
             reportInvoiceDelivery(
@@ -900,12 +955,12 @@ describe("receipt delivery reservation", () => {
     const [claimed] = await withTransaction(suite.db, (tx) =>
       claimInvoicePrintJobs(tx, agent!.id, { visibleKeys: [] }, now),
     );
-    expect(claimed!.invoiceClaim).toEqual({ token: expect.any(String) });
+    expect(claimed!.invoice).toBe(true);
     await withTransaction(suite.db, (tx) =>
       reportInvoicePrintJob(
         tx,
         {
-          agentId: agent!.id,
+          agentId: randomUUID(),
           jobId: job.jobId,
           outcome: { status: "done" },
         },
@@ -919,7 +974,6 @@ describe("receipt delivery reservation", () => {
         {
           agentId: agent!.id,
           jobId: job.jobId,
-          invoiceClaim: claimed!.invoiceClaim,
           outcome: { status: "done" },
         },
         now,
@@ -949,7 +1003,7 @@ describe("receipt delivery reservation", () => {
         .where(eq(printJobs.id, job.jobId));
       return claimInvoicePrintJobs(tx, agent!.id, { visibleKeys: [] }, start);
     });
-    expect(claimed?.invoiceClaim).toEqual({ token: expect.any(String) });
+    expect(claimed?.invoice).toBe(true);
   });
 
   it("correlates the existing queued original without another job or handover snapshot", async () => {
@@ -1134,7 +1188,7 @@ describe("receipt delivery reservation", () => {
   function claimReceipt(ctx: Awaited<ReturnType<typeof receiptClaimSetup>>, holder = ctx.agentId) {
     return withTransaction(suite.db, async (tx) => {
       const claim = await claimInvoiceReceipt(tx, ctx.job.jobId, holder, start);
-      return claim === undefined ? undefined : { ...claim, holder, printJobId: ctx.job.jobId };
+      return claim;
     });
   }
 
@@ -1176,7 +1230,7 @@ describe("receipt delivery reservation", () => {
     expect(await claimReceipt(ctx)).toBeDefined();
   });
 
-  it("requires the same agent's current print claim before assigning an invoice token", async () => {
+  it("requires the same agent's current print claim before starting an invoice delivery", async () => {
     const ctx = await receiptClaimSetup();
     expect(await claimReceipt(ctx)).toBeUndefined();
     expect(await pulled(ctx)).toHaveLength(1);
@@ -1313,13 +1367,13 @@ describe("receipt delivery reservation", () => {
     },
   );
 
-  it("keeps the receipt job unchanged for an unauthenticated token or job", async () => {
+  it("keeps the receipt job unchanged for a different agent or job", async () => {
     const ctx = await receiptClaimSetup();
     await pulled(ctx);
     const held = (await claimReceipt(ctx))!;
     const before = (await suite.db.select().from(printJobs))[0];
     for (const bad of [
-      { ...held, token: "wrong" },
+      { ...held, holder: randomUUID() },
       { ...held, printJobId: randomUUID() },
     ]) {
       expect(
@@ -1397,7 +1451,7 @@ describe("receipt delivery reservation", () => {
     expect(await suite.db.select().from(printJobs)).toEqual(jobsBefore);
   });
 
-  it("gives no invoice token for a deleted printer's receipt, even with its job seeded back to printing", async () => {
+  it("does not claim a deleted printer's receipt, even with its job seeded back to printing", async () => {
     const ctx = await receiptClaimSetup();
     await pulled(ctx);
     await deleteReceiptPrinter(ctx.job.jobId);
@@ -1426,7 +1480,7 @@ describe("receipt delivery reservation", () => {
       const [pulledJob] = await withTransaction(suite.db, (tx) =>
         claimInvoicePrintJobs(tx, ctx.agentId, { visibleKeys: [] }, start),
       );
-      const held = { ...pulledJob!.invoiceClaim!, holder: ctx.agentId, printJobId: ctx.job.jobId };
+      const held = { holder: ctx.agentId, printJobId: pulledJob!.id };
       await deleteReceiptPrinter(ctx.job.jobId);
       const ended = await jobById(ctx.job.jobId);
       expect(ended).toMatchObject({
@@ -1485,7 +1539,7 @@ describe("receipt delivery reservation", () => {
     const [pulledJob] = await withTransaction(suite.db, (tx) =>
       claimInvoicePrintJobs(tx, ctx.agentId, { visibleKeys: [] }, start),
     );
-    const held = { ...pulledJob!.invoiceClaim!, holder: ctx.agentId, printJobId: ctx.job.jobId };
+    const held = { holder: ctx.agentId, printJobId: pulledJob!.id };
     // A job finished while its receipt still says sending: not a state the routes leave, which is
     // why only the retained printer, not the job, can fence its late report.
     await suite.db
@@ -1721,7 +1775,7 @@ describe("invoice email automatic retries", () => {
     await withTransaction(suite.db, (tx) =>
       reportInvoiceDelivery(
         tx,
-        { ...claim!, holder: agent!.id, printJobId },
+        claim!,
         { status: "failed", failureCode: "transport_failed" },
         new Date("2026-12-01T00:00:01.000Z"),
       ),

@@ -267,7 +267,6 @@ import { mountJoinApi } from "./join-api.js";
 import { publishState } from "./live-publish.js";
 import { createPairingMode } from "./pairing-mode.js";
 import { mountPrintApi } from "./print-api.js";
-import { createPageTestPages } from "./page-test-pages.js";
 import { configureDemoPrinter, demoPrinterJob } from "./demo-printer.js";
 import { expireInvoiceDeliveryClaims } from "./invoice-delivery.js";
 import { readInvoiceDocument, readReceiptEmailDocument } from "./invoice-document.js";
@@ -1974,9 +1973,6 @@ async function bootServer(
     !fencedOrMirror && enabledAtStart.some((module) => module.name === "workforce");
   const timeRecordExporter = selectTimeRecordExport(enabledAtStart);
   const attendanceRecorder = workforceEnabled ? recordAttendanceFact : undefined;
-  const testPages = createPageTestPages(undefined, () =>
-    publishState(liveEvents, "print_jobs", log),
-  );
   // Read once: rows naming this box as destination appear only in a promotion, which restarts it.
   const takenOverFrom = await readTakenOverFrom(db, tradingContext.nodeId);
   const collectionOwners = () =>
@@ -2026,7 +2022,6 @@ async function bootServer(
         mailAvailable: async () => (await accountMailMode(db)) !== "unconfigured",
       },
       addressLookup: { connection: cloudConnection, isPrimary: () => cloudServing() },
-      testPages,
       workforceEnabled,
       attendanceResponsesEnabled: isSingletonPrimary,
       cloudEmergency: () => readCloudEmergency(),
@@ -2354,7 +2349,7 @@ async function bootServer(
     const pairingMode = createPairingMode({
       changed: () => publishState(liveEvents, "pairing", log),
     });
-    const printerNotices = devicePrinterNoticeSources({ now, testPages });
+    const printerNotices = devicePrinterNoticeSources({ now });
     mountDeviceApi(
       app,
       {
@@ -2419,7 +2414,6 @@ async function bootServer(
         readInvoiceDocument: (tx, saleId) =>
           readInvoiceDocument(nodeBackend, tx, tradingContext, saleId),
         layOutSaleReceipt: saleReceiptLayout(nodeBackend, tradingContext),
-        testPages,
       },
       log,
     );
@@ -3351,7 +3345,6 @@ async function bootServer(
     drawerCloseAlertSource(),
     contentSuggestionsAlertSource(translationContext),
     invoiceDeliveryAlertSource({
-      testPages,
       invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
     }),
     stationOutputAlertSource({

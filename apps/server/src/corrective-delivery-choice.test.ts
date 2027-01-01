@@ -32,7 +32,6 @@ import {
   startInvoiceEmail,
 } from "./invoice-delivery.js";
 import { invoiceMail } from "./invoice-mail.js";
-import { createPageTestPages } from "./page-test-pages.js";
 import { deletePrinter } from "./printer-delete.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import { runMailPass } from "./mail-sender.js";
@@ -2102,11 +2101,7 @@ describe("a press keeping a way stores and sends it while this till is offered t
 /** The dashboard's undelivered-invoice alert for `saleId`, sending staff to Find a bill. */
 async function undeliveredAlert(saleId: string) {
   const now = new Date();
-  const alerts = await inTx(venue, (tx) =>
-    invoiceDeliveryAlertSource({
-      testPages: createPageTestPages(() => now.getTime()),
-    }).read({ tx, now }),
-  );
+  const alerts = await inTx(venue, (tx) => invoiceDeliveryAlertSource().read({ tx, now }));
   return alerts.find((one) => one.key === `invoice_delivery.undelivered:${saleId}`);
 }
 
@@ -3030,11 +3025,7 @@ describe("Find a bill emails a corrective full invoice and emails it again", () 
       .where(eq(invoiceDeliveries.saleId, r1));
     expect(await mailUntilEnded(first!.id, "failed")).toBe("failed");
     const now = new Date();
-    const alerts = await inTx(venue, (tx) =>
-      invoiceDeliveryAlertSource({
-        testPages: createPageTestPages(() => now.getTime()),
-      }).read({ tx, now }),
-    );
+    const alerts = await inTx(venue, (tx) => invoiceDeliveryAlertSource().read({ tx, now }));
     const alert = alerts.find((one) => one.key === `invoice_delivery.undelivered:${r1}`);
     expect(alert).toEqual({
       key: `invoice_delivery.undelivered:${r1}`,

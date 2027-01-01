@@ -25,6 +25,7 @@ import {
   seedTaxpayer,
   seedVenue,
 } from "@waitron/db/testing/seed.js";
+import { enqueueA4PrintJob } from "@waitron/printing";
 import { recordSale } from "@waitron/core";
 import { enabledModules, fiscalSlot, parseModuleConfig } from "@waitron/module";
 import type { TrustedClock } from "@waitron/fiscal";
@@ -474,6 +475,40 @@ describe("deleting a page printer", () => {
     );
   });
 
+  it.each(["queued", "printing"] as const)(
+    "counts and ends a %s test page alongside an invoice",
+    async (status) => {
+      const v = await venue();
+      const office = await register(entry(v.agentOne));
+      const other = await register(entry(v.agentOne, { host: "192.0.2.41" }));
+      await reserveA4(await fullInvoice(v.nodeId), office.id);
+      const sample = (id: string) =>
+        withTransaction(suite.db, (tx) =>
+          enqueueA4PrintJob(tx, id, null, new Date(NOW).toISOString()),
+        );
+      const { jobId } = await sample(office.id);
+      const elsewhere = await sample(other.id);
+      if (status === "printing") {
+        await withTransaction(suite.db, (tx) =>
+          tx
+            .update(printJobs)
+            .set({ status, claimedBy: v.agentOne, claimedAt: new Date(NOW).toISOString() })
+            .where(eq(printJobs.id, jobId)),
+        );
+      }
+      const preview = await withTransaction(suite.db, (tx) =>
+        readPagePrinterDeleteImpact(tx, office.id),
+      );
+      expect(preview.ends).toEqual([{ key: "print_jobs", count: 2, targets: [] }]);
+      const impact = await withTransaction(suite.db, (tx) => deletePagePrinter(tx, office.id));
+      expect(impact.ends).toEqual(preview.ends);
+      const job = async (id: string) =>
+        (await suite.db.select().from(printJobs).where(eq(printJobs.id, id)))[0];
+      expect(await job(jobId)).toMatchObject({ status: "failed", lastError: "printer_disabled" });
+      expect(await job(elsewhere.jobId)).toMatchObject({ status: "queued" });
+    },
+  );
+
   it("fails its waiting A4 deliveries and leaves a sending one uncertain", async () => {
     const v = await venue();
     const office = await register(entry(v.agentOne));
@@ -499,7 +534,7 @@ describe("deleting a page printer", () => {
     const impact = await withTransaction(suite.db, (tx) =>
       deletePagePrinter(tx, office.id, new Date(NOW)),
     );
-    expect(impact.ends).toEqual([{ key: "invoice_a4", count: 2, targets: [] }]);
+    expect(impact.ends).toEqual([{ key: "print_jobs", count: 2, targets: [] }]);
 
     expect((await printerRows()).find((row) => row.id === office.id)).toMatchObject({
       active: false,

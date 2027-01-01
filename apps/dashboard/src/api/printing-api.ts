@@ -219,16 +219,15 @@ export interface PagePrinterJobSummary {
   lastDeliveryFailureAt: string | null;
   printerHold: NonNullable<PageTestPage["hold"]> | null;
 }
-/** An office printer's test page, held by the server for a few minutes only. */
 export interface PageTestPage {
   id: string;
-  status: "waiting" | "printing" | "sent" | "failed" | "unknown";
+  status: "waiting" | "printing" | "sent" | "failed";
   failureCode?:
     | "printer_refused"
     | "printer_unreachable"
     | "document_unavailable"
     | "printer_disabled"
-    | "not_claimed"
+    | "restart"
     | "printer_aborted"
     | "timeout";
   /** What the printer is holding the page for, while it is printing. */
@@ -339,7 +338,7 @@ export interface PrintJobRow {
   lastError: string | null;
   waitReason?: "printer.not_visible" | Exclude<PrintDeliveryFailure, "print_job.delivery_failed">;
   kind?: "a4" | "drawer";
-  pageDocument?: "invoice" | "receipt" | null;
+  pageDocument?: "invoice" | "receipt" | "test_page" | null;
   printerHold?: string | null;
   createdAt: string;
   deliveredAt: string | null;

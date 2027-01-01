@@ -1898,7 +1898,7 @@ describe("the corrective invoice's paper", () => {
           correction: { correctiveSaleId: string };
         }
       ).correction;
-      const source = invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } });
+      const source = invoiceDeliveryAlertSource();
       const readAlerts = async () =>
         (await inTx(venue, (tx) => source.read({ tx, now: new Date() }))).filter(
           (row) => row.key === `invoice_delivery.undelivered:${correctiveSaleId}`,

@@ -12,9 +12,9 @@ const TEST_PAGE_REASON: Record<NonNullable<PageTestPage["failureCode"]>, StringK
   printer_unreachable: "printers.test_page_reason_unreachable",
   document_unavailable: "printers.test_page_reason_document",
   printer_disabled: "printers.test_page_reason_disabled",
-  not_claimed: "printers.test_page_reason_not_claimed",
+  restart: "printers.job_result_restart",
   printer_aborted: "printers.test_page_reason_aborted",
-  timeout: "printers.test_page_reason_timeout",
+  timeout: "printers.job_result_timeout",
 };
 
 export function pageFailureReason(code: string): string | undefined {
@@ -180,7 +180,6 @@ export class PageTestPages implements ReactiveController {
       printing: this.#printingNote(page.hold),
       sent: t("printers.test_page_printed"),
       failed: fill("printers.test_page_failed", { reason }),
-      unknown: fill("printers.test_page_unknown", { reason }),
     }[page.status];
     return html`<span
       part="page-printer-test-page"

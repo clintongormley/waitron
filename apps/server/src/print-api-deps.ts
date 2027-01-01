@@ -6,7 +6,6 @@ import type { SupportedLocale } from "@waitron/shared";
 import type { EnrolRateLimiter } from "./enrol-rate-limit.js";
 import type { LiveEvents } from "./live-api.js";
 import type { RenderInvoicePage } from "./page-print-api.js";
-import type { PageTestPages } from "./page-test-pages.js";
 import type { PairingMode } from "./pairing-mode.js";
 import type { ReceiptDocumentInput } from "./receipt-facts.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
@@ -36,8 +35,6 @@ export interface PrintApiDeps {
   /** A filed sale's receipt laid out for another printer (`layOutSaleReceipt` over the venue's backend). */
   layOutSaleReceipt: LayOutSaleReceipt;
   renderInvoicePage?: RenderInvoicePage;
-  /** The office printers' test pages; boot shares its store with the alert sources. */
-  testPages?: PageTestPages;
 }
 export type PrintPermissionGate = <T>(
   sessionId: string,

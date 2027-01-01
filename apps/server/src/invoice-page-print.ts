@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, notInArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import {
   invoiceDeliveries,
   isA4Printer,
@@ -10,14 +10,17 @@ import {
 } from "@waitron/db";
 import {
   a4DeliveryClaim,
+  claimA4Job,
   claimInvoiceDelivery,
-  queuedA4Print,
+  officePrintJobs,
   endA4PrintJobs,
   expireInvoiceDeliveryClaims,
   reportInvoiceDelivery,
+  recordPrintResult,
   type InvoiceDeliveryClaim,
 } from "./invoice-delivery.js";
 
+import { readSendingPagePrinters } from "./invoice-delivery-status.js";
 import { pagePrinterColumns, type PagePrinter } from "./page-printers.js";
 
 export type A4DeliveryOutcome =
@@ -39,79 +42,93 @@ export type PagePrintJob = {
   };
 };
 
-/**
- * Claims the oldest queued A4 delivery whose printer is active and records
- * this agent, skipping a printer with an A4 delivery out (returned as `busyPrinterIds`) or listed in
- * `exceptPrinterIds`. A queued delivery whose printer is disabled is failed instead of handed out.
- */
+type SampleJob = Pick<PagePrintJob, "jobId" | "printer">;
+
 export async function claimInvoicePagePrint(
   tx: Transaction,
   agentId: string,
-  ctx: { exceptPrinterIds?: readonly string[] },
   now = new Date(),
-): Promise<{ job: PagePrintJob | undefined; busyPrinterIds: string[] }> {
+): Promise<{ job: PagePrintJob | SampleJob | undefined; busyPrinterIds: string[] }> {
   // After the expiry, so a lapsed claim frees its printer on this same call.
   await expireInvoiceDeliveryClaims(tx, now);
-  const busyPrinterIds = (
-    await tx
-      .selectDistinct({ id: printers.id })
-      .from(printJobs)
-      .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
-      .where(and(eq(printJobs.kind, "a4"), eq(printJobs.status, "printing")))
-  ).map(({ id }) => id);
-  const skipped = [...busyPrinterIds, ...(ctx.exceptPrinterIds ?? [])];
-  const queued = queuedA4Print();
-  const disabled = tx
-    .select({ id: printJobs.id })
+  const busyPrinterIds = (await readSendingPagePrinters(tx)).map((row) => row.printerId);
+  // Restrict by printer first so SQLite can look up queued jobs without scanning print history.
+  const queued = and(officePrintJobs(), eq(printJobs.status, "queued"));
+  const disabled = await tx
+    .select({ printJobId: printJobs.id })
     .from(printJobs)
     .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
     .where(and(queued, eq(printers.active, false)));
-  const ended = await tx
-    .update(invoiceDeliveries)
-    .set({ status: "failed", failureCode: "printer_disabled" })
-    .where(
-      and(eq(invoiceDeliveries.status, "queued"), inArray(invoiceDeliveries.printJobId, disabled)),
-    )
-    .returning({ printJobId: invoiceDeliveries.printJobId });
-  await endA4PrintJobs(tx, ended, "printer_disabled");
+  if (disabled.length > 0) {
+    await tx
+      .update(invoiceDeliveries)
+      .set({ status: "failed", failureCode: "printer_disabled" })
+      .where(
+        and(
+          eq(invoiceDeliveries.status, "queued"),
+          inArray(
+            invoiceDeliveries.printJobId,
+            disabled.map((job) => job.printJobId),
+          ),
+        ),
+      );
+    await endA4PrintJobs(tx, disabled, "printer_disabled");
+  }
   const [next] = await tx
     .select({ jobId: printJobs.id, delivery: invoiceDeliveries, printer: pagePrinterColumns })
     .from(printJobs)
-    .innerJoin(invoiceDeliveries, eq(invoiceDeliveries.printJobId, printJobs.id))
+    .leftJoin(invoiceDeliveries, eq(invoiceDeliveries.printJobId, printJobs.id))
     .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
     .where(
       and(
         queued,
-        eq(invoiceDeliveries.status, "queued"),
+        or(eq(printJobs.pageDocument, "test_page"), eq(invoiceDeliveries.status, "queued")),
         eq(printers.agentId, agentId),
         eq(printers.active, true),
-        skipped.length === 0 ? undefined : notInArray(printers.id, skipped),
+        busyPrinterIds.length === 0 ? undefined : notInArray(printers.id, busyPrinterIds),
       ),
     )
-    .orderBy(asc(printJobs.createdAt), sql`${printJobs}.rowid`)
+    .orderBy(
+      asc(eq(printJobs.pageDocument, "test_page")),
+      asc(printJobs.createdAt),
+      sql`${printJobs}.rowid`,
+    )
     .limit(1);
   if (next === undefined) return { job: undefined, busyPrinterIds };
-  const claim = await claimInvoiceDelivery(tx, next.delivery.id, agentId, now);
   const printer = next.printer as PagePrinter;
+  const job = {
+    jobId: next.jobId,
+    printer: {
+      id: printer.id,
+      host: printer.host,
+      port: printer.port,
+      resourcePath: printer.resourcePath,
+      documentFormat: printer.documentFormat,
+      media: printer.media,
+      resolutionDpi: printer.resolutionDpi,
+    },
+  };
+  if (!next.delivery) {
+    await claimA4Job(tx, next.jobId, agentId, now);
+    return { job, busyPrinterIds };
+  }
+  const claim = await claimInvoiceDelivery(tx, next.delivery.id, agentId, now);
   return {
     job: {
-      jobId: next.jobId,
+      ...job,
       claim: claim!,
       saleId: next.delivery.saleId,
       designation: next.delivery.designation,
-      printer: {
-        id: printer.id,
-        host: printer.host,
-        port: printer.port,
-        resourcePath: printer.resourcePath,
-        documentFormat: printer.documentFormat,
-        media: printer.media,
-        resolutionDpi: printer.resolutionDpi,
-      },
     },
     busyPrinterIds,
   };
 }
+
+type HeldSample = {
+  jobId: string;
+  holder: string;
+  status: string;
+};
 
 /**
  * Moves the lease forward for the current holder of a claim still being sent, and records what the
@@ -119,19 +136,25 @@ export async function claimInvoicePagePrint(
  */
 export async function renewInvoicePagePrint(
   tx: Transaction,
-  claim: InvoiceDeliveryClaim,
+  claim: InvoiceDeliveryClaim | HeldSample,
   hold: A4HoldCode | null,
   now = new Date(),
 ): Promise<"renewed" | "lost"> {
   await expireInvoiceDeliveryClaims(tx, now);
-  const activeClaim = tx
-    .select({ id: invoiceDeliveries.printJobId })
-    .from(invoiceDeliveries)
-    .where(and(a4DeliveryClaim(claim), eq(invoiceDeliveries.status, "sending")));
+  const activeClaim =
+    "jobId" in claim
+      ? eq(printJobs.id, claim.jobId)
+      : inArray(
+          printJobs.id,
+          tx
+            .select({ id: invoiceDeliveries.printJobId })
+            .from(invoiceDeliveries)
+            .where(and(a4DeliveryClaim(claim), eq(invoiceDeliveries.status, "sending"))),
+        );
   const renewed = await tx
     .update(printJobs)
     .set({ claimedAt: now.toISOString(), printerHold: hold })
-    .where(and(eq(printJobs.status, "printing"), inArray(printJobs.id, activeClaim)))
+    .where(and(eq(printJobs.status, "printing"), activeClaim))
     .returning({ id: printJobs.id });
   return renewed.length === 0 ? "lost" : "renewed";
 }
@@ -142,10 +165,24 @@ export async function renewInvoicePagePrint(
  */
 export async function reportInvoicePagePrint(
   tx: Transaction,
-  claim: InvoiceDeliveryClaim,
+  claim: InvoiceDeliveryClaim | HeldSample,
   outcome: A4DeliveryOutcome,
   now = new Date(),
 ): Promise<{ updated: boolean; historical: boolean; repeated: boolean }> {
+  if ("jobId" in claim) {
+    const updated = claim.status === "printing";
+    if (updated) {
+      await recordPrintResult(
+        tx,
+        claim.jobId,
+        claim.holder,
+        outcome.status === "sent" ? outcome : { ...outcome, status: "failed" },
+        now,
+        true,
+      );
+    }
+    return { updated, historical: false, repeated: !updated };
+  }
   const [delivery] = await tx
     .select({ medium: invoiceDeliveries.medium })
     .from(invoiceDeliveries)

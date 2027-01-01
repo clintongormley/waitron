@@ -526,9 +526,10 @@ async function jobsOf(saleId: string) {
 /** The office printer's agent claims the oldest due A4 delivery. */
 async function agentClaims(v: Venue, now = new Date()): Promise<PagePrintJob> {
   const { job } = await withTransaction(suite.db, (tx) =>
-    claimInvoicePagePrint(tx, v.agentId, {}, now),
+    claimInvoicePagePrint(tx, v.agentId, now),
   );
-  return job!;
+  if (!job || !("claim" in job)) throw new Error("Expected an invoice");
+  return job;
 }
 
 /** The agent claims the A4 delivery and is silent past its lease. */

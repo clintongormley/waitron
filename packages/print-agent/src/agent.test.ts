@@ -1571,9 +1571,8 @@ describe("createAgent — push and report", () => {
     const sink = new FakeSink();
     const host = fakeHost({ config: CONFIG, token: "a1.s", transport: sink });
     const c = client();
-    const invoiceClaim = { token: "claim" };
     vi.mocked(c.pullJobs).mockResolvedValueOnce(
-      batch(job("ticket"), { ...job("invoice"), invoiceClaim }),
+      batch(job("ticket"), { ...job("invoice"), invoice: true }),
     );
     const lost = failR({ kind: "unreachable", detail: "gone" });
     const reports = vi.mocked(c.report).mockResolvedValueOnce(lost).mockResolvedValueOnce(lost);
@@ -1586,7 +1585,6 @@ describe("createAgent — push and report", () => {
     expect(reports).toHaveBeenNthCalledWith(3, A, "a1.s", "ticket", { status: "done" });
     expect(reports).toHaveBeenNthCalledWith(4, A, "a1.s", "invoice", {
       status: "done",
-      invoiceClaim,
     });
     expect(reports.mock.invocationCallOrder[3]).toBeLessThan(
       vi.mocked(c.pullJobs).mock.invocationCallOrder[1]!,
@@ -3990,7 +3988,6 @@ describe("createAgent — Bluetooth commands", () => {
 describe("createAgent — A4 page jobs", () => {
   const PAGE_JOB: PageJob = {
     id: "0f8fad5b-d9cb-469f-a165-70867728950e",
-    token: "7c9e6679-7425-40de-944b-e07fc1f90ae7",
     printer: {
       id: "p-office",
       host: "192.168.20.40",
@@ -4728,7 +4725,7 @@ describe("createAgent — A4 page jobs", () => {
     });
   });
 
-  it("forgets an unsent page report when the same page gets a new claim", async () => {
+  it("keeps an unsent report when the same printer takes a new page", async () => {
     const { host } = pageHost(async () => SENT);
     const c = client();
     const claims = vi.mocked(c.claimPageJob);
@@ -4737,17 +4734,18 @@ describe("createAgent — A4 page jobs", () => {
     const agent = createAgent({ host, client: c });
     await agent.runOnce();
     await settle();
-    const next = { ...PAGE_JOB, token: "second" };
+    const next = { ...PAGE_JOB, id: "a5b8e2c4-6d1f-4e3a-9b7c-2f0d8e6a4c13" };
     claims.mockResolvedValueOnce(okR(next));
     await agent.runOnce();
     await settle();
     await agent.runOnce();
     await settle();
-    expect(reports.mock.calls.map((call) => call[2].token)).toEqual([
-      PAGE_JOB.token,
-      PAGE_JOB.token,
-      next.token,
-      next.token,
+    expect(reports.mock.calls.map((call) => call[2])).toEqual([
+      PAGE_JOB,
+      PAGE_JOB,
+      next,
+      PAGE_JOB,
+      next,
     ]);
   });
 
@@ -4875,7 +4873,6 @@ describe("createAgent — A4 page jobs", () => {
     const JOB_Y: PageJob = {
       ...PAGE_JOB,
       id: "9b2d1c4e-5f6a-4b7c-8d9e-0a1b2c3d4e5f",
-      token: "3e7a9c1b-2d4f-4a6b-8c0d-1e2f3a4b5c6d",
       printer: { ...PAGE_JOB.printer, id: "p-office-2", host: "192.168.20.41" },
     };
     const TARGET_Y = { ...TARGET, host: "192.168.20.41" };
@@ -5025,7 +5022,6 @@ describe("createAgent — A4 page jobs", () => {
       await agent.runOnce();
       await settle();
       expect(reportedIds(reportPageJob).slice(3)).toEqual([PAGE_JOB.id, JOB_Y.id]);
-      // Each resend carries its own job's claim token.
       expect(
         vi
           .mocked(c.reportPageJob)
@@ -5245,7 +5241,6 @@ describe("createAgent — A4 page jobs", () => {
       const JOB_Y: PageJob = {
         ...PAGE_JOB,
         id: "9b2d1c4e-5f6a-4b7c-8d9e-0a1b2c3d4e5f",
-        token: "3e7a9c1b-2d4f-4a6b-8c0d-1e2f3a4b5c6d",
         printer: { ...PAGE_JOB.printer, id: "p-office-2", host: "192.168.20.41" },
       };
       const { printPage, job } = holdingPrinters();

@@ -51,7 +51,6 @@ import { mountPrintApi } from "./print-api.js";
 import { mountJoinApi } from "./join-api.js";
 import { mountDeviceApi } from "./device-api.js";
 import { devicePrinterNoticeSources } from "./box-staff-notices.js";
-import { createPageTestPages } from "./page-test-pages.js";
 import { mountNodeApi } from "./node-api.js";
 import { mountNodeEnrolApi } from "./node-enrol-api.js";
 import { createPairingMode } from "./pairing-mode.js";
@@ -332,10 +331,8 @@ function serve(db: Database, held: { nodeId: string; seriesId: string; zoneId: s
   const app = new Hono();
   const pairingMode = createPairingMode();
   pairingMode.open();
-  const testPages = createPageTestPages();
   const deviceSources = devicePrinterNoticeSources({
     now: () => new Date(),
-    testPages,
     cacheMs: 0,
   });
   mountPrintApi(
@@ -344,7 +341,6 @@ function serve(db: Database, held: { nodeId: string; seriesId: string; zoneId: s
       db,
       cfg,
       pairingMode,
-      testPages,
       readMembership: async () => null,
       venueLocale: "es-ES",
       now: () => new Date(Date.now() + serverClock.ahead),
@@ -373,7 +369,6 @@ function serve(db: Database, held: { nodeId: string; seriesId: string; zoneId: s
       backend,
       clock,
       cfg,
-      testPages,
       secureCookies: false,
       venueLocale: "es-ES",
     },

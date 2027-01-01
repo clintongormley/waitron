@@ -136,7 +136,7 @@ export async function claimPrintJobs(
     visibleKeys: string[];
     printerId?: string;
     busyPrinterIds?: string[];
-    /** The caller must attach invoice tokens in this transaction. */
+    /** The caller must claim the matching deliveries in this transaction. */
     includeInvoiceReceipts?: boolean;
     skipFinished?: (tx: Transaction, ids: string[]) => Promise<Set<string>>;
   },
@@ -259,7 +259,6 @@ export async function renewPrintJob(
   );
 }
 
-/** Invoice receipts report through their token-checking adapter. */
 export async function reportPrintJob(
   tx: Transaction,
   input: { agentId: string; jobId: string; outcome: JobOutcome },
@@ -292,6 +291,7 @@ export async function reportPrintJob(
   const result = await tx.execute<{ id: string }>(sql`
     update print_jobs set ${setClause}
     where print_jobs.id = ${jobId}
+      and print_jobs.kind <> 'a4'
       and print_jobs.status = 'printing'
       and print_jobs.claimed_by = ${agentId}
       and not exists (select 1 from invoice_deliveries d where d.print_job_id = print_jobs.id)

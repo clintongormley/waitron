@@ -1235,7 +1235,6 @@ it.each([
     const notices = devicePrinterNoticeSources({
       now: () => EXPIRED,
       cacheMs: 0,
-      testPages: { holdOn: () => null },
       documentPrinters: async (_tx, deviceId) => new Set(deviceId === "assigned" ? [printer] : []),
     });
     const read = (deviceId: string) =>

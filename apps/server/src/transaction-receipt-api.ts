@@ -180,7 +180,6 @@ export function mountTransactionReceiptApi(
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
         : false,
       includeInvoiceRecipientEmail: options.includeInvoiceRecipientEmail,
-      testPages: deps.testPages,
       printers: invoicePrinterOffer(tx, requestCfg(deps.cfg, session)),
     });
     if (state === null) throw new AppError("invoice_delivery.full_invoice_required", {});

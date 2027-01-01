@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "831386a0-ed59-4d0c-9f0a-a05b9494e61d",
+  "id": "a3d697f4-16ed-4920-919d-8dbf568ad446",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -7046,13 +7046,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "claim_token_hash": {
-          "name": "claim_token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "printer_hold": {
           "name": "printer_hold",
           "type": "text",
@@ -7255,11 +7248,11 @@
         },
         "print_jobs_a4_sale_ck": {
           "name": "print_jobs_a4_sale_ck",
-          "value": "\"print_jobs\".\"kind\" <> 'a4' or \"print_jobs\".\"sale_id\" is not null"
+          "value": "\"print_jobs\".\"kind\" <> 'a4' or (\"print_jobs\".\"page_document\" is 'test_page') = (\"print_jobs\".\"sale_id\" is null)"
         },
         "print_jobs_page_document_ck": {
           "name": "print_jobs_page_document_ck",
-          "value": "\"print_jobs\".\"page_document\" in ('invoice', 'receipt')"
+          "value": "\"print_jobs\".\"page_document\" in ('invoice', 'receipt', 'test_page')"
         },
         "print_jobs_page_designation_ck": {
           "name": "print_jobs_page_designation_ck",

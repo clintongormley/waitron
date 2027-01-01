@@ -4,7 +4,7 @@ import { createClient } from "./client.js";
 const id = "00000000-0000-4000-8000-000000000001";
 const token = "00000000-0000-4000-8000-000000000002";
 const inventory = { visible: [], scanned: [], pairedBluetooth: [], bluetoothOutcomes: [] };
-function client(invoiceClaim: unknown) {
+function client(invoice: unknown) {
   return createClient({
     fetch: async () =>
       new Response(
@@ -21,7 +21,7 @@ function client(invoiceClaim: unknown) {
               port: 9100,
               localKey: null,
               payload: "G0A=",
-              invoiceClaim,
+              invoice,
             },
           ],
         }),
@@ -34,35 +34,37 @@ describe("invoice claim wire validation", () => {
     null,
     [],
     1,
+    false,
     {},
     { token: "bad" },
     { token: null },
     { deliveryId: id, generation: 1, token },
-  ])("refuses malformed invoice identity before delivering bytes (%j)", async (invoiceClaim) => {
-    expect(await client(invoiceClaim).pullJobs("http://box.test", "auth", inventory)).toMatchObject(
-      { ok: false, failure: { kind: "bad_reply" } },
-    );
+  ])("refuses malformed invoice flag before delivering bytes (%j)", async (invoice) => {
+    expect(await client(invoice).pullJobs("http://box.test", "auth", inventory)).toMatchObject({
+      ok: false,
+      failure: { kind: "bad_reply" },
+    });
   });
-  it("preserves the valid identity alongside its decoded bytes", async () => {
-    const result = await client({ token }).pullJobs("http://box.test", "auth", inventory);
+  it("preserves the valid flag alongside its decoded bytes", async () => {
+    const result = await client(true).pullJobs("http://box.test", "auth", inventory);
     expect(result).toMatchObject({
       ok: true,
       value: {
         jobs: [
           {
-            invoiceClaim: { token },
+            invoice: true,
             payload: new Uint8Array([27, 64]),
           },
         ],
       },
     });
   });
-  it("keeps ordinary jobs without invoice identity deliverable", async () => {
+  it("keeps ordinary jobs without invoice flag deliverable", async () => {
     const result = await client(undefined).pullJobs("http://box.test", "auth", inventory);
     expect(result).toMatchObject({
       ok: true,
       value: { jobs: [{ payload: new Uint8Array([27, 64]) }] },
     });
-    if (result.ok) expect(result.value.jobs[0]).not.toHaveProperty("invoiceClaim");
+    if (result.ok) expect(result.value.jobs[0]).not.toHaveProperty("invoice");
   });
 });

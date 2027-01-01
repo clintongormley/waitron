@@ -1,7 +1,7 @@
 import { collectionCancellation } from "./partial-corrective.js";
 import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { readMailLogo } from "./mail-brand.js";
-import { and, eq, min, max, ne } from "drizzle-orm";
+import { and, eq, min, max } from "drizzle-orm";
 import {
   invoiceDeliveries,
   sales,
@@ -16,6 +16,7 @@ import {
 } from "@waitron/db";
 import {
   abandonInvoiceEmail,
+  activePrintClaims,
   expireInvoiceDeliveryClaims,
   expireInvoiceEmail,
   INVOICE_DELIVERY_LEASE_MS,
@@ -40,9 +41,8 @@ const RESEND_REFUSALS: ReadonlySet<OutgoingMailFailureCode> = new Set([
 async function invoicePrintDeadline(db: Transaction, now: Date) {
   const [claims] = await db
     .select({ oldest: min(printJobs.claimedAt), newest: max(printJobs.claimedAt) })
-    .from(invoiceDeliveries)
-    .innerJoin(printJobs, eq(printJobs.id, invoiceDeliveries.printJobId))
-    .where(and(ne(invoiceDeliveries.medium, "email"), eq(invoiceDeliveries.status, "sending")));
+    .from(printJobs)
+    .where(activePrintClaims());
   if (!claims?.oldest) return { now: false, nextAt: null };
 
   const nextAt = new Date(Date.parse(claims.oldest) + INVOICE_DELIVERY_LEASE_MS);

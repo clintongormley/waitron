@@ -49,7 +49,6 @@ import type { DiskFullState } from "./disk-full-state.js";
 import type { FreeSpaceState } from "./free-space-watch.js";
 import {
   type InvoiceDeliveryStatus,
-  pagePrinterHold,
   readInvoiceDeliveriesFor,
   readSendingPagePrinters,
 } from "./invoice-delivery-status.js";
@@ -63,7 +62,6 @@ import {
 import { emailTransportNow } from "./corrective-delivery.js";
 import { listedWithoutOrder } from "./orders-list.js";
 import { correctiveNames, type CorrectiveName } from "./corrective-to-zero.js";
-import type { PageTestPages } from "./page-test-pages.js";
 import type { AwaitingCertStatus } from "./pass.js";
 import type { SealedStateStatus } from "./sealed-state.js";
 import { printersInTrouble } from "./print-job-trouble.js";
@@ -599,7 +597,6 @@ export interface UndeliveredContext {
   sendingHolds: ReadonlyMap<string, A4HoldCode>;
   /** The page printers with an A4 being sent, held or not: their agent is taking their jobs. */
   sendingPrinters: ReadonlySet<string>;
-  testPages: Pick<PageTestPages, "holdOn">;
 }
 
 export function undeliveredInvoice(
@@ -636,7 +633,7 @@ export function undeliveredInvoice(
   if (Math.abs(age) < A4_UNCLAIMED_AFTER_MS) return null;
   const since = age < 0 ? now.toISOString() : current.at!;
   const printer = officePrinter();
-  const hold = pagePrinterHold(printer.id, context.sendingHolds, context.testPages);
+  const hold = context.sendingHolds.get(printer.id) ?? null;
   if (hold !== null) return { kind: "queued_behind_hold", since, printer: printer.name, hold };
   if (context.sendingPrinters.has(printer.id)) return null;
   return { kind: "office_printer_unclaimed", since, printer: printer.name };
@@ -645,7 +642,6 @@ export function undeliveredInvoice(
 async function readUndeliveredContext(
   tx: Transaction,
   saleIds: readonly string[],
-  testPages: Pick<PageTestPages, "holdOn">,
 ): Promise<UndeliveredContext> {
   const attempts = await tx
     .select({ id: invoiceDeliveries.id, printerId: printers.id, name: printers.name })
@@ -665,7 +661,6 @@ async function readUndeliveredContext(
     officePrinters: new Map(attempts.map((a) => [a.id, { id: a.printerId, name: a.name }])),
     sendingHolds: new Map(holds.map((h) => [h.printerId!, h.hold!])),
     sendingPrinters: new Set(sending.map((row) => row.printerId!)),
-    testPages,
   };
 }
 
@@ -771,12 +766,7 @@ async function undeliveredCandidates(tx: Transaction, now: Date, emailAvailable:
   return [...tracked, ...untracked];
 }
 
-export async function readUndeliveredInvoices(
-  tx: Transaction,
-  now: Date,
-  testPages: Pick<PageTestPages, "holdOn">,
-  emailAvailable = true,
-) {
+export async function readUndeliveredInvoices(tx: Transaction, now: Date, emailAvailable = true) {
   const candidates = await undeliveredCandidates(tx, now, emailAvailable);
   if (candidates.length === 0) return [];
   const ids = candidates.map((sale) => sale.id);
@@ -784,7 +774,7 @@ export async function readUndeliveredInvoices(
     emailAvailable: false,
     includeSimplifiedEmail: true,
   });
-  const context = await readUndeliveredContext(tx, ids, testPages);
+  const context = await readUndeliveredContext(tx, ids);
   const switchedOff = candidates.some((sale) => {
     const current = statuses.get(sale.id)?.current;
     return (
@@ -832,10 +822,11 @@ function correctiveVariant(full: boolean, name: CorrectiveName | undefined): str
 
 /** The alert names the invoice number, whether it is a receipt, and its Orders destination if it has
  * one or, for a corrective or a receipt's credit, which kind it is, without including customer details. */
-export function invoiceDeliveryAlertSource(deps: {
-  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
-  testPages: Pick<PageTestPages, "holdOn">;
-}): AlertSource {
+export function invoiceDeliveryAlertSource(
+  deps: {
+    invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
+  } = {},
+): AlertSource {
   return {
     area: "invoice_delivery",
     permission: "report.view",
@@ -844,7 +835,6 @@ export function invoiceDeliveryAlertSource(deps: {
       const undelivered = await readUndeliveredInvoices(
         tx,
         now,
-        deps.testPages,
         deps.invoiceEmailAvailable === undefined || (await emailTransportNow(tx, deps)),
       );
       const names = await correctiveNames(

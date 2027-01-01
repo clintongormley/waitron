@@ -2,14 +2,13 @@ import { publishState } from "./live-publish.js";
 // Load server-owned error codes; imported printing verbs load the printing registry.
 import "./errors.js";
 import { createPrinterProbes } from "./printer-probes.js";
-import { createPageTestPages } from "./page-test-pages.js";
 import { createPrinterBluetoothCommands } from "./printer-bluetooth-commands.js";
 import type { Hono } from "hono";
 import { and, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { AppError, steadyNow } from "@waitron/shared";
 import {
   receiptRollColumns,
-  invoiceDeliveries,
+  isA4Printer,
   printAgents,
   printJobs,
   isReceiptPrinter,
@@ -81,7 +80,6 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     agentBluetooth.set(agentId, { value, at, expiry });
   };
   const printerProbes = createPrinterProbes();
-  const testPages = deps.testPages ?? createPageTestPages();
   const bluetoothCommands = createPrinterBluetoothCommands();
   const pullWakes = new Set<(agentId?: string) => void>();
   const wakePulls = (agentId?: string): void => {
@@ -283,21 +281,17 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
             Number.isFinite(at) && at > Date.now() ? at - Date.now() : 2_000,
           );
         }
-        const [delivery] = await deps.db
-          .select({ id: invoiceDeliveries.id })
-          .from(invoiceDeliveries)
+        const [page] = await deps.db
+          .select({ id: printJobs.id })
+          .from(printJobs)
+          .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
           .where(
-            and(
-              eq(invoiceDeliveries.medium, "a4"),
-              inArray(invoiceDeliveries.status, ["queued", "sending"]),
-            ),
+            and(eq(printers.agentId, agentId), inArray(printJobs.status, ["queued", "printing"])),
           )
           .limit(1);
         // Pending pages and discovery retain their two-second maintenance cadence on this same hold.
         if (
-          delivery ||
-          testPages.anyWaiting() ||
-          testPages.printingOn().length > 0 ||
+          page ||
           bluetoothCommands.current(agentId).length > 0 ||
           printerProbes.current().length > 0 ||
           discoveryLeftMs() > 0
@@ -425,7 +419,6 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
       db: deps.db,
       findDiscovery: findPagePrinterDiscovery,
       discoveryWindow: () => ({ now: steadyNow(), discoveryEnd }),
-      testPages,
       wakeAgent: wakePulls,
       ...(deps.now === undefined ? {} : { now: deps.now }),
     },
@@ -436,7 +429,6 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     {
       db: deps.db,
       readInvoiceDocument: deps.readInvoiceDocument,
-      testPages,
       ...(deps.receiptQrText === undefined ? {} : { receiptQrText: deps.receiptQrText }),
       ...(deps.renderInvoicePage === undefined ? {} : { render: deps.renderInvoicePage }),
       ...(deps.now === undefined ? {} : { now: deps.now }),
@@ -502,7 +494,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     );
   }
 
-  mountPrintJobsRoutes(app, deps, gated, visibleNow, seen, testPages, log);
+  mountPrintJobsRoutes(app, deps, gated, visibleNow, seen, log);
 
   mountPrintAssignmentRoutes(app, gated, log);
 }

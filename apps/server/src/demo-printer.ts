@@ -158,7 +158,6 @@ export async function deliverDemoPrinterJobs(
         reportInvoicePrintJob(tx, {
           agentId: identity.agentId,
           jobId: job.id,
-          invoiceClaim: job.invoiceClaim,
           outcome: { status: "done" },
         }),
       );

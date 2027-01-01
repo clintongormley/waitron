@@ -834,9 +834,7 @@ describe.each(["receipt", "invoice"] as const)("what the old box did with a %s's
     }
     expect(papers(spare, id)).toEqual([]);
     expect(spare.db.all(sql`select id from outgoing_mail`)).toEqual([]);
-    const rows = await inTx(spare, (tx) =>
-      readUndeliveredInvoices(tx, new Date(), { holdOn: () => null }),
-    );
+    const rows = await inTx(spare, (tx) => readUndeliveredInvoices(tx, new Date()));
     return rows.filter((row) => row.sale.id === id).map((row) => row.found.kind);
   }
 
@@ -1009,9 +1007,7 @@ describe.each(receiptCases)("a receipt %s printed on the old box", (what) => {
 
     await comesBack(venue, spare);
     const listed = async () => {
-      const rows = await inTx(spare, (tx) =>
-        readUndeliveredInvoices(tx, new Date(), { holdOn: () => null }),
-      );
+      const rows = await inTx(spare, (tx) => readUndeliveredInvoices(tx, new Date()));
       return rows.filter((row) => row.sale.id === id).map((row) => row.found.kind);
     };
     const before = await listed();

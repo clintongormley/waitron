@@ -25,9 +25,8 @@ import { AppError } from "@waitron/shared";
 import { eq, sql, desc, and, exists, or, ne, lt, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import type { Hono } from "hono";
-import { readSendingPagePrinters, pagePrinterHold } from "./invoice-delivery-status.js";
+import { readSendingPagePrinters } from "./invoice-delivery-status.js";
 import { assertPrintPayload, emailBlockingOriginalReceipt } from "./invoice-print.js";
-import type { PageTestPages } from "./page-test-pages.js";
 import type { PrintApiDeps, PrintPermissionGate } from "./print-api-deps.js";
 import { run } from "./print-api-errors.js";
 import { activeA4QueuePrinters, readA4QueueInvoice, previewA4Invoice } from "./print-job-a4.js";
@@ -63,7 +62,6 @@ export function mountPrintJobsRoutes(
   gated: PrintPermissionGate,
   visibleNow: (now?: number) => Set<string>,
   seen: (printer: { transport: string; localKey: string | null }, visible?: Set<string>) => boolean,
-  testPages: PageTestPages,
   log: Logger,
 ): void {
   // Unfinished jobs remain visible while staff browse delivered jobs.
@@ -260,7 +258,7 @@ export function mountPrintJobsRoutes(
                 status: deliveryStatus === "unknown" ? ("unknown" as const) : job.status,
                 printerHold:
                   job.status === "queued"
-                    ? pagePrinterHold(job.printerId, sendingHolds, testPages)
+                    ? (sendingHolds.get(job.printerId) ?? null)
                     : job.status === "printing"
                       ? printerHold
                       : null,

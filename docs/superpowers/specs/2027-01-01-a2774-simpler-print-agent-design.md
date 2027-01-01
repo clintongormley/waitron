@@ -91,6 +91,8 @@ claims in `page-test-page.test.ts` and the two-minute boundaries in `alert-sourc
 
 ## 5. Delete the second secret on each invoice
 
+1 January 2027 · [Parts 5 and 6](../plans/2027-01-01-a2774-office-queue.md) share one test venue reset. The box checks the signed-in agent against the job’s stored holder. The delivery still determines whether invoice details must stay out of agent diagnostics.
+
 `box[0]`, with `box[1]`. About 115 lines. An invoice's printout is handed out once: claiming it needs its delivery to be waiting, and a search
 found no code that puts one back to waiting; printing again makes a new printout. So its id and the signed-in agent already name the claim.
 
@@ -98,13 +100,15 @@ found no code that puts one back to waiting; printing again makes a new printout
 - Gone: the token in both directions, `claim_token_hash`, `readInvoicePrintClaim`, `readPageClaim`'s token, `tokenHash` where only
   this uses it.
 - **Kept, with a test for each:** another agent's report is refused; a report for a printout that isn't out is refused; a late "it printed"
-  still counts.
+  still counts for an invoice. A failed test page stays Failed and keeps its original reason.
 - A column goes, so **test venues are reset**.
 
 ## 6. Make an A4 test page an ordinary printout
 
-About 250 lines. `page-test-pages.ts` keeps A4 test pages in memory, with its own waiting, handing out, time limit and report, and each of
-the four A4 requests asks first whether it is one. A receipt printer's test page is a row in the print queue.
+1 January 2027 · The watcher cleared keeping the last result at 15:41 and specified Failed with its reason for an unfinished sample at 16:14. A waiting page has no five-minute limit. A claimed page uses the invoice claim timeout. Invoices keep their Uncertain outcome.
+
+Before this change, `page-test-pages.ts` kept A4 test pages in memory, with its own waiting, handing out, time limit and report, and each of
+the four A4 requests asked first whether it is one. A receipt printer's test page is a row in the print queue.
 
 - An A4 test page becomes an `a4` row with no sale and no delivery. `print_jobs_a4_sale_ck` and `print_jobs_page_document_ck` change, so **test
   venues are reset: land it with part 5, for one reset**.
@@ -122,7 +126,7 @@ Tests that pin the receipt printer's answer change. This decides which paper is 
 
 ## 8. Two small ones
 
-- `box[10]`: the box no longer remembers each A4 page's format. It reads the printer's own settings. An invoice sent just as its printer is added
+- `box[10]` (included in parts 5 and 6, 1 January 2027): the box no longer remembers each A4 page's format. It reads the printer's own settings. An invoice sent just as its printer is added
   again with other settings may need printing again; the owner accepted that.
 - `agent[2]`: the agent no longer checks that a Bluetooth printer is paired before each printout. A ticket sent seconds after unpairing may still
   print there; the owner accepted that.

@@ -104,8 +104,6 @@ export interface JoinReply {
   verificationNumber: string;
 }
 
-export type InvoicePrintClaim = { token: string };
-
 export interface WireJob {
   id: string;
   printerId: string;
@@ -115,7 +113,7 @@ export interface WireJob {
   /** USB serial or Bluetooth MAC; the host resolves it to a device path. */
   localKey: string | null;
   payload: Uint8Array;
-  invoiceClaim?: InvoicePrintClaim;
+  invoice?: true;
 }
 
 export interface PullReply {
@@ -127,11 +125,8 @@ export interface PullReply {
   bluetoothCommands?: BluetoothCommand[];
 }
 
-export type JobOutcome = (
-  { status: "done" } | { status: "failed"; error: string; diagnostic?: string }
-) & {
-  invoiceClaim?: InvoicePrintClaim;
-};
+export type JobOutcome =
+  { status: "done" } | { status: "failed"; error: string; diagnostic?: string };
 
 /** The server's `printerDocumentFormat` and `printerMedia` (`packages/db`); a server-side case in
  * `apps/server/src/page-print-api.test.ts` holds them equal. */
@@ -155,7 +150,6 @@ export type PageHold = (typeof PAGE_HOLDS)[number];
 /** An A4 invoice this agent holds a claim on, and the office printer it goes to. */
 export interface PageJob {
   id: string;
-  token: string;
   printer: {
     id: string;
     host: string;
@@ -356,23 +350,7 @@ async function parsePullReply(response: Response): Promise<PullReply | undefined
     ) {
       return undefined;
     }
-    let invoiceClaim: InvoicePrintClaim | undefined;
-    if (e.invoiceClaim !== undefined) {
-      if (
-        typeof e.invoiceClaim !== "object" ||
-        e.invoiceClaim === null ||
-        Array.isArray(e.invoiceClaim)
-      )
-        return undefined;
-      const claim = e.invoiceClaim as Record<string, unknown>;
-      if (
-        typeof claim.token !== "string" ||
-        !UUID.test(claim.token) ||
-        Object.keys(claim).length !== 1
-      )
-        return undefined;
-      invoiceClaim = { token: claim.token };
-    }
+    if (e.invoice !== undefined && e.invoice !== true) return undefined;
     jobs.push({
       id: e.id,
       printerId: e.printerId,
@@ -381,7 +359,7 @@ async function parsePullReply(response: Response): Promise<PullReply | undefined
       port: typeof e.port === "number" ? e.port : null,
       localKey: typeof e.localKey === "string" ? e.localKey : null,
       payload: new Uint8Array(Buffer.from(e.payload, "base64")),
-      ...(invoiceClaim === undefined ? {} : { invoiceClaim }),
+      ...(e.invoice === true ? { invoice: true } : {}),
     });
   }
   const discoveryExpiresInMs =
@@ -481,8 +459,6 @@ async function parsePageJob(response: Response): Promise<PageJob | null | undefi
   if (
     typeof b.id !== "string" ||
     !UUID.test(b.id) ||
-    typeof b.token !== "string" ||
-    !UUID.test(b.token) ||
     typeof printer.id !== "string" ||
     typeof printer.host !== "string" ||
     printer.host.length === 0 ||
@@ -503,7 +479,6 @@ async function parsePageJob(response: Response): Promise<PageJob | null | undefi
     return undefined;
   return {
     id: b.id,
-    token: b.token,
     printer: {
       id: printer.id,
       host: printer.host,
@@ -678,7 +653,7 @@ export function createClient(opts: {
         opts.fetch,
         `${url}/print-api/agent/page-jobs/${job.id}/document`,
         PAGE_DOCUMENT_TIMEOUT_MS,
-        claimed(token, job, {}),
+        pageRequest(token, {}),
         async (response) => new Uint8Array(await response.arrayBuffer()),
         claimLost,
       );
@@ -688,7 +663,7 @@ export function createClient(opts: {
         opts.fetch,
         `${url}/print-api/agent/page-jobs/${job.id}/renew`,
         timeoutMs,
-        claimed(token, job, { hold }),
+        pageRequest(token, { hold }),
         parseVoid,
         claimLost,
       );
@@ -699,7 +674,7 @@ export function createClient(opts: {
         opts.fetch,
         `${url}/print-api/agent/page-jobs/${job.id}/result`,
         timeoutMs,
-        claimed(token, job, outcome),
+        pageRequest(token, outcome),
         parseVoid,
         claimLost,
       );
@@ -708,10 +683,10 @@ export function createClient(opts: {
   };
 }
 
-function claimed(token: string, job: PageJob, extra: object) {
+function pageRequest(token: string, body: object) {
   return {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
-    body: JSON.stringify({ token: job.token, ...extra }),
+    body: JSON.stringify(body),
   };
 }

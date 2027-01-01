@@ -447,9 +447,11 @@ describe("printer notices", () => {
     expect([...one, ...two].map((s) => s.owner)).toEqual([
       "printers",
       "station-output",
+      "office-invoices",
       "drawers",
       "printers",
       "station-output",
+      "office-invoices",
       "drawers",
     ]);
     await one[0]!.source.read(CTX);

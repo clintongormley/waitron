@@ -146,7 +146,7 @@ describe("printer delete confirmation", () => {
   it.each([
     [[item("print_jobs", [], 3), item("invoice_receipts", [], 1)], "3 pending print jobs"],
     [[item("print_jobs", [], 0), item("invoice_receipts", [], 1)], "1 unprinted invoice receipt"],
-    [[item("invoice_a4", [], 2)], "2 pending A4 invoice print jobs"],
+    [[item("print_jobs", [], 2)], "2 pending print jobs"],
   ])("shows one work line for the jobs the printer will stop", (jobs, line) => {
     setLocale("en");
     expect(printerDeleteCopy("Office").summary(impact([], jobs)).ends).toEqual([line]);

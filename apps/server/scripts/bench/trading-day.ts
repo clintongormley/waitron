@@ -200,12 +200,11 @@ export async function tradeDay(
     if (top === printedThrough) return;
     for (;;) {
       const pull = await agentCall("/print-api/agent/jobs", {});
-      const jobs = pull.jobs as { id: string; invoiceClaim?: unknown }[];
+      const jobs = pull.jobs as { id: string }[];
       if (jobs.length === 0) break;
       for (const job of jobs)
         await agentCall(`/print-api/agent/jobs/${job.id}/result`, {
           status: "done",
-          ...(job.invoiceClaim === undefined ? {} : { invoiceClaim: job.invoiceClaim }),
         });
     }
     printedThrough = top;

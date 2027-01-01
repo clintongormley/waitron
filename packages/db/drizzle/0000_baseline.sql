@@ -1122,7 +1122,6 @@ CREATE TABLE `print_jobs` (
 	`next_attempt_at` text,
 	`created_at` text NOT NULL,
 	`claimed_at` text,
-	`claim_token_hash` text,
 	`printer_hold` text,
 	`delivered_at` text,
 	`resend_of` text,
@@ -1144,8 +1143,8 @@ CREATE TABLE `print_jobs` (
 	CONSTRAINT "print_jobs_delivery_failure_pair_ck" CHECK(("print_jobs"."last_delivery_failure" is null) = ("print_jobs"."last_delivery_failure_at" is null)),
 	CONSTRAINT "print_jobs_payload_ck" CHECK(("print_jobs"."kind" = 'a4') = ("print_jobs"."payload" is null)),
 	CONSTRAINT "print_jobs_reprint_document_ck" CHECK("print_jobs"."reprint_document" is null or (json_valid("print_jobs"."reprint_document") and json_type("print_jobs"."reprint_document") = 'object')),
-	CONSTRAINT "print_jobs_a4_sale_ck" CHECK("print_jobs"."kind" <> 'a4' or "print_jobs"."sale_id" is not null),
-	CONSTRAINT "print_jobs_page_document_ck" CHECK("print_jobs"."page_document" in ('invoice', 'receipt')),
+	CONSTRAINT "print_jobs_a4_sale_ck" CHECK("print_jobs"."kind" <> 'a4' or ("print_jobs"."page_document" is 'test_page') = ("print_jobs"."sale_id" is null)),
+	CONSTRAINT "print_jobs_page_document_ck" CHECK("print_jobs"."page_document" in ('invoice', 'receipt', 'test_page')),
 	CONSTRAINT "print_jobs_page_designation_ck" CHECK("print_jobs"."page_designation" in ('original', 'duplicate')),
 	CONSTRAINT "print_jobs_page_ck" CHECK(("print_jobs"."kind" = 'a4') = ("print_jobs"."page_document" is not null)
         and (("print_jobs"."page_document" is 'receipt') = ("print_jobs"."page_language" is not null)

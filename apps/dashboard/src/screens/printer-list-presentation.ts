@@ -91,7 +91,7 @@ export const printerListStyles = css`
   }
   wt-data-table::part(page-printer-test-page) {
     display: block;
-    padding-inline-start: var(--wt-space-4);
+    color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
     max-width: calc(2 * var(--wt-cell-name-max-width));
     white-space: normal;

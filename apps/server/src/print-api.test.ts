@@ -53,7 +53,7 @@ import {
   readProfilePrinterLists,
   setProfilePrinterLists,
 } from "@waitron/layouts";
-import { MAX_DELIVERY_ATTEMPTS, enqueuePrintJob, esc } from "@waitron/printing";
+import { MAX_DELIVERY_ATTEMPTS, enqueueA4PrintJob, enqueuePrintJob, esc } from "@waitron/printing";
 import {
   BLUETOOTH_UNAVAILABLE_REASONS,
   PIN_WITHHELD,
@@ -7482,6 +7482,40 @@ describe("held print pulls", () => {
       { address, kind: "pair" },
     ]);
   });
+
+  it.each([
+    ["queued", true],
+    ["printing", true],
+    ["queued", false],
+  ] as const)(
+    "office sample %s shortens only its assigned agent's poll (assigned %s)",
+    async (state, assigned) => {
+      const r = await rig();
+      const agentId = assigned ? r.agentId : (await joinAndAccept(r.app, "Other")).agentId;
+      const printerId = await insertA4Printer(suite.db, {
+        name: "Office",
+        host: "192.0.2.9",
+        agentId,
+      });
+      await withTransaction(suite.db, async (tx) => {
+        const now = new Date().toISOString();
+        const { jobId } = await enqueueA4PrintJob(tx, printerId, null, now);
+        if (state === "printing")
+          await tx
+            .update(printJobs)
+            .set({ status: state, claimedBy: agentId, claimedAt: now })
+            .where(eq(printJobs.id, jobId));
+      });
+      vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+      const pending = r.request();
+      await held(r.bus);
+      await vi.advanceTimersByTimeAsync(2_000);
+      const heldAfterTwoSeconds = r.bus.subscriberCount;
+      await vi.advanceTimersByTimeAsync(11_000);
+      expect((await (await pending).json()).jobs).toEqual([]);
+      expect(heldAfterTwoSeconds).toBe(assigned ? 0 : 1);
+    },
+  );
 
   it("an office test page wakes a held receipt pull, then can be claimed", async () => {
     const r = await rig();

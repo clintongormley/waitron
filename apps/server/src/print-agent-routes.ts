@@ -2,11 +2,7 @@ import "./errors.js";
 import { withTransaction, printAgents } from "@waitron/db";
 import { renewPrintJob } from "@waitron/printing";
 import { routableServers } from "@waitron/membership";
-import {
-  isPrintSendFailureCode,
-  MAX_OUTCOME_ERROR_LENGTH,
-  type InvoicePrintClaim,
-} from "@waitron/print-agent";
+import { isPrintSendFailureCode, MAX_OUTCOME_ERROR_LENGTH } from "@waitron/print-agent";
 import {
   type Logger,
   readJsonBody,
@@ -41,18 +37,6 @@ import type { DiscoveredEntry } from "./print-discovery-types.js";
 import { optionalIds, optionalString } from "./print-request-fields.js";
 import type { createPrinterBluetoothCommands } from "./printer-bluetooth-commands.js";
 import type { createPrinterProbes } from "./printer-probes.js";
-
-function readInvoicePrintClaim(value: unknown): InvoicePrintClaim | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new AppError("management.request_invalid", { field: "invoiceClaim" });
-  }
-  const claim = value as Record<string, unknown>;
-  if (typeof claim.token !== "string" || !isUuid(claim.token) || Object.keys(claim).length !== 1) {
-    throw new AppError("management.request_invalid", { field: "invoiceClaim" });
-  }
-  return { token: claim.token };
-}
 
 export function mountPrintAgentRoutes(
   app: Hono,
@@ -305,7 +289,7 @@ export function mountPrintAgentRoutes(
           port: job.port,
           localKey: job.local_key,
           payload: Buffer.from(job.payload).toString("base64"),
-          ...(job.invoiceClaim === undefined ? {} : { invoiceClaim: job.invoiceClaim }),
+          ...(job.invoice ? { invoice: true } : {}),
         })),
         discoveryExpiresInMs: discoveryLeft > 0 ? discoveryLeft : null,
         ...(networkProbes.length ? { networkProbes } : {}),
@@ -334,22 +318,17 @@ export function mountPrintAgentRoutes(
         status?: unknown;
         error?: unknown;
         diagnostic?: unknown;
-        invoiceClaim?: unknown;
       }>(c);
       const status = requireEnum(body.status, "status", ["done", "failed"] as const);
-      const invoiceClaim = readInvoicePrintClaim(body.invoiceClaim);
       const error = status === "failed" ? requireString(body.error ?? "", "error") : "";
       const reason = isPrintSendFailureCode(error) ? error : "print_job.delivery_failed";
       const detail = typeof body.diagnostic === "string" ? body.diagnostic : "";
-      const diagnostic =
-        status === "failed" && invoiceClaim === undefined
-          ? detail || (reason === error ? "" : error)
-          : "";
+      const diagnostic = detail || (reason === error ? "" : error);
       const outcome = status === "done" ? { status } : { status, error: reason };
-      const updated = await withTransaction(deps.db, (tx) =>
-        reportInvoicePrintJob(tx, { agentId, jobId, outcome, invoiceClaim }, deps.now?.()),
+      const { updated, invoice } = await withTransaction(deps.db, (tx) =>
+        reportInvoicePrintJob(tx, { agentId, jobId, outcome }, deps.now?.()),
       );
-      if (updated && diagnostic !== "") {
+      if (updated && !invoice && status === "failed" && diagnostic !== "") {
         log("warn", "print_job.delivery_failed", {
           agentId,
           jobId,

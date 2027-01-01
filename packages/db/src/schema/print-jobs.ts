@@ -73,7 +73,7 @@ export const printJobs = table(
     kind: label("kind").$type<"document" | "drawer" | "a4">().notNull().default("document"),
     // Null for other documents and drawer jobs; false for a receipt original, true for a copy.
     receiptCopy: flag("receipt_copy"),
-    pageDocument: enumType(["invoice", "receipt"])("page_document"),
+    pageDocument: enumType(["invoice", "receipt", "test_page"])("page_document"),
     // The language the receipt is printed in: an A4 receipt page's, or on a document job naming a
     // sale the language chosen at the till, where null means the sale's own `locale`.
     pageLanguage: label("page_language"),
@@ -89,8 +89,6 @@ export const printJobs = table(
     // Expiry counts from the last claim or renewal.
     // Drawer claims are not recovered: an uncertain pulse must not repeat.
     claimedAt: tsString("claimed_at"),
-    // An invoice receipt retains its hashed token so a late report can still be authenticated.
-    claimTokenHash: label("claim_token_hash"),
     printerHold: enumType(printHoldCodes)("printer_hold"),
     deliveredAt: tsString("delivered_at"),
     // The job a resend copies, always the first of its chain: a resend of a resend names the same
@@ -123,7 +121,10 @@ export const printJobs = table(
       "print_jobs_reprint_document_ck",
       sql`${t.reprintDocument} is null or (${jsonShapeCheck(t.reprintDocument, "object")})`,
     ),
-    check("print_jobs_a4_sale_ck", sql`${t.kind} <> 'a4' or ${t.saleId} is not null`),
+    check(
+      "print_jobs_a4_sale_ck",
+      sql`${t.kind} <> 'a4' or (${t.pageDocument} is 'test_page') = (${t.saleId} is null)`,
+    ),
     check("print_jobs_page_document_ck", enumCheck(t.pageDocument)),
     check("print_jobs_page_designation_ck", enumCheck(t.pageDesignation)),
     check(

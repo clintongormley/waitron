@@ -41,6 +41,22 @@ function insert(
   `);
 }
 
+it("allows only a sale-free office sample with no receipt details", async () => {
+  expect((await insert("test_page", null, null, "a4", null)).rows).toEqual([
+    { page_document: "test_page", page_language: null, page_designation: null },
+  ]);
+  expect(engineErrorMessage(await captureError(() => insert("test_page")))).toBe(
+    "CHECK constraint failed: print_jobs_a4_sale_ck",
+  );
+  for (const [language, designation] of [
+    ["es", null],
+    [null, "original"],
+  ] as const) {
+    const error = await captureError(() => insert("test_page", language, designation, "a4", null));
+    expect(engineErrorMessage(error)).toBe("CHECK constraint failed: print_jobs_page_ck");
+  }
+});
+
 it("stores an invoice page with no receipt language or designation", async () => {
   expect((await insert("invoice")).rows).toEqual([
     { page_document: "invoice", page_language: null, page_designation: null },

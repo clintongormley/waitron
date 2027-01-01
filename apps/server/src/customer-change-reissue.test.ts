@@ -882,7 +882,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     const invoiceSaleId = await file();
 
     const alerts = await inTx(venue, (tx) =>
-      invoiceDeliveryAlertSource({ testPages: { holdOn: () => null } }).read({
+      invoiceDeliveryAlertSource().read({
         tx,
         now: new Date(),
       }),

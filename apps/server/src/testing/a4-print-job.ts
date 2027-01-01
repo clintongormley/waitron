@@ -1,7 +1,9 @@
+import { enqueueA4PrintJob } from "@waitron/printing";
+import type { A4HoldCode } from "@waitron/db";
 import { eq, type SQL } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
-import { claimInvoiceDelivery, reserveInvoiceDelivery } from "../invoice-delivery.js";
+import { claimA4Job, claimInvoiceDelivery, reserveInvoiceDelivery } from "../invoice-delivery.js";
 import {
   invoiceDeliveries,
   printAgents,
@@ -35,7 +37,6 @@ export async function readDeliveryAndClaim(db: Database, matches: SQL) {
     attempts: job?.attempts ?? 0,
     claimedAt: job?.claimedAt ?? null,
     claimedBy: job?.claimedBy ?? null,
-    claimTokenHash: job?.claimTokenHash ?? null,
     printerHold: job?.printerHold ?? null,
   };
 }
@@ -59,4 +60,19 @@ export async function claimA4ForTest(tx: Transaction, saleId: string, personId: 
   if (!(await claimInvoiceDelivery(tx, delivery.id, agent!.id, at)))
     throw new Error("expected an A4 claim");
   return delivery;
+}
+
+export async function printingSample(
+  db: Database,
+  printerId: string,
+  agentId: string,
+  now: Date,
+  hold: A4HoldCode | null = null,
+) {
+  return withTransaction(db, async (tx) => {
+    const { jobId } = await enqueueA4PrintJob(tx, printerId, null, now.toISOString());
+    if (!(await claimA4Job(tx, jobId, agentId, now))) throw new Error("Expected a sample claim");
+    await tx.update(printJobs).set({ printerHold: hold }).where(eq(printJobs.id, jobId));
+    return jobId;
+  });
 }

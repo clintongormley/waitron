@@ -5,6 +5,7 @@ import { CORE_MIGRATIONS, printAgents, printJobs, withTransaction } from "@waitr
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue } from "@waitron/db/testing/seed.js";
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { esc } from "./escpos.js";
 import {
   claimPrintJobs,
@@ -14,7 +15,7 @@ import {
   reportPrintJob,
 } from "./runtime.js";
 import { createPrinter } from "./printers.js";
-import { enqueuePrintJob } from "./outbox.js";
+import { enqueueA4PrintJob, enqueuePrintJob } from "./outbox.js";
 import { FakeSink } from "@waitron/print-agent";
 import type { PrinterTarget, Transport } from "@waitron/print-agent";
 
@@ -84,6 +85,23 @@ class FlakySink implements Transport {
     return Promise.resolve();
   }
 }
+
+it("leaves an office test page printing when its agent reports through the thermal route", async () => {
+  await setup();
+  const agentId = await seedAgent();
+  await withTransaction(suite.db, async (tx) => {
+    const office = await insertA4Printer(tx);
+    const at = new Date().toISOString();
+    const { jobId } = await enqueueA4PrintJob(tx, office, null, at);
+    await tx
+      .update(printJobs)
+      .set({ status: "printing", claimedBy: agentId, claimedAt: at })
+      .where(eq(printJobs.id, jobId));
+    const result = await reportPrintJob(tx, { agentId, jobId, outcome: { status: "done" } });
+    expect(result.updated).toBe(false);
+    expect(await jobRow(tx, jobId)).toMatchObject({ status: "printing", deliveredAt: null });
+  });
+});
 
 describe("runAgentOnce (pull → push → report)", () => {
   it("pulls a queued job, pushes the exact bytes, and reports done", async () => {

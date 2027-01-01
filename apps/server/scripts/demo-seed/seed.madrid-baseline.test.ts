@@ -4484,7 +4484,7 @@ for (const locale of ["en", "es"] as const) {
           ],
         ],
         ["last_error", ["next_attempt_at"]],
-        ["claimed_at", ["claim_token_hash", "printer_hold"]],
+        ["claimed_at", ["printer_hold"]],
       ] as const) {
         const index = printJobsTable.columns.findIndex((column) => column.name === anchor);
         expect(index, `${phase}/print_jobs/${anchor} anchor`).toBeGreaterThanOrEqual(0);

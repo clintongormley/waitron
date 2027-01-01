@@ -1,7 +1,9 @@
+import { printingSample } from "./testing/a4-print-job.js";
 import { dateA4Job, readDeliveryAndClaim } from "./testing/a4-print-job.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { readSendingPagePrinters } from "./invoice-delivery-status.js";
 import { describe, expect, it, vi } from "vitest";
 import {
   CORE_MIGRATIONS,
@@ -26,7 +28,6 @@ import { venueModuleConfig } from "./provision.js";
 import {
   expireInvoiceDeliveryClaims,
   reserveInvoiceDelivery,
-  tokenHash,
   type InvoiceDeliveryClaim,
 } from "./invoice-delivery.js";
 import { claimInvoiceReceipt, resendInvoicePrintJob } from "./invoice-print.js";
@@ -38,6 +39,16 @@ import {
 } from "./invoice-page-print.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+it("finds busy office printers by status without reading completed jobs", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const query = readSendingPagePrinters(tx);
+    const plan = await tx.execute<{ detail: string }>(sql`explain query plan ${query.getSQL()}`);
+    expect(plan.rows.map((row) => row.detail)).toContain(
+      "SEARCH print_jobs USING INDEX print_jobs_pull_idx (printer_id=? AND status=?)",
+    );
+  });
+});
+
 const T0 = Date.parse("2026-10-12T10:00:00.000Z");
 const at = (ms: number) => new Date(T0 + ms);
 const clock: TrustedClock = {
@@ -154,10 +165,12 @@ async function queueA4(saleId: string, pagePrinterId: string, ms = 0) {
   return delivery.id;
 }
 
-function pull(agentId: string, ms: number, exceptPrinterIds: readonly string[] = []) {
-  return withTransaction(suite.db, (tx) =>
-    claimInvoicePagePrint(tx, agentId, { exceptPrinterIds }, at(ms)),
+async function pull(agentId: string, ms: number) {
+  const { job, busyPrinterIds } = await withTransaction(suite.db, (tx) =>
+    claimInvoicePagePrint(tx, agentId, at(ms)),
   );
+  if (job && !("claim" in job)) throw new Error("Expected an invoice");
+  return { job, busyPrinterIds };
 }
 
 async function claim(agentId: string, ms: number) {
@@ -222,7 +235,6 @@ it("reserves a payload-free job and stores the office printer claim on it", asyn
     status: "printing",
     claimedBy: v.agentOne,
     claimedAt: expect.any(String),
-    claimTokenHash: tokenHash(pulled!.claim.token),
     attempts: 1,
   });
   const [stored] = await suite.db
@@ -271,7 +283,7 @@ describe("claiming an A4 delivery", () => {
 
     expect(job).toEqual({
       jobId: (await row(oldest)).printJobId,
-      claim: { deliveryId: oldest, generation: 1, token: expect.any(String), holder: v.agentOne },
+      claim: { deliveryId: oldest, generation: 1, holder: v.agentOne },
       saleId: oldestSale,
       designation: "original",
       printer: {
@@ -325,7 +337,7 @@ describe("claiming an A4 delivery", () => {
     const job = await claim(v.agentTwo, 1_000);
     expect(job?.claim).toMatchObject({ deliveryId: id, holder: v.agentTwo });
     expect(await claim(v.agentTwo, 1_000)).toBeUndefined();
-    expect(await row(unclaimed)).toMatchObject({ status: "queued", claimTokenHash: null });
+    expect(await row(unclaimed)).toMatchObject({ status: "queued", claimedBy: null });
   });
 
   it("fails a queued delivery whose printer is disabled without claiming it, and hands out the next", async () => {
@@ -420,14 +432,13 @@ describe("renewing an A4 claim", () => {
     expect(await row(id)).toMatchObject({ status: "unknown", claimedAt: at(0).toISOString() });
   });
 
-  it("refuses a renewal with another token, generation or holder, or after the report", async () => {
+  it("refuses a renewal with another generation or holder, or after the report", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v.nodeId), office);
     const job = await claim(v.agentOne, 0);
     const held = job!.claim;
 
-    expect(await renew({ ...held, token: randomUUID() }, 10_000)).toBe("lost");
     expect(await renew({ ...held, generation: held.generation + 1 }, 10_000)).toBe("lost");
     expect(await renew({ ...held, holder: v.agentTwo }, 10_000)).toBe("lost");
     expect(await renew({ ...held, deliveryId: randomUUID() }, 10_000)).toBe("lost");
@@ -465,12 +476,11 @@ describe("renewing an A4 claim", () => {
         .update(printJobs)
         .set({ status: "printing", claimedBy: v.agentOne })
         .where(eq(printJobs.id, jobId));
-      const claim = await claimInvoiceReceipt(tx, jobId, v.agentOne, at(0));
+      expect(await claimInvoiceReceipt(tx, jobId, v.agentOne, at(0))).toBeDefined();
       return {
         deliveryId: delivery.id,
         generation: delivery.generation,
         holder: v.agentOne,
-        token: claim!.token,
       };
     });
     const before = await row(held.deliveryId);
@@ -543,9 +553,6 @@ describe("reporting an A4 delivery", () => {
     const waiting = await row(other);
     const lost = { updated: false, historical: false, repeated: false };
 
-    expect(await report({ ...job!.claim, token: randomUUID() }, { status: "sent" }, 6_000)).toEqual(
-      lost,
-    );
     expect(await report({ ...job!.claim, holder: v.agentTwo }, { status: "sent" }, 6_000)).toEqual(
       lost,
     );
@@ -628,7 +635,7 @@ describe("reporting an A4 delivery", () => {
     });
   });
 
-  it("keeps the same agent's old token as history only after a reclaim", async () => {
+  it("keeps the same agent's old job as history only after a reclaim", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const saleId = await fullInvoice(v.nodeId);
@@ -811,19 +818,18 @@ describe("one A4 job per printer", () => {
     expect((await row(later)).status).toBe("queued");
   });
 
-  it("skips a printer it is told to, and hands out another printer's invoice", async () => {
+  it("skips a printer printing a sample, and hands out another printer's invoice", async () => {
     const v = await venue();
     const x = await printer(v.agentOne);
     const y = await printer(v.agentOne);
     const onX = await queueA4(await fullInvoice(v.nodeId), x, 0);
     const onY = await queueA4(await fullInvoice(v.nodeId), y, 1_000);
 
-    expect((await pull(v.agentOne, 5_000, [x])).job?.claim.deliveryId).toBe(onY);
-    expect(await pull(v.agentOne, 5_000, [x])).toEqual({
-      job: undefined,
-      busyPrinterIds: [y],
-    });
+    const sample = await printingSample(suite.db, x, v.agentOne, at(0));
+    expect((await pull(v.agentOne, 5_000)).job?.claim.deliveryId).toBe(onY);
+    expect((await pull(v.agentOne, 5_000)).job).toBeUndefined();
     expect((await row(onX)).status).toBe("queued");
+    await suite.db.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, sample));
     expect((await pull(v.agentOne, 5_000)).job?.claim.deliveryId).toBe(onX);
   });
 
@@ -890,7 +896,7 @@ describe("the hold a renewal reports", () => {
     const held = job!.claim;
     expect(await renew(held, 10_000, "paper_out")).toBe("renewed");
 
-    expect(await renew({ ...held, token: randomUUID() }, 20_000, "paper_jam")).toBe("lost");
+    expect(await renew({ ...held, deliveryId: randomUUID() }, 20_000, "paper_jam")).toBe("lost");
     expect(await renew({ ...held, holder: v.agentTwo }, 20_000, null)).toBe("lost");
     expect(await row(id)).toMatchObject({
       claimedAt: at(10_000).toISOString(),

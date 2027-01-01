@@ -85,7 +85,7 @@ made-up business name and tax number, in the venue's receipt language, marked as
 an invoice. For an A4 printer, use **Edit** to rename it or **Print test page** to check it.
 If the request fails, its reason appears above the buttons in the printer’s details.
 To remove it, choose **Delete** in its row menu. Check where the printer will be removed and
-whether any pending A4 invoice jobs will stop. To use it again, choose **Add a printer**, then **Add** beside it and **Add** again. It keeps its saved
+whether any pending print jobs will stop. To use it again, choose **Add a printer**, then **Add** beside it and **Add** again. It keeps its saved
 name and settings. Assign its devices and device profiles again.
 
 In **Devices**, click the device's row to edit it.

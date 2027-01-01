@@ -1,11 +1,13 @@
-import { readReceiptLanguage } from "@waitron/menu";
+import { enqueueA4PrintJob } from "@waitron/printing";
+import { expireInvoiceDeliveryClaims } from "./invoice-delivery.js";
 import "./errors.js";
 import type { Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   isA4Printer,
   printers,
+  printJobs,
   withTransaction,
   type Database,
   type Transaction,
@@ -31,8 +33,7 @@ import {
   type PagePrinterDiscovery,
 } from "./page-printers.js";
 import { assignAddedPrinter, requestedPrinterProfiles } from "./printer-profile-assignments.js";
-import type { PageTestPages } from "./page-test-pages.js";
-import { pagePrinterHold, readSendingPagePrinters } from "./invoice-delivery-status.js";
+import { readSendingPagePrinters } from "./invoice-delivery-status.js";
 import { readPrinterJobSummaries } from "./printer-job-summaries.js";
 
 /** The IPP queue a discovery entry's office report names, as reported by one agent. */
@@ -48,8 +49,6 @@ export interface PagePrintersApiDeps {
   /** The agent's held discovery entry for that queue, fresh or not; `registerPagePrinter` judges freshness. */
   findDiscovery: (queue: PagePrinterQueue) => PagePrinterDiscovery | undefined;
   discoveryWindow: () => DiscoveryWindow;
-  /** Shared with the agent routes that hand them out. */
-  testPages: PageTestPages;
   now?: () => Date;
   wakeAgent?: (agentId: string) => void;
 }
@@ -79,6 +78,28 @@ function requirePort(v: unknown): number {
     throw new AppError("management.request_invalid", { field: "port" });
   }
   return v;
+}
+
+async function latestTestPage(tx: Transaction, printerId: string, now: Date) {
+  await expireInvoiceDeliveryClaims(tx, now);
+  const [page] = await tx
+    .select({
+      id: printJobs.id,
+      status: printJobs.status,
+      hold: printJobs.printerHold,
+      error: printJobs.lastError,
+    })
+    .from(printJobs)
+    .where(and(eq(printJobs.printerId, printerId), eq(printJobs.pageDocument, "test_page")))
+    // A clock correction can put a later request before the previous one.
+    .orderBy(sql`${printJobs}.rowid desc`)
+    .limit(1);
+  if (!page) return null;
+  const { id, status, hold, error } = page;
+  if (status === "failed" || status === "skipped")
+    return { id, status: "failed", failureCode: error };
+  if (status === "printing") return { id, status, ...(hold && { hold }) };
+  return { id, status: status === "queued" ? "waiting" : "sent" };
 }
 
 export function mountPagePrintersApi(app: Hono, deps: PagePrintersApiDeps, log: Logger): void {
@@ -121,7 +142,7 @@ export function mountPagePrintersApi(app: Hono, deps: PagePrintersApiDeps, log: 
                   lastPrintAt: summary?.lastPrintAt ?? null,
                   lastDeliveryFailure: summary?.lastDeliveryFailure ?? null,
                   lastDeliveryFailureAt: summary?.lastDeliveryFailureAt ?? null,
-                  printerHold: pagePrinterHold(row.id, holds, deps.testPages),
+                  printerHold: holds.get(row.id) ?? null,
                 }
               : {}),
           };
@@ -166,17 +187,24 @@ export function mountPagePrintersApi(app: Hono, deps: PagePrintersApiDeps, log: 
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireUuidParam(c.req.param("id"), "PagePrinterId");
-      const { receiptLocale, agentId } = await gated(sessionId, async (tx) => {
+      const { page, agentId } = await gated(sessionId, async (tx) => {
         const [printer] = await tx
           .select({ agentId: printers.agentId })
           .from(printers)
           .where(and(isA4Printer(), eq(printers.id, id), eq(printers.active, true)));
         if (printer === undefined) throw new AppError("page_printer.not_found", {});
         if (printer.agentId === null) throw new AppError("page_printer.no_agent", {});
-        const { locale } = await readReceiptLanguage(tx);
-        return { receiptLocale: locale, agentId: printer.agentId };
+        const now = deps.now?.() ?? new Date();
+        const latest = await latestTestPage(tx, id, now);
+        const page =
+          latest?.status === "waiting" || latest?.status === "printing"
+            ? latest
+            : {
+                id: (await enqueueA4PrintJob(tx, id, null, now.toISOString())).jobId,
+                status: "waiting",
+              };
+        return { page, agentId: printer.agentId };
       });
-      const page = deps.testPages.request(id, receiptLocale);
       deps.wakeAgent?.(agentId);
       return c.json(page, 202);
     }),
@@ -186,15 +214,16 @@ export function mountPagePrintersApi(app: Hono, deps: PagePrintersApiDeps, log: 
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireUuidParam(c.req.param("id"), "PagePrinterId");
-      await gated(sessionId, async (tx) => {
+      const page = await gated(sessionId, async (tx) => {
         // Keep a pending test page's outcome readable after its printer is deleted.
         const [printer] = await tx
           .select({ id: printers.id })
           .from(printers)
           .where(and(isA4Printer(), eq(printers.id, id)));
         if (printer === undefined) throw new AppError("page_printer.not_found", {});
+        return latestTestPage(tx, id, deps.now?.() ?? new Date());
       });
-      return c.json(deps.testPages.read(id));
+      return c.json(page);
     }),
   );
 

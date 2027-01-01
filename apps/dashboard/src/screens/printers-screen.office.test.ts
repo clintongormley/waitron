@@ -2585,7 +2585,7 @@ describe("one table for every printer", () => {
     const impact: DeleteImpact = {
       target: { id: "pp2", name: "Back office" },
       refusals: [],
-      ends: [{ key: "invoice_a4", count: 2, targets: [] }],
+      ends: [{ key: "print_jobs", count: 2, targets: [] }],
       removes: [
         { key: "profile_invoice_default", count: 1, targets: [{ id: "dp1", name: "Waitstaff" }] },
       ],
@@ -2610,7 +2610,7 @@ describe("one table for every printer", () => {
     expect(api.getPagePrinterDeleteImpact).toHaveBeenCalledWith("pp2");
     expect(dialog.impact).toEqual(impact);
     expect(dialog.shadowRoot!.textContent).toContain(
-      t("printers.delete_invoice_a4").replace("{count}", "2"),
+      t("printers.delete_jobs").replace("{count}", "2"),
     );
     expect(dialog.shadowRoot!.querySelector("wt-modal")!.heading).toBe("¿Eliminar Back office?");
     expect(dialog.shadowRoot!.textContent).toContain("Se quitará del perfil Waitstaff.");
@@ -2702,6 +2702,7 @@ describe("one table for every printer", () => {
       const row = rowOf(el, "pp2");
       const note = q(el, "[data-test=page-printer-test-page-pp2]")!;
       expect(row.contains(note)).toBe(true);
+      expect(getComputedStyle(note).paddingInlineStart).toBe("0px");
       if (width === 390) expect(note.closest('[part="phone-row-detail"]')).not.toBeNull();
     },
   );
