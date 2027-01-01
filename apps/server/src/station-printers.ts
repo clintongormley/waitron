@@ -58,16 +58,25 @@ export async function replaceStationPrinters(
   printerIds: readonly string[],
 ): Promise<void> {
   const station = await requireStation(tx, stationId);
+  const ids = await checkedStationPrinterIds(tx, printerIds, station.printerIds);
+  await tx
+    .update(kitchenStations)
+    .set({ printerIds: ids })
+    .where(eq(kitchenStations.id, stationId));
+}
+
+export async function checkedStationPrinterIds(
+  tx: Transaction,
+  printerIds: readonly string[],
+  existing: readonly string[] = [],
+): Promise<string[]> {
   const ids = [...new Set(printerIds)];
   await refuseDeletedPrinters(tx, ids);
   await requireActivePrinters(
     tx,
-    ids.filter((id) => !station.printerIds.includes(id)),
+    ids.filter((id) => !existing.includes(id)),
   );
-  await tx
-    .update(kitchenStations)
-    .set({ printerIds: ids.sort() })
-    .where(eq(kitchenStations.id, stationId));
+  return ids.sort();
 }
 
 async function requireStation(tx: Transaction, stationId: string) {

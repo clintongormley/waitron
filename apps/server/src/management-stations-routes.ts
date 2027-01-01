@@ -92,18 +92,9 @@ export function mountManagementStationRoutes(
     runBodyPrinters(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const { fields, thresholds } = stationFields(await readJsonBody(c), true);
-      const { name, colour, waitsForPass, printerIds, ...advanced } = fields;
       const result = await withVenueAuth(deps, sessionId, async (tx) => {
-        await authorizeStationPrinters(tx, sessionId, printerIds);
-        const station = await createStation(tx, {
-          name: name!,
-          colour,
-          thresholds,
-          printerIds,
-          waitsForPass,
-        });
-        if (Object.keys(advanced).length > 0) await updateStation(tx, station.id, advanced);
-        return station;
+        await authorizeStationPrinters(tx, sessionId, fields.printerIds);
+        return createStation(tx, { ...fields, name: fields.name!, thresholds });
       });
       return c.json(result, 201);
     }),
