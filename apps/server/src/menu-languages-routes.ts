@@ -1,7 +1,11 @@
 import { readNodeMembership } from "@waitron/db";
 import { routableServers } from "@waitron/membership";
 import { isRemoteStaffRequest } from "./request-from-box.js";
-import { readContentLanguages, listTranslationGapCounts } from "@waitron/menu";
+import {
+  readTranslationEditorSettings,
+  readContentLanguages,
+  listTranslationGapCounts,
+} from "@waitron/menu";
 import { type Logger, requireManagementSession } from "@waitron/server-kit";
 import { type ContentLanguageRules, FALLBACK_LOCALE } from "@waitron/shared";
 import type { Hono } from "hono";
@@ -45,14 +49,16 @@ export function mountMenuLanguageRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       return c.json(
-        await gated(c, sessionId, async (tx, _personId, authority) =>
-          listTranslationGapCounts(
+        await gated(c, sessionId, async (tx, _personId, authority) => {
+          const settings = await readTranslationEditorSettings(tx, context);
+          return listTranslationGapCounts(
             tx,
-            await readContentLanguages(tx, deps.venueLocale ?? FALLBACK_LOCALE),
+            settings.config,
             translationKindsFor(authority, context),
-            context.contributions,
-          ),
-        ),
+            settings.contributions,
+            settings.required,
+          );
+        }),
       );
     }),
   );

@@ -49,6 +49,23 @@ const query = (extra: object = {}): TranslationQuery => ({
 });
 
 describe("multilingual item pages", () => {
+  it("ignores blank regional overrides in Missing and searches the visible main name", async () => {
+    await seedTaxpayer(suite.db);
+    await withTransaction(suite.db, async (tx) => {
+      const { product: id } = await fixture(tx);
+      const languages = ["es", "en", "en-GB"];
+      await writeContentLanguages(tx, { defaultLanguage: "es", languages });
+      const query = { languages, show: "missing" } as const;
+      expect.soft(await listTranslationReferences(tx, query, context, ["product"])).toEqual([]);
+      const found = await listTranslationReferences(
+        tx,
+        { languages: ["en"], show: "everything", search: "CLIENT ES" },
+        context,
+        ["product"],
+      );
+      expect(found).toEqual([{ kind: "product", id }]);
+    });
+  });
   it("identifies a set menu's editor on list and targeted reads", async () => {
     await seedTaxpayer(suite.db);
     await withTransaction(suite.db, async (tx) => {

@@ -114,7 +114,7 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
   },
   "apps/dashboard/src/screens/content-languages-screen.test.ts": {
     reason: DASHBOARD_WORDING,
-    findings: 14,
+    findings: 9,
   },
   "apps/dashboard/src/screens/content-languages-screen.translate-all.test.ts": {
     reason: DASHBOARD_WORDING,

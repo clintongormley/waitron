@@ -39,6 +39,24 @@ import {
   type SuggestionVenue,
 } from "../test/suggestion-fixture.js";
 
+import { listTranslationReferences } from "./content-translation-pages.js";
+import { listTranslationGapCounts } from "./content-translation-report.js";
+
+it("keeps offered blanks in warnings but out of Missing until discarded", async () => {
+  const venue = await storedVenue();
+  const { config } = await app((tx) => readTranslationSettings(tx, context));
+  const query = { languages: ["en", "es"], show: "missing" as const };
+  const missing = () => app((tx) => listTranslationReferences(tx, query, context, ["product"]));
+  const counts = () => app((tx) => listTranslationGapCounts(tx, config, ["product"]));
+  expect.soft(await missing()).toEqual([]);
+  expect.soft(await counts()).toContainEqual({ language: "en", count: 3, missing: 0 });
+  const wine = (await page()).suggestions.find(
+    (v) => v.itemId === venue.wine && v.language === "en",
+  )!;
+  await app((tx) => discardContentSuggestion(tx, wine.id));
+  expect(await missing()).toEqual([{ kind: "product", id: venue.wine }]);
+  expect(await counts()).toContainEqual({ language: "en", count: 3, missing: 1 });
+});
 const { suite, app } = suggestionSuite();
 
 /** One finished, released job that wrote every missing name, an internal fix for Bread and a fix

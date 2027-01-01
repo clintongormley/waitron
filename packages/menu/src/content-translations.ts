@@ -46,7 +46,10 @@ function checkedCells(batch: { edits: TranslationCellEdit[] }): TranslationCellE
     !keys(batch, ["edits"]) ||
     !Array.isArray(batch.edits) ||
     batch.edits.length < 1 ||
-    batch.edits.length > 100
+    (batch.edits.length > 100 &&
+      batch.edits.some(
+        (edit) => edit?.kind !== batch.edits[0]?.kind || edit?.id !== batch.edits[0]?.id,
+      ))
   )
     invalid();
   let serialized: string;

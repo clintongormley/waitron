@@ -74,7 +74,8 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         await vi.waitFor(() => expect(note()).toBeInstanceOf(HTMLElement));
         const area = resolveContentText(requiredNote.area, locale, "en");
         expect(note()!.textContent).toContain(area);
-        expect(note()!.textContent).toContain("12345");
+        const count = locale === "en-GB" ? "12,345" : "12.345";
+        expect(note()!.textContent).toContain(count);
         expect(getComputedStyle(note()!).whiteSpace).toBe("normal");
         expect(note()!.scrollWidth).toBeLessThanOrEqual(note()!.clientWidth + 1);
         expect(note()!.scrollHeight).toBeLessThanOrEqual(note()!.clientHeight + 1);
@@ -135,7 +136,7 @@ describe.each(["light", "dark"] as const)("regional translation warnings (%s)", 
         const icon = action.querySelector("wt-icon")!;
         await icon.updateComplete;
         expect(icon.shadowRoot!.querySelector("svg path")).not.toBeNull();
-        const text = [...action.childNodes].find((node) => node.textContent?.includes("12345"))!;
+        const text = [...action.childNodes].find((node) => node.textContent?.includes(count))!;
         const range = document.createRange();
         range.selectNodeContents(text);
         expect([...range.getClientRects()]).toHaveLength(1);

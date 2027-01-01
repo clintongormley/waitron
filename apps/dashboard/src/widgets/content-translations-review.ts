@@ -1,5 +1,7 @@
+import type { TranslationReferenceQuery } from "@waitron/menu/src/content-translation-types.js";
 import type { TranslationBatch } from "@waitron/menu";
 import type { ContentLanguages } from "@waitron/shared";
+import { contentLanguageCode, isRegionalContentLanguage } from "@waitron/shared";
 import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
 import type { ContentSuggestionRead, DashboardApi } from "../api/client.js";
 import { TranslationDrafts } from "./content-translations-model.js";
@@ -24,12 +26,21 @@ export async function openTranslationReview(
   config: ContentLanguages,
   selected: string[],
   writer: Pick<DashboardApi, "saveContentTranslations"> = api,
+  filters: Omit<TranslationReferenceQuery, "languages"> = { show: "review" },
 ) {
   const languages = [
     config.defaultLanguage,
     ...selected.filter((code) => code !== config.defaultLanguage),
   ];
-  const refs = await api.getContentTranslationReferences({ languages, show: "review" });
+  // A regional field can inherit a filtered-out base name. Only visible fields may stage suggestions.
+  const bases = languages.filter(isRegionalContentLanguage).map(contentLanguageCode);
+  const readLanguages = [
+    ...new Set([...languages, ...bases.filter((code) => config.languages.includes(code))]),
+  ];
+  const refs = await api.getContentTranslationReferences({
+    languages: selected.length ? selected : [config.defaultLanguage],
+    ...filters,
+  });
   let offers: ContentSuggestionView[] = [];
   async function loadOffers() {
     const fresh: ContentSuggestionView[] = [];
@@ -38,7 +49,17 @@ export async function openTranslationReview(
     offers = fresh;
   }
   if (refs.length) await loadOffers();
+  function offersFor(index: number) {
+    const target = refs[index];
+    return offers.filter(
+      (offer) =>
+        offer.kind === target?.kind &&
+        offer.itemId === target.id &&
+        (!offer.cell || languages.includes(offer.cell.language)),
+    );
+  }
   return {
+    offersFor,
     languages,
     indexOf: (item?: { kind: string; id: string }) =>
       Math.max(
@@ -55,11 +76,12 @@ export async function openTranslationReview(
     },
     async read(index: number) {
       const target = refs[index]!;
-      const page = await api.getContentTranslationTargets({ languages, targets: [target] });
+      const page = await api.getContentTranslationTargets({
+        languages: readLanguages,
+        targets: [target],
+      });
       const item = page.rows[0]!;
-      const forItem = () =>
-        offers.filter((offer) => offer.kind === target.kind && offer.itemId === target.id);
-      let current = forItem();
+      let current = offersFor(index);
       if (
         current.some(
           (offer) =>
@@ -73,7 +95,7 @@ export async function openTranslationReview(
         )
       ) {
         await loadOffers();
-        current = forItem();
+        current = offersFor(index);
       }
       const drafts = new TranslationDrafts(page.config, item.cells, current);
       return { item, drafts, page };

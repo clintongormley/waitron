@@ -69,35 +69,34 @@ La traducció al castellà continua pendent encara que es veja un nom de substit
 
 Dona a cada unitat que afiges un nom i una abreviatura per al personal, com ara **Ració** i **rac**.
 Pots traduir-los per separat o deixar-los en blanc. Si falta un dels dos camps en un idioma,
-la unitat compta com a pendent una sola vegada, encara que falten tots dos. Waitron posa el nom a
+la unitat compta com a pendent una sola vegada, encara que falten tots dos.
+Un nom amb un suggeriment pendent compta com a **Per revisar**, no com a **Sense traduir**.
+Waitron posa el nom a
 les unitats integrades, com ara els quilograms, i per això no apareixen a la pàgina **Traduccions**.
 
-Amb **Mostra**, **Tipus** i **Busca noms** pots trobar els noms que vols. Tria **Menú** per als
+Amb **Mostra**, **Tipus** i **Busca** pots trobar els noms que vols. Tria **Menú** per als
 textos d’un menú, **Pas del menú** per als passos, **Imatge** per a la biblioteca d’imatges o
 **Motiu** per a Cancel·lacions i descomptes. Per editar els passos cal **Canvia la configuració del
 local** i per editar els motius cal **Gestiona els descomptes**. Busca les imatges sense nom
 pel nom del fitxer i posa’ls un nom en l’idioma principal. L’editor mostra els noms de l’idioma
-principal al costat dels de l’idioma triat. Activa **Mostra tots els idiomes** per treballar amb
-diversos idiomes alhora i fes servir **Ves a l’idioma** per veure’n un altre.
+principal al costat dels de l’idioma triat.
+Tria **Sense traduir** per completar els noms que falten o **Tot** per revisar també els que ja tens.
+A **Idiomes**, tria quins idiomes vols veure al costat del principal.
 
-Si en obrir l’editor un camp buit mostra un nom en gris, deixa’l buit per fer servir aquell nom.
+Una fletxa indica un nom heretat.
+Deixa el camp en blanc per a usar-lo.
 Escriu-lo per guardar-lo com a traducció de l’idioma. Buida el camp per eliminar la traducció guardada.
-Amb **Següent** i **Anterior** canvies de pàgina sense perdre els canvis. Amb **Mostra només els
-modificats** els pots revisar plegats.
 
 En guardar les traduccions s’actualitzen les cartes en preparació que fan servir estos noms.
 Revisa la vista prèvia de la carta i publica-la a part quan vulgues que el text arribi a la caixa.
 La versió publicada i els noms registrats a les comandes es mantenen.
 
-**Guarda els canvis** guarda junts els camps editats, inclosos els d’altres pàgines, en grups de fins
-a 100 camps. El nom i l’abreviatura d’una unitat compten per separat. Si passes del límit, prem
-**Desfés** al costat d’un camp editat per traure’l del grup. Si tanques una finestra amb canvis
-teus pendents de guardar, et preguntarà què en vols fer.
+Prem **Guarda i següent** abans de continuar. A l’últim element de **Tot**, prem **Guarda**.
 
 Si mentre treballes canvia un nom guardat o els ajustos d’idioma, compara **En obrir**, **Actual**
 i **El teu esborrany**. Tria **Conserva l’esborrany**, **Usa el nom actual** o **Descarta
 el canvi** per al camp. Si no reps confirmació en guardar, **Torna a guardar estos canvis** envia
-el mateix grup de camps. Amb **Revisa l’última versió** pots llegir els noms actuals i decidir
+el mateix grup de camps. Amb **Revisa estos canvis** pots llegir els noms actuals i decidir
 què fas amb cada camp enviat abans de preparar un grup diferent.
 
 Si el local està connectat a Waitron Cloud i hi tens activat **Traduïx-ho tot**, prem

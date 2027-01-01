@@ -13,7 +13,6 @@
   "apps/dashboard/src/screens/printers-screen.ts": 5250,
   "apps/dashboard/src/screens/profile-screen.ts": 1250,
   "apps/dashboard/src/screens/servers-screen.ts": 1500,
-  "apps/dashboard/src/widgets/content-translations-dialog.ts": 1250,
   "apps/dashboard/src/widgets/extra-list-form.ts": 1250,
   "apps/dashboard/src/widgets/menu-structure-table.ts": 1750,
   "apps/dashboard/src/widgets/product-browser.ts": 1250,

@@ -40,4 +40,6 @@ export interface LanguageTranslationGapCount {
   count: number;
   /** Items whose main-language text changed after this translation was made; absent at zero. */
   outOfDate?: number;
+  /** Present when waiting suggestions cover some of the gaps. */
+  missing?: number;
 }

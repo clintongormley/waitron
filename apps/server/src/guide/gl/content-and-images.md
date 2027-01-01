@@ -70,36 +70,35 @@ A tradución ao castelán segue pendente aínda que se vexa un nome doutro campo
 
 Dálle a cada unidade que engadas un nome e unha abreviatura para o persoal, por exemplo **Ración** e
 **rac**. Podes traducir cada campo por separado. Se falta un deles nese idioma, a unidade conta
-como pendente. Se faltan os dous, conta unha soa vez. Waitron ponlles nome ás súas unidades
+como pendente. Se faltan os dous, conta unha soa vez.
+Un nome cunha suxestión pendente conta como **Por revisar**, non como **Sen traducir**.
+Waitron ponlles nome ás súas unidades
 integradas, como os quilogramos, e por iso non aparecen na páxina **Traducións**.
 
-Usa **Amosa**, **Tipo** e **Busca nomes** para atopar o que queres traducir. Escolle
+Usa **Amosa**, **Tipo** e **Busca** para atopar o que queres traducir. Escolle
 **Menú pechado** para os textos dun menú pechado, **Quenda de pratos** para o nome dunha quenda,
 **Imaxe** para a biblioteca de imaxes ou **Motivo** para as anulacións e os descontos. Para editar
 as quendas precisas o permiso **Cambia a configuración do local** e para editar os motivos,
 **Xestiona descontos**. Busca as imaxes sen nome polo nome do ficheiro e dálles un nome no idioma
 principal. O editor amosa os nomes no idioma principal a carón dos do idioma que escolliches.
-Activa **Amosa todos os idiomas** para traballar con varios á vez e usa **Vai ao idioma** para
-traer outro á vista.
+Escolle **Sen traducir** para completar os nomes que faltan ou **Todo** para revisar tamén os que xa tes.
+En **Idiomas**, escolle que idiomas queres ver a carón do principal.
 
-Se ao abrir o editor un campo baleiro amosa un nome en gris, déixao baleiro para usar ese nome.
+Unha frecha indica un nome herdado.
+Deixa o campo en branco para usalo.
 Escríbeo se queres gardalo como tradución a ese idioma. Baleira o campo para retirar a tradución
-gardada. **Seguinte** e **Anterior** cambian de páxina e conservan os cambios. Con
-**Amosa só os editados** podes revisalos xuntos.
+gardada.
 
 Ao gardar as traducións, actualízanse os borradores das cartas que usan eses elementos.
 Revisa a vista previa da carta e publícaa cando queiras que o texto novo chegue ao punto de venda.
 Ao gardar, a publicación actual e os nomes rexistrados nos pedidos quedan como estaban.
 
-**Garda os cambios** garda xuntos ata 100 campos por lote, incluídos os doutras páxinas.
-O nome e a abreviatura dunha unidade contan como dous campos. Se superas o límite, preme
-**Desfai** a carón dun campo editado para sacalo do lote. Se pechas unha xanela con cambios teus
-sen gardar, Waitron pregúntache que queres facer con eles.
+Preme **Garda e seguinte** antes de continuar. No último elemento de **Todo**, preme **Garda**.
 
 Se mentres traballas cambia un nome gardado ou a configuración dos idiomas, compara **Ao abrir**,
 **Actual** e **O teu borrador**. Para ese campo, escolle **Conserva o borrador**,
 **Usa o nome actual** ou **Descarta o cambio**. Se ao gardar non recibes confirmación,
-**Volve tentar estes cambios** envía de novo o mesmo lote. **Revisa a última versión** permíteche
+**Volve tentar estes cambios** envía de novo o mesmo lote. **Revisa estes cambios** permíteche
 ler os nomes actuais e decidir que facer con cada campo enviado antes de preparar outro lote.
 
 Se o local está conectado a Waitron Cloud e alí ten activada a opción **Traduce todo**, prémea

@@ -42,7 +42,19 @@ export class TranslationsApi extends CatalogApi {
       "GET",
     );
   }
-  getContentTranslationCells(cells: readonly TranslationCellRef[]): Promise<TranslationCellPage> {
+  async getContentTranslationCells(
+    cells: readonly TranslationCellRef[],
+  ): Promise<TranslationCellPage> {
+    const page = await this.#cells(cells.slice(0, 100));
+    for (let start = 100; start < cells.length; start += 100) {
+      const extra = await this.#cells(cells.slice(start, start + 100));
+      if (extra.configuration !== page.configuration)
+        throw new Error("Translation cells changed configuration");
+      page.cells.push(...extra.cells);
+    }
+    return page;
+  }
+  #cells(cells: readonly TranslationCellRef[]): Promise<TranslationCellPage> {
     const params = new URLSearchParams(
       cells.map(({ kind, id, language, field }) => [
         "cell",
@@ -71,12 +83,10 @@ export class TranslationsApi extends CatalogApi {
     const refs = languages
       .slice(8)
       .flatMap((language) => fields.map((field) => ({ ...target, language, field })));
-    for (let start = 0; start < refs.length; start += 100) {
-      const extra = await this.getContentTranslationCells(refs.slice(start, start + 100));
-      if (extra.configuration !== page.configuration)
-        throw new Error("Translation cells changed configuration");
-      row.cells.push(...extra.cells);
-    }
+    const extra = await this.getContentTranslationCells(refs);
+    if (extra.configuration !== page.configuration)
+      throw new Error("Translation cells changed configuration");
+    row.cells.push(...extra.cells);
     return page;
   }
   getContentTranslationTargets(query: TranslationQuery): Promise<TranslationItemPage> {

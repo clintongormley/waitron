@@ -67,35 +67,33 @@ blank. Spanish still has a missing translation, even when a fallback makes the n
 
 Give each unit you add a staff name and abbreviation, such as **Portion** and **ptn**. Its translated
 names and abbreviations are optional and independent. The missing-name count includes a unit
-when either field is blank in that language, counting it once when both are blank. Waitron names its
+when either field is blank in that language, counting it once when both are blank.
+A name with a suggestion waiting counts as **To review**, not **Missing**. Waitron names its
 built-in units, such as kilograms, so they do not appear on the Translations page.
 
-Use **Show**, **Kind** and **Search names** to find the names you want. Choose **Set menu** for
+Use **Show**, **Kind** and **Search** to find the names you want. Choose **Set menu** for
 the wording on a set menu, **Course** for a course name, **Image** for the Image library or **Reason**
 for Cancellations and discounts. To edit courses, you need **Change venue settings**. To edit
 reasons, you need **Manage discounts**. Find unnamed images by their file names
 and enter a name in the main language. The editor shows your main-language names beside the
-language you chose. Turn on **Show every language** to work on
-several languages together, and use **Jump to language** to bring another one into view.
+language you chose.
+Choose **Missing** to fill gaps or **Everything** to check existing names too.
+Use **Languages** to add another language alongside the main one.
 
-If a field is blank when you open the editor and shows a name in grey, leave it blank to use that
-name. Type the name to save it as a translation for that language. Clear a field to remove its saved translation.
-**Next** and **Previous** change pages while
-retaining your edits. **Show only edited** brings them together when you need to check them.
+An arrow marks a name you can inherit.
+Leave the field blank to use it.
+Type the name to save it as a translation for that language. Clear a field to remove its saved translation.
 
 Saved translations update the working menus that use those definitions. Check the menu preview
 and publish separately when you want its new text on the till. Saving translations keeps the
 existing publication and recorded order names unchanged.
 
-**Save changes** saves your staged fields together, including edits on other pages, up to 100
-fields per batch. A unit's name and abbreviation are separate fields. If you exceed the limit,
-use **Undo** beside an edited field to take it out of the batch. Closing a dialog with
-your own unsaved edits asks what to do with them.
+Choose **Save and next** before moving on. On the last item in **Everything**, choose **Save**.
 
 If a saved name or the language settings change while you work, compare **When opened**,
 **Current** and **Your draft**.
 Choose **Keep draft**, **Use current name** or **Discard edit** for that field. If a Save gets no
-confirmed answer, **Retry these changes** sends the same batch again. **Review latest** lets
+confirmed answer, **Retry these changes** sends the same batch again. **Review these changes** lets
 you read the current names and decide each submitted field before preparing a different batch.
 
 If your venue is connected to Waitron Cloud and Translate all is switched on for it there,

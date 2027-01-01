@@ -73,37 +73,35 @@ dejar vacío el español. La traducción española sigue faltando aunque se mues
 Da a cada unidad que añadas un nombre del personal y una abreviatura, como **Ración** y **rac**.
 Sus nombres y abreviaturas traducidos son opcionales e independientes. Una unidad cuenta como
 pendiente en un idioma cuando falta cualquiera de los dos campos, y cuenta una sola vez si faltan ambos.
+Un nombre con una sugerencia pendiente cuenta como **Por revisar**, no como **Sin traducir**.
 Waitron pone el nombre a sus unidades integradas, como los kilogramos, así que no aparecen en la
 página **Traducciones**.
 
-Usa **Mostrar**, **Tipo** y **Buscar nombres** para encontrar los nombres que quieres editar.
+Usa **Mostrar**, **Tipo** y **Buscar** para encontrar los nombres que quieres editar.
 Elige **Menú** para el nombre de un menú, **Orden de plato** para el nombre de un plato en el
 orden del servicio, **Imagen** para la biblioteca de imágenes o **Motivo** para Cancelaciones y
 descuentos. Para editar el orden de platos necesitas **Cambiar ajustes del local**. Para
 editar los motivos necesitas **Gestionar descuentos**. Busca las
 imágenes sin nombre por el nombre de su archivo y escribe un nombre en el idioma principal.
-El editor muestra los nombres del idioma principal junto a los del idioma que elegiste. Activa
-**Mostrar todos los idiomas** si quieres trabajar en varios a la vez. Usa **Ir al idioma** para
-traer otro idioma a la vista.
+El editor muestra los nombres del idioma principal junto a los del idioma que elegiste.
+Elige **Sin traducir** para completar los nombres que faltan o **Todo** para revisar también los que ya tienes.
+En **Idiomas**, elige qué idiomas quieres ver junto al principal.
 
-Si un campo está vacío al abrir el editor y muestra un nombre en gris, déjalo vacío para usar ese
-nombre. Escríbelo para guardarlo como traducción en ese idioma. Vacía un campo para eliminar su traducción
-guardada. **Siguiente** y **Anterior** cambian de
-página conservando tus cambios. **Ver solo los editados** los reúne para que puedas revisarlos.
+Una flecha indica un nombre heredado.
+Deja el campo en blanco para usarlo.
+Escríbelo para guardarlo como traducción en ese idioma. Vacía un campo para eliminar su traducción
+guardada.
 
 Las traducciones guardadas actualizan las cartas de trabajo que usan esas definiciones. Revisa la
 vista previa y publica por separado para llevar el texto nuevo a la caja. Guardar traducciones
 conserva la publicación anterior y los nombres registrados con los pedidos.
 
-**Guardar cambios** guarda juntos los campos pendientes, incluidos los de otras páginas, hasta 100
-campos por lote. El nombre y la abreviatura de una unidad son campos separados. Si superas el límite,
-pulsa **Deshacer** junto a un campo editado antes de guardar. Cerrar una ventana con cambios propios sin guardar
-te pregunta qué hacer con ellos.
+Pulsa **Guardar y siguiente** antes de continuar. En el último elemento de **Todo**, pulsa **Guardar**.
 
 Si cambia un nombre guardado o la configuración de idiomas mientras trabajas, compara
 **Al abrir**, **Actual** y **Tu borrador**.
 Elige **Conservar borrador**, **Usar nombre actual** o **Descartar cambio** para ese campo. Si no se
-confirma un guardado, **Reintentar estos cambios** envía el mismo lote. **Revisar última versión**
+confirma un guardado, **Reintentar estos cambios** envía el mismo lote. **Revisar estos cambios**
 te permite leer los nombres actuales y decidir cada campo enviado antes de preparar otro lote.
 
 Si tu local tiene Traducir todo activado en Waitron Cloud, pulsa **Traducir todo** en la página

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { onTestFinished, afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { ContentSuggestionRead, DashboardApi, SuggestionRunView } from "../api/client.js";
@@ -428,6 +428,57 @@ describe("Translate all on the Translations page", () => {
     expect(api.getContentSuggestions).toHaveBeenCalledTimes(reads);
   });
 
+  it.each([
+    ["en", "1 to review", ["en"]],
+    ["es", "2 to review", ["en", "es"]],
+  ] as const)(
+    "opens only the items counted for %s with the main language visible",
+    async (code, label, shown) => {
+      const url = location.href;
+      const state = history.state;
+      onTestFinished(() => history.replaceState(state, "", url));
+      history.replaceState(null, "", "/translations");
+      setLocale("en-GB");
+      const { el, api } = await mount({
+        getContentTranslationGaps: async () => [
+          { language: "en", count: 0 },
+          { language: "es", count: 1 },
+        ],
+        getContentSuggestions: async () =>
+          read({
+            run: run({ state: "done", waiting: 3, waitingByLanguage: { en: 1, es: 2 } }),
+          }),
+      });
+      await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-data-table")).toBeTruthy());
+      const link = () =>
+        el
+          .shadowRoot!.querySelector("wt-data-table")!
+          .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+            `[data-test=review-translations-${code}]`,
+          );
+      await vi.waitFor(() => expect(link()?.textContent?.trim()).toBe(label));
+      const table = el.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+      expect.soft(table.textContent).not.toContain("Nothing missing");
+      expect(table.querySelector("[data-test=missing-translations-es]")?.textContent?.trim()).toBe(
+        "1 missing",
+      );
+      expect(link()!.querySelector('wt-icon[name="chevron-right"]')).toBeTruthy();
+      expect(link()!.href).toBe(`/translations/language/${code}/view/review`);
+      await userEvent.click(link()!);
+      await vi.waitFor(() =>
+        expect(api.getContentTranslationReferences).toHaveBeenCalledExactlyOnceWith({
+          languages: [code],
+          show: "review",
+        }),
+      );
+      expect(api.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
+        languages: shown,
+        targets: [{ kind: "product", id: "one" }],
+      });
+      expect(api.startContentSuggestions).not.toHaveBeenCalled();
+    },
+  );
+
   it("reviews waiting suggestions across the languages without another Translate all button", async () => {
     const { el, api } = await mount({
       getContentSuggestions: vi.fn(async () =>
@@ -783,6 +834,7 @@ it("opens the last image name from its language even when Accept all excludes it
       text,
     };
     const { el } = await mount({
+      getContentTranslationReferences: async () => [{ kind: owners.kind, id: photo.id }],
       getContentTranslationTargets: async () => ({
         ...target,
         rows: [{ kind: owners.kind, id: photo.id, name: "Cake", owners, cells: [photo] }],
@@ -841,5 +893,94 @@ it.each(["skip", "save"])(
     await vi.waitFor(() => expect(root.querySelector("[data-test=complete]")).toBeTruthy());
     expect(saved).toBe(action === "save");
     await vi.waitFor(() => expect(Boolean(review())).toBe(action === "skip"));
+  },
+);
+
+it("combines Show, Kind and Search and ends Everything with Save alone", async () => {
+  setLocale("en-GB");
+  const { el, api } = await mount({
+    getContentSuggestions: async () => read({ run: run({ state: "done", waiting: 1 }) }),
+  });
+  const review = () => bar(el).shadowRoot!.querySelector("[data-test=review-suggestions]");
+  await vi.waitFor(() => expect(review()).toBeTruthy());
+  await userEvent.click(review()!);
+  const root = el.shadowRoot!.querySelector("dashboard-content-translations-dialog")!.shadowRoot!;
+  const change = async (name: string, value: string) => {
+    const field = root.querySelector(`[name="${name}"]`);
+    expect(field, name).toBeTruthy();
+    field!.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+    await nextTask();
+  };
+  await vi.waitFor(() => expect(root.querySelector("[data-test=skip]")).toBeTruthy());
+  await change("show", "missing");
+  await change("kind", "product");
+  await change("search", "one");
+  const filter = { languages: ["en", "es"], kind: "product", search: "one" };
+  await vi.waitFor(() =>
+    expect(api.getContentTranslationReferences).toHaveBeenLastCalledWith({
+      ...filter,
+      show: "missing",
+    }),
+  );
+  await change("search", "one more");
+  await change("show", "everything");
+  expect(api.getContentTranslationReferences).toHaveBeenLastCalledWith({
+    ...filter,
+    search: "one more",
+    show: "everything",
+  });
+  expect(root.querySelector("[data-test=skip]")).toBeNull();
+  expect(root.querySelector("[data-test=save]")?.textContent?.trim()).toBe("Save");
+});
+
+it.each(["missing", "everything"])(
+  "opens %s from the Spanish row without starting a run",
+  async (show) => {
+    const url = location.href;
+    const state = history.state;
+    onTestFinished(() => history.replaceState(state, "", url));
+    history.replaceState(null, "", "/translations");
+    const { el, api } = await mount({
+      getContentSuggestions: async () =>
+        read({
+          suggestions: [
+            {
+              ...offered("one"),
+              language: null,
+              cell: null,
+              expected: null,
+              text: null,
+              offered: false,
+              fix: { field: "internal", wrong: "STAFF one", right: "STAFF One" },
+            },
+          ],
+        }),
+    });
+    const link = () =>
+      el
+        .shadowRoot!.querySelector("wt-data-table")
+        ?.shadowRoot?.querySelector(
+          show === "missing"
+            ? "[data-test=missing-translations-es]"
+            : 'a[href="/translations/language/es"]',
+        );
+    await vi.waitFor(() => expect(link()).toBeTruthy());
+    await userEvent.click(link()!);
+    const dialog = el.shadowRoot!.querySelector(
+      "dashboard-content-translations-dialog",
+    )!.shadowRoot!;
+    await vi.waitFor(() =>
+      expect(dialog.querySelector("dashboard-content-translation-window")).toBeTruthy(),
+    );
+    expect(api.getContentTranslationReferences).toHaveBeenCalledExactlyOnceWith({
+      languages: ["es"],
+      show,
+    });
+    expect(dialog.querySelector("wt-combobox[name=show]")).toHaveProperty("value", show);
+    const item = dialog.querySelector("dashboard-content-translation-window")!.shadowRoot!;
+    expect(item.querySelector(".staff-note")?.textContent).toContain("STAFF One");
+    expect(item.querySelector("a")?.getAttribute("href")).toContain("one");
+    expect(dialog.querySelector("[data-test=save]")).toHaveProperty("disabled", true);
+    expect(api.startContentSuggestions).not.toHaveBeenCalled();
   },
 );

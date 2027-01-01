@@ -31,7 +31,7 @@ import type {
   TranslationReferenceQuery,
   TranslationRef,
 } from "./content-translation-types.js";
-import { offeredSuggestions } from "./content-suggestion-store.js";
+import { offeredSuggestions, missingWithoutSuggestion } from "./content-suggestion-store.js";
 import { suggestionRef } from "./content-suggestion-collect.js";
 import "./errors.js";
 
@@ -159,13 +159,14 @@ function filtered(
   settings: TranslationSettings,
   kinds: readonly TranslationRef["kind"][],
   missingLanguages = mainContentLanguages(settings.config.languages),
+  withoutSuggestion = sql`1`,
 ): SQL {
   const missingIn =
     filter.missing.mode === "all"
       ? sql`1`
       : filter.missing.mode === "language"
         ? blankIn(sql`${`$."${filter.missing.language}"`}`)
-        : sql`exists (select 1 from json_each(${JSON.stringify(missingLanguages)}) as language where ${blankIn(sql`'$."' || language.value || '"'`)})`;
+        : sql`exists (select 1 from json_each(${JSON.stringify(missingLanguages)}) as language where ${blankIn(sql`'$."' || language.value || '"'`)} and ${withoutSuggestion})`;
   const searchParts: SQL[] = [sql`name`, sql`owner_name`];
   for (const language of filter.languages) {
     const path = `$."${language}"`;
@@ -296,7 +297,15 @@ export async function listTranslationReferences(
   )
     invalid();
   const { filter } = checked;
-  const source = filtered(filter, settings, kinds, filter.languages);
+  const source = filtered(
+    { ...filter, languages: [...new Set([settings.config.defaultLanguage, ...filter.languages])] },
+    settings,
+    kinds,
+    mainContentLanguages(filter.languages),
+    show === "missing"
+      ? await missingWithoutSuggestion(tx, settings, kinds, sql`language.value`, sql`candidates.id`)
+      : undefined,
+  );
   const { rows } = await tx.execute<Pick<ItemRow, "kind" | "id">>(
     sql`${source} select kind, id from filtered order by position, id`,
   );

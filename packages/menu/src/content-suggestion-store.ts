@@ -31,7 +31,7 @@ import type {
   SuggestionResult,
   SuggestionPage,
 } from "./content-suggestion-types.js";
-import { POSITION } from "./content-translation-candidates.js";
+import { POSITION, blankTranslationSql } from "./content-translation-candidates.js";
 import {
   readTranslationEditorSettings,
   readTranslationSettings,
@@ -64,11 +64,16 @@ interface PlannedRow {
   fix: Fix | null;
 }
 
-/** The stored rows whose (kind, item, language) is one of `keys`; a null language matches nothing. */
-function storedIn(keys: readonly (readonly [string, string, string | null])[]): SQL {
+type SuggestionKey = readonly [string, string, string | null];
+
+function suggestionKeys(keys: readonly SuggestionKey[]): SQL {
+  return sql`(select json_extract(value, '$[0]'), json_extract(value, '$[1]'),
+    json_extract(value, '$[2]') from json_each(${JSON.stringify(keys)}))`;
+}
+
+function storedIn(keys: readonly SuggestionKey[]): SQL {
   const { kind, itemId, language } = contentSuggestions;
-  return sql`(${kind}, ${itemId}, ${language}) in (select json_extract(value, '$[0]'),
-      json_extract(value, '$[1]'), json_extract(value, '$[2]') from json_each(${JSON.stringify(keys)}))`;
+  return sql`(${kind}, ${itemId}, ${language}) in ${suggestionKeys(keys)}`;
 }
 
 /** The stored rows `batch` replaces: an item's row in a language, or its own row. */
@@ -460,6 +465,25 @@ export async function* offeredSuggestions(
     yield (await projectSuggestions(tx, batch.flat(), settings)).filter((view) => view.offered);
     await setImmediate();
   }
+}
+
+export async function missingWithoutSuggestion(
+  tx: Transaction,
+  settings: TranslationSettings,
+  kinds: readonly TranslationGapKind[],
+  language: SQL,
+  itemId: SQL,
+): Promise<SQL> {
+  const offered: SuggestionKey[] = [];
+  for await (const batch of offeredSuggestions(tx, settings, kinds)) {
+    for (const view of batch) {
+      if (!view.fix) offered.push([view.kind, view.itemId, view.language!]);
+    }
+  }
+  if (!offered.length) return sql`1`;
+  // A suggested unit name cannot fill its missing abbreviation.
+  return sql`((kind = 'unit' and ${blankTranslationSql(sql`json_extract(abbreviations, '$."' || ${language} || '"')`)})
+    or (kind, ${itemId}, ${language}) not in ${suggestionKeys(offered)})`;
 }
 
 export async function countOfferedSuggestions(

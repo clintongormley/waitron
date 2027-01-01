@@ -5,11 +5,11 @@ import { LeaveController } from "@waitron/ui";
 import type { ContentSuggestionView, DashboardApi } from "../api/client.js";
 import type {
   TranslationItemPage,
+  TranslationRef,
   TranslationCellRef,
   TranslationCell,
-  TranslationQuery,
 } from "@waitron/menu/src/content-translation-types.js";
-import { fill, t, setLocale } from "../i18n/t.js";
+import { t, setLocale } from "../i18n/t.js";
 import {
   cleanupWidgets,
   closeReportsDelivered,
@@ -63,27 +63,11 @@ const save = async (batch: { edits: { id: string; language: string; text: string
 });
 class TranslationLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
-  api = {
-    getContentSuggestions: vi.fn(async () => ({
-      config,
-      required: [],
-      configuration: "suggestion-config",
-      run: null,
-      suggestions: [],
-      next: null,
-      service: "not_connected" as const,
-      cloudOrigin: null,
-    })),
-    getContentTranslationTargets: vi.fn().mockResolvedValue(result),
-    getContentTranslationCells: vi.fn(readCells),
-    saveContentTranslations: vi.fn(save),
-  } as unknown as DashboardApi;
-  reviewNames = false;
+  api!: DashboardApi;
   open = true;
   closed = 0;
   override render() {
     return html`<dashboard-content-translations-dialog
-        .reviewNames=${this.reviewNames}
         .api=${this.api}
         .config=${config}
         language="es"
@@ -103,25 +87,13 @@ afterEach(() => {
   setLocale("es-ES");
 });
 async function mount() {
-  const { el: app } = await mountWidget<TranslationLeaveApp>("translation-leave-test-app", {});
-  const form = app.shadowRoot!.querySelector("dashboard-content-translations-dialog")!;
-  await vi.waitFor(() => expect(form.shadowRoot!.querySelector("[data-test=loading]")).toBeNull());
-  await vi.waitFor(() =>
-    expect(
-      form
-        .shadowRoot!.querySelector("dashboard-content-translation-window")
-        ?.shadowRoot?.querySelector("wt-input"),
-    ).toBeTruthy(),
-  );
-  await form.updateComplete;
-  await form.shadowRoot!.querySelector("dashboard-content-translation-window")!.updateComplete;
-  return { app, form };
+  return mountWith(suggestionApi(result, []));
 }
-const field = (form: HTMLElement) =>
+const field = (form: HTMLElement, id = "dish") =>
   form
     .shadowRoot!.querySelector("dashboard-content-translation-window")!
     .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-      "[name=translation-product-dish-es-name]",
+      `[name=translation-product-${id}-es-name]`,
     )!;
 async function edit(
   form: HTMLElementTagNameMap["dashboard-content-translations-dialog"],
@@ -182,18 +154,22 @@ it("translation edit/revert compares normalized values and removes the unload wa
   await vi.waitFor(() => expect(app.closed).toBe(1));
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
 });
-it("translation success commits before its saved event and closes the native modal", async () => {
+it("translation success commits before its saved event and shows completion", async () => {
   const { app, form } = await mount();
   await edit(form, "Soup");
   const outcomes: boolean[] = [];
-  form.addEventListener("translations-saved", () => outcomes.push(app.leave.coordinator.isDirty()));
+  form.addEventListener("translation-reviewed", () =>
+    outcomes.push(app.leave.coordinator.isDirty()),
+  );
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
   await vi.waitFor(() => expect(outcomes).toEqual([false]));
-  expect(form.open).toBe(false);
+  await vi.waitFor(() =>
+    expect(form.shadowRoot!.querySelector("[data-test=complete]")).toBeTruthy(),
+  );
   await form.shadowRoot!.querySelector("wt-modal")!.updateComplete;
   expect(
     form.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector("dialog")!.open,
-  ).toBe(false);
+  ).toBe(true);
 });
 
 it("registers a dirty draft even when disconnected before its edit redraw and reconnects with its original token", async () => {
@@ -220,7 +196,9 @@ it("registers a dirty draft even when disconnected before its edit redraw and re
   questionEl.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
   await vi.waitFor(() => expect(questionEl.open).toBe(false));
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
-  await vi.waitFor(() => expect(form.open).toBe(false));
+  await vi.waitFor(() =>
+    expect(form.shadowRoot!.querySelector("[data-test=complete]")).toBeTruthy(),
+  );
   expect(app.api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
     edits: [
       {
@@ -325,13 +303,10 @@ const soup = (id: string, itemId: string, text: string): ContentSuggestionView =
 });
 function suggestionApi(page: TranslationItemPage, suggestions: ContentSuggestionView[]) {
   return {
-    getContentTranslationTargets: vi.fn(async (query: TranslationQuery) => ({
+    getContentTranslationReferences: async () => page.rows.map(({ kind, id }) => ({ kind, id })),
+    getContentTranslationTargets: vi.fn(async (query: { targets: TranslationRef[] }) => ({
       ...page,
-      rows:
-        "targets" in query
-          ? page.rows.filter((row) => query.targets.some((ref) => ref.id === row.id))
-          : page.rows.slice(0, 50),
-      next: null,
+      rows: page.rows.filter((row) => query.targets.some((ref) => ref.id === row.id)),
     })),
     getContentTranslationCells: vi.fn(readCells),
     getContentSuggestions: vi.fn(async (query: { after?: string } = {}) => ({
@@ -349,10 +324,9 @@ function suggestionApi(page: TranslationItemPage, suggestions: ContentSuggestion
     startContentSuggestions: vi.fn(async () => ({ run: null })),
   } as unknown as DashboardApi;
 }
-async function mountWith(api: DashboardApi, reviewNames = false) {
+async function mountWith(api: DashboardApi) {
   const { el: app } = await mountWidget<TranslationLeaveApp>("translation-leave-test-app", {
     api,
-    reviewNames,
   });
   const form = app.shadowRoot!.querySelector("dashboard-content-translations-dialog")!;
   await vi.waitFor(() => expect(form.shadowRoot!.querySelector("[data-test=loading]")).toBeNull());
@@ -408,7 +382,9 @@ it("saving untouched suggestions leaves nothing unsaved when the saved event arr
   const api = suggestionApi(result, [soup("s1", "dish", "CLIENT-es Soup of the day")]);
   const { app, form } = await mountWith(api);
   const outcomes: boolean[] = [];
-  form.addEventListener("translations-saved", () => outcomes.push(app.leave.coordinator.isDirty()));
+  form.addEventListener("translation-reviewed", () =>
+    outcomes.push(app.leave.coordinator.isDirty()),
+  );
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
   await vi.waitFor(() => expect(outcomes).toEqual([false]));
   expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
@@ -425,88 +401,16 @@ it("saving untouched suggestions leaves nothing unsaved when the saved event arr
   });
 });
 
-it("fills at most 100 of 150 suggestions and closes without asking", async () => {
-  const rows = Array.from({ length: 150 }, (_, n) => ({
-    ...result.rows[0]!,
-    id: `dish-${n}`,
-    name: `STAFF Soup ${n}`,
-    cells: [savedCell(`dish-${n}`)],
-  }));
-  const { app, form } = await mountWith(
-    suggestionApi(
-      { ...result, rows },
-      rows.map((row, n) => soup(`s${n}`, row.id, `CLIENT-es Soup ${n}`)),
-    ),
-  );
-  form.shadowRoot!.querySelector<HTMLElement>("[data-test=next-suggestions]")!.click();
-  await vi.waitFor(() =>
-    expect(form.shadowRoot!.querySelector("[data-test=suggestion-capacity]")).not.toBeNull(),
-  );
-  expect(
-    form.shadowRoot!.querySelector("[data-test=suggestion-capacity]")!.textContent!.trim(),
-  ).toBe(fill("suggestions.capacity", { shown: "100" }));
-  expect(app.leave.coordinator.isDirty()).toBe(false);
-  await closeUnasked(app, form);
-});
-
-it("leaves both names of a dish blank when only one more suggestion fits", async () => {
-  const both = ["en", "es"].map((language) => savedCell("dish", language));
-  const rows = [
-    { ...result.rows[0]!, cells: both },
-    ...Array.from({ length: 99 }, (_, n) => ({
-      ...result.rows[0]!,
-      id: `dish-${n}`,
-      cells: [savedCell(`dish-${n}`)],
-    })),
-  ];
-  const first = rows.slice(1).map((row, n) => soup(`s${n}`, row.id, `CLIENT-es Soup ${n}`));
-  const second = both.map(({ language }) => ({
-    ...soup(`dish-${language}`, "dish", `CLIENT-${language} Soup`),
-    language,
-    cell: { kind: "product" as const, id: "dish", language, field: "name" as const },
-  }));
-  const api = suggestionApi({ ...result, rows }, []);
-  const empty = await api.getContentSuggestions();
-  vi.mocked(api.getContentSuggestions).mockImplementation(async (query = {}) =>
-    query.after
-      ? { ...empty, suggestions: second }
-      : { ...empty, suggestions: first, next: "product:dish-98" },
-  );
-  const { app, form } = await mountWith(api);
-  expect(form.shadowRoot!.querySelector("[data-test=suggestion-capacity]")).toBeNull();
-  form.shadowRoot!.querySelector<HTMLElement>("[data-test=next-suggestions]")!.click();
-  await vi.waitFor(() =>
-    expect(
-      form.shadowRoot!.querySelector("[data-test=suggestion-capacity]")?.textContent?.trim(),
-    ).toBe(fill("suggestions.capacity", { shown: "99" })),
-  );
-  const names = ["en", "es"].map((language) =>
-    form
-      .shadowRoot!.querySelector("dashboard-content-translation-window")!
-      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-        `[name=translation-product-dish-${language}-name]`,
-      ),
-  );
-  expect(names.map((input) => input?.value)).toEqual(["", ""]);
-  expect(form["reader"]!.drafts.waitingCount).toBe(2);
-  await closeUnasked(app, form);
-});
-
 function reviewApi() {
   const rows = ["dish", "cake"].map((id) => ({ ...result.rows[0]!, id, cells: [savedCell(id)] }));
-  const api = suggestionApi({ ...result, rows }, [
-    soup("a", "dish", "Soup"),
-    soup("b", "cake", "Cake"),
-  ]);
-  api.getContentTranslationReferences = async () => rows.map(({ kind, id }) => ({ kind, id }));
-  return api;
+  return suggestionApi({ ...result, rows }, [soup("a", "dish", "Soup"), soup("b", "cake", "Cake")]);
 }
 
 it("reviews one item, prompts only for typing, and saves only on Save and next", async () => {
   await page.viewport(1280, 900);
   setLocale("en-GB");
   const api = reviewApi();
-  const { app, form } = await mountWith(api, true);
+  const { app, form } = await mountWith(api);
   const root = form.shadowRoot!;
   const button = (name: string) =>
     root.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test=${name}]`)!;
@@ -549,7 +453,7 @@ it("reviews one item, prompts only for typing, and saves only on Save and next",
 
 it("retries the next read without resending the saved name", async () => {
   const api = reviewApi();
-  const { form } = await mountWith(api, true);
+  const { form } = await mountWith(api);
   const root = form.shadowRoot!;
   vi.mocked(api.getContentTranslationTargets).mockRejectedValueOnce({ code: "connection.failed" });
   const saving = root.querySelector<HTMLElementTagNameMap["wt-button"]>(
@@ -582,7 +486,7 @@ it.each(["connection.failed", "content.translation_stale"])(
       code,
       params: { kind: "product", id: "dish", language: "es", field: "name" },
     });
-    const { form } = await mountWith(api, true);
+    const { form } = await mountWith(api);
     const root = form.shadowRoot!;
     root.querySelector<HTMLElement>("wt-button[data-test=save]")!.click();
     if (code === "connection.failed") {
@@ -601,7 +505,7 @@ it("filters Review without hiding the main language or losing a kept edit", asyn
   const api = reviewApi();
   api.getContentTranslationReferences = async ({ languages }) =>
     languages.includes("es") ? [{ kind: "product", id: "dish" }] : [];
-  const { app, form } = await mountWith(api, true);
+  const { app, form } = await mountWith(api);
   const root = form.shadowRoot!;
   const picker = () => root.querySelector("wt-combobox")!;
   const toggle = async () => {
@@ -647,7 +551,7 @@ it("links the reviewed name and keeps a staff spelling note with its own item", 
     fix: { field: "internal", wrong: "Soup", right: "Soups" },
   });
   vi.mocked(api.getContentSuggestions).mockResolvedValue(read);
-  const { form } = await mountWith(api, true);
+  const { form } = await mountWith(api);
   const root = form.shadowRoot!;
   const item = () => root.querySelector("dashboard-content-translation-window")!.shadowRoot!;
   const link = () => item().querySelector("a")!;
@@ -657,4 +561,31 @@ it("links the reviewed name and keeps a staff spelling note with its own item", 
   root.querySelector<HTMLElement>("[data-test=skip]")!.click();
   await vi.waitFor(() => expect(link().getAttribute("href")).toBe("/products/product/cake"));
   expect(item().textContent).not.toContain("Soups");
+});
+
+it("restores the search when the translator keeps typing on the current item", async () => {
+  const { app, form } = await mountWith(reviewApi());
+  await edit(form, "My soup");
+  const input = form
+    .shadowRoot!.querySelector('wt-input[name="search"]')!
+    .shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "cake");
+  (await question(app)).shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+  await vi.waitFor(() => expect(input.value).toBe(""));
+  expect(field(form).value).toBe("My soup");
+});
+
+it("keeps the search in place through an empty result and finds the next match", async () => {
+  await page.viewport(1280, 900);
+  const api = reviewApi();
+  api.getContentTranslationReferences = async ({ search }) =>
+    search === "none" ? [] : [{ kind: "product", id: search ? "cake" : "dish" }];
+  const { form } = await mountWith(api);
+  const root = form.shadowRoot!;
+  const input = root.querySelector('wt-input[name="search"]')!.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "none");
+  await vi.waitFor(() => expect(root.querySelector("[data-test=complete]")).toBeTruthy());
+  expect(root.querySelector("wt-modal")!.size).toBe("wide");
+  await userEvent.fill(input, "cake");
+  await vi.waitFor(() => expect(field(form, "cake")?.value).toBe("Cake"));
 });
