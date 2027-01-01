@@ -355,6 +355,14 @@ such a refund found only by the replaced box leaves the reopened bill stuck: **C
 stays filed for 5.00 of food (run, 1 January 2027; no way out found). Deposits of 10.00 and 3.00, every dish
 taken off and 20.00 given back, 10.00 of it in the app, keep 3.00 filed, as after a late card refund
 ([limits](fiscal.md#decisions-and-deliberate-limits)).
+Lane L's read (run, 1 January 2027) found three more limits. **One deposit of 10.00, every dish taken off, all
+of it refunded in the app, and the bill never closed:** 10.00 stays filed for nothing eaten, and after the
+night's close **Reopen bill** is refused, as before A2770. The way out is before that night: add a dish, leave it
+unpaid to the night's close, then **Reopen bill**, take it off and **Close**. **After a switch of boxes, when both
+boxes found the same refund** and staff reopened and closed the bill on both, the returned records correct the
+receipt twice: 0.00 stays filed for 5.00 of food, and **Close** is refused. Recording 5.00 as paid files 5.00, but
+the drawer count is then 5.00 out. **On a bill never closed,** Bills still counts the refunded money as paid, where
+**Pay** does not.
 A trial that counted the old box's refund on the new box (24 December 2026, not landed;
 `~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the
 one refund, and the old box could then not return its records, because the database allows a SumUp
