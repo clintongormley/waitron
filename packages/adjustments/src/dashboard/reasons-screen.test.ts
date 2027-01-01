@@ -1400,6 +1400,7 @@ describe("the editor", () => {
   );
 
   it("shows only Kind, Name and Note required for a Void reason, with the Approve discounts line", async () => {
+    setContentLanguages({ defaultLanguage: "es", languages: ["en", "es"] });
     const el = await mount(fakeApi());
     await press(el, "edit-e");
     expect(field(el, "kind").value).toBe("void");
@@ -1465,7 +1466,6 @@ describe("the editor", () => {
         "kind",
         "name",
         "names-en",
-        "names-es",
         "actions",
         "approval",
         "maxPercent",
@@ -1680,7 +1680,7 @@ describe("the editor", () => {
     expect(modal(el)!.getAttribute("heading")).toBe("Edit discount reason");
     expect(field(el, "name").value).toBe("Complaint");
     expect(field(el, "names-en").value).toBe("Guest complaint");
-    expect(field(el, "names-es").value).toBe("Guest complaint (es)");
+    expect(modal(el)!.querySelector('[name="names-es"]')).toBeNull();
     expect(actionBox(el, "cancel")).toBeNull();
     expect(actionBox(el, "comp").checked).toBe(true);
     expect(actionBox(el, "discount_percent").checked).toBe(true);
@@ -1696,6 +1696,7 @@ describe("the editor", () => {
   });
 
   it("saves every field of an edit, then closes and reloads the list", async () => {
+    setContentLanguages({ defaultLanguage: "es", languages: ["en", "es"] });
     const api = fakeApi();
     const el = await mount(api);
     await press(el, "edit-c");
@@ -1728,19 +1729,14 @@ describe("the editor", () => {
     actionBox(el, "comp").click();
     actionBox(el, "discount_percent").click();
     actionBox(el, "discount_amount").click();
-    for (const [language, text] of [
-      ["en", "Complaint about food"],
-      ["es", "Serious complaint (es)"],
-    ] as const) {
-      const input = field(el, `names-${language}`).shadowRoot!.querySelector("input")!;
-      input.value = text;
-      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    }
+    const input = field(el, "names-en").shadowRoot!.querySelector("input")!;
+    input.value = "Complaint about food";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await settle(el);
     await press(el, "save-editor");
     expect(api.updateReason.mock.calls[0]![1]).toMatchObject({
       actions: ["discount_amount"],
-      names: { en: "Complaint about food", es: "Serious complaint (es)" },
+      names: { en: "Complaint about food", es: "Guest complaint (es)" },
     });
   });
 
@@ -1826,6 +1822,8 @@ describe("the editor", () => {
     "refuses a %s over 500 characters beside %s in %s, holding Save until it is 500",
     async (input, shownBeside, locale, message) => {
       setLocale(locale);
+      if (input === "names-es")
+        setContentLanguages({ defaultLanguage: "es", languages: ["en", "es"] });
       const api = fakeApi();
       const el = await mount(api);
       await press(el, "edit-c");
@@ -2216,7 +2214,7 @@ describe("the editor's messages", () => {
     expect(await bottom(el)).toBe("");
   });
 
-  it("marks every name in the languages when the server refuses the names", async () => {
+  it("marks the main language field when the server refuses the names", async () => {
     const el = await mount(
       fakeApi({
         updateReason: vi
@@ -2228,7 +2226,7 @@ describe("the editor's messages", () => {
     await type(el, "name", "Edited complaint");
     await press(el, "save-editor");
     expect(el.shadowRoot!.activeElement).toBe(field(el, "names-en"));
-    await type(el, "names-es", "Serious complaint (es)");
+    await type(el, "names-en", "Serious complaint");
     expect(besideField(el, "names")).toBe("");
     expect(button(el, "save-editor").disabled).toBe(false);
   });
@@ -3216,11 +3214,11 @@ describe("permission-based limits", () => {
   });
 });
 
-it("keeps adjustment name fields in main languages when regional versions are enabled", async () => {
+it("keeps only the main language field when regional versions are enabled", async () => {
   setContentLanguages({ defaultLanguage: "en", languages: ["en", "en-US", "es"] });
   const el = await mount(fakeApi());
   await press(el, "edit-c");
   expect(find(el, '[name="names-en"]')).not.toBeNull();
-  expect(find(el, '[name="names-es"]')).not.toBeNull();
+  expect(find(el, '[name="names-es"]')).toBeNull();
   expect(find(el, '[name="names-en-US"]')).toBeNull();
 });

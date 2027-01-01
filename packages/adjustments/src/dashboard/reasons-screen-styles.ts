@@ -37,4 +37,27 @@ export const reasonsScreenBaseStyles = css`
   .required {
     margin-inline-start: var(--wt-space-1);
   }
+  .limit {
+    display: grid;
+    gap: var(--wt-space-3);
+    margin-top: var(--wt-space-6);
+  }
+  .limit p {
+    margin: 0;
+  }
+  .no-limit::part(currency) {
+    visibility: hidden;
+  }
+  .limit-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+    gap: var(--wt-space-3);
+    align-items: end;
+    --wt-form-actions-in-place: true;
+  }
+  @container (width <= 600px) {
+    .limit-fields {
+      grid-template-columns: 1fr;
+    }
+  }
 `;

@@ -48,7 +48,7 @@ beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   setLocale("en");
-  setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
+  setContentLanguages({ defaultLanguage: "es", languages: ["en", "es"] });
 });
 afterEach(() => {
   app?.remove();

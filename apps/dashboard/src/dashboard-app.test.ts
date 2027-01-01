@@ -1,3 +1,4 @@
+import { editSecondName, nameTargets } from "./widgets/form-translations.test-fixture.js";
 import { createFreshSignInGate } from "./api/fresh-sign-in.js";
 import { boxHealthSample } from "./screens/box-status.test-helpers.js";
 import { PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
@@ -3021,12 +3022,16 @@ describe("dashboard-app", () => {
         noteRequired: false,
         position,
       }));
-      const update = vi.fn(() => save.promise);
+      const update = vi.fn<(path: string, body: unknown) => Promise<unknown>>(() => save.promise);
       const request: DashboardRequest = (path, method, body, options) => {
         if (path === "/management-api/adjustments/reasons")
           return Promise.resolve({ reasons: rows } as never);
         if (path.startsWith("/management-api/adjustments/reasons/") && method === "PUT")
-          return update() as never;
+          return update(path, body) as never;
+        if (path.startsWith("/management-api/content-translations?")) {
+          const [kind, id] = new URL(path, location.href).searchParams.get("target")!.split(":");
+          return nameTargets(rows, true)({ targets: [{ kind, id }] });
+        }
         return adjustmentsRequest(path, method, body, options);
       };
       const getMe = vi.fn().mockResolvedValue({
@@ -3059,6 +3064,30 @@ describe("dashboard-app", () => {
       await expect.poll(() => find("open-comp")).toBeTruthy();
       return { el, root, find, name, type, decide, save, update, getMe };
     }
+
+    it.each(["void", "comp"])(
+      "stages the %s translation until the reason is saved",
+      async (kind) => {
+        const { find, root, name, save, update } = await mountReasons();
+        setContentLanguages({ defaultLanguage: "en", languages: ["en", "es"] });
+        find("open-" + kind)!.click();
+        await expect.poll(() => name()?.value).toBeTruthy();
+        expect(root()!.querySelector('[name="names-es"]')).toBeNull();
+        const host = root()!.host as HTMLElement;
+        await expect.poll(() => root()!.querySelector(".translation-action")).toBeTruthy();
+        await editSecondName(host, "Guest reason");
+        expect(root()!.textContent).toContain("Guest reason");
+        expect(update).not.toHaveBeenCalled();
+        find("save-editor")!.click();
+        await expect
+          .poll(() => update)
+          .toHaveBeenCalledWith(
+            "/management-api/adjustments/reasons/" + kind,
+            expect.objectContaining({ names: { es: "Guest reason" } }),
+          );
+        save.resolve({});
+      },
+    );
 
     it("guards the departing reason, keeps the bill limit, and ignores a late save answer", async () => {
       const { el, root, find, name, type, decide, save, update } = await mountReasons();

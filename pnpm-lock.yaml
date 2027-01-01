@@ -616,6 +616,9 @@ importers:
       '@waitron/identity':
         specifier: workspace:*
         version: link:../identity
+      '@waitron/menu':
+        specifier: workspace:^
+        version: link:../menu
       '@waitron/module':
         specifier: workspace:*
         version: link:../module

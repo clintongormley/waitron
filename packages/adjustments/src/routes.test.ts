@@ -3,10 +3,19 @@ import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
-import { CORE_MIGRATIONS, withTransaction, workingOrderLines, type Database } from "@waitron/db";
+import { resolveTranslationCells, writeContentLanguages } from "@waitron/menu";
+import { ADJUSTMENT_REASON_TRANSLATIONS } from "./operations.js";
+import {
+  contentSuggestions,
+  CORE_MIGRATIONS,
+  withTransaction,
+  workingOrderLines,
+  type Database,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedTaxpayer,
+  seedVenueSettings,
   seedVenue,
   seedWorkingOrder as seedOrder,
 } from "@waitron/db/testing/seed.js";
@@ -123,6 +132,54 @@ async function reasonCount(): Promise<number> {
 }
 
 describe("adjustment reason management routes", () => {
+  it("settles a spelling review only with the matching reason name", async () => {
+    const {
+      app,
+      cookie: { manager },
+    } = await fixture();
+    await seedVenueSettings(db);
+    await withTransaction(db, (tx) =>
+      writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "es"] }),
+    );
+    const { id } = (await (await send(app, "POST", REASONS, manager, COMPLAINT)).json()) as {
+      id: string;
+    };
+    const ref = { kind: "adjustment_reason", id, field: "name", language: "en" } as const;
+    const { cells } = await withTransaction(db, (tx) =>
+      resolveTranslationCells(tx, [ref], {
+        fallbackLanguage: "en",
+        required: ["en"],
+        contributions: [ADJUSTMENT_REASON_TRANSLATIONS],
+      }),
+    );
+    const { expected } = cells[0]!;
+    await db.insert(contentSuggestions).values({
+      kind: ref.kind,
+      itemId: id,
+      language: "en",
+      expected,
+      fixField: "en",
+      fixWrong: "Complaint",
+      fixRight: "Complaints",
+    });
+    const save = (en: string) =>
+      send(app, "PUT", REASONS + "/" + id, manager, {
+        ...COMPLAINT,
+        names: { ...COMPLAINT.names, en },
+        reviewedNames: { edits: [{ ...ref, expected, text: "Complaints" }] },
+      });
+    const refused = await save("Different");
+    expect(refused.status).toBe(400);
+    expect(await (await send(app, "GET", REASONS, manager)).json()).toMatchObject({
+      reasons: [{ names: COMPLAINT.names }],
+    });
+    expect(await db.select().from(contentSuggestions)).toHaveLength(1);
+    const saved = await save("Complaints");
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ names: { en: "Complaints", es: "Complaint (es)" } });
+    expect(await db.select().from(contentSuggestions)).toEqual([]);
+  });
+
   it("lets a manager create, edit, reorder and delete reasons", async () => {
     const fx = await fixture();
     const manager = fx.cookie.manager;

@@ -77,6 +77,7 @@ export const ADJUSTMENTS_DASHBOARD: DashboardContribution & DashboardFurtherScre
             html`<dashboard-adjustment-reasons-screen
               ${ref(screen)}
               .api=${api}
+              .nameTranslations=${ctx.nameTranslations}
               .editHistory=${history}
             ></dashboard-adjustment-reasons-screen>`,
         };

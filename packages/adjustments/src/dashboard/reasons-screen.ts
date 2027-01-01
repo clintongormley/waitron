@@ -4,6 +4,8 @@ import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import { live } from "lit/directives/live.js";
 import {
+  type ModuleNameEditor,
+  type ModuleNameTranslations,
   QueryController,
   panelReadFailure,
   readFailure,
@@ -16,12 +18,7 @@ import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import {
-  mainContentLanguages,
-  languageDisplayName,
-  searchBy,
-  type DeleteImpact,
-} from "@waitron/shared";
+import { languageDisplayName, searchBy, type DeleteImpact } from "@waitron/shared";
 import {
   EMPTY_REQUIRED,
   DialogEntryHistory,
@@ -87,6 +84,7 @@ interface Draft {
   kind: ReasonKind;
   name: string;
   names: Record<string, string>;
+  reviewed?: boolean;
   /** A Comp reason's offers; a Void reason's one action is implied by its kind. */
   actions: AdjustmentAction[];
   approval: "always" | "limits";
@@ -221,31 +219,16 @@ export class AdjustmentReasonsScreen extends LitElement {
         margin: 0;
         accent-color: var(--wt-color-primary);
       }
-      .limit {
-        display: grid;
-        gap: var(--wt-space-3);
-        margin-top: var(--wt-space-6);
-      }
-      .limit p {
-        margin: 0;
-      }
-      .no-limit::part(currency) {
-        visibility: hidden;
-      }
-      .limit-fields {
-        display: grid;
-        grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
-        gap: var(--wt-space-3);
-        align-items: end;
-        --wt-form-actions-in-place: true;
-      }
-      @container (width <= 600px) {
-        .limit-fields {
-          grid-template-columns: 1fr;
-        }
-      }
     `,
   ];
+
+  @property({ attribute: false }) nameTranslations?: ModuleNameTranslations;
+  #translations?: ModuleNameEditor;
+
+  #languages() {
+    const { defaultLanguage, languages } = currentContentLanguages();
+    return [defaultLanguage, ...languages.filter((code) => code !== defaultLanguage)];
+  }
 
   @property({ attribute: false }) api!: AdjustmentsApi;
   readonly reasonUrl = new UrlStateController(this, () => this.#restoreAddress(), reasonsPath);
@@ -384,6 +367,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     return JSON.stringify({
       kind: draft.kind,
       name: draft.name.trim(),
+      reviewed: !!draft.reviewed,
       names: Object.entries(draft.names)
         .map(([language, text]) => [language, text.trim()])
         .filter(([, text]) => text !== "")
@@ -650,6 +634,15 @@ export class AdjustmentReasonsScreen extends LitElement {
       maxAmount: always || reason?.maxAmount == null ? "" : localDecimal(reason.maxAmount),
       noteRequired: reason?.noteRequired ?? editor.noteRequired ?? false,
     };
+    const startTranslations = () =>
+      this.nameTranslations?.(
+        this,
+        "adjustment_reason",
+        reason?.id,
+        reason?.names ?? {},
+        this.#languages(),
+      );
+    this.#translations = startTranslations();
     const draft = draftScopeFor(this, {
       id: editor,
       parent: this,
@@ -658,6 +651,7 @@ export class AdjustmentReasonsScreen extends LitElement {
       equal: (a, b) => this.#comparison(a) === this.#comparison(b),
       restore: (value) => {
         this.draft = copyDraft(value);
+        this.#translations = startTranslations();
       },
     });
     this.#leave = draft.coordinator;
@@ -729,7 +723,12 @@ export class AdjustmentReasonsScreen extends LitElement {
         .map(([language, text]) => [language, text.trim()] as const)
         .filter(([, text]) => text !== ""),
     );
-    const common = { name: draft.name.trim(), names, noteRequired: draft.noteRequired };
+    const common = {
+      ...this.#translations?.review(names),
+      name: draft.name.trim(),
+      names,
+      noteRequired: draft.noteRequired,
+    };
     if (draft.kind === "void") {
       return {
         ...common,
@@ -1271,7 +1270,8 @@ export class AdjustmentReasonsScreen extends LitElement {
   #reasonForm(errors: FieldErrors) {
     const draft = this.draft!;
     const editor = this.editor!;
-    const languages = mainContentLanguages(currentContentLanguages().languages);
+    const languages = this.#languages();
+    const language = languages[0]!;
     const isVoid = draft.kind === "void";
     return html`<wt-segmented-control
         name="kind"
@@ -1306,23 +1306,29 @@ export class AdjustmentReasonsScreen extends LitElement {
       ></wt-input>
       <fieldset aria-describedby=${errors.names ? "error-names" : nothing}>
         <legend>${t("adjustments.field.names")}</legend>
-        ${languages.map(
-          (language) =>
-            html`<wt-input
-              name=${`names-${language}`}
-              label=${tf("adjustments.field.name_in", { language: languageName(language) })}
-              .invalid=${errors.names !== undefined}
-              .value=${draft.names[language] ?? ""}
-              .disabled=${this.busy}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                if (this.editor !== editor || !this.isConnected) return;
-                this.#edit(
-                  { names: { ...this.draft!.names, [language]: event.detail.value } },
-                  editor,
-                );
-              }}
-            ></wt-input>`,
+        <wt-input
+          name=${`names-${language}`}
+          label=${tf("adjustments.field.name_in", { language: languageName(language) })}
+          .invalid=${errors.names !== undefined}
+          .value=${draft.names[language] ?? ""}
+          .disabled=${this.busy}
+          @wt-change=${(event: CustomEvent<{ value: string }>) => {
+            event.stopPropagation();
+            if (this.editor !== editor || !this.isConnected) return;
+            this.#edit({ names: { ...this.draft!.names, [language]: event.detail.value } }, editor);
+          }}
+        ></wt-input>
+        ${this.#translations?.render(
+          languages,
+          draft.name,
+          draft.names,
+          this.busy,
+          (names) =>
+            this.#edit(
+              { names, reviewed: !!this.#translations?.review(names).reviewedNames },
+              editor,
+            ),
+          () => errors.names ?? "",
         )}
         ${this.#fieldError(errors, "names")}
       </fieldset>

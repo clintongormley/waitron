@@ -48,6 +48,9 @@ choose **Ask for approval** and ask someone with **Approve discounts** to enter 
 In **Cancellations and discounts**, open a saved reason in a new tab to keep your place in the
 list. Right-click its name or **Edit** link and choose **Open link in new tab**.
 
+To change a cancellation or discount reason in another language, choose **Edit translations**.
+Choose **Done**, then **Save** in the reason form.
+
 If the reasons or the bill’s discount limit fail to load, choose **Try again**.
 You keep any unsaved change to the limit.
 

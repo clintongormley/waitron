@@ -48,6 +48,9 @@ tria **Demana autorització** i demana a algú amb el permís **Aprova descompte
 A **Cancel·lacions i descomptes**, obre un motiu desat en una pestanya nova per conservar el teu lloc a la
 llista. Fes clic amb el botó dret al nom o a l’enllaç **Edita** i tria **Obre l’enllaç en una pestanya nova**.
 
+Per canviar un motiu de cancel·lació o de descompte en un altre idioma, tria **Edita les traduccions**.
+Prem **Fet** i després **Desa** al formulari del motiu.
+
 Si els motius o el límit de descompte del compte no es carreguen, tria **Torna-ho a provar**.
 Es conserven els canvis del límit que encara no hagis desat.
 
