@@ -1223,6 +1223,10 @@ export class RotaView extends LitElement {
               .area=${this.editor?.area ? areaKey(this.editor.area) : ""}
               .staffRoleId=${this.editor?.staffRoleId ?? ""}
               @shift-close=${() => this.#closeShift()}
+              @shift-reload=${(e: CustomEvent<RotaWeek>) => {
+                this.editor = undefined;
+                this.read = e.detail;
+              }}
               @shift-saved=${() => {
                 this.#closeShift();
                 this.omitted = undefined;

@@ -314,16 +314,16 @@ describe("the rota client", () => {
       body: input,
       live: null,
     });
-    await client.updateRotaShift("a/b", { personId: "marc" });
+    await client.updateRotaShift("a/b", "r&1", { personId: "marc" });
     expect(sent(fetchImpl, 1)).toEqual({
       path: "/management-api/staffing/rota/shifts/a%2Fb",
       method: "PATCH",
-      body: { personId: "marc" },
+      body: { personId: "marc", revision: "r&1" },
       live: null,
     });
-    await client.removeRotaShift("a/b");
+    await client.removeRotaShift("a/b", "r&1");
     expect(sent(fetchImpl, 2)).toEqual({
-      path: "/management-api/staffing/rota/shifts/a%2Fb",
+      path: "/management-api/staffing/rota/shifts/a%2Fb?revision=r%261",
       method: "DELETE",
       body: undefined,
       live: null,

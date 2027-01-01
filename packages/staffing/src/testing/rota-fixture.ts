@@ -29,6 +29,7 @@ export function rotaWeek(week = "2026-11-30"): RotaWeek {
   });
   const shift = (id: string, personId: string, n: number, staffRoleId = "sous") => ({
     shiftId: id,
+    revision: `${id}-opened`,
     personId,
     startsAt: `${day(n)}T08:00:00Z`,
     endsAt: `${day(n)}T16:00:00Z`,

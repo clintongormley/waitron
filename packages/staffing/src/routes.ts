@@ -66,6 +66,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "season.not_found": 404,
   "shift.not_found": 404,
   "shift.invalid": 400,
+  "shift.changed": 409,
   "roster.week_not_empty": 409,
   "roster.not_draft": 409,
   "roster.not_found": 404,
@@ -178,7 +179,7 @@ export const STAFFING_ROUTES: ModuleRoutes = {
 
     const rotaBody = (body: unknown, patch: boolean) => {
       const fields = patch
-        ? ["personId", "startsAt", "endsAt", "area", "staffRoleId"]
+        ? ["revision", "personId", "startsAt", "endsAt", "area", "staffRoleId"]
         : ["week", "businessDay", "personId", "startsAt", "endsAt", "area", "staffRoleId"];
       if (body === null || typeof body !== "object" || Array.isArray(body))
         throw new AppError("management.request_invalid", { field: "body" });
@@ -197,7 +198,7 @@ export const STAFFING_ROUTES: ModuleRoutes = {
         if (field in input) result[field] = requireString(input[field], field);
       }
       for (const field of fields) {
-        if (patch && !(field in input)) continue;
+        if (patch && field !== "revision" && !(field in input)) continue;
         result[field] =
           field === "area"
             ? parseArea(input[field], field)
@@ -255,9 +256,10 @@ export const STAFFING_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const shiftId = normaliseUuid(c.req.param("shiftId"), "shiftId");
         const body = await readRawJsonBody<unknown>(c);
-        await gatedBy("schedule.manage", sessionId, (tx) =>
-          updateRotaShift(tx, shiftId, rotaBody(body, true) as RotaShiftPatch),
-        );
+        await gatedBy("schedule.manage", sessionId, (tx) => {
+          const { revision, ...patch } = rotaBody(body, true);
+          return updateRotaShift(tx, shiftId, revision as string, patch as RotaShiftPatch);
+        });
         return c.body(null, 204);
       }),
     );
@@ -265,7 +267,9 @@ export const STAFFING_ROUTES: ModuleRoutes = {
       run(c, log, async () => {
         const sessionId = requireManagementSession(c);
         const shiftId = normaliseUuid(c.req.param("shiftId"), "shiftId");
-        await gatedBy("schedule.manage", sessionId, (tx) => removeRotaShift(tx, shiftId));
+        await gatedBy("schedule.manage", sessionId, (tx) =>
+          removeRotaShift(tx, shiftId, requireString(c.req.query("revision"), "revision")),
+        );
         return c.body(null, 204);
       }),
     );

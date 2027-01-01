@@ -504,6 +504,61 @@ it.each([
   },
 );
 
+it.each([
+  ["changed", null],
+  ["gone", "This shift is no longer available."],
+  ["published", "This week is already published."],
+] as const)("Reload after a refused save shows the shift as it is now: %s", async (now, notice) => {
+  let later = false;
+  const { screen, request } = await mount(
+    shiftWeek + "station%3Akitchen/shift/filled",
+    managers,
+    (date) => {
+      const read = rotaWeek(date);
+      if (!later) return read;
+      if (now === "changed")
+        Object.assign(read.shifts[0]!, {
+          personId: "marc",
+          area: { kind: "department", id: "restaurant" },
+          revision: "filled-changed",
+        });
+      if (now === "gone") {
+        read.shifts = read.shifts.filter((s) => s.shiftId !== "filled");
+        read.days[1]!.areas[0]!.match.slots[0]!.status = { kind: "unfilled" };
+      }
+      if (now === "published") read.version!.status = "published";
+      return read;
+    },
+  );
+  await expect.poll(() => editor(screen)?.open).toBe(true);
+  const root = () => editor(screen)!.shadowRoot!;
+  const input = (name: string) =>
+    root().querySelector<HTMLElement & { value: string }>(`[name=${name}]`)!;
+  input("startsAt").dispatchEvent(new CustomEvent("wt-change", { detail: { value: "08:00" } }));
+  await editor(screen)!.updateComplete;
+  later = true;
+  const answer = request.getMockImplementation()!;
+  request.mockImplementation(async (path) => {
+    if (path.includes("/rota/shifts/")) throw { code: "shift.changed" };
+    return answer(path);
+  });
+  root().querySelector<HTMLElement>("[data-test=save]")!.click();
+  await expect.poll(() => root().querySelector("[data-reload]")).toBeTruthy();
+  root().querySelector<HTMLElement>("[data-reload]")!.click();
+  if (notice === null) {
+    await expect.poll(() => root().querySelector("[data-reload]")).toBeNull();
+    await expect
+      .poll(() => location.pathname)
+      .toBe(shiftWeek + "department%3Arestaurant/shift/filled");
+    expect(editor(screen)!.open).toBe(true);
+    expect([input("personId").value, input("startsAt").value]).toEqual(["marc", "09:00"]);
+  } else {
+    await expect.poll(() => screen.shadowRoot!.querySelector("wt-banner")?.message).toBe(notice);
+    await expect.poll(() => location.pathname).toBe(shiftWeek + "station%3Akitchen");
+    expect(editor(screen)!.open).toBe(false);
+  }
+});
+
 it("a refresh cannot reopen a closing shift while Back is pending", async () => {
   const { screen, request } = await mount(shiftWeek + "everyone/by/person");
   screen.style.width = "1280px";

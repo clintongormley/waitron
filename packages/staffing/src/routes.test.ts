@@ -36,7 +36,7 @@ import { WORKFORCE_MIGRATIONS, shifts, WorkforceBackend } from "@waitron/workfor
 import { seedVenueWithStaff } from "../test/seed.js";
 import { STAFFING_PERMISSIONS } from "./permissions.js";
 import { STAFFING_ROUTES } from "./routes.js";
-import type { StaffingMonth, StaffRole } from "./staffing-types.js";
+import type { RotaWeek, StaffingMonth, StaffRole } from "./staffing-types.js";
 import type { AreaRef, StaffingBlock } from "./slots.js";
 
 registerModulePermissions(STAFFING_PERMISSIONS);
@@ -1236,12 +1236,22 @@ describe("the rota routes", () => {
     const created = await r.call("POST", `${root}/shifts`, r.manager, input);
     expect(created.status).toBe(201);
     const { shiftId } = (await created.json()) as { shiftId: string };
+    const revision = async () =>
+      (
+        (await (await r.call("GET", `${root}?week=2026-11-30`, r.manager)).json()) as RotaWeek
+      ).shifts.find((s) => s.shiftId === shiftId)!.revision;
     await answers(
-      await r.call("PATCH", `${root}/shifts/${shiftId}`, r.manager, { personId: r.marc }),
+      await r.call("PATCH", `${root}/shifts/${shiftId}`, r.manager, {
+        personId: r.marc,
+        revision: await revision(),
+      }),
       204,
     );
     await answers(
-      await r.call("PATCH", `${root}/shifts/${shiftId}`, r.manager, { cleanupNote: " Sweep " }),
+      await r.call("PATCH", `${root}/shifts/${shiftId}`, r.manager, {
+        cleanupNote: " Sweep ",
+        revision: await revision(),
+      }),
       204,
     );
     const week = (await (await r.call("GET", `${root}?week=2026-11-30`, r.manager)).json()) as {
@@ -1274,13 +1284,15 @@ describe("the rota routes", () => {
       "cleanupNote",
     ]) {
       const response = await r.call("PATCH", `${root}/shifts/${shiftId}`, r.manager, {
+        revision: await revision(),
         [field]: null,
       });
       expect(response.status).toBe(400);
     }
-    await answers(await r.call("DELETE", `${root}/shifts/${shiftId}`, r.manager), 204);
+    const removal = `${root}/shifts/${shiftId}?revision=${await revision()}`;
+    await answers(await r.call("DELETE", removal, r.manager), 204);
     await answers(
-      await r.call("DELETE", `${root}/shifts/${shiftId}`, r.manager),
+      await r.call("DELETE", removal, r.manager),
       404,
       refusal("shift.not_found", { shiftId }),
     );
@@ -1344,7 +1356,14 @@ describe("Rota body references", () => {
     expect(created.status).toBe(201);
     const { shiftId } = (await created.json()) as { shiftId: string };
     await answers(
-      await r.call("PATCH", `${root}/${shiftId}`, r.manager, { area: input.area }),
+      await r.call("PATCH", `${root}/${shiftId}`, r.manager, {
+        area: input.area,
+        revision: (
+          (await (
+            await r.call("GET", "/management-api/staffing/rota?week=2026-11-30", r.manager)
+          ).json()) as RotaWeek
+        ).shifts[0]!.revision,
+      }),
       400,
       refusal("staffing_area.not_found", { area: `department:${input.area.id}` }),
     );
@@ -1358,6 +1377,107 @@ describe("Rota body references", () => {
       400,
       refusal("staff_role.not_found", { staffRoleId: badRole }),
     );
+  });
+});
+
+describe("a shift somebody else changed", () => {
+  const root = "/management-api/staffing/rota";
+  const week = "2026-11-30";
+  async function shared() {
+    const r = await routed();
+    const role = await r.create("Waiter");
+    const original = {
+      personId: r.ana,
+      area: { kind: "department", id: r.departmentId },
+      staffRoleId: role.id,
+      startsAt: "09:00",
+      endsAt: "15:00",
+    };
+    const created = await r.call("POST", `${root}/shifts`, r.manager, {
+      ...original,
+      week,
+      businessDay: "2026-12-01",
+    });
+    const { shiftId } = (await created.json()) as { shiftId: string };
+    const path = `${root}/shifts/${shiftId}`;
+    const read = async () =>
+      (await (await r.call("GET", `${root}?week=${week}`, r.manager)).json()) as RotaWeek;
+    return {
+      ...r,
+      original,
+      shiftId,
+      read,
+      shift: async () => (await read()).shifts[0]!,
+      save: (body: unknown) => r.call("PATCH", path, r.manager, body),
+      remove: (revision?: string) =>
+        r.call(
+          "DELETE",
+          path + (revision === undefined ? "" : `?revision=${encodeURIComponent(revision)}`),
+          r.manager,
+        ),
+    };
+  }
+
+  it("refuses the second manager's save and delete, and keeps the first one's person", async () => {
+    const r = await shared();
+    const opened = await r.shift();
+    await answers(
+      await r.save({ ...r.original, personId: r.marc, revision: opened.revision }),
+      204,
+    );
+    const changed = await r.shift();
+    await answers(
+      await r.save({ ...r.original, startsAt: "10:00", revision: opened.revision }),
+      409,
+      refusal("shift.changed", {}),
+    );
+    expect(await r.shift()).toEqual(changed);
+    await answers(await r.remove(opened.revision), 409, refusal("shift.changed", {}));
+    expect(await r.shift()).toEqual(changed);
+    expect(changed).toMatchObject({ personId: r.marc, startsAt: opened.startsAt });
+  });
+
+  it("serves two saves in a row and a delete, each from the shift as last read", async () => {
+    const r = await shared();
+    for (const startsAt of ["10:00", "11:00"]) {
+      const { revision } = await r.shift();
+      await answers(await r.save({ ...r.original, startsAt, revision }), 204);
+    }
+    expect((await r.shift()).startsAt).toBe("2026-12-01T10:00:00Z");
+    await answers(await r.remove((await r.shift()).revision), 204);
+    expect((await r.read()).shifts).toEqual([]);
+  });
+
+  it("refuses a save and a delete that carry no revision", async () => {
+    const r = await shared();
+    const before = await r.shift();
+    const missing = refusal("management.request_invalid", { field: "revision" });
+    await answers(await r.save(r.original), 400, missing);
+    await answers(await r.save({ ...r.original, revision: 1 }), 400, missing);
+    await answers(await r.remove(), 400, missing);
+    expect(await r.shift()).toEqual(before);
+  });
+
+  it("names the published week before the change to its shift", async () => {
+    const r = await shared();
+    const { revision } = await r.shift();
+    await answers(await r.save({ endsAt: "16:00", revision }), 204);
+    const version = (await r.read()).version!;
+    await withTransaction(suite.db, (t) =>
+      new WorkforceBackend().publishRoster(t, { versionId: version.id }),
+    );
+    const published = refusal("roster.not_draft", { rosterVersionId: version.id });
+    await answers(await r.save({ endsAt: "17:00", revision }), 409, published);
+    await answers(await r.remove(revision), 409, published);
+  });
+
+  it("says a deleted shift is gone", async () => {
+    const r = await shared();
+    const { revision } = await r.shift();
+    await answers(await r.remove(revision), 204);
+    const gone = refusal("shift.not_found", { shiftId: r.shiftId });
+    await answers(await r.save({ endsAt: "17:00", revision }), 404, gone);
+    await answers(await r.remove(revision), 404, gone);
   });
 });
 
