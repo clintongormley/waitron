@@ -1,9 +1,10 @@
 import { columnsFromOverrides } from "./include-folder.js";
 import { storedMenuParts } from "../test/menu-parts.js";
+import { contributedImages } from "../test/contributed-images.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { describe, expect, it, vi } from "vitest";
-import { eq } from "drizzle-orm";
-import { contentLanguageChoices } from "@waitron/shared";
+import { eq, sql } from "drizzle-orm";
+import { AppError, contentLanguageChoices } from "@waitron/shared";
 import {
   CORE_MIGRATIONS,
   menus,
@@ -617,6 +618,12 @@ describe("translation cell batch boundaries", () => {
       }),
     ],
     ["malformed expected", (e: TranslationCellEdit) => ({ edits: [{ ...e, expected: "{" }] })],
+    [
+      "a value nested too deeply to measure",
+      (e: TranslationCellEdit) => ({
+        edits: [{ ...e, text: JSON.parse('{"0":'.repeat(20_000) + "1" + "}".repeat(20_000)) }],
+      }),
+    ],
   ] as const)("refuses %s before any query or write", async (_name, mutate) => {
     const ids = await fixture();
     const [e] = await edits([ref("product", ids.product)]);
@@ -921,5 +928,80 @@ describe("translation cell batch boundaries", () => {
       }
     }
     expect(after).toEqual(before);
+  });
+});
+
+describe("names another module contributes", () => {
+  /** One image, whose names are kept here and written only by the contribution. */
+  function images(refusal?: Error) {
+    let held: object = { es: "CLIENT terraza", fr: "CLIENT terrasse" };
+    const contribution = contributedImages(
+      () => sql`select 'terrace' as id, 'STAFF terrace' as name, ${JSON.stringify(held)} as names`,
+      {
+        writeNames: vi.fn(async (_tx, _id, names) => {
+          if (refusal) throw refusal;
+          held = names;
+        }),
+      },
+    );
+    return { contribution, context: { ...context, contributions: [contribution] } };
+  }
+  async function saveBoth(given: ReturnType<typeof images>) {
+    const refs = [ref("image", "terrace", "en"), ref("image", "terrace", "ca")];
+    return app(async (tx) => {
+      const { cells } = await resolveTranslationCells(tx, refs, given.context);
+      const edits = cells.map((cell, i) => ({
+        ...refs[i]!,
+        expected: cell.expected,
+        text: `CLIENT terrace ${cell.language}`,
+      }));
+      return saveContentTranslations(tx, { edits }, given.context);
+    });
+  }
+
+  it("hands the module the whole set of names, keeping the languages not edited", async () => {
+    await fixture();
+    const given = images();
+    const { saved } = await saveBoth(given);
+    expect(given.contribution.writeNames).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      "terrace",
+      {
+        es: "CLIENT terraza",
+        fr: "CLIENT terrasse",
+        en: "CLIENT terrace en",
+        ca: "CLIENT terrace ca",
+      },
+      "es",
+    );
+    expect(saved.map(({ language, text }) => [language, text])).toEqual([
+      ["en", "CLIENT terrace en"],
+      ["ca", "CLIENT terrace ca"],
+    ]);
+  });
+
+  it.each([
+    [
+      "the language it names",
+      new AppError("content.translation_required", { language: "ca" }),
+      "ca",
+    ],
+    ["the first edited language", new AppError("content.translation_invalid", {}), "en"],
+  ])("reports the module's refusal against %s", async (_name, cause, language) => {
+    await fixture();
+    await expect(saveBoth(images(cause))).rejects.toMatchObject({
+      code: "content.translation_refused",
+      params: {
+        ...ref("image", "terrace", language),
+        causeCode: cause.code,
+        causeParams: cause.params,
+      },
+    });
+  });
+
+  it("passes on any other failure of the module unchanged", async () => {
+    await fixture();
+    const cause = new Error("disk full");
+    await expect(saveBoth(images(cause))).rejects.toBe(cause);
   });
 });

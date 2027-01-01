@@ -401,32 +401,3 @@ export async function listTranslationGapRows(
     order by ${POSITION}, id`);
   return result.rows;
 }
-
-export function projectTranslationTarget(
-  entry: Extract<ResolvedTranslationTarget, { state: "present" }>,
-  names: Record<string, string>,
-  inheritedNames: Record<string, string>,
-  language: string,
-  required: string[],
-): Extract<ResolvedTranslationTarget, { state: "present" }> {
-  const effective = { ...inheritedNames, ...names };
-  const target = {
-    ...entry.target,
-    reason: "partial" as const,
-    name: entry.target.name,
-    selectedText: names[language] ?? null,
-    defaultText: names[entry.config.defaultLanguage] ?? null,
-    effectiveSelectedText: effective[language] ?? null,
-    effectiveDefaultText: effective[entry.config.defaultLanguage] ?? null,
-    defaultRequired: !(effective[entry.config.defaultLanguage] ?? "").trim(),
-  };
-  return {
-    ...entry,
-    names,
-    inheritedNames,
-    target: {
-      ...target,
-      expected: token(target, entry.config, required, language, entry.structure, inheritedNames),
-    },
-  };
-}
