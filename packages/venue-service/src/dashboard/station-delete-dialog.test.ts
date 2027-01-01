@@ -517,16 +517,26 @@ it("permanent delete closes after a successful write even when refresh fails", a
   expect(api.deleteStation).toHaveBeenCalledTimes(1);
 });
 
-it("names the staff role losing this assignment before deletion", async () => {
+it("names the affected roles separately from the printer settings", async () => {
+  const targets = [
+    { id: "cook", name: "Chef" },
+    { id: "bar", name: "Waiter" },
+  ];
   const { screen } = await mountDelete({
     getStationDeleteImpact: vi.fn().mockResolvedValue({
       ...allowedImpact,
-      removes: [{ key: "staff_roles", count: 1, targets: [{ id: "cook", name: "Chef" }] }],
+      removes: [
+        { key: "station_printers", count: 1, targets: [{ id: "p", name: "Thermal" }] },
+        { key: "staff_roles", count: 2, targets },
+      ],
     }),
   });
   const dialog = await openDelete(screen);
   await ready(dialog);
-  expect(dialog.shadowRoot!.textContent).toContain(
-    "This place will be removed from the staff role Chef.",
-  );
+  expect(
+    [...dialog.shadowRoot!.querySelectorAll(".summary")].map((line) => line.textContent.trim()),
+  ).toEqual([
+    "This place will be removed from the staff roles Chef and Waiter.",
+    "It comes off Thermal.",
+  ]);
 });

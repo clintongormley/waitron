@@ -1093,8 +1093,8 @@ const en = {
 } as const;
 
 const es: Record<keyof typeof en, string> = {
-  "venue.delete_item_staff_roles_one": "Se quitará este lugar del rol de personal {names}.",
-  "venue.delete_item_staff_roles": "Se quitará este lugar de los roles de personal {names}.",
+  "venue.delete_item_staff_roles_one": "Se quitará este sitio del rol de personal {names}.",
+  "venue.delete_item_staff_roles": "Se quitará este sitio de los roles de personal {names}.",
   "period.not_yet":
     "{name} no estará a la venta hasta el {date}. Hasta entonces no se podrá pedir nada de esta carta.",
   "period.unpublished":

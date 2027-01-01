@@ -744,6 +744,14 @@ describe("service deletion", () => {
         })
         .returning({ id: staffRoles.id }),
     );
+    await run((tx) =>
+      tx.insert(staffRoles).values({
+        name: "Dining role",
+        hiddenAt: NOW.toISOString(),
+        worksInDepartmentIds: [f.dining],
+        worksInStationIds: [],
+      }),
+    );
     const before = await run((tx) =>
       serviceDelete.readDepartmentDeleteImpact(tx, noFloor, f.dining, NOW),
     );

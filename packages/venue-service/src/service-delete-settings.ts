@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   staffRoles,
   readSettings,
@@ -48,7 +48,12 @@ export async function staffRoleRemovals(
   const roles = await tx
     .select({ id: staffRoles.id, name: staffRoles.name })
     .from(staffRoles)
-    .where(sql`exists (select 1 from json_each(${column}) where value = ${id})`);
+    .where(
+      and(
+        isNull(staffRoles.hiddenAt),
+        sql`exists (select 1 from json_each(${column}) where value = ${id})`,
+      ),
+    );
   return roles.length ? [{ key: "staff_roles", count: roles.length, targets: targets(roles) }] : [];
 }
 
