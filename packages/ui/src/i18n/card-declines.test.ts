@@ -6,7 +6,7 @@ it("keeps a reader that did not answer distinct from a bank decline", () => {
   expect(cardDeclineKey("unknown")).toBeUndefined();
 });
 
-it("gives each reader reason its own explanation in every till language", () => {
+it("maps known declines to specific keys with non-generic wording", () => {
   const cases = {
     keep_card: "lost_card stolen_card pickup_card",
     insufficient_funds: "insufficient_funds",
@@ -33,12 +33,15 @@ it("gives each reader reason its own explanation in every till language", () => 
     cancelled: "customer_canceled",
   };
   const { en, es, ca, valencia, gl, eu } = cardDeclines;
+  const languages = [en, es, ca, { ...ca, ...valencia }, gl, eu];
+  for (const words of languages) {
+    for (const [key, text] of Object.entries(words)) expect(text, key).toMatch(/\S/);
+  }
   for (const [message, reasons] of Object.entries(cases)) {
     for (const reason of reasons.split(" ")) {
       const key = cardDeclineKey(reason);
       expect(key, reason).toBe("card." + message);
-      for (const words of [en, es, ca, { ...ca, ...valencia }, gl, eu]) {
-        expect(words[key!]).toMatch(/\S/);
+      for (const words of languages) {
         expect(words[key!]).not.toBe(words["card.declined"]);
       }
     }
