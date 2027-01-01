@@ -4,7 +4,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   devices,
   deviceProfiles,
@@ -337,9 +337,27 @@ describe("till kitchen-entry counts", () => {
         ],
       }),
     );
-    const response = await counts(f);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ [grill]: 3000 });
+    const allergies = vi.spyOn(VENUE_SERVICE, "readTicketAllergies");
+    try {
+      const response = await counts(f);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ [grill]: 3000 });
+      expect(allergies).not.toHaveBeenCalled();
+    } finally {
+      allergies.mockRestore();
+    }
+    await inTx(v, async (tx) => {
+      const [dish] = await tx
+        .update(ticketItems)
+        .set({ quantity: 3000 })
+        .where(eq(ticketItems.id, burger[0]!))
+        .returning({ lineId: ticketItems.workingOrderLineId });
+      await tx
+        .update(workingOrderLines)
+        .set({ quantity: 3000, servedQuantity: 1000, soldInEach: true, unitName: { en: "Each" } })
+        .where(eq(workingOrderLines.id, dish!.lineId));
+    });
+    expect(await (await counts(f)).json()).toEqual({ [grill]: 4000 });
     await hideKitchen(f);
     expect(await (await counts(f)).json()).toEqual({});
   });

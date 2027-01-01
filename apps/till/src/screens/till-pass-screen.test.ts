@@ -1798,7 +1798,7 @@ describe("A773 pass screen: a till's configured Pass", () => {
   const aged = (key: string, minutes: number) =>
     passCard({
       key,
-      items: [passItem({ id: `${key}-item`, queuedAt: minutesAgo(minutes), band: "fresh" })],
+      items: [passItem({ id: `${key}-item`, queuedAt: minutesAgo(minutes) })],
     });
 
   it("shows a delivered extra's allergen on the configured Pass", async () => {
@@ -1839,7 +1839,7 @@ describe("A773 pass screen: a till's configured Pass", () => {
     expect(inBoard(el).querySelector(".modifier-answer")!.textContent).toBe("PTO: PH");
   });
 
-  it("colours each card by its dishes' age on the screen's clock, not the server's band, and marks only a forgotten dish", async () => {
+  it("colours each card by its dishes' age on the screen's clock, and marks only a forgotten dish", async () => {
     const { el } = await mountAll(
       passBoard({ inProgress: [aged("fresh", 1), aged("overdue", 12), aged("forgotten", 16)] }),
     );

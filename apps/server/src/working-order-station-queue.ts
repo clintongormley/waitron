@@ -21,7 +21,6 @@ import {
   type KitchenAllergyBlock,
   type OptionSnapshot,
   type DietProfile,
-  type TimingBand,
   type Dining,
   type StationThresholds,
   type BumpMode,
@@ -31,9 +30,8 @@ import {
   QUANTITY_SCALE,
   kitchenPresentationName,
   expandDietaryDeclarations,
-  classifyBand,
 } from "@waitron/shared";
-import { inArray, eq, type SQL, and, sql } from "drizzle-orm";
+import { inArray, eq, type SQL, and, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { readFormerNumbers } from "./former-numbers.js";
 import { type KitchenPhase, kitchenPhase } from "./kitchen-phase.js";
@@ -67,13 +65,6 @@ interface UnservedLine {
  */
 export function parseUnservedLines(value: string): UnservedLine[] {
   return JSON.parse(value) as UnservedLine[];
-}
-/**
- * Whole minutes from a stored ISO stamp to `nowMs`, floored. Callers read the clock ONCE per query,
- * so every row of one board is aged against one instant.
- */
-export function minutesSince(stamp: string, nowMs: number): number {
-  return Math.floor((nowMs - Date.parse(stamp)) / 60_000);
 }
 /** The LIVE course row an item's snapshotted `course_id` names. Not filtered by `active`, so a course
  *  deleted after the item was fired still names its header. */
@@ -167,8 +158,6 @@ export interface StationQueueItem {
   /** Snapshotted at fire, so a later draft edit never changes what the kitchen already sees. */
   note: string | null;
   queuedAt: string;
-  /** The age band at fetch time; the client re-ticks it locally afterwards. */
-  band: TimingBand;
 }
 /** One item of the order at another station, shown in this station's card. */
 export interface ElsewhereItem {
@@ -241,7 +230,7 @@ export function queueExtrasQuery(tx: Transaction, lineIds: string[]) {
 /**
  * Queue lines' child modifiers and cross references, then each line's own allergens and diet.
  */
-export async function readQueueSubItems(
+async function readQueueSubItems(
   tx: Transaction,
   lineIds: string[],
 ): Promise<{
@@ -357,7 +346,7 @@ export async function readQueueSubItems(
   }
   return { modifiersByParent, crossRefsByLine, asServedByParent };
 }
-export const queueGroupColumns = {
+const queueGroupColumns = {
   partyId: parties.id,
   partyRevision: parties.revision,
   groupId: orderGroups.id,
@@ -373,7 +362,7 @@ function queueParty(row: {
 }): QueueParty | undefined {
   return row.partyId === null ? undefined : { id: row.partyId, revision: row.partyRevision! };
 }
-export function queueGroup(
+function queueGroup(
   row: {
     groupId: string | null;
     groupPosition: number | null;
@@ -420,6 +409,26 @@ function onStationQueues(stationIds: readonly string[]): SQL | undefined {
     kitchenWork(),
   );
 }
+export async function readCookingQuantities(tx: Transaction, stationIds: readonly string[]) {
+  return tx
+    .select({
+      stationId: ticketItems.stationId,
+      quantity: sql<number>`${firedQuantity} - ${workingOrderLines.servedQuantity}`,
+      unitName: workingOrderLines.unitName,
+      soldInEach: workingOrderLines.soldInEach,
+    })
+    .from(ticketItems)
+    .innerJoin(workingOrderLines, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+    .innerJoin(workingOrders, eq(workingOrderLines.workingOrderId, workingOrders.id))
+    .innerJoin(kitchenStations, eq(ticketItems.stationId, kitchenStations.id))
+    .where(
+      and(
+        onStationQueues(stationIds),
+        isNotNull(ticketItems.firedAt),
+        ne(ticketItems.state, "ready"),
+      ),
+    );
+}
 /** Whether {@link listStationQueue} lists anything at `stationId`, without reading it. */
 export async function stationHasWork(tx: Transaction, stationId: string): Promise<boolean> {
   const [item] = await tx
@@ -441,63 +450,75 @@ function stationQueueGroup(
   const goesWith = passStations.get(group.id);
   return goesWith === undefined ? group : { ...group, goesWith };
 }
-/** Each of `stationIds`' {@link listStationQueue}, read together. */
-export async function listStationQueues(
-  tx: Transaction,
-  stationIds: readonly string[],
-  relatedStations?: readonly string[],
-): Promise<Map<string, StationQueueGroup[]>> {
-  const queues = new Map(stationIds.map((id) => [id, [] as StationQueueGroup[]]));
-  if (stationIds.length === 0) return queues;
-  const rows = await tx
-    .select({
-      stationId: ticketItems.stationId,
-      itemId: ticketItems.id,
-      workingOrderLineId: ticketItems.workingOrderLineId,
-      state: ticketItems.state,
-      queuedAt: ticketItems.queuedAt,
-      // Customer-facing text is deliberately not read: a cook reads the kitchen name.
-      name: workingOrderLines.name,
-      kitchenName: workingOrderLines.kitchenName,
-      variantName: workingOrderLines.variantName,
-      variantKitchenName: workingOrderLines.variantKitchenName,
-      optionSnapshots: workingOrderLines.optionSnapshots,
-      quantity: sql<number>`${firedQuantity} - ${workingOrderLines.servedQuantity}`,
-      unitName: workingOrderLines.unitName,
-      hardwareUnit: workingOrderLines.hardwareUnit,
-      unitPrecision: workingOrderLines.unitPrecision,
-      lineNo: workingOrderLines.lineNo,
-      courseId: ticketItems.courseId,
-      courseName: kitchenCourses.name,
-      courseDisplayOrder: kitchenCourses.displayOrder,
-      firedAt: ticketItems.firedAt,
-      requestedAt: ticketItems.requestedAt,
-      readyAt: ticketItems.readyAt,
-      passControlled: ticketItems.passControlled,
-      // The fire-time snapshot, not the live line.
-      note: ticketItems.note,
-      orderId: workingOrders.id,
-      orderNumber: workingOrders.orderNumber,
-      status: workingOrders.status,
-      dining: workingOrders.dining,
-      ...queueGroupColumns,
-      warmAfterMinutes: kitchenStations.warmAfterMinutes,
-      overdueAfterMinutes: kitchenStations.overdueAfterMinutes,
-      forgottenAfterMinutes: kitchenStations.forgottenAfterMinutes,
-      showsRestOfOrder: kitchenStations.showsRestOfOrder,
-      bumpMode: kitchenStations.bumpMode,
-    })
-    .from(ticketItems)
-    .innerJoin(workingOrderLines, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
-    .innerJoin(workingOrders, eq(workingOrderLines.workingOrderId, workingOrders.id))
-    .innerJoin(kitchenStations, eq(ticketItems.stationId, kitchenStations.id))
-    // Not filtered by `active`: a course deleted after the item was fired still names its header.
-    .leftJoin(kitchenCourses, eq(ticketItems.courseId, kitchenCourses.id))
-    .leftJoin(parties, eq(parties.id, workingOrders.partyId))
-    .leftJoin(orderGroups, eq(orderGroups.id, workingOrderLines.groupId))
-    .where(onStationQueues(stationIds))
-    .orderBy(ticketItems.queuedAt, workingOrders.orderNumber, workingOrderLines.lineNo);
+export const kitchenItemColumns = {
+  stationId: ticketItems.stationId,
+  itemId: ticketItems.id,
+  lineId: ticketItems.workingOrderLineId,
+  state: ticketItems.state,
+  queuedAt: ticketItems.queuedAt,
+  // Customer-facing text is deliberately not read: a cook reads the kitchen name.
+  name: workingOrderLines.name,
+  kitchenName: workingOrderLines.kitchenName,
+  variantName: workingOrderLines.variantName,
+  variantKitchenName: workingOrderLines.variantKitchenName,
+  optionSnapshots: workingOrderLines.optionSnapshots,
+  quantity: sql<number>`${firedQuantity} - ${workingOrderLines.servedQuantity}`,
+  unitName: workingOrderLines.unitName,
+  hardwareUnit: workingOrderLines.hardwareUnit,
+  unitPrecision: workingOrderLines.unitPrecision,
+  lineNo: workingOrderLines.lineNo,
+  courseId: ticketItems.courseId,
+  courseName: kitchenCourses.name,
+  courseDisplayOrder: kitchenCourses.displayOrder,
+  firedAt: ticketItems.firedAt,
+  requestedAt: ticketItems.requestedAt,
+  readyAt: ticketItems.readyAt,
+  passControlled: ticketItems.passControlled,
+  // The fire-time snapshot, not the live line.
+  note: ticketItems.note,
+  orderId: workingOrders.id,
+  orderNumber: workingOrders.orderNumber,
+  dining: workingOrders.dining,
+  ...queueGroupColumns,
+  warmAfterMinutes: kitchenStations.warmAfterMinutes,
+  overdueAfterMinutes: kitchenStations.overdueAfterMinutes,
+  forgottenAfterMinutes: kitchenStations.forgottenAfterMinutes,
+};
 
+function stationRows(tx: Transaction, stationIds: readonly string[]) {
+  return (
+    tx
+      .select({
+        ...kitchenItemColumns,
+        status: workingOrders.status,
+        showsRestOfOrder: kitchenStations.showsRestOfOrder,
+        bumpMode: kitchenStations.bumpMode,
+      })
+      .from(ticketItems)
+      .innerJoin(workingOrderLines, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
+      .innerJoin(workingOrders, eq(workingOrderLines.workingOrderId, workingOrders.id))
+      .innerJoin(kitchenStations, eq(ticketItems.stationId, kitchenStations.id))
+      // Not filtered by `active`: a course deleted after the item was fired still names its header.
+      .leftJoin(kitchenCourses, eq(ticketItems.courseId, kitchenCourses.id))
+      .leftJoin(parties, eq(parties.id, workingOrders.partyId))
+      .leftJoin(orderGroups, eq(orderGroups.id, workingOrderLines.groupId))
+      .where(onStationQueues(stationIds))
+      .orderBy(ticketItems.queuedAt, workingOrders.orderNumber, workingOrderLines.lineNo)
+  );
+}
+
+type KitchenRow = Pick<
+  Awaited<ReturnType<typeof stationRows>>[number],
+  keyof typeof kitchenItemColumns
+>;
+
+export async function readKitchenItems(
+  tx: Transaction,
+  rows: KitchenRow[],
+  orderIds: string[],
+  otherLineIds: string[] = [],
+) {
+  const lineIds = rows.map((row) => row.lineId);
   const allergies = await VENUE_SERVICE.readTicketAllergies(
     tx,
     rows.map((row) => row.itemId),
@@ -506,27 +527,11 @@ export async function listStationQueues(
     tx,
     rows.flatMap((row) => (row.groupPartyId === null ? [] : [row.groupPartyId])),
   );
-  const passStations = await passStationsByGroup(tx, [
-    ...new Set(rows.flatMap((row) => (row.groupId === null ? [] : [row.groupId]))),
-  ]);
-  const lastMoves = await readStationQueueMoves(
-    tx,
-    rows.map((row) => row.workingOrderLineId),
-  );
   const { modifiersByParent, crossRefsByLine, asServedByParent } = await readQueueSubItems(
     tx,
-    rows.map((row) => row.workingOrderLineId),
+    lineIds,
   );
-  const soldInEach = await VENUE_SERVICE.readLinesSoldInEach(
-    tx,
-    rows.map((row) => row.workingOrderLineId),
-  );
-  const lateMarks = await VENUE_SERVICE.readLateSendMarks(
-    tx,
-    rows.map((row) => row.workingOrderLineId),
-  );
-
-  const orderIds = [...new Set(rows.map((row) => row.orderId))];
+  const soldInEach = await VENUE_SERVICE.readLinesSoldInEach(tx, lineIds);
   const kitchenNotes = await readOrderKitchenNotes(tx, orderIds);
   const heldAllergies = await readHeldAllergies(
     tx,
@@ -534,6 +539,73 @@ export async function listStationQueues(
     kitchenNotes,
   );
 
+  const unitNames = await readStaffUnitNames(tx, [...lineIds, ...otherLineIds]);
+  const former = await readFormerNumbers(tx, orderIds);
+  const counters = await collectionCounterNames(tx, orderIds);
+
+  function dish(row: KitchenRow) {
+    const thresholds: StationThresholds = {
+      warmAfterMinutes: row.warmAfterMinutes,
+      overdueAfterMinutes: row.overdueAfterMinutes,
+      forgottenAfterMinutes: row.forgottenAfterMinutes,
+    };
+    const group = queueGroup(row, numberLabels);
+    const item = {
+      id: row.itemId,
+      allergy: allergies.get(row.itemId)?.originalBlock ?? null,
+      name: kitchenPresentationName(row),
+      optionSnapshots: row.optionSnapshots,
+      unitName: unitNames.get(row.lineId) ?? row.unitName,
+      ...unitCode(row.hardwareUnit),
+      unitPrecision: row.unitPrecision,
+      soldInEach: soldInEach.has(row.lineId),
+      state: row.state,
+      firedAt: row.firedAt,
+      note: row.note,
+      modifiers: modifiersByParent.get(row.lineId) ?? [],
+      ...optional("crossRefs", crossRefsByLine.get(row.lineId)),
+      asServed: asServedByParent.get(row.lineId)?.asServed ?? {
+        allergens: {},
+        pending: true,
+      },
+      asServedDiet: asServedByParent.get(row.lineId)?.asServedDiet ?? {
+        vegan: "unknown" as const,
+        vegetarian: "unknown" as const,
+        contains: [],
+      },
+      queuedAt: row.queuedAt,
+    };
+    const course =
+      row.courseId === null
+        ? null
+        : { id: row.courseId, name: row.courseName!, displayOrder: row.courseDisplayOrder! };
+    return { item, group, thresholds, course };
+  }
+  return { dish, kitchenNotes, heldAllergies, unitNames, former, counters };
+}
+
+/** Each of `stationIds`' {@link listStationQueue}, read together. */
+export async function listStationQueues(
+  tx: Transaction,
+  stationIds: readonly string[],
+  relatedStations?: readonly string[],
+): Promise<Map<string, StationQueueGroup[]>> {
+  const queues = new Map(stationIds.map((id) => [id, [] as StationQueueGroup[]]));
+  if (stationIds.length === 0) return queues;
+  const rows = await stationRows(tx, stationIds);
+  const passStations = await passStationsByGroup(tx, [
+    ...new Set(rows.flatMap((row) => (row.groupId === null ? [] : [row.groupId]))),
+  ]);
+  const lastMoves = await readStationQueueMoves(
+    tx,
+    rows.map((row) => row.lineId),
+  );
+  const lateMarks = await VENUE_SERVICE.readLateSendMarks(
+    tx,
+    rows.map((row) => row.lineId),
+  );
+
+  const orderIds = [...new Set(rows.map((row) => row.orderId))];
   const restOrderIds =
     relatedStations === undefined
       ? [...new Set(rows.filter((row) => row.showsRestOfOrder).map((row) => row.orderId))]
@@ -545,17 +617,19 @@ export async function listStationQueues(
     restOrderIds,
     relatedStations,
   );
+  const restLineIds = [...rest.values()].flatMap((items) =>
+    items.map((item) => item.workingOrderLineId),
+  );
   const restSoldInEach =
     restOrderIds.length > 0
-      ? await VENUE_SERVICE.readLinesSoldInEach(
-          tx,
-          [...rest.values()].flatMap((items) => items.map((item) => item.workingOrderLineId)),
-        )
+      ? await VENUE_SERVICE.readLinesSoldInEach(tx, restLineIds)
       : new Set<string>();
-  const unitNames = await readStaffUnitNames(tx, [
-    ...rows.map((row) => row.workingOrderLineId),
-    ...[...rest.values()].flatMap((items) => items.map((item) => item.workingOrderLineId)),
-  ]);
+  const { dish, kitchenNotes, heldAllergies, unitNames, former, counters } = await readKitchenItems(
+    tx,
+    rows,
+    orderIds,
+    restLineIds,
+  );
 
   const nowMs = Date.now();
   const printProblems = await stationOrdersWithPrintProblem(
@@ -564,19 +638,13 @@ export async function listStationQueues(
     orderIds,
     new Date(nowMs),
   );
-  const former = await readFormerNumbers(tx, orderIds);
-  const counters = await collectionCounterNames(tx, orderIds);
   const places = await readOrderPlaces(tx, orderIds, { withShortNames: true });
   // Each Map keeps insertion order, so groups come out oldest-first.
   const groupsAt = new Map(stationIds.map((id) => [id, new Map<string, StationQueueGroup>()]));
   for (const row of rows) {
     const { stationId, showsRestOfOrder } = row;
     const groups = groupsAt.get(stationId)!;
-    const thresholds: StationThresholds = {
-      warmAfterMinutes: row.warmAfterMinutes,
-      overdueAfterMinutes: row.overdueAfterMinutes,
-      forgottenAfterMinutes: row.forgottenAfterMinutes,
-    };
+    const { item, group: orderGroup, thresholds, course } = dish(row);
     let group = groups.get(row.orderId);
     if (group === undefined) {
       const place = places.get(row.orderId)!;
@@ -624,7 +692,7 @@ export async function listStationQueues(
       };
       groups.set(row.orderId, group);
     }
-    const move = lastMoves.get(row.workingOrderLineId);
+    const move = lastMoves.get(row.lineId);
     const lastMove =
       move?.toStationId === stationId
         ? {
@@ -635,48 +703,18 @@ export async function listStationQueues(
           }
         : undefined;
     group.items.push({
-      id: row.itemId,
-      allergy: allergies.get(row.itemId)?.originalBlock ?? null,
-      workingOrderLineId: row.workingOrderLineId,
+      ...item,
+      workingOrderLineId: row.lineId,
       ...optional("lastMove", lastMove),
-      ...optional("afterPeriod", lateMarks.get(row.workingOrderLineId)?.periodName),
-      ...(lateMarks.get(row.workingOrderLineId)?.agreed === false
-        ? { afterPeriodUnasked: true as const }
-        : {}),
-      state: row.state,
-      name: kitchenPresentationName(row),
-      optionSnapshots: row.optionSnapshots,
+      ...optional("afterPeriod", lateMarks.get(row.lineId)?.periodName),
+      ...(lateMarks.get(row.lineId)?.agreed === false ? { afterPeriodUnasked: true as const } : {}),
       quantity: thousandthsToDecimal(row.quantity),
-      unitName: unitNames.get(row.workingOrderLineId) ?? row.unitName,
-      ...unitCode(row.hardwareUnit),
-      unitPrecision: row.unitPrecision,
-      soldInEach: soldInEach.has(row.workingOrderLineId),
-      modifiers: modifiersByParent.get(row.workingOrderLineId) ?? [],
-      ...optional("crossRefs", crossRefsByLine.get(row.workingOrderLineId)),
-      asServed: asServedByParent.get(row.workingOrderLineId)?.asServed ?? {
-        allergens: {},
-        pending: true,
-      },
-      asServedDiet: asServedByParent.get(row.workingOrderLineId)?.asServedDiet ?? {
-        vegan: "unknown",
-        vegetarian: "unknown",
-        contains: [],
-      },
-      // A non-null `course_id` always matches a `kitchen_courses` row: the foreign key guarantees it.
-      course:
-        row.courseId === null
-          ? null
-          : { id: row.courseId, name: row.courseName!, displayOrder: row.courseDisplayOrder! },
-      ...optional("group", stationQueueGroup(queueGroup(row, numberLabels), passStations)),
+      course,
+      ...optional("group", stationQueueGroup(orderGroup, passStations)),
       phase: kitchenPhase(row),
       requestedAt: row.requestedAt,
-      firedAt: row.firedAt,
       readyAt: row.readyAt,
       passControlled: row.passControlled,
-      note: row.note,
-      queuedAt: row.queuedAt,
-      // Rounded to the whole minute first: what the bands were tuned against.
-      band: classifyBand(nowMs - minutesSince(row.queuedAt, nowMs) * 60_000, nowMs, thresholds),
     });
   }
   for (const [stationId, groups] of groupsAt) queues.set(stationId, [...groups.values()]);

@@ -5,6 +5,7 @@ import { createStation, createCourse, setProductCourse } from "./kitchen.js";
 import { readScopedPassBoard } from "./pass-board.js";
 import { setupPartyVenue, seat, orderForParty, split, join, inTx } from "./testing/party-venue.js";
 import {
+  passBand,
   EVERY,
   boardOrderIds,
   boardCards,
@@ -213,7 +214,7 @@ describe("the pass board (cross-station expo/pass read)", () => {
   // Kitchen timing alerts — the expo spans stations, so PER-ITEM thresholds
   // (Controller Ruling A) prove the join resolved each item's OWN station, not another's (CLAUDE.md §3's
   // correlated-subquery caution: a wrong join binds to the wrong row silently).
-  it("carries each item's own station thresholds and band", async () => {
+  it("carries each item's own station thresholds and time", async () => {
     const { cfg } = await setupVenue();
     await withTransaction(db, async (tx) => {
       await createStation(tx, { name: "Kitchen", isDefault: true }); // 5/10/15 defaults
@@ -246,13 +247,13 @@ describe("the pass board (cross-station expo/pass read)", () => {
         overdueAfterMinutes: 10,
         forgottenAfterMinutes: 15,
       });
-      expect(soupOut.band).toBe("fresh");
+      expect(passBand(soupOut, Date.now())).toBe("fresh");
       expect(oliveOut.thresholds).toEqual({
         warmAfterMinutes: 2,
         overdueAfterMinutes: 4,
         forgottenAfterMinutes: 6,
       });
-      expect(oliveOut.band).toBe("overdue"); // 5 >= 4 (overdue), < 6 (forgotten)
+      expect(passBand(oliveOut, Date.now())).toBe("overdue"); // 5 >= 4 (overdue), < 6 (forgotten)
       expect(typeof oliveOut.queuedAt).toBe("string");
       const board = await readScopedPassBoard(tx, EVERY);
       expect(
@@ -263,7 +264,7 @@ describe("the pass board (cross-station expo/pass read)", () => {
     });
   });
 
-  it("drops a served line and its timing band from the pass board", async () => {
+  it("drops a served line from the pass board", async () => {
     const { cfg } = await setupVenue();
     await withTransaction(db, async (tx) => {
       await createStation(tx, { name: "Kitchen", isDefault: true }); // 5/10/15 defaults
@@ -282,7 +283,9 @@ describe("the pass board (cross-station expo/pass read)", () => {
       );
 
       const bands = async () =>
-        Object.fromEntries((await passItems(tx)).map((item) => [item.id, item.band]));
+        Object.fromEntries(
+          (await passItems(tx)).map((item) => [item.id, passBand(item, Date.now())]),
+        );
       expect(await bands()).toEqual({ [rows[0]!.id]: "overdue", [rows[1]!.id]: "fresh" });
 
       // Serve the overdue line — it drops off the clock. Line 2 is still unserved but fresh.

@@ -3,10 +3,13 @@ import { stringToThousandths } from "@waitron/shared";
 import type { DeviceBinding } from "./device-session.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { passScopeOf, readScopedPassBoard } from "./pass-board.js";
-import { listStationQueues } from "./working-order-station-queue.js";
+import { readCookingQuantities } from "./working-order-station-queue.js";
 
-function dishCount(quantity: string, item: { unitName: unknown; soldInEach: boolean }): number {
-  return item.unitName != null && !item.soldInEach ? 1000 : stringToThousandths(quantity);
+function dishCount(
+  quantity: number,
+  item: { unitName: unknown; soldInEach: boolean | null },
+): number {
+  return item.unitName != null && !item.soldInEach ? 1000 : quantity;
 }
 
 export async function readKitchenEntryCounts(db: Database, device: DeviceBinding) {
@@ -14,24 +17,13 @@ export async function readKitchenEntryCounts(db: Database, device: DeviceBinding
   if (!screen?.available) return {};
   if (screen.kind === "station") {
     if (!device.capabilities.includes("show-station")) return {};
-    const queues = await listStationQueues(
-      db,
-      screen.stations.map(({ id }) => id),
-    );
-    return Object.fromEntries(
-      Array.from(queues, ([id, groups]) => [
-        id,
-        groups
-          .flatMap(({ items }) => items)
-          .reduce(
-            (sum, item) =>
-              item.firedAt !== null && item.state !== "ready"
-                ? sum + dishCount(item.quantity, item)
-                : sum,
-            0,
-          ),
-      ]),
-    );
+    const stationIds = screen.stations.map(({ id }) => id);
+    const counts = new Map(stationIds.map((id) => [id, 0]));
+    const rows = await readCookingQuantities(db, stationIds);
+    for (const row of rows) {
+      counts.set(row.stationId, counts.get(row.stationId)! + dishCount(row.quantity, row));
+    }
+    return Object.fromEntries(counts);
   }
   if (!device.capabilities.includes("show-expo")) return {};
   const board = await readScopedPassBoard(db, passScopeOf(screen), {
@@ -41,7 +33,10 @@ export async function readKitchenEntryCounts(db: Database, device: DeviceBinding
   const ready = board.ready
     .flatMap(({ items }) => items)
     .reduce(
-      (sum, item) => (item.visible && !item.informational ? sum + dishCount(item.qty, item) : sum),
+      (sum, item) =>
+        item.visible && !item.informational
+          ? sum + dishCount(stringToThousandths(item.qty), item)
+          : sum,
       0,
     );
   return { [screen.kind]: ready };

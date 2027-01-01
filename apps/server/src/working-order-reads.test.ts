@@ -24,7 +24,13 @@ import { listTables } from "./tables.js";
 import { listTablesWithState } from "./working-order-table-state.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { readScopedPassBoard } from "./pass-board.js";
-import { boardCards, boardItems, boardOrderIds, EVERY } from "./testing/pass-board-probe.js";
+import {
+  queueBands,
+  boardCards,
+  boardItems,
+  boardOrderIds,
+  EVERY,
+} from "./testing/pass-board-probe.js";
 import { numberBill } from "./testing/bill-identities.js";
 import type { TradingContext } from "./trading-context.js";
 
@@ -150,13 +156,14 @@ describe("the kitchen and floor read models on a real migrated venue", () => {
     expect(table).not.toHaveProperty("enRoute");
   });
 
-  it("lists the station queue with the item's age classified", async () => {
+  it("lists the station queue with the time and thresholds for each item", async () => {
     const groups = await withTransaction(db, async (tx) => {
       return listStationQueue(tx, stationId);
     });
     expect(groups).toHaveLength(1);
     expect(groups[0]!.items).toHaveLength(1);
-    expect(groups[0]!.items[0]).toMatchObject({ state: "ready", band: "fresh" });
+    expect(groups[0]!.items[0]).toMatchObject({ state: "ready" });
+    expect(queueBands(groups[0]!)).toEqual(["fresh"]);
   });
 
   it("puts the order on the pass board under its table", async () => {

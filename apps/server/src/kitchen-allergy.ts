@@ -1,4 +1,6 @@
 import { and, eq, inArray, or, isNull, sql, type GetColumnData } from "drizzle-orm";
+import { partyAllergyGuests } from "@waitron/venue-service";
+import { groupBy } from "./group-by.js";
 import {
   ticketItems,
   orderGroups,
@@ -627,18 +629,30 @@ export async function readHeldAllergies(
   orderIds: Iterable<string>,
   notes: ReadonlyMap<string, KitchenNoteSnapshot>,
 ) {
-  const partiesById = new Map<string, HeldAllergies>();
-  const answers = new Map<string, HeldAllergies>();
-  for (const id of new Set(orderIds)) {
+  const partyByOrder = new Map<string, string>();
+  for (const id of orderIds) {
     const { scope } = notes.get(id)!;
-    if (!("partyId" in scope)) continue;
-    let guests = partiesById.get(scope.partyId);
-    if (!guests) {
-      const party = await VENUE_SERVICE.readPartyAllergy(tx, scope.partyId);
-      guests = party.guests.map(({ who, allergens }) => ({ who, allergens }));
-      partiesById.set(scope.partyId, guests);
-    }
-    if (guests.length) answers.set(id, guests);
+    if ("partyId" in scope) partyByOrder.set(id, scope.partyId);
+  }
+  const answers = new Map<string, HeldAllergies>();
+  if (!partyByOrder.size) return answers;
+  const guests = await tx
+    .select({
+      partyId: partyAllergyGuests.partyId,
+      who: partyAllergyGuests.who,
+      allergens: partyAllergyGuests.allergens,
+    })
+    .from(partyAllergyGuests)
+    .where(inArray(partyAllergyGuests.partyId, [...new Set(partyByOrder.values())]))
+    .orderBy(partyAllergyGuests.position, partyAllergyGuests.id);
+  const byParty = groupBy(guests, (guest) => guest.partyId);
+  for (const [id, partyId] of partyByOrder) {
+    const party = byParty.get(partyId);
+    if (party)
+      answers.set(
+        id,
+        party.map(({ who, allergens }) => ({ who, allergens })),
+      );
   }
   return answers;
 }

@@ -1,3 +1,4 @@
+import { queueBands } from "./testing/pass-board-probe.js";
 import {
   withTransaction,
   workingOrders,
@@ -698,9 +699,7 @@ describe("advanceTicketItem / listStationQueue (bump + queue)", () => {
     });
   });
 
-  // Kitchen timing alerts — the group carries the station's thresholds (Controller
-  // Ruling A), each item its own age band classified against them.
-  it("bands each item by the station's thresholds and carries them on the group", async () => {
+  it("returns each dish's own time and its station's thresholds", async () => {
     const { cfg } = await setupVenue();
     await withTransaction(db, async (tx) => {
       const kitchenStation = await createStation(tx, { name: "Kitchen", isDefault: true }); // 5/10/15 defaults
@@ -726,10 +725,7 @@ describe("advanceTicketItem / listStationQueue (bump + queue)", () => {
       });
       const backdated = group!.items.find((i) => i.id === items[0]!.id)!;
       const fresh = group!.items.find((i) => i.id === items[1]!.id)!;
-      expect(backdated.band).toBe("overdue");
-      expect(fresh.band).toBe("fresh");
-      // Each item carries its OWN queued_at (not just the group's oldest-line anchor) — the widget's
-      // TickingClock re-derives the band from this plus the group's thresholds between refreshes.
+      expect(queueBands({ ...group!, items: [backdated, fresh] })).toEqual(["overdue", "fresh"]);
       expect(typeof backdated.queuedAt).toBe("string");
       expect(typeof fresh.queuedAt).toBe("string");
       expect(backdated.queuedAt).not.toBe(fresh.queuedAt);

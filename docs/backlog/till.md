@@ -672,10 +672,6 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   list that has no recorded answer of its own.
   [The rule](../developers/modifiers.md#ordering-and-stored-facts).
 
-- **The server still works out each pass dish's age colour, which the till does not read (A773-2
-  B4 plan, D68, 2026-11-02; kept by the watcher 2026-11-24, not asked).** "The server's `band` stays correct for any other
-  reader and is not read by the till."
-
 - **Saving a device on Devices (Edit or Pair) reads the device list twice while the live connection
   is up (watcher, 2026-11-17, lane B; kept by the watcher 2026-11-24, not asked).** "Follow
   docs/developers/dashboard-live-updates.md:123-128 — call this.api.liveData?.invalidate([{ type:

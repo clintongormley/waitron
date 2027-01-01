@@ -2330,7 +2330,7 @@ it.each([false, true])(
       vi.setSystemTime(at("12:50"));
       for (const id of [first, second]) await releaseCollection(tx, venue.cfg, id, new Date());
       const queue = await listStationQueue(tx, station.id);
-      const pass = await readPassRows(tx, sql`1 = 1`, Date.now());
+      const pass = await readPassRows(tx, sql`1 = 1`);
       await enqueueOrderKitchenNoteChange(tx, venue.cfg, [first, second], {
         before: null,
         after: "Together",

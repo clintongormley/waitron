@@ -35,7 +35,12 @@ import {
 import { createStation } from "./kitchen.js";
 import * as serviceState from "./line-service-state.js";
 import * as lineNutrition from "./line-nutrition.js";
-import { notifyKitchenAllergyDestination, resolveKitchenAllergyBlocks } from "./kitchen-allergy.js";
+import { readOrderKitchenNotes } from "./order-kitchen-note.js";
+import {
+  readHeldAllergies,
+  notifyKitchenAllergyDestination,
+  resolveKitchenAllergyBlocks,
+} from "./kitchen-allergy.js";
 import { routeProductTo } from "./testing/zone-offers.js";
 import { republishMenus } from "./testing/publish-menu.js";
 import { mergeBills } from "./testing/bill-action-fixture.js";
@@ -175,6 +180,24 @@ const routedExtra = () =>
     await republishMenus(tx);
     return { side, list, station };
   });
+
+it("reads held guest warnings for two tables in one query and keeps them separate", async () => {
+  const first = await sent("hold");
+  const second = await sent("hold", false);
+  const ids = [first.tabId, second.tabId];
+  await inTx(v, async (tx) => {
+    const notes = await readOrderKitchenNotes(tx, ids);
+    const reads = vi.spyOn(tx, "select");
+    try {
+      const warnings = await readHeldAllergies(tx, ids, notes);
+      expect(warnings.get(first.tabId)).toEqual([{ who: original.who, allergens: { milk: {} } }]);
+      expect(warnings.get(second.tabId)).toEqual([{ who: original.who, allergens: { eggs: {} } }]);
+      expect(reads).toHaveBeenCalledTimes(1);
+    } finally {
+      reads.mockRestore();
+    }
+  });
+});
 
 describe("A669 reads", () => {
   it("an unpublished product edit does not reach the allergy check", async () => {

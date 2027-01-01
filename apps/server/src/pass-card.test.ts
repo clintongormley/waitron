@@ -65,7 +65,6 @@ function row(ask: RowAsk): PassRow {
       asServed: { allergens: {}, pending: false },
       queuedAt: at("12:00"),
       thresholds: { warmAfterMinutes: 5, overdueAfterMinutes: 10, forgottenAfterMinutes: 20 },
-      band: "fresh",
     },
     lineId: `line-${id}`,
     orderId,

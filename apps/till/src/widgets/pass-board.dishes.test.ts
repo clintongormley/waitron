@@ -422,10 +422,7 @@ describe("A773 pass board widget: dishes", () => {
   });
 
   it("draws a forgotten portion apart from a fresh one, and marks only the forgotten", async () => {
-    const el = await inProgress([
-      portion("p1"),
-      portion("p2", { queuedAt: minutesAgo(20), band: "fresh" }),
-    ]);
+    const el = await inProgress([portion("p1"), portion("p2", { queuedAt: minutesAgo(20) })]);
     expect(names(el)).toEqual(["1 × Burger", "1 × Burger"]);
     expect(el.shadowRoot!.querySelectorAll("[data-forgotten]")).toHaveLength(1);
     expect(itemOf(el, "p2").querySelector("[data-forgotten]")).not.toBeNull();
@@ -618,17 +615,16 @@ describe("A773 pass board widget: dishes", () => {
     }
   });
 
-  it("marks a forgotten dish in view by its age on the board's clock, dimmed or not, never by the server's band", async () => {
+  it("marks a forgotten dish in view by its age on the board's clock, dimmed or not", async () => {
     const el = await inProgress([
-      passItem({ id: "own", queuedAt: minutesAgo(20), band: "fresh" }),
+      passItem({ id: "own", queuedAt: minutesAgo(20) }),
       passItem({
         id: "dimmed",
         informational: true,
         stationName: "Bar",
         queuedAt: minutesAgo(20),
-        band: "fresh",
       }),
-      passItem({ id: "young", queuedAt: minutesAgo(1), band: "forgotten" }),
+      passItem({ id: "young", queuedAt: minutesAgo(1) }),
     ]);
     for (const id of ["own", "dimmed"]) {
       expect(itemOf(el, id).querySelector("[data-forgotten]")!.textContent).toContain(
@@ -653,7 +649,6 @@ describe("A773 pass board widget: dishes", () => {
                 firedAt: null,
                 requestedAt: null,
                 queuedAt: minutesAgo(60),
-                band: "forgotten",
               }),
             ],
           }),
