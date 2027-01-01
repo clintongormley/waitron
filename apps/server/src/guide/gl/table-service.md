@@ -717,7 +717,7 @@ quen teña ese permiso.
 Se o pagamento ten un tícket ou unha factura de seu, **Devolve** a carón do pagamento abre
 [Devolver diñeiro desde un tícket](table-service.md#give-money-back) nese documento mentres a
 conta non teña factura ou unha vez que a factura da conta desconte ese pagamento.
-Se reabriches a conta e o seu tícket ou a súa factura segue en vigor, **Devolve** só devolve a propina dese pagamento, enteira ou en parte.
+Se reabriches a conta e o seu tícket ou a súa factura segue en vigor, **Devolve** a carón dun pagamento así só devolve a súa propina, enteira ou en parte. Se non queda propina, non hai **Devolve**.
 Se a conta xa se pagou enteira e agora suma menos do que se pagou, **Devolve** devolve dese pagamento o que se pagou de máis.
 
 Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos. Ábrese unha vez e o
@@ -1737,11 +1737,11 @@ a continuación, o pagamento descontado co seu número, data e importe.
 
 Cobra con **Cobra** como de costume, dunha vez ou por partes.
 
-Para unha mesa que xa rematou ou un pedido de mostrador xa cobrado, busca a conta en
-[**Contas**](table-service.md#find-a-bill). Abre o seu tícket e escolle **Reabre a conta**. Precisas os mesmos
-permisos. Nos pedidos para recoller, **Reabre a conta** aparece despois da entrega.
-Mentres a conta está reaberta, o pedido non aparece na lista do mostrador: pecha a conta antes de
-entregalo.
+Para unha mesa que xa rematou ou un pedido de mostrador xa cobrado, abre
+[**Contas**](table-service.md#find-a-bill). Se a conta está pagada, toca **Abertas** e escolle **Pagadas**.
+Abre o tícket e escolle **Reabre a conta**. Precisas os mesmos permisos. Mentres a conta dun pedido de
+mostrador está reaberta, o pedido non aparece na lista do mostrador: pecha a conta antes de
+entregalo. Nos pedidos para recoller, **Reabre a conta** aparece despois da entrega.
 
 - Para descontar cartos, toca un prato e escolle **Aplica un desconto…**, ou escolle **⋮** → **Desconto na conta**.
   Toca o **×** a carón dun desconto para retiralo. Se queda algo por cobrar, escolle **Cobra**.

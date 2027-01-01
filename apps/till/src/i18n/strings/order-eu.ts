@@ -12,7 +12,6 @@ export const basqueOrderEntry = {
   "close_paid.no_changes": "Itxi aldaketarik gabe",
   "close_paid.not_reopened": "Ez da berriro ireki.",
   "close_paid.payment_waiting": "Txartel bidezko ordainketa batek ez du erantzunik oraindik.",
-  "close_paid.nothing_changed": "Ez da ezer aldatu.",
   "close_paid.receipt_printing": "Tiket zuzendua inprimatzen ari da.",
   "close_paid.receipt_emailing":
     "Tiket zuzendua posta elektronikoz bidaltzen ari da helbide honetara: {email}.",

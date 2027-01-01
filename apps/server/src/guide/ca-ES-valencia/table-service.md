@@ -651,7 +651,7 @@ d’algú que tinga este permís.
 Mentre el compte no té factura, o una vegada que la seua factura ha utilitzat eixe pagament,
 **Fes una devolució** al costat d’un pagament que té el seu propi tiquet o factura obri
 [Retorna diners des d’un tiquet](table-service.md#give-money-back) en eixe tiquet o factura.
-Si has reobert el compte i el seu tiquet o la seua factura continua vigent, **Fes una devolució** només retorna la propina d’eixe pagament, sencera o en part.
+Si has reobert el compte i el seu tiquet o la seua factura continua vigent, **Fes una devolució** al costat d’un pagament així només en retorna la propina, sencera o en part. Si no queda propina, no hi ha **Fes una devolució**.
 Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **Fes una devolució** retorna d’eixe pagament l’import de més.
 
 Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners. S’obri una vegada i
@@ -1689,11 +1689,11 @@ eixe pagament descomptat amb el seu número, data i import.
 
 Cobra amb **Cobra** com sempre, d’una vegada o per parts.
 
-Per a una taula que ja ha acabat o una comanda de taulell ja cobrada, busca el compte en
-[**Comptes**](table-service.md#find-a-bill). Obri el seu tiquet i tria **Reobri el compte**. Necessites els
-mateixos permisos. En les comandes per recollir, l’opció apareix després del lliurament.
-Mentre el compte està reobert, la comanda no apareix en la llista del taulell: tanca el compte abans
-d’entregar-la.
+Per a una taula que ja ha acabat o una comanda de taulell ja cobrada, obri
+[**Comptes**](table-service.md#find-a-bill). Si el compte està pagat, toca **Oberts** i tria **Pagats**. Obri
+el tiquet i tria **Reobri el compte**. Necessites els mateixos permisos. Mentre el compte d’una comanda
+de taulell està reobert, la comanda no apareix en la llista del taulell: tanca el compte abans
+d’entregar-la. En les comandes per recollir, **Reobri el compte** apareix després del lliurament.
 
 - Per a descomptar diners, toca un plat i tria **Aplica un descompte…**, o tria **⋮** → **Aplica un descompte al compte**.
   Toca la **×** al costat d’un descompte per a llevar-lo. Si queda res per cobrar, tria **Cobra**.

@@ -389,7 +389,7 @@ describe("Refund on a finished table's reopened bill", () => {
     [
       "with nothing changed",
       "",
-      "Bill closed. €20.00 overpaid. Nothing changed.",
+      "Bill closed. €20.00 overpaid.",
       () => {
         box.unchanged = true;
       },

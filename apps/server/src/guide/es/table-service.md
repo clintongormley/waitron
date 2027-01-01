@@ -676,7 +676,7 @@ efectivo** o el PIN de alguien que tenga ese permiso.
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
 junto a un pago que tiene su propio ticket o factura abre [Devolución desde un ticket](table-service.md#give-money-back)
 en ese ticket o factura.
-Si has reabierto la cuenta y su ticket o factura sigue en vigor, **Devolver** solo devuelve la propina de ese pago, entera o en parte.
+Si has reabierto la cuenta y su ticket o factura sigue en vigor, **Devolver** junto a un pago así solo devuelve su propina, entera o en parte. Si no queda propina, no hay **Devolver**.
 Si la cuenta ya se pagó entera y ahora suma menos de lo que se pagó, **Devolver** devuelve de ese pago lo pagado de más.
 
 Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero. Se abre una vez y el
@@ -1682,11 +1682,11 @@ ese pago con su número, su fecha y su importe.
 
 Cobra con **Cobrar** como siempre, de una vez o por partes.
 
-Para una mesa que ya ha terminado o un pedido de mostrador ya cobrado, busca la cuenta en
-[**Cuentas**](table-service.md#find-a-bill). Abre su ticket y elige **Reabrir cuenta**. Necesitas los mismos
-permisos. En los pedidos para recoger, **Reabrir cuenta** aparece después de la entrega.
-Mientras la cuenta está reabierta, el pedido no aparece en la lista del mostrador: cierra la cuenta antes de
-entregarlo.
+Para una mesa que ya ha terminado o un pedido de mostrador ya cobrado, abre
+[**Cuentas**](table-service.md#find-a-bill). Si la cuenta está pagada, pulsa **Abiertas** y elige **Pagadas**.
+Abre el ticket y elige **Reabrir cuenta**. Necesitas los mismos permisos. Mientras la cuenta de un
+pedido de mostrador está reabierta, el pedido no aparece en la lista del mostrador: cierra la cuenta
+antes de entregarlo. En los pedidos para recoger, **Reabrir cuenta** aparece después de la entrega.
 
 - Para descontar dinero, toca un plato y elige **Descuento…**, o elige **⋮** → **Descuento en la cuenta**.
   Toca la **×** junto a un descuento para quitarlo. Si queda algo por cobrar, elige **Cobrar**.
