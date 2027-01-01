@@ -1688,6 +1688,28 @@ describe("POST /api/sales/:id/deliveries/:deliveryId/to-receipt (paper instead)"
     expect(await jobsOf(saleId)).toEqual([]);
   });
 
+  it("refuses a switch key from a direct receipt print", async () => {
+    const v = await venue();
+    const { orderId } = await invoice(v);
+    const key = randomUUID();
+    const direct = await printInvoice(v, orderId, key, v.cookie, await invoiceReceiptPrinter());
+    expect(direct.status).toBe(200);
+    expect(await toReceipt(v, orderId, direct.body!.id as string, key)).toEqual(
+      refusal(409, "submission.id_reused"),
+    );
+  });
+
+  it("refuses a switch key used for another delivery", async () => {
+    const v = await venue();
+    const { orderId, a4 } = await queuedA4(v);
+    const key = randomUUID();
+    const first = await toReceipt(v, orderId, a4, key);
+    expect(first.status).toBe(200);
+    expect(await toReceipt(v, orderId, first.body!.id as string, key)).toEqual(
+      refusal(409, "submission.id_reused"),
+    );
+  });
+
   it("answers a replayed switch with the same receipt, queueing nothing more", async () => {
     const v = await venue();
     const { orderId, saleId, a4 } = await queuedA4(v);

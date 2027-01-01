@@ -259,7 +259,20 @@ export async function switchToReceipt(
   request: Request,
 ): Promise<InvoiceDeliveryAttempt> {
   await expireInvoiceDeliveryClaims(tx);
-  const replay = await replayed(tx, sale.id, request.requestKey, isReceipt);
+  const replay = await replayed(tx, sale.id, request.requestKey, async (row) => {
+    if (!isReceipt(row)) return false;
+    const [ended] = await tx
+      .select({ generation: invoiceDeliveries.generation })
+      .from(invoiceDeliveries)
+      .where(
+        and(
+          eq(invoiceDeliveries.id, deliveryId),
+          eq(invoiceDeliveries.saleId, sale.id),
+          eq(invoiceDeliveries.failureCode, "switched"),
+        ),
+      );
+    return ended !== undefined && row.generation === ended.generation + 1;
+  });
   if (replay !== undefined) return rowAttempt(replay);
   const state = await readInvoiceDeliveryState(tx, sale.id, {
     emailAvailable: false,
