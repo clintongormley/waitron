@@ -28,7 +28,12 @@ import {
 } from "./till-request-fields.js";
 import { run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { requireSession, assertRequestDevice, canonicaliseUuid } from "./till-session.js";
+import {
+  requireSession,
+  assertRequestDevice,
+  assertStillSignedIn,
+  canonicaliseUuid,
+} from "./till-session.js";
 import { gateZones } from "./zone-access.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
@@ -69,6 +74,7 @@ export function mountTillDrawerAndReopenRoutes(
       const toCheck = await drawerOverrideToCheck(deps.db, sessionId, body);
       await withPinCheckAhead(deps.db, toCheck, attempts, (checked) =>
         withTransaction(deps.db, async (tx) => {
+          await assertStillSignedIn(tx, session);
           const { authorizedBy, viaOverride } = await authorize(
             tx,
             {

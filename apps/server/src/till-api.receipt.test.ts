@@ -1679,6 +1679,43 @@ describe("POST /api/drawer/open (manual, audited cash-drawer open over HTTP)", (
     expect(res.status).toBe(401);
   });
 
+  it("queues no command and records no opening when sign-out wins the write lock", async () => {
+    const { cfg, supervisorId } = await setupVenue();
+    await configureReceipt({ printerId: await makePrinter() });
+    const app = new Hono();
+    mountTillApi(app, apiDeps(cfg), noopLog);
+    const cookie = await loginAtTill(app, cfg, supervisorId);
+
+    // Reading the body follows the initial session check and precedes the drawer write.
+    const body = new ReadableStream<Uint8Array>(
+      {
+        async pull(controller) {
+          const logout = await app.request("/api/session", {
+            method: "DELETE",
+            headers: { cookie },
+          });
+          expect(logout.status).toBe(200);
+          controller.enqueue(new TextEncoder().encode("{}"));
+          controller.close();
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const res = await app.request(
+      new Request("http://localhost/api/drawer/open", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body,
+        duplex: "half",
+      } as RequestInit & { duplex: string }),
+    );
+
+    expect(await printJobsFor()).toEqual([]);
+    expect(await drawerOpensFor()).toEqual([]);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toMatchObject({ error: { code: "session.required" } });
+  });
+
   it("refuses an operator session whose device has been revoked with device.unauthorized, writing nothing", async () => {
     const { cfg, operatorId } = await setupVenue();
     await configureReceipt({ printerId: await makePrinter() });

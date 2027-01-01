@@ -10,7 +10,6 @@ import {
   drawerOpens,
   receiptRollColumns,
 } from "@waitron/db";
-import { authorizeManager } from "@waitron/identity";
 import { setPrinterPortable } from "@waitron/layouts";
 import { readReceiptLanguage } from "@waitron/menu";
 import { cardReaders } from "@waitron/payments";
@@ -301,18 +300,13 @@ export function mountPrintPrintersRoutes(
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireUuidParam(c.req.param("id"), "PrinterId");
-      const result = await gated(sessionId, async (tx) => {
-        const { authorizedBy } = await authorizeManager(tx, {
-          managementSessionId: sessionId,
-          permission: "cash.drawer",
-        });
+      const result = await gated(sessionId, async (tx, personId) => {
         const queued = await enqueuePrintJob(tx, id, esc().kick().bytes(), null, {
           kind: "drawer",
         });
         await tx.insert(drawerOpens).values({
           printerId: id,
-          personId: authorizedBy,
-          authorizedBy,
+          personId,
           reason: "calibration",
         });
         return queued;
