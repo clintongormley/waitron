@@ -227,23 +227,33 @@ it("drops the retired lease and replays the signed request after a failed chart 
   }
 });
 
-it("settles production revocation without applying any chart", async () => {
-  const f = await installationFixture(undefined, { environment: "production" });
-  try {
-    f.revoke("c2lnbmVk");
-    const client = createCloudConnection({
-      ...f.options,
-      onEmergencyChart: async () => {
-        throw new Error("production must not apply the chart");
-      },
-    });
-    const status = (await client.refresh()).installation;
-    expect(status?.state).toBe("revoked");
-    expect(status?.emergencyChartUnconfirmed).toBeUndefined();
-  } finally {
-    await f.close();
-  }
-});
+it.each([
+  [undefined, [], undefined],
+  ["applied", ["applied"], undefined],
+  ["refused", ["refused"], true],
+])(
+  "settles production revocation by judging the list Cloud sent (%s)",
+  async (sent, judged, unconfirmed) => {
+    const f = await installationFixture(undefined, { environment: "production" });
+    try {
+      f.revoke(sent);
+      const seen: unknown[] = [];
+      const client = createCloudConnection({
+        ...f.options,
+        onEmergencyChart: async (chart) => {
+          seen.push(chart);
+          return chart === "applied";
+        },
+      });
+      const status = (await client.refresh()).installation;
+      expect(status?.state).toBe("revoked");
+      expect(seen).toEqual(judged);
+      expect(status?.emergencyChartUnconfirmed).toBe(unconfirmed);
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 it("revocation requires live authorization, survives a lost reply, and is never silently reversed", async () => {
   const f = await installationFixture();

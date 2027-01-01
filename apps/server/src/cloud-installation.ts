@@ -514,7 +514,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
             await callbacks?.onReplacementChart?.(value.replacementChart, state);
             checkingReplacement = false;
           }
-          if (state.environment === "test" && onEmergencyChart && "emergencyChart" in value) {
+          if (onEmergencyChart && "emergencyChart" in value) {
             // The retired lease is unusable while a failed local write awaits a retry.
             delete c.lease;
             if (!(await onEmergencyChart(value.emergencyChart))) c.emergencyChartUnconfirmed = true;
@@ -768,6 +768,6 @@ export async function startupReplacement(
   if (reply.status === 403 && object(value) && value.error === "revoked") {
     await checkCurrent(read, state);
     if (environment === "test" && value.wentLive === true) wentLive?.();
-    return environment === "production" ? value.replacementChart : value.emergencyChart;
+    return value.replacementChart ?? value.emergencyChart;
   }
 }

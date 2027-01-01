@@ -194,6 +194,13 @@ export async function applyCloudEmergencyChart(
     new Set(nodes.map((entry) => entry.nodeId)).size !== nodes.length
   )
     return refuse("standings");
+  const current = await readNodeMembership(deps.db);
+  // A repeat after an interrupted stepdown finds this same list already held.
+  if (
+    !matchesHeld(chart, current) &&
+    (current === null || standingOf(current, chart.signerNodeId) !== "serving-secondary")
+  )
+    return refuse("signer_not_spare");
   const { verdict, held } = await saveVerifiedMembership(deps.db, chart);
   if (!verdict.accepted && (verdict.reason !== "not_newer" || !matchesHeld(chart, held)))
     return refuse(verdict.reason === "invalid" ? verdict.failure : verdict.reason);

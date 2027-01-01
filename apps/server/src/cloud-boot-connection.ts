@@ -279,11 +279,10 @@ export function bootCloud(
           wentLive = true;
         });
         if (chart !== undefined && !signal.aborted && isPrimary()) {
-          if (environment === "test") await applyCloudEmergencyChart(membership, chart, log);
-          else {
-            const proof = await verifiedCloudReplacement(peer, chart);
-            if (proof && isPrimary()) await stop(proof);
-          }
+          const proof =
+            environment === "production" && (await verifiedCloudReplacement(peer, chart));
+          if (!proof) await applyCloudEmergencyChart(membership, chart, log);
+          else if (isPrimary()) await stop(proof);
         }
       } catch (error) {
         if (!signal.aborted)
