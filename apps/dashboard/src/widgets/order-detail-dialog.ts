@@ -1,6 +1,7 @@
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import * as orderMoney from "./order-money.js";
+import * as orderReopen from "./order-reopen.js";
 import { guestFacts, orderPlace } from "./order-guest.js";
 import { ORDER_SETTLEMENT } from "../permission-continuation.js";
 import { panelReadFailure } from "@waitron/dashboard-kit";
@@ -226,9 +227,9 @@ export class OrderDetailDialog extends LitElement {
     if (this.orderId === null) this.#queries.release("getOrder");
     else void this.#load();
   }
-  @state() private settling: orderMoney.Settlement | null = null;
+  @state() private settling: orderMoney.Settlement | orderReopen.BillChange | null = null;
   @state() private changedBalance: false | "refund" | "keep" = false;
-  readonly #unanswered = new Map<string, orderMoney.Retry>();
+  readonly #unanswered = new Map<string, orderMoney.Retry | orderReopen.BillChange>();
 
   private get unanswered() {
     return this.orderId && this.balance ? this.#unanswered.get(this.orderId) : undefined;
@@ -242,8 +243,37 @@ export class OrderDetailDialog extends LitElement {
       : codeMessage(code);
   }
 
-  async #settle(request: orderMoney.Settlement) {
+  async #changeBill(request: orderReopen.BillChange) {
+    const { id } = request;
+    const shown = () => this.isConnected && this.orderId === id;
+    this.settling = request;
+    this.refusal = null;
+    const outcome = await orderReopen.sendBillChange(
+      this.api,
+      this.permissionContinuation!,
+      request,
+      shown,
+    );
+    if (outcome === "unanswered") this.#unanswered.set(id, request);
+    else if (outcome !== "stopped") this.#unanswered.delete(id);
+    this.api.liveData.invalidate([{ type: "working_orders" }]);
+    if (shown() && typeof outcome === "object") this.refusal = outcome.refusal;
+    if (outcome === "done") {
+      await this.#queries.settled("getOrder");
+      await this.#queries.settled("getOrderMoney");
+    }
+    this.settling = null;
+    if (
+      shown() &&
+      (outcome === "done" ||
+        this.shadowRoot?.activeElement?.matches(orderReopen.BILL_CHANGE) === true)
+    )
+      this.#returnToBill(orderReopen.BILL_CHANGE);
+  }
+
+  async #settle(request: orderMoney.Settlement | orderReopen.BillChange) {
     if (this.settling || !this.balance) return;
+    if ("change" in request) return this.#changeBill(request);
     if (
       this.detail?.row.status !== "paid" &&
       !("refundId" in request || ("target" in request && request.target.kind === "overpaid"))
@@ -302,7 +332,7 @@ export class OrderDetailDialog extends LitElement {
     } catch (error) {
       const reason = codeOf(error);
       const code = reason === "bill.changed" ? "bill.overpaid_changed" : reason;
-      const noAnswer = code.startsWith("connection.") || code === "server.internal";
+      const noAnswer = orderMoney.unanswered(code);
       if (noAnswer && "submissionId" in request) this.#unanswered.set(request.id, request);
       if (this.orderId !== request.id) return;
       if (code === "bill.refund_confirmed" || code === "bill.refund_not_sent") {
@@ -546,14 +576,15 @@ export class OrderDetailDialog extends LitElement {
       orderMoney.pendingRefund(this.balance)
     )
       return nothing;
-    return orderMoney.settlementButtons(
+    const reopened = this.detail?.row.status !== "paid";
+    return html`${orderMoney.settlementButtons(
       balance,
       this.settling,
       () => this.#openCard(balance),
-      this.detail?.row.status !== "paid"
+      reopened
         ? undefined
         : () => void this.#settle(orderMoney.keepRequest(this.orderId!, balance)),
-    );
+    )}${orderReopen.billChangeButton(this.orderId!, balance, reopened, this.settling, (request) => void this.#settle(request))}`;
   }
 
   #clearMoney() {
@@ -582,8 +613,8 @@ export class OrderDetailDialog extends LitElement {
         void this.#queries
           .watch("getOrderMoney", [detail.row.id], (balance) => {
             const retry = this.#unanswered.get(detail.row.id);
-            if (retry && orderMoney.answered(retry, balance, reopened))
-              this.#unanswered.delete(detail.row.id);
+            const answered = !!retry && orderReopen.answered(retry, balance, reopened);
+            if (answered) this.#unanswered.delete(detail.row.id);
             if (this.card && (balance.unansweredCopy || orderMoney.pendingRefund(balance)))
               this.#closeCard();
             else if (
@@ -607,9 +638,10 @@ export class OrderDetailDialog extends LitElement {
             const name = balance.billName ?? (counter ? label || null : null);
             this.#bill = orderMoney.billLabel(name, balance.billNumber, orderNumber);
             this.balance = balance;
+            if (answered && "change" in retry) this.#returnToBill(orderReopen.BILL_CHANGE);
             this.#syncReread();
             const request = this.permissionContinuation?.takeHandOver(ORDER_SETTLEMENT) as
-              orderMoney.Settlement | undefined;
+              orderMoney.Settlement | orderReopen.BillChange | undefined;
             if (request?.id === detail.row.id) void this.#settle(request);
           })
           .catch(() => undefined);

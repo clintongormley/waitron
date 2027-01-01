@@ -14,8 +14,22 @@ import type {
 } from "@waitron/shared";
 import { ReportingApi } from "./reporting-api.js";
 
+/** Who is writing down dishes for the bill; a payment sends back what it was drawn with. */
+export interface BillEditState {
+  billId: string;
+  editorId: string | null;
+  editorName: string | null;
+  editorVersion: number;
+  draftId: string | null;
+  draftRevision: number | null;
+}
+
 export interface OrderMoney extends BillMoneyBalance {
   unansweredCopy?: boolean;
+  revision: number;
+  /** Only the bill's own read says this and `edit`; a refund's or a kept tip's answer does not. */
+  mayReopen?: boolean;
+  edit?: BillEditState;
   overpaid: string;
   billNumber?: number | null;
   billName?: string | null;
@@ -390,6 +404,12 @@ export class OrdersApi extends ReportingApi {
   }
   getOrderMoney(id: string): Promise<OrderMoney> {
     return this.#request(`${orderUrl(id)}/money`, "GET", undefined, { passive: true });
+  }
+  reopenOrder(id: string, expectedRevision: number): Promise<void> {
+    return this.#request(`${orderUrl(id)}/reopen`, "POST", { expectedRevision });
+  }
+  closeReopenedOrder(id: string, expectedRevision: number): Promise<void> {
+    return this.#request(`${orderUrl(id)}/close-reopened`, "POST", { expectedRevision });
   }
   keepOrderOverpayment(id: string, submissionId: string, overpaid: string): Promise<OrderMoney> {
     return this.#request(

@@ -7,7 +7,7 @@ import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import { WAITRON_CHOICES, type ThemeChoices } from "@waitron/ui-core/theme";
 import { DashboardApi, type ProductEditorInput } from "./client.js";
 import { type BackupApplyBody } from "./backup-api.js";
-import type { FoundVisitDto } from "./orders-api.js";
+import type { BillEditState, FoundVisitDto } from "./orders-api.js";
 import { type ThemeLogoPrint } from "./email-theme-api.js";
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
@@ -3213,6 +3213,33 @@ it("reads the bill passively and keeps only the overpayment the person saw", asy
       new Headers((init as RequestInit).headers).get("x-waitron-live"),
     ),
   ).toEqual(["1", null]);
+});
+
+it("reopens a bill and closes it again at the revision the person saw", async () => {
+  const edit = {
+    billId: "bill/1",
+    editorId: null,
+    editorName: null,
+    editorVersion: 3,
+    draftId: null,
+    draftRevision: null,
+  };
+  const balance = { revision: 7, mayReopen: true, edit };
+  const fetchImpl = vi
+    .fn()
+    .mockResolvedValueOnce(jsonResponse(balance))
+    .mockResolvedValue(emptyResponse());
+  const api = new DashboardApi("", fetchImpl);
+  const seen = await api.getOrderMoney("bill/1");
+  expectTypeOf(seen.mayReopen).toEqualTypeOf<boolean | undefined>();
+  expectTypeOf(seen.edit).toEqualTypeOf<BillEditState | undefined>();
+  await api.reopenOrder("bill/1", seen.revision);
+  await api.closeReopenedOrder("bill/1", 8);
+  expect(callsOf(fetchImpl)).toEqual([
+    ["/management-api/orders/bill%2F1/money", "GET", undefined],
+    ["/management-api/orders/bill%2F1/reopen", "POST", { expectedRevision: 7 }],
+    ["/management-api/orders/bill%2F1/close-reopened", "POST", { expectedRevision: 8 }],
+  ]);
 });
 
 it("checks a pending card refund by refund id without submitting another payment refund", async () => {

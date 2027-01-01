@@ -52,7 +52,8 @@ export type Settlement = { id: string } & (
 export type Retry = Exclude<Settlement, { refundId: string }>;
 
 export function updatedBalance(previous: OrderMoney | null, result: OrderMoney) {
-  return { timeZone: previous?.timeZone, drawers: previous?.drawers, ...result };
+  const { timeZone, drawers, mayReopen } = previous ?? {};
+  return { timeZone, drawers, mayReopen, ...result };
 }
 
 export function pendingRefund(
@@ -141,6 +142,10 @@ export function stale(request: Settlement, balance: OrderMoney | null) {
     ? changed(request.target, balance)
     : request.overpaid !== ui.keepableOverpaid(balance);
 }
+
+/** Whether a send that failed with `code` may still have been done. */
+export const unanswered = (code: string) =>
+  code.startsWith("connection.") || code === "server.internal";
 
 /** The refusal of a send that leaves its own form or buttons in place. */
 export function refusalText(code: string) {
@@ -462,7 +467,7 @@ export const moneyStyles = [
 
 export function settlementButtons(
   balance: OrderMoney,
-  sending: Settlement | null,
+  sending: object | null,
   refund: () => void,
   keep: (() => void) | undefined,
 ) {
