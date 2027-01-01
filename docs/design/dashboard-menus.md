@@ -451,14 +451,32 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   window it replaces; not an owner decision). (The label built in #6977; the page's first part in
   #7114; the device and the cutting lines in #7295; Off and On in #7529; choosing the tables to replace, and the two headings, in #7331; phone payment for zones
   paid before sending in #7635; the line about the web address in #7697.)
-- **Review translations (built):** `mockups/2026-12-31-translations/pictures/` `03`, `03b` and `06`.
+- **Translations, one item at a time (built):** `mockups/2026-12-31-translations/pictures/` `01`,
+  `02b`, `03`, `03b` and `06`.
   Spec: `2026-12-31-a2736-translations-one-at-a-time-design.md`. Approved 31 Dec 2026. One item at a
-  time, in a wide window 740 px high on a computer. Languages stands under the title. On a computer
+  time, in a wide window 740 px high on a computer. Under the title stand Languages, Show (To
+  review, Missing, Everything, with the chosen one's count), Kind and Search: one row on a computer,
+  two by two on a phone. On a computer
   one row holds the item's name as a link, its kind in grey, and ‹ with "12 of 149" at the right; on
   a phone the name has its own line above the other two. Blocks stand two to a row, one on a phone,
   with no line under them. Save and next is the main button, with Skip beside it and Close at the
   left. After the last item a compact window says "Nothing left to review", with Close alone and no
-  Languages.
+  filters; with Kind or Search set the window keeps its size and its filters, and Show drops its
+  number until a filter is changed. A list that was empty from the start shows "(0)". Everything has
+  no end screen: its last item has Save and no Skip. An empty Missing list says "Nothing missing"; a
+  search or kind with no result says "Nothing matches your search or filters."
+  - **The counts on the page:** each language row shows its counts as buttons 8 px apart, "149 to
+    review" then "1 missing". A count opens the window on those items in that language, with the
+    main language beside it; › opens Everything. A name whose suggestion waits is not counted as
+    missing; a unit still is while its abbreviation is blank. The amber line above the table counts
+    every blank, waiting or not. On a phone, in a language with suggestions waiting, the badge and
+    the group of counts share one wrapping row, 8 px apart both ways; other rows keep "badge ·
+    count" on one line.
+  - **A blank field** shows the value that would be used, as an inherited value (DESIGN.md, "↳"),
+    whether the name is missing or meant to be blank. Where the main language has no text either, a
+    product's field shows its Name. A photo's shows nothing inherited, and its hint asks for a name:
+    "Enter a name", or "Add a main-language name too" in another language. A missing name still
+    counts as missing.
 - **Ways to order:** the list and Collection's window are gone; each department's Online collection
   and Online table orders tabs replace them (A2523, #7726, #7729), and with them
   `mockups/2026-12-22-online-ordering/` `b6` (top half) and `d1`. The period editor's Online
