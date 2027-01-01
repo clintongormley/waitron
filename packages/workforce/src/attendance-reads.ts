@@ -18,6 +18,7 @@ import type {
 import { readRecordedEntries, readTimeRecord } from "./record-reads.js";
 import { compareRecording } from "./effective-entries.js";
 import { breakPolicyForDate, recordRoot } from "./record-projection.js";
+import { entryDate } from "./record-period.js";
 import { isRecordDate } from "./record-dates.js";
 import type { TimeEntryRecord } from "./projection.js";
 import { nextClockInAfter, openShiftEntriesAfterDay } from "./open-shift-context.js";
@@ -42,7 +43,18 @@ export async function readAttendanceInbox(
   const entries = await readRecordedEntries(tx, { personId });
   const inputs = await readAttendanceInboxInputs(tx, personId);
   const work = projectAttendanceInboxWork(personId, entries, inputs);
-  return { ...work, revision: await readAttendanceRevision(tx, personId) };
+  // Manager counts still need unresolved shifts until the worker answers.
+  const proposed = new Set(
+    work.items.filter((item) => item.status === "waiting-worker").map(requestDay),
+  );
+  const prompts = work.prompts.filter(
+    ({ subject }) =>
+      subject?.kind !== "rota-shift" ||
+      !proposed.has(
+        entryDate({ eventAt: subject.startsAt, offsetMinutes: subject.startsOffsetMinutes }),
+      ),
+  );
+  return { ...work, prompts, revision: await readAttendanceRevision(tx, personId) };
 }
 
 export async function readAttendanceInboxInputs(

@@ -563,6 +563,7 @@ export class TillLockScreen extends LitElement {
         class="visit-edge"
         .kitchen=${!!this.closeKitchenVisit}
         .person=${this.visit}
+        .live=${this.live}
         .api=${this.#visitApi!}
         .clockingAvailable=${this.clockingAvailable}
         .done=${(pinConfirmation?: string) => this.#endVisit(pinConfirmation)}

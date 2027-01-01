@@ -889,7 +889,13 @@ describe("till-lock-screen", () => {
       }
       throw new Error(`Unexpected request: ${String(url)}`);
     });
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api, deviceId: "till" });
+    const live = liveConnectionFixture();
+    onTestFinished(() => live.connection.stop());
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api,
+      deviceId: "till",
+      live: live.connection,
+    });
     await page.getByRole("button", { name: /^Clock in/ }).click({ timeout: 2000 });
     await expect
       .element(page.getByRole("button", { name: "Start break" }), { timeout: 2000 })
@@ -914,6 +920,7 @@ describe("till-lock-screen", () => {
     const schedule = query(el, "till-account-visit")!.shadowRoot!.querySelector(
       "till-schedule-screen",
     )!;
+    expect(schedule.live).toBe(live.connection);
     await vi.waitFor(() => expect(schedule.staff).toEqual([ana, ben]));
     el.deviceName = "Counter till";
     await flush(el);

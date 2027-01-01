@@ -1,3 +1,4 @@
+import type { TillLiveConnection } from "../api/live-connection.js";
 import { clockDepartment } from "../widgets/clock-department.js";
 import { baseStyles, TickingClock } from "@waitron/ui";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
@@ -158,6 +159,7 @@ export class TillAccountVisit extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) live?: TillLiveConnection;
   @property({ attribute: false }) api!: TillApi;
   @property({ attribute: false }) person!: AccountVisitor;
   @state() private staff: StaffMember[] = [];
@@ -370,6 +372,7 @@ export class TillAccountVisit extends LitElement {
       case "schedule":
         return this.#panel(
           html`<till-schedule-screen
+            .live=${this.live}
             class="visit-time"
             .api=${this.api}
             .visitLocale=${this.visitLocale}

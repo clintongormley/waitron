@@ -1,11 +1,12 @@
 import { peopleShown, type Show } from "./rota-model.js";
 import { css, html } from "lit";
-import { compareNamedLabels } from "@waitron/shared";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { compareNamedLabels, conjunctionList } from "@waitron/shared";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import type { RotaWeek } from "../staffing-types.js";
-import { dateLabel } from "./format.js";
+import { dateLabel, gridDayLabel } from "./format.js";
 import { conflicts, keepTimesTogether, otherShift } from "./rota-conflicts.js";
-import { rotaBreachText, breachTone, listedBreaches } from "./rota-warnings.js";
+import { rotaBreachText, breachTone } from "./rota-warnings.js";
 import { t, tf } from "./strings.js";
 
 export const warningListStyles = css`
@@ -65,8 +66,29 @@ export function warningList(
   const day = (b: RosterBreach) => ("businessDay" in b ? b.businessDay : "");
   const shiftLine = (shift: RotaWeek["shifts"][number], words: string) =>
     [dateLabel(shift.businessDay), otherShift(week, shift), words].join(" · ");
-  for (const breach of listedBreaches(breaches).sort((a, b) => day(a).localeCompare(day(b)))) {
+  const ordered = [...breaches].sort((a, b) => day(a).localeCompare(day(b)));
+  type Line = { breach: RosterBreach; words: string; days: Set<string> };
+  const lines = new Map<string | number, Line>();
+  for (const [index, breach] of ordered.entries()) {
     const words = rotaBreachText(week, breach);
+    const key = breach.kind === "limit" ? JSON.stringify([breach.personId, words]) : index;
+    const line = lines.get(key) ?? { breach, words, days: new Set<string>() };
+    if (breach.kind === "limit") line.days.add(breach.businessDay);
+    lines.set(key, line);
+  }
+  for (const { breach, words, days } of lines.values()) {
+    if (days.size) {
+      const locale = currentLocale();
+      const labels = [...days].map((date, i, all) =>
+        (date.slice(0, 7) === all[i + 1]?.slice(0, 7)
+          ? gridDayLabel(date)
+          : dateLabel(date)
+        ).replaceAll(" ", "\u00a0"),
+      );
+      const when = conjunctionList(labels, locale.startsWith("en") ? "en-GB" : locale);
+      add(breach.personId, words.replace(/\.$/, "") + " · " + when, breachTone(breach));
+      continue;
+    }
     const shift =
       "shiftId" in breach &&
       (breach.kind.startsWith("split_") ||

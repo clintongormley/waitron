@@ -14,6 +14,7 @@ import {
   wageErrors,
 } from "./contract-pay-fields.js";
 import {
+  contractChange,
   customRules,
   ruleWindowStyles,
   customRulesCard,
@@ -910,10 +911,9 @@ export class ContractWindow extends LitElement {
                     ? today
                     : undefined,
                   (row) => {
-                    if (row === shown && !this.draft.fields.wage && !this.errors.wage)
-                      return this.describe({ ...row, pay: null });
-                    const summary = this.describe(row);
-                    return row.pay?.toCheck ? summary + "\n" + pageText("checkPay") : summary;
+                    const hide = row === shown && !this.draft.fields.wage && !this.errors.wage;
+                    const summary = this.describe(hide ? { ...row, pay: null } : row);
+                    return contractChange(row, contracts, this.loaded.profiles, summary, hide);
                   },
                   (row) => {
                     this.correctionFeedback.reset();

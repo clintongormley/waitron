@@ -378,7 +378,7 @@ it("keeps the staged hours after correcting another row and asks for their date 
   expect(request).not.toHaveBeenCalled();
   expect(root.querySelector("wt-input")!.value).toBe("2026-03-02");
   expect([...root.querySelectorAll("wt-menu-row")].map((r) => r.description)).toEqual([
-    "29 h · Floor",
+    "29 h · Floor\nRest between working days: 10 h → 12 h",
     "22 h · Floor",
     "40 h · Floor",
   ]);
@@ -745,4 +745,21 @@ it("keeps the typed hours, unsaved, after Cancel on the date they apply from", a
   expect(hours.value).toBe("20");
   expect(button.disabled).toBe(false);
   expect(request).not.toHaveBeenCalled();
+});
+
+it("shows the changed stretch but leaves an intervening rest change in the profile", async () => {
+  const terms = [first, planned].map((row, i) => ({
+    ...row,
+    minutesPerWeek: 2400,
+    differences: { maxStretchMinutes: i ? 420 : 360 },
+  }));
+  const { root, data, el } = await show([{ ...original, terms }]);
+  const versions = data.profiles[0]!.versions;
+  const figures = { ...versions[0]!.figures, minRestMinutes: 660 };
+  versions.push({ id: "rest", startsOn: "2026-01-15", figures });
+  el.requestUpdate();
+  await el.updateComplete;
+  expect(root.querySelector("wt-menu-row")!.description).toBe(
+    "40 h · Floor\nMost hours in one stretch: 6 h → 7 h",
+  );
 });

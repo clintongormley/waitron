@@ -1,3 +1,6 @@
+import type { ContractData } from "./contract-query.js";
+import type { Terms } from "./contract-window-dates.js";
+import { inForce } from "../dated-changes.js";
 import { checkedLimit, limitFields, type LimitFields, type LimitDraft } from "./limit-fields.js";
 import { LIMIT_KINDS, type LimitKind, isExpired, type LimitValues } from "../person-limits.js";
 import { limitKindText, limitSummary, limitWhenText, compareLimits } from "./limit-text.js";
@@ -86,6 +89,35 @@ function shownFigure(key: Key, values: RuleDifferences) {
 }
 export function visibleLimits<T extends LimitValues>(limits: readonly T[], today: string) {
   return limits.filter((limit) => !isExpired(limit, today)).sort(compareLimits);
+}
+
+export function changedRules(before: RuleDifferences, after: RuleDifferences) {
+  return keys
+    .flatMap((key) => {
+      const old = figure(key, before);
+      const value = figure(key, after);
+      return old === value ? [] : [t(labels[key]) + ": " + old + " → " + value];
+    })
+    .join("\n");
+}
+
+export function contractChange(
+  row: Terms,
+  contracts: ContractData["contracts"],
+  profiles: ContractData["profiles"],
+  summary: string,
+  hidePay: boolean,
+) {
+  const terms = contracts.find((contract) => contract.terms.includes(row))!.terms;
+  const previous = terms[terms.indexOf(row) - 1];
+  const rules = (term: Terms) => {
+    const profile = profiles.find((p) => p.id === term.profileId);
+    const base = profile && inForce(profile.versions, row.startsOn)?.figures;
+    return { ...(base ?? NEUTRAL_WORK_RULES.profileStart), ...term.differences };
+  };
+  const changes = previous && changedRules(rules(previous), rules(row));
+  const check = !hidePay && row.pay?.toCheck && page("checkPay");
+  return [summary, changes, check].filter(Boolean).join("\n");
 }
 
 export function customRules(values: RuleDifferences) {

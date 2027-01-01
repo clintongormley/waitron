@@ -815,7 +815,7 @@ it("shows a broken limit in red and an unmet preference in amber on the shift an
     probe.style.color = "var(--wt-color-" + token + ")";
     expect(getComputedStyle(line!).color).toBe(getComputedStyle(probe).color);
     const item = [...dialog.shadowRoot!.querySelectorAll(".person-warnings li")].find(
-      (li) => li.textContent === text,
+      (li) => li.textContent === text.slice(0, -1) + " · Tue\u00a01\u00a0Dec",
     );
     expect(item, text).toBeDefined();
     expect(getComputedStyle(item!).color, text).toBe(getComputedStyle(probe).color);

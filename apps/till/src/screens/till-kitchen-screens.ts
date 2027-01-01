@@ -321,6 +321,7 @@ export class TillKitchenScreens {
           loadLocales: this.host.loadLocales,
           canChooseDevice: this.host.canChooseKitchenDevice(),
           account: {
+            live: this.host.live(),
             api: this.host.api(),
             clockingAvailable: this.host.clockingAvailable(),
             sayDone: (words: string) => this.host.sayDone(words),

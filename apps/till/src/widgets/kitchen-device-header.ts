@@ -1,3 +1,4 @@
+import type { TillLiveConnection } from "../api/live-connection.js";
 import { LitElement, css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import {
@@ -41,7 +42,12 @@ export interface KitchenHeaderControls {
   pickSize?(size: BoardSize): void;
   loadLocales: () => Promise<{ code: string; label: string }[]>;
   canChooseDevice: boolean;
-  account?: { api: TillApi; clockingAvailable: boolean; sayDone(words: string): void };
+  account?: {
+    api: TillApi;
+    live?: TillLiveConnection | undefined;
+    clockingAvailable: boolean;
+    sayDone(words: string): void;
+  };
   stations?: { summary: string; open(opener: HTMLElement): void };
 }
 
@@ -405,6 +411,7 @@ export class TillKitchenDeviceHeader extends LitElement {
               .dismissible=${false}
               ><till-lock-screen
                 .api=${this.board.controls.account.api}
+                .live=${this.board.controls.account.live}
                 .clockingAvailable=${this.board.controls.account.clockingAvailable}
                 .closeKitchenVisit=${(pinConfirmation?: string) => {
                   this.visiting = false;

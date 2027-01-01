@@ -598,6 +598,7 @@ export class TillScreenBodies {
           .renderHours(t(this.options.homeScreen() === "counter" ? "hours.back" : "floor.title"));
       case "schedule":
         return html`<till-schedule-screen
+          .live=${this.options.box().live}
           slot="drill"
           .api=${this.options.app.api}
           .backKey=${this.options.homeScreen() === "counter" ? "schedule.back" : "action.back"}

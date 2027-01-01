@@ -4,9 +4,6 @@ export const contractWindowStyles = css`
   wt-modal.long {
     --wt-dialog-surface: var(--wt-color-bg);
   }
-  .changes wt-menu-row::part(label) {
-    white-space: pre-line;
-  }
   [data-add] {
     justify-self: start;
   }

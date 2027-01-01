@@ -1,8 +1,9 @@
+import { validateRoster } from "@waitron/workforce/roster-validation";
 import { warningList } from "./rota-warning-list.js";
 import { chosenShow } from "./rota-model.js";
 import { render } from "lit";
 import { expect, it } from "vitest";
-import { booked, barProfile, rotaWeek } from "../testing/rota-fixture.js";
+import { booked, barProfile, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import { publishIssues } from "./publish-dialog.js";
 
 it("lists each name once in alphabetical order with rule warnings before a single entry for a double booking", () => {
@@ -131,4 +132,41 @@ it("identifies the shift for a stretch, night work and a contract date at public
     prefix + "1 h 15 min at night, 22:00–\u206010:15. Bar.",
     prefix + "Contract starts on 1\u00a0Feb 2099.",
   ]);
+});
+
+it("dates a repeated rule and wish once each in the list and at publication", () => {
+  const week = rotaWeek();
+  week.shifts.push(
+    ...["2026-12-03", "2026-12-02"].map((businessDay) => ({
+      ...week.shifts[0]!,
+      shiftId: businessDay,
+      businessDay,
+      startsAt: businessDay + "T08:00:00Z",
+      endsAt: businessDay + "T16:00:00Z",
+    })),
+  );
+  const data = workRules(null, {});
+  const limit = {
+    personId: "ana",
+    weekdays: [2, 3, 4],
+    startsAt: null,
+    endsAt: null,
+    fromDate: null,
+    untilDate: null,
+  };
+  data.limits = [
+    { ...limit, id: "days", kind: "cannot" },
+    { ...limit, id: "wish", kind: "prefers_not", weekdays: [2, 3] },
+  ];
+  const breaches = validateRoster(week.shifts, { data, weeks: [week.week], clock: data.clock });
+  const warnings = warningList(week, breaches);
+  expect(warnings.count).toBe(2);
+  for (const list of [warnings.list, publishIssues(week, breaches)]) {
+    const host = document.createElement("div");
+    render(list, host);
+    expect([...host.querySelectorAll(".person-warnings li")].map((li) => li.textContent)).toEqual([
+      "Cannot work Tuesday to Thursday · Tue\u00a01, Wed\u00a02 and Thu\u00a03\u00a0Dec",
+      "Prefers not to work on Tuesdays and Wednesdays · Tue\u00a01 and Wed\u00a02\u00a0Dec",
+    ]);
+  }
 });

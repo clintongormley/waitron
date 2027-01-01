@@ -555,6 +555,7 @@ describe("A773 pass screen: app", () => {
     );
     await page.getByRole("button", { name: "Sam West" }).click({ timeout: 2000 });
     const lock = header.querySelector("till-lock-screen")!;
+    expect(lock.live).toBeDefined();
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     onTestFinished(() => void vi.useRealTimers());
     lock.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));

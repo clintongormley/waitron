@@ -1,3 +1,4 @@
+import { liveConnectionFixture } from "../../test/live-connection.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { stalledRead } from "../../test/stalled-read.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -141,9 +142,37 @@ beforeEach(() => {
   const clock = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-05-01T10:00:00Z"));
   return () => clock.mockRestore();
 });
-afterEach(cleanupWidgets);
+afterEach(() => {
+  cleanupWidgets();
+});
 
 describe("till-schedule-screen", () => {
+  it("follows a published change while My schedule stays open", async () => {
+    const live = liveConnectionFixture();
+    try {
+      live.ready();
+      const listMyShifts = vi.fn().mockResolvedValue(shifts);
+      const { el } = await mountWidget<TillScheduleScreen>("till-schedule-screen", {
+        api: stubApi({ listMyShifts }),
+        staff,
+        operatorPersonId: "me",
+        live: live.connection,
+      });
+      await flush(el);
+      expect(root(el).querySelector(".shift")?.textContent).toContain("09:00");
+      listMyShifts.mockResolvedValue([{ ...shifts[0], startsAt: "2026-05-04T10:00:00Z" }]);
+      live.ready();
+      await flush(el);
+      expect(root(el).querySelector(".shift")?.textContent).toContain("10:00");
+      listMyShifts.mockResolvedValue(shifts);
+      live.change("roster_versions");
+      await flush(el);
+      expect(root(el).querySelector(".shift")?.textContent).toContain("09:00");
+    } finally {
+      live.connection.stop();
+    }
+  });
+
   it("renders my upcoming shifts", async () => {
     const { el } = await mount(stubApi());
     const rows = root(el).querySelectorAll(".shift");
