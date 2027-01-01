@@ -1,6 +1,5 @@
 // Browser-safe: the staffing grid edits a day's blocks through these, never in place.
 import { clockAt } from "@waitron/venue-service/service-range";
-export { clockAt };
 import { compareNamedLabels } from "@waitron/shared";
 import { blockSpan, minuteOfServiceDay, type StaffingBlock } from "./slots.js";
 
