@@ -1465,9 +1465,12 @@ describe("switching off", () => {
     };
     const { el } = await mount({ ...LOCAL_ONLY, cloud: true, stream });
     await press(el, "turn-off");
-    const note = text(q(el, "[data-test=turn-off-explain]")!);
-    expect(note.includes("the live backup to Waitron Cloud")).toBe(cloud);
-    expect(note).toContain("nothing already stored is deleted");
+    const note = text(q(el, "[data-test=turn-off-explain]")!).trim();
+    expect(note).toBe(
+      cloud
+        ? "Scheduled backups and live backups to Waitron Cloud will be stopped, so no new changes will be backed up. Existing backups won't be deleted."
+        : "Scheduled backups will be stopped. Existing backups won't be deleted.",
+    );
   });
 
   it("needs two presses, explaining what happens on the first, and sends one turn-off", async () => {

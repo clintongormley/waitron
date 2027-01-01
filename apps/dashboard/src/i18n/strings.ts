@@ -3162,17 +3162,20 @@ export const en = {
   "backup.configuration.title": "Configuration export",
   "backup.configuration.explanation": "Sales are not included.",
   "backup.configuration.no_pay":
-    "Staff pay is not in the file, because your access does not include it.",
+    "Staff pay isn't included in the configuration export, because you don't have permission to see it.",
   "backup.configuration.passphrase": "Export passphrase",
   "backup.configuration.confirm": "Confirm export passphrase",
   "backup.configuration.download": "Download configuration export",
   "backup.configuration.passphrase_error": "Use at least 12 characters.",
   "backup.configuration.match_error": "The passphrases must match.",
-  "backup.configuration.menu_changed": "The draft of {menu} differs from the live menu.",
+  "backup.configuration.menu_changed":
+    "The configuration export wasn't generated, because {menu} has pending changes that haven't been published yet.",
   "backup.configuration.price_changed":
-    "On {menu}, {dish} costs {draft} in the draft and {live} on the live menu.",
-  "backup.configuration.request_error": "The configuration export could not be created.",
-  "backup.configuration.too_large": "The configuration export is larger than 64 MB.",
+    "The configuration export wasn't generated, because {dish} costs {draft} in the draft of {menu}, but {live} on the published menu.",
+  "backup.configuration.request_error":
+    "The configuration export couldn't be generated. Nothing on this box was changed. Press Download configuration export to try again.",
+  "backup.configuration.too_large":
+    "This configuration export can't be downloaded, because the file is larger than 64 MB, the most that a box can load.",
   "backup.run_now": "Back up now",
   "backup.download.preparing": "Preparing the file…",
   "backup.download.leave":
@@ -3411,9 +3414,9 @@ export const en = {
   "backup.turn_off.button": "Turn off",
   "backup.turn_off.confirm": "Turn off scheduled backups?",
   "backup.turn_off.explain":
-    "Scheduled backups stop. The saved destination and backup encryption key are kept, and nothing already stored is deleted.",
+    "Scheduled backups will be stopped. Existing backups won't be deleted.",
   "backup.turn_off.explain_cloud":
-    "Scheduled backups and the live backup to Waitron Cloud stop. The saved destination and backup encryption key are kept, and nothing already stored is deleted.",
+    "Scheduled backups and live backups to Waitron Cloud will be stopped, so no new changes will be backed up. Existing backups won't be deleted.",
   "backup.turn_off.cancel": "Cancel",
   "backup.weekday.mon": "Mon",
   "backup.weekday.tue": "Tue",
@@ -8869,17 +8872,20 @@ export const es: Record<StringKey, string> = {
   "backup.configuration.title": "Exportar la configuración",
   "backup.configuration.explanation": "Las ventas no se incluyen.",
   "backup.configuration.no_pay":
-    "El archivo no incluye los salarios porque no tienes permiso para verlos.",
+    "La exportación de la configuración no incluye los salarios, porque no tienes permiso para verlos.",
   "backup.configuration.passphrase": "Contraseña de exportación",
   "backup.configuration.confirm": "Confirma la contraseña",
   "backup.configuration.download": "Descargar configuración",
   "backup.configuration.passphrase_error": "Usa al menos 12 caracteres.",
   "backup.configuration.match_error": "Las contraseñas deben coincidir.",
-  "backup.configuration.menu_changed": "El borrador de {menu} difiere de la carta publicada.",
+  "backup.configuration.menu_changed":
+    "No se ha generado la exportación de la configuración, porque {menu} tiene cambios pendientes que aún no se han publicado.",
   "backup.configuration.price_changed":
-    "En {menu}, {dish} cuesta {draft} en el borrador y {live} en la carta publicada.",
-  "backup.configuration.request_error": "No se pudo crear la exportación de configuración.",
-  "backup.configuration.too_large": "La exportación de la configuración ocupa más de 64 MB.",
+    "No se ha generado la exportación de la configuración, porque {dish} cuesta {draft} en el borrador de {menu}, pero {live} en la carta publicada.",
+  "backup.configuration.request_error":
+    "No se ha podido generar la exportación de la configuración. No se ha cambiado nada en este servidor. Pulsa «Descargar configuración» para volver a intentarlo.",
+  "backup.configuration.too_large":
+    "Esta exportación de la configuración no se puede descargar, porque el archivo ocupa más de 64 MB, el máximo que puede cargar un servidor.",
   "backup.run_now": "Hacer copia ahora",
   "backup.download.preparing": "Preparando el archivo…",
   "backup.download.leave":
@@ -9135,9 +9141,9 @@ export const es: Record<StringKey, string> = {
   "backup.turn_off.button": "Desactivar",
   "backup.turn_off.confirm": "¿Desactivar las copias programadas?",
   "backup.turn_off.explain":
-    "Las copias programadas se detienen. Se conservan el destino guardado y la clave de cifrado de copias, y no se borra nada de lo ya guardado.",
+    "Las copias programadas se detendrán. Las copias que ya tienes no se borrarán.",
   "backup.turn_off.explain_cloud":
-    "Las copias programadas y la copia en directo en Waitron Cloud se detienen. Se conservan el destino guardado y la clave de cifrado de copias, y no se borra nada de lo ya guardado.",
+    "Las copias programadas y las copias en directo en Waitron Cloud se detendrán, así que no se copiará ningún cambio nuevo. Las copias que ya tienes no se borrarán.",
   "backup.turn_off.cancel": "Cancelar",
   "backup.weekday.mon": "Lun",
   "backup.weekday.tue": "Mar",

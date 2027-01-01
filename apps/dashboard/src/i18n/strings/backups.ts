@@ -10,17 +10,20 @@ export const catalanBackups = {
   "backup.configuration.title": "Exportació de la configuració",
   "backup.configuration.explanation": "Les vendes no s’inclouen.",
   "backup.configuration.no_pay":
-    "El fitxer no inclou els salaris perquè no tens permís per veure’ls.",
+    "L’exportació de la configuració no inclou els salaris perquè no tens permís per veure’ls.",
   "backup.configuration.passphrase": "Contrasenya d’exportació",
   "backup.configuration.confirm": "Confirma la contrasenya",
   "backup.configuration.download": "Descarrega la configuració",
   "backup.configuration.passphrase_error": "Fes servir almenys 12 caràcters.",
   "backup.configuration.match_error": "Les contrasenyes han de coincidir.",
-  "backup.configuration.menu_changed": "L’esborrany de {menu} és diferent de la carta publicada.",
+  "backup.configuration.menu_changed":
+    "No s’ha generat l’exportació de la configuració perquè {menu} té canvis pendents que encara no s’han publicat.",
   "backup.configuration.price_changed":
-    "A {menu}, {dish} costa {draft} a l’esborrany i {live} a la carta publicada.",
-  "backup.configuration.request_error": "No s’ha pogut crear l’exportació de la configuració.",
-  "backup.configuration.too_large": "L’exportació de la configuració ocupa més de 64 MB.",
+    "No s’ha generat l’exportació de la configuració perquè {dish} costa {draft} a l’esborrany de {menu}, però {live} a la carta publicada.",
+  "backup.configuration.request_error":
+    "No s’ha pogut generar l’exportació de la configuració. No s’ha canviat res en aquest servidor. Prem «Descarrega la configuració» per tornar-ho a provar.",
+  "backup.configuration.too_large":
+    "No es pot descarregar aquesta exportació de la configuració perquè el fitxer supera els 64 MB, el màxim que pot carregar un servidor.",
   "backup.run_now": "Fes una còpia ara",
   "backup.download.preparing": "Preparant el fitxer…",
   "backup.download.leave":
@@ -195,9 +198,9 @@ export const catalanBackups = {
   "backup.turn_off.button": "Desactiva",
   "backup.turn_off.confirm": "Vols desactivar les còpies programades?",
   "backup.turn_off.explain":
-    "Les còpies programades s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
+    "Les còpies programades s’aturaran. Les còpies que ja tens no s’esborraran.",
   "backup.turn_off.explain_cloud":
-    "Les còpies programades i la còpia en directe a Waitron Cloud s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
+    "Les còpies programades i les còpies en directe a Waitron Cloud s’aturaran i no es copiarà cap canvi nou. Les còpies que ja tens no s’esborraran.",
   "backup.turn_off.cancel": "Cancel·la",
   "backup.weekday.mon": "dl.",
   "backup.weekday.tue": "dt.",
@@ -307,8 +310,12 @@ export const catalanBackups = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianBackups = {
+  "backup.configuration.too_large":
+    "No es pot descarregar esta exportació de la configuració perquè el fitxer supera els 64 MB, el màxim que pot carregar un servidor.",
+  "backup.configuration.request_error":
+    "No s’ha pogut generar l’exportació de la configuració. No s’ha canviat res en este servidor. Prem «Descarrega la configuració» per a tornar-ho a provar.",
   "backup.configuration.no_pay":
-    "El fitxer no inclou els salaris perquè no tens permís per a vore’ls.",
+    "L’exportació de la configuració no inclou els salaris perquè no tens permís per a vore’ls.",
   "backup.download.leave":
     "El fitxer es descarregarà automàticament quan estiga a punt si el tauler continua obert.",
   ...BACKUP_FAILURES["ca-ES-valencia"],
@@ -377,9 +384,9 @@ export const valencianBackups = {
   "backup.retention.count": "Guarda com a màxim (còpies)",
   "backup.edit.save": "Guarda els canvis",
   "backup.turn_off.explain":
-    "Les còpies programades es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
+    "Les còpies programades es pararan. Les còpies que ja tens no s’esborraran.",
   "backup.turn_off.explain_cloud":
-    "Les còpies programades i la còpia en directe a Waitron Cloud es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
+    "Les còpies programades i les còpies en directe a Waitron Cloud es pararan i no es copiarà cap canvi nou. Les còpies que ja tens no s’esborraran.",
   "stream.not_primary":
     "Només el servidor principal envia la còpia a la teua ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":

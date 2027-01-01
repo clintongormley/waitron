@@ -191,7 +191,9 @@ it.each([false, true])("explains excluded pay on export with pay access=%s", asy
     .shadowRoot!.textContent!;
   expect(text).toContain("Sales are not included.");
   expect(
-    text.includes("Staff pay is not in the file, because your access does not include it."),
+    text.includes(
+      "Staff pay isn't included in the configuration export, because you don't have permission to see it.",
+    ),
   ).toBe(!allowed);
 });
 

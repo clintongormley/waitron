@@ -33,17 +33,20 @@ export const galicianBackups = {
   "backup.configuration.title": "Exportación da configuración",
   "backup.configuration.explanation": "As vendas non se inclúen.",
   "backup.configuration.no_pay":
-    "O ficheiro non inclúe os salarios porque non tes permiso para velos.",
+    "A exportación da configuración non inclúe os salarios porque non tes permiso para velos.",
   "backup.configuration.passphrase": "Frase de acceso da exportación",
   "backup.configuration.confirm": "Confirma a frase de acceso",
   "backup.configuration.download": "Descarga a configuración",
   "backup.configuration.passphrase_error": "Usa polo menos 12 caracteres.",
   "backup.configuration.match_error": "As frases de acceso deben coincidir.",
-  "backup.configuration.menu_changed": "O borrador de {menu} difire da carta publicada.",
+  "backup.configuration.menu_changed":
+    "Non se xerou a exportación da configuración porque {menu} ten cambios pendentes que aínda non se publicaron.",
   "backup.configuration.price_changed":
-    "En {menu}, {dish} custa {draft} no borrador e {live} na carta publicada.",
-  "backup.configuration.request_error": "Non se puido crear a exportación da configuración.",
-  "backup.configuration.too_large": "A exportación da configuración ocupa máis de 64 MB.",
+    "Non se xerou a exportación da configuración porque {dish} custa {draft} no borrador de {menu}, pero {live} na carta publicada.",
+  "backup.configuration.request_error":
+    "Non se puido xerar a exportación da configuración. Non se cambiou nada neste servidor. Preme «Descarga a configuración» para tentalo de novo.",
+  "backup.configuration.too_large":
+    "Non se pode descargar esta exportación da configuración porque o ficheiro supera os 64 MB, o máximo que pode cargar un servidor.",
   "backup.run_now": "Fai unha copia agora",
   "backup.download.preparing": "Preparando o ficheiro…",
   "backup.download.leave":
@@ -214,9 +217,9 @@ export const galicianBackups = {
   "backup.turn_off.button": "Desactiva",
   "backup.turn_off.confirm": "Queres desactivar as copias programadas?",
   "backup.turn_off.explain":
-    "As copias programadas detéñense. Consérvanse o destino gardado, a chave de cifrado e todas as copias xa gardadas.",
+    "Deteranse as copias programadas. Non se borrarán as copias que xa tes.",
   "backup.turn_off.explain_cloud":
-    "As copias programadas e a copia en directo en Waitron Cloud detéñense. Consérvanse o destino gardado, a chave de cifrado e todas as copias xa gardadas.",
+    "Deteranse as copias programadas e as copias en directo en Waitron Cloud, polo que non se copiará ningún cambio novo. Non se borrarán as copias que xa tes.",
   "backup.turn_off.cancel": "Cancela",
   "backup.weekday.mon": "Lun",
   "backup.weekday.tue": "Mar",

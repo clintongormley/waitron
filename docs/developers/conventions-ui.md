@@ -9,11 +9,20 @@ recovery page: the regressions, measurements and pointers that paid for each rul
 
 ## Refusals say what failed; the screen shows the choices left
 
-The rule is in DESIGN.md: [Refusal line](../../DESIGN.md#refusal-line), "Words". It rules out
-“Use Cancel… and order it again” and “Check the floor plan before trying again”. The first exception
-is a state only
-a product bug can cause, which may leave the person no choice at all: establish that at its site and
-identify it as a fault in Waitron. No guard enforces this rule.
+Say what happened, why and what the person can do about it. If the box retries by itself, say
+so. Check the cause and the controls on the screen before naming a remedy. For example, when a
+configuration export fails, the person can press **Download configuration export** again.
+When a draft price differs, show both prices. Only someone who can change menus sees **Review
+and publish**. See `apps/dashboard/src/screens/backup-configuration-export.test.ts`.
+
+On 1 January 2027 (A2785) the owner replaced the December ban on naming a next step and asked
+for precise wording. The owner's words were “in general, be specific but concise, "this backup"
+rather than "it", "saved"/"updated"/"deleted", rather than "made"”. Keep the choices visible.
+Never guess what someone meant to do. The generic message for an unknown cause still applies.
+
+The first exception is a state only a product bug can cause, which may leave the person no
+choice at all. Establish that at its site and identify it as a fault in Waitron. No guard
+enforces this rule.
 
 Owner decision, 2026-12-05, after reviewing #5044's “Use Cancel… and order it again”: “I said to
 you that we should always give somebody a route they can take to solve the problem. And you've
@@ -66,10 +75,6 @@ On 17 December the watcher narrowed the fifth exception for A2092. When you chec
 payment for a whole bill or selected dishes and still have no answer, the till keeps **Check
 again** and says what failed. The separate wording for a device that cannot check stays.
 See `presented-pay-dialog.ts` and `bill-pay-messages.ts` in `apps/till/src/widgets/`.
-
-Since 2026-12-05 the third and fourth exceptions are the general rule: no refusal names a next
-step. The second and the fifth still stand as exceptions, because they send the person to somebody
-else.
 
 The dashboard's full-screen warning opens the manager sign-in in place when the current person
 cannot open Box status (`#diskStopScreen` in `apps/dashboard/src/dashboard-app.ts`).

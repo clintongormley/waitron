@@ -33,18 +33,20 @@ export const basqueBackups = {
   "backup.configuration.title": "Ezarpenen esportazioa",
   "backup.configuration.explanation": "Salmentak ez dira esportatzen.",
   "backup.configuration.no_pay":
-    "Fitxategiak ez ditu soldatak jasotzen, ez duzulako horiek ikusteko baimenik.",
+    "Ezarpenen esportazioak ez ditu langileen soldatak jasotzen, ez duzulako horiek ikusteko baimenik.",
   "backup.configuration.passphrase": "Esportatzeko pasaesaldia",
   "backup.configuration.confirm": "Berretsi pasaesaldia",
   "backup.configuration.download": "Deskargatu esportatutako ezarpenak",
   "backup.configuration.passphrase_error": "Erabili gutxienez 12 karaktere.",
   "backup.configuration.match_error": "Pasaesaldiek bat etorri behar dute.",
   "backup.configuration.menu_changed":
-    "{menu} kartaren zirriborroa eta argitaratutako karta desberdinak dira.",
+    "Ez da ezarpenen esportazioa sortu, {menu} kartan oraindik argitaratu gabeko aldaketak daudelako.",
   "backup.configuration.price_changed":
-    "{menu} kartan, {dish} platerak {draft} balio du zirriborroan eta {live} argitaratutako kartan.",
-  "backup.configuration.request_error": "Ezin izan dira ezarpenak esportatu.",
-  "backup.configuration.too_large": "Esportatutako ezarpenek 64 MB baino gehiago hartzen dute.",
+    "Ez da ezarpenen esportazioa sortu, {dish} platerak {draft} balio duelako {menu} kartaren zirriborroan eta {live} argitaratutako kartan.",
+  "backup.configuration.request_error":
+    "Ezin izan da ezarpenen esportazioa sortu. Ez da ezer aldatu zerbitzari honetan. Sakatu «Deskargatu esportatutako ezarpenak» berriro saiatzeko.",
+  "backup.configuration.too_large":
+    "Ezin da ezarpenen esportazio hau deskargatu, fitxategiak 64 MB baino gehiago hartzen dituelako. Zerbitzari batek gehienez 64 MB karga ditzake.",
   "backup.run_now": "Egin kopia orain",
   "backup.download.preparing": "Fitxategia prestatzen…",
   "backup.download.leave":
@@ -232,9 +234,9 @@ export const basqueBackups = {
   "backup.turn_off.button": "Desaktibatu",
   "backup.turn_off.confirm": "Programatutako kopiak desaktibatu nahi dituzu?",
   "backup.turn_off.explain":
-    "Programatutako kopiak eten egingo dira. Gordetako helmuga, zifratze-gakoa eta gordetako kopia guztiak mantenduko dira.",
+    "Programatutako kopiak geldituko dira. Ez dira lehendik dituzun kopiak ezabatuko.",
   "backup.turn_off.explain_cloud":
-    "Programatutako kopiak eta Waitron Cloudeko zuzeneko kopia eten egingo dira. Gordetako helmuga, zifratze-gakoa eta gordetako kopia guztiak mantenduko dira.",
+    "Programatutako kopiak eta Waitron Cloudeko zuzeneko kopiak geldituko dira. Ez da aldaketa berririk kopiatuko. Ez dira lehendik dituzun kopiak ezabatuko.",
   "backup.turn_off.cancel": "Utzi",
   "backup.weekday.mon": "Al.",
   "backup.weekday.tue": "Ar.",
