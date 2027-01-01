@@ -524,7 +524,6 @@ describe("till-app session activity", () => {
           today: {
             open: true,
             isDefault: true,
-            byHand: null,
             sendsTo: null,
             why: "default" as const,
           },
@@ -793,7 +792,6 @@ describe("till-app session activity", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -841,7 +839,6 @@ describe("till-app session activity", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -880,7 +877,6 @@ describe("till-app session activity", () => {
           today: {
             open: true,
             isDefault: false,
-            byHand: null,
             sendsTo: null,
             why: "open" as const,
           },
@@ -1498,7 +1494,6 @@ describe("till-app session activity", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -1630,7 +1625,6 @@ describe("till-app session activity", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -2582,7 +2576,6 @@ describe("till-app boot interrupted by removal from the page", () => {
           today: {
             open: true,
             isDefault: true,
-            byHand: null,
             sendsTo: null,
             why: "default" as const,
           },
@@ -5835,7 +5828,6 @@ describe("department transfers across operator lifetimes", () => {
       open: true,
       isDefault: true,
       active: true,
-      byHand: null,
       sendsTo: null,
       why: "default",
     };
@@ -8695,7 +8687,6 @@ it.each(["phone-portrait"] as const)(
         isDefault: true,
         active: true,
         open: true,
-        byHand: null,
         sendsTo: null,
         why: "default",
       },
@@ -8706,7 +8697,6 @@ it.each(["phone-portrait"] as const)(
         isDefault: false,
         active: true,
         open: true,
-        byHand: null,
         sendsTo: null,
         why: "open",
       },
@@ -8897,7 +8887,6 @@ for (const locale of ["en-GB", "es-ES"] as const)
                     today: {
                       open: true,
                       isDefault: true,
-                      byHand: null,
                       sendsTo: null,
                       why: "open",
                     },

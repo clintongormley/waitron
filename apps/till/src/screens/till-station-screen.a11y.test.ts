@@ -21,7 +21,6 @@ const stations: Station[] = [
     isDefault: true,
     active: true,
     open: true,
-    byHand: null,
     sendsTo: null,
     why: "default" as const,
   },
@@ -31,7 +30,6 @@ const stations: Station[] = [
     isDefault: false,
     active: true,
     open: true,
-    byHand: null,
     sendsTo: null,
     why: "open" as const,
   },
@@ -371,7 +369,6 @@ function deviceStubApi(overrides: Record<string, unknown> = {}): TillApi {
           today: {
             open: true,
             isDefault: false,
-            byHand: null,
             sendsTo: null,
             why: "open" as const,
           },
@@ -408,7 +405,6 @@ describe.each(["light", "dark"] as const)(
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -444,7 +440,6 @@ describe.each(["light", "dark"] as const)(
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -462,7 +457,6 @@ describe.each(["light", "dark"] as const)(
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -493,7 +487,6 @@ describe.each(["light", "dark"] as const)(
       const today = (why: "open" | "switched_off") => ({
         open: why === "open",
         isDefault: false,
-        byHand: null,
         sendsTo: null,
         why,
       });
@@ -574,7 +567,6 @@ describe.each(["light", "dark"] as const)(
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -593,7 +585,6 @@ describe.each(["light", "dark"] as const)(
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -660,7 +651,6 @@ describe.each(["light", "dark"] as const)("printer warning a11y (%s theme)", (th
                   today: {
                     open: true,
                     isDefault: false,
-                    byHand: null,
                     sendsTo: null,
                     why: "open" as const,
                   },
@@ -697,7 +687,6 @@ describe.each(["light", "dark"] as const)("operator station-today a11y (%s)", (t
         : {
             ...row,
             open: !closed,
-            byHand: closed ? "closed" : null,
             sendsTo: closed ? "st-1" : null,
             why: closed ? "closed_by_hand" : "open",
           },
@@ -755,7 +744,6 @@ describe.each(["light", "dark"] as const)("operator station-today a11y (%s)", (t
                 : {
                     ...row,
                     open: false,
-                    byHand: "closed",
                     sendsTo: "st-1",
                     why: "closed_by_hand",
                   },

@@ -12,36 +12,31 @@ afterEach(() => {
 });
 describe.each(["light", "dark"] as const)("station today %s", (theme) => {
   it.each([
-    ["open", true, false, true, null, "open"],
-    ["opened", true, false, true, "open", "open"],
-    ["closed", true, false, false, "closed", "closed_by_hand"],
-    ["closed without destination", true, false, false, "closed", "closed_by_hand"],
-    ["default", true, true, true, null, "default"],
-    ["switched off", false, false, false, null, "switched_off"],
-  ] as const)(
-    "has no violations while %s",
-    async (_label, active, isDefault, open, byHand, why) => {
-      const { el, host } = await mountWidget<TillStationToday>(
-        "till-station-today",
-        {
-          station: {
-            id: "grill",
-            name: "Parrilla",
-            active,
-            isDefault,
-            open,
-            byHand,
-            sendsTo: open || _label === "closed without destination" ? null : "bar",
-            why,
-          },
-          stations: [{ id: "bar", name: "Barra" }],
+    ["open", true, false, true, "open"],
+    ["closed", true, false, false, "closed_by_hand"],
+    ["closed without destination", true, false, false, "closed_by_hand"],
+    ["default", true, true, true, "default"],
+    ["switched off", false, false, false, "switched_off"],
+  ] as const)("has no violations while %s", async (_label, active, isDefault, open, why) => {
+    const { el, host } = await mountWidget<TillStationToday>(
+      "till-station-today",
+      {
+        station: {
+          id: "grill",
+          name: "Parrilla",
+          active,
+          isDefault,
+          open,
+          sendsTo: open || _label === "closed without destination" ? null : "bar",
+          why,
         },
-        theme,
-      );
-      expect(el.shadowRoot).not.toBeNull();
-      await expectNoA11yViolations(host);
-    },
-  );
+        stations: [{ id: "bar", name: "Barra" }],
+      },
+      theme,
+    );
+    expect(el.shadowRoot).not.toBeNull();
+    await expectNoA11yViolations(host);
+  });
 });
 
 describe.each(["light", "dark"] as const)("device station today %s", (theme) => {
@@ -78,7 +73,6 @@ describe.each(["light", "dark"] as const)("device station today %s", (theme) => 
             active: true,
             isDefault: false,
             open: true,
-            byHand: null,
             sendsTo: null,
             why: "open",
           },

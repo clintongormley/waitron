@@ -26,7 +26,7 @@ export function mountDeviceStationReads(app: Hono, deps: DeviceApiDeps, log: Log
         const live = [...queues.keys()];
         const now = new Date();
         // An Every screen can still hold ready dishes at a deleted station.
-        const states = await (await VENUE_SERVICE.routingAt(tx, now)).stations();
+        const states = await VENUE_SERVICE.stationStates(tx, now, { includeDeleted: true });
         const down = await stationPrintersDown(tx, now, live, {
           withSwitchedOff: true,
         });
@@ -58,7 +58,6 @@ export function mountDeviceStationReads(app: Hono, deps: DeviceApiDeps, log: Log
             today: {
               open: state.open,
               isDefault: state.isDefault,
-              byHand: state.byHand,
               sendsTo:
                 destination === undefined ? null : { id: state.sendsTo!, name: destination.name },
               why: state.why,

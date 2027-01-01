@@ -70,9 +70,13 @@ describe("routing without station hours", () => {
     expect(stationStatus(rulesFor(), "bar", moment)).toEqual({ open: true, why: "open" });
   });
 
-  it("a stored open-for-today row reads as ordinary open", () => {
+  it("a reopened station ignores its former hours", () => {
     expect(
-      stationStatus(rulesFor(new Map([["bar", { ...oldSchedule, today: "open" }]])), "bar", moment),
+      stationStatus(
+        rulesFor(new Map([["bar", { ...oldSchedule, today: null, todaySendsTo: null }]])),
+        "bar",
+        moment,
+      ),
     ).toEqual({ open: true, why: "open" });
   });
 

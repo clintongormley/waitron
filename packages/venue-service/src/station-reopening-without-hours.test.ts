@@ -34,8 +34,8 @@ describe("station reopening without hours", () => {
   it("removes the closure without loading routing or the station calendar", async () => {
     const f = await withTransaction(suite.db, async (tx) => {
       const f = await fixture(tx);
-      await setStationToday(tx, f.bar, "closed", at, await seedActivityActor(tx), f.kitchen);
-      await setStationToday(tx, f.grill, "closed", at, await seedActivityActor(tx), f.kitchen);
+      await setStationToday(tx, f.bar, { to: f.kitchen }, at, await seedActivityActor(tx));
+      await setStationToday(tx, f.grill, { to: f.kitchen }, at, await seedActivityActor(tx));
       return f;
     });
     await withTransaction(suite.db, async (tx) => {
@@ -97,8 +97,8 @@ describe("station reopening without hours", () => {
   it("an explicit open clears the closure and its destination instead of storing an override", async () => {
     await withTransaction(suite.db, async (tx) => {
       const f = await fixture(tx);
-      await setStationToday(tx, f.bar, "closed", at, await seedActivityActor(tx), f.kitchen);
-      await setStationToday(tx, f.bar, "open", at, await seedActivityActor(tx));
+      await setStationToday(tx, f.bar, { to: f.kitchen }, at, await seedActivityActor(tx));
+      await setStationToday(tx, f.bar, null, at, await seedActivityActor(tx));
       expect(
         await tx
           .select({
@@ -116,7 +116,6 @@ describe("station reopening without hours", () => {
         active: true,
         isDefault: false,
         open: true,
-        byHand: null,
         sendsTo: null,
         why: "open",
       });
@@ -132,7 +131,7 @@ describe("station reopening without hours", () => {
           .update(kitchenStations)
           .set({ closedOnDay: "2026-10-08", closedSendsToStationId: f.grill })
           .where(eq(kitchenStations.id, f.bar));
-        await setStationToday(tx, f.grill, "closed", at, await seedActivityActor(tx), f.kitchen);
+        await setStationToday(tx, f.grill, { to: f.kitchen }, at, await seedActivityActor(tx));
         if (read === "rules") {
           const rules = await loadRoutingRules(tx, "2026-10-09");
           expect(rules.timing.get(f.bar)).toMatchObject({ today: null, todaySendsTo: null });
@@ -159,13 +158,11 @@ describe("station reopening without hours", () => {
               : await (await routingAt(tx, at)).stations();
           expect(states.get(f.bar)).toMatchObject({
             open: true,
-            byHand: null,
             sendsTo: null,
             why: "open",
           });
           expect(states.get(f.grill)).toMatchObject({
             open: false,
-            byHand: "closed",
             sendsTo: f.kitchen,
             why: "closed_by_hand",
           });

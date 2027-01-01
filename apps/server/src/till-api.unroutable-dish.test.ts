@@ -1173,7 +1173,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await ask(session)).toMatchObject({ sends: true, needsPreparation: true });
     expect(await ask(local)).toMatchObject({ sends: true, needsPreparation: false });
     await inTx(v, async (tx) =>
-      setStationToday(tx, bar, "closed", new Date(), await seedActivityActor(tx), kitchen),
+      setStationToday(tx, bar, { to: kitchen }, new Date(), await seedActivityActor(tx)),
     );
     expect(await ask(local)).toMatchObject({ needsPreparation: true, deadEnds: [] });
     expect(await ask(local, { makeAt: bar })).toMatchObject({ needsPreparation: false });
@@ -1596,7 +1596,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     const chosen = await station("Closed chosen bar");
     await routeTo(made.productId, chosen);
     await inTx(v, async (tx) =>
-      setStationToday(tx, chosen, "closed", new Date(), await seedActivityActor(tx)),
+      setStationToday(tx, chosen, { to: null }, new Date(), await seedActivityActor(tx)),
     );
     const id = randomUUID();
     const paid = await app.request(`/api/working-orders/${id}/payments`, {
@@ -1814,7 +1814,7 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     });
     await inTx(v, async (tx) => fireLines(tx, v.cfg, id, await unsentDishLines(tx, id)));
     await inTx(v, async (tx) =>
-      setStationToday(tx, original, "closed", new Date(), await seedActivityActor(tx)),
+      setStationToday(tx, original, { to: null }, new Date(), await seedActivityActor(tx)),
     );
     const revision = await inTx(v, (tx) => readOrderRevision(tx, id));
     await inTx(v, (tx) =>

@@ -1,5 +1,5 @@
 import { eq, and, isNotNull, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CORE_MIGRATIONS, kitchenStations, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue, seedActivityActor } from "@waitron/db/testing/seed.js";
@@ -192,7 +192,7 @@ describe("station day seats", () => {
   it("lists destinations by name and omits the source and unavailable stations", async () => {
     await withTransaction(suite.db, async (tx) => {
       const f = await stationFixture(tx);
-      await setStationToday(tx, f.closed, "closed", AT, await seedActivityActor(tx));
+      await setStationToday(tx, f.closed, { to: null }, AT, await seedActivityActor(tx));
       expect(await VENUE_SERVICE.stationDestinations(tx, f.grill, AT)).toEqual([
         { id: f.bar, name: "Bar", isDefault: false, preferred: false },
         { id: f.kitchen, name: "Kitchen", isDefault: true, preferred: false },
@@ -200,10 +200,43 @@ describe("station day seats", () => {
     });
   });
 
+  it("offers and accepts a station made default after closing for the day", async () => {
+    await withTransaction(suite.db, async (tx) => {
+      const f = await stationFixture(tx);
+      const actor = await seedActivityActor(tx);
+      await VENUE_SERVICE.closeStationForToday(tx, f.bar, f.kitchen, AT, actor);
+      await tx
+        .update(kitchenStations)
+        .set({ isDefault: false })
+        .where(eq(kitchenStations.id, f.kitchen));
+      await tx
+        .update(kitchenStations)
+        .set({ isDefault: true })
+        .where(eq(kitchenStations.id, f.bar));
+      expect(await VENUE_SERVICE.stationDestinations(tx, f.grill, AT)).toContainEqual(
+        expect.objectContaining({ id: f.bar, isDefault: true }),
+      );
+      await VENUE_SERVICE.closeStationForToday(tx, f.grill, f.bar, AT, actor);
+      expect((await VENUE_SERVICE.stationStates(tx, AT)).get(f.grill)?.sendsTo).toBe(f.bar);
+    });
+  });
+
   it("closes the chosen station for this business day and records its destination", async () => {
     await withTransaction(suite.db, async (tx) => {
       const f = await stationFixture(tx);
-      await VENUE_SERVICE.closeStationForToday(tx, f.grill, f.bar, AT, await seedActivityActor(tx));
+      const actor = await seedActivityActor(tx);
+      const session = (
+        tx as unknown as { session: { prepareQuery: (query: { sql: string }) => unknown } }
+      ).session;
+      const prepared = vi.spyOn(session, "prepareQuery");
+      try {
+        await VENUE_SERVICE.closeStationForToday(tx, f.grill, f.bar, AT, actor);
+        const reads = prepared.mock.calls.map(([query]) => query.sql);
+        expect(reads.filter((sql) => sql.includes('from "kitchen_stations"'))).toHaveLength(2);
+        expect(reads.filter((sql) => sql.includes('from "settings"'))).toHaveLength(1);
+      } finally {
+        prepared.mockRestore();
+      }
       expect(
         await tx
           .select({
@@ -226,7 +259,6 @@ describe("station day seats", () => {
       ]);
       expect((await VENUE_SERVICE.stationStates(tx, AT)).get(f.grill)).toMatchObject({
         open: false,
-        byHand: "closed",
         sendsTo: f.bar,
         why: "closed_by_hand",
       });
@@ -236,7 +268,7 @@ describe("station day seats", () => {
   it("opens a station by deleting its closure and destination", async () => {
     await withTransaction(suite.db, async (tx) => {
       const f = await stationFixture(tx);
-      await setStationToday(tx, f.grill, "closed", AT, await seedActivityActor(tx), f.bar);
+      await setStationToday(tx, f.grill, { to: f.bar }, AT, await seedActivityActor(tx));
       await VENUE_SERVICE.openStationForToday(tx, f.grill, AT, await seedActivityActor(tx));
       expect(
         await tx
@@ -252,7 +284,6 @@ describe("station day seats", () => {
       ).toEqual([]);
       expect((await VENUE_SERVICE.stationStates(tx, AT)).get(f.grill)).toMatchObject({
         open: true,
-        byHand: null,
         sendsTo: null,
         why: "open",
       });

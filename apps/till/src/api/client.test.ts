@@ -5622,7 +5622,7 @@ describe("TillApi", () => {
           id: "st-1",
           name: "Kitchen",
           available: true,
-          today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "default" },
+          today: { open: true, isDefault: true, sendsTo: null, why: "default" },
           queue: [
             {
               dining: "eat_in",

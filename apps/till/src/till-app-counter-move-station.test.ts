@@ -82,7 +82,6 @@ const station = (id: string, name: string, displayOrder: number): Station => ({
   isDefault: displayOrder === 0,
   active: true,
   open: true,
-  byHand: null,
   sendsTo: null,
   why: "default" as const,
 });

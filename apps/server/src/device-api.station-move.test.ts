@@ -507,7 +507,7 @@ describe("GET /api/device/stations", () => {
   it("lists every active station with whether it is open today", async () => {
     const screen = await display(stationScreen(bar));
     await inTx(venue, async (tx) =>
-      setStationToday(tx, grill, "closed", new Date(), await seedActivityActor(tx)),
+      setStationToday(tx, grill, { to: null }, new Date(), await seedActivityActor(tx)),
     );
     try {
       const answer = await send(app, screen.cookie, "GET", "/api/device/stations");

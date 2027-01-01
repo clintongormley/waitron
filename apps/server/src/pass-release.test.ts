@@ -1316,7 +1316,7 @@ describe("A773 pass release: paper", () => {
       setStationToday(
         tx,
         venue.stations.grill,
-        "closed",
+        { to: null },
         new Date(AT),
         await seedActivityActor(tx),
       ),
@@ -1366,7 +1366,7 @@ describe("A773 pass release: paper", () => {
         undefined,
         "leave",
         async (at) =>
-          setStationToday(tx, venue.stations.grill, "closed", at, await seedActivityActor(tx)),
+          setStationToday(tx, venue.stations.grill, { to: null }, at, await seedActivityActor(tx)),
         { deviceId: venue.cfg.origin.deviceId, personId: null },
       ),
     );
@@ -1393,7 +1393,7 @@ describe("A773 pass release: paper", () => {
       await setStationToday(
         tx,
         venue.stations.bar,
-        "closed",
+        { to: null },
         new Date(AT),
         await seedActivityActor(tx),
       );
@@ -1442,7 +1442,7 @@ describe("A773 pass release: paper", () => {
       await setStationToday(
         tx,
         venue.stations.fryer,
-        "closed",
+        { to: null },
         new Date(AT),
         await seedActivityActor(tx),
       );
@@ -1513,7 +1513,7 @@ describe("A773 pass release: paper", () => {
         await setStationToday(
           tx,
           venue.stations.grill,
-          "closed",
+          { to: null },
           new Date(AT),
           await seedActivityActor(tx),
         );
@@ -1569,7 +1569,7 @@ describe("A773 pass release: paper", () => {
         await setStationToday(
           tx,
           venue.stations.fryer,
-          "closed",
+          { to: null },
           new Date(AT),
           await seedActivityActor(tx),
         );
@@ -1619,14 +1619,14 @@ describe("A773 pass release: paper", () => {
       await setStationToday(
         tx,
         venue.stations.grill,
-        "closed",
+        { to: null },
         new Date(AT),
         await seedActivityActor(tx),
       );
       await setStationToday(
         tx,
         venue.stations.fryer,
-        "closed",
+        { to: null },
         new Date(AT),
         await seedActivityActor(tx),
       );

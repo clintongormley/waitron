@@ -377,7 +377,6 @@ it.each(["group-command", "departed", "other-bill"] as const)(
       open: true,
       active: true,
       isDefault: false,
-      byHand: null,
       sendsTo: null,
       why: "default" as const,
     }));

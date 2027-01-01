@@ -1597,7 +1597,6 @@ describe("till-app", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -1643,7 +1642,6 @@ describe("till-app", () => {
               today: {
                 open: true,
                 isDefault: false,
-                byHand: null,
                 sendsTo: null,
                 why: "open" as const,
               },
@@ -1698,7 +1696,6 @@ describe("till-app", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -1746,7 +1743,7 @@ describe("till-app", () => {
               id: "kitchen",
               name: "Kitchen",
               available: true,
-              today: { open: true, isDefault: true, byHand: null, sendsTo: null, why: "open" },
+              today: { open: true, isDefault: true, sendsTo: null, why: "open" },
               queue: queue.filter((group) => numbers.includes(group.orderNumber)),
               notices,
             },
@@ -2919,7 +2916,6 @@ describe("till-app", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -2965,7 +2961,6 @@ describe("till-app", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -3008,7 +3003,6 @@ describe("till-app", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },
@@ -4703,7 +4697,6 @@ describe("persistent till destinations", () => {
             today: {
               open: true,
               isDefault: false,
-              byHand: null,
               sendsTo: null,
               why: "open" as const,
             },

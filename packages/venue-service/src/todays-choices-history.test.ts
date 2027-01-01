@@ -62,16 +62,12 @@ const history = () =>
 describe("today's choices history", () => {
   it("records closure and reopening with the former destination", async () => {
     const actor = await fixture();
-    await withTransaction(suite.db, (tx) =>
-      setStationToday(tx, "grill", "closed", at, actor, "bar"),
-    );
+    await withTransaction(suite.db, (tx) => setStationToday(tx, "grill", { to: "bar" }, at, actor));
     expect(
       (await suite.db.select().from(kitchenStations).where(eq(kitchenStations.id, "grill")))[0],
     ).toMatchObject({ closedOnDay: "2026-11-12", closedSendsToStationId: "bar" });
     await suite.db.insert(kitchenStations).values({ id: "fry", name: "Fry" });
-    await withTransaction(suite.db, (tx) =>
-      setStationToday(tx, "grill", "closed", at, actor, "fry"),
-    );
+    await withTransaction(suite.db, (tx) => setStationToday(tx, "grill", { to: "fry" }, at, actor));
     await withTransaction(suite.db, (tx) => setStationToday(tx, "grill", null, at, actor));
     expect(
       (await suite.db.select().from(kitchenStations).where(eq(kitchenStations.id, "grill")))[0],
@@ -107,8 +103,8 @@ describe("today's choices history", () => {
     });
     expect(await history()).toEqual([]);
     await withTransaction(suite.db, async (tx) => {
-      await setStationToday(tx, "grill", "closed", at, actor, "bar");
-      await setStationToday(tx, "grill", "closed", at, actor, "bar");
+      await setStationToday(tx, "grill", { to: "bar" }, at, actor);
+      await setStationToday(tx, "grill", { to: "bar" }, at, actor);
     });
     expect((await history()).map((row) => row.kind)).toEqual(["station.closed_for_day"]);
   });

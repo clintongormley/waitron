@@ -61,7 +61,7 @@ const station = (id: string, name: string, groups: StationQueueGroup[]) => ({
   id,
   name,
   available: true as const,
-  today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" as const },
+  today: { open: true, isDefault: false, sendsTo: null, why: "open" as const },
   queue: groups,
   notices: [],
   printersDown: [],

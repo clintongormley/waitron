@@ -119,7 +119,7 @@ it("refreshes Calendar and routing from special days, clock and daily station st
   );
   expect(reaches(station, calendar)).toEqual([]);
   const today = await announced(async (tx) =>
-    setStationToday(tx, bar, "closed", at, await seedActivityActor(tx)),
+    setStationToday(tx, bar, { to: null }, at, await seedActivityActor(tx)),
   );
   expect(reaches(today, calendar)).toEqual([]);
   expect(reaches(today, routing)).toEqual(["kitchen_stations"]);
@@ -216,7 +216,7 @@ it("daily station status refreshes routing and special days refresh Opening hour
   });
   const sources = [QUERY_DEPENDENCIES.routing, QUERY_DEPENDENCIES["opening-hours"]];
   const station = await announced(async (tx) =>
-    setStationToday(tx, bar, "closed", at, await seedActivityActor(tx)),
+    setStationToday(tx, bar, { to: null }, at, await seedActivityActor(tx)),
   );
   expect(reaches(station, sources[0]!)).toEqual(["kitchen_stations"]);
   const named = await announced((tx) =>

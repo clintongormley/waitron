@@ -44,7 +44,6 @@ const bar: Station = {
   isDefault: false,
   active: true,
   open: false,
-  byHand: null,
   sendsTo: null,
   why: "closed_by_hand" as const,
 };
@@ -54,7 +53,6 @@ const kitchen: Station = {
   isDefault: true,
   active: true,
   open: true,
-  byHand: null,
   sendsTo: null,
   why: "default" as const,
 };

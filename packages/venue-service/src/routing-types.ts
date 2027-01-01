@@ -1,5 +1,5 @@
 import type { StationColour } from "@waitron/shared";
-import type { RouteTarget, RoutingRules, StationStatus } from "./routing.js";
+import type { RouteTarget, RoutingRules, StationStatus, StationTiming } from "./routing.js";
 import type { CalendarColour } from "./hours-types.js";
 
 export type RoutingRow =
@@ -43,7 +43,7 @@ export type GridRow = {
 export interface StationTimes {
   stationId: string;
   status: StationStatus;
-  today: "open" | "closed" | null;
+  today: StationTiming["today"];
   closedSendsTo: string | null;
 }
 

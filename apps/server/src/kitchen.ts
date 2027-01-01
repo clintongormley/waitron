@@ -185,7 +185,6 @@ export async function listStationsToday(tx: Transaction) {
     return {
       ...station,
       open: state?.open ?? false,
-      byHand: state?.byHand ?? null,
       sendsTo: state?.sendsTo ?? null,
       why: state?.why ?? "switched_off",
     };

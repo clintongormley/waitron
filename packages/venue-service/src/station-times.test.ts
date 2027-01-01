@@ -117,7 +117,7 @@ describe("station times", () => {
       await setStationToday(
         tx,
         f.upstairs,
-        "closed",
+        { to: null },
         new Date("2026-10-02T21:00:00Z"),
         await seedActivityActor(tx),
       );
@@ -140,14 +140,14 @@ describe("station times", () => {
       await setStationToday(
         tx,
         f.upstairs,
-        "closed",
+        { to: null },
         new Date("2026-10-02T21:00:00Z"),
         await seedActivityActor(tx),
       );
       await setStationToday(
         tx,
         f.upstairs,
-        "open",
+        null,
         new Date("2026-10-03T10:00:00Z"),
         await seedActivityActor(tx),
       );
@@ -195,7 +195,7 @@ describe("station times", () => {
         setStationToday(
           tx,
           f.upstairs,
-          "closed",
+          { to: null },
           new Date("2026-10-02T18:00:00Z"),
           await seedActivityActor(tx),
         ),
@@ -319,7 +319,7 @@ describe("station status on special dates and calendar boundaries", () => {
       await saveDate(tx, "2026-10-06");
       const afternoon = new Date("2026-10-06T13:00:00Z");
       expect(await statusAt(tx, f.upstairs, afternoon)).toEqual(openState);
-      await setStationToday(tx, f.upstairs, "closed", afternoon, await seedActivityActor(tx));
+      await setStationToday(tx, f.upstairs, { to: null }, afternoon, await seedActivityActor(tx));
       expect(await statusAt(tx, f.upstairs, afternoon)).toEqual({
         open: false,
         why: "closed_by_hand",
@@ -334,7 +334,7 @@ describe("station status on special dates and calendar boundaries", () => {
         why: "open",
       });
 
-      await setStationToday(tx, f.downstairs, "open", afternoon, await seedActivityActor(tx));
+      await setStationToday(tx, f.downstairs, null, afternoon, await seedActivityActor(tx));
       expect(await statusAt(tx, f.downstairs, afternoon)).toEqual({
         open: true,
         why: "open",
@@ -351,7 +351,7 @@ describe("station status on special dates and calendar boundaries", () => {
       await setStationToday(
         tx,
         f.downstairs,
-        "closed",
+        { to: null },
         new Date("2026-10-06T10:00:00Z"),
         await seedActivityActor(tx),
       );
@@ -618,8 +618,8 @@ describe("station today controls", () => {
   ] as const)("refuses the %s destination and retains the previous close", async (key, reason) => {
     const f = await db.transaction(async (tx) => {
       const f = await fixture(tx);
-      await setStationToday(tx, f.upstairs, "closed", at, await seedActivityActor(tx));
-      await setStationToday(tx, f.downstairs, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, f.upstairs, { to: null }, at, await seedActivityActor(tx));
+      await setStationToday(tx, f.downstairs, { to: null }, at, await seedActivityActor(tx));
       return f;
     });
     const destination = key === "missing" ? randomUUID() : f[key];
@@ -675,7 +675,7 @@ describe("station today controls", () => {
   it("A725 offers destinations by name, default among them, leaving out unusable destinations", async () => {
     const f = await db.transaction(async (tx) => {
       const f = await fixture(tx);
-      await setStationToday(tx, f.downstairs, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, f.downstairs, { to: null }, at, await seedActivityActor(tx));
       await tx.insert(kitchenStations).values([
         { ...f.cfg, name: "barra", id: "00000000-0000-4000-8000-000000000003" },
         { ...f.cfg, name: "Ñandú", id: "00000000-0000-4000-8000-000000000001" },
@@ -711,7 +711,7 @@ describe("station today controls", () => {
   it("offers an active destination across cutover", async () => {
     const f = await db.transaction(async (tx) => {
       const f = await fixture(tx);
-      await setStationToday(tx, f.downstairs, "open", at, await seedActivityActor(tx));
+      await setStationToday(tx, f.downstairs, null, at, await seedActivityActor(tx));
       return f;
     });
     expect(
@@ -759,7 +759,7 @@ describe("station today controls", () => {
         .update(kitchenStations)
         .set({ whenClosedSendsToStationId: f.downstairs })
         .where(eq(kitchenStations.id, f.upstairs));
-      await setStationToday(tx, f.downstairs, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, f.downstairs, { to: null }, at, await seedActivityActor(tx));
       return f;
     });
     expect(
@@ -770,7 +770,7 @@ describe("station today controls", () => {
   it("reopens by removing today's row and stays open later", async () => {
     const f = await db.transaction(async (tx) => {
       const f = await fixture(tx);
-      await setStationToday(tx, f.upstairs, "closed", at, await seedActivityActor(tx));
+      await setStationToday(tx, f.upstairs, { to: null }, at, await seedActivityActor(tx));
       return f;
     });
     await db.transaction(async (tx) =>
@@ -826,7 +826,7 @@ describe("station today controls", () => {
   it("reopens by removing the by-hand close", async () => {
     const f = await db.transaction(fixture);
     await db.transaction(async (tx) =>
-      setStationToday(tx, f.upstairs, "closed", at, await seedActivityActor(tx)),
+      setStationToday(tx, f.upstairs, { to: null }, at, await seedActivityActor(tx)),
     );
     await db.transaction(async (tx) =>
       stationTimes.openStationForToday(tx, f.upstairs, at, await seedActivityActor(tx)),
@@ -839,7 +839,7 @@ describe("station today controls", () => {
     async (action) => {
       const f = await db.transaction(async (tx) => {
         const f = await fixture(tx);
-        await setStationToday(tx, f.upstairs, "closed", at, await seedActivityActor(tx));
+        await setStationToday(tx, f.upstairs, { to: null }, at, await seedActivityActor(tx));
         await tx.run(
           sql`update settings set doc = json_set(doc, '$.timeZone', ${"Mars/Base"}) where module = 'business_day'`,
         );
@@ -875,7 +875,7 @@ it("keeps today's station closure and actual expiry through the 26-hour tail", a
     await setStationToday(
       tx,
       f.upstairs,
-      "closed",
+      { to: null },
       new Date("2026-11-03T12:00:00Z"),
       await seedActivityActor(tx),
     );

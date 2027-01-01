@@ -1,3 +1,4 @@
+import type { ActivityActor } from "@waitron/module";
 import type { Hono } from "hono";
 import { withTransaction, type Transaction } from "@waitron/db";
 import {
@@ -26,6 +27,35 @@ import "./errors.js";
 function stationId(value: string): string {
   if (!isUuid(value)) throw new AppError("station.not_found", { stationId: value });
   return value.toLowerCase();
+}
+
+function readStationToday(body: ReturnType<typeof asObject>) {
+  if (body.state === "open") return null;
+  if (body.state !== "closed") throw invalid("state");
+  const choice = openDishesChoice(body.openDishes);
+  if (typeof body.sendsToStationId !== "string" || !isUuid(body.sendsToStationId))
+    throw invalid("sendsToStationId");
+  return { destination: body.sendsToStationId.toLowerCase(), choice };
+}
+
+async function applyStationToday(
+  tx: Transaction,
+  cfg: ReturnType<typeof requestCfg>,
+  id: string,
+  change: ReturnType<typeof readStationToday>,
+  actor: ActivityActor,
+) {
+  if (change === null) return VENUE_SERVICE.openStationForToday(tx, id, new Date(), actor);
+  const { destination, choice } = change;
+  await withStationDishes(
+    tx,
+    cfg,
+    id,
+    destination,
+    choice,
+    (at) => VENUE_SERVICE.closeStationForToday(tx, id, destination, at, actor),
+    { deviceId: cfg.origin.deviceId, personId: actor.authorizedBy },
+  );
 }
 
 /** Refuses a station the device's station screen does not show now. */
@@ -77,15 +107,7 @@ export function mountStationTodayApi(
       const id = stationId(c.req.param("stationId"));
       const cfg = requestCfg(deps.cfg, device);
       const body = asObject(await readRawJsonBody<unknown>(c));
-      if (body.state !== "open" && body.state !== "closed") throw invalid("state");
-      const state = body.state;
-      const choice = state === "closed" ? openDishesChoice(body.openDishes) : undefined;
-      let destination: string | undefined;
-      if (state === "closed") {
-        if (typeof body.sendsToStationId !== "string" || !isUuid(body.sendsToStationId))
-          throw invalid("sendsToStationId");
-        destination = body.sendsToStationId.toLowerCase();
-      }
+      const change = readStationToday(body);
       const authorizer = parseOverrideField(body.authorizer);
       if (authorizer === undefined)
         throw new AppError("authorization.not_permitted", { permission: "venue.configure" });
@@ -102,17 +124,7 @@ export function mountStationTodayApi(
             attempts,
           );
           const actor = { personId: authorizedBy, deviceId: device.deviceId, authorizedBy };
-          if (state === "closed")
-            await withStationDishes(
-              tx,
-              cfg,
-              id,
-              destination,
-              choice,
-              (at) => VENUE_SERVICE.closeStationForToday(tx, id, destination!, at, actor),
-              { deviceId: cfg.origin.deviceId, personId: authorizedBy },
-            );
-          else await VENUE_SERVICE.openStationForToday(tx, id, new Date(), actor);
+          await applyStationToday(tx, cfg, id, change, actor);
         }),
       );
       return c.body(null, 204);
@@ -147,15 +159,7 @@ export function mountStationTodayApi(
       const id = stationId(c.req.param("stationId"));
       const cfg = requestCfg(deps.cfg, session);
       const body = asObject(await readRawJsonBody<unknown>(c));
-      if (body.state !== "open" && body.state !== "closed") throw invalid("state");
-      const state = body.state;
-      const choice = state === "closed" ? openDishesChoice(body.openDishes) : undefined;
-      let destination: string | undefined;
-      if (state === "closed") {
-        if (typeof body.sendsToStationId !== "string" || !isUuid(body.sendsToStationId))
-          throw invalid("sendsToStationId");
-        destination = body.sendsToStationId.toLowerCase();
-      }
+      const change = readStationToday(body);
       const override = parseOverrideField(body.override);
       const authz = { sessionId: session.sessionId, permission: "venue.configure" };
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
@@ -168,17 +172,7 @@ export function mountStationTodayApi(
             attempts,
           );
           const actor = { personId: session.personId, deviceId: session.deviceId, authorizedBy };
-          if (state === "closed")
-            await withStationDishes(
-              tx,
-              cfg,
-              id,
-              destination,
-              choice,
-              (at) => VENUE_SERVICE.closeStationForToday(tx, id, destination!, at, actor),
-              { deviceId: cfg.origin.deviceId, personId: authorizedBy },
-            );
-          else await VENUE_SERVICE.openStationForToday(tx, id, new Date(), actor);
+          await applyStationToday(tx, cfg, id, change, actor);
         }),
       );
       return c.body(null, 204);

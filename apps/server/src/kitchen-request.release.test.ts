@@ -415,10 +415,9 @@ describe("A773 waiter request: release", () => {
       await setStationToday(
         tx,
         venue.stations.grill,
-        "closed",
+        { to: venue.stations.kitchen },
         new Date(),
         await seedActivityActor(tx),
-        venue.stations.kitchen,
       );
       await setStationsWaitForPass(tx, true, [venue.stations.kitchen]);
       const before = await jobCounts(tx, venue);

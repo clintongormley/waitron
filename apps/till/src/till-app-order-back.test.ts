@@ -496,7 +496,6 @@ const stations = ["Kitchen", "Upstairs bar"].map((name, index) => ({
   isDefault: index === 0,
   active: true,
   open: true,
-  byHand: null,
   sendsTo: null,
   why: "open",
 }));

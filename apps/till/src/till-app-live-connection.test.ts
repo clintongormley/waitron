@@ -418,7 +418,7 @@ function grill() {
     name: "Grill",
     available: true,
     printersDown: [],
-    today: { open: true, isDefault: false, byHand: null, sendsTo: null, why: "open" },
+    today: { open: true, isDefault: false, sendsTo: null, why: "open" },
     queue: [],
     notices: [],
   };

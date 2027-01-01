@@ -44,9 +44,10 @@ import {
   type ProductFacts,
   type RouteTarget,
   type RoutingRules,
+  type StationRules,
   type RoutingMoment,
 } from "./routing.js";
-import { venueLocalMoment, type VenueLocalMoment } from "./hours-clock.js";
+import { venueLocalMoment } from "./hours-clock.js";
 import type {
   CellAddress,
   PeriodLine,
@@ -67,7 +68,6 @@ import { groupStationDeleteRoutes } from "./station-delete-routing.js";
 import "./errors.js";
 import type {
   ExtraMakerOutcome,
-  LastOrderService,
   MakerOutcome,
   MakerResolver,
   StationTodayState,
@@ -374,32 +374,7 @@ async function clockAt(tx: Transaction, at: Date) {
   return { clock, moment: venueLocalMoment(at, clock) };
 }
 
-interface SnapshotScope {
-  businessDay: string | null;
-}
-
-const UNTIMED: SnapshotScope = { businessDay: null };
-
-function scopeAt(moment: VenueLocalMoment | null): SnapshotScope {
-  return { businessDay: moment?.businessDay ?? null };
-}
-
-async function snapshot(tx: Transaction, scope: SnapshotScope = UNTIMED) {
-  const businessDay = scope.businessDay;
-  const cellRows = await tx.select().from(routingCells).orderBy(asc(routingCells.id));
-  const periodRows = await tx
-    .select({
-      id: routingCellPeriods.id,
-      cellId: routingCellPeriods.cellId,
-      periodId: routingCellPeriods.periodId,
-      stationId: routingCellPeriods.stationId,
-    })
-    .from(routingCellPeriods);
-  const folders = await tx
-    .select({ id: categories.id, name: categories.name, parentId: categories.parentId })
-    .from(categories)
-
-    .orderBy(asc(categories.name), asc(categories.id));
+async function readStationsToday(tx: Transaction, businessDay: string | null) {
   const stations = await tx
     .select({
       id: kitchenStations.id,
@@ -426,6 +401,32 @@ async function snapshot(tx: Transaction, scope: SnapshotScope = UNTIMED) {
       },
     ]),
   );
+  return {
+    stations,
+    stationRules: {
+      activeStationIds: new Set(stations.filter((row) => row.active).map((row) => row.id)),
+      defaultStationId: stations.find((row) => row.active && row.isDefault)?.id ?? null,
+      timing,
+    },
+  };
+}
+
+async function snapshot(tx: Transaction, businessDay: string | null = null) {
+  const cellRows = await tx.select().from(routingCells).orderBy(asc(routingCells.id));
+  const periodRows = await tx
+    .select({
+      id: routingCellPeriods.id,
+      cellId: routingCellPeriods.cellId,
+      periodId: routingCellPeriods.periodId,
+      stationId: routingCellPeriods.stationId,
+    })
+    .from(routingCellPeriods);
+  const folders = await tx
+    .select({ id: categories.id, name: categories.name, parentId: categories.parentId })
+    .from(categories)
+
+    .orderBy(asc(categories.name), asc(categories.id));
+  const { stations, stationRules } = await readStationsToday(tx, businessDay);
   const cells = cellRows.map(readCell);
   const keyOfCell = new Map(cellRows.map((row, index) => [row.id, cellKey(cells[index]!)]));
   const cellPeriods = new Map<string, Map<string, RouteTarget>>();
@@ -438,9 +439,7 @@ async function snapshot(tx: Transaction, scope: SnapshotScope = UNTIMED) {
   const rules: RoutingRules = {
     cells: Object.freeze(cells),
     parentOf: new Map(folders.map((row) => [row.id, row.parentId])),
-    activeStationIds: new Set(stations.filter((row) => row.active).map((row) => row.id)),
-    defaultStationId: stations.find((row) => row.active && row.isDefault)?.id ?? null,
-    timing,
+    ...stationRules,
     cellPeriods,
   };
   return { rules, folders, stations, keyOfCell, periodRows };
@@ -450,7 +449,7 @@ export async function loadRoutingRules(
   tx: Transaction,
   businessDay: string | null,
 ): Promise<RoutingRules> {
-  return (await snapshot(tx, { businessDay })).rules;
+  return (await snapshot(tx, businessDay)).rules;
 }
 
 export async function previewRoutingChange(
@@ -933,13 +932,19 @@ function storedUuid(id: string): string {
 export async function routingAt(
   tx: Transaction,
   at: Date,
-  {
-    runningPeriod = async (departmentId: string) =>
-      (await resolveDepartmentService(tx, departmentId, at)).periodId,
-  }: { runningPeriod?: (departmentId: string) => Promise<string | null> } = {},
+  { runningPeriod }: { runningPeriod?: (departmentId: string) => Promise<string | null> } = {},
 ): Promise<MakerResolver> {
   const { clock, moment } = await clockAt(tx, at);
-  const snapshotted = await snapshot(tx, scopeAt(moment));
+  const services = new Map<string, ReturnType<typeof resolveDepartmentService>>();
+  const serviceFor = (departmentId: string) => {
+    let service = services.get(departmentId);
+    if (!service) {
+      service = resolveDepartmentService(tx, departmentId, at, { clock, zone: "all" });
+      services.set(departmentId, service);
+    }
+    return service;
+  };
+  const snapshotted = await snapshot(tx, moment?.businessDay ?? null);
   const { stations } = snapshotted;
   const zoneDepartment = new Map<string, string>();
   const periods = new Map<string, string | null>();
@@ -952,7 +957,13 @@ export async function routingAt(
     const { departmentId } = await resolveZoneContext(tx, zoneId);
     zoneDepartment.set(zoneId, departmentId);
     if (routedMoment === null || !anyPeriodLines) return;
-    if (!periods.has(departmentId)) periods.set(departmentId, await runningPeriod(departmentId));
+    if (!periods.has(departmentId))
+      periods.set(
+        departmentId,
+        runningPeriod
+          ? await runningPeriod(departmentId)
+          : (await serviceFor(departmentId)).periodId,
+      );
     if (hasAgreement && agreementDepartments === undefined)
       agreementDepartments = new Map(
         (await readPeriods(tx)).map(({ id, departmentId }) => [id, departmentId]),
@@ -971,7 +982,6 @@ export async function routingAt(
   };
   let stationNames: ReadonlyMap<string, StationTodayState> | undefined;
   let activeDepartments: Set<string> | undefined;
-  const lastOrders = new Map<string, LastOrderService | undefined>();
   const productFacts = async (productIds: readonly string[]) => {
     const spellingByUuid = new Map<string, string>();
     for (const id of productIds) {
@@ -1006,6 +1016,7 @@ export async function routingAt(
   };
   return {
     at,
+    serviceFor,
     async lastOrdersFor(departmentId) {
       if (moment === null) return undefined;
       activeDepartments ??= new Set(
@@ -1017,14 +1028,7 @@ export async function routingAt(
         ).map(({ id }) => id),
       );
       if (!activeDepartments.has(departmentId)) return undefined;
-      if (!lastOrders.has(departmentId)) {
-        const service = await resolveDepartmentService(tx, departmentId, at, {
-          clock,
-          zone: "all",
-        });
-        lastOrders.set(departmentId, service.lastOrders);
-      }
-      return lastOrders.get(departmentId);
+      return (await serviceFor(departmentId)).lastOrders;
     },
     async productsSoldIn(menuIds) {
       const sold = new Set<string>();
@@ -1050,17 +1054,7 @@ export async function routingAt(
       return sold;
     },
     async stations() {
-      return (stationNames ??= new Map(
-        stations.map((station) => [
-          station.id,
-          {
-            name: station.name,
-            isDefault: station.isDefault,
-            active: station.active,
-            ...stationTodayState(rules, station.id, moment),
-          },
-        ]),
-      ));
+      return (stationNames ??= stationMap(stations, rules, moment));
     },
     async makers(zoneId, productIds, periodId) {
       const outcomes = new Map<string, MakerOutcome>();
@@ -1128,43 +1122,48 @@ export async function resolveExtraMakers(
 }
 
 function stationTodayState(
-  rules: RoutingRules,
+  rules: StationRules,
   stationId: string,
   moment: RoutingMoment | null,
-): Pick<StationTodayState, "open" | "byHand" | "sendsTo" | "why"> {
+): Pick<StationTodayState, "open" | "sendsTo" | "why"> {
   const status = stationStatus(rules, stationId, moment);
   return {
     open: status.open,
-    byHand: rules.timing.get(stationId)?.today ?? null,
     sendsTo: status.open ? null : closedSendsTo(rules, stationId, moment),
     why: status.why,
   };
 }
 
+function stationMap(
+  stations: Awaited<ReturnType<typeof readStationsToday>>["stations"],
+  rules: StationRules,
+  moment: RoutingMoment | null,
+) {
+  return new Map(
+    stations.map(({ id, name, isDefault, active }) => [
+      id,
+      { name, isDefault, active, ...stationTodayState(rules, id, moment) },
+    ]),
+  );
+}
+
 export async function stationStates(
   tx: Transaction,
   at: Date,
+  { includeDeleted = false }: { includeDeleted?: boolean } = {},
 ): Promise<ReadonlyMap<string, StationTodayState>> {
   const { moment } = await clockAt(tx, at);
-  const { rules, stations } = await snapshot(tx, scopeAt(moment));
-  return new Map(
-    stations
-      .filter((station) => station.active)
-      .map((station) => [
-        station.id,
-        {
-          ...stationTodayState(rules, station.id, moment),
-          isDefault: station.isDefault,
-          active: station.active,
-          name: station.name,
-        },
-      ]),
+  const { stations, stationRules } = await readStationsToday(tx, moment?.businessDay ?? null);
+  return stationMap(
+    includeDeleted ? stations : stations.filter((row) => row.active),
+    stationRules,
+    moment,
   );
 }
 
 export async function routingModel(tx: Transaction, at: Date): Promise<RoutingModel> {
   const { clock, moment } = await clockAt(tx, at);
-  const { rules, folders, stations } = await snapshot(tx, scopeAt(moment));
+  const { rules, folders, stations } = await snapshot(tx, moment?.businessDay ?? null);
   const context = moment === null ? null : serviceDayContext(clock, moment.businessDay);
   const cutover = context?.dayCutover ?? clock.dayCutover;
   const zoneDepartment = await zoneDepartments(tx);
