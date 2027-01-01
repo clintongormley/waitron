@@ -53,7 +53,6 @@ export async function stationScreenSlots(
   screen: ResolvedKitchenScreen,
   watch?: readonly string[],
 ): Promise<{ slots: ScreenSlot[]; queues: Map<string, StationQueueGroup[]> }> {
-  const worked = (slot: ScreenSlot) => slot.available || slot.switchedOff;
   const queuesFor = (ids: string[]) =>
     listStationQueues(
       tx,
@@ -61,21 +60,21 @@ export async function stationScreenSlots(
       watch === undefined ? undefined : watch.some((id) => ids.includes(id)) ? ids : [],
     );
   if (!screen.everyStation) {
-    const queues = await queuesFor(screen.stations.filter(worked).map((slot) => slot.id));
+    const queues = await queuesFor(screen.stations.map((slot) => slot.id));
     return { slots: [...screen.stations], queues };
   }
   const listed = new Map(screen.stations.map((slot) => [slot.id, slot]));
   const everyStation = await stationsHere(tx);
   const off = everyStation.filter((station) => !station.active && !listed.has(station.id));
   const queues = await queuesFor([
-    ...screen.stations.filter(worked).map((slot) => slot.id),
+    ...screen.stations.map((slot) => slot.id),
     ...off.map((station) => station.id),
   ]);
   for (const station of off) if (queues.get(station.id)!.length === 0) queues.delete(station.id);
   const slots = everyStation.flatMap(({ id, name }): ScreenSlot[] => {
     const slot = listed.get(id);
     if (slot !== undefined) return [slot];
-    return queues.has(id) ? [{ id, name, available: false, switchedOff: true }] : [];
+    return queues.has(id) ? [{ id, name, available: false }] : [];
   });
   return { slots, queues };
 }
@@ -86,8 +85,7 @@ export async function worksStation(
   screen: ResolvedKitchenScreen,
   stationId: string,
 ): Promise<boolean> {
-  const slot = screen.stations.find((candidate) => candidate.id === stationId);
-  if (slot !== undefined) return slot.available || slot.switchedOff;
+  if (screen.stations.some((slot) => slot.id === stationId)) return true;
   if (!screen.everyStation) return false;
   const [station] = await tx
     .select({ active: kitchenStations.active })

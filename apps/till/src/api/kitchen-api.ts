@@ -302,7 +302,6 @@ export interface DeviceWorkedStation {
   name: string;
   colour?: import("@waitron/shared").StationColour;
   available: boolean;
-  switchedOff?: boolean;
   today: {
     open: boolean;
     isDefault: boolean;
@@ -316,11 +315,7 @@ export interface DeviceWorkedStation {
 /** `GET /api/device/station-screen` success: the display's station slots and queues. */
 export interface DeviceStationScreen {
   canControl?: boolean;
-  stations: (
-    | (DeviceWorkedStation & { available: true })
-    | (DeviceWorkedStation & { available: false; switchedOff: true })
-    | { id: string; name: string; available: false; switchedOff: false }
-  )[];
+  stations: DeviceWorkedStation[];
 }
 /**
  * One item on the cross-station expo/pass board. Unlike `StationQueueItem` it carries the RESOLVED

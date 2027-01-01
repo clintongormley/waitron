@@ -391,7 +391,6 @@ export interface ScreenSlot {
   readonly id: string;
   readonly name: string;
   readonly available: boolean;
-  readonly switchedOff: boolean;
 }
 
 export interface ResolvedKitchenScreen {

@@ -1825,11 +1825,11 @@ it.each(["open", "closed_by_hand"] as const)(
     expect(
       stationRow(el, "upstairs").querySelector('[part="station-status"]')?.textContent?.trim() ??
         "",
-    ).toBe(why === "closed_by_hand" ? "Closed for today → No replacement" : "");
+    ).toBe(why === "closed_by_hand" ? "Closed for today → No station" : "");
     if (why === "closed_by_hand")
       expect(
         stationRow(el, "upstairs").querySelector('[part="station-status"]')?.textContent?.trim(),
-      ).toBe("Closed for today → No replacement");
+      ).toBe("Closed for today → No station");
     expect(q(el, '[data-test="change-fallback-bar"]')).toBeNull();
   },
 );
@@ -1913,7 +1913,7 @@ it("a refused Delete does not save a fallback or change the daily closed destina
   expect(server.routing.stationTimes[1]!.fallbackStationId).toBeNull();
   expect(
     stationRow(el, "upstairs").querySelector('[part="station-status"]')?.textContent?.trim(),
-  ).toBe("Closed for today → No replacement");
+  ).toBe("Closed for today → No station");
   expect(el.shadowRoot!.querySelector("wt-delete-dialog")!.actionError).toContain(
     "could not be saved",
   );
@@ -2953,7 +2953,6 @@ const slot = (id: string, name: string, available = true) => ({
   id,
   name,
   available,
-  switchedOff: false,
 });
 const stationScreen = (
   stations: ReturnType<typeof slot>[],

@@ -60,8 +60,6 @@ describe("routing without station hours", () => {
           kind: "cell",
           address: { row: { kind: "product", productId: "coffee" }, zoneId: null },
         },
-        fallbacks: [],
-        noReplacement: false,
       });
     },
   );
@@ -90,8 +88,7 @@ describe("routing without station hours", () => {
           kind: "cell",
           address: { row: { kind: "product", productId: "coffee" }, zoneId: null },
         },
-        fallbacks: [{ stationId: "bar", why: "closed_by_hand" }],
-        noReplacement: false,
+        redirectedFrom: "bar",
       });
       expect(closedSendsTo(rules, "bar", moment)).toBe("kitchen");
     },
@@ -102,19 +99,13 @@ describe("routing without station hours", () => {
       new Map([["bar", { ...closed("grill"), fallbackId: "grill" }]]),
       new Set(["grill", "kitchen"]),
     );
-    expect(followFallbacks(rules, "bar", moment)).toEqual({
-      stationId: "kitchen",
-      steps: [{ stationId: "bar", why: "switched_off" }],
-    });
+    expect(followFallbacks(rules, "bar", moment)).toBe("kitchen");
     expect(closedSendsTo(rules, "bar", moment)).toBe("kitchen");
   });
 
   it("a close follows today's destination while that destination is open", () => {
     const rules = rulesFor(new Map([["bar", closed("grill")]]));
-    expect(followFallbacks(rules, "bar", moment)).toEqual({
-      stationId: "grill",
-      steps: [{ stationId: "bar", why: "closed_by_hand" }],
-    });
+    expect(followFallbacks(rules, "bar", moment)).toBe("grill");
     expect(closedSendsTo(rules, "bar", moment)).toBe("grill");
   });
 
@@ -125,13 +116,7 @@ describe("routing without station hours", () => {
         ["grill", closed("kitchen")],
       ]),
     );
-    expect(followFallbacks(rules, "bar", moment)).toEqual({
-      stationId: "kitchen",
-      steps: [
-        { stationId: "bar", why: "closed_by_hand" },
-        { stationId: "grill", why: "closed_by_hand" },
-      ],
-    });
+    expect(followFallbacks(rules, "bar", moment)).toBe("kitchen");
   });
 
   it("a closed destination with no choice reaches the default", () => {
@@ -141,13 +126,7 @@ describe("routing without station hours", () => {
         ["grill", closed()],
       ]),
     );
-    expect(followFallbacks(rules, "bar", moment)).toEqual({
-      stationId: "kitchen",
-      steps: [
-        { stationId: "bar", why: "closed_by_hand" },
-        { stationId: "grill", why: "closed_by_hand" },
-      ],
-    });
+    expect(followFallbacks(rules, "bar", moment)).toBe("kitchen");
     expect(closedSendsTo(rules, "bar", moment)).toBe("kitchen");
   });
 
@@ -158,16 +137,7 @@ describe("routing without station hours", () => {
         ["grill", closed("bar")],
       ]),
     );
-    expect(followFallbacks(rules, "bar", moment)).toEqual({
-      stationId: "kitchen",
-      steps:
-        destination === "bar"
-          ? [{ stationId: "bar", why: "closed_by_hand" }]
-          : [
-              { stationId: "bar", why: "closed_by_hand" },
-              { stationId: "grill", why: "closed_by_hand" },
-            ],
-    });
+    expect(followFallbacks(rules, "bar", moment)).toBe("kitchen");
     expect(closedSendsTo(rules, "bar", moment)).toBe("kitchen");
   });
 
@@ -181,7 +151,6 @@ describe("routing without station hours", () => {
       );
       expect(chooseMaker(rules, dish, null, moment)).toMatchObject({
         route: null,
-        noReplacement: true,
       });
       expect(closedSendsTo(rules, "bar", moment)).toBeNull();
     },
@@ -190,7 +159,7 @@ describe("routing without station hours", () => {
   it("the active default remains available despite an old close row", () => {
     const rules = rulesFor(new Map([["kitchen", closed("bar")]]));
     expect(stationStatus(rules, "kitchen", moment)).toEqual({ open: true, why: "default" });
-    expect(followFallbacks(rules, "kitchen", moment)).toEqual({ stationId: "kitchen", steps: [] });
+    expect(followFallbacks(rules, "kitchen", moment)).toBe("kitchen");
   });
 
   it("the default must be active even when its id is still recorded", () => {
@@ -207,7 +176,6 @@ describe("routing without station hours", () => {
         kind: "cell",
         address: { row: { kind: "product", productId: "coffee" }, zoneId: null },
       },
-      fallbacks: [{ stationId: "bar", why: "switched_off" }],
     });
   });
 

@@ -23,11 +23,7 @@ it("keeps saved Control and Off through a permission or availability change", ()
   first.choose("prep", "off");
   const reload = (canControl: boolean, available = true) =>
     new StationScreenSettings()
-      .resolve(
-        scope,
-        [station, available ? prep : { ...prep, available: false, switchedOff: true }],
-        canControl,
-      )
+      .resolve(scope, [station, { ...prep, available }], canControl)
       .map(({ role }) => role);
 
   expect(reload(false)).toEqual(["watch", "off"]);

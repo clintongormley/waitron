@@ -1,6 +1,6 @@
 import { css, html } from "lit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import type { ProductItemsRoutingPreview, RoutingMove } from "../routing-types.js";
+import type { ProductItemsRoutingPreview } from "../routing-types.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { groupRoutingMoves, type RouteTarget } from "../routing.js";
@@ -17,14 +17,6 @@ export const routingPreviewStyles = css`
   }
 `;
 
-function previewFrom(move: RoutingMove, targetName: (target: RouteTarget) => string): string {
-  return move.from ? targetName(move.from) : t("prep.no_station");
-}
-function previewTo(move: RoutingMove, targetName: (target: RouteTarget) => string): string {
-  return move.to
-    ? targetName(move.to)
-    : t(move.toNoReplacement ? "prep.no_replacement" : "prep.no_station");
-}
 type ProductRow = { id: string; name: string; zones: string[] };
 
 export function routingMoveList(preview: ProductItemsRoutingPreview) {
@@ -43,8 +35,8 @@ export function routingMoveList(preview: ProductItemsRoutingPreview) {
         products.set(id, row);
       }
       return {
-        from: previewFrom(first, targetName),
-        to: previewTo(first, targetName),
+        from: first.from ? targetName(first.from) : t("prep.no_station"),
+        to: first.to ? targetName(first.to) : t("prep.no_station"),
         rows: [...products.values()].sort((a, b) => a.name.localeCompare(b.name)),
       };
     })

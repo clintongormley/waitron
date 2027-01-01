@@ -36,7 +36,6 @@ const routes = (...names: string[]) => ({
     zoneName: "Terrace",
     from: { kind: "station" as const, stationId: "bar" },
     to: { kind: "station" as const, stationId: "k" },
-    toNoReplacement: false,
   })),
 });
 

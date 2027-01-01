@@ -82,12 +82,13 @@ it.each([
     "Open for today",
   ],
   ["default", { isDefault: true }, "Default station.", null],
-  ["switched off", { active: false, open: false, why: "switched_off" }, "Switched off.", null],
+  ["deleted", { active: false, open: false, why: "switched_off" }, null, null],
 ])("shows the %s state and the permitted action", async (_name, changes, line, action) => {
   const { el } = await mount({
     station: { ...station, ...changes } as TillStationToday["station"],
   });
-  expect(el.shadowRoot!.querySelector("[data-status]")!.textContent!.trim()).toBe(line);
+  if (line === null) expect(el.shadowRoot!.querySelector("[data-status]")).toBeNull();
+  else expect(el.shadowRoot!.querySelector("[data-status]")!.textContent!.trim()).toBe(line);
   expect(el.shadowRoot!.querySelector("[data-action]")?.textContent!.trim() ?? null).toBe(action);
 });
 it("reads destinations and closes with the default, then reports the completed write", async () => {
@@ -841,6 +842,10 @@ it.each([
         theme,
       );
       const line = el.shadowRoot!.querySelector<HTMLElement>(".line")!;
+      if ("active" in changes) {
+        expect(line).toBeNull();
+        continue;
+      }
       expect(line.getBoundingClientRect().right).toBeLessThanOrEqual(width);
       expect(el.shadowRoot!.querySelector("[data-status]")!.textContent).not.toMatch(
         /outside|horario/,

@@ -56,7 +56,7 @@ export const savedScreen = (kind: KitchenScreenKind): DeviceRow["kitchenScreens"
   available: true,
   everyStation: true,
   everyZone: true,
-  stations: [{ id: "s1", name: "Hot line", available: true, switchedOff: false }],
+  stations: [{ id: "s1", name: "Hot line", available: true }],
   zones: [],
   showNonPassStations: true,
 });

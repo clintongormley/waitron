@@ -32,7 +32,6 @@ export interface RoutingCellEditorCell {
   inherited?: boolean;
   place?: string;
   fallback?: { station: string; reason: string } | { station: null };
-  disabledNotice?: string;
 }
 
 export type RoutingCellSave = { target: RouteTarget; periods: PeriodLine[] };
@@ -396,23 +395,12 @@ export class RoutingCellEditor extends LitElement {
   }
 
   private stationOptions() {
-    const options: { value: string; label: string; disabled?: boolean; fixed?: boolean }[] =
-      this.stations
-        .filter((station) => station.active)
-        .map((station) => ({ value: stationKey(station.id), label: station.name }));
+    const options: { value: string; label: string; fixed?: boolean }[] = this.stations
+      .filter((station) => station.active)
+      .map((station) => ({ value: stationKey(station.id), label: station.name }));
     if (!this.defaultRoute)
       options.push({ value: NO_PREPARATION, fixed: true, label: t("prep.no_preparation") });
     return options;
-  }
-
-  /** The choices plus a stored switched-off station, shown disabled while a field holds it. */
-  private targetOptions(value: string) {
-    const options = this.stationOptions();
-    if (value === "" || options.some((option) => option.value === value)) return options;
-    const station = this.stations.find((candidate) => stationKey(candidate.id) === value);
-    const label =
-      station === undefined ? value : format("routing.disabled_station", { station: station.name });
-    return [...options, { value, label, disabled: true, fixed: true }];
   }
 
   private storedTargets(): Map<string, string> {
@@ -545,8 +533,6 @@ export class RoutingCellEditor extends LitElement {
   }
 
   private routeExplanation(cell: RoutingCellEditorCell) {
-    if (cell.disabledNotice !== undefined)
-      return html`<p class="warning" data-test="route-explanation">${cell.disabledNotice}</p>`;
     const target = cell.target;
     const station =
       target === null
@@ -554,7 +540,7 @@ export class RoutingCellEditor extends LitElement {
         : target.kind === "no_preparation"
           ? t("prep.no_preparation")
           : (this.stations.find((s) => s.id === target.stationId)?.name ?? target.stationId);
-    if (this.defaultRoute && target === null)
+    if (target === null && (this.defaultRoute || this.inherited))
       return html`<p class="note" data-test="route-explanation">
         ${t("routing.default_missing")}
       </p>`;
@@ -564,13 +550,9 @@ export class RoutingCellEditor extends LitElement {
       </p>`;
     const { place, fallback } = cell;
     if (place === undefined || fallback === undefined) return nothing;
-    if (this.inherited && fallback.station === null)
-      return html`<p class="note" data-test="route-explanation">
-        ${t("prep.no_replacement_ask")}
-      </p>`;
     const ending =
       fallback.station === null
-        ? t("routing.editor_clear_ask")
+        ? `. ${t("routing.default_missing")}`
         : format(this.inherited ? "routing.editor_following" : "routing.editor_set", {
             fallback: fallback.station,
             reason: fallback.reason,
@@ -646,7 +628,7 @@ export class RoutingCellEditor extends LitElement {
                   required
                   search="never"
                   .value=${line.target}
-                  .options=${this.targetOptions(line.target)}
+                  .options=${this.stationOptions()}
                   .error=${own.lines.get(line.id)?.target ?? ""}
                   ?disabled=${this.busy}
                   @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -687,7 +669,7 @@ export class RoutingCellEditor extends LitElement {
             required
             search="never"
             .value=${this.draft.target}
-            .options=${this.targetOptions(this.draft.target)}
+            .options=${this.stationOptions()}
             .error=${own.target ?? ""}
             ?disabled=${this.busy}
             @wt-change=${(event: CustomEvent<{ value: string }>) => {

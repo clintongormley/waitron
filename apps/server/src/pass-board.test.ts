@@ -155,10 +155,10 @@ describe("passSees", () => {
         everyStation: false,
         everyZone: false,
         showNonPassStations: false,
-        stations: [{ id: "grill", name: "Grill", available: true, switchedOff: false }],
+        stations: [{ id: "grill", name: "Grill", available: true }],
         zones: [
-          { id: "inside", name: "Inside", available: true, switchedOff: false },
-          { id: "terrace", name: "Terrace", available: false, switchedOff: true },
+          { id: "inside", name: "Inside", available: true },
+          { id: "terrace", name: "Terrace", available: false },
         ],
       }),
     ).toEqual({ stationIds: ["grill"], zoneIds: ["inside"] });

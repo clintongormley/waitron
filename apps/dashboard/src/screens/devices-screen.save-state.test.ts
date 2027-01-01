@@ -184,8 +184,8 @@ const onOffStation: DeviceRow = {
       everyStation: false,
       everyZone: true,
       stations: [
-        { id: "s1", name: "Kitchen", available: true, switchedOff: false },
-        { id: "s-off", name: "Old", available: false, switchedOff: true },
+        { id: "s1", name: "Kitchen", available: true },
+        { id: "s-off", name: "Old", available: false },
       ],
       zones: null,
       showNonPassStations: true,

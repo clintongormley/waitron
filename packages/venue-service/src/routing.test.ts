@@ -45,7 +45,6 @@ it("groups usual moves by both ends across zones", () => {
     zoneName: "Hall",
     from: station("bar"),
     to: station("kitchen"),
-    toNoReplacement: false,
   };
   const milk = {
     ...coffee,
@@ -106,8 +105,6 @@ describe("chooseMaker", () => {
     expect(chooseMaker(base, mojito, null, null)).toEqual({
       route: station("cocktailBar"),
       decidedBy: decidedByCell(category("cocktails"), null),
-      fallbacks: [],
-      noReplacement: false,
     });
     expect(chooseMaker(base, lager, "indoors", null).decidedBy).toEqual(
       decidedByCell(category("drinks"), null),
@@ -115,8 +112,6 @@ describe("chooseMaker", () => {
     expect(chooseMaker(base, bread, "indoors", null)).toEqual({
       route: station("kitchen"),
       decidedBy: { kind: "default" },
-      fallbacks: [],
-      noReplacement: false,
     });
   });
 
@@ -164,14 +159,10 @@ describe("chooseMaker", () => {
             zoneId: null,
           },
         },
-        fallbacks: [],
-        noReplacement: false,
       });
       expect(chooseMaker(rules, cocktail, terraceId, null)).toEqual({
         route: { kind: "station", stationId: terraceBarId },
         decidedBy: decidedByCell(category(drinksCategoryId), terraceId),
-        fallbacks: [],
-        noReplacement: false,
       });
       const reversed = { ...rules, cells: [...rules.cells].reverse() };
       expect(chooseMaker(reversed, coffee, terraceId, null)).toEqual(
@@ -202,8 +193,6 @@ describe("chooseMaker", () => {
     expect(chooseMaker(rules, mojito, "terrace", null)).toEqual({
       route: station("mainBar"),
       decidedBy: decidedByCell(product("mojito"), null),
-      fallbacks: [],
-      noReplacement: false,
     });
   });
 
@@ -218,8 +207,6 @@ describe("chooseMaker", () => {
     expect(chooseMaker(rules, mojito, "terrace", null)).toEqual({
       route: station("terraceBar"),
       decidedBy: decidedByCell(product("mojito"), "terrace"),
-      fallbacks: [],
-      noReplacement: false,
     });
     expect(chooseMaker(rules, mojito, "indoors", null).decidedBy).toEqual(
       decidedByCell(product("mojito"), null),
@@ -307,8 +294,6 @@ describe("chooseMaker", () => {
     expect(chooseMaker(rules, lagerPint, "terrace", null)).toEqual({
       route: noPreparation,
       decidedBy: decidedByCell(product("lager"), "terrace"),
-      fallbacks: [],
-      noReplacement: false,
     });
     expect(
       chooseMaker({ ...rules, cells: [...rules.cells, ...base.cells] }, lagerPint, "indoors", null)
@@ -339,14 +324,10 @@ describe("chooseMaker", () => {
     ).toEqual({
       route: station("terraceBar"),
       decidedBy: decidedByCell(all, "terrace"),
-      fallbacks: [],
-      noReplacement: false,
     });
     expect(chooseMaker(rules, bread, "garden", null)).toEqual({
       route: station("kitchen"),
       decidedBy: { kind: "default" },
-      fallbacks: [],
-      noReplacement: false,
     });
   });
 
@@ -378,14 +359,10 @@ describe("chooseMaker", () => {
     expect(chooseMaker(rules, mojito, "terrace", null)).toEqual({
       route: noPreparation,
       decidedBy: decidedByCell(category("cocktails"), null),
-      fallbacks: [],
-      noReplacement: false,
     });
     expect(chooseMaker(rules, bread, "terrace", null)).toEqual({
       route: noPreparation,
       decidedBy: decidedByCell(all, "terrace"),
-      fallbacks: [],
-      noReplacement: false,
     });
   });
 
@@ -401,8 +378,7 @@ describe("chooseMaker", () => {
     expect(chooseMaker(rules, mojito, null, null)).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("cocktails"), null),
-      fallbacks: [{ stationId: "cocktailBar", why: "switched_off" }],
-      noReplacement: false,
+      redirectedFrom: "cocktailBar",
     });
     const withFallback = {
       ...rules,
@@ -413,8 +389,7 @@ describe("chooseMaker", () => {
     expect(chooseMaker(withFallback, mojito, null, null)).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("cocktails"), null),
-      fallbacks: [{ stationId: "cocktailBar", why: "switched_off" }],
-      noReplacement: false,
+      redirectedFrom: "cocktailBar",
     });
     const closedByHand: RoutingRules = {
       ...rules,
@@ -438,11 +413,7 @@ describe("chooseMaker", () => {
     expect(chooseMaker(closedByHand, mojito, null, at(FRI, "20:00"))).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("cocktails"), null),
-      fallbacks: [
-        { stationId: "cocktailBar", why: "closed_by_hand" },
-        { stationId: "mainBar", why: "closed_by_hand" },
-      ],
-      noReplacement: false,
+      redirectedFrom: "cocktailBar",
     });
   });
 
@@ -457,16 +428,14 @@ describe("chooseMaker", () => {
     expect(chooseMaker(rules, mojito, null, null)).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("cocktails"), null),
-      fallbacks: [{ stationId: "cocktailBar", why: "switched_off" }],
-      noReplacement: false,
+      redirectedFrom: "cocktailBar",
     });
     expect(
       chooseMaker({ ...rules, timing: new Map<string, FormerStationTiming>() }, mojito, null, null),
     ).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("cocktails"), null),
-      fallbacks: [{ stationId: "cocktailBar", why: "switched_off" }],
-      noReplacement: false,
+      redirectedFrom: "cocktailBar",
     });
   });
 
@@ -479,8 +448,6 @@ describe("chooseMaker", () => {
     expect(chooseMaker({ ...base, defaultStationId: null }, bread, null, null)).toEqual({
       route: null,
       decidedBy: null,
-      fallbacks: [],
-      noReplacement: false,
     });
   });
 });
@@ -709,14 +676,10 @@ describe("the No category row", () => {
     expect(chooseMaker(remaining, bread, "terrace", null)).toEqual({
       route: station("kitchen"),
       decidedBy: { kind: "default" },
-      fallbacks: [],
-      noReplacement: false,
     });
     expect(chooseMaker(rules, bread, "inside", null)).toEqual({
       route: station("mainBar"),
       decidedBy: decidedByCell(noCategory, null),
-      fallbacks: [],
-      noReplacement: false,
     });
   });
 
@@ -777,13 +740,10 @@ describe("the No category row", () => {
     expect(chooseMaker(stops, bread, "terrace", null)).toEqual({
       route: noPreparation,
       decidedBy: decidedByCell(noCategory, null),
-      fallbacks: [],
-      noReplacement: false,
     });
     expect(chooseExtraMaker(stops, bread, "terrace", null, "grill")).toEqual({
       outcome: { kind: "follows_dish" },
       decidedBy: decidedByCell(noCategory, null),
-      fallbacks: [],
     });
   });
 });
@@ -843,8 +803,6 @@ describe("routing edge cases", () => {
     expect(chooseMaker({ ...base, activeStationIds: new Set() }, bread, null, null)).toEqual({
       route: null,
       decidedBy: null,
-      fallbacks: [],
-      noReplacement: false,
     });
   });
 
@@ -1155,8 +1113,7 @@ describe("daily destinations and the default", () => {
     expect(chooseMaker(rules, lager, null, at(FRI, "22:00"))).toEqual({
       route: station("downstairs"),
       decidedBy: decidedByCell(category("drinks"), null),
-      fallbacks: [{ stationId: "upstairs", why: "closed_by_hand" }],
-      noReplacement: false,
+      redirectedFrom: "upstairs",
     });
     expect(
       chooseMaker(
@@ -1179,22 +1136,12 @@ describe("daily destinations and the default", () => {
     expect(chooseMaker(closed, lager, null, at(FRI, "22:00"))).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("drinks"), null),
-      fallbacks: [
-        { stationId: "upstairs", why: "closed_by_hand" },
-        { stationId: "downstairs", why: "closed_by_hand" },
-      ],
-      noReplacement: false,
+      redirectedFrom: "upstairs",
     });
   });
 
   it("stops a daily-destination loop before revisiting a station", () => {
-    expect(followFallbacks(rules, "a", at(FRI, "20:00"))).toEqual({
-      stationId: "kitchen",
-      steps: [
-        { stationId: "a", why: "closed_by_hand" },
-        { stationId: "b", why: "closed_by_hand" },
-      ],
-    });
+    expect(followFallbacks(rules, "a", at(FRI, "20:00"))).toBe("kitchen");
   });
 
   it("reaches the default without a configured fallback", () => {
@@ -1205,7 +1152,7 @@ describe("daily destinations and the default", () => {
         ["a", { fallbackId: "kitchen", hours: [], today: "closed" as const }],
       ]),
     };
-    expect(followFallbacks(toKitchen, "a", at(FRI, "20:00")).stationId).toBe("kitchen");
+    expect(followFallbacks(toKitchen, "a", at(FRI, "20:00"))).toBe("kitchen");
   });
 
   it("keeps a missing default distinct from a closed chain", () => {
@@ -1214,8 +1161,6 @@ describe("daily destinations and the default", () => {
     ).toEqual({
       route: null,
       decidedBy: null,
-      fallbacks: [],
-      noReplacement: false,
     });
   });
 
@@ -1224,8 +1169,6 @@ describe("daily destinations and the default", () => {
     expect(chooseMaker(np, lager, null, at(FRI, "22:00"))).toEqual({
       route: { kind: "no_preparation" },
       decidedBy: decidedByCell(category("drinks"), null),
-      fallbacks: [],
-      noReplacement: false,
     });
   });
 
@@ -1252,8 +1195,7 @@ describe("today's chosen station destination", () => {
     expect(chooseMaker(rules, lager, null, at(FRI, "20:00"))).toEqual({
       route: station("bar"),
       decidedBy: decidedByCell(category("drinks"), null),
-      fallbacks: [{ stationId: "grill", why: "closed_by_hand" }],
-      noReplacement: false,
+      redirectedFrom: "grill",
     });
     expect(closedSendsTo(rules, "grill", at(FRI, "20:00"))).toBe("bar");
   });
@@ -1275,13 +1217,7 @@ describe("today's chosen station destination", () => {
         ],
       ]),
     };
-    expect(followFallbacks(closedBar, "grill", at(FRI, "20:00"))).toEqual({
-      stationId: "pastry",
-      steps: [
-        { stationId: "grill", why: "closed_by_hand" },
-        { stationId: "bar", why: "closed_by_hand" },
-      ],
-    });
+    expect(followFallbacks(closedBar, "grill", at(FRI, "20:00"))).toBe("pastry");
     expect(closedSendsTo(closedBar, "grill", at(FRI, "20:00"))).toBe("pastry");
   });
 
@@ -1293,11 +1229,7 @@ describe("today's chosen station destination", () => {
     expect(chooseMaker(off, lager, null, at(FRI, "20:00"))).toEqual({
       route: station("kitchen"),
       decidedBy: decidedByCell(category("drinks"), null),
-      fallbacks: [
-        { stationId: "grill", why: "closed_by_hand" },
-        { stationId: "bar", why: "switched_off" },
-      ],
-      noReplacement: false,
+      redirectedFrom: "grill",
     });
     expect(closedSendsTo(off, "grill", at(FRI, "20:00"))).toBe("kitchen");
   });
@@ -1310,13 +1242,7 @@ describe("today's chosen station destination", () => {
         ["bar", { fallbackId: null, hours: [], today: "closed", todaySendsTo: "grill" }],
       ]),
     };
-    expect(followFallbacks(cycle, "grill", at(FRI, "20:00"))).toEqual({
-      stationId: "kitchen",
-      steps: [
-        { stationId: "grill", why: "closed_by_hand" },
-        { stationId: "bar", why: "closed_by_hand" },
-      ],
-    });
+    expect(followFallbacks(cycle, "grill", at(FRI, "20:00"))).toBe("kitchen");
   });
 
   it.each([null, "kitchen"])(
@@ -1329,7 +1255,6 @@ describe("today's chosen station destination", () => {
       };
       expect(chooseMaker(off, lager, null, at(FRI, "20:00"))).toMatchObject({
         route: null,
-        noReplacement: true,
       });
       expect(closedSendsTo(off, "grill", at(FRI, "20:00"))).toBeNull();
     },
@@ -1350,7 +1275,6 @@ describe("today's chosen station destination", () => {
   it("does not apply today's destination while the clock cannot be read", () => {
     expect(chooseMaker(rules, lager, null, null)).toMatchObject({
       route: station("grill"),
-      fallbacks: [],
     });
     expect(closedSendsTo(rules, "grill", null)).toBe("kitchen");
   });
@@ -1380,7 +1304,6 @@ describe("chooseExtraMaker", () => {
     expect(chooseExtraMaker(extrasRules, chips, null, null, "grill")).toEqual({
       outcome: { kind: "made", stationId: "fryer" },
       decidedBy: decidedByCell(category("sides"), null),
-      fallbacks: [],
     });
   });
   it("keeps an extra no cell decides with its dish, with or without an active default", () => {
@@ -1410,7 +1333,6 @@ describe("chooseExtraMaker", () => {
     expect(chooseExtraMaker(rules, chips, "terrace", null, "terraceKitchen")).toEqual({
       outcome: { kind: "follows_dish" },
       decidedBy: decidedByCell(all, "terrace"),
-      fallbacks: [],
     });
   });
   it("makes an extra where an All categories × zone cell names the default station", () => {
@@ -1418,12 +1340,10 @@ describe("chooseExtraMaker", () => {
     expect(chooseExtraMaker(rules, cheese, "terrace", null, "grill")).toEqual({
       outcome: { kind: "made", stationId: "kitchen" },
       decidedBy: decidedByCell(all, "terrace"),
-      fallbacks: [],
     });
     expect(chooseExtraMaker(rules, cheese, "indoors", null, "grill")).toEqual({
       outcome: { kind: "follows_dish" },
       decidedBy: { kind: "default" },
-      fallbacks: [],
     });
   });
   it("keeps a category or product cell that names the default station a cell decision", () => {
@@ -1434,7 +1354,6 @@ describe("chooseExtraMaker", () => {
     expect(chooseExtraMaker(byCategory, cheese, null, null, "grill")).toEqual({
       outcome: { kind: "made", stationId: "kitchen" },
       decidedBy: decidedByCell(category("toppings"), null),
-      fallbacks: [],
     });
     expect(chooseExtraMaker(byCategory, cheese, null, null, "kitchen").outcome).toEqual({
       kind: "follows_dish",
@@ -1446,7 +1365,6 @@ describe("chooseExtraMaker", () => {
     expect(chooseExtraMaker(byProduct, cheese, "terrace", null, "grill")).toEqual({
       outcome: { kind: "made", stationId: "kitchen" },
       decidedBy: decidedByCell(product("cheese"), "terrace"),
-      fallbacks: [],
     });
   });
   it("walks the extra's fallbacks before comparing its station with its dish's", () => {
@@ -1459,7 +1377,6 @@ describe("chooseExtraMaker", () => {
     expect(chooseExtraMaker(rules, chips, null, at(FRI, "20:00"), "grill")).toEqual({
       outcome: { kind: "made", stationId: "kitchen" },
       decidedBy: decidedByCell(category("sides"), null),
-      fallbacks: [{ stationId: "fryer", why: "closed_by_hand" }],
     });
     expect(chooseExtraMaker(rules, chips, null, at(FRI, "20:00"), "kitchen").outcome).toEqual({
       kind: "follows_dish",
@@ -1476,7 +1393,6 @@ describe("chooseExtraMaker", () => {
     expect(chooseExtraMaker(rules, chips, null, at(FRI, "20:00"), "grill")).toEqual({
       outcome: { kind: "follows_dish" },
       decidedBy: decidedByCell(category("sides"), null),
-      fallbacks: [{ stationId: "fryer", why: "closed_by_hand" }],
     });
   });
   it("splits an extra off a dish that needs no preparation when its category's cell names a station", () => {
@@ -1638,8 +1554,7 @@ describe("changeReach", () => {
     if (target !== null) cells.push({ ...address, target });
     return { ...rules, cells };
   };
-  const sameChoice = (a: MakerChoice, b: MakerChoice) =>
-    targetKey(a.route) === targetKey(b.route) && a.noReplacement === b.noReplacement;
+  const sameChoice = (a: MakerChoice, b: MakerChoice) => targetKey(a.route) === targetKey(b.route);
   const placement = (
     rules: RoutingRules,
     dish: MakerChoice,
@@ -1757,8 +1672,6 @@ describe("a cell's period lines", () => {
     expect(chooseMaker(periodRules, mojito, "dining", during({ restaurant: "lunch" }))).toEqual({
       route: station("downstairs"),
       decidedBy: byLunch,
-      fallbacks: [],
-      noReplacement: false,
     });
     for (const moment of [
       during({ restaurant: "afternoon" }, "14:10"),
@@ -1782,14 +1695,10 @@ describe("a cell's period lines", () => {
     expect(chooseMaker(periodRules, mojito, "terrace", during({ restaurant: "lunch" }))).toEqual({
       route: station("downstairs"),
       decidedBy: byLunch,
-      fallbacks: [],
-      noReplacement: false,
     });
     expect(chooseMaker(periodRules, mojito, "garden", during({ restaurant: "lunch" }))).toEqual({
       route: station("pastry"),
       decidedBy: decidedByCell(category("cocktails"), "garden"),
-      fallbacks: [],
-      noReplacement: false,
     });
   });
 
@@ -1825,7 +1734,6 @@ describe("a cell's period lines", () => {
     ).toEqual({
       outcome: { kind: "made", stationId: "downstairs" },
       decidedBy: byLunch,
-      fallbacks: [],
     });
     expect(
       chooseExtraMaker(periodRules, mojito, "dining", during({ restaurant: null }), "kitchen")
@@ -1848,8 +1756,7 @@ describe("a cell's period lines", () => {
     ).toEqual({
       route: station("patioBar"),
       decidedBy: byLunch,
-      fallbacks: [{ stationId: "downstairs", why: "closed_by_hand" }],
-      noReplacement: false,
+      redirectedFrom: "downstairs",
     });
   });
 });

@@ -225,8 +225,6 @@ describe("maker descriptions and the deciding cell", () => {
       expect(await storedChoice(tx, factsOf(f.variant, f.mojito, f.cocktails), f.terrace)).toEqual({
         route: station(f.terraceBar),
         decidedBy: { kind: "cell", address },
-        fallbacks: [],
-        noReplacement: false,
       });
     }));
 
@@ -253,8 +251,7 @@ describe("maker descriptions and the deciding cell", () => {
       expect(await storedChoice(tx, factsOf(f.mojito, f.mojito, f.cocktails), f.terrace)).toEqual({
         route: null,
         decidedBy: { kind: "cell", address },
-        fallbacks: [{ stationId: f.terraceBar, why: "switched_off" }],
-        noReplacement: true,
+        redirectedFrom: f.terraceBar,
       });
     }));
 
@@ -1004,8 +1001,7 @@ describe("timed routing", () => {
       expect(await storedChoice(tx, mojito, null, fridayLate)).toEqual({
         route: { kind: "station", stationId: f.bar },
         decidedBy: { kind: "cell", address: { row: categoryRow(f.cocktails), zoneId: null } },
-        fallbacks: [{ stationId: f.terraceBar, why: "closed_by_hand" }],
-        noReplacement: false,
+        redirectedFrom: f.terraceBar,
       });
       expect(await routedAt(tx, f, at)).toMatchObject({
         mojito: { kind: "made", route: station(f.bar) },
@@ -1018,7 +1014,6 @@ describe("timed routing", () => {
       });
       expect(await storedChoice(tx, mojito, null, fridayLate)).toMatchObject({
         route: station(f.terraceBar),
-        fallbacks: [],
       });
       await setStationToday(tx, f.terraceBar, { to: null }, at, await seedActivityActor(tx));
       expect(await routedAt(tx, f, at)).toMatchObject({
@@ -1027,7 +1022,7 @@ describe("timed routing", () => {
       });
       expect(await storedChoice(tx, mojito, null, fridayLate)).toMatchObject({
         route: station(f.bar),
-        fallbacks: [{ stationId: f.terraceBar, why: "closed_by_hand" }],
+        redirectedFrom: f.terraceBar,
       });
     }));
   it("does not apply hours while the venue clock cannot be read", async () =>
@@ -1059,7 +1054,7 @@ describe("timed routing", () => {
         await storedChoice(tx, factsOf(f.mojito, f.mojito, f.cocktails), null, fridayLate),
       ).toMatchObject({
         route: { kind: "station", stationId: f.bar },
-        fallbacks: [{ stationId: f.terraceBar, why: "closed_by_hand" }],
+        redirectedFrom: f.terraceBar,
       });
     }));
 });
@@ -1146,12 +1141,10 @@ describe("extra maker resolution", () => {
         {
           outcome: { kind: "made", stationId: f.fryer },
           decidedBy: { kind: "cell", address: { row: categoryRow(f.sides), zoneId: null } },
-          fallbacks: [],
         },
         {
           outcome: { kind: "follows_dish" },
           decidedBy: { kind: "default" },
-          fallbacks: [],
         },
       ]);
     }));
@@ -1293,7 +1286,6 @@ describe("routing from cells", () => {
       expect(await storedChoice(tx, mojito, f.terrace)).toMatchObject({
         route: station(f.bar),
         decidedBy: { kind: "default" },
-        fallbacks: [],
       });
       await tx.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, f.bar));
       expect(
@@ -1307,7 +1299,6 @@ describe("routing from cells", () => {
       expect(await storedChoice(tx, mojito, f.terrace)).toMatchObject({
         route: null,
         decidedBy: null,
-        noReplacement: false,
       });
     }));
 
@@ -1461,12 +1452,10 @@ describe("routing from cells", () => {
         {
           outcome: { kind: "follows_dish" },
           decidedBy: { kind: "cell", address: variantCell },
-          fallbacks: [],
         },
         {
           outcome: { kind: "made", stationId: f.terraceBar },
           decidedBy: { kind: "cell", address: extrasCell },
-          fallbacks: [],
         },
       ]);
       expect(
@@ -1516,7 +1505,7 @@ describe("routing from cells", () => {
       });
       expect(chosen.route).toEqual(station(f.bar));
       expect(chosen.decidedBy).toEqual({ kind: "cell", address });
-      expect(chosen.fallbacks).toEqual([{ stationId: f.terraceBar, why: "closed_by_hand" }]);
+      expect(chosen.redirectedFrom).toBe(f.terraceBar);
       expect(
         await resolveExtraMakers(
           tx,

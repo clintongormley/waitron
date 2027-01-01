@@ -21,9 +21,9 @@ const station = (stationId: string): RouteTarget => ({ kind: "station", stationI
 const NO_PREP: RouteTarget = { kind: "no_preparation" };
 
 /**
- * Kitchen is the default. Old kitchen is disabled and falls back to Kitchen. Drinks go to the Bar
+ * Kitchen is the default. Drinks go to the Bar
  * everywhere, Cocktails to the Terrace bar on the Terrace, Burger is set to Kitchen (equal to what
- * it would inherit), Food on the Inside goes to the disabled Old kitchen, and nothing on the
+ * it would inherit), Food on the Inside goes to Old kitchen, and nothing on the
  * Terrace is prepared unless a row says otherwise.
  */
 function routing(overrides: Partial<RoutingView> = {}): RoutingView {
@@ -39,16 +39,7 @@ function routing(overrides: Partial<RoutingView> = {}): RoutingView {
     { row: { kind: "all" }, zoneId: "terrace", target: NO_PREP },
   ];
   return {
-    stationTimes: [
-      {
-        stationId: "old",
-        status: { open: false, why: "switched_off" },
-
-        fallbackStationId: "kitchen",
-        today: null,
-        closedSendsTo: "kitchen",
-      },
-    ],
+    stationTimes: [],
     periods: [],
     todayEnds: null,
     clockReadable: true,
@@ -502,7 +493,7 @@ describe("venue-routing-grid", () => {
     });
   });
 
-  it("the editor offers active stations, then No preparation, and no Clear for an inherited cell; an inactive saved station is described, not offered", async () => {
+  it("the editor offers active stations, then No preparation, and no Clear for an inherited cell", async () => {
     const { el } = await mount();
     await openAll(el);
     await el.updateComplete;
@@ -511,77 +502,16 @@ describe("venue-routing-grid", () => {
     expect(editorButton(editor, "clear-cell")).toBeNull();
     expect(optionLabels(box)).toEqual(["Kitchen", "Bar", "Terrace bar", "No preparation"]);
     expect(optionLabels(box).join()).not.toContain("Old kitchen");
-    const food = cell(el, "c:food", "inside");
-    const old = combo(el, "c:food", "inside")!;
-    // The disabled station is named, warned about and its fallback outcome given, beside the field.
-    const warning = food.querySelector('[data-test="disabled-target"]')!;
-    expect(warning.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      "Old kitchen: Disabled. Its work goes to Kitchen.",
-    );
-    await named(trigger(old)).toHaveAccessibleName(
-      spoken(
-        "Food, Inside: Old kitchen (Disabled), set here. Old kitchen: Disabled. Its work goes to Kitchen.",
-      ),
+    await named(trigger(combo(el, "c:food", "inside")!)).toHaveAccessibleName(
+      spoken("Food, Inside: Old kitchen, set here."),
     );
   });
 
-  it("a saved disabled station is drawn as the saved value, never muted, and cannot be chosen again", async () => {
-    const { el, emitted } = await mount();
-    const old = combo(el, "c:food", "inside")!;
-    // Muted means no saved cell; this cell has one.
-    expect(shown(old)).toEqual({ text: "Old kitchen (Disabled)", muted: false });
-    expect(old.dataset.target).toBe("station:old");
-    const editor = await openEditor(el, old);
-    const box = field(editor, "target");
-    expect(
-      editor.shadowRoot!.querySelector('[data-test="route-explanation"]')!.textContent!.trim(),
-    ).toContain("Disabled. Its work goes to Kitchen.");
-    expect(box.value).toBe("station:old");
-    expect(
-      box.options.map((option) => [option.label, option.value === box.value, !!option.disabled]),
-    ).toEqual([
-      ["Kitchen", false, false],
-      ["Bar", false, false],
-      ["Terrace bar", false, false],
-      ["No preparation", false, false],
-      ["Old kitchen (Disabled)", true, true],
-    ]);
-    // Saving the disabled station again is not a change, so nothing is sent.
-    editorButton(editor, "save-cell")!.click();
-    await el.updateComplete;
-    expect(emitted.changes).toEqual([]);
-    expect(old.dataset.target).toBe("station:old");
-    expect(shown(old)).toEqual({ text: "Old kitchen (Disabled)", muted: false });
-  });
-
-  it("names the replacement when clearing a cell would leave it following a disabled station", async () => {
-    const { el } = await mount(
-      routing({
-        cells: [
-          { row: { kind: "category", categoryId: "food" }, zoneId: null, target: station("old") },
-          {
-            row: { kind: "product", productId: "burger" },
-            zoneId: "inside",
-            target: station("bar"),
-          },
-        ],
-      }),
-    );
-    const editor = await openEditor(el, combo(el, "p:burger", "inside")!);
-    expect(
-      editor.shadowRoot!.querySelector('[data-test="route-explanation"]')?.textContent,
-    ).toContain("Without this choice they would go to Kitchen, because Old kitchen is disabled.");
-    expect(editor.shadowRoot!.querySelector('[data-test="clear-cell"]')?.textContent?.trim()).toBe(
-      "Go back to Kitchen",
-    );
-  });
-
-  it("explains that clearing leaves the till to ask when there is no replacement", async () => {
+  it("shows the current destination and missing default when clearing would leave no station", async () => {
     const { el } = await mount(
       routing({
         defaultStationId: null,
         cells: [
-          { row: { kind: "category", categoryId: "food" }, zoneId: null, target: station("old") },
           {
             row: { kind: "product", productId: "burger" },
             zoneId: "inside",
@@ -593,21 +523,13 @@ describe("venue-routing-grid", () => {
     const editor = await openEditor(el, combo(el, "p:burger", "inside")!);
     expect(
       editor.shadowRoot!.querySelector('[data-test="route-explanation"]')?.textContent,
-    ).toContain("Without this choice the till will ask where to send its dishes.");
+    ).toContain("Bar. No default prep station is active.");
     expect(editor.shadowRoot!.querySelector('[data-test="clear-cell"]')?.textContent?.trim()).toBe(
       "Clear this route",
     );
   });
 
-  it("a saved disabled station is drawn with its Spanish disabled wording", async () => {
-    setLocale("es");
-    const { el } = await mount();
-    const old = combo(el, "c:food", "inside")!;
-    await el.updateComplete;
-    expect(shown(old)).toEqual({ text: "Old kitchen (Deshabilitada)", muted: false });
-  });
-
-  it("a saved disabled station is repaired by Clear setting or by an active station", async () => {
+  it("a saved route is changed by Clear setting or by an active station", async () => {
     const address: CellAddress = {
       row: { kind: "category", categoryId: "food" },
       zoneId: "inside",
@@ -621,60 +543,9 @@ describe("venue-routing-grid", () => {
     ]);
   });
 
-  it("the disabled station warning names the default, ignoring the former fallback", async () => {
-    const model = routing({
-      stationTimes: [
-        {
-          stationId: "old",
-          status: { open: false, why: "switched_off" },
-
-          fallbackStationId: "tbar",
-          today: null,
-          closedSendsTo: "bar",
-        },
-        {
-          stationId: "tbar",
-          status: { open: false, why: "closed_by_hand" },
-
-          fallbackStationId: "bar",
-          today: "closed",
-          closedSendsTo: "bar",
-        },
-      ],
-    });
-    const { el } = await mount(model);
-    const warning = cell(el, "c:food", "inside").querySelector('[data-test="disabled-target"]')!;
-    expect(warning.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      "Old kitchen: Disabled. Its work goes to Kitchen.",
-    );
-  });
-
-  it("an inactive saved station with no replacement says the till asks", async () => {
-    const model = routing({
-      defaultStationId: null,
-      stationTimes: [
-        {
-          stationId: "old",
-          status: { open: false, why: "switched_off" },
-
-          fallbackStationId: null,
-          today: null,
-          closedSendsTo: null,
-        },
-      ],
-    });
-    const { el } = await mount(model);
-    const warning = cell(el, "c:food", "inside").querySelector('[data-test="disabled-target"]')!;
-    expect(warning.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      "Old kitchen: Disabled. No replacement: the till will ask where to send its dishes.",
-    );
-  });
-
-  it("the disabled-station warning reads in Spanish", async () => {
+  it("names the category rows in Spanish", async () => {
     setLocale("es");
     const { el } = await mount();
-    const warning = cell(el, "c:food", "inside").querySelector('[data-test="disabled-target"]')!;
-    expect(warning.textContent).toContain("Deshabilitada");
     expect(rowLabels(el)).toContain(VENUE_SERVICE_STRINGS.es["routing.no_category"]);
     expect(rowLabels(el)[0]).toBe(VENUE_SERVICE_STRINGS.es["routing.all_categories"]);
   });
@@ -1104,15 +975,20 @@ describe("venue-routing-grid", () => {
     });
   });
 
-  it("zone columns share the width evenly however long a cell's warning is", async () => {
-    const { el } = await mount();
+  it("zone columns share the width evenly with a long refusal", async () => {
+    const { el } = await mount(routing(), {
+      refusal: {
+        address: { row: { kind: "category", categoryId: "food" }, zoneId: "inside" },
+        message: "The change to this station could not be saved.",
+      },
+    });
     const widths = ["every", "terrace", "inside"].map(
       (zone) => cell(el, "c:food", zone).getBoundingClientRect().width,
     );
     expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(1);
     // The warning wraps inside its column.
     const warning = cell(el, "c:food", "inside").querySelector<HTMLElement>(
-      '[data-test="disabled-target"]',
+      '[data-test="cell-error"]',
     )!;
     expect(warning.getBoundingClientRect().width).toBeLessThanOrEqual(widths[2]!);
   });
@@ -1316,7 +1192,6 @@ describe("venue-routing-grid", () => {
       );
     });
 
-    /** Food on the Inside warns of its disabled station and carries a refusal. */
     const warned = () =>
       mount(routing(), {
         refusal: {
@@ -1325,7 +1200,7 @@ describe("venue-routing-grid", () => {
         },
       });
 
-    it("makes the whole cell the link, with a warning, a refusal or a repair note under the station", async () => {
+    it("makes the whole cell the link, with a refusal or a repair note under the station", async () => {
       const { el } = await warned();
       for (const [grid, row, zone] of [
         [el, "c:drinks", "every"],
@@ -1350,10 +1225,8 @@ describe("venue-routing-grid", () => {
       }
     });
 
-    it.each([
-      ["the disabled-station warning", '[data-test="disabled-target"]'],
-      ["the refusal", '[data-test="cell-error"]'],
-    ])("a pointer click on %s under the station opens the cell's editor", async (_, selector) => {
+    it("a pointer click on the refusal under the station opens the cell's editor", async () => {
+      const selector = '[data-test="cell-error"]';
       const { el } = await warned();
       const food = cell(el, "c:food", "inside");
       const note = food.querySelector<HTMLElement>(selector)!;
@@ -2193,7 +2066,7 @@ describe("station colours", () => {
     expect(lineNodes.map((line) => line.textContent!.trim())).toEqual([
       "Lunch: Kitchen",
       "Staff lunch: No preparation",
-      "Late: Old kitchen (Disabled)",
+      "Late: Old kitchen",
     ]);
     const dots = lineNodes.map((line) => line.querySelector<HTMLElement>(".dot"));
     expect(dots[0]!.dataset.stationColour).toBe("orange");
@@ -2206,7 +2079,7 @@ describe("station colours", () => {
     expect(dots[2]).toBeNull();
     await named(own).toHaveAccessibleName(
       spoken(
-        "Drinks, Every zone: Bar, set here. Lunch: Kitchen Staff lunch: No preparation Late: Old kitchen (Disabled)",
+        "Drinks, Every zone: Bar, set here. Lunch: Kitchen Staff lunch: No preparation Late: Old kitchen",
       ),
     );
   });
@@ -2625,7 +2498,7 @@ describe("one period", () => {
     expect(lineCount(el)).toBe(0);
   });
 
-  it("the period view still draws a refusal, and a disabled station unpainted with its warning", async () => {
+  it("the period view still draws a refusal, and an unpainted station", async () => {
     const sweetsEvery: CellAddress = {
       row: { kind: "category", categoryId: "sweets" },
       zoneId: null,
@@ -2654,33 +2527,25 @@ describe("one period", () => {
     await el.updateComplete;
     expect(errorOf(el, "c:sweets", "every")).toBe("Request unsuccessful, please try again.");
     expect(drawn(el, "c:sweets", "every")).toEqual({
-      text: "Old kitchen (Disabled)",
+      text: "Old kitchen",
       style: "set",
       colour: undefined,
     });
-    expect(
-      cell(el, "c:sweets", "every").querySelector('[data-test="disabled-target"]')!.textContent,
-    ).toContain("Old kitchen: Disabled.");
     expect(drawn(el, "p:flan", "every")).toEqual({
-      text: "Old kitchen (Disabled)",
+      text: "Old kitchen",
       style: "set",
       colour: undefined,
     });
   });
 
-  describe("the disabled-station warning follows the station shown for the period", () => {
-    /**
-     * Flan goes to the Kitchen, and to the disabled Old kitchen at Lunch; Margherita goes to the
-     * Old kitchen, and to the Kitchen at Lunch; PIZZAS go to the Kitchen, and to the Old kitchen
-     * at Dinner; Calzone has no cell of its own.
-     */
+  describe("period destinations", () => {
     const withOldKitchen = () => {
       const model = twoDepartments({
         stations: [
           { id: "kitchen", name: "Kitchen", active: true, colour: "orange" },
           { id: "oven", name: "Pizza oven", active: true, colour: "pink" },
           { id: "grill", name: "Grill", active: true, colour: "purple" },
-          { id: "old", name: "Old kitchen", active: false, colour: "brown" },
+          { id: "old", name: "Old kitchen", active: true, colour: "brown" },
         ],
       });
       model.products = [
@@ -2709,58 +2574,37 @@ describe("one period", () => {
       ];
       return model;
     };
-    const warningOf = (el: RoutingGrid, row: string, zone: string) =>
-      cell(el, row, zone)
-        .querySelector('[data-test="disabled-target"]')
-        ?.textContent!.replace(/\s+/g, " ")
-        .trim() ?? null;
-
-    it("warns where the cell's own line sends the period to a disabled station", async () => {
+    it("shows the period override", async () => {
       const { el } = await mountExpanded(withOldKitchen());
       await choosePeriod(el, "lunch");
-      expect(drawn(el, "p:flan", "every").text).toBe("Old kitchen (Disabled)");
-      expect(warningOf(el, "p:flan", "every")).toBe(
-        "Old kitchen: Disabled. Its work goes to Kitchen.",
-      );
+      expect(drawn(el, "p:flan", "every").text).toBe("Old kitchen");
     });
 
-    it("does not warn where the cell's own line sends the period to an active station, though its plain station is disabled", async () => {
+    it("shows the plain station outside the override", async () => {
       const { el } = await mountExpanded(withOldKitchen());
       await choosePeriod(el, "lunch");
       expect(drawn(el, "p:margherita", "every").text).toBe("Kitchen");
-      expect(warningOf(el, "p:margherita", "every")).toBeNull();
       await choosePeriod(el, "dinner");
-      expect(drawn(el, "p:margherita", "every").text).toBe("Old kitchen (Disabled)");
-      expect(warningOf(el, "p:margherita", "every")).toBe(
-        "Old kitchen: Disabled. Its work goes to Kitchen.",
-      );
+      expect(drawn(el, "p:margherita", "every").text).toBe("Old kitchen");
     });
 
-    it("does not warn on a cell that only inherits the disabled station for the period", async () => {
+    it("marks a cell as inherited", async () => {
       const { el } = await mountExpanded(withOldKitchen());
       await choosePeriod(el, "dinner");
-      expect(warningOf(el, "c:pizzas", "every")).toBe(
-        "Old kitchen: Disabled. Its work goes to Kitchen.",
-      );
       expect(drawn(el, "p:calzone", "every")).toMatchObject({
-        text: "Old kitchen (Disabled)",
+        text: "Old kitchen",
         style: "inherited",
       });
-      expect(warningOf(el, "p:calzone", "every")).toBeNull();
     });
 
-    it("All periods still warns only about the cell's plain station", async () => {
+    it("All periods shows the override below the plain station", async () => {
       const { el } = await mountExpanded(withOldKitchen());
       expect(drawn(el, "p:flan", "every").text).toBe("Kitchen");
-      expect(warningOf(el, "p:flan", "every")).toBeNull();
       expect(
         [...cell(el, "p:flan", "every").querySelectorAll(".line")].map((line) =>
           line.textContent!.trim(),
         ),
-      ).toEqual(["Lunch: Old kitchen (Disabled)"]);
-      expect(warningOf(el, "p:margherita", "every")).toBe(
-        "Old kitchen: Disabled. Its work goes to Kitchen.",
-      );
+      ).toEqual(["Lunch: Old kitchen"]);
     });
   });
 

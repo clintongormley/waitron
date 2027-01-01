@@ -51,15 +51,14 @@ export class StationScreenSettings {
       this.#roles = this.#read();
     }
     const fallback = canControl ? "control" : "watch";
-    const offered = stations.filter((station) => station.available || station.switchedOff);
-    const ids = new Set(offered.map(({ id }) => id));
+    const ids = new Set(stations.map(({ id }) => id));
     const saved = new Map([...this.#roles].filter(([id]) => ids.has(id)));
     if (saved.size !== this.#roles.size) {
       this.#roles = saved;
       this.#save();
     }
-    const choices = offered
-      .filter((station) => station.available || (station.switchedOff && station.queue.length > 0))
+    const choices = stations
+      .filter((station) => station.available || station.queue.length > 0)
       .map((station): StationChoice => {
         const role = saved.get(station.id) ?? fallback;
         return { station, role: !canControl && role === "control" ? fallback : role };

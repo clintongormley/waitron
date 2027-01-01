@@ -67,16 +67,10 @@ export interface ProductFacts {
   readonly categoryId: string | null; // the EFFECTIVE category (a variant's is its parent's)
 }
 
-export interface FallbackStep {
-  readonly stationId: string;
-  readonly why: "switched_off" | "closed_by_hand";
-}
-
 export interface MakerChoice {
   readonly route: RouteTarget | null;
   readonly decidedBy: RoutingDecision | null;
-  readonly fallbacks: readonly FallbackStep[];
-  readonly noReplacement: boolean;
+  readonly redirectedFrom?: string | undefined;
 }
 
 export function folderAncestors(
@@ -195,9 +189,10 @@ export function selectRoutingCell(
       ? { target: best.target, decidedBy: { kind: "cell", address } }
       : { target: line, decidedBy: { kind: "cell", address, periodId } };
   }
-  if (rules.defaultStationId !== null && rules.activeStationIds.has(rules.defaultStationId)) {
+  const defaultId = activeDefault(rules);
+  if (defaultId !== null) {
     return {
-      target: { kind: "station", stationId: rules.defaultStationId },
+      target: { kind: "station", stationId: defaultId },
       decidedBy: { kind: "default" },
     };
   }
@@ -224,34 +219,26 @@ export function activeStationStatus(isDefault: boolean, closedToday: boolean): S
   return { open: true, why: "open" };
 }
 
-function walkFallbacks(
-  rules: StationRules,
-  start: string | null,
-  moment: RoutingMoment | null,
-  seen: Set<string>,
-) {
-  const steps: FallbackStep[] = [];
-  let current = start;
-  while (current !== null && !seen.has(current)) {
-    seen.add(current);
-    const status = stationStatus(rules, current, moment);
-    if (status.open) return { stationId: current, steps };
-    steps.push({ stationId: current, why: status.why });
-    const timing = rules.timing.get(current);
-    const todayDestination = status.why === "closed_by_hand" ? timing?.todaySendsTo : null;
-    current = todayDestination ?? rules.defaultStationId;
-  }
-  const defaultId = rules.defaultStationId;
-  const stationId = defaultId !== null && rules.activeStationIds.has(defaultId) ? defaultId : null;
-  return { stationId, steps };
-}
-
 export function followFallbacks(
-  rules: RoutingRules,
+  rules: StationRules,
   stationId: string,
   moment: RoutingMoment | null,
-): { readonly stationId: string | null; readonly steps: readonly FallbackStep[] } {
-  return walkFallbacks(rules, stationId, moment, new Set());
+): string | null {
+  const seen = new Set<string>();
+  let current: string | null = stationId;
+  while (current !== null && !seen.has(current)) {
+    const status = stationStatus(rules, current, moment);
+    if (status.open) return current;
+    if (status.why === "switched_off") break;
+    seen.add(current);
+    current = rules.timing.get(current)?.todaySendsTo ?? null;
+  }
+  return activeDefault(rules);
+}
+
+function activeDefault(rules: Pick<StationRules, "activeStationIds" | "defaultStationId">) {
+  const id = rules.defaultStationId;
+  return id !== null && rules.activeStationIds.has(id) ? id : null;
 }
 
 export function closedSendsTo(
@@ -259,17 +246,9 @@ export function closedSendsTo(
   stationId: string,
   moment: RoutingMoment | null,
 ): string | null {
-  if (stationId === rules.defaultStationId)
-    return rules.activeStationIds.has(stationId) ? stationId : null;
-  const timing = rules.timing.get(stationId);
-  const todayDestination =
-    stationStatus(rules, stationId, moment).why === "closed_by_hand" ? timing?.todaySendsTo : null;
-  return walkFallbacks(
-    rules,
-    todayDestination ?? rules.defaultStationId,
-    moment,
-    new Set([stationId]),
-  ).stationId;
+  return stationStatus(rules, stationId, moment).open
+    ? activeDefault(rules)
+    : followFallbacks(rules, stationId, moment);
 }
 
 export function chooseMaker(
@@ -306,25 +285,20 @@ function chooseFromRow(
   const { target, decidedBy } = selectRoutingCell(rules, row, zoneId, categoryId, {
     periods: moment?.periods,
   });
-  if (target === null || decidedBy === null || decidedBy.kind === "default") {
-    return { route: target, decidedBy, fallbacks: [], noReplacement: false };
+  if (target?.kind !== "station" || decidedBy?.kind !== "cell") {
+    return { route: target, decidedBy };
   }
-  if (target.kind === "no_preparation") {
-    return { route: target, decidedBy, fallbacks: [], noReplacement: false };
-  }
-  const { stationId, steps } = followFallbacks(rules, target.stationId, moment);
+  const stationId = followFallbacks(rules, target.stationId, moment);
   return {
     route: stationId === null ? null : { kind: "station", stationId },
     decidedBy,
-    fallbacks: steps,
-    noReplacement: stationId === null,
+    ...(stationId === target.stationId ? {} : { redirectedFrom: target.stationId }),
   };
 }
 
 export interface ExtraChoice {
   readonly outcome: ExtraMakerOutcome;
   readonly decidedBy: RoutingDecision | null;
-  readonly fallbacks: readonly FallbackStep[];
 }
 
 export function chooseExtraMaker(
@@ -334,12 +308,12 @@ export function chooseExtraMaker(
   moment: RoutingMoment | null,
   dishStationId: string | null,
 ): ExtraChoice {
-  const { route, decidedBy, fallbacks } = chooseMaker(rules, extra, zoneId, moment);
+  const { route, decidedBy } = chooseMaker(rules, extra, zoneId, moment);
   const outcome: ExtraMakerOutcome =
     decidedBy?.kind === "cell" && route?.kind === "station" && route.stationId !== dishStationId
       ? { kind: "made", stationId: route.stationId }
       : { kind: "follows_dish" };
-  return { outcome, decidedBy, fallbacks };
+  return { outcome, decidedBy };
 }
 
 export interface ChangeReach {

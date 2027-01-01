@@ -5655,7 +5655,15 @@ describe("TillApi", () => {
             { printerId: "pr-1", printerName: "Kitchen", since: "2026-08-17T10:00:00.000Z" },
           ],
         },
-        { id: "st-2", name: "Deli", available: false, switchedOff: false },
+        {
+          id: "st-2",
+          name: "Deli",
+          available: false,
+          today: { open: false, isDefault: false, sendsTo: null, why: "switched_off" },
+          queue: [],
+          notices: [],
+          printersDown: [],
+        },
       ],
     };
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(screen));

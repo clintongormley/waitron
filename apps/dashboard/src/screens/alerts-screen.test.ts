@@ -1118,7 +1118,7 @@ describe("the alerts at phone width", () => {
     ]);
     const row = shown[0]!;
     const words = rowPart(row, "words");
-    expect(words.textContent).toContain("desactivada.");
+    expect(words.textContent).toContain("Upstairs bar, que està tancada.");
     expect(brokenWords(words)).toEqual([]);
     const top = phonePart(row, "phone-row-top");
     const rowBox = row.getBoundingClientRect();

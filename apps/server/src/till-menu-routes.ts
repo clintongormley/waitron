@@ -1,6 +1,6 @@
 import { parseClosedZoneConfirmation } from "./till-request-fields.js";
 import { counterMenuDishes } from "./party-allergy.js";
-import type { AllergyDish, MakerOutcome, MakerResolver, ClosedOrderOptions } from "@waitron/module";
+import type { AllergyDish, MakerResolver, ClosedOrderOptions } from "@waitron/module";
 import {
   withTransaction,
   workingOrders,
@@ -481,29 +481,21 @@ async function needsPreparation(
   byParent: ReadonlyMap<string, SavedRoute>,
 ): Promise<boolean> {
   const stations = await resolver.stations();
-  const switchedOff = (outcome: MakerOutcome) =>
-    outcome.kind === "no_replacement" && stations.get(outcome.stationId)?.active === false;
-  const productsToRoute = new Set<string>();
   let customFallback = false;
   for (const { makeAt, productId } of choices) {
     if (makeAt && stations.get(makeAt)?.active) {
       if (!here.has(makeAt)) return true;
-    } else if (productId !== undefined) productsToRoute.add(productId);
-    else customFallback = true;
+    } else if (productId === undefined) customFallback = true;
   }
   if (customFallback) {
     const fallback = await resolver.uncategorisedMaker(zoneId);
     if (
-      switchedOff(fallback) ||
-      (fallback.kind === "made" &&
-        fallback.route.kind === "station" &&
-        !here.has(fallback.route.stationId))
+      fallback.kind === "made" &&
+      fallback.route.kind === "station" &&
+      !here.has(fallback.route.stationId)
     )
       return true;
   }
-  // The ordinary station can be switched off even when Last orders overrides the dish's route.
-  const ordinary = await resolver.makers(zoneId, [...productsToRoute]);
-  if ([...ordinary.values()].some(switchedOff)) return true;
   if (!priced) return false;
   const offers = new Map(priced.offers.offers.map((offer) => [offer.id, offer]));
   const rows = priced.lineRows.map((row, i) => {

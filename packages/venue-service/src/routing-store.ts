@@ -467,7 +467,7 @@ async function usualRoutingMoves(
     const next = categoryOf ? { ...facts, categoryId: categoryOf.get(product.id) ?? null } : facts;
     for (const zone of zoneList) {
       const { route: from } = chooseMaker(before, facts, zone.id, null);
-      const { route: to, noReplacement } = chooseMaker(after, next, zone.id, null);
+      const { route: to } = chooseMaker(after, next, zone.id, null);
       if (sameRoute(from, to)) continue;
       moves.push({
         productId: product.id,
@@ -476,7 +476,6 @@ async function usualRoutingMoves(
         zoneName: zone.name,
         from,
         to,
-        toNoReplacement: noReplacement,
       });
     }
   }
@@ -693,8 +692,8 @@ export async function routingAt(
 function outcomeOf(choice: MakerChoice): MakerOutcome {
   return choice.route !== null
     ? { kind: "made", route: choice.route }
-    : choice.noReplacement
-      ? { kind: "no_replacement", stationId: choice.fallbacks[0]!.stationId }
+    : choice.redirectedFrom !== undefined
+      ? { kind: "no_replacement", stationId: choice.redirectedFrom }
       : { kind: "no_station" };
 }
 

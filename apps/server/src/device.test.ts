@@ -191,7 +191,7 @@ describe("accepting a device inherits its profile's screen", () => {
             available: true,
             everyStation: false,
             everyZone: true,
-            stations: [{ id: stationId, name: "Kitchen", available: true, switchedOff: false }],
+            stations: [{ id: stationId, name: "Kitchen", available: true }],
             zones: null,
             showNonPassStations: false,
           },

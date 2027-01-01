@@ -1483,12 +1483,6 @@ describe("till-station-screen device mode with several stations (A366 decision 7
     notices,
     printersDown: [] as { printerId: string; printerName: string; since: string }[],
   });
-  const gone = (id: string, name: string) => ({
-    id,
-    name,
-    available: false as const,
-    switchedOff: false as const,
-  });
   /** A station switched off on its own page, still holding the dishes waiting there. */
   const switchedOff = (
     id: string,
@@ -1498,7 +1492,6 @@ describe("till-station-screen device mode with several stations (A366 decision 7
   ) => ({
     ...available(id, name, queue, notices),
     available: false as const,
-    switchedOff: true as const,
     today: {
       open: false,
       isDefault: false,
@@ -1506,6 +1499,7 @@ describe("till-station-screen device mode with several stations (A366 decision 7
       why: "switched_off" as const,
     },
   });
+  const gone = (id: string, name: string) => switchedOff(id, name, []);
   const deliQueue: StationQueueGroup[] = [
     {
       ...kitchenQueue[0]!,

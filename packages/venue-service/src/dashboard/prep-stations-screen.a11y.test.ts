@@ -60,7 +60,6 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
     "invalid",
     "grid",
     "grid-refusal",
-    "grid-disabled-target",
     "grid-dropped",
   ] as const)("checks %s state", async (state) => {
     setLocale("en");
@@ -86,7 +85,7 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
                         zoneId: null,
                         target: {
                           kind: "station",
-                          stationId: state === "grid-disabled-target" ? "old" : "bar",
+                          stationId: "bar",
                         },
                       },
                     ],
@@ -154,8 +153,6 @@ describe.each(["light", "dark"] as const)("prep stations accessibility (%s)", (t
       )!;
       await grid.updateComplete;
       expect(el.shadowRoot!.querySelector('[data-test="route-tester"]')).toBeNull();
-      if (state === "grid-disabled-target")
-        expect(grid.shadowRoot!.querySelector('[data-test="disabled-target"]')).not.toBeNull();
       if (state === "grid-refusal") {
         grid.dispatchEvent(
           new CustomEvent("routing-cell-change", {

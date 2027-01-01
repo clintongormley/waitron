@@ -552,7 +552,6 @@ export const en = {
   "station_today.started_stay": "Started dishes stay here.",
   "station_today.sent_stay":
     "Dishes already sent stay on this screen. Dishes placed here by hand stay here too.",
-  "station_today.switched_off": "Switched off.",
   "station_today.picker_closed": "{station} · Closed",
 
   "department_transfer.title": "Department transfers",
@@ -3727,7 +3726,6 @@ export const es: Record<StringKey, string> = {
   "station_today.started_stay": "Los platos empezados se quedan aquí.",
   "station_today.sent_stay":
     "Los platos ya enviados se quedan en esta pantalla. Los platos asignados aquí a mano también se quedan.",
-  "station_today.switched_off": "Desactivada.",
   "station_today.picker_closed": "{station} · Cerrada",
 
   "department_transfer.title": "Traspasos entre departamentos",
