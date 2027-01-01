@@ -1,4 +1,5 @@
 import { validNight, validNoticeDays, validStretch } from "./shown-rules.js";
+import type { HoursOwed } from "./hours-owed.js";
 import type { PersonLimit } from "./person-limits.js";
 import type { CountryWorkRules, DaysOffPattern, RuleFigures, RuleKey } from "@waitron/country";
 import { AppError } from "@waitron/shared";
@@ -12,7 +13,7 @@ export type RuleSource =
   | { kind: "limit" }
   | { kind: "contract" };
 export interface WorkRulesData {
-  draftTimeOff?: Record<string, Pick<import("./hours-owed.js").HoursOwed, "totalMinutes" | "owed">>;
+  draftTimeOff?: Record<string, Pick<HoursOwed, "totalMinutes" | "owed">>;
   /** Yearly allowance left before counting the selected week, by Monday and person. */
   weekAllowanceMinutes?: Record<string, Record<string, number>>;
   /** Finished months already include the worked hours for the selected week. */
