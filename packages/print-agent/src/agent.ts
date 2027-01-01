@@ -612,7 +612,6 @@ export function createAgent(opts: AgentOptions): Agent {
           const claimed = await client.claimPageJob(url, token);
           if (!claimed.ok || claimed.value === null) break;
           const job = claimed.value;
-          unsent = unsent.filter((item) => !item.page || item.job.id !== job.id);
           void runPageJob(url, token, { job, aliveAt: steady(), hold: null }, printPage);
         }
       } while (claimAgain);

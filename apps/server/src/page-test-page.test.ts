@@ -784,6 +784,22 @@ describe("a test page's time limits", () => {
     });
   });
 
+  it("shows the new request when the clock goes back after a timeout", async () => {
+    const v = await venue();
+    const office = await printer(v.agentOne);
+    const first = await requested(v, office);
+    expect((await claim(v))?.id).toBe(first.id);
+    v.state.now = at(60_000);
+    expect(await outcome(v, office)).toMatchObject({ id: first.id, status: "failed" });
+    expect(await claim(v)).toBeUndefined();
+
+    v.state.now = at(-60_000);
+    const next = await requested(v, office);
+    expect(next.id).not.toBe(first.id);
+    expect(await outcome(v, office)).toEqual({ id: next.id, status: "waiting" });
+    expect((await claim(v))?.id).toBe(next.id);
+  });
+
   it("keeps a finished outcome ten minutes after it finished", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);

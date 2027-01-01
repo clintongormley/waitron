@@ -339,7 +339,7 @@ function claimLapsed(now: Date): SQL {
   )!;
 }
 
-export function queuedA4Print(): SQL {
+function queuedA4Print(): SQL {
   return and(eq(printJobs.kind, "a4"), eq(printJobs.status, "queued"))!;
 }
 
@@ -400,12 +400,13 @@ export async function claimInvoiceDelivery(
   return { deliveryId, generation: delivery.generation, holder };
 }
 
+export function officePrintJobs(): SQL {
+  return sql`${printJobs.printerId} in (select ${printers.id} from ${printers} where ${isA4Printer()})`;
+}
+
 export function activePrintClaims() {
   return or(
-    and(
-      eq(printJobs.status, "printing"),
-      sql`${printJobs.printerId} in (select ${printers.id} from ${printers} where ${isA4Printer()})`,
-    ),
+    and(eq(printJobs.status, "printing"), officePrintJobs()),
     sql`${printJobs.id} in (select ${invoiceDeliveries.printJobId} from ${invoiceDeliveries}
       where ${invoiceDeliveries.medium} = 'receipt' and ${invoiceDeliveries.status} = 'sending')`,
   );

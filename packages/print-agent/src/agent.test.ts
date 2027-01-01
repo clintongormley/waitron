@@ -4725,7 +4725,7 @@ describe("createAgent — A4 page jobs", () => {
     });
   });
 
-  it("forgets an unsent page report when the same page gets a new claim", async () => {
+  it("keeps an unsent report when the same printer takes a new page", async () => {
     const { host } = pageHost(async () => SENT);
     const c = client();
     const claims = vi.mocked(c.claimPageJob);
@@ -4734,17 +4734,18 @@ describe("createAgent — A4 page jobs", () => {
     const agent = createAgent({ host, client: c });
     await agent.runOnce();
     await settle();
-    const next = { ...PAGE_JOB, token: "second" };
+    const next = { ...PAGE_JOB, id: "a5b8e2c4-6d1f-4e3a-9b7c-2f0d8e6a4c13" };
     claims.mockResolvedValueOnce(okR(next));
     await agent.runOnce();
     await settle();
     await agent.runOnce();
     await settle();
-    expect(reports.mock.calls.map((call) => call[2].token)).toEqual([
-      PAGE_JOB.token,
-      PAGE_JOB.token,
-      next.token,
-      next.token,
+    expect(reports.mock.calls.map((call) => call[2])).toEqual([
+      PAGE_JOB,
+      PAGE_JOB,
+      next,
+      PAGE_JOB,
+      next,
     ]);
   });
 

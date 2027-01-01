@@ -12,7 +12,7 @@ import {
   a4DeliveryClaim,
   claimA4Job,
   claimInvoiceDelivery,
-  queuedA4Print,
+  officePrintJobs,
   endA4PrintJobs,
   expireInvoiceDeliveryClaims,
   reportInvoiceDelivery,
@@ -57,7 +57,7 @@ export async function claimInvoicePagePrint(
       .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
       .where(and(eq(printJobs.kind, "a4"), eq(printJobs.status, "printing")))
   ).map(({ id }) => id);
-  const queued = queuedA4Print();
+  const queued = and(officePrintJobs(), eq(printJobs.status, "queued"));
   const disabled = await tx
     .select({ printJobId: printJobs.id })
     .from(printJobs)
