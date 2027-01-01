@@ -687,7 +687,7 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   with speakers, on a box and on 58 and 80 mm paper.
   The offline custody tool has its own language choice. Demo names and hours workbook fields
   still need separate checks.
-  Galician groups thousands with a space in amounts, the Orders, Staff and Handover intervals page ranges,
+  Galician groups thousands with a space in amounts, the Orders and Staff page ranges,
   Adjustments, filing counts and alerts that group their numbers.
   Repeat the [release checks](backlog/languages.md) including the saved preference,
   [emergency switch and till refusals](superpowers/plans/2026-12-22-g-a2259-languages.md).

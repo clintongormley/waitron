@@ -4061,8 +4061,8 @@ When changing a shared fixture, find its server consumers with
 The Find a bill routes and readers remain in the server. When changing the parser, also run
 the server's `find-bill-api`, `find-bill-bills`, `find-bill-transactions`,
 `find-bill-word-search` and `bill-advances` suites to check the HTTP routes and bill and transaction data. When changing
-the shared search limit, also run the server's `orders-api`, `tax-office-list`,
-`report-api.returned-invoices` and `bill-payments` suites for their search-length cases.
+the shared search limit, also run the server's `orders-api`, `tax-office-list`
+and `bill-payments` suites for their search-length cases.
 
 When changing bill allocation, also run the server payment, receipt and advance suites named in
 the bill allocation plan. [Bill allocation plan](../superpowers/plans/2026-11-24-a1308-bill-allocation.md)

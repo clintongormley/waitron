@@ -1,6 +1,6 @@
 # A2771 entry 5: the Returned invoices list, the list of past switches and the warning go
 
-Lane O, 1 January 2027. Status: plan, read once and corrected, not built. Branch `refactor/o-a2771-returned-list`, on main `7762cc8833`.
+Lane O, 1 January 2027. Status: built, not landed. Branch `refactor/o-a2771-returned-list`, on main `7762cc8833`.
 Owner, 1 January 2027, 17:58: "Yes, delete all three (Recommended)". The Servers page and the alert for a refusal stay.
 Question and answer: `~/waitron-campaign-shared/desk/done/20270101-1614-o-a2771-returned-invoices-and-warning.md`.
 
@@ -60,7 +60,7 @@ Run in the worktree: `git grep` for `returned_invoice_records`, `[rR]eturnedInvo
 **Why no second refund becomes possible.** The return writes the sale and its `returned_rows` line together (`insertReturned`, `packages/fiscal-verifactu/src/handover-return.ts:242`). **Run** in a throwaway copy of main `7762cc8833` with the new read in place (`~/waitron-campaign-o/receipts/a2771/returned-list/`):
 
 - 1,502 existing tests pass (203 in `fiscal-verifactu`, 1,299 in `server`; the plan's reader ran them). In them 638 refund tries reached the check, and the old and new reads never disagreed.
-- A €20.00 receipt without dishes, the old box having given back nothing, €5.00 or €20.00, and six tries here (€5.00, €10.00 and €20.00, from the bill and not): all 18 refused, by this check or by `tender.refunded_on_another_box`. Today's code answers the same. **With the check taken out, €5.00 is reserved**, so it is needed.
+- A €20.00 receipt without dishes, the old box having given back nothing, €5.00 or €20.00, and six tries here (€5.00, €10.00 and €20.00, from the bill and not): all 18 refused, by this check or by `tender.refunded_on_another_box`. Today's code answers the same. **With the check taken out, €5.00 is reserved**, so it is needed. **Corrected, 1 January 2027, on main `83f60529bf`:** since #8196, which lets staff refund what is left of a payment the old box partly refunded, a refund of a receipt the old box had given €5.00 or €20.00 back on is no longer stopped by `tender.refunded_on_another_box`. All 18 are refused with `missing_lines`, so this check is now what stops them (run: "returns a cash kept tip…").
 - After each received batch (259 in my run, 349 in the reader's) both lists were compared. Where a sale was in `returned_rows` only, the new check is stricter, and it still acts only when the dishes are missing.
 - Two ways were found for a sale to be in the old list only. **A cancellation** of a receipt this box already held: still refused, by `tender.refund_unavailable` (run: six tries, six refusals). **A later correction** of a receipt this box already held: if that receipt also had no dishes, today's check refuses and the new one reserves €5.00 (the reader wrote the rows by hand). The reader found no way to reach that: a receipt sold here is stored with its dishes, a copy brings them along, and a receipt returned without them has its `returned_rows` line, which is copied too. Nothing is built for it.
 
