@@ -645,7 +645,7 @@ describe("one job per office printer, test pages included", () => {
     expect((await claim(v))?.id).toBe(onX.id);
   });
 
-  it("hands out one job for a printer to two overlapping claims, when only the later finds its invoice due", async () => {
+  it("hands out one job for a printer to two overlapping claims, when an invoice and test page are waiting", async () => {
     const v = await venue({ render: async () => Buffer.from("x") });
     const x = await printer(v.agentOne);
     const page = await requested(v, x);
@@ -688,7 +688,8 @@ describe("one job per office printer, test pages included", () => {
       release();
       await writer;
     }
-    expect([(await early)?.id, (await late)?.id]).toEqual([page.id, undefined]);
+    expect([(await early)?.id, (await late)?.id]).toEqual([onX, undefined]);
+    expect(await outcome(v, x)).toEqual({ id: page.id, status: "waiting" });
   });
 
   it("frees a printer whose test page has lapsed on the same call, and hands out its invoice", async () => {

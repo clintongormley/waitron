@@ -367,7 +367,7 @@ describe("agent authentication", () => {
 });
 
 describe("claiming a page job", () => {
-  it("answers 204 with nothing due, then hands its own agent one job with the printer's endpoint", async () => {
+  it("answers 204 with nothing queued, then hands its own agent one job with the printer's endpoint", async () => {
     const v = await venue();
     const office = await printer(v.agentOne, {
       host: "192.0.2.40",
@@ -377,9 +377,8 @@ describe("claiming a page job", () => {
       media: "na_letter_8.5x11in",
       resolutionDpi: 600,
     });
-    const id = await queueA4(await fullInvoice(v), office, 1_000);
-
     expect(await claim(v)).toBeUndefined();
+    const id = await queueA4(await fullInvoice(v), office, 1_000);
     v.state.now = at(1_000);
     expect(await claim(v, v.tokenTwo)).toBeUndefined();
     const job = await claim(v);
@@ -417,7 +416,7 @@ describe("claiming a page job", () => {
     expect(Date.parse((await row(id)).claimedAt!)).toBeGreaterThan(T0);
   });
 
-  it("fails a due delivery whose printer is disabled and hands out nothing for it", async () => {
+  it("fails a queued delivery whose printer is disabled and hands out nothing for it", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const id = await queueA4(await fullInvoice(v), office);

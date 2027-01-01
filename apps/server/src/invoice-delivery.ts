@@ -333,9 +333,6 @@ const shifted = (now: Date, ms: number) => new Date(now.getTime() + ms).toISOStr
 const RETRY_DELAYS_MS = [5_000, 30_000, 120_000, 600_000];
 export const LONGEST_RETRY_WAIT_MS = Math.max(...RETRY_DELAYS_MS);
 
-/** The latest a queued delivery's next attempt can lie ahead of `now` without a backward step. */
-export const latestNextAttempt = (now: Date) => shifted(now, LONGEST_RETRY_WAIT_MS);
-
 function claimLapsed(now: Date): SQL {
   return or(
     lte(printJobs.claimedAt, shifted(now, -INVOICE_DELIVERY_LEASE_MS)),
@@ -347,16 +344,8 @@ export function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-/** A job stamped further ahead than the longest retry wait predates a backward clock step. */
-export function invoicePrintDue(now: Date): SQL {
-  return or(
-    lte(printJobs.createdAt, now.toISOString()),
-    gt(printJobs.createdAt, latestNextAttempt(now)),
-  )!;
-}
-
-export function dueA4Print(now: Date): SQL {
-  return and(eq(printJobs.kind, "a4"), eq(printJobs.status, "queued"), invoicePrintDue(now))!;
+export function queuedA4Print(): SQL {
+  return and(eq(printJobs.kind, "a4"), eq(printJobs.status, "queued"))!;
 }
 
 export async function endA4PrintJobs(
@@ -405,7 +394,7 @@ export async function claimInvoiceDelivery(
       claimedBy: holder,
       claimedAt: now.toISOString(),
     })
-    .where(and(eq(printJobs.id, delivery.printJobId), dueA4Print(now)))
+    .where(and(eq(printJobs.id, delivery.printJobId), queuedA4Print()))
     .returning({ id: printJobs.id });
   if (job === undefined) return undefined;
   await tx

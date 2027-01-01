@@ -18,7 +18,6 @@ import { claimPrintJobs, reportPrintJob } from "./runtime.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const now = new Date().toISOString();
-const before = (ms: number) => new Date(Date.parse(now) - ms).toISOString();
 async function setup() {
   await seedVenue(suite.db, {
     name: "Bar",
@@ -106,17 +105,17 @@ describe("generic print runtime's invoice boundary", () => {
       expect(managed).toMatchObject({ status: "queued", claimedBy: null });
     });
   });
-  it("lets the invoice adapter claim a due correlated receipt alongside ordinary work", async () => {
+  it("lets the invoice adapter claim a queued correlated receipt alongside ordinary work", async () => {
     const ctx = await setup();
     await withTransaction(suite.db, async (tx) => {
       const jobs = await claimPrintJobs(tx, ctx.agentId, {
         visibleKeys: [],
-        invoiceReceiptsAt: now,
+        includeInvoiceReceipts: true,
       });
       expect(jobs.map((job) => job.id)).toEqual([ctx.managed]);
       const next = await claimPrintJobs(tx, ctx.agentId, {
         visibleKeys: [],
-        invoiceReceiptsAt: now,
+        includeInvoiceReceipts: true,
       });
       expect(next.map((job) => job.id)).toEqual([ctx.ordinary]);
       expect([...jobs, ...next].map((job) => job.id)).toEqual([ctx.managed, ctx.ordinary]);
@@ -143,7 +142,7 @@ describe("generic print runtime's invoice boundary", () => {
       const jobs = await withTransaction(suite.db, (tx) =>
         claimPrintJobs(tx, ctx.agentId, {
           visibleKeys: [],
-          invoiceReceiptsAt: now,
+          includeInvoiceReceipts: true,
         }),
       );
       expect(jobs.map((job) => job.id)).toEqual([ctx.ordinary]);
@@ -152,42 +151,16 @@ describe("generic print runtime's invoice boundary", () => {
       ).toMatchObject({ status: "queued", claimedBy: null });
     },
   );
-  it.each([
-    [now, false],
-    [before(1), true],
-  ] as const)(
-    "gives the adapter a receipt queued further ahead than the bound it names, as after a backward step (ahead bound %s)",
-    async (aheadAt, claimed) => {
-      const ctx = await setup();
-      const jobs = await withTransaction(suite.db, (tx) =>
-        claimPrintJobs(tx, ctx.agentId, {
-          visibleKeys: [],
-          invoiceReceiptsAt: before(3_600_000),
-          invoiceReceiptsAheadAt: aheadAt,
-        }),
-      );
-      expect(jobs.map((job) => job.id).includes(ctx.managed)).toBe(claimed);
-    },
-  );
-  it("does not consume a future invoice claim before its due time", async () => {
-    const ctx = await setup();
-    const jobs = await withTransaction(suite.db, (tx) =>
-      claimPrintJobs(tx, ctx.agentId, {
-        visibleKeys: [],
-        invoiceReceiptsAt: before(1),
-      }),
-    );
-    expect(jobs.map((job) => job.id)).toEqual([ctx.ordinary]);
-    expect(
-      (await suite.db.select().from(printJobs).where(eq(printJobs.id, ctx.managed)))[0],
-    ).toMatchObject({ status: "queued", claimedBy: null });
-  });
-  it.each([undefined, before(3_600_000)])(
+  it.each([false, true])(
     "an ineligible failed invoice does not delay ordinary work (%s)",
-    async (invoiceReceiptsAt) => {
+    async (includeInvoiceReceipts) => {
       const ctx = await setup();
       const queuedAt = Date.now();
       await withTransaction(suite.db, async (tx) => {
+        await tx
+          .update(invoiceDeliveries)
+          .set({ status: "failed" })
+          .where(eq(invoiceDeliveries.id, ctx.deliveryId));
         await tx
           .update(printJobs)
           .set({
@@ -214,7 +187,7 @@ describe("generic print runtime's invoice boundary", () => {
           (
             await claimPrintJobs(tx, ctx.agentId, {
               visibleKeys: [],
-              ...(invoiceReceiptsAt === undefined ? {} : { invoiceReceiptsAt }),
+              includeInvoiceReceipts,
             })
           ).map((job) => job.id),
         ).toEqual([ctx.ordinary]);

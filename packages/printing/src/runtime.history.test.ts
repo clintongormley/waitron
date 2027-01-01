@@ -86,12 +86,7 @@ async function measuredClaim(
     jobs = await claimPrintJobs(tx, agentId, {
       visibleKeys: [],
       printerId,
-      ...(invoice
-        ? {
-            invoiceReceiptsAt: "2026-11-06T12:00:00.000Z",
-            invoiceReceiptsAheadAt: "2026-11-06T12:01:00.000Z",
-          }
-        : {}),
+      includeInvoiceReceipts: invoice,
     });
   } finally {
     calls.push(...statements.mock.calls.map(([query]) => query));

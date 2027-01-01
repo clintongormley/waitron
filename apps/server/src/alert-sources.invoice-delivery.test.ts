@@ -378,14 +378,13 @@ describe("invoiceDeliveryAlertSource", () => {
     ]);
   });
 
-  it("raises the unclaimed alert at once, dated now, for an A4 queued further ahead than the longest retry wait", async () => {
+  it("raises the unclaimed alert at once, dated now, for an A4 queued before the clock went back", async () => {
     const v = await venue();
     const sale = await invoice(v);
     await attempt(v, sale.saleId, "a4", "queued");
 
-    // Ten minutes is the longest retry wait; a due time further ahead was stamped before a step back.
-    expect(await alerts(new Date(START.getTime() - 600_000))).toEqual([]);
     for (const now of [
+      new Date(START.getTime() - 300_000),
       new Date(START.getTime() - 600_001),
       new Date(START.getTime() - 400 * 86_400_000),
     ])

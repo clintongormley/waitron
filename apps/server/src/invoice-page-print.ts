@@ -11,7 +11,7 @@ import {
 import {
   a4DeliveryClaim,
   claimInvoiceDelivery,
-  dueA4Print,
+  queuedA4Print,
   endA4PrintJobs,
   expireInvoiceDeliveryClaims,
   reportInvoiceDelivery,
@@ -40,9 +40,9 @@ export type PagePrintJob = {
 };
 
 /**
- * Claims the oldest due A4 delivery whose printer is active and records
+ * Claims the oldest queued A4 delivery whose printer is active and records
  * this agent, skipping a printer with an A4 delivery out (returned as `busyPrinterIds`) or listed in
- * `exceptPrinterIds`. A due delivery whose printer is disabled is failed instead of handed out.
+ * `exceptPrinterIds`. A queued delivery whose printer is disabled is failed instead of handed out.
  */
 export async function claimInvoicePagePrint(
   tx: Transaction,
@@ -60,12 +60,12 @@ export async function claimInvoicePagePrint(
       .where(and(eq(printJobs.kind, "a4"), eq(printJobs.status, "printing")))
   ).map(({ id }) => id);
   const skipped = [...busyPrinterIds, ...(ctx.exceptPrinterIds ?? [])];
-  const due = dueA4Print(now);
+  const queued = queuedA4Print();
   const disabled = tx
     .select({ id: printJobs.id })
     .from(printJobs)
     .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
-    .where(and(due, eq(printers.active, false)));
+    .where(and(queued, eq(printers.active, false)));
   const ended = await tx
     .update(invoiceDeliveries)
     .set({ status: "failed", failureCode: "printer_disabled" })
@@ -81,7 +81,7 @@ export async function claimInvoicePagePrint(
     .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
     .where(
       and(
-        due,
+        queued,
         eq(invoiceDeliveries.status, "queued"),
         eq(printers.agentId, agentId),
         eq(printers.active, true),

@@ -54,7 +54,8 @@ export interface InvoiceDeliveryAttempt {
   failureCode: NonNullable<InvoiceDelivery["failureCode"]> | typeof PRINTER_DELETED | null;
   requestedAt: string;
   /**
-   * When the attempt reached its status: queued, when it is due; sending, when it was claimed or
+   * When the attempt reached its status: queued, the print request time or email due time;
+   * sending, when it was claimed or
    * last renewed; sent, when it completed; failed, when the failure was reported; unknown, when
    * its claim ended, else when it was reported. Null where nothing records that time; an untracked receipt
    * original has one only once printed.

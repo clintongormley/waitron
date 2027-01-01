@@ -141,7 +141,6 @@ async function fullInvoice(nodeId: string): Promise<string> {
   return sale.saleId;
 }
 
-/** Reserves an A4 delivery and dates it `ms` after T0, so the suite's clock decides when it is due. */
 async function queueA4(saleId: string, pagePrinterId: string, ms = 0) {
   const delivery = await withTransaction(suite.db, (tx) =>
     reserveInvoiceDelivery(tx, saleId, {
@@ -253,7 +252,7 @@ it("refuses an office job in receipt resend", async () => {
 });
 
 describe("claiming an A4 delivery", () => {
-  it("hands its own agent the oldest due delivery with the printer's endpoint and records the claim", async () => {
+  it("hands its own agent the oldest queued delivery with the printer's endpoint and records the claim", async () => {
     const v = await venue();
     const office = await printer(v.agentOne, {
       host: "192.0.2.40",
@@ -266,7 +265,7 @@ describe("claiming an A4 delivery", () => {
     const later = await queueA4(await fullInvoice(v.nodeId), office, 2_000);
     const oldestSale = await fullInvoice(v.nodeId);
     const oldest = await queueA4(oldestSale, office, 1_000);
-    const notDue = await queueA4(await fullInvoice(v.nodeId), office, 10_000);
+    const last = await queueA4(await fullInvoice(v.nodeId), office, 10_000);
 
     const job = await claim(v.agentOne, 5_000);
 
@@ -292,26 +291,25 @@ describe("claiming an A4 delivery", () => {
       claimedAt: at(5_000).toISOString(),
     });
     expect((await row(later)).status).toBe("queued");
-    expect((await row(notDue)).status).toBe("queued");
+    expect((await row(last)).status).toBe("queued");
     expect(await claim(v.agentOne, 5_000)).toBeUndefined();
     await report(job!.claim, { status: "sent" }, 5_000);
     const second = await claim(v.agentOne, 5_000);
     expect(second?.claim.deliveryId).toBe(later);
     await report(second!.claim, { status: "sent" }, 5_000);
-    expect(await claim(v.agentOne, 5_000)).toBeUndefined();
-    expect((await claim(v.agentOne, 10_000))?.claim.deliveryId).toBe(notDue);
+    expect((await claim(v.agentOne, 5_000))?.claim.deliveryId).toBe(last);
   });
 
-  it("hands out a delivery whose next attempt lies 400 days ahead, as after a backward step", async () => {
+  it("hands out the oldest queued invoice immediately after a five-minute clock rollback", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const ahead = await queueA4(await fullInvoice(v.nodeId), office, 400 * 86_400_000);
-    const inside = await queueA4(await fullInvoice(v.nodeId), office, 600_000);
+    const first = await queueA4(await fullInvoice(v.nodeId), office, 300_000);
 
     const job = await claim(v.agentOne, 0);
 
-    expect(job?.claim.deliveryId).toBe(ahead);
-    expect((await row(inside)).status).toBe("queued");
+    expect(job?.claim.deliveryId).toBe(first);
+    expect((await row(ahead)).status).toBe("queued");
   });
 
   it("does not claim another agent's printer, nor one with no agent, and its own agent claims it", async () => {
@@ -330,12 +328,12 @@ describe("claiming an A4 delivery", () => {
     expect(await row(unclaimed)).toMatchObject({ status: "queued", claimTokenHash: null });
   });
 
-  it("fails a due delivery whose printer is disabled without claiming it, and hands out the next", async () => {
+  it("fails a queued delivery whose printer is disabled without claiming it, and hands out the next", async () => {
     const v = await venue();
     const disabled = await printer(v.agentOne);
     const active = await printer(v.agentOne);
     const dead = await queueA4(await fullInvoice(v.nodeId), disabled, 1_000);
-    const notDue = await queueA4(await fullInvoice(v.nodeId), disabled, 9_000);
+    const last = await queueA4(await fullInvoice(v.nodeId), disabled, 9_000);
     const live = await queueA4(await fullInvoice(v.nodeId), active, 2_000);
     await suite.db.update(printers).set({ active: false }).where(eq(printers.id, disabled));
     const before = await row(dead);
@@ -349,7 +347,7 @@ describe("claiming an A4 delivery", () => {
       failureCode: "printer_disabled",
       attempts: MAX_DELIVERY_ATTEMPTS,
     });
-    expect((await row(notDue)).status).toBe("queued");
+    expect(await row(last)).toMatchObject({ status: "failed", failureCode: "printer_disabled" });
   });
 
   it("gives a second claim before the lease ends nothing", async () => {
