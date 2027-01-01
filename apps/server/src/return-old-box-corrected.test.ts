@@ -12,6 +12,8 @@ import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { deferredCloseVenue } from "./testing/deferred-close-fixture.js";
 import { returnMoney, warnMissingMoney } from "./return-money-alert.js";
 import { reopenedBillMoney } from "./reopened-bill-money.js";
+import { readFindBill, readFindBills } from "./find-bill-bills.js";
+import { parseBillsQuery } from "./find-bill-query.js";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { advanceBills, provisionAdvanceVenue } from "./testing/advance-bills.js";
@@ -94,7 +96,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     const [paid] = venue.db.all<{ id: string }>(
       sql`select bill_payment_id as id from bill_advances`,
     );
-    return { deposit, bill: { venue, billId, saleId, paid: paid!.id } };
+    return { offerFor, deposit, bill: { venue, billId, saleId, paid: paid!.id } };
   }
   /** Asks to give `amount` of the sale `saleId` back on its card. */
   async function askRefund(on: BillVenue, saleId: string, amount: string) {
@@ -179,6 +181,30 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     ).json;
     return [status, total, received, outstanding, overpaid].join(" ");
   };
+  /** What the Bills list and one bill's own read there say: its total, paid and still owed. */
+  const listed = (box: BillVenue, billId: string) =>
+    inTx(box, async (tx) => {
+      const { rows } = await readFindBills(tx, parseBillsQuery(new URLSearchParams()));
+      const read = [
+        rows.find((row) => row.workingOrderId === billId),
+        await readFindBill(tx, billId),
+      ];
+      return read.map((row) => [row?.total, row?.paid, row?.stillOwed].join(" "));
+    });
+  /** What the till's Bills list says of its one bill once a dish waits unsent on it. */
+  async function listedUnsent(box: BillVenue, billId: string, menuItemId: string) {
+    const { partyId } = partyOf(box, billId);
+    const lines = [{ menuItemId, quantity: "1" }];
+    const expectedEdit = await inTx(box, (tx) => readBillEditState(tx, billId));
+    const draft = { billId, draftId: null, revision: 0, lines, expectedEdit };
+    ok(await send(box.app, box.cookie, "PUT", `/api/parties/${partyId}/drafts`, draft));
+    const url = "/api/transactions?type=bills";
+    const { rows } = (await send(box.app, box.cookie, "GET", url)).json as {
+      rows: { bill?: { total: string; paid: string; stillOwed: string } }[];
+    };
+    const [row] = rows.flatMap(({ bill }) => bill ?? []);
+    return [row!.total, row!.paid, row!.stillOwed].join(" ");
+  }
   /** The papers the new box queued: each one's number and total. */
   async function papers(box: BillVenue) {
     const jobs = box.db.all<{ id: string }>(sql`select sale_id as id from print_jobs
@@ -322,14 +348,40 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     await comesBack(venue, spare);
     ok(await reopenInPlace(spare, billId));
     expect(await money(spare, billId)).toBe("open 60.50 71.50 -11.00 11.00");
+    expect.soft(await listed(spare, billId)).toEqual(Array(2).fill("60.50 71.50 0.00"));
     const payout = () => refundAsManager(spare, billId, paid, "11.00", { overpaid: true });
     ok(await payout());
     expect.soft(await money(spare, billId)).toBe("open 60.50 60.50 0.00 0.00");
+    expect.soft(await listed(spare, billId)).toEqual(Array(2).fill("60.50 60.50 0.00"));
     expect(await payout()).toMatchObject({
       status: 409,
       json: { code: "bill.overpaid_changed", params: { overpaid: "0.00" } },
     });
   });
+
+  it.each([
+    ["on this box", "71.50 71.50 0.00"],
+    ["on the old box", "82.50 71.50 11.00"],
+  ])(
+    "lists only what an unsent dish leaves owed on a bill paid too much, a dish taken off %s",
+    async (where, wanted) => {
+      const { bill, offerFor } = await withDeposit();
+      const { venue, billId } = bill;
+      let box = venue;
+      if (where === "on this box") {
+        await takeOff(venue, billId);
+      } else {
+        box = await switched(bill, async () => {
+          await takeOff(venue, billId);
+          await printIfOpen(venue, billId);
+        });
+        await comesBack(venue, box);
+        ok(await reopenInPlace(box, billId));
+      }
+      expect(await money(box, billId)).toBe("open 60.50 71.50 -11.00 11.00");
+      expect(await listedUnsent(box, billId, offerFor("Salad"))).toBe(wanted);
+    },
+  );
 
   it("A2473 counts refunds before and after the last copy once", async () => {
     const bill = await paid37();
@@ -351,6 +403,17 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     expect(await money(spare, bill.billId)).toBe("settled 29.00 29.00 0.00 0.00");
   });
 
+  it("lists a reopened bill with no deposit as Pay says after a goodwill refund", async () => {
+    const bill = await paid37();
+    await goodwill(bill);
+    ok(await reopenInPlace(bill.venue, bill.billId));
+    const [, total, received, outstanding] = (await money(bill.venue, bill.billId)).split(" ");
+    expect(outstanding).toBe("0.00");
+    expect(await listed(bill.venue, bill.billId)).toEqual(
+      Array(2).fill([total, received, "0.00"].join(" ")),
+    );
+  });
+
   it("A2473 counts the deposit once after a returned refund on the balance", async () => {
     const { bill } = await withDeposit();
     const { venue, billId, saleId } = bill;
@@ -358,6 +421,7 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     await comesBack(venue, spare);
     ok(await reopenInPlace(spare, billId));
     expect.soft(await money(spare, billId)).toBe("open 66.50 66.50 0.00 0.00");
+    expect.soft(await listed(spare, billId)).toEqual(Array(2).fill("66.50 66.50 0.00"));
     expect
       .soft(await tableBalance(spare, billId))
       .toMatchObject([{ workingOrderId: billId, total: "66.50", outstanding: "0.00" }]);

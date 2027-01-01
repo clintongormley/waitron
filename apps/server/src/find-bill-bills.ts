@@ -2,7 +2,7 @@ import { tableBill } from "./working-order-edit-state.js";
 import { paymentDeadline } from "./collection-key.js";
 import { copiedCollection } from "./copied-bill-mark.js";
 import { collectionPreview } from "./collection-view.js";
-import { waitingAdvanceRefundSql } from "./reopened-bill-money.js";
+import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { and, eq, exists, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import {
   billPayments,
@@ -21,6 +21,7 @@ import { persons } from "@waitron/identity";
 import {
   AppError,
   centsToDecimal,
+  decimalToCents,
   earlierBusinessDayCheck,
   rawCentsToDecimal,
 } from "@waitron/shared";
@@ -33,9 +34,7 @@ import { onOldReceipt } from "./bill-payment-rows.js";
 import { readBillsOffTable } from "./reopened-bill-read.js";
 import { readReopenedInvoices } from "./reopened-choices.js";
 import { newestCustomerJoin } from "./newest-customer.js";
-import { anotherBoxFiled } from "./bill-put-right.js";
-import { reopenedBillMoney, type ReopenedBillMoney } from "./reopened-bill-money.js";
-import { deductedBySql, heldCentsSql, usedCentsSql, keptCentsSql } from "./closed-bill-money.js";
+import { deductedBySql, usedCentsSql, keptCentsSql } from "./closed-bill-money.js";
 import "./errors.js";
 
 type RawBill = {
@@ -80,13 +79,37 @@ const paymentHolds = sql`case when a.id is null
           then case when bp.held > 0 then max(0, ${netApplied}) else ${netApplied} end
           else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
 
-function findBillsRelation(
+const liveTotalSql = (off: PendingOff, bill: SQL) =>
+  sql`((select coalesce(sum(l.line_total),0) from working_order_lines l where l.working_order_id = ${bill}) - ${off.of(bill)})`;
+
+/** What Pay says each reopened bill comes to and owes ({@link reopenedBillMoney}), in cents, as JSON
+ * by bill. */
+async function reopenedMoney(tx: Transaction, off: PendingOff, workingOrderId?: string) {
+  const bill = sql`br.working_order_id`;
+  const { rows } = await tx.execute<{ id: string; total: number }>(
+    sql`select ${bill} as id, ${liveTotalSql(off, bill)} as total from bill_reopenings br
+      where br.closed_at is null and ${workingOrderId === undefined ? sql`1` : sql`${bill} = ${workingOrderId}`}`,
+  );
+  const live = new Map(rows.map(({ id, total }) => [id, centsToDecimal(total)]));
+  const money = await reopenedBillMoney(tx, [...live.keys()], live);
+  return JSON.stringify(
+    Object.fromEntries(
+      [...money].map(([id, { owed, returnedAdjustment: adjusted = 0 }]) => [
+        id,
+        { total: decimalToCents(live.get(id)!) + adjusted, owed },
+      ]),
+    ),
+  );
+}
+
+async function findBillsRelation(
+  tx: Transaction,
   off: PendingOff,
   inZones?: OrderZoneCondition,
   workingOrderId?: string,
   includeCopies = false,
   includeDeferred = false,
-): SQL {
+): Promise<SQL> {
   const fromTable = tableBill(sql`wo.id`, sql`wo.party_id`);
   const handover = sql`wo.status = 'settled' and wo.party_id is null and wo.collected_at is null
     and (exists(select 1 from working_order_lines wl join ticket_items ti
@@ -118,13 +141,16 @@ function findBillsRelation(
   // Closing a reopening replaces the original deduction. Until close, the payout alone reduces paid.
   const advanceChanges = sql`coalesce((select sum(${takenOffBy(sql`rb.corrective_sale_id`)})
     from bill_reopenings rb where rb.working_order_id = wo.id and rb.corrective_sale_id is not null),0)`;
-  const liveTotal = sql`((select coalesce(sum(l.line_total),0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)})`;
+  const liveTotal = liveTotalSql(off, sql`wo.id`);
   const reopened = sql`exists(select 1 from bill_reopenings r where r.working_order_id = wo.id and r.closed_at is null)`;
   // A received payment leaves a bill its guests left in collection, where Reopen bill is.
   const outOfCollection = sql`exists(select 1 from bill_payments bp where bp.working_order_id = f.id
           and (bp.state = 'pending'
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
-  return sql`with facts as (
+  return sql`with reopened_money as materialized (
+    select key as id, value ->> 'total' as total, value ->> 'owed' as owed
+    from json_each(${await reopenedMoney(tx, off, workingOrderId)})
+  ), facts as (
     select wo.id, (wo.reopened_from is not null or ${reopened}) as reopened, wo.collected_at, cs.cancelled_at as collection_cancelled_at, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state, p.bill_requested_at,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
@@ -143,11 +169,12 @@ function findBillsRelation(
        from working_order_lines l
        left join line_service_cancellations cancelled on cancelled.line_id = l.id
        where l.working_order_id = wo.id and l.parent_line_id is null) as item_count,
-      case when ${reopened} then ${liveTotal} else coalesce(s.total + ${takenOff}, ${liveTotal}) end as total_cents,
+      coalesce(pay.total, s.total + ${takenOff}, ${liveTotal}) as total_cents,
       case when ${reopened} then 0 else coalesce((select sum(c.total + ${takenOffBy(sql`c.id`)}) from sales c where ${correctivesOf(sql`c`, sql`s.id`)}),0) end as corrections,
-      case when exists(select 1 from sale_settlements settled where settled.sale_id = s.id) then
+      case when pay.id is not null then pay.total - pay.owed
+      when exists(select 1 from sale_settlements settled where settled.sale_id = s.id) then
         ${keptCentsSql(sql`s.id`, sql`wo.id`)} + ${takenOff} + ${advanceChanges}
-        + case when ${reopened} then ${heldCentsSql(sql`wo.id`)} - ${waitingAdvanceRefundSql(sql`wo.id`)} else ${usedCentsSql(sql`s.id`, sql`wo.id`)} end
+        + ${usedCentsSql(sql`s.id`, sql`wo.id`)}
       else (select coalesce(sum(${paymentHolds}),0)
         from bill_payments bp
         left join bill_advances ba on ba.bill_payment_id = bp.id
@@ -164,6 +191,7 @@ function findBillsRelation(
         then case when ud.id is null then 'waiting_for_payment' else 'left_without_paying' end
         else null end as collection_candidate
     from working_orders wo
+    left join reopened_money pay on pay.id = wo.id
     left join collection_schedule cs on cs.order_id = wo.id
     left join sales s on s.working_order_id = wo.id
     left join invoice_series sr on sr.id = s.series_id
@@ -245,19 +273,6 @@ export function recipientOf(row: BillCustomerRow): BillRow["recipient"] {
   };
 }
 
-/** What Pay says of a reopened bill another box corrected, whose corrections the figures read here
- * leave out. */
-function moneyAsPay(row: RawBill, { owed, returnedAdjustment = 0 }: ReopenedBillMoney) {
-  const [total, paid, owing] = [row.total_cents, row.paid_cents, row.owing_cents].map(Number);
-  const waiting = Math.max(0, total! - paid! - owing!);
-  const now = total! + returnedAdjustment;
-  return {
-    total_cents: String(now),
-    paid_cents: String(now - owed),
-    owing_cents: String(Math.max(0, owed - waiting)),
-  };
-}
-
 async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise<BillRow[]> {
   if (raw.length === 0) return [];
   const places = await readPlacedOrders(
@@ -289,18 +304,9 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
   const ids = raw.map((row) => row.id);
   const reopened = await readReopenedInvoices(tx, ids);
   const offTables = await readBillsOffTable(tx, ids);
-  const there = raw.filter(
-    ({ id, order_status }) =>
-      order_status === "open" && reopened.has(id) && anotherBoxFiled(tx, id),
-  );
-  const asPay = await reopenedBillMoney(
-    tx,
-    there.map(({ id }) => id),
-  );
   return raw.map((stored) => {
     const invoice = reopened.get(stored.id);
     const offTable = offTables.get(stored.id);
-    const pay = asPay.get(stored.id);
     const row = {
       ...stored,
       ...(invoice && {
@@ -310,7 +316,6 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
         recipient_identifier_type: invoice.recipientIdentifierType,
         recipient_identifier_country_code: invoice.recipientIdentifierCountryCode,
       }),
-      ...(pay && moneyAsPay(stored, pay)),
     };
     const { names, sittingWith } =
       row.place == null
@@ -367,7 +372,14 @@ export async function openCandidates(
   canAnswer: boolean,
   canConfirm: boolean,
 ) {
-  const relation = findBillsRelation(await readPendingOff(tx), inZones, undefined, canAnswer, true);
+  const relation = await findBillsRelation(
+    tx,
+    await readPendingOff(tx),
+    inZones,
+    undefined,
+    canAnswer,
+    true,
+  );
   const { rows } = await tx.execute<
     RawBill & {
       bill_requested_at: string | null;
@@ -417,7 +429,8 @@ export async function readFindBills(
   canConfirm = false,
   canAnswer = false,
 ): Promise<FindBillPage<BillRow>> {
-  const relation = findBillsRelation(
+  const relation = await findBillsRelation(
+    tx,
     await readPendingOff(tx),
     inZones,
     undefined,
@@ -520,7 +533,7 @@ export async function readFindBill(
       latest_customer_tax_id: string | null;
     }
   >(
-    sql`${findBillsRelation(await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state, r.bill_number,
+    sql`${await findBillsRelation(tx, await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.party_state, r.bill_number,
       exists(select 1 from bill_payments bp where bp.working_order_id = r.id
         and bp.state = 'pending' and bp.method = 'card'
         and (bp.reader_choice is not null or bp.applied >= r.owing_cents)) as pending_reader,

@@ -10,6 +10,7 @@ import {
   printJobs,
   refunds,
   sales,
+  unpaidDepartures,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -21,6 +22,8 @@ import {
 } from "@waitron/payments-sumup";
 import { readBillEditState } from "./bill-editing.js";
 import { paidUncorrected } from "./day-close-reopened.js";
+import { readFindBill, readFindBills } from "./find-bill-bills.js";
+import { parseBillsQuery } from "./find-bill-query.js";
 import { storeFoundRefunds } from "./found-refunds.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { attestTenderRefund } from "./tender-refund-sends.js";
@@ -264,7 +267,7 @@ async function reopenedBill(kind: Kind) {
       filed().reduce((sum, { total }) => sum + total, 0),
     ];
   }
-  return { id, deposit, press, count, figures, filed, close, deps: () => deps };
+  return { id, deposit, press, count, balance, figures, filed, close, deps: () => deps };
 }
 
 /** Owed, overpaid, offered to refund from the deposit, and filed in all, in euros. */
@@ -484,6 +487,54 @@ it.each([
     expect(alerts()).toMatchObject([{ acknowledgedAt: expect.any(String) }]);
   },
 );
+
+it.each([
+  ["late 10 back", "plates", "cut 2, card 10, day close, arrive, reopen", "5.00", "0.00"],
+  ["2 back in cash", "plates", "cut 2, card 10, cash 2, day close, arrive, reopen", "3.00", "2.00"],
+  [
+    "20 back of 15",
+    "two deposits",
+    "cut 3, card 10, cash 10, day close, arrive, reopen",
+    "-5.00",
+    "5.00",
+  ],
+  [
+    "late 10 back at the replaced box",
+    "plates",
+    "cut 2, card 10, day close, other box takes over, arrive, old box returns, reopen",
+    "5.00",
+    "0.00",
+  ],
+  ["nothing back after the day close", "plates", "cut 2, day close, reopen", "15.00", "0.00"],
+  ["cash back after the day close", "plates", "cut 2, day close, reopen, cash 10", "5.00", "0.00"],
+  ["cash back, never closed again", "plates", "cut 2, cash 10", "5.00", "0.00"],
+] as const)("lists a reopened bill as Pay says: %s", async (_, bill, steps, paid, stillOwed) => {
+  const b = await reopenedBill(bill);
+  await b.press(steps);
+  expect((await b.figures())[0]).toBe(Number(stillOwed));
+  expect((await b.balance()).received).toBe(paid);
+  expect(await inTx(at.venue, (tx) => readFindBill(tx, b.id))).toMatchObject({ paid, stillOwed });
+});
+
+it("filters and sorts the Bills list by what a late refund leaves a reopened bill owing", async () => {
+  const b = await reopenedBill("plates");
+  await b.press("cut 2, card 10, day close, arrive, reopen");
+  const { db } = at.venue;
+  const { id: saleId } = db.select().from(sales).where(eq(sales.workingOrderId, b.id)).get()!;
+  const left = { workingOrderId: b.id, saleId, amount: 500, reason: "Left" };
+  db.insert(unpaidDepartures)
+    .values({ ...left, source: "business_day_close" })
+    .run();
+  const other = await on.advances.seated(PLATE);
+  await on.advances.advance(other, "3.00");
+  const list = async (asked: Record<string, string>) => {
+    const query = parseBillsQuery(new URLSearchParams(asked));
+    const { rows } = await inTx(at.venue, (tx) => readFindBills(tx, query));
+    return rows.map(({ workingOrderId }) => workingOrderId);
+  };
+  expect.soft(await list({ sort: "paid", direction: "ascending" })).toEqual([other, b.id]);
+  expect.soft(await list({ owed: "true" })).toEqual([]);
+});
 
 /** The card payment the receipt `id` lists when opened, and the paper Print again prints. */
 async function copyOf(id: string) {
