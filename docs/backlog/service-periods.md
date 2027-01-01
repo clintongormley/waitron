@@ -52,9 +52,10 @@ publication dates, imports), so it needs a decision.
   venue that closes at midnight. From 10:00, seating a table warns about any booking later in
   that business day, until the venue sets its own hours.
 
-- **A876, watcher 2026-11-23.** When a later business-day start creates a day longer than 24 hours,
-  Calendar cuts the season's opening hours and zone closures at hour 24 if the date has a special
-  day (`cutSeason` in `packages/venue-service/src/day-resolver.ts`). A yearly closure saved under the
+- **A876, watcher 2026-11-23, updated by [A2769 §6](../superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md) on 2027-01-01.**
+  On a past special day, Calendar skips weekly hours and zone closures that cross that day's
+  start, even on a day longer than 24 hours (the longer special day in `day-resolver.test.ts`).
+  A yearly closure saved under the
   new start can cross the old start, so Calendar can skip that range on the past date
   (`cutoversFor` in `special-days.ts` and `stepSpan` in `day-paint.ts`).
 
