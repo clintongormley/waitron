@@ -409,6 +409,7 @@ describe("till-app", () => {
     // On the shell the schedule is a DRILL overlaying the still-mounted counter tab.
     expect(counter(el)).not.toBeNull();
     expect(store.lines).toHaveLength(1);
+    expect(schedule(el)!.live).toBeDefined();
     expect(schedule(el)!.operatorPersonId).toBe("p1");
     expect(schedule(el)!.staff).toEqual([{ personId: "p1", displayName: "Ana" }]);
   });

@@ -148,6 +148,7 @@ describe("till-schedule-screen", () => {
   it("follows a published change while My schedule stays open", async () => {
     const live = liveConnectionFixture();
     try {
+      live.ready();
       const listMyShifts = vi.fn().mockResolvedValue(shifts);
       const { el } = await mountWidget<TillScheduleScreen>("till-schedule-screen", {
         api: stubApi({ listMyShifts }),
@@ -155,13 +156,16 @@ describe("till-schedule-screen", () => {
         operatorPersonId: "me",
         live: live.connection,
       });
-      live.ready();
       await flush(el);
       expect(root(el).querySelector(".shift")?.textContent).toContain("09:00");
       listMyShifts.mockResolvedValue([{ ...shifts[0], startsAt: "2026-05-04T10:00:00Z" }]);
-      live.change("roster_versions");
+      live.ready();
       await flush(el);
       expect(root(el).querySelector(".shift")?.textContent).toContain("10:00");
+      listMyShifts.mockResolvedValue(shifts);
+      live.change("roster_versions");
+      await flush(el);
+      expect(root(el).querySelector(".shift")?.textContent).toContain("09:00");
     } finally {
       live.connection.stop();
     }

@@ -18,12 +18,12 @@ import type {
 import { readRecordedEntries, readTimeRecord } from "./record-reads.js";
 import { compareRecording } from "./effective-entries.js";
 import { breakPolicyForDate, recordRoot } from "./record-projection.js";
+import { entryDate } from "./record-period.js";
 import { isRecordDate } from "./record-dates.js";
 import type { TimeEntryRecord } from "./projection.js";
 import { nextClockInAfter, openShiftEntriesAfterDay } from "./open-shift-context.js";
 import { readAttendanceRevision, projectCorrectionItems } from "./attendance-responses.js";
 import { listShiftsForPerson } from "./schedule-reads.js";
-import { notWorkingTarget } from "./attendance-keys.js";
 import { answerForQuestion } from "./attendance-question-responses.js";
 import { attendanceDays, attendanceQuestions } from "./schema/attendance.js";
 import { attendanceAnswers } from "./schema/attendance-responses.js";
@@ -43,7 +43,18 @@ export async function readAttendanceInbox(
   const entries = await readRecordedEntries(tx, { personId });
   const inputs = await readAttendanceInboxInputs(tx, personId);
   const work = projectAttendanceInboxWork(personId, entries, inputs);
-  return { ...work, revision: await readAttendanceRevision(tx, personId) };
+  // Manager counts still need unresolved shifts until the worker answers.
+  const proposed = new Set(
+    work.items.filter((item) => item.status === "waiting-worker").map(requestDay),
+  );
+  const prompts = work.prompts.filter(
+    ({ subject }) =>
+      subject?.kind !== "rota-shift" ||
+      !proposed.has(
+        entryDate({ eventAt: subject.startsAt, offsetMinutes: subject.startsOffsetMinutes }),
+      ),
+  );
+  return { ...work, prompts, revision: await readAttendanceRevision(tx, personId) };
 }
 
 export async function readAttendanceInboxInputs(
@@ -110,11 +121,7 @@ export function projectAttendanceInboxWork(
   const items = projectCorrectionItems(entries, commands);
   const byId = new Map(entries.map((e) => [e.entryId, e]));
   const prompts: { at: string; prompt: AttendancePrompt }[] = [];
-  const proposals = items.filter((item) => item.status === "waiting-worker");
-  const proposedDays = new Set(proposals.map(requestDay));
   for (const question of questions) {
-    if (proposedDays.has(question.businessDay) && notWorkingTarget(question)?.kind === "rota-shift")
-      continue;
     const answer = answerForQuestion(question, entries, commands, items);
     if (answer.resolvedByEntryId !== null) continue;
     const related = new Set(
@@ -156,7 +163,8 @@ export function projectAttendanceInboxWork(
       },
     });
   }
-  for (const item of proposals) {
+  for (const item of items) {
+    if (item.status !== "waiting-worker") continue;
     prompts.push({
       at: item.history.map((e) => e.eventAt).sort((a, b) => Date.parse(a) - Date.parse(b))[0]!,
       prompt: {

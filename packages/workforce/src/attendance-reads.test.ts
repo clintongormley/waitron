@@ -355,27 +355,42 @@ it("uses saved business bounds and retains an automatic original outside the bus
   await send({ action: "confirm", questionId: id });
   expect((await inbox()).prompts).toEqual([]);
 });
-it("asks only about the manager’s proposal for a missed shift and keeps another day", async () => {
-  await question();
-  await question({ date: "2026-01-06" });
-  const proposal = await send(
-    {
-      action: "propose",
+it.each(["2026-01-05T18:00:00Z", "2026-01-06T00:30:00Z"])(
+  "asks only about the proposal for %s but keeps both missing shifts in manager counts",
+  async (startsAt) => {
+    const rosterVersionId = await insertRosterVersion(suite.db, {});
+    const shift = await insertDraftShift(suite.db, {
       personId,
-      changes: [
-        { target: { missingKind: "in" }, at: "2026-01-05T18:00:00Z", offsetMinutes: 0 },
-        { target: { missingKind: "out" }, at: "2026-01-06T01:00:00Z", offsetMinutes: 0 },
-      ],
-      reason: "Dinner service",
-    },
-    manager,
-    manager,
-  );
-  expect((await inbox()).prompts).toMatchObject([
-    { kind: "proposal", itemId: proposal.commandId },
-    { kind: "missing-times", businessDay: "2026-01-06" },
-  ]);
-});
+      rosterVersionId,
+      startsAt,
+      endsAt: "2026-01-06T01:00:00Z",
+      startsOffsetMinutes: 0,
+      endsOffsetMinutes: 0,
+    });
+    await question({ key: "rota:" + shift });
+    await question({ date: "2026-01-07" });
+    const proposal = await send(
+      {
+        action: "propose",
+        personId,
+        changes: [
+          { target: { missingKind: "in" }, at: startsAt, offsetMinutes: 0 },
+          { target: { missingKind: "out" }, at: "2026-01-06T01:00:00Z", offsetMinutes: 0 },
+        ],
+        reason: "Dinner service",
+      },
+      manager,
+      manager,
+    );
+    const period = { start: "2026-01-01", end: "2026-02-01" };
+    expect.soft(await run((tx) => api.countMonthlyHoursIssues(tx, period))).toBe(2);
+    expect.soft(await run((tx) => api.readMissingTimes(tx, period))).toMatchObject({ count: 2 });
+    expect((await inbox()).prompts).toMatchObject([
+      { kind: "proposal", itemId: proposal.commandId },
+      { kind: "missing-times", businessDay: "2026-01-07" },
+    ]);
+  },
+);
 
 it("keeps a worker request as history while a manager proposal is a prompt with its original and exact offset", async () => {
   const { end } = await shift();

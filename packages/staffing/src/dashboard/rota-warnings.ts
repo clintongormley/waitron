@@ -23,16 +23,6 @@ export function rulesFirst(breaches: readonly RosterBreach[]) {
   );
 }
 
-export function listedBreaches(breaches: readonly RosterBreach[]) {
-  const seen = new Set<string>();
-  return breaches.filter((b) => {
-    if (b.kind !== "limit") return true;
-    const key = JSON.stringify([b.personId, b.businessDay, breachText(b)]);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
 export function rotaBreachText(week: RotaWeek, breach: RosterBreach, short = false) {
   return breach.kind === "outside_contract"
     ? contractText(breach, businessDayNow(week), currentLocale())
