@@ -312,16 +312,13 @@ it("reads course and reason targets and cells with form access alone, keeping me
   for (const kind of TRANSLATION_GAP_KINDS) {
     if (kind === "course" || kind === "adjustment_reason") continue;
     const target = `&target=${kind}:other`;
-    const cells = new URLSearchParams();
-    for (const [type, id] of [
-      ["course", "first"],
-      [kind, "other"],
-    ])
-      cells.append("cell", JSON.stringify([type, id, "en", "name"]));
+    const cell = new URLSearchParams({ cell: JSON.stringify([kind, "other", "en", "name"]) });
+    const course = new URLSearchParams({ cell: JSON.stringify(["course", "first", "en", "name"]) });
     for (const suffix of [
       "?language=en" + target,
       "?language=en&target=course:first" + target,
-      "/cells?" + cells,
+      "/cells?" + cell,
+      `/cells?${course}&${cell}`,
     ])
       await error(
         await send("GET", undefined, managerCookie, path + suffix),
@@ -499,6 +496,11 @@ it("hides course names from menu-only readers and refuses a mixed save after ven
 
   expect(await missingCounts()).toEqual(
     full.map(({ language, count }) => ({ language, count: count - 1 })),
+  );
+  await error(
+    await send("GET", undefined, managerCookie, path + "?language=en&missing=all&kind=course"),
+    403,
+    "authorization.not_permitted",
   );
   const menuOnly = await page("?missing=all");
   expect(menuOnly.rows.some(({ kind }) => kind === "course")).toBe(false);
