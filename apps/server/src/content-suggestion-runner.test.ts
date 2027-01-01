@@ -1597,6 +1597,12 @@ it("ends the failed request but retries cleanup before the next draft", async ()
     f.offline();
     await expect(runner.step()).rejects.toMatchObject({ code: "cloud.unavailable" });
     expect(await failed).toMatchObject({ code: "cloud.unavailable" });
+    const waiting = vi.fn();
+    void runner.draft(OTHER_BODY, new AbortController().signal).catch(waiting);
+    void runner.draft(OTHER_BODY, new AbortController().signal).catch(waiting);
+    await expect(runner.step()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(waiting).toHaveBeenCalledWith(expect.objectContaining({ code: "cloud.unavailable" }));
+    expect(waiting).toHaveBeenCalledTimes(2);
     f.online();
     const next = runner.draft(OTHER_BODY, new AbortController().signal);
     await runner.step();

@@ -178,7 +178,7 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
     }
   }
 
-  const drafts = new Set<(signal?: AbortSignal) => Promise<RunnerStep>>();
+  const drafts = new Map<(signal?: AbortSignal) => Promise<RunnerStep>, (error: unknown) => void>();
 
   function draft(
     body: string,
@@ -233,14 +233,28 @@ export function createContentSuggestionRunner(deps: ContentSuggestionRunnerDeps)
         return "again";
       }
       client.addEventListener("abort", cancel, { once: true });
-      drafts.add(advance);
+      drafts.set(advance, (error) => {
+        if (started) return;
+        client.removeEventListener("abort", cancel);
+        drafts.delete(advance);
+        reject(error);
+      });
     });
   }
 
   async function step(signal?: AbortSignal): Promise<RunnerStep> {
     if (!deps.isPrimary()) return "idle";
     const job = await withTransaction(deps.db, (tx) => readActiveSuggestionJob(tx));
-    if (!job) return drafts.values().next().value?.(signal) ?? "idle";
+    if (!job) {
+      const advance = drafts.keys().next().value;
+      if (!advance) return "idle";
+      try {
+        return await advance(signal);
+      } catch (error) {
+        for (const failWaiting of drafts.values()) failWaiting(error);
+        throw error;
+      }
+    }
     // A refusal that keeps coming back would otherwise hold the run open, refusing every new one. A
     // job made more than its lifetime ahead of now was made before the clock stepped back.
     const age = now().getTime() - Date.parse(job.createdAt);
