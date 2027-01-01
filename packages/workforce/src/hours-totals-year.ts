@@ -52,7 +52,7 @@ export function holidayCalculation(
   const holidaysOf = (last: number, corrected = ofHolidays, isAlwaysKnown = false) => {
     const holidayCorrectionDays: Record<number, number> = {};
     let brought: { year: number; days: number | null }[] = [];
-    // A forecast already assigns all unbooked leave to the year that earns it.
+    // Future years assume no carry until the year closes, even if today's balance cannot fit.
     const start = forecast && last > yearOf(today) ? last : Math.min(first, last);
     for (let year = start; ; year++) {
       const own = corrected.filter((row) => row.holidayYear === year);

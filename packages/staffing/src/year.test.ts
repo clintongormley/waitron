@@ -288,9 +288,14 @@ it("keeps all four hours for the only porter when a colleague can cover both oth
   expect((await read(2026)).seasons[0]!.contracted[porter]).toBe(240);
 });
 
-it.each([false, true])(
-  "places the cook's 80 h of leave without taking needed hours (split %s)",
-  async (split) => {
+it.each([
+  { example: "summer", winterEnd: "16:00", summerEnd: "15:00", expected: [36240, 46560] },
+  { example: "split", winterEnd: "15:45", summerEnd: "15:45", expected: [34650, 48150] },
+  { example: "shared", winterEnd: "15:15", summerEnd: "15:30", expected: [67680, 97920] },
+])(
+  "places 80 h of leave per person without taking needed hours ($example)",
+  async ({ example, winterEnd, summerEnd, expected }) => {
+    const shared = example === "shared";
     const v = await seedVenueWithStaff(suite.db);
     const cook = await withTransaction(suite.db, async (tx) => {
       const [winter] = await tx
@@ -313,7 +318,9 @@ it.each([false, true])(
         figures: { ...(await readCountryWork(tx)).profileStart, holidayDays: 20 },
       });
       for (const [i, personId] of [v.ana, v.marc].entries()) {
-        await tx.insert(personStaffRoles).values({ personId, staffRoleId: roles[i]!.id });
+        await tx
+          .insert(personStaffRoles)
+          .values({ personId, staffRoleId: roles[shared ? 0 : i]!.id });
         const [job] = await tx
           .insert(employments)
           .values({ personId, startDate: startsOn })
@@ -334,11 +341,11 @@ it.each([false, true])(
           Array.from({ length: 7 }, (_, i) => ({
             area: { kind: "station" as const, id: v.stationId },
             weekday: i,
-            blocks: roles.slice(0, summer ? 2 : 1).map((r, index) => ({
-              staffRoleId: r.id,
+            blocks: roles.slice(0, summer || shared ? 2 : 1).map((r, index) => ({
+              staffRoleId: shared ? roles[0]!.id : r.id,
               headcount: 1,
               startsAt: "12:00",
-              endsAt: index ? "16:00" : split ? "15:45" : summer ? "15:00" : "16:00",
+              endsAt: index ? "16:00" : summer ? summerEnd : winterEnd,
             })),
           })),
         );
@@ -346,10 +353,7 @@ it.each([false, true])(
       return roles[0]!.id;
     });
     const result = await read(2027);
-    // Summer has 214 days. At 15 minutes spare a day it absorbs 53 h 30 min, leaving 26 h 30 min for winter.
-    expect(result.seasons.map((s) => s.contracted[cook])).toEqual(
-      split ? [34650, 48150] : [36240, 46560],
-    );
+    expect(result.seasons.map((s) => s.contracted[cook])).toEqual(expected);
   },
 );
 

@@ -93,11 +93,11 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
       ids: roles.filter((role) => role.holderIds.includes(personId)).map((role) => role.id),
     }))
     .filter((person) => person.ids.length);
-  function allocate({ required }: SeasonHours, index: number) {
+  function allocate({ required }: SeasonHours, index: number, absent?: number) {
     const contracted: Record<string, number> = {};
-    const staff = people.map(({ availability, ids }) => ({
+    const staff = people.map(({ availability, ids }, i) => ({
       ids,
-      left: availability[index]!.minutes,
+      left: i === absent ? 0 : availability[index]!.minutes,
       used: new Map<string, number>(),
     }));
     // A holder already counted elsewhere can switch if another holder can cover those minutes.
@@ -134,13 +134,19 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
       }
       if (needed > left) contracted[id] = needed - left;
     }
-    return { staff, contracted };
+    return { staff, contracted, covered: Object.values(contracted).reduce((a, b) => a + b, 0) };
   }
-  // Place leave against each person's unused hours first. Another role's surplus cannot cover them.
-  const provision = seasons.map(allocate);
+
   for (const [person, { availability, unbooked }] of people.entries()) {
+    if (!unbooked) continue;
     let remaining = unbooked;
-    const free = provision.map(({ staff }) => staff[person]!.left);
+    // Only the cover lost without this person needs their hours, even if they were assigned first.
+    const free = seasons.map((season, i) => {
+      const minutes = availability[i]!.minutes;
+      if (!minutes) return 0;
+      const needed = allocate(season, i).covered - allocate(season, i, person).covered;
+      return minutes - needed;
+    });
     const order = [...availability.keys()].sort((a, b) => free[b]! - free[a]!);
     for (const spareOnly of [true, false]) {
       for (const i of order) {
