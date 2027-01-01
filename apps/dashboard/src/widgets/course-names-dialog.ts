@@ -151,7 +151,7 @@ export class CourseNamesDialog extends LitElement {
           submitOnEnter(event, this.renderRoot.querySelector('[data-test="save"]'))}
       >
         <fieldset>
-          <legend>${t("sections.customer_names")}</legend>
+          <legend class="group-label">${t("sections.customer_names")}</legend>
           ${translatedField(
             {
               busy: this.saving,

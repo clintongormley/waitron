@@ -499,36 +499,36 @@ it.each([
   }
 });
 
-it("hints each blank name with what it falls back to, following the fields it copies as they are typed", async () => {
+it("keeps the kitchen and main hints while the translation stays missing", async () => {
   const { el } = await mount({ value: { ...cooked, customerName: {}, kitchenName: null } });
   const hints = () => [
     ...["kitchen-name", "customer-name-en"].map((name) => field(el, name).inherited?.value),
-    el.shadowRoot!.querySelector("dl dd dashboard-inherited-mark")?.textContent?.trim(),
+    el.shadowRoot!.querySelector("dl dd .translation-missing")?.textContent?.trim(),
   ];
 
-  expect(hints()).toEqual(["Cooked", "Cooked", "Cooked"]);
+  expect(hints()).toEqual(["Cooked", "Cooked", "Missing"]);
   await type(el, "customer-name-en", "How would you like it?");
-  expect(hints()).toEqual(["Cooked", "Cooked", "How would you like it?"]);
+  expect(hints()).toEqual(["Cooked", "Cooked", "Missing"]);
   await type(el, "name", "Doneness");
-  expect(hints()).toEqual(["Doneness", "Doneness", "How would you like it?"]);
+  expect(hints()).toEqual(["Doneness", "Doneness", "Missing"]);
   await type(el, "customer-name-en", "");
-  expect(hints()).toEqual(["Doneness", "Doneness", "Doneness"]);
+  expect(hints()).toEqual(["Doneness", "Doneness", "Missing"]);
 });
 
 it("never hints a customer-facing name with the kitchen name, which keeps its own text", async () => {
   const { el } = await mount({ value: { ...cooked, customerName: {} } });
   const hints = () => [
     field(el, "customer-name-en").inherited?.value,
-    el.shadowRoot!.querySelector("dl dd dashboard-inherited-mark")?.textContent?.trim(),
+    el.shadowRoot!.querySelector("dl dd .translation-missing")?.textContent?.trim(),
   ];
 
   expect(field(el, "kitchen-name").value).toBe("COOK");
-  expect(hints()).toEqual(["Cooked", "Cooked"]);
+  expect(hints()).toEqual(["Cooked", "Missing"]);
   await type(el, "customer-name-en", "How would you like it?");
-  expect(hints()).toEqual(["Cooked", "How would you like it?"]);
+  expect(hints()).toEqual(["Cooked", "Missing"]);
   await type(el, "kitchen-name", "STEAK");
   expect(field(el, "kitchen-name").value).toBe("STEAK");
-  expect(hints()).toEqual(["Cooked", "How would you like it?"]);
+  expect(hints()).toEqual(["Cooked", "Missing"]);
 });
 
 it("shows the customer-facing names in their own fields, separate from the kitchen name", async () => {
@@ -563,14 +563,13 @@ function namesShown(el: OptionListForm) {
   expect(inputs[0]!.checkVisibility()).toBe(true);
   const second = namesSection(el).querySelector("dd")!;
   expect(second.checkVisibility()).toBe(true);
-  const inherited = second.querySelector("dashboard-inherited-mark");
-  const text = second.querySelector(".translation-missing") ? "" : second.textContent!.trim();
+  const missing = second.querySelector(".translation-missing")?.textContent?.trim();
   const shown = [
     ...inputs,
     {
       name: "customer-name-" + el.languages.languages[1],
-      value: inherited ? "" : text,
-      inherited: inherited ? { value: text } : undefined,
+      value: missing ? "" : second.textContent!.trim(),
+      inherited: undefined,
     },
   ];
   return {
@@ -582,28 +581,22 @@ function namesShown(el: OptionListForm) {
           ? [{ label, value: input.inherited?.value, placeholder: true }]
           : [];
     }),
-    hints: shown.map((input) => (input.value ? "" : (input.inherited?.value ?? ""))),
+    hints: [inputs[0]!.value ? "" : inputs[0]!.inherited?.value, missing ?? ""],
   };
 }
 
-it("hints the staff name in every visible blank customer-facing field", async () => {
+it("hints the staff name only in the main field", async () => {
   const { el, host } = await mount({ value: { ...cooked, customerName: null } });
   const submitted = record(host);
 
   expect(namesShown(el)).toEqual({
-    line: [
-      { label: "EN", value: "Cooked", placeholder: true },
-      { label: "ES", value: "Cooked", placeholder: true },
-    ],
-    hints: ["Cooked", "Cooked"],
+    line: [{ label: "EN", value: "Cooked", placeholder: true }],
+    hints: ["Cooked", "Missing"],
   });
   await type(el, "name", "Doneness");
   expect(namesShown(el)).toEqual({
-    line: [
-      { label: "EN", value: "Doneness", placeholder: true },
-      { label: "ES", value: "Doneness", placeholder: true },
-    ],
-    hints: ["Doneness", "Doneness"],
+    line: [{ label: "EN", value: "Doneness", placeholder: true }],
+    hints: ["Doneness", "Missing"],
   });
   expect(field(el, "customer-name-en").value).toBe("");
   await click(el, "save");
@@ -611,18 +604,15 @@ it("hints the staff name in every visible blank customer-facing field", async ()
   expect(submitted[0]!.customerName).toBeNull();
 });
 
-it("falls every blank language back to the default language's name in the visible fields, and back to the staff name when it is cleared", async () => {
+it("marks the other language missing before and after the main name is cleared", async () => {
   const { el, host } = await mount({
     value: { ...cooked, customerName: { en: "How would you like it?" } },
   });
   const submitted = record(host);
 
   expect(namesShown(el)).toEqual({
-    line: [
-      { label: "EN", value: "How would you like it?" },
-      { label: "ES", value: "How would you like it?", placeholder: true },
-    ],
-    hints: ["", "How would you like it?"],
+    line: [{ label: "EN", value: "How would you like it?" }],
+    hints: ["", "Missing"],
   });
   await type(el, "kitchen-name", "CK");
   await click(el, "save");
@@ -630,11 +620,8 @@ it("falls every blank language back to the default language's name in the visibl
 
   await type(el, "customer-name-en", "");
   expect(namesShown(el)).toEqual({
-    line: [
-      { label: "EN", value: "Cooked", placeholder: true },
-      { label: "ES", value: "Cooked", placeholder: true },
-    ],
-    hints: ["Cooked", "Cooked"],
+    line: [{ label: "EN", value: "Cooked", placeholder: true }],
+    hints: ["Cooked", "Missing"],
   });
 });
 
@@ -645,11 +632,8 @@ it("keeps disabled regional names out of the main fields and preserves them when
 
   expect(field(el, "customer-name-en").value).toBe("");
   expect(namesShown(el)).toEqual({
-    line: [
-      { label: "EN", value: "Cooked", placeholder: true },
-      { label: "ES", value: "Cooked", placeholder: true },
-    ],
-    hints: ["Cooked", "Cooked"],
+    line: [{ label: "EN", value: "Cooked", placeholder: true }],
+    hints: ["Cooked", "Missing"],
   });
   await type(el, "kitchen-name", "CK");
   await click(el, "save");
@@ -662,11 +646,8 @@ it("ignores a regional-only name when the main and default names are blank", asy
   });
 
   expect(namesShown(el)).toEqual({
-    line: [
-      { label: "EN", value: "Cooked", placeholder: true },
-      { label: "ES", value: "Cooked", placeholder: true },
-    ],
-    hints: ["Cooked", "Cooked"],
+    line: [{ label: "EN", value: "Cooked", placeholder: true }],
+    hints: ["Cooked", "Missing"],
   });
 });
 
@@ -712,21 +693,15 @@ it("follows a change of default or content languages in the visible fields, in t
   el.languages = { defaultLanguage: "es", languages: ["es", "en"] };
   await el.updateComplete;
   expect(namesShown(el)).toEqual({
-    line: [
-      { label: "ES", value: "How well done?" },
-      { label: "EN", value: "How well done?", placeholder: true },
-    ],
-    hints: ["", "How well done?"],
+    line: [{ label: "ES", value: "How well done?" }],
+    hints: ["", "Missing"],
   });
 
   el.languages = { defaultLanguage: "en", languages: ["en", "ca"] };
   await el.updateComplete;
   expect(namesShown(el)).toEqual({
-    line: [
-      { label: "EN", value: "Cooked", placeholder: true },
-      { label: "CA", value: "Cooked", placeholder: true },
-    ],
-    hints: ["Cooked", "Cooked"],
+    line: [{ label: "EN", value: "Cooked", placeholder: true }],
+    hints: ["Cooked", "Missing"],
   });
 });
 

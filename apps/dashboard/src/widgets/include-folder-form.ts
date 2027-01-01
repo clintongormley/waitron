@@ -100,12 +100,6 @@ export class IncludeFolderForm extends LitElement {
         margin-bottom: var(--wt-space-2);
         padding: 0;
       }
-      .group-label {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-        text-transform: uppercase;
-      }
     `,
   ];
   @property({ type: Boolean }) open = false;
@@ -277,9 +271,17 @@ export class IncludeFolderForm extends LitElement {
         ),
       },
     });
-    return (locale) =>
-      resolveMenuText(names, this.menuName, { kind: "customer", language: locale }, this.languages)
-        .text;
+    return (locale) => {
+      const resolved = resolveMenuText(
+        names,
+        this.menuName,
+        { kind: "customer", language: locale },
+        this.languages,
+      );
+      return locale === this.languages.defaultLanguage || resolved.origin === "requested"
+        ? resolved.text
+        : "";
+    };
   }
   #overrides(): IncludeFolderOverrides {
     const stored = { ...this.#loaded.stored.overrides };

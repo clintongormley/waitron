@@ -440,6 +440,7 @@ it("shows a section's internal name, customer names and picture", async () => {
   await pick(el, "Drinks");
   expect(fieldNames(el)).toEqual(["internal-name", "names-en", "dashboard-image-upload"]);
   expect(field(el, "wt-input", "internal-name").required).toBe(true);
+  expect(field(el, "wt-input", "names-en").inherited?.value).toBe("Drinks");
   expect(form(el).querySelector(".names")?.textContent).toContain("Drinks for diners");
 });
 
@@ -495,6 +496,7 @@ it("stages a translated name only for the edited language", async () => {
   const el = await mount();
   await pick(el, "Soup");
   await type(el, "wt-input", "customer-name-en", "Daily soup");
+  expect(form(el).textContent).not.toContain(t("translations.not_saved"));
   expect(el.changes).toEqual([
     {
       target: soup,
@@ -892,6 +894,9 @@ it(`fits a dish's variants and their values in the form at 390 px`, async () => 
 it("shows only a list's three name fields", async () => {
   const el = await mount();
   await pick(el, "Toppings");
+  expect(form(el).querySelector(".customer-name .translation-missing")?.textContent).toBe(
+    "Missing",
+  );
   expect(fieldNames(el)).toEqual(["name", "customer-name-en", "kitchen-name"]);
   await type(el, "wt-input", "name", "Add-ons");
   expect(el.changes).toEqual([

@@ -267,12 +267,14 @@ it("keeps a fixed name in a language the form does not show", async () => {
     overrides: { names: { en: "Bar", fr: "Boissons" }, color: "blue" },
   });
 });
-it("hints a blank name with the default language's name, then the included menu's name", async () => {
+it("marks an untranslated folder missing even when renamed", async () => {
   const el = await includeForm({ value: null, own: { names: {}, image: null, color: null } });
   expect(field(el, "names-en")!.inherited?.value).toBe("Drinks list");
-  expect(inherited(el)).toBe("Drinks list");
+  const missing = () =>
+    el.shadowRoot!.querySelector("dl.names .translation-missing")?.textContent?.trim();
+  expect(missing()).toBe("Missing");
   await type(el, "names-en", "Bar");
-  expect(inherited(el)).toBe("Bar");
+  expect(missing()).toBe("Missing");
 });
 const inherited = (el: Form) =>
   el.shadowRoot!.querySelector("dl.names dashboard-inherited-mark")?.textContent?.trim();

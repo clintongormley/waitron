@@ -61,12 +61,6 @@ export class SectionDetailsForm extends LitElement {
         margin-bottom: var(--wt-space-2);
         padding: 0;
       }
-      .group-label {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-        text-transform: uppercase;
-      }
     `,
   ];
   @property({ type: Boolean }) open = false;
@@ -302,7 +296,7 @@ export class SectionDetailsForm extends LitElement {
           <legend class="group-label" data-test="customer-names-heading">
             ${t("sections.customer_names")}
           </legend>
-          ${translatedField({ ...context, fallbackAsInherited: true }, "names", t("sections.customer_name"), this.names, this.#change, this.internalName, undefined, this.#translations.read, true)}
+          ${translatedField({ ...context, fallbackAsInherited: true }, "names", t("sections.customer_name"), this.names, this.#change, this.internalName, undefined, this.#translations.read)}
           ${this.#translations.actions(this.languages.languages, this.internalName, this.names, this.busy, this.#change, this.#load)}
           ${errors.names ? html`<p class="error">${errors.names}</p>` : nothing}
         </fieldset>

@@ -1,3 +1,4 @@
+import { nameTargets } from "../widgets/form-translations.test-fixture.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -170,19 +171,9 @@ describe("course editor links", () => {
     setContentLanguages(config);
     history.replaceState(null, "", "/courses/names/c1");
     const target = { kind: "course", id: "c1" };
-    const cells = config.languages.map((language) => ({
-      ...target,
-      field: "name",
-      language,
-      expected: "saved",
-      eligible: true,
-      text: null,
-      inheritedText: null,
-    }));
-    const read = vi.fn().mockResolvedValue({
-      config,
-      rows: [{ ...target, name: "Starters", cells }],
-      offers: [{ ...cells[0], id: "offer", itemId: "c1", cell: cells[0], text: "First plates" }],
+    const read = nameTargets([{ id: "c1", name: "Starters" }], true, {
+      language: "en",
+      text: "First plates",
     });
     const { api } = await mount(
       false,

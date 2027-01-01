@@ -72,6 +72,12 @@ export const translationActionStyles = css`
     padding-inline-start: calc(var(--wt-font-size-sm) + var(--wt-space-1));
     text-indent: calc(-1 * (var(--wt-font-size-sm) + var(--wt-space-1)));
   }
+  .group-label {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
+    text-transform: uppercase;
+  }
   .translation-missing {
     color: var(--wt-color-text-muted);
   }
@@ -105,7 +111,6 @@ export function translatedField(
   fallback: string | null | Texts | undefined | ((language: string) => string),
   readDescription?: () => Texts,
   read?: TranslationRead,
-  inheritMain = false,
 ) {
   const [main = "en", ...others] = context.locales;
   const parent = typeof fallback === "object" ? fallback : undefined;
@@ -115,8 +120,7 @@ export function translatedField(
     const inherited =
       (readDescription && parent) || typeof fallback === "function"
         ? hint(language)
-        : defaultLanguageHint(value, language, inheritMain ? main : undefined) ||
-          (inheritMain && typeof fallback === "string" ? fallback : "");
+        : defaultLanguageHint(value, language, undefined);
     const saved =
       typeof read === "object"
         ? read?.rows[0]?.cells.find((cell) => cell.language === language && cell.field === "name")
@@ -314,7 +318,7 @@ export class NameTranslations {
           .filter((language) => next[language] !== names[language])
           .map((language) => `${key}-${language}`),
       );
-    return html`${translatedField(context, key, label, names, change, name, undefined, this.read, true)}
+    return html`${translatedField(context, key, label, names, change, name, undefined, this.read)}
     ${this.actions([...context.locales], name, names, context.busy, change, retry)}`;
   }
 

@@ -1,3 +1,4 @@
+import { editSecondName, nameTargets } from "./form-translations.test-fixture.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -204,15 +205,7 @@ it("keeps a price change unsaved when Enter is pressed inside Edit translations"
 
 it("saves a customer-facing name typed for one language", async () => {
   const { root, updateMenuDetails } = await mount();
-  await page.getByRole("button", { name: "Edit translations" }).click();
-  const fields = root
-    .querySelector("dashboard-form-translations")!
-    .shadowRoot!.querySelector("dashboard-content-translation-window")!.shadowRoot!;
-  await userEvent.fill(
-    fields.querySelectorAll("wt-input")[1]!.shadowRoot!.querySelector("input")!,
-    "Set lunch",
-  );
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await editSecondName(root.host as HTMLElement, "Set lunch");
   await expect.element(page.getByText("Set lunch")).toBeVisible();
   expect(updateMenuDetails).not.toHaveBeenCalled();
   await vi.waitFor(() => expect(save(root).disabled).toBe(false));
@@ -253,22 +246,11 @@ it.each(["Cancel", "Escape"])(
 it("saves Undo against the set menu root even when the names stay unchanged", async () => {
   const target = { kind: "set_menu", id: value.rootSectionId };
   const names = { en: value.names.en };
-  const cells = languages.languages.map((language) => ({
-    ...target,
-    field: "name",
-    language,
-    expected: "saved",
-    eligible: true,
-    text: language === "en" ? names.en : null,
-    inheritedText: null,
-  }));
-  const getContentTranslationTargets = vi.fn().mockResolvedValue({
-    config: languages,
-    rows: [{ ...target, name: value.name, cells }],
-    offers: [
-      { ...cells[1], id: "offer", itemId: target.id, cell: cells[1], text: "Suggested lunch" },
-    ],
-  });
+  const getContentTranslationTargets = nameTargets(
+    [{ id: target.id, name: value.name, customerName: names }],
+    true,
+    { language: "es", text: "Suggested lunch" },
+  );
   const updateMenuDetails = vi.fn().mockResolvedValue(undefined);
   const { el } = await mountWidget("dashboard-set-menu-terms-form", {
     api: { getContentTranslationTargets, updateMenuDetails },

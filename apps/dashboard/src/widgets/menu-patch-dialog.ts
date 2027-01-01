@@ -703,7 +703,12 @@ export class MenuPatchDialog extends LitElement {
       description: descriptions ? texts("description") : undefined,
     };
     const staged = this.changes.some(
-      (edit) => targetKey(edit.target) === targetKey(target) && TRANSLATED.has(edit.field),
+      (edit) =>
+        targetKey(edit.target) === targetKey(target) &&
+        TRANSLATED.has(edit.field) &&
+        Object.keys(edit.value as Record<string, string>).some(
+          (language) => language !== this.#languages.defaultLanguage,
+        ),
     );
     const close = () => {
       this.translating = false;
@@ -791,12 +796,12 @@ export class MenuPatchDialog extends LitElement {
           ),
           (value as Record<string, string> | null) ?? {},
           change,
-          field === "customerName" ? (this.#shown(target, "name") as string) : "",
+          field === "description"
+            ? ""
+            : (this.#shown(target, field === "names" ? "internalName" : "name") as string),
           field === "description"
             ? () => (this.#shown(target, field) as Record<string, string> | null) ?? {}
             : undefined,
-          undefined,
-          true,
         );
       }
       case "kitchenName":

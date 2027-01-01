@@ -1138,20 +1138,20 @@ it.each([
   }
 });
 
-it("hints each blank name with what it falls back to, following the fields it copies as they are typed", async () => {
+it("keeps the kitchen and main hints while the translation stays missing", async () => {
   const { el } = await mount({ value: { ...addons, customerName: {}, kitchenName: null } });
   const hints = () => [
     field<HTMLElementTagNameMap["wt-input"]>(el, "kitchen-name").inherited?.value,
     ...customerHints(el),
   ];
 
-  expect(hints()).toEqual(["Add-ons", "Add-ons", "Add-ons"]);
+  expect(hints()).toEqual(["Add-ons", "Add-ons", "Missing"]);
   await type(el, "customer-name-en", "Make it yours");
-  expect(hints()).toEqual(["Add-ons", "Add-ons", "Make it yours"]);
+  expect(hints()).toEqual(["Add-ons", "Add-ons", "Missing"]);
   await type(el, "name", "Toppings");
-  expect(hints()).toEqual(["Toppings", "Toppings", "Make it yours"]);
+  expect(hints()).toEqual(["Toppings", "Toppings", "Missing"]);
   await type(el, "customer-name-en", "");
-  expect(hints()).toEqual(["Toppings", "Toppings", "Toppings"]);
+  expect(hints()).toEqual(["Toppings", "Toppings", "Missing"]);
 });
 
 it("never hints a customer-facing name with the kitchen name, which keeps its own text", async () => {
@@ -1160,12 +1160,12 @@ it("never hints a customer-facing name with the kitchen name, which keeps its ow
   const hints = () => customerHints(el);
 
   expect(input("kitchen-name").value).toBe("ADD");
-  expect(hints()).toEqual(["Add-ons", "Add-ons"]);
+  expect(hints()).toEqual(["Add-ons", "Missing"]);
   await type(el, "customer-name-en", "Make it yours");
-  expect(hints()).toEqual(["Add-ons", "Make it yours"]);
+  expect(hints()).toEqual(["Add-ons", "Missing"]);
   await type(el, "kitchen-name", "EXTRAS");
   expect(input("kitchen-name").value).toBe("EXTRAS");
-  expect(hints()).toEqual(["Add-ons", "Make it yours"]);
+  expect(hints()).toEqual(["Add-ons", "Missing"]);
 });
 
 it("lists the customer-facing names in the closed section's line, but not the kitchen name", async () => {
@@ -1195,7 +1195,7 @@ function customerHints(el: ExtraListForm) {
   return [
     field<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-" + el.languages.defaultLanguage)
       .inherited?.value ?? "",
-    disclosure(el).querySelector("dd dashboard-inherited-mark")?.textContent?.trim() ?? "",
+    disclosure(el).querySelector("dd .translation-missing")?.textContent?.trim() ?? "",
   ];
 }
 
@@ -1215,28 +1215,28 @@ it("keeps inherited names in the fields and leaves the closed line empty", async
 
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Add-ons", "Add-ons"],
+    hints: ["Add-ons", "Missing"],
   });
 
   await type(el, "name", "Toppings");
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Toppings", "Toppings"],
+    hints: ["Toppings", "Missing"],
   });
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-en").value).toBe("");
-  expect(disclosure(el).querySelector("dd")?.textContent?.trim()).toBe("Toppings");
+  expect(disclosure(el).querySelector("dd")?.textContent?.trim()).toBe("Missing");
   await click(el, "save");
   expect(submitted).toHaveLength(1);
   expect(submitted[0]!.customerName).toBeNull();
 });
 
-it("shows only a fixed name on the closed line while blank fields follow the default language, then the staff name", async () => {
+it("shows only a fixed name on the closed line while the translation stays missing", async () => {
   const { el, host } = await mount({ value: { ...addons, customerName: { en: "Make it yours" } } });
   const submitted = record(host);
 
   expect(namesShown(el)).toEqual({
     line: [{ label: "English", value: "Make it yours" }],
-    hints: ["", "Make it yours"],
+    hints: ["", "Missing"],
   });
   expectSaveQuiet(el);
   await type(el, "kitchen-name", "XTR");
@@ -1246,7 +1246,7 @@ it("shows only a fixed name on the closed line while blank fields follow the def
   await type(el, "customer-name-en", "");
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Add-ons", "Add-ons"],
+    hints: ["Add-ons", "Missing"],
   });
 });
 
@@ -1256,10 +1256,10 @@ it("keeps disabled regional names out of the main fields and preserves them when
   const submitted = record(host);
 
   expect(field<HTMLElementTagNameMap["wt-input"]>(el, "customer-name-en").value).toBe("");
-  expect(disclosure(el).querySelector("dd")?.textContent?.trim()).toBe("Add-ons");
+  expect(disclosure(el).querySelector("dd")?.textContent?.trim()).toBe("Missing");
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Add-ons", "Add-ons"],
+    hints: ["Add-ons", "Missing"],
   });
   expectSaveQuiet(el);
   await type(el, "kitchen-name", "XTR");
@@ -1272,7 +1272,7 @@ it("ignores a regional-only name when the main and default names are blank", asy
 
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Add-ons", "Add-ons"],
+    hints: ["Add-ons", "Missing"],
   });
 });
 
@@ -1312,14 +1312,14 @@ it("updates field fallbacks and shows only enabled languages on the closed line"
   await el.updateComplete;
   expect(namesShown(el)).toEqual({
     line: [{ label: "Spanish", value: "Add a topping" }],
-    hints: ["", "Add a topping"],
+    hints: ["", "Missing"],
   });
 
   el.languages = { defaultLanguage: "en", languages: ["en", "ca"] };
   await el.updateComplete;
   expect(namesShown(el)).toEqual({
     line: [],
-    hints: ["Add-ons", "Add-ons"],
+    hints: ["Add-ons", "Missing"],
   });
 });
 

@@ -417,7 +417,7 @@ it.each([
     }
   },
 );
-it("shows each blank customer-facing name inheriting from the default language's name, then the internal name, as they are typed", async () => {
+it("keeps the main name hint while the translation stays missing", async () => {
   const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-section-details-form"]>(
     "dashboard-section-details-form",
     {
@@ -443,16 +443,16 @@ it("shows each blank customer-facing name inheriting from the default language's
   };
   const inherited = () => [
     input("names-en").inherited?.value,
-    el.shadowRoot!.querySelector("dl.names dashboard-inherited-mark")?.textContent?.trim(),
+    el.shadowRoot!.querySelector("dl.names .translation-missing")?.textContent?.trim(),
   ];
-  expect(inherited()).toEqual(["Starters", "Starters"]);
+  expect(inherited()).toEqual(["Starters", t("translations.filter_missing")]);
   expect(input("names-es")).toBeNull();
   expect(input("internalName").placeholder).toBe(t("sections.internal_name_help"));
   expect(input("internalName").inherited).toBeUndefined();
   await type("names-en", "To begin");
-  expect(inherited()).toEqual(["Starters", "To begin"]);
+  expect(inherited()).toEqual(["Starters", t("translations.filter_missing")]);
   await type("internalName", "First courses");
-  expect(inherited()).toEqual(["First courses", "To begin"]);
+  expect(inherited()).toEqual(["First courses", t("translations.filter_missing")]);
   await type("names-en", " ");
-  expect(inherited()).toEqual(["First courses", "First courses"]);
+  expect(inherited()).toEqual(["First courses", t("translations.filter_missing")]);
 });

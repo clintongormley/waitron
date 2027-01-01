@@ -308,7 +308,7 @@ export class SetMenuTermsForm extends LitElement {
     >
       ${textField(context, "name", t("menus.name"), this.draft.name, (name) => this.#change("name", name), true)}
       <fieldset>
-        <legend>${t("sections.customer_names")}</legend>
+        <legend class="group-label">${t("sections.customer_names")}</legend>
         ${translatedField(context, "names", t("sections.customer_name"), this.draft.names, this.#names, this.draft.name, undefined, this.#translations.read)}
         ${this.#translations.actions(this.languages.languages, this.draft.name, this.draft.names, this.saving, this.#names, this.#load)}
       </fieldset>

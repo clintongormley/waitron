@@ -101,38 +101,38 @@ it("opens an option with its name, its other names and its availability", async 
   expect(field<HTMLElementTagNameMap["wt-switch"]>(el, "label-available").checked).toBe(true);
 });
 
-it("hints each blank name with what it falls back to, following the fields it copies as they are typed", async () => {
+it("keeps the kitchen and main hints while the translation stays missing", async () => {
   const { el } = await mount({ value: { ...rare, customerName: {}, kitchenName: "" } });
   const hints = () => [
     ...["label-kitchen-name", "label-customer-name-en"].map(
       (name) => field(el, name).inherited?.value,
     ),
-    el.shadowRoot!.querySelector("dl dd dashboard-inherited-mark")?.textContent?.trim(),
+    el.shadowRoot!.querySelector("dl dd .translation-missing")?.textContent?.trim(),
   ];
 
-  expect(hints()).toEqual(["Rare", "Rare", "Rare"]);
+  expect(hints()).toEqual(["Rare", "Rare", "Missing"]);
   await type(el, "label-customer-name-en", "Barely cooked");
-  expect(hints()).toEqual(["Rare", "Rare", "Barely cooked"]);
+  expect(hints()).toEqual(["Rare", "Rare", "Missing"]);
   await type(el, "label-name", "Blue");
-  expect(hints()).toEqual(["Blue", "Blue", "Barely cooked"]);
+  expect(hints()).toEqual(["Blue", "Blue", "Missing"]);
   await type(el, "label-customer-name-en", " ");
-  expect(hints()).toEqual(["Blue", "Blue", "Blue"]);
+  expect(hints()).toEqual(["Blue", "Blue", "Missing"]);
 });
 
 it("never hints a customer-facing name with the kitchen name, which keeps its own text", async () => {
   const { el } = await mount({ value: { ...rare, customerName: {} } });
   const hints = () => [
     field(el, "label-customer-name-en").inherited?.value,
-    el.shadowRoot!.querySelector("dl dd dashboard-inherited-mark")?.textContent?.trim(),
+    el.shadowRoot!.querySelector("dl dd .translation-missing")?.textContent?.trim(),
   ];
 
   expect(field(el, "label-kitchen-name").value).toBe("R");
-  expect(hints()).toEqual(["Rare", "Rare"]);
+  expect(hints()).toEqual(["Rare", "Missing"]);
   await type(el, "label-customer-name-en", "Barely cooked");
-  expect(hints()).toEqual(["Rare", "Barely cooked"]);
+  expect(hints()).toEqual(["Rare", "Missing"]);
   await type(el, "label-kitchen-name", "BLEU");
   expect(field(el, "label-kitchen-name").value).toBe("BLEU");
-  expect(hints()).toEqual(["Rare", "Barely cooked"]);
+  expect(hints()).toEqual(["Rare", "Missing"]);
 });
 
 describe("option editor fields", () => {

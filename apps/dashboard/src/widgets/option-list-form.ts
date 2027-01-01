@@ -79,12 +79,6 @@ export class OptionListForm extends LitElement {
         margin-bottom: var(--wt-space-2);
         padding: 0;
       }
-      .group-label {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-        text-transform: uppercase;
-      }
       .option-name {
         display: flex;
         flex-wrap: wrap;

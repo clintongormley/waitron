@@ -40,29 +40,26 @@ export async function editName(
 export function nameTargets(
   items: { id: string; name: string; customerName?: Record<string, string> | null }[],
   active: boolean,
+  suggestion?: { language: string; text: string },
 ): Mock {
   const languages = { defaultLanguage: "en", languages: ["en", "es"] };
   return vi.fn().mockImplementation(async ({ targets: [target] }) => {
     const item = items.find(({ id }) => id === target.id)!;
+    const cells = languages.languages.map((language) => ({
+      ...target,
+      language,
+      field: "name",
+      eligible: active,
+      unavailableReason: active ? null : "inactive",
+      expected: "saved",
+      text: item.customerName?.[language] ?? null,
+      inheritedText: null,
+    }));
+    const cell = cells.find((candidate) => candidate.language === suggestion?.language);
     return {
       config: languages,
-      offers: [],
-      rows: [
-        {
-          ...target,
-          name: item.name,
-          cells: languages.languages.map((language) => ({
-            ...target,
-            language,
-            field: "name",
-            eligible: active,
-            unavailableReason: active ? null : "inactive",
-            expected: "saved",
-            text: item.customerName![language],
-            inheritedText: null,
-          })),
-        },
-      ],
+      rows: [{ ...target, name: item.name, cells }],
+      offers: cell ? [{ ...cell, id: "offer", itemId: item.id, cell, text: suggestion?.text }] : [],
     };
   });
 }
