@@ -1641,6 +1641,9 @@ file alone is in `docs/superpowers/specs/`.
   on one line.
 - **Small muted text under a label** says who changed that line and why. It never explains how a
   figure is worked out.
+- **A line near or over a limit** has its label and figure in amber or red, the figure in medium
+  weight. A date under a figure is small, at the right edge; a warning about the line runs the full
+  width at body size.
 - **An action on one line:** a line may have one link button after its label, for an action on that
   line alone. The row keeps the same spacing as the others. Two such lines, one after the other,
   stand 44 px apart, so that their press areas do not overlap.
