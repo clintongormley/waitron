@@ -351,7 +351,7 @@ export async function readInstallationReply(response: Response): Promise<unknown
     new TextDecoder("utf-8", { fatal: true }).decode(await readCloudResponseBytes(response, 65536)),
   );
 }
-/** Access turned on and later off stays behind: the boxes do not tell each other it is off. */
+/** False once access was turned on and later off: the boxes do not tell each other that it is off. */
 export function canHandOver(state: CloudInstallationCredentials): boolean {
   const c = state.lifecycle;
   const remote = c?.view?.services.find((s) => s.service === "remote_access");

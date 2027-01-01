@@ -4162,13 +4162,15 @@ After a spare takes over in an emergency, Cloud's revoked reply to the old main 
 `emergencyChart`, the list the spare signed. The main box saves it and steps down, as it would for the
 same list from the spare itself. `applyCloudEmergencyChart` refuses a list unless it makes its signer
 the only serving primary and bars this box, its signature verifies, its term is higher than the held
-list's, and the held list has the signer as `serving-secondary`. A reply with no list ends Cloud access
-and stops nothing. While safe mode holds Cloud off, `cloud.takeover` tries the restore check first and
-this one only if that finds no replacement. Its renewal names the saved spare under the same checks as
+list's, and the held list has the signer as `serving-secondary`. A revoked reply with no
+list does not make the box step down. While safe mode holds Cloud off, `cloud.takeover` saves nothing to
+the Cloud connection; on a Live box it tries the restore check first, and this one only if that finds no
+replacement. Its renewal names the saved spare under the same checks as
 an ordinary one, because Cloud forgets the spare after a renewal that names none; if Cloud refuses the
 name, it asks again without it. Cloud takes the spare's word: neither Cloud nor this check
-establishes that the main box was off. See `cloud-emergency-stop.test.ts` and “a live main box stops selling on its
-spare's list from Cloud” in `boot.safe-mode.test.ts`.
+establishes that the main box was off. See `cloud-emergency-stop.test.ts`, “a live main box stops selling
+on its spare's list from Cloud” in `boot.safe-mode.test.ts` and, for the name in the renewal, “safe mode's
+Cloud check” in `spare-follow.test.ts`.
 
 ## A venue's changes stream to one place: the spare's store or the owner's bucket
 

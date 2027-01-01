@@ -112,7 +112,8 @@ function documentOf(raw: unknown): SignedMembershipDocument | null {
 /**
  * Verifies `incoming` against the chart and keys held now and saves it when it is strictly newer,
  * in one venue transaction, so no chart or key can change between the verdict and the save.
- * Answers the verdict and the chart held when that transaction ends.
+ * Answers the verdict and the chart held when that transaction ends. With `fromSpareOnly`, it also
+ * refuses a signer that the held chart does not name as the spare.
  */
 export function saveVerifiedMembership(
   db: Database,

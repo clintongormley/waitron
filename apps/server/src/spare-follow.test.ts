@@ -457,7 +457,7 @@ describe.each(["test", "production"] as const)("safe mode's Cloud check (%s)", (
     expect(await check()).toEqual([["renew", "{}"]]);
   });
 
-  it("asks again without the spare when Cloud refuses the name, and stops on the list it gets", async () => {
+  it("asks again without the spare when Cloud refuses the name, and acts on the second answer", async () => {
     const { check, named, f, stepDown } = await safeMode(true);
     f.revoke(Buffer.from(JSON.stringify(spareTookOver())).toString("base64url"));
     expect(await check()).toEqual([

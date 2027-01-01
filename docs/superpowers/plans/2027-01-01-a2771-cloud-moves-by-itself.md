@@ -29,7 +29,7 @@ Line numbers and trial patches: lane O, `receipts/a2771/entry6-lines.txt`.
   then never asks for a move. Steps 1 and 2 include these restaurants: the connection, backups and
   emails move, without an address. Cloud lists such a box's access as `unconfigured`, and B reads that,
   so the boxes send each other nothing new. A restaurant that turned access on and later off does not
-  move by itself once A has renewed: **Connect to Cloud** there.
+  move in a planned change, nor in an emergency once A has renewed: **Connect to Cloud** there.
 
 ## How Cloud knows the switch is genuine
 
@@ -71,12 +71,13 @@ Files: `packages/account-http/src/` `app.ts`, `emergency-handover.ts`, `planned-
 `.env.example` and `README.md`, and the contract page. Tests: about 150 to 250 lines in
 `tunnel-provision.test.ts`, `server.test.ts` and `compose.test.mjs`.
 
-**2. Waitron.** Two places are not plain deletions, because they also carry the stop after a restore:
+**2. Waitron.** Three places are not plain deletions. The first two also carry the stop after a restore:
 
 - `cloud-installation.ts:768` returns whichever list Cloud sent.
 - `cloud-boot-connection.ts:283` tries the restore check first, and only if that does not apply, the
   emergency list. `boot.stop-mark.test.ts`, "checks a solo Live box's own newer Cloud list only after
   restore (safe mode)", keeps that stop.
+- In safe mode the once-a-minute renewal names the saved spare too, or Cloud would forget it.
 
 Failing first: a live box moves, restarts and is still connected, with access on and never turned
 on; a live A names B; a live A stops on the emergency list, running and in safe mode. Five tests that assert the old
@@ -87,7 +88,7 @@ lands this.
 
 Land-check:
 product: 80-180
-tests: 220-550
+tests: 220-750
 files:
 - apps/server/src/boot.handover-destination.test.ts
 - apps/server/src/cloud-boot-connection.ts
@@ -165,6 +166,7 @@ Not included: restored boxes, and A after **Take over again**, connect by hand. 
 ## Is the spare's word enough?
 
 Not asked again (watcher, 1 January 2027, 19:31). On 3 December 2026 the owner chose "Move it
-automatically", told that the old box might be cut off and still running, and "24 hours". The owner was
-not told that Cloud takes the spare's word without checking; the watcher settled that on 3 December at
-19:32. On 1 January the owner chose to finish the move.
+automatically", told that the old box might be cut off and still running, and "24 hours". Those
+questions did not say that Cloud takes the spare's word without checking; the watcher settled that on 3
+December at 19:32, and records that the owner was told on 1 January, in chat, what a stolen spare could
+do. On 1 January the owner chose to finish the move.

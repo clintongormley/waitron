@@ -113,7 +113,7 @@ reported separately from an unreadable saved Cloud connection.
 ## Refresh or stop Cloud access
 
 While safe mode holds Cloud off, the primary box sends a separate renewal once a minute to check for a takeover.
-It does not save that lease or change the pending request.
+It names the saved spare, as an ordinary renewal does. It does not save that lease or change the pending request.
 
 In normal operation, the connected primary server checks Cloud once a minute. The server obtains a signed
 one-hour access lease and renews it with ten minutes left. Every request also uses
