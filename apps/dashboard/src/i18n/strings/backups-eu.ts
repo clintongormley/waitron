@@ -255,7 +255,7 @@ export const basqueBackups = {
   "backup.fault.older_key.reason":
     "Segurtasun-kopiak gordetzen jarraitzen du zerbitzariak. Gako berria kargatzeko, berrabiarazi zerbitzari hau edo gorde berriro programatutako segurtasun-kopien ezarpenak.",
   "backup.fault.pack_not_received.reason":
-    "Berreskuratze-paketea behar duzu segurtasun-kopiak beste zerbitzari batean irekitzeko. Deskargatu berreskuratze-pakete berri bat Laburpena orritik.",
+    "Berreskuratze-paketea behar duzu segurtasun-kopiak beste zerbitzari batean irekitzeko. Sortu berreskuratze-pakete berri bat Laburpena orritik.",
   "backup.go_live.pack_not_received":
     "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Berreskuratze-paketea behar duzu segurtasun-kopiak beste zerbitzari batean irekitzeko.",
   "backup.fault.pack_not_received.first":

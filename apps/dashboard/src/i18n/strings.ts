@@ -3439,7 +3439,7 @@ export const en = {
   "backup.fault.older_key.reason":
     "Backups are still being saved. Restart this box, or save the scheduled backup settings again, to load the new backup key.",
   "backup.fault.pack_not_received.reason":
-    "You need the recovery pack to open your backups on another box. Download a new recovery pack from Overview.",
+    "You need the recovery pack to open your backups on another box. Generate a new recovery pack from Overview.",
   "backup.go_live.pack_not_received":
     "The recovery pack hasn't been downloaded, printed or copied. You need the recovery pack to open your backups on another box.",
   "backup.fault.pack_not_received.first":
@@ -9213,7 +9213,7 @@ export const es: Record<StringKey, string> = {
   "backup.fault.older_key.reason":
     "Las copias se siguen guardando. Reinicia este servidor, o vuelve a guardar los ajustes de las copias programadas, para cargar la clave nueva.",
   "backup.fault.pack_not_received.reason":
-    "Necesitas el paquete de recuperación para abrir tus copias en otro servidor. Descarga un paquete de recuperación nuevo desde Resumen.",
+    "Necesitas el paquete de recuperación para abrir tus copias en otro servidor. Genera un paquete de recuperación nuevo desde Resumen.",
   "backup.go_live.pack_not_received":
     "El paquete de recuperación no se ha descargado, impreso ni copiado. Necesitas el paquete de recuperación para abrir tus copias en otro servidor.",
   "backup.fault.pack_not_received.first":

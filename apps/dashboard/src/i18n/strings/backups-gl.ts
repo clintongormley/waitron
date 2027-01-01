@@ -247,7 +247,7 @@ export const galicianBackups = {
   "backup.fault.older_key.reason":
     "As copias séguense gardando. Reinicia este servidor ou volve gardar os axustes das copias programadas para cargar a chave nova.",
   "backup.fault.pack_not_received.reason":
-    "Necesitas o paquete de recuperación para abrir as copias noutro servidor. Descarga un paquete de recuperación novo desde Resumo.",
+    "Necesitas o paquete de recuperación para abrir as copias noutro servidor. Xera un paquete de recuperación novo desde Resumo.",
   "backup.go_live.pack_not_received":
     "O paquete de recuperación non se descargou, imprimiu nin copiou. Necesitas o paquete de recuperación para abrir as copias noutro servidor.",
   "backup.fault.pack_not_received.first":

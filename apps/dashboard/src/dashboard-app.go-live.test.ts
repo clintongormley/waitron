@@ -277,7 +277,7 @@ const refundAlert: AlertView = {
   area: "payments",
 };
 const PACK_TEXT =
-  "The recovery pack hasn't been downloaded, printed or copied. You need the recovery pack to open your backups on another box. Download a new recovery pack from Overview.";
+  "The recovery pack hasn't been downloaded, printed or copied. You need the recovery pack to open your backups on another box. Generate a new recovery pack from Overview.";
 
 /** The restaurant's new pack page, with the missing pack's alert raised since it opened. */
 async function onPackPage() {
