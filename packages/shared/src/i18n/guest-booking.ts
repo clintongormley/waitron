@@ -75,6 +75,7 @@ booking.not_cancellable|This booking can no longer be cancelled online.|Ya no se
 bookingChanged|Your booking has changed|Tu reserva ha cambiado|La teva reserva ha canviat|A túa reserva cambiou
 booking.asks_staff|Staff would have to confirm this change. Your booking has not changed.|El personal tendría que confirmar este cambio. Tu reserva sigue igual.|El personal hauria de confirmar aquest canvi. La teva reserva continua igual.|O persoal tería que confirmar este cambio. A túa reserva segue igual.
 currentBooking|Now:|Ahora:|Ara:|Agora:
+oldBooking|Old:|Antes:|Abans:|Antes:
 newTime|New:|Nueva:|Nova:|Nova:
 bookStands|Yours until you save the change.|La mesa sigue siendo tuya hasta que guardes el cambio.|La taula continua sent teva fins que desis el canvi.|A mesa segue a ser túa ata que gardes o cambio.
 saveBookingChange|Save change|Guardar cambio|Desa el canvi|Gardar cambio

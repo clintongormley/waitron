@@ -16,6 +16,10 @@ import { html, nothing } from "lit";
 import { GuestAllergies } from "../guest-tiles.js";
 import type { Time, Place } from "./booking-api.js";
 
+export function bookingChoice(when: string, guests: string, area?: string) {
+  return html`<strong>${when}</strong><span>${guests}${area ? " · " + area : ""}</span>`;
+}
+
 export function bookingRefusal(code: string, t: Record<string, string>, unavailable: string) {
   return code === "booking.too_many"
     ? unavailable
@@ -375,11 +379,8 @@ export class BookingDetails {
         ?inert=${this.#busy || !!this.#retry}
       >
         <div class="book-summary">
-          <div>
-            <strong>${formatBusinessDate(slot.date, language)} ${slot.time}</strong><br /><span
-              style="color:var(--wt-color-text-muted)"
-              >${guests}${area ? " · " + area.name : ""}</span
-            >
+          <div class="book-choice">
+            ${bookingChoice(formatBusinessDate(slot.date, language) + " " + slot.time, guests!, area?.name)}
           </div>
           <wt-button variant="secondary" ?disabled=${!!this.#retry || this.#busy} @click=${change}
             >${t.change}</wt-button

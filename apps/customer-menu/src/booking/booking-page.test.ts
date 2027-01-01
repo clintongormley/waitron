@@ -900,7 +900,9 @@ it("keeps contact details and allergy choices when changing the time", async () 
   );
   press(root, "Change");
   await expect.poll(() => root.textContent).toContain("Continue");
+  expect(root.querySelector("footer strong")?.textContent).toBe("Sat 9 Jan 21:00");
   press(root, "Continue");
+  expect(root.querySelector(".book-summary strong")?.textContent).toBe("Sat 9 Jan 21:00");
   await expect.poll(() => input("note").value).toBe("Birthday");
   expect(input("email").value).toBe("laura@example.com");
   expect(root.querySelector("[aria-pressed=true]")?.textContent).toContain("Nuts");
@@ -1632,6 +1634,11 @@ it("counts the guest’s own table as free and replaces the booking only on Save
   press(root, "3");
   await expect.poll(() => root.textContent).toContain("Dinner");
   press(root, "20:30");
+  const bar = root.querySelector("footer")!;
+  expect(bar.textContent).toMatch(
+    /Old:\s*Sat 9 Jan 21:00 · 2 guests · Terrace\s*New:\s*Sat 9 Jan 20:30\s*3 guests · Terrace/,
+  );
+  expect(bar.querySelector("strong")?.textContent).toBe("Sat 9 Jan 20:30");
   expect(requests.some((r) => r.options.method === "POST")).toBe(false);
   press(root, "Save change");
   await expect.poll(() => root.textContent).toContain("Your booking has changed");
@@ -1840,6 +1847,7 @@ it("offers Call for a request time and skips Save for the existing table", async
   expect(location.hash).toBe("");
   press(root, "21:00");
   expect(root.textContent).not.toContain("Staff would have to confirm");
+  expect(root.querySelector("footer")?.textContent).not.toContain("New:");
   expect(root.textContent).not.toContain("Save change");
   press(root, "20:30");
   expect(root.textContent).toContain("Staff would have to confirm");

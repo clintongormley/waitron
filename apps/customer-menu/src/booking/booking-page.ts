@@ -1,4 +1,4 @@
-import { BookingDetails, bookingRefusal } from "./booking-details.js";
+import { BookingDetails, bookingChoice, bookingRefusal } from "./booking-details.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -395,6 +395,24 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       selected.time === own.b.time &&
       party === own.b.party &&
       zone === (own.b.zone?.id ?? "");
+    const currentGuests = own
+      ? html`${own.b.party === 1 ? t.guestOne : t.guestCount!.replace("{n}", String(own.b.party))}${own.b.zone ? " · " + own.b.zone.name : ""}`
+      : nothing;
+    const choice =
+      selected && !same
+        ? html`<div slot="message" class=${own ? "book-choice pair" : "book-choice"}>
+            ${
+              own
+                ? html`<div class="was">
+                      <span>${t.oldBooking}</span
+                      ><span>${date(own.b.date)} ${own.b.time} · ${currentGuests}</span>
+                    </div>
+                    <span>${t.newTime}</span>`
+                : nothing
+            }
+            ${bookingChoice(date(selected.date) + " " + selected.time, guests, area?.name)}
+          </div>`
+        : nothing;
     const reason =
       staff && !same
         ? t["booking.asks_staff"]
@@ -430,8 +448,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
           ? html`<div class="book-summary">
               <strong>${t.currentBooking} ${date(own.b.date)} ${own.b.time}</strong><br />
               <span style="color:var(--wt-color-text-muted)"
-                >${own.b.party === 1 ? t.guestOne : t.guestCount!.replace("{n}", String(own.b.party))}${own.b.zone ? " · " + own.b.zone.name : ""}.
-                ${t.bookStands}</span
+                >${currentGuests}. ${t.bookStands}</span
               >
             </div>`
           : nothing
@@ -562,12 +579,8 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                       selected
                         ? html`${!selected.sitting && selected.until ? html`<p>${t.yoursUntil!.replace("{time}", selected.until)}</p>` : nothing}
                             <footer>
-                              <wt-foot-button-bar
-                                ><span slot="message">
-                                  ${own ? t.newTime : nothing} ${date(selected.date)}
-                                  ${selected.time} · ${guests}${area ? " · " + area.name : ""}</span
-                                >
-                                ${reason ? formMessage(reason, "message") : nothing}
+                              <wt-foot-button-bar>
+                                ${choice} ${reason ? formMessage(reason, "message") : nothing}
                                 ${
                                   same
                                     ? nothing
