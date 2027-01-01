@@ -25,6 +25,7 @@ export interface RunHolidays extends HolidayYear {
 
 /** An unbroken run of contracts: each starts no later than the day after the one before ends. */
 export interface RunTotals {
+  payrollChanges?: { month: string; minutes: number }[];
   paidYear?: PaidYear;
   payrollFullTime?: boolean;
   removable?: {
@@ -59,6 +60,7 @@ export interface RunTotals {
  * The contract, public holidays and leave are those of the days that count.
  */
 export interface PersonMonth {
+  payrollChanges?: RunTotals["payrollChanges"];
   rotaUntil: string | null;
   payrollMinutes: number;
   partTimePayrollMinutes?: number;
@@ -117,6 +119,7 @@ export interface HoursTotals {
   monthClose?: ManagerHours["monthClose"];
   today: string;
   people: {
+    payrollChanges?: RunTotals["payrollChanges"];
     personId: string;
     name: string;
     workedMinutes: number;

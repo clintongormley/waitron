@@ -75,6 +75,7 @@ function canonicalSnapshot(snapshot: PayPeriodSnapshot) {
     throw new Error("Duplicate pay-period snapshot entry ids");
   }
   return {
+    ...(snapshot.payroll && { payroll: snapshot.payroll }),
     sessions: snapshot.sessions
       .map(canonicalSession)
       .sort(

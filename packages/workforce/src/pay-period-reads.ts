@@ -39,6 +39,41 @@ export async function readClosureDates(tx: Transaction) {
     .orderBy(asc(payPeriodClosures.closedAt), asc(payPeriodClosures.id));
 }
 
+export async function readSavedPayroll(tx: Transaction, from: string, to: string) {
+  const rows = await tx
+    .select({
+      start: payPeriodClosures.periodStart,
+      payroll: sql<string | null>`json_extract(${payPeriodClosures.snapshot}, '$.payroll')`,
+    })
+    .from(payPeriodClosures)
+    .where(and(gt(payPeriodClosures.periodEnd, from), lte(payPeriodClosures.periodStart, to)));
+  return new Map(
+    rows.flatMap(({ start, payroll }) =>
+      payroll === null
+        ? []
+        : [
+            [
+              start.slice(0, 7),
+              JSON.parse(payroll) as NonNullable<PayPeriodClosure["snapshot"]["payroll"]>,
+            ] as const,
+          ],
+    ),
+  );
+}
+
+export async function readPayrollSources(tx: Transaction) {
+  const rows = await tx
+    .select({
+      sources: sql<string | null>`json_extract(${payPeriodClosures.snapshot}, '$.payroll.sources')`,
+    })
+    .from(payPeriodClosures);
+  return rows.flatMap(({ sources }) =>
+    sources === null
+      ? []
+      : (JSON.parse(sources) as NonNullable<PayPeriodClosure["snapshot"]["payroll"]>["sources"]),
+  );
+}
+
 export async function readClosurePolicies(tx: Transaction, closureIds: string[]) {
   const rows = await tx
     .select({

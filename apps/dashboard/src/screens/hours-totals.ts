@@ -8,6 +8,7 @@ import {
   addDay,
   centsToDecimal,
   formatMoney,
+  formatMonthTitle,
   formatAbsoluteDate,
   formatDayAndMonth,
   formatDayLength,
@@ -123,6 +124,16 @@ function signedHours(minutes: number) {
 const noContract = () =>
   html`<span style="color: var(--wt-color-text-muted)">${together(t("hours.no_contract"))}</span>`;
 
+function payrollDetails(person: Person) {
+  const locale = currentLocale();
+  return (person.payrollChanges ?? []).map(
+    ({ month, minutes }) =>
+      hoursText(locale, "hours.extra_payroll") +
+      " · " +
+      together(formatMonthTitle(month, locale) + " " + signedHours(minutes)),
+  );
+}
+
 export function totalsPhoneRow(
   today: string,
   month: string,
@@ -143,7 +154,7 @@ export function totalsPhoneRow(
       : differenceMinutes === null
         ? "—"
         : signedHours(differenceMinutes),
-    detail: html`${phoneRowJoined([work, rota], ", ")}
+    detail: html`${phoneRowJoined([phoneRowJoined([work, rota], ", "), ...payrollDetails(person)], " · ")}
     ${alert === nothing ? nothing : html`<span style="display:block;color:var(--wt-color-warning)">${alert}</span>`}`,
   };
 }
@@ -167,7 +178,12 @@ export function totalsColumns(
     return figures.get(row);
   }
   const columns: DataTableColumn<Person>[] = [
-    { key: "name", label: t("person.name"), cell: (r) => r.name, searchValue: (r) => r.name },
+    {
+      key: "name",
+      label: t("person.name"),
+      cell: (r) => phoneRowJoined([r.name, ...payrollDetails(r)], " · "),
+      searchValue: (r) => r.name,
+    },
   ];
   function amount(
     key: string,

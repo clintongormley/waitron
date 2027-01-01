@@ -21,6 +21,7 @@ import {
   type PersonHoursTotals,
   type RunHolidays,
   readHoursTotals,
+  readHoursHistory,
   readPaidBreakPolicy,
   resolvePayPeriod,
 } from "@waitron/workforce";
@@ -83,7 +84,7 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
                 .orderBy(absences.startsOn)
             : undefined;
           const next = canAdd ? await readNextMonthlyPayPeriod(tx) : null;
-          const [totals] = await readHoursTotals(tx, {
+          const months = await readHoursHistory(tx, {
             paidYearMonth: next?.start.slice(0, 7) ?? month,
             month,
             personIds: [personId],
@@ -94,6 +95,7 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             now,
             policy,
           });
+          const [totals] = months.totals(month);
           const { end } = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
           const visible = totals!.runs.filter(
             (run) =>
@@ -148,6 +150,7 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             startsOn: run.startsOn,
             ending: run.ending,
             countFrom: run.countFrom,
+            payrollChanges: run.payrollChanges,
             payrollHolidayDays: run.payrollHolidayDays,
             year: run.year,
             holidays: run.holidays,
@@ -177,6 +180,12 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
           }
           if (!own && (!holds(authority, "report.view") || !holds(authority, "report.export")))
             return result;
+          const saved = months.saved.get(month);
+          if (saved)
+            return {
+              ...result,
+              tips: saved.people.find((p) => p.personId === personId)?.tips ?? 0,
+            };
           const daily = await readDailyTips(tx, { ...clock, businessDay }, policy, addDay(end, -1));
           const tips = tipTotals(daily)
             .filter((row) => row.personId === personId)

@@ -367,6 +367,11 @@ async function month(changes: Partial<PersonMonth>, locale = "en-GB", tips?: num
   };
 }
 
+it("shows a payroll reduction below the sum with its original month", async () => {
+  const { notes } = await month({ payrollChanges: [{ month: "2026-11", minutes: -30 }] });
+  expect(notes).toContain("Extra hours on payroll · November 2026 −30 min");
+});
+
 it("names each kind of paid hour in a month with both contracts", async () => {
   const { notes } = await month({ payrollMinutes: 90, partTimePayrollMinutes: 60 }, "es-ES");
   expect(notes).toContain(hoursText("es-ES", "hours.extra_payroll") + " 30 min");

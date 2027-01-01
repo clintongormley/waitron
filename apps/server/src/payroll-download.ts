@@ -42,8 +42,14 @@ function hours(minutes: number | null): Cell {
 
 type Totals = Omit<Awaited<ReturnType<typeof monthlyTotals>>, "monthClose">;
 
-function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) {
-  const { today, showTips, names, tips } = data;
+function payrollRows(
+  data: Totals,
+  language: OutputLanguage,
+  forecast: boolean,
+  accountant = false,
+) {
+  const { showTips, names, tips, saved } = data;
+  const today = saved?.today ?? data.today;
   const w = payrollWords[language];
   const days = (value: number): Cell => ({ number: decimal(String(value)), places: 0 });
   function holidaysLeft({
@@ -71,27 +77,43 @@ function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) 
     w.changes + " · " + w.part,
     w.changes + " · " + w.full,
     w.days,
-    w.owed + " · " + day,
-    w.makeUp + " · " + day,
-    w.left + " · " + day,
+    ...(accountant ? [w.balancesOn] : []),
+    ...[w.owed, w.makeUp, w.left].map((label) => (accountant ? label : label + " · " + day)),
     w.night,
     w.public,
     ...(showTips ? [tipSheetWords[language].amount] : []),
   ];
   const rows: Cell[][] = [];
   const collator = new Intl.Collator(language);
-  for (const { personId, month: figures, runs } of data.rows.sort((a, b) =>
-    collator.compare(names.get(a.personId)!, names.get(b.personId)!),
-  )) {
+  const people =
+    saved?.people ??
+    data.rows.map(({ personId, month, runs }) => ({
+      personId,
+      month,
+      name: names.get(personId),
+      tips: tips.get(personId),
+      runs: runs
+        .filter((run, i) => i === 0 || hasToSettle(run, today))
+        .map((run) => ({
+          ...run,
+          balance: run.owed.totalMinutes,
+          left: run.holidays.unknown === null ? run.holidays.left : null,
+        })),
+    }));
+  const nameOf = (p: { name?: string | undefined; personId: string }) =>
+    p.name ?? names.get(p.personId)!;
+  for (const person of people.sort((a, b) => collator.compare(nameOf(a), nameOf(b)))) {
+    const { month: figures, runs } = person;
+    const name = nameOf(person);
     const [current, ...previous] = runs;
-    for (const run of [current, ...previous.filter((r) => hasToSettle(r, today))]) {
+    for (const run of [current, ...previous]) {
       const first = run === current;
       const payroll = run?.payroll;
-      const balance = run?.owed.totalMinutes ?? 0;
+      const balance = run?.balance ?? 0;
       rows.push([
         !first && run?.ending
-          ? names.get(personId) + " · " + w.ended + " " + formatAbsoluteDate(run.ending, language)
-          : names.get(personId),
+          ? name + " · " + w.ended + " " + formatAbsoluteDate(run.ending, language)
+          : name,
         first ? hours(figures.workedMinutes) : null,
         first && figures.differenceMinutes !== null ? hours(netContractMinutes(figures)) : null,
         first ? hours(figures.differenceMinutes) : null,
@@ -101,12 +123,13 @@ function payrollRows(data: Totals, language: OutputLanguage, forecast: boolean) 
         payroll ? hours(payroll.changes.partTimeMinutes) : null,
         payroll ? hours(payroll.changes.fullTimeMinutes) : null,
         run ? days(run.payrollHolidayDays) : null,
+        ...(accountant ? [day] : []),
         balance > 0 ? hours(balance) : null,
         balance < 0 ? hours(-balance) : null,
-        run ? holidaysLeft(run.holidays) : null,
+        run && run.left !== null ? days(run.left) : null,
         first ? hours(figures.nightWorkedMinutes) : null,
         first ? hours(figures.publicHolidayWorkedMinutes) : null,
-        ...(showTips && first ? [numeric(centsToDecimal(tips.get(personId) ?? 0))] : []),
+        ...(showTips && first ? [numeric(centsToDecimal(person.tips ?? 0))] : []),
       ]);
     }
   }
@@ -183,9 +206,17 @@ export async function accountantPayroll(
       const month = start.slice(0, 7);
       const tips = totalsTips(daily.filter((row) => row.businessDay.startsWith(month)));
       const part = payrollRows(
-        { rows: history.totals(month), today: history.today, names, tips, showTips },
+        {
+          rows: history.totals(month),
+          today: history.today,
+          names,
+          tips,
+          showTips,
+          saved: history.saved.get(month),
+        },
         language,
         last === current,
+        true,
       );
       if (!rows.length) rows.push([w.month, ...part.heading]);
       const title =

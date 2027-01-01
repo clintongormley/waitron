@@ -1,3 +1,4 @@
+import { payrollDetails } from "./hours-totals-api.js";
 import { payrollWords } from "./i18n/payroll.js";
 import { tipSheetWords } from "./i18n/accountant-export-tips.js";
 import { unzipSync } from "fflate";
@@ -244,11 +245,17 @@ it("includes each month touched by the accountant range only for a Totals reader
   const sheet = await accountant(["schedule.manage"]);
   expect(sheet).toBeDefined();
   const rows = worksheetRows(sheet!);
-  expect(rows[0]).toHaveLength(16);
+  expect(rows[0]).toHaveLength(17);
+  expect(rows[0]!.slice(11, 15)).toEqual([
+    "Balances on",
+    "Time off owed",
+    "Hours to make up",
+    "Holidays left",
+  ]);
   expect(rows[0]![4]).toBe("Difference at month end, with the rota");
   expect(rows[1]!.slice(2, 5)).toEqual(["0.00", "", ""]);
   expect(rows[3]![2]).toBe("8.00");
-  expect(rows[3]!.slice(11, 13)).toEqual(["", ""]);
+  expect(rows[3]!.slice(11, 14)).toEqual(["30 Dec 2026", "", ""]);
   expect(rows.slice(1).map((row) => row.slice(0, 2))).toEqual([
     ["October 2026, still open on 30 Dec 2026", "Anna"],
     ["November 2026, still open on 30 Dec 2026", "Anna"],
@@ -266,6 +273,7 @@ async function closeMonth(start: string, end: string, day: string) {
       clock: { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [] },
       now: day + "T09:00:00.000Z",
       afterClose: recordPayrollMonth,
+      payrollDetails,
     }),
   );
 }
@@ -468,6 +476,7 @@ it("matches the monthly files for a night shift before a future contract and a c
     );
   onTestFinished(() => tips.mockRestore());
   await closeMonth("2026-11-01", "2026-12-01", "2026-12-04");
+  tips.mockResolvedValue([]);
   const { cookie } = await sessionHolding(suite.db, [
     "schedule.manage",
     "report.export",
@@ -480,11 +489,17 @@ it("matches the monthly files for a night shift before a future contract and a c
   const sheet = sheetNamed(unzipSync(new Uint8Array(await response.arrayBuffer())), "Payroll")!;
   const rows = worksheetRows(sheet);
   expect(rows[1]![0]).toBe("November 2026");
-  expect(rows[1]!.slice(14)).toEqual(["2.00", "15.00", "3.45"]);
-  expect(rows[2]!.slice(14)).toEqual(["0.00", "0.00", "0.00"]);
+  expect(rows[1]!.slice(15)).toEqual(["2.00", "15.00", "3.45"]);
+  expect(rows[2]!.slice(15)).toEqual(["0.00", "0.00", "0.00"]);
   for (const [index, month] of ["2026-11", "2026-12"].entries()) {
     const single = await download(cookie, month);
     const monthly = worksheetRows(worksheetText(new Uint8Array(await single.arrayBuffer())));
-    expect(rows[index + 1]!.slice(1)).toEqual(monthly[2]);
+    const row = rows[index + 1]!;
+    const day = index === 0 ? "4 Dec 2026" : "30 Dec 2026";
+    expect(row[11]).toBe(day);
+    expect(monthly[1]![10]).toBe(
+      payrollWords.es.owed + " · " + (index === 0 ? "4 dic 2026" : "30 dic 2026"),
+    );
+    expect([...row.slice(1, 11), ...row.slice(12)]).toEqual(monthly[2]);
   }
 });

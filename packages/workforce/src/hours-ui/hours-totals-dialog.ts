@@ -333,6 +333,7 @@ export function monthCard(
     ${excludedRotaMinutes ? figure(t("hours.excluded_shifts"), time(excludedRotaMinutes)) : nothing}
     ${extra ? figure(t("hours.extra_payroll"), time(extra)) : nothing}
     ${part ? figure(t("hours.part_payroll"), time(part)) : nothing}
+    ${m.payrollChanges?.map(({ month, minutes }) => figure(t("hours.extra_payroll") + " · " + formatMonthTitle(month, locale), time(minutes, true)))}
     ${m.payrollDays ? figure(t("hours.days_payroll"), days(m.payrollDays)) : nothing}
     ${tips === undefined ? nothing : figure(t("hours.tips"), formatMoney(centsToDecimal(tips), locale))}
   </wt-card>`;

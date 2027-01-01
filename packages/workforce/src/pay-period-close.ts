@@ -12,6 +12,7 @@ import {
   type Origin,
 } from "@waitron/shared";
 import { readHolidays } from "@waitron/venue-service";
+import { preparePayroll, type ClosingPayroll, type SavedPayroll } from "./payroll-months.js";
 import { computeClosureHash } from "./pay-period-chain.js";
 import { readClosures } from "./pay-period-reads.js";
 import { invalidPeriod, readPayPeriodSettings, resolvePayPeriod } from "./pay-periods.js";
@@ -102,7 +103,18 @@ export async function closePayPeriod(
     preparedAdjustments?: Awaited<ReturnType<typeof preparePayPeriodAdjustments>>;
     origin: JobOrigin;
     /** Runs in the same transaction, and not when the period was already closed. */
-    afterClose?: (tx: Transaction, closure: PayPeriodClosure) => Promise<void>;
+    afterClose?: (
+      tx: Transaction,
+      closure: PayPeriodClosure,
+      rows: ClosingPayroll["rows"],
+    ) => Promise<void>;
+    payrollDetails?: (
+      tx: Transaction,
+      payroll: SavedPayroll,
+      period: Period,
+      clock: BusinessDayClock,
+      policy: PaidBreakPolicy | null,
+    ) => Promise<void>;
   },
 ): Promise<PayPeriodClosure> {
   validatePeriod(input.period);
@@ -251,10 +263,20 @@ export async function closePayPeriod(
     sequenceNo: (previous?.sequenceNo ?? 0) + 1,
     prevClosureHash: previous?.closureHash ?? null,
   };
+  const payrollRows =
+    input.afterClose && settings.frequency === "monthly" ? await preparePayroll(tx, value) : [];
+  if (snapshot.payroll)
+    await input.payrollDetails?.(
+      tx,
+      snapshot.payroll,
+      input.period,
+      input.clock,
+      input.paidBreakPolicy,
+    );
   const closure = { ...value, closureHash: computeClosureHash(value) };
   await tx
     .insert(payPeriodClosures)
     .values({ ...closure, periodStart: input.period.start, periodEnd: input.period.end });
-  await input.afterClose?.(tx, closure);
+  await input.afterClose?.(tx, closure, payrollRows);
   return closure;
 }

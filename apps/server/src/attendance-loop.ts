@@ -1,3 +1,4 @@
+import { payrollDetails } from "./hours-totals-api.js";
 import { readPaidBreakPolicy } from "@waitron/workforce";
 import { withTransaction, readVenueClock, type Database, type Transaction } from "@waitron/db";
 import { and, eq, gt, sql } from "drizzle-orm";
@@ -121,6 +122,7 @@ export function attendanceJob(
             preparedAdjustments,
             origin: jobOrigin("business_day_close"),
             afterClose: recordPayrollMonth,
+            payrollDetails,
           });
         });
         return { nextDueAt: now };

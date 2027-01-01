@@ -497,3 +497,16 @@ it("keeps deadlines, carried days and contract status together beside the sideba
   const scroll = root.querySelector(".scroll")!;
   expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
 });
+
+it("names the earlier month beside the name and in the phone detail", () => {
+  const row = { ...person, payrollChanges: [{ month: "2026-11", minutes: 60 }] };
+  const name = totalsColumns("2026-12-20", "2026-12", false)[0]!;
+  const change = "Extra hours on payroll · November 2026 +1 h";
+  const host = document.createElement("div");
+  render(name.cell(row, { ancestorOnly: false }), host);
+  expect(host.textContent).toContain("November\u00a02026\u00a0+1\u00a0h");
+  expect.soft(text(name.cell(row, { ancestorOnly: false }))).toBe("Diego Molina · " + change);
+  expect(text(totalsPhoneRow("2026-12-20", "2026-12", row).detail)).toBe(
+    "136 h 20 min worked, 16 h on the rota · " + change,
+  );
+});

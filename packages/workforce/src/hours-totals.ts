@@ -36,7 +36,8 @@ import {
 import type { HolidayBooking, PersonMonth, PersonTotals, RunTotals } from "./hours-totals-types.js";
 import { hasAllowance, monthsInYear, sum, yearLimits } from "./hours-year.js";
 import { nightMinutes } from "./night-minutes.js";
-import { readClosureDates } from "./pay-period-reads.js";
+import type { ClosingPayroll, SavedPayroll } from "./payroll-months.js";
+import { readClosureDates, readSavedPayroll, readPayrollSources } from "./pay-period-reads.js";
 import { readPaidBreakPolicy, resolvePayPeriod } from "./pay-periods.js";
 import { groupByPerson, type Period } from "./projection.js";
 import { entryDate } from "./record-period.js";
@@ -81,6 +82,8 @@ export interface Person {
 }
 export interface Venue {
   bookings?: HolidayBooking[];
+  closing?: ClosingPayroll;
+  sources?: SavedPayroll["sources"];
   data: WorkRulesData;
   country: CountryWorkRules;
   publicHolidays: string[];
@@ -315,22 +318,76 @@ function runMonth(
 }
 
 function runPayroll(
-  { closedAt, oldestOpen }: Venue,
+  {
+    closedAt,
+    oldestOpen,
+    closing,
+    sources,
+  }: Pick<Venue, "closedAt" | "oldestOpen" | "closing" | "sources">,
   run: CountedRun,
   { paid }: HoursOwed,
   month: string,
-): RunTotals["payroll"] {
-  const given = run.given.map(givenMonth);
-  if (closedAt.has(month)) {
-    const rows = given.filter((row) => row.month === month);
+): Pick<RunTotals, "payroll" | "payrollChanges"> {
+  if (closedAt.has(month) && !closing) {
+    const rows = run.given.map(givenMonth).filter((row) => row.month === month);
     return {
-      extra: totalHours(rows.map((row) => row.extra)),
-      changes: totalHours(rows.map((row) => row.changes)),
+      payroll: {
+        extra: totalHours(rows.map((row) => row.extra)),
+        changes: totalHours(rows.map((row) => row.changes)),
+      },
     };
   }
   const isClosed = (other: string) => closedAt.has(other);
-  const { extra, changes } = payrollMonth({ month, isClosed, paid, given });
-  return { extra, changes: month === oldestOpen ? changes : totalHours([]) };
+  const carry = closing || month === oldestOpen;
+  const byMonth = new Map<string, number>();
+  const { start, end } = periodOf(month);
+  const parts = run.contracts.map(({ employmentId, startDate, endDate }) => {
+    const own = (row: { employmentId: string }) => row.employmentId === employmentId;
+    const earned = paid.filter(own);
+    const given = run.given.filter(own).map(givenMonth);
+    const part = payrollMonth({ month, isClosed, paid: earned, given });
+    const { extra, changes } = part;
+    if (
+      closing &&
+      ((startDate < end && (endDate ?? start) >= start) ||
+        [...Object.values(extra), ...Object.values(changes)].some((n) => n !== 0))
+    ) {
+      closing.rows.push({
+        employmentId,
+        month: start,
+        extraPartTimeMinutes: extra.partTimeMinutes,
+        extraFullTimeMinutes: extra.fullTimeMinutes,
+        changesPartTimeMinutes: changes.partTimeMinutes,
+        changesFullTimeMinutes: changes.fullTimeMinutes,
+      });
+    }
+    if (carry) {
+      const net = new Map<string, number>();
+      const add = (key: string, minutes: number) => net.set(key, (net.get(key) ?? 0) + minutes);
+      for (const row of earned)
+        if (row.month !== month && isClosed(row.month)) add(row.month, row.minutes);
+      for (const row of given)
+        add(row.month, -row.extra.partTimeMinutes - row.extra.fullTimeMinutes);
+      for (const row of sources?.filter(own) ?? []) add(row.month, -row.minutes);
+      for (const [key, minutes] of net)
+        if (minutes) {
+          closing?.sources.push({ employmentId, month: key, minutes });
+          byMonth.set(key, (byMonth.get(key) ?? 0) + minutes);
+        }
+    }
+    return part;
+  });
+  const payrollChanges = [...byMonth.keys()].sort().flatMap((key) => {
+    const minutes = byMonth.get(key)!;
+    return minutes ? [{ month: key, minutes }] : [];
+  });
+  return {
+    payroll: {
+      extra: totalHours(parts.map((p) => p.extra)),
+      changes: totalHours(carry ? parts.map((p) => p.changes) : []),
+    },
+    ...(payrollChanges.length && { payrollChanges }),
+  };
 }
 
 function paidYear(
@@ -339,6 +396,7 @@ function paidYear(
   owed: HoursOwed,
   month: string,
   terms: ReturnType<typeof rulesOn>,
+  current: RunTotals["payroll"],
 ): RunTotals["paidYear"] {
   const year = Number(month.slice(0, 4));
   const parts = contractParts(
@@ -357,7 +415,15 @@ function paidYear(
   let minutes = owed.overdueByYear.get(year) ?? 0;
   for (let n = 1; n <= 12; n++) {
     const key = `${year}-${String(n).padStart(2, "0")}`;
-    const { extra, changes } = runPayroll(venue, run, owed, key);
+    const { extra, changes } =
+      key === venue.closing?.month
+        ? current
+        : runPayroll(
+            { closedAt: venue.closedAt, oldestOpen: venue.closing ? null : venue.oldestOpen },
+            run,
+            owed,
+            key,
+          ).payroll;
     minutes += extra.fullTimeMinutes + changes.fullTimeMinutes;
   }
   const source = fullTime.source("maxPaidYearMinutes");
@@ -459,7 +525,7 @@ function runTotals(
       ending,
       countFrom,
       owed,
-      payroll: runPayroll(venue, run, owed, asked),
+      ...runPayroll(venue, run, owed, asked),
       payrollHolidayDays: sum(run.payroll, (row) =>
         row.removedAt === null && monthOf(row.month) === asked ? (row.days ?? 0) : 0,
       ),
@@ -506,6 +572,7 @@ function personMonth(
   const rotaUnderHours = inParts(rota, contracts);
   const workedMinutes = minutesIn(worked, start, end);
   const rotaMinutes = minutesIn(rota, start, end);
+  const payrollChanges = runs.flatMap(({ totals }) => totals.payrollChanges ?? []);
   return {
     month,
     nightWorkedMinutes: Math.round(
@@ -515,6 +582,7 @@ function personMonth(
       venue.closedAt.has(month) || !venue.rotaUntil || venue.rotaUntil < start
         ? null
         : earliest(venue.rotaUntil, addDay(end, -1)),
+    ...(payrollChanges.length && { payrollChanges }),
     partTimePayrollMinutes: sum(runs, ({ totals }) => totals.payroll.extra.partTimeMinutes),
     payrollMinutes: sum(runs, ({ totals }) => {
       const { extra } = totals.payroll;
@@ -600,6 +668,7 @@ export async function readHoursHistory(
   tx: Transaction,
   input: Parameters<typeof readHoursTotals>[1] & {
     fromMonth?: string;
+    closing?: ClosingPayroll;
     holidayChange?: HolidayChange;
   },
 ) {
@@ -678,6 +747,7 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
   const closedAt = new Map(
     [...closedMonths(closures)].map(([closed, closure]) => [closed, at(closure.closedAt)]),
   );
+  if (input.closing) closedAt.set(month, at(now.toISOString()));
   const lastClosed = [...closedAt.keys()].sort().at(-1);
 
   const contracts = groupByPerson(data.contracts);
@@ -773,8 +843,11 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     const { facts } = await readHolidays(tx, `${year}-01-01`, `${year}-12-31`);
     publicHolidays.push(...facts.map(({ date }) => date));
   }
+  const saved = await readSavedPayroll(tx, start, asked.start);
   const venue: Venue = {
     bookings: input.bookings,
+    ...(input.closing && { closing: input.closing }),
+    sources: await readPayrollSources(tx),
     data,
     country,
     publicHolidays,
@@ -793,7 +866,9 @@ async function totalsData(tx: Transaction, input: Parameters<typeof readHoursHis
     closedAt,
     everybody,
     holidayPreview: input.holidayChange && previewHoliday(venue, persons, input.holidayChange),
-    totals: (key: string) => totalsForMonth(venue, persons, key, choices, input, pay),
+    saved,
+    totals: (key: string) =>
+      totalsForMonth(venue, persons, key, choices, input, pay, saved.get(key)),
   };
   return { venue, persons, history };
 }
@@ -805,6 +880,7 @@ function totalsForMonth(
   choices: Choices,
   input: Parameters<typeof readHoursTotals>[1],
   pay: Awaited<ReturnType<typeof readContractPay>> | undefined,
+  saved?: SavedPayroll,
 ) {
   const { personIds } = input;
   const { closedAt, today, data, country } = venue;
@@ -829,7 +905,7 @@ function totalsForMonth(
                 ? (entries?.[0]?.fullTime ?? true)
                 : terms?.fullTime;
             }
-            return paidYear(venue, run, result.totals.owed, key, terms);
+            return paidYear(venue, run, result.totals.owed, key, terms, result.totals.payroll);
           };
           const paid = paidFor(input.paidYearMonth);
           if (paid) result.totals.paidYear = paid;
@@ -876,7 +952,55 @@ function totalsForMonth(
       runs: runs.map(({ totals }) => totals),
     };
   });
+  if (saved) {
+    const selected = new Map(saved.people.map((row) => [row.personId, row]));
+    return people
+      .filter((person) => personIds || selected.has(person.personId))
+      .map((person) => {
+        const frozen = selected.get(person.personId);
+        if (!frozen) return person;
+        for (const run of person.runs) {
+          const original = frozen.runs.find((r) =>
+            r.employmentIds.some((id) => run.employmentIds.includes(id)),
+          );
+          if (original) {
+            run.year = original.year;
+            run.payroll = original.payroll;
+            run.payrollHolidayDays = original.payrollHolidayDays;
+            if (original.payrollChanges) run.payrollChanges = original.payrollChanges;
+          }
+        }
+        return {
+          ...person,
+          month: frozen.month,
+          hasContract: frozen.hasContract,
+          yearWorkedMinutes: frozen.yearWorkedMinutes,
+        };
+      });
+  }
   if (personIds !== undefined) return people;
+  if (venue.closing) {
+    const { rows } = venue.closing;
+    for (const run of people.flatMap((person) => person.runs)) {
+      if (
+        hasToSettle(run, today) &&
+        !rows.some((row) => run.employmentIds.includes(row.employmentId))
+      ) {
+        rows.push({
+          employmentId: run.employmentIds.at(-1)!,
+          month: asked.start,
+          extraPartTimeMinutes: 0,
+          extraFullTimeMinutes: 0,
+          changesPartTimeMinutes: 0,
+          changesFullTimeMinutes: 0,
+        });
+      }
+    }
+    return people.filter(
+      (p) =>
+        p.hasContract || p.month.workedMinutes > 0 || p.runs.some((r) => hasToSettle(r, today)),
+    );
+  }
   const givenTo = new Set(
     choices.given.flatMap((row) => (monthOf(row.month) === month ? row.employmentId : [])),
   );
