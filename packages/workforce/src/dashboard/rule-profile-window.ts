@@ -531,7 +531,9 @@ export class RuleProfileWindow extends LitElement {
     const edit = (rules: RuleDraft) => this.edit({ rules });
     const history = (row: Version) => {
       const previous = versions[versions.indexOf(row) - 1];
-      return (previous && changedRules(previous.figures, row.figures)) || summary(row);
+      return (
+        (previous && changedRules(previous.figures, row.figures, this.countryCode)) || summary(row)
+      );
     };
     const describe = (row: Version) => summary(row, rules, this.currentRules(), this.countryCode);
     const { day, opened, openedDay } = this;

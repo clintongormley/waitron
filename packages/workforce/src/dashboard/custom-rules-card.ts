@@ -105,12 +105,12 @@ export function visibleLimits<T extends LimitValues>(limits: readonly T[], today
   return limits.filter((limit) => !isExpired(limit, today)).sort(compareLimits);
 }
 
-export function changedRules(before: RuleDifferences, after: RuleDifferences) {
+export function changedRules(before: RuleDifferences, after: RuleDifferences, code?: string) {
   return keys
     .flatMap((key) => {
       const old = figure(key, before);
       const value = figure(key, after);
-      return old === value ? [] : [t(labels[key]) + ": " + old + " → " + value];
+      return old === value ? [] : [ruleName(key, code) + ": " + old + " → " + value];
     })
     .join("\n");
 }
@@ -121,6 +121,7 @@ export function contractChange(
   profiles: ContractData["profiles"],
   summary: string,
   hidePay: boolean,
+  countryCode?: string,
 ) {
   const terms = contracts.find((contract) => contract.terms.includes(row))!.terms;
   const previous = terms[terms.indexOf(row) - 1];
@@ -129,7 +130,7 @@ export function contractChange(
     const base = profile && inForce(profile.versions, row.startsOn)?.figures;
     return { ...(base ?? NEUTRAL_WORK_RULES.profileStart), ...term.differences };
   };
-  const changes = previous && changedRules(rules(previous), rules(row));
+  const changes = previous && changedRules(rules(previous), rules(row), countryCode);
   const check = !hidePay && row.pay?.toCheck && page("checkPay");
   return [summary, changes, check].filter(Boolean).join("\n");
 }

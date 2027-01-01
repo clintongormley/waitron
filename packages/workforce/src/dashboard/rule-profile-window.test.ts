@@ -173,6 +173,20 @@ it("shows the old and new stretch on the date it changed, with the original week
   expect(rows[1]!.description).toContain("35 h a week · 12 h rest");
 });
 
+it("names a changed part-time yearly limit with the country’s term", async () => {
+  const versions = kitchen.versions.map((row, i) => ({
+    ...row,
+    figures: { ...row.figures, maxAdditionalYearBasisPoints: i ? 2500 : 3000 },
+  }));
+  const { root, el } = await show("light", undefined, { ...kitchen, versions });
+  setLocale("es");
+  el.countryCode = "ES";
+  await el.updateComplete;
+  expect(root.querySelector("wt-menu-row")!.description).toContain(
+    getCountryPack("ES")!.additionalYearLabel!.es,
+  );
+});
+
 it("renames without asking for a date or replacing any dated rules", async () => {
   const { el, root, request, type, save } = await show("light", undefined, kitchen);
   el.today = "2027-01-02";
