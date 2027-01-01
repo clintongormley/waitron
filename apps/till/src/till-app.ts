@@ -2566,14 +2566,11 @@ export class TillApp extends TillStartup {
     drill: () => this.drill,
     store: () => this.#store,
     basketPayload: () => basketPayload(this.#store),
-    tables: () => this.tables,
     replaceBasket: (proceed) => this.#replaceBasket(proceed),
     clearBasket: (overview) => this.#onNewSale(overview, this.stage === "order"),
     reportError: (error) => (this.errorKey = error),
     offerConflicts: (error, asked, chooseAgain, live) =>
       this.#tableBillConflicts.offerCounterMoveConflicts(error, asked, chooseAgain, live),
-    askStoredDeadEnds: (orderId, asked, toZoneId) =>
-      this.#stationChoices.askStoredDeadEnds(orderId, asked, toZoneId),
     presentLateSend: (prompt) => this.#lateSend.presentLateSend(prompt),
     askDiscounts: (error, moving) => this.#billDiscounts.ask(error, moving),
     onTableRefusal: (error, live) => this.#tableChecks.onTableRefusal(error, live, seatingError),
@@ -4465,7 +4462,6 @@ export class TillApp extends TillStartup {
         return app.tables;
       },
       askDifferentPeople: (...args) => app.#differentPeople.ask(...args),
-      askStoredDeadEnds: (...args) => app.#stationChoices.askStoredDeadEnds(...args),
       billChoiceEdit: (...args) => app.#tableChecks.billChoiceEdit(...args),
       billChoiceMatches: (...args) => app.#tableChecks.billChoiceMatches(...args),
       billPayingNow: (id) => app.#billPayingNow(id),
@@ -6339,9 +6335,7 @@ export class TillApp extends TillStartup {
         @table-relocation-open=${(event: CustomEvent<TableRelocationOpenDetail>) => void this.#tableBillActions.onRelocationOpen(event)}
         @move-guests=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableBillActions.onMoveGuests(event))}
         @move-bill=${(event: Event) =>
-          void this.#tableReads.ownBillsChange((hold) =>
-            this.#tableBillActions.onMoveBill(event, hold),
-          )}
+          void this.#tableReads.ownBillsChange(() => this.#tableBillActions.onMoveBill(event))}
         @held-relocation-open=${(event: Event) => void this.#heldOrderMove.open(event)}
         @move-held-order-open=${() => {
           void this.#onFloorRefresh();

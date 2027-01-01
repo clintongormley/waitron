@@ -918,8 +918,6 @@ async function adoptZone(
   await fireLines(tx, cfg, billId, unsent, { routing });
 }
 
-export { moveWouldSend } from "./move-would-send.js";
-
 export async function moveSplitBill(
   tx: Transaction,
   cfg: OriginConfig,

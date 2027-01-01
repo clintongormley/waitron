@@ -243,8 +243,6 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/bills/:id/close-without-paying                | bill                   | refuses POST /api/bills/:id/close-without-paying     |
  * | POST /api/parties/:id/end-meal                          | party                  | refuses POST /api/parties/:id/end-meal               |
  * | POST /api/dead-ends/draft                               | body party             | refuses POST /api/dead-ends/draft                    |
- * | POST /api/dead-ends/order                               | body order; body zone  | refuses POST /api/dead-ends/order (order), (zone)    |
- * | PUT  /api/working-orders/:id/make-at                    | order                  | refuses PUT .../make-at                              |
  * | GET  /api/working-orders/:id/lines                      | order or paid transfer’s current serving zone | refuses GET /api/working-orders/:id/lines and department-transfer-api.test.ts paid cases |
  * | POST /api/working-orders/:id/lines/move-station         | recorded or pickup zone | refuses POST .../lines/move-station                  |
  * | PUT  /api/working-orders/:id/lines/:lineNo              | order                  | refuses PUT .../lines/:lineNo                        |
@@ -1376,27 +1374,6 @@ const ROUTES: readonly Row[] = [
     () => "/api/dead-ends/draft",
     (x) => ({ partyId: x.deliParty, draftId: id, lineIds: [] }),
     deliTableZone,
-  ],
-  [
-    "POST /api/dead-ends/order (order)",
-    "POST",
-    () => "/api/dead-ends/order",
-    (x) => ({ workingOrderId: x.deliOrder }),
-    deliOrderZone,
-  ],
-  [
-    "POST /api/dead-ends/order (zone)",
-    "POST",
-    () => "/api/dead-ends/order",
-    (x) => ({ workingOrderId: x.restOrder, toZoneId: x.deliCounter }),
-    deliOrderZone,
-  ],
-  [
-    "PUT /api/working-orders/:id/make-at",
-    "PUT",
-    (x) => `/api/working-orders/${x.deliOrder}/make-at`,
-    () => ({ revision: 0, lines: {} }),
-    deliOrderZone,
   ],
   [
     "GET /api/working-orders/:id/lines",

@@ -2386,27 +2386,30 @@ it("checks the reloaded Counter basket while an earlier quote is out", async () 
   expect(previewBillPayment).toHaveBeenCalledTimes(2);
 });
 
-it("drops Charge after the Counter basket reloads during the kitchen check", async () => {
+it("drops Charge after the Counter basket reloads during the payment preview", async () => {
   let finish!: () => void;
   const held = new Promise<void>((resolve) => (finish = resolve));
-  const askOrderDeadEnds = vi.fn(async () => {
-    await held;
-    return { sends: false, deadEnds: [], stations: [] };
-  });
+  const quote = { ...cash("35.00", "0.00"), charged: "35.00" };
   const { el, api } = await sentWaitingOrder(() => "no", {
     getTill: vi.fn().mockResolvedValue({
       ...till,
       cardProvider: "simulator",
       capabilities: [...till.capabilities, "integrated-card-payment"],
     }),
-    previewBillPayment: vi.fn().mockResolvedValue({ ...cash("35.00", "0.00"), charged: "35.00" }),
-    askOrderDeadEnds,
+    previewBillPayment: vi
+      .fn()
+      .mockResolvedValueOnce(quote)
+      .mockImplementationOnce(async () => {
+        await held;
+        return quote;
+      })
+      .mockResolvedValue(quote),
   });
   await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
   const before = dialog(el)!.checkedQuote!.request.context;
   await press(el, "[data-quiet-pay-card]");
   await press(el, "[data-demo-reader-captured]");
-  expect(askOrderDeadEnds).toHaveBeenCalledOnce();
+  expect(api.previewBillPayment).toHaveBeenCalledTimes(2);
   redrawSavedCounterBasket(el);
   finish();
   await expect
@@ -2415,7 +2418,7 @@ it("drops Charge after the Counter basket reloads during the kitchen check", asy
       return refreshed !== undefined && refreshed !== before;
     })
     .toBe(true);
-  expect(api.previewBillPayment).toHaveBeenCalledTimes(2);
+  expect(api.previewBillPayment).toHaveBeenCalledTimes(3);
   expect(api.takeBillPayment).not.toHaveBeenCalled();
 });
 
@@ -2508,7 +2511,6 @@ it.each(["ready", "preparing", "returning", "moving", "arrow"] as const)(
             .mockResolvedValue([
               { ...heldTable(), state: "free", condition: "free", party: null, hasOpenTab: false },
             ]),
-          askOrderDeadEnds: vi.fn().mockResolvedValue({ sends: false, deadEnds: [] }),
           previewBillMoveAllergy: vi.fn().mockResolvedValue({
             billId: "placed-order",
             tableId: "t4",

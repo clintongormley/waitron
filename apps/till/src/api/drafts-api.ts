@@ -115,7 +115,6 @@ export interface DeadEndAnswer {
     why: "closed" | "switched_off";
   }[];
   stations: { id: string; name: string; open: boolean }[];
-  revision?: number;
 }
 /** A bill's saved unsent dishes at the revision last read or saved. */
 export interface Draft {
@@ -423,18 +422,6 @@ export class DraftsApi extends PaymentsApi {
         ? { step: "edit", lines: request, workingOrderId, closedOrder }
         : request,
     );
-  }
-  setMakeAt(
-    workingOrderId: string,
-    revision: number,
-    lines: Record<string, string>,
-    expectedEdit: BillEditExpected | null,
-  ): Promise<{ revision: number }> {
-    return this.#request(`/api/working-orders/${workingOrderId}/make-at`, "PUT", {
-      revision,
-      lines,
-      expectedEdit,
-    });
   }
   splitDraft(
     partyId: string,

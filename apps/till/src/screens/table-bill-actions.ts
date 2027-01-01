@@ -42,7 +42,6 @@ import { mergeInvoiceChoice, mergeInvoiceQuestion } from "../state/merge-invoice
 import { askOriginalDiscounts } from "../state/original-discounts.js";
 import type {
   BillQuestion,
-  OwnBillsHold,
   RefreshList,
   SettlementDocument,
   TableRelocation,
@@ -82,11 +81,6 @@ export interface TableBillActionsHost {
   set guestsRefusal(value: { value: string; message: string } | null);
   set nameRefusal(value: { name: string; message: string } | null);
   askDifferentPeople(proceed: () => Promise<void>): Promise<boolean>;
-  askStoredDeadEnds(
-    billId: string,
-    asked: { api: TillApi; expectedEdit: BillEditExpected | null; current: () => boolean },
-    toZoneId?: string,
-  ): Promise<boolean>;
   billChoiceEdit(billId: string): BillEditExpected | null;
   billComposition(billIds: string[]): BillComposition | null;
   billCompositionCurrent(asked: PartyComposition): boolean;
@@ -107,7 +101,7 @@ export interface TableBillActionsHost {
   notePartyRevision(partyId: string, revision: number): void;
   onTableRefusal(error: unknown, live?: () => boolean): Promise<void>;
   onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void>;
-  ownBillsChange(run: (hold: OwnBillsHold) => Promise<void>): Promise<void>;
+  ownBillsChange(run: () => Promise<void>): Promise<void>;
   presentLateSend(prompt: LateSendPrompt): void;
   recoverSettlingEdit(
     billId: string,
@@ -214,7 +208,7 @@ export class TableBillActions {
     await this.host.loadLinesAndBills();
   }
 
-  async onMoveBill(event: Event, hold?: OwnBillsHold): Promise<void> {
+  async onMoveBill(event: Event): Promise<void> {
     const { to, prompt } = (event as CustomEvent<MoveBillDetail>).detail;
     const billId = this.host.activeTabId;
     const party = this.host.orderParty;
@@ -237,53 +231,23 @@ export class TableBillActions {
     const live = () => this.host.billCompositionCurrent(asked.source);
     let result: MoveBillResult | undefined;
     let unanswered = false;
-    const confirmation = {};
-    for (let attempt = 0; attempt < 2; attempt++) {
-      try {
-        const zoneId = toTable
-          ? this.host.tables.find((table) => table.id === to.tableId)?.zoneId
-          : this.host.counterServiceZoneId;
-        hold?.release();
-        const proceed = await (
-          paid
-            ? Promise.resolve(true)
-            : this.host.askStoredDeadEnds(
-                billId,
-                {
-                  api: asked.source.api,
-                  expectedEdit: asked.source.expectedEdits.find((edit) => edit.billId === billId)!,
-                  current: () => this.host.billCompositionUnchanged(asked.source),
-                },
-                zoneId || undefined,
-              )
-        ).finally(() => hold?.take());
-        if (!proceed) return;
-        if (!this.host.billCompositionUnchanged(asked.source)) return;
-        const target = toTable
-          ? { tableId: to.tableId }
-          : { counter: { zoneId: paid ? null : this.host.counterServiceZoneId || null } };
-        result = await writeWithClosedZone(
-          (closedZoneId) =>
-            asked.source.api.moveBill(billId, target, {
-              ...revisions,
-              ...(closedZoneId === undefined ? {} : { closedZoneId }),
-            }),
-          this.host.presentLateSend,
-          () => this.host.billCompositionUnchanged(asked.source),
-          confirmation,
-        );
-        break;
-      } catch (error) {
-        if (!live()) return;
-        if (
-          attempt === 0 &&
-          (error as { code?: string } | undefined)?.code === "station.no_replacement"
-        )
-          continue;
-        if (paid && isNetworkFailure(error)) {
-          unanswered = true;
-          break;
-        }
+    try {
+      const target = toTable
+        ? { tableId: to.tableId }
+        : { counter: { zoneId: paid ? null : this.host.counterServiceZoneId || null } };
+      result = await writeWithClosedZone(
+        (closedZoneId) =>
+          asked.source.api.moveBill(billId, target, {
+            ...revisions,
+            ...(closedZoneId === undefined ? {} : { closedZoneId }),
+          }),
+        this.host.presentLateSend,
+        () => this.host.billCompositionUnchanged(asked.source),
+      );
+    } catch (error) {
+      if (!live()) return;
+      if (paid && isNetworkFailure(error)) unanswered = true;
+      else {
         const checking = this.host.billDiscounts.ask(error, {
           counter: false,
           wording: checkWording("move_bill"),

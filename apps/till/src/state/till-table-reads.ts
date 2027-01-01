@@ -20,7 +20,7 @@ import type { BillPaying } from "./table-pay-quote.js";
 import type { CardOutcomeMark } from "./presented-reader.js";
 import { readWindowCards, settleWindowCards } from "./settled-cards.js";
 import { emptyPrintStatus, type TablePrintStatus } from "./table-print-status.js";
-import type { BillRefunding, OwnBillsHold, SettlementDocument } from "./till-app-types.js";
+import type { BillRefunding, SettlementDocument } from "./till-app-types.js";
 import type { TableBillNavigationHost } from "./till-table-bill-navigation.js";
 import type { TillTableDraft } from "./till-table-draft.js";
 import type { TillTableSplit } from "./till-table-split.js";
@@ -470,29 +470,20 @@ export class TillTableReads {
     await floor;
   }
 
-  /** Holds the window for this till's own change to the bills while `run` is under way. Move this
-   * bill lets go of it around its dead-end check, question included (`release`, then `take`), and
-   * the hold lapses {@link TABLE_REQUEST_LIMIT_MS} after it is taken, so neither a question left on
-   * screen nor a request with no answer keeps the background bills read away for good. */
-  async ownBillsChange(run: (hold: OwnBillsHold) => Promise<void>): Promise<void> {
-    let held = false;
-    let lapse: ReturnType<typeof setTimeout> | undefined;
+  // A request with no answer must not keep background bill reads on hold.
+  async ownBillsChange(run: () => Promise<void>): Promise<void> {
+    let held = true;
     const release = () => {
       if (!held) return;
       held = false;
       clearTimeout(lapse);
       if (--this.ownBillsChanges === 0) this.host.tableDraftFlow.followWaitingLeftBill();
     };
-    const take = () => {
-      if (held) return;
-      held = true;
-      this.ownBillsChanges++;
-      this.#ownBillsStarted++;
-      lapse = setTimeout(release, TABLE_REQUEST_LIMIT_MS);
-    };
-    take();
+    this.ownBillsChanges++;
+    this.#ownBillsStarted++;
+    const lapse = setTimeout(release, TABLE_REQUEST_LIMIT_MS);
     try {
-      await run({ take, release });
+      await run();
     } finally {
       release();
     }

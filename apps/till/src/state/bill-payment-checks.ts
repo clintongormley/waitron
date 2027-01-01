@@ -72,7 +72,6 @@ type Actions = Pick<
   | "orderVisit"
   | "billPayingNow"
   | "billChoiceCurrent"
-  | "askStoredDeadEnds"
   | "billDiscounts"
   | "copiedBills"
 >;
@@ -333,7 +332,7 @@ export class BillPaymentChecks {
           : this.actions.orderVisit === visit &&
             this.host.draftSync === sync &&
             this.actions.billChoiceCurrent(expectedEdit!));
-      if (!(await this.actions.askStoredDeadEnds(open.billId, { api, expectedEdit, current }))) {
+      if (!current()) {
         const now = this.actions.billPayingNow(open.id);
         if (now !== null) this.billPaying = { ...now, busy: false };
         return;

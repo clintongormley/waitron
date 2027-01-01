@@ -1,8 +1,8 @@
 import { addCustomItem } from "./custom-item-draft.js";
 import { checkCustomItemApproval, parseCustomItemApproval } from "./custom-item-approval.js";
-import { pricedDishUnit, readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
+import { pricedDishUnit } from "./staff-unit-names.js";
 import { withIssuanceTransaction } from "@waitron/core";
-import { workingOrders, parties, withTransaction, workingOrderLines, products } from "@waitron/db";
+import { workingOrders, parties, withTransaction } from "@waitron/db";
 import { authorize, type PinThrottle } from "@waitron/identity";
 import { readReceiptLanguage } from "@waitron/menu";
 import {
@@ -11,7 +11,7 @@ import {
   readJsonBody,
   requireUuidParam,
 } from "@waitron/server-kit";
-import { AppError, thousandthsToDecimal } from "@waitron/shared";
+import { AppError } from "@waitron/shared";
 import { inArray, asc, eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { invalid } from "./bill-allocation.js";
@@ -27,17 +27,11 @@ import {
   readWaitingBookingPayments,
   type WaitingBookingPaymentView,
 } from "./booking-advance-waiting.js";
-import {
-  customDeadEndLine,
-  findDeadEnds,
-  availableStations,
-  type DeadEndLine,
-} from "./dead-ends.js";
+import { customDeadEndLine, findDeadEnds, availableStations } from "./dead-ends.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { recallLine, type RecallAsk } from "./line-recall.js";
 import { sendingCfg } from "./made-here.js";
-import { VENUE_SERVICE } from "./modules.js";
-import { moveSplitBill, moveWouldSend } from "./move-bill.js";
+import { moveSplitBill } from "./move-bill.js";
 import { requireDining } from "./order-dining.js";
 import {
   draftPricingLine,
@@ -73,14 +67,11 @@ import {
   runDeadEndsDraft,
   runBodyCourse,
   runBodyGroup,
-  runDeadEndsOrder,
   runRecallLine,
 } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { paysAfterSending } from "./working-order-context.js";
-import { unsentDishLines } from "./working-order-kitchen-fire.js";
 import { priceOrderLines } from "./working-order-pricing.js";
 import { checkZones } from "./zone-access.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -537,89 +528,6 @@ export function mountTillDraftRoutes(
         ),
       );
       return c.json(submitted);
-    }),
-  );
-
-  // A tab does not re-price: the stored locked gross rides back verbatim. The revision is read in
-  // the same transaction, so it is the one these lines are at.
-  app.post("/api/dead-ends/order", (c) =>
-    runDeadEndsOrder(c, log, async () => {
-      const session = await requireSession(deps, c);
-      const body = await readJsonBody<{ workingOrderId: string; toZoneId?: string }>(c);
-      const id = requireUuidParam(body.workingOrderId, "WorkingOrderId");
-      if (body.toZoneId !== undefined) requireUuidParam(body.toZoneId, "ServiceZoneId");
-      const answer = await withTransaction(deps.db, async (tx) => {
-        await checkZones(
-          tx,
-          session,
-          named({ orderId: id }, body.toZoneId !== undefined && { zoneId: body.toZoneId }),
-        );
-        const at = new Date();
-        const [order] = await tx
-          .select({
-            status: workingOrders.status,
-            partyId: workingOrders.partyId,
-            revision: workingOrders.revision,
-          })
-          .from(workingOrders)
-          .where(eq(workingOrders.id, id));
-        if (order === undefined || (order.status !== "open" && order.status !== "placed"))
-          throw new AppError("working_order.not_found", { workingOrderId: id });
-        const context = await VENUE_SERVICE.findOrderContext(tx, id);
-        const zoneId = body.toZoneId ?? context?.zoneId ?? null;
-        const unsent = await unsentDishLines(tx, id);
-        const sends =
-          unsent.length > 0 &&
-          (body.toZoneId === undefined
-            ? (context?.serviceMode ?? "prepay") === "prepay" ||
-              (order.partyId === null && paysAfterSending(context?.serviceMode))
-            : await moveWouldSend(tx, id, body.toZoneId));
-        const chosen =
-          unsent.length === 0
-            ? []
-            : await tx
-                .select({
-                  id: workingOrderLines.id,
-                  name: workingOrderLines.name,
-                  ...staffUnitColumns,
-                  makeAt: workingOrderLines.makeAtStationId,
-                  customItemKey: products.customItemKey,
-                })
-                .from(workingOrderLines)
-                .leftJoin(products, eq(products.id, workingOrderLines.productId))
-                .where(
-                  inArray(
-                    workingOrderLines.id,
-                    unsent.map((line) => line.id),
-                  ),
-                );
-        const units = await readStaffDishUnits(tx, sends ? chosen : []);
-        const chosenById = new Map(chosen.map((line) => [line.id, line]));
-        const asked: DeadEndLine[] = [];
-        if (sends)
-          for (const line of unsent) {
-            if (line.productId === null) continue;
-            const stored = chosenById.get(line.id);
-            const asLine = {
-              key: line.id,
-              quantity: thousandthsToDecimal(line.quantity),
-              ...units.get(line.id),
-              makeAt: stored?.makeAt ?? null,
-            };
-            if (stored?.customItemKey == null) asked.push({ ...asLine, productId: line.productId });
-            else
-              asked.push(
-                ...customDeadEndLine({ ...asLine, name: stored.name, productId: line.productId }),
-              );
-          }
-        return {
-          sends,
-          deadEnds: sends ? await findDeadEnds(tx, zoneId, asked, at) : [],
-          stations: await availableStations(tx, at),
-          revision: order.revision,
-        };
-      });
-      return c.json(answer);
     }),
   );
 }

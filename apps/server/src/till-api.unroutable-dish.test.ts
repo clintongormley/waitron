@@ -10,8 +10,6 @@ import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   devices,
-  refunds,
-  billPayments,
   incidents,
   kitchenStations,
   sales,
@@ -30,9 +28,7 @@ import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider
 import type { CounterPaymentBasket } from "./bill-payment-types.js";
 import { setRoutingCell, setStationToday, setZoneSalePolicyOverride } from "@waitron/venue-service";
 import {
-  billRefundFields,
   billShare,
-  seedPendingCardPayment,
   takeBillPayment,
   takeReaderPaymentWithRecovery,
 } from "./testing/bill-payment-fixture.js";
@@ -1509,7 +1505,18 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     );
   });
 
-  it("names an unsent order line and stores the answer with its revision", async () => {
+  it("has no stored order station question", async () => {
+    const id = randomUUID();
+    await park(id, [await strandedDish("Order question")]);
+    const question = await app.request("/api/dead-ends/order", {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie: session },
+      body: JSON.stringify({ workingOrderId: id }),
+    });
+    expect(question.status).toBe(404);
+  });
+
+  it("has no stored order station answer", async () => {
     const made = await strandedDish("Order question");
     const chosen = await station("Fallback bar");
     const id = randomUUID();
@@ -1520,129 +1527,14 @@ describe("paying a pay-first order, or an open counter order in a zone that send
         .from(workingOrderLines)
         .where(eq(workingOrderLines.workingOrderId, id)),
     );
-    const question = await app.request("/api/dead-ends/order", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: session },
-      body: JSON.stringify({ workingOrderId: id }),
-    });
-    expect(question.status).toBe(200);
-    const answer = (await question.json()) as {
-      sends: boolean;
-      revision: number;
-      deadEnds: { key: string }[];
-    };
-    expect(answer).toMatchObject({ sends: true, deadEnds: [{ key: line!.id }] });
+    const revision = await inTx(v, (tx) => readOrderRevision(tx, id));
     const saved = await app.request(`/api/working-orders/${id}/make-at`, {
       method: "PUT",
       headers: { "content-type": "application/json", cookie: session },
-      body: JSON.stringify({ revision: answer.revision, lines: { [line!.id]: chosen } }),
+      body: JSON.stringify({ revision, lines: { [line!.id]: chosen } }),
     });
-    expect(saved.status).toBe(200);
-    const [stored] = await inTx(v, (tx) =>
-      tx
-        .select({ makeAt: workingOrderLines.makeAtStationId })
-        .from(workingOrderLines)
-        .where(eq(workingOrderLines.id, line!.id)),
-    );
-    expect(stored?.makeAt).toBe(chosen);
-    const stale = await app.request(`/api/working-orders/${id}/make-at`, {
-      method: "PUT",
-      headers: { "content-type": "application/json", cookie: session },
-      body: JSON.stringify({ revision: answer.revision, lines: { [line!.id]: null } }),
-    });
-    expect(stale.status).toBe(409);
-    expect((await stale.json()).error.code).toBe("working_order.out_of_date");
+    expect(saved.status).toBe(404);
   });
-
-  /** Leaves card money on the bill unresolved; the check reads that it still is. */
-  const unresolvedCard = {
-    "a card is at the reader": async (id: string) => {
-      const paymentId = await inTx(v, (tx) => seedPendingCardPayment(tx, id));
-      return async () => {
-        const [payment] = await inTx(v, (tx) =>
-          tx.select().from(billPayments).where(eq(billPayments.id, paymentId)),
-        );
-        expect(payment?.state).toBe("pending");
-      };
-    },
-    "a card refund waits": async (id: string) => {
-      const personId = v.operator.personId;
-      const [payment] = await inTx(v, (tx) =>
-        tx
-          .insert(billPayments)
-          .values({
-            workingOrderId: id,
-            submissionId: randomUUID(),
-            fingerprint: "f",
-            kind: "contribution",
-            method: "card",
-            applied: 100,
-            state: "received",
-            receivedAt: new Date().toISOString(),
-            requestedBy: personId,
-            source: v.cfg.origin.source,
-            deviceId: v.cfg.origin.deviceId,
-          })
-          .returning({ id: billPayments.id }),
-      );
-      await inTx(v, (tx) =>
-        tx.insert(refunds).values({
-          billPaymentId: payment!.id,
-          ...billRefundFields(tx, v.cfg.nodeId, payment!.id),
-          submissionId: randomUUID(),
-          fingerprint: "f",
-          appliedAmount: 100,
-          reason: "r",
-          authorizedBy: personId,
-          requestedBy: personId,
-          source: v.cfg.origin.source,
-          deviceId: v.cfg.origin.deviceId,
-          state: "pending",
-        }),
-      );
-      return async () => {
-        const [refund] = await inTx(v, (tx) =>
-          tx
-            .select({ state: refunds.state })
-            .from(refunds)
-            .where(eq(refunds.billPaymentId, payment!.id)),
-        );
-        expect(refund?.state).toBe("pending");
-      };
-    },
-  };
-
-  it.each(Object.keys(unresolvedCard) as (keyof typeof unresolvedCard)[])(
-    "stores a dish's make-at station while %s for its order",
-    async (state) => {
-      const made = await strandedDish(`Paying question ${state}`);
-      const chosen = await station("Paying bar");
-      const id = randomUUID();
-      await park(id, [made]);
-      const stillUnresolved = await unresolvedCard[state](id);
-      const [line] = await inTx(v, (tx) =>
-        tx
-          .select({ id: workingOrderLines.id })
-          .from(workingOrderLines)
-          .where(eq(workingOrderLines.workingOrderId, id)),
-      );
-      const revision = await inTx(v, (tx) => readOrderRevision(tx, id));
-      const saved = await app.request(`/api/working-orders/${id}/make-at`, {
-        method: "PUT",
-        headers: { "content-type": "application/json", cookie: session },
-        body: JSON.stringify({ revision, lines: { [line!.id]: chosen } }),
-      });
-      expect(saved.status, await saved.clone().text()).toBe(200);
-      const [stored] = await inTx(v, (tx) =>
-        tx
-          .select({ makeAt: workingOrderLines.makeAtStationId })
-          .from(workingOrderLines)
-          .where(eq(workingOrderLines.id, line!.id)),
-      );
-      expect(stored?.makeAt).toBe(chosen);
-      await stillUnresolved();
-    },
-  );
 
   it("copies the chosen station to both parts of a split dish", async () => {
     const made = await dish("Split lager");
@@ -1755,103 +1647,6 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(stored?.makeAt).toBeNull();
   });
 
-  it("refuses to change an open order's dish after the kitchen has its ticket", async () => {
-    const made = await dish("Sent lager");
-    const chosen = await station("Sent bar");
-    const id = randomUUID();
-    await parkOrder({ db: suite.db }, v.cfg, {
-      id,
-      zoneId: v.counter.zoneId,
-      lines: [{ menuItemId: made.counterOffer, quantity: "1", makeAt: chosen }],
-    });
-    await inTx(v, async (tx) => fireLines(tx, v.cfg, id, await unsentDishLines(tx, id)));
-    const [line] = await inTx(v, (tx) =>
-      tx
-        .select({ id: workingOrderLines.id })
-        .from(workingOrderLines)
-        .where(eq(workingOrderLines.workingOrderId, id)),
-    );
-    const revision = await inTx(v, (tx) => readOrderRevision(tx, id));
-    const response = await app.request(`/api/working-orders/${id}/make-at`, {
-      method: "PUT",
-      headers: { "content-type": "application/json", cookie: session },
-      body: JSON.stringify({ revision, lines: { [line!.id]: chosen } }),
-    });
-    expect(response.status).toBe(400);
-    expect((await response.json()).error.code).toBe("management.request_invalid");
-  });
-
-  it("refuses an order the body names that does not exist with 400", async () => {
-    const response = await app.request("/api/dead-ends/order", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: session },
-      body: JSON.stringify({ workingOrderId: randomUUID() }),
-    });
-    expect(response.status).toBe(400);
-    expect((await response.json()).error.code).toBe("working_order.not_found");
-  });
-
-  it.each(["prepay", "ticket_then_pay", "ticket_then_pay"] as const)(
-    "asks about an open counter order on pay in %s",
-    async (mode) => {
-      const made = await strandedDish(`Order ${mode}`, "weight");
-      await inTx(v, (tx) =>
-        offerProducts(tx, {
-          zone: "counter",
-          orderStart: "counter",
-          productIds: [made.productId],
-        }),
-      );
-      const id = randomUUID();
-      await parkOrder({ db: suite.db }, v.cfg, {
-        id,
-        zoneId: v.counter.zoneId,
-        lines: [{ menuItemId: made.counterOffer, quantity: "1" }],
-      });
-      const [line] = await inTx(v, (tx) =>
-        tx
-          .select({ id: workingOrderLines.id })
-          .from(workingOrderLines)
-          .where(eq(workingOrderLines.workingOrderId, id)),
-      );
-      const response = await app.request("/api/dead-ends/order", {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie: session },
-        body: JSON.stringify({ workingOrderId: id }),
-      });
-      expect(response.status).toBe(200);
-      const answer = await response.json();
-      expect(answer).toMatchObject({
-        sends: true,
-        deadEnds: [{ key: line!.id, unitName: { es: "kg" } }],
-      });
-    },
-  );
-
-  it("asks about an unscoped order on pay even when the retired venue mode says invoice first", async () => {
-    const made = await strandedDish("Unscoped order");
-    const id = randomUUID();
-    await park(id, [made]);
-    await inTx(v, async (tx) =>
-      tx.run(
-        sql`update working_orders set zone_id = null, department_id = null, service_mode = null where id = ${id}`,
-      ),
-    );
-    Object.assign(v.cfg, { orderFlow: "invoice_first" });
-
-    const response = await app.request("/api/dead-ends/order", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: session },
-      body: JSON.stringify({ workingOrderId: id }),
-    });
-
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
-      sends: true,
-      deadEnds: [{ name: made.name }],
-    });
-  });
-
   it("checks an unscoped table bill on pay despite the retired invoice-first venue mode", async () => {
     const made = await strandedDish("Unscoped sale basket");
     const id = randomUUID();
@@ -1878,30 +1673,6 @@ describe("paying a pay-first order, or an open counter order in a zone that send
 
     expect(response.status).toBe(409);
     expect((await response.json()).error.code).toBe("order.service_context_missing");
-  });
-
-  it("does not say a placed counter order sends when all its dishes already have tickets", async () => {
-    const made = await dish("Placed lager");
-    const chosen = await station("Placed bar");
-    const id = randomUUID();
-    await parkOrder({ db: suite.db }, v.cfg, {
-      id,
-      zoneId: v.counter.zoneId,
-      lines: [{ menuItemId: made.counterOffer, quantity: "1", makeAt: chosen }],
-    });
-    await placeOrder(
-      { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },
-      v.cfg,
-      id,
-      OPERATOR,
-    );
-    const response = await app.request("/api/dead-ends/order", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: session },
-      body: JSON.stringify({ workingOrderId: id }),
-    });
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ sends: false, deadEnds: [] });
   });
 
   it("does not say a placed sale basket sends when its stored dish already has a ticket", async () => {
@@ -2051,26 +1822,6 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     );
     const items = await kitchenItems(id);
     expect(items.map((item) => item.stationId)).toEqual([original, original]);
-  });
-
-  it("asks about a counter bill's unsent dish when it moves into table service", async () => {
-    const made = await strandedDish("Moved lager");
-    const id = randomUUID();
-    await park(id, [made]);
-    const question = async (toZoneId: string) => {
-      const response = await app.request("/api/dead-ends/order", {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie: session },
-        body: JSON.stringify({ workingOrderId: id, toZoneId }),
-      });
-      expect(response.status).toBe(200);
-      return response.json();
-    };
-    expect(await question(v.tables.zoneId)).toMatchObject({
-      sends: true,
-      deadEnds: [{ name: made.name, why: "switched_off" }],
-    });
-    expect(await question(v.counter.zoneId)).toMatchObject({ sends: false, deadEnds: [] });
   });
 
   it("routes new units by the rules after a sent dish's stored choice is switched off", async () => {

@@ -31,8 +31,7 @@ export async function captureOrderEdit(
     | "receipt-language"
     | "adjustment"
     | "course"
-    | "send"
-    | "make-at",
+    | "send",
   at?: string,
 ): Promise<void> {
   if (attendance === undefined || personId === undefined) return;
@@ -51,7 +50,7 @@ export async function captureOrderService(
   tx: Transaction,
   attendance: (OrderAttendance & { personId: string }) | undefined,
   orderId: string,
-  action: "course" | "send" | "make-at",
+  action: "course" | "send",
 ): Promise<void> {
   if (attendance === undefined) return;
   const [order] = await tx

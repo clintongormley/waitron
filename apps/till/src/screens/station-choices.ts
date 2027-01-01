@@ -4,7 +4,6 @@ import { keyed } from "lit/directives/keyed.js";
 import type { EditDeadEnds } from "../state/till-app-types.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { ChangeLineDetail } from "./till-table-order-screen.js";
-import { askStoredDeadEnds, type StoredDeadEndsAsk } from "../state/stored-dead-ends.js";
 import type { DeadEndsDecision } from "../widgets/dead-ends-dialog.js";
 import { renderEditDeadEnds } from "../widgets/edit-dead-ends-dialog.js";
 import { html, nothing, type TemplateResult, type LitElement } from "lit";
@@ -642,9 +641,6 @@ export class StationChoices {
     resolve?.(decision);
   }
 
-  askStoredDeadEnds(workingOrderId: string, asked: StoredDeadEndsAsk, toZoneId?: string) {
-    return askStoredDeadEnds(this.openDeadEnds.bind(this), workingOrderId, asked, toZoneId);
-  }
   releaseEditDeadEnds(): void {
     this.#editDeadEndsScope?.dispose();
     this.#editDeadEndsScope = undefined;

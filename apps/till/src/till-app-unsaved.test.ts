@@ -646,7 +646,6 @@ describe("W69 held move basket protection", () => {
         getTablesState: vi
           .fn()
           .mockResolvedValue([{ ...freeTable, id: "t9", label: "Table 9", shortName: "Table 9" }]),
-        askOrderDeadEnds: vi.fn().mockResolvedValue({ sends: false, deadEnds: [] }),
         previewBillMoveAllergy: counterMovePreview(),
         moveBill: vi.fn().mockResolvedValue({ partyId: "party-new", billId: "wo-1" }),
         getFindBill: vi.fn(async (id: string) => ({
@@ -824,7 +823,6 @@ describe("W69 held move basket protection", () => {
     await answerCounterMoveIfAsked(el);
     await flush(el);
     expect(warning(el).open).toBe(true);
-    expect(currentApi.askOrderDeadEnds).not.toHaveBeenCalled();
     expect(currentApi.moveBill).not.toHaveBeenCalled();
     await choose(el, "keep");
     expect(c.store.id).toBe("wo-1");

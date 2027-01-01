@@ -1,8 +1,7 @@
 import type { AllergyMoveRead, AllergyPatch } from "@waitron/module";
 import { html, nothing, type LitElement, type TemplateResult } from "lit";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
-import type { MoveBillResult, TableState } from "../api/floor-api.js";
-import type { BillEditExpected } from "../api/order-types.js";
+import type { MoveBillResult } from "../api/floor-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { CheckRequest } from "../state/bill-discounts-controller.js";
@@ -47,7 +46,6 @@ interface HeldOrderMoveCallbacks {
   drill(): CounterRelocation["drill"];
   store(): Pick<WorkingOrderStore, "id" | "loadGeneration">;
   basketPayload(): string;
-  tables(): readonly TableState[];
   replaceBasket(proceed: () => Promise<void>): void;
   clearBasket(overview: () => void): void;
   reportError(error: CounterError | undefined): void;
@@ -57,11 +55,6 @@ interface HeldOrderMoveCallbacks {
     chooseAgain: (() => void) | undefined,
     live: () => boolean,
   ): boolean;
-  askStoredDeadEnds(
-    orderId: string,
-    asked: { api: TillApi; expectedEdit: BillEditExpected | null; current: () => boolean },
-    toZoneId?: string,
-  ): Promise<boolean>;
   presentLateSend(prompt: LateSendPrompt): void;
   askDiscounts(error: unknown, moving: CheckRequest): Promise<true> | false;
   onTableRefusal(error: unknown, live: () => boolean): Promise<void>;
@@ -424,18 +417,11 @@ export class HeldOrderMove {
     }
   }
 
-  async move(
-    event: Event,
-    held?: TillHeldOrders,
-    retried = false,
-    original?: CounterRelocation,
-  ): Promise<void> {
+  async move(event: Event, held?: TillHeldOrders): Promise<void> {
     const { orderId, tableId, seated, prompt } = (event as CustomEvent<MoveHeldOrderDetail>).detail;
-    const asked =
-      original ??
-      (await (prompt === undefined
-        ? this.#counterRelocationEdits(orderId, tableId, seated)
-        : this.#heldRelocationPrompts.get(prompt)));
+    const asked = await (prompt === undefined
+      ? this.#counterRelocationEdits(orderId, tableId, seated)
+      : this.#heldRelocationPrompts.get(prompt));
     if (
       asked == null ||
       !this.#counterRelocationCurrent(asked) ||
@@ -445,27 +431,13 @@ export class HeldOrderMove {
       return;
     this.callbacks.reportError(undefined);
     const live = () => this.#counterRelocationCurrent(asked);
-    const moveTo = this.callbacks.tables().find((table) => table.id === tableId);
     try {
-      if (
-        !(await this.callbacks.askStoredDeadEnds(
-          orderId,
-          { api: asked.api, expectedEdit: null, current: live },
-          moveTo?.zoneId ?? undefined,
-        ))
-      )
-        return;
-      if (!live()) return;
       const chooseAgain = held === undefined ? undefined : () => held.chooseMoveTableAgain(orderId);
       const moved = await this.#moveCounterWithAllergy(asked, chooseAgain);
       if (!moved || !this.host.isConnected || !live()) return;
     } catch (error) {
       if (!live()) return;
       const code = (error as { code?: string } | undefined)?.code;
-      if (!retried && code === "station.no_replacement") {
-        await this.move(event, held, true, asked);
-        return;
-      }
       const moving = { counter: true, wording: checkWording("move_bill") };
       if (await this.callbacks.askDiscounts(error, moving)) return;
       if (code === "draft.out_of_date" || code === "draft.taken_over")

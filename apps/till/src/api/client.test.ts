@@ -3730,20 +3730,6 @@ describe("TillApi", () => {
       "POST",
       { step: "pay", lines: [] },
     ],
-    [
-      "askOrderDeadEnds to another zone",
-      (api: TillApi) => api.askOrderDeadEnds("wo1", "z2"),
-      "/api/dead-ends/order",
-      "POST",
-      { workingOrderId: "wo1", toZoneId: "z2" },
-    ],
-    [
-      "askOrderDeadEnds in place",
-      (api: TillApi) => api.askOrderDeadEnds("wo1"),
-      "/api/dead-ends/order",
-      "POST",
-      { workingOrderId: "wo1" },
-    ],
   ] as const)(
     "%s sends the route, method and body the server reads",
     async (_name, call, path, method, body) => {

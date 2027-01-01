@@ -48,7 +48,6 @@ const EXPECTED_OPEN = new Set([
   "POST /api/working-orders/:id/item-payments",
   "POST /api/dead-ends/sale",
   "POST /api/dead-ends/draft",
-  "POST /api/dead-ends/order",
   "POST /api/working-orders/:id/payments/preview",
   "POST /api/working-orders/:id/item-payments/preview",
   "POST /api/working-orders/:id/payments/:submissionId/cancel",

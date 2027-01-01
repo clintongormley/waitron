@@ -134,173 +134,6 @@ const annWalker: [string, string][] = [
   ["province", "Madrid"],
 ];
 
-describe("stored station-choice ownership", () => {
-  const answer = {
-    sends: true,
-    revision: 2,
-    deadEnds: [
-      {
-        key: "line-1",
-        name: "Paella",
-        quantity: "1",
-        stationId: "bar",
-        stationName: "Bar",
-        why: "closed",
-      },
-    ],
-    stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-  };
-  const expectedEdit = {
-    billId: "wo-4",
-    editorVersion: 0,
-    draftId: null,
-    draftRevision: null,
-  };
-  const preview = (el: TillApp) =>
-    emit(dialog(el)!, "bill-pay-preview", {
-      choice: { kind: "contribution", amount: "40" },
-      pay: { method: "cash", tendered: "50" },
-    });
-  const contributionPreviews = () =>
-    vi.mocked(api.previewBillPayment).mock.calls.filter(([, ask]) => ask.kind === "contribution");
-  async function choose(el: TillApp) {
-    const question = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(question).not.toBeNull();
-    question
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(
-        new CustomEvent("make-at", { detail: { key: "line-1", stationId: "kitchen" } }),
-      );
-    await (question as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    question.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-  }
-
-  it("retains the original bill observation when a selected station becomes inactive", async () => {
-    const askOrderDeadEnds = vi.fn().mockResolvedValue(answer);
-    const setMakeAt = vi
-      .fn()
-      .mockRejectedValueOnce({ code: "route.station_inactive" })
-      .mockResolvedValue({ revision: 3 });
-    const { el } = await mountApp({ askOrderDeadEnds, setMakeAt });
-    await openTable(el);
-    await openDialog(el, "contribution");
-    preview(el);
-    await flush(el);
-    await choose(el);
-    expect(askOrderDeadEnds).toHaveBeenCalledTimes(2);
-    expect(contributionPreviews()).toEqual([]);
-    expect(sent()).toEqual([]);
-    await choose(el);
-    expect(setMakeAt.mock.calls).toEqual([
-      ["wo-4", 2, { "line-1": "kitchen" }, expectedEdit],
-      ["wo-4", 2, { "line-1": "kitchen" }, expectedEdit],
-    ]);
-    expect(contributionPreviews()).toEqual([
-      [
-        "wo-4",
-        expect.objectContaining({ expectedEdit, method: "cash", tendered: "50" }),
-        { signal: expect.any(AbortSignal) },
-      ],
-    ]);
-  });
-
-  it.each(["logout", "api", "ownership"] as const)(
-    "drops a held station read after %s changes",
-    async (change) => {
-      let release!: (value: typeof answer) => void;
-      const askOrderDeadEnds = vi.fn(() => new Promise((resolve) => (release = resolve)));
-      const setMakeAt = vi.fn().mockResolvedValue({ revision: 3 });
-      const { el } = await mountApp({ askOrderDeadEnds, setMakeAt });
-      await openTable(el);
-      await openDialog(el, "contribution");
-      await type(el, "amount", "40");
-      preview(el);
-      await flush(el);
-      expect(askOrderDeadEnds).toHaveBeenCalledOnce();
-      if (change === "logout") {
-        emit(tableOrder(el), "logout");
-        await discardUnsavedLeave(el);
-      } else if (change === "api") el.api = { ...api } as TillApi;
-      else {
-        const priorEdit = drafts.edit;
-        drafts.edit = (billId) => ({ ...priorEdit(billId), editorVersion: 2 });
-        window.dispatchEvent(new Event("focus"));
-        await expect.poll(() => tableOrder(el).billEdit?.editorVersion).toBe(2);
-      }
-      await flush(el);
-      release(answer);
-      await flush(el);
-      expect(el.shadowRoot!.querySelector("till-dead-ends-dialog")).toBeNull();
-      expect(setMakeAt).not.toHaveBeenCalled();
-      expect(contributionPreviews()).toEqual([]);
-      expect(sent()).toEqual([]);
-    },
-  );
-
-  it("does not save station choices from an ownership-stale question", async () => {
-    const setMakeAt = vi.fn().mockResolvedValue({ revision: 3 });
-    const { el } = await mountApp({
-      askOrderDeadEnds: vi.fn().mockResolvedValue(answer),
-      setMakeAt,
-    });
-    await openTable(el);
-    await openDialog(el, "contribution");
-    preview(el);
-    await flush(el);
-    const priorEdit = drafts.edit;
-    drafts.edit = (billId) => ({ ...priorEdit(billId), editorVersion: 2 });
-    window.dispatchEvent(new Event("focus"));
-    await expect.poll(() => tableOrder(el).billEdit?.editorVersion).toBe(2);
-    await choose(el);
-    expect(setMakeAt).not.toHaveBeenCalled();
-    expect(contributionPreviews()).toEqual([]);
-    expect(sent()).toEqual([]);
-  });
-
-  it("does not retry a station choice after its bill observation changed", async () => {
-    let refuse!: (error: unknown) => void;
-    const setMakeAt = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
-    const askOrderDeadEnds = vi.fn().mockResolvedValue(answer);
-    const { el } = await mountApp({ askOrderDeadEnds, setMakeAt });
-    await openTable(el);
-    await openDialog(el, "contribution");
-    preview(el);
-    await flush(el);
-    await choose(el);
-    expect(setMakeAt).toHaveBeenCalledOnce();
-    const priorEdit = drafts.edit;
-    drafts.edit = (billId) => ({ ...priorEdit(billId), editorVersion: 2 });
-    window.dispatchEvent(new Event("focus"));
-    await expect.poll(() => tableOrder(el).billEdit?.editorVersion).toBe(2);
-    refuse({ code: "route.station_inactive" });
-    await flush(el);
-    expect(askOrderDeadEnds).toHaveBeenCalledOnce();
-    expect(el.shadowRoot!.querySelector("till-dead-ends-dialog")).toBeNull();
-    expect(contributionPreviews()).toEqual([]);
-    expect(sent()).toEqual([]);
-  });
-
-  it("does not use a refreshed observation to pay after its station read", async () => {
-    let release!: (value: { sends: boolean; deadEnds: [] }) => void;
-    const askOrderDeadEnds = vi.fn(() => new Promise((resolve) => (release = resolve)));
-    const { el } = await mountApp({ askOrderDeadEnds });
-    await openTable(el);
-    await openDialog(el, "contribution");
-    preview(el);
-    await flush(el);
-    expect(askOrderDeadEnds).toHaveBeenCalledOnce();
-    const priorEdit = drafts.edit;
-    drafts.edit = (billId) => ({ ...priorEdit(billId), editorVersion: 2 });
-    window.dispatchEvent(new Event("focus"));
-    await expect.poll(() => tableOrder(el).billEdit?.editorVersion).toBe(2);
-    release({ sends: false, deadEnds: [] });
-    await flush(el);
-    expect(contributionPreviews()).toEqual([]);
-    expect(sent()).toEqual([]);
-  });
-});
-
 describe("A773 bill document choices retain their editing observation", () => {
   const recipient = {
     taxId: "12345678Z",
@@ -1071,27 +904,11 @@ describe("till-app: the three ways to pay part of a bill", () => {
     });
   });
 
-  it("asks where to make a bill dish before previewing a payment", async () => {
-    const askOrderDeadEnds = vi.fn().mockResolvedValue({
-      sends: true,
-      revision: 2,
-      deadEnds: [
-        {
-          key: "line-1",
-          name: "Paella",
-          quantity: "1",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    });
-    const setMakeAt = vi.fn().mockResolvedValue({ revision: 3 });
+  it("previews a contribution without asking where to make the dishes", async () => {
     const previewBillPayment = vi
       .fn<TillApi["previewBillPayment"]>()
       .mockResolvedValue(cash("40.00", "10.00"));
-    const { el } = await mountApp({ askOrderDeadEnds, setMakeAt, previewBillPayment });
+    const { el } = await mountApp({ previewBillPayment });
     await openTable(el);
     await openDialog(el, "contribution");
     emit(dialog(el)!, "bill-pay-preview", {
@@ -1099,31 +916,12 @@ describe("till-app: the three ways to pay part of a bill", () => {
       pay: { method: "cash", tendered: "50" },
     });
     await flush(el);
-    expect(askOrderDeadEnds).toHaveBeenCalledWith("wo-4", undefined);
     const contributionPreviewOrders = () =>
       previewBillPayment.mock.invocationCallOrder.filter(
         (_, index) => previewBillPayment.mock.calls[index]![1].kind === "contribution",
       );
-    expect(contributionPreviewOrders()).toEqual([]);
-    expect(sent()).toEqual([]);
-    const question = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(question).not.toBeNull();
-    question
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(
-        new CustomEvent("make-at", { detail: { key: "line-1", stationId: "kitchen" } }),
-      );
-    await (question as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    question.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-    expect(setMakeAt).toHaveBeenCalledWith(
-      "wo-4",
-      2,
-      { "line-1": "kitchen" },
-      { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
-    );
     expect(contributionPreviewOrders()).toHaveLength(1);
-    expect(setMakeAt.mock.invocationCallOrder[0]!).toBeLessThan(contributionPreviewOrders()[0]!);
+    expect(sent()).toEqual([]);
   });
   it("accepted bill payment retires dirty entry before the following table read", async () => {
     let accepted = false;

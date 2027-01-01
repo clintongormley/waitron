@@ -12,7 +12,7 @@ import type {
   ExtraSelection,
   HardwareUnit,
 } from "@waitron/shared";
-import type { LateSend, DeadEndAnswer, BillRequestCommand } from "./drafts-api.js";
+import type { LateSend, BillRequestCommand } from "./drafts-api.js";
 import {
   type MoveBillRevisions,
   type MoveBillTarget,
@@ -725,12 +725,6 @@ export class OrdersApi extends FloorApi {
       command,
       options.signal,
     );
-  }
-  askOrderDeadEnds(workingOrderId: string, toZoneId?: string): Promise<DeadEndAnswer> {
-    return this.#request("/api/dead-ends/order", "POST", {
-      workingOrderId,
-      ...(toZoneId === undefined ? {} : { toZoneId }),
-    });
   }
   /** Record or take back the party's bill request → `POST /api/parties/:partyId/bill-request`.
    * `billRequestedAt` is null once taken back. */

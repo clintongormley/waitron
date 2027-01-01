@@ -1474,8 +1474,7 @@ describe("till-app: paying a table from a handheld", () => {
       .mockImplementation((_id, request) =>
         request.kind === "contribution" ? Promise.resolve(contribution) : whole,
       );
-    const askOrderDeadEnds = vi.fn().mockResolvedValue({ sends: false });
-    const { el } = await mountApp(onPhone({ previewBillPayment, askOrderDeadEnds }));
+    const { el } = await mountApp(onPhone({ previewBillPayment }));
     const order = await openPhoneTable(el);
     const saves = drafts.saveDraft.mock.calls.length;
     await pressPaySheet(el, order);
@@ -1492,7 +1491,6 @@ describe("till-app: paying a table from a handheld", () => {
     expect(charge()?.disabled).toBe(false);
     expect(text(charge())).toBe(`Charge ${money("30.00")}`);
     expect(drafts.saveDraft).toHaveBeenCalledTimes(saves);
-    expect(askOrderDeadEnds).not.toHaveBeenCalled();
     expect(sent()).toEqual([]);
   });
 

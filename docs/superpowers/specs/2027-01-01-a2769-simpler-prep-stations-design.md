@@ -94,6 +94,50 @@ files:
 - apps/server/src/till-api.unroutable-dish.test.ts
 - docs/superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md
 
+### Part 1c. Paying and moving stored orders
+
+**Reuse search.** Searching apps and packages for `askStoredDeadEnds`, `askOrderDeadEnds`
+and `setMakeAt` found one question shared by payment preview and moves both ways
+between a table and the counter. Go straight to the existing price and move requests.
+Keep the bill checks, the allergy question and the closed-zone confirmation.
+A station refusal ends the move. The draft and sale questions are separate work.
+
+**Current design and pieces used.** Section 1 removes the stored question. Keep the existing
+payment and move screens and their controls. No new screen or wording.
+
+Check that both retired addresses answer 404 on a parked order, that a refused move
+stops after one attempt and that a basket reload during the price check prevents Charge.
+The watcher cleared retiring the two requests' own test cases on 1 January at 15:24.
+
+Land-check:
+product: 30-65
+tests: 45-95
+files:
+- apps/server/src/attendance-line-service.test.ts
+- apps/server/src/bill-editing.order-writers.test.ts
+- apps/server/src/custom-item-edits.test.ts
+- apps/server/src/move-bill.ts
+- apps/server/src/move-would-send.ts
+- apps/server/src/online-payment.test.ts
+- apps/server/src/till-api*.ts
+- apps/server/src/till-device-proof.test.ts
+- apps/server/src/till-draft-routes.ts
+- apps/server/src/till-order-line-routes.ts
+- apps/server/src/working-order-context.ts
+- apps/till/src/api/client*.test.ts
+- apps/till/src/api/drafts-api.ts
+- apps/till/src/api/orders-api.ts
+- apps/till/src/screens/held-order-move.ts
+- apps/till/src/screens/station-choices.ts
+- apps/till/src/screens/table-bill-actions*.ts
+- apps/till/src/state/bill-payment-checks.ts
+- apps/till/src/state/stored-dead-ends.ts
+- apps/till/src/state/till-app-types.ts
+- apps/till/src/state/till-table-*.ts
+- apps/till/src/till-app-*.test.ts
+- apps/till/src/till-app.ts
+- docs/superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md
+
 ## 2. One rule for a closed station
 
 `routing[1]`, `routing[3]`, `routing[9]`, `routing[10]`, `printing[9]`, `calendar[3]`. If a station is closed today or has been deleted, its dishes
