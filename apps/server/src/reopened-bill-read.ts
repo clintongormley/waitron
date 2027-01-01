@@ -71,7 +71,6 @@ export async function readBillReopening(
       revision: workingOrders.revision,
       status: workingOrders.status,
       collectedAt: workingOrders.collectedAt,
-      kitchenTicketed: workingOrders.kitchenTicketed,
       scheduled: collectionSchedule.orderId,
       partyId: workingOrders.partyId,
       partyState: parties.state,
@@ -97,8 +96,7 @@ export async function readBillReopening(
   if (reopenedAt === null) {
     const clearOfHandover =
       partyId !== null ||
-      (found.status === "settled" &&
-        (found.collectedAt !== null || (!found.kitchenTicketed && found.scheduled === null))) ||
+      (found.status === "settled" && (found.collectedAt !== null || found.scheduled === null)) ||
       (await isLeftUnpaid(tx, billId));
     const mayReopen = clearOfHandover && (await reopenable(tx, billId));
     return {

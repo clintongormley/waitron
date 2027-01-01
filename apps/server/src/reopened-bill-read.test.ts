@@ -196,11 +196,11 @@ describe("GET /api/working-orders/:id/reopening on a closed bill", () => {
     expect(ok(await reopening(bill.tabId))).toMatchObject({ mayReopen: true });
   });
 
-  it("offers a kitchen order only after payment and handover", async () => {
+  it("offers a kitchen order once it is paid, before and after it is handed over", async () => {
     const counter = await placedIssuedBill(venue, TORTE);
     expect(ok(await reopening(counter))).toMatchObject({ mayReopen: false });
     await payInCash(venue, counter, "18.00");
-    expect(ok(await reopening(counter))).toMatchObject({ mayReopen: false });
+    expect(ok(await reopening(counter))).toMatchObject({ mayReopen: true });
     await inTx(venue, (tx) => handOverOrder(tx, venue.cfg, counter));
     expect(ok(await reopening(counter))).toMatchObject({ mayReopen: true });
   });

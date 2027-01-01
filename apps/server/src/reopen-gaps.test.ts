@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -9,6 +10,7 @@ import { ask, giveBackBody, tenderOf } from "./testing/full-invoice-give-back.js
 import * as orders from "./testing/order-venue.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { listCounterWaiting } from "./working-order-counter.js";
 import "./errors.js";
 
 let venue: orders.OrderVenue;
@@ -132,4 +134,35 @@ it("gives back the tip alone of a guest's own receipt, before the bill is paid a
   ok(await refund(tabId, ownId, "0.00", { tip: "27.00" }));
   await closeUnchanged(tabId);
   expect(await read(tabId)).toEqual({ ...closed, tips: "0.00" });
+});
+
+it("takes 5.00 off a Counter order paid and not handed over, which then waits at the Counter again and is handed over", async () => {
+  const billId = await orders.placedIssuedBill(venue, "Octopus");
+  ok(await orders.collect(venue, billId, "20.00"));
+  const waiting = async () =>
+    (await listCounterWaiting(venue))
+      .filter(({ id }) => id === billId)
+      .map(({ status, canHandOver, total }) => ({ status, canHandOver, total }));
+  expect(await waiting()).toEqual([{ status: "settled", canHandOver: true, total: "20.00" }]);
+  const { filed } = await read(billId);
+
+  expect(await mayReopen(billId)).toBe(true);
+  await reopen(billId);
+  ok(await discountDish(billId, "Octopus", "5.00"));
+  const { id } = venue.db.get<{ id: string }>(
+    sql`select id from bill_payments where working_order_id = ${billId}`,
+  )!;
+  ok(await refund(billId, id, "5.00", { overpaid: true }));
+  await closeReopenedByPrint(billId);
+
+  expect(await read(billId)).toEqual({
+    ...paidExactly,
+    total: "15.00",
+    tips: "0.00",
+    corrected: [-500],
+    filed: filed + 1,
+  });
+  expect(await waiting()).toEqual([{ status: "settled", canHandOver: true, total: "15.00" }]);
+  await post(`orders/${billId}/collect`, { submissionId: randomUUID() });
+  expect(await waiting()).toEqual([]);
 });
