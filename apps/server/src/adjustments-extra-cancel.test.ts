@@ -40,7 +40,8 @@ import {
   type AdjustmentVenue,
 } from "./testing/adjustment-venue.js";
 import { offerProducts } from "./testing/zone-offers.js";
-import { attachPrinterToStation, detachPrinterFromStation } from "./station-printers.js";
+import { attachPrinterToStation } from "./station-printers.js";
+import { detachPrinterFromStation } from "./testing/station-printers.js";
 import "./errors.js";
 
 // Cancelling one extra of a dish the kitchen already has (B11g): the kitchen is told which extra to

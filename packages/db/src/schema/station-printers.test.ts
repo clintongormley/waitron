@@ -55,7 +55,7 @@ describe("station printer list mapping", () => {
     const station = await seedStation("Kitchen");
     const printer = await seedPrinter("Kitchen printer", "poll-control");
     await seedMapping(station, printer);
-    const [row] = await inTx((tx) => readStationPrinterPairs(tx, { stationIds: [station] }));
+    const [row] = await inTx((tx) => readStationPrinterPairs(tx));
     expect(row!.stationId).toBe(station);
     expect(row!.printerId).toBe(printer);
     const cleared = await inTx((tx) =>
@@ -67,6 +67,6 @@ describe("station printer list mapping", () => {
     );
     expect(cleared).toHaveLength(1);
     expect(cleared[0]!.printerIds).toEqual([]);
-    expect(await inTx((tx) => readStationPrinterPairs(tx, { stationIds: [station] }))).toEqual([]);
+    expect(await inTx((tx) => readStationPrinterPairs(tx))).toEqual([]);
   });
 });

@@ -49,7 +49,8 @@ import { VENUE_SERVICE } from "./modules.js";
 import { fireGroup } from "./order-group-release.js";
 import { readCurrentOrders } from "./order-group-reads.js";
 import { placeGroupedRound, submitGroups } from "./testing/group-submit-fixture.js";
-import { attachPrinterToStation, detachPrinterFromStation } from "./station-printers.js";
+import { attachPrinterToStation } from "./station-printers.js";
+import { detachPrinterFromStation } from "./testing/station-printers.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import {
   inTx,

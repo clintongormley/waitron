@@ -27,7 +27,8 @@ import {
   MAX_DELIVERY_ATTEMPTS,
 } from "@waitron/printing";
 import { createStation } from "./kitchen.js";
-import { attachPrinterToStation, detachPrinterFromStation } from "./station-printers.js";
+import { attachPrinterToStation } from "./station-printers.js";
+import { detachPrinterFromStation } from "./testing/station-printers.js";
 import { recentFailedPrintJobs } from "./print-job-move.js";
 import { printJobInTrouble } from "./print-job-trouble.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";

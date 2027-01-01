@@ -29,7 +29,8 @@ import type { DeviceRequestConfig } from "./trading-context.js";
 
 import { deviceRequestCfg } from "./testing/session-device.js";
 import { createStation } from "./kitchen.js";
-import { attachPrinterToStation, detachPrinterFromStation } from "./station-printers.js";
+import { attachPrinterToStation } from "./station-printers.js";
+import { detachPrinterFromStation } from "./testing/station-printers.js";
 import { createTable } from "./testing/live-table.js";
 import { listPrintProblems, ordersWithPrintProblem } from "./kitchen-ticket-problems.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";

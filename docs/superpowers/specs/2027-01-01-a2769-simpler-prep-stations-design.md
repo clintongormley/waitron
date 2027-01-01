@@ -22,8 +22,8 @@ and the kitchen, station and print files in `apps/server/src`, at 789f40b1af.
 | Two small ones (past calendar days; late Bluetooth answers) | Do it |
 
 The owner also marked these steps to simplify: a new station as the default, the late minutes, the second save of a new
-station, printers saved one at a time, the separate station check for periods, and the refusal when a period's menu
-sells nothing in the row.
+station, printers saved one at a time and the separate station check for periods. The watcher clarified on 1 January 2027
+that the menu check in section 4 stays for new or changed choices.
 
 **Checks on requests stay** (owner, the same day): see section 6 of the
 [A2763 design](2027-01-01-a2763-menu-code-tidy-up-design.md). Nothing here removes the only check on a request.
@@ -171,8 +171,9 @@ This replaces the 1 October and 29 November decisions that a routing change asks
 - A new station is saved whole, in one step. Its printers are saved as one list.
 - Adding a station can no longer make it the default. Routes does that.
 - One check that a station is still there, for a route and for its period choices.
-- **Delete the refusal when a period's menu sells nothing in the row.** Routes doesn't offer such a period, and marks a saved one that
-  stops applying. The choice does nothing, so no data is at risk.
+- **Keep the refusal for new or changed choices** (watcher, 1 January 2027). If the period's menu sells nothing in
+  the row, refuse a new or changed choice but allow a saved choice to stay unchanged.
+  The owner marked this refusal for simplification and was told on 1 January at 15:16 that it stays for new or changed choices only.
 - Delete the three station and printer requests, and the second set of station calls, that nothing uses.
 
 ## 5. Kitchen tickets and the pass

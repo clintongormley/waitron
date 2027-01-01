@@ -40,7 +40,6 @@ import { closeStationForToday, setProfileKitchenScreens } from "@waitron/venue-s
 import { deleteDevice } from "./device-delete.js";
 import { deleteStation, readStationDeleteImpact } from "./station-delete.js";
 import { createStation, listStations, updateStation, setDefaultStation } from "./kitchen.js";
-import { listStationPrinters } from "./station-printers.js";
 import {
   inTx,
   setupPartyVenue,
@@ -472,7 +471,6 @@ describe("permanent station deletion", () => {
       () => inTx(v, (tx) => deleteStation(tx, id)),
       () => inTx(v, (tx) => updateStation(tx, id, {})),
       () => inTx(v, (tx) => setDefaultStation(tx, id)),
-      () => inTx(v, (tx) => listStationPrinters(tx, { stationId: id })),
     ])
       await expect(action()).rejects.toMatchObject({
         code: "station.not_found",

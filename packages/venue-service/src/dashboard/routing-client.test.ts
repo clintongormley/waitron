@@ -33,13 +33,16 @@ it("loads the routing and station context, including each station printer assign
       defaultStationId: null,
       stations: [],
     },
-    "/management-api/stations": [{ id: "bar", name: "Bar" }],
+    "/management-api/stations": [
+      { id: "bar", name: "Bar" },
+      { id: "grill", name: "Grill" },
+    ],
     "/management-api/categories": [],
     "/management-api/zones": [],
     "/management-api/products": [],
     "/management-api/printers": [],
     "/management-api/devices": [],
-    "/management-api/stations/bar/printers": [{ stationId: "bar", printerId: "receipt" }],
+    "/management-api/printer-stations": [{ stationId: "bar", printerId: "receipt" }],
   };
   const request = vi.fn(async (path: string) => responses[path]);
   const view = await new PrepStationsApi(request as DashboardRequest).load();
@@ -100,7 +103,7 @@ it("uses passive reads for the background routing refresh", async () => {
   const background = new PrepStationsApi(request as DashboardRequest, liveData).background;
   expect(background.liveData).toBe(liveData);
   await background.load();
-  expect(request).toHaveBeenCalledTimes(7);
+  expect(request).toHaveBeenCalledTimes(8);
   expect(
     (request.mock.calls as unknown as [string, string, unknown, { passive: boolean }][]).every(
       (call) => call[3]?.passive === true,

@@ -154,7 +154,7 @@ const request = (async (path: string) => {
   if (path === "/management-api/venue-service") return venueServiceModel(model.departments);
   if (path.endsWith("/opening-hours")) return model;
   if (
-    ["stations", "categories", "zones", "products", "printers", "devices"].some(
+    ["stations", "categories", "zones", "products", "printers", "devices", "printer-stations"].some(
       (name) => path === `/management-api/${name}`,
     )
   )

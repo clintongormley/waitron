@@ -1106,7 +1106,7 @@ it.each([
             "/management-api/zones",
             "/management-api/products",
             "/management-api/printers",
-            "/management-api/stations/bar/printers",
+            "/management-api/printer-stations",
           ].includes(url)
         )
           return [] as never;

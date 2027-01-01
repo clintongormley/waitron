@@ -24,7 +24,8 @@ import {
 import { createPrinter } from "@waitron/printing";
 import { clearRoutingCell, setRoutingCell } from "@waitron/venue-service";
 import { createStation } from "./kitchen.js";
-import { attachPrinterToStation, detachPrinterFromStation } from "./station-printers.js";
+import { attachPrinterToStation } from "./station-printers.js";
+import { detachPrinterFromStation } from "./testing/station-printers.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import {
   adjustments,

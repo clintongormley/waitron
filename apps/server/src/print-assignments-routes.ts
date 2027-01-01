@@ -13,7 +13,7 @@ import type { Hono } from "hono";
 import { VENUE_SERVICE } from "./modules.js";
 import type { PrintPermissionGate } from "./print-api-deps.js";
 import { run } from "./print-api-errors.js";
-import { listStationPrinters, putPrinterOnEveryStation } from "./station-printers.js";
+import { putPrinterOnEveryStation } from "./station-printers.js";
 
 const PROFILE_PRINTER_ROLE_ORDER = [
   "receipt",
@@ -87,15 +87,6 @@ export function mountPrintAssignmentRoutes(
   gated: PrintPermissionGate,
   log: Logger,
 ): void {
-  app.get("/management-api/stations/:sid/printers", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const stationId = requireUuidParam(c.req.param("sid"), "StationId");
-      const rows = await gated(sessionId, (tx) => listStationPrinters(tx, { stationId }));
-      return c.json(rows);
-    }),
-  );
-
   app.post("/management-api/printers/:pid/stations", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
