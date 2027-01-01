@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import {
   BOOKINGS_CUSTOMERS,
   checkOffer,
@@ -17,7 +18,9 @@ import {
 import { createServiceZone, replaceMenuWeek } from "@waitron/venue-service";
 import { eq, sql } from "drizzle-orm";
 import { expect } from "vitest";
+import { createPublicMenuView } from "../customer-menu-public-view.js";
 import { readLayout, saveLayout } from "../floor-plan.js";
+import { ALL_MODULES } from "../modules.js";
 import { moduleCoreServices } from "../parties.js";
 import { defaultLayout } from "./floor-sets.js";
 import { setsDepartment } from "./floor-today-venue.js";
@@ -27,6 +30,39 @@ export const monday = new Date("2026-10-12T10:00Z");
 export const friday = "2026-10-16";
 type Profile = NonNullable<Parameters<typeof paintDay>[3][string]>;
 type Ask = { party: number; zoneId?: string | null; changing?: string };
+
+type Guests = NonNullable<Parameters<typeof createPublicMenuView>[4]>;
+/** The guests' half of the menu server, as the installed bookings module serves it. */
+export function bookingView(db: Database, room: Guests["room"], over: Partial<Guests> = {}) {
+  const { bookingGuests, bookingGuestSaves } = ALL_MODULES.find((m) => m.bookingGuests)!;
+  return createPublicMenuView(db, "en", undefined, undefined, {
+    reader: bookingGuests!,
+    saves: bookingGuestSaves!,
+    ring: { current: { version: 1, key: Buffer.alloc(32, 7) } },
+    core: { describeAdvances: async () => [] },
+    log: () => {},
+    room,
+    now: () => monday,
+    ready: () => true,
+    ...over,
+  });
+}
+export const asked = (over: object = {}) => ({
+  submissionId: randomUUID(),
+  kind: "booking",
+  address: "room",
+  party: 2,
+  zone: null,
+  date: friday,
+  time: "21:00",
+  name: "Laura Vega",
+  phone: "+34 600 000 002",
+  email: "laura@example.com",
+  allergens: [],
+  note: null,
+  language: "es",
+  ...over,
+});
 
 /** A restaurant open every evening from 20:00 to 01:00 except on Wednesday, seen on Monday. */
 export async function bookingRestaurant(

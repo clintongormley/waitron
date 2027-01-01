@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto";
-import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { guestBuild } from "./testing/guest-build.js";
 import { ALL_MODULES } from "./modules.js";
@@ -24,7 +22,13 @@ import {
 } from "@waitron/bookings";
 import { seeded } from "@waitron/bookings/testing/seeded.js";
 import { createDepartment, saveSpecialDay } from "@waitron/venue-service";
-import { bookingRestaurant, friday, monday } from "./testing/booking-restaurant.js";
+import {
+  asked,
+  bookingRestaurant,
+  bookingView,
+  friday,
+  monday,
+} from "./testing/booking-restaurant.js";
 import { inTx, seat } from "./testing/party-venue.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -34,38 +38,8 @@ const restaurant = (seats: Parameters<typeof bookingRestaurant>[1]) =>
 
 const couple = { party: 2 };
 
-type Guests = NonNullable<Parameters<typeof createPublicMenuView>[4]>;
-/** The guests' half of the menu server, as the installed bookings module serves it. */
-function guestView(room: Guests["room"], over: Partial<Guests> = {}) {
-  const { bookingGuests, bookingGuestSaves } = ALL_MODULES.find((m) => m.bookingGuests)!;
-  return createPublicMenuView(suite.db, "en", undefined, undefined, {
-    reader: bookingGuests!,
-    saves: bookingGuestSaves!,
-    ring: { current: { version: 1, key: Buffer.alloc(32, 7) } },
-    core: { describeAdvances: async () => [] },
-    log: () => {},
-    room,
-    now: () => monday,
-    ready: () => true,
-    ...over,
-  });
-}
-const asked = (over: object = {}) => ({
-  submissionId: randomUUID(),
-  kind: "booking",
-  address: "room",
-  party: 2,
-  zone: null,
-  date: friday,
-  time: "21:00",
-  name: "Laura Vega",
-  phone: "+34 600 000 002",
-  email: "laura@example.com",
-  allergens: [],
-  note: null,
-  language: "es",
-  ...over,
-});
+type GuestView = Parameters<typeof bookingView>;
+const guestView = (room: GuestView[1], over?: GuestView[2]) => bookingView(suite.db, room, over);
 
 it("takes guests only when the department is open, up to the furthest day", async () => {
   const r = await restaurant({ inside: [4], terrace: [] });
