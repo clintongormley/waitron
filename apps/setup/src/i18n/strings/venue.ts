@@ -135,6 +135,7 @@ export const venueEn = {
   "venue.hint.city": "Town or city",
   "venue.help.province":
     "The province must match the postal code. It determines the fiscal territory and time zone.",
+  "venue.hint.imported_day_start": "You can change this time in Venue settings after setup.",
   "venue.help.day_cutover":
     "Sales before this time belong to the previous business day. Choose a time when the venue is closed. Table bills still open then get their receipt, without printing.",
 
@@ -386,6 +387,8 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.hint.city": "Pueblo o ciudad",
   "venue.help.province":
     "La provincia debe corresponder al código postal. Determina el territorio fiscal y la zona horaria.",
+  "venue.hint.imported_day_start":
+    "Puedes cambiar esta hora en Ajustes del local después de la configuración.",
   "venue.help.day_cutover":
     "Las ventas anteriores a esta hora pertenecen al día comercial anterior. Elige una hora en que el local esté cerrado. Las cuentas de mesa que sigan abiertas entonces reciben su ticket, sin imprimirlo.",
 
@@ -642,6 +645,8 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.hint.city": "Poble o ciutat",
   "venue.help.province":
     "La província ha de correspondre al codi postal. Determina el territori fiscal i el fus horari.",
+  "venue.hint.imported_day_start":
+    "Pots canviar aquesta hora a Ajustos del local després de la configuració.",
   "venue.help.day_cutover":
     "Les vendes fetes abans d’aquesta hora compten per al dia comercial anterior. Tria una hora en què el local estigui tancat. Quan arriba aquesta hora, Waitron emet el tiquet dels comptes de taula que encara estan oberts sense imprimir-lo.",
 
@@ -779,6 +784,8 @@ export const venueValencia = {
     "Waitron no ha pogut confirmar que el servidor de correu haja acceptat el missatge de prova.",
   "venue.staff_language.en": "Anglés",
   "venue.hint.postal_code": "Servix per a suggerir la província",
+  "venue.hint.imported_day_start":
+    "Pots canviar esta hora en Ajustos del local després de la configuració.",
   "venue.help.day_cutover":
     "Les vendes fetes abans d’esta hora compten per al dia comercial anterior. Tria una hora en què el local estiga tancat. Quan arriba esta hora, Waitron emet el tiquet dels comptes de taula que encara estan oberts sense imprimir-lo.",
   "venue.error.postal_code": "Indica un codi postal vàlid que corresponga a la província.",

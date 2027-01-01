@@ -8068,13 +8068,9 @@ file is refused as outdated; nothing converts it. The "export with editable buil
 
 ### Same ids and configuration format 73 (2026-12-24, A2370)
 
-**Opening hours (A2441, 2026-12-26).** If you choose a different business day start in Live setup,
-opening hours can split across two business days, even for a whole day. An all-day week
-stays open all day. You keep the named dates. One-off hours before the business day of
-export are left out. If the hours cannot move, setup names the original day and keeps
-your choices. This conversion does not cover staffing hours. Each
-exported opening-hours id can be used once. An extra piece gets a new id and joined pieces
-keep one id. See `import-hours.test.ts` in venue-service and `configuration-transfer.hours.test.ts`
+**Opening hours (A2769, 2027-01-01).** When you import a venue, Your venue shows the business
+day start from the file. You can change it in Venue settings after setup. The claim and import
+refuse a different start. See `first-fiscal-setup.e2e.test.ts` and `configuration-transfer.hours.test.ts`
 in the server.
 
 An import keeps the ids in the file, so the venue's and departments' chosen printers and the
@@ -8228,8 +8224,8 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   can differ. `finish()` reads both again, since the wait takes minutes: a new mail login goes into live, a
   new certificate is refused, because the tax agency's test was made with the other. Test: "a
   certificate replaced in practice during the wait is refused: the test was made with the other".
-  Opening hours move to live's start of day. Tests: "with another tax ID practice's
-  certificate is never opened" and "hours that cannot be converted are refused before any wait".
+  Live keeps practice's business day start and opening hours. Tests: "with another tax ID practice's
+  certificate is never opened" and "a different start of day is refused before any wait".
 - Sales, payments, refunds, invoice records and series stay in practice. The box id changes
   after the first four characters. On a connected box, the swap moves Live’s new `cloud/`
   folder into place and sets practice’s folder aside. See [the signed switch](cloud-connection.md#finishing-a-signed-switch-to-live),

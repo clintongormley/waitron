@@ -1137,8 +1137,13 @@ export class SetupVenueScreen extends LitElement {
     const demoName = this.#demo && key === "name";
     const help = !hasHint(key) ? this.#help(key) : demoName ? this.#help("name") : nothing;
     const code = key === "taxId";
-    const locked = key === "taxId" && this.certificateTaxId;
-    const source = locked ? t("venue.hint.certificate_tax_id") : "";
+    const imported = key === "dayCutover" && this.draft.configurationImport;
+    const locked = imported || (code && this.certificateTaxId);
+    const source = imported
+      ? t("venue.hint.imported_day_start")
+      : locked
+        ? t("venue.hint.certificate_tax_id")
+        : "";
     return html`<wt-input
         @keydown=${(e: KeyboardEvent) => submitOnEnter(e, this.shadowRoot!.querySelector<HTMLElement>("[data-test=next]"))}
         class=${locked ? "field with-hint" : "field"}
@@ -1159,7 +1164,7 @@ export class SetupVenueScreen extends LitElement {
         .value=${this.values[key]}
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onField(key, e)}
         >${help}</wt-input
-      >${locked ? html`<p class="field-hint" aria-hidden="true" data-test="certificate-tax-id-source">${source}</p>` : nothing}`;
+      >${locked ? html`<p class="field-hint" aria-hidden="true" data-test=${imported ? "imported-day-start" : "certificate-tax-id-source"}>${source}</p>` : nothing}`;
   }
 
   /** Not a change to the draft: reporting one here would close the unsaved-changes question, whose

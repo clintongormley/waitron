@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { importHours } from "@waitron/venue-service";
 import {
+  assertImportedDayStart,
   validateConfigurationBundle,
   importConfigurationTables as importTables,
   type ConfigurationBundle,
@@ -17,27 +17,8 @@ export function freezeImportedHours(
   cutover: string,
   newTaxpayer: boolean,
 ) {
-  withImportedHours(staged.bundle, cutover);
+  assertImportedDayStart(staged.bundle, cutover);
   return { digest: createHash("sha256").update(staged.artifact).digest("hex"), newTaxpayer };
-}
-
-/** Moves the opening hours to a day that starts at `cutover`. */
-export function withImportedHours<Bundle extends ConfigurationBundle>(
-  bundle: Bundle,
-  cutover: string,
-): Bundle {
-  const from = bundle.venue.dayCutover.slice(0, 5);
-  const to = cutover.slice(0, 5);
-  if (from === to || !bundle.tables.opening_hours?.length) return bundle;
-  const opening_hours = importHours(bundle.tables, from, to, {
-    timeZone: bundle.venue.timeZone,
-    createdAt: bundle.createdAt,
-  });
-  return {
-    ...bundle,
-    venue: { ...bundle.venue, dayCutover: to + ":00" },
-    tables: { ...bundle.tables, opening_hours },
-  };
 }
 
 /** Imports a setup file; a receipt printer that does not arrive working arrives deleted. */
@@ -60,11 +41,17 @@ export async function configurationImport(
   if (!staged) return {};
   const versions = await schemaVersionsByModule(store, modules);
   validateConfigurationBundle(staged.bundle, modules, versions);
-  const bundle = withImportedHours(staged.bundle, req.venue.dayCutover);
+  assertImportedDayStart(staged.bundle, req.venue.dayCutover);
   const carry = req.environment === "production" && !req.newTaxpayer;
   return {
     beforeCommit: (tx, result) =>
-      importConfigurationTables(tx, bundle, modules, versions, carry ? result.nodeId : undefined),
+      importConfigurationTables(
+        tx,
+        staged.bundle,
+        modules,
+        versions,
+        carry ? result.nodeId : undefined,
+      ),
   };
 }
 

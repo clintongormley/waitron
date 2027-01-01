@@ -356,7 +356,7 @@ it.each([
         });
         expect(refused).toMatchObject({
           status: 400,
-          body: { error: { code: "setup.import_hours", params: { date } } },
+          body: { error: { code: "setup.request_invalid", params: { field: "dayCutover" } } },
         });
       }
       const claim = await post("/setup-api/first-setup/claim", {

@@ -714,21 +714,14 @@ it("a tax agency test that does not apply does not end the run", async () => {
   expect(prepared.nodeId).toMatch(/^[0-9a-f-]{36}$/);
 });
 
-const unconvertible = { code: "setup.import_hours", params: { date: "2035-12-31" } };
+const wrongStart = { code: "setup.request_invalid", params: { field: "dayCutover" } };
 
-it("hours that cannot be converted are refused before any wait", async () => {
+it("a different start of day is refused before any wait", async () => {
   const practice = await practiceInUse();
   await nightHours(source.db, "2035-12-31");
   const request = ofVenue({ dayCutover: "03:00" });
-  await expect(practice.prepare(request)).rejects.toMatchObject(unconvertible);
+  await expect(practice.prepare(request)).rejects.toMatchObject(wrongStart);
   expect(waits).toEqual([]);
-});
-
-it("hours changed during the wait so that they cannot be converted are refused in the copy", async () => {
-  const practice = await practiceInUse(duringWait(() => nightHours(source.db, "2035-12-31")));
-  const prepared = await practice.prepare(ofVenue({ dayCutover: "03:00" }));
-  await expect(prepared.finish()).rejects.toMatchObject(unconvertible);
-  await prepared.close();
 });
 
 it("a live restaurant that fails a check is not handed over", async () => {
