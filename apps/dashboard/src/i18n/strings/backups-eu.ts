@@ -196,9 +196,7 @@ export const basqueBackups = {
   "backup.fault.stream_stopped_spare.reason":
     "Aldaketa berriak ez dira ordezko Waitron zerbitzarira iristen.{cause}",
   "backup.fault.stream_new_key.first": "Zuzeneko kopiak segurtasun-kopien gako berri bat behar du",
-  "backup.fault.stream_refused.first": "Zuzeneko kopia ukatu da",
-  "backup.fault.stream_refused.reason":
-    "Baliteke beste Waitron zerbitzari bat lokal honetako kopia segurtasun-kopien kokapen berean gordetzen aritzea.",
+  "backup.fault.stream_refused.first": "Zerbitzari honek zuzeneko kopia gelditu du",
   "backup.fault.stream_refused_spare.first":
     "Zerbitzari honek ordezko zerbitzarian kopiatzeari utzi dio",
   "backup.fault.stream_settings.first": "Zuzeneko kopia ez da hasi",
@@ -212,7 +210,7 @@ export const basqueBackups = {
     "Waitron Cloud zerbitzuak ez du zerbitzari hau onartzen",
   "backup.fault.location_refused_cloud.reason": "Aldaketa berriak ez dira iristen.",
   "backup.fault.stream_refused_cloud.reason":
-    "Agian beste zerbitzari bat ari da lokal honen kopia Waitron Cloud zerbitzuan gordetzen.",
+    "Baliteke beste zerbitzari batek fitxategi bat gorde izana lokal honetako zuzeneko kopian Waitron Cloud zerbitzuan. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu beste kokapen bat «Aldatu kokapena» erabiliz.",
   "backup.fault.location_refused.first":
     "Zure segurtasun-kopien kokapenak sarbidea ukatzen dio Waitron zerbitzari honi",
   "backup.fault.location_refused.reason":

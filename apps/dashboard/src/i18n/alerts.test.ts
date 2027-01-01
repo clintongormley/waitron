@@ -1003,14 +1003,14 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_refused",
       "pointer_changed",
-      "“Change location” in Backups only if",
-      "«Cambiar la ubicación» en Copias de seguridad solo si",
+      "If this box still serves your venue, configure a new backup location",
+      "Si este servidor sigue atendiendo el local, configura una ubicación nueva",
     ],
     [
       "backup.stream_refused",
       "pointer_newer_term",
-      "Restarting this box will not resume it",
-      "aunque reinicies el servidor",
+      "restarting this box won't restart them",
+      "no se reanudarán aunque lo reinicies",
     ],
     [
       "backup.stream_settings_unusable",
@@ -1942,7 +1942,7 @@ describe("regional backup and box alerts", () => {
     ],
     ["storage.space_low", { freeBytes: 500_000_000 }, /no es podrà guardar res/],
     ["storage.disk_full", {}, /no es pot guardar res/],
-    ["backup.stream_refused", { reason: "pointer_changed" }, /pot estar guardant la còpia/],
+    ["backup.stream_refused", { reason: "pointer_changed" }, /haja guardat un fitxer/],
   ] as const)("uses Valencian backup wording for %s with %j", (code, params, phrase) => {
     expect(alertMessage(code, params, "ca-ES-valencia")).toMatch(phrase);
   });
@@ -1978,10 +1978,7 @@ describe("regional backup and box alerts", () => {
     const params = { reason: "pointer_changed" };
     const location = alertMessage("backup.stream_refused", params, locale);
     expect(location).toContain(t("backup.front.change_location", locale));
-    expect(location).toContain(t("nav.backup", locale));
-    expect(location).toContain(
-      `Si un altre servidor ha substituït ${thisBox} servidor, apaga ${thisBox} servidor.`,
-    );
+    expect(location).toContain(`Si ${thisBox} servidor`);
     const standby = alertMessage("backup.stream_refused", { ...params, toSpare: true }, locale);
     expect(standby).toContain(
       locale === "ca-ES"
@@ -2763,7 +2760,7 @@ it("formats the archive date in a Basque backup alert", () => {
 it("names the Basque backup location control in the refusal", () => {
   const message = alertMessage("backup.stream_refused", { reason: "pointer_changed" }, "eu-ES");
   expect(message).toContain(t("backup.front.change_location", "eu-ES"));
-  expect(message).toContain(t("nav.backup", "eu-ES"));
+  expect(message).toContain("zerbitzari honek");
 });
 
 it("names the same missing tax address as the Basque till", () => {

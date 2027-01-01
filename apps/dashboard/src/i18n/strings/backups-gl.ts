@@ -190,9 +190,7 @@ export const galicianBackups = {
     "Os cambios novos non chegan ao servidor de reserva.{cause}",
   "backup.fault.stream_new_key.first":
     "A copia en directo precisa unha nova chave de copia de seguridade",
-  "backup.fault.stream_refused.first": "Rexeitouse a copia en directo",
-  "backup.fault.stream_refused.reason":
-    "Pode que outro servidor estea a gardar a copia deste local na mesma localización das copias de seguridade.",
+  "backup.fault.stream_refused.first": "Este servidor detivo a súa copia en directo",
   "backup.fault.stream_refused_spare.first":
     "Este servidor deixou de copiar no servidor de reserva",
   "backup.fault.stream_settings.first": "A copia en directo non se iniciou",
@@ -205,7 +203,7 @@ export const galicianBackups = {
   "backup.fault.location_refused_cloud.first": "Waitron Cloud está a rexeitar este servidor",
   "backup.fault.location_refused_cloud.reason": "Os cambios novos non chegan a Waitron Cloud.",
   "backup.fault.stream_refused_cloud.reason":
-    "Pode que outro servidor estea a gardar a copia deste local en Waitron Cloud.",
+    "Pode que outro servidor gardase un ficheiro na copia en directo deste local en Waitron Cloud. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura outra localización con «Cambia a localización».",
   "backup.fault.location_refused.first":
     "A localización das copias de seguridade está a rexeitar este servidor",
   "backup.fault.location_refused.reason":

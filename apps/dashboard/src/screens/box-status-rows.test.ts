@@ -638,7 +638,7 @@ describe("boxStatusRows", () => {
     };
     const { rows } = boxStatusRows({ ...health, stream }, []);
     expect(row(rows, "bucket").line).toContain(
-      "Another box may be writing this venue's copy to Waitron Cloud.",
+      "Another box may have saved a file to this venue's live backup in Waitron Cloud. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a different backup location with Change location.",
     );
   });
 

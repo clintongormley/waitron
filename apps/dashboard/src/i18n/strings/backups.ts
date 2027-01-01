@@ -166,9 +166,7 @@ export const catalanBackups = {
   "backup.fault.stream_stopped_spare.first": "La còpia al servidor de reserva no funciona",
   "backup.fault.stream_stopped_spare.reason": "Els canvis nous no hi arriben.{cause}",
   "backup.fault.stream_new_key.first": "La còpia en directe necessita una clau nova de les còpies",
-  "backup.fault.stream_refused.first": "S’ha rebutjat la còpia en directe",
-  "backup.fault.stream_refused.reason":
-    "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat.",
+  "backup.fault.stream_refused.first": "Aquest servidor ha aturat la còpia en directe",
   "backup.fault.stream_refused_spare.first":
     "Aquest servidor ha deixat de copiar al servidor de reserva",
   "backup.fault.stream_settings.first": "La còpia en directe no s’ha iniciat",
@@ -182,7 +180,7 @@ export const catalanBackups = {
   "backup.fault.location_refused_cloud.first": "Waitron Cloud està rebutjant aquest servidor",
   "backup.fault.location_refused_cloud.reason": "Els canvis nous no arriben a Waitron Cloud.",
   "backup.fault.stream_refused_cloud.reason":
-    "Pot ser que un altre servidor estigui desant la còpia d’aquest local a Waitron Cloud.",
+    "Pot ser que un altre servidor hagi desat un fitxer a la còpia en directe d’aquest local a Waitron Cloud. Les còpies en directe d’aquest servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació».",
   "backup.fault.location_refused.first":
     "La ubicació de la còpia de seguretat rebutja aquest servidor",
   "backup.fault.location_refused.reason":
@@ -448,14 +446,13 @@ export const valencianBackups = {
   "backup.fault.stream_stopped.first": "La còpia en directe està parada",
   "backup.fault.stream_refused_spare.first":
     "Este servidor ha deixat de copiar al servidor de reserva",
-  "backup.fault.stream_refused.reason":
-    "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat.",
+  "backup.fault.stream_refused.first": "Este servidor ha aturat la còpia en directe",
   "backup.fault.stream_settings_spare.reason":
     "No s’ha pogut fer servir amb seguretat la configuració d’este servidor. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
   "backup.fault.location_refused_cloud.first": "Waitron Cloud està rebutjant este servidor",
   "backup.fault.location_refused_cloud.reason": "Els canvis nous no arriben a Waitron Cloud.",
   "backup.fault.stream_refused_cloud.reason":
-    "Pot ser que un altre servidor estiga guardant la còpia d’este local a Waitron Cloud.",
+    "Pot ser que un altre servidor haja guardat un fitxer a la còpia en directe d’este local a Waitron Cloud. Les còpies en directe d’este servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si este servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació».",
   "backup.fault.location_refused.first":
     "La ubicació de la còpia de seguretat rebutja este servidor",
   "backup.fault.location_refused.reason":

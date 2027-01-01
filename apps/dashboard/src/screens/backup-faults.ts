@@ -188,10 +188,7 @@ const STREAM_FAULTS: Readonly<
       : copy(
           "failed",
           first(`stream_refused${spare}`),
-          // The bell's own words for this cause go on to say what to do.
-          !spare && reason === "pointer_changed"
-            ? why("stream_refused")
-            : listed(spare ? "standby_copy_refusal" : "bucket_copy_refusal", reason),
+          listed(spare ? "standby_copy_refusal" : "bucket_copy_refusal", reason),
         ),
   "backup.stream_settings_unusable": ({ reason, toCloud }, spare) =>
     toCloud

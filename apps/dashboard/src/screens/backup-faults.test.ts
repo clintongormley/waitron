@@ -138,7 +138,7 @@ describe("each block's first line and its button", () => {
       "The live backup has not started",
       "change_location",
     ],
-    ["copy refused", "copy", "danger", "The live backup was refused", null],
+    ["copy refused", "copy", "danger", "This box has stopped its live backup", null],
     [
       "copy needs a new backup key",
       "copy",
@@ -961,6 +961,24 @@ it.each([...LANGUAGES, "eu-ES"])(
       expect(alertMessage("backup.run_stopped", params, locale)).toBe(
         [found.line + ".", found.scheduled?.reason].join(" "),
       );
+    }
+  },
+);
+
+it.each([...LANGUAGES, "eu-ES"])(
+  "names Change location for a disputed personal or Cloud copy in %s",
+  (locale) => {
+    setLocale(locale);
+    for (const params of [
+      { reason: "pointer_changed" },
+      { reason: "pointer_newer_term" },
+      { reason: "pointer_changed", toCloud: true },
+    ]) {
+      const found = front({ alerts: [alert("backup.stream_refused", params)] });
+      const bell = alertMessage("backup.stream_refused", params, locale);
+      expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
+      expect(bell).toContain(t("backup.front.change_location", locale));
+      expect(bell.includes("Waitron Cloud")).toBe(!!params.toCloud);
     }
   },
 );

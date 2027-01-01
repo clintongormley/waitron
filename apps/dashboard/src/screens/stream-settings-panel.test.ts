@@ -890,9 +890,12 @@ describe("stream-settings-panel: once set up", () => {
   it.each([
     [
       "pointer_changed",
-      "Another box may be writing this venue's copy to the same backup location.",
+      "Another box may have saved a file to the same backup location. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a new backup location with Change location to restart live backups.",
     ],
-    ["pointer_newer_term", "Restarting this box will not resume it"],
+    [
+      "pointer_newer_term",
+      "Another box may have taken over this venue's live backup. Live backups on this box have been paused, and restarting this box won't restart them. If this box still serves your venue, configure a new, unused backup location or folder with Change location.",
+    ],
   ])("gives the matching guidance after %s", async (reason, hint) => {
     const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state: "refused", reason })));
     expect(text(el, "wt-lozenge")).toBe("Failed");

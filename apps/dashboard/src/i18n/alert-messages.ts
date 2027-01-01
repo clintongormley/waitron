@@ -52,18 +52,6 @@ const RETRY_DELETE_CA =
 const RETRY_DELETE_VA =
   " Això no impedeix fer còpies noves i les que ja tens estan segures. Este servidor ho tornarà a provar cada dia mentre la còpia estiga en marxa. Si el missatge persistix, reinicia este servidor des d’Estat del servidor.";
 
-const COPY_NEWER_CLAIM: Words = {
-  en: "The destination shows that another box may have taken over the copy. Restarting this box will not resume it.",
-  es: "El destino indica que otro servidor puede haber tomado el relevo de la copia. La copia seguirá detenida aunque reinicies el servidor.",
-  "eu-ES":
-    "Helmugaren arabera, baliteke beste Waitron zerbitzari batek kopiaren ardura hartu izana. Zerbitzari hau berrabiarazita ere, kopiak etenda jarraituko du.",
-  "gl-ES":
-    "O destino indica que outro servidor puido facerse cargo da copia. Reiniciar este servidor non retomará a copia.",
-  "ca-ES":
-    "La destinació indica que un altre servidor pot haver pres el relleu de la còpia. La còpia continuarà aturada encara que reiniciïs el servidor.",
-  "ca-ES-valencia":
-    "La destinació indica que un altre servidor pot haver pres el relleu de la còpia. La còpia continuarà parada encara que reinicies el servidor.",
-};
 const COPY_REFUSED: Words = {
   en: "No new changes from this box are reaching it.",
   es: "No le llegan cambios nuevos de este servidor.",
@@ -632,29 +620,25 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_refused": {
-    en: "The live backup was refused. {reason:bucket_copy_refusal} If another box replaced this one, switch this box off.",
-    es: "Se ha rechazado la copia en directo. {reason:bucket_copy_refusal} Si otro servidor sustituyó a este, apaga este servidor.",
-    "eu-ES":
-      "Zuzeneko kopia ukatu da. {reason:bucket_copy_refusal} Beste Waitron zerbitzari batek hau ordeztu badu, itzali hau.",
-    "gl-ES":
-      "Rexeitouse a copia en directo. {reason:bucket_copy_refusal} Se outro servidor substituíu este, apágao.",
-    "ca-ES":
-      "S’ha rebutjat la còpia en directe. {reason:bucket_copy_refusal} Si un altre servidor ha substituït aquest servidor, apaga aquest servidor.",
-    "ca-ES-valencia":
-      "S’ha rebutjat la còpia en directe. {reason:bucket_copy_refusal} Si un altre servidor ha substituït este servidor, apaga este servidor.",
+    en: "This box has stopped its live backup. {reason:bucket_copy_refusal}",
+    es: "Este servidor ha detenido su copia en directo. {reason:bucket_copy_refusal}",
+    "eu-ES": "Zerbitzari honek zuzeneko kopia gelditu du. {reason:bucket_copy_refusal}",
+    "gl-ES": "Este servidor detivo a súa copia en directo. {reason:bucket_copy_refusal}",
+    "ca-ES": "Aquest servidor ha aturat la còpia en directe. {reason:bucket_copy_refusal}",
+    "ca-ES-valencia": "Este servidor ha aturat la còpia en directe. {reason:bucket_copy_refusal}",
     variants: {
       toCloud: {
         mode: "replace",
-        en: "The live backup was refused. Another box may be writing this venue's copy to Waitron Cloud.",
-        es: "Se ha rechazado la copia en directo. Puede que otro servidor esté guardando la copia de este local en Waitron Cloud.",
+        en: "This box has stopped its live backup. Another box may have saved a file to this venue's live backup in Waitron Cloud. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a different backup location with Change location.",
+        es: "Este servidor ha detenido su copia en directo. Puede que otro servidor haya guardado un archivo en la copia en directo de este local en Waitron Cloud. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura otra ubicación con «Cambiar la ubicación».",
         "eu-ES":
-          "Zuzeneko kopia ukatu da. Agian beste zerbitzari bat ari da lokal honen kopia Waitron Cloud zerbitzuan gordetzen.",
+          "Zerbitzari honek zuzeneko kopia gelditu du. Baliteke beste zerbitzari batek fitxategi bat gorde izana lokal honetako zuzeneko kopian Waitron Cloud zerbitzuan. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu beste kokapen bat «Aldatu kokapena» erabiliz.",
         "gl-ES":
-          "Rexeitouse a copia en directo. Pode que outro servidor estea a gardar a copia deste local en Waitron Cloud.",
+          "Este servidor detivo a súa copia en directo. Pode que outro servidor gardase un ficheiro na copia en directo deste local en Waitron Cloud. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura outra localización con «Cambia a localización».",
         "ca-ES":
-          "S’ha rebutjat la còpia en directe. Pot ser que un altre servidor estigui desant la còpia d’aquest local a Waitron Cloud.",
+          "Aquest servidor ha aturat la còpia en directe. Pot ser que un altre servidor hagi desat un fitxer a la còpia en directe d’aquest local a Waitron Cloud. Les còpies en directe d’aquest servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació».",
         "ca-ES-valencia":
-          "S’ha rebutjat la còpia en directe. Pot ser que un altre servidor estiga guardant la còpia d’este local a Waitron Cloud.",
+          "Este servidor ha aturat la còpia en directe. Pot ser que un altre servidor haja guardat un fitxer a la còpia en directe d’este local a Waitron Cloud. Les còpies en directe d’este servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si este servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació».",
       },
       toSpare: {
         mode: "replace",
@@ -2615,20 +2599,42 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "Another box may be writing this venue's copy to the same backup location. Use “Change location” in Backups only if you know this box is serving the venue.",
-        es: "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad. Usa «Cambiar la ubicación» en Copias de seguridad solo si sabes que este servidor atiende al local.",
+        en: "Another box may have saved a file to the same backup location. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a new backup location with Change location to restart live backups.",
+        es: "Puede que otro servidor haya guardado un archivo en la misma ubicación de la copia de seguridad. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura una ubicación nueva con «Cambiar la ubicación» para reanudar las copias en directo.",
         "eu-ES":
-          "Baliteke beste Waitron zerbitzari bat lokal honetako kopia segurtasun-kopien kokapen berean idazten aritzea. Erabili «Aldatu kokapena» Segurtasun-kopiak atalean soilik ziur bazaude lokalak zerbitzari hau erabiltzen duela.",
+          "Baliteke beste zerbitzari batek fitxategi bat segurtasun-kopien kokapen berean gorde izana. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu kokapen berri bat «Aldatu kokapena» erabiliz zuzeneko kopiak berrabiarazteko.",
         "gl-ES":
-          "Pode que outro servidor estea a gardar a copia deste local na mesma localización das copias de seguridade. Usa «Cambia a localización», en «Copias de seguridade», só se sabes que este servidor é o que atende o local.",
+          "Pode que outro servidor gardase un ficheiro na mesma localización das copias de seguridade. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura unha localización nova con «Cambia a localización» para retomar as copias en directo.",
         "ca-ES":
-          "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació» a Còpies de seguretat només si saps que aquest servidor dona servei al local.",
+          "Pot ser que un altre servidor hagi desat un fitxer a la mateixa ubicació de la còpia de seguretat. Les còpies en directe d’aquest servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara dona servei al local, configura una ubicació nova amb «Canvia la ubicació» per reprendre les còpies en directe.",
         "ca-ES-valencia":
-          "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació» a Còpies de seguretat només si saps que este servidor dona servei al local.",
+          "Pot ser que un altre servidor haja guardat un fitxer a la mateixa ubicació de la còpia de seguretat. Les còpies en directe d’este servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si este servidor encara dona servei al local, configura una ubicació nova amb «Canvia la ubicació» per reprendre les còpies en directe.",
       },
-      pointer_newer_term: COPY_NEWER_CLAIM,
+      pointer_newer_term: {
+        en: "Another box may have taken over this venue's live backup. Live backups on this box have been paused, and restarting this box won't restart them. If this box still serves your venue, configure a new, unused backup location or folder with Change location.",
+        es: "Puede que otro servidor haya tomado el relevo de la copia en directo de este local. Las copias en directo de este servidor se han pausado y no se reanudarán aunque lo reinicies. Si este servidor sigue atendiendo el local, configura una ubicación o una carpeta nueva y sin usar con «Cambiar la ubicación».",
+        "eu-ES":
+          "Baliteke beste zerbitzari batek hartu izana lokal honetako zuzeneko kopiaren ardura. Zerbitzari honetako zuzeneko kopiak eten dira, eta zerbitzaria berrabiarazita ere ez dira berrabiaraziko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu erabili gabeko kokapen edo karpeta berri bat «Aldatu kokapena» erabiliz.",
+        "gl-ES":
+          "Pode que outro servidor se fixese cargo da copia en directo deste local. As copias en directo deste servidor puxéronse en pausa e non se retomarán aínda que o reinicies. Se este servidor segue atendendo o local, configura unha localización ou un cartafol novos e sen usar con «Cambia a localización».",
+        "ca-ES":
+          "Pot ser que un altre servidor hagi pres el relleu de la còpia en directe d’aquest local. Les còpies en directe d’aquest servidor s’han posat en pausa i no es reprendran encara que el reiniciïs. Si aquest servidor encara dona servei al local, configura una ubicació o una carpeta nova i sense usar amb «Canvia la ubicació».",
+        "ca-ES-valencia":
+          "Pot ser que un altre servidor haja pres el relleu de la còpia en directe d’este local. Les còpies en directe d’este servidor s’han posat en pausa i no es reprendran encara que el reinicies. Si este servidor encara dona servei al local, configura una ubicació o una carpeta nova i sense usar amb «Canvia la ubicació».",
+      },
     },
-    otherwise: COPY_REFUSED,
+    otherwise: {
+      en: "No new changes from this box are reaching it. If another box replaced this one, switch this box off.",
+      es: "No le llegan cambios nuevos de este servidor. Si otro servidor sustituyó a este, apaga este servidor.",
+      "eu-ES":
+        "Ez zaio Waitron zerbitzari honetako aldaketa berririk iristen. Beste Waitron zerbitzari batek hau ordeztu badu, itzali hau.",
+      "gl-ES":
+        "Non chegan cambios novos deste servidor. Se outro servidor substituíu este, apágao.",
+      "ca-ES":
+        "No hi arriben canvis nous d’aquest servidor. Si un altre servidor ha substituït aquest servidor, apaga aquest servidor.",
+      "ca-ES-valencia":
+        "No hi arriben canvis nous d’este servidor. Si un altre servidor ha substituït este servidor, apaga este servidor.",
+    },
   },
   standby_copy_refusal: {
     words: {

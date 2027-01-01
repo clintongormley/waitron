@@ -3392,9 +3392,7 @@ export const en = {
   "backup.fault.stream_stopped_spare.first": "The copy to the spare box is not running",
   "backup.fault.stream_stopped_spare.reason": "New changes are not reaching the spare box.{cause}",
   "backup.fault.stream_new_key.first": "The live backup needs a new backup key",
-  "backup.fault.stream_refused.first": "The live backup was refused",
-  "backup.fault.stream_refused.reason":
-    "Another box may be writing this venue's copy to the same backup location.",
+  "backup.fault.stream_refused.first": "This box has stopped its live backup",
   "backup.fault.stream_refused_spare.first": "This box has stopped copying to the spare box",
   "backup.fault.stream_settings.first": "The live backup has not started",
   "backup.fault.stream_settings.reason": "Its settings could not be used safely.",
@@ -3406,7 +3404,7 @@ export const en = {
   "backup.fault.location_refused_cloud.first": "Waitron Cloud is refusing this box",
   "backup.fault.location_refused_cloud.reason": "New changes are not reaching it.",
   "backup.fault.stream_refused_cloud.reason":
-    "Another box may be writing this venue's copy to Waitron Cloud.",
+    "Another box may have saved a file to this venue's live backup in Waitron Cloud. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a different backup location with Change location.",
   "backup.fault.location_refused.first": "Your backup location is refusing this box",
   "backup.fault.location_refused.reason":
     "Its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy.",
@@ -9160,9 +9158,7 @@ export const es: Record<StringKey, string> = {
   "backup.fault.stream_stopped_spare.reason":
     "Los cambios nuevos no llegan al servidor de reserva.{cause}",
   "backup.fault.stream_new_key.first": "La copia en directo necesita una nueva clave de las copias",
-  "backup.fault.stream_refused.first": "Se ha rechazado la copia en directo",
-  "backup.fault.stream_refused.reason":
-    "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad.",
+  "backup.fault.stream_refused.first": "Este servidor ha detenido su copia en directo",
   "backup.fault.stream_refused_spare.first":
     "Este servidor ha dejado de copiar en el servidor de reserva",
   "backup.fault.stream_settings.first": "La copia en directo no se ha iniciado",
@@ -9176,7 +9172,7 @@ export const es: Record<StringKey, string> = {
   "backup.fault.location_refused_cloud.first": "Waitron Cloud está rechazando este servidor",
   "backup.fault.location_refused_cloud.reason": "Los cambios nuevos no llegan a Waitron Cloud.",
   "backup.fault.stream_refused_cloud.reason":
-    "Puede que otro servidor esté guardando la copia de este local en Waitron Cloud.",
+    "Puede que otro servidor haya guardado un archivo en la copia en directo de este local en Waitron Cloud. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura otra ubicación con «Cambiar la ubicación».",
   "backup.fault.location_refused.first":
     "Tu ubicación de la copia de seguridad está rechazando este servidor",
   "backup.fault.location_refused.reason":
