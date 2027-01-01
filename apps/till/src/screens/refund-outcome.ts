@@ -89,7 +89,7 @@ export function deliverAfterRefund(
   { mayPrintReceipt }: RefundActions,
 ): void {
   const settled = prior && prior.status !== "settled" && balance.status === "settled";
-  if (open.receipt || did || settled) documentDelivery.payEmail.clear(open.billId);
+  if (did || settled) documentDelivery.payEmail.clear(open.billId);
   const windowSays = did && tellsUndelivered(open, mayPrintReceipt);
   if (settled) void documentDelivery.printOwedReceipt(open.billId, true, { says: !windowSays });
 }

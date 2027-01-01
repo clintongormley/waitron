@@ -124,7 +124,7 @@ function paidExactly() {
   box.bill = { ...box.bill, ...money };
   box.balance = { ...money, received: "40.00", payments: [paidCard([refundOf()])] };
 }
-/** The bill once it is closed with one correction. */
+/** The bill once somebody else has closed it. */
 function closedMeanwhile() {
   box.reopened = false;
   box.receipt = { saleId: "sale-r", workingOrderId: null };

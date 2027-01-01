@@ -1772,6 +1772,7 @@ it.each(["print", "email"])(
       }),
       requestEmailDelivery: answers({}),
     });
+    holdFromPay(el);
     await openRefund(el);
     await refundAndClose(el);
     await expect.poll(() => text(printOn(el))).toBe("Print on Barra");
@@ -1790,9 +1791,9 @@ it.each(["print", "email"])(
       .toEqual(
         way === "print" ? [[onBar], []] : [[], [["sale-corrected", ana, expect.any(String)]]],
       );
-    expect(emailed(api)).toEqual([]);
     inWindow(el, "[data-settlement-done]")!.click();
     await expect.poll(() => documentWindow(el)).toBeNull();
+    expect(emailed(api)).toEqual([]);
     expect(tableOrder(el).orderId).toBe("wo-4");
   },
 );
