@@ -176,6 +176,7 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
         wake();
       }
     };
+    // Listen before the first claim so a change during it cannot leave the agent waiting.
     const unsubscribe = deps.bus.subscribe((event) => {
       if (event.kind === "close") {
         end();
