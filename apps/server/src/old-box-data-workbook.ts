@@ -20,6 +20,7 @@ import type { HeardHoldings } from "./old-box-holdings.js";
 import { addDay, timeZoneOffsetMinutes } from "@waitron/shared";
 import { workforceUnreturnedDays } from "@waitron/workforce";
 import { attendanceSheet } from "./attendance-export-xlsx.js";
+import { ALL_MODULES } from "./modules.js";
 import { venueTimeZoneIn } from "./venue-time-zone.js";
 import { renderWorkbook, type Cell, type WorkbookSheet } from "./xlsx-workbook.js";
 
@@ -37,14 +38,13 @@ export interface OldBoxWorkbookInput {
   language: OutputLanguage;
 }
 
-/** The workbook's bytes and how many rows each tab lists, for the download's log line. */
+/** The workbook's bytes and how many rows Invoices lists, for the download's log line. */
 export interface OldBoxWorkbook {
   bytes: Uint8Array<ArrayBuffer>;
   /** `madeAt`'s date on the venue's calendar, `YYYY-MM-DD`, for the file's name. */
   madeOn: string;
   counts: {
     invoiceRows: number;
-    hoursRows?: number;
   };
 }
 
@@ -55,8 +55,7 @@ const pad = (value: number) => String(value).padStart(2, "0");
 
 /**
  * `at` on a clock `offset` minutes east of UTC, as `YYYY-MM-DD HH:MM:SS.mmm+HH:MM`, or to the
- * minute: the offset tells apart the two hours a clock change repeats. Not workforce's
- * `localWallClock`, which drops the milliseconds this file's cutoffs are compared to.
+ * minute: the offset tells apart the two hours a clock change repeats.
  */
 function wallClock(at: Date, offset: number, to: "ms" | "minute" = "ms"): string {
   const local = new Date(at.getTime() + offset * 60_000)
@@ -134,15 +133,13 @@ async function wholeChains(db: Database, seats: readonly Seat[]): Promise<Unretu
 /**
  * The venue's own working-time export of the days that hold an entry the main box lacks: every day
  * when its summary is missing or cannot be read. It starts a day earlier, for a shift that began the
- * evening before. Undefined when no entry is lacking or working hours are off.
+ * evening before. Undefined when no entry is lacking. People clock in whichever modules are on, so
+ * the exporter comes from every module.
  */
 async function hoursSheet(
-  { db, modules, mainHoldings, language }: OldBoxWorkbookInput,
+  { db, mainHoldings, language }: OldBoxWorkbookInput,
   name: string,
 ): Promise<WorkbookSheet | undefined> {
-  const exporter = selectTimeRecordExport(modules);
-  if (exporter === undefined || !modules.some((module) => module.name === "workforce"))
-    return undefined;
   const query = liveBackupQuery(db);
   const days = await workforceUnreturnedDays(query, mainHoldings?.holdings.workforce).catch(
     (error: unknown) => {
@@ -152,7 +149,7 @@ async function hoursSheet(
   );
   if (days === null) return undefined;
   // On the handle, not in `withTransaction`, whose `change_log` drain would write.
-  const format = await exporter.prepare(db, {
+  const format = await selectTimeRecordExport(ALL_MODULES)!.prepare(db, {
     period: { start: addDay(days.first, -1), end: addDay(days.last, 1) },
     audience: "standard",
     locale: language,
@@ -161,7 +158,7 @@ async function hoursSheet(
 }
 
 /**
- * The workbook an old main box makes, with each tab's row count: an Invoices tab listing, for each
+ * The workbook an old main box makes, with Invoices' row count: an Invoices tab listing, for each
  * module that fills the `unreturned` seat, the records the main box's summary does not show it
  * holds (all of them, for every module, when one module's part is not compared), each with its
  * invoice's accountant columns, one line per VAT rate; then `hoursSheet`'s tab.
@@ -242,12 +239,8 @@ export async function makeOldBoxWorkbook(input: OldBoxWorkbookInput): Promise<Ol
       ],
     },
   ];
-  const counts: OldBoxWorkbook["counts"] = { invoiceRows: rows.length };
   const hours = await hoursSheet(input, words.hoursSheet);
-  if (hours !== undefined) {
-    counts.hoursRows = hours.rows.length - 1;
-    sheets.push(hours);
-  }
+  if (hours !== undefined) sheets.push(hours);
   const madeOn = wallClock(input.madeAt, offsetAt(input.madeAt)).slice(0, 10);
-  return { bytes: await renderWorkbook(sheets), madeOn, counts };
+  return { bytes: await renderWorkbook(sheets), madeOn, counts: { invoiceRows: rows.length } };
 }

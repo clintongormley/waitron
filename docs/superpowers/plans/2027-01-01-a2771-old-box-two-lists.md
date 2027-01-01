@@ -23,7 +23,7 @@ Owner, 1 January 17:57: "Yes, two lists in one place (Recommended)". It replaces
 - **Which days:** find the first entry past the new box's last one, then export from the day **before** the
   earliest such entry to the day of the latest. Ran: a shift from 19:00 to 01:30 exported from the second day
   alone shows 0 minutes worked; from the day before, 390. No answer yet, or a different record at that
-  position: all days. Nothing lacking, or the module off: no tab.
+  position: all days. Nothing lacking: no tab. The tab does not depend on which modules are on.
 - **How it looks:** the format the venue already downloads, about 50 columns with code names as headings.
 - **The waiting start's copy of this page draws no download.** It has the same title and is drawn when the
   box's own list names another main box (`waiting-start.ts` 222-231).

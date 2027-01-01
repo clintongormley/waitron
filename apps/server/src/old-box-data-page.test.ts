@@ -425,7 +425,7 @@ describe("POST /old-box-data on the old box", () => {
 describe("the two tabs of POST /old-box-data", () => {
   const NODE = "00000000-0000-4000-8000-0000000000dd";
   const withHours = ALL_MODULES.filter((module) =>
-    ["fiscal", "workforce", "workforce-es"].includes(module.name),
+    ["fiscal-verifactu", "workforce", "workforce-es"].includes(module.name),
   );
   const files = async (response: Response) =>
     unzipSync(new Uint8Array(await response.arrayBuffer()));
@@ -578,7 +578,7 @@ describe("the two tabs of POST /old-box-data", () => {
     expect(xml).toContain("Last Day");
   });
 
-  it("gives Invoices alone when the new main box holds every entry, or working hours are off", async () => {
+  it("gives Invoices alone when the new main box holds every entry", async () => {
     await admin();
     await seedVenue(suite.db, { timeZone: "Europe/Madrid" });
     await clock(await seedNode(suite.db), await named("Ada"), "in", "2026-11-20T09:00:00.000Z");
@@ -587,14 +587,20 @@ describe("the two tabs of POST /old-box-data", () => {
       signIn,
     );
     expect(sheetNames(await files(held))).toEqual(["Invoices"]);
-    const off = await post(
-      appWith({ modules: withHours.filter((module) => module.name !== "workforce") }),
-      signIn,
-    );
-    expect(sheetNames(await files(off))).toEqual(["Invoices"]);
   });
 
-  it("logs the counts, never the clocked person's name", async () => {
+  it("gives Working hours while the country's work rules are switched off", async () => {
+    await admin();
+    await seedVenue(suite.db, { timeZone: "Europe/Madrid" });
+    await clock(await seedNode(suite.db), await named("Ada"), "in", "2026-11-20T09:00:00.000Z");
+    const response = await post(
+      appWith({ modules: withHours.filter((module) => module.name !== "workforce-es") }),
+      signIn,
+    );
+    expect(sheetNames(await files(response))).toEqual(["Invoices", "Working hours"]);
+  });
+
+  it("logs the invoice count, never the clocked person's name", async () => {
     await admin();
     const NAME = "Lucy Ferrer Bell";
     await seedVenue(suite.db);
@@ -605,10 +611,7 @@ describe("the two tabs of POST /old-box-data", () => {
     const xml = sheetNamed(await files(response), OLD_BOX_DATA_WORDS.en.hoursSheet)!;
     expect(xml).toContain(NAME);
     const downloaded = lines.find((line) => line.event === "old_box_data.downloaded");
-    expect(downloaded?.fields).toMatchObject({
-      invoiceRows: 0,
-      hoursRows: worksheetRows(xml).length - 1,
-    });
+    expect(downloaded?.fields).toMatchObject({ invoiceRows: 0 });
     expect(lines.length).toBeGreaterThan(0);
     for (const line of lines) expect(JSON.stringify(line)).not.toContain(NAME);
   });

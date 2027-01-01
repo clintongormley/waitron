@@ -87,8 +87,8 @@ function signInRefusal(
  * This box's data download, on its restricted page: a person holding `node.manage` signs
  * in and gets a workbook of its invoice records, those the main box lacks when `mainHoldings` has
  * heard the main box's summary, otherwise every one it holds, and the working hours of the days
- * holding entries it lacks. Nothing here writes to the venue database: the sign-in and the workbook only read it, and the attempt limit and the one-at-a-time
- * turn are kept in memory.
+ * holding entries it lacks. Nothing here writes to the venue database: the sign-in and the workbook
+ * only read it, and the attempt limit and the one-at-a-time turn are kept in memory.
  */
 export function oldBoxDataRoute(deps: OldBoxDataDeps): (app: Hono) => void {
   const throttle = deps.throttle ?? createPasswordThrottle();
