@@ -940,8 +940,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_bucket_unusable",
       {},
-      "The spare box is not receiving the restaurant's data: this box cannot reach it, or the spare is refusing this box. Sales continue.",
-      "El servidor de reserva no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor. Las ventas continúan.",
+      "The spare box isn't receiving this venue's data. This box can't contact the spare box, or the spare box is refusing this box. You can keep selling. Ensure that both boxes are on and connected to the network; copying will restart automatically.",
+      "El servidor de reserva no está recibiendo los datos de este local. Este servidor no puede contactar con el servidor de reserva, o el servidor de reserva lo está rechazando. Puedes seguir vendiendo. Comprueba que los dos servidores estén encendidos y conectados a la red; la copia se reanudará automáticamente.",
     ],
     [
       "backup.disabled",

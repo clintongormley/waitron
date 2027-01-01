@@ -182,6 +182,8 @@ export const galicianBackups = {
     "Esta copia non se gardou en ningún destino. As copias que xa tes non se ven afectadas. {cause}",
   "backup.fault.stream_starting.first": "Estase a iniciar a copia en directo",
   "backup.fault.stream_starting_spare.first": "Estase a iniciar a copia no servidor de reserva",
+  "backup.fault.stream_stopped_cloud.reason":
+    "Os cambios novos non se están a gardar en Waitron Cloud, pero podes seguir vendendo.{cause}",
   "backup.fault.stream_stopped.first": "A copia en directo está detida",
   "backup.fault.stream_stopped.reason":
     "Os cambios novos non chegan á localización das copias de seguridade.{cause}",
@@ -203,16 +205,18 @@ export const galicianBackups = {
   "backup.fault.stream_settings_spare.reason":
     "Este servidor non puido usar os seus propios axustes para copiar no servidor de reserva. Podes seguir vendendo, pero os cambios novos non se están a gardar no servidor de reserva. Reiniciar este servidor non resolverá o problema.",
   "backup.fault.location_refused_cloud.first": "Waitron Cloud está a rexeitar este servidor",
-  "backup.fault.location_refused_cloud.reason": "Os cambios novos non chegan a Waitron Cloud.",
+  "backup.fault.location_refused_cloud.reason":
+    "Pode que os cambios novos non se garden en Waitron Cloud, pero podes seguir vendendo. Este servidor seguirá tentándoo automaticamente.",
   "backup.fault.stream_refused_cloud.reason":
     "Pode que outro servidor gardase un ficheiro na copia en directo deste local en Waitron Cloud. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura outra localización con «Cambia a localización».",
   "backup.fault.location_refused.first":
     "A localización das copias de seguridade está a rexeitar este servidor",
   "backup.fault.location_refused.reason":
     "Pode que a súa chave de acceso xa non funcione ou que a localización xa non admita a comprobación coa que Waitron impide que dous servidores sobrescriban as súas copias.",
-  "backup.fault.location_refused_spare.first": "O servidor de reserva non recibe os datos do local",
+  "backup.fault.location_refused_spare.first":
+    "O servidor de reserva non está a recibir os datos deste local",
   "backup.fault.location_refused_spare.reason":
-    "Este servidor non pode contactar con el, ou o servidor de reserva rexeita este servidor.",
+    "Este servidor non pode contactar co servidor de reserva ou o de reserva rexéitao. Podes seguir vendendo. Comproba que os dous servidores estean acendidos e conectados á rede. A copia retomarase automaticamente.",
   "backup.fault.stream_paused.first": "A copia en directo está en pausa",
   "backup.fault.stream_paused.reason":
     "As copias en directo puxéronse en pausa para evitar que se encha o disco deste servidor. Comproba que tanto este servidor como a localización das copias de seguridade estean en liña. As copias en directo retomaranse automaticamente.",

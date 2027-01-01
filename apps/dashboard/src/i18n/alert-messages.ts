@@ -704,29 +704,29 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toCloud: {
         mode: "replace",
-        en: "Waitron Cloud is refusing this box. New changes are not reaching it.",
-        es: "Waitron Cloud está rechazando este servidor. Los cambios nuevos no llegan a Waitron Cloud.",
+        en: "Waitron Cloud is refusing this box. New changes may not be saved to Waitron Cloud, but you can keep selling. This box will keep trying automatically.",
+        es: "Waitron Cloud está rechazando este servidor. Puede que los cambios nuevos no se guarden en Waitron Cloud, pero puedes seguir vendiendo. Este servidor lo seguirá intentando automáticamente.",
         "eu-ES":
-          "Waitron Cloud zerbitzuak ez du zerbitzari hau onartzen. Aldaketa berriak ez dira iristen.",
+          "Waitron Cloud zerbitzuak ez du zerbitzari hau onartzen. Baliteke aldaketa berriak Waitron Cloud zerbitzuan ez gordetzea, baina saltzen jarrai dezakezu. Zerbitzari honek automatikoki saiatzen jarraituko du.",
         "gl-ES":
-          "Waitron Cloud está a rexeitar este servidor. Os cambios novos non chegan a Waitron Cloud.",
+          "Waitron Cloud está a rexeitar este servidor. Pode que os cambios novos non se garden en Waitron Cloud, pero podes seguir vendendo. Este servidor seguirá tentándoo automaticamente.",
         "ca-ES":
-          "Waitron Cloud està rebutjant aquest servidor. Els canvis nous no arriben a Waitron Cloud.",
+          "Waitron Cloud està rebutjant aquest servidor. Pot ser que els canvis nous no es desin a Waitron Cloud, però pots continuar venent. Aquest servidor ho continuarà intentant automàticament.",
         "ca-ES-valencia":
-          "Waitron Cloud està rebutjant este servidor. Els canvis nous no arriben a Waitron Cloud.",
+          "Waitron Cloud està rebutjant este servidor. Pot ser que els canvis nous no es guarden a Waitron Cloud, però pots continuar venent. Este servidor ho continuarà intentant automàticament.",
       },
       toSpare: {
         mode: "replace",
-        en: "The spare box is not receiving the restaurant's data: this box cannot reach it, or the spare is refusing this box. Sales continue.",
-        es: "El servidor de reserva no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor. Las ventas continúan.",
+        en: "The spare box isn't receiving this venue's data. This box can't contact the spare box, or the spare box is refusing this box. You can keep selling. Ensure that both boxes are on and connected to the network; copying will restart automatically.",
+        es: "El servidor de reserva no está recibiendo los datos de este local. Este servidor no puede contactar con el servidor de reserva, o el servidor de reserva lo está rechazando. Puedes seguir vendiendo. Comprueba que los dos servidores estén encendidos y conectados a la red; la copia se reanudará automáticamente.",
         "eu-ES":
-          "Ordezko Waitron zerbitzariak ez ditu jatetxeko datuak jasotzen. Zerbitzari hau ezin da harekin konektatu edo ordezkoak sarbidea ukatzen dio. Salmentek aurrera jarraitzen dute.",
+          "Ordezko zerbitzaria ez da lokal honetako datuak jasotzen ari. Zerbitzari honek ezin du ordezko zerbitzariarekin konektatu edo ordezkoak ez du zerbitzari hau onartzen. Saltzen jarrai dezakezu. Egiaztatu bi zerbitzariak piztuta eta sarera konektatuta daudela. Kopiatzeari automatikoki ekingo zaio berriro.",
         "gl-ES":
-          "O servidor de reserva non recibe os datos do local porque este servidor non pode contactar con el ou porque o de reserva o rexeita. As vendas continúan.",
+          "O servidor de reserva non está a recibir os datos deste local. Este servidor non pode contactar co servidor de reserva ou o de reserva rexéitao. Podes seguir vendendo. Comproba que os dous servidores estean acendidos e conectados á rede. A copia retomarase automaticamente.",
         "ca-ES":
-          "El servidor de reserva no rep les dades del restaurant: aquest servidor no hi pot contactar o el servidor de reserva el rebutja. Les vendes continuen.",
+          "El servidor de reserva no rep les dades d’aquest local. Aquest servidor no pot contactar amb el servidor de reserva o el servidor de reserva el rebutja. Pots continuar venent. Comprova que tots dos servidors estiguin encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
         "ca-ES-valencia":
-          "El servidor de reserva no rep les dades del restaurant: este servidor no hi pot contactar o el servidor de reserva el rebutja. Les vendes continuen.",
+          "El servidor de reserva no rep les dades d’este local. Este servidor no pot contactar amb el servidor de reserva o el servidor de reserva el rebutja. Pots continuar venent. Comprova que els dos servidors estiguen encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
       },
     },
   },
@@ -752,16 +752,16 @@ export const ALERT_MESSAGES: Readonly<
       },
       toCloud: {
         mode: "replace",
-        en: "The live backup is stopped. New changes are not reaching Waitron Cloud. Sales continue.{reason:bucket_copy_stop}",
-        es: "La copia en directo está detenida. Los cambios nuevos no llegan a Waitron Cloud. Las ventas continúan.{reason:bucket_copy_stop}",
+        en: "The live backup is stopped. New changes aren't being saved to Waitron Cloud, but you can keep selling.{reason:bucket_copy_stop}",
+        es: "La copia en directo está detenida. Los cambios nuevos no se están guardando en Waitron Cloud, pero puedes seguir vendiendo.{reason:bucket_copy_stop}",
         "eu-ES":
-          "Zuzeneko kopia geldituta dago. Aldaketa berriak ez dira Waitron Cloud zerbitzura iristen. Salmentek aurrera jarraitzen dute.{reason:bucket_copy_stop}",
+          "Zuzeneko kopia geldituta dago. Aldaketa berriak ez dira Waitron Cloud zerbitzuan gordetzen ari, baina saltzen jarrai dezakezu.{reason:bucket_copy_stop}",
         "gl-ES":
-          "A copia en directo está detida. Os cambios novos non chegan a Waitron Cloud. As vendas continúan.{reason:bucket_copy_stop}",
+          "A copia en directo está detida. Os cambios novos non se están a gardar en Waitron Cloud, pero podes seguir vendendo.{reason:bucket_copy_stop}",
         "ca-ES":
-          "La còpia en directe està aturada. Els canvis nous no arriben a Waitron Cloud. Les vendes continuen.{reason:bucket_copy_stop}",
+          "La còpia en directe està aturada. Els canvis nous no s’estan desant a Waitron Cloud, però pots continuar venent.{reason:bucket_copy_stop}",
         "ca-ES-valencia":
-          "La còpia en directe està parada. Els canvis nous no arriben a Waitron Cloud. Les vendes continuen.{reason:bucket_copy_stop}",
+          "La còpia en directe està parada. Els canvis nous no s’estan guardant a Waitron Cloud, però pots continuar venent.{reason:bucket_copy_stop}",
       },
       toSpare: {
         mode: "replace",

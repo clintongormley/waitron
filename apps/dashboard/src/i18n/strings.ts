@@ -3387,6 +3387,8 @@ export const en = {
     "This backup wasn't saved to any destination. Existing backups aren't affected. {cause}",
   "backup.fault.stream_starting.first": "The live backup is starting",
   "backup.fault.stream_starting_spare.first": "The copy to the spare box is starting",
+  "backup.fault.stream_stopped_cloud.reason":
+    "New changes aren't being saved to Waitron Cloud, but you can keep selling.{cause}",
   "backup.fault.stream_stopped.first": "The live backup is stopped",
   "backup.fault.stream_stopped.reason": "New changes are not reaching it.{cause}",
   "backup.fault.stream_stopped_spare.first": "The copy to the spare box is not running",
@@ -3404,16 +3406,16 @@ export const en = {
   "backup.fault.stream_settings_spare.reason":
     "This box couldn't use its own settings for copying to the spare box. You can keep selling, but new changes aren't being saved to the spare box. Restarting this box won't fix this.",
   "backup.fault.location_refused_cloud.first": "Waitron Cloud is refusing this box",
-  "backup.fault.location_refused_cloud.reason": "New changes are not reaching it.",
+  "backup.fault.location_refused_cloud.reason":
+    "New changes may not be saved to Waitron Cloud, but you can keep selling. This box will keep trying automatically.",
   "backup.fault.stream_refused_cloud.reason":
     "Another box may have saved a file to this venue's live backup in Waitron Cloud. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a different backup location with Change location.",
   "backup.fault.location_refused.first": "Your backup location is refusing this box",
   "backup.fault.location_refused.reason":
     "Its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy.",
-  "backup.fault.location_refused_spare.first":
-    "The spare box is not receiving the restaurant's data",
+  "backup.fault.location_refused_spare.first": "The spare box isn't receiving this venue's data",
   "backup.fault.location_refused_spare.reason":
-    "This box cannot reach it, or the spare is refusing this box.",
+    "This box can't contact the spare box, or the spare box is refusing this box. You can keep selling. Ensure that both boxes are on and connected to the network; copying will restart automatically.",
   "backup.fault.stream_paused.first": "The live backup is paused",
   "backup.fault.stream_paused.reason":
     "Live backups have been paused to prevent this box's disk from filling up. Ensure that both this box and the backup location are online. Live backups will restart automatically.",
@@ -9153,6 +9155,8 @@ export const es: Record<StringKey, string> = {
   "backup.fault.stream_starting.first": "La copia en directo se está iniciando",
   "backup.fault.stream_starting_spare.first":
     "La copia en el servidor de reserva se está iniciando",
+  "backup.fault.stream_stopped_cloud.reason":
+    "Los cambios nuevos no se están guardando en Waitron Cloud, pero puedes seguir vendiendo.{cause}",
   "backup.fault.stream_stopped.first": "La copia en directo está detenida",
   "backup.fault.stream_stopped.reason":
     "Los cambios nuevos no llegan a la ubicación de la copia de seguridad.{cause}",
@@ -9174,7 +9178,8 @@ export const es: Record<StringKey, string> = {
   "backup.fault.stream_settings_spare.reason":
     "Este servidor no ha podido usar sus propios ajustes para copiar en el servidor de reserva. Puedes seguir vendiendo, pero los cambios nuevos no se están guardando en el servidor de reserva. Reiniciar este servidor no lo arreglará.",
   "backup.fault.location_refused_cloud.first": "Waitron Cloud está rechazando este servidor",
-  "backup.fault.location_refused_cloud.reason": "Los cambios nuevos no llegan a Waitron Cloud.",
+  "backup.fault.location_refused_cloud.reason":
+    "Puede que los cambios nuevos no se guarden en Waitron Cloud, pero puedes seguir vendiendo. Este servidor lo seguirá intentando automáticamente.",
   "backup.fault.stream_refused_cloud.reason":
     "Puede que otro servidor haya guardado un archivo en la copia en directo de este local en Waitron Cloud. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura otra ubicación con «Cambiar la ubicación».",
   "backup.fault.location_refused.first":
@@ -9182,9 +9187,9 @@ export const es: Record<StringKey, string> = {
   "backup.fault.location_refused.reason":
     "Puede que su clave de acceso ya no funcione, o que ya no admita la comprobación que usa Waitron para evitar que dos servidores sobrescriban la copia del otro.",
   "backup.fault.location_refused_spare.first":
-    "El servidor de reserva no está recibiendo los datos del restaurante",
+    "El servidor de reserva no está recibiendo los datos de este local",
   "backup.fault.location_refused_spare.reason":
-    "Este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor.",
+    "Este servidor no puede contactar con el servidor de reserva, o el servidor de reserva lo está rechazando. Puedes seguir vendiendo. Comprueba que los dos servidores estén encendidos y conectados a la red; la copia se reanudará automáticamente.",
   "backup.fault.stream_paused.first": "La copia en directo está en pausa",
   "backup.fault.stream_paused.reason":
     "Las copias en directo se han pausado para evitar que se llene el disco de este servidor. Comprueba que tanto este servidor como la ubicación estén en línea. Las copias en directo se reanudarán automáticamente.",

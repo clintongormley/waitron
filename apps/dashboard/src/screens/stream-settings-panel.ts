@@ -658,11 +658,9 @@ export class StreamSettingsPanel extends LitElement {
         : nothing;
     const badge =
       fault && t(fault.trouble === "failed" ? "backup.front.failed" : `stream.${fault.trouble}`);
-    const cloudRefused =
-      status.toCloud && "bucketProblem" in status && status.bucketProblem && !failure;
     const warning = fault
       ? html`<div data-test="stream-state">
-          ${faultLine(html`<wt-lozenge tone="danger">${badge}</wt-lozenge>`, (cloudRefused ? null : fault.reason) ?? fault.line + ".")}
+          ${faultLine(html`<wt-lozenge tone="danger">${badge}</wt-lozenge>`, fault.reason ?? fault.line + ".")}
         </div>`
       : nothing;
     return html`

@@ -189,6 +189,8 @@ export const basqueBackups = {
   "backup.fault.stream_starting.first": "Zuzeneko kopia abiarazten ari da",
   "backup.fault.stream_starting_spare.first":
     "Ordezko Waitron zerbitzarirako kopia abiarazten ari da",
+  "backup.fault.stream_stopped_cloud.reason":
+    "Aldaketa berriak ez dira Waitron Cloud zerbitzuan gordetzen ari, baina saltzen jarrai dezakezu.{cause}",
   "backup.fault.stream_stopped.first": "Zuzeneko kopia geldituta dago",
   "backup.fault.stream_stopped.reason":
     "Aldaketa berriak ez dira segurtasun-kopien kokapenera iristen.{cause}",
@@ -210,7 +212,8 @@ export const basqueBackups = {
     "Zerbitzari honek ezin izan ditu ordezko zerbitzarian kopiatzeko bere ezarpenak erabili. Saltzen jarrai dezakezu, baina aldaketa berriak ez dira ordezko zerbitzarian gordetzen ari. Zerbitzari hau berrabiarazteak ez du arazoa konponduko.",
   "backup.fault.location_refused_cloud.first":
     "Waitron Cloud zerbitzuak ez du zerbitzari hau onartzen",
-  "backup.fault.location_refused_cloud.reason": "Aldaketa berriak ez dira iristen.",
+  "backup.fault.location_refused_cloud.reason":
+    "Baliteke aldaketa berriak Waitron Cloud zerbitzuan ez gordetzea, baina saltzen jarrai dezakezu. Zerbitzari honek automatikoki saiatzen jarraituko du.",
   "backup.fault.stream_refused_cloud.reason":
     "Baliteke beste zerbitzari batek fitxategi bat gorde izana lokal honetako zuzeneko kopian Waitron Cloud zerbitzuan. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu beste kokapen bat «Aldatu kokapena» erabiliz.",
   "backup.fault.location_refused.first":
@@ -218,9 +221,9 @@ export const basqueBackups = {
   "backup.fault.location_refused.reason":
     "Baliteke sarbide-gakoak jada ez funtzionatzea edo kokapenak jada ez onartzea bi Waitron zerbitzarik elkarren kopiak gainidatz ez ditzaten Waitronek egiten duen egiaztapena.",
   "backup.fault.location_refused_spare.first":
-    "Ordezko Waitron zerbitzaria ez da jatetxeko datuak jasotzen ari",
+    "Ordezko zerbitzaria ez da lokal honetako datuak jasotzen ari",
   "backup.fault.location_refused_spare.reason":
-    "Waitron zerbitzari hau ezin da ordezkoarekin konektatu edo ordezkoak sarbidea ukatzen dio.",
+    "Zerbitzari honek ezin du ordezko zerbitzariarekin konektatu edo ordezkoak ez du zerbitzari hau onartzen. Saltzen jarrai dezakezu. Egiaztatu bi zerbitzariak piztuta eta sarera konektatuta daudela. Kopiatzeari automatikoki ekingo zaio berriro.",
   "backup.fault.stream_paused.first": "Zuzeneko kopia etenda dago",
   "backup.fault.stream_paused.reason":
     "Zuzeneko kopiak eten dira zerbitzari honen diskoa bete ez dadin. Egiaztatu zerbitzari hau eta segurtasun-kopien kokapena linean daudela. Zuzeneko kopiak automatikoki berrabiaraziko dira.",

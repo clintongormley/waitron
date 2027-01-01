@@ -879,7 +879,9 @@ describe("stream-settings-panel: once set up", () => {
     );
     const link = q(el, 'wt-button[href="/cloud"]');
     expect(link?.textContent?.trim()).toBe("Go to Cloud services");
-    expect(text(el, "[data-test=stream-state]")).toBe("Waitron Cloud is refusing this box.");
+    expect(text(el, "[data-test=stream-state]")).toBe(
+      "Waitron Cloud is refusing this box. New changes may not be saved to Waitron Cloud, but you can keep selling. This box will keep trying automatically.",
+    );
     expect(q(el, "[data-test=bucket-problem]")).toBeNull();
     const go = vi.fn();
     el.addEventListener("wt-alert-go-to", go);

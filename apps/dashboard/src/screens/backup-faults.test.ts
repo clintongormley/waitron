@@ -901,7 +901,7 @@ describe("the live backup's row", () => {
       says("The copy to the spare box has not started"),
     );
     expect(toSpare("backup.stream_bucket_unusable")).toEqual(
-      says("The spare box is not receiving the restaurant's data"),
+      says("The spare box isn't receiving this venue's data"),
     );
     expect(toSpare("backup.stream_refused")).toEqual(
       says("This box has stopped copying to the spare box"),
@@ -1000,6 +1000,27 @@ it.each([...LANGUAGES, "eu-ES"])(
 );
 
 it.each([...LANGUAGES, "eu-ES"])(
+  "distinguishes a refused upload from a stopped Cloud copy in %s",
+  (locale) => {
+    setLocale(locale);
+    const stoppedParams = { toCloud: true, reason: "start_failed" };
+    const stopped = front({ alerts: [alert("backup.stream_stopped", stoppedParams)] });
+    expect(stopped.continuous?.reason).toContain("Waitron Cloud");
+    expect(alertMessage("backup.stream_stopped", stoppedParams, locale)).toBe(
+      `${stopped.copy?.line}. ${stopped.continuous?.reason}`,
+    );
+    for (const params of [{ toCloud: true }, { toSpare: true }]) {
+      const code = "backup.stream_bucket_unusable";
+      const found = front({ alerts: [alert(code, params)] });
+      const bell = alertMessage(code, params, locale);
+      expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
+      expect(bell.includes("Waitron Cloud")).toBe(!!params.toCloud);
+      expect(bell).not.toContain(t("backup.front.change_location", locale));
+    }
+  },
+);
+
+it.each([...LANGUAGES, "eu-ES"])(
   "keeps Cloud and spare settings failures distinct from personal storage in %s",
   (locale) => {
     setLocale(locale);
@@ -1024,7 +1045,7 @@ describe("in all five languages", () => {
     ["backup.stream_behind", { minutes: 22 }, []],
     ["backup.stream_behind", { seconds: 90, phase: "upload", toSpare: true }, []],
     ["backup.stream_bucket_unusable", {}, []],
-    ["backup.stream_bucket_unusable", { toSpare: true }, ["gl-ES"]],
+    ["backup.stream_bucket_unusable", { toSpare: true }, []],
     ["backup.stream_refused", { reason: "pointer_changed" }, []],
     ["backup.stream_refused", { reason: "pointer_newer_term" }, []],
     ["backup.stream_refused", { reason: "pointer_changed", toSpare: true }, []],

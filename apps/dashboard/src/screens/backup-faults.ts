@@ -160,8 +160,8 @@ const copy = (
   action: BackupAction | null = null,
 ): StreamFault => ({ trouble, line, reason, action });
 
-function stoppedCopyReason(reason: unknown, spare: "" | "_spare"): string {
-  return why(`stream_stopped${spare}`, { cause: listed("bucket_copy_stop", reason) });
+function stoppedCopyReason(reason: unknown, destination: "" | "_spare" | "_cloud"): string {
+  return why(`stream_stopped${destination}`, { cause: listed("bucket_copy_stop", reason) });
 }
 
 /** What each continuous-copy alert says, in the order the first line prefers them. */
@@ -177,9 +177,7 @@ const STREAM_FAULTS: Readonly<
       : copy(
           "stopped",
           first(`stream_stopped${spare}`),
-          toCloud
-            ? why("location_refused_cloud") + listed("bucket_copy_stop", reason)
-            : stoppedCopyReason(reason, spare),
+          stoppedCopyReason(reason, toCloud ? "_cloud" : spare),
           canRetry ? "restart_copy" : null,
         ),
   "backup.stream_refused": ({ reason, toCloud }, spare) =>
@@ -265,6 +263,8 @@ export function continuousDetail(
         ? behind
         : undefined);
   const fault = alert && STREAM_FAULTS[alert.code]?.(alert.params, spare, canRetryStream(status));
+  if (fault && alert?.code === "backup.stream_bucket_unusable" && alert.params.toCloud)
+    fault.reason = fault.line + ". " + fault.reason;
   return { failure, fault, starting: continuousRow(stream, fault).word === "starting" };
 }
 
