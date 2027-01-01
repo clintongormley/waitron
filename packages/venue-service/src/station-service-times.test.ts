@@ -229,6 +229,45 @@ it.each([false, true])(
     }),
 );
 
+it("offers the next station when weekly service crosses the former start of day", async () =>
+  tx(async (db) => {
+    const f = await fixture(db);
+    await db
+      .insert(dayCutoverChanges)
+      .values({ effectiveBusinessDay: "2026-10-01", dayCutover: "04:00:00" });
+    await setRoutingCell(
+      db,
+      { row: { kind: "category", categoryId: f.category }, zoneId: f.terrace },
+      { kind: "no_preparation" },
+      [
+        { periodId: f.lunch, target: { kind: "station", stationId: f.station } },
+        { periodId: f.afternoon, target: { kind: "station", stationId: f.defaultStation } },
+      ],
+    );
+    await replaceMenuWeek(
+      db,
+      f.department,
+      week("slots", [
+        { periodId: f.lunch, startsAt: "04:30", endsAt: "05:00" },
+        { periodId: f.afternoon, startsAt: "05:00", endsAt: "07:00" },
+        { periodId: f.afternoon, startsAt: "09:00", endsAt: "12:00" },
+      ]),
+      at,
+      1,
+    );
+    const choices = await readLastOrderChoices(
+      db,
+      {
+        departmentId: f.department,
+        periodId: f.lunch,
+        menuId: f.menu,
+        staffMenuIds: [],
+      },
+      at,
+    );
+    expect(choices.map(({ name }) => name)).toEqual(["Bar", "Cocktails"]);
+  }));
+
 it("offers the takeover station when a period ends at the changeover", async () =>
   tx(async (db) => {
     const f = await fixture(db);
