@@ -720,6 +720,81 @@ describe("a save in the translations window", () => {
       return { kind, id, language, field: "name" as const, expected, text: `${text} fixed` };
     }
 
+    it("settles a reviewed spelling fix with the product and marks a later typed change", async () => {
+      const item = await productItem(wrong);
+      const fix = await offerFix("product", item.id);
+      await app((tx) =>
+        saveProductEditor(
+          tx,
+          item.id,
+          {
+            ...editorBody({ ...wrong, es: fix.text }),
+            reviewedNames: { edits: [fix] },
+          },
+          "es",
+        ),
+      );
+      expect(await cell("product", item.id)).not.toHaveProperty("was");
+      expect(await fx.db.select().from(contentSuggestions)).toEqual([]);
+      await item.save({ ...wrong, es: "ES new" });
+      expect((await cell("product", item.id)).was).toBe("Gmabas fixed");
+    });
+
+    it("reviews a variant with its parent without settling the parent's suggestion", async () => {
+      const variant = {
+        name: "STAFF size",
+        customerName: wrong,
+        kitchenName: null,
+        image: null,
+        unitPrice: "2.00",
+        available: true,
+        active: true,
+      };
+      const parent = await app((tx) =>
+        saveProductEditor(tx, null, editorBody(wrong, [variant]), "es"),
+      );
+      const id = parent.variants[0]!.id!;
+      await offerFix("product", parent.id);
+      const fix = await offerFix("variant", id);
+      await app((tx) =>
+        saveProductEditor(
+          tx,
+          parent.id,
+          {
+            ...editorBody(wrong, [{ ...variant, id, customerName: { ...wrong, es: fix.text } }]),
+            reviewedNames: { edits: [fix] },
+          },
+          "es",
+        ),
+      );
+      expect((await cell("variant", id, "es")).text).toBe("Gmabas fixed");
+      expect(await cell("variant", id)).not.toHaveProperty("was");
+      expect(
+        await fx.db.select({ id: contentSuggestions.itemId }).from(contentSuggestions),
+      ).toEqual([{ id: parent.id }]);
+    });
+
+    it("cannot dismiss a different item's suggestion through the product form", async () => {
+      const item = await productItem(wrong);
+      const other = await unitItem(wrong);
+      const fix = await offerFix("unit", other.id);
+      await expect(
+        app((tx) =>
+          saveProductEditor(
+            tx,
+            item.id,
+            {
+              ...editorBody({ ...wrong, es: fix.text }),
+              reviewedNames: { edits: [fix] },
+            },
+            "es",
+          ),
+        ),
+      ).rejects.toMatchObject({ code: "content.translation_invalid" });
+      expect((await cell("product", item.id, "es")).text).toBe("Gmabas");
+      expect(await fx.db.select().from(contentSuggestions)).toHaveLength(1);
+    });
+
     it.each([
       ["unit", unitItem],
       ["variant", variantItem],

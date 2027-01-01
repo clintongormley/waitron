@@ -41,15 +41,13 @@ function keys(value: unknown, required: readonly string[]): value is Record<stri
     required.every((key) => Object.hasOwn(value, key))
   );
 }
-function checkedCells(batch: { edits: TranslationCellEdit[] }): TranslationCellEdit[] {
+export function checkedCells(batch: unknown): TranslationCellEdit[] {
   if (
     !keys(batch, ["edits"]) ||
     !Array.isArray(batch.edits) ||
     batch.edits.length < 1 ||
     (batch.edits.length > 100 &&
-      batch.edits.some(
-        (edit) => edit?.kind !== batch.edits[0]?.kind || edit?.id !== batch.edits[0]?.id,
-      ))
+      batch.edits.some((edit, _, all) => edit?.kind !== all[0]?.kind || edit?.id !== all[0]?.id))
   )
     invalid();
   let serialized: string;
@@ -215,7 +213,11 @@ export async function saveContentTranslations(
   for (const [i, edit] of edits.entries()) {
     if (edit.text !== current[i]!.text) delete edit.suggestionId;
   }
+  await settleReviewedNames(tx, edits);
+  return { saved: await readTranslationCells(tx, edits.map(cellRef), settings) };
+}
+
+export async function settleReviewedNames(tx: Transaction, edits: TranslationCellEdit[]) {
   await clearSavedSources(tx, edits);
   await deleteSavedCellSuggestions(tx, edits);
-  return { saved: await readTranslationCells(tx, edits.map(cellRef), settings) };
 }
