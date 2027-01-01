@@ -234,7 +234,7 @@ dirección. No se ofrece si el servidor de correo ha rechazado la dirección.
 
 Desde **Pagado**, vuelve a la mesa, cobra la siguiente cuenta o empieza una venta nueva. En
 **Documento para el cliente**, pulsa **Listo**. Al salir, la caja solicita el ticket si aún está
-pendiente. Si la impresora está desactivada o no funciona, se
+pendiente. Si la impresora está apagada o no funciona, se
 imprime por sí solo cuando vuelva a funcionar; si al día siguiente no se ha impreso, imprímelo desde la
 venta. Para entregarlo antes, ábrelo en **Cuentas** y elige **Imprimir otra vez**, si aparece otra impresora, o **Enviar por correo electrónico**, si se ofrece. Si al salir la caja dice **No se pudo imprimir el ticket.**, el servidor rechazó la impresión o no respondió; la cuenta sigue cerrada y el servidor imprime el ticket por sí solo unos diez minutos después del cobro. No vuelvas a cobrar. Si el dispositivo no tiene impresora de tickets, elige una o envía el
 correo antes de cerrar; si no, el panel indica que el ticket no ha llegado al cliente, y se imprime si el dispositivo pasa a tener una en el plazo de un día, salvo que ya lo hayas impreso desde **Pedidos**. Cierras la mesa por separado.
@@ -482,7 +482,7 @@ una reserva antes de la llegada. Si desactivas las reservas en línea, se mantie
 
 Abre una venta en **Cuentas** para revisar su ticket con el formato de papel de 80 mm.
 El ticket se muestra en el idioma en que se emitió. Para una copia en papel, elige **Imprimir otra vez**. En la hoja que se abre, elige una
-**Impresora**: primero las impresoras A4 y después las de tickets, con la de este dispositivo primero, si está encendida,
+**Impresora**: primero las impresoras A4 y después las de tickets, con la de este dispositivo primero,
 y las demás que puede usar por nombre. Las impresoras A4, y las de tickets que imprimen entera una factura completa, solo
 aparecen para una factura completa. Cuando se ofrece más de un idioma, **Idioma** empieza en el idioma
 del ticket. Pulsa **Imprimir en {printer}**. El botón o el gesto Atrás del
@@ -493,7 +493,7 @@ correo; si no, sale una copia marcada. También puede salir una copia marcada si
 pagar o, en el ticket propio de un comensal o en una corrección de ticket, mientras el original sigue pendiente de imprimirse.
 El ticket original de una cuenta normalmente solo se imprime en la impresora de tickets de este
 dispositivo. Si **Cuentas** muestra **No se ha entregado.** o **La impresión falló.** en un ticket,
-la hoja muestra las impresoras de tickets activas que puede usar este dispositivo. Si lo que falló
+la hoja muestra las impresoras de tickets que puede usar este dispositivo. Si lo que falló
 fue el envío por correo, puede que solo muestre la de este dispositivo, o ninguna. Si al cabo de un minuto ninguna
 impresora ha recogido el original de un ticket, no se puede conectar con la suya o la impresión se ha quedado a medias, la hoja muestra las demás
 impresoras de tickets. El original sale entonces por la que elijas, y ya no por la primera. Ambas versiones de una factura
@@ -529,8 +529,7 @@ falla la impresión, elige **Imprimir otra vez** o, si no aparece ninguna impres
 
 Si el correo está configurado, desde **Cuentas** también puedes enviar por correo un ticket o una
 factura completa que no ha llegado a su cliente, incluidos los propios de un comensal, si ahí se
-ofrece el envío por correo. También sirve para un documento que sigue esperando a una impresora de
-tickets desactivada o que, pasado un minuto, ninguna impresora de tickets ha recogido, con cuya impresora no se puede conectar o cuya impresión se ha quedado a medias. El correo cancela la impresión pendiente, así que no saldrá más tarde. **Cuentas** muestra
+ofrece el envío por correo. También sirve para un documento que, pasado un minuto, ninguna impresora de tickets ha recogido, con cuya impresora no se puede conectar o cuya impresión se ha quedado a medias. El correo cancela la impresión pendiente, así que no saldrá más tarde. **Cuentas** muestra
 **No se ha entregado.** en un ticket así, salvo que haya fallado su impresión. También puede aparecer en
 **Avisos** del panel.
 
@@ -548,19 +547,15 @@ aviso si el correo de un ticket falla o puede que no haya llegado, si no había
 impresora para él, si la impresora no pudo imprimir el ticket de una cuenta que quedó sin
 pagar, o si no se ha impreso el de una cuenta que seguía abierta al terminar el día de trabajo: **Ir a Pedidos** abre su pedido, donde puedes imprimirlo.
 El ticket o la factura completa del pago de una reserva, y la corrección que se emite al elegir
-**No presentada**, **Cancelar reserva** o **Devolver…**, también tienen un aviso si no se han podido imprimir o enviar por correo, o esperan a una
-impresora desactivada. Si es el pago, **Ir a Pedidos** lo abre y ahí puedes imprimirlo, salvo
-que sea una factura completa que aún espera a su impresora. Una factura completa, o su corrección, que
-espera a una impresora de tickets desactivada se imprime cuando vuelves a activarla. También puedes enviarla
-por correo desde **Cuentas** en una caja, si se ofrece, o elegir **Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
+**No presentada**, **Cancelar reserva** o **Devolver…**, también tienen un aviso si no se han podido imprimir o enviar por correo. Si es el pago, **Ir a Pedidos** lo abre y ahí puedes imprimirlo, salvo
+que sea una factura completa que aún espera a su impresora.
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Cuentas** en una caja para
 imprimirlo o enviarlo por correo. Cada aviso desaparece cuando envías su documento a imprimir o por correo,
 y vuelve si eso falla. Si sale una copia marcada, desaparece cuando se ha impreso la copia.
-Si esperaba a una impresora desactivada, desaparece cuando vuelves a activarla o lo envías a otra.
 
 También recibes un aviso si un ticket sigue sin poder imprimirse un día después de su emisión
-o si su impresora está desactivada o se ha eliminado.
+o si su impresora se ha eliminado.
 
 Si el correo ya no está configurado, recibes un aviso por cada ticket o factura en cola para
 enviarse por correo. Los mensajes esperan en cola hasta siete días. Vuelve a configurar el
@@ -568,8 +563,8 @@ correo en [Sistema → Correo](email.md#set-up) antes de que venza ese plazo. Lo
 desaparecen en cuanto configuras el correo, incluso antes de que Waitron envíe los mensajes.
 
 Si usas **Dar por pagado** y el ticket no se puede imprimir ni enviar por correo, también recibes un
-aviso de entrega. Si la impresora está desactivada, el ticket queda en cola. El aviso desaparece
-cuando vuelves a activar la impresora, o imprimes el ticket en otra o lo envías por correo desde **Cuentas** en una caja.
+aviso de entrega. El aviso desaparece
+cuando imprimes el ticket o lo envías por correo desde **Cuentas** en una caja.
 
 Para buscar una cuenta anterior, usa el selector de fechas **Apertura**. Elige **Cualquier fecha** o
 indica un intervalo. Abre **Filtros** para buscar por **Estado**, **Solo con abono**,
@@ -689,7 +684,6 @@ Si la cuenta ya se pagó entera y ahora suma menos de lo que se pagó, **Devolve
 Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero. Se abre una vez y el
 efectivo previsto baja por el importe total de la devolución, aunque el cliente haya pagado con
 tarjeta.
-Si la impresora del cajón que eliges está desactivada, el cajón puede abrirse cuando vuelvas a activarla.
 El navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige
 **Fuera de Waitron** en vez de **Efectivo**. El efectivo cobrado en el fondo de cambio de un camarero
 se puede devolver en efectivo solo desde un cajón.

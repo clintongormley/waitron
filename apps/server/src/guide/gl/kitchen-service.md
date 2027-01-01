@@ -384,7 +384,7 @@ como estaban. Para usar **Envía agora** e **Listo**,
 [configura o perfil do dispositivo](kitchen-service.md#station-waits).
 
 Tras tocar **Envía agora**, tes cinco segundos para tocar **Desfai** nesa pantalla. Se alguén
-xa comezou un prato ou se se desactivou ou eliminou unha impresora que recibiu a comanda,
+xa comezou un prato ou se se eliminou unha impresora que recibiu a comanda,
 a ficha queda como está. Ao desfacer **Envía agora**, a ficha volve a **Por enviar**. Cada
 impresora que recibiu a comanda imprime **ORDE DE PREPARACIÓN ANULADA · EN ESPERA** por cada
 prato, co aviso de alerxia actual se o hai. Os pratos iguais poden compartir tícket.

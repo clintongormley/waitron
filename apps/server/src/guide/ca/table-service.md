@@ -459,7 +459,7 @@ abans de l’arribada. Si desactives les reserves en línia, es mantenen les que
 
 Obre una venda a **Comptes** per comprovar el tiquet en el format de paper de 80 mm. El tiquet apareix
 en la llengua en què es va emetre. Per obtenir-ne una còpia en paper, tria **Torna a imprimir**. A la finestra que s’obre, tria una
-**Impressora**. Veuràs les impressores A4 i després les de tiquets. La de tiquets d’aquest dispositiu surt primer si està encesa
+**Impressora**. Veuràs les impressores A4 i després les de tiquets. La de tiquets d’aquest dispositiu surt primer
 i les altres que el dispositiu pot fer servir apareixen pel nom. Les impressores A4 i les de tiquets que poden imprimir una factura completa sencera només apareixen
 per a una factura completa. Quan
 hi ha més d’una llengua disponible, a **Idioma** hi ha seleccionada la del tiquet.
@@ -470,7 +470,7 @@ segur que no ha arribat per correu; si no, surt una còpia marcada. També pot s
 si el compte encara no s’ha pagat o, en el tiquet propi d’un comensal o en un tiquet rectificatiu, mentre l’original encara està pendent d’imprimir.
 El tiquet original d’un compte normalment només s’imprimeix a la impressora de
 tiquets d’aquest dispositiu. Si **Comptes** mostra **No s’ha lliurat.** o
-**No s’ha pogut imprimir.** en un tiquet, la finestra mostra les impressores de tiquets actives que
+**No s’ha pogut imprimir.** en un tiquet, la finestra mostra les impressores de tiquets que
 pot fer servir aquest dispositiu. Si el que ha fallat és l’enviament per correu, pot ser que només
 mostri la d’aquest dispositiu, o cap. Si al cap d’un minut cap impressora no ha recollit l’original d’un tiquet, no es pot connectar amb la seva o la impressió s’ha quedat a mitges, la finestra mostra les altres impressores de tiquets. L’original surt llavors per la que triïs, i ja no per la primera. Totes dues versions d’una factura completa conserven les dades del client registrades.
 
@@ -503,7 +503,7 @@ falla, tria **Torna a imprimir** o, si no hi surt cap impressora de tiquets, **T
 
 Si el correu està configurat, des de **Comptes** també pots enviar per correu un tiquet o una factura
 completa que no hagi arribat al client, inclosos els propis d’un comensal, si s’hi ofereix l’enviament
-per correu. També ho pots fer si el document encara espera una impressora de tiquets desactivada o si, al cap
+per correu. També ho pots fer si, al cap
 d’un minut, cap impressora de tiquets no l’ha recollit, no es pot connectar amb la seva o la impressió s’ha quedat a mitges. El correu
 cancel·la la impressió pendent, de manera que no sortirà més tard. **Comptes** mostra **No s’ha lliurat.** en un tiquet
 així, tret que n’hagi fallat la impressió. També pot aparèixer a **Avisos** del tauler.
@@ -520,18 +520,14 @@ potser no ha arribat, quan no hi havia cap impressora per a ell, quan la impress
 no ha pogut imprimir el tiquet d’un compte impagat o quan encara no s’ha imprès el tiquet d’un compte que continuava obert al final de la
 jornada. **Ves a Comandes** obre la comanda corresponent, des d’on el pots imprimir.
 El tiquet o la factura completa del pagament d’una reserva, i la rectificació que s’emet quan tries
-**No s’ha presentat**, **Cancel·la la reserva** o **Retornar…**, també tenen un avís si no s’han pogut imprimir o enviar per correu, o esperen una
-impressora desactivada. Si és el pagament, **Ves a Comandes** l’obre i des d’allà el pots imprimir, tret
-que sigui una factura completa que encara espera la seva impressora. Una factura completa, o la seva
-rectificació, que espera una impressora de tiquets desactivada s’imprimeix quan la tornes a activar. També
-la pots enviar per correu des de **Comptes** en una caixa, si s’ofereix, o triar **Imprimeix en una altra impressora** a la [Cua d’impressió](printers.md#print-queue).
+**No s’ha presentat**, **Cancel·la la reserva** o **Retornar…**, també tenen un avís si no s’han pogut imprimir o enviar per correu. Si és el pagament, **Ves a Comandes** l’obre i des d’allà el pots imprimir, tret
+que sigui una factura completa que encara espera la seva impressora.
 Si l’avís és d’un tiquet rectificatiu, un tiquet
 rectificatiu per substitució, un tiquet d’anul·lació o un abonament d’un tiquet, no hi ha cap botó. Obre el document a **Comptes** en una caixa per imprimir-lo o enviar-lo per correu. Cada avís desapareix quan envies el document a imprimir
 o per correu, i torna si això falla. Si surt una còpia marcada, desapareix quan s’ha imprès la còpia.
-Si esperava una impressora desactivada, desapareix quan la tornes a activar o l’envies a una altra.
 
 També reps un avís si un dia després d’emetre un tiquet encara no es pot imprimir o si la
-seva impressora està desactivada o s’ha eliminat.
+seva impressora s’ha eliminat.
 
 Si el correu ja no està configurat, reps un avís per cada tiquet o factura que és a la cua
 per enviar-se per correu. Els missatges esperen a la cua fins a set dies. Torna a configurar
@@ -540,8 +536,8 @@ Els avisos desapareixen tan bon punt configures el correu, fins i tot abans que 
 enviï els missatges.
 
 Si fas servir **Dona per pagat** i el tiquet no es pot imprimir ni enviar per correu, també reps un
-avís de lliurament. Si la impressora està desactivada, el tiquet queda a la cua. L’avís desapareix
-quan tornes a activar la impressora, o imprimeixes el tiquet en una altra o l’envies per correu des de **Comptes** en una caixa.
+avís de lliurament. L’avís desapareix
+quan imprimeixes el tiquet o l’envies per correu des de **Comptes** en una caixa.
 
 Per trobar un compte més antic, fes servir el filtre de data **Obertura**. Tria **Qualsevol data** o indica un interval.
 Obre **Filtres** per limitar els resultats per **Estat**, **Només amb abonament**,
@@ -658,7 +654,6 @@ Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **
 Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners. S’obre una vegada i
 l’efectiu previst baixa per l’import total de la devolució, encara que el client hagi pagat amb
 targeta.
-Si la impressora del calaix que tries està desactivada, el calaix es pot obrir quan la tornis a activar.
 El navegador recorda l’últim calaix que has fet servir. Si els diners venen d’un altre
 lloc, tria **Fora de Waitron** en lloc d’**Efectiu**. Els diners cobrats al fons de canvi d’un cambrer
 es poden retornar en efectiu només des d’un calaix.

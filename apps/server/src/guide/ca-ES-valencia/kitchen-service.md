@@ -402,7 +402,7 @@ taulell i als plats sense torn. Els plats en espera o pendents del passe es qued
 Per a usar **Envia ara** i **A punt**, [configura el perfil del dispositiu](kitchen-service.md#station-waits).
 
 Quan toques **Envia ara**, tens cinc segons per a tocar **Desfés** a la mateixa pantalla. Si algú ja
-ha començat a preparar un plat o si una impressora que ha rebut el tiquet està desactivada o s’ha
+ha començat a preparar un plat o si una impressora que ha rebut el tiquet s’ha
 eliminat, la targeta es queda com està. Quan desfàs **Envia ara**, la targeta torna a **Per enviar**.
 Cada impressora que ha rebut el tiquet imprimix **ORDRE DE PREPARACIÓ ANUL·LADA · EN ESPERA**
 per a cada plat, amb l’avís d’al·lèrgia vigent, si n’hi ha. Els plats idèntics poden compartir full.

@@ -403,7 +403,7 @@ como están. Para usar **Marchar** y **Listo**,
 [configura el perfil del dispositivo](kitchen-service.md#station-waits).
 
 Después de tocar **Marchar**, tienes cinco segundos para tocar **Deshacer** en esa pantalla.
-Si ya se ha empezado a preparar algún plato o se ha desactivado o eliminado una impresora
+Si ya se ha empezado a preparar algún plato o se ha eliminado una impresora
 que recibió la comanda, la tarjeta se queda como está. Al deshacer **Marchar**, la tarjeta
 vuelve a **Por marchar**. Cada impresora que recibió la comanda imprime **MARCHA ANULADA · EN ESPERA**
 por cada plato, con el aviso de alergia actual, si lo hay. Los platos idénticos pueden compartir un ticket.
