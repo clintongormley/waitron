@@ -111,6 +111,8 @@ ese permiso, alguien que lo tenga introduce su PIN.
 
 ## Registrar una entrada o salida de efectivo {#drawer-cash-entry}
 
+Para registrar una entrada o salida de efectivo, [espera a que se confirme la hora del servidor](box-status.md#clock-waiting).
+
 Si repones cambio o retiras efectivo, abre **Más → Efectivo → Entrada o salida de efectivo** en una
 caja asignada al cajón. Elige **Entrada** o **Salida**, indica el importe y el motivo, y pulsa
 **Añadir** o **Retirar** con el importe. Waitron registra el movimiento y abre el cajón. Si sigue

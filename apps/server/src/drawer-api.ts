@@ -86,7 +86,7 @@ async function recordCashEntry(
   tx: Transaction,
   actor: Actor,
   body: Record<string, unknown>,
-  open: () => Promise<void>,
+  prepare: () => Promise<void>,
 ) {
   const printerId = canonicaliseUuid(body.printerId) ?? invalidEntry("printerId");
   if (printerId !== actor.printerId) throw new AppError("drawer.assignment_changed", {});
@@ -101,8 +101,8 @@ async function recordCashEntry(
 
   const [earlier] = await tx.select().from(drawerEntries).where(eq(drawerEntries.id, id));
   if (earlier === undefined) {
+    await prepare();
     await appendDrawerEntry(tx, { ...actor, id, kind, amount: signed, facts: { reason } });
-    await open();
   } else if (
     earlier.printerId !== printerId ||
     earlier.personId !== actor.personId ||
@@ -162,6 +162,7 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
   app.post("/api/drawer/entries", (c) =>
     onDrawer(c, (tx, actor, body, lookup, { authorizedBy, viaOverride }) =>
       recordCashEntry(tx, actor, body, async () => {
+        await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
         if ((await lookup("cash_drawer"))?.id === actor.printerId)
           await enqueueManualDrawerOpen(
             tx,

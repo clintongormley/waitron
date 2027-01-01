@@ -106,6 +106,8 @@ que el tinga introduïx el seu PIN.
 
 ## Registra una entrada o eixida d’efectiu {#drawer-cash-entry}
 
+Per a registrar una entrada o eixida d’efectiu, [espera que es confirme l’hora del servidor](box-status.md#clock-waiting).
+
 Quan repostes canvi o retires efectiu, obri **Més → Efectiu → Entrada o eixida d’efectiu** en una caixa
 assignada al calaix. Tria **Entrada** o **Eixida**, introduïx l’import i per què el mous,
 i després prem **Afig** o **Retira** amb l’import. Waitron registra el moviment i obri el
