@@ -183,7 +183,7 @@ const urls = () => sent().map(({ text }) => /https:\S+/.exec(String(text))?.[0])
 const opened = (url: string | undefined) =>
   scoped((tx) => {
     expect(url).toContain(`${ORIGIN}/_book/b/`);
-    const key = url!.slice(`${ORIGIN}/_book/b/`.length);
+    const key = new URL(url!).pathname.slice("/_book/b/".length);
     return authenticateBookingKey(tx, ring, BOOKINGS_GUEST_SAVES, key, new Date());
   });
 /** The sender works through everything due at `at`. */
@@ -550,7 +550,7 @@ describe("a booking guest's emails", () => {
       },
     ]);
     expect(await read()).toEqual(before);
-    const key = urls()[0]!.split("/").at(-1)!;
+    const key = new URL(urls()[0]!).pathname.split("/").at(-1)!;
     for (const secret of [...PRIVATE, "Laura", key])
       expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
   });
@@ -571,10 +571,13 @@ describe("a booking guest's emails", () => {
 
 describe("the link in a booking guest's email", () => {
   /** Sends `kind` last, with `links`, and answers its booking. */
-  const sendKind = async (kind: BookingMailKind, links = linked()) => {
+  const sendKind = async (kind: BookingMailKind, links = linked(), language?: string | null) => {
     const reminder = kind === "booking_reminder";
     const status = TEXTS.find((row) => row[0] === kind)?.[1] ?? "booked";
-    const id = await book({ status: status as "booked" });
+    const id = await book({
+      status: status as "booked",
+      ...(language !== undefined && { language }),
+    });
     await queue(id, reminder ? "booking_confirmed" : kind);
     if (reminder) await sendAt(NOW);
     send.mockClear();
@@ -593,6 +596,17 @@ describe("the link in a booking guest's email", () => {
     expect(await opened(urls()[0])).toEqual({ bookingId: id });
     expect(sent()[0]!.html).toContain(`href="${urls()[0]}"`);
     expect(sent()[0]!.html).toContain(label);
+  });
+
+  it.each([
+    ["ca-ES-valencia", "?lang=ca-ES-valencia"],
+    ["fr&x", "?lang=fr%26x"],
+    [null, ""],
+  ])("opens it in the booking's own language, %s", async (language, search) => {
+    await online(departmentId, { address: "green" });
+    await sendKind("booking_confirmed", linked(), language);
+    expect(new URL(urls()[0]!).search).toBe(search);
+    expect(sent()[0]!.html).toContain(`href="${urls()[0]}"`);
   });
 
   it.each(["booking_cancelled", "booking_declined"] as const)(
@@ -696,7 +710,9 @@ describe("through Cloud", () => {
         area: "Terrace",
         venueAddress: "Calle Mayor 1, 28013 Madrid",
         venuePhone: "+34 910 000 000",
-        ...(own && { bookingUrl: expect.stringContaining(`${ORIGIN}/_book/b/`) }),
+        ...(own && {
+          bookingUrl: expect.stringMatching(/^https:\/\/menu\.example\.test\/_book\/b\/[\w.-]+$/),
+        }),
         ...(own && kind !== "booking_requested" && { changeUntil: "2027-01-12T18:00:00.000Z" }),
         ...(again && { bookAgainUrl: `${ORIGIN}/_book/green` }),
         ...(message && { message }),

@@ -47,7 +47,7 @@ const NAME_MAX = 100;
 interface BookingNotice {
   email: Omit<BookingEmail, "class" | "logo">;
   logo: MailLogo | null;
-  link: { address: string; changeUntil: string | null } | null;
+  link: { address: string; changeUntil: string | null; language: string | null } | null;
 }
 
 interface BookingMailDeps {
@@ -161,6 +161,7 @@ export function bookingMails(deps: BookingMailDeps): MailKindOwner<BookingNotice
           link: rules && {
             address: rules.address,
             changeUntil: changeableUntil(booking, now, rules.lastChangeMinutes),
+            language: booking.language,
           },
         },
       };
@@ -169,9 +170,15 @@ export function bookingMails(deps: BookingMailDeps): MailKindOwner<BookingNotice
       const image = await noticeImage(logo, log);
       const found = await linkFacts(deps, link, kind, mail.subjectId!);
       const email = { ...rest, facts: { ...facts, ...found } };
+      // Only here: Cloud refuses a whole email whose private link has anything after the key.
+      const bookingUrl =
+        found.bookingUrl &&
+        link?.language &&
+        `${found.bookingUrl}?lang=${encodeURIComponent(link.language)}`;
       return {
         ...bookingEmail(SERVER_THEME_DEFAULTS, {
           ...email,
+          ...(bookingUrl && { facts: { ...email.facts, bookingUrl } }),
           class: kind,
           ...(image && { logo: image.size }),
         }),
