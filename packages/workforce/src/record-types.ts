@@ -46,6 +46,7 @@ export interface NetSummary extends NetHours {
   })[];
 }
 export interface PayPeriodSnapshot {
+  payroll?: import("./payroll-months.js").SavedPayroll;
   missingHolidayYear?: true;
   sessions: WorkSession[];
   entries: ProjectedRecordEntry[];

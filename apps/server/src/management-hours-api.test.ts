@@ -1169,6 +1169,12 @@ it("keeps November payroll at four hours after a late half-hour correction", asy
     headers: { cookie: ownerCookie },
   });
   expect(await response.json()).toMatchObject({
-    people: [{ personId, workedMinutes: 510, balance: { payrollExtraMinutes: 240 } }],
+    people: [{ personId, workedMinutes: 480, balance: { payrollExtraMinutes: 240 } }],
+  });
+  const next = await december.request("/management-api/attendance/totals?month=2026-12", {
+    headers: { cookie: ownerCookie },
+  });
+  expect(await next.json()).toMatchObject({
+    people: [{ personId, payrollChanges: [{ month: "2026-11", minutes: 30 }] }],
   });
 });

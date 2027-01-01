@@ -11,7 +11,8 @@ import {
   readPayPeriodCloseGraceDays,
   readPayPeriodClosures,
   hasToSettle,
-  readHoursTotals,
+  readHoursHistory,
+  type closePayPeriod,
   readPaidBreakPolicy,
   resolvePayPeriod,
 } from "@waitron/workforce";
@@ -25,7 +26,7 @@ export async function hoursTotals(
   now: Date,
 ): Promise<HoursTotals> {
   const { month, authority } = await totalsRequest(tx, token, query, now);
-  const { rows, names, tips, showTips, today, monthClose } = await monthlyTotals(
+  const { rows, names, tips, showTips, today, monthClose, saved } = await monthlyTotals(
     tx,
     authority,
     month,
@@ -36,12 +37,14 @@ export async function hoursTotals(
     monthClose,
     people: rows.map(({ personId, hasContract, month: figures, runs }) => {
       const run = runs[0];
+      const original = saved ? saved.people.find((p) => p.personId === personId)?.runs[0] : run;
       const endedDue = runs
         .filter((r) => hasToSettle(r, today, "outstanding"))
         .map((r) => r.ending!);
       return {
         personId,
         name: names.get(personId)!,
+        payrollChanges: figures.payrollChanges,
         workedMinutes: figures.workedMinutes,
         nightWorkedMinutes: figures.nightWorkedMinutes,
         publicHolidayWorkedMinutes: figures.publicHolidayWorkedMinutes,
@@ -54,11 +57,12 @@ export async function hoursTotals(
               ...(run.ending && run.ending < today && { ended: true }),
               ...(endedDue.length > 0 && { endedDue }),
               ...(run.owed.question && { payChoice: true }),
-              payrollHolidayDays: run.payrollHolidayDays,
-              payrollExtraMinutes:
-                run.payroll.extra.fullTimeMinutes + run.payroll.extra.partTimeMinutes,
-              yearMinutes: run.year.differenceMinutes,
-              pastLimit: run.year.past,
+              payrollHolidayDays: original?.payrollHolidayDays ?? 0,
+              payrollExtraMinutes: original
+                ? original.payroll.extra.fullTimeMinutes + original.payroll.extra.partTimeMinutes
+                : 0,
+              yearMinutes: original?.year.differenceMinutes ?? null,
+              pastLimit: original?.year.past ?? false,
               totalMinutes: run.owed.totalMinutes,
               owed: run.owed.owed,
               makeUp: run.owed.makeUp,
@@ -119,19 +123,25 @@ export async function monthlyTotals(
   const businessDay = requirePeriod(month + "-01", "month");
   const clock = await readVenueClock(tx);
   const policy = await readPaidBreakPolicy(tx);
-  const rows = await readHoursTotals(tx, { month, now, policy });
+  const history = await readHoursHistory(tx, { month, now, policy });
+  const rows = history.totals(month);
+  const saved = history.saved.get(month);
   const names = await totalsNames(
     tx,
     rows.map((row) => row.personId),
   );
   const showTips = canReadTotalsTips(authority);
   const period = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
-  const tips = totalsTips(
-    showTips
-      ? await readDailyTips(tx, { ...clock, businessDay }, policy, addDay(period.end, -1))
-      : [],
-  );
+  const tips =
+    saved && showTips
+      ? new Map(saved.people.map((p) => [p.personId, p.tips ?? 0]))
+      : totalsTips(
+          showTips
+            ? await readDailyTips(tx, { ...clock, businessDay }, policy, addDay(period.end, -1))
+            : [],
+        );
   return {
+    saved: saved as PayPeriodClosure["snapshot"]["payroll"],
     today: businessDayAt(clock, now),
     monthClose: await hoursMonthClose(
       tx,
@@ -193,3 +203,24 @@ export function totalsTips(daily: Awaited<ReturnType<typeof readDailyTips>>) {
   }
   return tips;
 }
+
+export const payrollDetails: NonNullable<
+  Parameters<typeof closePayPeriod>[1]["payrollDetails"]
+> = async (tx, payroll, period, clock, policy) => {
+  const names = await totalsNames(
+    tx,
+    payroll.people.map((p) => p.personId),
+  );
+  const tips = totalsTips(
+    await readDailyTips(
+      tx,
+      { ...clock, businessDay: period.start },
+      policy,
+      addDay(period.end, -1),
+    ),
+  );
+  for (const person of payroll.people) {
+    person.name = names.get(person.personId)!;
+    person.tips = tips.get(person.personId) ?? 0;
+  }
+};

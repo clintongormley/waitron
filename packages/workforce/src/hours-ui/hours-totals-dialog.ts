@@ -13,13 +13,14 @@ import {
   formatMonthName,
   formatPercent,
   formatMonthTitle,
+  formatMonthInSentence,
   centsToDecimal,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-sum-lines.js";
 import type { SumLine } from "@waitron/ui/src/components/wt-sum-lines.js";
-import { bookingDates, holidayDaysText, hoursText } from "./strings.js";
+import { bookingDates, holidayDaysText, hoursText, payrollChangeLabel } from "./strings.js";
 
 export const totalsStyles = css`
   wt-modal[data-person-totals] {
@@ -333,6 +334,11 @@ export function monthCard(
     ${excludedRotaMinutes ? figure(t("hours.excluded_shifts"), time(excludedRotaMinutes)) : nothing}
     ${extra ? figure(t("hours.extra_payroll"), time(extra)) : nothing}
     ${part ? figure(t("hours.part_payroll"), time(part)) : nothing}
+    ${m.payrollChanges?.map(({ month, minutes, partTime }, _, changes) => {
+      const both = changes.some((row) => row.month === month && row.partTime !== partTime);
+      const from = formatMonthInSentence(month, locale).replaceAll(" ", "\u00a0");
+      return figure(payrollChangeLabel(locale, !!partTime, both, from), time(minutes, true));
+    })}
     ${m.payrollDays ? figure(t("hours.days_payroll"), days(m.payrollDays)) : nothing}
     ${tips === undefined ? nothing : figure(t("hours.tips"), formatMoney(centsToDecimal(tips), locale))}
   </wt-card>`;

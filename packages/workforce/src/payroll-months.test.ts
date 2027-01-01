@@ -191,6 +191,7 @@ describe("what a closing gave payroll", () => {
 
     await work(ana, "2026-11-30", "0:30");
     const closed = await totals(ana, "2026-11", at("2026-12-09"));
+    expect(closed.month.workedMinutes).toBe(mins("168:46"));
     expect(closed.month.payrollMinutes).toBe(240);
     const [person] = await run((tx) =>
       api.readHoursTotals(tx, {
@@ -221,11 +222,16 @@ describe("what a closing gave payroll", () => {
     await give("2026-12");
     expect(await payroll(ana, "2026-12", "2027-01-05")).toBe(december);
     expect(await payroll(ana, "2027-01", "2027-01-05")).toBe(NOTHING);
+    const carried = await totals(ana, "2026-12", at("2027-01-05"));
+    expect(carried.runs[0]!.payrollChanges).toEqual([{ month: "2026-11", minutes: 30 }]);
+    await work(ana, "2026-11-29", "1:00");
+    const again = await totals(ana, "2027-01", at("2027-01-05"));
+    expect(again.runs[0]!.payrollChanges).toEqual([{ month: "2026-11", minutes: 60 }]);
     await give("2027-01");
     expect(await saved(contract)).toEqual({
       "2026-11": november,
       "2026-12": december,
-      "2027-01": NOTHING,
+      "2027-01": "extra 0:00 0:00, changes 0:00 1:00",
     });
     expect(await saved(bens)).toEqual({
       "2026-11": "extra 0:00 2:00, changes 0:00 0:00",
@@ -249,6 +255,38 @@ describe("what a closing gave payroll", () => {
     expect(owedBy(person)).toMatchObject({ total: "4:00", owed: ["4:00 by 2027-03-31"] });
     await give("2026-12");
     expect(await saved(contract)).toMatchObject({ "2026-12": less });
+  });
+
+  it("shows both sides of a change of kind once", async () => {
+    const id = await hire(ana, { from: "2026-11-01", hours: "40", extra: "paid" });
+    await work(ana, "2026-11-01", "168:46");
+    await give("2026-11");
+    await suite.db
+      .update(api.employmentTerms)
+      .set({ fullTime: false })
+      .where(eq(api.employmentTerms.employmentId, id));
+    const change = await totals(ana, "2026-12", at("2026-12-09"));
+    expect(payrollOf(change)).toBe("extra 0:00 0:00, changes 4:00 -4:00");
+    const lines = [
+      { month: "2026-11", minutes: 240, partTime: true },
+      { month: "2026-11", minutes: -240 },
+    ];
+    expect(change.month.payrollChanges).toEqual(lines);
+    await give("2026-12");
+    expect((await totals(ana, "2026-12", at("2027-01-05"))).month.payrollChanges).toEqual(lines);
+    expect((await totals(ana, "2027-01", at("2027-01-05"))).month.payrollChanges).toBeUndefined();
+  });
+
+  it("combines corrections to two separate jobs in the same payroll month", async () => {
+    for (const day of ["2026-11-02", "2026-11-16"]) {
+      await hire(ana, { from: day, to: day, hours: "40", extra: "paid", ...NO_HOLIDAYS });
+      await work(ana, day, "8");
+    }
+    await give("2026-11");
+    await shorten("2026-11-02", 30);
+    await shorten("2026-11-16", 30);
+    const person = await totals(ana, "2026-12", at("2026-12-09"));
+    expect(person.month.payrollChanges).toEqual([{ month: "2026-11", minutes: -60 }]);
   });
 
   it("has a row for each contract of the month, and the run's sum on screen", async () => {
@@ -366,6 +404,27 @@ describe("hours paid, as full or part time, by the contract they are stored unde
 describe("what a closing gave payroll for somebody who left", () => {
   const LEFT = { to: "2026-12-20", hours: "40", ...NO_HOLIDAYS };
 
+  it("lists both changes for a leaver even when the payroll total is zero", async () => {
+    await hire(ana, { from: "2026-11-01", ...LEFT, extra: "paid" });
+    await work(ana, "2026-11-01", "166:46");
+    await work(ana, "2026-12-01", "102:57");
+    await give("2026-11", "2026-12");
+    await work(ana, "2026-11-30", "1");
+    await shorten("2026-12-01", 60);
+    const changes = [
+      { month: "2026-11", minutes: 60 },
+      { month: "2026-12", minutes: -60 },
+    ];
+    const current = await totals(ana, "2027-01", at("2027-01-12"));
+    expect(payrollOf(current)).toBe(NOTHING);
+    expect(current.month.payrollChanges).toEqual(changes);
+    expect(await listed("2027-01", "2027-01-12")).toEqual([ana]);
+    await give("2027-01");
+    const [closed] = await read("2027-01", at("2027-02-05"));
+    expect(closed?.month.payrollChanges).toEqual(changes);
+    expect(await listed("2027-02", "2027-02-05")).toEqual([]);
+  });
+
   it("gets less under changes when hours on payroll are corrected down", async () => {
     const contract = await hire(ana, { from: "2026-11-01", ...LEFT });
     await work(ana, "2026-11-01", "167:16");
@@ -381,6 +440,7 @@ describe("what a closing gave payroll for somebody who left", () => {
     const less = "extra 0:00 0:00, changes 0:00 -0:30";
     const person = await totals(ana, "2027-01", at("2027-01-12"));
     expect(payrollOf(person)).toBe(less);
+    expect(person.runs[0]!.payrollChanges).toEqual([{ month: "2026-12", minutes: -30 }]);
     expect(person.runs[0]!.owed.lines).toContainEqual(
       expect.objectContaining({
         kind: "payroll",

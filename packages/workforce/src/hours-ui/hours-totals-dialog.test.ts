@@ -1,3 +1,4 @@
+import { formatMonthInSentence } from "@waitron/shared";
 import type { YearHours } from "../hours-year.js";
 import { render } from "lit";
 import { afterEach, expect, it } from "vitest";
@@ -363,9 +364,26 @@ async function month(changes: Partial<PersonMonth>, locale = "en-GB", tips?: num
   await sum.updateComplete;
   return {
     figures: Array.from(sum.shadowRoot!.querySelectorAll("dt,dd"), (el) => el.textContent.trim()),
+    raw: card.textContent,
     notes: card.textContent.replace(/\s+/g, " ").trim(),
   };
 }
+
+it("shows a payroll reduction below the sum with its original month", async () => {
+  const { notes, raw } = await month({ payrollChanges: [{ month: "2026-11", minutes: -30 }] });
+  expect(raw).toContain("November\u00a02026");
+  expect(notes).toContain("Extra hours on payroll, from November 2026 −30 min");
+});
+
+it("uses the part-time label on a change as on the original payroll", async () => {
+  const { notes } = await month(
+    { payrollChanges: [{ month: "2026-11", minutes: 60, partTime: true }] },
+    "es-ES",
+  );
+  expect(notes).toContain(
+    hoursText("es-ES", "hours.part_payroll") + ", de " + formatMonthInSentence("2026-11", "es-ES"),
+  );
+});
 
 it("names each kind of paid hour in a month with both contracts", async () => {
   const { notes } = await month({ payrollMinutes: 90, partTimePayrollMinutes: 60 }, "es-ES");
@@ -960,4 +978,17 @@ it("shows the day released even when the remaining holiday is unknown", async ()
   expect(
     Array.from(sum.shadowRoot!.querySelectorAll("dd"), (node) => node.textContent.trim()),
   ).toEqual(["—", "+1 day", "—"]);
+});
+
+it("distinguishes opposite changes for the same month in English", async () => {
+  const { notes } = await month({
+    payrollChanges: [
+      { month: "2026-11", minutes: 60, partTime: true },
+      { month: "2026-11", minutes: -60 },
+      { month: "2026-10", minutes: 30, partTime: true },
+    ],
+  });
+  expect(notes).toContain("Extra hours (part time) on payroll, from November 2026 +1 h");
+  expect(notes).toContain("Extra hours (full time) on payroll, from November 2026 −1 h");
+  expect(notes).toContain("Extra hours on payroll, from October 2026 +30 min");
 });

@@ -497,3 +497,12 @@ it("keeps deadlines, carried days and contract status together beside the sideba
   const scroll = root.querySelector(".scroll")!;
   expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
 });
+
+it("keeps adjustment details out of the name and phone summary", () => {
+  const row = { ...person, payrollChanges: [{ month: "2026-11", minutes: 60 }] };
+  const name = totalsColumns("2026-12-20", "2026-12", false)[0]!;
+  expect(text(name.cell(row, { ancestorOnly: false }))).toBe("Diego Molina");
+  expect(text(totalsPhoneRow("2026-12-20", "2026-12", row).detail)).toBe(
+    "136 h 20 min worked, 16 h on the rota",
+  );
+});

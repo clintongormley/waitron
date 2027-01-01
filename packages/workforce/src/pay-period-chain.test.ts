@@ -40,6 +40,12 @@ function closure(over: Partial<PayPeriodClosure> = {}): PayPeriodClosure {
   return { ...row, closureHash: createHash("sha256").update(bytes).digest("hex").toUpperCase() };
 }
 describe("pay-period closure verification", () => {
+  it("protects the saved payroll without showing it in working-time records", () => {
+    const row = closure();
+    row.snapshot.payroll = { today: "2026-02-01", people: [], sources: [] };
+    expect.soft(api.verifyPayPeriodClosures([row]).ok).toBe(false);
+    expect(api.projectTimeRecord([], [row]).closures[0]!.snapshot).not.toHaveProperty("payroll");
+  });
   it("verifies the split gap stored with a closed month", () => {
     const row = closure({
       snapshot: {

@@ -88,12 +88,14 @@ export function projectTimeRecord(
   for (const closure of [...closures].sort(
     (a, b) => a.period.start.localeCompare(b.period.start) || a.id.localeCompare(b.id),
   )) {
+    const snapshot = { ...closure.snapshot };
+    delete snapshot.payroll;
     record.closures.push({
       closureId: closure.id,
       period: closure.period,
       closedAt: closure.closedAt,
       closureHash: closure.closureHash,
-      snapshot: structuredClone(closure.snapshot),
+      snapshot: structuredClone(snapshot),
     });
     const current = recordInPeriod(record, closure.period);
     const frozenEntries = closure.snapshot.entries;

@@ -1,44 +1,38 @@
 import { insertInChunks, type Transaction } from "@waitron/db";
-import { businessDayAt } from "@waitron/shared";
-import { payrollMonth } from "./hours-owed.js";
-import {
-  closedMonths,
-  givenMonth,
-  hasToSettle,
-  monthOf,
-  periodOf,
-  readHoursTotals,
-} from "./hours-totals.js";
-import { readClosureDates } from "./pay-period-reads.js";
+import type { PersonTotals, RunTotals } from "./hours-totals-types.js";
+import { hasToSettle, monthOf, readHoursHistory } from "./hours-totals.js";
 import type { PayPeriodClosure } from "./record-types.js";
-import { employments, payrollMonths } from "./schema/index.js";
+import { payrollMonths } from "./schema/index.js";
 
-/**
- * Keeps what the closing of a calendar month gives payroll: `closePayPeriod`'s `afterClose`. A
- * contract has a row for each month it has a day in, or hours to pay or change. A run that is over and
- * has no such row has one on its last contract while anything is on payroll or left to settle.
- */
-export async function recordPayrollMonth(
+type SavedRun = Pick<
+  RunTotals,
+  "employmentIds" | "ending" | "year" | "payroll" | "payrollChanges" | "payrollHolidayDays"
+> & {
+  omitFromFile?: true;
+  balance: number;
+  holidays: Pick<RunTotals["holidays"], "left" | "year" | "unknown">;
+};
+
+export interface SavedPayroll {
+  today: string;
+  people: (Omit<PersonTotals, "runs"> & { runs: SavedRun[]; name?: string; tips?: number })[];
+  sources: (NonNullable<RunTotals["payrollChanges"]>[number] & { employmentId: string })[];
+}
+
+export interface ClosingPayroll {
+  month: string;
+  rows: Omit<typeof payrollMonths.$inferInsert, "closureId">[];
+  sources: SavedPayroll["sources"];
+}
+
+export async function preparePayroll(
   tx: Transaction,
-  closure: PayPeriodClosure,
-): Promise<void> {
+  closure: Omit<PayPeriodClosure, "closureHash">,
+) {
   const month = monthOf(closure.period.start);
-  const closed = closedMonths(await readClosureDates(tx));
-  if (closed.get(month)?.id !== closure.id) return;
-  const isClosed = (other: string) => closed.has(other);
-
-  const contracts = await tx.select().from(employments);
-  const { start, end } = periodOf(month);
-  const inMonth = new Set(
-    contracts
-      .filter(({ startDate, endDate }) => startDate < end && (endDate ?? start) >= start)
-      .map(({ id }) => id),
-  );
-  const rowsBefore = await tx.select().from(payrollMonths);
-  const now = new Date(closure.closedAt);
-  const today = businessDayAt(closure.clock, now);
+  const closing: ClosingPayroll = { month, rows: [], sources: [] };
   const allowances = new Map<string, Record<string, number>>();
-  const people = await readHoursTotals(tx, {
+  const history = await readHoursHistory(tx, {
     onClosingParts(parts) {
       for (const { employmentId, from, allowanceMinutes } of parts) {
         const dates = allowances.get(employmentId) ?? {};
@@ -47,38 +41,60 @@ export async function recordPayrollMonth(
       }
     },
     month,
-    personIds: [...new Set(contracts.map(({ personId }) => personId))],
-    now,
+    closing,
+    now: new Date(closure.closedAt),
     policy: closure.snapshot.paidBreakPolicy ?? null,
+    paidYearMonth: month,
   });
+  const { today } = history;
+  const people = history.totals(month).map(({ runs, ...person }) => ({
+    ...person,
+    runs: runs
+      .filter(
+        (run, index) =>
+          index === 0 ||
+          hasToSettle(run, today) ||
+          (run.startsOn < closure.period.end &&
+            (run.ending === null || run.ending >= closure.period.start)),
+      )
+      .map((run, index) => {
+        const {
+          employmentIds,
+          ending,
+          year,
+          payroll,
+          payrollChanges,
+          payrollHolidayDays,
+          owed,
+          holidays,
+          paidYear,
+        } = run;
+        return {
+          ...(index > 0 && !hasToSettle(run, today) && { omitFromFile: true as const }),
+          employmentIds,
+          ending,
+          year: { ...year, paid: paidYear },
+          payroll,
+          payrollChanges,
+          payrollHolidayDays,
+          balance: owed.totalMinutes,
+          holidays: { left: holidays.left, year: holidays.year, unknown: holidays.unknown },
+        };
+      }),
+  }));
+  closure.snapshot.payroll = { today, people, sources: closing.sources };
+  for (const row of closing.rows) row.allowanceByDate = allowances.get(row.employmentId) ?? {};
+  return closing.rows;
+}
 
-  const rows: (typeof payrollMonths.$inferInsert)[] = [];
-  for (const run of people.flatMap(({ runs }) => runs)) {
-    const rowsOfRun: typeof rows = [];
-    for (const employmentId of run.employmentIds) {
-      const isOwn = (row: { employmentId: string }) => row.employmentId === employmentId;
-      const paid = run.owed.paid.filter(isOwn);
-      const given = rowsBefore.filter(isOwn).map(givenMonth);
-      const { extra, changes } = payrollMonth({ month, isClosed, paid, given });
-      const minutes = {
-        extraPartTimeMinutes: extra.partTimeMinutes,
-        extraFullTimeMinutes: extra.fullTimeMinutes,
-        changesPartTimeMinutes: changes.partTimeMinutes,
-        changesFullTimeMinutes: changes.fullTimeMinutes,
-      };
-      const isNeeded =
-        inMonth.has(employmentId) || Object.values(minutes).some((figure) => figure !== 0);
-      const isLast = employmentId === run.employmentIds.at(-1);
-      if (isNeeded || (isLast && rowsOfRun.length === 0 && hasToSettle(run, today)))
-        rowsOfRun.push({
-          employmentId,
-          month: start,
-          closureId: closure.id,
-          allowanceByDate: allowances.get(employmentId) ?? {},
-          ...minutes,
-        });
-    }
-    rows.push(...rowsOfRun);
-  }
-  await insertInChunks(tx, payrollMonths, rows);
+export async function recordPayrollMonth(
+  tx: Transaction,
+  closure: PayPeriodClosure,
+  rows: ClosingPayroll["rows"] = [],
+): Promise<void> {
+  await insertInChunks(
+    tx,
+    payrollMonths,
+    rows.map((row) => ({ ...row, closureId: closure.id })),
+  );
 }
