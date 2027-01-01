@@ -355,7 +355,7 @@ describe("invoice receipt API attempt boundary", () => {
     const command = await manager(ctx);
     const listing = await command("/management-api/print-jobs", undefined, "GET");
     expect(listing.status).toBe(200);
-    expect(await listing.json()).toContainEqual(
+    expect((await listing.json()).jobs).toContainEqual(
       expect.objectContaining({
         id: ctx.job.jobId,
         attempts: 1,
@@ -375,7 +375,7 @@ describe("invoice receipt API attempt boundary", () => {
       .returning();
     const command = await manager(ctx);
     const listing = await command("/management-api/print-jobs", undefined, "GET");
-    const jobs = await listing.json();
+    const jobs = (await listing.json()).jobs;
     expect(jobs).toContainEqual(expect.objectContaining({ id: ctx.job.jobId }));
     expect(jobs).not.toContainEqual(expect.objectContaining({ id: skipped!.id }));
   });
@@ -767,7 +767,7 @@ describe("management A4 invoice reprints", () => {
     const list = async () => {
       const response = await command("/management-api/print-jobs", undefined, "GET");
       expect(response.status).toBe(200);
-      return ((await response.json()) as { id: string }[]).find((job) => job.id === jobId);
+      return ((await response.json()).jobs as { id: string }[]).find((job) => job.id === jobId);
     };
     const resend = (printerId?: string) =>
       command(`/management-api/print-jobs/${jobId}/resend`, { printerId });
@@ -1571,7 +1571,7 @@ describe("completed receipt original management actions", () => {
         return job;
       });
       const listing = await command("/management-api/print-jobs", undefined, "GET");
-      const rows = (await listing.json()) as { id: string; canResend: boolean }[];
+      const rows = (await listing.json()).jobs as { id: string; canResend: boolean }[];
       expect.soft(rows.find((job) => job.id === jobId)).toMatchObject({ canResend: offered });
       const response = await command(`/management-api/print-jobs/${jobId}/resend`, {});
       expect(response.status).toBe(offered ? 202 : 409);
@@ -1610,7 +1610,7 @@ describe("completed receipt original management actions", () => {
       });
       const listing = await command("/management-api/print-jobs", undefined, "GET");
       expect(listing.status).toBe(200);
-      const jobs = (await listing.json()) as { id: string; canResend: boolean }[];
+      const jobs = (await listing.json()).jobs as { id: string; canResend: boolean }[];
       expect(jobs.find((job) => job.id === original.jobId)).toMatchObject({ canResend: false });
       const before = await suite.db.select().from(printJobs);
       const response = await command(`/management-api/print-jobs/${original.jobId}/resend`, {});

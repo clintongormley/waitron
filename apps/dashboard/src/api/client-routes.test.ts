@@ -2751,8 +2751,8 @@ it("resends a print job on its own printer, pages completed jobs and lists the d
 
   expect(callsOf(fetchImpl)).toEqual([
     ["/management-api/print-jobs/j1/resend", "POST", undefined],
-    ["/management-api/print-jobs?moveOffers=1", "GET", undefined],
-    ["/management-api/print-jobs?moveOffers=1&completedPage=2", "GET", undefined],
+    ["/management-api/print-jobs", "GET", undefined],
+    ["/management-api/print-jobs?completedPage=2", "GET", undefined],
     ["/management-api/demo-printer/jobs", "GET", undefined],
     ["/management-api/printers", "POST", input],
   ]);

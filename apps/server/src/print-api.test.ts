@@ -851,7 +851,11 @@ describe("remote agents with an aged print queue", () => {
         cookie: managerCookie,
       });
       expect(listed.status).toBe(200);
-      const rows = (await listed.json()) as { id: string; status: string; canResend: boolean }[];
+      const rows = (await listed.json()).jobs as {
+        id: string;
+        status: string;
+        canResend: boolean;
+      }[];
       expect(rows.find((row) => row.id === job.jobId)).toMatchObject({
         status: "failed",
         attempts: 0,
@@ -1015,7 +1019,11 @@ describe("remote agents with an aged print queue", () => {
     });
     const reply = await send(app, "GET", "/management-api/print-jobs", { cookie: managerCookie });
     expect(reply.status).toBe(200);
-    const rows = (await reply.json()) as { id: string; attempts: number; canResend: boolean }[];
+    const rows = (await reply.json()).jobs as {
+      id: string;
+      attempts: number;
+      canResend: boolean;
+    }[];
     expect(rows.map((row) => row.id)).toEqual(ids.slice(1).reverse());
     expect(rows.map((row) => row.attempts)).toEqual(Array.from({ length: 100 }, () => 1));
   });
@@ -1321,7 +1329,7 @@ describe("POST /print-api/agent/jobs — inventory pull + discovery window", () 
           })
           .where(eq(printJobs.id, first));
       });
-      const listing = await send(app, "GET", "/management-api/print-jobs?moveOffers=1", {
+      const listing = await send(app, "GET", "/management-api/print-jobs", {
         cookie: managerCookie,
       });
       const queue = await listing.json();
@@ -3009,9 +3017,9 @@ describe("mountPrintApi — management: test-print", () => {
     expect(jobId).toMatch(/^[0-9a-f-]{36}$/);
     const row = await jobRow(jobId);
     expect(row.status).toBe("queued");
-    const jobs = (await (
-      await send(app, "GET", "/management-api/print-jobs", { cookie: managerCookie })
-    ).json()) as { id: string; printerId: string }[];
+    const jobs = (
+      await (await send(app, "GET", "/management-api/print-jobs", { cookie: managerCookie })).json()
+    ).jobs as { id: string; printerId: string }[];
     expect(jobs.find((j) => j.id === jobId)).toMatchObject({
       printerId,
       printout: { kind: "width_test" },
@@ -3479,7 +3487,7 @@ describe("mountPrintApi — management: recent jobs", () => {
       cookie: managerCookie,
     });
     expect(response.status).toBe(200);
-    const rows = (await response.json()) as { id: string }[];
+    const rows = (await response.json()).jobs as { id: string }[];
     expect(ids.map((id) => rows.find((row) => row.id === id))).toMatchObject([
       {
         pageDocument: "invoice",
@@ -3743,7 +3751,7 @@ describe("mountPrintApi — management: recent jobs", () => {
     const jobsResult = await send(app, "GET", "/management-api/print-jobs", {
       cookie: managerCookie,
     });
-    const jobs = (await jobsResult.json()) as { id: string; printerId: string }[];
+    const jobs = (await jobsResult.json()).jobs as { id: string; printerId: string }[];
     expect(jobs.filter((job) => job.printerId === printerId)).toHaveLength(105);
   });
 
@@ -3754,7 +3762,7 @@ describe("mountPrintApi — management: recent jobs", () => {
       const before = await send(app, "GET", "/management-api/print-jobs", {
         cookie: managerCookie,
       });
-      const existing = (await before.json()) as { id: string; status: string }[];
+      const existing = (await before.json()).jobs as { id: string; status: string }[];
       const existingPending = existing.filter((job) => job.status !== "done");
       // Each timestamp binds as the canonical `toISOString()` spelling, which is what makes a text
       // column's comparison a time ordering.
@@ -3799,7 +3807,11 @@ describe("mountPrintApi — management: recent jobs", () => {
         cookie: managerCookie,
       });
       expect(result.status).toBe(200);
-      const jobs = (await result.json()) as { id: string; status: string; createdAt: string }[];
+      const jobs = (await result.json()).jobs as {
+        id: string;
+        status: string;
+        createdAt: string;
+      }[];
       expect(jobs).toHaveLength(existingPending.length + 104);
       expect(
         jobs
@@ -3826,7 +3838,7 @@ describe("mountPrintApi — management: recent jobs", () => {
         cookie: managerCookie,
       });
       expect(older.status).toBe(200);
-      const olderJobs = (await older.json()) as { id: string; status: string }[];
+      const olderJobs = (await older.json()).jobs as { id: string; status: string }[];
       expect(olderJobs.filter((job) => job.id === completed[0]!.id)).toHaveLength(1);
       expect(olderJobs.some((job) => job.id === completed.at(-1)!.id)).toBe(false);
       expect(olderJobs.some((job) => job.id === pending[0]!.id)).toBe(true);
@@ -3881,7 +3893,7 @@ describe("mountPrintApi — management: recent jobs", () => {
         cookie: managerCookie,
       });
       expect(response.status).toBe(200);
-      const rows = (await response.json()) as {
+      const rows = (await response.json()).jobs as {
         id: string;
         printerId: string;
         status: string;
@@ -3937,7 +3949,7 @@ describe("mountPrintApi — management: recent jobs", () => {
         cookie: managerCookie,
       });
       expect(response.status).toBe(200);
-      const rows = (await response.json()) as { id: string; status: string }[];
+      const rows = (await response.json()).jobs as { id: string; status: string }[];
       expect(rows.some((row) => row.id === completed[0]!.id)).toBe(true);
       expect(rows.filter((row) => row.status === "done")).toHaveLength(100);
     } finally {
@@ -3952,7 +3964,7 @@ describe("mountPrintApi — management: recent jobs", () => {
     const jobId = await enqueue(printerId, new Uint8Array([1, 2, 3]));
     const res = await send(app, "GET", "/management-api/print-jobs", { cookie: managerCookie });
     expect(res.status).toBe(200);
-    const rows = (await res.json()) as { id: string; status: string; printerId: string }[];
+    const rows = (await res.json()).jobs as { id: string; status: string; printerId: string }[];
     const mine = rows.find((r) => r.id === jobId)!;
     expect(mine).toMatchObject({ status: "queued", printerId });
     expect(mine).not.toHaveProperty("payload");
@@ -5834,7 +5846,7 @@ describe("a deleted printer's job history", () => {
 
     const res = await send(app, "GET", "/management-api/print-jobs", { cookie: managerCookie });
     expect(res.status).toBe(200);
-    const rows = (await res.json()) as JobRow[];
+    const rows = (await res.json()).jobs as JobRow[];
     const byId = new Map(rows.map((row) => [row.id, row]));
     expect(byId.get(printed)).toMatchObject({
       printerId: original,
@@ -6747,7 +6759,7 @@ describe("drawer expiry and printer visibility in the queue", () => {
       cookie: managerCookie,
     });
     expect(response.status).toBe(200);
-    return (await response.json()) as {
+    return (await response.json()).jobs as {
       id: string;
       status: string;
       attempts: number;

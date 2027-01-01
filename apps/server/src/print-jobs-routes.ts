@@ -70,7 +70,6 @@ export function mountPrintJobsRoutes(
   app.get("/management-api/print-jobs", (c) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const withMoveOffers = c.req.query("moveOffers") === "1";
       const queue = await gated(sessionId, async (tx) => {
         const completedPage = c.req.query("completedPage") ?? "0";
         const offset = Number(completedPage) * RECENT_JOBS_LIMIT;
@@ -108,10 +107,8 @@ export function mountPrintJobsRoutes(
             lastError: printJobs.lastError,
             createdAt: printJobs.createdAt,
             deliveredAt: printJobs.deliveredAt,
-            moveExhausted: withMoveOffers
-              ? sql<number>`case when ${printers.transport} = 'network_tcp'
-                then ${exhaustedWithoutReplacement(deps.now?.() ?? new Date())} else 0 end`
-              : sql<number>`0`,
+            moveExhausted: sql<number>`case when ${printers.transport} = 'network_tcp'
+                then ${exhaustedWithoutReplacement(deps.now?.() ?? new Date())} else 0 end`,
             reservedOriginal: sql<number>`case when ${printJobs.receiptCopy} = 0 then
               ${exists(emailBlockingOriginalReceipt(tx, printJobs.saleId))} or ${exists(
                 tx
@@ -294,7 +291,7 @@ export function mountPrintJobsRoutes(
               },
               move,
             );
-            if (withMoveOffers && printerDeletedAt === null && !reservedOriginal && move)
+            if (printerDeletedAt === null && !reservedOriginal && move)
               moveCandidates.push({ ...job, ...where });
             return {
               ...job,
@@ -321,9 +318,7 @@ export function mountPrintJobsRoutes(
             };
           },
         );
-        return withMoveOffers
-          ? { jobs: rows, moveOffers: printJobMoveOffers(moveCandidates) }
-          : rows;
+        return { jobs: rows, moveOffers: printJobMoveOffers(moveCandidates) };
       });
       return c.json(queue);
     }),
