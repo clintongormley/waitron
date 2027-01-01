@@ -388,7 +388,7 @@ function runPayroll(
   };
 }
 
-function paidYear(
+export function paidYear(
   venue: Venue,
   run: CountedRun,
   owed: HoursOwed,

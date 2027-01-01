@@ -32,6 +32,20 @@ function preview(day: string, startsAt: string, endsAt: string) {
   };
   return { week, slot };
 }
+it("warns only past the paid yearly limit when previewing extra hours", () => {
+  const { week, slot } = preview("2026-02-20", "09:00", "14:00");
+  const rules = {
+    ...workRules({}, { ana: 180 }),
+    paidYear: {
+      ana: { weekStart: week.week, usedMinutes: 1500, maxMinutes: 1560, source: barProfile },
+    },
+  };
+  expect(candidateWarnings(week, { ...slot, endsAt: "13:00" }, "ana", rules)).toEqual([]);
+  const warnings = candidateWarnings(week, slot, "ana", rules);
+  expect(warnings).toMatchObject([{ kind: "paid_year", extraMinutes: 1620 }]);
+  expect(rotaBreachText(week, warnings[0]!)).toBe("27 h paid this year. Bar: up to 26 h.");
+});
+
 it("warns only past the part-time yearly limit when previewing extra hours", () => {
   const { week, slot } = preview("2026-02-20", "09:00", "14:00");
   const rules = {

@@ -11,7 +11,14 @@ import {
   unroundedMinutes,
 } from "./contract-hours.js";
 import type { HoursOwed } from "./hours-owed.js";
-import { monthOf, periodOf, runTotals, totalsData, type RosterPlan } from "./hours-totals.js";
+import {
+  monthOf,
+  paidYear,
+  periodOf,
+  runTotals,
+  totalsData,
+  type RosterPlan,
+} from "./hours-totals.js";
 import { holidayCalculation, yearParts } from "./hours-totals-year.js";
 import {
   fullTimeMonths,
@@ -21,7 +28,7 @@ import {
   sum,
   yearLimits,
 } from "./hours-year.js";
-import { rulesOn } from "./work-rules.js";
+import { rulesOn, type RulesOn } from "./work-rules.js";
 import { weekStartOf } from "./roster-validation.js";
 import { readPaidBreakPolicy } from "./pay-periods.js";
 import { hoursInYear } from "./work-cost.js";
@@ -211,7 +218,11 @@ export async function readWeekRules(
     const allowance = hasAllowance(rules, country);
     const checkPartTime =
       !rules.fullTime && (rules.figures ?? country.noProfile).maxAdditionalYearBasisPoints !== null;
-    if (!allowance && !checkPartTime) continue;
+    const paysExtra = (profile: RulesOn) =>
+      profile.fullTime && (profile.figures ?? country.noProfile).extraHours.kind === "paid";
+    const checkPaid =
+      paysExtra(rules) && (rules.figures ?? country.noProfile).maxPaidYearMinutes !== null;
+    if (!allowance && !checkPartTime && !checkPaid) continue;
     const eligible = yearParts(terms, personId, {
       start: year + "-01-01",
       end: year + 1 + "-01-01",
@@ -221,12 +232,24 @@ export async function readWeekRules(
     );
     const { allowanceMinutes } = yearLimits(rules, country, months);
     const summary = runTotals(venue, person, run, month);
+    const paid = checkPaid
+      ? paidYear(venue, run, summary.totals.owed, month, rules, summary.totals.payroll)
+      : undefined;
+    let projectedPaid = 0;
     let used = Math.max(0, summary.totals.year.beforeMinutes ?? 0);
     // A finished month already includes the hours that made up an earlier shortfall,
     // even while its payroll is still open.
     const finished = (key: string) => closedAt.has(key) || key < venue.today.slice(0, 7);
     for (const [key, extra] of summary.extraWorked) {
-      if (key.startsWith(year + "-") && finished(key)) used += extra.counted;
+      if (!key.startsWith(year + "-") || !finished(key)) continue;
+      if (paid && !closedAt.has(key)) {
+        const last = contractParts(terms, personId, periodOf(key)).at(-1)?.rules;
+        if (last && paysExtra(last)) {
+          projectedPaid += extra.counted;
+          continue;
+        }
+      }
+      used += extra.counted;
     }
     // A blank week has no plan yet and cannot offset a busy week.
     const planned = new Map<string, { minutes: number; weeks: Set<string> }>();
@@ -256,16 +279,28 @@ export async function readWeekRules(
       );
       if (!covered.length) continue;
       const last = covered.at(-1)!.rules;
-      if (!hasAllowance(last, country) && !(checkPartTime && !last.fullTime)) continue;
+      const payable = paid && paysExtra(last);
+      if (!payable && !hasAllowance(last, country) && !(checkPartTime && !last.fullTime)) continue;
       const asked = contractHours({
         parts: covered,
         country,
         leave: person.leave,
         publicHolidays: venue.publicHolidays,
       });
-      used += Math.max(0, minutes - asked.minutes);
+      const over = Math.max(0, minutes - asked.minutes);
+      if (payable) projectedPaid += over;
+      else used += over;
     }
-    if (allowance) left[personId] = Math.max(0, allowanceMinutes - used);
+    if (allowance) left[personId] = Math.max(0, allowanceMinutes - used - projectedPaid);
+    if (paid) {
+      const covered = allowance ? Math.max(0, allowanceMinutes - used) : 0;
+      (data.paidYear ??= {})[personId] = {
+        weekStart: week,
+        usedMinutes: paid.minutes + Math.max(0, projectedPaid - covered),
+        maxMinutes: paid.limitMinutes,
+        source: rules.source("maxPaidYearMinutes"),
+      };
+    }
     const limit = checkPartTime ? annualContract(eligible, country, year).limit : null;
     if (limit !== null) {
       (data.partTimeYear ??= {})[personId] = {

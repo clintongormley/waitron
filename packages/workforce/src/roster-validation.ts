@@ -99,7 +99,7 @@ interface ShortNoticeBreach extends DayBreach {
 
 export type RosterBreach =
   | {
-      kind: "part_time_year";
+      kind: "part_time_year" | "paid_year";
       personId: string;
       weekStart: string;
       extraMinutes: number;
@@ -280,13 +280,15 @@ function checkWeek(days: readonly Workday[], data: WorkRulesData): RosterBreach[
     const breaches: RosterBreach[] = [];
     if (limit !== null && plannedMinutes > limit.maxMinutes)
       breaches.push({ kind: "exceeds_weekly_max", personId, weekStart, plannedMinutes, ...limit });
-    const year = data.partTimeYear?.[personId];
+    const paid = data.paidYear?.[personId];
+    const year = paid ?? data.partTimeYear?.[personId];
     if (year?.weekStart === weekStart && asked !== null && plannedMinutes > asked) {
-      const extraMinutes = year.usedMinutes + plannedMinutes - asked;
+      const covered = paid ? (data.weekAllowanceMinutes?.[weekStart]?.[personId] ?? 0) : 0;
+      const extraMinutes = year.usedMinutes + plannedMinutes - asked - covered;
       const { maxMinutes, source } = year;
-      if (extraMinutes > maxMinutes)
+      if (plannedMinutes > asked + covered && extraMinutes > maxMinutes)
         breaches.push({
-          kind: "part_time_year",
+          kind: paid ? "paid_year" : "part_time_year",
           personId,
           weekStart,
           extraMinutes,

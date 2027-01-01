@@ -1512,36 +1512,52 @@ describe("roster warnings while planning", () => {
     },
   );
 
-  it("warns when a second busy week takes a part-timer over the year's share", async () => {
-    await seedRules({ fullTimeYearMinutes: 1800 * 60, maxAdditionalYearBasisPoints: 200 });
-    await suite.db.update(employmentTerms).set({ fullTime: false, minutesPerWeek: 1800 });
-    await busy("2026-03-02", "published");
-    await busy("2026-03-02", "draft");
-    await busy("2026-03-09", "draft");
-    vi.useFakeTimers({ toFake: ["Date"] });
-    try {
-      vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
-      const session = await withTransaction(suite.db, (tx) =>
-        startManagementSession(tx, { method: "password", personId }),
-      );
-      const response = await read("2026-03-09", `${MANAGEMENT_COOKIE}=${session.token}`);
-      expect(response.status).toBe(200);
-      expect(await response.json()).toMatchObject({
-        breaches: [
-          {
-            kind: "part_time_year",
-            personId,
-            weekStart: "2026-03-09",
-            extraMinutes: 1920,
-            maxMinutes: 1620,
-            source: BAR,
-          },
-        ],
+  it.each([
+    ["paid_year", 0, 720, 600],
+    ["paid_year", 50, 180, 120],
+    ["part_time_year", 0, 1920, 1620],
+  ] as const)(
+    "checks %s after two busy weeks with allowance %i",
+    async (kind, allowance, extraMinutes, maxMinutes) => {
+      await seedRules({
+        fullTimeYearMinutes: 1800 * 60,
+        maxAdditionalYearBasisPoints: 200,
+        maxPaidYearMinutes: maxMinutes,
+        yearToleranceBasisPoints: allowance || null,
+        extraHours: { kind: "paid", months: 4, backMinutesPerHour: 60 },
       });
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+      if (allowance)
+        await suite.db.update(employmentTerms).set({ differences: { allowanceEnabled: true } });
+      if (kind === "part_time_year")
+        await suite.db.update(employmentTerms).set({ fullTime: false, minutesPerWeek: 1800 });
+      await busy("2026-03-02", "published");
+      await busy("2026-03-02", "draft");
+      await busy("2026-03-09", "draft");
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
+        const session = await withTransaction(suite.db, (tx) =>
+          startManagementSession(tx, { method: "password", personId }),
+        );
+        const response = await read("2026-03-09", `${MANAGEMENT_COOKIE}=${session.token}`);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({
+          breaches: [
+            {
+              kind,
+              personId,
+              weekStart: "2026-03-09",
+              extraMinutes,
+              maxMinutes,
+              source: BAR,
+            },
+          ],
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("warns about a full month on a part-time contract using each draft week once", async () => {
     await seedRules({});
