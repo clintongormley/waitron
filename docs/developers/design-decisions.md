@@ -120,7 +120,7 @@ owner's words and the pull request beside the pointer, so the entry stands witho
 
 ## Refusal line
 
-- **Owner decision:** the words, 5 Dec 2026 (`docs/developers/conventions-ui.md`, "Refusals say what failed"); an alert that refuses nothing keeps its instruction, 15 Dec 2026 14:02, "Keep the instructions" (C125-4a); one look per place, 13 Dec 2026: "for forms we keep the red line … the floating red box can be for things like "couldn't load", "{x} no longer exists"", the restyled line "Yes, as drawn (Recommended)", till windows "Red line, like every form (Recommended)", the order screen "Red line (Recommended)" (A2037 spec, frames `e3`, `t-r2`/`t-r4`/`t-r5` `-line`); the box for lists, 8 Dec 2026 10:05, and always floating, 10 Dec 2026 12:44 (A1912), and again 22 Dec 2026 17:52, "Always float" (`20261222-1454-o-red-box-row.md`).
+- **Owner decision:** the words, 1 Jan 2027 (A2785), what happened, why and what to do, in place of the words of 5 Dec 2026, which gave only the cause (`docs/developers/conventions-ui.md`, "Refusals say what failed"); an alert that refuses nothing keeps its instruction, 15 Dec 2026 14:02, "Keep the instructions" (C125-4a); one look per place, 13 Dec 2026: "for forms we keep the red line … the floating red box can be for things like "couldn't load", "{x} no longer exists"", the restyled line "Yes, as drawn (Recommended)", till windows "Red line, like every form (Recommended)", the order screen "Red line (Recommended)" (A2037 spec, frames `e3`, `t-r2`/`t-r4`/`t-r5` `-line`); the box for lists, 8 Dec 2026 10:05, and always floating, 10 Dec 2026 12:44 (A1912), and again 22 Dec 2026 17:52, "Always float" (`20261222-1454-o-red-box-row.md`).
 
 ## Couldn't load
 
