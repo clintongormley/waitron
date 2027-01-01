@@ -150,9 +150,6 @@ export class CatalogApi extends MenuApi {
   createCategory(input: CategoryInput): Promise<CategorySummary> {
     return this.#request<CategorySummary>("/management-api/categories", "POST", input);
   }
-  getCategory(id: string): Promise<CategorySummary> {
-    return this.#request(`/management-api/categories/${id}`, "GET");
-  }
   updateCategory(id: string, input: Partial<CategoryInput>): Promise<CategorySummary> {
     return this.#request(`/management-api/categories/${id}`, "PATCH", input);
   }
@@ -302,14 +299,6 @@ export class CatalogApi extends MenuApi {
       )
     ).optionLists;
   }
-  async getOptionList(id: string): Promise<OptionList> {
-    return (
-      await this.#request<{ optionList: OptionList }>(
-        `/management-api/modifiers/options/${id}`,
-        "GET",
-      )
-    ).optionList;
-  }
   async createOptionList(input: OptionListInput): Promise<OptionList> {
     return (
       await this.#request<{ optionList: OptionList }>(
@@ -343,11 +332,6 @@ export class CatalogApi extends MenuApi {
     return (
       await this.#request<{ extraLists: ExtraListRow[] }>("/management-api/modifiers/extras", "GET")
     ).extraLists;
-  }
-  async getExtraList(id: string): Promise<ExtraList> {
-    return (
-      await this.#request<{ extraList: ExtraList }>(`/management-api/modifiers/extras/${id}`, "GET")
-    ).extraList;
   }
   async createExtraList(input: ExtraListInput): Promise<ExtraList> {
     return (

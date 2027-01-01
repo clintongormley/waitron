@@ -393,7 +393,6 @@ export const QUERY_DEPENDENCIES = {
   ],
   getMenuHome: ["sections", "section_members", "products", "menus"],
   listCategories: ["categories"],
-  getCategory: ["categories"],
   listLibraryProducts: ["products", "product_takeaway_vat_rates"],
   listUnits: ["units"],
   listUnitsWithProductCounts: ["units", "products"],
@@ -407,14 +406,8 @@ export const QUERY_DEPENDENCIES = {
     // table, so neither is named here.
     "product_modifiers",
   ],
-  // The extras and options lists: the list table, then its children (`listOptionLists` and
-  // `getOptionList` in packages/menu/src/options.ts, `listExtraLists` and `getExtraList` in
-  // extras.ts). The two list reads also count what carries each list: `product_modifiers` for
-  // both. The single-list reads count nothing.
   listOptionLists: ["option_lists", "option_labels", "product_modifiers"],
-  getOptionList: ["option_lists", "option_labels"],
   listExtraLists: ["extra_lists", "extra_list_items", "product_modifiers"],
-  getExtraList: ["extra_lists", "extra_list_items"],
   listDeviceProfiles: [
     "device_profiles",
     "devices",
@@ -535,16 +528,13 @@ export const QUIET_WHILE_CONNECTED: ReadonlySet<DashboardQueryName> = new Set([
   "getMenuStructures",
   "getMenuHome",
   "listCategories",
-  "getCategory",
   "listLibraryProducts",
   "listProducts",
   "listUnits",
   "listUnitsWithProductCounts",
   "getUnitDeleteImpact",
   "listOptionLists",
-  "getOptionList",
   "listExtraLists",
-  "getExtraList",
   "getVenueTheme",
   "listThemes",
   "listPrinters",

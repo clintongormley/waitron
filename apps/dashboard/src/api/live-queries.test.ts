@@ -7,8 +7,8 @@ import { QUERY_DEPENDENCIES, dashboardQuery, type DashboardQueryName } from "./l
 
 it("quiets only the audited database queries while connected", () => {
   const expected = `listMenus getMenuStructure getMenuStructures getMenuHome
-    listCategories getCategory listLibraryProducts listProducts listUnits listUnitsWithProductCounts getUnitDeleteImpact listOptionLists getOptionList
-    listExtraLists getExtraList getVenueTheme listThemes listPrinters listPrinterProfiles
+    listCategories listLibraryProducts listProducts listUnits listUnitsWithProductCounts getUnitDeleteImpact listOptionLists
+    listExtraLists getVenueTheme listThemes listPrinters listPrinterProfiles
     listPrinterStationNames listPagePrinters listPagePrinterSummaries getPrinterDeleteImpact listReaders
     listReaderHolders getProfileReaders listHeldPayments getDailyClose getSalesPeriod getCategorySales
     getDrawerCloses getReportPrinters getOrderPrinters listOrderStaff listStaff listStaffPage getStaffRoster getProfile
@@ -382,9 +382,7 @@ it.each([
   // The list reads also count what carries each list (`listOptionLists` in
   // packages/menu/src/options.ts, `listExtraLists` in extras.ts).
   ["listOptionLists", [], ["option_lists", "option_labels", "product_modifiers"]],
-  ["getOptionList", ["o1"], ["option_lists", "option_labels"]],
   ["listExtraLists", [], ["extra_lists", "extra_list_items", "product_modifiers"]],
-  ["getExtraList", ["e1"], ["extra_lists", "extra_list_items"]],
   ["listLibraryProducts", [], ["products", "product_takeaway_vat_rates"]],
   ["listMenus", [], ["menus", "sections", "section_members"]],
   ["getMenuStructure", ["menu-1"], ["sections", "section_members", "menus"]],
