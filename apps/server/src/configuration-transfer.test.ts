@@ -8007,7 +8007,7 @@ describe("a deleted printer in a configuration transfer", () => {
     return { source, ids, versions, transferred };
   }
 
-  it("leaves the deleted printer and every row naming it behind, and brings a cloud and a switched-off printer in switched off under the same ids", async () => {
+  it("leaves the deleted printer and every row naming it behind, and brings a cloud and a switched-off printer in deleted, under the same ids and named nowhere", async () => {
     const { ids, versions, transferred } = await venueWithDeletedPrinter("B30303031");
     expect(
       transferred.tables.printers!.map((row) => [row.id, row.name, row.deleted_at]).sort(),
@@ -8054,31 +8054,28 @@ describe("a deleted printer in a configuration transfer", () => {
         id: ids.disabled,
         name: "Disabled bar",
         active: false,
-        deletedAt: null,
+        deletedAt: expect.any(String),
         pollTokenHash: null,
       },
       {
         id: ids.live,
         name: "Live bar",
         active: false,
-        deletedAt: null,
+        deletedAt: expect.any(String),
         pollTokenHash: null,
       },
     ]);
-    const live = imported.find((row) => row.name === "Live bar")!;
     expect(
-      (
-        await targetSuite.db
-          .select({ printerId: stationPrinterPairs.printerId })
-          .from(stationPrinterPairs)
-      ).map((row) => row.printerId),
-    ).toEqual([live.id]);
+      await targetSuite.db
+        .select({ printerId: stationPrinterPairs.printerId })
+        .from(stationPrinterPairs),
+    ).toEqual([]);
     const lists = await targetSuite.db
       .select({ lists: deviceProfiles.printerLists })
       .from(deviceProfiles);
-    expect(lists.flatMap((row) => Object.values(row.lists).flatMap((role) => role.ids))).toEqual([
-      live.id,
-    ]);
+    expect(lists.flatMap((row) => Object.values(row.lists).flatMap((role) => role.ids))).toEqual(
+      [],
+    );
     expect(await targetSuite.db.select().from(printJobs)).toEqual([]);
     expect(await readPrinterHoldsForTest(targetSuite.db)).toEqual([]);
     expect(await targetSuite.db.select().from(drawerOpens)).toEqual([]);

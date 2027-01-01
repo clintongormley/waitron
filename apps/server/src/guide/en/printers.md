@@ -117,7 +117,7 @@ If the list of printers fails to load, choose **Try again**. You can still print
 
 ## After importing a configuration {#after-import}
 
-USB, Bluetooth and network printers stay switched on or off as they were. Some still need you:
+USB, Bluetooth and network printers keep their settings. Some still need you:
 
 - **USB printers:** if this is a different box, plug them into it.
 - **Bluetooth printers:** if this is a different box, put each printer that was paired with the old one in pairing mode, because the pairing stays there. Open **Add a printer**, choose **Pair** beside it, enter its PIN and choose **Pair** again.

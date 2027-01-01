@@ -23,7 +23,7 @@ import {
   rewriteJsonReferences,
   unresolvedReferences,
 } from "./configuration-ids.js";
-import { printerWorksAfterImport } from "./configuration-printers.js";
+import { isReceiptPrinterRow, printerArrivesWorking } from "./configuration-printers.js";
 import { STARTER_JOB_ROLE_NAMES } from "./starter-content.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
@@ -829,6 +829,14 @@ async function savePreparation(tx: Transaction, source: PreparationSource, nodeI
   await saveVenueFields(tx, { preparation: { ...source, nodeId, menus: imported } }, null);
 }
 
+/** A setup file needs the delete; a Go live copy on the same box keeps its printers. */
+type ImportSource =
+  | { readonly box: true }
+  | {
+      readonly box?: false;
+      readonly deletePrinter: (tx: Transaction, id: string) => Promise<unknown>;
+    };
+
 /** Apply the validated allowlist inside the caller's venue transaction. With `box`, the bundle comes
  * from this same box: it replaces every person, setup's administrator included, and people and
  * printers stay as they were. */
@@ -837,9 +845,11 @@ export async function importConfigurationTables(
   bundle: ConfigurationBundle,
   modules: readonly WaitronModule[],
   targetVersions: Readonly<Record<string, number>>,
+  from: ImportSource,
   productionNodeId?: string,
-  { box = false }: { readonly box?: boolean } = {},
 ): Promise<void> {
+  const box = from.box === true;
+  const printersToDelete: string[] = [];
   validateConfigurationBundle(bundle, modules, targetVersions);
   for (const module of modules) {
     const contribution = module.configurationTransfer;
@@ -1019,8 +1029,16 @@ export async function importConfigurationTables(
         row.pending_email = null;
         row.status = "suspended";
       }
-      if (declaration.name === "printers" && !box && !printerWorksAfterImport(row))
+      if (
+        declaration.name === "printers" &&
+        !box &&
+        // A null stays, so that the database refuses the altered file.
+        row.active !== null &&
+        !printerArrivesWorking(row)
+      ) {
         row.active = false;
+        if (isReceiptPrinterRow(row)) printersToDelete.push(String(row.id));
+      }
       // Every key was checked against `pragma_table_info` above, so `sql.identifier` names a real
       // column of a real table; the values bind.
       const fields = Object.keys(row);
@@ -1104,6 +1122,7 @@ export async function importConfigurationTables(
     if (contribution?.kind === "tables")
       await contribution.afterImport?.(tx, box ? new Date(bundle.createdAt) : new Date());
   }
+  if (!from.box) for (const id of printersToDelete) await from.deletePrinter(tx, id);
   if (productionNodeId && bundle.preparation)
     await savePreparation(tx, bundle.preparation, productionNodeId);
   await assertUsableAdminRemains(tx);

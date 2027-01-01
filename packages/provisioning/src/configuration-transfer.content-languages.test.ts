@@ -11,6 +11,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { enabledModules } from "@waitron/module";
 import { sql } from "drizzle-orm";
+import { noPrinterDelete } from "../test/no-printer-delete.js";
 import { configurationBundle } from "../test/configuration-bundle.js";
 import { request } from "../test/first-setup-request.js";
 import {
@@ -105,7 +106,7 @@ describe("required languages before configuration replacement", () => {
         },
       };
       await withTransaction(suite.db, (tx) =>
-        importConfigurationTables(tx, bundle, [module], bundle.modules),
+        importConfigurationTables(tx, bundle, [module], bundle.modules, noPrinterDelete),
       );
       expect(seen).toEqual([{ id: "retained" }]);
       const rows = (await suite.db.execute<{ id: string }>(sql`select id from zz_language_import`))
@@ -184,13 +185,13 @@ describe("required languages before configuration replacement", () => {
     const invalid = bundleFor("ES", "Barcelona", ["en", "es"]);
     await expect(
       withTransaction(suite.db, (tx) =>
-        importConfigurationTables(tx, invalid, [menu], invalid.modules),
+        importConfigurationTables(tx, invalid, [menu], invalid.modules, noPrinterDelete),
       ),
     ).rejects.toMatchObject({ code: "content.language_required", params: { language: "ca" } });
     expect((await read()).rows).toEqual(before);
     const valid = bundleFor("ES", "Barcelona", ["en", "es", "ca"]);
     await withTransaction(suite.db, (tx) =>
-      importConfigurationTables(tx, valid, [menu], valid.modules),
+      importConfigurationTables(tx, valid, [menu], valid.modules, noPrinterDelete),
     );
     expect((await read()).rows).toEqual([
       { default_language: "en", languages: '["en","es","ca"]' },
@@ -227,7 +228,7 @@ describe("required languages before configuration replacement", () => {
     validateConfigurationBundle(bundle, [menu], bundle.modules);
     await expect(
       withTransaction(suite.db, (tx) =>
-        importConfigurationTables(tx, bundle, [menu], bundle.modules),
+        importConfigurationTables(tx, bundle, [menu], bundle.modules, noPrinterDelete),
       ),
     ).rejects.toMatchObject({ code: "content.language_required", params: { language: "ca" } });
     expect(
@@ -242,7 +243,7 @@ describe("required languages before configuration replacement", () => {
     ).toEqual([{ province: "Barcelona" }]);
     bundle.contentLanguages!.languages = ["en", "es", "ca"];
     await withTransaction(suite.db, (tx) =>
-      importConfigurationTables(tx, bundle, [menu], bundle.modules),
+      importConfigurationTables(tx, bundle, [menu], bundle.modules, noPrinterDelete),
     );
     expect(
       (

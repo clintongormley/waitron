@@ -1,16 +1,11 @@
 import { eq } from "drizzle-orm";
 import { persons, type Transaction } from "@waitron/db";
 import type { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import {
-  importConfigurationTables,
-  planVenue,
-  type ConfigurationBundle,
-  type VenueRequest,
-} from "@waitron/provisioning";
+import { planVenue, type ConfigurationBundle, type VenueRequest } from "@waitron/provisioning";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import type { SeriesCodes } from "@waitron/shared";
 import { schemaVersionsByModule } from "../backup-manifest.js";
-import { buildConfigurationBundle } from "../configuration-transfer.js";
+import { buildConfigurationBundle, importConfigurationTables } from "../configuration-transfer.js";
 import { ALL_MODULES } from "../modules.js";
 import { fixturePasswordHash, fixturePinHash } from "./known-secret-hashes.js";
 

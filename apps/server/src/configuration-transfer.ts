@@ -2,12 +2,14 @@ import { createHash } from "node:crypto";
 import { importHours } from "@waitron/venue-service";
 import {
   validateConfigurationBundle,
-  importConfigurationTables,
+  importConfigurationTables as importTables,
   type ConfigurationBundle,
 } from "@waitron/provisioning";
+import type { Transaction } from "@waitron/db";
 import type { MigrationFiles } from "@waitron/migrations";
 import type { WaitronModule } from "@waitron/module";
 import type { ProvisionDeps, ProvisionRequest } from "./provision.js";
+import { deletePrinter } from "./printer-delete.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 
 export function freezeImportedHours(
@@ -38,6 +40,17 @@ export function withImportedHours<Bundle extends ConfigurationBundle>(
   };
 }
 
+/** Imports a setup file; a receipt printer that does not arrive working arrives deleted. */
+export function importConfigurationTables(
+  tx: Transaction,
+  bundle: ConfigurationBundle,
+  modules: readonly WaitronModule[],
+  targetVersions: Readonly<Record<string, number>>,
+  productionNodeId?: string,
+): Promise<void> {
+  return importTables(tx, bundle, modules, targetVersions, { deletePrinter }, productionNodeId);
+}
+
 export async function configurationImport(
   staged: { bundle: ConfigurationBundle } | null,
   store: MigrationFiles,
@@ -62,7 +75,6 @@ export {
   encodeConfigurationBundleAsync,
   decodeConfigurationBundle,
   validateConfigurationBundle,
-  importConfigurationTables,
   type ConfigurationBundle,
   type PreparedVenue,
 } from "@waitron/provisioning";

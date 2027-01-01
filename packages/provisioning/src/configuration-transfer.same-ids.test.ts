@@ -17,6 +17,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ConfigurationTransferTable, WaitronModule } from "@waitron/module";
 import { newRowId } from "@waitron/shared";
+import { noPrinterDelete } from "../test/no-printer-delete.js";
 import { configurationBundle } from "../test/configuration-bundle.js";
 import {
   importConfigurationTables,
@@ -51,7 +52,7 @@ function bundleOf(tables: ConfigurationBundle["tables"]): ConfigurationBundle {
 }
 const importBundle = (bundle: ConfigurationBundle, module = scratchModule) =>
   withTransaction(suite.db, (tx) =>
-    importConfigurationTables(tx, bundle, [module], bundle.modules),
+    importConfigurationTables(tx, bundle, [module], bundle.modules, noPrinterDelete),
   );
 const childRow = (fields: Record<string, unknown> = {}) => ({
   id: C,
@@ -173,9 +174,13 @@ describe("an altered file", () => {
     await withTransaction(suite.db, async (tx) => {
       await tx.execute(sql`insert into zz_parents values ('retained', null)`);
       await expect(
-        importConfigurationTables(tx, bundleOf(tables), [scratchModule], {
-          "synthetic-transfer": 1,
-        }),
+        importConfigurationTables(
+          tx,
+          bundleOf(tables),
+          [scratchModule],
+          { "synthetic-transfer": 1 },
+          noPrinterDelete,
+        ),
       ).rejects.toMatchObject(refused(field));
       expect((await tx.execute(sql`select id from zz_parents`)).rows).toEqual([{ id: "retained" }]);
     });
@@ -193,9 +198,13 @@ describe("an altered file", () => {
     await withTransaction(suite.db, async (tx) => {
       await tx.execute(sql`insert into zz_parents values ('retained', null)`);
       await expect(
-        importConfigurationTables(tx, bundleOf({ zz_parents: [], persons: [person] }), [module], {
-          "synthetic-transfer": 1,
-        }),
+        importConfigurationTables(
+          tx,
+          bundleOf({ zz_parents: [], persons: [person] }),
+          [module],
+          { "synthetic-transfer": 1 },
+          noPrinterDelete,
+        ),
       ).rejects.toMatchObject(refused("persons.id"));
       expect((await tx.execute(sql`select id from zz_parents`)).rows).toEqual([{ id: "retained" }]);
     });
@@ -226,6 +235,7 @@ describe("an altered file", () => {
           bundleOf({ zz_parents: [], roles: [role] }),
           [moduleWith(tables)],
           { "synthetic-transfer": 1 },
+          noPrinterDelete,
         ),
       ).rejects.toMatchObject(refused("roles.id"));
       expect((await tx.execute(sql`select id from zz_parents`)).rows).toEqual([{ id: "retained" }]);

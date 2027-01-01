@@ -6,6 +6,7 @@ import { CORE_CONFIGURATION_TRANSFER, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor, appliedSchemaVersion } from "@waitron/migrations";
 import { enabledModules } from "@waitron/module";
+import { noPrinterDelete } from "../test/no-printer-delete.js";
 import { configurationBundle } from "../test/configuration-bundle.js";
 import { request } from "../test/first-setup-request.js";
 import { planVenue } from "./venue-plan.js";
@@ -52,12 +53,12 @@ it("keeps hardware readers, slip settings and profile assignments outside config
   expect(Object.keys(exported.tables)).toEqual([]);
   const bundle = { ...configurationBundle(), modules: versions, tables: exported.tables };
   await withTransaction(suite.db, (tx) =>
-    importConfigurationTables(tx, bundle, [payments], versions),
+    importConfigurationTables(tx, bundle, [payments], versions, noPrinterDelete),
   );
   expect((await suite.db.execute(sql`select * from card_readers`)).rows).toEqual(readers);
   await suite.db.execute(sql`delete from card_readers`);
   await withTransaction(suite.db, (tx) =>
-    importConfigurationTables(tx, bundle, [payments], versions),
+    importConfigurationTables(tx, bundle, [payments], versions, noPrinterDelete),
   );
   expect((await suite.db.execute(sql`select * from card_readers`)).rows).toEqual([]);
 
@@ -83,16 +84,20 @@ it("keeps hardware readers, slip settings and profile assignments outside config
   };
   await expect(
     withTransaction(suite.db, (tx) =>
-      importConfigurationTables(tx, profileBundle, [core], { core: 1 }),
+      importConfigurationTables(tx, profileBundle, [core], { core: 1 }, noPrinterDelete),
     ),
   ).rejects.toMatchObject({
     code: "setup.request_invalid",
     params: { field: "device_profiles.card_readers" },
   });
   await withTransaction(suite.db, (tx) =>
-    importConfigurationTables(tx, { ...profileBundle, tables: profileExport.tables }, [core], {
-      core: 1,
-    }),
+    importConfigurationTables(
+      tx,
+      { ...profileBundle, tables: profileExport.tables },
+      [core],
+      { core: 1 },
+      noPrinterDelete,
+    ),
   );
   expect(
     (await suite.db.execute(sql`select card_readers from device_profiles where name='Counter'`))

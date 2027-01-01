@@ -1,12 +1,5 @@
-import {
-  openVenueDatabase,
-  nodes,
-  persons,
-  readActivityForSubject,
-  withTransaction,
-} from "@waitron/db";
-import { buildConfigurationBundle, importConfigurationTables } from "./configuration-transfer.js";
-import { schemaVersionsByModule } from "./backup-manifest.js";
+// First, so that its mocks and the fake internet clock are in place before the modules they
+// replace load.
 import {
   holdingsRead,
   askStartAgain,
@@ -18,6 +11,15 @@ import {
   withoutSignIn,
   type Held,
 } from "../test/start-again-held-fixture.js";
+import {
+  openVenueDatabase,
+  nodes,
+  persons,
+  readActivityForSubject,
+  withTransaction,
+} from "@waitron/db";
+import { buildConfigurationBundle, importConfigurationTables } from "./configuration-transfer.js";
+import { schemaVersionsByModule } from "./backup-manifest.js";
 import {
   expectStartAgainDeleted,
   expectStartAgainRefused,

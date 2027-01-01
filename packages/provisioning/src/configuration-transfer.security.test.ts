@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { ALL_MODULES } from "@waitron/composition";
 import {
+  captureError,
   CORE_BOX_TRANSFER,
+  engineErrorMessage,
   printAgents,
   insertMasterKey,
   invoiceSeries,
@@ -19,6 +21,7 @@ import {
   type ConfigurationTransferTable,
   type WaitronModule,
 } from "@waitron/module";
+import { noPrinterDelete } from "../test/no-printer-delete.js";
 import { configurationBundle } from "../test/configuration-bundle.js";
 import { request } from "../test/first-setup-request.js";
 import {
@@ -377,7 +380,7 @@ it.each(["missing-table", "unknown-column"])(
       ]);
       await expect(
         withTransaction(suite.db, (tx) =>
-          importConfigurationTables(tx, bundle, [module], bundle.modules),
+          importConfigurationTables(tx, bundle, [module], bundle.modules, noPrinterDelete),
         ),
       ).rejects.toMatchObject(
         invalid(change === "missing-table" ? "table:zz_missing" : "table:zz_transfer_rows"),
@@ -442,7 +445,13 @@ it("imports staff without their source login credentials and preserves the targe
     ],
   };
   await withTransaction(suite.db, (tx) =>
-    importConfigurationTables(tx, bundle, [transfer([{ name: "persons" }])], bundle.modules),
+    importConfigurationTables(
+      tx,
+      bundle,
+      [transfer([{ name: "persons" }])],
+      bundle.modules,
+      noPrinterDelete,
+    ),
   );
   expect(await administrators()).toEqual(ownerBefore);
   const imported = (
@@ -488,6 +497,7 @@ it("omits the source operator's dependent rows while preserving another person's
         bundle,
         [transfer([{ name: "zz_transfer_rows" }])],
         bundle.modules,
+        noPrinterDelete,
       ),
     );
     expect(
@@ -514,29 +524,64 @@ const officePrinter = {
   resolution_dpi: 300,
 };
 
-it.each<[name: string, fields: Record<string, unknown>, active: 0 | 1]>([
-  ["network", { transport: "network_tcp", host: "192.0.2.10" }, 1],
-  ["USB", { transport: "usb", local_key: "USB-1" }, 1],
-  ["Bluetooth", { transport: "bluetooth", local_key: "00:00:5E:00:53:01" }, 1],
-  ["switched-off network", { transport: "network_tcp", host: "192.0.2.10", active: 0 }, 0],
-  ["cloud", { transport: "cloud_poll", poll_id: "source-poll" }, 0],
-  ["demo", { transport: "usb", local_key: "WAITRON-DEMO-PRINTER" }, 0],
-  ["office", officePrinter, 0],
-])("imports a %s printer switched on only if it works here", async (_name, fields, active) => {
-  await seed();
+/** Imports one printer row, adding each printer the import deletes to `deletes`. */
+async function importPrinter(row: Record<string, unknown>, deletes: string[]) {
   const bundle = configurationBundle();
   bundle.modules = { "synthetic-transfer": 1 };
-  bundle.tables = {
-    printers: [{ id: randomUUID(), name: "Source printer", active: 1, ...fields }],
-  };
-  const module = transfer([{ name: "printers" }]);
+  bundle.tables = { printers: [row] };
   await withTransaction(suite.db, (tx) =>
-    importConfigurationTables(tx, bundle, [module], bundle.modules),
+    importConfigurationTables(tx, bundle, [transfer([{ name: "printers" }])], bundle.modules, {
+      deletePrinter: async (_tx, printerId) => deletes.push(printerId),
+    }),
   );
-  expect(
-    (await suite.db.execute(sql`select kind, name, active, agent_id from printers`)).rows,
-  ).toEqual([{ kind: fields.kind ?? "receipt", name: "Source printer", active, agent_id: null }]);
-  expect((await suite.db.execute(sql`pragma foreign_key_check`)).rows).toEqual([]);
+}
+
+it.each<[name: string, fields: Record<string, unknown>, active: 0 | 1, deleted: boolean]>([
+  ["network", { transport: "network_tcp", host: "192.0.2.10" }, 1, false],
+  ["USB", { transport: "usb", local_key: "USB-1" }, 1, false],
+  ["Bluetooth", { transport: "bluetooth", local_key: "00:00:5E:00:53:01" }, 1, false],
+  ["switched-off network", { transport: "network_tcp", host: "192.0.2.10", active: 0 }, 0, true],
+  ["cloud", { transport: "cloud_poll", poll_id: "source-poll" }, 0, true],
+  ["demo", { transport: "usb", local_key: "WAITRON-DEMO-PRINTER" }, 0, true],
+  ["office", officePrinter, 0, false],
+  ["switched-off office", { ...officePrinter, active: 0 }, 0, false],
+])(
+  "imports a %s printer switched on only if it works here, deleting a receipt printer that does not",
+  async (_name, fields, active, deleted) => {
+    await seed();
+    const id = randomUUID();
+    const deletes: string[] = [];
+    await importPrinter({ id, name: "Source printer", active: 1, ...fields }, deletes);
+    expect(deletes).toEqual(deleted ? [id] : []);
+    expect(
+      (await suite.db.execute(sql`select kind, name, active, agent_id from printers`)).rows,
+    ).toEqual([{ kind: fields.kind ?? "receipt", name: "Source printer", active, agent_id: null }]);
+    expect((await suite.db.execute(sql`pragma foreign_key_check`)).rows).toEqual([]);
+  },
+);
+
+const networkPrinter = { name: "Source printer", transport: "network_tcp", host: "192.0.2.10" };
+
+it("imports a printer whose file leaves out whether it is on as switched on", async () => {
+  await seed();
+  const id = randomUUID();
+  const deletes: string[] = [];
+  await importPrinter({ id, ...networkPrinter }, deletes);
+  expect(deletes).toEqual([]);
+  expect((await suite.db.execute(sql`select id, active from printers`)).rows).toEqual([
+    { id, active: 1 },
+  ]);
+});
+
+it("refuses an altered file with null for whether a printer is on, importing and deleting nothing", async () => {
+  await seed();
+  const deletes: string[] = [];
+  const error = await captureError(() =>
+    importPrinter({ id: randomUUID(), ...networkPrinter, active: null }, deletes),
+  );
+  expect(engineErrorMessage(error)).toBe("NOT NULL constraint failed: printers.active");
+  expect(deletes).toEqual([]);
+  expect((await suite.db.execute(sql`select id from printers`)).rows).toEqual([]);
 });
 
 it("bounds both export and import row counts while permitting the exact maximum", async () => {

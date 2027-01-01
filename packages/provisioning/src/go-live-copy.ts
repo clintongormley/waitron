@@ -121,8 +121,8 @@ export async function copyVenue(
     bundle,
     scopeOf(copy, sameTaxpayer, parts),
     parts.versions,
-    copy.liveNodeId,
     { box: true },
+    copy.liveNodeId,
   );
   await saveVenueFields(target, { staffLanguage }, null);
 }

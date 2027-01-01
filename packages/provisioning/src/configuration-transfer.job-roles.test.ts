@@ -13,6 +13,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, hashPassword } from "@waitron/identity";
 import { appliedSchemaVersion, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { modulesWithSets } from "@waitron/module";
+import { noPrinterDelete } from "../test/no-printer-delete.js";
 import { request } from "../test/first-setup-request.js";
 import { applyHistoricalTestVenue as applyVenue } from "../test/allocated-venue.js";
 import { planVenue } from "./venue-plan.js";
@@ -81,7 +82,7 @@ for (const mode of [true, false, "empty", "no-target-job"] as const) {
             await tx.execute(sql`delete from person_staff_roles`);
             await tx.execute(sql`delete from staff_roles`);
           }
-          await importConfigurationTables(tx, bundle, ALL_MODULES, versions);
+          await importConfigurationTables(tx, bundle, ALL_MODULES, versions, noPrinterDelete);
         },
       },
     );
@@ -170,7 +171,7 @@ it("names the starter Team an import creates in the target venue's saved working
       beforeCommit: async (tx) => {
         await tx.execute(sql`delete from person_staff_roles`);
         await tx.execute(sql`delete from staff_roles`);
-        await importConfigurationTables(tx, bundle, ALL_MODULES, versions);
+        await importConfigurationTables(tx, bundle, ALL_MODULES, versions, noPrinterDelete);
       },
     },
   );
@@ -189,7 +190,7 @@ it("names the starter Team an import creates from the target venue's own guess w
       await tx.execute(sql`delete from person_staff_roles`);
       await tx.execute(sql`delete from staff_roles`);
       await saveVenueFields(tx, { staffLanguage: null }, null);
-      await importConfigurationTables(tx, bundle, ALL_MODULES, versions);
+      await importConfigurationTables(tx, bundle, ALL_MODULES, versions, noPrinterDelete);
     },
   });
   expect(administratorJobRoles()).toEqual([{ name: STARTER_JOB_ROLE_NAMES.Team.es }]);

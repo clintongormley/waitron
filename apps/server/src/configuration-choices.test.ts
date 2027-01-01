@@ -4,7 +4,9 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   departments,
+  deviceProfiles,
   floorZones,
+  kitchenStations,
   printers,
   printJobs,
   readSettings,
@@ -15,11 +17,13 @@ import {
   type Database,
   type SettingsDocument,
 } from "@waitron/db";
-import { insertA4Printer } from "@waitron/db/testing/printers.js";
+import { insertA4Printer, setPrinterListsForTest } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { createPrinter } from "@waitron/printing";
 import { validateConfigurationBundle, type ConfigurationBundle } from "@waitron/provisioning";
 import { COLLECTION_SETTINGS } from "@waitron/venue-service";
+import { configureDemoPrinter } from "./demo-printer.js";
 import { DEPARTMENT_PRINTERS, saveDepartmentReceiptPrinter } from "./department-printers.js";
 import {
   inTx,
@@ -157,6 +161,106 @@ it("prints invoices on the chosen office printer again once it is added on the n
   );
   expect(await withTransaction(target.db, readVenuePrinters)).toMatchObject({
     invoice: { id: office, kind: "a4" },
+  });
+});
+
+describe("a receipt printer switched off in the file", () => {
+  const offAt = {
+    name: "Added again",
+    transport: "network_tcp",
+    host: "192.0.2.44",
+    paperWidth: "80mm",
+  } as const;
+  const choices = async (db: Database, station: string, profile: string) => ({
+    venue: await read(db, VENUE_PRINTERS),
+    departments: (await read(db, DEPARTMENT_PRINTERS)).receiptPrinterIds,
+    station: (await db.select().from(kitchenStations).where(eq(kitchenStations.id, station)))[0]!
+      .printerIds,
+    profile: (await db.select().from(deviceProfiles).where(eq(deviceProfiles.id, profile)))[0]!
+      .printerLists,
+  });
+
+  /** Imports a switched-off and a working printer, each chosen wherever a printer can be. */
+  async function importedChoices() {
+    const { off, working, second, station, profile } = await withTransaction(
+      source.db,
+      async (tx) => {
+        const { id: off } = await createPrinter(tx, {
+          ...offAt,
+          name: "Pass",
+          paperWidth: "58mm",
+          resolution: "203dpi",
+        });
+        const { id: working } = await createPrinter(tx, {
+          name: "Counter",
+          transport: "usb",
+          localKey: "USB-1",
+        });
+        const [second] = await tx
+          .insert(departments)
+          .values({ name: "Roof", tradingName: "Roof" })
+          .returning();
+        const [station] = await tx
+          .insert(kitchenStations)
+          .values({ name: "Grill", printerIds: [off, working] })
+          .returning();
+        const [profile] = await tx
+          .select()
+          .from(deviceProfiles)
+          .where(eq(deviceProfiles.formFactor, "pos"));
+        await setPrinterListsForTest(tx, profile!.id, {
+          receipt: { ids: [off, working], defaultId: off },
+          payment_slip: { ids: [off, working], defaultId: working },
+        });
+        await saveDepartmentReceiptPrinter(tx, department, off, null);
+        await saveDepartmentReceiptPrinter(tx, second!.id, working, null);
+        return { off, working, second: second!.id, station: station!.id, profile: profile!.id };
+      },
+    );
+    await chooseVenuePrinters(source, { receiptPrinterId: working, invoicePrinterId: off });
+    await source.db.update(printers).set({ active: false }).where(eq(printers.id, off));
+    await imported();
+    return { off, working, second, profile, now: () => choices(target.db, station, profile) };
+  }
+
+  it("arrives deleted and chosen nowhere, and added again keeps its id, name and calibration but no choice, while a working one keeps every choice", async () => {
+    const { off, working, second, now } = await importedChoices();
+    const onlyWorking = {
+      venue: { receiptPrinterId: working, invoicePrinterId: null },
+      departments: { [second]: working },
+      station: [working],
+      profile: {
+        receipt: { ids: [working], defaultId: null },
+        payment_slip: { ids: [working], defaultId: working },
+      },
+    };
+    const row = async (id: string) =>
+      (await target.db.select().from(printers).where(eq(printers.id, id)))[0];
+    expect(await row(off)).toMatchObject({ active: false, deletedAt: expect.any(String) });
+    expect(await row(working)).toMatchObject({ active: true, deletedAt: null });
+    expect(await now()).toEqual(onlyWorking);
+
+    expect(await withTransaction(target.db, (tx) => createPrinter(tx, offAt))).toEqual({
+      id: off,
+      outcome: "restored",
+    });
+    expect(await row(off)).toMatchObject({
+      name: "Pass",
+      paperWidth: "58mm",
+      resolution: "203dpi",
+      active: true,
+      deletedAt: null,
+    });
+    expect(await now()).toEqual(onlyWorking);
+  });
+
+  it("leaves its place as a profile's default to a practice box's demo printer", async () => {
+    const { working, now } = await importedChoices();
+    const demo = await configureDemoPrinter(target.db, true);
+    expect((await now()).profile).toMatchObject({
+      receipt: { ids: [working, demo!.printerId], defaultId: demo!.printerId },
+      payment_slip: { defaultId: working },
+    });
   });
 });
 

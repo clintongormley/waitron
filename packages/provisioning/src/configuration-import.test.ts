@@ -64,7 +64,7 @@ async function previewWith(tables: ReturnType<typeof configurationBundle>["table
 async function staged() {
   const root = await directory();
   const bundle = configurationBundle();
-  bundle.tables = { printers: [{ id: "printer" }], empty: [] };
+  bundle.tables = { printers: [{ id: "printer", transport: "bluetooth" }], empty: [] };
   bundle.reconnect = ["printers"];
   const artifact = encodeConfigurationBundle(bundle, passphrase);
   const preview = await stageConfigurationImport(root, ring, artifact, passphrase, validated);
@@ -458,8 +458,8 @@ it.each<[string, Record<string, unknown>, boolean]>([
   ["Bluetooth", { transport: "bluetooth", active: 1 }, true],
   ["switched-off Bluetooth", { transport: "bluetooth", active: 0 }, false],
   ["office", { transport: "ipp", kind: "a4", active: true }, true],
-  ["cloud", { transport: "cloud_poll" }, true],
-  ["switched-off cloud", { transport: "cloud_poll", active: false }, false],
+  ["cloud", { transport: "cloud_poll" }, false],
+  ["switched-off office", { transport: "ipp", kind: "a4", active: false }, false],
 ])("asks to reconnect a %s printer only when it needs it", async (_name, fields, asked) => {
   const preview = await previewWith({ printers: [{ id: "p", name: "Printer", ...fields }] });
   expect(preview.modules).toEqual(["core"]);

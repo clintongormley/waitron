@@ -683,7 +683,7 @@ is pending unless review/Android changes approved behavior. An unsigned startup 
 prove itself honest.
 
 §12 retains the full copy/reconnect inventory, suspended staff, stripped credentials, inactive
-office (A4), cloud and demo printers, and missing device enrolments. A989's required-language/import readiness must pass before
+office (A4) printers, deleted cloud, demo and switched-off printers, and missing device enrolments. A989's required-language/import readiness must pass before
 removal. Reorient and bind actual reset/ownership calls after A1042's release; no stale reset API
 is selected here. A940 production releases and actual Linux/VM/TPM/firmware evidence remain gates;
 Local Docker availability must be checked before qualification; mocks cannot replace that evidence. Six slices

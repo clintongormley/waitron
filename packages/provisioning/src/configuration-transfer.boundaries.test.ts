@@ -12,6 +12,7 @@ import {
   type WaitronModule,
 } from "@waitron/module";
 import { sql } from "drizzle-orm";
+import { noPrinterDelete } from "../test/no-printer-delete.js";
 import { configurationBundle } from "../test/configuration-bundle.js";
 import { request } from "../test/first-setup-request.js";
 import { encryptArtifact } from "./artifact-cipher.js";
@@ -405,6 +406,7 @@ it.each([false, true])(
         },
         modules,
         { "synthetic-transfer": 1 },
+        noPrinterDelete,
       );
       expect((await tx.execute(sql`select * from zz_parents`)).rows).toEqual([]);
       expect((await tx.execute(sql`select * from zz_children`)).rows).toEqual([]);
@@ -496,9 +498,13 @@ it("checks an import's module version before replacing its existing rows", async
     bundle.modules = { "synthetic-transfer": 99 };
     bundle.tables = { zz_parents: [{ id: "replacement" }] };
     await expect(
-      importConfigurationTables(tx, bundle, [moduleWith([{ name: "zz_parents" }])], {
-        "synthetic-transfer": 1,
-      }),
+      importConfigurationTables(
+        tx,
+        bundle,
+        [moduleWith([{ name: "zz_parents" }])],
+        { "synthetic-transfer": 1 },
+        noPrinterDelete,
+      ),
     ).rejects.toMatchObject({ code: "setup.configuration_newer", params: {} });
     expect((await tx.execute(sql`select id from zz_parents`)).rows).toEqual([{ id: "retained" }]);
   });
@@ -551,7 +557,7 @@ it("imports the same ids and actual bytes without rewriting ordinary text that r
       { name: "zz_children", references: ["target_ref"] },
       { name: "zz_parents", before: ["zz_children"] },
     ]);
-    await importConfigurationTables(tx, bundle, [module], bundle.modules);
+    await importConfigurationTables(tx, bundle, [module], bundle.modules, noPrinterDelete);
     const parent = (
       await tx.execute<Record<string, unknown>>(
         sql`select id, name, hex(bytes) as bytes, typeof(bytes) as storage, enabled from zz_parents`,
@@ -642,7 +648,13 @@ it("direct import refuses bad zone metadata before replacing retained rows", asy
     bundle.modules = { "synthetic-transfer": 1 };
     bundle.tables = { zz_parents: [{ id: "replacement" }] };
     const refusal = await withTransaction(suite.db, (tx) =>
-      importConfigurationTables(tx, bundle, [moduleWith([{ name: "zz_parents" }])], bundle.modules),
+      importConfigurationTables(
+        tx,
+        bundle,
+        [moduleWith([{ name: "zz_parents" }])],
+        bundle.modules,
+        noPrinterDelete,
+      ),
     ).catch((error: unknown) => error);
     expect((await suite.db.execute(sql`select * from zz_parents`)).rows).toEqual([
       { id: "retained" },
@@ -767,7 +779,8 @@ describe("Prepare to Live", () => {
       applyVenue(planVenue(gbVenue, modules), {
         db: live.db,
         modules,
-        beforeCommit: (tx) => importConfigurationTables(tx, bundle, modules, versions, nodeId),
+        beforeCommit: (tx) =>
+          importConfigurationTables(tx, bundle, modules, versions, noPrinterDelete, nodeId),
       });
     return { bundle, menu, nodeId, importVenue };
   }
