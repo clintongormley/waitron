@@ -25,6 +25,7 @@ import {
 } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import {
+  keptRead,
   listReadShapes,
   firstReadNotice,
   firstReadNoticeStyles,
@@ -47,7 +48,7 @@ export class RotaYear extends LitElement {
       :host {
         display: block;
       }
-      :host > h2 {
+      .read-kept-content > h2 {
         font-size: var(--wt-font-size-lg);
         margin: var(--wt-space-3) 0 var(--wt-space-2);
       }
@@ -184,7 +185,7 @@ export class RotaYear extends LitElement {
     this,
     () => this.api.liveData,
     (error) => {
-      this.failure = readFailure(error, t("staffing.painter.load_error"));
+      this.failure = readFailure(error, t("staffing.year.load_error"));
     },
     () => {
       this.failure = undefined;
@@ -227,6 +228,14 @@ export class RotaYear extends LitElement {
   override render() {
     const locale = currentLocale();
     const error = this.failure;
+    const notice = error
+      ? firstReadNotice(
+          error.unreachable ? "unreachable" : { failed: error.message },
+          readStateCopy(locale),
+          () => this.watch(true),
+          !this.read,
+        )
+      : nothing;
     return html`<div class="stepper">
         ${periodStepper({
           title: html`<h2 aria-live="polite">${this.year}</h2>`,
@@ -239,8 +248,7 @@ export class RotaYear extends LitElement {
           onToday: () => this.go(this.today.slice(0, 4)),
         })}
       </div>
-      ${error ? firstReadNotice(error.unreachable ? "unreachable" : { failed: error.message }, readStateCopy(locale), () => this.watch(true), true) : nothing}
-      ${this.read ? html`${this.table(this.read)}${this.people(this.read)}` : error || this.stage === "quiet" ? nothing : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(this.stage, readStateCopy(locale))}</div>`}`;
+      ${this.read ? keptRead(notice, html`${this.table(this.read)}${this.people(this.read)}`) : error ? notice : this.stage === "quiet" ? nothing : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(this.stage, readStateCopy(locale))}</div>`}`;
   }
   private people({ people, today }: StaffingYear) {
     if (!people.length) return nothing;

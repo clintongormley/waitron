@@ -1387,6 +1387,11 @@ it("keeps the comparison beside a failed live refresh", async () => {
   await live.settled(["staffing:year:2027"]);
   await expect.poll(() => root()?.textContent).toContain("could not be loaded");
   expect(root()?.textContent).toContain("2 h short");
+  expect(root()?.textContent).toContain("The rota year could not be loaded.");
+  screen.style.setProperty("--wt-opacity-disabled", "0.45");
+  const kept = root()!.querySelector(".read-kept-content")!;
+  expect(kept.textContent).toContain("2 h short");
+  expect(getComputedStyle(kept).opacity).toBe("0.45");
   request.mockRejectedValueOnce({ code: "unknown" });
   const retry = () => root()?.querySelector<HTMLElement>("[data-first-read-retry]");
   const button = retry()!;
