@@ -335,7 +335,14 @@ export function unpainted(
           </p>`
         : nothing
     }
-    <div class="actions">
+    <div class="button-row">
+      ${
+        show.kind === "area"
+          ? html`<wt-button variant="secondary" data-test="show-everyone" @click=${everyone}
+              >${t("staffing.rota.show_everyone")}</wt-button
+            >`
+          : nothing
+      }
       ${
         target && host.canOpenStaffing
           ? staffingLink(
@@ -350,13 +357,6 @@ export function unpainted(
               "primary",
               "paint",
             )
-          : nothing
-      }
-      ${
-        show.kind === "area"
-          ? html`<wt-button variant="secondary" data-test="show-everyone" @click=${everyone}
-              >${t("staffing.rota.show_everyone")}</wt-button
-            >`
           : nothing
       }
     </div>
