@@ -186,8 +186,8 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   allergies; stage 2 adds them. The windows for a booking's money keep their own entry, "No-show,
   Cancel, Refund… and Record a payment" ([dashboard-money.md](dashboard-money.md)). `00-today-*` shows the page as it was, for comparison.
   - **The list (built):** one group for each period, with its bookings and guests beside the name
-    ("Dinner 3 bookings, 15 guests"); cancelled bookings are not counted, a no-show is. A period open
-    twice in a day has two groups. Bookings outside every period come last, under "Other times"
+    ("Dinner 3 bookings, 15 guests"); cancelled bookings are not counted, a no-show is, and a guest's
+    waiting request is not. A period open twice in a day has two groups. Bookings outside every period come last, under "Other times"
     («Otras horas»). With bookings in several departments, the department leads the name
     ("Bar · Lunch"). The columns start at the same place in every group.
   - **A row of the list (built):** on a phone the time stands before the name, in bold. An arrival
@@ -195,7 +195,9 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     a Booked booking, "No table" («Sin mesa») stands in amber where the tables stand; for a Booked or
     Seated one, so does "Table 4 is booked twice" («Mesa 4 tiene dos reservas a la vez»). Both wrap
     whole. A Booked booking whose only table was removed also reads "No table", here and in Tables,
-    never the removed table's name.
+    never the removed table's name. Until it is answered, a guest's request shows both warnings as a
+    Booked booking does, and counts as the other party in "booked twice". It has the status
+    "Requested" («Solicitada») and no button or ⋮.
   - **Its actions (built):** on a wide screen Seat, or Complete once seated, is the row's only button,
     outlined, in the ⋮ column; on a phone it is first in ⋮. It reads "Seat…" when it asks for a table.
     Seat shows only on the booking's own business day, also on Find a customer. The ⋮ has Record a
@@ -229,7 +231,9 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     between them and no other booking at that time, otherwise one for each table. The name is on the
     first line; under it stand the guests, Seated, and the tables when there are several; words that
     do not fit end in "…". Pressing it opens the phone list's ⋮ menu. Completed, No-show and
-    Cancelled bookings are only in the list.
+    Cancelled bookings are only in the list. Until part 12, a guest's request stands at the table it
+    holds, or under "No table", with "Requested" last on its second line, after the guests. Pressing
+    it does nothing. Wherever Tables says Booked or Seated, a waiting request counts too.
   - **Department in the booking window (built):** when more than one department has tables, a required
     list, full width, directly above Table; no picture shows it. It starts empty on a new booking.
     Table offers only that department's tables, and changing the department sets Table back to
