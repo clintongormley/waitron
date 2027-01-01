@@ -1,5 +1,5 @@
 import { seedModuleSettings } from "../test/module-settings.js";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { request as httpsRequest } from "node:https";
 import type { AddressInfo } from "node:net";
@@ -43,6 +43,7 @@ import {
 } from "@waitron/node-db";
 import type { StartedServer } from "./boot.js";
 import { acceptedCopyPath } from "./handover-acceptance.js";
+import { startHandoverDestinationDuty } from "./handover-destination-duty.js";
 import { imageMigrationsDigest, readOfferSettings } from "./handover-manifest.js";
 import { advanceHandover, beginHandover, HANDOVER_EVENT } from "./handover-store.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
@@ -55,6 +56,8 @@ import {
 } from "./testing/boot-trading-fixture.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { pinMainBoxKey } from "./testing/pinned-main-box.js";
+import { useTestProducer } from "./testing/test-producer.js";
+import { publishFreshKey } from "./testing/tunnel-program.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
 
 vi.mock("@hono/node-server", async () => {
@@ -65,6 +68,11 @@ vi.mock("@hono/node-server", async () => {
 vi.mock("./handover-source-api.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./handover-source-api.js")>();
   return { ...actual, mountHandoverSourceApi: vi.fn(actual.mountHandoverSourceApi) };
+});
+
+vi.mock("./handover-destination-duty.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./handover-destination-duty.js")>();
+  return { ...actual, startHandoverDestinationDuty: vi.fn(actual.startHandoverDestinationDuty) };
 });
 
 const disk = vi.hoisted(() => ({ lowDir: null as string | null }));
@@ -86,6 +94,7 @@ const LATER_OP = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const AUTHORISER = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 
 const suite = useVenueDb({ migrations });
+useTestProducer();
 
 let server: StartedServer | undefined;
 let mainBox: Server | undefined;
@@ -200,6 +209,7 @@ async function boot(
     binding: HandoverBinding,
   ) => Promise<void> = async () => {},
   inStateFolder: (stateDir: string) => Promise<Record<string, string> | void> = async () => {},
+  environment: "preproduction" | "production" = "preproduction",
 ) {
   beforeServerStarts();
   const venue = await setupVenue(suite.db);
@@ -225,12 +235,12 @@ async function boot(
     ],
   };
   await writeNodeMembership(suite.db, held);
-  await stampDeployment(suite.db, "preproduction");
+  await stampDeployment(suite.db, environment);
   const taxpayer = (await readTaxpayer(suite.db))!;
   const binding = (operationId: string): HandoverBinding => ({
     operationId,
     scenario: "controlled",
-    venue: { country: taxpayer.country, taxId: taxpayer.taxId, environment: "preproduction" },
+    venue: { country: taxpayer.country, taxId: taxpayer.taxId, environment },
     sourceNodeId: MAIN_BOX.nodeId,
     destinationNodeId: nodeId,
     membership: {
@@ -266,6 +276,8 @@ async function boot(
     ...tradingBootEnv(suite.db, scratch, nodeId, migrationsRoot),
     WAITRON_MANAGEMENT_ORIGIN: "https://dashboard.example",
     WAITRON_CLOUD_ORIGIN: "https://cloud.example",
+    WAITRON_ENV: environment,
+    WAITRON_MANAGEMENT_RP_ID: "dashboard.example",
     ...extraEnvironment,
   };
   server = await startServer(env, env, {
@@ -568,6 +580,35 @@ describe("the spare's handover duty in a full start", () => {
     const stored = await readHandoverEvent(suite.node, nodeId, OP, "copy_accepted");
     expect(posts).toEqual([stored!.envelope]);
   }, 120_000);
+
+  it.each(["preproduction", "production"] as const)(
+    "a %s spare can make the tunnel key a planned Cloud move names",
+    async (environment) => {
+      let tunnelDir = "";
+      await boot(
+        "mirror",
+        "prepared",
+        async () => {},
+        async (stateDir) => {
+          tunnelDir = join(stateDir, "tunnel");
+          await mkdir(tunnelDir);
+          return { WAITRON_TUNNEL_CONTROL_DIR: tunnelDir };
+        },
+        environment,
+      );
+      const { prepareHandoverTunnel } = vi.mocked(startHandoverDestinationDuty).mock.lastCall![0];
+      expect(prepareHandoverTunnel).toBeDefined();
+      // The first Cloud pass of the start may still hold the connection.
+      const asked: Promise<string | undefined>[] = [];
+      await vi.waitFor(async () => {
+        asked.push(prepareHandoverTunnel!(new AbortController().signal));
+        await stat(join(tunnelDir, "rotate-key"));
+      });
+      const published = await publishFreshKey(tunnelDir);
+      expect(await Promise.all(asked)).toContain(published);
+    },
+    120_000,
+  );
 
   it("a box that is not a mirror leaves the same operation alone and asks nothing", async () => {
     const { nodeId, asked } = await boot("primary");

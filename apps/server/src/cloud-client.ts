@@ -442,10 +442,8 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       const state = await read();
       const registration = state?.view?.registration;
       if (
-        state?.environment !== "test" ||
         !registration ||
         state.lifecycle?.revoked ||
-        !remoteAccessEnabledFor(state) ||
         state.lifecycle?.pending?.action === "revoke" ||
         registration.venueId !== state.venueId
       )
@@ -454,13 +452,14 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         origin: state.origin,
         venueId: registration.venueId,
         sourceInstallationId: registration.installationId,
+        remoteAccess: remoteAccessEnabledFor(state),
         sign: (bytes: Uint8Array) => signCloudPayload(bytes, state.privateKey),
       };
     },
     ...cloudHandoverConnection({ options, readState, run, save }),
     prepareHandoverTunnel(signal: AbortSignal) {
-      const { tunnelDir, environment } = options;
-      if (environment !== "test" || !tunnelDir) return Promise.resolve(undefined);
+      const { tunnelDir } = options;
+      if (!tunnelDir) return Promise.resolve(undefined);
       return run(async () => {
         if (await readState()) return;
         return freshHandoverTunnelKey(tunnelDir, signal);
@@ -985,12 +984,12 @@ export function plannedHandoverSourceReader(
     "readVenueId" | "readVenueName" | "recordVenueId" | "forgetVenueId"
   >,
 ): CloudConnection["plannedHandoverSource"] | undefined {
-  if (!origin || config.environment !== "preproduction") return;
+  if (!origin) return;
   return createCloudConnection({
     ...venue,
     stateDir: config.stateDir,
     origin,
-    environment: "test",
+    environment: config.environment === "production" ? "production" : "test",
     onEmergencyChart: undefined,
   }).plannedHandoverSource;
 }

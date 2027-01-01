@@ -16,7 +16,7 @@ its network-admin permission in its own network namespace, including on producti
 The app sees the public key and connection settings through `tunnel_control`. Restarting
 retains the box key. The terminal command `waitron.sh reset` clears both tunnel volumes.
 A reset from Servers keeps the volumes and writes `rotate-key` in `tunnel_control`. So do the
-switch from preparation to live sales, a preproduction box preparing to take over in a planned
+switch from preparation to live sales, a box preparing to take over in a planned
 handover, **Connect again** after Cloud access has ended, **Refresh status** after Cloud has
 refused the saved key, **Request reconnection** after a restore from Waitron Cloud, **Get a fresh
 reconnection request**, and **Connect to Cloud** after an earlier reconnection request.

@@ -406,13 +406,16 @@ it.each([
 );
 
 it.each([
-  ["production", true],
-  ["production", false],
-  ["preproduction", true],
-  ["preproduction", false],
+  ["production", "on"],
+  ["production", "never on"],
+  ["production", "turned off"],
+  ["preproduction", "on"],
+  ["preproduction", "never on"],
 ] as const)(
   "stays connected after a planned move and a restart (%s, access from outside %s)",
-  async (environment, remoteAccess) => {
+  async (environment, access) => {
+    const remoteAccess = access === "on";
+    const hasAddress = access !== "never on";
     const box = await setup({ environment, remoteAccess });
     await box.openSource(true, "https", true);
     const installationId = randomUUID();
@@ -429,7 +432,7 @@ it.each([
     };
     // Cloud leaves the address out of its answer when the former box never had one.
     box.reply.mockReturnValueOnce(
-      Response.json({ installationId, venueId, ...(remoteAccess && { placement }) }),
+      Response.json({ installationId, venueId, ...(hasAddress && { placement }) }),
     );
     const expires = Date.now() + 3_600_000;
     const lease = [
@@ -457,7 +460,7 @@ it.each([
         lastContactAt: null,
         leaseExpiresAt: new Date(expires).toISOString(),
         services: ["continuous_backup", "remote_access", "retained_snapshots"].map((service) => {
-          const placed = service === "remote_access" && remoteAccess;
+          const placed = service === "remote_access" && hasAddress;
           return {
             service,
             state: placed ? "provisioning" : "unconfigured",
