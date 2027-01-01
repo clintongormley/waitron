@@ -1860,7 +1860,7 @@ describe("till-app", () => {
         getTransactionReceipt,
         getReceiptPrintStatus,
         getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
-        reprintTransaction: vi.fn().mockResolvedValue(undefined),
+        reprint: vi.fn().mockResolvedValue(undefined),
       });
       await toCounter(el);
       await openBillsFromBar(el);
@@ -1878,7 +1878,7 @@ describe("till-app", () => {
       expect(ticket(el)?.originalReceiptPrint).toEqual({ status: "not_queued" });
       await printAgain(el);
       expect(currentApi.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-filed");
-      expect(currentApi.reprintTransaction).not.toHaveBeenCalled();
+      expect(currentApi.reprint).not.toHaveBeenCalled();
       expect(getTransactionReceipt).toHaveBeenCalledWith("sale-filed", {
         signal: expect.any(AbortSignal),
       });

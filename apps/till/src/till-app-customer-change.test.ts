@@ -345,16 +345,16 @@ describe("Change customer from Find a bill", () => {
   });
 
   it("prints the ticket's own invoice, not the corrective, from Print again after the corrective could not be sent", async () => {
-    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
-    const printTransactionInvoice = vi.fn().mockResolvedValue({});
+    const reprint = vi.fn().mockResolvedValue(undefined);
+    const requestPrintDelivery = vi.fn().mockResolvedValue({});
     const { el, tile, ticket } = await openInvoice([...till.capabilities, "take-orders"]);
     Object.assign(el.api, {
-      reprintTransaction,
-      printTransactionInvoice,
-      getTransactionReceiptPrint: vi
+      reprint,
+      requestPrintDelivery,
+      getReceiptPrintStatus: vi
         .fn()
         .mockResolvedValue({ status: "done", jobId: "job-7", canRetry: false }),
-      getTransactionDeliveries: vi.fn().mockResolvedValue(printedDeliveries),
+      getInvoiceDeliveries: vi.fn().mockResolvedValue(printedDeliveries),
       getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [roleOf("receipt", bar, [bar])] }),
     });
     await vi.waitFor(() => expect(tile()).not.toBeNull());
@@ -374,15 +374,15 @@ describe("Change customer from Find a bill", () => {
       await flush(el);
     };
     await printAgainOn("office");
-    await vi.waitFor(() => expect(printTransactionInvoice).toHaveBeenCalled());
+    await vi.waitFor(() => expect(requestPrintDelivery).toHaveBeenCalled());
     expect(
-      printTransactionInvoice.mock.calls.map(([saleId, printerId]) => [saleId, printerId]),
+      requestPrintDelivery.mock.calls.map(([saleId, printerId]) => [saleId, printerId]),
     ).toEqual([["invoice-7", "office"]]);
     await printAgainOn("bar");
-    await vi.waitFor(() => expect(reprintTransaction).toHaveBeenCalled());
-    expect(
-      reprintTransaction.mock.calls.map(([saleId, , printerId]) => [saleId, printerId]),
-    ).toEqual([["invoice-7", "bar"]]);
+    await vi.waitFor(() => expect(reprint).toHaveBeenCalled());
+    expect(reprint.mock.calls.map(([saleId, , printerId]) => [saleId, printerId])).toEqual([
+      ["invoice-7", "bar"],
+    ]);
   });
 
   /**
@@ -395,14 +395,14 @@ describe("Change customer from Find a bill", () => {
     emails = true,
   ) {
     const { el, tile, ticket } = await openInvoice([...till.capabilities, "take-orders"]);
-    const getTransactionDeliveries = vi.fn((saleId: string) =>
+    const getInvoiceDeliveries = vi.fn((saleId: string) =>
       Promise.resolve(
         saleId === detail.corrective.saleId
           ? failedRead(detail.corrective.sent, emails)
           : printedDeliveries,
       ),
     );
-    Object.assign(el.api, { getTransactionDeliveries, ...api });
+    Object.assign(el.api, { getInvoiceDeliveries, ...api });
     await vi.waitFor(() => expect(tile()).not.toBeNull());
     tile()!.click();
     await flush(el);
@@ -412,37 +412,35 @@ describe("Change customer from Find a bill", () => {
     await vi.waitFor(() => expect(endLine(el)).toContain("could not be sent"));
     const control = (name: string) =>
       ticket().shadowRoot!.querySelector<HTMLElement>(`[data-end-line-${name}]`);
-    return { el, ticket, control, getTransactionDeliveries };
+    return { el, ticket, control, getInvoiceDeliveries };
   }
 
   it("Corrected details keep bill delivery and separate corrective retry", async () => {
-    const getInvoiceDeliveries = vi.fn().mockResolvedValue(printedDeliveries);
-    const { control, getTransactionDeliveries } = await filed(failedDetails, {
+    const { control, getInvoiceDeliveries } = await filed(failedDetails, {
       getTransactionReceipt: vi.fn().mockResolvedValue({
         ...invoiceOf("120.00"),
         invoiceNumber: "FF-0007",
         invoiceType: "F1",
         workingOrderId: "wo-4",
       }),
-      getInvoiceDeliveries,
     });
     await vi.waitFor(() =>
       expect(control("send-again")?.textContent?.trim()).toBe("Send R/2 again"),
     );
-    expect(getTransactionDeliveries).toHaveBeenCalledWith("corrective-2");
+    expect(getInvoiceDeliveries).toHaveBeenCalledWith("corrective-2");
     expect(getInvoiceDeliveries).toHaveBeenCalledWith("wo-4");
   });
 
   it("sends the corrective that could not be sent again from beside the end line, through Find a bill's retry", async () => {
-    const retryTransactionEmail = vi.fn().mockResolvedValue({
+    const retryEmailDelivery = vi.fn().mockResolvedValue({
       ...failedDetails.corrective.sent,
       id: "delivery-2",
       status: "queued",
     });
-    const reprintTransaction = vi.fn();
+    const reprint = vi.fn();
     const { el, ticket, control } = await filed(failedDetails, {
-      retryTransactionEmail,
-      reprintTransaction,
+      retryEmailDelivery,
+      reprint,
     });
     await vi.waitFor(() =>
       expect(control("send-again")?.textContent?.trim()).toBe("Send R/2 again"),
@@ -455,12 +453,12 @@ describe("Change customer from Find a bill", () => {
         "Updated invoice R/2 for Acme Catering SL is being emailed to billing@acme.test.",
       ),
     );
-    expect(retryTransactionEmail).toHaveBeenCalledExactlyOnceWith(
+    expect(retryEmailDelivery).toHaveBeenCalledExactlyOnceWith(
       "corrective-2",
       "delivery-1",
       expect.stringMatching(/^[0-9a-f-]{36}$/),
     );
-    expect(reprintTransaction).not.toHaveBeenCalled();
+    expect(reprint).not.toHaveBeenCalled();
     expect(control("send-again")).toBeNull();
     expect(control("print")).toBeNull();
     await vi.waitFor(() =>
@@ -469,8 +467,8 @@ describe("Change customer from Find a bill", () => {
   });
 
   it("prints the corrective that could not be sent from beside the end line, through Find a bill's reprint", async () => {
-    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
-    const { el, control } = await filed(failedDetails, { reprintTransaction });
+    const reprint = vi.fn().mockResolvedValue(undefined);
+    const { el, control } = await filed(failedDetails, { reprint });
     expect(control("print")?.textContent?.trim()).toBe("Print R/2");
 
     control("print")!.click();
@@ -478,7 +476,7 @@ describe("Change customer from Find a bill", () => {
     await vi.waitFor(() =>
       expect(endLine(el)).toBe("Updated invoice R/2 for Acme Catering SL is printing."),
     );
-    expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("corrective-2");
+    expect(reprint).toHaveBeenCalledExactlyOnceWith("corrective-2");
     expect(control("print")).toBeNull();
   });
 
@@ -496,11 +494,11 @@ describe("Change customer from Find a bill", () => {
   });
 
   it("offers no email for a corrective that could not be sent when the box cannot email it, only Print", async () => {
-    const { el, ticket, control, getTransactionDeliveries } = await filed(failedDetails, {}, false);
+    const { el, ticket, control, getInvoiceDeliveries } = await filed(failedDetails, {}, false);
     await vi.waitFor(() => expect(control("print")?.textContent?.trim()).toBe("Print R/2"));
     expect(control("send-again")).toBeNull();
-    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledWith("corrective-2"));
-    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledWith("invoice-7"));
+    await vi.waitFor(() => expect(getInvoiceDeliveries).toHaveBeenCalledWith("corrective-2"));
+    await vi.waitFor(() => expect(getInvoiceDeliveries).toHaveBeenCalledWith("invoice-7"));
     await flush(el);
 
     expect(control("send-again")).toBeNull();
@@ -512,8 +510,8 @@ describe("Change customer from Find a bill", () => {
 
   it("drops Send again and keeps Print under the box's refusal when the box cannot email the corrective", async () => {
     let refuse!: (error: unknown) => void;
-    const retryTransactionEmail = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
-    const { el, ticket, control } = await filed(failedDetails, { retryTransactionEmail });
+    const retryEmailDelivery = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
+    const { el, ticket, control } = await filed(failedDetails, { retryEmailDelivery });
     await vi.waitFor(() => expect(control("send-again")).not.toBeNull());
 
     control("send-again")!.click();
@@ -529,7 +527,7 @@ describe("Change customer from Find a bill", () => {
     expect(control("send-again")).toBeNull();
     const red = ticket().shadowRoot!.querySelector(".form-message")!;
     expect(red.compareDocumentPosition(control("print")!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(retryTransactionEmail).toHaveBeenCalledOnce();
+    expect(retryEmailDelivery).toHaveBeenCalledOnce();
     expect(control("print")!.hasAttribute("disabled")).toBe(false);
     await vi.waitFor(() =>
       expect(ticket().shadowRoot!.activeElement?.hasAttribute("data-full-invoice-line")).toBe(true),
@@ -552,7 +550,7 @@ describe("Change customer from Find a bill", () => {
       printers: [{ id: "bar", name: "Bar", kind: "receipt" }],
       designation: "original",
     };
-    const getTransactionDeliveries = vi.fn((saleId: string) =>
+    const getInvoiceDeliveries = vi.fn((saleId: string) =>
       Promise.resolve(
         saleId === "invoice-8"
           ? { ...read, actions: { ...read.actions, print: bar } }
@@ -563,7 +561,7 @@ describe("Change customer from Find a bill", () => {
       [...till.capabilities, "take-orders"],
       getTransactionReceipt,
     );
-    Object.assign(el.api, { getTransactionDeliveries, ...api });
+    Object.assign(el.api, { getInvoiceDeliveries, ...api });
     await vi.waitFor(() => expect(tile()).not.toBeNull());
     tile()!.click();
     await flush(el);
@@ -579,16 +577,16 @@ describe("Change customer from Find a bill", () => {
   }
 
   it("prints a moved invoice that could not be sent and did not open through Find a bill's print to the printer the box offers, offering no email on a box that cannot email", async () => {
-    const reprintTransaction = vi.fn();
-    const { el, control, failedEmail } = await movedUnopened(false, { reprintTransaction });
-    const printTransactionInvoice = vi.fn().mockResolvedValue({
+    const reprint = vi.fn();
+    const { el, control, failedEmail } = await movedUnopened(false, { reprint });
+    const requestPrintDelivery = vi.fn().mockResolvedValue({
       ...failedEmail,
       id: "delivery-9",
       medium: "receipt",
       status: "queued",
       printerHold: null,
     });
-    Object.assign(el.api, { printTransactionInvoice });
+    Object.assign(el.api, { requestPrintDelivery });
     expect(control("send-again")).toBeNull();
 
     control("print")!.click();
@@ -598,12 +596,12 @@ describe("Change customer from Find a bill", () => {
         "Invoice FF-0008 for Other SL is printing. Invoice R/2 cancels R/1.",
       ),
     );
-    expect(printTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
+    expect(requestPrintDelivery).toHaveBeenCalledExactlyOnceWith(
       "invoice-8",
       "bar",
       expect.stringMatching(/^[0-9a-f-]{36}$/),
     );
-    expect(reprintTransaction).not.toHaveBeenCalled();
+    expect(reprint).not.toHaveBeenCalled();
   });
 
   it("offers a moved invoice that could not be sent and did not open again by email where the box can email it", async () => {
@@ -613,8 +611,8 @@ describe("Change customer from Find a bill", () => {
 
   it("says a refused print of the corrective cannot print the invoice, not a copy, and hands focus back to Print", async () => {
     let refuse!: (error: unknown) => void;
-    const reprintTransaction = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
-    const { el, ticket, control } = await filed(failedDetails, { reprintTransaction });
+    const reprint = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
+    const { el, ticket, control } = await filed(failedDetails, { reprint });
     await vi.waitFor(() =>
       expect(ticket().shadowRoot!.activeElement?.hasAttribute("data-full-invoice-line")).toBe(true),
     );
@@ -633,8 +631,8 @@ describe("Change customer from Find a bill", () => {
 
   it("keeps Send again, and hands focus back to it, when a press goes unanswered", async () => {
     let refuse!: (error: unknown) => void;
-    const retryTransactionEmail = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
-    const { el, ticket, control } = await filed(failedDetails, { retryTransactionEmail });
+    const retryEmailDelivery = vi.fn(() => new Promise((_resolve, reject) => (refuse = reject)));
+    const { el, ticket, control } = await filed(failedDetails, { retryEmailDelivery });
     await vi.waitFor(() => expect(control("send-again")).not.toBeNull());
 
     await userEvent.click(page.elementLocator(control("send-again")!));
@@ -760,10 +758,10 @@ describe("Change customer from Find a bill", () => {
       ...failedRead(queuedEmail, true),
       actions: { ...failedRead(queuedEmail, true).actions, retryOriginal: null },
     };
-    const getTransactionDeliveries = vi.fn((saleId: string) =>
+    const getInvoiceDeliveries = vi.fn((saleId: string) =>
       Promise.resolve(saleId === "invoice-8" ? invoice8 : printedDeliveries),
     );
-    Object.assign(el.api, { getTransactionDeliveries });
+    Object.assign(el.api, { getInvoiceDeliveries });
     await vi.waitFor(() => expect(tile()).not.toBeNull());
     tile()!.click();
     await flush(el);
@@ -773,7 +771,7 @@ describe("Change customer from Find a bill", () => {
       }),
     );
     await vi.waitFor(() => expect(ticket()?.saleId).toBe("invoice-8"));
-    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledWith("invoice-8"));
+    await vi.waitFor(() => expect(getInvoiceDeliveries).toHaveBeenCalledWith("invoice-8"));
     await vi.waitFor(() => expect(factsLine(el) ?? endLine(el)).toMatch(/is being emailed/));
     invoice8 = failedRead(refused, true);
     ticket().dispatchEvent(new CustomEvent("refresh-receipt", { bubbles: true, composed: true }));
@@ -786,8 +784,8 @@ describe("Change customer from Find a bill", () => {
 
   it("leaves no read of a corrective being emailed waiting once the till leaves the page", async () => {
     const { el, tile } = await openInvoice([...till.capabilities, "take-orders"]);
-    const getTransactionDeliveries = vi.fn().mockResolvedValue(printedDeliveries);
-    Object.assign(el.api, { getTransactionDeliveries });
+    const getInvoiceDeliveries = vi.fn().mockResolvedValue(printedDeliveries);
+    Object.assign(el.api, { getInvoiceDeliveries });
     await vi.waitFor(() => expect(tile()).not.toBeNull());
     tile()!.click();
     await flush(el);
@@ -810,6 +808,6 @@ describe("Change customer from Find a bill", () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(getTransactionDeliveries).not.toHaveBeenCalledWith("corrective-2");
+    expect(getInvoiceDeliveries).not.toHaveBeenCalledWith("corrective-2");
   });
 });

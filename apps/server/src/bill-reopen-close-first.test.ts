@@ -266,7 +266,7 @@ describe("closing a reopened bill first", () => {
     await expectListed(corrective);
 
     const secondTill = await inTx(venue(), (tx) => adminTillCookie(tx, venue(), true));
-    ok(await send(venue().app, secondTill, "POST", `/api/transactions/${corrective}/reprint`, {}));
+    ok(await send(venue().app, secondTill, "POST", `/api/sales/${corrective}/reprint`, {}));
     expect(printersOf(corrective)).toEqual([{ printerId: v.printer2 }]);
     await venue()
       .db.update(printJobs)

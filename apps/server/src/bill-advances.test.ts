@@ -600,7 +600,7 @@ describe("an advance in Find a bill (ruling L2)", () => {
       venue.app,
       venue.cookie,
       "POST",
-      `/api/transactions/${saleId}/reprint`,
+      `/api/sales/${saleId}/reprint`,
       {},
     );
 
@@ -630,7 +630,7 @@ describe("an advance in Find a bill (ruling L2)", () => {
       venue.app,
       venue.cookie,
       "POST",
-      `/api/transactions/${saleId}/reprint`,
+      `/api/sales/${saleId}/reprint`,
       {},
     );
 
@@ -745,7 +745,7 @@ describe("an advance in Find a bill (ruling L2)", () => {
       venue.app,
       venue.cookie,
       "POST",
-      `/api/transactions/${correction}/reprint`,
+      `/api/sales/${correction}/reprint`,
       {},
     );
 
@@ -782,7 +782,7 @@ describe("an advance in Find a bill (ruling L2)", () => {
       venue.app,
       venue.cookie,
       "POST",
-      `/api/transactions/${correction}/reprint`,
+      `/api/sales/${correction}/reprint`,
       {},
     );
 

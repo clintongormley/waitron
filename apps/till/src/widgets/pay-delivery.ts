@@ -85,7 +85,7 @@ export class PayDelivery {
     const sent = { paymentId, line: t("paid.receipt_sending"), refused: false };
     if (!late) this.#sent = sent;
     let unanswered = false;
-    void sendReceiptEmail(api, { id, transaction: true }, recipient, () => {
+    void sendReceiptEmail(api, id, recipient, () => {
       unanswered = true;
     }).then(
       (attempt) => {

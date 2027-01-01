@@ -1278,14 +1278,16 @@ describe("the receipt requests of a reopened bill name its latest version", () =
   });
 
   describe("read and printed by sale, as Bills does for the document on its screen", () => {
+    const ticketOf = (id: string) =>
+      send(venue().app, venue().cookie, "GET", `/api/transactions/${id}/receipt`);
     const ofSale = (method: string, saleId: string, path: string, body?: object) =>
-      send(venue().app, venue().cookie, method, `/api/transactions/${saleId}/${path}`, body);
+      send(venue().app, venue().cookie, method, `/api/sales/${saleId}/${path}`, body);
 
     it.each(KINDS)("marks only the first document as an earlier version (%s)", async (kind) => {
       const { tabId, saleId, correctionId } = await correctedBill(kind);
 
-      const first = await ofSale("GET", saleId, "receipt");
-      const correction = await ofSale("GET", correctionId, "receipt");
+      const first = await ticketOf(saleId);
+      const correction = await ticketOf(correctionId);
 
       expect(first.json).toMatchObject({ workingOrderId: tabId, earlierVersion: true });
       expect(first.json).not.toHaveProperty("deliveryTracked");
@@ -1301,9 +1303,9 @@ describe("the receipt requests of a reopened bill name its latest version", () =
         const requestKey = randomUUID();
 
         for (const [method, path, body] of [
-          ["GET", "receipt-print"],
+          ["GET", "receipt"],
           ["GET", "deliveries"],
-          ["POST", "receipt-print/retry", {}],
+          ["POST", "receipt/retry", {}],
           ["POST", "deliveries", { medium: "email", requestKey, recipient: "guest@example.test" }],
         ] as const)
           expect(
@@ -1334,12 +1336,12 @@ describe("the receipt requests of a reopened bill name its latest version", () =
       endPrints(correctionId, "failed");
       const [job] = jobsOf(correctionId);
 
-      expect((await ofSale("GET", correctionId, "receipt-print")).json).toMatchObject({
+      expect((await ofSale("GET", correctionId, "receipt")).json).toMatchObject({
         status: "failed",
         jobId: job!.id,
         canRetry: true,
       });
-      const retry = await ofSale("POST", correctionId, "receipt-print/retry", {});
+      const retry = await ofSale("POST", correctionId, "receipt/retry", {});
 
       ok(retry);
       expect(jobsOf(correctionId)).toMatchObject([
@@ -1353,13 +1355,13 @@ describe("the receipt requests of a reopened bill name its latest version", () =
       const { tabId } = await settledCardBill();
       const saleId = await ownSale(tabId);
       const unmarked = async () => {
-        const read = await ofSale("GET", saleId, "receipt");
+        const read = await ticketOf(saleId);
         expect(read.json).toMatchObject({ workingOrderId: tabId });
         expect(read.json).not.toHaveProperty("earlierVersion");
       };
 
       await unmarked();
-      expect((await ofSale("GET", saleId, "receipt-print")).json).toMatchObject({
+      expect((await ofSale("GET", saleId, "receipt")).json).toMatchObject({
         code: "sale.not_found",
       });
       ok(await reopenInPlace(venue(), tabId));

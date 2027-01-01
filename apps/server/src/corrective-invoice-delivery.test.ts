@@ -178,7 +178,7 @@ async function tillReprint(saleId: string, body: { language?: string } = {}) {
     .set({ capabilities: [...capabilities, "print-receipt"] })
     .where(eq(deviceProfiles.id, device!.profileId!));
   try {
-    return await send(venue.app, adminCookie, "POST", `/api/transactions/${saleId}/reprint`, body);
+    return await send(venue.app, adminCookie, "POST", `/api/sales/${saleId}/reprint`, body);
   } finally {
     await venue.db
       .update(deviceProfiles)

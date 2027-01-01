@@ -848,13 +848,13 @@ it("keeps Guest 1 paid when their separate receipt email fails and clears it for
     .mockResolvedValue(
       takenOf(payment, { received: "60.00", outstanding: "60.00", payments: [payment] }),
     );
-  const emailTransactionInvoice = vi.fn().mockRejectedValue({ code: "mail.address_refused" });
+  const requestEmailDelivery = vi.fn().mockRejectedValue({ code: "mail.address_refused" });
   const { el } = await openTablePay({
     getDeviceEquipment: vi.fn().mockResolvedValue({ roles: [] }),
     getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
     previewBillPayment: vi.fn().mockResolvedValue(cash("60.00", "0.00")),
     takeBillPayment,
-    emailTransactionInvoice,
+    requestEmailDelivery,
   });
   const root = dialog(el)!.shadowRoot!;
   const email = () => segmentedButton(root, ways, "email");
@@ -874,7 +874,7 @@ it("keeps Guest 1 paid when their separate receipt email fails and clears it for
     .toBe("Receipt not sent");
   expect(paidScreen(el)?.receiptLine).toBe("");
   expect(paidScreen(el)?.label).toBe("Guest 1 paid");
-  expect(emailTransactionInvoice.mock.calls).toEqual([
+  expect(requestEmailDelivery.mock.calls).toEqual([
     ["sale-ana", "ana@example.org", expect.any(String)],
   ]);
   expect(takeBillPayment).toHaveBeenCalledOnce();

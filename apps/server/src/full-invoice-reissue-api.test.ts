@@ -1342,7 +1342,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
       const email = (app: BillVenue["app"], path: string, requestKey: string = randomUUID()) =>
         post(path, { medium: "email", recipient: ANA, requestKey }, app);
 
-      const deliveries = (saleId: string) => `/api/transactions/${saleId}/deliveries`;
+      const deliveries = (saleId: string) => `/api/sales/${saleId}/deliveries`;
 
       const print = (saleId: string, printerId: string, requestKey: string = randomUUID()) =>
         post(deliveries(saleId), { medium: "print", printerId, requestKey });
@@ -1573,7 +1573,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
             )
             .map(({ copy }) => (copy === 1 ? "copy" : "original"));
 
-        const reprint = (saleId: string) => post(`/api/transactions/${saleId}/reprint`, {});
+        const reprint = (saleId: string) => post(`/api/sales/${saleId}/reprint`, {});
 
         async function unsentHere(app = venue.app) {
           const { till, ...documents } = await unsent(app);
@@ -1668,7 +1668,7 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
           gaveUp(documents.invoice);
           venue.db.run(sql`update invoice_deliveries set status = 'failed', reported_at = created_at
             where sale_id = ${documents.invoice}`);
-          ok(await post(`/api/transactions/${documents.invoice}/receipt-print/retry`, {}));
+          ok(await post(`/api/sales/${documents.invoice}/receipt/retry`, {}));
 
           expect(jobsFor(documents.invoice)).toHaveLength(2);
         });

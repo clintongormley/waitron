@@ -764,7 +764,7 @@ describe("a bill's receipt emailed at payment", () => {
 describe("a payer's own receipt", () => {
   const SALAD = "House salad";
   const email = (saleId: string, requestKey: string = randomUUID()) =>
-    post(`/api/transactions/${saleId}/deliveries`, {
+    post(`/api/sales/${saleId}/deliveries`, {
       medium: "email",
       recipient: "ana@example.test",
       requestKey,
@@ -891,12 +891,7 @@ describe("a payer's own receipt", () => {
       await payPart(venue, tabId, { cash: "12.00" }, { ownReceipt: true });
       const saleId = await advanceOf(tabId);
       expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
-      const offered = await send(
-        venue.app,
-        venue.cookie,
-        "GET",
-        `/api/transactions/${saleId}/deliveries`,
-      );
+      const offered = await send(venue.app, venue.cookie, "GET", `/api/sales/${saleId}/deliveries`);
       expect(offered.json).toMatchObject({ actions: { email: { designation: "original" } } });
 
       const requestKey = randomUUID();
@@ -936,7 +931,7 @@ describe("a payer's own receipt", () => {
 
     const requestKey = randomUUID();
     const retry = () =>
-      post(`/api/transactions/${saleId}/deliveries/${String(failed.json.id)}/retry`, {
+      post(`/api/sales/${saleId}/deliveries/${String(failed.json.id)}/retry`, {
         requestKey,
       });
     const again = ok(await retry());
@@ -952,7 +947,7 @@ describe("a payer's own receipt", () => {
     await withPrinter(false);
     const { saleId } = await ownReceipt();
     await withPrinter(true);
-    const reprint = () => post(`/api/transactions/${saleId}/reprint`, {});
+    const reprint = () => post(`/api/sales/${saleId}/reprint`, {});
 
     ok(await reprint());
     const [original, ...others] = await receiptsOf(saleId);
@@ -980,7 +975,7 @@ describe("a payer's own receipt", () => {
       else await mailEnds(venue, outcome, saleId);
       await withPrinter(true);
 
-      ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+      ok(await post(`/api/sales/${saleId}/reprint`, {}));
       const [printed, ...others] = await receiptsOf(saleId);
       expect(others).toEqual([]);
       expect(printed).toMatchObject({ printerId, copy });
@@ -997,13 +992,13 @@ describe("a payer's own receipt", () => {
       await withPrinter(false);
       const { saleId } = await ownReceipt();
       await withPrinter(true);
-      ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+      ok(await post(`/api/sales/${saleId}/reprint`, {}));
       await jobGaveUp((await receiptsOf(saleId))[0]!.id);
       const { json } = ok(await email(saleId));
       if (outcome === "unknown") await emailUnknown(json.id as string);
       else await mailEnds(venue, outcome, saleId);
 
-      const path = `/api/transactions/${saleId}/receipt-print`;
+      const path = `/api/sales/${saleId}/receipt`;
       const print = await send(venue.app, venue.cookie, "GET", path);
       expect.soft(ok(print).json).toMatchObject({ status: "failed", canRetry: offered });
       const retry = await post(`${path}/retry`, {});
@@ -1013,7 +1008,7 @@ describe("a payer's own receipt", () => {
       );
       if (offered) return;
 
-      ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+      ok(await post(`/api/sales/${saleId}/reprint`, {}));
       const copy = (await receiptsOf(saleId)).at(-1)!;
       expect(copy.copy).toBe(true);
       expect(decodeTicket(copy.payload!)).toContain("DUPLICADO");
@@ -1031,7 +1026,7 @@ describe("a payer's own receipt", () => {
     ok(await email(saleId));
     await withPrinter(true);
 
-    expect(await post(`/api/transactions/${saleId}/reprint`, {})).toMatchObject({
+    expect(await post(`/api/sales/${saleId}/reprint`, {})).toMatchObject({
       status: 409,
       json: { code: "invoice_delivery.active" },
     });
@@ -1061,7 +1056,14 @@ describe("a payer's own receipt", () => {
     return saleId;
   }
   const read = (saleId: string, what: "receipt" | "deliveries") =>
-    send(venue.app, venue.cookie, "GET", `/api/transactions/${saleId}/${what}`);
+    send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      what === "receipt"
+        ? `/api/transactions/${saleId}/receipt`
+        : `/api/sales/${saleId}/deliveries`,
+    );
 
   it.each([
     ["failed", "failed"],
@@ -1109,7 +1111,7 @@ describe("a payer's own receipt", () => {
     async (outcome, alert) => {
       const saleId = await emailedByItself(outcome, true);
       expect(await alertsOf(venue, saleId)).toEqual([alert]);
-      expect(await post(`/api/transactions/${saleId}/reprint`, {})).toMatchObject({
+      expect(await post(`/api/sales/${saleId}/reprint`, {})).toMatchObject({
         status: 409,
         json: { code: "invoice_delivery.receipt_invalid" },
       });
@@ -1220,12 +1222,12 @@ describe("a payer's own receipt", () => {
       expect(await receiptsOf(saleId)).toMatchObject([{ status: "failed" }]);
       ok(
         made === ownInvoice
-          ? await post(`/api/transactions/${saleId}/deliveries`, {
+          ? await post(`/api/sales/${saleId}/deliveries`, {
               medium: "print",
               requestKey: randomUUID(),
               printerId,
             })
-          : await post(`/api/transactions/${saleId}/reprint`, {}),
+          : await post(`/api/sales/${saleId}/reprint`, {}),
       );
       const [, paper, ...others] = await receiptsOf(saleId);
       expect(others).toEqual([]);
@@ -1241,7 +1243,7 @@ describe("a payer's own receipt", () => {
     await reportJob((await receiptsOf(saleId))[0]!.id, { lastError: PRINTER_DELETED });
     ok(await email(saleId));
     await mailEnds(venue, "failed", saleId);
-    ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+    ok(await post(`/api/sales/${saleId}/reprint`, {}));
     const papers = await receiptsOf(saleId);
     expect(papers.map(({ copy }) => copy)).toEqual([false, false]);
     expect(decodeTicket(papers[1]!.payload!)).not.toContain("DUPLICADO");
@@ -1255,7 +1257,7 @@ describe("a payer's own receipt", () => {
       undelivered: true,
       actions: { email: { designation: "original" } },
     });
-    ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+    ok(await post(`/api/sales/${saleId}/reprint`, {}));
     const prints = await receiptsOf(saleId);
     expect(prints.map(({ status, copy }) => [status, copy])).toEqual([
       ["queued", false],
@@ -1273,7 +1275,7 @@ describe("a payer's own receipt", () => {
     );
     await jobPrinted(printed.jobId);
 
-    ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+    ok(await post(`/api/sales/${saleId}/reprint`, {}));
     expect((await receiptsOf(saleId)).map(({ copy }) => copy)).toEqual([true, true]);
   });
 
@@ -1346,7 +1348,7 @@ describe("a payer's own receipt", () => {
         json: { code: "invoice_delivery.full_invoice_required" },
       });
       expect(await deliveriesOf(saleId)).toEqual(before);
-      const path = `/api/transactions/${saleId}`;
+      const path = `/api/sales/${saleId}`;
       const offered = await send(venue.app, venue.cookie, "GET", `${path}/deliveries`);
       expect(offered.json).toMatchObject({ actions: { email: null } });
 
@@ -1680,7 +1682,7 @@ describe("a bill the day's close issued", () => {
 
 const BUTTONS = {
   "Print again in Bills": (_billId: string, saleId: string) =>
-    post(`/api/transactions/${saleId}/reprint`, {}),
+    post(`/api/sales/${saleId}/reprint`, {}),
   "Reprint on the bill": (billId: string) => post(`/api/sales/${billId}/reprint`, {}),
   "Print in Orders": (billId: string) =>
     send(venue.orders, venue.adminDashboard, "POST", `/management-api/orders/${billId}/reprint`, {

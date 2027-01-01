@@ -7,13 +7,15 @@ it("reuses the receipt key exactly once after a silent box", async () => {
   vi.useFakeTimers();
   try {
     const send = vi.fn((_url: unknown, init?: RequestInit) => stalledRead(init?.signal));
-    const result = sendReceiptEmail(
-      new TillApi("", send),
-      { id: "wo", transaction: false },
-      "a@example.org",
-    ).catch((error: unknown) => error);
+    const result = sendReceiptEmail(new TillApi("", send), "wo", "a@example.org").catch(
+      (error: unknown) => error,
+    );
     await vi.advanceTimersByTimeAsync(50_000);
     expect(send).toHaveBeenCalledTimes(2);
+    expect(send.mock.calls.map(([url]) => url)).toEqual([
+      "/api/sales/wo/deliveries",
+      "/api/sales/wo/deliveries",
+    ]);
     const [first, second] = send.mock.calls.map(
       ([, init]) => JSON.parse(String(init?.body)) as { requestKey: string },
     );

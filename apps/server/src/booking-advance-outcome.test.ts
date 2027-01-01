@@ -537,7 +537,7 @@ describe("creditBookingAdvances, from the dashboard", () => {
       for (const read of devicePrinterReads) expect(read).not.toHaveBeenCalled();
     });
 
-    it("is listed by GET /api/transactions and emailed through POST /api/transactions/:saleId/deliveries from a till", async () => {
+    it("is listed by GET /api/transactions and emailed through POST /api/sales/:id/deliveries from a till", async () => {
       const party = await bookedParty(at, "Set dinner");
       const [credited] = await credit([party.advanceSaleId]);
       const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
@@ -552,7 +552,7 @@ describe("creditBookingAdvances, from the dashboard", () => {
         app,
         cookie,
         "POST",
-        `/api/transactions/${credited!.correctiveSaleId}/deliveries`,
+        `/api/sales/${credited!.correctiveSaleId}/deliveries`,
         { medium: "email", recipient: "billing@acme.example", requestKey: randomUUID() },
       );
       expect(sent.status, JSON.stringify(sent.json)).toBe(200);

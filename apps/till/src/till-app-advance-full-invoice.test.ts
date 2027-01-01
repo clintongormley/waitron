@@ -549,13 +549,13 @@ describe("till-app: a part payer's own full invoice", () => {
     return el;
   }
 
-  function readerWithEmail(email: TillApi["emailTransactionInvoice"]) {
+  function readerWithEmail(email: TillApi["requestEmailDelivery"]) {
     return {
       getDeviceEquipment: vi
         .fn()
         .mockResolvedValue({ roles: [roleOf("card_terminal", barReader, [barReader])] }),
       getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], emailAvailable: true }),
-      emailTransactionInvoice: email,
+      requestEmailDelivery: email,
     };
   }
 
@@ -911,7 +911,7 @@ it.each([
         .mockImplementation(() =>
           Promise.resolve([balanceOf(), result.balance, next.balance][sent().length]),
         ),
-      emailTransactionInvoice: email,
+      requestEmailDelivery: email,
     },
   );
   const root = dialog(el)!.shadowRoot!;

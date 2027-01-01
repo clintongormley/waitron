@@ -1830,7 +1830,7 @@ describe("a start on a real full disk", () => {
           let saleId: string;
           if (kind === "transaction") {
             saleId = await orderlessInvoice(venue);
-            path = `/api/transactions/${saleId}/deliveries`;
+            path = `/api/sales/${saleId}/deliveries`;
           } else {
             const orderId = await tabWith(venue, "Steak");
             expect(
@@ -2003,7 +2003,7 @@ describe("a start on a real full disk", () => {
         `/api/sales/${paidId}/receipt`,
         `/api/sales/${paidId}/deliveries`,
         `/api/sales/${paidId}/deliveries?medium=email`,
-        `/api/transactions/${orderlessId}/deliveries`,
+        `/api/sales/${orderlessId}/deliveries`,
         `/api/invoice-delivery-options?orderId=${paidId}`,
       ];
       const read = async (path: string, cookie = venue.cookie) => {
@@ -2054,7 +2054,7 @@ describe("a start on a real full disk", () => {
         "/api/tables/state",
         `/api/sales/${paidId}/deliveries`,
         `/api/sales/${paidId}/deliveries?medium=email`,
-        `/api/transactions/${orderlessId}/deliveries`,
+        `/api/sales/${orderlessId}/deliveries`,
       ]) {
         expect(full.find((row) => row.path === path)).toEqual(
           before.find((row) => row.path === path),

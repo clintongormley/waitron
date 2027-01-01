@@ -253,7 +253,7 @@ export async function retryEmailDelivery(
 export async function switchToReceipt(
   tx: Transaction,
   deps: { backend: FiscalBackend; cfg: OriginConfig },
-  sale: { id: string; workingOrderId: string | null },
+  sale: { id: string },
   offer: PrinterOffer,
   deliveryId: string,
   request: Request,
@@ -324,10 +324,7 @@ export async function switchToReceipt(
   if (attempt.medium === "email") await cancelMail(tx, `invoice:${deliveryId}`);
   else await endA4PrintJobs(tx, switched, "switched");
   if (receipt.status === "not_queued") {
-    const ticket =
-      sale.workingOrderId === null
-        ? await readTransactionReceipt(deps.backend, tx, deps.cfg, sale.id)
-        : await readSettledTicket(deps.backend, tx, deps.cfg, sale.workingOrderId);
+    const ticket = await readTransactionReceipt(deps.backend, tx, deps.cfg, sale.id);
     await enqueueOriginalReceipt(tx, deps.cfg, ticket, sale.id, {
       personId: request.personId,
       requestKey: request.requestKey,

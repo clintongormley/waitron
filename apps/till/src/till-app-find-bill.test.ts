@@ -730,8 +730,7 @@ describe("A737 Find a bill page", () => {
       locale: "es-ES",
       receiptPreview: [{ kind: "text", text: "Recorded customer name", indent: 0 }],
     });
-    const originalRead = vi.fn();
-    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+    const reprint = vi.fn().mockResolvedValue(undefined);
     let searchRequested!: () => void;
     const searchRequest = new Promise<void>((resolve) => (searchRequested = resolve));
     const listTransactions = vi.fn(async (query: { page: number; q: string }) => {
@@ -745,23 +744,24 @@ describe("A737 Find a bill page", () => {
         dates: resolvedDates,
       };
     });
+    const receiptRead = vi
+      .fn()
+      .mockResolvedValue({ status: "done", jobId: "history-print", canRetry: false });
+    const deliveryRead = vi.fn().mockResolvedValue({
+      current: null,
+      originalCompleted: true,
+      originalPrinterId: null,
+      history: [],
+      actions: { print: null, retryOriginal: null, receiptInstead: null, email: null },
+    });
     const { el, counter, view } = await open({
       listTransactions,
       getTransactionReceipt,
-      reprintTransaction,
+      reprint,
       getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
-      getReceiptPrintStatus: originalRead,
-      getInvoiceDeliveries: originalRead,
-      getTransactionReceiptPrint: vi
-        .fn()
-        .mockResolvedValue({ status: "done", jobId: "history-print", canRetry: false }),
-      getTransactionDeliveries: vi.fn().mockResolvedValue({
-        current: null,
-        originalCompleted: true,
-        originalPrinterId: null,
-        history: [],
-        actions: { print: null, retryOriginal: null, receiptInstead: null, email: null },
-      }),
+      getReceiptPrintStatus: receiptRead,
+
+      getInvoiceDeliveries: deliveryRead,
     });
     const findPath = location.pathname;
     counter.store.addProduct(coffee, "2");
@@ -800,8 +800,11 @@ describe("A737 Find a bill page", () => {
     expect(receipt.shadowRoot!.querySelector("[data-test=original-delivery]")).not.toBeNull();
     expect(receipt.shadowRoot!.querySelector("[data-test=reprint]")).not.toBeNull();
     await printAgain(el);
-    expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-1", undefined, BAR_PRINTER.id);
-    expect(originalRead).not.toHaveBeenCalled();
+    expect(reprint).toHaveBeenCalledExactlyOnceWith("sale-1", undefined, BAR_PRINTER.id);
+    for (const read of [receiptRead, deliveryRead]) {
+      expect(read).toHaveBeenCalled();
+      expect(read.mock.calls.every(([id]) => id === "sale-1")).toBe(true);
+    }
     emit(receipt, "back-to-find-bill");
     await expect.poll(() => pageOf(el)?.hidden).toBe(false);
     expect(pageOf(el)).toBe(view);
@@ -1124,21 +1127,18 @@ describe("A737 Find a bill page", () => {
     expect(root.querySelector("article")!.querySelector("wt-menu-row")).toBeNull();
   });
   it("uses the historical sale ID for Reprint and a different offered language", async () => {
-    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
-    const reprint = vi.fn();
+    const reprint = vi.fn().mockResolvedValue(undefined);
     const { el, view } = await open({
       getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: ["es-ES", "ca-ES"] }),
       getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, locale: "es-ES" }),
-      reprintTransaction,
       reprint,
     });
     emit(view, "find-transaction-open", { row: transactionRow() });
     await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
     await printAgain(el, { language: "ca-ES" });
     await vi.waitFor(() =>
-      expect(reprintTransaction).toHaveBeenCalledWith("sale-1", "ca-ES", undefined),
+      expect(reprint).toHaveBeenCalledExactlyOnceWith("sale-1", "ca-ES", undefined),
     );
-    expect(reprint).not.toHaveBeenCalled();
   });
   it("aborts an outstanding receipt read on Back and leaves the reopened page usable", async () => {
     const getTransactionReceipt = vi
@@ -1535,18 +1535,18 @@ describe("A737 Find a bill page", () => {
       ["correction", { invoiceType: "R5", corrects }],
       ["payer's own receipt", { invoiceType: "F2" }],
     ])("sends a listed %s by email from Find a bill", async (_, document) => {
-      const getTransactionDeliveries = vi
+      const getInvoiceDeliveries = vi
         .fn()
         .mockResolvedValueOnce(delivery(wentNoWay, true))
         .mockResolvedValue(delivery(sent, false));
-      const emailTransactionInvoice = vi.fn().mockResolvedValue({});
+      const requestEmailDelivery = vi.fn().mockResolvedValue({});
       const { el, view } = await open({
         getTransactionReceipt: vi
           .fn()
           .mockResolvedValue({ ...saleResult, ...document, deliveryTracked: true }),
-        getTransactionReceiptPrint: vi.fn().mockResolvedValue({ status: "not_queued" }),
-        getTransactionDeliveries,
-        emailTransactionInvoice,
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+        getInvoiceDeliveries,
+        requestEmailDelivery,
       });
       emit(view, "find-transaction-open", {
         row: transactionRow({ saleId: "sale-9", workingOrderId: null }),
@@ -1560,8 +1560,8 @@ describe("A737 Find a bill page", () => {
       emit(root.querySelector("wt-invoice-email-dialog")!, "invoice-email-send", {
         recipient: "ana@example.com",
       });
-      await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledTimes(2));
-      expect(emailTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
+      await vi.waitFor(() => expect(getInvoiceDeliveries).toHaveBeenCalledTimes(2));
+      expect(requestEmailDelivery).toHaveBeenCalledExactlyOnceWith(
         "sale-9",
         "ana@example.com",
         expect.any(String),
@@ -1604,7 +1604,7 @@ describe("A737 Find a bill page", () => {
           : {}),
       };
       const reads = vi.fn().mockResolvedValue(status);
-      const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+      const reprint = vi.fn().mockResolvedValue(undefined);
       const { el, view } = await open({
         getDeviceEquipment: vi.fn().mockResolvedValue({
           roles: [
@@ -1616,11 +1616,10 @@ describe("A737 Find a bill page", () => {
           invoiceType: "F2",
           ...(workingOrderId ? { workingOrderId } : { deliveryTracked: true }),
         }),
-        getTransactionReceiptPrint: vi.fn().mockResolvedValue(print),
         getReceiptPrintStatus: vi.fn().mockResolvedValue(print),
-        getTransactionDeliveries: reads,
+        getInvoiceDeliveries: reads,
         getReceiptEmailDeliveries: reads,
-        reprintTransaction,
+        reprint,
       });
       emit(view, "find-transaction-open", {
         row: transactionRow({ saleId: "sale-9", workingOrderId }),
@@ -1635,7 +1634,7 @@ describe("A737 Find a bill page", () => {
         el,
         root,
         box: root.querySelector('[data-test="original-delivery"]')!,
-        reprintTransaction,
+        reprint,
         reads,
       };
     };
@@ -1693,13 +1692,10 @@ describe("A737 Find a bill page", () => {
                     ...(kind === "receipt" && { deliveryTracked: true }),
                   },
             ),
-            getTransactionReceiptPrint: vi.fn().mockResolvedValue({ ...failed, ...onBar }),
-            getTransactionDeliveries: vi
-              .fn()
-              .mockResolvedValue(deliveriesOf(receiptAttempt("d2", "failed"), false)),
-            getReceiptPrintStatus: vi.fn().mockResolvedValue(reopened ? failed : done),
-            reprintTransaction: vi.fn().mockResolvedValue(undefined),
-            retryTransactionReceipt: vi.fn().mockResolvedValue({ jobId: "again" }),
+            getReceiptPrintStatus: vi.fn(async (id: string) =>
+              id === "correction" ? { ...failed, ...onBar } : reopened ? failed : done,
+            ),
+            reprint: vi.fn().mockResolvedValue(undefined),
             retryReceipt: vi.fn().mockResolvedValue({ jobId: "again" }),
             printReceipt: vi.fn().mockResolvedValue(undefined),
           };
@@ -1743,22 +1739,13 @@ describe("A737 Find a bill page", () => {
               expect(root.textContent).not.toContain(t("invoice.print_failed"));
               for (const gone of ["original-delivery", "retry-receipt", "email-invoice"])
                 expect(root.querySelector(`[data-test="${gone}"]`), gone).toBeNull();
-              for (const read of [
-                api.getReceiptPrintStatus,
-                api.getTransactionReceiptPrint,
-                api.getTransactionDeliveries,
-                api.ofBill,
-              ])
+              for (const read of [api.getReceiptPrintStatus, api.ofBill])
                 expect(read).not.toHaveBeenCalled();
             };
 
             saysNothing();
             await printAgain(el);
-            expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith(
-              "first",
-              undefined,
-              BAR_PRINTER.id,
-            );
+            expect(api.reprint).toHaveBeenCalledExactlyOnceWith("first", undefined, BAR_PRINTER.id);
             expect(api.printReceipt).not.toHaveBeenCalled();
             await flush(el);
             saysNothing();
@@ -1775,9 +1762,8 @@ describe("A737 Find a bill page", () => {
           expect(root.textContent).toContain(t("invoice.print_failed"));
           root.querySelector<HTMLElement>("[data-test=retry-receipt]")!.click();
           await vi.waitFor(() =>
-            expect(api.retryTransactionReceipt).toHaveBeenCalledExactlyOnceWith("correction"),
+            expect(api.retryReceipt).toHaveBeenCalledExactlyOnceWith("correction"),
           );
-          expect(api.retryReceipt).not.toHaveBeenCalled();
         });
 
         it("asks a bill never reopened by its bill", async () => {
@@ -1785,8 +1771,8 @@ describe("A737 Find a bill page", () => {
 
           expect(root.textContent).not.toContain(t("invoice.print_failed"));
           expect(api.getReceiptPrintStatus).toHaveBeenCalledWith("bill-7");
-          expect(api.getTransactionReceiptPrint).not.toHaveBeenCalled();
-          expect(api.getTransactionDeliveries).not.toHaveBeenCalled();
+          expect(api.getReceiptPrintStatus).not.toHaveBeenCalledWith("first");
+          expect(api.ofBill).not.toHaveBeenCalledWith("first");
         });
       },
     );
@@ -1836,7 +1822,7 @@ describe("A737 Find a bill page", () => {
       async (_, bill, own, current, print, first: string = "Patio", second: string = "Terrace") => {
         const others = [terrace, patio];
         const opened = await openUndelivered(bill, current, print, false, true, others, own);
-        const { el, root, reprintTransaction } = opened;
+        const { el, root, reprint } = opened;
         const row = root.querySelector<WtChoiceTile>("[data-test=reprint]")!;
         await vi.waitFor(() => expect(row.hint).toBe(first));
         await userEvent.click(row);
@@ -1848,18 +1834,18 @@ describe("A737 Find a bill page", () => {
         const button = root.querySelector<HTMLElement>("[data-print-again]")!;
         expect(button.textContent!.trim()).toBe(fill(t("invoice.print_on"), { printer: first }));
         await userEvent.click(button);
-        await vi.waitFor(() => expect(reprintTransaction).toHaveBeenCalledOnce());
-        expect(reprintTransaction).toHaveBeenCalledWith("sale-9", undefined, first.toLowerCase());
+        await vi.waitFor(() => expect(reprint).toHaveBeenCalledOnce());
+        expect(reprint).toHaveBeenCalledWith("sale-9", undefined, first.toLowerCase());
       },
     );
     it("Print again prints a listed bill's receipt on another printer when the device has none", async () => {
       const opened = await openUndelivered("bill-7", wentNoWay, notQueued, false, true, [], null);
-      const { el, root, reprintTransaction } = opened;
+      const { el, root, reprint } = opened;
       await userEvent.click(root.querySelector("[data-test=reprint]")!);
       await flush(el);
       await userEvent.click(root.querySelector("[data-print-again]")!);
-      await vi.waitFor(() => expect(reprintTransaction).toHaveBeenCalledOnce());
-      expect(reprintTransaction).toHaveBeenCalledWith("sale-9", undefined, BAR_PRINTER.id);
+      await vi.waitFor(() => expect(reprint).toHaveBeenCalledOnce());
+      expect(reprint).toHaveBeenCalledWith("sale-9", undefined, BAR_PRINTER.id);
     });
     it.each([
       ["a bill's receipt", "bill-7", true, []],
@@ -1950,8 +1936,8 @@ describe("A737 Find a bill page", () => {
             locale: "es-ES",
             deliveryTracked: true,
           }),
-          getTransactionReceiptPrint: vi.fn().mockResolvedValue({ status: "not_queued" }),
-          getTransactionDeliveries: vi.fn().mockResolvedValue(delivery(email, true)),
+          getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+          getInvoiceDeliveries: vi.fn().mockResolvedValue(delivery(email, true)),
         });
         emit(view, "find-transaction-open", {
           row: transactionRow({ saleId: "sale-9", workingOrderId: null }),
@@ -1969,17 +1955,17 @@ describe("A737 Find a bill page", () => {
       },
     );
     it("shows no delivery section for an ordinary correction", async () => {
-      const getTransactionDeliveries = vi.fn().mockResolvedValue(delivery(wentNoWay, true));
+      const getInvoiceDeliveries = vi.fn().mockResolvedValue(delivery(wentNoWay, true));
       const { el, view } = await open({
         getTransactionReceipt: vi
           .fn()
           .mockResolvedValue({ ...saleResult, invoiceType: "R5", corrects }),
-        getTransactionDeliveries,
+        getInvoiceDeliveries,
       });
       emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: null }) });
       await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
       await flush(el);
-      expect(getTransactionDeliveries).not.toHaveBeenCalled();
+      expect(getInvoiceDeliveries).not.toHaveBeenCalled();
       expect(ticket(el)!.shadowRoot!.querySelector('[data-test="original-delivery"]')).toBeNull();
     });
   });
@@ -2030,13 +2016,11 @@ describe("A737 Find a bill page", () => {
   );
   it("reprints the acknowledgment with its refund identity and chosen language, never an invoice", async () => {
     const reprintTenderRefund = vi.fn().mockResolvedValue(undefined),
-      reprintTransaction = vi.fn(),
       reprint = vi.fn();
     const { el, view } = await open({
       getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: ["es-ES", "ca-ES"] }),
       getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgment),
       reprintTenderRefund,
-      reprintTransaction,
       reprint,
     });
     emit(view, "find-transaction-open", { row: refundRow() });
@@ -2049,7 +2033,6 @@ describe("A737 Find a bill page", () => {
     await vi.waitFor(() =>
       expect(reprintTenderRefund).toHaveBeenCalledExactlyOnceWith("refund-1", "ca-ES"),
     );
-    expect(reprintTransaction).not.toHaveBeenCalled();
     expect(reprint).not.toHaveBeenCalled();
   });
   it("keeps a refund load failure on the list and lets the same row be retried", async () => {
@@ -2329,7 +2312,7 @@ describe("A737 Find a bill page", () => {
       getReceiptPrintStatus,
       getInvoiceDeliveries: vi.fn().mockResolvedValue(emailDeliveryStatus),
       getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
-      reprintTransaction: vi.fn().mockResolvedValue(undefined),
+      reprint: vi.fn().mockResolvedValue(undefined),
     });
     emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: "wo-filed" }) });
     await vi.waitFor(() =>
@@ -2339,7 +2322,7 @@ describe("A737 Find a bill page", () => {
     expect(getReceiptPrintStatus).toHaveBeenCalledWith("wo-filed");
     await printAgain(el);
     expect(currentApi.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-filed");
-    expect(currentApi.reprintTransaction).not.toHaveBeenCalled();
+    expect(currentApi.reprint).not.toHaveBeenCalled();
     await vi.waitFor(() =>
       expect(ticket(el)!.shadowRoot!.textContent).toContain(refusedEmail.invoiceRecipientEmail),
     );
@@ -2360,7 +2343,7 @@ describe("A737 Find a bill page", () => {
           .fn()
           .mockResolvedValue({ ...emailDeliveryStatus, current: email, history: [email] }),
         getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
-        reprintTransaction: vi.fn().mockResolvedValue(undefined),
+        reprint: vi.fn().mockResolvedValue(undefined),
       });
       emit(view, "find-transaction-open", {
         row: transactionRow({ saleId: "sale-9", workingOrderId: "wo-filed" }),
@@ -2373,14 +2356,14 @@ describe("A737 Find a bill page", () => {
       );
       await printAgain(el);
       if (copy) {
-        await vi.waitFor(() => expect(currentApi.reprintTransaction).toHaveBeenCalledOnce());
-        expect(vi.mocked(currentApi.reprintTransaction).mock.calls[0]![0]).toBe("sale-9");
+        await vi.waitFor(() => expect(currentApi.reprint).toHaveBeenCalledOnce());
+        expect(vi.mocked(currentApi.reprint).mock.calls[0]![0]).toBe("sale-9");
         expect(currentApi.printReceipt).not.toHaveBeenCalled();
       } else {
         await vi.waitFor(() =>
           expect(currentApi.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-filed"),
         );
-        expect(currentApi.reprintTransaction).not.toHaveBeenCalled();
+        expect(currentApi.reprint).not.toHaveBeenCalled();
       }
     },
   );

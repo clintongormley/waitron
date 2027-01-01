@@ -200,8 +200,8 @@ describe("CustomerChangeFlow", () => {
     [false, ["data-end-line-print"]],
   ] as const)
     it(`offers ${emails ? "to send and print" : "only to print"} a corrective that could not be sent on a box that ${emails ? "can" : "cannot"} email it`, async () => {
-      const getTransactionDeliveries = vi.fn().mockResolvedValue(deliveries([], emails));
-      const { opener, screen } = flow({ getTransactionDeliveries });
+      const getInvoiceDeliveries = vi.fn().mockResolvedValue(deliveries([], emails));
+      const { opener, screen } = flow({ getInvoiceDeliveries });
       opener.start({ saleId: "sale-1", view: changeView() });
       const shown = (shownReceipt = { saleId: "sale-1" });
       screen()!.dispatchEvent(
@@ -214,7 +214,7 @@ describe("CustomerChangeFlow", () => {
       );
       await vi.waitFor(() => expect(opener.partsFor(shown).failure).toMatch(/could not be sent/));
       await vi.waitFor(() =>
-        expect(getTransactionDeliveries).toHaveBeenCalledExactlyOnceWith("sale-r1"),
+        expect(getInvoiceDeliveries).toHaveBeenCalledExactlyOnceWith("sale-r1"),
       );
       await Promise.resolve();
       expect(controlsOn(opener, shown)).toEqual(controls);
@@ -238,8 +238,8 @@ describe("CustomerChangeFlow", () => {
       const read = deliveries([], true);
       // The box itself stops offering the email again after this one (`invoice-delivery-status.ts`).
       if (emailFailure === "mail.address_refused") read.actions.retryOriginal = null;
-      const getTransactionDeliveries = vi.fn().mockResolvedValue(read);
-      const { opener, screen } = flow({ getTransactionDeliveries });
+      const getInvoiceDeliveries = vi.fn().mockResolvedValue(read);
+      const { opener, screen } = flow({ getInvoiceDeliveries });
       opener.start({ saleId: "sale-1", view: changeView() });
       const shown = (shownReceipt = { saleId: "sale-1" });
       const sent = { ...failedEmail, emailFailure };
@@ -254,7 +254,7 @@ describe("CustomerChangeFlow", () => {
       await vi.waitFor(() =>
         expect(opener.partsFor(shown).failure).toMatch(/^The email could not be sent: /),
       );
-      await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(getInvoiceDeliveries).toHaveBeenCalledOnce());
       await Promise.resolve();
       expect(controlsOn(opener, shown)).toEqual(controls);
     });
@@ -315,21 +315,21 @@ describe("CustomerChangeFlow", () => {
   }
 
   it("offers to send and print a new invoice that could not be sent when it does not open, printing it as Find a bill does", async () => {
-    const getTransactionDeliveries = vi
+    const getInvoiceDeliveries = vi
       .fn()
       .mockResolvedValue(deliveries([{ id: "bar", name: "Bar", kind: "receipt" }]));
-    const printTransactionInvoice = vi.fn().mockResolvedValue({
+    const requestPrintDelivery = vi.fn().mockResolvedValue({
       ...failedEmail,
       id: "delivery-2",
       medium: "receipt",
       status: "queued",
       printerHold: null,
     });
-    const reprintTransaction = vi.fn();
+    const reprint = vi.fn();
     const { opener, stayed } = await movedUnsent({
-      getTransactionDeliveries,
-      printTransactionInvoice,
-      reprintTransaction,
+      getInvoiceDeliveries,
+      requestPrintDelivery,
+      reprint,
     });
     await vi.waitFor(() =>
       expect(controlsOn(opener, stayed)).toEqual([
@@ -337,7 +337,7 @@ describe("CustomerChangeFlow", () => {
         "data-end-line-print",
       ]),
     );
-    expect(getTransactionDeliveries).toHaveBeenCalledExactlyOnceWith("sale-8");
+    expect(getInvoiceDeliveries).toHaveBeenCalledExactlyOnceWith("sale-8");
 
     const container = document.createElement("div");
     render(opener.partsFor(stayed).controls, container);
@@ -348,28 +348,28 @@ describe("CustomerChangeFlow", () => {
         "Invoice F/8 for Other SL is printing. Invoice R/1 cancels F/7.",
       ),
     );
-    expect(printTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
+    expect(requestPrintDelivery).toHaveBeenCalledExactlyOnceWith(
       "sale-8",
       "bar",
       expect.stringMatching(/^[0-9a-f-]{36}$/),
     );
-    expect(reprintTransaction).not.toHaveBeenCalled();
+    expect(reprint).not.toHaveBeenCalled();
   });
 
   it("offers only to send again a new invoice the box offers no printer for", async () => {
-    const getTransactionDeliveries = vi.fn().mockResolvedValue(deliveries([]));
-    const { opener, stayed } = await movedUnsent({ getTransactionDeliveries });
-    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledOnce());
+    const getInvoiceDeliveries = vi.fn().mockResolvedValue(deliveries([]));
+    const { opener, stayed } = await movedUnsent({ getInvoiceDeliveries });
+    await vi.waitFor(() => expect(getInvoiceDeliveries).toHaveBeenCalledOnce());
     await Promise.resolve();
     expect(controlsOn(opener, stayed)).toEqual(["data-end-line-send-again"]);
   });
 
   it("offers only to print a new invoice the box cannot email", async () => {
-    const getTransactionDeliveries = vi
+    const getInvoiceDeliveries = vi
       .fn()
       .mockResolvedValue(deliveries([{ id: "bar", name: "Bar", kind: "receipt" }], false));
-    const { opener, stayed } = await movedUnsent({ getTransactionDeliveries });
-    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledOnce());
+    const { opener, stayed } = await movedUnsent({ getInvoiceDeliveries });
+    await vi.waitFor(() => expect(getInvoiceDeliveries).toHaveBeenCalledOnce());
     await Promise.resolve();
     expect(controlsOn(opener, stayed)).toEqual(["data-end-line-print"]);
   });
@@ -428,16 +428,16 @@ describe("CustomerChangeFlow", () => {
     ] as const)
       it(`redraws the end line once the email fails with ${emailFailure}`, async () => {
         const failedNow = { ...queuedEmail, status: "failed", emailFailure };
-        const getTransactionDeliveries = vi
+        const getInvoiceDeliveries = vi
           .fn()
           .mockResolvedValueOnce(settled({ ...queuedEmail, status: "sending" }))
           .mockResolvedValue(settled(failedNow, emailFailure === "email.test_refused"));
-        const { opener, shown } = await correctiveQueued({ getTransactionDeliveries });
+        const { opener, shown } = await correctiveQueued({ getInvoiceDeliveries });
         expect(opener.partsFor(shown).failure).toBe("");
-        expect(getTransactionDeliveries).not.toHaveBeenCalled();
+        expect(getInvoiceDeliveries).not.toHaveBeenCalled();
 
         await vi.advanceTimersByTimeAsync(5_000);
-        expect(getTransactionDeliveries).toHaveBeenCalledExactlyOnceWith("sale-r1");
+        expect(getInvoiceDeliveries).toHaveBeenCalledExactlyOnceWith("sale-r1");
         expect(opener.partsFor(shown).failure).toBe("");
 
         await vi.advanceTimersByTimeAsync(5_000);
@@ -445,16 +445,16 @@ describe("CustomerChangeFlow", () => {
         if (typeof failure === "string") expect(opener.partsFor(shown).failure).toBe(failure);
         else expect(opener.partsFor(shown).failure).toMatch(failure);
         expect(opener.lineFor(shown)).toBe("Updated invoice R/1 for Acme has been issued.");
-        const reads = getTransactionDeliveries.mock.calls.length;
+        const reads = getInvoiceDeliveries.mock.calls.length;
         await vi.advanceTimersByTimeAsync(20_000);
-        expect(getTransactionDeliveries).toHaveBeenCalledTimes(reads);
+        expect(getInvoiceDeliveries).toHaveBeenCalledTimes(reads);
       });
 
     it("redraws the end line as emailed once the email is sent, with no red line", async () => {
-      const getTransactionDeliveries = vi
+      const getInvoiceDeliveries = vi
         .fn()
         .mockResolvedValue(settled({ ...queuedEmail, status: "sent" }));
-      const { opener, shown } = await correctiveQueued({ getTransactionDeliveries });
+      const { opener, shown } = await correctiveQueued({ getInvoiceDeliveries });
       await vi.advanceTimersByTimeAsync(5_000);
       await vi.waitFor(() =>
         expect(opener.lineFor(shown)).toMatch(/has been emailed to billing@acme\.test/),
@@ -462,15 +462,15 @@ describe("CustomerChangeFlow", () => {
       expect(opener.partsFor(shown).failure).toBe("");
       expect(controlsOn(opener, shown)).toEqual([]);
       await vi.advanceTimersByTimeAsync(20_000);
-      expect(getTransactionDeliveries).toHaveBeenCalledOnce();
+      expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
     });
 
     it("keeps following through a failed read", async () => {
-      const getTransactionDeliveries = vi
+      const getInvoiceDeliveries = vi
         .fn()
         .mockRejectedValueOnce(new TypeError("Failed to fetch"))
         .mockResolvedValue(settled({ ...queuedEmail, status: "sent" }));
-      const { opener, shown } = await correctiveQueued({ getTransactionDeliveries });
+      const { opener, shown } = await correctiveQueued({ getInvoiceDeliveries });
       await vi.advanceTimersByTimeAsync(5_000);
       expect(opener.lineFor(shown)).toMatch(/is being emailed/);
       await vi.advanceTimersByTimeAsync(5_000);
@@ -478,38 +478,38 @@ describe("CustomerChangeFlow", () => {
     });
 
     it("stops following, reading nothing more, once another ticket shows", async () => {
-      const getTransactionDeliveries = vi
+      const getInvoiceDeliveries = vi
         .fn()
         .mockResolvedValue(settled({ ...queuedEmail, status: "sending" }));
-      const { opener, shown } = await correctiveQueued({ getTransactionDeliveries });
+      const { opener, shown } = await correctiveQueued({ getInvoiceDeliveries });
       await vi.advanceTimersByTimeAsync(5_000);
-      expect(getTransactionDeliveries).toHaveBeenCalledOnce();
+      expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
       shownReceipt = { saleId: "sale-3" };
       await vi.advanceTimersByTimeAsync(20_000);
-      expect(getTransactionDeliveries).toHaveBeenCalledOnce();
+      expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
       expect(opener.partsFor(shown).failure).toBe("");
     });
 
     it("draws nothing from a read that answers after the screen closed", async () => {
       let answer!: (value: unknown) => void;
-      const getTransactionDeliveries = vi.fn(() => new Promise((resolve) => (answer = resolve)));
-      const { opener, shown } = await correctiveQueued({ getTransactionDeliveries });
+      const getInvoiceDeliveries = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+      const { opener, shown } = await correctiveQueued({ getInvoiceDeliveries });
       await vi.advanceTimersByTimeAsync(5_000);
-      expect(getTransactionDeliveries).toHaveBeenCalledOnce();
+      expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
       opener.close();
       answer(settled({ ...queuedEmail, status: "failed", emailFailure: "mail.address_refused" }));
       await vi.advanceTimersByTimeAsync(20_000);
       expect(opener.lineFor(shown)).toBe("");
       expect(opener.partsFor(shown).failure).toBeFalsy();
-      expect(getTransactionDeliveries).toHaveBeenCalledOnce();
+      expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
     });
 
     it("draws nothing from a read that answers after the line moved on to another change", async () => {
       let answer!: (value: unknown) => void;
-      const getTransactionDeliveries = vi.fn(() => new Promise((resolve) => (answer = resolve)));
-      const { opener, screen, shown } = await correctiveQueued({ getTransactionDeliveries });
+      const getInvoiceDeliveries = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+      const { opener, screen, shown } = await correctiveQueued({ getInvoiceDeliveries });
       await vi.advanceTimersByTimeAsync(5_000);
-      expect(getTransactionDeliveries).toHaveBeenCalledOnce();
+      expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
       opener.start({ saleId: "sale-1", view: changeView() });
       screen()!.dispatchEvent(
         new CustomEvent("customer-change-done", {
@@ -564,18 +564,18 @@ describe("CustomerChangeFlow", () => {
       "The email could not be sent: the mail server refused the address billing@acme.test.";
 
     it("reads nothing itself for a new invoice its ticket shows, and redraws from the ticket's reads", async () => {
-      const getTransactionDeliveries = vi.fn();
-      const { opener, opened, read } = await movedQueued({ getTransactionDeliveries });
+      const getInvoiceDeliveries = vi.fn();
+      const { opener, opened, read } = await movedQueued({ getInvoiceDeliveries });
       expect(opener.lineFor(opened)).toMatch(/is being emailed to billing@acme\.test/);
       read(settled({ ...queuedEmail, status: "sending" }));
       await vi.advanceTimersByTimeAsync(20_000);
-      expect(getTransactionDeliveries).not.toHaveBeenCalled();
+      expect(getInvoiceDeliveries).not.toHaveBeenCalled();
       expect(opener.lineFor(opened)).toMatch(/is being emailed/);
       read(settled({ ...queuedEmail, status: "failed", emailFailure: "mail.address_refused" }));
       expect(opener.partsFor(opened).failure).toBe(refused);
       expect(controlsOn(opener, opened)).toEqual([]);
       await vi.advanceTimersByTimeAsync(20_000);
-      expect(getTransactionDeliveries).not.toHaveBeenCalled();
+      expect(getInvoiceDeliveries).not.toHaveBeenCalled();
     });
 
     const allowance =
@@ -636,9 +636,9 @@ describe("CustomerChangeFlow", () => {
         ["a failed copy of an invoice already delivered", [copyFailed]],
       ] as const)
         it(`says only that an invoice that ${first} was issued once the ticket reads ${newer}`, async () => {
-          const getTransactionDeliveries = vi.fn();
+          const getInvoiceDeliveries = vi.fn();
           const { opener, opened, read } = await movedQueued(
-            { getTransactionDeliveries },
+            { getInvoiceDeliveries },
             undefined,
             sent,
           );
@@ -650,7 +650,7 @@ describe("CustomerChangeFlow", () => {
             expect(opener.partsFor(opened).failure).toBe("");
           }
           await vi.advanceTimersByTimeAsync(20_000);
-          expect(getTransactionDeliveries).not.toHaveBeenCalled();
+          expect(getInvoiceDeliveries).not.toHaveBeenCalled();
         });
 
     it("shows the cause each time a newer email fails, until the next attempt or the invoice is delivered", async () => {
@@ -702,9 +702,9 @@ describe("CustomerChangeFlow", () => {
       ],
     ] as const)
       it(`follows the change's own print to ${end} through the ticket's reads`, async () => {
-        const getTransactionDeliveries = vi.fn();
+        const getInvoiceDeliveries = vi.fn();
         const { deps, opener, opened, read } = await movedQueued(
-          { getTransactionDeliveries },
+          { getInvoiceDeliveries },
           undefined,
           ownPrint,
         );
@@ -717,15 +717,15 @@ describe("CustomerChangeFlow", () => {
         expect(opener.lineFor(opened)).toBe(line);
         expect(opener.partsFor(opened).failure).toBe(failure);
         await vi.advanceTimersByTimeAsync(20_000);
-        expect(getTransactionDeliveries).not.toHaveBeenCalled();
+        expect(getInvoiceDeliveries).not.toHaveBeenCalled();
       });
 
     it("follows the change's own print by its own reads while the ticket shows the bill it moved", async () => {
-      const getTransactionDeliveries = vi
+      const getInvoiceDeliveries = vi
         .fn()
         .mockResolvedValueOnce(settled({ ...ownPrint, status: "sending" }))
         .mockResolvedValue(settled({ ...ownPrint, status: "sent" }));
-      const { deps, opener, screen } = flow({ getTransactionDeliveries });
+      const { deps, opener, screen } = flow({ getInvoiceDeliveries });
       deps.openInvoice.mockResolvedValue(false);
       const stayed = (shownReceipt = { saleId: "sale-1" });
       opener.start({ saleId: "sale-1", view: changeView() });
@@ -740,18 +740,18 @@ describe("CustomerChangeFlow", () => {
       );
       await vi.waitFor(() => expect(opener.lineFor(stayed)).toBe(movedLine("is printing")));
       await vi.advanceTimersByTimeAsync(5_000);
-      expect(getTransactionDeliveries).toHaveBeenCalledExactlyOnceWith("sale-8");
+      expect(getInvoiceDeliveries).toHaveBeenCalledExactlyOnceWith("sale-8");
       expect(opener.lineFor(stayed)).toBe(movedLine("is printing"));
       await vi.advanceTimersByTimeAsync(5_000);
       expect(opener.lineFor(stayed)).toBe(movedLine("has been printed"));
       await vi.advanceTimersByTimeAsync(20_000);
-      expect(getTransactionDeliveries).toHaveBeenCalledTimes(2);
+      expect(getInvoiceDeliveries).toHaveBeenCalledTimes(2);
     });
 
     it("keeps saying a corrective printed again from under the line is printing, reading no deliveries for it", async () => {
-      const getTransactionDeliveries = vi.fn().mockResolvedValue(deliveries([]));
-      const reprintTransaction = vi.fn().mockResolvedValue(undefined);
-      const { opener, screen } = flow({ getTransactionDeliveries, reprintTransaction });
+      const getInvoiceDeliveries = vi.fn().mockResolvedValue(deliveries([]));
+      const reprint = vi.fn().mockResolvedValue(undefined);
+      const { opener, screen } = flow({ getInvoiceDeliveries, reprint });
       opener.start({ saleId: "sale-1", view: changeView() });
       const shown = (shownReceipt = { saleId: "sale-1" });
       screen()!.dispatchEvent(
@@ -773,16 +773,16 @@ describe("CustomerChangeFlow", () => {
       container.querySelector<HTMLElement>("[data-end-line-print]")!.click();
       const printing = "Updated invoice R/1 for Acme is printing.";
       await vi.waitFor(() => expect(opener.lineFor(shown)).toBe(printing));
-      expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-r1");
+      expect(reprint).toHaveBeenCalledExactlyOnceWith("sale-r1");
       await vi.advanceTimersByTimeAsync(20_000);
-      expect(getTransactionDeliveries).toHaveBeenCalledOnce();
+      expect(getInvoiceDeliveries).toHaveBeenCalledOnce();
       expect(opener.lineFor(shown)).toBe(printing);
     });
 
     it("names no address for another attempt whose address the read withholds", async () => {
       const sent = { ...again, status: "sent", invoiceRecipientEmail: undefined };
       const { opener, shown } = await correctiveQueued({
-        getTransactionDeliveries: vi.fn().mockResolvedValue(settled(sent)),
+        getInvoiceDeliveries: vi.fn().mockResolvedValue(settled(sent)),
       });
       await vi.advanceTimersByTimeAsync(5_000);
       expect(opener.lineFor(shown)).toBe("Updated invoice R/1 for Acme has been issued.");
@@ -796,8 +796,8 @@ describe("CustomerChangeFlow", () => {
     });
 
     it("redraws nothing and reads nothing when the ticket reads the same settled email again", async () => {
-      const getTransactionDeliveries = vi.fn();
-      const { deps, opener, opened, read } = await movedQueued({ getTransactionDeliveries });
+      const getInvoiceDeliveries = vi.fn();
+      const { deps, opener, opened, read } = await movedQueued({ getInvoiceDeliveries });
       read(settled(usedUp));
       const parts = opener.partsFor(opened);
       const draws = vi.mocked(deps.host.requestUpdate).mock.calls.length;
@@ -807,7 +807,7 @@ describe("CustomerChangeFlow", () => {
       await vi.advanceTimersByTimeAsync(20_000);
       expect(opener.partsFor(opened)).toBe(parts);
       expect(deps.host.requestUpdate).toHaveBeenCalledTimes(draws);
-      expect(getTransactionDeliveries).not.toHaveBeenCalled();
+      expect(getInvoiceDeliveries).not.toHaveBeenCalled();
     });
 
     it("keeps saying the invoice was emailed when a later copy fails", async () => {
@@ -832,19 +832,19 @@ describe("CustomerChangeFlow", () => {
     });
 
     it("stops following when the screen closes before the next read", async () => {
-      const getTransactionDeliveries = vi.fn();
-      const { opener } = await correctiveQueued({ getTransactionDeliveries });
+      const getInvoiceDeliveries = vi.fn();
+      const { opener } = await correctiveQueued({ getInvoiceDeliveries });
       opener.close();
       expect(vi.getTimerCount()).toBe(0);
       await vi.advanceTimersByTimeAsync(20_000);
-      expect(getTransactionDeliveries).not.toHaveBeenCalled();
+      expect(getInvoiceDeliveries).not.toHaveBeenCalled();
     });
   });
 
   it("offers nothing for a new invoice whose delivery cannot be read", async () => {
-    const getTransactionDeliveries = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    const { opener, stayed } = await movedUnsent({ getTransactionDeliveries });
-    await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledOnce());
+    const getInvoiceDeliveries = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { opener, stayed } = await movedUnsent({ getInvoiceDeliveries });
+    await vi.waitFor(() => expect(getInvoiceDeliveries).toHaveBeenCalledOnce());
     await Promise.resolve();
     expect(controlsOn(opener, stayed)).toEqual([]);
   });

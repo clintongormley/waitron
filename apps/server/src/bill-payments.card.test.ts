@@ -1766,7 +1766,7 @@ it.each(["print", "email", "later restore", "printer assigned", "final print", "
       ).toEqual([]);
       return;
     }
-    const base = "/api/transactions/" + saleId;
+    const base = "/api/sales/" + saleId;
     const email = () =>
       send(app, venue.cookie, "POST", base + "/deliveries", {
         medium: "email",
@@ -1774,7 +1774,7 @@ it.each(["print", "email", "later restore", "printer assigned", "final print", "
         requestKey: randomUUID(),
       });
     if (action === "email") {
-      expect((await send(app, venue.cookie, "GET", base + "/receipt-print")).json).toMatchObject({
+      expect((await send(app, venue.cookie, "GET", base + "/receipt")).json).toMatchObject({
         status: "not_queued",
       });
       expect((await send(app, venue.cookie, "GET", base + "/deliveries")).json).toMatchObject({
@@ -1816,7 +1816,7 @@ it("a restored card's receipt owed to a switched-off printer is listed and email
   expect(advanceSaleId).toEqual(expect.any(String));
 
   const app = venue.appWith({ invoiceEmailAvailable: async () => true });
-  const path = `/api/transactions/${String(advanceSaleId)}/deliveries`;
+  const path = `/api/sales/${String(advanceSaleId)}/deliveries`;
   const request = { medium: "email", recipient: "guest@example.org", requestKey: randomUUID() };
   expect((await send(app, venue.cookie, "POST", path, request)).json).toMatchObject({
     medium: "email",

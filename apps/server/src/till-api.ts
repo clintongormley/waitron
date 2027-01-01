@@ -28,7 +28,6 @@ import { mountUnpaidDepartureApi } from "./unpaid-departure-api.js";
 import { mountCloseWithoutPayingApi } from "./close-without-paying-api.js";
 import { mountInvoiceLookupApi } from "./invoice-lookup-api.js";
 import { mountFindBillApi } from "./find-bill-api.js";
-import { mountTransactionReceiptApi } from "./transaction-receipt-api.js";
 import { mountTenderRefundApi } from "./tender-refund-api.js";
 import { mountFullInvoiceReissueApi } from "./full-invoice-reissue-api.js";
 import { mountGiveBackApi } from "./give-back-api.js";
@@ -159,7 +158,6 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
       return false;
     })) === true;
 
-  mountTransactionReceiptApi(app, deps, log, run, readEmailTransport);
   mountTenderRefundApi(app, deps, log, pinThrottle);
   mountInvoiceCorrectionApi(app, deps, log, pinThrottle);
   mountGiveBackApi(app, deps, log, pinThrottle);

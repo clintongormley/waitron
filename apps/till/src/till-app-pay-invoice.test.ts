@@ -1019,12 +1019,10 @@ describe("Pay's Full invoice instead at a table", () => {
 
   it("Receipt instead on Pay leaves a document still offering its own Receipt instead alone", async () => {
     const switchA4ToReceipt = vi.fn().mockResolvedValue({});
-    const transactionReceiptInstead = vi.fn().mockResolvedValue({});
     const { el, api } = await openTablePay({
       ...options,
       ...billsUntilSaved(fullBill(), billOf({ revision: 9 })),
       switchA4ToReceipt,
-      transactionReceiptInstead,
     });
     await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
     // An earlier sale's document, its A4 invoice still able to become a receipt.
@@ -1043,7 +1041,6 @@ describe("Pay's Full invoice instead at a table", () => {
     await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).toBeNull());
     expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();
     expect(switchA4ToReceipt).not.toHaveBeenCalled();
-    expect(transactionReceiptInstead).not.toHaveBeenCalled();
   });
 
   it("shows invoice.choice_locked on Pay when Receipt instead is refused", async () => {

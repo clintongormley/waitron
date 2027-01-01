@@ -4551,12 +4551,12 @@ it.each(
     Object.assign(api, {
       getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(null)),
       getTransactionReceipt: vi.fn().mockResolvedValue(invoiceOf("32.00")),
-      getTransactionReceiptPrint: vi.fn().mockResolvedValue({ status: "not_queued" }),
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
       ...(advance
         ? {
-            reprintTransaction: print,
-            emailTransactionInvoice: email,
-            getTransactionDeliveries: offers,
+            reprint: print,
+            requestEmailDelivery: email,
+            getInvoiceDeliveries: offers,
           }
         : { printReceipt: print, requestEmailDelivery: email, getReceiptEmailDeliveries: offers }),
     });

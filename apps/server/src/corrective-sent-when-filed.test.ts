@@ -725,7 +725,7 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
       .update(devices)
       .set({ receiptPrinterId: printerId })
       .where(eq(devices.id, venue.deviceId));
-    const printed = await send(mailApp, adminCookie, "POST", `/api/transactions/${r1}/reprint`, {});
+    const printed = await send(mailApp, adminCookie, "POST", `/api/sales/${r1}/reprint`, {});
     expect(printed.status, JSON.stringify(printed.json)).toBe(200);
     expect(await deliveriesOf(r1)).toEqual([
       expect.objectContaining({ medium: "receipt", status: "failed" }),

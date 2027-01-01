@@ -205,10 +205,10 @@ it.each([undefined, "en-GB"])(
   async (language) => {
     const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
     const api = new TillApi("", fetcher);
-    expect(api.reprintTransaction).toBeTypeOf("function");
-    expect(await api.reprintTransaction("sale/id", language)).toBeUndefined();
+    expect(api.reprint).toBeTypeOf("function");
+    expect(await api.reprint("sale/id", language)).toBeUndefined();
     const [url, init] = fetcher.mock.calls[0]!;
-    expect(url).toBe("/api/transactions/sale%2Fid/reprint");
+    expect(url).toBe("/api/sales/sale%2Fid/reprint");
     expect(init!.method).toBe("POST");
     expect(JSON.parse(String(init!.body))).toEqual(language === undefined ? {} : { language });
   },
@@ -219,9 +219,9 @@ it.each([
 ])("sends a chosen printer with a historical reprint, language %s", async (language, body) => {
   const fetcher = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
   const api = new TillApi("", fetcher);
-  expect(await api.reprintTransaction("sale/id", language, "printer-bar")).toBeUndefined();
+  expect(await api.reprint("sale/id", language, "printer-bar")).toBeUndefined();
   const [url, init] = fetcher.mock.calls[0]!;
-  expect(url).toBe("/api/transactions/sale%2Fid/reprint");
+  expect(url).toBe("/api/sales/sale%2Fid/reprint");
   expect(JSON.parse(String(init!.body))).toEqual(body);
 });
 it("keeps a historical reprint refusal as a failed action", async () => {
@@ -229,8 +229,8 @@ it("keeps a historical reprint refusal as a failed action", async () => {
     response({ error: { code: "device.forbidden_action", params: { action: "reprint" } } }, 403),
   );
   const api = new TillApi("", fetcher);
-  expect(api.reprintTransaction).toBeTypeOf("function");
-  await expect(api.reprintTransaction("sale")).rejects.toMatchObject({
+  expect(api.reprint).toBeTypeOf("function");
+  await expect(api.reprint("sale")).rejects.toMatchObject({
     code: "device.forbidden_action",
     action: "reprint",
     status: 403,
@@ -240,11 +240,11 @@ it("keeps a historical reprint refusal as a failed action", async () => {
 it("routes orderless Invoice status and actions by escaped sale identity", async () => {
   const fetcher = vi.fn<typeof fetch>(async () => response({ status: "done" }));
   const api = new TillApi("", fetcher);
-  await api.getTransactionDeliveries("sale/id");
-  await api.getTransactionReceiptPrint("sale/id");
-  await api.printTransactionInvoice("sale/id", "printer", "key");
-  await api.transactionReceiptInstead("sale/id", "delivery/id", "key-2");
-  await api.retryTransactionReceipt("sale/id");
+  await api.getInvoiceDeliveries("sale/id");
+  await api.getReceiptPrintStatus("sale/id");
+  await api.requestPrintDelivery("sale/id", "printer", "key");
+  await api.switchA4ToReceipt("sale/id", "delivery/id", "key-2");
+  await api.retryReceipt("sale/id");
   expect(
     fetcher.mock.calls.map(([url, init]) => [
       url,
@@ -252,36 +252,32 @@ it("routes orderless Invoice status and actions by escaped sale identity", async
       init!.body === undefined ? undefined : JSON.parse(String(init!.body)),
     ]),
   ).toEqual([
-    ["/api/transactions/sale%2Fid/deliveries", "GET", undefined],
-    ["/api/transactions/sale%2Fid/receipt-print", "GET", undefined],
+    ["/api/sales/sale%2Fid/deliveries", "GET", undefined],
+    ["/api/sales/sale%2Fid/receipt", "GET", undefined],
     [
-      "/api/transactions/sale%2Fid/deliveries",
+      "/api/sales/sale%2Fid/deliveries",
       "POST",
       { medium: "print", printerId: "printer", requestKey: "key" },
     ],
-    [
-      "/api/transactions/sale%2Fid/deliveries/delivery%2Fid/to-receipt",
-      "POST",
-      { requestKey: "key-2" },
-    ],
-    ["/api/transactions/sale%2Fid/receipt-print/retry", "POST", {}],
+    ["/api/sales/sale%2Fid/deliveries/delivery%2Fid/to-receipt", "POST", { requestKey: "key-2" }],
+    ["/api/sales/sale%2Fid/receipt/retry", "POST", {}],
   ]);
 });
 
 it("emails an orderless corrective invoice, and sends its ended email again, by escaped sale identity", async () => {
   const fetcher = vi.fn<typeof fetch>(async () => response({ id: "d1" }));
   const api = new TillApi("", fetcher);
-  await api.emailTransactionInvoice("sale/id", "guest@example.test", "key");
-  await api.retryTransactionEmail("sale/id", "delivery/id", "key-2");
+  await api.requestEmailDelivery("sale/id", "guest@example.test", "key");
+  await api.retryEmailDelivery("sale/id", "delivery/id", "key-2");
   expect(
     fetcher.mock.calls.map(([url, init]) => [url, init!.method, JSON.parse(String(init!.body))]),
   ).toEqual([
     [
-      "/api/transactions/sale%2Fid/deliveries",
+      "/api/sales/sale%2Fid/deliveries",
       "POST",
       { medium: "email", recipient: "guest@example.test", requestKey: "key" },
     ],
-    ["/api/transactions/sale%2Fid/deliveries/delivery%2Fid/retry", "POST", { requestKey: "key-2" }],
+    ["/api/sales/sale%2Fid/deliveries/delivery%2Fid/retry", "POST", { requestKey: "key-2" }],
   ]);
 });
 

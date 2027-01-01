@@ -2652,7 +2652,7 @@ async function paymentsPrintedAgain(billId: string, total = "10,00", index = -1)
 
 async function paymentsOnPaper(saleId: string, total: string) {
   await printingReceipts(true, async () => {
-    const path = `/api/transactions/${saleId}/reprint`;
+    const path = `/api/sales/${saleId}/reprint`;
     const answer = await send(venue.app, venue.cookie, "POST", path, {});
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
   });

@@ -375,7 +375,7 @@ async function documentRequest(kind: DocumentRoute) {
     const [sale] = await suite.db.all<{ id: string }>(
       sql`select id from sales where working_order_id = ${payment.id}`,
     );
-    return { path: `/api/transactions/${sale!.id}/reprint`, body: {} };
+    return { path: `/api/sales/${sale!.id}/reprint`, body: {} };
   }
   return { path: `/api/sales/${payment.id}/${kind}`, body: {} };
 }

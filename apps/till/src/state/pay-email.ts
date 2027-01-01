@@ -1,5 +1,4 @@
 import { isNetworkFailure, type TillApi } from "../api/client.js";
-import { emailTicketInvoice, type TicketDeliveryTarget } from "../screens/ticket-delivery.js";
 
 export class PayEmail {
   #pending?: { id: string; recipient: string; session: number };
@@ -17,7 +16,7 @@ export class PayEmail {
     if (pending?.id !== id) return;
     this.#pending = undefined;
     if (pending.session !== session) return;
-    return sendReceiptEmail(api, { id, transaction: false }, pending.recipient).then(
+    return sendReceiptEmail(api, id, pending.recipient).then(
       ({ status }) => status !== "failed" && status !== "unknown",
     );
   }
@@ -25,12 +24,12 @@ export class PayEmail {
 
 export function sendReceiptEmail(
   api: TillApi,
-  target: TicketDeliveryTarget,
+  id: string,
   recipient: string,
   onUnanswered?: () => void,
 ) {
   const key = crypto.randomUUID();
-  const send = () => emailTicketInvoice(api, target, recipient, key);
+  const send = () => api.requestEmailDelivery(id, recipient, key);
   return send().catch((error: unknown) => {
     if (!isNetworkFailure(error)) throw error;
     onUnanswered?.();

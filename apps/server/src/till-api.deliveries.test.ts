@@ -611,7 +611,7 @@ describe("GET /api/sales/:id/deliveries", () => {
     const denied = await v.app.request(`/api/sales/${orderId}/deliveries`);
     expect(denied.status).toBe(401);
     for (const id of [randomUUID(), "invalid"]) {
-      expect(await readStatus(v, id)).toEqual(refusal(404, "working_order.not_found"));
+      expect(await readStatus(v, id)).toEqual(refusal(400, "sale.not_found"));
     }
   });
 

@@ -386,13 +386,7 @@ describe("A €10 booking payment on a €6 meal", () => {
     expect(listed.status).toBe(200);
     for (const id of ids) {
       expect(listed.json.rows).toContainEqual(expect.objectContaining({ saleId: id }));
-      const printed = await send(
-        venue().app,
-        cookie,
-        "POST",
-        `/api/transactions/${id}/reprint`,
-        {},
-      );
+      const printed = await send(venue().app, cookie, "POST", `/api/sales/${id}/reprint`, {});
       expect(printed.status).toBe(200);
       expect(
         venue().db.all(sql`select sale_id from print_jobs where sale_id=${id} and status='queued'`),

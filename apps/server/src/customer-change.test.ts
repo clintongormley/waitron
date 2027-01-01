@@ -494,7 +494,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
       mailApp,
       adminCookie,
       "POST",
-      `/api/transactions/${corrective.saleId}/deliveries/${corrective.sent.id}/retry`,
+      `/api/sales/${corrective.saleId}/deliveries/${corrective.sent.id}/retry`,
       { requestKey: randomUUID() },
     );
 
@@ -513,7 +513,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
       venue.app,
       adminCookie,
       "POST",
-      `/api/transactions/${corrective.saleId}/reprint`,
+      `/api/sales/${corrective.saleId}/reprint`,
       {},
     );
 
