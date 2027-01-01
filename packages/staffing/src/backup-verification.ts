@@ -1,13 +1,7 @@
-import {
-  backupReferencesValid,
-  hasBackupTable,
-  backupIdentifier,
-  compareBackupTables,
-} from "@waitron/db";
+import { hasBackupTable, backupIdentifier, compareBackupTables } from "@waitron/db";
 import type { BackupModuleStatus, BackupVerificationContribution } from "@waitron/module";
 import type { BackupQuery, BackupValue, BackupRow } from "@waitron/store";
 import { STAFFING_TABLES } from "./classification.js";
-import * as schema from "@waitron/workforce/schema/staffing.js";
 
 const tables = [...STAFFING_TABLES];
 const immutableTables: readonly string[] = [];
@@ -66,7 +60,7 @@ function rowValid(table: string, row: BackupRow): boolean {
   return true;
 }
 async function checkData(query: BackupQuery): Promise<BackupModuleStatus> {
-  let valid = await backupReferencesValid(query, schema);
+  let valid = true;
   for (const table of tables) {
     if (!(await hasBackupTable(query, table))) continue;
     for await (const row of query.rows(`select * from ${backupIdentifier(table)}`))

@@ -91,7 +91,6 @@ async function run(
     absent?: boolean;
     sourceSchema?: number;
     wrap?: (q: BackupQuery) => BackupQuery;
-    wrapAfter?: (q: BackupQuery) => BackupQuery;
   } = {},
 ) {
   const path = (db: Database) =>
@@ -104,7 +103,7 @@ async function run(
     try {
       return await OWNER.verifyRestoredData({
         before: options.wrap?.(before.query) ?? before.query,
-        after: options.wrapAfter?.(after.query) ?? after.query,
+        after: after.query,
         entries: {
           async read() {
             throw new Error("No entries declared");
@@ -141,15 +140,6 @@ async function corrupt(db: Database, statement: string) {
     for (const row of triggers) db.run(sql.raw(row.sql));
   }
 }
-function hideTable(table: string) {
-  return (q: BackupQuery): BackupQuery => ({
-    async *rows(statement, values) {
-      if (statement.includes("sqlite_schema") && values?.[0] === table) return;
-      yield* q.rows(statement, values);
-    },
-  });
-}
-
 describe("staffing backup evidence", () => {
   it("covers inactive populated state without recomputing work", async () => {
     expect(await run()).toEqual(passed);
@@ -181,15 +171,6 @@ describe("staffing backup evidence", () => {
     },
   );
   it.each([
-    "update staffing_days set department_id='missing'",
-    "update staffing_days set season_id='missing'",
-    "update staffing_blocks set day_id='missing'",
-    "update staffing_blocks set staff_role_id='missing'",
-  ])("checks assignment role area and person references: %s", async (statement) => {
-    for (const db of [original.db, restored.db]) await corrupt(db, statement);
-    expect((await run()).status).toBe("invalid");
-  });
-  it.each([
     "update staffing_days set department_id=null",
     "update staffing_days set weekday=7",
     "update staffing_days set weekday=null",
@@ -203,23 +184,11 @@ describe("staffing backup evidence", () => {
     for (const db of [original.db, restored.db]) await corrupt(db, statement);
     expect((await run()).status).toBe("invalid");
   });
-  it.each(["before", "after"])("checks %s references independently", async (side) => {
-    expect(await run()).toEqual(passed);
-    expect(
-      (
-        await run(
-          side === "before"
-            ? { wrap: hideTable("staff_roles") }
-            : { wrapAfter: hideTable("staff_roles") },
-        )
-      ).status,
-    ).toBe("invalid");
-  });
-  it("accepts empty and unassigned state with missing optional parents", async () => {
+  it("accepts days without staffing blocks", async () => {
     for (const db of [original.db, restored.db]) {
       db.run(sql`delete from staffing_blocks`);
     }
-    expect(await run({ wrap: hideTable("staff_roles") })).toEqual(passed);
+    expect(await run()).toEqual(passed);
   });
   it("preserves station and special-day staffing and overnight blocks", async () => {
     for (const suite of [original, restored]) {
@@ -255,7 +224,7 @@ describe("staffing backup evidence", () => {
       run({
         wrap: (q) => ({
           async *rows(statement, values) {
-            if (statement.includes("not exists")) throw failure;
+            if (statement.includes("order by")) throw failure;
             yield* q.rows(statement, values);
           },
         }),

@@ -417,7 +417,7 @@ describe("complete backup verification", () => {
     });
     const orphanSeries =
       "insert into invoice_series (id, node_id, code) values ('orphan-series', 'missing', 'ORPHAN')";
-    it.each([
+    const orphans = [
       ["core", orphanSeries],
       [
         "menu",
@@ -439,15 +439,24 @@ describe("complete backup verification", () => {
         "payments",
         "insert into card_readers (id, provider, provider_ref, name, created_at, held_by_device_id) values ('r', 'stripe', 'ref', 'Reader', '2026-10-20T00:00:00Z', 'missing')",
       ],
-    ] as const)("checks %s on the captured original", async (_, statement) => {
-      const f = await fixture({ db: source.db, node: source.node, modules: owners });
-      const db = new DatabaseSync(f.databasePath);
+    ] as const;
+    function plant(file: string, statement: string) {
+      const db = new DatabaseSync(file, { enableForeignKeyConstraints: false });
       try {
-        db.exec("pragma foreign_keys=off");
         db.exec(statement);
       } finally {
         db.close();
       }
+    }
+    const fixtureOf = () => fixture({ db: source.db, node: source.node, modules: owners });
+    it("accepts the same backup with intact references", async () => {
+      const f = await fixtureOf();
+      await seal(f);
+      expect(await verify(f)).toMatchObject({ status: "passed", reason: "none" });
+    });
+    it.each(orphans)("checks %s on the captured original", async (_, statement) => {
+      const f = await fixtureOf();
+      plant(f.databasePath, statement);
       f.entries[1] = { name: "db.dump", bytes: await readFile(f.databasePath) };
       await seal(f);
       const place = vi.spyOn(placement, "placeBackupDatabase");
@@ -458,19 +467,13 @@ describe("complete backup verification", () => {
       });
       expect(place).not.toHaveBeenCalled();
     });
-    it("checks the placed copy independently", async () => {
-      const f = await fixture();
+    it.each(orphans)("checks %s on the placed copy independently", async (_, statement) => {
+      const f = await fixtureOf();
       await seal(f);
       const place = placement.placeBackupDatabase;
       vi.spyOn(placement, "placeBackupDatabase").mockImplementation(async (...args) => {
         await place(...args);
-        const db = new DatabaseSync(join(args[1].venueDir, "venue.db"));
-        try {
-          db.exec("pragma foreign_keys=off");
-          db.exec(orphanSeries);
-        } finally {
-          db.close();
-        }
+        plant(join(args[1].venueDir, store.VENUE_FILE), statement);
       });
       expect(await verify(f)).toMatchObject({
         status: "invalid",

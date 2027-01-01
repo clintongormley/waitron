@@ -1,15 +1,9 @@
-import {
-  backupReferencesValid,
-  hasBackupTable,
-  compareBackupTables,
-  type BackupTablePolicy,
-} from "@waitron/db";
+import { hasBackupTable, compareBackupTables, type BackupTablePolicy } from "@waitron/db";
 import type { BackupModuleStatus, BackupVerificationContribution } from "@waitron/module";
 import type { BackupQuery } from "@waitron/store";
 import { MENU_TABLES } from "./classification.js";
 import { documentImages, menuDocumentHash, MENU_DOCUMENT_FORMAT } from "./menu-document.js";
 import type { MenuDocument } from "@waitron/shared";
-import * as schema from "@waitron/db/schema/menu.js";
 
 const immutableTables = ["menu_versions", "menu_version_images"];
 export const MENU_BACKUP_VERIFICATION: BackupVerificationContribution = {
@@ -50,9 +44,7 @@ export const MENU_BACKUP_VERIFICATION: BackupVerificationContribution = {
 };
 
 async function checkMenu(query: BackupQuery): Promise<BackupModuleStatus> {
-  let status: BackupModuleStatus = (await backupReferencesValid(query, schema))
-    ? "passed"
-    : "invalid";
+  let status: BackupModuleStatus = "passed";
   if (!(await hasBackupTable(query, "menu_versions"))) return status;
   const hasImages = await hasBackupTable(query, "menu_version_images");
   for await (const row of query.rows("select * from menu_versions")) {

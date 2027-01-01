@@ -7,12 +7,10 @@ import { syncBuiltinESMExports } from "node:module";
 import { jobOrigin } from "@waitron/shared";
 import {
   compareBackupTables,
-  backupReferencesValid,
   verifyCoreBackupData,
   verifyBackupMembershipIdentity,
   CORE_BACKUP_TABLE_POLICIES,
 } from "./backup-evidence.js";
-import { invoiceSeries } from "./schema/series.js";
 import { CORE_OWN_CLASSIFICATION } from "./classification.js";
 import { appendOrderAmendment } from "./append-order-amendment.js";
 import { withTransaction } from "./tenancy.js";
@@ -49,17 +47,6 @@ describe("complete backup table comparison", () => {
       }),
     );
   }
-
-  it("checks a reference even when the backup table omits its constraint", async () => {
-    before.db.run(sql`create table invoice_series (node_id text)`);
-    before.db.run(sql`insert into invoice_series values ('missing')`);
-    expect(before.db.all(sql`pragma foreign_key_check`)).toEqual([]);
-    expect(
-      await queries(before.db, after.db, (query) =>
-        backupReferencesValid(query, { invoiceSeries }),
-      ),
-    ).toBe(false);
-  });
 
   it("detects same-count immutable replacement and non-hash field changes", async () => {
     for (const db of [before.db, after.db])
@@ -318,23 +305,6 @@ describe("core backup source binding", () => {
     expect(await verify()).toBe(false);
   });
 
-  it.each(["zone_id", "department_id"])(
-    "refuses the same broken bill context reference on both copies: %s",
-    async (column) => {
-      seedOrderContext();
-      expect(await verify()).toBe(true);
-      for (const db of [before.db, after.db]) {
-        db.run(sql`pragma foreign_keys = off`);
-        try {
-          db.run(sql`update working_orders set ${sql.identifier(column)} = 'missing'`);
-        } finally {
-          db.run(sql`pragma foreign_keys = on`);
-        }
-      }
-      expect(await verify()).toBe(false);
-    },
-  );
-
   function seedReceiptFacts(department: string | null) {
     seedOrderContext();
     for (const db of [before.db, after.db]) {
@@ -370,22 +340,6 @@ describe("core backup source binding", () => {
     expect(await verify()).toBe(true);
   });
 
-  it("refuses the same missing receipt department on both copies", async () => {
-    seedReceiptFacts("department");
-    expect(await verify()).toBe(true);
-    for (const db of [before.db, after.db]) {
-      const restore = dropTriggers(db, "sales");
-      db.run(sql`pragma foreign_keys = off`);
-      try {
-        db.run(sql`update sales set receipt_department_id = 'missing'`);
-      } finally {
-        db.run(sql`pragma foreign_keys = on`);
-        restore();
-      }
-    }
-    expect(await verify()).toBe(false);
-  });
-
   it.each(["node_membership", "order_amendments", "purchase_invoice_vat", "purchase_invoices"])(
     "accepts an explicitly empty new target table absent from the source: %s",
     async (table) => {
@@ -400,19 +354,6 @@ describe("core backup source binding", () => {
       before.db.run(sql`drop table ${sql.raw(quote(table))}`);
       try {
         await expect(verify()).resolves.toBe(true);
-        if (table === "purchase_invoices") {
-          for (const db of [before.db, after.db]) {
-            db.run(sql`pragma foreign_keys = off`);
-            try {
-              db.run(
-                sql`insert into purchase_invoice_vat (id, purchase_invoice_id, rate, base, tax) values ('dangling', 'missing', 0, 0, 0)`,
-              );
-            } finally {
-              db.run(sql`pragma foreign_keys = on`);
-            }
-          }
-          await expect(verify()).resolves.toBe(false);
-        }
       } finally {
         before.db.run(sql.raw(definition));
         for (const index of indexes) before.db.run(sql.raw(index.sql));
@@ -473,21 +414,6 @@ describe("core backup source binding", () => {
     } finally {
       restore();
     }
-  });
-
-  it("rejects captured dangling references even when both copies match", async () => {
-    seed();
-    for (const db of [before.db, after.db]) {
-      const restore = dropTriggers(db, "invoice_series");
-      db.run(sql`pragma foreign_keys = off`);
-      try {
-        db.run(sql`update invoice_series set node_id = 'missing' where id = 'old'`);
-      } finally {
-        db.run(sql`pragma foreign_keys = on`);
-        restore();
-      }
-    }
-    expect(await verify()).toBe(false);
   });
 
   it("verifies the captured membership signature", async () => {

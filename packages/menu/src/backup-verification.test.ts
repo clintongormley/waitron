@@ -8,7 +8,6 @@ import {
   menus,
   units,
   contentSuggestionJobs,
-  menuReleases,
   menuVersionImages,
   menuVersions,
   mediaFonts,
@@ -143,24 +142,6 @@ describe("menu backup evidence", () => {
   it("accepts unchanged captured menu", async () => {
     expect(await run()).toEqual(passed);
   });
-  it("checks a live version belongs to its publication menu", async () => {
-    const other = "10000000-0000-4000-8000-000000000099";
-    for (const suite of [original, restored]) {
-      await seedPerson(suite.db, { id: person, displayName: `Test ${person}` });
-      await suite.db.insert(menus).values({ id: other, name: "Other" });
-      await suite.db.insert(menuReleases).values({
-        menuId: menu,
-        versionId: version,
-        state: "live",
-        activatesAt: new Date("2026-10-20T08:00:00.000Z"),
-      });
-    }
-    expect(await run()).toEqual(passed);
-    for (const suite of [original, restored])
-      await corrupt(suite, `update menu_releases set menu_id='${other}'`);
-    expect((await run()).status).toBe("invalid");
-  });
-
   it("preserves every immutable menu version and image reference", async () => {
     expect(await run()).toEqual(passed);
     await corrupt(restored, "update menu_versions set created_by='changed'");

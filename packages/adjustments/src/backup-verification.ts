@@ -1,8 +1,7 @@
-import { backupReferencesValid, hasBackupTable, compareBackupTables } from "@waitron/db";
+import { hasBackupTable, compareBackupTables } from "@waitron/db";
 import type { BackupVerificationContribution } from "@waitron/module";
 import type { BackupValue } from "@waitron/store";
 import { ADJUSTMENTS_TABLES } from "./classification.js";
-import * as schema from "@waitron/db/schema/adjustments.js";
 
 const tables = [...ADJUSTMENTS_TABLES];
 const immutableTables = ["adjustments", "adjustment_lines"];
@@ -35,9 +34,7 @@ export const ADJUSTMENTS_BACKUP_VERIFICATION: BackupVerificationContribution = {
         addedColumns: table === "adjustments" ? addedAdjustmentColumns : {},
       })),
     });
-    const sourceValid = await backupReferencesValid(context.before, schema);
-    const restoredValid = await backupReferencesValid(context.after, schema);
-    const status = equal && sourceValid && restoredValid ? "passed" : "invalid";
+    const status = equal ? "passed" : "invalid";
     return { status, checks: [{ code: "data", status }] };
   },
 };

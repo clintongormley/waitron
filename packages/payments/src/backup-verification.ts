@@ -1,13 +1,7 @@
-import {
-  backupReferencesValid,
-  hasBackupTable,
-  firstBackupRow,
-  compareBackupTables,
-} from "@waitron/db";
+import { hasBackupTable, firstBackupRow, compareBackupTables } from "@waitron/db";
 import type { BackupModuleStatus, BackupVerificationContribution } from "@waitron/module";
 import type { BackupQuery } from "@waitron/store";
 import { PAYMENTS_OWN_CLASSIFICATION } from "./classification.js";
-import * as schema from "./schema/index.js";
 import type { CardProviderContribution } from "./card-provider.js";
 
 type BackupProvider = Pick<CardProviderContribution, "providerId" | "credentialPurpose">;
@@ -53,7 +47,10 @@ export function paymentsBackupVerification(
         });
       if (!(await equal(tables.filter((table) => !immutableTables.includes(table)))))
         data = "invalid";
-      if (!(await referencesValid(context.before)) || !(await referencesValid(context.after)))
+      if (
+        !(await readerReferencesValid(context.before)) ||
+        !(await readerReferencesValid(context.after))
+      )
         data = "invalid";
       const immutable = (await equal(immutableTables)) ? "passed" : "invalid";
       for (const provider of checks) {
@@ -79,8 +76,7 @@ export function paymentsBackupVerification(
   };
 }
 
-async function referencesValid(query: BackupQuery): Promise<boolean> {
-  if (!(await backupReferencesValid(query, schema))) return false;
+async function readerReferencesValid(query: BackupQuery): Promise<boolean> {
   if (await hasBackupTable(query, "card_readers")) {
     const readerIds = new Set<string>();
     for await (const row of query.rows("select id from card_readers"))

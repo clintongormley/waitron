@@ -1,7 +1,6 @@
-import { backupReferencesValid, hasBackupTable, compareBackupTables } from "@waitron/db";
+import { hasBackupTable, compareBackupTables } from "@waitron/db";
 import type { BackupVerificationContribution } from "@waitron/module";
 import { VENUE_SERVICE_TABLES } from "./classification.js";
-import * as schema from "@waitron/db/schema/venue-service.js";
 
 const tables = [...VENUE_SERVICE_TABLES];
 export const VENUE_SERVICE_BACKUP_VERIFICATION: BackupVerificationContribution = {
@@ -29,9 +28,7 @@ export const VENUE_SERVICE_BACKUP_VERIFICATION: BackupVerificationContribution =
         addedColumns: {},
       })),
     });
-    const sourceValid = await backupReferencesValid(context.before, schema);
-    const restoredValid = await backupReferencesValid(context.after, schema);
-    const status = equal && sourceValid && restoredValid ? "passed" : "invalid";
+    const status = equal ? "passed" : "invalid";
     return { status, checks: [{ code: "data", status }] };
   },
 };
