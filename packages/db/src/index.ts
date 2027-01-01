@@ -84,7 +84,7 @@ export {
 } from "./schema/columns.js";
 export * from "./schema/taxpayer.js";
 export { readTaxpayer } from "./read-taxpayer.js";
-export { withoutId, removeIdFromJson, removeIdsFromJson } from "./json-id-lists.js";
+export { removeIdFromJson, removeIdsFromJson } from "./json-id-lists.js";
 export type { Taxpayer } from "./read-taxpayer.js";
 export {
   readVenue,

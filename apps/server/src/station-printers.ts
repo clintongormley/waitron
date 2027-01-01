@@ -3,13 +3,7 @@ import "./errors.js";
 import { and, eq, inArray } from "drizzle-orm";
 import { AppError } from "@waitron/shared";
 import { refuseDeletedPrinters } from "@waitron/printing";
-import {
-  kitchenStations,
-  isReceiptPrinter,
-  printers,
-  readStationPrinterPairs,
-  withPrinter,
-} from "@waitron/db";
+import { kitchenStations, isReceiptPrinter, printers, withPrinter } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 
 // The station → printer mapping verbs. The permission gates are applied at the routes, not here.
@@ -64,7 +58,7 @@ export async function replaceStationPrinters(
   printerIds: readonly string[],
 ): Promise<void> {
   const station = await requireStation(tx, stationId);
-  const ids = [...new Set(printerIds)].sort();
+  const ids = [...new Set(printerIds)];
   await refuseDeletedPrinters(tx, ids);
   await requireActivePrinters(
     tx,
@@ -72,19 +66,8 @@ export async function replaceStationPrinters(
   );
   await tx
     .update(kitchenStations)
-    .set({ printerIds: ids })
+    .set({ printerIds: ids.sort() })
     .where(eq(kitchenStations.id, stationId));
-}
-
-export async function listStationPrinters(
-  tx: Transaction,
-  filter?: { stationId?: string },
-): Promise<StationPrinter[]> {
-  if (filter?.stationId !== undefined) await requireStation(tx, filter.stationId);
-  return readStationPrinterPairs(tx, {
-    stationIds: filter?.stationId === undefined ? undefined : [filter.stationId],
-    activeStationsOnly: true,
-  });
 }
 
 async function requireStation(tx: Transaction, stationId: string) {

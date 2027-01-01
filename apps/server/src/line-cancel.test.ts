@@ -36,11 +36,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { clearRoutingCell, listStationNotices, setRoutingCell } from "@waitron/venue-service";
 import { createPrinter } from "@waitron/printing";
-import {
-  attachPrinterToStation,
-  listStationPrinters,
-  replaceStationPrinters,
-} from "./station-printers.js";
+import { attachPrinterToStation, replaceStationPrinters } from "./station-printers.js";
 import { fireGroup } from "./order-group-release.js";
 import { printHoldTickets } from "./order-group-hold-paper.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
@@ -289,9 +285,6 @@ describe("Cancel item service command", () => {
     const extraStation = order.tickets.find(
       (item) => item.workingOrderLineId === order.extra!.id,
     )!.stationId;
-    const printers = await inTx(venue, (tx) =>
-      listStationPrinters(tx, { stationId: extraStation }),
-    );
     const settings = await venue.db
       .select()
       .from(kitchenStations)
@@ -365,7 +358,7 @@ describe("Cancel item service command", () => {
         await replaceStationPrinters(
           tx,
           extraStation,
-          printers.map((printer) => printer.printerId),
+          settings.find((station) => station.id === extraStation)!.printerIds,
         );
         for (const station of settings) {
           await setStationPrinting(tx, { printHeldWork: station.printHeldWork }, [station.id]);

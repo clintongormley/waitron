@@ -92,24 +92,17 @@ export class PrepStationsApi {
     return this.request<T>(path, "GET", undefined, { passive: this.passive });
   }
   async load(): Promise<PrepStationsView> {
-    const [routing, stations, categories, zones, products, printers, devices] = await Promise.all([
-      this.#read<RoutingView>("/management-api/venue-service/routing"),
-      this.#read<PrepStation[]>("/management-api/stations"),
-      this.#read<PrepStationsView["categories"]>("/management-api/categories"),
-      this.#read<PrepStationsView["zones"]>("/management-api/zones"),
-      this.#read<PrepStationsView["products"]>("/management-api/products"),
-      this.#read<PrepStationsView["printers"]>("/management-api/printers"),
-      this.#read<PrepStationsView["devices"]>("/management-api/devices"),
-    ]);
-    const stationPrinters = (
-      await Promise.all(
-        stations.map((s) =>
-          this.#read<PrepStationsView["stationPrinters"]>(
-            `/management-api/stations/${s.id}/printers`,
-          ),
-        ),
-      )
-    ).flat();
+    const [routing, stations, categories, zones, products, printers, devices, stationPrinters] =
+      await Promise.all([
+        this.#read<RoutingView>("/management-api/venue-service/routing"),
+        this.#read<PrepStation[]>("/management-api/stations"),
+        this.#read<PrepStationsView["categories"]>("/management-api/categories"),
+        this.#read<PrepStationsView["zones"]>("/management-api/zones"),
+        this.#read<PrepStationsView["products"]>("/management-api/products"),
+        this.#read<PrepStationsView["printers"]>("/management-api/printers"),
+        this.#read<PrepStationsView["devices"]>("/management-api/devices"),
+        this.#read<PrepStationsView["stationPrinters"]>("/management-api/printer-stations"),
+      ]);
     return {
       routing,
       stations,

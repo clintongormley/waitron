@@ -54,7 +54,7 @@ roster roster/breaches roster/cost roster/time-off rule-profiles session/me sess
 staff-roster staff/:id/personal-data/export staff/page staffing/areas staffing/month staffing/rota staffing/year
 staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-roles
 staffing/staff-roles/:staffRoleId/empty-devices stations stations/:id/delete-impact
-stations/:sid/printers stations/pass-coverage still-to-do swaps table-codes/address table-codes/availability
+stations/pass-coverage still-to-do swaps table-codes/address table-codes/availability
 table-codes/printers tables tax-office/invoices
 tax-office/invoices/:saleId/preview tax-office/month-download tax-office/month-download/:id/file
 theme-logo-print themes themes/:id/fonts/:file units units/:id units/:id/attached-extras-count

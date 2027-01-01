@@ -1,12 +1,13 @@
 import type { Transaction } from "@waitron/db";
-import { listStationPrinters, replaceStationPrinters } from "../station-printers.js";
+import { readStationPrinterPairs } from "@waitron/db";
+import { replaceStationPrinters } from "../station-printers.js";
 import type { StationPrinter } from "../station-printers.js";
 
 export async function detachPrinterFromStation(
   tx: Transaction,
   { stationId, printerId }: StationPrinter,
 ): Promise<void> {
-  const links = await listStationPrinters(tx, { stationId });
+  const links = await readStationPrinterPairs(tx, { stationIds: [stationId] });
   await replaceStationPrinters(
     tx,
     stationId,

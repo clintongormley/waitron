@@ -225,13 +225,8 @@ try {
       "/management-api/categories",
       "/management-api/products",
       "/management-api/printers",
+      "/management-api/printer-stations",
     ];
-    const stations = await store.venue
-      .select({ id: db.kitchenStations.id })
-      .from(db.kitchenStations);
-    managementRoutes.push(
-      ...stations.map((station) => `/management-api/stations/${station.id}/printers`),
-    );
     const routes = [
       ...managementRoutes.map((path) => ({ path, headers: managerHeaders })),
       ...[
