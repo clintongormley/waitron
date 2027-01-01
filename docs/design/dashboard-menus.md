@@ -53,6 +53,19 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   or diets are unsaved, the strip stays and Update now is switched off. There is no strip on a new
   product, in a variant's own window, or when only a scheduled version differs. Patch live menu has no
   allergens or diets.
+- **Patch live menu:** a plain window with no drawing of its own. It keeps the version it opened on
+  and says nothing when another version goes live meanwhile. Put live now puts the corrections on
+  whatever is live then. Every section name, in every language, and every section photo can be
+  corrected, also inside an included folder; no field is greyed out. Review lists each change as old
+  → new, then says "The next publish puts the old values back unless you also correct the menu or the
+  products." («La próxima publicación volverá a poner los valores anteriores, salvo que los corrijas
+  también en la carta o en los productos.»)
+  A correction that no longer fits the live menu is left out. After the window closes, the amber
+  floating box just below the list's headings names the menu, the item and the field: "[menu]: the
+  other corrections are live. Not applied: [item] ([field])." («[menu]: las demás correcciones están
+  publicadas. Sin aplicar: [item] ([field]).») When none was applied: "[menu]: no corrections
+  applied. Not applied: [item] ([field])." («[menu]: no se ha aplicado ninguna corrección. Sin
+  aplicar: [item] ([field]).») It stays until ✕, the next action on the list or opening a menu.
 - **Extras and Options:** `mockups/2026-11-28-extras-options/modifiers-look-*`. Spec:
   `2026-11-28-extras-and-options-pages.md` §3. Approved 28 Nov. Set aside:
   `modifiers-look-page-options-phone.png`; on a phone, "Dashboard lists on a phone" ([dashboard.md](dashboard.md)) and #5859's
@@ -165,7 +178,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
   decision). States with no picture, for all three entries: "States that are not drawn" in
   `design.md` beside the folder, except "Needs a type" and "Choose a department", which are not built,
   because no old data is converted (the spec's note, 30 Dec 2026).
-- **Bookings (the list and Tables are built; the booking's window, requests and pausing are not, A1013):** `mockups/2026-12-29-online-booking/pictures/` `10-diary-*` (by sitting),
+- **Bookings (the list, Tables and the window to add and edit are built; requests and pausing are not, A1013):** `mockups/2026-12-29-online-booking/pictures/` `10-diary-*` (by sitting),
   `17-diary-any-time-*` (by period), `11-diary-tables-1280` (Tables, wide screens only),
   `12-edit-booking-*`, `13-table-taken-*`, `14-decline-*`, `15-pause-*`, `16-paused-*`, with
   `92-es-diary-*`, `93-dark-diary-tables-1280` and `95-dark-diary-*`. Approved 30 Dec 2026 ("The rest is approved. Build the plan and queue with the watcher").
@@ -181,7 +194,8 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     after midnight has its date before its time. The booking's note is grey, above its payments. For
     a Booked booking, "No table" («Sin mesa») stands in amber where the tables stand; for a Booked or
     Seated one, so does "Table 4 is booked twice" («Mesa 4 tiene dos reservas a la vez»). Both wrap
-    whole.
+    whole. A Booked booking whose only table was removed also reads "No table", here and in Tables,
+    never the removed table's name.
   - **Its actions (built):** on a wide screen Seat, or Complete once seated, is the row's only button,
     outlined, in the ⋮ column; on a phone it is first in ⋮. It reads "Seat…" when it asks for a table.
     Seat shows only on the booking's own business day, also on Find a customer. The ⋮ has Record a
@@ -218,8 +232,9 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     Cancelled bookings are only in the list.
   - **Department in the booking window (built):** when more than one department has tables, a required
     list, full width, directly above Table; no picture shows it. It starts empty on a new booking.
-    Table offers only that department's tables, and changing the department sets Table back to No
-    table. With one department it is not drawn. When a zone moves to another department, its coming
+    Table offers only that department's tables, and changing the department sets Table back to
+    Waitron chooses. A department with only counter tables is not listed, unless the booking has it.
+    With one department it is not drawn. When a zone moves to another department, its coming
     bookings with a table there take the new department, also a guest up to 30 minutes late.
   - **Seat's list of tables (built):** the list has only the tables of the booking's department. A
     table with a party says "In use" («Ocupada») in small grey text under its name. It is greyed and
@@ -228,6 +243,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     wide screen the Table box fills its cell, and a chosen name too long for it also stands in full
     under it, in the table's ordinary text, wrapping if needed; on a phone, and on Find a customer,
     the box fills Seat's window.
+  - **The window to add and edit (built):** "A booking's window (Dashboard)", below.
 - **Online booking tab (built):** `mockups/2026-12-29-online-booking/pictures/` `01-settings-*`,
   `01-settings-season-*`, `02-settings-open-*`, `02-dates-daily-1280`, `02-dates-weekly-1280` and the
   Spanish `90-*`. The tab shows only in a department with tables, and only when online booking is
@@ -558,3 +574,18 @@ there; the list at the top of its Patterns says which file holds which. Who deci
 - **Opened from a product:** an attached Extra or Option list, and an option opened from a product, have no address under the product. A new tab (Ctrl or Cmd click, or a middle click) opens the list or option on its own page in Extras or Options; a plain click still opens it in place over the product. This is the one exception to "a row that opens an item is a link to that item's address".
 - **Decision:** the watcher, 7 Dec 2026, inside the owner's ask of 4 Dec 2026 (`2026-12-04-items-open-as-links-design.md` §1) ([receipts](../developers/design-decisions.md#list-rows)).
 - **Prep stations on a phone:** the Stations tab's rows are in "Staff roles, Access roles and Prep stations on a phone" in [dashboard.md](dashboard.md#list-rows).
+
+### A booking's window (Dashboard)
+
+- **Layout:** Date and Time, Until and Party size, Name and Phone stand in pairs at every width. Notes, Department (Current drawings, "Department in the booking window") and Table take the full width.
+- **Until** fills in as soon as Date and Time are valid, and follows them. An end a person set stays when the date, time or party changes, until it no longer comes after the start. Cleared, it fills in again on leaving the field. Half a time reads "Enter a valid time."
+- **The line under Date and Time:** one small line says in grey which evening a booking after midnight belongs to, "Night of Wed 30 Dec" («Noche del mié 30 dic»), or in amber "This time has passed." («Esta hora ya ha pasado.»), never both. A booking already saved shows the amber line only once its date or time changes. Saving stays possible.
+- **An end that is lost:** when a new date or time would lose an end that somebody set, a grey line under that one says "Waitron will choose the end time (was 23:30)." («Waitron elegirá la hora de fin (antes, 23:30).»), and Until shows the end Waitron chooses. A set end that still fits stays, with no line.
+- **The Table list:** "Waitron chooses" («Waitron elige»), then, with several zones, "Waitron chooses in Terrace" for each zone in name order, then the tables with their seats: "Table 1 · 2 seats". Several tables can be chosen, all in one zone. Zones with counter service and their tables are not listed, and neither are zones closed at the booking's time and their tables, except a table already chosen. The zone a booking was saved with is always listed.
+- **The closed Table field** names the tables, "Waitron chooses: Table 5, Table 6", and wraps rather than cuts. A booking whose table staff chose, but which holds none now, reads "No table". When a change would give staff's own table back, the field names only the table, "Terrace 3"; when Waitron would give another, it reads "Waitron chooses: Table 12".
+- **A taken table** shows an amber box under Table, "Table 4 is booked 20:30–22:30 for Hugo Marín. Table 7 is free.", with Use Table 7, and Save reads Save anyway. A party without a booking reads "Table 4 is in use."
+- **No table is free:** the box reads "No table is free for 6 at 20:30." When Waitron looked in only some of the zones with tables, because the guest asked for one or the painted hours leave some out, it names those it looked in, in name order: "No table is free in Dining and Terrace for 6 at 20:30." It has no button, and Save stays Save. A department without tables shows no box.
+- **Refused, in red under Table:** "Table 5 and Table 11 are in different zones.", "Table 4 isn't on Dinner's floor plan.", "Terrace is closed at that time." The last two come only when the tables, date or time change.
+- **"Also booked"** ([till-floor.md](till-floor.md)) shows only for tables a person chose, and leaves out the booking the amber box names.
+- **While the box answers,** the last answer stays until the next one arrives, except when Table changes. When an answer is lost, the failed-load panel stands under Table with Try again, the end and tables stay, the amber box goes, and Save stays usable.
+- Fewer seats than guests gives no warning.
