@@ -150,7 +150,7 @@ export const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock>
             ...box.bill,
           },
           place: box.listed.tables,
-          paidAt: box.listed.offTable?.paidAt ?? PAID_AT,
+          paidAt: box.listed.offTable?.paidAt ?? null,
           atTable: box.atTable,
           receipt: box.receipt,
           dishes: billOrderRows(ID, box.lines),

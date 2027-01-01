@@ -257,7 +257,13 @@ it("the bill's menu holds Discount the bill alone", async () => {
   find("[data-discount-bill]")!.click();
   expect(discount).toHaveBeenCalledExactlyOnceWith({
     kind: "discount",
-    target: { lineId: null, name: "Table 12", quantity: null, total: "20.00", unitTotal: null },
+    target: {
+      lineId: null,
+      name: "Table 12 · 15 Oct",
+      quantity: null,
+      total: "20.00",
+      unitTotal: null,
+    },
   });
 });
 

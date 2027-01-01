@@ -44,12 +44,13 @@ import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 export const reopenedBillPlace = ({ bill, place }: OwnScreenBill) =>
   bill.partyId === null ? `${t("table.view_order")} ${bill.orderNumber}` : place.join(", ");
 
-const nameParts = (row: OwnScreenBill, timeZone?: string) => [
-  reopenedBillPlace(row),
-  ...(row.paidAt === null ? [] : [dayOrTime(row.paidAt, timeZone)]),
-];
+/** When the bill was paid, or its first dish sent where it never was. */
+const nameParts = (row: OwnScreenBill, timeZone?: string) => {
+  const at = row.paidAt ?? row.dishes.find(({ sentAt }) => sentAt)?.sentAt;
+  return [reopenedBillPlace(row), ...(at ? [dayOrTime(at, timeZone)] : [])];
+};
 
-/** "Table 12 · Yesterday": where the bill was, and when it was paid. */
+/** "Table 12 · Yesterday": where the bill was, and its day. */
 export const reopenedBillName = (bill: OwnScreenBill, timeZone?: string): string =>
   nameParts(bill, timeZone).filter(Boolean).join(" · ");
 
