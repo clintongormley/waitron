@@ -1,4 +1,4 @@
-import { unusedBookingRoom } from "@waitron/module/src/testing/booking-room.js";
+import { unusedBookingRoom } from "@waitron/venue-service/testing/booking-room.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { createHash } from "node:crypto";
 import { Hono } from "hono";

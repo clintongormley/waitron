@@ -1,4 +1,4 @@
-import { unusedBookingRoom } from "@waitron/module/src/testing/booking-room.js";
+import { unusedBookingRoom } from "./testing/booking-room.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";

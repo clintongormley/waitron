@@ -470,3 +470,29 @@ test("a special day without dates says so on the phone", async ({ onTestFinished
   expect(editor.shadowRoot!.querySelector("painter-frame")!.heading).toBe("Festival: special day");
   expect(editor.shadowRoot!.querySelector("[data-test=add-hours]")).toBeNull();
 });
+
+test("a late save leaves another department's hours alone", async ({ onTestFinished }) => {
+  const { editor, frame, grid } = await mount();
+  onTestFinished(() => editor.remove());
+  let answer!: (days: (typeof day)[]) => void;
+  const saved = new Promise<(typeof day)[]>((resolve) => (answer = resolve));
+  const save = vi.fn(() => saved);
+  editor.model = { ...editor.model, hours: { ...editor.model.hours, save } };
+  const shown = () => grid.shadowRoot!.querySelector(".block")?.textContent;
+  const drawn = async () => {
+    await editor.updateComplete;
+    await frame.updateComplete;
+    await grid.updateComplete;
+  };
+  const detail = { key: "first", day: [], clear: true };
+  grid.dispatchEvent(new CustomEvent("paint-change", { detail }));
+  await drawn();
+  expect(shown()).toBeUndefined();
+  frame.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
+  expect(save).toHaveBeenCalledOnce();
+  editor.model = { ...editor.model, target: "other" };
+  answer([{ ...day, seasonBlocks: [] }]);
+  await saved;
+  await drawn();
+  expect(shown()).toContain("Quiet");
+});

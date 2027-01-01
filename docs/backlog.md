@@ -1087,7 +1087,7 @@ under another key fall outside that check.
 For database fixtures filtered by business day, make the boundary explicit and exercise the
 changeover. See the [testing guide](developers/testing-guide.md#a-recent-timestamp-can-belong-to-the-previous-business-day).
 
-- **Vitest settings: remaining measurements** (bundle of 2, size M). Worker pins need a loaded runner, and the setup optimizer control was inconclusive. [Detail](backlog/ci.md#bundle-vitest-settings-remaining-measurements)
+- **Vitest settings: remaining measurements** (bundle of 3, size M). Worker pins need a loaded runner, the setup optimizer control was inconclusive, and a monthly run with the clock a year ahead is not set up. [Detail](backlog/ci.md#bundle-vitest-settings-remaining-measurements)
 
 - **A1398. Test-file inventory only on a same-count mismatch; Till groups 10–12 on Waitron Cloud once it admits them** (2 entries). [Detail](backlog/ci.md#bundle-a1398-pack-the-other-packages-test-shards-by-measured-time)
 

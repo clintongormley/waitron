@@ -4,13 +4,30 @@ import { bookingSlot } from "./testing/booking-slot.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { sql, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { DEFAULT_TIME_ZONE, newId, nowIso, withTransaction, diningTables } from "@waitron/db";
+import {
+  DEFAULT_TIME_ZONE,
+  billAdvances,
+  billPayments,
+  newId,
+  nowIso,
+  withTransaction,
+  diningTables,
+} from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedVenue, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed.js";
-import { getBooking } from "./bookings.js";
+import {
+  seedBusinessDay,
+  seedCashSale,
+  seedNode,
+  seedVenue,
+  seedWorkingOrder,
+  seedZone,
+} from "@waitron/db/testing/seed.js";
+import { cancelBooking, completeSeatedBill, getBooking, seatBooking } from "./bookings.js";
+import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookingTables, bookings } from "./schema/bookings.js";
 import { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
+import { fakeCore } from "./testing/fake-core.js";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
 import "./errors.js";
 
@@ -606,5 +623,174 @@ describe("moving a due booking", () => {
         ),
       ),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("a booking's tables and bill", () => {
+  const { relocation, seating } = BOOKINGS_FLOOR_ANNOTATIONS;
+  const today = "2026-09-15";
+
+  async function joinedTables(...labels: string[]) {
+    const ids = [];
+    for (const label of labels) ids.push(await makeTable(label));
+    const [first] = await db.select().from(diningTables).where(eq(diningTables.id, ids[0]!));
+    for (const id of ids)
+      await db.update(diningTables).set({ zoneId: first!.zoneId }).where(eq(diningTables.id, id));
+    return ids;
+  }
+
+  async function payAhead(bookingId: string) {
+    await seedBusinessDay(db);
+    const { saleId } = await seedCashSale(db);
+    await db.insert(bookingAdvances).values({
+      bookingId,
+      advanceSaleId: saleId,
+      recordedBy: "booking-reader",
+      submissionId: newId(),
+      fingerprint: "seeded",
+    });
+    return saleId;
+  }
+
+  const found = (id: string) => withTransaction(db, (tx) => getBooking(tx, id));
+
+  it("follows its bill to new tables, and leaves every other booking where it is", async () => {
+    await setupVenue();
+    const old = await makeTable("Old");
+    const moved = await joinedTables("New 2", "New 1");
+    const [bill, otherBill] = [await seedWorkingOrder(db), await seedWorkingOrder(db)];
+    const at = { tableId: old, date: today, time: "11:45" };
+    const seated = await insertBooking({ ...at, status: "seated" });
+    const done = await insertBooking({ ...at, status: "completed" });
+    const other = await insertBooking({ ...at, status: "seated" });
+    for (const [id, tabId] of [
+      [seated, bill.id],
+      [done, bill.id],
+      [other, otherBill.id],
+    ] as const)
+      await db.update(bookings).set({ tabId }).where(eq(bookings.id, id));
+
+    await withTransaction(db, (tx) => seating!.reseat(tx, [bill.id], moved, async () => false));
+
+    expect(await found(seated)).toMatchObject({
+      status: "seated",
+      tables: [{ name: "New 2" }, { name: "New 1" }],
+    });
+    for (const id of [done, other])
+      expect(await found(id)).toMatchObject({ tables: [{ id: old }] });
+  });
+
+  it("is finished once it has left its tables, unless its booking payment is still waiting", async () => {
+    await setupVenue();
+    const tableId = await makeTable("Window");
+    const bill = await seedWorkingOrder(db);
+    const ids = [];
+    for (let n = 0; n < 2; n++) {
+      const id = await insertBooking({ tableId, date: today, time: "11:45", status: "seated" });
+      await db.update(bookings).set({ tabId: bill.id }).where(eq(bookings.id, id));
+      ids.push(id);
+    }
+    const sale = await payAhead(ids[0]!);
+
+    await withTransaction(db, (tx) =>
+      seating!.reseat(tx, [bill.id], [], async (sales) => sales.includes(sale)),
+    );
+
+    expect(await found(ids[0]!)).toMatchObject({ status: "seated", tables: [] });
+    expect(await found(ids[1]!)).toMatchObject({ status: "completed", tables: [] });
+  });
+
+  it("offers to seat only the booking that holds all the chosen tables, with what it paid", async () => {
+    await setupVenue();
+    const [one, two] = (await joinedTables("One", "Two")) as [string, string];
+    await insertBooking({ tableId: one, date: today, time: "11:45" });
+    const joined = await insertBooking({ tableId: one, date: today, time: "12:10" });
+    await db.insert(bookingTables).values({ bookingId: joined, tableId: two, position: 1 });
+    const sale = await payAhead(joined);
+
+    const booking = await withTransaction(db, (tx) =>
+      seating!.read(tx, MADRID_NOON, one, async (sales) => "20.00 for " + sales.join(), [one, two]),
+    );
+
+    expect(booking).toMatchObject({ id: joined, time: "12:10", paid: "20.00 for " + sale });
+  });
+
+  it("does not stand in its own way when it moves, even hours before it is due", async () => {
+    await setupVenue();
+    const sourceId = await makeTable("Source");
+    const targetId = await makeTable("Target");
+    const id = await insertBooking({ tableId: sourceId, date: today, time: "20:00" });
+    const next = await insertBooking({ tableId: sourceId, date: today, time: "21:00" });
+    const destinations = await withTransaction(db, (tx) =>
+      relocation!.destinationBookings(tx, MADRID_NOON, [sourceId, targetId], id),
+    );
+    expect(destinations).toEqual({
+      destinationBookings: [{ tableId: sourceId, time: "21:00", name: "Ana", partySize: 2 }],
+      movingTableIds: [sourceId],
+    });
+
+    await withTransaction(db, (tx) =>
+      relocation!.move(tx, MADRID_NOON, { id, sourceId, targetId, time: "20:00", takeOff: true }),
+    );
+
+    expect(await found(id)).toMatchObject({ tables: [{ id: targetId }] });
+    expect(await found(next)).toMatchObject({ tables: [{ id: sourceId }] });
+  });
+
+  it("puts what it paid ahead on the bill its guests are seated with", async () => {
+    await setupVenue();
+    const tableId = await makeTable("Window");
+    const id = await insertBooking({ tableId, date: today, time: "12:10" });
+    const sale = await payAhead(id);
+    const core = fakeCore({ nodeId: await seedNode(db) });
+    const apply = vi.spyOn(core.bookingAdvances, "applySeatedAdvances");
+    const seatedBy = "booking-reader";
+    const { tabId } = await withTransaction(db, (tx) => seatBooking(tx, id, { seatedBy }, core));
+    expect(apply).toHaveBeenCalledExactlyOnceWith(expect.anything(), tabId, seatedBy, [sale]);
+  });
+
+  it("cannot be cancelled once its payment is on a bill, and is completed with that bill only", async () => {
+    await setupVenue();
+    const tableId = await makeTable("Window");
+    const id = await insertBooking({ tableId, date: today, time: "11:45", status: "seated" });
+    const bill = await seedWorkingOrder(db);
+    await db.update(bookings).set({ tabId: bill.id }).where(eq(bookings.id, id));
+    const advanceSaleId = await payAhead(id);
+    const personId = "booking-reader";
+    const [payment] = await db
+      .insert(billPayments)
+      .values({
+        workingOrderId: bill.id,
+        submissionId: newId(),
+        fingerprint: "seeded",
+        kind: "contribution",
+        method: "cash",
+        applied: 1000,
+        tendered: 1000,
+        state: "received",
+        receivedAt: nowIso(),
+        requestedBy: personId,
+        source: "dashboard",
+      })
+      .returning({ id: billPayments.id });
+    await db
+      .insert(billAdvances)
+      .values({ workingOrderId: bill.id, advanceSaleId, billPaymentId: payment!.id });
+
+    const core = fakeCore({ nodeId: "unused" }).bookingAdvances;
+    const by = { core, payments: [], managementSessionId: newId(), personId };
+    await expect(withTransaction(db, (tx) => cancelBooking(tx, id, by))).rejects.toMatchObject({
+      code: "booking.invalid_transition",
+      params: { bookingId: id },
+    });
+
+    const other = await seedWorkingOrder(db);
+    for (const [closed, status] of [
+      [other.id, "seated"],
+      [bill.id, "completed"],
+    ] as const) {
+      await withTransaction(db, (tx) => completeSeatedBill(tx, closed));
+      expect(await found(id)).toMatchObject({ status });
+    }
   });
 });

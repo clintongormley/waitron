@@ -1,7 +1,8 @@
 import { render, type TemplateResult } from "lit";
 import { afterEach, expect, it } from "vitest";
-import { currentLocale, setLocale } from "@waitron/dashboard-kit";
+import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { chooseOption, chooseOptions } from "@waitron/ui/src/test-helpers.js";
+import { tf } from "../strings.js";
 import type { Editable } from "./accept-section.js";
 import type { BookingProfile } from "../../online/profile.js";
 
@@ -229,6 +230,25 @@ it("does not double the full stop after an abbreviated month", async () => {
     ),
   );
   expect(host.textContent?.trim()).toMatch(/24.*[^.][.]$/);
+});
+
+it("repeats the article before each date in Spanish, and keeps Delete after a request that failed", async () => {
+  setLocale("es");
+  const { profileDeleteDialog } = await import("./profile-delete-dialog.js");
+  const year = new Date().getFullYear();
+  const none = () => {};
+  const draw = (error: unknown) =>
+    show(profileDeleteDialog({ id: "busy", name: "Busy" }, false, error, none, none));
+  const params = { name: "Busy", seasons: [], dates: [`${year}-12-24`, `${year}-12-25`] };
+  await draw({ code: "booking_profile.painted", params });
+  const where = [24, 25].map((day) => tf("booking.on_dates", { dates: `${day} dic` })).join(" y ");
+  expect(host.textContent?.replaceAll("\u00a0", " ").trim()).toBe(
+    tf("booking.painted", { name: "Busy", where }),
+  );
+  await draw({ code: "connection.failed" });
+  const dialog = host.querySelector("wt-delete-dialog")!;
+  expect(dialog.actionError).toBe(codeMessage("connection.failed"));
+  expect(dialog.shadowRoot!.querySelector('[data-test="delete-confirm"]')).not.toBeNull();
 });
 it("offers the one replacement zone unticked until staff choose it", async () => {
   setLocale("en");

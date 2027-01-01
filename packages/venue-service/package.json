@@ -27,6 +27,7 @@
     "./dashboard/live-queries": "./src/dashboard/live-queries.ts",
     "./painter": "./src/dashboard/painter.ts",
     "./dashboard/painter-parts": "./src/dashboard/painter-parts.ts",
+    "./testing/booking-room.js": "./src/testing/booking-room.ts",
     "./testing/zone-menus.js": "./src/testing/zone-menus.ts",
     "./dashboard": "./src/dashboard/index.ts"
   },

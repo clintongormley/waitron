@@ -69,3 +69,8 @@ it("ends a warning with one full stop after an abbreviated month", () => {
   const [current] = warnings(["Winter"], monthly, "2027-02-01T09:00Z", "gl-ES");
   expect(current?.textContent?.trim()).toMatch(/[^.][.]$/);
 });
+
+it("warns about nothing once the venue has no seasons left", () => {
+  const now = new Date("2027-01-09T12:00Z");
+  expect(seasonWarnings([], ["Winter"], monthly, now, clock)).toEqual([]);
+});

@@ -715,3 +715,34 @@ it("names an earlier contract in the footer when its later start leaves out a cl
   expect(root.querySelector("wt-form-actions")!.error).toMatch(/5\sMar.*31\sOct.*Closed month/);
   expect(root.querySelector("wt-input")!.error).toBe("");
 });
+
+it("leaves the contract as saved after Cancel in a correction", async () => {
+  const { root, press, type, ready, el, button } = await show();
+  await press("wt-menu-row");
+  await ready();
+  await type("hours", "25");
+  const correction = [...root.querySelectorAll("wt-modal")].at(-1)!;
+  [...correction.querySelectorAll("wt-button")]
+    .find((item) => item.textContent.trim() === "Cancel")!
+    .click();
+  await expect.poll(() => root.querySelectorAll("wt-modal").length).toBe(1);
+  await el.updateComplete;
+  expect(root.querySelector("wt-menu-row")!.description).toContain("40 h");
+  expect(button.disabled).toBe(true);
+});
+
+it("keeps the typed hours, unsaved, after Cancel on the date they apply from", async () => {
+  const { root, type, save, ready, request, button } = await show();
+  await type("hours", "20");
+  await save();
+  await ready();
+  const dates = [...root.querySelectorAll("wt-modal")].at(-1)!;
+  [...dates.querySelectorAll("wt-button")]
+    .find((item) => item.textContent.trim() === "Cancel")!
+    .click();
+  await expect.poll(() => root.querySelectorAll("wt-modal").length).toBe(1);
+  const hours = root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>('[name="hours"]')!;
+  expect(hours.value).toBe("20");
+  expect(button.disabled).toBe(false);
+  expect(request).not.toHaveBeenCalled();
+});
