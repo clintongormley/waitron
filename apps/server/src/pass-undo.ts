@@ -11,8 +11,28 @@ import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { captureKitchenActivity } from "./attendance-capture.js";
 import { liveKitchenDish } from "./kitchen-ticket-state.js";
 import type { Firer } from "./order-group-records.js";
-import { canonicalJson, fingerprint, runServiceCommand } from "./parties.js";
+import { canonicalJson, fingerprint, recordedCommand, runServiceCommand } from "./parties.js";
+import type { CommandScope } from "./parties.js";
 import type { OrderAttendance } from "./working-order-context.js";
+
+export async function readUndoCommand(
+  tx: Transaction,
+  scope: CommandScope,
+  submissionId: string,
+  kind: string,
+  identity: Record<string, unknown>,
+) {
+  const match = and(
+    recordedCommand(scope, submissionId),
+    eq(serviceCommands.kind, kind),
+    eq(serviceCommands.fingerprint, fingerprint(identity)),
+  );
+  const [record] = await tx
+    .select({ result: serviceCommands.result })
+    .from(serviceCommands)
+    .where(match);
+  return record?.result.value;
+}
 
 export interface ReadyCommand {
   submissionId: string;
@@ -111,19 +131,8 @@ export async function passReady(
           group ? `party:${target.partyId}:${submissionId}` : undefined,
         );
       if (undoOf !== undefined) {
-        const [record] = await tx
-          .select({ result: serviceCommands.result })
-          .from(serviceCommands)
-          .where(
-            and(
-              eq(serviceCommands.scopeKind, scope.kind),
-              eq(serviceCommands.scopeId, group ? target.partyId : target.workingOrderId),
-              eq(serviceCommands.submissionId, undoOf),
-              eq(serviceCommands.kind, kind),
-              eq(serviceCommands.fingerprint, fingerprint(identity)),
-            ),
-          );
-        const move = (record?.result.value as { move?: Move } | undefined)?.move;
+        const value = await readUndoCommand(tx, scope, undoOf, kind, identity);
+        const move = (value as { move?: Move } | undefined)?.move;
         if (!move?.before.length)
           throw new AppError("management.request_invalid", { field: "undoOf" });
         await reverse(tx, target, move);
