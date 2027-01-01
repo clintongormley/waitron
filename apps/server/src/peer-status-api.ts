@@ -131,6 +131,7 @@ const EMERGENCY_QUERY_KEYS = new Set([
   "sourceInstallationId",
   "sourceNodeId",
   "nodeId",
+  "remoteAccess",
 ]);
 
 function isPurpose(value: unknown): value is PeerQueryPurpose {

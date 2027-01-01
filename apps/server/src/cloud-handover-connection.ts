@@ -5,7 +5,12 @@ import type { CloudHandoverSuccessor } from "./cloud-handover-sender.js";
 import { renewCloudHandover } from "./cloud-installation.js";
 import type { CloudSignInState } from "./cloud-sign-in.js";
 import { sameEmergencySpareSource, type EmergencySpareBinding } from "./cloud-emergency-spare.js";
-import { remoteAccessListed, tunnelPlacement } from "./cloud-tunnel.js";
+import { remoteAccessEnabledFor, tunnelPlacement } from "./cloud-tunnel.js";
+
+export const canHandOver = (state: SavedCloudState) =>
+  !!state.view?.registration &&
+  !state.lifecycle?.revoked &&
+  state.lifecycle?.pending?.action !== "revoke";
 
 export function cloudHandoverConnection({
   options,
@@ -20,15 +25,14 @@ export function cloudHandoverConnection({
 }) {
   const { origin, environment } = options;
   function sourceOf(state: SavedCloudState | CloudSignInState | undefined) {
-    if (
-      environment !== "test" ||
-      !options.validateEmergencySpare ||
-      state?.version !== 2 ||
-      !remoteAccessListed(state)
-    )
-      return;
+    if (!options.validateEmergencySpare || state?.version !== 2 || !canHandOver(state)) return;
     const { venueId, installationId: sourceInstallationId } = state.view!.registration!;
-    return { origin, venueId, sourceInstallationId };
+    return {
+      origin,
+      venueId,
+      sourceInstallationId,
+      ...(!remoteAccessEnabledFor(state) && { remoteAccess: false as const }),
+    };
   }
   return {
     async emergencySpareSource() {

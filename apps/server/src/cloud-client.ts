@@ -1,5 +1,5 @@
 import { captureConflict, streamConfigurator } from "./cloud-stream.js";
-import { cloudHandoverConnection } from "./cloud-handover-connection.js";
+import { canHandOver, cloudHandoverConnection } from "./cloud-handover-connection.js";
 import {
   readCloudSignInAttempt,
   readHeldSetupAdmin,
@@ -441,13 +441,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
     async plannedHandoverSource() {
       const state = await read();
       const registration = state?.view?.registration;
-      if (
-        !registration ||
-        state.lifecycle?.revoked ||
-        state.lifecycle?.pending?.action === "revoke" ||
-        registration.venueId !== state.venueId
-      )
-        return;
+      if (!registration || !canHandOver(state) || registration.venueId !== state.venueId) return;
       return {
         origin: state.origin,
         venueId: registration.venueId,

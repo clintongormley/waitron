@@ -427,7 +427,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
   async function renewalBody() {
     const { emergencySpare } = state;
     if (!emergencySpare) return "{}";
-    if (state.environment === "test" && remoteAccessListed(state) && validateEmergencySpare) {
+    if (validateEmergencySpare) {
       const p = pendingRequest("renew", undefined, encodeEmergencySpareRenewal(emergencySpare));
       const spare = (() => {
         try {

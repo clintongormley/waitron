@@ -98,31 +98,30 @@ export function createCloudBootConnection(
         errno: errnoOf(error) ?? null,
       }),
     onEmergencySpareRefused: () => log("info", "cloud.emergency_spare_refused", {}),
-    validateEmergencySpare:
-      config.environment === "preproduction" && config.tunnelControlDir
-        ? async (spare) => {
-            if (!isPrimary() || spare.sourceNodeId !== peer.nodeId) return false;
-            const link = await readPairLink(peer.node, peer.nodeId);
-            if (
-              link?.role !== "streams" ||
-              link.state !== "streaming" ||
-              link.peerNodeId !== spare.nodeId ||
-              link.peerPublicKey !== spare.localPublicKey
-            )
-              return false;
-            const chart = await readNodeMembership(peer.db);
-            return (
-              chart !== null &&
-              standingOf(chart, peer.nodeId) === "serving-primary" &&
-              standingOf(chart, spare.nodeId) === "serving-secondary" &&
-              routableServers(chart).some(
-                ({ nodeId, url }) => nodeId === spare.nodeId && url.startsWith("https:"),
-              ) &&
-              (await peerKeyOf(peer, chart))(spare.nodeId) === spare.localPublicKey &&
-              isPrimary()
-            );
-          }
-        : undefined,
+    validateEmergencySpare: config.tunnelControlDir
+      ? async (spare) => {
+          if (!isPrimary() || spare.sourceNodeId !== peer.nodeId) return false;
+          const link = await readPairLink(peer.node, peer.nodeId);
+          if (
+            link?.role !== "streams" ||
+            link.state !== "streaming" ||
+            link.peerNodeId !== spare.nodeId ||
+            link.peerPublicKey !== spare.localPublicKey
+          )
+            return false;
+          const chart = await readNodeMembership(peer.db);
+          return (
+            chart !== null &&
+            standingOf(chart, peer.nodeId) === "serving-primary" &&
+            standingOf(chart, spare.nodeId) === "serving-secondary" &&
+            routableServers(chart).some(
+              ({ nodeId, url }) => nodeId === spare.nodeId && url.startsWith("https:"),
+            ) &&
+            (await peerKeyOf(peer, chart))(spare.nodeId) === spare.localPublicKey &&
+            isPrimary()
+          );
+        }
+      : undefined,
   });
 }
 

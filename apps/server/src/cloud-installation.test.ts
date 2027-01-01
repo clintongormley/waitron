@@ -156,7 +156,7 @@ it.each(["replay", "removed", "cloud disabled", "production"] as const)(
       }
       const named = JSON.stringify({ emergencySpare: spare });
       expect(renewals().map((request) => request[7])).toEqual(
-        scenario === "production" ? ["{}"] : [named, scenario === "replay" ? named : "{}"],
+        scenario === "production" ? [named] : [named, scenario === "replay" ? named : "{}"],
       );
       if (scenario !== "production")
         expect(renewals()[0]![4] === renewals()[1]![4]).toBe(scenario === "replay");
@@ -314,10 +314,9 @@ it("rejects malformed cached lifecycle state and changed lease bindings without 
     await f.close();
   }
 });
-it("names a spare source only once Cloud provides remote access, and forgets only the spare that stopped nominating", async () => {
-  let remoteAccess: "unconfigured" | "ready" = "unconfigured";
+it("names a spare source until Cloud ends the connection, and forgets only the spare that stopped nominating", async () => {
   const f = await installationFixture(undefined, {
-    remoteAccess: () => ({ state: remoteAccess, configuration: {} }),
+    remoteAccess: () => ({ state: "unconfigured", configuration: {} }),
   });
   const path = join(f.stateDir, "cloud/connection.json");
   const key = generateKeyPairSync("ed25519").publicKey.export({ format: "der", type: "spki" });
@@ -332,20 +331,22 @@ it("names a spare source only once Cloud provides remote access, and forgets onl
   const saved = async () => JSON.parse(await readFile(path, "utf8"));
   try {
     await f.client.refresh();
-    expect(await client.emergencySpareSource()).toBeUndefined();
-    remoteAccess = "ready";
-    await f.client.refresh();
+    const { installationId, venueId } = (await saved()).view.registration;
+    const source = { origin: f.options.origin, venueId, sourceInstallationId: installationId };
+    expect(await client.emergencySpareSource()).toEqual(source);
     await writeFile(
       path,
-      JSON.stringify({ ...(await saved()), remoteAccessEnabled: true, emergencySpare: spare }),
+      JSON.stringify({ ...(await saved()), remoteAccessEnabled: false, emergencySpare: spare }),
     );
-    const source = (await client.emergencySpareSource())!;
-    expect(source).toMatchObject({ origin: f.options.origin });
+    expect(await client.emergencySpareSource()).toEqual({ ...source, remoteAccess: false });
     const binding = { ...source, sourceNodeId: spare.sourceNodeId };
     await client.rememberEmergencySpare({ ...binding, nodeId: randomUUID() }, undefined);
     expect((await saved()).emergencySpare).toEqual(spare);
     await client.rememberEmergencySpare({ ...binding, nodeId: spare.nodeId }, undefined);
     expect(await saved()).not.toHaveProperty("emergencySpare");
+    f.revoke();
+    await client.refresh();
+    expect(await client.emergencySpareSource()).toBeUndefined();
   } finally {
     await f.close();
   }
