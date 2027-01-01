@@ -1,10 +1,11 @@
 import { expect, it } from "vitest";
-import { bookingPaymentWords } from "./booking-payment-strings.js";
 
-it.each(Object.entries(bookingPaymentWords))(
-  "keeps the payment details and distinct refund states in %s",
-  (_, words) => {
-    for (const [key, text] of Object.entries(words)) expect(text.trim(), key).not.toBe("");
+it("keeps the payment details and distinct refund states in every language", async () => {
+  const { bookingPaymentWords } = await import("./booking-payment-strings.js");
+  for (const language of ["en", "es", "ca", "gl", "eu"] as const) {
+    const words = bookingPaymentWords[language];
+    for (const [key, text] of Object.entries(words))
+      expect(text.trim(), language + " " + key).not.toBe("");
     expect(words["payment.receipt"]).not.toBe(words["payment.full_invoice"]);
     expect(words["payment.state_drawer"]).toContain("{printer}");
     expect(words["payment.state_drawer"]).toContain("{date}");
@@ -17,5 +18,5 @@ it.each(Object.entries(bookingPaymentWords))(
       expect(refund).toContain("{used}");
       expect(refund).toContain("{amount}");
     }
-  },
-);
+  }
+});
