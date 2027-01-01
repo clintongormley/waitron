@@ -3,7 +3,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readVenueClock, withTransaction } from "@waitron/db";
 import { addDay, jobOrigin } from "@waitron/shared";
-import { readRotaWeek } from "@waitron/staffing";
+import { copyPreviousWeek, readRotaWeek } from "@waitron/staffing";
 import {
   closePayPeriod,
   readHoursTotals,
@@ -222,6 +222,16 @@ for (const [today, start, draft] of [
         return readHoursTotals(tx, { month: previous, now: new Date(), policy: null });
       });
       const staff = ids.map((id) => totals.find((p) => p.personId === id)!);
+      expect
+        .soft(staff.slice(0, 4).map((p) => p.runs[0]!.holidays.unknown))
+        .toEqual([null, null, null, null]);
+      if (today === "2027-01-03") {
+        const next = addDay(draft, 7);
+        const copied = await withTransaction(suite.db, (tx) => copyPreviousWeek(tx, next, ids[0]!));
+        expect.soft(copied.leftOut).toEqual([]);
+        const after = await withTransaction(suite.db, (tx) => readRotaWeek(tx, next));
+        expect.soft(new Set(after.shifts.map((s) => s.personId))).toEqual(new Set(ids));
+      }
       expect.soft(staff.map((p) => p.month.differenceMinutes)).toEqual([-360, 210, 240, 300, null]);
       expect.soft(staff[0]!.runs[0]!.owed.makeUp).toMatchObject([{ minutes: 360 }]);
       const javier = staff[1]!.runs[0]!.owed;
