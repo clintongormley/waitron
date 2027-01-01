@@ -55,10 +55,8 @@ describe("multilingual item pages", () => {
       const { product: id } = await fixture(tx);
       const languages = ["es", "en", "en-GB"];
       await writeContentLanguages(tx, { defaultLanguage: "es", languages });
-      const missing = await listTranslationReferences(tx, { languages, show: "missing" }, context, [
-        "product",
-      ]);
-      expect.soft(missing).toEqual([]);
+      const query = { languages, show: "missing" } as const;
+      expect.soft(await listTranslationReferences(tx, query, context, ["product"])).toEqual([]);
       const found = await listTranslationReferences(
         tx,
         { languages: ["en"], show: "everything", search: "CLIENT ES" },

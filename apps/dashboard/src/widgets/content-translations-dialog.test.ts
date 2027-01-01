@@ -914,11 +914,14 @@ describe("translation live review", () => {
   it("keeps the focused personal field through a live change and requires Keep for a concurrent fill", async () => {
     const f = liveFixture(),
       { el, api } = await mountLive(f);
+    el.language = "en";
+    await vi.waitFor(() => expect(api.getContentTranslationTargets).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(field(el, "one")).toBeTruthy());
     await edit(el, "one", "My draft");
     const held = field(el, "one"),
       input = held.shadowRoot!.querySelector("input")!;
     await userEvent.click(input);
-    el.language = "en";
+    el.language = "es";
     await settled(el);
     expect(field(el, "one")?.value).toBe("My draft");
     f.current = cell("one", "es", {

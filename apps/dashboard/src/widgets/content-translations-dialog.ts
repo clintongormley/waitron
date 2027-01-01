@@ -131,7 +131,14 @@ export class ContentTranslationsDialog extends LitElement {
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
     if (
       changed.has("open") ||
-      (this.open && ["initialShow", "reviewLanguage"].some((key) => changed.has(key)))
+      (this.open &&
+        (changed.has("initialShow") ||
+          changed.has("reviewLanguage") ||
+          (changed.has("language") &&
+            !this.busy &&
+            !this.uncertain &&
+            !this.reader?.drafts.staged((_, origin) => origin === "personal" || origin === "undone")
+              .length)))
     ) {
       clearTimeout(this.#searchTimer);
       this.#pendingSearch = undefined;
