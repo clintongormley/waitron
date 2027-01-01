@@ -113,7 +113,7 @@ export function automaticSwitch(
   const restart = reason === "refused";
   return html`<div class="act">
     ${formMessage(t(restart ? "cloud.sign_in_retry" : `cloud.${reason}`))}
-    <div class="buttons">
+    <div class="buttons button-row">
       ${
         restart
           ? button("restart", t("cloud.restart"), () => api.startCloudConnection(true))
