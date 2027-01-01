@@ -28,6 +28,7 @@ import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-re
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { hoursText } from "../hours-ui/strings.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
+import { changedRules } from "./custom-rules-card.js";
 import * as fields from "./rule-fields.js";
 import type { RuleDraft } from "./rule-fields.js";
 import { applyFrom, inForce, type Dated } from "../dated-changes.js";
@@ -488,6 +489,10 @@ export class RuleProfileWindow extends LitElement {
     const error = this.taken || (check && !name.trim() ? EMPTY_REQUIRED : "");
     const count = check ? fields.invalidFields(rules).length + Number(!name.trim()) : 0;
     const edit = (rules: RuleDraft) => this.edit({ rules });
+    const history = (row: Version) => {
+      const previous = versions[versions.indexOf(row) - 1];
+      return (previous && changedRules(previous.figures, row.figures)) || summary(row);
+    };
     const describe = (row: Version) => summary(row, rules, this.currentRules());
     const { day, opened, openedDay } = this;
     return html`<wt-modal
@@ -516,7 +521,7 @@ export class RuleProfileWindow extends LitElement {
             </div></wt-card
           >
           ${this.cards(rules, edit, this.feedback)}
-          ${this.opened ? changes.changesCard(versions, openedDay, summary, (row) => this.openCorrection(row)) : nothing}
+          ${this.opened ? changes.changesCard(versions, openedDay, history, (row) => this.openCorrection(row)) : nothing}
         </div>
         ${this.failure ? firstReadNotice(this.failure.unreachable ? "unreachable" : { failed: this.failure.message }, readStateCopy(currentLocale()), () => this.reload(), true, this.busy === "reload") : nothing}
         <wt-form-actions

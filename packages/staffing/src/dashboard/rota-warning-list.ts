@@ -66,7 +66,10 @@ export function warningList(
   const shiftLine = (shift: RotaWeek["shifts"][number], words: string) =>
     [dateLabel(shift.businessDay), otherShift(week, shift), words].join(" · ");
   for (const breach of listedBreaches(breaches).sort((a, b) => day(a).localeCompare(day(b)))) {
-    const words = rotaBreachText(week, breach);
+    const words =
+      breach.kind === "limit"
+        ? [dateLabel(breach.businessDay), rotaBreachText(week, breach)].join(" · ")
+        : rotaBreachText(week, breach);
     const shift =
       "shiftId" in breach &&
       (breach.kind.startsWith("split_") ||

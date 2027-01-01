@@ -484,21 +484,21 @@ it("keeps the same Friday limit preview when the rota redraws without new rules"
   expect(preview()).toContain("Cannot work on Fridays.");
 });
 
-it("counts identical limits once per person without contracts", async () => {
+it("counts identical limits once per person and day without contracts", async () => {
   const { el, setBreaches, live } = await mount(workRules(null, {}));
-  const breach = (personId: string, shiftId: string): RosterBreach => ({
+  const breach = (personId: string, shiftId: string, businessDay = "2026-12-01"): RosterBreach => ({
     kind: "limit",
     source: { kind: "limit" },
     personId,
     shiftId,
-    businessDay: "2026-12-01",
+    businessDay,
     preference: false,
     limits: [
       {
         personId,
         id: personId,
         kind: "cannot",
-        weekdays: [2],
+        weekdays: [2, 3, 4],
         startsAt: null,
         endsAt: null,
         fromDate: null,
@@ -513,4 +513,20 @@ it("counts identical limits once per person without contracts", async () => {
       "2 warnings",
     ),
   );
+  setBreaches([
+    breach("ana", "filled"),
+    breach("ana", "second", "2026-12-02"),
+    breach("ana", "third", "2026-12-03"),
+  ]);
+  live.invalidate([{ type: "person_limits" }]);
+  const count = () => el.shadowRoot!.querySelector("[data-test=labour-count]")!;
+  await vi.waitFor(() => expect(count().textContent).toContain("3 warnings"));
+  count().closest("button")!.click();
+  await el.updateComplete;
+  const lines = el.shadowRoot!.querySelectorAll("[data-test=warnings] li");
+  expect(Array.from(lines, (line) => line.textContent)).toMatchObject([
+    expect.stringContaining("Tue 1 Dec"),
+    expect.stringContaining("Wed 2 Dec"),
+    expect.stringContaining("Thu 3 Dec"),
+  ]);
 });

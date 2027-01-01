@@ -152,6 +152,17 @@ const kitchen = {
     figures: { ...NEUTRAL_WORK_RULES.profileStart, ...row.figures },
   })),
 };
+it("shows the old and new stretch on the date it changed, with the original week and rest", async () => {
+  const versions = kitchen.versions.map((row, i) => ({
+    ...row,
+    figures: { ...row.figures, maxWeekMinutes: 2100, maxStretchMinutes: i ? 420 : 360 },
+  }));
+  const { root } = await show("light", undefined, { ...kitchen, versions });
+  const rows = root.querySelectorAll("wt-menu-row");
+  expect(rows[0]!.description).toContain("Most hours in one stretch: 6 h → 7 h");
+  expect(rows[1]!.description).toContain("35 h a week · 12 h rest");
+});
+
 it("renames without asking for a date or replacing any dated rules", async () => {
   const { el, root, request, type, save } = await show("light", undefined, kitchen);
   el.today = "2027-01-02";

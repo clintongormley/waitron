@@ -355,6 +355,28 @@ it("uses saved business bounds and retains an automatic original outside the bus
   await send({ action: "confirm", questionId: id });
   expect((await inbox()).prompts).toEqual([]);
 });
+it("asks only about the manager’s proposal for a missed shift and keeps another day", async () => {
+  await question();
+  await question({ date: "2026-01-06" });
+  const proposal = await send(
+    {
+      action: "propose",
+      personId,
+      changes: [
+        { target: { missingKind: "in" }, at: "2026-01-05T18:00:00Z", offsetMinutes: 0 },
+        { target: { missingKind: "out" }, at: "2026-01-06T01:00:00Z", offsetMinutes: 0 },
+      ],
+      reason: "Dinner service",
+    },
+    manager,
+    manager,
+  );
+  expect((await inbox()).prompts).toMatchObject([
+    { kind: "proposal", itemId: proposal.commandId },
+    { kind: "missing-times", businessDay: "2026-01-06" },
+  ]);
+});
+
 it("keeps a worker request as history while a manager proposal is a prompt with its original and exact offset", async () => {
   const { end } = await shift();
   const requested = await request(end);

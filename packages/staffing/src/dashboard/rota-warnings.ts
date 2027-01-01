@@ -27,7 +27,7 @@ export function listedBreaches(breaches: readonly RosterBreach[]) {
   const seen = new Set<string>();
   return breaches.filter((b) => {
     if (b.kind !== "limit") return true;
-    const key = JSON.stringify([b.personId, breachText(b)]);
+    const key = JSON.stringify([b.personId, b.businessDay, breachText(b)]);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;

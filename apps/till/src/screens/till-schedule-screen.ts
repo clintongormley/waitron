@@ -1,3 +1,5 @@
+import type { TillLiveConnection } from "../api/live-connection.js";
+import { liveRefresh } from "../state/live-gate.js";
 import { bookingDates, hoursText } from "@waitron/workforce/hours-strings";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
@@ -196,6 +198,9 @@ export class TillScheduleScreen extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) live?: TillLiveConnection;
+  #updates?: ReturnType<typeof liveRefresh>;
+
   /** The HTTP face of the till. Set before the element connects (its lifecycle loads the schedule). */
   @property({ attribute: false }) visitLocale?: string;
   @property({ attribute: false }) api!: TillApi;
@@ -271,10 +276,16 @@ export class TillScheduleScreen extends LitElement {
     this.#leave = cover.coordinator;
     this.#coverScope = cover.scope;
     this.#absenceScope = absence.scope;
+    this.#updates = liveRefresh(this.live, {
+      types: ["roster_versions", "shifts"],
+      refreshIfUp: false,
+      run: () => void this.#reload(),
+    });
     void this.#reload();
   }
 
   override disconnectedCallback(): void {
+    this.#updates?.stop();
     this.#connection++;
     this.#coverScope?.dispose();
     this.#absenceScope?.dispose();

@@ -88,6 +88,16 @@ export function visibleLimits<T extends LimitValues>(limits: readonly T[], today
   return limits.filter((limit) => !isExpired(limit, today)).sort(compareLimits);
 }
 
+export function changedRules(before: RuleDifferences, after: RuleDifferences) {
+  return keys
+    .flatMap((key) => {
+      const old = figure(key, before);
+      const value = figure(key, after);
+      return old === value ? [] : [t(labels[key]) + ": " + old + " → " + value];
+    })
+    .join(" · ");
+}
+
 export function customRules(values: RuleDifferences) {
   return keys
     .filter((key) => values[key] !== undefined)
