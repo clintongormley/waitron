@@ -668,8 +668,15 @@ it("checks an unreadable list again without starting a backup", async () => {
   const runBackupNow = vi.fn();
   const { el, api } = await mount(STATES["not-checked"], { runBackupNow });
   await vi.waitFor(() => expect(first(el)).toContain("couldn't be checked"));
-  vi.mocked(api.getBackupStatus).mockResolvedValue(answers().status!);
+  const read = deferred<BackupStatusView>();
+  vi.mocked(api.getBackupStatus).mockReturnValue(read.promise);
+  const check = q(el, "[data-test=mend]") as WtButton;
+  check.focus();
   await page.getByRole("button", { name: "Check again", exact: true }).click();
+  await vi.waitFor(() => expect(check.loading).toBe(true));
+  expect(el.shadowRoot!.activeElement).toBe(check);
+  read.resolve(answers().status!);
   await vi.waitFor(() => expect(first(el)).toBe("Backups up to date"));
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "h1"));
   expect(runBackupNow).not.toHaveBeenCalled();
 });

@@ -9,6 +9,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { formatElapsedAgo, formatRecentMinute, subscribeLocalDay } from "@waitron/shared";
+import { holdRetryFocus } from "@waitron/ui/src/first-read-notice.js";
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { WtButton, WtMenuRow } from "@waitron/ui";
@@ -331,10 +332,19 @@ export class BackupFrontPage extends LitElement {
         ? this.#open(page, ask)
         : this.#send("wt-alert-go-to", path ? { screen, path } : { screen }),
     );
-    const request = () => {
-      if (button.action === "check_again")
+    const request = async (event: Event) => {
+      if (button.action !== "check_again")
+        return this.#press(block, "restart", () => this.api.restartStream());
+      const check = event.currentTarget as WtButton;
+      const keepFocus = holdRetryFocus(check);
+      check.loading = true;
+      try {
         this.api.liveData.invalidate([{ type: "backup_status" }]);
-      else void this.#press(block, "restart", () => this.api.restartStream());
+        await this.#queries.settled("getBackupStatus");
+      } finally {
+        check.loading = false;
+        keepFocus?.();
+      }
     };
     return html`<wt-button
       class=${alone ? "" : "own-line"}
