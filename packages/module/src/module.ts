@@ -561,6 +561,11 @@ export type LineContextColumns = Pick<
   | "offerCategoryName"
 >;
 
+export type PreviousServices = Map<
+  string,
+  { day: string; checkedAt: number; run: { periodId: string; occurrenceKey: string } | null }
+>;
+
 /** Venue-service decisions consumed by generic ordering code inside its existing transaction. */
 export interface VenueServiceContribution {
   readMenuDeletePeriods(tx: Transaction, menuId: string): Promise<MenuDeletePeriod[]>;
@@ -686,10 +691,7 @@ export interface VenueServiceContribution {
     tx: Transaction,
     zoneId: string,
     at: Date,
-    previous?: Map<
-      string,
-      { day: string; run: { periodId: string; occurrenceKey: string } | null }
-    >,
+    previous?: PreviousServices,
   ): Promise<{ occurrenceKey: string; menuIds: readonly string[] } | undefined>;
   resolveDepartmentService(
     tx: Transaction,
@@ -856,6 +858,7 @@ export interface VenueServiceContribution {
       includeProductMatches?: boolean;
       at?: Date;
       withDefault?: false;
+      previous?: PreviousServices;
     },
   ): Promise<ZoneOffers>;
   /** `listZoneOffers`' set menus at `when` (now when absent), without serving the zone's other
@@ -865,7 +868,12 @@ export interface VenueServiceContribution {
     zoneId: string,
     when?: Date | ZoneSelling,
   ): Promise<ZoneSetMenus>;
-  menuState(tx: Transaction, zoneId: string, at?: Date): Promise<ZoneMenuState>;
+  menuState(
+    tx: Transaction,
+    zoneId: string,
+    at?: Date,
+    previous?: PreviousServices,
+  ): Promise<ZoneMenuState>;
   resolveNewOrderZone(
     tx: Transaction,
     /** A profile with a department starts at its starting zone, ahead of the venue's counter

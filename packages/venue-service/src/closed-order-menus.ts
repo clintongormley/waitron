@@ -1,30 +1,40 @@
-import { readVenueClock, type Transaction } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
+import type { PreviousServices } from "@waitron/module";
 import { resolveDepartmentDays } from "./day-resolver.js";
 import { occurrenceKey } from "./floor-layout-due.js";
 import { addDays } from "./hours-rules.js";
 import { HOURS_RANGE_MAX_DAYS } from "./hours-types.js";
-import { departmentDay, periodMainMenus, serviceForDay, serviceRuns } from "./menu-timetable.js";
+import { departmentServiceDay, periodMainMenus, serviceRuns } from "./menu-timetable.js";
 import { resolveZoneContext } from "./operations.js";
-import { rangeSpanInDay, serviceMomentAt } from "./service-day.js";
+import { rangeSpanInDay } from "./service-day.js";
 import { serviceDayContext } from "./service-day-context.js";
 
 export async function closedOrderMenus(
   tx: Transaction,
   zoneId: string,
   at: Date,
-  previous?: Map<
-    string,
-    { day: string; checkedAt: number; run: { periodId: string; occurrenceKey: string } | null }
-  >,
+  previous?: PreviousServices,
 ) {
   const { departmentId, serviceMode } = await resolveZoneContext(tx, zoneId);
   const zone = { zoneId, counter: serviceMode !== "table_tab" };
-  const clock = await readVenueClock(tx);
-  const moment = serviceMomentAt(at, clock);
-  if (!moment) return;
-  const day = await departmentDay(tx, departmentId, moment, clock);
-  const service = serviceForDay(departmentId, at, clock, moment, day, false, zone);
-  if (service.open || !day.periods.length) return;
+  return closedOrderForDay(
+    tx,
+    at,
+    zone,
+    await departmentServiceDay(tx, departmentId, at, { zone }),
+    previous,
+  );
+}
+
+export async function closedOrderForDay(
+  tx: Transaction,
+  at: Date,
+  zone: { zoneId: string; counter: boolean },
+  { clock, moment, day, service }: Awaited<ReturnType<typeof departmentServiceDay>>,
+  previous?: PreviousServices,
+) {
+  if (!moment || service.open || !day.periods.length) return;
+  const { departmentId } = service;
   const runs = service.lastOrders!.runs.filter((run) => run.start < run.end);
   const today = runs.find((run) => run.start > moment.minute) ?? runs.at(-1);
   if (today) return { occurrenceKey: today.occurrenceKey, menuIds: today.menuIds };

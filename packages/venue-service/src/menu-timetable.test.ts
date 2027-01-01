@@ -2424,6 +2424,26 @@ describe("statements", () => {
     ).toHaveLength(1);
   });
 
+  it("offers Dinner between meals from the same hours read as the poll or offers", async () => {
+    const v = await timed();
+    const at = madrid(MONDAY, "16:00");
+    const previous = new Map();
+    for (const read of [
+      (tx: Transaction) => menuState(tx, v.bar, at, previous),
+      (tx: Transaction) => listZoneOffers(tx, v.bar, { at, previous }),
+    ]) {
+      const statements = await statementsOf(async (tx) => {
+        expect((await read(tx)).service).toMatchObject({
+          open: false,
+          closedOrder: { mainMenuId: v.menus.Dinner, menuIds: [v.menus.Dinner] },
+        });
+      });
+      expect(
+        statements.filter((text) => /from "opening_hours".*"department_id" is not null/.test(text)),
+      ).toHaveLength(1);
+    }
+  });
+
   it("reads the live versions for a day of collection menus together", async () => {
     const v = await timed();
     const statements = await statementsOf(async (tx) => {

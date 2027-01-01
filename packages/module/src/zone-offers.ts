@@ -1,5 +1,11 @@
 import type { AllergenMap } from "@waitron/db";
-import type { HardwareUnit, ServedSetMenu, HomeOrder, NextServicePeriod } from "@waitron/shared";
+import type {
+  HardwareUnit,
+  ServedSetMenu,
+  HomeOrder,
+  MenuState,
+  NextServicePeriod,
+} from "@waitron/shared";
 
 export interface ZoneMenuOffer {
   readonly id: string;
@@ -199,6 +205,7 @@ export interface ZoneUnavailable {
 export interface ZoneMenuState {
   readonly defaultMenuId: string | null;
   readonly service: {
+    readonly closedOrder?: MenuState["service"]["closedOrder"];
     readonly open: boolean;
     readonly zoneOpen: boolean;
     readonly periodName: string | null;

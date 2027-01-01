@@ -261,10 +261,28 @@ export async function resolveDepartmentService(
   prepared?: { clock?: BusinessDayClock; plan?: DayPlan; collection?: boolean; zone?: ServiceZone },
 ): Promise<DepartmentService> {
   await assertDepartment(tx, departmentId);
+  return (await departmentServiceDay(tx, departmentId, at, prepared)).service;
+}
+
+export async function departmentServiceDay(
+  tx: Transaction,
+  departmentId: string,
+  at: Date,
+  prepared?: Parameters<typeof resolveDepartmentService>[3],
+) {
   const clock = prepared?.clock ?? (await readVenueClock(tx));
   const moment = serviceMomentAt(at, clock);
   const day = await departmentDay(tx, departmentId, moment, clock, prepared?.plan);
-  return serviceForDay(departmentId, at, clock, moment, day, prepared?.collection, prepared?.zone);
+  const service = serviceForDay(
+    departmentId,
+    at,
+    clock,
+    moment,
+    day,
+    prepared?.collection,
+    prepared?.zone,
+  );
+  return { clock, moment, day, service };
 }
 
 type ServiceZone = { zoneId: string; counter: boolean } | "all";

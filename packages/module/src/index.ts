@@ -87,6 +87,7 @@ export type {
   ZoneMenuOffer,
   ZoneMenuOfferVariant,
   ZoneMenuState,
+  PreviousServices,
   ZoneOfferedModifier,
   ZoneOffers,
   ZoneSelling,
