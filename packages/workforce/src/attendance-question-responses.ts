@@ -160,7 +160,8 @@ export async function reconcileAttendanceResponses(
   tx: Transaction,
   personId: string,
   kept?: { item: CorrectionItem; noHours: boolean },
-): Promise<void> {
+  accepted?: CorrectionItem,
+): Promise<string | undefined> {
   const entries = await readRecordedEntries(tx, { personId });
   const commands = await tx
     .select()
@@ -215,4 +216,10 @@ export async function reconcileAttendanceResponses(
     if (!question.active || answer.resolvedByEntryId !== null)
       await cancelUnclaimedAttendanceMail(tx, question.id);
   }
+  if (!accepted) return;
+  const open = questions.filter(
+    (q) => q.active && q.resolvedByEntryId === null && rotaShiftIdOf(q.shiftKey),
+  );
+  const matched = await missingShiftQuestion(tx, open, accepted, false);
+  return open.find((q) => q.id === matched)?.attendanceDayId;
 }

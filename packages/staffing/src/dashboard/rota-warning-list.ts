@@ -67,24 +67,17 @@ export function warningList(
   const shiftLine = (shift: RotaWeek["shifts"][number], words: string) =>
     [dateLabel(shift.businessDay), otherShift(week, shift), words].join(" · ");
   const ordered = [...breaches].sort((a, b) => day(a).localeCompare(day(b)));
-  const dates = new Map<string, Set<string>>();
-  const lines = ordered.flatMap<{ breach: RosterBreach; words: string; days?: Set<string> }>(
-    (breach) => {
-      const words = rotaBreachText(week, breach);
-      if (breach.kind !== "limit") return [{ breach, words }];
-      const key = JSON.stringify([breach.personId, words]);
-      const previous = dates.get(key);
-      if (previous) {
-        previous.add(breach.businessDay);
-        return [];
-      }
-      const days = new Set([breach.businessDay]);
-      dates.set(key, days);
-      return [{ breach, words, days }];
-    },
-  );
-  for (const { breach, words, days } of lines) {
-    if (days) {
+  type Line = { breach: RosterBreach; words: string; days: Set<string> };
+  const lines = new Map<string | number, Line>();
+  for (const [index, breach] of ordered.entries()) {
+    const words = rotaBreachText(week, breach);
+    const key = breach.kind === "limit" ? JSON.stringify([breach.personId, words]) : index;
+    const line = lines.get(key) ?? { breach, words, days: new Set<string>() };
+    if (breach.kind === "limit") line.days.add(breach.businessDay);
+    lines.set(key, line);
+  }
+  for (const { breach, words, days } of lines.values()) {
+    if (days.size) {
       const locale = currentLocale();
       const labels = [...days].map((date, i, all) =>
         (date.slice(0, 7) === all[i + 1]?.slice(0, 7)
@@ -93,7 +86,7 @@ export function warningList(
         ).replaceAll(" ", "\u00a0"),
       );
       const when = conjunctionList(labels, locale.startsWith("en") ? "en-GB" : locale);
-      add(breach.personId, words + " " + when, breachTone(breach));
+      add(breach.personId, words.replace(/\.$/, "") + " · " + when, breachTone(breach));
       continue;
     }
     const shift =

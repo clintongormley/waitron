@@ -316,6 +316,7 @@ export class TillStationScreen extends LitElement {
     });
     this.#liveRefresh = queuedLiveRefresh(this.live, {
       types: TILL_LIVE_TYPES.station!,
+      refreshOnEveryReady: true,
       run: () => this.#refresh(),
     });
   }

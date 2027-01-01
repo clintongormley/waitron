@@ -155,11 +155,18 @@ const kitchen = {
 it("shows the old and new stretch on the date it changed, with the original week and rest", async () => {
   const versions = kitchen.versions.map((row, i) => ({
     ...row,
-    figures: { ...row.figures, maxWeekMinutes: 2100, maxStretchMinutes: i ? 420 : 360 },
+    figures: {
+      ...row.figures,
+      maxWeekMinutes: 2100,
+      maxStretchMinutes: i ? 420 : 360,
+      maxDayMinutes: i ? 600 : 540,
+      minRestMinutes: i ? 660 : 720,
+    },
   }));
   const { root } = await show("light", undefined, { ...kitchen, versions });
   const rows = root.querySelectorAll("wt-menu-row");
   expect(rows[0]!.description).toContain("Most hours in one stretch: 6 h → 7 h");
+  expect(rows[0]!.description.split("\n")).toHaveLength(3);
   expect(rows[1]!.description).toContain("35 h a week · 12 h rest");
 });
 

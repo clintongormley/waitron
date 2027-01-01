@@ -690,12 +690,14 @@ export async function executeAttendanceCommand(
     entryIds,
     createdAt: input.now.toISOString(),
   });
-  await reconcileAttendanceResponses(
+  const acceptedDay = await reconcileAttendanceResponses(
     tx,
     personId,
     decision ? { item: item!, noHours: decision.noHours } : undefined,
+    payload.action === "accept" ? item : undefined,
   );
   if (
+    acceptedDay ||
     payload.action === "not-working" ||
     (payload.action === "request" &&
       question !== undefined &&
@@ -705,7 +707,7 @@ export async function executeAttendanceCommand(
     await recheckAttendanceDay(tx, {
       nodeId: input.nodeId,
       personId,
-      attendanceDayId: question!.attendanceDayId,
+      attendanceDayId: acceptedDay ?? question!.attendanceDayId,
       now: input.now,
     });
   return { commandId: command.commandId, entryIds, replayed: false };

@@ -9,6 +9,9 @@ import { inForce, nextAfter, type Dated } from "../dated-changes.js";
 import { contractsText as t } from "./i18n/strings/contracts.js";
 
 export const changesCardStyles = css`
+  .changes wt-menu-row::part(label) {
+    white-space: pre-line;
+  }
   wt-disclosure::part(header),
   wt-disclosure::part(body) {
     padding-inline: 0;

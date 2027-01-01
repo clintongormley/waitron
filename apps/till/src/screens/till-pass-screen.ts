@@ -261,6 +261,7 @@ export class TillPassScreen extends LitElement {
     });
     this.#liveRefresh = queuedLiveRefresh(this.live, {
       types: TILL_LIVE_TYPES.pass!,
+      refreshOnEveryReady: true,
       run: () => this.#refresh(),
     });
   }

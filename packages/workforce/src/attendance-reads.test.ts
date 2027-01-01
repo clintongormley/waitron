@@ -364,11 +364,16 @@ it.each(["2026-01-05T18:00:00Z", "2026-01-06T00:30:00Z"])(
       rosterVersionId,
       startsAt,
       endsAt: "2026-01-06T01:00:00Z",
-      startsOffsetMinutes: 0,
-      endsOffsetMinutes: 0,
     });
     await question({ key: "rota:" + shift });
-    await question({ date: "2026-01-07" });
+    const later = await insertDraftShift(suite.db, {
+      personId,
+      rosterVersionId,
+      startsAt: "2026-01-07T18:00:00Z",
+      endsAt: "2026-01-07T23:00:00Z",
+    });
+    await question({ date: "2026-01-07", key: "rota:" + later });
+    await run((tx) => backend.publishRoster(tx, { versionId: rosterVersionId }));
     const proposal = await send(
       {
         action: "propose",
@@ -380,15 +385,16 @@ it.each(["2026-01-05T18:00:00Z", "2026-01-06T00:30:00Z"])(
         reason: "Dinner service",
       },
       manager,
-      manager,
     );
     const period = { start: "2026-01-01", end: "2026-02-01" };
     expect.soft(await run((tx) => api.countMonthlyHoursIssues(tx, period))).toBe(2);
     expect.soft(await run((tx) => api.readMissingTimes(tx, period))).toMatchObject({ count: 2 });
     expect((await inbox()).prompts).toMatchObject([
       { kind: "proposal", itemId: proposal.commandId },
-      { kind: "missing-times", businessDay: "2026-01-07" },
+      { kind: "missing-times", businessDay: "2026-01-07", subject: { kind: "rota-shift" } },
     ]);
+    await send({ action: "accept", itemId: proposal.commandId });
+    expect((await inbox()).prompts.map((p) => p.businessDay)).toEqual(["2026-01-07"]);
   },
 );
 

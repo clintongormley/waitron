@@ -165,8 +165,8 @@ it("dates a repeated rule and wish once each in the list and at publication", ()
     const host = document.createElement("div");
     render(list, host);
     expect([...host.querySelectorAll(".person-warnings li")].map((li) => li.textContent)).toEqual([
-      "Cannot work Tuesday to Thursday. Tue\u00a01, Wed\u00a02 and Thu\u00a03\u00a0Dec",
-      "Prefers not to work on Tuesdays and Wednesdays. Tue\u00a01 and Wed\u00a02\u00a0Dec",
+      "Cannot work Tuesday to Thursday · Tue\u00a01, Wed\u00a02 and Thu\u00a03\u00a0Dec",
+      "Prefers not to work on Tuesdays and Wednesdays · Tue\u00a01 and Wed\u00a02\u00a0Dec",
     ]);
   }
 });

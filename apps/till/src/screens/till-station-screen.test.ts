@@ -7246,6 +7246,10 @@ it.each(["ticket_items", "ticket_item_moves", "categories"])(
       live.ready();
       await flush(el);
       const read = vi.mocked(api.getStationQueue);
+      const opened = read.mock.calls.length;
+      live.ready();
+      await flush(el);
+      expect(read).toHaveBeenCalledTimes(opened + 1);
       const before = read.mock.calls.length;
       live.change(type);
       await flush(el);

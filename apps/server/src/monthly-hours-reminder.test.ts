@@ -10,14 +10,21 @@ import { eq } from "drizzle-orm";
 import { persons, registerModulePermissions } from "@waitron/identity";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { jobOrigin } from "@waitron/shared";
-import { WORKFORCE_MIGRATIONS, WORKFORCE_PERMISSIONS, WorkforceBackend } from "@waitron/workforce";
+import {
+  executeAttendanceCommand,
+  readAttendanceInbox,
+  WORKFORCE_MIGRATIONS,
+  WORKFORCE_PERMISSIONS,
+  WorkforceBackend,
+} from "@waitron/workforce";
 import { attendanceJob, runAttendancePass } from "./attendance-loop.js";
+import { markAttendanceSourceChanged } from "./attendance-source-changes.js";
 import { monthlyHoursReminderMail } from "./monthly-hours-reminder.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, WORKFORCE_MIGRATIONS] });
 const now = new Date("2026-02-04T12:00:00Z");
 
-it.each(["send", "resolved", "moved"])(
+it.each(["send", "resolved", "moved", "proposal"])(
   "checks the monthly reminder at claim (%s)",
   async (mode) => {
     registerModulePermissions(WORKFORCE_PERMISSIONS);
@@ -39,8 +46,44 @@ it.each(["send", "resolved", "moved"])(
     await withTransaction(suite.db, (tx) =>
       backend.clockIn(tx, { ...event, at: "2026-01-05T10:00:00Z" }),
     );
+    if (mode === "proposal")
+      await withTransaction(suite.db, async (tx) => {
+        await backend.clockOut(tx, { ...event, at: "2026-01-05T15:00:00Z" });
+        const versionId = await backend.createRosterVersion(tx, { period: "2026-01-05" });
+        const startsAt = "2026-01-06T10:00:00Z",
+          endsAt = "2026-01-06T15:00:00Z";
+        const shift = await backend.addShift(tx, {
+          versionId,
+          personId: worker!.id,
+          startsAt,
+          endsAt,
+          startsOffsetMinutes: 60,
+          endsOffsetMinutes: 60,
+        });
+        await backend.publishRoster(tx, { versionId });
+        await markAttendanceSourceChanged(tx, "shift", shift);
+        await executeAttendanceCommand(tx, {
+          nodeId,
+          origin,
+          now,
+          requestedByPersonId: manager!.id,
+          authorizedByPersonId: manager!.id,
+          command: {
+            action: "propose",
+            personId: worker!.id,
+            commandId: crypto.randomUUID(),
+            expectedRevision: (await readAttendanceInbox(tx, worker!.id)).revision,
+            changes: [
+              { target: { missingKind: "in" }, at: startsAt, offsetMinutes: 60 },
+              { target: { missingKind: "out" }, at: endsAt, offsetMinutes: 60 },
+            ],
+            reason: "Lunch service",
+          },
+        });
+      });
     const deps = { db: suite.db, nodeId, now: () => now, isPrimary: () => true };
     const job = attendanceJob({ ...deps, maxSleepMs: 3_600_000, clockUnconfirmed: () => false });
+    if (mode === "proposal") await runAttendancePass(deps);
     await job.pass({ now, signal: new AbortController().signal });
     const emails = (await suite.db.select().from(outgoingMail)).filter(
       (row) => row.kind === "monthly_hours_reminder",
@@ -65,7 +108,8 @@ it.each(["send", "resolved", "moved"])(
     expect(owner.deliveryRule).toBe("venue_smtp");
     const mail = emails.find((row) => row.personId === manager!.id)!;
     const claim = await owner.claim(suite.db, mail, now);
-    if (mode === "send") {
+    if (mode === "proposal") expect(claim).toMatchObject({ prepared: { count: 1 } });
+    else if (mode === "send") {
       const other = emails.find((row) => row.personId === revoked!.id)!;
       expect(await owner.claim(suite.db, other, now)).toBeNull();
       expect(claim).toMatchObject({ recipient: "manager@example.test" });
