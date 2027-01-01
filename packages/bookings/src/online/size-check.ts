@@ -20,6 +20,13 @@ export function zoneLimits(
   return limits;
 }
 
+/** By zone, the tables the profile leaves free for walk-ins. */
+export function walkInTablesOf(
+  profile: Pick<BookingProfile, "zones"> | null,
+): ReadonlyMap<string, number> {
+  return new Map(profile?.zones?.map(({ zoneId, walkInTables }) => [zoneId, walkInTables]));
+}
+
 /**
  * Whether a booking staying for `stay` keeps to its zone's `limit` for its size. `alike` are the
  * other bookings of that size in that zone; one on joined tables is there once.

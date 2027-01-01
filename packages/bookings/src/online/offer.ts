@@ -18,7 +18,7 @@ import {
   type StaffReason,
 } from "./refusals.js";
 import type { OnlineBookingSettings } from "./settings.js";
-import { zoneLimits } from "./size-check.js";
+import { walkInTablesOf, zoneLimits } from "./size-check.js";
 
 /** Never more than the save takes, or a time could be offered that the save cannot find. */
 export const OFFER_STEPS = 100;
@@ -98,7 +98,7 @@ export function offerAt(
   const own = changing && (changing.chosenBy === "person" || overlap(changing, stay));
   const held = own ? changing.held : [];
   const wanted = { id: changing?.id ?? "new", party, ...stay, layout, zoneLimits: limits, held };
-  const walkInTables = new Map(profile.zones?.map(({ zoneId, walkInTables: n }) => [zoneId, n]));
+  const walkInTables = walkInTablesOf(profile);
   const { tables, units } = day.layouts.get(layout)!;
   const places = [...tables.map(({ id, zoneId }) => ({ zoneId, tableIds: [id] })), ...units];
   const finds = (zoneId: string, mayMove: boolean) =>

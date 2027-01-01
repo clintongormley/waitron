@@ -431,6 +431,28 @@ it("chooses in the zones painted at the new time, as the save does", async () =>
   expect(await savedTables(bookingId)).toEqual([tables.T1]);
 });
 
+it("moves an online booking to a table kept for walk-ins, as the save does", async () => {
+  await withTransaction(suite.db, (tx) =>
+    paintDay(tx, dining.departmentId, DAY, {
+      "13:00-23:30": {
+        largestParty: 2,
+        zones: [
+          { zoneId: dining.id, sizes: [], walkInTables: 1 },
+          { zoneId: terrace.id, sizes: [], walkInTables: 0 },
+        ],
+      },
+    }),
+  );
+  const only = [tables["5"].id, tables.T1.id];
+  units = units.filter(({ tableIds }) => only.includes(tableIds[0]!));
+  const couple = await placed("Couple", "T1");
+  await suite.db.update(bookings).set({ source: "online" }).where(eq(bookings.id, couple));
+  const shown = await answer({ partySize: 4 });
+  expect(shown).toMatchObject({ tables: [tables.T1], problem: null });
+  expect(await savedTables(await book("Four", { partySize: 4 }))).toEqual(shown.tables);
+  expect(await savedTables(couple)).toEqual([tables["5"]]);
+});
+
 it("gives only the end for a date and time, the same end as the whole question", async () => {
   const slotOnly = (more: Body) =>
     send("POST", `${PATH}/preview`, { bookingDate: DAY, bookingTime: "20:45", ...more });

@@ -14,7 +14,7 @@ import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { BookingRoom } from "@waitron/module";
 import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { createBooking, getBooking, updateBooking } from "./bookings.js";
+import { createBooking, getBooking, updateBooking, type CreateBookingInput } from "./bookings.js";
 import { BOOKINGS_FLOOR_ANNOTATIONS } from "./floor.js";
 import { readRoom, settleRoom, settleBookingDays } from "./settle-room.js";
 import { bookingSlot, keptFor, paintDay, seedBooking, sittings } from "./testing/booking-slot.js";
@@ -596,5 +596,156 @@ it("on a walk-in's tables, a booking a person placed stays, even off the plan", 
     const moved = await bookAt(offPlan, "20:30", "waitron");
     const kept = await bookAt(offPlan, "20:30", "person");
     expect(await reach(offPlan)).toEqual({ [moved]: "moves", [kept]: "stays" });
+  });
+});
+
+/** The one table, inside, seats two and is kept for walk-ins; one on the terrace seats four. */
+async function keptInside(tx: Transaction) {
+  const one = await oneTable(tx);
+  const { units, zoneId: inside, ask, book } = one;
+  const { departmentId, now } = ask;
+  const terrace = (await seedZone(tx, { name: "Terrace", departmentId })).id;
+  units[0]!.seats = 2;
+  const addTable = async (label: string, zoneId: string, seats: number) => {
+    const [table] = await tx.insert(diningTables).values({ zoneId, label }).returning();
+    units.push({ tableIds: [table!.id], zoneId, seats, order: units.length });
+    return table!.id;
+  };
+  const outside = await addTable("T1", terrace, 4);
+  const paint = (insideSizes: (number | null)[], walkInTables: number, largestParty?: number) =>
+    paintDay(tx, departmentId, businessDay, {
+      "13:00-23:30": {
+        largestParty,
+        zones: [
+          { zoneId: inside, sizes: insideSizes, walkInTables },
+          { zoneId: terrace, sizes: [], walkInTables: 0 },
+        ],
+      },
+    });
+  const coupleAt = async (tableId: string, source: "online" | "staff") => {
+    const bookingId = await book("21:00");
+    await tx.update(bookings).set({ source }).where(eq(bookings.id, bookingId));
+    await tx.insert(bookingTables).values({ bookingId, tableId, position: 0 });
+    return bookingId;
+  };
+  const tablesOf = async (id: string) => (await getBooking(tx, id))?.tables.map((t) => t.name);
+  const party = (partySize: number, guest?: CreateBookingInput["guest"]) => ({
+    departmentId,
+    bookingDate: businessDay,
+    bookingTime: "21:00",
+    partySize,
+    contactName: "Morgan",
+    createdBy: one.createdBy,
+    guest,
+  });
+  const save = async (...of: Parameters<typeof party>) =>
+    (await createBooking(tx, party(...of), undefined, one.room, now)).id;
+  return { ...one, inside, terrace, outside, addTable, paint, coupleAt, tablesOf, save };
+}
+
+it.each([
+  ["online", "T1"],
+  ["staff", "12"],
+] as const)(
+  "puts the room in order with a couple booked by %s at table %s, one being kept for walk-ins",
+  async (source, label) => {
+    await withTransaction(suite.db, async (tx) => {
+      const { room, ask, outside, paint, coupleAt, tablesOf } = await keptInside(tx);
+      await paint([], 1);
+      const couple = await coupleAt(outside, source);
+      await settleRoom(tx, room, ask);
+      expect(await tablesOf(couple)).toEqual([label]);
+    });
+  },
+);
+
+it("gives an online booking without a table one kept for walk-ins", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, ask, book, outside, paint, coupleAt, tablesOf } = await keptInside(tx);
+    await paint([], 1);
+    await coupleAt(outside, "online");
+    const waiting = await book("21:00");
+    await tx.update(bookings).set({ source: "online" }).where(eq(bookings.id, waiting));
+    await settleRoom(tx, room, ask);
+    expect(await tablesOf(waiting)).toEqual(["12"]);
+  });
+});
+
+it("leaves an online booking at the kept table it already has", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, ask, id, paint, coupleAt, tablesOf } = await keptInside(tx);
+    await paint([], 1);
+    const couple = await coupleAt(id, "online");
+    await settleRoom(tx, room, ask);
+    expect(await tablesOf(couple)).toEqual(["12"]);
+  });
+});
+
+it("moves an online booking to a kept table when a staff save needs its own", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { outside, paint, coupleAt, tablesOf, save } = await keptInside(tx);
+    await paint([], 1);
+    const couple = await coupleAt(outside, "online");
+    expect(await tablesOf(await save(4))).toEqual(["T1"]);
+    expect(await tablesOf(couple)).toEqual(["12"]);
+  });
+});
+
+it.each([
+  ["online", "T1"],
+  ["staff", "14"],
+] as const)(
+  "gives a couple booked by %s who lose their table table %s, inside taking one couple online",
+  async (source, label) => {
+    await withTransaction(suite.db, async (tx) => {
+      const { room, ask, id, inside, units, ...rest } = await keptInside(tx);
+      const { addTable, paint, coupleAt, tablesOf } = rest;
+      await addTable("14", inside, 2);
+      const gone = await addTable("15", inside, 2);
+      units.pop();
+      await paint([null, 1], 0);
+      const first = await coupleAt(id, "online");
+      const second = await coupleAt(gone, source);
+      await settleRoom(tx, room, ask);
+      expect(await tablesOf(first)).toEqual(["12"]);
+      expect(await tablesOf(second)).toEqual([label]);
+    });
+  },
+);
+
+it("finds a table for a party larger than the profile's largest when staff save it", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, ask, id, paint, coupleAt, tablesOf, save } = await keptInside(tx);
+    await paint([], 0, 2);
+    const online = await coupleAt(id, "online");
+    await updateBooking(tx, online, { partySize: 4 }, undefined, room, ask.now);
+    expect(await tablesOf(online)).toEqual(["T1"]);
+    await updateBooking(tx, online, { partySize: 2 }, undefined, room, ask.now);
+    expect(await tablesOf(await save(4))).toEqual(["T1"]);
+  });
+});
+
+it("keeps a guest's own save to the offered areas, the limits and the tables for walk-ins", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { inside, terrace, paint, tablesOf, save } = await keptInside(tx);
+    await paint([], 1, 3);
+    expect(await tablesOf(await save(2, { zoneIds: [inside], stays: false }))).toEqual([]);
+    expect(await tablesOf(await save(4, { zoneIds: [terrace], stays: false }))).toEqual([]);
+    expect(await tablesOf(await save(2, { zoneIds: [terrace], stays: false }))).toEqual(["T1"]);
+  });
+});
+
+it.each([
+  [true, "T1"],
+  [false, "12"],
+])("changes a guest's booking with stays %s to table %s", async (stays, label) => {
+  await withTransaction(suite.db, async (tx) => {
+    const { room, ask, inside, outside, ...rest } = await keptInside(tx);
+    const { terrace, paint, coupleAt, tablesOf } = rest;
+    await paint([], 0);
+    const couple = await coupleAt(outside, "staff");
+    const guest = { zoneIds: [inside, terrace], stays };
+    await updateBooking(tx, couple, { partySize: 1, guest }, undefined, room, ask.now);
+    expect(await tablesOf(couple)).toEqual([label]);
   });
 });

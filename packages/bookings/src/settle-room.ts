@@ -12,6 +12,7 @@ import { and, eq, gte, inArray } from "drizzle-orm";
 import { stayOn, usualStay } from "./stay.js";
 import { profileAt } from "./online/arrival-times.js";
 import { readPaintedDay, type DepartmentDay } from "./online/painted-day.js";
+import { walkInTablesOf, zoneLimits } from "./online/size-check.js";
 import { arrangeRoom, tableZones, type RoomQuestion } from "./arrange/arrange-room.js";
 import { bookingsWhere, insertTables } from "./booking-rows.js";
 import { HOLDS_TABLES } from "./holds-tables.js";
@@ -28,12 +29,23 @@ export type RoomGuest = Pick<
   | "wantedZoneId"
   | "chosenBy"
   | "tables"
->;
+> &
+  Partial<Pick<BookingRow, "source">>;
+
+/** What a guest's own save was offered: the areas, and whether its tables still serve it. */
+export interface GuestPlaces {
+  zoneIds: readonly string[];
+  stays: boolean;
+}
 
 interface RoomDay {
   departmentId: string;
   businessDay: string;
   now: Date;
+  /** The booking being saved. */
+  wanted?: string;
+  /** Set when a guest saves `wanted`; without it staff do, and no limit binds `wanted`. */
+  guest?: GuestPlaces;
 }
 
 /** The first arrival at which Waitron may still move a booking whose tables it chose. */
@@ -49,7 +61,7 @@ export function movesFrom(now: Date) {
 export async function readRoom(
   tx: Transaction,
   room: BookingRoom,
-  { departmentId, businessDay, now }: RoomDay,
+  { departmentId, businessDay, now, wanted, guest }: RoomDay,
   arrivals: Iterable<readonly [string, Date]> = [],
   painted?: DepartmentDay,
   edited?: RoomGuest,
@@ -85,17 +97,31 @@ export async function readRoom(
     return stayOn(day, formatClockTime(since, day.clock.timeZone), since).untilAt;
   }
   const zonesOf = new Map([...layouts].map(([key, layout]) => [key, tableZones(layout)]));
+  const staffSave = !guest && (wanted !== undefined || edited !== undefined);
+  const profileOf = ({ bookingTime }: RoomGuest) => day && profileAt(day, bookingTime);
   /** Zones taken out of a profile keep the bookings already made there. */
-  function paintedZones({ id, bookingTime, tables }: RoomGuest) {
-    const zones = day && profileAt(day, bookingTime)?.zones;
+  function paintedZones(booking: RoomGuest) {
+    const { id, source, tables } = booking;
+    const zones = profileOf(booking)?.zones;
     if (!zones) return null;
+    // Or the next pass gives away a table the guest's save left for walk-ins.
+    const narrowed = !staffSave && source === "online" && tables.some((t) => t.id !== null);
     const zoneOf = zonesOf.get(layoutOf.get(id)!)!;
     const held = tables.flatMap((t) => (t.id === null ? [] : (zoneOf.get(t.id) ?? [])));
-    return [...zones.map(({ zoneId }) => zoneId), ...held];
+    const open = narrowed ? zones.filter(({ walkInTables }) => walkInTables === 0) : zones;
+    return [...open.map(({ zoneId }) => zoneId), ...held];
   }
+  function limitsOf(booking: RoomGuest) {
+    const limited =
+      booking.id === (wanted ?? edited?.id) ? guest !== undefined : booking.source === "online";
+    const profile = limited && profileOf(booking);
+    return profile ? zoneLimits(profile, booking.partySize) : null;
+  }
+  const placesOf = ({ id }: RoomGuest) => (id === wanted ? guest : undefined);
+  const guestSaves = waiting.find(placesOf);
   const question = {
     layouts,
-    walkInTables: new Map<string, number>(),
+    walkInTables: walkInTablesOf(guestSaves ? profileOf(guestSaves) : null),
     busy: inUse.map(({ tableIds, since, bookingId }) => {
       const booking = bookingId === null ? null : guests.get(bookingId)!;
       const until = Date.parse(booking?.untilAt ?? walkInUntil(since));
@@ -112,10 +138,14 @@ export async function readRoom(
       from: Date.parse(b.arrivesAt),
       until: Date.parse(b.untilAt),
       layout: layoutOf.get(b.id)!,
-      zoneIds: b.wantedZoneId === null ? paintedZones(b) : [b.wantedZoneId],
-      zoneLimits: null,
+      zoneIds:
+        placesOf(b)?.zoneIds ?? (b.wantedZoneId === null ? paintedZones(b) : [b.wantedZoneId]),
+      zoneLimits: limitsOf(b),
       held: b.tables.flatMap((t) => (t.id === null ? [] : [t.id])),
-      mayMove: b.chosenBy === "waitron" && Date.parse(b.arrivesAt) >= movesFrom(now).getTime(),
+      mayMove:
+        b === guestSaves
+          ? !guest!.stays
+          : b.chosenBy === "waitron" && Date.parse(b.arrivesAt) >= movesFrom(now).getTime(),
     })),
   };
   return { waiting, layoutOf, inUse, question };
@@ -124,7 +154,7 @@ export async function readRoom(
 export async function settleRoom(
   tx: Transaction,
   room: BookingRoom,
-  ask: RoomDay & { wanted?: string; steps: number; looked?: ReadonlySet<string> },
+  ask: RoomDay & { steps: number; looked?: ReadonlySet<string> },
   losses?: Set<string>,
 ) {
   const { waiting, question } = await readRoom(tx, room, ask);
