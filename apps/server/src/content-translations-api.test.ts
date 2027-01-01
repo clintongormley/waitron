@@ -520,16 +520,11 @@ describe("saving a form after undoing a waiting translation", () => {
     const customerNames = { es: "First" };
     await suite.db.insert(kitchenCourses).values({ id, name: "Staff course", customerNames });
     const reviewedNames = { edits: [await undo("course", id)] };
-    expect(
-      (
-        await send(
-          "PATCH",
-          { customerNames, reviewedNames },
-          managerCookie,
-          "/management-api/courses/" + id,
-        )
-      ).status,
-    ).toBe(204);
+    const url = "/management-api/courses/" + id;
+    const missing = await send("PATCH", { reviewedNames }, managerCookie, url);
+    await error(missing, 400, "content.translation_invalid");
+    const saved = await send("PATCH", { customerNames, reviewedNames }, managerCookie, url);
+    expect(saved.status).toBe(204);
     expect(await suite.db.select().from(contentSuggestions)).toEqual([]);
   });
 

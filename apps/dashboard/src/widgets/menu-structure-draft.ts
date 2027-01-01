@@ -1,4 +1,3 @@
-import { translationCellKey } from "@waitron/menu/src/content-translation-types.js";
 import { FOLLOWING_FOLDER } from "@waitron/menu/src/include-folder-presentation.js";
 import {
   addDecimal,
@@ -513,10 +512,9 @@ export class MenuStructureDraft {
 
   input(): MenuStructureSaveInput & Review {
     const nodes = this.structure?.nodes ?? [];
-    const reviews = ownedNodes(nodes).flatMap(
+    const edits = ownedNodes(nodes).flatMap(
       (node: MenuStructureNode & Review) => node.reviewedNames?.edits ?? [],
     );
-    const edits = [...new Map(reviews.map((edit) => [translationCellKey(edit), edit])).values()];
     const placed = this.#removedPrices.size ? placedProducts(nodes) : undefined;
     return {
       ...(edits.length ? { reviewedNames: { edits } } : {}),

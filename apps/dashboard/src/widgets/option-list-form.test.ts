@@ -266,7 +266,8 @@ it("treats an unadded name as a draft and restores it when the operator discards
     (event as CustomEvent<{ accept(value: typeof coordinator): void }>).detail.accept(coordinator);
   document.body.addEventListener("wt-leave-coordinator", accept);
   try {
-    const { el, host } = await mount({ value: cooked });
+    const api = { getContentTranslationTargets: nameTargets([cooked], true) };
+    const { el, host } = await mount({ value: cooked, api });
     const submitted = record(host);
     await type(el, "new-option", "   ");
     expect(coordinator.isDirty()).toBe(false);
@@ -274,6 +275,7 @@ it("treats an unadded name as a draft and restores it when the operator discards
     await click(el, "save");
     expect(submitted).toEqual([]);
     expect(coordinator.isDirty()).toBe(true);
+    await editSecondName(el, "Choose doneness");
     await coordinator.request({ scopes: [el], reason: "navigation", proceed() {} });
     await el.updateComplete;
     expect(choose).toHaveBeenCalledOnce();

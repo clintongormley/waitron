@@ -3628,7 +3628,7 @@ it("stages no colour when the starting colour of a new top-level section is clea
   expect(structure(el).nodes?.at(-1)).toMatchObject({ internalName: "Ciders", color: null });
 });
 
-it("updates a reviewed name when reopening a section to edit its main name", async () => {
+it.each(["Typed later", "Cold drinks"])("reopens a reviewed section and saves %s", async (name) => {
   const target = { kind: "section", id: "s-drinks" };
   const config = { defaultLanguage: "es", languages: ["es", "en"] };
   const cells = config.languages.map((language) => ({
@@ -3639,25 +3639,32 @@ it("updates a reviewed name when reopening a section to edit its main name", asy
     eligible: true,
     text: language === "es" ? "Cold drinks" : "Something to drink",
   }));
-  const client = api({
-    getContentTranslationTargets: vi.fn().mockResolvedValue({
-      config,
-      rows: [{ ...target, name: "Drinks", cells }],
-      offers: [],
-    }),
-  });
+  const client = api(
+    {
+      getContentTranslationTargets: vi.fn().mockResolvedValue({
+        config,
+        rows: [{ ...target, name: "Drinks", cells }],
+        offers: [],
+      }),
+    },
+    [productNode("m-burger", "p-burger"), drinksNode("m-drinks")],
+  );
   const el = await mountLunch(client);
   for (const reopen of [false, true]) {
     await rowAction(el, "m-drinks", "edit");
     await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(true));
-    if (reopen) type(inModal(el, "new-section", 'wt-input[name="names-es"]'), "Typed later");
-    else await editName(q(el, '[data-test="section-form"]')!, 0, "Beverages");
+    if (reopen && name === "Typed later")
+      type(inModal(el, "new-section", 'wt-input[name="names-es"]'), name);
+    else await editName(q(el, '[data-test="section-form"]')!, 0, reopen ? name : "Beverages");
     await el.updateComplete;
     inModal(el, "new-section", '[data-test="new-section-save"]').click();
     await vi.waitFor(() => expect(modal(el, "new-section").open).toBe(false));
     await vi.waitFor(() => expect(location.pathname).toBe(LUNCH_PATH));
   }
+  await rowAction(el, "m-burger", "remove");
   await saveStructure(el);
+  if (name === "Cold drinks")
+    return expect(structureWrite(client)).not.toHaveProperty("reviewedNames");
   expect(structureWrite(client)).toMatchObject({
     reviewedNames: { edits: [expect.objectContaining({ language: "es", text: "Typed later" })] },
   });
