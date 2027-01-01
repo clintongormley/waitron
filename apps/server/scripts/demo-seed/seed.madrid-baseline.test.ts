@@ -779,6 +779,11 @@ for (const locale of ["en", "es"] as const) {
       expect(absence.changes).toEqual([]);
       delete absence.changes;
     }
+    const javier = Object.values(normalizedWork.employment_terms!).find(
+      (term) => term.pay_amount === 1100,
+    )!;
+    expect(javier.differences).toEqual({ allowanceEnabled: false });
+    javier.differences = {};
     for (const row of Object.values(normalizedWork.rule_profile_versions!)) {
       const { allowanceEnabled, maxPaidYearMinutes, maxAdditionalYearBasisPoints, ...original } =
         row.figures as Record<string, unknown>;
