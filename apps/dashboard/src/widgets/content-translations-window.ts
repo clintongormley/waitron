@@ -219,6 +219,7 @@ export class ContentTranslationWindow extends LitElement {
       }
       wt-input::part(help-text) {
         color: var(--wt-color-warning);
+        font-size: var(--wt-font-size-md);
       }
       .image-file {
         color: var(--wt-color-text-muted);
