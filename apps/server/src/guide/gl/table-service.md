@@ -754,8 +754,8 @@ Se o pagamento non tiña tícket nin factura cando o devolviches e SumUp confirm
 Se o provedor da tarxeta aínda non pode devolver o pagamento, neste intento non se devolveu
 diñeiro. Podes pechar a xanela e iniciar outra devolución máis tarde.
 
-Tras un cambio de emerxencia, pode que non poidas devolver o que quede dun pagamento que o servidor
-anterior devolvera en parte. Podes devolver outros pagamentos da conta.
+Tras un cambio de emerxencia, pode que non poidas devolver un pagamento, ou o que quede del, se o
+servidor anterior rexistrou unha devolución dese pagamento. Podes devolver outros pagamentos da conta.
 
 Unha vez feita a devolución, escolle **Mostra o xustificante** ao seu carón nos pagamentos da
 conta. Se abriches o xustificante desde **Cobra**, a parte dun comensal, a revisión de pratos,
@@ -916,8 +916,8 @@ En **Que se devolve?** tes tres opcións.
 - **Un importe**. Introduce co teclado o importe en **Importe que se devolve**, ata o saldo indicado.
 - **Propina** ou **Pago de máis**. Devolve parte ou a totalidade da propina ou do importe pagado de máis. Se o método de devolución escollido inclúe os dous importes, devólvese primeiro a propina. Se ao pechar o día quedou un importe pagado de máis, devólveo antes de devolver a propina.
 
-Tras un cambio de emerxencia, pode que non poidas devolver o que quede dun pagamento que o servidor
-anterior devolvera en parte. Podes devolver outros pagamentos da conta.
+Tras un cambio de emerxencia, pode que non poidas devolver un pagamento, ou o que quede del, se o
+servidor anterior rexistrou unha devolución dese pagamento.
 
 Se Waitron indica que faltan os artigos do tícket ou da factura, non pode rexistrar unha devolución de pratos nin dun importe. Non entregues os cartos en efectivo.
 

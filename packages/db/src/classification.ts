@@ -142,7 +142,7 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
   appendOnly(
     "returned_refund_matches",
     "ledger",
-    "the refund found at the card provider that each refund the old box handed back is; never corrected",
+    "the refund here that is the same money as each refund the old box handed back; never corrected",
   ),
   appendOnly(
     "sale_line_dishes",
