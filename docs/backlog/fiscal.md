@@ -193,7 +193,7 @@ VAT"). Using **Part payment** keeps a plain part payment and issues no invoice
 (`apps/server/src/bill-payments-api.test.ts`, "leaves €70.00 outstanding on a €120.00 bill,
 changes no line's price, and issues no invoice"). Printing the bill issues the ticket before
 payment; a payment after that is not an advance (question 2). Once the table's invoice that took an
-advance off is paid, or while its bill is left unpaid, the till refuses to correct the advance's own ticket (owner, 2026-11-20 14:26: "ok. it would be very weird for the staff to do
+advance off is paid, or while its bill is left unpaid (the watcher, 2026-12-24, A2327), the till refuses to correct the advance's own ticket (owner, 2026-11-20 14:26: "ok. it would be very weird for the staff to do
 this, but ok"; `advance.taken_off_final_invoice`, `apps/server/src/advance-taken-off.ts`). (2026-11-25: the two buttons became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md).)
 Since A1885 Route A ([plan](../superpowers/plans/2026-12-06-a1885-route-a.md)), an advance's money
 goes back through Give money back on the table's invoice that took it off: that can give back
@@ -1492,6 +1492,9 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   Counter, while it holds no money and no dish is marked served. It counts on the day it is made. It is not offered when
   the receipt is from before a restore, a takeover by the spare or a change of producer, as the old box may have
   cancelled or credited it already.
+- A bill left unpaid, then reopened and closed still owing, is off the unpaid list until the next night leaves it again
+  (A2529). A **paid** bill that a refund left owing is not left again: on a freed table, once reopened and closed
+  unchanged, it is in no list of **Bills** though Pay still asks for the money (run).
 - A Counter order holding money closes the same way; an unpaid one is cancelled, unless a dish was cancelled
   with its charge kept, which is charged. This replaces A2369's rule that one still owing stays open. One sent and then moved to a table keeps all its dishes, which the database does not let go:
   with none served it is cancelled whole, and with any served it is charged for all of them.

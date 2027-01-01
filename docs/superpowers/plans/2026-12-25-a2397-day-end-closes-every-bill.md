@@ -142,7 +142,7 @@ The row shows the whole extra (17.00). Until lane F's part and A1950 3-i-a's Reo
 
 ## 7. Reopening a bill the box left unpaid (PR 3)
 
-One refusal changes: a bill left unpaid by **the day close** may be reopened in place. One left unpaid by a person still refuses. 13 product lines. *Ran:*
+One refusal changes: a bill left unpaid by **the day close** may be reopened in place. One left unpaid by a person still refuses. _(2027-01-01, A2529: replaced, a bill a person left unpaid reopens in place too.)_ 13 product lines. *Ran:*
 
 | Left unpaid by the box | Then | Filed after | Paid next |
 |---|---|---|---|

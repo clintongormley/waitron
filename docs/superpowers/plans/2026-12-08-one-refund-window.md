@@ -593,6 +593,9 @@ that is not open again, kept so that each guest can have a receipt of their own 
 both boxes can still leave 0.00 at the tax agency for a bill paid once; the alert `bill.corrected_twice`
 names it (`apps/server/src/old-box-twice.test.ts`). Task 3.8 is not done until these are moved over._
 
+_2027-01-01 (A2529): `reopenBill` now takes a bill left unpaid, at a table or the Counter. The till's ⋮
+menu and Bills still use the old way for one until PR 2b._
+
 Coordination (the watcher's):
 
 - Lane F's held PR 2 remainder, PR 4b and PR 5 are re-planned against the spec (§6 of the spec).

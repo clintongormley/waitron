@@ -157,7 +157,7 @@ export async function recordUnpaidDeparture(
   if (issued === undefined && (await ordersWithUnfiredDish(tx, [req.billId])).has(req.billId))
     throw new AppError("unpaid_departure.unfired_dishes", { workingOrderId: req.billId });
   await refuseBillPaymentInFlight(tx, req.billId, bill.status);
-  // Left unpaid, the bill could not take the correction, which would then never file.
+  // Filing the correction reopens the bill in a person's name, so it would stop reading as left unpaid.
   if (issued !== undefined) await refuseWhileAdvanceCorrectionOpen(tx, req.billId);
   if (await isCancelled(tx, req.billId))
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });

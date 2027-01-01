@@ -492,9 +492,9 @@ async function reopenIfPrinted(
   assertMayReopenPrinted(device, { stopsDishes: false });
   await guardBillParty(tx, bill, { operatorId: operator.personId, ...sent.party }, { bump: false });
   await requireBillEditors(tx, [sent.fromBillId], operator.personId, sent.expectedEdits);
-  // A bill left unpaid is not reopened in place here (plan A1950, Task 3.8), nor one whose refusal would leave its discount where the till cannot yet remove it, nor an
-  // earlier day's for staff without `sale.rectify`, the till sending no holder's PIN yet (plan
-  // A1950, PR 3-i-a).
+  // A bill left unpaid is copied here until plan A1950's Task 3.8 moves it over; so is one whose
+  // refusal would leave its discount where the till cannot yet remove it, and an earlier day's for
+  // staff without `sale.rectify`, the till sending no holder's PIN yet (PR 3-i-a).
   if (
     (await isLeftUnpaid(tx, sent.fromBillId)) ||
     (await reopenWantsRectify(tx, deps, sent.fromBillId, operator.sessionId, operator.approver)) ||
