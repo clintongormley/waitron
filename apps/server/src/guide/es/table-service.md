@@ -1763,6 +1763,12 @@ Si la caja dice que una cuenta que ya tiene un pago no se puede cerrar como paga
 anterior, elige **Atrás** y después **No ha pagado**, y registra del mismo modo lo que los clientes
 pagaron en el servidor anterior. No lo cobres otra vez: pagarían dos veces.
 
+Si **Avisos** dice que una venta se corrigió en más de un servidor, compara la cuenta con lo que tomaron los clientes.
+Si el importe no es correcto, elige **Reabrir cuenta** y después **Cerrar**. Si en su lugar la caja ofrece **Cobrar**, por
+un dinero que los clientes no deben, regístralo como **Efectivo** sin cobrárselo. Después abre la cuenta cerrada en
+**Cuentas** y usa **Devolver** para devolver ese importe en efectivo. La cuenta seguirá mostrándolo como pendiente: no lo
+cobres. Si el importe sigue sin ser correcto, revísalo con tu asesor.
+
 ## Pedidos en línea para recoger {#copied-collection}
 
 Tras un traspaso de emergencia o una restauración, abre **Cuentas**.

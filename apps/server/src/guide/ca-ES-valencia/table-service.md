@@ -1775,6 +1775,12 @@ Si la caixa diu que un compte que ja té un pagament no es pot tancar com a paga
 anterior, tria **Arrere** i després **No ha pagat**, i registra de la mateixa manera el que els
 clients van pagar en el servidor anterior. No ho tornes a cobrar: els cobraries dos vegades.
 
+Si **Avisos** diu que una venda s’ha corregit en més d’un servidor, compara el compte amb el que van prendre els clients.
+Si l’import no és correcte, tria **Reobri el compte** i després **Tanca**. Si en lloc d’això la caixa oferix **Cobra**, per
+uns diners que els clients no deuen, registra’ls com a **Efectiu** sense cobrar-los. Després obri el compte tancat en
+**Comptes** i utilitza **Retorna** per a retornar eixe import en efectiu. El compte el continuarà mostrant com a pendent:
+no el cobres. Si l’import encara no és correcte, revisa’l amb el teu assessor.
+
 ## Comandes en línia per recollir {#copied-collection}
 
 Després d’un canvi d’emergència o d’una restauració, obre **Comptes**.

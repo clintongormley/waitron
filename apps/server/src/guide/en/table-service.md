@@ -1704,6 +1704,12 @@ If the till says a bill that already holds a payment cannot be closed as paid on
 choose **Back**, then **Not paid**, and record what the guests paid on the old box the same way.
 Do not take it again: that charges them twice.
 
+If **Alerts** says that a sale was corrected on more than one box, compare the bill with what the guests had. If
+its amount is wrong, choose **Reopen bill**, then **Close**. If the till offers **Pay** instead, for money the guests do
+not owe, record it as **Cash** without taking it from them. Then open the closed bill in **Bills** and use **Refund** to
+give that amount back in cash. The bill goes on showing it as owed: do not collect it. If the amount is still wrong,
+check it with your adviser.
+
 ## Online orders for collection {#copied-collection}
 
 After an emergency switch or a restore, open **Bills**.

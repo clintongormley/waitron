@@ -1820,6 +1820,12 @@ Se o punto de venda avisa de que non podes pechar como pagada no servidor anteri
 que xa ten un pagamento, escolle **Atrás** e logo **Sen pagar: conta normal**. Anota do mesmo
 xeito o que pagaron no servidor anterior. Non volvas cobralo porque pagarían dúas veces.
 
+Se **Avisos** di que unha venda se corrixiu en máis dun servidor, compara a conta co que tomaron os clientes. Se o
+importe non é correcto, escolle **Reabre a conta** e logo **Pecha**. Se no seu lugar o punto de venda ofrece **Cobra**, por
+un diñeiro que os clientes non deben, anótao como **Efectivo** sen cobrarllelo. Despois abre a conta pechada en **Contas** e
+usa **Devolve** para devolver ese importe en efectivo. A conta seguirá mostrándoo como pendente: non o cobres. Se o importe
+segue sen ser correcto, revísao coa túa asesoría.
+
 ## Pedidos en liña para recoller {#copied-collection}
 
 Tras un cambio de emerxencia ou unha restauración, abre **Contas**.
