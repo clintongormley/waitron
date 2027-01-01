@@ -241,6 +241,7 @@ export async function prepareNameReview(
     customerName?: Record<string, string> | null;
     abbreviation?: Record<string, string>;
   }[],
+  contributions?: TranslationContext["contributions"],
 ) {
   if (batch === undefined) return;
   const edits = checkedCells(batch);
@@ -255,7 +256,11 @@ export async function prepareNameReview(
     )
       throw new AppError("content.translation_invalid", {});
   }
-  const corrections = await advanceCorrectionSources(tx, edits, { config, required: [] });
+  const corrections = await advanceCorrectionSources(tx, edits, {
+    config,
+    required: [],
+    contributions,
+  });
   return async () => {
     await advanceCorrectedSources(tx, corrections);
     await settleReviewedNames(tx, edits);

@@ -8,6 +8,7 @@ export interface ImageFraming {
 }
 
 export interface ImageEditInput {
+  reviewedNames?: unknown;
   names: Record<string, string>;
   framing: ImageFraming;
   expectedRevision: number;

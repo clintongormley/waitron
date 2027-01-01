@@ -4,9 +4,17 @@ import { Hono } from "hono";
 import sharp from "sharp";
 import { eq, sql } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { CORE_MIGRATIONS, withTransaction, mediaBlobs, withFoldedPersonChanges } from "@waitron/db";
+import { resolveTranslationCells, writeContentLanguages } from "@waitron/menu";
+import { MEDIA_MODULE } from "./module.js";
+import {
+  contentSuggestions,
+  CORE_MIGRATIONS,
+  withTransaction,
+  mediaBlobs,
+  withFoldedPersonChanges,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedTaxpayer } from "@waitron/db/testing/seed.js";
+import { seedTaxpayer, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { hashPin, dashboardSessions, persons, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { ModuleRouteContext } from "@waitron/module";
@@ -93,6 +101,61 @@ async function fixture(
   };
   return { app, person: person!, image, headers, edit, multipart };
 }
+it("keeps a review on refusal and accepts a spelling correction with a replacement photo", async () => {
+  const { app, image, headers, edit, multipart } = await fixture(async () => rasters);
+  await seedVenueSettings(suite.db);
+  await withTransaction(suite.db, (tx) =>
+    writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "fr"] }),
+  );
+  await withTransaction(suite.db, (tx) =>
+    updateImage(tx, image.id, { names: { en: "First", fr: "Second" } }, "en"),
+  );
+  const ref = { kind: "image", id: image.id, field: "name", language: "en" } as const;
+  const cells = () =>
+    withTransaction(suite.db, (tx) =>
+      resolveTranslationCells(tx, [ref, { ...ref, language: "fr" }], {
+        fallbackLanguage: "en",
+        required: ["en"],
+        contributions: [MEDIA_MODULE.contentTranslations!],
+      }),
+    );
+  const { expected } = (await cells()).cells[0]!;
+  await suite.db.insert(contentSuggestions).values({
+    kind: "image",
+    itemId: image.id,
+    language: "en",
+    expected,
+    fixField: "en",
+    fixWrong: "First",
+    fixRight: "Changed",
+  });
+  const reviewedNames = { edits: [{ ...ref, expected, text: "Changed" }] };
+  const refused = await edit({
+    names: { en: "Different" },
+    framing: DEFAULT_FRAMING,
+    expectedRevision: 2,
+    reviewedNames,
+  });
+  expect(await refused.json()).toMatchObject({ error: { code: "content.translation_invalid" } });
+  expect(refused.status).toBe(400);
+  expect(await suite.db.select().from(contentSuggestions)).toHaveLength(1);
+  const form = multipart();
+  form.set("expectedRevision", "2");
+  form.set("names", JSON.stringify({ en: "Changed", fr: "Second" }));
+  form.set("reviewedNames", JSON.stringify(reviewedNames));
+  const saved = await app.request(`/management-api/images/${image.id}`, {
+    method: "PATCH",
+    headers,
+    body: form,
+  });
+  expect(saved.status).toBe(200);
+  expect(await suite.db.select().from(contentSuggestions)).toEqual([]);
+  const [main, other] = (await cells()).cells;
+  expect(main?.text).toBe("Changed");
+  expect(other).toMatchObject({ text: "Second" });
+  expect(other).not.toHaveProperty("was");
+});
+
 it("commits names, replacement, upload basename and adjusted framing in one request while retaining raw bytes", async () => {
   const rendered = vi.fn(async (bytes: Uint8Array) => {
     expect(await sharp(bytes).metadata()).toMatchObject({ width: 15, height: 10 });

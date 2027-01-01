@@ -1,9 +1,11 @@
 import { and, eq, sql } from "drizzle-orm";
 import { customThemes, nowIso, type Transaction, mediaBlobs, mediaImages } from "@waitron/db";
+import { prepareNameReview, readContentLanguages } from "@waitron/menu";
 import { departments } from "@waitron/venue-service";
 import { AppError, type ReceiptLogoRasters } from "@waitron/shared";
 import { validateFraming, type ImageEditInput } from "./framing.js";
 import {
+  imageTranslations,
   pruneBlobs,
   readImage,
   readImageBytes,
@@ -42,6 +44,16 @@ export async function saveImage(
     throw new AppError("image.changed", { imageId: id });
   const framing = validateFraming(edit.framing);
   const metadata = await validateImageMetadata(tx, edit, fallbackLanguage);
+  const settle =
+    edit.reviewedNames === undefined
+      ? undefined
+      : await prepareNameReview(
+          tx,
+          edit.reviewedNames,
+          await readContentLanguages(tx, fallbackLanguage),
+          [{ kind: "image", id, customerName: metadata.names }],
+          [imageTranslations],
+        );
   const originalFilename =
     edit.originalFilename === undefined
       ? current.originalFilename
@@ -110,6 +122,7 @@ export async function saveImage(
     .where(eq(mediaImages.id, id));
   if (sourceFilename !== current.sourceFilename)
     await pruneBlobs(tx, [current.sourceFilename.slice(0, 64)]);
+  await settle?.();
   return readImage(tx, id);
 }
 

@@ -1,9 +1,6 @@
 import { validateMediaConfiguration } from "./configuration-transfer.js";
 import { MEDIA_ROUTES } from "./routes.js";
-import { mediaImages } from "@waitron/db";
-import { sql } from "drizzle-orm";
-import { contentTranslationGap } from "@waitron/menu";
-import { normalizeImageMetadata, updateImage } from "./images.js";
+import { imageTranslations } from "./images.js";
 import type { ModulePermission, WaitronModule } from "@waitron/module";
 import type { ChangeSource } from "@waitron/shared";
 import { MEDIA_BACKUP_VERIFICATION } from "./backup-verification.js";
@@ -38,33 +35,5 @@ export const MEDIA_MODULE: WaitronModule = {
   configurationTransfer: MEDIA_CONFIGURATION_TRANSFER,
   permissions: MEDIA_PERMISSIONS,
   routes: MEDIA_ROUTES,
-  contentTranslations: {
-    kind: "image",
-    permission: "menu.manage",
-    href: "/images",
-    candidates(mainLanguage) {
-      const { id, names, originalFilename, filename } = mediaImages;
-      const mainName = sql`json_extract(${names}, ${`$."${mainLanguage}"`})`;
-      return sql`select ${id} as id,
-        coalesce(nullif(trim(${mainName}), ''), ${originalFilename}, ${filename}) as name,
-        ${names} as names from ${mediaImages}`;
-    },
-    async writeNames(tx, id, names, fallbackLanguage) {
-      await updateImage(tx, id, { names }, fallbackLanguage);
-    },
-    acceptsSuggestion(names, config) {
-      try {
-        return !contentTranslationGap([normalizeImageMetadata({ names }).names], config);
-      } catch {
-        return false;
-      }
-    },
-    suggestionSource(names, config) {
-      return (
-        [config.defaultLanguage, ...config.languages]
-          .map((language) => names[language]?.trim())
-          .find((text) => text) ?? ""
-      );
-    },
-  },
+  contentTranslations: imageTranslations,
 };
