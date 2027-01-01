@@ -194,8 +194,6 @@ export const basqueLanguageSettings = {
   "translations.previous": "Aurrekoa",
   "translations.next": "Hurrengoa",
   "translations.page": "{page} / {pages} orri",
-  "suggestions.waiting_fixes": "Berrikusi zain dauden zuzenketak eta oharrak ({count})",
-  "suggestions.fixes_filter": "Zuzenketak eta oharrak berrikusteko dituzten izenak agertzen dira.",
   "suggestions.fix_capacity": "Zure multzoak dagoeneko 100 eremu ditu.",
   "suggestions.use_fix": "Erabili zuzenketa",
   "suggestions.suggested": "Iradokizuna",

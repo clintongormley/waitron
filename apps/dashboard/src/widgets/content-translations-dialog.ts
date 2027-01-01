@@ -79,7 +79,6 @@ export class ContentTranslationsDialog extends LitElement {
   @property({ type: Boolean }) allNames = false;
   @property({ type: Boolean }) languageView = false;
   @property({ type: Boolean }) reviewNames = false;
-  @property({ type: Boolean }) reviewFixesOnOpen = false;
   @property({ attribute: false }) opener: HTMLElement | null = null;
   @state() private showEveryLanguage = false;
   @property({ type: Boolean }) open = false;
@@ -104,7 +103,6 @@ export class ContentTranslationsDialog extends LitElement {
   @state() private staleSuggestions = new Set<string>();
   readonly #discardedSuggestions = new Set<string>();
   @state() private suggestionError = "";
-  @state() private fixesFilter = false;
   #showChanged = false;
   #generation = 0;
   #readSequence = 0;
@@ -174,7 +172,6 @@ export class ContentTranslationsDialog extends LitElement {
       this.search = "";
       this.kind = "";
       this.staged = false;
-      this.fixesFilter = this.reviewFixesOnOpen;
       this.anchor = this.language;
       this.showEveryLanguage = !this.languageView;
       this.missing = this.allNames ? "all" : this.language;
@@ -240,7 +237,6 @@ export class ContentTranslationsDialog extends LitElement {
       await reader.open({
         width: this.width,
         languageView: this.languageView,
-        ...(this.reviewFixesOnOpen ? { waitingFixes: true } : {}),
         ...(this.allNames ? { missing: { mode: "all" } } : {}),
       });
       if (generation !== this.#generation || !this.open || !this.isConnected) return;
@@ -897,7 +893,6 @@ export class ContentTranslationsDialog extends LitElement {
         count === 0 &&
         !reader?.suggestions?.run?.waiting &&
         !reader?.suggestionError &&
-        !reader?.suggestions?.waitingFixes &&
         !reader?.suggestions?.suggestions.length);
     const fields =
       reader && config
@@ -963,20 +958,7 @@ export class ContentTranslationsDialog extends LitElement {
               reviewOnly
               .run=${reader?.suggestions?.run ?? null}
               .error=${this.suggestionError || (reader?.suggestionError ? codeMessage(codeOf(reader.suggestionError)) : "")}
-              .waitingFixes=${reader?.suggestions?.waitingFixes ?? 0}
               .reviewDisabled=${locked || this.reading || Boolean(this.suggestionAction)}
-              @review-fixes=${(event: Event) => {
-                event.stopPropagation();
-                if (locked || this.reading || this.suggestionAction) return;
-                this.missing = "all";
-                this.staged = false;
-                this.fixesFilter = true;
-                void this.#select({
-                  missing: { mode: "all" },
-                  waitingFixes: true,
-                  staged: false,
-                });
-              }}
             ></dashboard-content-suggestions-bar>`
       }
       ${
@@ -1019,7 +1001,6 @@ export class ContentTranslationsDialog extends LitElement {
                         (value) => {
                           this.#showChanged = true;
                           this.missing = value;
-                          this.fixesFilter = false;
                           this.staged = false;
                           const missing: MissingIn =
                             value === "any"
@@ -1035,7 +1016,6 @@ export class ContentTranslationsDialog extends LitElement {
                             this.anchor = missing.language;
                           void this.#select({
                             missing,
-                            waitingFixes: undefined,
                             staged: false,
                             anchor: this.anchor,
                           });
@@ -1098,7 +1078,6 @@ export class ContentTranslationsDialog extends LitElement {
                     : nothing
                 }
               </div>
-              ${this.fixesFilter ? html`<p role="status" data-test="fixes-filter-notice">${t("suggestions.fixes_filter")}</p>` : nothing}
               ${count >= 100 ? html`<p role=${count > 100 ? "alert" : "status"}>${t(count > 100 ? "translations.capacity" : "translations.batch_full")}</p>` : nothing}
               ${draft!.waitingCount > 0 && draft!.suggestedCount > 0 ? html`<p data-test="suggestion-capacity" role="status">${fill("suggestions.capacity", { shown: String(draft!.suggestedCount) })}</p>` : nothing}
               ${this.loading ? this.#firstRead.render() : nothing} ${fields}

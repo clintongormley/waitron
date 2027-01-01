@@ -410,7 +410,7 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. The one-item window remains to build. Descriptions need Cloud work and a quality trial before launch.
+- **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. Review shows one item at a time. Missing and Everything still use the paged editor. Descriptions need Cloud work and a quality trial before launch.
   [Design](superpowers/specs/2026-12-31-a2736-translations-one-at-a-time-design.md)
 
 ### Service periods, opening hours and departments

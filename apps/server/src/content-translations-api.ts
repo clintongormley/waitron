@@ -48,15 +48,7 @@ function query(c: Context): TranslationQuery {
   if (
     [...params.keys()].some(
       (key) =>
-        ![
-          ...repeated,
-          "missing",
-          "missingLanguage",
-          "kind",
-          "search",
-          "after",
-          "waitingFixes",
-        ].includes(key) ||
+        ![...repeated, "missing", "missingLanguage", "kind", "search", "after"].includes(key) ||
         (!repeated.includes(key) && params.getAll(key).length > 1),
     )
   )
@@ -84,15 +76,12 @@ function query(c: Context): TranslationQuery {
     (mode === "language" ? missingLanguage === null : missingLanguage !== null)
   )
     invalidQuery();
-  const waiting = params.get("waitingFixes");
-  if (waiting !== null && waiting !== "1") invalidQuery();
   return {
     languages,
     missing: mode === "language" ? { mode, language: missingLanguage! } : { mode },
     ...(params.has("kind") ? { kind: params.get("kind") as TranslationRef["kind"] } : {}),
     ...(params.has("search") ? { search: params.get("search")! } : {}),
     ...(params.has("after") ? { after: params.get("after")! } : {}),
-    ...(waiting === "1" ? { waitingFixes: true } : {}),
   };
 }
 function cells(c: Context): TranslationCellRef[] {

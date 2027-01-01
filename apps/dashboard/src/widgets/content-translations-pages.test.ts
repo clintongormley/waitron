@@ -52,7 +52,6 @@ const suggestions = (next: string | null = null): ContentSuggestionRead => ({
   config,
   required: [],
   configuration: "configuration-one",
-  waitingFixes: 2,
   run: null,
   suggestions: [],
   next,
@@ -67,7 +66,6 @@ const cursor = (id: string): string =>
       missing: { mode: "language", language: "es" },
       kind: null,
       search: "",
-      waitingFixes: false,
     },
     last: { kind: "product", id },
   });
@@ -382,13 +380,12 @@ describe("bounded multilingual translation reads", () => {
       kind: "unit",
       search: "kilo",
     });
-    await reader.select({ missing: { mode: "all" }, waitingFixes: true });
+    await reader.select({ missing: { mode: "all" } });
     expect(api.items).toHaveBeenLastCalledWith({
       languages: ["en", "es", "fr"],
       missing: { mode: "all" },
       kind: "unit",
       search: "kilo",
-      waitingFixes: true,
     });
     expect(api.items).toHaveBeenCalledTimes(3);
   });
@@ -779,10 +776,10 @@ describe("bounded multilingual translation reads", () => {
     expect(reader.readError).toBeInstanceOf(Error);
     expect(api.items).toHaveBeenCalledOnce();
   });
-  it("removes waiting-fix restriction when Missing in changes away from All names", async () => {
+  it("requests one language when Missing in changes away from All names", async () => {
     const { reader, api } = setup();
     await reader.open();
-    await reader.select({ missing: { mode: "all" }, waitingFixes: true });
+    await reader.select({ missing: { mode: "all" } });
     await reader.select({ missing: { mode: "language", language: "fr" } });
     expect(api.items).toHaveBeenLastCalledWith({
       languages: ["en", "es", "fr"],
@@ -1308,15 +1305,6 @@ describe("suggestions read again while a later page is displayed", () => {
     expect(api.suggestions.mock.calls).toEqual([[{}], [{}]]);
     expect(shown(reader)).toEqual(["001"]);
     expect(reader.suggestionQuery).toEqual({});
-  });
-
-  it("starts from the first page when the fixes filter changes", async () => {
-    const { reader, api } = await onPageTwo();
-    api.suggestions.mockResolvedValue(firstPage());
-    await reader.select({ missing: { mode: "all" }, waitingFixes: true });
-    expect(api.suggestions.mock.calls).toEqual([[{ fixesOnly: true }]]);
-    expect(shown(reader)).toEqual(["001"]);
-    expect(reader.suggestionQuery).toEqual({ fixesOnly: true });
   });
 
   it("publishes neither a displayed page answered after the editor closed nor its fault", async () => {

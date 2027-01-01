@@ -142,7 +142,6 @@ function fakeApi(state: Venue, overrides: Record<string, unknown> = {}) {
                   missing: "missing" in query ? query.missing : { mode: "all" },
                   kind: "kind" in query ? (query.kind ?? null) : null,
                   search: "search" in query ? (query.search?.trim() ?? "") : "",
-                  waitingFixes: "waitingFixes" in query && query.waitingFixes === true,
                 },
                 last: { kind: "product", id: rows.at(-1)!.id },
               })
@@ -159,7 +158,6 @@ function fakeApi(state: Venue, overrides: Record<string, unknown> = {}) {
       const end = start + state.suggestionPage;
       return {
         ...facts(),
-        waitingFixes: 0,
         run: null,
         service: "on" as const,
         cloudOrigin: null,

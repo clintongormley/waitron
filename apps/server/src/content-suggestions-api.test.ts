@@ -161,12 +161,10 @@ it("only shows and discards suggestions for kinds the editor can change", async 
   ]);
   const http = mount();
   const full = await read(http);
-  expect(full.waitingFixes).toBe(2);
   expect(full.suggestions.map(({ id }) => id)).toEqual(["bread", "course"]);
 
   await inTx((tx) => removeBuiltInPermissionForTest(tx, "manager", "venue.configure"));
   const menuOnly = await read(http);
-  expect(menuOnly.waitingFixes).toBe(1);
   expect(menuOnly.suggestions.map(({ id }) => id)).toEqual(["bread"]);
   await refused(await send(http, "DELETE", LIST + "/course"), 404, "content.suggestion_not_found");
   expect(await send(http, "DELETE", LIST + "/bread")).toHaveProperty("status", 200);
@@ -386,7 +384,6 @@ it("lists all suggestions with the run, the service and Cloud's origin, without 
       config: { defaultLanguage: "es", languages: ["es", "en"] },
       required: [],
       configuration: expect.any(String),
-      waitingFixes: 0,
       service: "on",
       cloudOrigin: CLOUD,
       next: null,
@@ -458,7 +455,6 @@ it("a read without Cloud says not_connected and has no Cloud origin", async () =
     config: { defaultLanguage: "es", languages: ["es", "en"] },
     required: [],
     configuration: expect.any(String),
-    waitingFixes: 0,
     service: "not_connected",
     cloudOrigin: null,
     run: null,
@@ -559,13 +555,12 @@ it("reads all-language metadata with no query and refuses the retired language f
     config: { defaultLanguage: "es", languages: ["es", "en"] },
     required: [],
     configuration: expect.any(String),
-    waitingFixes: 0,
     suggestions: [],
   });
   await refused(await send(http, "GET", `${LIST}?language=en`), 400, "content.translation_invalid");
 });
 
-it("forwards the last-examined cursor, configuration and fix filter, including empty pages", async () => {
+it("forwards the last-examined cursor and configuration, including empty pages", async () => {
   const id = await bread();
   const [note] = await suite.db
     .insert(contentSuggestions)
@@ -575,29 +570,26 @@ it("forwards the last-examined cursor, configuration and fix filter, including e
     Array.from({ length: 100 }, (_, i) => ({
       id: `a-${String(i).padStart(3, "0")}`,
       kind: "product" as const,
-      itemId: i === 0 ? id : `-gone-${String(i).padStart(3, "0")}`,
+      itemId: `-gone-${String(i).padStart(3, "0")}`,
       language: "en",
       text: "CLIENT English",
       expected: "{}",
     })),
   );
   const http = mount();
-  const response = await send(http, "GET", `${LIST}?fixesOnly=1`);
+  const response = await send(http, "GET", LIST);
   expect(response.status).toBe(200);
   const first = (await response.json()) as ContentSuggestionRead;
   expect(first.suggestions).toEqual([]);
   expect(first.next).toBe("product:-gone-099");
-  expect(first.waitingFixes).toBe(1);
   const params = new URLSearchParams({
     after: first.next!,
     configuration: first.configuration,
-    fixesOnly: "1",
   });
   const next = await send(http, "GET", `${LIST}?${params}`);
   expect(next.status).toBe(200);
   expect(await next.json()).toMatchObject({
     next: null,
-    waitingFixes: 1,
     suggestions: [{ id: note!.id, cell: null, expected: null, placeholder: true }],
   });
   await inTx((tx) =>
@@ -610,6 +602,7 @@ it("forwards the last-examined cursor, configuration and fix filter, including e
 });
 
 it.each([
+  "?fixesOnly=1",
   "?fixesOnly=0",
   "?fixesOnly=true",
   "?fixesOnly=",

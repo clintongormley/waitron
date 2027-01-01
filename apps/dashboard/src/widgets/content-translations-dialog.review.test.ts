@@ -59,7 +59,6 @@ const suggestions = (): ContentSuggestionRead => ({
   config,
   required: [],
   configuration: "configuration-one",
-  waitingFixes: 0,
   run: null,
   suggestions: [],
   next: "product:next",
@@ -74,7 +73,6 @@ const cursor = (id: string, query?: TranslationQuery) =>
       missing: query && "missing" in query ? query.missing : { mode: "language", language: "es" },
       kind: null,
       search: "",
-      waitingFixes: false,
     },
     last: { kind: "product", id },
   });

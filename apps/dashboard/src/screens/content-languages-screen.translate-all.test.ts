@@ -67,7 +67,6 @@ const read = (overrides: Partial<ContentSuggestionRead> = {}): ContentSuggestion
   config: { defaultLanguage: "en", languages: ["en", "es"] },
   required: [],
   configuration: "suggestion-config",
-  waitingFixes: 0,
   run: null,
   suggestions: [],
   next: null,
@@ -429,55 +428,34 @@ describe("Translate all on the Translations page", () => {
     expect(api.getContentSuggestions).toHaveBeenCalledTimes(reads);
   });
 
-  it.each([
-    ["suggestions", 0],
-    ["fixes", 2],
-  ] as const)(
-    "reviews waiting %s across the languages without another Translate all button",
-    async (mode, waitingFixes) => {
-      const { el, api } = await mount({
-        getContentSuggestions: vi.fn(async () =>
-          read({
-            waitingFixes,
-            run: run({ state: "done", waiting: 3 }),
-          }),
-        ),
-      });
-      const review = () =>
-        bar(el).shadowRoot!.querySelector<HTMLElement>(`[data-test=review-${mode}]`);
-      await vi.waitFor(() => expect(review()).not.toBeNull());
-      await userEvent.click(review()!);
-      const dialog = el.shadowRoot!.querySelector("dashboard-content-translations-dialog")!;
-      const fixes = mode === "fixes";
-      await vi.waitFor(() =>
-        expect(
-          dialog.shadowRoot!.querySelector(fixes ? "[name=jump]" : "[data-test=skip]"),
-        ).not.toBeNull(),
-      );
-      if (!fixes)
-        expect(api.getContentTranslationReferences).toHaveBeenCalledWith({
-          languages: ["en", "es"],
-          show: "review",
-        });
-      expect(api.getContentTranslationTargets).toHaveBeenCalledWith({
-        languages: ["en", "es"],
-        ...(fixes
-          ? { missing: { mode: "all" }, waitingFixes: true }
-          : { targets: [{ kind: "product", id: "one" }] }),
-      });
-      if (fixes) expect(api.getContentSuggestions).toHaveBeenCalledWith({ fixesOnly: true });
-      else expect(api.getContentSuggestions).toHaveBeenCalledWith();
-      expect(dialog.shadowRoot!.querySelector("[data-test=translate-all]")).toBeNull();
-      if (!fixes)
-        expect(dialog.shadowRoot!.querySelector("dashboard-content-suggestions-bar")).toBeNull();
-      else
-        expect(
-          dialog
-            .shadowRoot!.querySelector("dashboard-content-suggestions-bar")
-            ?.shadowRoot!.querySelector("[data-test=translate-all]"),
-        ).toBeNull();
-    },
-  );
+  it("reviews waiting suggestions across the languages without another Translate all button", async () => {
+    const { el, api } = await mount({
+      getContentSuggestions: vi.fn(async () =>
+        read({
+          run: run({ state: "done", waiting: 3 }),
+        }),
+      ),
+    });
+    const review = () =>
+      bar(el).shadowRoot!.querySelector<HTMLElement>(`[data-test=review-suggestions]`);
+    await vi.waitFor(() => expect(review()).not.toBeNull());
+    await userEvent.click(review()!);
+    const dialog = el.shadowRoot!.querySelector("dashboard-content-translations-dialog")!;
+    await vi.waitFor(() =>
+      expect(dialog.shadowRoot!.querySelector("[data-test=skip]")).not.toBeNull(),
+    );
+    expect(api.getContentTranslationReferences).toHaveBeenCalledWith({
+      languages: ["en", "es"],
+      show: "review",
+    });
+    expect(api.getContentTranslationTargets).toHaveBeenCalledWith({
+      languages: ["en", "es"],
+      targets: [{ kind: "product", id: "one" }],
+    });
+    expect(api.getContentSuggestions).toHaveBeenCalledWith();
+    expect(dialog.shadowRoot!.querySelector("[data-test=translate-all]")).toBeNull();
+    expect(dialog.shadowRoot!.querySelector("dashboard-content-suggestions-bar")).toBeNull();
+  });
 
   it("offers both actions while items wait, even during a new run, then removes the bar", async () => {
     setLocale("en-GB");

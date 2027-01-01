@@ -425,7 +425,6 @@ describe("DashboardApi routes", () => {
       config: { defaultLanguage: "es", languages: ["es", "ca-ES-valencia"] },
       required: [],
       configuration: "configuration &1",
-      waitingFixes: 0,
       run: null,
       suggestions: [],
       next: null,
@@ -446,7 +445,6 @@ describe("DashboardApi routes", () => {
       api.getContentSuggestions({
         after: "s 1&x",
         configuration: "configuration &1",
-        fixesOnly: true,
       }),
     ).resolves.toEqual(read);
     await expect(api.discardContentSuggestion("a/b c")).resolves.toEqual({ deleted: "a/b c" });
@@ -455,7 +453,7 @@ describe("DashboardApi routes", () => {
       ["/management-api/content-suggestions/jobs", "POST", {}],
       ["/management-api/content-suggestions", "GET", undefined],
       [
-        "/management-api/content-suggestions?after=s+1%26x&configuration=configuration+%261&fixesOnly=1",
+        "/management-api/content-suggestions?after=s+1%26x&configuration=configuration+%261",
         "GET",
         undefined,
       ],

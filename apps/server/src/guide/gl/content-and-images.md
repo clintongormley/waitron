@@ -108,16 +108,13 @@ na parte superior de Traducións para pedir suxestións para os nomes que faltan
 campos baleiros, deixa os interruptores desactivados e preme **Acepta**. Activa o que
 corresponda se tamén queres substituír traducións ou corrixir nomes no idioma principal.
 
-Escolle **Revisa** para abrilas no editor. Enchen os campos baleiros como borradores coa
-marca **Suxestión**, co mesmo límite de 100 campos por lote e sen substituír o que escribiches.
-Introduce ti as abreviaturas das unidades e os nomes das imaxes sen nome. Ata que premas
-**Garda os cambios**, nada queda gardado. Con **Descarta a suxestión** retiras unha que non che
-interese. Se pechas a xanela, as suxestións sen aceptar seguen dispoñibles para máis adiante.
+Escolle **Revisa** para ver un elemento de cada vez. En **Idiomas**, escolle que traducións
+queres ver xunto ao idioma principal. Edita a suxestión en morado ou preme a frecha para
+recuperar o nome anterior. **Gardar e seguinte** garda os nomes do elemento nos idiomas visibles.
+**Omite** deixa as suxestións pendentes. Para corrixir un nome do persoal, preme o nome do
+elemento para abrilo.
 
-Para aplicar unha corrección ortográfica, preme **Usa a corrección**. O editor comproba o último
-nome gardado antes de preparar o cambio. Unha corrección desactualizada non pode substituír o que
-editaches. Se é un nome para o persoal, ábrese o editor dese elemento. Usa **Todos os nomes** para
-atopar correccións de elementos que xa teñen todas as traducións. Cando **Traduce todo** remata
+Cando **Traduce todo** remata
 ou se detén a medio camiño, a campá de alertas indica cantos elementos che quedan por revisar.
 Un prato conta unha soa vez aínda que teña suxestións en tres idiomas.
 

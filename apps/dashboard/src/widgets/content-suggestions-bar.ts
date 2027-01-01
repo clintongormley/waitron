@@ -49,9 +49,6 @@ export class ContentSuggestionsBar extends LitElement {
         grid-column: 1 / -1;
         grid-row: 3;
       }
-      :host([page]) .fixes {
-        justify-self: start;
-      }
       :host([page]) .start {
         grid-column: 2;
         grid-row: 1;
@@ -96,7 +93,6 @@ export class ContentSuggestionsBar extends LitElement {
   /** The last press was answered with no run: nothing was left to send. */
   @property({ attribute: false }) nothing = false;
   @property({ attribute: false }) cloudOrigin: string | null = null;
-  @property({ type: Number }) waitingFixes = 0;
   @property({ type: Boolean }) loadingNames = false;
   @property({ type: Boolean }) reviewDisabled = false;
   @property({ type: Boolean }) reviewOnly = false;
@@ -189,24 +185,6 @@ export class ContentSuggestionsBar extends LitElement {
       <slot name="heading"></slot>
       <slot name="intro"></slot>
       ${lines.length || this.error ? html`<div class="lines">${lines} ${formMessage(this.error)}</div>` : nothing}
-      ${
-        this.waitingFixes > 0
-          ? html`<wt-button
-              class="fixes"
-              data-test="review-fixes"
-              variant=${this.page || this.reviewDisabled ? "secondary" : "primary"}
-              ?disabled=${this.reviewDisabled}
-              @click=${(event: MouseEvent) => {
-                event.stopPropagation();
-                if (!this.reviewDisabled)
-                  this.dispatchEvent(
-                    new CustomEvent("review-fixes", { bubbles: true, composed: true }),
-                  );
-              }}
-              >${fill("suggestions.waiting_fixes", { count: String(this.waitingFixes) })}</wt-button
-            >`
-          : nothing
-      }
       ${
         this.reviewOnly
           ? nothing

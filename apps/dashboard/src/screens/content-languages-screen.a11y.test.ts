@@ -40,7 +40,6 @@ function stubApi(
       config: { defaultLanguage: "es", languages: ["es", "ca", "en"] },
       required: [],
       configuration: "suggestion-config",
-      waitingFixes: 0,
       run: null,
       suggestions: [],
       next: null,

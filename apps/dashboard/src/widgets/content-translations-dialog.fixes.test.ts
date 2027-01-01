@@ -102,7 +102,6 @@ async function mount(
       config,
       required: [],
       configuration: _query.configuration ?? "config-one",
-      waitingFixes: views.length,
       run: null,
       suggestions: views,
       next: null,
@@ -418,48 +417,6 @@ describe("suggestion notes and discard", () => {
   });
 });
 
-it("discovers waiting fixes on complete rows by explicitly switching Missing in to All names", async () => {
-  await page.viewport(390, 700);
-  expect(window.innerWidth).toBe(390);
-  const { el, api } = await mount();
-  const bar = el.shadowRoot!.querySelector("dashboard-content-suggestions-bar")!;
-  await bar.updateComplete;
-  const review = bar.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    "[data-test=review-fixes]",
-  );
-  expect(review).toBeTruthy();
-  review!.click();
-  await vi.waitFor(() =>
-    expect(api.getContentTranslationTargets).toHaveBeenCalledWith({
-      languages: ["en", "es"],
-      missing: { mode: "all" },
-      waitingFixes: true,
-    }),
-  );
-  await vi.waitFor(() =>
-    expect(api.getContentSuggestions).toHaveBeenCalledWith({ fixesOnly: true }),
-  );
-  expect(
-    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>('[name="missing"]')!.value,
-  ).toBe("all");
-  expect(el.shadowRoot!.querySelector("[data-test=fixes-filter-notice]")?.textContent).toContain(
-    t("suggestions.fixes_filter"),
-  );
-  expect(field(el).value).toBe("Croqette");
-  expect(api.saveContentTranslations).not.toHaveBeenCalled();
-  el.shadowRoot!.querySelector('[name="missing"]')!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "all" }, bubbles: true, composed: true }),
-  );
-  await vi.waitFor(() =>
-    expect(api.getContentTranslationTargets).toHaveBeenLastCalledWith({
-      languages: ["en", "es"],
-      missing: { mode: "all" },
-    }),
-  );
-  await vi.waitFor(() => expect(api.getContentSuggestions).toHaveBeenLastCalledWith({}));
-  expect(el.shadowRoot!.querySelector("[data-test=fixes-filter-notice]")).toBeNull();
-});
-
 it("uses passive reads for Use fix and the active client only for saving and discard", async () => {
   const first = await mount();
   const passive = {
@@ -554,7 +511,6 @@ it("stages a still-fresh fix with the latest token after an unrelated language i
       config: settings(),
       required: [],
       configuration: configuration(),
-      waitingFixes: 1,
       run: null,
       next: null,
       service: "on",
@@ -796,7 +752,6 @@ it("rechecks the displayed suggestion page without returning to the first page",
       config,
       required: [],
       configuration: "config-one",
-      waitingFixes: 1,
       run: null,
       service: "on",
       cloudOrigin: null,

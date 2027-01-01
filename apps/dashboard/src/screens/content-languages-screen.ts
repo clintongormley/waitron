@@ -161,7 +161,7 @@ export class ContentLanguagesScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canViewVenue = false;
   @state() private allNames = false;
-  @state() private review: "suggestions" | "fixes" | null = null;
+  @state() private review = false;
   @state() private suggestions: ContentSuggestionRead | null = null;
   @state() private suggestionReadError: { error: unknown } | null = null;
   @state() private suggestionActionError = "";
@@ -421,14 +421,14 @@ export class ContentLanguagesScreen extends LitElement {
     if (this.#url.read("dashboard") !== "translations") return;
     const code = this.#url.read("language");
     if (code === null) {
-      if (this.review === null) this.translating = false;
+      if (!this.review) this.translating = false;
       return;
     }
     if (!this.config || !this.rules) return;
     const allNames = this.#url.read("view") !== "missing";
     if (
       this.translating &&
-      this.review === null &&
+      !this.review &&
       this.translationLanguage === code &&
       this.allNames === allNames
     )
@@ -441,12 +441,12 @@ export class ContentLanguagesScreen extends LitElement {
       return;
     }
     this.languageLinkUnavailable = false;
-    this.#open(code, allNames, null, this.opener);
+    this.#open(code, allNames, false, this.opener);
   }
 
   #closed(): void {
     this.translating = false;
-    if (this.review === null) {
+    if (!this.review) {
       void this.#languageEntry.close(this.translationLanguage, ["view"]);
     }
   }
@@ -454,7 +454,7 @@ export class ContentLanguagesScreen extends LitElement {
   #open(
     language: string,
     allNames: boolean,
-    review: typeof this.review = null,
+    review = false,
     opener: HTMLElement | null = null,
   ): void {
     if (!this.config || !this.rules) return;
@@ -687,13 +687,11 @@ export class ContentLanguagesScreen extends LitElement {
         .nothing=${this.nothingMissing}
         .error=${this.suggestionActionError + this.#remainder}
         .cloudOrigin=${this.suggestions?.cloudOrigin ?? null}
-        .waitingFixes=${this.suggestions?.waitingFixes ?? 0}
         .loadingNames=${this.accepting && !this.selection}
         .reviewDisabled=${!this.config || !this.rules || (this.accepting && !this.selection)}
         @accept-all=${(event: CustomEvent<HTMLElement>) => void this.#confirmNames(event.detail)}
         @translate-all=${() => void this.#startRun()}
-        @review-suggestions=${() => this.#open(this.config?.defaultLanguage ?? "", true, "suggestions")}
-        @review-fixes=${() => this.#open(this.config?.defaultLanguage ?? "", true, "fixes")}
+        @review-suggestions=${() => this.#open(this.config?.defaultLanguage ?? "", true, true)}
         ><h1 slot="heading">${t("content_languages.title")}</h1>
         <p class="help" slot="intro">
           ${
@@ -765,10 +763,9 @@ export class ContentLanguagesScreen extends LitElement {
                 .language=${this.translationLanguage}
                 .allNames=${this.allNames}
                 .opener=${this.opener}
-                .languageView=${this.review === null}
-                .reviewNames=${this.review === "suggestions"}
+                .languageView=${!this.review}
+                .reviewNames=${this.review}
                 @translation-reviewed=${() => void this.#loadGaps()}
-                .reviewFixesOnOpen=${this.review === "fixes"}
                 @translations-closed=${(event: Event) => {
                   event.stopPropagation();
                   this.#closed();

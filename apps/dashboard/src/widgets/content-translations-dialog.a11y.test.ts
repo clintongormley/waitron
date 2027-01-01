@@ -51,7 +51,6 @@ const suggestions = (views: ContentSuggestionView[] = []) => ({
   config,
   required: [],
   configuration: "config-one",
-  waitingFixes: 0,
   run: null,
   suggestions: views,
   next: null,

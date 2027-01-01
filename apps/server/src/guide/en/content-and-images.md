@@ -104,15 +104,12 @@ Choose **Accept all** to see how many names you can fill in each language. Leave
 switches off to fill only blanks, then choose **Accept**. Turn on a switch if you also want
 to replace existing translations or correct names in your main language.
 
-Choose **Review** to open them in the editor. Suggestions fill empty fields as drafts marked **Suggested**, within the same 100-field
-batch limit, and do not replace text you typed. Enter unit abbreviations and names for unnamed
-images yourself. Nothing is saved until you choose **Save changes**. **Discard suggestion**
-removes one you do not want; closing the dialog leaves unaccepted suggestions available for later.
+Choose **Review** to check one item at a time. Use **Languages** to choose which translations
+to see alongside your main language. Edit a purple suggestion or use its arrow to restore the
+previous name. **Save and next** saves this item in the languages shown. **Skip** leaves its
+suggestions waiting. To correct a staff name, open the item from its name.
 
-A spelling correction waits for **Use fix**. Selecting it checks the latest saved name before
-staging the correction in this editor. An out-of-date fix cannot replace your own edit, and a
-correction to a staff name takes you to its existing editor. Use **All names** to find corrections
-on items that have no missing translations. When Translate all stops, even part-way through,
+When Translate all stops, even part-way through,
 the alerts bell tells you how many items you still need to review. A dish counts once even if
 it has suggestions in three languages.
 

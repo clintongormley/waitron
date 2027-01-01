@@ -3,7 +3,6 @@ import { AppError, mainContentLanguages, TRANSLATION_GAP_KINDS as KINDS } from "
 import { sql, type SQL } from "drizzle-orm";
 import {
   namedRows,
-  waitingNote,
   translationParent,
   blankIn,
   LIVE_CANDIDATE,
@@ -70,7 +69,6 @@ interface Filter {
   missing: MissingIn;
   kind: TranslationRef["kind"] | null;
   search: string;
-  waitingFixes: boolean;
 }
 function checkedQuery(
   query: unknown,
@@ -78,11 +76,7 @@ function checkedQuery(
   languageLimit = 8,
 ): { languages: string[]; targets: TranslationRef[] } | { filter: Filter; after?: string } {
   if (
-    !keys(
-      query,
-      ["languages"],
-      ["targets", "missing", "kind", "search", "after", "waitingFixes"],
-    ) ||
+    !keys(query, ["languages"], ["targets", "missing", "kind", "search", "after"]) ||
     !Array.isArray(query.languages) ||
     query.languages.length < 1 ||
     query.languages.length > languageLimit ||
@@ -110,9 +104,7 @@ function checkedQuery(
     (Object.hasOwn(query, "kind") && !KINDS.includes(query.kind as TranslationRef["kind"])) ||
     (Object.hasOwn(query, "search") &&
       (typeof query.search !== "string" || query.search.trim().length > 200)) ||
-    (Object.hasOwn(query, "after") && typeof query.after !== "string") ||
-    (Object.hasOwn(query, "waitingFixes") &&
-      (query.waitingFixes !== true || query.missing.mode !== "all"))
+    (Object.hasOwn(query, "after") && typeof query.after !== "string")
   )
     invalid();
   return {
@@ -121,7 +113,6 @@ function checkedQuery(
       missing: query.missing,
       kind: (query.kind as TranslationRef["kind"] | undefined) ?? null,
       search: (query.search as string | undefined)?.trim() ?? "",
-      waitingFixes: query.waitingFixes === true,
     },
     ...(query.after === undefined ? {} : { after: query.after as string }),
   };
@@ -146,14 +137,13 @@ function cursor(
     invalid();
   const old = value.filter;
   if (
-    !keys(old, ["languages", "missing", "kind", "search", "waitingFixes"]) ||
+    !keys(old, ["languages", "missing", "kind", "search"]) ||
     !missing(old.missing) ||
     !Array.isArray(old.languages) ||
     old.languages.length !== filter.languages.length ||
     old.languages.some((l, i) => l !== filter.languages[i]) ||
     old.kind !== filter.kind ||
     old.search !== filter.search ||
-    old.waitingFixes !== filter.waitingFixes ||
     old.missing.mode !== filter.missing.mode ||
     (old.missing.mode === "language" &&
       (filter.missing.mode !== "language" || old.missing.language !== filter.missing.language)) ||
@@ -187,13 +177,10 @@ function filtered(
   const search = filter.search
     ? sql`waitron_search_rank(${filter.search}, ${sql.join(searchParts, sql`, `)}) is not null`
     : sql`1`;
-  const fixes = filter.waitingFixes
-    ? sql`exists (select 1 from content_suggestions s where s.kind = candidates.kind and s.item_id = candidates.id and ${waitingNote(sql`candidates.name`)})`
-    : sql`1`;
   return sql`with candidates as (${namedRows(undefined, filter.kind ? kinds.filter((kind) => kind === filter.kind) : kinds, settings)}), filtered as (
     select kind, id, name, owner, owner_name, owner_kind, ${POSITION} as position from candidates
     where ${LIVE_CANDIDATE} and (kind <> 'included_menu' or exists (select 1 from json_each(names)))
-      and ${missingIn} and ${search} and ${fixes}
+      and ${missingIn} and ${search}
   )`;
 }
 type ItemRow = Pick<NamedRow, "kind" | "id" | "name" | "owner" | "owner_name" | "owner_kind">;

@@ -245,7 +245,7 @@ it("counts an unnamed image in each base language and saves its translation as a
   );
 });
 
-it("counts an image placeholder in Review fixes", async () => {
+it("shows an image placeholder in the suggestions", async () => {
   const prepared = await samplePreparedImage({ width: 21 });
   const { image } = await app((tx) =>
     uploadImage(tx, { image: prepared, names: { es: "Dessert" } }),
@@ -255,11 +255,9 @@ it("counts an image placeholder in Review fixes", async () => {
     .values({ kind: "image", itemId: image.id, placeholder: true });
   const context = translationContextFor({ venueLocale: "es-ES", modules: ALL_MODULES });
 
-  expect(await app((tx) => listContentSuggestions(tx, { fixesOnly: true }, context))).toMatchObject(
-    {
-      waitingFixes: 1,
-    },
-  );
+  expect(await app((tx) => listContentSuggestions(tx, {}, context))).toMatchObject({
+    suggestions: [{ kind: "image", itemId: image.id, placeholder: true }],
+  });
 });
 
 it("reports the language of an image name that is too long in a mixed-language save", async () => {
@@ -1253,6 +1251,7 @@ describe("bounded multilingual translation HTTP contract", () => {
     "?missing=all&kind=unit&kind=product",
     "?missing=all&search=x&search=y",
     "?target=unit:x&missing=all",
+    "?missing=all&waitingFixes=1",
     "?missing=any&waitingFixes=1",
     "?missing=all&waitingFixes=true",
     "?missing=all&waitingFixes=1&waitingFixes=1",

@@ -186,8 +186,6 @@ export const galicianLanguageSettings = {
   "translations.previous": "Anterior",
   "translations.next": "Seguinte",
   "translations.page": "Páxina {page} de {pages}",
-  "suggestions.waiting_fixes": "Revisa {count} correccións e notas pendentes",
-  "suggestions.fixes_filter": "Amósanse os nomes con correccións e notas pendentes.",
   "suggestions.fix_capacity": "O teu lote xa ten 100 campos.",
   "suggestions.use_fix": "Usa a corrección",
   "suggestions.suggested": "Suxestión",

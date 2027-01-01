@@ -170,8 +170,6 @@ export const catalanLanguageSettings = {
   "translations.next": "Següent",
   "translations.page": "Pàgina {page} de {pages}",
 
-  "suggestions.waiting_fixes": "Revisa {count} correccions i notes pendents",
-  "suggestions.fixes_filter": "Es mostren els noms amb correccions o notes pendents.",
   "suggestions.fix_capacity": "Ja hi ha 100 camps editats.",
   "suggestions.use_fix": "Aplica la correcció",
   "suggestions.suggested": "Suggeriment",

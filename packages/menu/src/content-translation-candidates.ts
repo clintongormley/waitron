@@ -147,9 +147,3 @@ export function liveTranslationRows(
 ): SQL {
   return sql`select * from (${namedRows(undefined, kinds, sources)}) where ${LIVE_CANDIDATE}`;
 }
-
-export function waitingNote(staffName: SQL): SQL {
-  return sql`(s.placeholder = 1 or s.fix_field <> 'internal' or
-    (s.fix_field = 'internal' and instr(case when instr(s.fix_right, s.fix_wrong) > 0
-      then replace(${staffName}, s.fix_right, ' ') else ${staffName} end, s.fix_wrong) > 0))`;
-}

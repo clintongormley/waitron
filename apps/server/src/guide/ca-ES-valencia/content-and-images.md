@@ -106,16 +106,13 @@ Tria **Accepta-ho tot** per veure quants noms pots completar en cada idioma. Per
 només els camps buits, deixa els interruptors desactivats i prem **Accepta**. Activa el que
 corresponga si també vols substituir traduccions o corregir noms en l’idioma principal.
 
-Tria **Revisa** per obrir-los a l’editor. Omplen camps buits com a esborranys
-marcats amb **Suggeriment**, dins del mateix límit de 100 camps, i respecten el text que has
-escrit. Escriu tu les abreviatures de les unitats i els noms de les imatges sense nom. Fins que
-no tries **Guarda els canvis** no es guarda res. Amb **Descarta el suggeriment** en pots traure un.
-Si tanques la finestra, els suggeriments pendents continuen disponibles.
+Tria **Revisa** per veure un element cada vegada. A **Idiomes**, tria quines traduccions vols
+veure al costat de l’idioma principal. Edita el suggeriment de color morat o prem la fletxa per
+recuperar el nom anterior. **Guarda i següent** guarda els noms de l’element en els idiomes visibles.
+**Omet** deixa els suggeriments pendents. Per corregir un nom del personal, prem el nom de
+l’element per obrir-lo.
 
-Per aplicar una correcció ortogràfica, tria **Aplica la correcció**. Abans d’afegir-la a
-l’esborrany, l’editor comprova l’últim nom guardat. Una correcció desfasada no pot substituir
-el teu canvi. Si afecta el nom del personal, s’obri l’editor corresponent. A **Tots els noms**
-també trobaràs les correccions d’elements amb totes les traduccions. Quan s’atura **Traduïx-ho
+Quan s’atura **Traduïx-ho
 tot**, encara que siga a mig fer, la campana d’avisos indica quants elements et queden per revisar.
 Un plat compta una sola vegada encara que tinga suggeriments en tres idiomes.
 
