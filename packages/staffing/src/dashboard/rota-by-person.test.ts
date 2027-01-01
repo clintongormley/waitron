@@ -83,7 +83,15 @@ async function useViewport(width: number, height: number) {
 describe("the Rota by person", () => {
   it.each(["1280px", "390px"])("shows leave on an otherwise empty day at %s", async (width) => {
     const { root } = await mount(false, width, (week) => {
-      week.absences = [{ personId: "ibra", startsOn: week.week, endsOn: week.week }];
+      week.absences = [
+        {
+          id: "leave-ibra",
+          kind: "leave",
+          personId: "ibra",
+          startsOn: week.week,
+          endsOn: week.week,
+        },
+      ];
       return week;
     });
     const row = root.querySelector("[data-person=ibra]")!;
