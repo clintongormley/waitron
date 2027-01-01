@@ -118,6 +118,7 @@ describe("offerAt", () => {
       sitting: false,
       asks: null,
       asksLimit: null,
+      stays: false,
     });
   });
 
