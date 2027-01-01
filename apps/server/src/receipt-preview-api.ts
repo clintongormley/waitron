@@ -83,8 +83,8 @@ type Marks = ReceiptPreviewResponse["marks"];
  * end, which belong to the section a part opens or closes. While the line after a mark draws the
  * same as the mark's first line, the mark moves down a line, so a part whose lines draw the same
  * as the lines after it is marked on the last such place.
- * Holds while the receipt sends no native `qr()` and the preview drops no picture
- * (`omittedGraphics`), so picture n is the preview's nth image.
+ * Holds while the preview drops no picture (`omittedGraphics`), so picture n is the preview's nth
+ * image.
  */
 export function previewMarks(
   preview: PrintJobPreview,

@@ -2578,7 +2578,6 @@ describe("DashboardApi — printing (agents + printers + jobs)", () => {
   it("getPrintJobPreview GETs the selected job preview", async () => {
     const preview = {
       text: "Receipt",
-      qrData: [],
       blocks: [{ kind: "text", text: "Receipt" }],
       omittedGraphics: false,
       truncated: false,

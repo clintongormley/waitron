@@ -362,7 +362,6 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
       widthDots: 512,
       columns: 42,
       text: "Receipt",
-      qrData: [],
       blocks: [{ kind: "text", text: "Receipt" }],
       omittedGraphics: false,
       truncated: false,

@@ -5,7 +5,7 @@ import type { ThemeLogoPrint } from "../api/email-theme-api.js";
 import { t } from "../i18n/t.js";
 
 type ImageBlock = Extract<PrintPreviewBlock, { kind: "image" }>;
-/** Images drawn as one picture: a QR code alone, or a run of other images of one width. */
+/** Images drawn as one picture: a run of one width and alignment. */
 type ImageRun = { kind: "images"; blocks: ImageBlock[]; height: number; url?: string };
 type Piece = Exclude<PrintPreviewBlock, ImageBlock> | ImageRun;
 /** A piece and the index of its first block in the job. */
@@ -39,8 +39,6 @@ function runs(blocks: readonly PrintPreviewBlock[], breaks: ReadonlySet<number>)
       run !== undefined &&
       first !== undefined &&
       !breaks.has(index) &&
-      first.qrData === undefined &&
-      block.qrData === undefined &&
       first.width === block.width &&
       first.align === block.align &&
       run.height + block.height <= MAX_RUN_HEIGHT
@@ -55,8 +53,6 @@ function runs(blocks: readonly PrintPreviewBlock[], breaks: ReadonlySet<number>)
 }
 
 function altText(run: ImageRun): string {
-  const qrData = run.blocks[0]!.qrData;
-  if (qrData !== undefined) return `${t("printers.preview_qr_data")}: ${qrData}`;
   const lines = run.blocks.flatMap((block) => (block.text === undefined ? [] : [block.text]));
   return lines.length > 0 ? lines.join("\n").trim() : t("printers.preview_image");
 }

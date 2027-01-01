@@ -3590,7 +3590,7 @@ describe("mountPrintApi — management: recent jobs", () => {
     const path = `/management-api/print-jobs/${jobId}/preview`;
     const preview = await send(app, "GET", path, { cookie: managerCookie });
     expect(preview.status).toBe(200);
-    expect(await preview.json()).toMatchObject({ text: "Receipt <safe>\n", qrData: [] });
+    expect(await preview.json()).toMatchObject({ text: "Receipt <safe>\n" });
     expect((await send(app, "GET", path)).status).toBe(401);
     expect((await send(app, "GET", path, { cookie: staffCookie })).status).toBe(403);
     expect(

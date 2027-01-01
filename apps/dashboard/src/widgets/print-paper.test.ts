@@ -29,7 +29,6 @@ const preview: PrintJobPreview = {
   columns: 2,
   text: "A\nB\nC\nD\n",
   blocks: [line("A"), line("B"), line("C"), line("D"), { kind: "cut" }],
-  qrData: [],
   omittedGraphics: false,
   truncated: false,
   unsupported: false,

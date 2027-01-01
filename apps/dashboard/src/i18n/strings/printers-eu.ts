@@ -151,7 +151,6 @@ export const basquePrinters = {
   "printers.preview_invoice_page": "Fakturaren {page}. orria",
   "printers.preview_paper": "Tiketetarako papera",
   "printers.preview_cut": "Paper-ebakia",
-  "printers.preview_qr_data": "QR kodearen edukia",
   "printers.preview_image": "Inprimatutako irudia",
   "printers.preview_graphics_omitted": "Ezin izan dira irudi batzuk erakutsi.",
   "printers.preview_incomplete": "Edukiaren zati bat ezin izan da aurrebistan erakutsi.",

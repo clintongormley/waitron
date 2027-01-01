@@ -118,9 +118,6 @@ export class PrintJobPreviewDialog extends LitElement {
       .invoice-page {
         max-inline-size: none;
       }
-      .qr-data {
-        overflow-wrap: anywhere;
-      }
     `,
   ];
 
@@ -282,14 +279,7 @@ export class PrintJobPreviewDialog extends LitElement {
                         </div>`
                       : nothing
                   }
-                  ${preview.qrData.map(
-                    (data) =>
-                      html`<section>
-                        <h3>${t("printers.preview_qr_data")}</h3>
-                        <p class="qr-data">${data}</p>
-                      </section>`,
-                  )}
-                  ${preview.blocks.length === 0 && preview.qrData.length === 0 ? html`<div data-test="preview-empty">${emptyReadMessage(t("printers.preview_empty"))}</div>` : nothing}
+                  ${preview.blocks.length === 0 ? html`<div data-test="preview-empty">${emptyReadMessage(t("printers.preview_empty"))}</div>` : nothing}
                 `
               : nothing
         }

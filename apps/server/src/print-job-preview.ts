@@ -1,5 +1,4 @@
-import { QR_QUIET_ZONE, gridForWidth, readRasterText } from "@waitron/printing";
-import { qrModules } from "@waitron/shared/src/qr.js";
+import { gridForWidth, readRasterText } from "@waitron/printing";
 
 export type PrintPreviewBlock =
   | { kind: "text"; text: string; align?: "center" | "right" }
@@ -12,7 +11,6 @@ export type PrintPreviewBlock =
       data: string;
       /** What a drawn line of text reads as; absent for any other image and for a table's QR label. */
       text?: string;
-      qrData?: string;
       align?: "center" | "right";
     };
 
@@ -26,7 +24,6 @@ export interface PrintJobPreview {
   columns: number;
   text: string;
   blocks: PrintPreviewBlock[];
-  qrData: string[];
   omittedGraphics: boolean;
   truncated: boolean;
   unsupported: boolean;
@@ -37,7 +34,6 @@ export interface PrintJobPreview {
  * The input limit fits 1,934 such lines. A deep category report can exceed it.
  */
 const MAX_INPUT_BYTES = 4_194_304;
-const MAX_IMAGE_BYTES = 4_194_304;
 /** About 3,000 lines of 42 columns and a newline each (43 characters a line). */
 const MAX_OUTPUT_CHARACTERS = 131_072;
 
@@ -45,7 +41,7 @@ const MAX_OUTPUT_CHARACTERS = 131_072;
  * Decode the commands emitted by printing's EscBuilder. Unknown commands stop the preview:
  * skipping an unknown header could expose its binary body as invented receipt text.
  * Preserve printable command order within the input, text, bitmap, feed and block caps.
- * Only model-2 QR and normal raster commands are rendered; drawer pulses have no paper representation.
+ * Only normal raster commands are rendered; drawer pulses have no paper representation.
  * The job's text is read back from the images its lines were drawn as; bytes sent as text are read as
  * ASCII, and a character-table command stops the preview, since no job selects one.
  */
@@ -59,7 +55,6 @@ export function previewPrintJob(
     columns: 0,
     text: "",
     blocks: [],
-    qrData: [],
     omittedGraphics: false,
     truncated: false,
     unsupported: false,
@@ -67,10 +62,6 @@ export function previewPrintJob(
   const limit = Math.min(payload.length, MAX_INPUT_BYTES);
   let offset = 0;
   let outputLength = 0;
-  let storedQr = "";
-  let qrSize = 3;
-  let qrLevel: "L" | "M" | "Q" | "H" = "L";
-  let imageBytes = 0;
   let feedLines = 0;
   let align: "center" | "right" | undefined;
   const appendBlock = (block: PrintPreviewBlock): boolean => {
@@ -81,23 +72,12 @@ export function previewPrintJob(
     result.blocks.push(block);
     return true;
   };
-  const appendImage = (
-    width: number,
-    height: number,
-    bytes: Uint8Array,
-    qrData?: string,
-  ): boolean => {
-    if (
-      width < 1 ||
-      height < 1 ||
-      width > 2048 ||
-      height > 2048 ||
-      imageBytes + bytes.length > MAX_IMAGE_BYTES
-    ) {
+  const appendImage = (width: number, height: number, bytes: Uint8Array): boolean => {
+    if (width < 1 || height < 1 || width > 2048 || height > 2048) {
       result.omittedGraphics = true;
       return true;
     }
-    const text = qrData === undefined ? readRasterText(width, height, bytes) : undefined;
+    const text = readRasterText(width, height, bytes);
     if (text !== undefined) {
       if (outputLength + text.length + 1 > MAX_OUTPUT_CHARACTERS) {
         result.truncated = true;
@@ -107,7 +87,6 @@ export function previewPrintJob(
       outputLength += text.length + 1;
       lineWidth ??= width;
     }
-    imageBytes += bytes.length;
     return appendBlock({
       kind: "image",
       width,
@@ -115,47 +94,12 @@ export function previewPrintJob(
       data: Buffer.from(bytes).toString("base64"),
       ...(align === undefined ? {} : { align }),
       ...(text === undefined ? {} : { text }),
-      ...(qrData === undefined ? {} : { qrData }),
     });
   };
   const available = (length: number): boolean => {
     if (offset + length <= limit) return true;
     result.truncated = true;
     return false;
-  };
-  const appendQr = (): boolean => {
-    if (outputLength + storedQr.length > MAX_OUTPUT_CHARACTERS || result.qrData.length >= 128) {
-      result.truncated = true;
-      return false;
-    }
-    result.qrData.push(storedQr);
-    outputLength += storedQr.length;
-    try {
-      const modules = qrModules(Buffer.from(storedQr, "latin1"), { errorCorrectionLevel: qrLevel });
-      const side = (modules.length + 2 * QR_QUIET_ZONE) * qrSize;
-      if (side > 2048) {
-        result.omittedGraphics = true;
-        return true;
-      }
-      const stride = Math.ceil(side / 8);
-      const bytes = new Uint8Array(stride * side);
-      for (let y = 0; y < modules.length; y++) {
-        for (let x = 0; x < modules.length; x++) {
-          if (!modules[y]![x]) continue;
-          for (let dy = 0; dy < qrSize; dy++) {
-            for (let dx = 0; dx < qrSize; dx++) {
-              const px = (x + QR_QUIET_ZONE) * qrSize + dx;
-              const py = (y + QR_QUIET_ZONE) * qrSize + dy;
-              bytes[py * stride + (px >> 3)]! |= 0x80 >> (px % 8);
-            }
-          }
-        }
-      }
-      return appendImage(side, side, bytes, storedQr);
-    } catch {
-      result.omittedGraphics = true;
-      return true;
-    }
   };
   while (offset < limit) {
     const byte = payload[offset];
@@ -180,9 +124,6 @@ export function previewPrintJob(
     const command = payload[offset + 1];
     if (byte === 0x1b && command === 0x40) {
       align = undefined;
-      storedQr = "";
-      qrSize = 3;
-      qrLevel = "L";
       offset += 2;
       continue;
     }
@@ -225,43 +166,6 @@ export function previewPrintJob(
       }
       if (!appendBlock({ kind: "cut" })) break;
       offset += 3;
-      continue;
-    }
-    if (byte === 0x1d && command === 0x28) {
-      if (!available(5)) break;
-      const length = payload[offset + 3] + 256 * payload[offset + 4];
-      if (!available(5 + length)) break;
-      const fn = payload[offset + 6];
-      if (
-        payload[offset + 2] !== 0x6b ||
-        length < 3 ||
-        payload[offset + 5] !== 0x31 ||
-        ![0x41, 0x43, 0x45, 0x50, 0x51].includes(fn) ||
-        (fn === 0x41 && length !== 4) ||
-        ([0x43, 0x45, 0x51].includes(fn) && length !== 3) ||
-        ([0x50, 0x51].includes(fn) && payload[offset + 7] !== 0x30)
-      ) {
-        result.unsupported = true;
-        break;
-      }
-      const parameter = payload[offset + 7];
-      if (
-        (fn === 0x41 && (parameter !== 0x32 || payload[offset + 8] !== 0)) ||
-        (fn === 0x43 && (parameter < 1 || parameter > 16)) ||
-        (fn === 0x45 && (parameter < 0x30 || parameter > 0x33))
-      ) {
-        result.unsupported = true;
-        break;
-      }
-      if (fn === 0x43) qrSize = parameter;
-      if (fn === 0x45) qrLevel = (["L", "M", "Q", "H"] as const)[parameter - 0x30];
-      if (fn === 0x50) {
-        storedQr = Buffer.from(payload.subarray(offset + 8, offset + 5 + length)).toString(
-          "latin1",
-        );
-      }
-      if (fn === 0x51 && !appendQr()) break;
-      offset += 5 + length;
       continue;
     }
     if (byte === 0x1d && command === 0x76) {
