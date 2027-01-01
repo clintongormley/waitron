@@ -3,6 +3,11 @@ import type { SupportedLocale } from "@waitron/shared";
 const catalanStaff = {
   staffMember: "una persona",
   emailChanged: (who: string) => `Correu de ${who} canviat`,
+  "access_role.created": (role: string) => `Rol ${role} creat`,
+  "access_role.deleted": (role: string) => `Rol ${role} eliminat`,
+  accessRenamed: (from: string, to: string) => `Rol ${from} reanomenat: ${to}`,
+  "access_role.member_added": (who: string, role: string) => `Rol ${role} assignat a ${who}`,
+  "access_role.member_removed": (who: string, role: string) => `Rol ${role} retirat a ${who}`,
   "job_role.created": (role: string) => `Rol de personal ${role} creat`,
   "job_role.hidden": (role: string) => `Rol de personal ${role} ocultat`,
   "job_role.deleted": (role: string) => `Rol de personal ${role} eliminat`,
@@ -19,6 +24,12 @@ export const activityWords = {
   "en-GB": {
     staffMember: "a staff member",
     emailChanged: (who: string) => `Changed ${who}'s email`,
+    "access_role.created": (role: string) => `Created the role ${role}`,
+    "access_role.deleted": (role: string) => `Deleted the role ${role}`,
+    accessRenamed: (from: string, to: string) => `Renamed the role ${from} to ${to}`,
+    "access_role.member_added": (who: string, role: string) => `Gave ${who} the role ${role}`,
+    "access_role.member_removed": (who: string, role: string) =>
+      `Took the role ${role} from ${who}`,
     "job_role.created": (role: string) => `Created the staff role ${role}`,
     "job_role.hidden": (role: string) => `Hid the staff role ${role}`,
     "job_role.deleted": (role: string) => `Deleted the staff role ${role}`,
@@ -104,6 +115,11 @@ export const activityWords = {
   "es-ES": {
     staffMember: "una persona",
     emailChanged: (who: string) => `Correo de ${who} cambiado`,
+    "access_role.created": (role: string) => `Rol ${role} creado`,
+    "access_role.deleted": (role: string) => `Rol ${role} eliminado`,
+    accessRenamed: (from: string, to: string) => `Rol ${from} renombrado: ${to}`,
+    "access_role.member_added": (who: string, role: string) => `Rol ${role} dado a ${who}`,
+    "access_role.member_removed": (who: string, role: string) => `Rol ${role} quitado a ${who}`,
     "job_role.created": (role: string) => `Rol de personal ${role} creado`,
     "job_role.hidden": (role: string) => `Rol de personal ${role} ocultado`,
     "job_role.deleted": (role: string) => `Rol de personal ${role} eliminado`,
@@ -338,6 +354,11 @@ export const activityWords = {
   "gl-ES": {
     staffMember: "unha persoa",
     emailChanged: (who: string) => `Correo de ${who} cambiado`,
+    "access_role.created": (role: string) => `Rol ${role} creado`,
+    "access_role.deleted": (role: string) => `Rol ${role} eliminado`,
+    accessRenamed: (from: string, to: string) => `Rol ${from} renomeado: ${to}`,
+    "access_role.member_added": (who: string, role: string) => `Rol ${role} asignado a ${who}`,
+    "access_role.member_removed": (who: string, role: string) => `Rol ${role} retirado a ${who}`,
     "job_role.created": (role: string) => `Rol de persoal ${role} creado`,
     "job_role.hidden": (role: string) => `Rol de persoal ${role} agochado`,
     "job_role.deleted": (role: string) => `Rol de persoal ${role} eliminado`,

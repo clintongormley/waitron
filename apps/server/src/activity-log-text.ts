@@ -1,5 +1,7 @@
 import type { ActivityEntry } from "@waitron/db";
+import type { BuiltInRoleKey } from "@waitron/identity";
 import {
+  shownRoleName,
   formatAbsoluteDate,
   formatMonthInSentence,
   formatDateRange,
@@ -21,6 +23,25 @@ export function activityText(
         group: "staff",
         sentence: words.emailChanged(entry.subjectPersonName ?? words.staffMember),
       };
+    case "access_role.member_added":
+    case "access_role.member_removed": {
+      const role = shownRoleName(
+        {
+          name: entry.data.name,
+          builtInKey: entry.data.builtInKey as BuiltInRoleKey | null,
+        },
+        names?.accessRoles ?? [],
+        locale,
+      );
+      return {
+        group: "staff",
+        sentence: words[entry.kind](entry.subjectPersonName ?? words.staffMember, role.label),
+      };
+    }
+    case "access_role.renamed":
+      return { group: "staff", sentence: words.accessRenamed(entry.data.from, entry.data.to) };
+    case "access_role.created":
+    case "access_role.deleted":
     case "job_role.created":
     case "job_role.hidden":
     case "job_role.deleted":

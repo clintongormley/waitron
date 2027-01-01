@@ -16,6 +16,7 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { BUILT_IN_LABEL, PERSON_ROLE_NAMES } from "@waitron/shared";
 import { ensureBuiltInRoles } from "@waitron/identity";
 import { openManagementSession } from "@waitron/identity/test/fixtures.js";
 import { eq } from "drizzle-orm";
@@ -353,4 +354,23 @@ it("separates guest phone answers from staff and shows only counts and table or 
     { who: "Ana Ruiz", sentence: "Recorded no allergies: order 214" },
   ]);
   expect((await (await get("search=Private")).json()).total).toBe(0);
+});
+
+it("distinguishes a built-in role from a venue role with the same translated name", async () => {
+  const { get, personId } = await fixture();
+  const name = PERSON_ROLE_NAMES.manager["ca-ES"];
+  const qualifier = BUILT_IN_LABEL["ca-ES"].toLowerCase();
+  await suite.db.insert(roles).values({ name, nameFolded: name.toLowerCase() });
+  await withTransaction(suite.db, async (tx) => {
+    const { manager } = await ensureBuiltInRoles(tx);
+    await recordActivity(tx, {
+      kind: "access_role.member_added",
+      personId,
+      subjectId: personId,
+      data: { roleId: manager, builtInKey: "manager", name: null },
+    });
+  });
+  expect(await (await get("locale=ca-ES&group=staff&search=" + qualifier)).json()).toMatchObject({
+    rows: [{ sentence: expect.stringContaining(name + " (" + qualifier + ")") }],
+  });
 });

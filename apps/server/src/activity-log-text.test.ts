@@ -186,6 +186,7 @@ it("does not credit a station actor twice even when they approved another change
     data: { businessDay: "2027-01-01", sendsTo: null, authorizedBy: entry.personId },
   } as const;
   const names = {
+    accessRoles: [],
     tables: new Map<string, string>(),
     orders: new Map<string, number>(),
     stations: new Map<string, string>(),
@@ -230,6 +231,41 @@ it("names the affected staff member, the recorded role and the destination week"
     ],
   ] as const) {
     expect(activityText({ ...entry, ...event }, "en-GB", "America/New_York")).toEqual({
+      group: "staff",
+      sentence,
+    });
+  }
+});
+
+it("keeps the recorded access role names and leaves out the permission list", () => {
+  const role = { subjectKind: "access_role" } as const;
+  const person = { subjectKind: "person", subjectPersonName: "Luis Gil" } as const;
+  const data = { name: "Bar lead", permissions: ["sale.refund"], copiedFromRoleId: null };
+  for (const [event, sentence] of [
+    [{ ...role, kind: "access_role.created", data }, "Created the role Bar lead"],
+    [{ ...role, kind: "access_role.deleted", data }, "Deleted the role Bar lead"],
+    [
+      { ...role, kind: "access_role.renamed", data: { from: "Bar", to: data.name } },
+      "Renamed the role Bar to Bar lead",
+    ],
+    [
+      {
+        ...person,
+        kind: "access_role.member_removed",
+        data: { roleId: "gone", name: data.name, builtInKey: null },
+      },
+      "Took the role Bar lead from Luis Gil",
+    ],
+    [
+      {
+        ...person,
+        kind: "access_role.member_added",
+        data: { roleId: "manager", name: null, builtInKey: "manager" },
+      },
+      "Gave Luis Gil the role Manager",
+    ],
+  ] as const) {
+    expect(activityText({ ...entry, ...event }, "en-GB", "Europe/Madrid")).toEqual({
       group: "staff",
       sentence,
     });

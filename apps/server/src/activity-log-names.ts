@@ -1,5 +1,6 @@
 import { inArray } from "drizzle-orm";
 import {
+  roles,
   parties,
   statementChunks,
   workingOrders,
@@ -63,7 +64,16 @@ export async function activityNames(tx: Transaction, entries: readonly ActivityE
       .where(inArray(workingOrders.id, ids));
     for (const row of rows) orders.set(row.id, row.number);
   }
+  const accessRoles = entries.some(
+    (entry) =>
+      entry.subjectKind === "access_role" ||
+      entry.kind === "access_role.member_added" ||
+      entry.kind === "access_role.member_removed",
+  )
+    ? await tx.select({ id: roles.id, name: roles.name, builtInKey: roles.builtInKey }).from(roles)
+    : [];
   return {
+    accessRoles,
     tables,
     orders,
     stations: await names(kitchenStations, stations),
