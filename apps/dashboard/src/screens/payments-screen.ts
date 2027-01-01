@@ -16,6 +16,7 @@ import {
   UrlStateController,
   encodePathSegment,
   baseStyles,
+  buttonRowStyles,
   pageTitleStyles,
   focusFirstInvalid,
   FormFeedback,
@@ -189,6 +190,7 @@ export class PaymentsScreen extends LitElement {
   static override styles = [
     readerDiscoveryStyles,
     baseStyles,
+    buttonRowStyles,
     pageTitleStyles,
     titleRowStyles,
     cardProviderNeededStyles,
@@ -1667,7 +1669,7 @@ export class PaymentsScreen extends LitElement {
       <h2 id="bill-recovery-heading">${t("payments.bill.heading")}</h2>
       ${toCheck ? html`<p>${t("payments.bill.intro")}</p>` : nothing}
       ${this.billResult && !this.billResult.refused ? html`<p data-test="bill-action-result" role="status">${this.billResult.text}</p>` : nothing}
-      <div class="check-actions">
+      <div class="check-actions button-row">
         <wt-button
           variant="secondary"
           data-test="refresh-bill-recovery"

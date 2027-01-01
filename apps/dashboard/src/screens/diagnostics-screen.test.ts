@@ -93,6 +93,11 @@ describe("diagnostics-screen", () => {
         api: stubApi(),
       });
       const search = page.getByRole("searchbox", { name: t("diagnostics.filter.search") });
+      const logging = q(el, "[data-test=raise-verbosity]")!;
+      expect(logging.parentElement!.lastElementChild).toBe(logging);
+      expect(logging.getBoundingClientRect().right).toBe(
+        logging.parentElement!.getBoundingClientRect().right,
+      );
       await expect.element(search).toBeVisible();
       await document.fonts.ready;
       expect(q(el, "[data-test=clear]")!.getBoundingClientRect().top).toBe(
