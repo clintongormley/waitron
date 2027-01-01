@@ -516,6 +516,11 @@ export class ContentTranslationsDialog extends LitElement {
       );
       if (reader.review && code === "content.translation_stale") {
         await this.#read(() => reader.refresh());
+        if (
+          generation === this.#generation &&
+          !submitted.edits.some((edit) => reader.drafts.changed(edit))
+        )
+          this.actionError = message;
         return;
       }
       if (cell) {

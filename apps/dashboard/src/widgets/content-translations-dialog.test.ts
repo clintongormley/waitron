@@ -1298,16 +1298,15 @@ it("a late opening GET and late review GET cannot overwrite a reopened draft", a
 });
 it("live read recovery preserves an action refusal and a retry sends the same draft", async () => {
   const f = liveFixture();
-  let failure = false;
-  f.read.mockImplementation(async () => {
-    if (failure) throw Error("offline");
-    return result(f.rows);
-  });
   const save = vi
     .fn()
     .mockRejectedValueOnce({ code: "content.translation_stale" })
     .mockImplementation(accepted);
-  const { el } = await mountLive(f, { saveContentTranslations: save });
+  const { el } = await mount(
+    f.rows,
+    { liveData: f.liveData, getContentTranslationCells: f.cells, saveContentTranslations: save },
+    { reviewNames: true },
+  );
   await edit(el, "one", "Draft");
   await click(el, "save");
   await vi.waitFor(() =>
@@ -1315,10 +1314,9 @@ it("live read recovery preserves an action refusal and a retry sends the same dr
       codeMessage("content.translation_stale"),
     ),
   );
-  failure = true;
+  f.cells.mockRejectedValueOnce(Error("offline"));
   f.liveData.invalidate([{ type: "products" }]);
   await vi.waitFor(() => expect(q(el, "[data-test=read-error]")).not.toBeNull());
-  failure = false;
   f.liveData.invalidate([{ type: "products" }]);
   await vi.waitFor(() => expect(q(el, "[data-test=read-error]")).toBeNull());
   expect(q<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error).toBe(
@@ -1326,7 +1324,7 @@ it("live read recovery preserves an action refusal and a retry sends the same dr
   );
   expect(field(el, "one").value).toBe("Draft");
   await click(el, "save");
-  await vi.waitFor(() => expect(el.open).toBe(false));
+  await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
   expect(save.mock.calls).toEqual([
     [
       {
