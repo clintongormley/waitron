@@ -1046,7 +1046,6 @@ export const en = {
   "order_counts.waiting_one": "1 waiting",
   "order_counts.ready": "{n} ready",
   "order_counts.ready_one": "1 ready",
-  // Bills a party left unpaid, still owed
   "find_bill.closed_by_box": "Closed by the box at the end of the day, at\u00a0{time}.",
   "find_bill.invoice_load_failed": "The invoice could not be opened.",
   "find_bill.receipt_gone": "This receipt is no longer available.",
