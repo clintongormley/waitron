@@ -63,31 +63,16 @@ export class RotaCost extends LitElement {
         margin: var(--wt-space-3) 0 0;
         color: var(--wt-color-text-muted);
       }
-      .hours {
-        display: flex;
-        justify-content: space-between;
-        gap: var(--wt-space-2);
-      }
-      wt-sum-lines + .hours {
-        margin-block-start: var(--wt-space-2);
-      }
-      .warning {
-        color: var(--wt-color-warning);
-      }
       .muted {
-        color: var(--wt-color-text-muted);
-      }
-      .hours + .hours {
         margin-block-start: var(--wt-space-2);
+        color: var(--wt-color-text-muted);
       }
       h3 {
         font: inherit;
         font-weight: var(--wt-font-weight-bold);
         margin: 0 0 var(--wt-space-2);
       }
-      h3:not(:first-child),
-      .hours + wt-sum-lines,
-      wt-sum-lines + wt-sum-lines {
+      h3:not(:first-child) {
         margin-block-start: var(--wt-space-3);
         padding-block-start: var(--wt-space-3);
         border-block-start: 1px solid var(--wt-color-border);
@@ -99,7 +84,7 @@ export class RotaCost extends LitElement {
     contractedMinutes: number | null;
   };
   @property({ attribute: false }) people: readonly { personId: string; name: string }[] = [];
-  @property() monday = "";
+  @property() today = "";
   @property({ attribute: false }) timeOff?: Balance;
   @property({ attribute: false }) cost?: Cost;
 
@@ -136,7 +121,7 @@ export class RotaCost extends LitElement {
   }
 
   override render() {
-    return html`${this.hours()}${weeklyBalance(this.monday, this.timeOff)}${
+    return html`${this.hours()}${weeklyBalance(this.today, this.timeOff)}${
       this.cost
         ? html`${
             this.cost.totalCents

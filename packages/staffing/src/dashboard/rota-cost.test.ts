@@ -177,12 +177,14 @@ it.each([true, false])(
         source: { kind: "contract" },
       },
     ];
+    grid.today = "2026-12-29";
     grid.timeOff = new Map([
       [
         "ana",
         {
-          totalMinutes: 540,
+          totalMinutes: 206 * 60,
           owed: [
+            { minutes: 197 * 60, by: "2027-01-26" },
             { minutes: 240, by: "2026-12-28" },
             { minutes: 300, by: "2027-01-31" },
           ],
@@ -207,20 +209,23 @@ it.each([true, false])(
     expect(content.person?.plannedMinutes).toBe(
       grid.week.people.find((p) => p.personId === "ana")!.plannedMinutes,
     );
-    expect(content.shadowRoot!.querySelectorAll("wt-sum-lines")[1]?.total).toBe(
-      pay ? "€711.85" : undefined,
-    );
+    const [, owed, cost] = content.shadowRoot!.querySelectorAll("wt-sum-lines");
+    expect(owed?.total).toBe("206\u00a0h");
+    expect(cost?.total).toBe(pay ? "€711.85" : undefined);
     expect(content.shadowRoot!.querySelector("wt-sum-lines")!.lines.at(-1)).toEqual({
       label: "Extra, over the limit",
       value: "4 h",
       tone: "danger",
     });
-    const body = content.shadowRoot!.textContent!.replace(/\s+/g, " ");
-    expect(body).toContain("Time off owed 9 h");
-    expect(body).toContain("To be taken by 28 Dec 4 h");
-    expect(body).toContain("To be taken by 31 Jan 5 h");
-    const deadlines = [...content.shadowRoot!.querySelectorAll(".hours")].slice(-2);
-    expect(getComputedStyle(deadlines[0]!).color).not.toBe(getComputedStyle(deadlines[1]!).color);
+    expect(content.shadowRoot!.textContent).toContain("Time off owed");
+    expect(owed!.totalLabel).toBe("Total");
+    expect(owed!.lines).toEqual([
+      { label: "Was due by 28\u00a0Dec", value: "4\u00a0h", tone: "danger" },
+      { label: "By 26\u00a0Jan\u00a02027", value: "197\u00a0h", tone: "warning" },
+      { label: "By 31\u00a0Jan\u00a02027", value: "5\u00a0h" },
+    ]);
+    const deadlines = owed!.shadowRoot!.querySelectorAll("dd");
+    expect(getComputedStyle(deadlines[0]!).color).not.toBe(getComputedStyle(deadlines[2]!).color);
     grid.rules = workRules({ maxExtraWeekMinutes: 360 }, { ana: 1800 });
     await grid.updateComplete;
     await content.updateComplete;
@@ -243,7 +248,9 @@ it.each([true, false])(
       { label: "Contract", value: "30 h" },
     ]);
 
-    expect(content.shadowRoot!.querySelectorAll("wt-sum-lines")).toHaveLength(1);
+    expect(
+      [...content.shadowRoot!.querySelectorAll("wt-sum-lines")].map((list) => list.label),
+    ).toEqual(["This week", "Time off owed"]);
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
   },

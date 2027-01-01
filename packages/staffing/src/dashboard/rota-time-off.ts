@@ -1,3 +1,4 @@
+import type { SumLine } from "@waitron/ui";
 import { html, nothing } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { addDay, formatDateRange, formatDayLength } from "@waitron/shared";
@@ -9,14 +10,14 @@ export type TimeOff = ReadonlyMap<string, Balance>;
 
 const duration = (minutes: number) => formatDayLength(minutes).replaceAll(" ", "\u00a0");
 
-export function deadlines(balance: Balance) {
+export function deadlines(balance: Balance, today?: string) {
   const sums = new Map<string, number>();
   for (const { minutes, by } of balance.owed) {
     if (by) sums.set(by, (sums.get(by) ?? 0) + minutes);
   }
   return [...sums.keys()].sort().map((by) => ({
     by,
-    date: formatDateRange(by, by, currentLocale(), false),
+    date: formatDateRange(by, by, currentLocale(), !!today && by.slice(0, 4) !== today.slice(0, 4)),
     time: duration(sums.get(by)!),
   }));
 }
@@ -43,12 +44,23 @@ export function pickerBalance(balance?: Balance) {
   >`;
 }
 
-export function weeklyBalance(monday: string, balance?: Balance) {
-  if (!balance) return nothing;
+export function weeklyBalance(today: string, balance?: Balance) {
+  if (!balance?.totalMinutes) return nothing;
   const time = duration(Math.abs(balance.totalMinutes));
   if (balance.totalMinutes < 0)
-    return html`<div class="hours muted">${tf("staffing.off.make_up", { time })}</div>`;
-  const last = addDay(monday, 28);
-  return html`<div class="hours"><span>${t("staffing.off.title")}</span> <span>${time}</span></div>
-    ${deadlines(balance).map(({ by, date, time }) => html`<div class=${by <= last ? "hours warning" : "hours muted"}><span>${tf("staffing.off.until", { date })}</span> <span>${time}</span></div>`)}`;
+    return html`<div class="muted">${tf("staffing.off.make_up", { time })}</div>`;
+  const last = addDay(today, 28);
+  const title = t("staffing.off.title");
+  const lines: SumLine[] = deadlines(balance, today).map(({ by, date, time }) => ({
+    label: tf(by < today ? "staffing.off.late" : "staffing.off.until", { date }),
+    value: time,
+    tone: by < today ? "danger" : by <= last ? "warning" : undefined,
+  }));
+  return html`<h3>${title}</h3>
+    <wt-sum-lines
+      label=${title}
+      .lines=${lines}
+      total-label=${t("staffing.year.total")}
+      total=${time}
+    ></wt-sum-lines>`;
 }
