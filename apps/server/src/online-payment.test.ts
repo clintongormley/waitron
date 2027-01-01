@@ -1489,7 +1489,6 @@ it("keeps an unpaid guest order out of staff search, payment and placing", async
     ],
     ["PUT", "/label", { label: "Staff" }],
     ["PUT", "/dining", { dining: "takeaway" }],
-    ["PUT", "/make-at", { lines: {} }],
     [
       "PUT",
       "/invoice-choice",

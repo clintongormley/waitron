@@ -3238,7 +3238,7 @@ every sale, order, kitchen send and clock-in is refused, even one whose own save
   sign-out and the session's language, because a refused sign-out keeps someone signed in on a
   shared till and a refused sign-in keeps the next shift out. The payment routes can answer replays (below). The payment previews (whole bill and Pay
   for items) are refused inside, where their payment refuses a new one, so staff see the refusal
-  before charging a card. POSTs that save nothing of their own — the three checks for dishes whose
+  before charging a card. POSTs that save nothing of their own — the draft and sale checks for dishes whose
   kitchen station is closed or switched off (`/api/dead-ends/*`), the other previews. A refused send-preview would turn into the till's
   generic table error and the round would never be sent, so the kitchen send itself is what is
   refused. Open on the device mount (`DEVICE_OPEN_WHILE_DISK_FULL`, `device-api.ts`): the device's

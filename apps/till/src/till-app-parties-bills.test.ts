@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { type DraftServer } from "./widgets/test-helpers.js";
 import { SUBMIT_RETRY_PAUSE_MS, TillApp } from "./till-app.js";
-import { t } from "./i18n/t.js";
+import { fill, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { DRAFT_SAVE_DELAY_MS, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
@@ -59,73 +59,8 @@ describe("till-app: moving a bill", () => {
     el.shadowRoot!.querySelector<HTMLElement & { heldOrders: unknown[] }>("till-counter-screen")
       ?.heldOrders ?? null;
 
-  it("asks where to make a bill's dish before moving it to the counter", async () => {
-    const askOrderDeadEnds = vi.fn().mockResolvedValue({
-      sends: true,
-      revision: 3,
-      deadEnds: [
-        {
-          key: "line-1",
-          name: "Coffee",
-          quantity: "1",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    });
-    const setMakeAt = vi.fn().mockResolvedValue({ revision: 4 });
-    const moveBill = vi.fn().mockResolvedValue({ partyId: null, billId: "wo-check" });
-    const { el } = await mountApp({ askOrderDeadEnds, setMakeAt, moveBill });
-    const order = await openPartyTable(el);
-    emit(order, "take-payment", { workingOrderId: "wo-check" });
-    await flush(el);
-
-    emit(tableOrder(el)!, "move-bill", { to: { counter: true } });
-    await flush(el);
-    expect(askOrderDeadEnds).toHaveBeenCalledWith("wo-check", zone.id);
-    expect(moveBill).not.toHaveBeenCalled();
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(dialog).not.toBeNull();
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(
-        new CustomEvent("make-at", { detail: { key: "line-1", stationId: "kitchen" } }),
-      );
-    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-    expect(setMakeAt).toHaveBeenCalledWith(
-      "wo-check",
-      3,
-      { "line-1": "kitchen" },
-      { billId: "wo-check", editorVersion: 0, draftId: null, draftRevision: null },
-    );
-    expect(moveBill).toHaveBeenCalledOnce();
-  });
-
-  it.each(["open", "closed"])("retries when a station closes (%s zone)", async (state) => {
+  it.each(["open", "closed"])("stops after a station refusal (%s zone)", async (state) => {
     const closed = state === "closed";
-    const askOrderDeadEnds = vi
-      .fn()
-      .mockResolvedValueOnce({ sends: false, deadEnds: [], stations: [] })
-      .mockResolvedValue({
-        sends: true,
-        revision: 3,
-        deadEnds: [
-          {
-            key: "line-1",
-            name: "Coffee",
-            quantity: "1",
-            stationId: "bar",
-            stationName: "Bar",
-            why: "closed",
-          },
-        ],
-        stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-      });
-    const setMakeAt = vi.fn().mockResolvedValue({ revision: 4 });
     const moveBill = vi.fn();
     if (closed)
       moveBill.mockRejectedValueOnce({
@@ -136,9 +71,9 @@ describe("till-app: moving a bill", () => {
         closesAt: "22:00",
       });
     moveBill
-      .mockRejectedValueOnce({ code: "station.no_replacement" })
+      .mockRejectedValueOnce({ code: "station.no_default", status: 409, dishes: "Soup" })
       .mockResolvedValue({ partyId: null, billId: "wo-check" });
-    const { el } = await mountApp({ askOrderDeadEnds, setMakeAt, moveBill });
+    const { el } = await mountApp({ moveBill });
     const order = await openPartyTable(el);
     emit(order, "move-bill", { to: { counter: true } });
     await flush(el);
@@ -152,24 +87,13 @@ describe("till-app: moving a bill", () => {
       );
       await flush(el);
     }
-    expect(askOrderDeadEnds).toHaveBeenCalledTimes(2);
     expect(moveBill).toHaveBeenCalledTimes(closed ? 2 : 1);
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(dialog).not.toBeNull();
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(
-        new CustomEvent("make-at", { detail: { key: "line-1", stationId: "kitchen" } }),
-      );
-    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-    expect(setMakeAt).toHaveBeenCalledOnce();
-    expect(moveBill).toHaveBeenCalledTimes(closed ? 3 : 2);
+    expect(banner(el)!.textContent!.trim()).toBe(
+      fill(t("station.no_default_named"), { dishes: "Soup" }),
+    );
     if (closed) {
-      const [first, confirmed, afterStation] = moveBill.mock.calls;
+      const [first, confirmed] = moveBill.mock.calls;
       expect(confirmed![2]).toEqual({ ...first![2], closedZoneId: zone.id });
-      expect(afterStation).toEqual(confirmed);
       expect(el.shadowRoot!.querySelector("till-late-send-dialog")).toBeNull();
     }
   });
@@ -344,11 +268,9 @@ describe("till-app: moving a bill", () => {
       { lost = false, listsFail = false, floorAfter = [table4, table7, table9] } = {},
     ) {
       const bills = vi.fn().mockResolvedValue([paid, ...others]);
-      const askOrderDeadEnds = vi.fn();
       const { other, getTablesState } = floorThat([table4, table7, table9], floorAfter);
       const { el } = await mountApp({
         getPartyBills: bills,
-        askOrderDeadEnds,
         getTablesState,
         moveBill: vi.fn(async () => {
           bills.mockImplementation(after);
@@ -380,7 +302,6 @@ describe("till-app: moving a bill", () => {
           expectedEdits: [{ billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null }],
         },
       );
-      expect(askOrderDeadEnds).not.toHaveBeenCalled();
       expect(reads()).toEqual(before.map((count) => count + 1));
       return el;
     }
@@ -1595,102 +1516,6 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
     });
 
     describe("LOOK fix review 2: this till's own work never holds the re-read back for good", () => {
-      const deadEnd = {
-        sends: true,
-        revision: 3,
-        deadEnds: [
-          {
-            key: "line-1",
-            name: "Coffee",
-            quantity: "1",
-            stationId: "bar",
-            stationName: "Bar",
-            why: "closed",
-          },
-        ],
-        stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-      };
-      const deadEndsDialog = (el: TillApp) =>
-        el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog");
-      const continueDeadEnds = async (el: TillApp) => {
-        const dialog = deadEndsDialog(el)!;
-        dialog
-          .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-          .dispatchEvent(
-            new CustomEvent("make-at", { detail: { key: "line-1", stationId: "kitchen" } }),
-          );
-        await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-        dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-        await flush(el, 6);
-      };
-
-      it("I1: two Move this bill questions, the one on screen cancelled: the next 15-second re-read still follows the bill another till merged away", async () => {
-        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-        try {
-          const askOrderDeadEnds = vi.fn().mockResolvedValue(deadEnd);
-          const moveBill = vi.fn();
-          const { el, merge } = await onBillTwoMergedLater(undefined, undefined, {
-            askOrderDeadEnds,
-            moveBill,
-          });
-          emit(tableOrder(el)!, "move-bill", { to: { counter: true } });
-          emit(tableOrder(el)!, "move-bill", { to: { counter: true } });
-          await flush(el, 6);
-          expect(askOrderDeadEnds).toHaveBeenCalledTimes(2);
-          const dialog = deadEndsDialog(el)!;
-          const cancelled = new Promise((done) =>
-            dialog.addEventListener("dead-ends-cancel", done, { once: true }),
-          );
-          dialog.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!.click();
-          await cancelled;
-          await flush(el, 6);
-          expect(deadEndsDialog(el)).toBeNull();
-          merge();
-
-          await vi.advanceTimersByTimeAsync(15_000);
-          await flush(el, 6);
-
-          expect(moveBill).not.toHaveBeenCalled();
-          expect(tableOrder(el)!.orderId).toBe("wo-4");
-          expect(gone(el)!.textContent!.trim()).toBe(
-            "Bill 2 is no longer at this table. Now showing Bill 1.",
-          );
-        } finally {
-          vi.useRealTimers();
-        }
-      });
-
-      it("I1: while Move this bill's question is on screen the 15-second re-read still follows the bill another till merged away, and Continue then sends nothing", async () => {
-        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-        try {
-          const askOrderDeadEnds = vi.fn().mockResolvedValue(deadEnd);
-          const setMakeAt = vi.fn().mockResolvedValue({ revision: 4 });
-          const moveBill = vi.fn();
-          const { el, merge } = await onBillTwoMergedLater(undefined, undefined, {
-            askOrderDeadEnds,
-            setMakeAt,
-            moveBill,
-          });
-          emit(tableOrder(el)!, "move-bill", { to: { counter: true } });
-          await flush(el, 6);
-          expect(deadEndsDialog(el)).not.toBeNull();
-          merge();
-
-          await vi.advanceTimersByTimeAsync(15_000);
-          await flush(el, 6);
-
-          expect(tableOrder(el)!.orderId).toBe("wo-4");
-          expect(gone(el)!.textContent!.trim()).toBe(
-            "Bill 2 is no longer at this table. Now showing Bill 1.",
-          );
-          await continueDeadEnds(el);
-          expect(setMakeAt).not.toHaveBeenCalled();
-          expect(moveBill).not.toHaveBeenCalled();
-        } finally {
-          vi.useRealTimers();
-        }
-      });
-
       it("I1: a Move this bill that gets no answer holds the 15-second re-read back only as long as the till waits on a request", async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         try {

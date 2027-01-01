@@ -350,6 +350,4 @@ export const runRecallLine = runBodyIds(
 
 export const runDeadEndsDraft = runBodyIds("draft.not_found");
 
-export const runDeadEndsOrder = runBodyIds("working_order.not_found");
-
 export type Run = typeof run;

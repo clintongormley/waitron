@@ -508,7 +508,6 @@ const actionRoutes = [
   ["POST", "/api/parties/:id/drafts/:did/split", 401],
   ["POST", "/api/parties/:id/drafts/:did/take-over", 401],
   ["POST", "/api/parties/:id/drafts/:did/submit", 401],
-  ["PUT", "/api/working-orders/:id/make-at", 401],
   ["POST", "/api/working-orders/:id/lines/move-station", 401],
   ["PUT", "/api/working-orders/:id/lines/:lineNo", 401],
   ["PATCH", "/api/working-orders/:id/lines/:lineNo/course", 401],

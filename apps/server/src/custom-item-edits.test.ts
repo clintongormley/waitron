@@ -508,10 +508,6 @@ function deadEndsOfSale(v: Venue, lines: unknown[], workingOrderId?: string) {
   });
 }
 
-function deadEndsOfOrder(v: Venue, workingOrderId: string) {
-  return send(v.venue.app, v.venue.cookie, "POST", "/api/dead-ends/order", { workingOrderId });
-}
-
 describe("the kitchen checks and a custom line", () => {
   it("refuse a line of no custom shape, a bad quantity and an id the order does not hold", async () => {
     const v = await counterVenue();
@@ -556,47 +552,12 @@ describe("the kitchen checks and a custom line", () => {
       );
     const before = hiddenProducts();
     expect(before).toEqual([{ key: "2100" }]);
-    const order = await deadEndsOfOrder(v, id);
-    expect(order.status, JSON.stringify(order.json)).toBe(200);
-    expect(order.json.deadEnds).toEqual([
-      expect.objectContaining({ key: stored!.id, name: "Bottle to go", stationId: fallback }),
-    ]);
     const sale = await deadEndsOfSale(v, [resent(stored!, { makeAt: v.stationId })], id);
     expect(sale.status, JSON.stringify(sale.json)).toBe(200);
     expect(sale.json.deadEnds).toEqual([
       expect.objectContaining({ key: "0", name: "Bottle to go", stationId: fallback }),
     ]);
     expect(hiddenProducts()).toEqual(before);
-  });
-
-  it("ask about a stored custom line only when the order's move to another zone would send it", async () => {
-    const v = await counterVenue();
-    const id = await park(v, [custom("Stored at Pastry", "5.00", { makeAt: v.stationId })]);
-    const [stored] = await linesOf(v, id);
-    await deactivatePastry(v);
-    const station = await defaultStation(v);
-    await inTx(v.venue, (tx) =>
-      setRoutingCell(
-        tx,
-        { row: { kind: "all" }, zoneId: v.venue.zoneId },
-        { kind: "station", stationId: station },
-      ),
-    );
-    const fallback = await switchOffDefault(v);
-    const toZone = (toZoneId: string) =>
-      send(v.venue.app, v.venue.cookie, "POST", "/api/dead-ends/order", {
-        workingOrderId: id,
-        toZoneId,
-      });
-
-    const toTables = await toZone(v.venue.zoneId);
-    expect(toTables.status, JSON.stringify(toTables.json)).toBe(200);
-    expect(toTables.json.deadEnds).toEqual([
-      expect.objectContaining({ key: stored!.id, name: "Stored at Pastry", stationId: fallback }),
-    ]);
-    const toCounter = await toZone(v.zoneId);
-    expect(toCounter.status, JSON.stringify(toCounter.json)).toBe(200);
-    expect(toCounter.json.deadEnds).toEqual([]);
   });
 
   it("skip Nowhere and active-station custom lines", async () => {
@@ -623,10 +584,6 @@ describe("the kitchen checks and a custom line", () => {
     expect(sale.json.deadEnds).toEqual([
       expect.objectContaining({ key: "1", name: "Torte", stationId: fallback, why: "closed" }),
     ]);
-
-    const order = await deadEndsOfOrder(v, id);
-    expect(order.status, JSON.stringify(order.json)).toBe(200);
-    expect(order.json.deadEnds).toEqual([]);
   });
 
   it("the sale's check keeps a stored line's station when the till leaves it out, and Nowhere when it sends null", async () => {
@@ -639,9 +596,6 @@ describe("the kitchen checks and a custom line", () => {
       expect.objectContaining({ key, name: "Stored at Pastry", stationId: fallback });
     const deadEnd = deadEndAt("0");
 
-    const order = await deadEndsOfOrder(v, id);
-    expect(order.status, JSON.stringify(order.json)).toBe(200);
-    expect(order.json.deadEnds).toEqual([deadEndAt(stored!.id)]);
     for (const [line, expected] of [
       [resent(stored!, { makeAt: v.stationId }), [deadEnd]],
       [resent(stored!), [deadEnd]],
@@ -766,17 +720,6 @@ describe("the kitchen checks and a custom line", () => {
           key: "1",
           name: "New at Pastry",
           quantity: "1",
-          stationId: fallback,
-          why,
-        }),
-      ]);
-
-      const order = await deadEndsOfOrder(v, id);
-      expect(order.status, JSON.stringify(order.json)).toBe(200);
-      expect(order.json.deadEnds).toEqual([
-        expect.objectContaining({
-          key: stored!.id,
-          name: "Stored at Pastry",
           stationId: fallback,
           why,
         }),

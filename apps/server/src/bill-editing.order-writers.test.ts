@@ -180,13 +180,9 @@ for (const op of operations)
     });
   });
 
-const httpPath = (p: Fixture, op: Operation | "make-at") =>
-  `/api/working-orders/${p.id}${op === "whole" ? "" : op === "line" ? `/lines/${p.line.lineNo}` : op === "course" ? `/lines/${p.line.lineNo}/course` : op === "make-at" ? "/make-at" : `/lines/${op}`}`;
-function httpBody(
-  p: Fixture,
-  op: Operation | "make-at",
-  expectedEdit: BillEditExpected | undefined,
-) {
+const httpPath = (p: Fixture, op: Operation) =>
+  `/api/working-orders/${p.id}${op === "whole" ? "" : op === "line" ? `/lines/${p.line.lineNo}` : op === "course" ? `/lines/${p.line.lineNo}/course` : `/lines/${op}`}`;
+function httpBody(p: Fixture, op: Operation, expectedEdit: BillEditExpected | undefined) {
   return {
     expectedEdit,
     revision: p.revision,
@@ -207,12 +203,10 @@ function httpBody(
         ? { note: "changed", portionLineNos: [] }
         : op === "course"
           ? { courseId: null }
-          : op === "make-at"
-            ? { lines: { [p.line.id]: null } }
-            : { lineNos: [p.line.lineNo] }),
+          : { lineNos: [p.line.lineNo] }),
   };
 }
-for (const op of [...operations, "make-at"] as const)
+for (const op of operations)
   describe(`${op} HTTP editor admission`, () => {
     it.each(["absent", "foreign"] as const)(
       "refuses %s state and ignores a body operator",
@@ -237,7 +231,7 @@ for (const op of [...operations, "make-at"] as const)
     );
   });
 
-for (const op of [...operations, "make-at"] as const)
+for (const op of operations)
   describe(`${op} HTTP current observation`, () => {
     it("allows the session editor while the other bill stays owned by a colleague", async () => {
       const p = await fixture(),

@@ -364,11 +364,6 @@ export interface SplitSent {
   selection: SplitSelection;
 }
 
-export interface OwnBillsHold {
-  take: () => void;
-  release: () => void;
-}
-
 export type BillQuestion =
   | {
       kind: "merge" | "move";

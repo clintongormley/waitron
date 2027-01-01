@@ -24,7 +24,7 @@ import { billWriteError, refusedBillIn, tableWriteError } from "./refusal-errors
 import { refusedSplitSide, selectedBills } from "./split-selection.js";
 import { otherBillRefused } from "./table-action-checks.js";
 import { SPLIT_BILL_REFUSALS } from "./table-refusals.js";
-import type { OwnBillsHold, SplitRefusalReads, SplitSent } from "./till-app-types.js";
+import type { SplitRefusalReads, SplitSent } from "./till-app-types.js";
 
 /** Why a refused press's reads ended when the till left the page: they run again once it is back. */
 const SPLIT_READS_OFF_PAGE = "off the page";
@@ -60,7 +60,7 @@ interface TillTableSplitHost {
   billCompositionUnchanged(asked: PartyComposition): boolean;
   billEditIfReady(billId: string): BillEditExpected | null;
   billChoiceMatches(expected: BillEditExpected): boolean;
-  ownBillsChange(run: (hold: OwnBillsHold) => Promise<void>): Promise<void>;
+  ownBillsChange(run: () => Promise<void>): Promise<void>;
   askDifferentPeople(
     proceed: () => Promise<void>,
     billIds: readonly string[],

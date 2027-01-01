@@ -34,7 +34,7 @@ function setUp(closeBill: TillApi["closeBill"] = vi.fn(async () => ({}) as never
     recoverSettlingEdit: vi.fn(async () => false),
     hasLeftOrder: () => false,
     copiedBills: { refused: () => false },
-    ownBillsChange: vi.fn(async (run) => run({ take() {} } as never)),
+    ownBillsChange: vi.fn(async (run) => run()),
     billComposition: vi.fn(() => asked as unknown as BillComposition),
     billCompositionUnchanged: vi.fn(() => true),
     billCompositionCurrent: vi.fn(() => current),
@@ -263,7 +263,6 @@ describe("TableBillActions moving a bill to the Counter", () => {
     Object.assign(set.host, {
       tables: [],
       counterServiceZoneId: "zc",
-      askStoredDeadEnds: vi.fn(async () => true),
       refreshBillDraft: vi.fn(async () => {}),
       refreshAfterWrite: vi.fn(async () => {}),
       hasLeftOrder: vi.fn(() => false),
@@ -290,17 +289,12 @@ describe("TableBillActions moving a bill to the Counter", () => {
     expect(host.chooseBill).toHaveBeenCalledWith("b2");
   });
 
-  it("sends nothing when the bill changed while its unsendable dishes were checked", async () => {
+  it("sends nothing when the bill changed during the relocation read", async () => {
     const { host, moveBill, move } = moving();
-    host.billCompositionUnchanged = vi
-      .fn()
-      .mockReturnValueOnce(true)
-      .mockReturnValueOnce(true)
-      .mockReturnValue(false);
+    host.billCompositionUnchanged = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
 
     await move();
 
-    expect(host.askStoredDeadEnds).toHaveBeenCalled();
     expect(moveBill).not.toHaveBeenCalled();
   });
 

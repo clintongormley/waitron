@@ -3246,27 +3246,6 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(heldReads);
   });
 
-  it("does not send a counter move after its dead-end read outlives sign-out", async () => {
-    let answer!: (result: { sends: boolean; deadEnds: [] }) => void;
-    const moveBill = vi.fn();
-    const { el, c } = await counterWith({
-      askOrderDeadEnds: vi.fn(() => new Promise((resolve) => (answer = resolve))),
-      moveBill,
-    });
-    emit(c, "move-held-order", { orderId: "wo-12", tableId: "t9", seated: null });
-    await flush(el);
-    await answerCounterMoveIfAsked(el);
-    expect(currentApi.askOrderDeadEnds).toHaveBeenCalledOnce();
-
-    emit(c, "logout");
-    await flush(el);
-    await discardMoveDraftIfAsked(el);
-    answer({ sends: false, deadEnds: [] });
-    await flush(el);
-
-    expect(moveBill).not.toHaveBeenCalled();
-  });
-
   it("does not reload held orders after a move refusal's floor read outlives sign-out", async () => {
     let answerFloor!: (tables: (typeof table7)[]) => void;
     const { el, c } = await counterWith({
@@ -3291,96 +3270,22 @@ describe("the counter's held orders: moving one to a table, and paying a moved b
     expect(currentApi.listWorkingOrders).toHaveBeenCalledTimes(heldReads);
   });
 
-  it("asks where to make a stored counter dish before moving its bill to a table", async () => {
-    const askOrderDeadEnds = vi.fn().mockResolvedValue({
-      sends: true,
-      revision: 3,
-      deadEnds: [
-        {
-          key: "line-1",
-          name: coffeeName,
-          quantity: "1",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    });
-    const setMakeAt = vi.fn().mockResolvedValue({ revision: 4 });
-    const moveBill = vi.fn().mockResolvedValue({ partyId: "v-new", billId: "wo-12" });
-    const { el, c } = await counterWith({ askOrderDeadEnds, setMakeAt, moveBill });
-    emit(c, "move-held-order-open", { orderId: "wo-12" });
-    await flush(el);
-    emit(c, "move-held-order", { orderId: "wo-12", tableId: "t9", seated: null });
-    await flush(el);
-    await answerCounterMoveIfAsked(el);
-    expect(askOrderDeadEnds).toHaveBeenCalledWith("wo-12", "z1");
-    expect(moveBill).not.toHaveBeenCalled();
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(dialog).not.toBeNull();
-    expect((dialog as HTMLElement & { allowRemove: boolean }).allowRemove).toBe(false);
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(
-        new CustomEvent("make-at", { detail: { key: "line-1", stationId: "kitchen" } }),
-      );
-    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-    await answerCounterMoveIfAsked(el);
-    expect(setMakeAt).toHaveBeenCalledWith("wo-12", 3, { "line-1": "kitchen" }, null);
-    expect(moveBill).toHaveBeenCalledOnce();
-    expect(setMakeAt.mock.invocationCallOrder[0]!).toBeLessThan(
-      moveBill.mock.invocationCallOrder[0]!,
-    );
-  });
-
-  it("rechecks a move refused because its station lost its replacement", async () => {
-    const askOrderDeadEnds = vi
-      .fn()
-      .mockResolvedValueOnce({ sends: false, deadEnds: [], stations: [] })
-      .mockResolvedValue({
-        sends: true,
-        revision: 3,
-        deadEnds: [
-          {
-            key: "line-1",
-            name: coffeeName,
-            quantity: "1",
-            stationId: "bar",
-            stationName: "Bar",
-            why: "closed",
-          },
-        ],
-        stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-      });
+  it("stops a move refused because no station can make the dish", async () => {
     const moveBill = vi
       .fn()
-      .mockRejectedValueOnce({ code: "station.no_replacement" })
+      .mockRejectedValueOnce({ code: "station.no_default", status: 409, dishes: "Soup" })
       .mockResolvedValue({ partyId: "v-new", billId: "wo-12" });
-    const setMakeAt = vi.fn().mockResolvedValue({ revision: 4 });
-    const { el, c } = await counterWith({ askOrderDeadEnds, moveBill, setMakeAt });
+    const { el, c } = await counterWith({ moveBill });
     emit(c, "move-held-order-open", { orderId: "wo-12" });
     await flush(el);
     emit(c, "move-held-order", { orderId: "wo-12", tableId: "t9", seated: null });
     await flush(el);
     await answerCounterMoveIfAsked(el);
+    expect(currentApi.previewBillMoveAllergy).toHaveBeenCalledOnce();
+    expect(alertShown(el)!.textContent!.trim()).toBe(
+      fill(t("station.no_default_named"), { dishes: "Soup" }),
+    );
     expect(moveBill).toHaveBeenCalledOnce();
-    expect(askOrderDeadEnds).toHaveBeenCalledTimes(2);
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(dialog).not.toBeNull();
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(
-        new CustomEvent("make-at", { detail: { key: "line-1", stationId: "kitchen" } }),
-      );
-    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-    await answerCounterMoveIfAsked(el);
-    expect(setMakeAt).toHaveBeenCalledOnce();
-    expect(moveBill).toHaveBeenCalledTimes(2);
   });
 
   it("held-order Move to table reads area policies on the counter and on reopening", async () => {
