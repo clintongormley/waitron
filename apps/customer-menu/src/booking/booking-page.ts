@@ -62,6 +62,7 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     draw();
   };
   let revision = 0;
+  let running: Promise<void> | undefined;
   let pending: FirstReadStage | undefined;
   let through = "";
   let turning: string | undefined;
@@ -92,7 +93,15 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
       nearby = [];
     }
     draw();
+    let finish: (() => void) | undefined;
     try {
+      if (running) {
+        await running;
+        if (version !== revision) return;
+      }
+      running = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
       if (refreshDays && !turn) {
         const current = await api.place();
         if (version !== revision) return;
@@ -185,6 +194,10 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
     } catch {
       if (version === revision) failed = true;
     } finally {
+      if (finish) {
+        running = undefined;
+        finish();
+      }
       stop();
       if (version === revision) {
         busy = false;

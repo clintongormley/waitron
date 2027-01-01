@@ -793,3 +793,35 @@ it.each(["ca", "gl", "en"])("ends each unavailable date once in %s", async (lang
   if (language === "en")
     expect(root.textContent).toContain("Online booking is full for 9 or more guests.");
 });
+
+it("waits for the running read and serves the last of three quick party changes", async () => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let active = 0;
+  let peak = 0;
+  let hold = false;
+  const root = open({ front }, async (url) => {
+    if (url.pathname.includes("/place/")) {
+      peak = Math.max(peak, ++active);
+      if (active > 2) throw Error("429");
+      if (hold) await held;
+      active--;
+      return place;
+    }
+    const party = url.searchParams.get("party");
+    if (url.pathname.includes("/days/")) return { [restaurant.today]: "open" };
+    return [{ ...time, period: "Dinner for " + party }];
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner for 2");
+  hold = true;
+  const tiles = root.querySelectorAll<HTMLElement>(".party-count wt-choice-tile");
+  tiles[2]!.click();
+  await expect.poll(() => active).toBe(1);
+  tiles[3]!.click();
+  tiles[4]!.click();
+  release();
+  await expect.poll(() => root.textContent).toContain("Dinner for 5");
+  expect(peak).toBe(1);
+});
