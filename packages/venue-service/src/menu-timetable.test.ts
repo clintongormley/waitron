@@ -2459,15 +2459,6 @@ describe("statements", () => {
       return texts;
     });
 
-  it("reads menu periods once for all departments on Opening hours", async () => {
-    await timed();
-    const statements = await statementsOf(async (tx) => {
-      const model = await readOpeningHoursModel(tx, AT);
-      expect(model.departments.length).toBeGreaterThan(1);
-    });
-    expect(statements.filter((text) => text.includes('from "menu_periods"'))).toHaveLength(1);
-  });
-
   it("reads the live versions for a day of collection menus together", async () => {
     const v = await timed();
     const statements = await statementsOf(async (tx) => {
@@ -2475,6 +2466,15 @@ describe("statements", () => {
       expect(day.menus.length).toBeGreaterThan(1);
     });
     expect(statements.filter((text) => text.includes('from "menu_releases"'))).toHaveLength(1);
+  });
+
+  it("reads menu periods once for all departments on Opening hours", async () => {
+    await timed();
+    const statements = await statementsOf(async (tx) => {
+      const model = await readOpeningHoursModel(tx, AT);
+      expect(model.departments.length).toBeGreaterThan(1);
+    });
+    expect(statements.filter((text) => text.includes('from "menu_periods"'))).toHaveLength(1);
   });
 
   it("moves a zone to its new department without accessing retired zone menu tables", async () => {
