@@ -106,6 +106,27 @@ it.each([
   expect(await deletePhoto()).toEqual([expect.objectContaining({ filename: photo })]);
 });
 
+it("names the published grandparent after the middle draft drops Drinks", async () => {
+  const f = await menusFixture(fx.db);
+  const dropDrinks = async (menuId: string) => {
+    const { root, rootSectionId } = await app((tx) => readMenuStructure(tx, menuId));
+    const drinks = root.members.find(
+      ({ ref }) => ref.kind === "section" && ref.sectionId === f.drinks,
+    )!;
+    await app((tx) => removeMember(tx, rootSectionId, drinks.id));
+  };
+  await dropDrinks(f.dinner);
+  await app((tx) => addMember(tx, f.dinnerRoot, section(f.lunchRoot)));
+  await publish(f.drinksMenu);
+  await publish(f.lunch);
+  await publish(f.dinner);
+  await dropDrinks(f.lunch);
+  expect(await app((tx) => menusDependingOnDelete(tx, f.drinksMenu, T0))).toEqual([
+    { id: f.dinner, name: "Dinner Menu" },
+    { id: f.lunch, name: "Lunch Menu" },
+  ]);
+});
+
 it.each(["published", "queued"])(
   "names a %s parent after its draft drops the include",
   async (edition) => {

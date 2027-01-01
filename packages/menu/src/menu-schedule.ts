@@ -84,52 +84,7 @@ async function latestEdition(
   return queued;
 }
 
-/**
- * Cancels a queued edition. Its number is never used again. Refused `menu_publication.not_found`
- * when the version has no schedule row of this menu, `menu_publication.not_queued` once settled.
- */
-export async function cancelMenuPublication(
-  tx: Transaction,
-  menuId: string,
-  versionId: string,
-  personId: string,
-  at: Date = now(),
-): Promise<void> {
-  await assertMenuWritable(tx, menuId);
-  await settleDue(tx, at, [menuId]);
-  const [row] = await tx
-    .select({ state: menuReleases.state })
-    .from(menuReleases)
-    .innerJoin(menuVersions, eq(menuVersions.id, menuReleases.versionId))
-    .where(
-      and(
-        eq(menuReleases.versionId, versionId),
-        eq(menuReleases.menuId, menuId),
-        gt(menuReleases.activatesAt, menuVersions.createdAt),
-      ),
-    );
-  if (row === undefined) throw new AppError("menu_publication.not_found", { menuId, versionId });
-  if (row.state !== "queued")
-    throw new AppError("menu_publication.not_queued", {
-      menuId,
-      versionId,
-      state: row.state === "cancelled" ? "cancelled" : "activated",
-    });
-  await tx
-    .update(menuReleases)
-    .set({ state: "cancelled", cancelledAt: at, cancelledBy: personId })
-    .where(eq(menuReleases.versionId, versionId));
-}
-
-export async function rescheduleMenuPublication(
-  tx: Transaction,
-  menuId: string,
-  versionId: string,
-  activatesAt: Date,
-  personId: string,
-  options: { at?: Date } = {},
-): Promise<QueuedEdition> {
-  const at = options.at ?? now();
+async function requireQueuedEdition(tx: Transaction, menuId: string, versionId: string, at: Date) {
   await assertMenuWritable(tx, menuId);
   await settleDue(tx, at, [menuId]);
   const [row] = await tx
@@ -155,6 +110,37 @@ export async function rescheduleMenuPublication(
       versionId,
       state: row.state === "cancelled" ? "cancelled" : "activated",
     });
+  return row;
+}
+
+/**
+ * Cancels a queued edition. Its number is never used again. Refused `menu_publication.not_found`
+ * when the version has no schedule row of this menu, `menu_publication.not_queued` once settled.
+ */
+export async function cancelMenuPublication(
+  tx: Transaction,
+  menuId: string,
+  versionId: string,
+  personId: string,
+  at: Date = now(),
+): Promise<void> {
+  await requireQueuedEdition(tx, menuId, versionId, at);
+  await tx
+    .update(menuReleases)
+    .set({ state: "cancelled", cancelledAt: at, cancelledBy: personId })
+    .where(eq(menuReleases.versionId, versionId));
+}
+
+export async function rescheduleMenuPublication(
+  tx: Transaction,
+  menuId: string,
+  versionId: string,
+  activatesAt: Date,
+  personId: string,
+  options: { at?: Date } = {},
+): Promise<QueuedEdition> {
+  const at = options.at ?? now();
+  const row = await requireQueuedEdition(tx, menuId, versionId, at);
   if (activatesAt.getTime() <= at.getTime() || activatesAt.getTime() <= row.createdAt.getTime())
     throw new AppError("menu_publication.time_past", { activatesAt: activatesAt.toISOString() });
   refuseOvertaken(menuId, await overtakenBy(tx, menuId, row.number, activatesAt));

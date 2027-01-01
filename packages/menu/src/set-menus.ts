@@ -23,7 +23,12 @@ import {
 import type { PublishedSetMenu, SetMenuLine, SetMenuProblem } from "@waitron/shared";
 import { batches } from "./batches.js";
 import { allTopLevelProducts } from "./categories.js";
-import { reachableMenuItem, requireMenuRoot, syncMenuOffers } from "./menu-structure.js";
+import {
+  menuItemIds,
+  reachableMenuItem,
+  requireMenuRoot,
+  syncMenuOffers,
+} from "./menu-structure.js";
 import { isProductPrice } from "./price-limits.js";
 import { listMenus, type Menu } from "./operations.js";
 import { priceOrNull } from "./offer-price.js";
@@ -393,7 +398,7 @@ export async function listDashboardMenus(tx: Transaction): Promise<DashboardMenu
   if (!rows.some(({ kind }) => kind === "set_menu")) return rows;
 
   const graph = await loadSectionGraph(tx);
-  const roots = new Map(graph.roots().map(({ menuId, sectionId }) => [menuId, sectionId]));
+  const roots = graph.rootByMenu;
   return rows.map((menu) => {
     if (menu.kind !== "set_menu") return menu;
     const root = roots.get(menu.id);
@@ -599,13 +604,7 @@ async function appendDishes(tx: Transaction, menuId: string, ids: readonly strin
   await refuseIneligibleSetMenuProducts(tx, menuId, productsAbsentFromList(members, ids));
   const added = await appendProductMembers(tx, root, members, ids);
   await syncMenuOffers(tx, [menuId], before);
-  const items = new Map<string, string>();
-  for (const batch of batches(added))
-    for (const row of await tx
-      .select({ id: menuItems.id, productId: menuItems.productId })
-      .from(menuItems)
-      .where(and(eq(menuItems.menuId, menuId), inArray(menuItems.productId, batch))))
-      items.set(row.productId, row.id);
+  const items = await menuItemIds(tx, menuId, added);
   return { added, items };
 }
 

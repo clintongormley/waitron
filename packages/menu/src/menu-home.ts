@@ -1,3 +1,4 @@
+import { productNamesById } from "./product-names.js";
 import { and, eq, inArray, ne } from "drizzle-orm";
 import { menus, products, sectionMembers, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
@@ -58,14 +59,8 @@ export async function readMenuHome(tx: Transaction, menuId: string): Promise<Men
   const graph = await loadSectionGraph(tx);
   const reaches = structuralReach(graph, home.rootSectionId);
   const tiles = graph.tiles(home.homeSectionId);
-  const names = new Map<string, string>();
   const productIds = tiles.flatMap(({ ref }) => (ref.kind === "product" ? [ref.productId] : []));
-  for (const batch of batches(productIds))
-    for (const row of await tx
-      .select({ id: products.id, name: products.name })
-      .from(products)
-      .where(inArray(products.id, batch)))
-      names.set(row.id, row.name);
+  const names = await productNamesById(tx, productIds);
   return {
     homeSectionId: home.homeSectionId,
     shortcuts: tiles.map(({ id: memberId, position, ref }) => {

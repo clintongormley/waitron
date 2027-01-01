@@ -18,6 +18,7 @@ import {
   type MenuStructureSaveResult,
   type SectionMember,
 } from "@waitron/shared";
+import { menuItemIds } from "./menu-structure.js";
 import { batches } from "./batches.js";
 import { checkedOverrides, columnsFromOverrides } from "./include-folder.js";
 import { isProductPrice } from "./price-limits.js";
@@ -94,14 +95,7 @@ async function writePrices(
     prices.filter(({ variantId }) => variantId === undefined).map(({ productId }) => productId),
   ))
     for (const productId of await parentsWithActiveVariants(tx, batch)) hasVariants.add(productId);
-  const offers = new Map(
-    (
-      await tx
-        .select({ id: menuItems.id, productId: menuItems.productId })
-        .from(menuItems)
-        .where(eq(menuItems.menuId, menuId))
-    ).map(({ id, productId }) => [productId, id]),
-  );
+  const offers = await menuItemIds(tx, menuId);
   const parents = new Map<string, number>();
   const variants: (typeof menuItemVariantOverrides.$inferInsert)[] = [];
   for (const [index, { productId, variantId, price }] of prices.entries()) {
@@ -154,7 +148,7 @@ export async function saveMenuStructure(
 ): Promise<MenuStructureSaveResult> {
   const before = await loadSectionGraph(tx);
   const target = before.menu(menuId);
-  const roots = new Map(before.roots().map(({ menuId: id, sectionId }) => [id, sectionId]));
+  const roots = before.rootByMenu;
   const root = roots.get(menuId);
   if (target === undefined || root === undefined) throw new AppError("menu.not_found", { menuId });
   if (!target.active) throw new AppError("menu.deleted", { menuId });

@@ -404,14 +404,13 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-- **A2763. Tidy up the menu package's repeated and unused code (owner, 2027-01-01).** Five small pull
-  requests: the accountant's list using the invoices' VAT split, so 4% refunds stop differing by a cent;
-  code only tests use; work done twice when building menus; copies in products and options; and the
-  hand-written backup checks. Two small faults go with them: a delete warning that can leave out a menu,
-  and a product description that skips the length check.
+- **A2763. Tidy up the menu package's repeated and unused code (owner, 2027-01-01).**
   First, put back the checks on menu
   requests that A2734 and A2739 removed (owner, 2027-01-01): today a wrong request can wipe a set menu's
   supplements without a word.
+  The accountant's list should use the invoices' VAT split so 4% refunds stop differing by a cent.
+  Remove code only tests use, copies in products and options, and the hand-written backup checks.
+  Apply the length check to product descriptions too.
   [Design](superpowers/specs/2027-01-01-a2763-menu-code-tidy-up-design.md)
 
 - **Translations, one item at a time (A2736).** Review and Translate in one window, Accept all, Edit translations in every form with names, descriptions included; typing works without the paid service. The bell counts items still to review. Accept all fills blank names and offers corrections separately. Review shows one item at a time. Missing and Everything still use the paged editor. Descriptions need Cloud work and a quality trial before launch.

@@ -13,13 +13,13 @@ import {
 } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { batches } from "./batches.js";
-import type { MenuDocument } from "@waitron/shared";
+import type { MenuDocument, DocumentMember } from "@waitron/shared";
 import { documentSetMenuOffers } from "./menu-document.js";
 import { directMenuChildren } from "./menu-inclusion.js";
 import { loadSectionGraph } from "./section-graph.js";
 import { liveVersions, settleDue } from "./menu-publication.js";
 import { takeOffMenus, dropMenuPrices } from "./menu-removal.js";
-import { readUpdatedName } from "./product-names.js";
+import { productNamesById, readUpdatedName } from "./product-names.js";
 import { deactivateMenu } from "./operations.js";
 import { detachMenuSections } from "./sections.js";
 import { manageableProduct } from "./variant-fallback.js";
@@ -65,6 +65,27 @@ export interface HoldingMenu {
   name: string;
 }
 
+async function publishedDocuments(tx: Transaction, at: Date): Promise<MenuDocument[]> {
+  const documents = [...(await liveVersions(tx, undefined, "document", at)).values()].map(
+    (version) => version.document!,
+  );
+  for (const row of await tx
+    .select({ document: menuVersions.document })
+    .from(menuReleases)
+    .innerJoin(menuVersions, eq(menuVersions.id, menuReleases.versionId))
+    .where(and(eq(menuReleases.state, "queued"), gt(menuReleases.activatesAt, at))))
+    documents.push(row.document);
+  return documents;
+}
+
+function includesMenu(members: readonly DocumentMember[], menuId: string): boolean {
+  return members.some(
+    (member) =>
+      member.kind === "section" &&
+      (member.includedMenu?.id === menuId || includesMenu(member.members, menuId)),
+  );
+}
+
 export async function menusDependingOnDelete(
   tx: Transaction,
   menuId: string,
@@ -85,19 +106,10 @@ export async function menusDependingOnDelete(
   }
   for (const id of working) for (const parent of parents.get(id) ?? []) working.add(parent);
 
-  const documents = [...(await liveVersions(tx, undefined, "document", at)).values()].map(
-    (version) => version.document!,
-  );
-  for (const row of await tx
-    .select({ document: menuVersions.document })
-    .from(menuReleases)
-    .innerJoin(menuVersions, eq(menuVersions.id, menuReleases.versionId))
-    .where(and(eq(menuReleases.state, "queued"), gt(menuReleases.activatesAt, at))))
-    documents.push(row.document);
-  for (const document of documents)
+  for (const document of await publishedDocuments(tx, at))
     if (
-      Object.hasOwn(document.includedMenuHashes ?? {}, menuId) ||
-      Object.hasOwn(document.setMenus ?? {}, menuId)
+      Object.hasOwn(document.setMenus ?? {}, menuId) ||
+      includesMenu(document.root.members, menuId)
     )
       working.add(document.menuId);
   working.delete(menuId);
@@ -128,15 +140,7 @@ export async function publishedMenusHolding(
 ): Promise<Map<string, HoldingMenu[]>> {
   const wanted = new Set(productIds);
   if (wanted.size === 0) return new Map();
-  const documents: MenuDocument[] = [];
-  for (const version of (await liveVersions(tx, undefined, "document", at)).values())
-    documents.push(version.document!);
-  for (const row of await tx
-    .select({ document: menuVersions.document })
-    .from(menuReleases)
-    .innerJoin(menuVersions, eq(menuVersions.id, menuReleases.versionId))
-    .where(and(eq(menuReleases.state, "queued"), gt(menuReleases.activatesAt, at))))
-    documents.push(row.document);
+  const documents = await publishedDocuments(tx, at);
   const served = new Map(
     (
       await tx.select({ id: menus.id, name: menus.name }).from(menus).where(eq(menus.active, true))
@@ -167,13 +171,7 @@ export async function assertOffPublishedMenus(
 ): Promise<void> {
   const holding = await publishedMenusHolding(tx, productIds);
   if (holding.size === 0) return;
-  const names = new Map<string, string>();
-  for (const batch of batches([...holding.keys()]))
-    for (const row of await tx
-      .select({ id: products.id, name: products.name })
-      .from(products)
-      .where(inArray(products.id, batch)))
-      names.set(row.id, row.name);
+  const names = await productNamesById(tx, [...holding.keys()]);
   const menus = new Map<string, HoldingMenu>();
   for (const list of holding.values()) for (const menu of list) menus.set(menu.id, menu);
   throw new AppError("product.on_live_menu", {

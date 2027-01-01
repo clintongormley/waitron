@@ -1,3 +1,4 @@
+import { productNamesById } from "./product-names.js";
 import { and, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import {
   menuItems,
@@ -8,9 +9,14 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { batches } from "./batches.js";
-import { onStructureChanged } from "./section-structure.js";
-import { loadSectionGraph, menusContaining, reachableProducts } from "./section-graph.js";
 import { renumber } from "./section-members.js";
+import { onStructureChanged } from "./section-structure.js";
+import {
+  loadSectionGraph,
+  menusContaining,
+  reachableProducts,
+  type SectionGraph,
+} from "./section-graph.js";
 
 /** Deletes the variants' prices on every menu. */
 export async function dropMenuPrices(
@@ -92,22 +98,14 @@ export async function takeOffMenus(tx: Transaction, productIds: readonly string[
       held.push({ ...row, productId: row.productId! });
   if (held.length === 0) return;
   const before = await loadSectionGraph(tx);
-  const removing = new Set(productIds);
-  const lists = new Set<string>();
   const homes = new Set<string>();
   for (const { sectionId } of held)
-    (before.role(sectionId) === "home_layout" ? homes : lists).add(sectionId);
+    if (before.role(sectionId) === "home_layout") homes.add(sectionId);
   if (homes.size > 0) {
-    const names = new Map<string, string>();
     const shortcutProducts = [
       ...new Set(held.filter((row) => homes.has(row.sectionId)).map((row) => row.productId)),
     ];
-    for (const batch of batches(shortcutProducts))
-      for (const row of await tx
-        .select({ id: products.id, name: products.name })
-        .from(products)
-        .where(inArray(products.id, batch)))
-        names.set(row.id, row.name);
+    const names = await productNamesById(tx, shortcutProducts);
     for (const productId of shortcutProducts)
       for (const batch of batches([...homes]))
         await tx
@@ -117,21 +115,11 @@ export async function takeOffMenus(tx: Transaction, productIds: readonly string[
             and(eq(sectionMembers.productId, productId), inArray(sectionMembers.sectionId, batch)),
           );
   }
-  const listRows = held.filter((row) => lists.has(row.sectionId)).map((row) => row.id);
-  for (const batch of batches(listRows))
-    await tx.delete(sectionMembers).where(inArray(sectionMembers.id, batch));
-  const menus = new Set<string>();
-  for (const listId of lists) {
-    for (const menuId of menusContaining(before, listId)) menus.add(menuId);
-    await renumber(
-      tx,
-      before
-        .children(listId)
-        .filter((member) => !(member.ref.kind === "product" && removing.has(member.ref.productId))),
-    );
-  }
-  // A Device Home Page writes no `menu_items` rows, so only the menus reaching a list are synced.
-  await onStructureChanged(tx, [...menus].sort(), before);
+  await removeListMembers(
+    tx,
+    before,
+    held.filter((row) => !homes.has(row.sectionId)),
+  );
 }
 
 /** How many Active menus' structures reach any of the products; a variant counts by its product. */
@@ -155,4 +143,23 @@ export async function menusHolding(
         graph.menu(menuId)?.active === true &&
         reachableProducts(graph, sectionId).some((productId) => wanted.has(productId)),
     ).length;
+}
+
+export async function removeListMembers(
+  tx: Transaction,
+  graph: SectionGraph,
+  rows: readonly { sectionId: string; id: string }[],
+): Promise<void> {
+  const removed = new Set(rows.map((row) => row.id));
+  for (const batch of batches([...removed]))
+    await tx.delete(sectionMembers).where(inArray(sectionMembers.id, batch));
+  const menus = new Set<string>();
+  for (const list of new Set(rows.map((row) => row.sectionId))) {
+    for (const menu of menusContaining(graph, list)) menus.add(menu);
+    await renumber(
+      tx,
+      graph.children(list).filter((member) => !removed.has(member.id)),
+    );
+  }
+  await onStructureChanged(tx, [...menus].sort(), graph);
 }

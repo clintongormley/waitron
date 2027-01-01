@@ -81,17 +81,7 @@ export async function menuRoots(
 
 /** The menu's root section, when present. */
 export async function menuRoot(tx: Transaction, menuId: string): Promise<string | undefined> {
-  const [row] = await tx
-    .select({ rootSectionId: sections.id })
-    .from(sections)
-    .where(
-      and(
-        eq(sections.ownerMenuId, menuId),
-        eq(sections.role, "menu_root"),
-        sql`${sections.role} in ('menu_root','home_layout')`,
-      ),
-    );
-  return row?.rootSectionId;
+  return (await menuRoots(tx, [menuId])).get(menuId);
 }
 
 export async function menuHome(tx: Transaction, menuId: string): Promise<string | undefined> {
@@ -144,7 +134,7 @@ export interface MenuStructure {
 }
 
 function structuresIn(graph: SectionGraph): (menuId: string) => MenuStructure {
-  const roots = new Map(graph.roots().map((root) => [root.menuId, root.sectionId]));
+  const roots = graph.rootByMenu;
   const includedBy = new Map<string, { id: string; name: string }[]>();
   for (const { menuId } of graph.roots()) {
     const menu = graph.menu(menuId);
@@ -277,14 +267,10 @@ export async function syncMenuOffers(
           .values(batch.map((productId) => ({ menuId, productId })))
           .onConflictDoNothing({ target: [menuItems.menuId, menuItems.productId] }),
       );
-    const stale =
-      heldBefore === undefined
-        ? await rowsNotHeld(tx, menuId, held)
-        : await rowsOf(
-            tx,
-            menuId,
-            [...heldBefore].filter((productId) => !held.has(productId)),
-          );
+    const removed = previouslyReached?.filter((id) => !held.has(id));
+    const items = await menuItemIds(tx, menuId, removed);
+    const stale: string[] = [];
+    for (const [productId, itemId] of items) if (!held.has(productId)) stale.push(itemId);
     for (const batch of batches(stale)) {
       if (setMenu) {
         await write(
@@ -322,29 +308,13 @@ export async function syncMenuOffers(
   return setMenuAdditions;
 }
 
-async function rowsNotHeld(
-  tx: Transaction,
-  menuId: string,
-  held: ReadonlySet<string>,
-): Promise<string[]> {
-  const rows = await tx
-    .select({ id: menuItems.id, productId: menuItems.productId })
-    .from(menuItems)
-    .where(eq(menuItems.menuId, menuId));
-  return rows.filter((row) => !held.has(row.productId)).map((row) => row.id);
-}
-
-async function rowsOf(
-  tx: Transaction,
-  menuId: string,
-  productIds: readonly string[],
-): Promise<string[]> {
-  const ids: string[] = [];
-  for (const batch of batches(productIds))
+export async function menuItemIds(tx: Transaction, menuId: string, productIds?: readonly string[]) {
+  const ids = new Map<string, string>();
+  for (const batch of productIds === undefined ? [undefined] : batches(productIds))
     for (const row of await tx
-      .select({ id: menuItems.id })
+      .select({ id: menuItems.id, productId: menuItems.productId })
       .from(menuItems)
-      .where(and(eq(menuItems.menuId, menuId), inArray(menuItems.productId, batch))))
-      ids.push(row.id);
+      .where(and(eq(menuItems.menuId, menuId), batch && inArray(menuItems.productId, batch))))
+      ids.set(row.productId, row.id);
   return ids;
 }
