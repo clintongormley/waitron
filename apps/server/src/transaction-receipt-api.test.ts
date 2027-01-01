@@ -73,6 +73,7 @@ import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { mailEnds } from "./testing/mail-ends.js";
 import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
+import { actionsPersonalData } from "./personal-data-actions.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { RECEIPT_OUT_OF_DATE, saleReceiptLayout } from "./receipt-print.js";
 import * as receiptDocument from "./receipt-document.js";
@@ -233,6 +234,31 @@ it("GET needs a session but no print action; POST requires print-receipt", async
     json: { code: "device.forbidden_action", params: { action: "reprint" } },
   });
 });
+it("adds copy history for an individual linked sale but not a whole bill", async () => {
+  const order = await placedIssuedBill(venue, "Small beer");
+  expect((await collect(venue, order, "3.00")).status).toBe(200);
+  const sale = await saleOf(order);
+  const before = await jobs();
+  expect(
+    (await send(venue.app, venue.cookie, "POST", `/api/sales/${order}/reprint`, {})).status,
+  ).toBe(200);
+  const bill = await jobs();
+  expect(bill.prints).toHaveLength(before.prints.length + 1);
+  expect(bill.prints.at(-1)).toMatchObject({ saleId: sale.id, receiptCopy: true });
+  expect(bill.reprints).toEqual(before.reprints);
+
+  expect((await reprint(sale.id)).status).toBe(200);
+  const individual = await jobs();
+  expect(individual.prints).toHaveLength(bill.prints.length + 1);
+  expect(individual.reprints).toEqual([
+    expect.objectContaining({
+      saleId: sale.id,
+      personId: venue.operatorId,
+      printJobId: individual.prints.at(-1)!.id,
+    }),
+  ]);
+});
+
 it("reprints a duplicate document with an audit row and no drawer or fiscal change", async () => {
   const id = await billlessSale(venue),
     before = await snapshot(),
@@ -244,6 +270,20 @@ it("reprints a duplicate document with an audit row and no drawer or fiscal chan
   expect(after.drawers).toEqual(printed.drawers);
   expect(after.prints.at(-1)).toMatchObject({ saleId: id, kind: "document" });
   expect(after.reprints.at(-1)).toMatchObject({ saleId: id, personId: venue.operatorId });
+  const db = store.db;
+  const build = await db.withWriteLock(() =>
+    actionsPersonalData(db)[0]!.part.prepare(db, {
+      personId: venue.operatorId,
+      language: "en",
+      at: new Date(),
+      timeZone: "UTC",
+    }),
+  );
+  const [file] = await build();
+  expect(file?.name).toBe("actions.json");
+  expect(JSON.parse(String(file!.content))).toMatchObject({
+    receiptReprints: [{ sale: "A/1", at: after.reprints.at(-1)!.requestedAt }],
+  });
   expect(await snapshot()).toEqual(before);
 });
 it("shows the saved guests in the preview and on the paper copy", async () => {
@@ -703,6 +743,9 @@ it("keeps the original Invoice destination through status and retry", async () =
       .set({ status: "sent" })
       .where(eq(invoiceDeliveries.printJobId, resent.id));
   });
+  expect(
+    await send(venue.app, venue.cookie, "GET", `/api/transactions/${sale.id}/receipt-print`),
+  ).toMatchObject({ status: 200, json: { status: "done", jobId: resent.id } });
   const copy = await send(
     venue.app,
     venue.cookie,
@@ -2687,6 +2730,10 @@ describe("a receipt whose original is stuck at a printer", () => {
     expect(await email()).toMatchObject(NOT_EMAILED);
     await setJob((await jobs()).prints.at(-1)!.id, { createdAt: minutesAgo(2) });
     expect((await email()).json).toMatchObject({ designation: "original", status: "queued" });
+    expect((await get(saleId)).json).toMatchObject({ deliveryTracked: true });
+    expect(await readState(saleId)).toMatchObject({
+      current: { medium: "email", status: "queued" },
+    });
     expect(await papersOf(saleId)).toEqual([MOVED[0], "bar failed original"]);
   });
 
