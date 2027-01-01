@@ -4145,6 +4145,8 @@ it("maps a rejected product body's field onto the editor field that holds it", (
   expect(productEditorField("variants.0.name", "es")).toBe("variant-0-name");
   // A refused attachment names a POSITION in the product's list; the Modifiers section holds one
   // control, so every position reports there.
+  expect(productEditorField("modifiers", "es")).toBe("modifier");
+  expect(productEditorField("active", "es")).toBeNull();
   expect(productEditorField("modifiers.0.id", "es")).toBe("modifier");
   expect(productEditorField("modifiers.11.id", "es")).toBe("modifier");
   expect(productEditorField("courseId", "es")).toBe("product-course");

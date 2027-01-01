@@ -160,6 +160,8 @@ Show the number of statements before and after. This is the largest part and nob
 
 Searching for `listLibraryProducts` and `listProducts` found two names for GET /management-api/products. Use listProducts for Menus and set menus too. Its live reads already include categories and product_modifiers. Check the subscription list, menu refresh and set menu choices.
 
+Searching for `SERVER_FIELDS` and `DRAFT_ERROR_KEYS` found the same field names in product-editor.ts except for active and modifiers. Use the draft map for refusals and clearing them. Keep per-language and variant keys. Details is the only section that checks a list of fields.
+
 **Current design.** A2788 §7 (1 January 2027). Keep the existing Edit product window. The Products list (24 November) and allergens strip (31 December) in docs/design/dashboard-menus.md do not change. No new drawing.
 
 **Pieces used.** Keep the Open link in variant-table.ts, the dialog in product-editor-dialog.ts and the report's wt-button, formMessage, divertToPhone and saveFile. Check closing through Menus in the browser and finishing a download after the dialog clears its product.
