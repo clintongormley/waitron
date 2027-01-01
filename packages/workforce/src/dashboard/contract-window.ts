@@ -574,7 +574,7 @@ export class ContractWindow extends LitElement {
   }
   private details(row: Terms) {
     const parts = [this.describe(row, ", ")];
-    for (const { key, text } of customRules(row.differences)) {
+    for (const { key, text } of customRules(row.differences, this.loaded.countryCode)) {
       const rest = row.differences.minRestMinutes;
       parts.push(
         key === "minRestMinutes" && rest != null
@@ -626,7 +626,7 @@ export class ContractWindow extends LitElement {
     if (!profile && correction) return nothing;
     const figures = profile?.figures ?? NEUTRAL_WORK_RULES.profileStart;
     return customRulesCard(
-      profile?.name ?? "",
+      { name: profile?.name ?? "", full: input.full, countryCode: this.loaded.countryCode },
       figures,
       input.differences,
       (differences) => {
@@ -639,7 +639,7 @@ export class ContractWindow extends LitElement {
       },
       (rule) => {
         this.ruleFeedback.reset();
-        this.initialRule = this.rule = { ...rule, countryCode: this.loaded.countryCode };
+        this.initialRule = this.rule = rule;
         this.trackRule();
       },
       correction

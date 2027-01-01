@@ -1082,8 +1082,12 @@ it("shows both annual cards and recalculates the full-time allowance in whole ho
   const allowance = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
     "wt-switch[name=yearToleranceBasisPoints]",
   )!;
-  expect(allowance.checked).toBe(false);
-  expect(allowance.disabled).toBe(true);
+  expect(allowance).toBeNull();
+  expect(value("yearToleranceBasisPoints")).toBe("12.5");
+  expect(root.textContent).toContain("Most to make up");
+  expect(root.textContent).toContain("224 h");
+  await type("yearToleranceBasisPoints", "5");
+  expect(root.textContent).toContain("89 h");
   expect(value("maxPaidYearMinutes")).toBe("80");
 });
 
@@ -1148,17 +1152,24 @@ it("shows the planned yearly limits before replacing them and carries only edite
   ).toBeTruthy();
   expect(request).not.toHaveBeenCalled();
   await type("months", "3");
+  const toggle = root
+    .querySelector("wt-switch[name=yearToleranceBasisPoints]")!
+    .shadowRoot!.querySelector("input")!;
+  toggle.click();
+  await el.updateComplete;
+  toggle.click();
+  await el.updateComplete;
   await type("yearToleranceBasisPoints", "8.25");
   await type("maxPaidYearMinutes", "72");
   await type("makeUpMonths", "6");
   await type("maxAdditionalYearBasisPoints", "19");
   await save();
   const question = root.querySelectorAll("wt-modal")[1]!;
-  expect(question.textContent).toContain("Most paid extra hours: 60 h");
+  expect(question.textContent).toContain("Most paid extra hours in a year: 60 h");
   expect(question.textContent).toContain("15%");
   expect(question.textContent).toContain("5.5%");
   expect(question.textContent).toContain("8 months");
-  expect(question.textContent).toContain("7 months");
+  expect(question.textContent).toContain("Time off · 1 h · 7 months");
   await type("applies", "2027-02-01");
   await applyDate(root);
   expect(request.mock.calls[0]).toMatchObject([
@@ -1197,6 +1208,8 @@ it("turns off time back without losing the percentage for hours short", async ()
     .click();
   await el.updateComplete;
   expect(root.textContent).not.toContain("182 h a year");
+  expect(root.textContent).toContain("Most to make up");
+  expect(root.querySelector("wt-price-input[name=yearToleranceBasisPoints]")).toBeTruthy();
   await save();
   await applyDate(root);
   expect(request.mock.calls[0]).toMatchObject([
@@ -1211,45 +1224,42 @@ it("turns off time back without losing the percentage for hours short", async ()
   ]);
 });
 
-it.each(["paid", "off"])(
-  "discards an unfinished allowance percentage when hidden by %s",
-  async (hide) => {
-    const figures = getCountryPack("ES")!.work!.profileStart;
-    const { el, root, type, save, request } = await show("light", undefined, {
-      ...kitchen,
-      versions: [{ ...first, figures }],
-    });
-    el.countryCode = "ES";
-    await el.updateComplete;
-    await type("yearToleranceBasisPoints", "8");
-    await type("yearToleranceBasisPoints", "");
-    const selector =
-      hide === "paid" ? "[name=extraHours]" : "wt-switch[name=yearToleranceBasisPoints]";
-    root
-      .querySelector(selector)!
-      .shadowRoot!.querySelector<HTMLElement>(hide === "paid" ? "button" : "input")!
-      .click();
-    await el.updateComplete;
-    await save();
-    expect(root.querySelectorAll("wt-modal")).toHaveLength(2);
-    await applyDate(root);
-    expect(request.mock.calls[0]).toMatchObject([
-      "/management-api/rule-profiles/k",
-      "PUT",
-      {
-        versions: [
-          { ...first, figures },
-          {
-            figures: {
-              yearToleranceBasisPoints: 800,
-              allowanceEnabled: hide === "paid" ? null : false,
-            },
+it.each(["paid", "off"])("keeps the last valid percentage when switching to %s", async (hide) => {
+  const figures = getCountryPack("ES")!.work!.profileStart;
+  const { el, root, type, save, request } = await show("light", undefined, {
+    ...kitchen,
+    versions: [{ ...first, figures }],
+  });
+  el.countryCode = "ES";
+  await el.updateComplete;
+  await type("yearToleranceBasisPoints", "8");
+  await type("yearToleranceBasisPoints", "");
+  const selector =
+    hide === "paid" ? "[name=extraHours]" : "wt-switch[name=yearToleranceBasisPoints]";
+  root
+    .querySelector(selector)!
+    .shadowRoot!.querySelector<HTMLElement>(hide === "paid" ? "button" : "input")!
+    .click();
+  await el.updateComplete;
+  await save();
+  expect(root.querySelectorAll("wt-modal")).toHaveLength(2);
+  await applyDate(root);
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles/k",
+    "PUT",
+    {
+      versions: [
+        { ...first, figures },
+        {
+          figures: {
+            yearToleranceBasisPoints: 800,
+            allowanceEnabled: hide === "paid" ? null : false,
           },
-        ],
-      },
-    ]);
-  },
-);
+        },
+      ],
+    },
+  ]);
+});
 
 it("uses the pack’s part-time term only for a venue with that pack", async () => {
   const { el, root } = await show();

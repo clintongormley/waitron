@@ -473,6 +473,7 @@ it("lists active and invited people by name with their contracts", async () => {
   expect(list.status).toBe(200);
   expect(await list.json()).toEqual({
     today: TODAY,
+    countryCode: "ES",
     people: [
       { personId: ana, name: "Ana", status: "active", contracts, limits: [] },
       { personId: zoe, name: "Zoe", status: "pending", contracts: [], limits: [] },

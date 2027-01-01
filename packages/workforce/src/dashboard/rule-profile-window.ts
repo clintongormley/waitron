@@ -45,7 +45,7 @@ export interface Profile {
   versions: Version[];
   uses: { personId: string; from: string; before: string | null }[];
 }
-function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft) {
+function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft, countryCode?: string) {
   const limit = (v: number | null, key: "week" | "rest", unit: "perWeek" | "resting") =>
     v === null ? t(key) + ": " + t("off") : duration(v, unit);
   const a = edits && fields.ruleFigures(edits),
@@ -56,18 +56,16 @@ function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft) {
     a &&
       b &&
       fields.extraSummary(a.extraHours!) !== fields.extraSummary(b.extraHours!) &&
-      t("extraHoursLabel") + ": " + fields.extraSummary(figures.extraHours),
+      t("extraTitle") + ": " + fields.extraSummary(figures.extraHours),
     ...(Object.keys(fields.yearlyLabels) as (keyof typeof fields.yearlyLabels)[]).map(
       (key) =>
         a?.[key] !== b?.[key] &&
-        t(fields.yearlyLabels[key]) + ": " + fields.yearlyText(key, figures),
+        (key === "maxAdditionalYearBasisPoints"
+          ? fields.additionalLabel(countryCode)
+          : t(fields.yearlyLabels[key])) +
+          ": " +
+          fields.yearlyText(key, figures),
     ),
-    a?.extraHours?.months !== b?.extraHours?.months &&
-      t("takenWithin") +
-        ": " +
-        figures.extraHours.months +
-        " " +
-        fields.monthUnit(figures.extraHours.months),
     a?.holidayExtraBasisPoints !== b?.holidayExtraBasisPoints &&
       t("holidayPay") + ": " + fields.premiumText(figures.holidayExtraBasisPoints),
     a?.publicHolidaysUseLeave !== b?.publicHolidaysUseLeave &&
@@ -535,7 +533,7 @@ export class RuleProfileWindow extends LitElement {
       const previous = versions[versions.indexOf(row) - 1];
       return (previous && changedRules(previous.figures, row.figures)) || summary(row);
     };
-    const describe = (row: Version) => summary(row, rules, this.currentRules());
+    const describe = (row: Version) => summary(row, rules, this.currentRules(), this.countryCode);
     const { day, opened, openedDay } = this;
     return html`<wt-modal
         open

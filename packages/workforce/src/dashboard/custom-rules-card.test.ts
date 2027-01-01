@@ -1,3 +1,5 @@
+import { setLocale } from "@waitron/dashboard-kit";
+import { getCountryPack } from "@waitron/country-packs";
 import { page } from "vitest/browser";
 import { it, expect, onTestFinished } from "vitest";
 import { customRules } from "./custom-rules-card.js";
@@ -370,9 +372,11 @@ it("adds time off without a Check switch and removes the extra hours override", 
     root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=backMinutesPerHour]")!
       .value,
   ).toBe("1");
+  change(root.querySelector("[name=months]")!, "6");
+  await el.updateComplete;
   await press("[data-rule-done]");
-  expect(root.textContent).toContain("Extra hours: Time off · 1 h");
-  await press('[aria-label="Remove: Extra hours: Time off · 1 h"]');
+  expect(root.textContent).toContain("Extra hours: Time off · 1 h · 6 months");
+  await press('[aria-label="Remove: Extra hours: Time off · 1 h · 6 months"]');
   await press("[data-add-rule]");
   await ready();
   expect(
@@ -553,4 +557,55 @@ it("can explicitly give one person the allowance and set a separate paid limit",
       },
     ],
   });
+});
+
+it.each([true, false])(
+  "keeps the inherited allowance on Done for fullTime=%s",
+  async (fullTime) => {
+    const figures = {
+      ...getCountryPack("ES")!.work!.profileStart,
+      allowanceEnabled: fullTime ? null : true,
+    };
+    const { root, press, ready, el } = await show(
+      [{ ...original, terms: [{ ...first, fullTime }] }],
+      "light",
+      undefined,
+      [],
+      false,
+      {
+        profiles: [
+          {
+            id: "floor",
+            name: "Floor",
+            versions: [{ id: "start", startsOn: "0001-01-01", figures }],
+          },
+        ],
+      },
+    );
+    await press("[data-add-rule]");
+    await ready();
+    change(root.querySelector("[name=rule]")!, "allowanceEnabled");
+    await el.updateComplete;
+    const toggle = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=allowanceEnabled]",
+    )!;
+    expect(toggle.checked).toBe(fullTime);
+    expect(toggle.closest("wt-modal")!.querySelector("dd")!.textContent).toContain(
+      fullTime ? "Yes" : "No",
+    );
+    await press("[data-rule-done]");
+    expect(root.querySelectorAll("[data-remove-rule]")).toHaveLength(1);
+  },
+);
+
+it("names the part-time year separately using the pack's term", async () => {
+  const { root, press, ready } = await show();
+  setLocale("es");
+  await press("[data-add-rule]");
+  await ready();
+  const options = root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=rule]")!.options;
+  const label = options.find((o) => o.value === "maxAdditionalYearBasisPoints")!.label;
+  const part = getCountryPack("ES")!.additionalYearLabel!.es;
+  expect(label).toContain(part);
+  expect(label).not.toBe(part);
 });

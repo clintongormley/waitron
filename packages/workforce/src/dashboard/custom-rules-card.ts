@@ -16,6 +16,7 @@ import { currentLocale } from "@waitron/dashboard-kit";
 import type { RuleFigures } from "@waitron/country";
 import { NOT_SWITCHABLE } from "../shown-rules.js";
 import {
+  additionalLabel,
   yearlyText,
   yearlyLabels,
   noticeSummary,
@@ -33,6 +34,8 @@ import { pageText as page } from "./i18n/strings/contracts-page.js";
 import { contractText } from "./i18n/strings/contract-window.js";
 import { hoursText } from "../hours-ui/strings.js";
 
+import { allowanceInScope } from "../hours-year.js";
+import { getCountryPack } from "@waitron/country-packs";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { formatDayLength, keepTimesTogether } from "@waitron/shared";
 import type { RuleDifferences } from "../work-rules.js";
@@ -58,7 +61,7 @@ const labels = {
   night: "night",
   noticeDays: "noticeTitle",
   holidayExtraBasisPoints: "holidayPay",
-  extraHours: "extraHoursLabel",
+  extraHours: "extraTitle",
   fullTimeYearMinutes: "yearHours",
   holidayDays: "holidays",
   publicHolidaysUseLeave: "publicHolidaysUseLeave",
@@ -131,10 +134,13 @@ export function contractChange(
   return [summary, changes, check].filter(Boolean).join("\n");
 }
 
-export function customRules(values: RuleDifferences) {
+function ruleName(key: Key, code?: string) {
+  return key === "maxAdditionalYearBasisPoints" ? additionalLabel(code) : t(labels[key]);
+}
+export function customRules(values: RuleDifferences, code?: string) {
   return keys
     .filter((key) => values[key] !== undefined)
-    .map((key) => ({ key, text: t(labels[key]) + ": " + figure(key, values) }));
+    .map((key) => ({ key, text: ruleName(key, code) + ": " + figure(key, values) }));
 }
 export function editedRules(
   base: RuleDifferences,
@@ -179,7 +185,11 @@ export interface RuleEdit {
 }
 
 export function customRulesCard(
-  profile: string,
+  {
+    name: profile,
+    full,
+    countryCode,
+  }: { name: string; full: string; countryCode?: string | undefined },
   figures: RuleFigures,
   values: RuleDifferences,
   change: (rules: RuleDifferences) => Promise<boolean>,
@@ -192,9 +202,16 @@ export function customRulesCard(
   },
 ) {
   const limits = personal ? visibleLimits(personal.limits, personal.today) : [];
-  const rows = profile ? customRules(values) : [];
+  const rows = profile ? customRules(values, countryCode) : [];
   const choices = profile ? keys.filter((key) => values[key] === undefined) : [];
-  const effective = { ...figures, ...values };
+  const country = getCountryPack(countryCode ?? "")?.work ?? NEUTRAL_WORK_RULES;
+  const inherited = {
+    ...figures,
+    allowanceEnabled:
+      figures.allowanceEnabled !== false &&
+      allowanceInScope(full === "full", (values.extraHours ?? figures.extraHours).kind, country),
+  };
+  const effective = { ...inherited, ...values };
   const start = () =>
     add({
       dayCutover: personal ? personal.dayCutover : null,
@@ -208,6 +225,7 @@ export function customRulesCard(
           }
         : {}),
       profile,
+      countryCode,
       figures: effective,
       choices,
       draft: ruleDraft(effective, effective),
@@ -242,8 +260,8 @@ export function customRulesCard(
                 ({ key, text }) =>
                   html`<div class="difference">
                     <div>
-                      <strong>${t(labels[key])}: ${shownFigure(key, values)}</strong
-                      ><small>${profile}: ${shownFigure(key, figures)}</small>
+                      <strong>${ruleName(key, countryCode)}: ${shownFigure(key, values)}</strong
+                      ><small>${profile}: ${shownFigure(key, inherited)}</small>
                     </div>
                     <wt-button
                       variant="secondary"
@@ -345,7 +363,10 @@ export function ruleWindow(
     if (weekly && limit?.value) return weekly.save(limit.value);
     if (value !== undefined) {
       if (limit?.value) state.addLimit!(limit.value);
-      else if (key !== "publicHolidaysUseLeave" || value !== state.figures.publicHolidaysUseLeave)
+      else if (
+        (key !== "publicHolidaysUseLeave" && key !== "allowanceEnabled") ||
+        value !== figures[key]
+      )
         state.done({ [key]: value });
       update();
     } else {
@@ -371,7 +392,7 @@ export function ruleWindow(
         search="auto"
         label=${page("rule")}
         .value=${key}
-        .options=${[...(state.limit ? LIMIT_KINDS.map((value) => ({ value, label: limitKindText(value) })) : []), ...choices.map((value) => ({ value, label: t(labels[value]) }))]}
+        .options=${[...(state.limit ? LIMIT_KINDS.map((value) => ({ value, label: limitKindText(value) })) : []), ...choices.map((value) => ({ value, label: ruleName(value, state.countryCode) }))]}
         @wt-change=${(event: CustomEvent<{ value: Key | LimitKind }>) => {
           event.stopPropagation();
           const key = event.detail.value;

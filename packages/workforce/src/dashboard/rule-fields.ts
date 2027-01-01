@@ -154,8 +154,10 @@ function invalidBackHours(draft: RuleDraft) {
   return backMinutes(draft) < 60;
 }
 
-export function extraSummary({ kind, backMinutesPerHour }: RuleFigures["extraHours"]) {
-  return kind === "paid" ? t(kind) : t(kind) + " · " + formatDayLength(backMinutesPerHour);
+export function extraSummary({ kind, backMinutesPerHour, months }: RuleFigures["extraHours"]) {
+  return kind === "paid"
+    ? t(kind)
+    : [t(kind), formatDayLength(backMinutesPerHour), months + " " + monthUnit(months)].join(" · ");
 }
 
 export function extraFields(
@@ -847,10 +849,11 @@ export function percentField(
   const field = draft[key];
   const local = !first && !custom && getCountryPack(countryCode ?? "")?.additionalYearLabel;
   const label = local ? pickLocale(local) : t(first && !custom ? "firstBack" : labels[key]);
-  const hours = (allowance?.allowanceMinutes ?? 0) / 60;
+  const hours = (allowance?.shortfallMinutes ?? 0) / 60;
   const on = allowance
     ? allowance.inScope && draft.allowanceEnabled !== false && field.on
     : field.on;
+  const short = allowance && !on;
   const change = (patch: Partial<NumericField>) => {
     const next = { ...field, ...patch };
     if (first && !custom && numberValue(next, key) === undefined) {
@@ -861,59 +864,60 @@ export function percentField(
       });
     } else edit({ ...draft, [key]: next });
   };
-  return html`<div class="rule">
-    <wt-switch
+  const toggle = html`<wt-switch
+    name=${key}
+    label=${custom ?? label}
+    .checked=${on}
+    @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+      event.stopPropagation();
+      const checked = event.detail.checked;
+      if (first && !custom)
+        edit({
+          ...draft,
+          allowanceEnabled: checked ? null : false,
+          yearToleranceBasisPoints: checked ? { ...field, on: true } : settledPercentage(draft),
+        });
+      else change({ on: checked });
+    }}
+  ></wt-switch>`;
+  const input = html`<div class="share">
+    ${allowance && on ? html`<span>${t("upToYear")}</span>` : nothing}
+    <wt-price-input
+      ?required=${!short}
+      ?hide-label=${!custom}
       name=${key}
-      label=${custom ?? label}
-      ?disabled=${allowance?.inScope === false}
-      .checked=${on}
-      @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+      label=${short ? t("makeUpLimit") : custom ? t("percentage") : label}
+      fixed-unit
+      unit="%"
+      .value=${field.on ? field.value : ""}
+      .decimalLocale=${currentLocale()}
+      .error=${numberValue(field, key) === undefined && (field.value ? feedback.checksNumber(key) : feedback.attempted) ? (field.value ? t("premiumRange") : EMPTY_REQUIRED) : ""}
+      @focusout=${() => feedback.leaveNumber(key)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
-        const checked = event.detail.checked;
-        if (first && !custom)
-          edit({
-            ...draft,
-            allowanceEnabled: checked,
-            yearToleranceBasisPoints: checked ? { ...field, on: true } : settledPercentage(draft),
-          });
-        else change({ on: checked });
+        feedback.editNumber(key);
+        change({ value: event.detail.value, on: !short || !!event.detail.value });
       }}
-    ></wt-switch>
-    ${
-      on
-        ? html`<div class="share">
-            ${first && !custom ? html`<span>${t("upToYear")}</span>` : nothing}
-            <wt-price-input
-              required
-              ?hide-label=${!custom}
-              name=${key}
-              label=${custom ? t("percentage") : label}
-              fixed-unit
-              unit="%"
-              .value=${field.value}
-              .decimalLocale=${currentLocale()}
-              .error=${numberValue(field, key) === undefined && (field.value ? feedback.checksNumber(key) : feedback.attempted) ? (field.value ? t("premiumRange") : EMPTY_REQUIRED) : ""}
-              @focusout=${() => feedback.leaveNumber(key)}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                feedback.editNumber(key);
-                change({ value: event.detail.value });
-              }}
-            ></wt-price-input>
-            ${custom ? nothing : !first ? html`<span>${t("contractShare")}</span>` : hours ? html`<span>${hours} h</span>` : nothing}
-          </div>`
-        : nothing
-    }
+    ></wt-price-input>
+    ${custom ? nothing : !first ? html`<span>${t("contractShare")}</span>` : hours ? html`<span>${hours} h</span>` : nothing}
   </div>`;
+  return html`
+    ${allowance && !allowance.inScope ? nothing : html`<div class="rule">${toggle}${on ? input : nothing}</div>`}
+    ${short ? html`<div class="rule"><span>${t("makeUpLimit")}</span>${input}</div>` : nothing}
+  `;
 }
 
 export const yearlyLabels = {
   allowanceEnabled: "allowance",
   yearToleranceBasisPoints: "yearPercent",
   maxAdditionalYearBasisPoints: "additionalYear",
-  makeUpMonths: "givenWithin",
-  maxPaidYearMinutes: "paidYear",
+  makeUpMonths: "annualMonths",
+  maxPaidYearMinutes: "annualPaid",
 } as const;
+export function additionalLabel(code?: string) {
+  const local = getCountryPack(code ?? "")?.additionalYearLabel;
+  return t("annualPart").replace("{limit}", local ? pickLocale(local) : t("additionalYear"));
+}
 export function yearlyText(key: keyof typeof yearlyLabels, values: Partial<RuleFigures>) {
   if (key === "allowanceEnabled")
     return t(values[key] == null ? "automatic" : values[key] ? "yes" : "no");

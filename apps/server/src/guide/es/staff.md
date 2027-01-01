@@ -124,7 +124,9 @@ Compara los valores iniciales del perfil con tu convenio. Si alguien pasa de 30 
 
 Si alguien ya trabajaba aquí cuando empezaste a usar Waitron, abre **Antes de Waitron** en su contrato. Elige desde qué día quieres contar las horas. Si ves los campos de horas trabajadas y vacaciones tomadas, cuenta solo las horas y los días desde el inicio de ese año hasta el día anterior a la fecha elegida. Si en esa fecha le debías tiempo libre, indica las horas y los minutos y, en **Para librar hasta el**, el último día en que puede librar.
 
-En **Jornada completa, al año**, fija el porcentaje de horas que se devuelven en descanso. Comprueba las horas que aparecen al lado cuando cambies la jornada anual. Fija por separado el límite de horas extra pagadas. Para quienes trabajan a tiempo parcial, fija el porcentaje en **Tiempo parcial, al año**.
+En **Jornada completa, al año**, indica cuántas horas de más se compensan primero con descanso, como porcentaje de la jornada anual. Al lado ves cuántas horas son. **Se devuelven en un plazo de** fija el plazo. El mismo porcentaje y el mismo plazo valen para las horas que alguien tenga que recuperar. Si desactivas el descanso o eliges pagar las horas, puedes seguir fijando el **Máximo por recuperar**.
+
+Para las horas que pasen de ahí, elige cómo compensarlas en **Horas de más**. **Se libran en un plazo de** fija el plazo para disfrutar de ese descanso. **Máximo de horas extra pagadas** es un límite aparte. En **Tiempo parcial, al año**, fija el límite como porcentaje de las horas del contrato. Para cambiar el descanso de una sola persona, añade una regla personalizada en su contrato.
 
 En el perfil de reglas, activa **Los festivos gastan días de vacaciones** si quieres que los festivos que caen en vacaciones cuenten como días de vacaciones. Puedes cambiarlo para una persona en **Reglas propias**.
 
@@ -140,7 +142,7 @@ Pon 5 en **Máximo de horas seguidas**. Si asignas a alguien a la barra de 12:00
 
 En **Noches y festivos**, fija el **Horario nocturno** y activa **Avisar de los turnos de noche**. Con un horario nocturno de 22:00 a 06:00, un turno de 15:00 a 23:15 indica 1 h 15 min de noche.
 
-Si tu convenio fija las horas anuales a jornada completa, escribe esa cifra. Si dejas el campo en blanco, Waitron las calcula a partir de los días de vacaciones. Si das 90 minutos libres por cada hora adicional, elige **Se libran** y escribe **1,5**. En **Noches y festivos**, activa cada plus que pagues e indica su porcentaje.
+Si tu convenio fija las horas anuales a jornada completa, escribe esa cifra. Si dejas el campo en blanco, Waitron las calcula a partir de los días de vacaciones. Si das 90 minutos libres por cada hora de más, elige **Se libran** y escribe **1,5**. En **Noches y festivos**, activa cada plus que pagues e indica su porcentaje.
 
 Si asignas un turno fuera de las fechas del contrato, el aviso indica cuándo empieza o termina el contrato, incluso sin perfil de reglas.
 

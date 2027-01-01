@@ -123,7 +123,9 @@ Compara els valors inicials del perfil amb el teu conveni. Si algú passa de 30 
 
 Si algú ja treballava ací quan vas començar a usar Waitron, obri **Abans de Waitron** en el seu contracte. Tria des de quin dia vols comptar les hores. Si veus els camps d’hores treballades i vacances fetes, compta només les hores i els dies des de l’inici d’eixe any fins al dia abans de la data triada. Si en eixa data li devies temps de descans, indica les hores i els minuts i, en **Per a fer festa fins al**, l’últim dia que pot fer festa.
 
-En **Jornada completa, a l’any**, fixa el percentatge d’hores que es tornen en descans. Comprova les hores del costat quan canvies la jornada anual. Fixa per separat el límit d’hores extres pagades. Per a qui treballa a temps parcial, fixa el percentatge en **Jornada parcial, a l’any**.
+A **Jornada completa, a l’any**, indica quantes hores de més es compensen primer amb descans, com a percentatge de la jornada anual. Al costat veus quantes hores són. **Es tornen en** fixa el termini. El mateix percentatge i el mateix termini valen per a les hores que algú haja de recuperar. Si desactives el descans o tries pagar les hores, encara pots fixar el **Màxim per recuperar**.
+
+Per a les hores que superen este límit, tria com compensar-les a **Hores de més**. **Es gaudeixen en** fixa el termini per gaudir del descans. **Màxim d’hores extres pagades** és un límit a part. A **Jornada parcial, a l’any**, fixa el límit com a percentatge de les hores del contracte. Per a canviar el descans d’una sola persona, afig una regla personalitzada al seu contracte.
 
 En el perfil de regles, activa **Els festius descompten dies de vacances** si vols que els festius que cauen en vacances compten com a dies de vacances. Pots canviar-ho per a una persona en **Regles pròpies**.
 
@@ -139,7 +141,7 @@ Posa 5 a **Màxim d’hores seguides**. Si assignes algú a la barra de 12:00 a 
 
 A **Nits i festius**, fixa l’**Horari nocturn** i activa **Avisa dels torns de nit**. Amb un horari nocturn de 22:00 a 06:00, un torn de 15:00 a 23:15 indica 1 h 15 min de nit.
 
-Si el conveni fixa les hores anuals a jornada completa, escriu esta xifra. Si deixes el camp en blanc, Waitron les calcula a partir dels dies de vacances. Si dones 90 minuts lliures per cada hora addicional, tria **Es fan festa** i escriu **1,5**. A **Nits i festius**, activa cada plus que pagues i indica’n el percentatge.
+Si el conveni fixa les hores anuals a jornada completa, escriu esta xifra. Si deixes el camp en blanc, Waitron les calcula a partir dels dies de vacances. Si dones 90 minuts lliures per cada hora de més, tria **Es fan festa** i escriu **1,5**. A **Nits i festius**, activa cada plus que pagues i indica’n el percentatge.
 
 Si assignes un torn fora de les dates del contracte, l’avís indica quan comença o acaba el contracte, fins i tot sense perfil de regles.
 

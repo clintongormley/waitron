@@ -104,6 +104,7 @@ export async function readContracts(tx: Transaction, withPay = false) {
   const limits = await readLimits(tx, personIds);
   return {
     today: await venueToday(tx),
+    countryCode: (await readWorkDefaults(tx)).countryCode,
     ...(withPay && { socialSecurityBasisPoints: await readSocialSecurity(tx) }),
     people: people.map((row) => ({
       ...row,

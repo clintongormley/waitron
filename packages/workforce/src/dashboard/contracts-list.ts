@@ -17,6 +17,7 @@ import { contractsText as shared } from "./i18n/strings/contracts.js";
 import { pageText as t, wageText } from "./i18n/strings/contracts-page.js";
 
 export interface ContractsData {
+  countryCode?: string | null;
   socialSecurityBasisPoints?: number;
   today: string;
   profiles: { id: string; name: string }[];
@@ -45,7 +46,9 @@ export function contractsList(
         : contractText("noHours")
       : html`<span part="muted">${t("missing")}</span>`;
     const profile = profiles.find((p) => p.id === terms?.profileId)?.name;
-    const rules = terms?.profileId ? customRules(terms.differences) : [];
+    const rules = terms?.profileId
+      ? customRules(terms.differences, data?.countryCode ?? undefined)
+      : [];
     const active = visibleLimits(limits, today);
     const count = active.length + rules.length;
     const first = active.length ? keepTimesTogether(limitSummary(active[0]!)) : rules[0]?.text;

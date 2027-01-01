@@ -80,18 +80,46 @@ const words = {
     "eu-ES": "Gehieneko ordu gehigarriak",
   },
   allowance: {
-    en: "Yearly time off allowance",
-    es: "Margen anual de descanso",
-    "ca-ES": "Marge anual de descans",
-    "gl-ES": "Marxe anual de descanso",
-    "eu-ES": "Urteko atseden-marjina",
+    en: "Yearly extra hours, first given back as time off",
+    es: "Horas de más del año, primero con descanso",
+    "ca-ES": "Hores de més de l’any, primer amb descans",
+    "gl-ES": "Horas de máis do ano, primeiro con descanso",
+    "eu-ES": "Urteko ordu gehigarriak, lehenik atseden gisa itzuli",
   },
   yearPercent: {
-    en: "Yearly allowance percentage",
-    es: "Porcentaje de margen anual",
-    "ca-ES": "Percentatge de marge anual",
-    "gl-ES": "Porcentaxe de marxe anual",
-    "eu-ES": "Urteko marjinaren ehunekoa",
+    en: "Most given back or made up in a year",
+    es: "Máximo para devolver o recuperar al año",
+    "ca-ES": "Màxim per tornar o recuperar a l’any",
+    "gl-ES": "Máximo para devolver ou recuperar ao ano",
+    "eu-ES": "Urtean itzuli edo berreskuratu beharreko gehienekoa",
+  },
+  annualPart: {
+    en: "{limit} in a year, part time",
+    es: "{limit} al año",
+    "ca-ES": "{limit} a l’any",
+    "gl-ES": "{limit} ao ano",
+    "eu-ES": "{limit} urtean, lanaldi partzialean",
+  },
+  annualPaid: {
+    en: "Most paid extra hours in a year",
+    es: "Máximo de horas extra pagadas al año",
+    "ca-ES": "Màxim d’hores extres pagades a l’any",
+    "gl-ES": "Máximo de horas extra pagadas ao ano",
+    "eu-ES": "Urtean ordaindutako aparteko orduak gehienez",
+  },
+  annualMonths: {
+    en: "Yearly hours given back or made up within",
+    es: "Horas del año, se devuelven o recuperan en",
+    "ca-ES": "Hores de l’any, es tornen o recuperen en",
+    "gl-ES": "Horas do ano, devólvense ou recupéranse en",
+    "eu-ES": "Urteko orduak itzultzeko edo berreskuratzeko epea",
+  },
+  makeUpLimit: {
+    en: "Most to make up",
+    es: "Máximo por recuperar",
+    "ca-ES": "Màxim per recuperar",
+    "gl-ES": "Máximo por recuperar",
+    "eu-ES": "Berreskuratu beharreko gehienekoa",
   },
   oneMonth: { en: "month", es: "mes", "ca-ES": "mes", "gl-ES": "mes", "eu-ES": "hilabete" },
   manyMonths: {
@@ -168,13 +196,6 @@ const words = {
     "eu-ES": "Waitronek kalkulatua",
   },
 
-  extraHoursLabel: {
-    en: "Extra hours",
-    es: "Horas adicionales",
-    "ca-ES": "Hores addicionals",
-    "gl-ES": "Horas adicionais",
-    "eu-ES": "Ordu gehigarriak",
-  },
   percentage: {
     en: "Percentage",
     es: "Porcentaje",
@@ -185,8 +206,8 @@ const words = {
   extraHours: {
     en: "Extra hours are",
     es: "Las horas de más",
-    "ca-ES": "Les hores addicionals",
-    "gl-ES": "As horas adicionais",
+    "ca-ES": "Les hores de més",
+    "gl-ES": "As horas de máis",
     "eu-ES": "Ordu gehigarriak",
   },
   paid: {
@@ -213,8 +234,8 @@ const words = {
   backHours: {
     en: "Time off for each extra hour",
     es: "Horas libres por cada hora de más",
-    "ca-ES": "Hores de festa per cada hora addicional",
-    "gl-ES": "Horas libres por cada hora adicional",
+    "ca-ES": "Hores de festa per cada hora de més",
+    "gl-ES": "Horas libres por cada hora de máis",
     "eu-ES": "Libre hartzeko orduak ordu gehigarri bakoitzeko",
   },
   atLeastOne: {
@@ -505,9 +526,9 @@ const words = {
   },
   extraLimit: {
     en: "Most extra hours in a week",
-    es: "Máximo de horas adicionales por semana",
-    "ca-ES": "Màxim d’hores addicionals per setmana",
-    "gl-ES": "Máximo de horas adicionais por semana",
+    es: "Máximo de horas de más por semana",
+    "ca-ES": "Màxim d’hores de més per setmana",
+    "gl-ES": "Máximo de horas de máis por semana",
     "eu-ES": "Gehieneko ordu gehigarriak astean",
   },
   shortPart: {
