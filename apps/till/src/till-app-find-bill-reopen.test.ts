@@ -315,6 +315,25 @@ describe("where Bills offers Reopen bill on a bill left unpaid", () => {
     expect(offered(el)).toEqual(labels);
   });
 
+  it.each([
+    ["an advance taken off", { revision: 3, total: "52.00" }, ["Defer payment", "Reopen bill"]],
+    ["a part payment, which cannot be deferred", null, ["Reopen bill"]],
+  ])("offers it on a bill holding %s", async (_, close, labels) => {
+    const held = { state: "part-paid", total: "72.00", paid: "20.00", stillOwed: "52.00" };
+    const { el } = await openLeft({
+      ...found({
+        ...held,
+        close: close && { ...close, invoiceType: "F2", recipient: null, receiptLanguage: "en" },
+      }),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: [...till.capabilities, "take-orders", "take-cash", "close-deferred"],
+      }),
+    });
+    expect(offered(el)).toEqual(labels);
+    expect(windowOf(el)!.shadowRoot!.querySelector("[data-pay]")!.textContent).toContain("52.00");
+  });
+
   it("offers it on a till that takes payments but no orders", async () => {
     const getTill = vi.fn().mockResolvedValue({ ...till, capabilities: ["take-cash"] });
     const { el } = await openLeft({ ...found({ cancellable }), getTill });
