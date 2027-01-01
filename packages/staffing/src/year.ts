@@ -1,3 +1,5 @@
+import { persons } from "@waitron/identity";
+import { asc, inArray } from "drizzle-orm";
 import { readVenueClock, type Transaction } from "@waitron/db";
 import { businessDayAt, cutoverForBusinessDay } from "@waitron/shared";
 import { addDays, readDayPlan, readSeasons } from "@waitron/venue-service";
@@ -31,7 +33,18 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
     days.push(day);
 
   const seasons: SeasonHours[] = [];
-  if (!days.length) return { seasons, hasContracts: false, roles: [] };
+  async function readYear() {
+    const { people, contracts } = await readSeasonContracts(tx, year, at, seasons);
+    const byId = new Map(people.map((person) => [person.personId, person]));
+    const names = await tx
+      .select({ id: persons.id, name: persons.displayName })
+      .from(persons)
+      .where(inArray(persons.id, [...byId.keys()]))
+      .orderBy(asc(persons.displayName), asc(persons.id));
+    return { contracts, people: names.map(({ id, name }) => ({ ...byId.get(id)!, name })) };
+  }
+  if (!days.length)
+    return { seasons, hasContracts: false, roles: [], people: (await readYear()).people };
   const calendar = await readSeasons(tx);
   const plan = await readDayPlan(tx, days, calendar);
   const paintedSeasons = new Set<string>();
@@ -92,7 +105,7 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
     }
   }
   const roles = await listStaffRoles(tx);
-  const contracts = await readSeasonContracts(tx, year, at, seasons);
+  const { contracts, people: yearPeople } = await readYear();
   const people = contracts
     .map(({ personId, seasons: availability, unbooked }) => ({
       availability,
@@ -174,6 +187,7 @@ export async function readStaffingYear(tx: Transaction, year: number, at: Date) 
   }
   return {
     seasons,
+    people: yearPeople,
     hasContracts: contracts.length > 0,
     roles: roles.map(({ id, name }) => ({ id, name })),
   };

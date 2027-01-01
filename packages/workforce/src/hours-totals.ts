@@ -686,16 +686,25 @@ export async function readSeasonContracts(
     policy: await readPaidBreakPolicy(tx),
   });
   const { country, publicHolidays, data } = venue;
-  return persons.flatMap((person) =>
-    person.runs.flatMap((run) => {
-      const { personId, leave } = person;
+  const people = persons.flatMap((person) => {
+    const { personId, leave } = person;
+    const holidays = { used: 0, total: 0, carried: 0 };
+    const runs = person.runs.filter(
+      ({ startsOn, ending }) =>
+        startsOn <= year + "-12-31" && (!ending || ending >= year + "-01-01"),
+    );
+    if (!runs.length) return [];
+    const contracts = runs.flatMap((run) => {
+      const { result, brought } = holidayCalculation(venue, person, run, true).holidaysOf(year);
+      holidays.used += result.taken + result.booked;
+      holidays.total += result.forYear + result.corrected;
+      holidays.carried += sum(brought, ({ days }) => Math.max(0, days ?? 0));
       const { contracts } = run;
       const parts = periods.flatMap(({ start, end }) =>
         contractParts({ ...data, contracts }, personId, { start, end: addDay(end, 1) }),
       );
       if (!parts.length) return [];
       const hours = contractHours({ parts, country, publicHolidays, leave });
-      const { result } = holidayCalculation(venue, person, run, true).holidaysOf(year);
       const seasons = periods.map(({ start, end }) => {
         const lines = hours.parts.filter(({ part }) => part.from >= start && part.from <= end);
         // Until leave has dates, weight each contract by its days in this season.
@@ -707,8 +716,13 @@ export async function readSeasonContracts(
         };
       });
       return [{ personId, seasons, unbooked: Math.max(0, result.left) }];
-    }),
-  );
+    });
+    return [{ personId, holidays, contracts }];
+  });
+  return {
+    contracts: people.flatMap(({ contracts }) => contracts),
+    people: people.map(({ personId, holidays }) => ({ personId, holidays })),
+  };
 }
 
 async function totalsData(

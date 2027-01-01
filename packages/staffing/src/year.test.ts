@@ -3,6 +3,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seasons, specialDayDates, specialDays } from "@waitron/venue-service";
 import {
   absences,
+  beforeWaitron,
   readCountryWork,
   ruleProfiles,
   ruleProfileVersions,
@@ -365,4 +366,52 @@ it("keeps the last business day on screen after midnight on New Year’s Eve", a
     readStaffingYear(tx, 2026, new Date("2027-01-01T00:30:00Z")),
   );
   expect(result.seasons[0]?.start).toBe("2026-12-31");
+});
+
+it("keeps the original carry after leave is taken and shows people in a past year without seasons", async () => {
+  const { ana } = await seedVenueWithStaff(suite.db);
+  const startsOn = "2025-01-01";
+  const [job] = await suite.db
+    .insert(employments)
+    .values({ personId: ana, startDate: startsOn })
+    .returning();
+  const employmentId = job!.id;
+  const [profile] = await suite.db
+    .insert(ruleProfiles)
+    .values({ name: "Kitchen", nameFolded: "kitchen" })
+    .returning();
+  const profileId = profile!.id;
+  const country = await withTransaction(suite.db, readCountryWork);
+  await suite.db
+    .insert(ruleProfileVersions)
+    .values({ profileId, startsOn, figures: { ...country.profileStart, holidayDays: 12 } });
+  await suite.db
+    .insert(employmentTerms)
+    .values({ employmentId, startsOn, profileId, fullTime: false, minutesPerWeek: 1680 });
+  await suite.db.insert(beforeWaitron).values({ employmentId, countFrom: startsOn });
+  await suite.db.insert(absences).values(
+    ["2025-06-02", "2026-06-02", "2026-12-29"].map((day) => ({
+      personId: ana,
+      kind: "holiday" as const,
+      startsOn: day,
+      endsOn: day,
+      status: "approved" as const,
+    })),
+  );
+  expect(await read(2025)).toMatchObject({
+    seasons: [],
+    people: [
+      {
+        personId: ana,
+        name: expect.stringMatching(/^Ana /),
+        holidays: { used: 1, total: 12, carried: 0 },
+      },
+    ],
+  });
+  expect((await read(2026)).people).toMatchObject([
+    { personId: ana, holidays: { used: 2, total: 12, carried: 11 } },
+  ]);
+  expect((await read(2027)).people).toMatchObject([
+    { personId: ana, holidays: { used: 0, total: 12, carried: 0 } },
+  ]);
 });
