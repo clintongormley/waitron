@@ -15,7 +15,6 @@ import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
 import {
   priceSetMenuDish,
-  saveSetMenuDraft,
   seedBillSetMenu,
   setMenuOnFullMenu,
 } from "./testing/set-menu-bill-fixture.js";
@@ -421,8 +420,7 @@ it("groups a new set-menu dish on a sent eat-in Counter order at the set menu's 
   }
 });
 
-const askSaleDeadEnds = (body: Record<string, unknown>) =>
-  request("POST", "/api/dead-ends/sale", body);
+const previewSale = (body: Record<string, unknown>) => request("POST", "/api/sale-preview", body);
 
 it.each([
   ["pay", "eat_in"],
@@ -430,17 +428,17 @@ it.each([
   ["pay", "takeaway"],
   ["place", "takeaway"],
 ] as const)(
-  "answers the %s dead-end check for a fresh Counter basket (%s)",
+  "answers the %s sale preview request for a fresh Counter basket (%s)",
   async (step, dining) => {
     const body = await freshBasket(dining);
-    const response = await askSaleDeadEnds({
+    const response = await previewSale({
       step,
       lines: body.lines,
       zoneId: body.zoneId,
       dining: body.dining,
     });
     expect(response.status, JSON.stringify(await response.clone().json())).toBe(200);
-    expect(await response.json()).toMatchObject({ sends: true, deadEnds: [] });
+    expect(await response.json()).toMatchObject({ sends: true });
   },
 );
 
@@ -455,7 +453,7 @@ it("refuses a fresh set-menu preflight with the wrong dining choice for its zone
     venueService.setDepartmentSalePolicyField(tx, departmentId, "dining", "eat_in"),
   );
   try {
-    const response = await askSaleDeadEnds({ step: "pay", lines, zoneId, dining: "takeaway" });
+    const response = await previewSale({ step: "pay", lines, zoneId, dining: "takeaway" });
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ error: { code: "order.dining_fixed" } });
   } finally {
@@ -466,7 +464,7 @@ it("refuses a fresh set-menu preflight with the wrong dining choice for its zone
 });
 
 it.each(["eat_in", "takeaway"] as const)(
-  "answers the dead-end check for a held Counter basket (%s)",
+  "answers the sale preview request for a held Counter basket (%s)",
   async (dining) => {
     const body = await freshBasket(dining);
     const held = {
@@ -474,13 +472,13 @@ it.each(["eat_in", "takeaway"] as const)(
       lines: [{ menuItemId: fixture.venue.counterItem("Flan"), quantity: "1" }],
     };
     expect((await request("POST", "/api/working-orders", held)).status).toBe(200);
-    const response = await askSaleDeadEnds({
+    const response = await previewSale({
       step: "pay",
       lines: body.lines,
       workingOrderId: body.id,
     });
     expect(response.status, JSON.stringify(await response.clone().json())).toBe(200);
-    expect(await response.json()).toMatchObject({ sends: true, deadEnds: [] });
+    expect(await response.json()).toMatchObject({ sends: true });
   },
 );
 
@@ -519,26 +517,6 @@ it("saves and reads a set-menu draft offer without reservation fields", async ()
     expect(line).not.toHaveProperty("setMenuReservedLineId");
     expect(line).not.toHaveProperty("setMenuReservedPlace");
   }
-});
-
-it("answers the dead-end check for a table draft line tapped in a set-menu folder", async () => {
-  const { venue, copy } = fixture;
-  const bill = await seated();
-  // An earlier case republished the menu, so the copy's own version is no longer live.
-  const versionId = await inTx(venue, (tx) => publishWorkingMenu(tx, copy.fullMenuId));
-  const draft = await saveSetMenuDraft(venue, bill, {
-    menuItemId: copy.menuItemId,
-    menuVersionId: versionId,
-    setMenuId: copy.menuId,
-    quantity: "1",
-  });
-  const response = await request("POST", "/api/dead-ends/draft", {
-    partyId: bill.partyId,
-    draftId: draft.id,
-    lineIds: [draft.lines[0]!.id],
-  });
-  expect(response.status, JSON.stringify(await response.clone().json())).toBe(200);
-  expect(await response.json()).toMatchObject({ sends: true, deadEnds: [] });
 });
 
 it("takes exact cash for eat-in at the Counter with a set-menu supplement and a paid extra", async () => {

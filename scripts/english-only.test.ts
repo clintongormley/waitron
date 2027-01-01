@@ -706,7 +706,6 @@ describe("kept files", () => {
       "apps/till/src/widgets/bill-pay-dialog.test.ts",
       "apps/till/src/widgets/bill-pay-dialog.unsent.test.ts",
       "apps/till/src/widgets/cancel-credit-dialog.test.ts",
-      "apps/till/src/widgets/dead-ends-section.test.ts",
       "apps/till/src/widgets/find-bill-dialog.test.ts",
       "apps/till/src/widgets/finish-table-dialog.a11y.test.ts",
       "apps/till/src/widgets/floor-zone-menu.test.ts",

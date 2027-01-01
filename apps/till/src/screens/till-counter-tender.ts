@@ -228,7 +228,6 @@ export class TillCounterTender {
     let paidMeanwhile = false;
     let refreshed: "adopted" | "confirming" | "failed" | undefined;
     let recheck = false;
-    let inactiveChoice = false;
     let paid = false;
     const answers = this.placement.changedDish.taken();
     const edit =
@@ -326,14 +325,8 @@ export class TillCounterTender {
       else if (approval !== undefined)
         await this.placement.askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void this.customItemPinAgain(() => retry(lateSend));
-      else if (
-        !retried &&
-        ["station.no_replacement", "route.station_inactive"].includes(
-          (error as { code?: string }).code ?? "",
-        )
-      ) {
+      else if (!retried && (error as { code?: string }).code === "route.station_inactive") {
         recheck = true;
-        inactiveChoice = (error as { code?: string }).code === "route.station_inactive";
       } else if (
         edit !== undefined &&
         (await this.#reloadRefusedCounterPaymentEdit(id, error, basketVisit))
@@ -371,7 +364,7 @@ export class TillCounterTender {
       );
     if (
       recheck &&
-      (await this.host.counterPlacement.askCounterDeadEnds("pay", true, inactiveChoice)) &&
+      (await this.host.counterPlacement.refreshInactiveChoices("pay")) &&
       session === this.placement.operatorSession()
     )
       await this.onConfirmPayment(event, true, lateSend, form, closedZoneId);
@@ -493,7 +486,6 @@ export class TillCounterTender {
     let paidMeanwhile = false;
     let refreshed: "adopted" | "confirming" | "failed" | undefined;
     let recheck = false;
-    let inactiveChoice = false;
     let paid = false;
     const answers = this.placement.changedDish.taken();
     const edit =
@@ -687,14 +679,8 @@ export class TillCounterTender {
       else if (approval !== undefined)
         await this.placement.askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void this.customItemPinAgain(() => retry(lateSend));
-      else if (
-        !retried &&
-        ["station.no_replacement", "route.station_inactive"].includes(
-          (error as { code?: string }).code ?? "",
-        )
-      ) {
+      else if (!retried && (error as { code?: string }).code === "route.station_inactive") {
         recheck = true;
-        inactiveChoice = (error as { code?: string }).code === "route.station_inactive";
       } else if (
         edit !== undefined &&
         (await this.#reloadRefusedCounterPaymentEdit(id, error, basketVisit))
@@ -748,7 +734,7 @@ export class TillCounterTender {
       );
     if (
       recheck &&
-      (await this.host.counterPlacement.askCounterDeadEnds("pay", true, inactiveChoice)) &&
+      (await this.host.counterPlacement.refreshInactiveChoices("pay")) &&
       session === this.placement.operatorSession()
     )
       await this.#collectCard(event, true, lateSend, closedZoneId);

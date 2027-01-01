@@ -564,7 +564,7 @@ export class TableAllergy {
           (refusal !== undefined &&
             (DRAFT_REFUSALS.has(refusal.refused) ||
               UNSELLABLE_LINE_REFUSALS.has(refusal.refused) ||
-              refusal.refused === "station.no_replacement" ||
+              refusal.refused === "station.no_default" ||
               refusal.refused === NO_LONGER_APPLIES ||
               refusal.refused === "menu_period.ended" ||
               refusal.refused === "service_zone.closed" ||

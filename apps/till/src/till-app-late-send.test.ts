@@ -1774,7 +1774,6 @@ function numberedCheck(snapshot: unknown, dishes: unknown[] = []) {
     needsPreparation: true,
     numbered: true,
     stations: [],
-    deadEnds: [],
     allergy: { snapshot, dishes },
   });
 }
@@ -1856,7 +1855,7 @@ describe("counter pay", () => {
     async (button) => {
       const parkOrder = vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 });
       const el = await counterBasket(
-        { parkOrder, askSaleDeadEnds: numberedCheck(null) },
+        { parkOrder, previewSale: numberedCheck(null) },
         { products: [] },
       );
       const screen = counterScreen(el);
@@ -1887,7 +1886,7 @@ describe("counter pay", () => {
     const el = await counterBasket(
       {
         parkOrder: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
-        askSaleDeadEnds: numberedCheck(null),
+        previewSale: numberedCheck(null),
       },
       { products: [] },
     );
@@ -1946,7 +1945,7 @@ describe("counter pay", () => {
     onTestFinished(() => page.viewport(innerWidth, innerHeight));
     await page.viewport(1280, 800);
     const parkOrder = vi.fn();
-    const el = await counterBasket({ parkOrder, askSaleDeadEnds: numberedCheck(null) });
+    const el = await counterBasket({ parkOrder, previewSale: numberedCheck(null) });
     const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!;
     tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await flush(el, 6);
@@ -1971,7 +1970,7 @@ describe("counter pay", () => {
     const parkOrder = vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 });
     const line = { kind: "submitted", groupIndex: 0, lineIndex: 0 };
     const dish = { name: "Omelette", quantity: "1", allergens: null, extras: [], line };
-    const el = await counterBasket({ parkOrder, askSaleDeadEnds: numberedCheck(null, [dish]) });
+    const el = await counterBasket({ parkOrder, previewSale: numberedCheck(null, [dish]) });
     const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!;
     tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await flush(el, 6);
@@ -2189,14 +2188,14 @@ describe("counter pay", () => {
     expect(api.recordSale).not.toHaveBeenCalled();
   });
 
-  it("keeps the confirmation on the pay it repeats after the dead-ends question", async () => {
+  it("keeps the confirmation on the pay it repeats after an inactive station refusal", async () => {
     const el = await lateCounter(
       {
         recordSale: vi
           .fn()
           .mockRejectedValueOnce({ code: "route.station_inactive", status: 409 })
           .mockResolvedValue(saleResult),
-        askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: false, deadEnds: [], stations: [] }),
+        previewSale: vi.fn().mockResolvedValue({ sends: false, stations: [] }),
       },
       { products: ["Omelette"], held: true },
     );
@@ -2205,7 +2204,7 @@ describe("counter pay", () => {
 
     await choose(el, "data-late-agreed");
 
-    expect(api.askSaleDeadEnds).toHaveBeenCalledOnce();
+    expect(api.previewSale).toHaveBeenCalledOnce();
     expect(api.recordSale!.mock.calls.map((args) => args[10])).toEqual([
       BREAKFAST_CONFIRMED,
       BREAKFAST_CONFIRMED,
@@ -2214,7 +2213,7 @@ describe("counter pay", () => {
     expect(windowOf(el)).toBeNull();
   });
 
-  it("keeps the confirmation on the card payment it repeats after the dead-ends question", async () => {
+  it("keeps the confirmation on the card payment it repeats after an inactive station refusal", async () => {
     const el = await lateCounter(
       {
         ...integratedCard(),
@@ -2222,7 +2221,7 @@ describe("counter pay", () => {
           .fn()
           .mockRejectedValueOnce({ code: "route.station_inactive", status: 409 })
           .mockResolvedValue({ outcome: "captured", ticket: saleResult }),
-        askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: false, deadEnds: [], stations: [] }),
+        previewSale: vi.fn().mockResolvedValue({ sends: false, stations: [] }),
       },
       { products: ["Omelette"], held: true },
     );
@@ -2231,7 +2230,7 @@ describe("counter pay", () => {
 
     await choose(el, "data-late-agreed");
 
-    expect(api.askSaleDeadEnds).toHaveBeenCalledOnce();
+    expect(api.previewSale).toHaveBeenCalledOnce();
     expect(api.pay!.mock.calls.map((args) => args[0].lateSend)).toEqual([
       BREAKFAST_CONFIRMED,
       BREAKFAST_CONFIRMED,
@@ -2541,10 +2540,10 @@ describe("counter pay of a partly paid order", () => {
       revision: 1,
     };
     const dishes = addCoffee ? [omelette, coffee] : [omelette];
-    const el = await counterBasket(
-      billPayment({ askSaleDeadEnds: numberedCheck(snapshot, dishes) }),
-      { products: addCoffee ? ["Coffee"] : [], held: true },
-    );
+    const el = await counterBasket(billPayment({ previewSale: numberedCheck(snapshot, dishes) }), {
+      products: addCoffee ? ["Coffee"] : [],
+      held: true,
+    });
     const tender = counterScreen(el).shadowRoot!.querySelector("till-tender-pay")!;
     tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
     await flush(el, 6);
@@ -2578,7 +2577,7 @@ describe("counter pay of a partly paid order", () => {
   it("goes straight to bill payment when the numbered order already answered None", async () => {
     const el = await counterBasket(
       billPayment({
-        askSaleDeadEnds: numberedCheck({ answer: "none", guests: [], ticks: [] }),
+        previewSale: numberedCheck({ answer: "none", guests: [], ticks: [] }),
       }),
       { products: [], held: true },
     );
@@ -2592,13 +2591,12 @@ describe("counter pay of a partly paid order", () => {
   it("passes the collection name and agreement from Pay to a single save", async () => {
     const el = await lateCounter(
       billPayment({
-        askSaleDeadEnds: vi.fn().mockResolvedValue({
+        previewSale: vi.fn().mockResolvedValue({
           sends: true,
           needsPreparation: true,
           numbered: false,
           allergy: { snapshot: null, dishes: [] },
           stations: [],
-          deadEnds: [],
         }),
       }),
       { products: ["Omelette"], held: true },
@@ -2686,14 +2684,14 @@ describe("counter pay of a partly paid order", () => {
     expect(billPayDialog(el)).not.toBeNull();
   });
 
-  it("keeps the confirmation on the save it repeats after the dead-ends question", async () => {
+  it("keeps the confirmation on the save it repeats after an inactive station refusal", async () => {
     const el = await lateCounter(
       billPayment({
         updateWorkingOrder: vi
           .fn()
           .mockRejectedValueOnce({ code: "route.station_inactive", status: 409 })
           .mockResolvedValue({ revision: 4 }),
-        askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: false, deadEnds: [], stations: [] }),
+        previewSale: vi.fn().mockResolvedValue({ sends: false, stations: [] }),
       }),
       { products: ["Omelette"], held: true },
     );
@@ -2702,7 +2700,7 @@ describe("counter pay of a partly paid order", () => {
 
     await choose(el, "data-late-agreed");
 
-    expect(api.askSaleDeadEnds).toHaveBeenCalledOnce();
+    expect(api.previewSale).toHaveBeenCalledOnce();
     expect(savedLateSends()).toEqual([BREAKFAST_CONFIRMED, BREAKFAST_CONFIRMED]);
     expect(billPayDialog(el)).not.toBeNull();
   });
@@ -2966,7 +2964,7 @@ describe("counter place and park", () => {
   const parking = (overrides: Record<string, unknown> = {}) => ({
     parkOrder: vi.fn().mockResolvedValue({ id: "wo-new", orderNumber: 7 }),
     placeOrder: vi.fn().mockResolvedValue({ id: "wo-new", status: "placed" }),
-    askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: false, deadEnds: [], stations: [] }),
+    previewSale: vi.fn().mockResolvedValue({ sends: false, stations: [] }),
     ...overrides,
   });
   const agreedText = (el: TillApp) =>
@@ -2994,8 +2992,8 @@ describe("counter place and park", () => {
   }
 
   it("requires a readable check and saves None before the first Send", async () => {
-    const askSaleDeadEnds = numberedCheck(null).mockRejectedValueOnce(new TypeError("offline"));
-    const el = await counterBasket(parking({ askSaleDeadEnds }), PLACE);
+    const previewSale = numberedCheck(null).mockRejectedValueOnce(new TypeError("offline"));
+    const el = await counterBasket(parking({ previewSale }), PLACE);
     await place(el);
     expect(api.parkOrder).not.toHaveBeenCalled();
     await place(el);
@@ -3013,20 +3011,19 @@ describe("counter place and park", () => {
   });
 
   it("asks once for a name and a late agreement and saves both with Send", async () => {
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
+    const previewSale = vi.fn().mockResolvedValue({
       sends: true,
-      deadEnds: [],
       stations: [],
       needsPreparation: true,
       numbered: false,
     });
-    const el = await lateCounter(parking({ askSaleDeadEnds }), PLACE);
+    const el = await lateCounter(parking({ previewSale }), PLACE);
     await place(el);
     const sheet = windowOf(el)!.shadowRoot!;
     expect(sheet.querySelector("h2")?.textContent).toBe("Send 2 dishes");
     emit(sheet.querySelector("wt-input")!, "wt-change", { value: "  Jo " });
     await confirmLateSheet(el);
-    expect(askSaleDeadEnds).toHaveBeenCalledOnce();
+    expect(previewSale).toHaveBeenCalledOnce();
     expect(api.parkOrder).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ label: "Jo", lateSend: BREAKFAST_CONFIRMED }),
     );
@@ -3050,19 +3047,18 @@ describe("counter place and park", () => {
   });
 
   it("rechecks the remaining dish after Remove, keeps the typed name and cancels without saving", async () => {
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
+    const previewSale = vi.fn().mockResolvedValue({
       sends: true,
-      deadEnds: [],
       stations: [],
       needsPreparation: true,
       numbered: false,
     });
-    const el = await lateCounter(parking({ askSaleDeadEnds }), PLACE);
+    const el = await lateCounter(parking({ previewSale }), PLACE);
     await place(el);
     emit(windowOf(el)!.shadowRoot!.querySelector("wt-input")!, "wt-change", { value: "Jo" });
     await choose(el, "data-late-remove");
     expect(counterNames(el)).toEqual(["Coffee"]);
-    expect(askSaleDeadEnds).toHaveBeenCalledTimes(2);
+    expect(previewSale).toHaveBeenCalledTimes(2);
     const sheet = windowOf(el)!.shadowRoot!;
     expect(sheet.querySelector("wt-input")?.value).toBe("Jo");
     expect(sheet.querySelector("h2")?.textContent).toBe("Send 1 dish");
@@ -3079,7 +3075,7 @@ describe("counter place and park", () => {
     await place(el);
 
     expect(windowDishes(el)).toEqual(["Omelette"]);
-    expect(api.askSaleDeadEnds).toHaveBeenCalledOnce();
+    expect(api.previewSale).toHaveBeenCalledOnce();
     expect(
       windowOf(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
         "wt-choice-tile[data-late-agreed]",
@@ -3213,7 +3209,7 @@ describe("counter place and park", () => {
     expect(api.placeOrder).toHaveBeenCalledOnce();
   });
 
-  it("keeps the confirmation on the Place it repeats after the dead-ends question", async () => {
+  it("keeps the confirmation on the Place it repeats after an inactive station refusal", async () => {
     const parkOrder = vi
       .fn()
       .mockRejectedValueOnce({ code: "route.station_inactive", status: 409 })
@@ -3372,7 +3368,7 @@ describe("counter place and park", () => {
     expect(parkedLateSends()).toEqual([BREAKFAST_CONFIRMED, BREAKFAST_CONFIRMED]);
   });
 
-  it("keeps the confirmation when it saves again after the dead-ends question", async () => {
+  it("keeps the confirmation when it saves again after an inactive station refusal", async () => {
     const parkOrder = vi
       .fn()
       .mockRejectedValueOnce({ code: "route.station_inactive", status: 409 })
@@ -4655,7 +4651,7 @@ describe("an ended menu still offered to a table that ordered during its period"
             atSend = rowNames(switcherOf(counterScreen(el).shadowRoot!));
             return { id: "wo-new", status: "placed" };
           }),
-          askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: false, deadEnds: [], stations: [] }),
+          previewSale: vi.fn().mockResolvedValue({ sends: false, stations: [] }),
         },
         "ticket_then_pay",
       );

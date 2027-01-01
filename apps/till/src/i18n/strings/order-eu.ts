@@ -98,14 +98,7 @@ export const basqueOrderEntry = {
   "custom_item.rates_title": "Eramateko BEZa",
   "custom_item.send_to": "Nora bidali",
   "custom_item.title": "Kartaz kanpoko elementua",
-  "dead_end.choose_station": "Aukeratu sukaldeko partida bat",
-  "dead_end.closed": "{station} itxita dago eta beste partida batek ere ezin du ordezkatu.",
-  "dead_end.continue": "Jarraitu",
-  "dead_end.disabled":
-    "{station} desaktibatuta dago eta beste partida batek ere ezin du ordezkatu.",
-  "dead_end.make_at": "Non prestatu",
   "dead_end.station_closed": "{station} (itxita)",
-  "dead_end.title": "Non prestatu behar dira plater hauek?",
   "dining.eat_in": "Hemen hartzeko",
   "dining.switch_failed":
     "Ezin izan da eskaera hemen hartzekotik eramatekora aldatu, ezta alderantziz ere.",
@@ -579,8 +572,6 @@ export const basqueOrderEntry = {
   "table.part_unserved": "{n} oraindik zerbitzatu gabe",
   "table.pick_count": "{total}(e)tik {count}",
   "table.pick_on_bill": "{n} kontuan",
-  "table.preview_confirm": "Berretsi",
-  "table.preview_title": "Berrikusi bidali aurretik",
   "table.price_was": "Lehen",
   "table.print_problem": "Sukaldeko eskaera inprimatu gabe",
   "table.print_problem_reprint": "Inprimatu berriro",

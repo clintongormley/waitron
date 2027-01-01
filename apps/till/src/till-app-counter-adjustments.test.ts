@@ -2331,8 +2331,8 @@ describe("till-app: comping a stored counter order", () => {
       .fn()
       .mockResolvedValueOnce({ revision: 5 })
       .mockRejectedValue({ code: "working_order.not_open" });
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({ sends: true, deadEnds: [], stations: [] });
-    const el = await placeCounter({ placeOrder, updateWorkingOrder, askSaleDeadEnds });
+    const previewSale = vi.fn().mockResolvedValue({ sends: true, stations: [] });
+    const el = await placeCounter({ placeOrder, updateWorkingOrder, previewSale });
     const store = counter(el).store;
     store.addProduct(store.lines[1]!.product, "1");
     emit(counter(el), "place-order");
@@ -2348,10 +2348,8 @@ describe("till-app: comping a stored counter order", () => {
     emit(counter(el), "place-order");
     await flush(el);
 
-    // The first save's read-back left the basket as stored, so there is nothing to save again; the
-    // dead-end check, which a replay skips, shows the third Place is a fresh attempt.
     expect(updateWorkingOrder).toHaveBeenCalledOnce();
-    expect(askSaleDeadEnds).toHaveBeenCalledTimes(2);
+    expect(previewSale).toHaveBeenCalledTimes(2);
     expect(placeOrder).toHaveBeenCalledTimes(3);
     expect(counter(el).store.lines).toHaveLength(0);
   });
@@ -2406,7 +2404,7 @@ describe("till-app: comping a stored counter order", () => {
     expect(banner(el)?.textContent).toContain(t("place.unconfirmed"));
     const replacement = {
       ...api,
-      askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: true, deadEnds: [], stations: [] }),
+      previewSale: vi.fn().mockResolvedValue({ sends: true, stations: [] }),
       updateWorkingOrder: vi.fn().mockResolvedValue({ revision: 5 }),
       placeOrder: vi.fn().mockResolvedValue({ id: "wo-9", status: "placed" }),
     };
@@ -2420,7 +2418,7 @@ describe("till-app: comping a stored counter order", () => {
     await flush(el);
 
     expect(replacement.updateWorkingOrder).not.toHaveBeenCalled();
-    expect(replacement.askSaleDeadEnds).toHaveBeenCalledOnce();
+    expect(replacement.previewSale).toHaveBeenCalledOnce();
     expect(replacement.placeOrder).toHaveBeenCalledWith("wo-9", null);
     expect(placeOrder).toHaveBeenCalledOnce();
     expect(counter(el).store.lines).toHaveLength(0);

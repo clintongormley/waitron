@@ -443,9 +443,7 @@ it.each(["print", "email"])(
     const { el, api } = await openCounter({
       unsaved: true,
       api: {
-        askSaleDeadEnds: vi
-          .fn()
-          .mockResolvedValue({ deadEnds: [], needsPreparation: true, numbered: false }),
+        previewSale: vi.fn().mockResolvedValue({ needsPreparation: true, numbered: false }),
       },
     });
     await ready(el);
@@ -2005,14 +2003,14 @@ it("gives focus back to Change when staff leave the customer's page", async () =
 });
 
 it("ignores Change and Receipt instead from the first moment of a close", async () => {
-  const asked = deferred<{ deadEnds: []; needsPreparation: false; numbered: false }>();
+  const asked = deferred<{ needsPreparation: false; numbered: false }>();
   const saved = deferred<{ id: string; orderNumber: number; revision: number }>();
   const setOrderInvoiceChoice = vi.fn(async () => ({ revision: 2 }));
   const { el, api, box, id } = await openCounter({
     unsaved: true,
     menu: true,
     api: {
-      askSaleDeadEnds: vi.fn(() => asked.promise),
+      previewSale: vi.fn(() => asked.promise),
       parkOrder: vi.fn(() => saved.promise),
       setOrderInvoiceChoice,
     },
@@ -2030,9 +2028,9 @@ it("ignores Change and Receipt instead from the first moment of a close", async 
     expect(invoiceShown(el)).toEqual(WITH_RECEIPT);
   };
   press(el, "print");
-  await expect.poll(() => vi.mocked(api.askSaleDeadEnds).mock.calls.length).toBe(1);
+  await expect.poll(() => vi.mocked(api.previewSale).mock.calls.length).toBe(1);
   await tryBoth();
-  asked.resolve({ deadEnds: [], needsPreparation: false, numbered: false });
+  asked.resolve({ needsPreparation: false, numbered: false });
   await expect.poll(() => vi.mocked(api.parkOrder).mock.calls.length).toBe(1);
   await tryBoth();
   box.revision = 1;
@@ -2108,9 +2106,7 @@ it.each<[string, Setup, string]>([
   const { el } = await openCounter({
     ...setup,
     api: {
-      askSaleDeadEnds: vi
-        .fn()
-        .mockResolvedValue({ deadEnds: [], needsPreparation: true, numbered: false }),
+      previewSale: vi.fn().mockResolvedValue({ needsPreparation: true, numbered: false }),
     },
   });
   await ready(el);

@@ -71,6 +71,69 @@ failed six of seven dishes at once.
 - Keep choosing a station by hand for a custom item, and everything Last orders uses.
 - Delete the star on the Products page for a category with no station, and the routing read it needs.
 
+### Part 1d. Saved table drafts and sale preview
+
+**Reuse search.** Searching for `askDraftDeadEnds`, `routingRevision` and `station.no_default`
+found one automatic question, a revision also used by the set-menu preview, and a refusal that
+names the dishes. Keep the revision and use the refusal on Send, including after allergy confirmation.
+
+**Current design.** Keep the Order screen in [Till Order](../../design/till-order.md),
+b1 frames 1–3 and b6 frames 13–14, approved 9 December. Section 1 removes the station question.
+
+**Pieces used.** Keep the rows in `till-table-order-draft-panel.ts`, submission in
+`table-draft-send.ts` and the named refusal in `refusal-errors.ts`. Check that the old address
+answers 404 for a saved dish, a save asks no question and a refused Send keeps the draft.
+Searching for `askSaleDeadEnds` and `/api/dead-ends/sale` found the counter and sent dish
+edit callers, and the list of requests allowed when the disk is full. Rename the request
+to `/api/sale-preview` and the till method to `previewSale`. Keep the request checks,
+Last orders, preparation, allergy and numbered collection answers.
+For a refused change to a sent dish, keep the Order screen's existing refusal in
+`table-sent-line-change.ts`. Check that it appears without a sale preview or a second write.
+Keep the dish details that `lateExtrasDish` uses for Last orders.
+
+For Counter, keep [the 9 December design](../../design/till-counter.md) c1–c6 and the
+Pay and Send controls in o5. Reuse `counter-order-check.ts` and `till-counter-placement.ts`.
+Check that a refused save keeps the basket, an inactive station clears stale menu choices
+and preparation still triggers the allergy question. Keep manual station selection and its
+closed label. With part 1c on main, remove the unused question, its words and `findDeadEnds`.
+
+Land-check:
+product: 85-130
+tests: 350-530
+files:
+- docs/backlog/till.md
+- docs/developers/conventions-data.md
+- apps/server/src/custom-item-edits.test.ts
+- apps/server/src/dead-ends*.ts
+- apps/till/src/screens/counter-order-check.ts
+- apps/till/src/screens/till-counter-*.ts
+- apps/till/src/widgets/dead-ends-*.ts
+- packages/db/src/english-only-till-widgets-keeps.ts
+- scripts/english-only.test.ts
+- apps/server/src/till-menu-routes.ts
+- apps/server/src/course-retention.test.ts
+- apps/server/src/till-api*.ts
+- apps/server/src/till-draft-routes.ts
+- apps/till/src/api/client.test.ts
+- apps/till/src/api/drafts-api.ts
+- apps/till/src/screens/table-allergy.ts
+- apps/till/src/screens/table-draft-send.ts
+- apps/till/src/screens/table-order-screen-styles.ts
+- apps/till/src/screens/till-table-order-*.ts
+- apps/till/src/screens/table-sent-line-change.ts
+- apps/till/src/screens/station-choices.ts
+- apps/till/src/state/till-app-types.ts
+- apps/till/src/widgets/edit-dead-ends-dialog.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/order*.ts
+- apps/till/src/state/counter-round*.ts
+- apps/till/src/widgets/test-helpers.ts
+- apps/till/src/till-app.test.ts
+- apps/till/src/state/draft-sync.ts
+- apps/till/src/till-app.ts
+- apps/till/src/till-app-*.test.ts
+- docs/superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md
+
 ### Part 1a. One refusal at Send
 
 Reuse the missing-default refusal and its staff dish names. Keep the existing payment and collection alerts.

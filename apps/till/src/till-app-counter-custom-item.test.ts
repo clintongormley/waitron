@@ -953,32 +953,22 @@ describe("reopening a parked order holding a custom item", () => {
 });
 
 describe("the kitchen question with a custom item in the basket", () => {
-  it("asks with the custom line in its own shape and applies the answer to the other line", async () => {
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
+  it("previews the custom line in its own shape and keeps its station", async () => {
+    const previewSale = vi.fn().mockResolvedValue({
       sends: true,
-      deadEnds: [
-        {
-          key: "1",
-          name: "Tostada",
-          quantity: "1",
-          stationId: "grill",
-          stationName: "Grill",
-          why: "closed",
-        },
-      ],
       stations: [{ id: KITCHEN.id, name: "Kitchen", open: true }],
     });
     const { el, counter } = await reopened(
       [storedCustom("l1"), storedDish],
       [listedCustom("l1", 1)],
-      { askSaleDeadEnds, recordSale: vi.fn(() => new Promise(() => {})) },
+      { previewSale, recordSale: vi.fn(() => new Promise(() => {})) },
     );
     emit(counter().shadowRoot!.querySelector("till-tender-pay")!, "check-before-tender", {
       resolve: () => undefined,
     });
     await flush(el);
 
-    const asked = askSaleDeadEnds.mock.calls[0]![0] as { lines: object[] };
+    const asked = previewSale.mock.calls[0]![0] as { lines: object[] };
     expect(asked.lines[0]).toEqual({
       workingOrderLineId: "l1",
       custom: true,
@@ -986,16 +976,9 @@ describe("the kitchen question with a custom item in the basket", () => {
       makeAt: KITCHEN.id,
     });
     expect(asked.lines[1]).toMatchObject({ workingOrderLineId: "dish-1" });
-    const dialog = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    dialog
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(new CustomEvent("make-at", { detail: { key: "1", stationId: KITCHEN.id } }));
-    await (dialog as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    dialog.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
     expect(counter().store.lines.map((line) => [line.product.name, line.makeAt])).toEqual([
       ["Birthday cake", KITCHEN.id],
-      ["Tostada", KITCHEN.id],
+      ["Tostada", undefined],
     ]);
   });
 
@@ -1004,21 +987,20 @@ describe("the kitchen question with a custom item in the basket", () => {
       .fn()
       .mockRejectedValueOnce({ code: "route.station_inactive", params: { stationId: "gone" } })
       .mockImplementation(() => new Promise(() => {}));
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
+    const previewSale = vi.fn().mockResolvedValue({
       sends: true,
-      deadEnds: [],
       stations: [{ id: KITCHEN.id, name: "Kitchen", open: true }],
     });
     const { el, counter } = await reopened(
       [storedCustom("l1", { makeAt: OLD_STATION }), { ...storedDish, makeAt: "gone" }],
       [listedCustom("l1", 1, { stationId: OLD_STATION })],
-      { askSaleDeadEnds, recordSale },
+      { previewSale, recordSale },
     );
     emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
     await flush(el);
     await flush(el);
 
-    expect(askSaleDeadEnds).toHaveBeenCalled();
+    expect(previewSale).toHaveBeenCalled();
     expect(counter().store.lines.map((line) => [line.product.name, line.makeAt])).toEqual([
       ["Birthday cake", OLD_STATION],
       ["Tostada", undefined],
@@ -1155,7 +1137,7 @@ describe("a person without the permission, through a supervisor's PIN", () => {
     const { el, api, counter } = await pinApp({
       offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
       api: {
-        askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: false, deadEnds: [], stations: [] }),
+        previewSale: vi.fn().mockResolvedValue({ sends: false, stations: [] }),
       },
     });
     await fillIn(el, await approvedWindow(el, counter()), {
@@ -1497,7 +1479,7 @@ describe("a custom item's approval at Pay", () => {
     permission: "order.custom_item",
   };
   const byLuis = { customItemApproval: { override: { personId: "m-2", pin: "5678" } } };
-  const noDeadEnds = vi.fn().mockResolvedValue({ sends: false, deadEnds: [], stations: [] });
+  const noDeadEnds = vi.fn().mockResolvedValue({ sends: false, stations: [] });
   const tender = (counter: TillCounterScreen) =>
     counter.shadowRoot!.querySelector("till-tender-pay")!;
   const press = async (el: TillApp, counter: TillCounterScreen, selector: string) => {
@@ -1516,7 +1498,7 @@ describe("a custom item's approval at Pay", () => {
   ) {
     const app = await pinApp({
       ...options,
-      api: { askSaleDeadEnds: noDeadEnds, ...options.api },
+      api: { previewSale: noDeadEnds, ...options.api },
     });
     await fillIn(app.el, await approvedWindow(app.el, app.counter()), {
       name: "Birthday cake",
@@ -1598,7 +1580,7 @@ describe("a custom item's approval at Pay", () => {
     });
 
     it("a basket whose approval is kept is not asked", async () => {
-      const { el, counter, api } = await pinApp({ api: { askSaleDeadEnds: noDeadEnds } });
+      const { el, counter, api } = await pinApp({ api: { previewSale: noDeadEnds } });
       await fillIn(el, await approvedWindow(el, counter()), {
         name: "Birthday cake",
         price: "12.50",
@@ -1613,7 +1595,7 @@ describe("a custom item's approval at Pay", () => {
     it("an operator who holds the permission is not asked", async () => {
       const listApprovers = vi.fn().mockResolvedValue(APPROVERS);
       const { el, api, counter } = await counterApp({
-        api: { askSaleDeadEnds: noDeadEnds, listApprovers },
+        api: { previewSale: noDeadEnds, listApprovers },
       });
       await fillIn(el, await openWindow(el, counter()), { name: "Birthday cake", price: "12.50" });
       await press(el, counter(), "[data-counter-pay]");
@@ -1759,7 +1741,7 @@ describe("a custom item's approval at Pay", () => {
       });
       const { el, counter } = await pinApp({
         offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
-        api: { parkOrder, askSaleDeadEnds: noDeadEnds },
+        api: { parkOrder, previewSale: noDeadEnds },
       });
       await fillIn(el, await approvedWindow(el, counter()), {
         name: "Birthday cake",
@@ -1932,7 +1914,7 @@ describe("a custom item's approval at Pay", () => {
     it("after a timed-out reader, another operator's Pay is not asked for a PIN: nothing new is sent", async () => {
       const pay = vi.fn().mockResolvedValue({ outcome: "timeout" });
       const { el, api, counter } = await readerBasket(pay);
-      Object.assign(api, { askSaleDeadEnds: noDeadEnds });
+      Object.assign(api, { previewSale: noDeadEnds });
       await collect(el, counter());
       emit(el.shadowRoot!.querySelector("till-shell")!, "logout");
       await flush(el);
@@ -2013,7 +1995,7 @@ describe("a custom item's approval at Pay", () => {
             ...stored,
             recordSale,
             placeOrder,
-            askSaleDeadEnds: noDeadEnds,
+            previewSale: noDeadEnds,
             getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
           },
         });
@@ -2355,7 +2337,7 @@ describe("a custom item's approval at Pay", () => {
         offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
         api: {
           ...stored,
-          askSaleDeadEnds: noDeadEnds,
+          previewSale: noDeadEnds,
           placeOrder,
           updateWorkingOrder,
           getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
@@ -2394,7 +2376,7 @@ describe("a custom item's approval at Pay", () => {
         offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
         api: {
           ...stored,
-          askSaleDeadEnds: noDeadEnds,
+          previewSale: noDeadEnds,
           placeOrder,
           updateWorkingOrder,
           getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
@@ -2453,7 +2435,7 @@ describe("a custom item's approval at Pay", () => {
         offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
         api: {
           ...stored,
-          askSaleDeadEnds: noDeadEnds,
+          previewSale: noDeadEnds,
           placeOrder,
           updateWorkingOrder,
           getKitchenNote: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
@@ -2486,7 +2468,7 @@ describe("a custom item's approval at Pay", () => {
           ...stored,
           pay: vi.fn().mockResolvedValue({ outcome: "declined" }),
           getTill: readerTill,
-          askSaleDeadEnds: noDeadEnds,
+          previewSale: noDeadEnds,
           placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
           updateWorkingOrder,
           switchDining: vi.fn().mockResolvedValue({ revision: 3 }),
@@ -2525,7 +2507,7 @@ describe("a custom item's approval at Pay", () => {
           offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
           api: {
             ...stored,
-            askSaleDeadEnds: noDeadEnds,
+            previewSale: noDeadEnds,
             placeOrder,
             updateWorkingOrder,
             getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
@@ -2556,7 +2538,7 @@ describe("a custom item's approval at Pay", () => {
         api: {
           ...stored,
           retrievePlacedOrder: vi.fn().mockResolvedValue(parked([storedCustom("cake")])),
-          askSaleDeadEnds: noDeadEnds,
+          previewSale: noDeadEnds,
           placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
           getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
           recordSale,
@@ -2585,7 +2567,7 @@ describe("a custom item's approval at Pay", () => {
         api: {
           ...stored,
           retrievePlacedOrder: vi.fn().mockResolvedValue(parked([storedCustom("cake")])),
-          askSaleDeadEnds: noDeadEnds,
+          previewSale: noDeadEnds,
           placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
           getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
           pay,
@@ -2619,7 +2601,7 @@ describe("a custom item's approval at Pay", () => {
           offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
           api: {
             ...stored,
-            askSaleDeadEnds: noDeadEnds,
+            previewSale: noDeadEnds,
             placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
             getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
             recordSale,
@@ -2649,7 +2631,7 @@ describe("a custom item's approval at Pay", () => {
         offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
         api: {
           ...stored,
-          askSaleDeadEnds: noDeadEnds,
+          previewSale: noDeadEnds,
           placeOrder: vi.fn(() => new Promise(() => {})),
           getKitchenNote: vi.fn().mockResolvedValue(parked([]).kitchenNote),
         },

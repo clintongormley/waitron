@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
@@ -112,52 +111,21 @@ it("Send these sends only ticked dishes immediately; Cancel brings back the foot
   expect(action(el, "send-all").disabled).toBe(false);
 });
 
-it.each(["send-all", "fire-selected"])(
-  "%s leaves unsellable and unresolved routing rows in the outbox",
-  async (kind) => {
-    const { el, draft, submissions } = await arranged();
-    draft.lines[1]!.blocked = "period_ended";
-    const checks: { sent: SubmitDraftDetail["sent"]; checkId: number }[] = [];
-    el.addEventListener("check-dead-ends", (event) => {
-      event.preventDefault();
-      checks.push((event as CustomEvent).detail);
-    });
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    el.orderId = "bill";
-    el.billEdit = { billId: "bill", editorVersion: 1, draftId: "draft", draftRevision: 7 };
-    el.routingRevision = 7;
-    await el.updateComplete;
-    await vi.advanceTimersByTimeAsync(400);
-    expect(checks).toHaveLength(1);
-    const answer: DeadEndAnswer = {
-      sends: true,
-      stations: [],
-      deadEnds: [
-        {
-          key: "2",
-          name: "Water",
-          quantity: "3",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-    };
-    el.answerDeadEnds(checks[0]!.sent, answer, checks[0]!.checkId);
-    vi.useRealTimers();
-    await el.updateComplete;
-    await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!);
-    await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
-    await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="2"]')!);
-    if (kind === "send-all") await cancelSelecting(el);
-    await userEvent.click(action(el, kind));
-    expect(submissions).toHaveLength(1);
-    expect(submissions[0]!.sent).toEqual([draft.lines[0]]);
-    expect(submissions[0]!.groups).toEqual([{ release: "fire", lineIndexes: [0] }]);
-    expect(draft.lines.map((line) => line.quantity)).toEqual(["2", "1", "3"]);
-    expect(root(el).querySelector("[data-draft-routing-warning]")).not.toBeNull();
-  },
-);
+it.each(["send-all", "fire-selected"])("%s leaves unsellable rows in the outbox", async (kind) => {
+  const { el, draft, submissions } = await arranged();
+  draft.lines[1]!.blocked = "period_ended";
+  draft.lines[2]!.unavailableOnServer = true;
+  await el.updateComplete;
+  await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="0"]')!);
+  await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
+  await pressTick(root(el).querySelector<HTMLElement>('[data-draft-select="2"]')!);
+  if (kind === "send-all") await cancelSelecting(el);
+  await userEvent.click(action(el, kind));
+  expect(submissions).toHaveLength(1);
+  expect(submissions[0]!.sent).toEqual([draft.lines[0]]);
+  expect(submissions[0]!.groups).toEqual([{ release: "fire", lineIndexes: [0] }]);
+  expect(draft.lines.map((line) => line.quantity)).toEqual(["2", "1", "3"]);
+});
 
 it.each(["locked", "sending", "group-command", "permission", "other-store", "disconnected"])(
   "a retained action cannot submit after %s",
@@ -267,3 +235,12 @@ it.each(["send-all", "fire-selected"])(
     ]);
   },
 );
+
+it("keeps Send disabled and does not submit while the draft command is pending", async () => {
+  const { el, draft, submissions } = await arranged();
+  draft.sending = true;
+  await el.updateComplete;
+  expect(action(el, "send-all").disabled).toBe(true);
+  action(el, "send-all").click();
+  expect(submissions).toEqual([]);
+});

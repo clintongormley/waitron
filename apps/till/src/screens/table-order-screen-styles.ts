@@ -363,18 +363,6 @@ export const tableOrderScreenStyles = css`
     display: contents;
   }
 
-  .draft-routing-warning {
-    display: flex;
-    align-items: baseline;
-    gap: var(--wt-space-2);
-  }
-  .draft-routing-warning > span {
-    color: var(--wt-color-warning);
-  }
-  .draft-routing-warning till-dead-ends-section {
-    flex: 1;
-    min-width: 0;
-  }
   .draft-line-tools {
     display: flex;
     flex-direction: column;

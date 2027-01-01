@@ -148,12 +148,11 @@ it.each([
     const closeMenu = counter.shadowRoot!.querySelector<HTMLElement>("[data-menu-foot]");
     pastEarlyPress();
     if (closeMenu !== null) await userEvent.click(closeMenu);
-    api.askSaleDeadEnds = vi.fn().mockResolvedValue({
+    api.previewSale = vi.fn().mockResolvedValue({
       sends: true,
       needsPreparation: true,
       numbered: true,
       stations: [],
-      deadEnds: [],
     });
     pastEarlyPress();
     await userEvent.click(counterPay(counter));

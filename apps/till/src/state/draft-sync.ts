@@ -32,7 +32,6 @@ export type DraftFollowUp =
   | "read-tab"
   | "find-tab"
   | "mark-unsellable"
-  | "recheck-dead-ends"
   | { landedOn: string }
   | { closedZone: ClosedZoneQuestion; submissionId: string; answered?: AnsweredAllergy }
   | { lateSend: LateSendAsked; answered?: AnsweredAllergy }

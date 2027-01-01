@@ -125,55 +125,6 @@ async function question(app: LineLeaveApp) {
   await q.shadowRoot!.querySelector("wt-modal")!.updateComplete;
   return q;
 }
-async function routing(
-  screen: TillTableOrderScreen,
-  revision: number,
-  stations = [{ id: "kitchen", name: "Kitchen", open: true }],
-) {
-  const checked = new Promise<{
-    sent: readonly import("../state/working-order.js").OrderLine[];
-    checkId: number;
-  }>((resolve) =>
-    screen.addEventListener(
-      "check-dead-ends",
-      (event) => {
-        event.preventDefault();
-        resolve((event as CustomEvent).detail);
-      },
-      { once: true },
-    ),
-  );
-  screen.billEdit = {
-    billId: "wo-main",
-    editorVersion: 1,
-    draftId: "draft",
-    draftRevision: revision,
-  };
-  screen.routingRevision = revision;
-  const check = await checked;
-  screen.answerDeadEnds(
-    check.sent,
-    {
-      sends: true,
-      stations,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Beer",
-          quantity: "1",
-          stationId: "retired",
-          stationName: "Retired station",
-          why: "switched_off",
-        },
-      ],
-    },
-    check.checkId,
-  );
-  await screen.updateComplete;
-}
-const controls = (screen: TillTableOrderScreen) =>
-  screen.shadowRoot!.querySelector("[data-draft-routing-detail] till-dead-ends-section")!;
-
 for (const route of ["Close", "Escape"]) {
   it(`${route} retains the staged note until Discard and leaves the party draft intact`, async () => {
     const { app, screen, picker, dialog } = await mount();
@@ -265,28 +216,6 @@ it("a child close report cannot dismiss an edited row's panel", async () => {
   await picker.updateComplete;
   expect(dialog.open).toBe(true);
   expect(chosen(picker)).toBe("No ice");
-});
-it("retained station and removal changes stay in the party draft after Close without a second warning", async () => {
-  const { app, screen, picker } = await mount();
-  await routing(screen, 1);
-  controls(screen).dispatchEvent(
-    new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }),
-  );
-  await screen.updateComplete;
-  expect(app.store.lines[0]!.makeAt).toBe("kitchen");
-  expect(unload()).toBe(false);
-  await close(picker);
-  await expect.poll(() => picker.isConnected).toBe(false);
-  expect((await question(app)).open).toBe(false);
-  expect(app.store.lines[0]!.makeAt).toBe("kitchen");
-  await openDraftLine(screen, 0);
-  await routing(screen, 2, []);
-  controls(screen).dispatchEvent(new CustomEvent("remove", { detail: { key: "0" } }));
-  await screen.updateComplete;
-  expect(app.store.lineCount).toBe(0);
-  expect(unload()).toBe(false);
-  expect((await question(app)).open).toBe(false);
-  expect(app.submissions).toEqual([]);
 });
 it("removing another retained draft line does not silently clear a staged note's protection", async () => {
   const { app, screen, picker } = await mount();

@@ -2,8 +2,6 @@ import { type LitElement, type TemplateResult, html, nothing } from "lit";
 import { preventTouchContextMenu } from "@waitron/ui";
 import type { PartyAllergyRead } from "@waitron/module";
 import { decimal, sumDecimals } from "@waitron/shared";
-import type { TillApi } from "../api/client.js";
-import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -29,13 +27,7 @@ import type { DraftMove } from "./draft-move.js";
 import type { DraftSelecting } from "./draft-selecting.js";
 import { type DraftUndo, undoBar } from "./draft-undo.js";
 import { tableDraftPortionRows } from "./table-draft-portions.js";
-import {
-  draftLine,
-  draftRoutingDetail,
-  draftRoutingWarning,
-  draftSection,
-  draftSections,
-} from "./till-table-order-draft-panel.js";
+import { draftLine, draftSection, draftSections } from "./till-table-order-draft-panel.js";
 import type { Draft, SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
 interface DraftDishesOptions {
@@ -57,7 +49,6 @@ interface DraftDishesOptions {
       | "orderId"
       | "orderingAllowed"
       | "party"
-      | "routingRevision"
       | "sendPending"
       | "serviceVisit"
       | "tablePayFirst"
@@ -125,10 +116,6 @@ export class TableOrderDraftDishes {
 
   readonly #openPortions = new WeakMap<OrderLine, string>();
 
-  #routingRows = new WeakMap<
-    OrderLine,
-    { row: DeadEndAnswer["deadEnds"][number]; stations: DeadEndAnswer["stations"] }
-  >();
   /** Saved ids survive rebuilds; a local line keeps its object key until its id is assigned. */
   #kept = new Map<OrderLine | string, string>();
   #keptScope?: string;
@@ -158,144 +145,14 @@ export class TableOrderDraftDishes {
     }
     this.#kept = kept;
   }
-  #routingTimer?: ReturnType<typeof setTimeout>;
-  #routingChecked?: string;
-  #automaticRouting?: {
-    checkId: number;
-    store: WorkingOrderStore;
-    sent: readonly OrderLine[];
-    key: string;
-    api: TillApi | undefined;
-  };
-
-  #routingKey(): string | undefined {
-    const edit = this.#host.billEdit;
-    if (
-      this.#host.routingRevision === null ||
-      edit === null ||
-      edit.billId !== this.#host.orderId ||
-      edit.draftId === null ||
-      edit.draftRevision !== this.#host.routingRevision
-    )
-      return undefined;
-    return JSON.stringify([edit.billId, edit.editorVersion, edit.draftId, edit.draftRevision]);
-  }
-
-  cancelAutomaticRouting(): void {
-    clearTimeout(this.#routingTimer);
-    this.#routingTimer = undefined;
-    this.#automaticRouting = undefined;
-  }
-
-  resetAutomaticRouting(): void {
-    this.cancelAutomaticRouting();
-    this.#routingChecked = undefined;
-  }
-
   clearRows(): void {
     this.#kept.clear();
-    this.#routingRows = new WeakMap();
   }
 
-  #automaticRoutingCurrent(): boolean {
-    const check = this.#automaticRouting;
-    return (
-      check !== undefined &&
-      this.#host.isConnected &&
-      check.store === this.options.draftStore() &&
-      check.key === this.#routingKey() &&
-      check.api === this.#host.api &&
-      !check.store.sending &&
-      !check.store.editsLocked &&
-      !this.#host.groupCommandBusy &&
-      check.sent.length === check.store.lines.length &&
-      check.sent.every((line, index) => line === check.store.lines[index])
-    );
-  }
-
-  watchAutomaticRouting(): void {
-    const store = this.options.draftStore();
-    const key = this.#routingKey();
-    if (
-      !this.#host.isConnected ||
-      store === null ||
-      store.lineCount === 0 ||
-      key === undefined ||
-      store.sending ||
-      store.editsLocked ||
-      this.#host.groupCommandBusy
-    ) {
-      this.cancelAutomaticRouting();
-      return;
-    }
-    if (this.#routingChecked === key || this.#automaticRouting?.key === key) return;
-    this.cancelAutomaticRouting();
-    const check = {
-      checkId: ++this.#checkId,
-      store,
-      sent: [...store.lines],
-      key,
-      api: this.#host.api,
-    };
-    this.#automaticRouting = check;
-    this.#routingTimer = setTimeout(() => {
-      this.#routingTimer = undefined;
-      if (!this.#automaticRoutingCurrent()) return;
-      this.#routingChecked = key;
-      this.#host.dispatchEvent(
-        new CustomEvent("check-dead-ends", {
-          detail: { sent: check.sent, checkId: check.checkId, automatic: true },
-          bubbles: true,
-          composed: true,
-          cancelable: true,
-        }),
-      );
-    }, 400);
-  }
-
-  #checkId = 0;
   #selectedIndexes(lines: readonly OrderLine[]): Set<number> {
     return new Set(
       lines.flatMap((line, index) => (this.options.selected.has(line) ? [index] : [])),
     );
-  }
-
-  refreshDraftRouting(store: WorkingOrderStore, sent: readonly OrderLine[]): void {
-    if (
-      !this.#host.isConnected ||
-      store !== this.options.draftStore() ||
-      sent.some((line) => !store.lines.includes(line))
-    )
-      return;
-    this.resetAutomaticRouting();
-    this.#host.requestUpdate();
-  }
-
-  currentDeadEndsCheck(checkId: number): boolean {
-    return this.#automaticRouting?.checkId === checkId && this.#automaticRoutingCurrent();
-  }
-
-  answerDeadEnds(sent: readonly OrderLine[], answer?: DeadEndAnswer, checkId?: number): void {
-    if (checkId !== undefined && !this.currentDeadEndsCheck(checkId)) return;
-    const automatic = this.#automaticRouting;
-    if (automatic !== undefined && automatic.checkId === checkId) {
-      if (answer === undefined) return;
-      const rows = answer.deadEnds.flatMap((row) => {
-        const line = sent[Number(row.key)];
-        return line === undefined ? [] : [[line, row] as const];
-      });
-      for (const line of sent) this.#routingRows.delete(line);
-      for (const [line, row] of rows) {
-        if (
-          line.makeAt !== undefined &&
-          !answer.stations.some((station) => station.id === line.makeAt)
-        )
-          automatic.store.setLineMakeAt(automatic.store.lines.indexOf(line), undefined);
-        this.#routingRows.set(line, { row, stations: answer.stations });
-      }
-      this.#host.requestUpdate();
-      return;
-    }
   }
 
   lastAdded(store: WorkingOrderStore): TemplateResult | typeof nothing {
@@ -413,9 +270,8 @@ export class TableOrderDraftDishes {
           canEdit: (line) => this.canEditDraftLine(store, line),
           marked: (line) => this.#draftAllergyGuest(line) !== undefined,
           mustShow: (line) =>
-            (line.makeAt === undefined && this.#routingRows.has(line)) ||
-            (this.options.openRow.line(store) === line &&
-              !this.options.openRow.isGroupOpen(store, line)),
+            this.options.openRow.line(store) === line &&
+            !this.options.openRow.isGroupOpen(store, line),
           dragging: (line) =>
             this.options.drag.dragging && this.options.drag.press?.chosen.includes(line) === true,
           line: (line, index, portion) => this.#draftLine(store, line, index, place, portion),
@@ -533,10 +389,7 @@ export class TableOrderDraftDishes {
       api === this.#host.api;
     const isFlagged = flagged(line);
     const singlePortion = portion && line.noMerge === true && Number(line.quantity) === 1;
-    const tools = [
-      ...(isFlagged ? [this.#flagChoice(store, line, index)] : []),
-      this.#draftRoutingWarning(store, line, index, true),
-    ].filter((tool): tool is TemplateResult => tool !== nothing);
+    const tools = isFlagged ? [this.#flagChoice(store, line, index)] : [];
     const mark = this.draftAllergyMark(line);
     const guest = this.#draftAllergyGuest(line);
     return draftLine({
@@ -575,50 +428,6 @@ export class TableOrderDraftDishes {
           undefined,
           this.options.coursePrices(),
         ),
-      warning: () => this.#draftRoutingWarning(store, line, index),
-    });
-  }
-
-  #draftRoutingWarning(
-    store: WorkingOrderStore,
-    line: OrderLine,
-    index: number,
-    detail = false,
-  ): TemplateResult | typeof nothing {
-    const routing = this.#routingRows.get(line);
-    if (routing === undefined || line.makeAt !== undefined) return nothing;
-    if (!detail) return draftRoutingWarning(routing.row, index);
-    const current = () =>
-      this.#host.isConnected &&
-      store === this.options.draftStore() &&
-      this.#routingRows.get(line) === routing &&
-      store.lines.includes(line) &&
-      !store.editsLocked &&
-      !store.sending &&
-      !this.#host.groupCommandBusy;
-    return draftRoutingDetail({
-      row: routing.row,
-      stations: routing.stations,
-      index,
-      quantity: line.quantity,
-      inert: store.sending || store.editsLocked || this.#host.groupCommandBusy,
-      onMakeAt: (event: CustomEvent<{ key: string; stationId: string }>) => {
-        event.stopPropagation();
-        if (
-          !current() ||
-          !routing.stations.some((station) => station.id === event.detail.stationId)
-        )
-          return;
-        store.setLineMakeAt(store.lines.indexOf(line), event.detail.stationId);
-        this.#routingRows.delete(line);
-        this.#host.requestUpdate();
-      },
-      onRemove: (event: Event) => {
-        event.stopPropagation();
-        if (!current()) return;
-        store.removeLine(store.lines.indexOf(line));
-        this.#host.requestUpdate();
-      },
     });
   }
 
@@ -722,9 +531,7 @@ export class TableOrderDraftDishes {
       this.options.draftStore()?.lines.some((row) => placement.added.has(row.draftLineId ?? ""))
     )
       return false;
-    return (
-      !flagged(line) && (this.#routingRows.get(line) === undefined || line.makeAt !== undefined)
-    );
+    return !flagged(line);
   }
 
   sendOrder(draft: readonly OrderLine[]): OrderLine[] {

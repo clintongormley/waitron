@@ -3,7 +3,6 @@ import type {
   OptionSelection,
   ExtraSelection,
   Dining,
-  HardwareUnit,
   PendingDiscountView,
   ServedSetMenuCopy,
 } from "@waitron/shared";
@@ -96,26 +95,14 @@ export type FreshDraftLineInput = Omit<
 
 export type DraftLineInput = FreshDraftLineInput;
 
-export interface SaleDeadEndAnswer extends DeadEndAnswer {
+export interface SalePreview {
+  sends: boolean;
+  stations: { id: string; name: string; open: boolean }[];
   needsPreparation: boolean;
   allergy?: { snapshot: PartyAllergySnapshot | null; dishes: AllergyDish[] };
   numbered: boolean;
 }
 
-export interface DeadEndAnswer {
-  sends: boolean;
-  deadEnds: {
-    key: string;
-    name: string;
-    quantity: string;
-    unitName?: Record<string, string>;
-    hardwareUnit?: HardwareUnit;
-    stationId: string;
-    stationName: string;
-    why: "closed" | "switched_off";
-  }[];
-  stations: { id: string; name: string; open: boolean }[];
-}
 /** A bill's saved unsent dishes at the revision last read or saved. */
 export interface Draft {
   id: string;
@@ -391,20 +378,7 @@ export class DraftsApi extends PaymentsApi {
       options.signal,
     );
   }
-  askDraftDeadEnds(
-    partyId: string,
-    draftId: string,
-    lineIds: string[],
-    options: ReadOptions = {},
-  ): Promise<DeadEndAnswer> {
-    return this.#request(
-      "/api/dead-ends/draft",
-      "POST",
-      { partyId, draftId, lineIds },
-      options.signal,
-    );
-  }
-  askSaleDeadEnds(
+  previewSale(
     request:
       | ({ step: "pay" | "place"; lines: SaleLine[]; dining?: Dining } & {
           closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"];
@@ -414,9 +388,9 @@ export class DraftsApi extends PaymentsApi {
       | (SaleLine & { workingOrderLineId?: string })[],
     workingOrderId?: string,
     closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"],
-  ): Promise<SaleDeadEndAnswer> {
+  ): Promise<SalePreview> {
     return this.#request(
-      "/api/dead-ends/sale",
+      "/api/sale-preview",
       "POST",
       Array.isArray(request)
         ? { step: "edit", lines: request, workingOrderId, closedOrder }

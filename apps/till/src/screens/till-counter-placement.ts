@@ -22,14 +22,13 @@ import {
   portionWireLines,
 } from "../state/counter-portion-rows.js";
 import {
-  askCounterDeadEnds,
+  previewCounterOrder,
   counterSaleLines,
   hasCounterAdditions,
   rereadDiscountedTotal,
   saveCounterAdditions,
   readCounterLines,
   readPlacedAfterFirstSend,
-  type CounterCheck,
   type CounterRound,
   type counterOrderOffers,
 } from "../state/counter-round.js";
@@ -135,7 +134,6 @@ export interface CounterPlacementOptions {
   removeMarked(listed: readonly OrderLine[]): void;
   counterZone(): string;
   afterFirstSend(): boolean;
-  openDeadEnds: Parameters<typeof askCounterDeadEnds>[3]["open"];
   holdUnreadCustomLine(id: string, session: number, visit: number): void;
   readCustomLineIds(id: string, session: number): Promise<boolean>;
   saveUnsavedReceiptLanguage(id: string): Promise<void>;
@@ -184,19 +182,12 @@ export class TillCounterPlacement {
   constructor(private readonly options: CounterPlacementOptions) {}
   readonly rereadTotal = (saved?: SaleLine[]) => void rereadDiscountedTotal(this.options, saved);
 
-  askCounterDeadEnds(
-    step: "pay" | "place" | "edit",
-    proceedWithoutAnswer = true,
-    clearInactiveChoices = false,
-    check?: (questions: CounterCheck) => Promise<boolean>,
-  ) {
-    return askCounterDeadEnds(this.options.api(), this.options.store, this.options.counterZone(), {
+  refreshInactiveChoices(step: "pay" | "place") {
+    return previewCounterOrder(this.options.api(), this.options.store, this.options.counterZone(), {
       ...this.options.menuOffers.closedCounter.confirmation,
       step,
-      proceedWithoutAnswer,
-      clearInactiveChoices,
-      check,
-      open: this.options.openDeadEnds,
+      proceedWithoutAnswer: step === "pay",
+      clearInactiveChoices: true,
     });
   }
 
@@ -564,7 +555,6 @@ export class TillCounterPlacement {
 
   async place(
     retried = false,
-    refusalRetry = false,
     clearInactiveChoices = false,
     lateSend?: LateSend,
     closedZoneId?: string,
@@ -581,7 +571,7 @@ export class TillCounterPlacement {
       return;
     let checked: RoundAnswer | undefined;
     const retry = (confirmed: LateSend | undefined, zoneId = closedZoneId) =>
-      this.place(false, false, false, joinedAgreement(lateSend, confirmed), zoneId, checked);
+      this.place(false, false, joinedAgreement(lateSend, confirmed), zoneId, checked);
     options.setPlacing(true);
     options.noteSend();
     const session = options.operatorSession();
@@ -614,11 +604,10 @@ export class TillCounterPlacement {
         },
       );
     const basketLines = [...options.store.lines];
-    if (!refusalRetry) options.say(undefined);
+    if (!clearInactiveChoices) options.say(undefined);
     let reachedPlace = false;
     let refreshed: "adopted" | "confirming" | "failed" | undefined;
     let recheck = false;
-    let inactiveChoice = false;
     let placed = false;
     try {
       const pending = this.#unconfirmedPlace;
@@ -781,13 +770,10 @@ export class TillCounterPlacement {
         await options.askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void options.customItemPinAgain(() => retry(lateSend));
       else if (
-        !refusalRetry &&
-        ["station.no_replacement", "route.station_inactive"].includes(
-          (error as { code?: string }).code ?? "",
-        )
+        !clearInactiveChoices &&
+        (error as { code?: string }).code === "route.station_inactive"
       ) {
         recheck = true;
-        inactiveChoice = (error as { code?: string }).code === "route.station_inactive";
       } else if (isVersionRefusal(error)) refreshed = await options.menuOffers.refreshBasket();
       else
         options.say(
@@ -815,11 +801,11 @@ export class TillCounterPlacement {
       void options.refreshListsAfterWrite(session, [["waiting", "refresh.waiting_after_place"]]);
     if (refreshed !== undefined)
       await options.afterVersionRefusal(refreshed, retried, () =>
-        this.place(true, false, false, lateSend, closedZoneId, checked),
+        this.place(true, false, lateSend, closedZoneId, checked),
       );
     if (recheck) {
       options.say("place.error");
-      await this.place(retried, true, inactiveChoice, lateSend, closedZoneId, checked);
+      await this.place(retried, true, lateSend, closedZoneId, checked);
     }
   }
 
@@ -868,7 +854,6 @@ export class TillCounterPlacement {
     let languageUnsaved = false;
     let invoiceUnsaved = false;
     let recheck = false;
-    let inactiveChoice = false;
     try {
       if (options.store.persisted) {
         if (!(await options.counterKitchenNote.flush()) || session !== options.operatorSession())
@@ -952,14 +937,8 @@ export class TillCounterPlacement {
         // Keep parking set until the managers have been read.
         await options.askLateSendApproval(approval.lateSend, approval.pinError, retry);
       else if (isCustomItemRefusal(error)) void options.customItemPinAgain(() => retry(lateSend));
-      else if (
-        !retried &&
-        ["station.no_replacement", "route.station_inactive"].includes(
-          (error as { code?: string }).code ?? "",
-        )
-      ) {
+      else if (!retried && (error as { code?: string }).code === "route.station_inactive") {
         recheck = true;
-        inactiveChoice = (error as { code?: string }).code === "route.station_inactive";
       } else if ((error as { code?: string }).code === "working_order.not_open") {
         options.say("held.stale");
       } else if ((error as { code?: string }).code === "working_order.out_of_date") {
@@ -990,10 +969,7 @@ export class TillCounterPlacement {
       );
     if (recheck) {
       options.say("held.park_error");
-      if (
-        (await this.askCounterDeadEnds("place", false, inactiveChoice)) &&
-        session === options.operatorSession()
-      )
+      if ((await this.refreshInactiveChoices("place")) && session === options.operatorSession())
         await this.hold(event, true, lateSend, closedZoneId);
     }
   }

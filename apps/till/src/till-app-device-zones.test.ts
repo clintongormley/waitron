@@ -1202,7 +1202,7 @@ it.each([
     await expect.poll(() => screen.shadowRoot?.querySelector("till-menu-browser")).toBeTruthy();
     if (start) {
       screen.store.addProduct(screen.products[0]!, "1");
-      Object.assign(api, { askSaleDeadEnds: async () => ({ deadEnds: [] }) });
+      Object.assign(api, { previewSale: async () => ({ stations: [] }) });
       await sendNewOrder(screen);
       await destinationSlidIn(el);
       await page.getByText("A name", { exact: true }).click({ timeout: 1500 });
@@ -1267,9 +1267,7 @@ async function checkOrderMenu(width: number) {
     await aboveBar(screen.shadowRoot!.querySelector("[data-menu-sheet]")!);
     screen.store.addProduct(screen.products[0]!, "1");
     Object.assign(api, {
-      askSaleDeadEnds: vi
-        .fn()
-        .mockResolvedValue({ deadEnds: [], numbered: true, needsPreparation: false }),
+      previewSale: vi.fn().mockResolvedValue({ numbered: true, needsPreparation: false }),
     });
     await sendNewOrder(screen);
     await expect.element(page.getByRole("button", { name: /A name.*Shop/ })).toBeVisible();
@@ -3405,7 +3403,7 @@ describe("a handheld's zones", () => {
       moveBill: vi.fn(async (id: string) => ({ partyId: null, billId: id })),
       retrieveWorkingOrder: vi.fn(async (id: string) => placed(id)),
       retrievePlacedOrder: vi.fn(async (id: string) => placed(id)),
-      askSaleDeadEnds: vi.fn().mockResolvedValue({ deadEnds: [], needsPreparation: false }),
+      previewSale: vi.fn().mockResolvedValue({ needsPreparation: false }),
     });
     await vi.waitFor(() => expect(counter(el)?.products.length).toBeGreaterThan(0));
     const screen = counter(el)!;
@@ -3524,7 +3522,7 @@ describe("a handheld's zones", () => {
       saveDraft: drafts.saveDraft,
       submitDraft: drafts.submitDraft,
       placeOrder: vi.fn().mockResolvedValue(undefined),
-      askSaleDeadEnds: vi.fn().mockResolvedValue({ deadEnds: [], needsPreparation: false }),
+      previewSale: vi.fn().mockResolvedValue({ needsPreparation: false }),
       getPartyBills: floorPartyBills(undefined, () => ["second"]),
       getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
       readCurrentOrders: vi.fn().mockResolvedValue({
@@ -3767,10 +3765,10 @@ describe("a handheld's zones", () => {
   );
 
   it.each([
-    ["an ordinary Send", "askSaleDeadEnds"],
+    ["an ordinary Send", "previewSale"],
     ["an ordinary Send", "parkOrder"],
     ["an ordinary Send", "placeOrder"],
-    ["A name", "askSaleDeadEnds"],
+    ["A name", "previewSale"],
     ["A name", "parkOrder"],
     ["A name", "placeOrder"],
   ] as const)(
@@ -3778,7 +3776,7 @@ describe("a handheld's zones", () => {
     async (route, method) => {
       const { el, api } = await mount(selection(["shop", "room"], "shop"), {
         ...allergyNone,
-        askSaleDeadEnds: vi.fn().mockResolvedValue({ deadEnds: [], needsPreparation: false }),
+        previewSale: vi.fn().mockResolvedValue({ needsPreparation: false }),
         parkOrder: vi.fn().mockResolvedValue({ orderNumber: 51, serviceMode: "ticket_then_pay" }),
         getKitchenNote: vi.fn(async (scope: unknown) => ({
           scope,
@@ -3803,7 +3801,7 @@ describe("a handheld's zones", () => {
         await destinationSlidIn(el);
         const sheet = page.elementLocator(destination(el));
         await sheet.getByText("A name", { exact: true }).click();
-        if (method !== "askSaleDeadEnds") {
+        if (method !== "previewSale") {
           await page.getByRole("textbox", { name: /Name for collection/ }).fill("Lee");
           const ask = page.elementLocator(nameWindow()!);
           await ask.getByRole("button", { name: "Send 1", exact: true }).click();
@@ -4103,7 +4101,7 @@ describe("a handheld's zones", () => {
     await vi.waitFor(() => expect(screen.store.id).toBe("sam"));
     screen.store.addProduct(screen.products[0]!, "1");
     Object.assign(api, { sendCounterRound, retrievePlacedOrder });
-    Object.assign(api, { askSaleDeadEnds: async () => ({ deadEnds: [] }) });
+    Object.assign(api, { previewSale: async () => ({ stations: [] }) });
     const place = vi.spyOn(TillCounterPlacement.prototype, "place");
     onTestFinished(() => place.mockRestore());
     emitOrder(screen, "place-order");
@@ -4263,9 +4261,7 @@ describe("a handheld's zones", () => {
     const chosen = await saveStart("menu");
     const placeOrder = vi.fn().mockResolvedValue(undefined);
     const { el } = await mount(chosen, {
-      askSaleDeadEnds: vi
-        .fn()
-        .mockResolvedValue({ deadEnds: [], numbered: true, needsPreparation: false }),
+      previewSale: vi.fn().mockResolvedValue({ numbered: true, needsPreparation: false }),
       parkOrder: vi.fn().mockResolvedValue({ orderNumber: 7, serviceMode: "ticket_then_pay" }),
       getKitchenNote: vi.fn(async (scope: unknown) => ({
         scope,

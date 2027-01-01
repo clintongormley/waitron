@@ -1665,42 +1665,17 @@ describe("held-line move editing authority", () => {
   );
 });
 
-describe("automatic saved-draft routing", () => {
+describe("saved drafts", () => {
   it.each(["till", "phone-portrait"] as const)(
-    "checks the %s's saved lines and shows routing warnings before Send",
+    "saves the %s draft without sending or opening a preview",
     async (formFactor) => {
-      const askDraftDeadEnds = vi.fn(async (_partyId: string, _draftId: string, ids: string[]) => ({
-        sends: true,
-        deadEnds: [
-          {
-            key: ids[0]!,
-            name: "Beer",
-            quantity: "1",
-            stationId: "bar",
-            stationName: "Bar",
-            why: "closed",
-          },
-        ],
-        stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-      }));
       const { el } = await mountApp({
-        askDraftDeadEnds,
         getTill: vi.fn().mockResolvedValue(till()),
         smallScreen: formFactor !== "till",
       });
       await openTable(el);
       await tap(el, "Beer");
-      await expect.poll(() => askDraftDeadEnds.mock.calls.length, { timeout: 2000 }).toBe(1);
-      const saved = server.drafts[0]!;
-      expect(askDraftDeadEnds).toHaveBeenCalledWith(
-        "v1",
-        saved.id,
-        [saved.lines[0]!.id],
-        expect.any(Object),
-      );
-      await expect
-        .poll(() => tableOrder(el)!.shadowRoot!.querySelector("[data-draft-routing-warning]"))
-        .not.toBeNull();
+      await expect.poll(() => savedLines()).toEqual(["offer-beer ×1"]);
       expect(api.saveDraft).toHaveBeenCalledOnce();
       expect(api.submitDraft).not.toHaveBeenCalled();
       expect(rows(el)).toEqual(["Beer ×1"]);
@@ -1905,38 +1880,16 @@ describe("direct New order actions", () => {
       .toContain(codeMessage("bill.reopened_away"));
   });
 
-  it("refreshes routing warnings after a refused direct send, without preview or automatic resubmission", async () => {
-    let refused = false;
-    const submitDraft = vi.fn(async () => {
-      refused = true;
-      throw { code: "station.no_replacement" };
-    });
-    const askDraftDeadEnds = vi.fn(async (_party: string, _draft: string, ids: string[]) => ({
-      sends: true,
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-      deadEnds: refused
-        ? [
-            {
-              key: ids[0]!,
-              name: "Beer",
-              quantity: "1",
-              stationId: "bar",
-              stationName: "Bar",
-              why: "closed",
-            },
-          ]
-        : [],
-    }));
-    const { el } = await mountApp({ submitDraft, askDraftDeadEnds });
+  it("names the refused dish and keeps the draft without resubmitting", async () => {
+    const submitDraft = vi
+      .fn()
+      .mockRejectedValue({ code: "station.no_default", status: 409, dishes: "Beer" });
+    const { el } = await mountApp({ submitDraft });
     await openTable(el);
     await tap(el, "Beer");
-    await expect.poll(() => askDraftDeadEnds.mock.calls.length).toBe(1);
     await direct(el, "send-all");
-    await expect
-      .poll(() => tableOrder(el)!.shadowRoot!.querySelector("[data-draft-routing-warning]"))
-      .not.toBeNull();
+    await expect.poll(() => banner(el)?.textContent).toContain("No prep station can make Beer.");
     expect(submitDraft).toHaveBeenCalledOnce();
-    expect(askDraftDeadEnds).toHaveBeenCalledTimes(2);
     expect(rows(el)).toEqual(["Beer ×1"]);
     expect(savedLines()).toEqual(["offer-beer ×1"]);
     expect(tableOrder(el)!.shadowRoot!.querySelector("[data-draft-preview]")).toBeNull();

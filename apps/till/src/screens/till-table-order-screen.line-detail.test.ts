@@ -4,7 +4,6 @@ import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import type { TillBasket } from "../widgets/basket.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { DraftStore } from "../state/draft-sync.js";
-import type { TillDeadEndsSection } from "../widgets/dead-ends-section.js";
 import {
   cleanupWidgets,
   pickerCancel,
@@ -288,59 +287,6 @@ it("keeps an unavailable reason and symbol in the row and moves Keep/Remove into
   expect(store(el).lines[0]!.unavailableOnServer).toBe(true);
   expect(store(el).lines[0]!.quantity).toBe("2");
   expect(picker.shadowRoot!.querySelector("[data-more]")).toBeNull();
-});
-
-it("keeps a routing reason on the row and resolves it through the row's panel", async () => {
-  const { el } = await holding();
-  const checked = new Promise<{
-    sent: readonly import("../state/working-order.js").OrderLine[];
-    checkId: number;
-  }>((resolve) =>
-    el.addEventListener(
-      "check-dead-ends",
-      (event) => {
-        event.preventDefault();
-        resolve((event as CustomEvent).detail);
-      },
-      { once: true },
-    ),
-  );
-  el.billEdit = { billId: el.orderId!, editorVersion: 1, draftId: "draft", draftRevision: 1 };
-  el.routingRevision = 1;
-  const check = await checked;
-  el.answerDeadEnds(
-    check.sent,
-    {
-      sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Beer",
-          quantity: "2",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    },
-    check.checkId,
-  );
-  await el.updateComplete;
-  const warning = el.shadowRoot!.querySelector<HTMLElement>("[data-draft-routing-warning]")!;
-  expect(warning.textContent).toContain("Bar");
-  expect(warning.textContent).toContain("⚠");
-  expect(warning.querySelector("till-dead-ends-section")).toBeNull();
-  await open(el);
-  const details = el.shadowRoot!.querySelector<HTMLElement>("[data-draft-line-details]")!;
-  const choices = details.querySelector<TillDeadEndsSection>("till-dead-ends-section")!;
-  await choices.updateComplete;
-  expect(choices.checkVisibility()).toBe(true);
-  choices.dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
-  await el.updateComplete;
-  expect(store(el).lines[0]!.makeAt).toBe("kitchen");
-  expect(el.shadowRoot!.querySelector("[data-draft-routing-warning]")).toBeNull();
-  expect(store(el).lines[0]!.quantity).toBe("2");
 });
 
 it.each(["sending", "locked", "group-command", "departed"] as const)(

@@ -499,8 +499,8 @@ const deactivatePastry = (v: Venue) =>
     tx.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, v.stationId)),
   );
 
-function deadEndsOfSale(v: Venue, lines: unknown[], workingOrderId?: string) {
-  return send(v.venue.app, v.venue.cookie, "POST", "/api/dead-ends/sale", {
+function previewSale(v: Venue, lines: unknown[], workingOrderId?: string) {
+  return send(v.venue.app, v.venue.cookie, "POST", "/api/sale-preview", {
     step: "pay",
     zoneId: v.zoneId,
     lines,
@@ -521,7 +521,7 @@ describe("the kitchen checks and a custom line", () => {
       [resent(stored!, { makeAt: v.stationId, unitPriceGross: "1.00" }), "lines"],
       [resent(stored!, { makeAt: v.stationId, menuItemId: v.torte }), "lines"],
     ] as const) {
-      const answer = await deadEndsOfSale(v, [line], id);
+      const answer = await previewSale(v, [line], id);
       expect(answer.status, JSON.stringify(answer.json)).toBe(400);
       expect(answer.json).toMatchObject({
         code: "management.request_invalid",
@@ -545,31 +545,29 @@ describe("the kitchen checks and a custom line", () => {
     );
     const [stored] = await linesOf(v, id);
     await deactivatePastry(v);
-    const fallback = await switchOffDefault(v);
+    await switchOffDefault(v);
     const hiddenProducts = () =>
       v.venue.db.all<{ key: string }>(
         sql`select custom_item_key as key from products where custom_item_key is not null`,
       );
     const before = hiddenProducts();
     expect(before).toEqual([{ key: "2100" }]);
-    const sale = await deadEndsOfSale(v, [resent(stored!, { makeAt: v.stationId })], id);
+    const sale = await previewSale(v, [resent(stored!, { makeAt: v.stationId })], id);
     expect(sale.status, JSON.stringify(sale.json)).toBe(200);
-    expect(sale.json.deadEnds).toEqual([
-      expect.objectContaining({ key: "0", name: "Bottle to go", stationId: fallback }),
-    ]);
+    expect(sale.json.needsPreparation).toBe(true);
     expect(hiddenProducts()).toEqual(before);
   });
 
-  it("skip Nowhere and active-station custom lines", async () => {
+  it("checks preparation for mixed menu and custom lines", async () => {
     const v = await counterVenue();
     const id = await park(v, [
       custom("Stored nowhere"),
       custom("Stored at Pastry", "5.00", { makeAt: v.stationId }),
     ]);
     const [nowhere, pastry] = await linesOf(v, id);
-    const fallback = await closeDefault(v);
+    await closeDefault(v);
 
-    const sale = await deadEndsOfSale(
+    const sale = await previewSale(
       v,
       [
         resent(nowhere!),
@@ -581,9 +579,7 @@ describe("the kitchen checks and a custom line", () => {
       id,
     );
     expect(sale.status, JSON.stringify(sale.json)).toBe(200);
-    expect(sale.json.deadEnds).toEqual([
-      expect.objectContaining({ key: "1", name: "Torte", stationId: fallback, why: "closed" }),
-    ]);
+    expect(sale.json.needsPreparation).toBe(true);
   });
 
   it("the sale's check keeps a stored line's station when the till leaves it out, and Nowhere when it sends null", async () => {
@@ -591,19 +587,16 @@ describe("the kitchen checks and a custom line", () => {
     const id = await park(v, [custom("Stored at Pastry", "5.00", { makeAt: v.stationId })]);
     const [stored] = await linesOf(v, id);
     await deactivatePastry(v);
-    const fallback = await switchOffDefault(v);
-    const deadEndAt = (key: string) =>
-      expect.objectContaining({ key, name: "Stored at Pastry", stationId: fallback });
-    const deadEnd = deadEndAt("0");
+    await switchOffDefault(v);
 
     for (const [line, expected] of [
-      [resent(stored!, { makeAt: v.stationId }), [deadEnd]],
-      [resent(stored!), [deadEnd]],
-      [resent(stored!, { makeAt: null }), []],
+      [resent(stored!, { makeAt: v.stationId }), true],
+      [resent(stored!), true],
+      [resent(stored!, { makeAt: null }), false],
     ] as const) {
-      const sale = await deadEndsOfSale(v, [line], id);
+      const sale = await previewSale(v, [line], id);
       expect(sale.status, JSON.stringify(sale.json)).toBe(200);
-      expect(sale.json.deadEnds, JSON.stringify(line)).toEqual(expected);
+      expect(sale.json.needsPreparation, JSON.stringify(line)).toEqual(expected);
     }
   });
 
@@ -611,14 +604,14 @@ describe("the kitchen checks and a custom line", () => {
     const v = await counterVenue();
     const other = await inTx(v.venue, (tx) => createStation(tx, { name: "Terrace bar" }));
     await deactivatePastry(v);
-    const fallback = await switchOffDefault(v);
+    await switchOffDefault(v);
     const productRows = () =>
       v.venue.db.all<{ id: string }>(sql`select id from products order by id`);
     const before = productRows();
     const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
-    let sale: Awaited<ReturnType<typeof deadEndsOfSale>>;
+    let sale: Awaited<ReturnType<typeof previewSale>>;
     try {
-      sale = await deadEndsOfSale(v, [
+      sale = await previewSale(v, [
         custom("At the bar", "5.00", { makeAt: other.id }),
         custom("At Pastry", "5.00", { makeAt: v.stationId }),
       ]);
@@ -626,9 +619,7 @@ describe("the kitchen checks and a custom line", () => {
       prepare.mockRestore();
     }
     expect(sale.status, JSON.stringify(sale.json)).toBe(200);
-    expect(sale.json.deadEnds).toEqual([
-      expect.objectContaining({ key: "1", name: "At Pastry", stationId: fallback }),
-    ]);
+    expect(sale.json.needsPreparation).toBe(true);
     expect(productRows()).toEqual(before);
     const lookups = prepare.mock.calls.filter(([text]) => text.includes('"custom_item_key" = ?'));
     expect(lookups).toEqual([]);
@@ -637,20 +628,18 @@ describe("the kitchen checks and a custom line", () => {
   it("checks a custom dish switched to takeaway before asking for its rate", async () => {
     const v = await counterVenue();
     await deactivatePastry(v);
-    const fallback = await switchOffDefault(v);
+    await switchOffDefault(v);
     const basket = {
       zoneId: v.zoneId,
       dining: "takeaway",
       lines: [custom("Soup", "5.00", { makeAt: v.stationId })],
     };
-    const check = await send(v.venue.app, v.venue.cookie, "POST", "/api/dead-ends/sale", {
+    const check = await send(v.venue.app, v.venue.cookie, "POST", "/api/sale-preview", {
       ...basket,
       step: "pay",
     });
     expect(check.status, JSON.stringify(check.json)).toBe(200);
-    expect(check.json.deadEnds).toEqual([
-      expect.objectContaining({ name: "Soup", stationId: fallback }),
-    ]);
+    expect(check.json.needsPreparation).toBe(true);
     const save = await send(v.venue.app, v.venue.cookie, "POST", "/api/working-orders", {
       ...basket,
       id: randomUUID(),
@@ -677,29 +666,29 @@ describe("the kitchen checks and a custom line", () => {
         "takeawayRateBp",
       ],
     ] as const) {
-      const answer = await deadEndsOfSale(v, [line]);
+      const answer = await previewSale(v, [line]);
       expect(answer.status, JSON.stringify(line)).toBe(400);
       expect(answer.json, JSON.stringify(line)).toEqual({
         code: "management.request_invalid",
         params: { field },
       });
     }
-    const named = await deadEndsOfSale(v, [custom("  Two   spaces  ", "5.00", { makeAt: null })]);
+    const named = await previewSale(v, [custom("  Two   spaces  ", "5.00", { makeAt: null })]);
     expect(named.status, JSON.stringify(named.json)).toBe(200);
   });
 
-  for (const [how, stop, why] of [
-    ["closed", closeDefault, "closed"],
-    ["off", switchOffDefault, "switched_off"],
+  for (const [how, stop] of [
+    ["closed", closeDefault],
+    ["off", switchOffDefault],
   ] as const) {
-    it(`a custom line at a deleted station is asked about like any dish, the default ${how}`, async () => {
+    it(`checks preparation for custom dishes at a deleted station with the default ${how}`, async () => {
       const v = await counterVenue();
       const id = await park(v, [custom("Stored at Pastry", "5.00", { makeAt: v.stationId })]);
       const [stored] = await linesOf(v, id);
       await deactivatePastry(v);
-      const fallback = await stop(v);
+      await stop(v);
 
-      const sale = await deadEndsOfSale(
+      const sale = await previewSale(
         v,
         [
           resent(stored!, { makeAt: v.stationId }),
@@ -708,22 +697,7 @@ describe("the kitchen checks and a custom line", () => {
         id,
       );
       expect(sale.status, JSON.stringify(sale.json)).toBe(200);
-      expect(sale.json.deadEnds).toEqual([
-        expect.objectContaining({
-          key: "0",
-          name: "Stored at Pastry",
-          quantity: "1",
-          stationId: fallback,
-          why,
-        }),
-        expect.objectContaining({
-          key: "1",
-          name: "New at Pastry",
-          quantity: "1",
-          stationId: fallback,
-          why,
-        }),
-      ]);
+      expect(sale.json.needsPreparation).toBe(how === "off");
     });
   }
 });

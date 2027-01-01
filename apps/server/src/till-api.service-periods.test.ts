@@ -1744,7 +1744,7 @@ describe("service periods gate only added dishes and added stored quantities", (
     const [line] = await withTransaction(suite.db, (tx) => linesOf(tx, held.id));
     at(new Date("2026-10-06T10:00:00+02:00"));
     expect(
-      await sendAsTill(v, "POST", "/api/dead-ends/sale", {
+      await sendAsTill(v, "POST", "/api/sale-preview", {
         workingOrderId: held.id,
         step: "place",
         lines: [
@@ -1752,7 +1752,7 @@ describe("service periods gate only added dishes and added stored quantities", (
           { menuItemId: v.toast.breakfast, quantity: "1" },
         ],
       }),
-    ).toMatchObject({ status: 200, body: { sends: true, deadEnds: [] } });
+    ).toMatchObject({ status: 200, body: { sends: true } });
   });
 
   it("previews routing of an unchanged stored line when its periods have been cleared", async () => {
@@ -1773,12 +1773,12 @@ describe("service periods gate only added dishes and added stored quantities", (
     at(mondayAt("15:00"));
     const before = await sendAsTill(v, "GET", `/api/working-orders/${held.id}`);
     expect(
-      await sendAsTill(v, "POST", "/api/dead-ends/sale", {
+      await sendAsTill(v, "POST", "/api/sale-preview", {
         workingOrderId: held.id,
         step: "edit",
         lines: [{ workingOrderLineId: line!.id, menuItemId: v.toast.midday, quantity: "1" }],
       }),
-    ).toMatchObject({ status: 200, body: { sends: true, deadEnds: [] } });
+    ).toMatchObject({ status: 200, body: { sends: true } });
     expect(await sendAsTill(v, "GET", `/api/working-orders/${held.id}`)).toEqual(before);
   });
 
@@ -2648,13 +2648,13 @@ describe("a dish whose period ended earlier today", () => {
         const occurrenceKey = await closedServiceKey(venue, zoneId);
         closedOrder = { zoneId, occurrenceKey };
         expect(
-          await sendAsTill(venue, "POST", "/api/dead-ends/sale", {
+          await sendAsTill(venue, "POST", "/api/sale-preview", {
             step: "place",
             zoneId,
             closedOrder,
             lines: [{ menuItemId: venue.toast.midday, quantity: "1" }],
           }),
-        ).toMatchObject({ status: 200, body: { sends: true, deadEnds: [] } });
+        ).toMatchObject({ status: 200, body: { sends: true } });
         return { closedOrder };
       });
       expect(
@@ -2891,7 +2891,7 @@ describe("a dish whose period ended earlier today", () => {
         );
       at(mondayAt("14:05"));
       expect(
-        await sendAsTill(v, "POST", "/api/dead-ends/sale", {
+        await sendAsTill(v, "POST", "/api/sale-preview", {
           step: "pay",
           workingOrderId: held.id,
           lines: [{ ...line, workingOrderLineId: dish!.id }],
@@ -2915,7 +2915,7 @@ describe("a dish whose period ended earlier today", () => {
           .where(eq(devices.id, deviceId));
         at(mondayAt("14:05"));
         expect(
-          await sendAsTill(v, "POST", "/api/dead-ends/sale", {
+          await sendAsTill(v, "POST", "/api/sale-preview", {
             step: "pay",
             workingOrderId: id,
             lines: [
@@ -3965,7 +3965,7 @@ describe("kitchen routing for current and confirmed late dishes", () => {
     const [stored] = await withTransaction(suite.db, (tx) => linesOf(tx, held.id));
     at(mondayAt("14:05"));
     const ask = (withMint: boolean) =>
-      sendAsTill(c.v, "POST", "/api/dead-ends/sale", {
+      sendAsTill(c.v, "POST", "/api/sale-preview", {
         step: "place",
         zoneId: c.v.diningZone,
         lines: [
@@ -3981,7 +3981,7 @@ describe("kitchen routing for current and confirmed late dishes", () => {
     expect(await ask(false)).toMatchObject({ status: 200, body: { needsPreparation: false } });
     expect(await ask(true)).toMatchObject({ status: 200, body: { needsPreparation: true } });
     expect(
-      await sendAsTill(c.v, "POST", "/api/dead-ends/sale", {
+      await sendAsTill(c.v, "POST", "/api/sale-preview", {
         step: "place",
         workingOrderId: held.id,
         lines: [{ workingOrderLineId: stored!.id, menuItemId: c.offer, quantity: "1" }],

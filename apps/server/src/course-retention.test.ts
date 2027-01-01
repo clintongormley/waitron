@@ -555,21 +555,6 @@ it("quantity added to a fired dish keeps its deleted course on the new portion",
   ]);
 });
 
-it("routing preview of a saved draft keeps its deleted course", async () => {
-  const v = await setup();
-  const draft = await v.saved([v.line()]);
-  await v.remove();
-  const before = await v.snapshot();
-  const res = await v.request("/api/dead-ends/draft", "POST", {
-    partyId: v.partyId,
-    draftId: draft.id,
-    lineIds: draft.lines.map((line) => line.id),
-  });
-  expect(res.status).toBe(200);
-  expect(await res.json()).toMatchObject({ sends: true, deadEnds: [] });
-  expect(await v.snapshot()).toEqual(before);
-});
-
 it("routed child extras inherit and release their dish's retained deleted course", async () => {
   const v = await setup();
   const station = await withTransaction(v.db, async (tx) => {

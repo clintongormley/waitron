@@ -223,14 +223,12 @@ import { CustomerChangeFlow } from "./customer-change-flow.js";
 
 import { payInvoiceFlows } from "./screens/pay-invoice.js";
 import "./widgets/make-now.js";
-import "./widgets/dead-ends-dialog.js";
 import { payRefusalOf, type PayRefusal } from "./widgets/pay-refusal.js";
 import type { ReaderStopControl } from "./widgets/card-waiting.js";
 import "./widgets/bill-refund-dialog.js";
 import type { RefundableTender, TenderRefundAcknowledgment } from "./api/tender-refund-types.js";
 import { refundMethodAllowed } from "./state/tender-refund.js";
 import "./widgets/cancel-credit-dialog.js";
-import "./widgets/dead-ends-section.js";
 
 import { FoundBillReopen } from "./screens/found-bill-reopen.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
@@ -771,7 +769,6 @@ export class TillApp extends TillStartup {
     this.#partylessUnsubscribe = undefined;
     this.#basketScope?.dispose();
     this.#basketScope = undefined;
-    this.#stationChoices.releaseEditDeadEnds();
     this.#invoiceRecipient.disconnect();
     this.battery?.stop();
     this.#menuPoll.stop();
@@ -1715,10 +1712,6 @@ export class TillApp extends TillStartup {
     errorKey: (error) => (this.errorKey = error),
     setStations: (stations) => (this.stations = stations),
     tableDraft: () => this.#tableDraft(),
-    coordinator: () => this.leave.coordinator,
-    billCompositionCurrent: (asked) => this.#tableChecks.billCompositionCurrent(asked),
-    hasLeftOrder: (id, visit) => this.#tableChecks.hasLeftOrder(id, visit),
-    retryLine: (event) => this.#tableSentLineChange.onChangeLine(event),
     billChoiceEdit: (id) => this.#tableChecks.billChoiceEdit(id),
     billChoiceCurrent: (edit) => this.#tableChecks.billChoiceCurrent(edit),
     resend: (write, signal, live) => this.#box.resend(write, signal, live),
@@ -2700,7 +2693,6 @@ export class TillApp extends TillStartup {
       void this.#floorRead.load(() => !this.isConnected || session !== this.#operatorSession);
     }
     if (!this.#basketScope) this.#syncBasketDraft();
-    this.#stationChoices.syncEditDeadEnds();
     if (changed.has("api")) {
       const api = this.api;
       api.setReceiptCapability?.(() => this.#mayPrintReceipt);
@@ -3027,7 +3019,6 @@ export class TillApp extends TillStartup {
       queueMicrotask(() => this.#onNewSale());
       return true;
     },
-    openDeadEnds: this.#stationChoices.openDeadEnds.bind(this.#stationChoices),
     holdUnreadCustomLine: (...args) => this.#holdUnreadCustomLine(...args),
     readCustomLineIds: (...args) => this.#readCustomLineIds(...args),
     saveUnsavedReceiptLanguage: (id) => this.#receiptLanguage.saveUnsavedChoice(id),
@@ -4718,9 +4709,6 @@ export class TillApp extends TillStartup {
       setChangeRefusal: (value) => {
         app.changeRefusal = value;
       },
-      setEditDeadEnds: (value) => {
-        app.#stationChoices.editDeadEnds = value;
-      },
       setTabRevision: (value) => {
         app.tabRevision = value;
       },
@@ -5278,8 +5266,6 @@ export class TillApp extends TillStartup {
     this.#syncBasketDraft();
     this.#navigation.retireFoundDocument(signingOut);
     navigationGuardFor(window)?.reset();
-    this.#stationChoices.releaseEditDeadEnds();
-    this.#stationChoices.editDeadEnds = null;
     this.#stationChoices.dismiss();
     this.#endReloadLock();
     this.staffNotices = [];
@@ -6301,7 +6287,6 @@ export class TillApp extends TillStartup {
           event.stopPropagation();
           void this.#tableAllergy.edit(event.detail?.returnFocus);
         }}
-        @check-dead-ends=${(event: Event) => void this.#tableDraftSend.onCheckDeadEnds(event)}
         @take-over-draft=${(event: CustomEvent<TakeOverDraftDetail>) => void this.#tableDraftFlow.takeOver(event.detail)}
         @resolve-draft-candidate=${(event: CustomEvent<{ candidate: RetainedDraftCandidate; apply: boolean }>) => void this.#tableDraftFlow.resolveCandidate(event.detail)}
         @fire-group=${(event: Event) => void this.#tableServiceActions.onFireGroup(event)}
@@ -6516,11 +6501,10 @@ export class TillApp extends TillStartup {
         ${this.#cancelCredit.render()} ${this.#opening.reopen.render()}
         ${this.#counterPaid.view() === undefined ? this.#payViews.renderSettlementDocument() : nothing}
         ${leavingSheet(this.#stationChoices.renderMoveStation())}
-        ${this.#stationChoices.renderMakeAt()} ${this.#stationChoices.renderEditDeadEnds()}
-        ${this.#differentPeople.render(this.#phone.matches)} ${this.#rates.render()}
-        ${this.#renderBillQuestion()} ${this.#invoiceRecipient.render()}
+        ${this.#stationChoices.renderMakeAt()} ${this.#differentPeople.render(this.#phone.matches)}
+        ${this.#rates.render()} ${this.#renderBillQuestion()} ${this.#invoiceRecipient.render()}
         ${this.#fullInvoice.render()} ${this.#customerChange.render()} ${this.#payItems.render()}
-        ${this.#payOwn.render()} ${this.#stationChoices.renderDeadEnds()}
+        ${this.#payOwn.render()}
         ${
           delivery.reprintAsking === null
             ? nothing

@@ -482,7 +482,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       placeOrder,
       getTill: vi.fn().mockResolvedValue({ ...till("pos"), receiptLanguages: ["es-ES", "en-GB"] }),
       setOrderReceiptLanguage: vi.fn().mockResolvedValue({ revision: 1 }),
-      askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: true, deadEnds: [], stations: [] }),
+      previewSale: vi.fn().mockResolvedValue({ sends: true, stations: [] }),
     });
     expect(send()).toHaveAttribute("variant", "primary");
 

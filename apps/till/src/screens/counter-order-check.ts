@@ -1,7 +1,7 @@
 import type { AllergyPatch } from "@waitron/module";
 import { formatMoney } from "@waitron/shared";
 import {
-  askCounterDeadEnds,
+  previewCounterOrder,
   counterAddition,
   hasCounterAdditions,
 } from "../state/counter-round.js";
@@ -37,7 +37,7 @@ export async function checkCounterOrder(
   let removed: boolean;
   do {
     removed = false;
-    const proceed = await askCounterDeadEnds(options.api(), store, options.counterZone(), {
+    const proceed = await previewCounterOrder(options.api(), store, options.counterZone(), {
       ...options.menuOffers.closedCounter.confirmation,
       step,
       proceedWithoutAnswer: false,
@@ -45,7 +45,6 @@ export async function checkCounterOrder(
         if (current()) options.say(step === "pay" ? "sale.error" : "place.error");
       },
       clearInactiveChoices: clearInactive,
-      open: options.openDeadEnds,
       check: async ({ askName, numberedSend, allergy, marked }) => {
         if (!current()) return false;
         let late: LateSendPrompt | undefined;

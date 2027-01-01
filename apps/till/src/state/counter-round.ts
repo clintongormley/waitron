@@ -2,8 +2,7 @@ import { portionAssignments, portionWireLines } from "./counter-portion-rows.js"
 import type { CounterPlacementOptions } from "../screens/till-counter-placement.js";
 import { counterError } from "./refusal-errors.js";
 import type { TillApi } from "../api/client.js";
-import type { DeadEndAnswer, SaleDeadEndAnswer } from "../api/drafts-api.js";
-import type { DeadEndsDecision } from "../widgets/dead-ends-dialog.js";
+import type { SalePreview } from "../api/drafts-api.js";
 import type { CounterRoundRequest } from "../api/orders-api.js";
 import type { SaleLine } from "../api/order-types.js";
 import type { StoredLines } from "../widgets/basket.js";
@@ -214,11 +213,11 @@ export interface CounterCheck {
   askName: boolean;
   numberedSend: boolean;
   needsPreparation: boolean;
-  allergy?: SaleDeadEndAnswer["allergy"];
+  allergy?: SalePreview["allergy"];
   marked: readonly OrderLine[];
 }
 
-export async function askCounterDeadEnds(
+export async function previewCounterOrder(
   api: TillApi,
   store: WorkingOrderStore,
   zoneId: string,
@@ -229,7 +228,6 @@ export async function askCounterDeadEnds(
     unread,
     clearInactiveChoices,
     check,
-    open,
   }: {
     step: "pay" | "place" | "edit";
     closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"];
@@ -237,7 +235,6 @@ export async function askCounterDeadEnds(
     unread?: () => void;
     clearInactiveChoices: boolean;
     check?: (questions: CounterCheck) => Promise<boolean>;
-    open: (answer: DeadEndAnswer, allowRemove: boolean) => Promise<DeadEndsDecision | null>;
   },
 ): Promise<boolean> {
   const { id, loadGeneration } = store;
@@ -247,16 +244,16 @@ export async function askCounterDeadEnds(
     round && !counterAddition(line) ? [] : [index],
   );
   const question = limited(3_000);
-  let answer: SaleDeadEndAnswer | undefined;
+  let answer: SalePreview | undefined;
   try {
     answer = await Promise.race([
       round
-        ? api.askSaleDeadEnds(
+        ? api.previewSale(
             indexes.map((index) => wire[index]!),
             id,
             ...(closedOrder ? [closedOrder] : []),
           )
-        : api.askSaleDeadEnds({
+        : api.previewSale({
             ...(closedOrder && { closedOrder }),
             step,
             lines: wire,
@@ -276,10 +273,7 @@ export async function askCounterDeadEnds(
     unread();
     return false;
   }
-  // Submitted allergy assignments use positions in the final basket.
-  const reroute =
-    check && answer?.sends && (step === "pay" || answer.allergy) && answer.deadEnds.length > 0;
-  if (!reroute && check && (answer || proceedWithoutAnswer)) {
+  if (check && (answer || proceedWithoutAnswer)) {
     const { needsPreparation = false, numbered = false } = answer ?? {};
     const askName =
       (step === "place" && store.unplaced) ||
@@ -299,7 +293,6 @@ export async function askCounterDeadEnds(
   }
   if (answer === undefined) return proceedWithoutAnswer;
   if (clearInactiveChoices) {
-    // The reply only names unresolved routes. Clearing a custom dish's station sends it nowhere.
     const available = new Set(answer.stations.map((station) => station.id));
     const rows = store.lines;
     for (const index of indexes) {
@@ -313,24 +306,5 @@ export async function askCounterDeadEnds(
         store.setLineMakeAt(index, undefined);
     }
   }
-  if (!answer.sends || answer.deadEnds.length === 0) return true;
-  const decision = await open(answer, true);
-  if (decision === null || !current()) return false;
-  for (const [key, stationId] of Object.entries(decision.choices)) {
-    const index = indexes[Number(key)];
-    if (index !== undefined) store.setLineMakeAt(index, stationId);
-  }
-  const removed = decision.removed.flatMap((key) => indexes[Number(key)] ?? []);
-  for (const index of removed.sort((a, b) => b - a)) store.removeLine(index);
-  if (reroute && (round ? hasCounterAdditions(store) : store.lineCount > 0))
-    return askCounterDeadEnds(api, store, zoneId, {
-      closedOrder,
-      step,
-      proceedWithoutAnswer: false,
-      unread,
-      clearInactiveChoices: false,
-      check,
-      open,
-    });
-  return round ? hasCounterAdditions(store) : store.lineCount > 0;
+  return true;
 }

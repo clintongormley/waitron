@@ -297,14 +297,13 @@ export async function mountWidget<T extends HTMLElement>(
   Object.assign(el, props);
   if (tag === "till-app" && "api" in el && typeof el.api === "object" && el.api !== null) {
     idleLiveReadFor(el.api);
-    if (!("askSaleDeadEnds" in el.api))
+    if (!("previewSale" in el.api))
       Object.assign(el.api, {
-        askSaleDeadEnds: vi.fn().mockResolvedValue({
+        previewSale: vi.fn().mockResolvedValue({
           sends: false,
           needsPreparation: false,
           numbered: false,
           stations: [],
-          deadEnds: [],
         }),
       });
   }

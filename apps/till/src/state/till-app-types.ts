@@ -7,7 +7,6 @@ import type { BillEditConflictsPrompt } from "../widgets/bill-edit-conflicts-dia
 import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
-import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { SplitSelection, TableParty } from "../api/floor-api.js";
 import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
@@ -25,11 +24,7 @@ import type { BuiltInScreen } from "../built-in-screens.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { TillDestination } from "../navigation.js";
 import type { ServeLinesDetail } from "../screens/table-service-details.js";
-import type {
-  ChangeLineDetail,
-  MealEndShown,
-  SplitTableDetail,
-} from "../screens/till-table-order-screen.js";
+import type { MealEndShown, SplitTableDetail } from "../screens/till-table-order-screen.js";
 import type { PayRefusal, PayTaken } from "../widgets/bill-pay-dialog.js";
 import type { ShownPayRequest } from "../widgets/bill-pay-confirmation.js";
 import type { CancelCreditDone, CancelCreditRefusal } from "../widgets/cancel-credit-dialog.js";
@@ -51,16 +46,6 @@ import type { PaidDishes, PaidItems } from "./items-paid.js";
 import type { PayingOrder } from "./table-pay-quote.js";
 import type { AllergyPatch, PartyAllergyRead } from "@waitron/module";
 import type { Dining } from "@waitron/shared";
-
-export type EditDeadEnds = {
-  attempted?: boolean;
-  answer: DeadEndAnswer;
-  change: ChangeLineDetail;
-  composition: BillComposition;
-  orderId: string;
-  visit: number;
-  stationId?: string;
-};
 
 export type Screen = "lock" | "counter" | "floor" | "station";
 

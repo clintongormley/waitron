@@ -72,8 +72,7 @@ const TILL_OPEN_WHILE_DISK_FULL: ReadonlySet<string> = new Set([
   "POST /api/working-orders/:id/payments/preview",
   "POST /api/working-orders/:id/item-payments/preview",
   // Save nothing of their own; a refused send-preview would hide the kitchen send's own refusal.
-  "POST /api/dead-ends/sale",
-  "POST /api/dead-ends/draft",
+  "POST /api/sale-preview",
   "POST /api/working-orders/:id/payments/:submissionId/cancel",
   "POST /api/working-orders/:id/adjustments/preview",
   "POST /api/parties/:id/allergy/send-preview",

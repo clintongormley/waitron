@@ -67,7 +67,7 @@ import {
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { SUBMIT_RETRY_PAUSE_MS } from "./state/draft-sync.js";
-import { currentLocale, setLocale, t } from "./i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -1489,12 +1489,11 @@ describe("till-app: a partly paid order at the counter", () => {
         return { revision: 4 };
       },
     );
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
+    const previewSale = vi.fn().mockResolvedValue({
       sends: true,
-      deadEnds: [],
       stations: [{ id: "kitchen", name: "Kitchen", open: true }],
     });
-    const el = await retrieved({ updateWorkingOrder, askSaleDeadEnds });
+    const el = await retrieved({ updateWorkingOrder, previewSale });
     const c = counter(el);
     c.store.addProduct(
       {
@@ -1522,26 +1521,12 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(dialog(el)).not.toBeNull();
   });
 
-  it("rechecks a saved bill edit refused for a dead-end dish before opening payment", async () => {
+  it("keeps payment closed when no station can make the dish on a saved bill edit", async () => {
     const updateWorkingOrder = vi
       .fn()
-      .mockRejectedValueOnce({ code: "station.no_replacement" })
-      .mockResolvedValue({ revision: 4 });
-    const askSaleDeadEnds = vi.fn().mockResolvedValue({
-      sends: true,
-      deadEnds: [
-        {
-          key: "0",
-          name: "Beer",
-          quantity: "1",
-          stationId: "bar",
-          stationName: "Bar",
-          why: "closed",
-        },
-      ],
-      stations: [{ id: "kitchen", name: "Kitchen", open: true }],
-    });
-    const el = await retrieved({ updateWorkingOrder, askSaleDeadEnds });
+      .mockRejectedValue({ code: "station.no_default", status: 409, dishes: "Beer" });
+    const previewSale = vi.fn().mockResolvedValue({ stations: [] });
+    const el = await retrieved({ updateWorkingOrder, previewSale });
     const c = counter(el);
     c.store.addProduct(
       {
@@ -1564,17 +1549,13 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(payRest(el)).not.toBeNull();
     emit(c, "counter-bill-pay", {});
     await flush(el);
+    expect(appRefusal(el)?.textContent).toContain(
+      fill(t("station.no_default_named"), { dishes: "Beer" }),
+    );
     expect(updateWorkingOrder).toHaveBeenCalledOnce();
-    const question = el.shadowRoot!.querySelector<HTMLElement>("till-dead-ends-dialog")!;
-    expect(question).not.toBeNull();
-    question
-      .shadowRoot!.querySelector<HTMLElement>("till-dead-ends-section")!
-      .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
-    await (question as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-    question.shadowRoot!.querySelector<HTMLElement>("[data-continue]")!.click();
-    await flush(el);
-    expect(updateWorkingOrder).toHaveBeenCalledTimes(2);
-    expect(dialog(el)).not.toBeNull();
+    expect(previewSale).not.toHaveBeenCalled();
+    expect(dialog(el)).toBeNull();
+    expect(c.store.dirty).toBe(true);
   });
   const counterFormFactor = "pos" as const;
   const held = (over: Partial<HeldOrderSummary> = {}): HeldOrderSummary => ({
