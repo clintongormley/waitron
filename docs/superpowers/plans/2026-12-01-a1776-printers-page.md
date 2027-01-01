@@ -1,5 +1,7 @@
 # A1776 Printers page implementation plan
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. To replay a split, use the map and mover from the commit that added that map. Find it with `git log -1 --diff-filter=A -- scripts/<map>-split.json`.
+
 Follow the [approved design and visual contract](../specs/2026-12-01-printers-page-design.md), §1–3.
 The seven design slices ship in eight pull requests. Start with **1a, failure reasons**, then
 **1b, printout names**. PRs 2–7 keep their original numbers and order. The estimate is about 1,990

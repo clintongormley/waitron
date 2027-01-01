@@ -1,5 +1,7 @@
 # Split the Dashboard and Till API clients
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. To replay a split, use the map and mover from the commit that added that map. Find it with `git log -1 --diff-filter=A -- scripts/<map>-split.json`.
+
 Each client is one class today. Move calls and types by area so developers can find them in files
 under 1,000 lines. Keep construction and `api.method(...)` at current call sites. Lane E's watcher
 agreed to area classes, the constructor edits and the route inventory change on 25 November at

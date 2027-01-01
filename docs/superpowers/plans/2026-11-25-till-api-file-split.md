@@ -1,5 +1,7 @@
 # Split the Server till API
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. To replay a split, use the map and mover from the commit that added that map. Find it with `git log -1 --diff-filter=A -- scripts/<map>-split.json`.
+
 Find each till route by job in one PR. `till-api.ts` keeps the mount. All pieces fit 1,000 lines. Expect roughly 4,300 product lines and 2,000 aggregate test lines to move, plus 400–600 product import and mount lines, 150–250 mover and map lines and 80–120 test and probe lines. Preserve boot, bill payments and route behaviour. Lane H's 24 November queue and 18:39 watcher note define this slice. Keep callbacks and helpers whole.
 
 | File in `apps/server/src/` | Inclusive source lines at `2541ad4112` and route boundaries (`/api` omitted) | Extra mount arguments |

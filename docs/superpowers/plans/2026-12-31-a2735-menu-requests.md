@@ -1,5 +1,7 @@
 # A2735 · Remove twelve unused menu requests
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. To replay a split, use the map and mover from the commit that added that map. Find it with `git log -1 --diff-filter=A -- scripts/<map>-split.json`.
+
 ## Reuse search
 
 Searches on A2734 (#8141) at `cdc4ae1ab9`

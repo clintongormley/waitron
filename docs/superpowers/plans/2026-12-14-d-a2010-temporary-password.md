@@ -1,5 +1,7 @@
 # A2010 · Temporary passwords for invitation and recovery
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. To replay a split, use the map and mover from the commit that added that map. Find it with `git log -1 --diff-filter=A -- scripts/<map>-split.json`.
+
 ## Reuse search
 
 Searching `issueAccountAction|queueAccountRecovery|complete.*ByCode` found the issuer, Save and worker in Identity and Server.

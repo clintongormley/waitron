@@ -1,5 +1,7 @@
 # A1959 — Delete the server's unused payment-slip path and its always-false column
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. To replay a split, use the map and mover from the commit that added that map. Find it with `git log -1 --diff-filter=A -- scripts/<map>-split.json`.
+
 Lane B, 2026-12-08. Branch `refactor/b-a1959-server-slip-path`. One pull request, three tasks, each
 leaving the tree green.
 

@@ -1,5 +1,7 @@
 # A1854 Part 1b — Card readers: one Remove action, and Details (plan)
 
+> 2027-01-01 (A2776). The November split maps and mover are retired. To replay a split, use the map and mover from the commit that added that map. Find it with `git log -1 --diff-filter=A -- scripts/<map>-split.json`.
+
 Status: CLEARED by the watcher (lane A questions.md, 2026-12-05 15:56) with four changes, folded in
 below: a refused removal leaves the reader switched off as today (no undo, no Q1); the owner's
 recorded words are quoted; three provider-failure route cases are deleted, not moved; Details (Task
