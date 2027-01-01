@@ -1,4 +1,4 @@
-import { alreadyBackSql, deductedBySql } from "./closed-bill-money.js";
+import { alreadyBackSql, deductedBySql, takenOffSql } from "./closed-bill-money.js";
 import { getTableColumns, and, asc, eq, inArray, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
@@ -123,6 +123,7 @@ export async function readCorrectionLegsOf(
     correctionId: string;
     refund: typeof refundRows.$inferSelect;
     requestId: string;
+    takenOff: number;
   }[] = [];
   for (let start = 0; start < correctionIds.length; start += SQL_VARIABLE_LIMIT)
     links.push(
@@ -137,6 +138,7 @@ export async function readCorrectionLegsOf(
             tenderId: sql<string>`coalesce(${refundRows.tenderId}, ${refundRows.billPaymentId})`,
           },
           requestId: invoiceCorrectionRefunds.requestId,
+          takenOff: takenOffSql(sql`${refundRows}`, sql`${invoiceCorrections}`),
         })
         .from(invoiceCorrectionRefunds)
         .innerJoin(refundRows, eq(refundRows.id, invoiceCorrectionRefunds.tenderRefundId))
@@ -170,14 +172,6 @@ export async function readCorrectionLegsOf(
     money.kept = cents;
     money.completed += cents;
   }
-  // The late refund that opened a correction counts there for no more than it asked.
-  for (const { id, over } of tx.all<{ id: string; over: number }>(sql`
-    select c.id, r.applied_amount - c.gross as over from invoice_corrections c
-    join invoice_correction_refunds l on l.invoice_correction_id = c.id
-    join refunds r on r.id = l.tender_refund_id and r.submission_id = c.submission_id
-    where c.id in (select value from json_each(${JSON.stringify(correctionIds)}))
-      and r.late_refund_of is not null and r.state = 'completed'`))
-    answer.get(id)!.money.completed -= over;
   // A counted refund that arrives late can add to a correction another refund already covered.
   for (const { id, gross } of tx.all<{ id: string; gross: number }>(sql`
     select c.id, c.gross from invoice_corrections c
@@ -208,7 +202,11 @@ export async function readCorrectionLegsOf(
 }
 
 function legsOf(
-  links: readonly { refund: typeof refundRows.$inferSelect; requestId: string }[],
+  links: readonly {
+    refund: typeof refundRows.$inferSelect;
+    requestId: string;
+    takenOff: number;
+  }[],
 ): CorrectionLegs {
   const refunds = links.map(({ refund }) => refund);
   const money: CorrectionMoney = {
@@ -218,8 +216,8 @@ function legsOf(
     pendingRefundId: null,
     kept: 0,
   };
-  for (const leg of refunds) {
-    if (leg.state === "completed") money.completed += leg.appliedAmount;
+  for (const { refund: leg, takenOff } of links) {
+    if (leg.state === "completed") money.completed += takenOff;
     else if (leg.state === "pending") {
       money.pending += leg.appliedAmount;
       money.pendingRefundId ??= leg.id;
