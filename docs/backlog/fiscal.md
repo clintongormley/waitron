@@ -1618,7 +1618,8 @@ a second receipt would file the meal twice. What to know (run):
   record a printed 30.00 bill as unpaid. After an emergency switch **Reopen bill** credits its receipt on this box,
   though the old box had already credited it after the last copy: 30.00, −30.00, −30.00 once its records are back.
   The same happens when **Split equally** or **An amount** in Pay reopens a printed 30.00 bill on both
-  boxes: 30.00 paid, 0.00 at the agency, and `bill.corrected_twice` names it (`old-box-twice.test.ts`)._
+  boxes: 30.00 paid, 0.00 at the agency, and `bill.corrected_twice` names it (`old-box-twice.test.ts`).
+  Since A2529 (1 January 2027) the till's **Reopen bill** itself credits nothing, so only the ways in Pay do this._
 - _**A booking's payment refunded on both boxes around an emergency switch (A2546).** A closed bill of 7.00 is
   3.00 over in a booking's payment. The old box gives the 3.00 back, and the new box, which has not seen that
   refund, gives it back again: 4.00 is held and filed for a 7.00 meal, and the venue has lost 3.00. When the new
@@ -1897,8 +1898,12 @@ for goodwill money back: the owner's "Add it" (O6, lane L `questions.md`, "WATCH
 
 _2026-12-29 (A1950, Task 3.8's first slice): **Reopen bill** in the ⋮ of a printed, unpaid bill now opens
 the same bill and files nothing; for an earlier day's bill it needs **Issue corrective receipts and
-invoices**, or the PIN of someone who has it. What follows still holds for a bill left unpaid, for **Split
+invoices**, or the PIN of someone who has it. What follows still holds for **Split
 equally** and **An amount** in Pay, and for **Pay for items**' three copy cases._
+
+_2027-01-01 (A2529): a bill left unpaid is reopened the same way, from its table or from **Bills**. The till no
+longer names a table or the counter for a reopened bill; the box's route still accepts one (`reopenOnto`,
+`apps/server/src/split-after-print.ts`), which nothing in the till sends._
 
 The owner's answer of 18 November allows either a correction or a cancellation (question 2 of the
 [19 November sheet](../compliance/2026-11-19-adviser-meeting.md)). **Reopen bill** on a table's
