@@ -13,6 +13,7 @@ import { foodOnItsWay } from "./delivery-release.js";
 import { inIds } from "./in-ids.js";
 import { heldPaperStations } from "./order-group-hold-paper.js";
 import { type OrderPlaces, readOrderPlaces } from "@waitron/db";
+import { waitingWithHoldPaper } from "./kitchen-ticket-state.js";
 import { holdersOf } from "./parties.js";
 
 /** The kitchen work an order has on paper, and its places. */
@@ -56,11 +57,7 @@ async function readSentItems(
         inArray(workingOrderLines.workingOrderId, [...orderIds]),
         or(
           isNotNull(ticketItems.firedAt),
-          and(
-            isNull(workingOrderLines.groupId),
-            isNotNull(ticketItems.requestedAt),
-            eq(ticketItems.holdPaperQueued, true),
-          ),
+          and(isNull(workingOrderLines.groupId), waitingWithHoldPaper()),
         ),
       ),
     );

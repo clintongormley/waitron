@@ -37,6 +37,7 @@ import {
   setupSplitExtrasVenue,
   useSplitExtrasDb,
 } from "./testing/split-extras-venue.js";
+import { readOrderKitchenNotes, setOrderKitchenNote } from "./order-kitchen-note.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { OPERATOR } from "./testing/party-venue.js";
@@ -509,6 +510,46 @@ describe("A773 pass release: set and stamps", () => {
       cancelItemForTest(tx, venue.cfg, placed.counterId, 1, undefined, OPERATOR),
     );
     expect(await jobCount()).toBeGreaterThan(held);
+  });
+
+  it("prints a counter note change after Undo puts the dish back on HOLD", async () => {
+    const venue = await setupSplitExtrasVenue();
+    const workingOrderId = await withTransaction(db, async (tx) => {
+      await setStationsWaitForPass(tx, true, [venue.stations.grill]);
+      return fireNewOrder(tx, venue.cfg, [{ productId: venue.products.burger, quantity: "1" }]);
+    });
+    const by = await passOn(venue, "Pass", null);
+    const fire = askOf((await toFire(by))[0]!);
+    await release(venue, by, fire);
+    await release(venue, by, { ...fire, submissionId: randomUUID(), undoOf: fire.submissionId });
+    const before = await printed(venue);
+    expect(before.grill!.at(-1)).toContain("HOLD");
+
+    await withTransaction(db, async (tx) => {
+      const current = (await readOrderKitchenNotes(tx, [workingOrderId])).get(workingOrderId)!;
+      await setOrderKitchenNote(
+        tx,
+        venue.cfg,
+        { workingOrderId },
+        {
+          submissionId: randomUUID(),
+          expectedNoteRevision: current.revision,
+          expectedOwnerRevision: current.ownerRevision,
+          note: "Bring together",
+          operatorId: OPERATOR,
+          deviceId: by.deviceId,
+        },
+      );
+    });
+
+    const jobs = gained(before, await printed(venue));
+    expect(jobs.grill).toEqual([expect.stringContaining("Bring together")]);
+    const notices = await withTransaction(db, (tx) =>
+      VENUE_SERVICE.listStationNotices(tx, venue.stations.grill),
+    );
+    expect(notices.flatMap((notice) => notice.orderNoteChange ?? [])).toEqual([
+      { before: null, after: "Bring together" },
+    ]);
   });
 
   it("refuses a malformed ask by its field", () => {

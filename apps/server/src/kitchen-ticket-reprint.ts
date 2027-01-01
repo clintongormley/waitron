@@ -14,7 +14,7 @@ import {
 } from "./kitchen-ticket-plan.js";
 import { printerMappings } from "./kitchen-ticket-printers.js";
 import { JOBS_WAITING_MS } from "./print-job-trouble.js";
-import { coveredByReprint } from "./kitchen-ticket-state.js";
+import { coveredByReprint, waitingWithHoldPaper } from "./kitchen-ticket-state.js";
 import { joinKitchenTickets } from "./kitchen-ticket.js";
 import type { TradingContext } from "./trading-context.js";
 
@@ -69,9 +69,7 @@ async function readReprintParts(
       and(
         inIds(workingOrderLines.workingOrderId, orderIds),
         isNull(workingOrderLines.groupId),
-        isNull(ticketItems.firedAt),
-        isNotNull(ticketItems.requestedAt),
-        eq(ticketItems.holdPaperQueued, true),
+        waitingWithHoldPaper(),
       ),
     );
   const byOrder = (
