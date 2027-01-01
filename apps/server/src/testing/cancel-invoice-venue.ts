@@ -19,7 +19,7 @@ import {
   writeProductModifiers,
 } from "@waitron/menu";
 import { hashPin, loginWithPin } from "@waitron/identity";
-import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { decimal, deviceId as brandDeviceId, negateDecimal } from "@waitron/shared";
 import { SESSION_COOKIE } from "../till-session.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./bill-venue.js";
@@ -49,7 +49,6 @@ export async function provisionCancelInvoiceVenue(db: Database): Promise<CancelI
   const venue = await provisionBillVenue(db);
   let extraListId = "";
   let portionListId = "";
-  await inTx(venue, (tx) => removeBuiltInPermissionForTest(tx, "staff", "cash.drawer"));
   const productIds = await inTx(venue, async (tx) => {
     const [kg] = await tx
       .insert(units)

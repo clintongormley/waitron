@@ -571,8 +571,6 @@ export async function enqueueManualDrawerOpen(
   cfg: OriginConfig,
   printerId: string,
   operatorId: string,
-  authorizedBy: string | null,
-  viaOverride: boolean,
   id?: string,
 ): Promise<void> {
   await tx.insert(drawerOpens).values({
@@ -581,8 +579,6 @@ export async function enqueueManualDrawerOpen(
     printerId,
     personId: operatorId,
     reason: "manual",
-    authorizedBy,
-    viaOverride,
   });
   await enqueuePrintJob(tx, printerId, DRAWER_KICK, null, { kind: "drawer" });
 }

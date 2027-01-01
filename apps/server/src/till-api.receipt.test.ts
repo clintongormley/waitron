@@ -2,7 +2,7 @@ import { claimA4ForTest } from "./testing/a4-print-job.js";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { payments, recordVoid, SimulatorPaymentProvider } from "@waitron/payments";
 import { printReceivedPaymentSlip } from "./payment-slip-print.js";
-import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import {
   seedDeviceProfiles,
   seedVenueSettings,
@@ -51,7 +51,7 @@ import {
 import type { AvailableProduct } from "@waitron/menu";
 import { VerifactuBackend, verifactuRecords } from "@waitron/fiscal-verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
-import { createPinThrottle, hashPin, persons, startManagementSession } from "@waitron/identity";
+import { persons, startManagementSession } from "@waitron/identity";
 import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import type { VenueResult } from "@waitron/provisioning";
 import {
@@ -110,11 +110,7 @@ import {
   printedLines,
 } from "./testing/decode-ticket.js";
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
-import {
-  watchDerivations,
-  watchedOrder,
-  watchedDerivationCount,
-} from "./testing/watched-scrypt.js";
+import { watchDerivations, watchedOrder } from "./testing/watched-scrypt.js";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 
 /** `quantity` of one offer as request lines of at most {@link PORTIONS_AT_ONCE}, the most
@@ -181,8 +177,7 @@ function tillConfigFromVenue(venue: VenueResult): TradingContext {
 }
 
 /** Stand up a fresh chained venue + a one-`each`-product menu (1.50 gross), a
- *  staff person ("Cashier") and a supervisor ("Supervisor"), both with PIN "5555". The supervisor
- *  holds `cash.drawer`; the fixture removes the grant from the cashier’s role. */
+ *  staff person ("Cashier") and a supervisor ("Supervisor"), both with PIN "5555". */
 async function setupVenue(): Promise<{
   cfg: TradingContext;
   each: AvailableProduct & { menuItemId: string; menuId: string };
@@ -227,7 +222,6 @@ async function setupVenue(): Promise<{
       stationId: null,
       noPreparation: true,
     });
-    await removeBuiltInPermissionForTest(tx, "staff", "cash.drawer");
     const [staff] = await seedPersons(tx, {
       displayName: "Cashier",
       pinHash: fixturePinHash("5555"),
@@ -340,8 +334,6 @@ async function drawerOpensFor(): Promise<
     personId: string;
     deviceId: string | null;
     printerId: string | null;
-    authorizedBy: string | null;
-    viaOverride: boolean;
   }[]
 > {
   return withTransaction(suite.db, async (tx) => {
@@ -352,8 +344,6 @@ async function drawerOpensFor(): Promise<
         personId: drawerOpens.personId,
         deviceId: drawerOpens.deviceId,
         printerId: drawerOpens.printerId,
-        authorizedBy: drawerOpens.authorizedBy,
-        viaOverride: drawerOpens.viaOverride,
       })
       .from(drawerOpens);
   });
@@ -1633,8 +1623,6 @@ describe("POST /api/drawer/open (manual, audited cash-drawer open over HTTP)", (
       personId: supervisorId,
       deviceId: deviceIn(cookie),
       printerId,
-      authorizedBy: supervisorId,
-      viaOverride: false,
     });
     expect(opens[0]!.saleId).toBeNull();
   });
@@ -1801,8 +1789,6 @@ describe("POST /api/drawer/open from a device opens its own chosen drawer", () =
         personId: supervisorId,
         deviceId: till.deviceId,
         printerId,
-        authorizedBy: supervisorId,
-        viaOverride: false,
       },
     ]);
   });
@@ -1841,536 +1827,92 @@ describe("POST /api/drawer/open from a device opens its own chosen drawer", () =
   });
 });
 
-describe("POST /api/drawer/open — manual opens always require authorization", () => {
-  it.each([
-    ["no override", "absent", 403, "authorization.not_permitted"],
-    ["valid staff PIN", "staff", 403, "authorization.not_permitted"],
-    ["wrong supervisor PIN", "wrong", 401, "pin.invalid"],
-    ["unknown supervisor", "unknown", 401, "pin.invalid"],
-    ["suspended supervisor", "suspended", 401, "pin.invalid"],
-  ] as const)("refuses %s without a drawer command or audit", async (_, kind, status, code) => {
-    const { cfg, operatorId, supervisorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-    if (kind === "suspended") {
-      await suite.db
-        .update(persons)
-        .set(withFoldedPersonChanges({ status: "suspended" }))
-        .where(eq(persons.id, supervisorId));
-    }
-    const override =
-      kind === "absent"
-        ? undefined
-        : {
-            personId:
-              kind === "staff" ? operatorId : kind === "unknown" ? randomUUID() : supervisorId,
-            pin: kind === "wrong" ? "0000" : "5555",
-          };
-    const res = await app.request("/api/drawer/open", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ override }),
-    });
-    expect(res.status).toBe(status);
-    expect(await res.json()).toEqual({
-      error: {
-        code,
-        params: code === "authorization.not_permitted" ? { permission: "cash.drawer" } : {},
-      },
-    });
-    expect(await drawerOpensFor()).toEqual([]);
-    expect(await printJobsFor()).toEqual([]);
+it("records only drawer facts when staff open without approval", async () => {
+  const { cfg, operatorId: personId } = await setupVenue();
+  const printerId = await makePrinter();
+  await configureReceipt({ printerId });
+  const app = new Hono();
+  mountTillApi(app, apiDeps(cfg), noopLog);
+  const cookie = await loginAtTill(app, cfg, personId);
+  const res = await app.request("/api/drawer/open", {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie },
+    body: JSON.stringify({ expectedPrinterId: printerId }),
   });
-
-  it.each([false, true])(
-    "records only drawer facts when supervisor override is %s",
-    async (viaOverride) => {
-      const { cfg, operatorId, supervisorId } = await setupVenue();
-      const printerId = await makePrinter();
-      await configureReceipt({ printerId });
-
-      const app = new Hono();
-      mountTillApi(app, apiDeps(cfg), noopLog);
-      const personId = viaOverride ? operatorId : supervisorId;
-      const cookie = await loginAtTill(app, cfg, personId);
-      const res = await app.request("/api/drawer/open", {
-        method: "POST",
-        headers: { "content-type": "application/json", cookie },
-        body: JSON.stringify(
-          viaOverride ? { override: { personId: supervisorId, pin: "5555" } } : {},
-        ),
-      });
-      expect(res.status).toBe(200);
-      expect(await drawerOpensFor()).toEqual([
-        {
-          reason: "manual",
-          saleId: null,
-          personId,
-          deviceId: deviceIn(cookie),
-          printerId,
-          authorizedBy: supervisorId,
-          viaOverride,
-        },
-      ]);
-      const jobs = await suite.db.select().from(printJobs);
-      const audits = await suite.db.select().from(drawerOpens);
-      expect(jobs).toHaveLength(1);
-      expect(jobs[0]!.kind).toBe("drawer");
-      expect([...jobs[0]!.payload!]).toEqual([...DRAWER_KICK]);
-      expect(audits).toHaveLength(1);
-      expect(audits[0]!.tenderRefundId).toBeNull();
-      expect(jobs[0]!.tenderRefundId).toBeNull();
-      expect(Object.keys(audits[0]!).sort()).toEqual(
-        [
-          "id",
-          "billPaymentId",
-          "tenderRefundId",
-          "printerId",
-          "deviceId",
-          "saleId",
-          "personId",
-          "reason",
-          "authorizedBy",
-          "viaOverride",
-          "openedAt",
-        ].sort(),
-      );
-      expect(jobs[0]).not.toHaveProperty("claimTokenHash");
-      expect(jobs[0]!.printerHold).toBeNull();
-      expect(jobs[0]).toMatchObject({
-        reprintDocument: null,
-        pageDocument: null,
-        pageLanguage: null,
-        pageDesignation: null,
-        printoutKind: null,
-        lastDeliveryFailure: null,
-        lastDeliveryFailureAt: null,
-      });
-      expect(Object.keys(jobs[0]!).sort()).toEqual(
-        [
-          "id",
-          "printerId",
-          "saleId",
-          "payload",
-          "reprintDocument",
-          "kind",
-          "receiptCopy",
-          "pageDocument",
-          "pageLanguage",
-          "pageDesignation",
-          "resendOf",
-          "status",
-          "attempts",
-          "printerHold",
-          "printoutKind",
-          "lastDeliveryFailure",
-          "lastDeliveryFailureAt",
-          "claimedAt",
-          "lastError",
-          "createdAt",
-          "deliveredAt",
-          "claimedBy",
-          "handedOverBy",
-          "handedOverAt",
-          "nextAttemptAt",
-          "tenderRefundId",
-        ].sort(),
-      );
+  expect(res.status).toBe(200);
+  expect(await drawerOpensFor()).toEqual([
+    {
+      reason: "manual",
+      saleId: null,
+      personId,
+      deviceId: deviceIn(cookie),
+      printerId,
     },
+  ]);
+  const jobs = await suite.db.select().from(printJobs);
+  const audits = await suite.db.select().from(drawerOpens);
+  expect(jobs).toHaveLength(1);
+  expect(jobs[0]!.kind).toBe("drawer");
+  expect([...jobs[0]!.payload!]).toEqual([...DRAWER_KICK]);
+  expect(audits).toHaveLength(1);
+  expect(audits[0]!.tenderRefundId).toBeNull();
+  expect(jobs[0]!.tenderRefundId).toBeNull();
+  expect(Object.keys(audits[0]!).sort()).toEqual(
+    [
+      "id",
+      "billPaymentId",
+      "tenderRefundId",
+      "printerId",
+      "deviceId",
+      "saleId",
+      "personId",
+      "reason",
+      "authorizedBy",
+      "viaOverride",
+      "openedAt",
+    ].sort(),
   );
-});
-
-describe("POST /api/drawer/open — authorization and supervisor override", () => {
-  // The body a supervisor-override open carries. `override.pin` is the AUTHORIZING supervisor's PIN,
-  // never the logged-in operator's; it reaches only this authenticated request.
-  function withOverride(cookie: string, override: { personId: string; pin: string }) {
-    return {
-      method: "POST" as const,
-      headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ override }),
-    };
-  }
-
-  it("a supervisor opens directly (holds cash.drawer) — via_override false, authorized_by self", async () => {
-    const { cfg, supervisorId } = await setupVenue();
-    const printerId = await makePrinter();
-    await configureReceipt({ printerId });
-
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, supervisorId);
-
-    const res = await app.request("/api/drawer/open", { method: "POST", headers: { cookie } });
-    expect(res.status).toBe(200); // the operator's OWN role satisfies the gate — no override needed
-
-    const opens = await drawerOpensFor();
-    expect(opens).toHaveLength(1);
-    expect(opens[0]).toMatchObject({
-      reason: "manual",
-      personId: supervisorId,
-      authorizedBy: supervisorId,
-      viaOverride: false,
-    });
-    expect(await printJobsFor()).toHaveLength(1); // the kick still fires
+  expect(jobs[0]).not.toHaveProperty("claimTokenHash");
+  expect(jobs[0]!.printerHold).toBeNull();
+  expect(jobs[0]).toMatchObject({
+    reprintDocument: null,
+    pageDocument: null,
+    pageLanguage: null,
+    pageDesignation: null,
+    printoutKind: null,
+    lastDeliveryFailure: null,
+    lastDeliveryFailureAt: null,
   });
-
-  it("a staff operator opens with a VALID supervisor override — via_override true, authorized_by the supervisor", async () => {
-    const { cfg, operatorId, supervisorId } = await setupVenue();
-    const printerId = await makePrinter();
-    await configureReceipt({ printerId });
-
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, operatorId); // logged in as STAFF (lacks cash.drawer)
-
-    const res = await app.request(
-      "/api/drawer/open",
-      withOverride(cookie, { personId: supervisorId, pin: "5555" }),
-    );
-    expect(res.status).toBe(200);
-
-    // The audit records the OPERATOR who performed the open AND the supervisor who authorized it — the
-    // authorized_by=supervisor + via_override=true pair is producible ONLY by authorize()'s override
-    // branch consuming { personId: supervisorId, pin } and confirming the supervisor holds cash.drawer.
-    const opens = await drawerOpensFor();
-    expect(opens).toHaveLength(1);
-    expect(opens[0]).toMatchObject({
-      reason: "manual",
-      personId: operatorId, // the operator who performed the open
-      authorizedBy: supervisorId, // the supervisor who authorized it
-      viaOverride: true,
-    });
-    // The kick still fires to the device's drawer printer.
-    const jobs = await printJobsFor();
-    expect(jobs).toHaveLength(1);
-    expect(jobs[0]!.printerId).toBe(printerId);
-  });
-
-  it("a staff operator with NO override is refused (403 authorization.not_permitted) and writes nothing", async () => {
-    const { cfg, operatorId } = await setupVenue();
-    const printerId = await makePrinter();
-    await configureReceipt({ printerId });
-
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-
-    const res = await app.request("/api/drawer/open", { method: "POST", headers: { cookie } });
-    expect(res.status).toBe(403);
-    expect((await res.json()) as { error: { code: string } }).toMatchObject({
-      error: { code: "authorization.not_permitted" },
-    });
-    // The gate refuses before any write — no kick, no audit row.
-    expect(await printJobsFor()).toEqual([]);
-    expect(await drawerOpensFor()).toEqual([]);
-  });
-
-  it("the gate runs BEFORE the printer check — a staff operator with no override is 403 even with NO printer", async () => {
-    const { cfg, operatorId } = await setupVenue();
-    // No printer configured. If the printer resolution ran first this would be 400 drawer.no_printer.
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-
-    const res = await app.request("/api/drawer/open", { method: "POST", headers: { cookie } });
-    expect(res.status).toBe(403);
-    expect((await res.json()) as { error: { code: string } }).toMatchObject({
-      error: { code: "authorization.not_permitted" },
-    });
-  });
-
-  it("a WRONG override PIN is 401 pin.invalid (valid supervisor id, bad PIN) and writes nothing", async () => {
-    const { cfg, operatorId, supervisorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-
-    const res = await app.request(
-      "/api/drawer/open",
-      withOverride(cookie, { personId: supervisorId, pin: "0000" }),
-    );
-    // The credential gate (verifyPersonCredential) throws pin.invalid → 401 (STATUS map), NOT 403: a
-    // wrong PIN is a failed login, distinct from a valid credential lacking cash.drawer (403).
-    expect(res.status).toBe(401);
-    expect((await res.json()) as { error: { code: string } }).toMatchObject({
-      error: { code: "pin.invalid" },
-    });
-    expect(await printJobsFor()).toEqual([]);
-    expect(await drawerOpensFor()).toEqual([]);
-  });
-
-  it("an override by a VALID staff credential (correct PIN, lacks cash.drawer) is 403 — proves the PERMISSION is checked", async () => {
-    const { cfg, operatorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-
-    // The override names ANOTHER staff person? There is only one staff here — use the operator's own
-    // id as the override: a valid credential (correct PIN) whose role (staff) lacks cash.drawer.
-    const res = await app.request(
-      "/api/drawer/open",
-      withOverride(cookie, { personId: operatorId, pin: "5555" }),
-    );
-    // Person found, PIN correct, but role lacks cash.drawer → authorization.not_permitted (403). This is
-    // the branch that proves the route asks authorize() for `cash.drawer` specifically.
-    expect(res.status).toBe(403);
-    expect((await res.json()) as { error: { code: string } }).toMatchObject({
-      error: { code: "authorization.not_permitted" },
-    });
-    expect(await drawerOpensFor()).toEqual([]);
-  });
-
-  it("a malformed override.personId (not a UUID) is 401 pin.invalid", async () => {
-    const { cfg, operatorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-
-    const res = await app.request(
-      "/api/drawer/open",
-      withOverride(cookie, { personId: "not-a-uuid", pin: "5555" }),
-    );
-    expect(res.status).toBe(401);
-    expect((await res.json()) as { error: { code: string } }).toMatchObject({
-      error: { code: "pin.invalid" },
-    });
-    expect(await drawerOpensFor()).toEqual([]);
-  });
-
-  it("an override with a NON-STRING pin is 401 pin.invalid — never reaches verifyPin", async () => {
-    const { cfg, operatorId, supervisorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-
-    // A malformed body: a well-formed supervisor id but a NUMERIC pin. `override.pin` must be a string;
-    // a non-string is refused pin.invalid (401) before it can reach verifyPin as a non-string.
-    const res = await app.request("/api/drawer/open", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ override: { personId: supervisorId, pin: 5555 } }),
-    });
-    expect(res.status).toBe(401);
-    expect((await res.json()) as { error: { code: string } }).toMatchObject({
-      error: { code: "pin.invalid" },
-    });
-    expect(await drawerOpensFor()).toEqual([]);
-  });
-
-  it("a well-formed-but-unknown override.personId is 401 pin.invalid", async () => {
-    const { cfg, operatorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-
-    const res = await app.request(
-      "/api/drawer/open",
-      withOverride(cookie, { personId: randomUUID(), pin: "5555" }),
-    );
-    expect(res.status).toBe(401);
-    expect((await res.json()) as { error: { code: string } }).toMatchObject({
-      error: { code: "pin.invalid" },
-    });
-    expect(await drawerOpensFor()).toEqual([]);
-  });
-
-  it("an override that cannot sign in gets one answer, whether the person is unknown, suspended, malformed or gave a wrong PIN", async () => {
-    const { cfg, operatorId, supervisorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-    const [suspended] = await seedPersons(suite.db, {
-      displayName: "Suspended supervisor",
-      pinHash: hashPin("5555"),
-      role: "supervisor",
-      status: "suspended",
-    });
-
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-
-    const causes = {
-      unknown: { personId: randomUUID(), pin: "5555" },
-      // The suspended supervisor's own PIN, so only the suspension can be the cause.
-      suspended: { personId: suspended!.id, pin: "5555" },
-      notAUuid: { personId: "not-a-uuid", pin: "5555" },
-      wrongPin: { personId: supervisorId, pin: "0000" },
-    };
-    const answers: Record<string, unknown> = {};
-    for (const [cause, override] of Object.entries(causes)) {
-      const res = await app.request("/api/drawer/open", withOverride(cookie, override));
-      answers[cause] = { status: res.status, body: await res.json() };
-    }
-    const refused = { status: 401, body: { error: { code: "pin.invalid", params: {} } } };
-    expect(answers).toEqual({
-      unknown: refused,
-      suspended: refused,
-      notAUuid: refused,
-      wrongPin: refused,
-    });
-    expect(await drawerOpensFor()).toEqual([]);
-  });
-
-  it("a well-formed body with NO override, sent by staff, is still 403 (an empty body is no override)", async () => {
-    const { cfg, operatorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-
-    // An empty JSON object body — parsed cleanly, no override → the gate refuses. (Proves the optional
-    // body is handled without a throw: a malformed/empty body must not become a 500.)
-    const res = await app.request("/api/drawer/open", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie },
-      body: "{}",
-    });
-    expect(res.status).toBe(403);
-    expect((await res.json()) as { error: { code: string } }).toMatchObject({
-      error: { code: "authorization.not_permitted" },
-    });
-  });
-});
-
-describe("POST /api/drawer/open — the limit on wrong override PINs", () => {
-  /** The drawer route with a wrong-PIN limit on a clock the case moves. */
-  function throttledApp(cfg: TradingContext) {
-    const clockAt = { now: 1_000_000 };
-    const app = new Hono();
-    mountTillApi(
-      app,
-      { ...apiDeps(cfg), pinThrottle: createPinThrottle({ now: () => clockAt.now }) },
-      noopLog,
-    );
-    return { app, clockAt };
-  }
-
-  /** Signs `personId` in on an already enrolled till device, so several sessions share one till. */
-  async function loginOn(app: Hono, deviceCookie: string, personId: string): Promise<string> {
-    const res = await app.request("/api/session", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie: deviceCookie },
-      body: JSON.stringify({ personId, pin: "5555" }),
-    });
-    expect(res.status).toBe(200);
-    return `${res.headers.get("set-cookie")!.split(";")[0]!}; ${deviceCookie}`;
-  }
-
-  function openWith(app: Hono, cookie: string, override: { personId: string; pin: string }) {
-    return app.request("/api/drawer/open", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ override }),
-    });
-  }
-
-  it("after four wrong PINs even the right one is 429 pin.throttled and writes nothing, until the wait is over", async () => {
-    const { cfg, operatorId, supervisorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-    const { app, clockAt } = throttledApp(cfg);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-
-    for (let i = 0; i < 4; i += 1) {
-      const wrong = await openWith(app, cookie, { personId: supervisorId, pin: "0000" });
-      expect(wrong.status).toBe(401);
-      expect(await wrong.json()).toMatchObject({ error: { code: "pin.invalid" } });
-    }
-    const throttled = await openWith(app, cookie, { personId: supervisorId, pin: "5555" });
-
-    expect(throttled.status).toBe(429);
-    expect(await throttled.json()).toEqual({
-      error: { code: "pin.throttled", params: { retryAfterSeconds: 2 } },
-    });
-    expect(await drawerOpensFor()).toEqual([]);
-    expect(await printJobsFor()).toEqual([]);
-
-    clockAt.now += 2_001;
-    const opened = await openWith(app, cookie, { personId: supervisorId, pin: "5555" });
-    expect(opened.status).toBe(200);
-    expect(await drawerOpensFor()).toMatchObject([
-      { personId: operatorId, authorizedBy: supervisorId, viaOverride: true },
-    ]);
-  });
-
-  it("a right PIN before the limit opens the drawer and starts the count again", async () => {
-    const { cfg, operatorId, supervisorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-    const { app } = throttledApp(cfg);
-    const cookie = await loginAtTill(app, cfg, operatorId);
-    const wrongThrice = async () => {
-      for (let i = 0; i < 3; i += 1) {
-        const wrong = await openWith(app, cookie, { personId: supervisorId, pin: "0000" });
-        expect(wrong.status).toBe(401);
-      }
-    };
-
-    await wrongThrice();
-    expect((await openWith(app, cookie, { personId: supervisorId, pin: "5555" })).status).toBe(200);
-    await wrongThrice();
-    expect((await openWith(app, cookie, { personId: supervisorId, pin: "5555" })).status).toBe(200);
-    expect(await drawerOpensFor()).toHaveLength(2);
-  });
-
-  it("signing in again on the same till does not start the count again", async () => {
-    const { cfg, operatorId, supervisorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-    const { app } = throttledApp(cfg);
-    const device = await enrolConfiguredTillCookie(cfg);
-    const first = await loginOn(app, device, operatorId);
-
-    for (let i = 0; i < 4; i += 1) {
-      expect((await openWith(app, first, { personId: supervisorId, pin: "0000" })).status).toBe(
-        401,
-      );
-    }
-    const fresh = await loginOn(app, device, operatorId);
-    const still = await openWith(app, fresh, { personId: supervisorId, pin: "5555" });
-
-    expect(still.status).toBe(429);
-    expect(await still.json()).toMatchObject({ error: { code: "pin.throttled" } });
-  });
-
-  it("an override sent by an operator who may open the drawer is never checked, so it neither counts nor clears", async () => {
-    const { cfg, operatorId, supervisorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-    const { app } = throttledApp(cfg);
-    const device = await enrolConfiguredTillCookie(cfg);
-    const staff = await loginOn(app, device, operatorId);
-    const supervisor = await loginOn(app, device, supervisorId);
-
-    // Wrong PINs carried by the supervisor's own requests are not tried, so none of them counts.
-    for (let i = 0; i < 5; i += 1) {
-      const own = await openWith(app, supervisor, { personId: supervisorId, pin: "0000" });
-      expect(own.status).toBe(200);
-    }
-    expect((await openWith(app, staff, { personId: supervisorId, pin: "0000" })).status).toBe(401);
-
-    for (let i = 0; i < 3; i += 1) {
-      expect((await openWith(app, staff, { personId: supervisorId, pin: "0000" })).status).toBe(
-        401,
-      );
-    }
-    // The right PIN carried by a request that never checks it does not clear the back-off.
-    expect((await openWith(app, supervisor, { personId: supervisorId, pin: "5555" })).status).toBe(
-      200,
-    );
-    const still = await openWith(app, staff, { personId: supervisorId, pin: "5555" });
-    expect(still.status).toBe(429);
-    expect(await still.json()).toMatchObject({ error: { code: "pin.throttled" } });
-  });
+  expect(Object.keys(jobs[0]!).sort()).toEqual(
+    [
+      "id",
+      "printerId",
+      "saleId",
+      "payload",
+      "reprintDocument",
+      "kind",
+      "receiptCopy",
+      "pageDocument",
+      "pageLanguage",
+      "pageDesignation",
+      "resendOf",
+      "status",
+      "attempts",
+      "printerHold",
+      "printoutKind",
+      "lastDeliveryFailure",
+      "lastDeliveryFailureAt",
+      "claimedAt",
+      "lastError",
+      "createdAt",
+      "deliveredAt",
+      "claimedBy",
+      "handedOverBy",
+      "handedOverAt",
+      "nextAttemptAt",
+      "tenderRefundId",
+    ].sort(),
+  );
 });
 
 it("does not offer a drawer approval list to signed-in staff", async () => {
@@ -2866,7 +2408,7 @@ it("duplicates use the filed issuer identity while optional trim follows the cur
   expect(await fiscalRecordCount()).toBe(1);
 });
 
-describe("the till's sign-in and drawer override derive the PIN's key outside the write lock", () => {
+describe("the till's sign-in derives the PIN's key outside the write lock", () => {
   afterEach(async () => {
     await watchedOrder();
   });
@@ -2887,28 +2429,6 @@ describe("the till's sign-in and drawer override derive the PIN's key outside th
       headers: { "content-type": "application/json", cookie: deviceCookie },
       body: JSON.stringify({ personId, pin: "5555" }),
     });
-  }
-
-  function openWithOverride(
-    app: Hono,
-    cookie: string,
-    override: { personId: string; pin: string },
-  ) {
-    return app.request("/api/drawer/open", {
-      method: "POST",
-      headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ override }),
-    });
-  }
-
-  /** A staff operator signed in at the configured till, whose printer has a drawer. */
-  async function staffAtDrawerTill(pinThrottle = createPinThrottle()) {
-    const venue = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-    const app = new Hono();
-    mountTillApi(app, { ...apiDeps(venue.cfg), pinThrottle }, noopLog);
-    const cookie = await loginAtTill(app, venue.cfg, venue.operatorId);
-    return { ...venue, app, cookie };
   }
 
   it("signs in while another writer commits during the PIN check", async () => {
@@ -2936,103 +2456,6 @@ describe("the till's sign-in and drawer override derive the PIN's key outside th
     expect(await watchedOrder()).toEqual(["writer", "derived"]);
     expect(res.status).toBe(401);
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("pin.invalid");
-  });
-
-  it("opens the drawer on an override while another writer commits during the PIN check", async () => {
-    const { app, cookie, supervisorId, operatorId } = await staffAtDrawerTill();
-    watchDerivations("5555", anotherWriter, anotherWriter, anotherWriter);
-
-    const res = await openWithOverride(app, cookie, { personId: supervisorId, pin: "5555" });
-
-    expect(res.status).toBe(200);
-    expect(await watchedOrder()).toEqual(["writer", "derived"]);
-    expect(await drawerOpensFor()).toEqual([
-      expect.objectContaining({
-        personId: operatorId,
-        authorizedBy: supervisorId,
-        viaOverride: true,
-      }),
-    ]);
-  });
-
-  it("refuses an override whose supervisor is suspended while the PIN's key is being derived, writing nothing", async () => {
-    const { app, cookie, supervisorId } = await staffAtDrawerTill();
-    watchDerivations("5555", suspend(supervisorId));
-
-    const res = await openWithOverride(app, cookie, { personId: supervisorId, pin: "5555" });
-
-    expect(await watchedOrder()).toEqual(["writer", "derived"]);
-    expect(res.status).toBe(401);
-    expect(((await res.json()) as { error: { code: string } }).error.code).toBe("pin.invalid");
-    expect(await drawerOpensFor()).toEqual([]);
-    expect(await printJobsFor()).toEqual([]);
-  });
-
-  it("derives no key for an override sent by an operator who holds cash.drawer", async () => {
-    const { cfg, supervisorId } = await setupVenue();
-    await configureReceipt({ printerId: await makePrinter() });
-    const app = new Hono();
-    mountTillApi(app, apiDeps(cfg), noopLog);
-    const cookie = await loginAtTill(app, cfg, supervisorId);
-    watchDerivations("0000", anotherWriter);
-
-    const res = await openWithOverride(app, cookie, { personId: supervisorId, pin: "0000" });
-
-    expect(res.status).toBe(200);
-    expect(await watchedOrder()).toEqual([]);
-  });
-
-  it("checks a staff override outside the write lock before refusing the open", async () => {
-    const { app, cookie, supervisorId } = await staffAtDrawerTill();
-
-    watchDerivations("0000", anotherWriter);
-
-    const res = await openWithOverride(app, cookie, { personId: supervisorId, pin: "0000" });
-
-    expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({ error: { code: "pin.invalid", params: {} } });
-    expect(await drawerOpensFor()).toEqual([]);
-    expect(await printJobsFor()).toEqual([]);
-    expect(await watchedOrder()).toEqual(["writer", "derived"]);
-  });
-
-  it("counts wrong override PINs sent at once as it counts them sent in turn, deriving as many keys", async () => {
-    const { app, cookie, supervisorId } = await staffAtDrawerTill(
-      createPinThrottle({ now: () => 1_000_000 }),
-    );
-
-    watchDerivations("0000");
-
-    const wrong = await Promise.all(
-      Array.from({ length: 5 }, () =>
-        openWithOverride(app, cookie, { personId: supervisorId, pin: "0000" }),
-      ),
-    );
-    const derived = watchedDerivationCount();
-    const right = await openWithOverride(app, cookie, { personId: supervisorId, pin: "5555" });
-
-    expect(wrong.map((res) => res.status).sort()).toEqual([401, 401, 401, 401, 429]);
-    // As many keys as when the five are sent in turn: none for the one the limit refuses.
-    expect(derived).toBe(4);
-    expect(right.status).toBe(429);
-    expect(await drawerOpensFor()).toEqual([]);
-  });
-
-  it("derives no key for an override the wrong-PIN limit refuses", async () => {
-    const { app, cookie, supervisorId } = await staffAtDrawerTill(
-      createPinThrottle({ now: () => 1_000_000 }),
-    );
-    for (let i = 0; i < 4; i += 1) {
-      const wrong = await openWithOverride(app, cookie, { personId: supervisorId, pin: "0000" });
-      expect(wrong.status).toBe(401);
-    }
-    watchDerivations("5555", anotherWriter);
-
-    const res = await openWithOverride(app, cookie, { personId: supervisorId, pin: "5555" });
-
-    expect(res.status).toBe(429);
-    expect(await watchedOrder()).toEqual([]);
-    expect(await drawerOpensFor()).toEqual([]);
   });
 });
 
@@ -3246,7 +2669,7 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
   });
 
   it("opens the drawer by hand from a handheld whose profile allows it", async () => {
-    const { cfg, app, signIn, operatorId, supervisorId } = await venueWithPrinters();
+    const { cfg, app, signIn, operatorId } = await venueWithPrinters();
     const drawer = await makePrinter();
     const handheld = await enrolPrintingDevice(cfg, {
       formFactor: "pos",
@@ -3259,7 +2682,6 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
     const res = await app.request("/api/drawer/open", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: await signIn(handheld.cookie) },
-      body: JSON.stringify({ override: { personId: supervisorId, pin: "5555" } }),
     });
 
     expect(res.status).toBe(200);
@@ -3292,7 +2714,7 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
   });
 
   it("opens the drawer by hand on the device's drawer printer, not its receipt printer", async () => {
-    const { cfg, app, signIn, supervisorId } = await venueWithPrinters();
+    const { cfg, app, signIn } = await venueWithPrinters();
     const receipt = await makePrinter();
     const drawer = await makePrinter();
     const device = await enrolPrintingDevice(cfg, {
@@ -3305,7 +2727,6 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
     const res = await app.request("/api/drawer/open", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: await signIn(device.cookie) },
-      body: JSON.stringify({ override: { personId: supervisorId, pin: "5555" } }),
     });
 
     expect(res.status).toBe(200);
@@ -3318,7 +2739,7 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
   });
 
   it("refuses the drawer by hand from a device whose drawer resolves to none, naming the device, though its receipt printer has a drawer", async () => {
-    const { cfg, app, signIn, supervisorId } = await venueWithPrinters();
+    const { cfg, app, signIn } = await venueWithPrinters();
     const device = await enrolPrintingDevice(cfg, {
       capabilities: ["open-cash-drawer"],
       receipt: [await makePrinter()],
@@ -3328,7 +2749,6 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
     const res = await app.request("/api/drawer/open", {
       method: "POST",
       headers: { "content-type": "application/json", cookie: await signIn(device.cookie) },
-      body: JSON.stringify({ override: { personId: supervisorId, pin: "5555" } }),
     });
 
     expect(res.status).toBe(400);

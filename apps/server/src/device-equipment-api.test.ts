@@ -32,7 +32,6 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loadKeyRing, putCredential } from "@waitron/credentials";
-import { removeBuiltInPermissionForTest } from "@waitron/identity/test/person-rows.js";
 import { startManagementSession } from "@waitron/identity";
 import { emptyPrinterLists, setProfilePrinterLists } from "@waitron/layouts";
 import type { ProfilePrinterLists } from "@waitron/layouts";
@@ -1993,13 +1992,7 @@ describe("GET /api/device/equipment's notices", () => {
       ).toBe(true);
       const before = await suite.db.select().from(printJobs).where(eq(printJobs.id, id));
       const audit = await suite.db.select().from(drawerOpens);
-      await inTx((tx) => removeBuiltInPermissionForTest(tx, "staff", "cash.drawer"));
-      const refused = await send(venue.app, venue.cookie, "POST", "/api/drawer/open", {});
-      expect(refused).toMatchObject({ status: 403, json: { code: "authorization.not_permitted" } });
-      expect(await suite.db.select().from(drawerOpens)).toEqual(audit);
-      const result = await send(venue.app, venue.cookie, "POST", "/api/drawer/open", {
-        override: { personId: venue.adminId, pin: "1234" },
-      });
+      const result = await send(venue.app, venue.cookie, "POST", "/api/drawer/open", {});
       expect(result).toMatchObject({ status: 200 });
       expect(await suite.db.select().from(drawerOpens)).toMatchObject([
         ...audit,
@@ -2007,8 +2000,7 @@ describe("GET /api/device/equipment's notices", () => {
           reason: "manual",
           printerId: dr,
           deviceId: a,
-          authorizedBy: venue.adminId,
-          viaOverride: true,
+          personId: venue.operatorId,
         },
       ]);
       const jobs = await suite.db.select().from(printJobs).where(eq(printJobs.printerId, dr));

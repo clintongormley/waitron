@@ -1,6 +1,6 @@
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
-import { removeBuiltInPermissionForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { sql, and, isNotNull } from "drizzle-orm";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { writePartyAllergy } from "@waitron/venue-service";
@@ -97,7 +97,7 @@ beforeEach(async () => {
   });
   managerDeviceId = managerDevice.deviceId;
   const waiterDevice = await seedDevice(suite.db, {
-    capabilities: ["take-orders", "open-cash-drawer"],
+    capabilities: ["take-orders"],
   });
   staffDevice = waiterDevice.deviceId;
   const cookies = await withTransaction(suite.db, async (tx) => {
@@ -509,7 +509,6 @@ describe("the till's station day", () => {
     expect(await rows()).toEqual([]);
   });
   it("counts wrong PINs in the shared device override throttle", async () => {
-    await inTx(v, (tx) => removeBuiltInPermissionForTest(tx, "staff", "cash.drawer"));
     for (let i = 0; i < 4; i++) {
       const answer = await call(
         "PUT",
@@ -528,14 +527,6 @@ describe("the till's station day", () => {
     );
     expect(blocked.status).toBe(429);
     expect(blocked.json).toMatchObject({ code: "pin.throttled" });
-    const shared = await call(
-      "POST",
-      "/api/drawer/open",
-      { override: { personId: manager, pin: "1234" } },
-      staffCookie,
-    );
-    expect(shared.status).toBe(429);
-    expect(shared.json).toMatchObject({ code: "pin.throttled" });
     expect(await rows()).toEqual([]);
   });
   it("refuses closing the default station", async () => {

@@ -2279,7 +2279,7 @@ describe("the person's permission and the profile's action are both needed", () 
     expect(previewed.body).toMatchObject({ total: "3.00" });
   });
 
-  it("refuses the drawer when the person lacks its grant, even on a profile that opens it", async () => {
+  it("checks drawer assignment even without a staff role on a drawer-enabled profile", async () => {
     const personId = await person("staff");
     const { cookie } = await signIn(CAPABILITY_FLAGS, "staff");
     const memberships = await withTransaction(suite.db, (tx) =>
@@ -2287,14 +2287,14 @@ describe("the person's permission and the profile's action are both needed", () 
     );
     try {
       const open = await send(cookie, "POST", "/api/drawer/open", {});
-      expect(open.status).toBe(403);
-      expect(open.body.error?.code).toBe("authorization.not_permitted");
+      expect(open.status).toBe(400);
+      expect(open.body.error?.code).toBe("drawer.no_printer");
     } finally {
       await withTransaction(suite.db, (tx) => tx.insert(personRoles).values(memberships));
     }
   });
 
-  it("refuses an admin, who holds cash.drawer, the drawer on a profile that does not open it", async () => {
+  it("refuses an admin the drawer on a profile that does not open it", async () => {
     const { cookie } = await signIn(allBut("open-cash-drawer"), "admin");
     const open = await send(cookie, "POST", "/api/drawer/open", {});
     expect({ status: open.status, error: open.body.error }).toEqual(forbidden("drawer_open"));

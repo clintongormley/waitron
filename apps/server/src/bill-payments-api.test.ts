@@ -5489,7 +5489,7 @@ describe("the limit on wrong refund PINs", () => {
     expect(await refundRows(paymentId)).toEqual([]);
   });
 
-  it("a refund's wrong manager PINs count toward the same manager's drawer and adjustment approvals on that device", async () => {
+  it("a refund's wrong manager PINs count toward the same manager's adjustment approvals on that device but do not prevent opening the drawer", async () => {
     const { refundOn, post } = throttledApp();
     const billId = await bill120();
     const paymentId = paymentIdOf(await contributeOnEarlierDay(billId, "50.00"));
@@ -5518,8 +5518,6 @@ describe("the limit on wrong refund PINs", () => {
         .where(eq(workingOrders.id, toAdjust)),
     );
 
-    // A runner on the same till, whose only role does not open the drawer, so the drawer asks
-    // for the manager's PIN.
     const runnerSession = await signInWithoutPermissions();
     const runnerCookie = `${SESSION_COOKIE}=${runnerSession.token}; ${deviceCookie()}`;
 
@@ -5528,7 +5526,8 @@ describe("the limit on wrong refund PINs", () => {
       expect(wrong.status).toBe(401);
       expect(wrong.json).toMatchObject({ code: "pin.invalid" });
     }
-    const drawer = await post("/api/drawer/open", byAdmin("1234"), runnerCookie);
+    const before = drawerJobCount();
+    const drawer = await post("/api/drawer/open", {}, runnerCookie);
     const adjustment = await post(`/api/working-orders/${toAdjust}/adjustments`, {
       submissionId: randomUUID(),
       expectedRevision: order!.revision,
@@ -5540,8 +5539,8 @@ describe("the limit on wrong refund PINs", () => {
       approver: { personId: venue.adminId, pin: "1234" },
     });
 
-    expect(drawer.status).toBe(429);
-    expect(drawer.json).toMatchObject({ code: "pin.throttled" });
+    expect(drawer.status).toBe(200);
+    expect(drawerJobCount()).toBe(before + 1);
     expect(adjustment.status).toBe(429);
     expect(adjustment.json).toMatchObject({ code: "pin.throttled" });
   });
