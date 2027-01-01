@@ -923,3 +923,17 @@ it.each(["department", "zone"] as const)(
     expect(write).toHaveBeenCalledOnce();
   },
 );
+
+it("names the staff role losing this assignment before deletion", async () => {
+  const { screen } = await mountDelete({
+    getDepartmentDeleteImpact: vi.fn().mockResolvedValue({
+      ...allowedImpact,
+      removes: [{ key: "staff_roles", count: 1, targets: [{ id: "cook", name: "Chef" }] }],
+    }),
+  });
+  const dialog = await openDelete(screen);
+  await ready(dialog);
+  expect(dialog.shadowRoot!.textContent).toContain(
+    "Removes this department from 1 staff role: Chef.",
+  );
+});

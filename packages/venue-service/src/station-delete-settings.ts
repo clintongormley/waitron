@@ -18,6 +18,7 @@ import {
   type DeleteImpactRefusal,
   type DeleteTarget,
 } from "@waitron/shared";
+import { staffRoleRemovals } from "./service-delete-settings.js";
 import { readDevicesKitchenScreens } from "./kitchen-screens.js";
 import { previewStationRoutingRemoval } from "./routing-store.js";
 import type { StationDeleteRoute } from "./station-delete-routing.js";
@@ -156,7 +157,9 @@ export async function readStationDeleteSettings(
   tx: Transaction,
   id: string,
 ): Promise<StationDeleteSettings> {
-  return (await settings(tx, id)).impact;
+  const { impact } = await settings(tx, id);
+  impact.removes.push(...(await staffRoleRemovals(tx, "station", id)));
+  return impact;
 }
 
 export async function readStationDeleteRouting(tx: Transaction, id: string) {

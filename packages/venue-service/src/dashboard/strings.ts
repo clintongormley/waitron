@@ -9,6 +9,8 @@ export const CHANGES_LABELS = {
 } as const satisfies Record<ChangesAfterSending, string>;
 
 const en = {
+  "venue.delete_item_staff_roles_one": "Removes this department from 1 staff role: {names}.",
+  "venue.delete_item_staff_roles": "Removes this department from {count} staff roles: {names}.",
   "period.not_yet":
     "{name} is not on sale until {date}. Until then nothing can be ordered from this menu.",
   "period.unpublished":
@@ -481,6 +483,8 @@ const en = {
   "prep.delete_station_last_orders": "Last orders for {count} periods",
   "prep.delete_station_profile_screens_one": "off the {names} profile",
   "prep.delete_station_profile_screens": "off the {names} profiles",
+  "prep.delete_station_staff_roles_one": "off the {names} staff role",
+  "prep.delete_station_staff_roles": "off the {names} staff roles",
   "prep.delete_station_daily_states_one": "1 daily station setting",
   "prep.delete_station_daily_states": "{count} daily station settings",
   "prep.delete_station_daily_destinations_one": "today’s closed-station route from {names}",
@@ -1091,6 +1095,8 @@ const en = {
 } as const;
 
 const es: Record<keyof typeof en, string> = {
+  "venue.delete_item_staff_roles_one": "Quita este departamento de 1 rol de personal: {names}.",
+  "venue.delete_item_staff_roles": "Quita este departamento de {count} roles de personal: {names}.",
   "period.not_yet":
     "{name} no estará a la venta hasta el {date}. Hasta entonces no se podrá pedir nada de esta carta.",
   "period.unpublished":
@@ -1575,6 +1581,8 @@ const es: Record<keyof typeof en, string> = {
   "prep.delete_station_last_orders": "últimos pedidos de {count} periodos",
   "prep.delete_station_profile_screens_one": "del perfil {names}",
   "prep.delete_station_profile_screens": "de los perfiles {names}",
+  "prep.delete_station_staff_roles_one": "del rol de personal {names}",
+  "prep.delete_station_staff_roles": "de los roles de personal {names}",
   "prep.delete_station_daily_states_one": "1 ajuste diario de la estación",
   "prep.delete_station_daily_states": "{count} ajustes diarios de la estación",
   "prep.delete_station_daily_destinations_one": "la ruta de hoy cuando cierra {names}",
@@ -2204,6 +2212,9 @@ const es: Record<keyof typeof en, string> = {
 };
 
 const ca = {
+  "venue.delete_item_staff_roles_one": "Es treu aquest departament d’1 rol de personal: {names}.",
+  "venue.delete_item_staff_roles":
+    "Es treu aquest departament de {count} rols de personal: {names}.",
   "period.not_yet":
     "{name} no estarà a la venda fins al dia {date}. Fins aleshores no es podrà demanar res d’aquesta carta.",
   "period.unpublished":
@@ -3218,6 +3229,8 @@ const ca = {
   "prep.delete_station_last_orders": "últimes comandes de {count} períodes",
   "prep.delete_station_profile_screens_one": "del perfil {names}",
   "prep.delete_station_profile_screens": "dels perfils {names}",
+  "prep.delete_station_staff_roles_one": "del rol de personal {names}",
+  "prep.delete_station_staff_roles": "dels rols de personal {names}",
   "prep.delete_station_daily_states_one": "1 ajust diari de l’estació",
   "prep.delete_station_daily_states": "{count} ajustos diaris de l’estació",
   "prep.delete_station_daily_destinations_one": "la ruta d’avui en cas de tancament de {names}",
@@ -3308,6 +3321,8 @@ const ca = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const valencian = {
+  "venue.delete_item_staff_roles_one": "Es trau este departament d’1 rol de personal: {names}.",
+  "venue.delete_item_staff_roles": "Es trau este departament de {count} rols de personal: {names}.",
   "period.not_yet":
     "{name} no estarà a la venda fins al dia {date}. Fins aleshores no es podrà demanar res d’esta carta.",
   "period.unpublished":
@@ -3676,6 +3691,9 @@ const valencian = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const gl = {
+  "venue.delete_item_staff_roles_one": "Retírase este departamento de 1 rol do persoal: {names}.",
+  "venue.delete_item_staff_roles":
+    "Retírase este departamento de {count} roles do persoal: {names}.",
   "period.not_yet":
     "{name} non estará á venda ata o {date}. Ata entón non se poderá pedir nada desta carta.",
   "period.unpublished":
@@ -3929,6 +3947,8 @@ const gl = {
   "prep.delete_station_last_orders": "Últimos pedidos de {count} períodos",
   "prep.delete_station_profile_screens_one": "do perfil {names}",
   "prep.delete_station_profile_screens": "dos perfís {names}",
+  "prep.delete_station_staff_roles_one": "do rol do persoal {names}",
+  "prep.delete_station_staff_roles": "dos roles do persoal {names}",
   "prep.delete_station_daily_states_one": "1 axuste diario da estación",
   "prep.delete_station_daily_states": "{count} axustes diarios da estación",
   "prep.delete_station_daily_destinations_one": "a ruta de hoxe desde a estación pechada {names}",
@@ -4769,6 +4789,8 @@ const gl = {
 } satisfies Partial<Record<keyof typeof en, string>>;
 
 const eu = {
+  "venue.delete_item_staff_roles_one": "Sail hau lan-rol batetik kenduko da: {names}.",
+  "venue.delete_item_staff_roles": "Sail hau {count} lan-roletatik kenduko da: {names}.",
   "period.not_yet":
     "{name} ez da salgai egongo egun honetara arte: {date}. Ordura arte ezin da ezer eskatu karta honetatik.",
   "period.unpublished":
@@ -5233,6 +5255,8 @@ const eu = {
   "prep.delete_station_last_orders": "{count} zerbitzu-tartetako azken eskaerak",
   "prep.delete_station_profile_screens_one": "«{names}» profila",
   "prep.delete_station_profile_screens": "«{names}» profilak",
+  "prep.delete_station_staff_roles_one": "«{names}» lan-rola",
+  "prep.delete_station_staff_roles": "«{names}» lan-rolak",
   "prep.delete_station_daily_states_one": "Partidaren eguneko ezarpen bat",
   "prep.delete_station_daily_states": "Partidaren eguneko {count} ezarpen",
   "prep.delete_station_daily_destinations_one": "Gaur itxitako «{names}» partidaren ibilbidea",

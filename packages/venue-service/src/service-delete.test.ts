@@ -744,9 +744,22 @@ describe("service deletion", () => {
         })
         .returning({ id: staffRoles.id }),
     );
+    await run((tx) =>
+      tx.insert(staffRoles).values({
+        name: "Dining role",
+        hiddenAt: NOW.toISOString(),
+        worksInDepartmentIds: [f.dining],
+        worksInStationIds: [],
+      }),
+    );
     const before = await run((tx) =>
       serviceDelete.readDepartmentDeleteImpact(tx, noFloor, f.dining, NOW),
     );
+    expect(before.removes).toContainEqual({
+      key: "staff_roles",
+      count: 1,
+      targets: [{ id: role!.id, name: "Dining role" }],
+    });
     const done = await run((tx) => serviceDelete.deleteDepartment(tx, noFloor, f.dining, NOW));
     expect(done).toEqual(before);
     expect(

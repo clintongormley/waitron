@@ -76,6 +76,7 @@ function workLine(item: DeleteImpactItem) {
 }
 
 const settingKeys = {
+  staff_roles: "prep.delete_station_staff_roles",
   station_printers: "prep.delete_station_printers",
   station_made_here: "prep.delete_station_made_here",
   station_routing_cells: "prep.delete_station_routing_cells",
@@ -132,18 +133,22 @@ export function stationDeleteCopy(
       const settings: string[] = [];
       const work: string[] = [];
       let profiles = "";
+      let roles = "";
       for (const item of impact.removes) {
         if (item.key === "station_unsent_lines" || item.key === "station_draft_lines")
           work.push(workLine(item));
         else if (item.key === "station_profile_screens") profiles = settingLine(item);
+        else if (item.key === "staff_roles") roles = settingLine(item);
         else settings.push(settingLine(item));
       }
-      if (settings.length || profiles) {
+      if (settings.length || profiles || roles) {
         const other = settings.length
           ? format("prep.delete_other_settings", { settings: listOf(settings) })
           : "";
         paragraphs.push(
-          format("prep.delete_settings", { settings: listOf([other, profiles].filter(Boolean)) }),
+          format("prep.delete_settings", {
+            settings: listOf([other, profiles, roles].filter(Boolean)),
+          }),
         );
       }
       if (work.length) paragraphs.push(work.join(" "));

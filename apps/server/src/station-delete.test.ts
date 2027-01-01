@@ -493,6 +493,17 @@ describe("permanent station deletion", () => {
         })
         .returning({ id: staffRoles.id }),
     );
+    await inTx(v, (tx) =>
+      tx
+        .insert(staffRoles)
+        .values({ name: "Other", worksInDepartmentIds: [], worksInStationIds: [kept.id] }),
+    );
+    const preview = await inTx(v, (tx) => readStationDeleteImpact(tx, deleted));
+    expect(preview.removes).toContainEqual({
+      key: "staff_roles",
+      count: 1,
+      targets: [{ id: role!.id, name: "Station role" }],
+    });
     const scope = () =>
       inTx(v, (tx) =>
         tx

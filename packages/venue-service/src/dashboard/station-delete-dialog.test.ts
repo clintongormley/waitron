@@ -516,3 +516,27 @@ it("permanent delete closes after a successful write even when refresh fails", a
     .toContain(readStateCopy("en").unreachable);
   expect(api.deleteStation).toHaveBeenCalledTimes(1);
 });
+
+it("names the affected roles after the printer and profile in one sentence", async () => {
+  const targets = [
+    { id: "cook", name: "Chef" },
+    { id: "bar", name: "Waiter" },
+  ];
+  const { screen } = await mountDelete({
+    getStationDeleteImpact: vi.fn().mockResolvedValue({
+      ...allowedImpact,
+      removes: [
+        { key: "station_printers", count: 1, targets: [{ id: "p", name: "Thermal" }] },
+        { key: "station_profile_screens", count: 1, targets: [{ id: "k", name: "Kitchen" }] },
+        { key: "staff_roles", count: 2, targets },
+      ],
+    }),
+  });
+  const dialog = await openDelete(screen);
+  await ready(dialog);
+  expect(
+    [...dialog.shadowRoot!.querySelectorAll(".summary")].map((line) => line.textContent.trim()),
+  ).toEqual([
+    "It comes off Thermal, off the Kitchen profile and off the Chef and Waiter staff roles.",
+  ]);
+});

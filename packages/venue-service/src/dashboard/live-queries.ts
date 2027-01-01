@@ -40,8 +40,9 @@ export const CALENDAR_MONTH_PLAN_READS = [
 
 export const QUERY_DEPENDENCIES = {
   "zone-delete-impact": HIERARCHY_DELETE_READS,
-  "department-delete-impact": HIERARCHY_DELETE_READS,
+  "department-delete-impact": [...HIERARCHY_DELETE_READS, "staff_roles"],
   "station-delete-impact": [
+    "staff_roles",
     "ticket_items",
     "working_order_lines",
     "working_orders",
