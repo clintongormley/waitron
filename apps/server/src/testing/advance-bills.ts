@@ -47,6 +47,8 @@ const DISHES: {
   { name: "Bread roll", price: "1.05", takeawayVatRate: "10.00" },
   { name: "Salad bowl", price: "20.00", takeawayVatRate: "10.00" },
   { name: "Seafood platter", price: "30.05", takeawayVatRate: "10.00" },
+  { name: "Juice", price: "3.00", takeawayVatRate: "10.00" },
+  { name: "Beer", price: "3.00", takeawayVatRate: "21.00" },
   { name: "Snack", price: "4.00", takeawayVatRate: "10.00" },
   { name: "Side", price: "6.00", takeawayVatRate: "10.00" },
   { name: "Wine box", price: "25.00", takeawayVatRate: "21.00" },

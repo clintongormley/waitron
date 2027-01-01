@@ -12,6 +12,7 @@ import {
   sales,
   standingDocumentId,
   tenders,
+  tipUsedSql,
   type Transaction,
 } from "@waitron/db";
 import type { BillTenderLine } from "@waitron/orders-sales/receipt-sale-types.js";
@@ -144,11 +145,11 @@ const outsideCorrection = (tx: Transaction) =>
   );
 
 /** The lines of `held`, and of the bill's other payments where a tip was used, that hold money. A
- * payment from a booking tip has its own line. Other tips stay on the original payments,
+ * payment from a separate receipt's tip has its own line. Other tips stay on the original payments,
  * with any refund on the first of those, whose amount can then go below zero. */
 async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<BillTenderLine[]> {
   const rows = [...held];
-  const bookingTips: BillTenderLine[] = [];
+  const ownTips: BillTenderLine[] = [];
   const bills = held
     .filter(({ row, given }) => [row, ...given].some(isTipUsed))
     .map(({ row }) => row.workingOrderId);
@@ -161,7 +162,7 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
     const tips = (await refundsOfPayments(tx, ids)).filter(isTipUsed);
     const from = tips.map((tip) => rows.find(({ row }) => row.billPaymentId === tip.paymentId)!);
     // A payment whose tip's refund is missing prints as it is stored.
-    const fromBooking = tx.all<{
+    const fromOwn = tx.all<{
       print: string;
       tip: number;
       receipt: string;
@@ -169,24 +170,24 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
       join sales s on s.id = coalesce(${standingDocumentId(sql`r.sale_id`, "invoice")}, r.sale_id)
       join invoice_series i on i.id = s.series_id
       join bill_advances a on a.advance_sale_id = r.sale_id join bill_payments b on b.id = a.bill_payment_id
-      where b.method = 'booking_advance' and b.working_order_id in (select value from json_each(${JSON.stringify(bills)})) order by r.rowid`);
-    const bookingShare = (row: BillTenderRow) =>
-      fromBooking.reduce((sum, { print, tip }) => (print === row.fingerprint ? sum + tip : sum), 0);
+      where b.working_order_id in (select value from json_each(${JSON.stringify(bills)})) order by r.rowid`);
+    const ownShare = (row: BillTenderRow) =>
+      fromOwn.reduce((sum, { print, tip }) => (print === row.fingerprint ? sum + tip : sum), 0);
     const made = rows.filter(
-      ({ row }) => tips.some((tip) => tip.fingerprint === row.fingerprint) || bookingShare(row) > 0,
+      ({ row }) => tips.some((tip) => tip.fingerprint === row.fingerprint) || ownShare(row) > 0,
     );
-    // A booking has its own receipt. Only its share of a tip payment is missing
+    // A separate receipt holds its own payment. Only its share of a tip payment is missing
     // from this bill’s original payment lines, and refunds use that share first.
     for (const { row, given } of held) {
       if (!isTipUsed(row)) continue;
       let returned = given.reduce((sum, r) => sum + r.appliedAmount + r.tipAmount, 0);
-      for (const { print, tip, receipt } of fromBooking) {
+      for (const { print, tip, receipt } of fromOwn) {
         if (print !== row.fingerprint) continue;
         const left = tip - returned;
         returned = Math.max(0, -left);
         if (left <= 0) continue;
         const amount = centsToDecimal(left);
-        bookingTips.push({
+        ownTips.push({
           method: "cash",
           tipAdvance: receipt,
           amount,
@@ -200,7 +201,7 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
     // A closed bill that neither the used tip nor its cards paid prints as if no tip was used.
     const onTender = ({ row }: HeldPayment) => row.tenderId !== undefined;
     const source = from.find(({ row }) => !isTipUsed(row));
-    // A booking's tip is on the booking's own receipt, so none of this bill's payments held it.
+    // A separate receipt's tip is on that receipt, so none of this bill's payments held it.
     if (source === undefined) {
       for (const { row } of made) row.amount = 0;
     } else if ([...from, ...made].some(onTender) || !held.some(onTender)) {
@@ -226,12 +227,12 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
         }
         source.row.tip += row.tip;
         row.amount = 0;
-        // The booking share already accounts for its refunds.
-        let booked = bookingShare(row);
+        // The separate receipts' share already accounts for its refunds.
+        let left = ownShare(row);
         for (const refund of given.filter((one) => !isTipUsed(one))) {
           const whole = refund.appliedAmount + refund.tipAmount;
-          const appliedAmount = Math.max(0, whole - booked);
-          booked = Math.max(0, booked - whole);
+          const appliedAmount = Math.max(0, whole - left);
+          left = Math.max(0, left - whole);
           if (appliedAmount === 0) continue;
           source.given.push({ ...refund, appliedAmount, tipAmount: 0 });
           source.row.amount -= appliedAmount;
@@ -246,11 +247,12 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
     .flatMap(({ row, given, explains }) =>
       row.amount > 0 || explains ? [billTenderLineOf(row, given)] : [],
     )
-    .concat(bookingTips);
+    .concat(ownTips);
 }
 
-/** The completed refunds of the sales `ids`' tenders that are {@link outsideCorrection}, oldest first.
- * A correction's refund is listed only where a caller passes it as `settledRefunds`. */
+/** The completed refunds of the sales `ids`' tenders that are {@link outsideCorrection}, oldest first,
+ * without the used tips of separate receipts. A correction's refund is listed only where a caller
+ * passes it as `settledRefunds`. */
 async function uncorrectedTenderRefunds(
   tx: Transaction,
   ids: readonly SaleId[],
@@ -272,14 +274,15 @@ async function uncorrectedTenderRefunds(
         // The unary `+`, as in `keptCentsSql`.
         sql`+${refundRows.state} = 'completed'`,
         outsideCorrection(tx),
+        // A separate receipt prints what its guest paid, whatever the tip has paid for since.
+        sql`not (${tipUsedSql(sql`${refundRows}`)} and ${refundRows.saleId} in (select advance_sale_id from ${billAdvances}))`,
       ),
     )
     .orderBy(refundRows.completedAt, sql`${refundRows}.rowid`);
 }
 
 /** The refunds {@link readBillTenderLines} takes for a receipt of the sales `ids` printed again:
- * each completed refund of a tender that is {@link outsideCorrection}, then each `settledRefunds`
- * refund. */
+ * each refund {@link uncorrectedTenderRefunds} answers, then each `settledRefunds` refund. */
 export async function refundsListedAgain(
   tx: Transaction,
   ids: readonly SaleId[],

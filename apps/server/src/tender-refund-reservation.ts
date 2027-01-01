@@ -274,7 +274,8 @@ export async function reserveTenderRefund(
   // advance its invoice took off is checked by checkCorrectionLeg.
   if (correctionLink === undefined) {
     const open = await openCorrectionOf(tx, saleId);
-    if (open !== undefined) {
+    // `tipUseRefusal` decides whether an open correction stops a tip being used.
+    if (open !== undefined && tipUsedPrint === undefined) {
       // A kept tip can predate the waiting correction. A tip added at payment cannot go back here.
       const payment =
         appliedAmount === 0 && tipAmount > 0 ? await billPaymentOf(tx, tenderId) : undefined;
