@@ -60,7 +60,7 @@ import { paymentInvoiceChoice } from "./bill-payment-invoice.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
 import { saleReceiptLookup } from "./staged-invoice-printer.js";
 import { saleLanguageFor } from "./venue-locale.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import type { ActingConfig } from "./acting-person.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 
 type PaymentRow = typeof billPayments.$inferSelect;
@@ -118,7 +118,7 @@ export async function paymentOnAccountLines(
 export async function issueAdvance(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock" | "log">,
-  cfg: (DeviceRequestConfig & { printers: PrinterLookup }) | CustomerPaymentConfig,
+  cfg: (ActingConfig & { printers: PrinterLookup }) | CustomerPaymentConfig,
   payment: PaymentRow,
 ): Promise<{ saleId: string }> {
   const workingOrderId = payment.workingOrderId;

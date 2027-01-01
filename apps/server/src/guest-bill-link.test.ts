@@ -39,7 +39,7 @@ import {
   split,
   type PartyVenue,
 } from "./testing/party-venue.js";
-import { reopenBillAsTill } from "./testing/reopen-bill.js";
+import { reopenBillForStaff } from "./bill-reopen-actions.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { readOrderRevision } from "./working-order-context.js";
 
@@ -183,7 +183,7 @@ it("opens a printed bill and a reopened one", async () => {
   expect(await open(link)).toEqual(dead);
   const till = { backend: v.backend, clock: v.clock, admission: testTradingAdmission() };
   const revision = await run((tx) => readOrderRevision(tx, billId));
-  await run((tx) => reopenBillAsTill(tx, till, v.cfg, billId, revision, v.operator));
+  await run((tx) => reopenBillForStaff(tx, till, v.cfg, billId, revision, v.operator));
   expect(await open(link)).toMatchObject({ billId });
 });
 

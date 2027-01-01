@@ -6,6 +6,7 @@ import { saleId as brandSaleId } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import type { InvoiceChoiceDeliveryContext } from "./invoice-choice-delivery.js";
 import { checkedInvoiceRecipient } from "./invoice-selection.js";
+import type { ActingConfig } from "./acting-person.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { readReopenedChoices } from "./reopened-choices.js";
 import { billsAwaitingAnother } from "./waiting-customer.js";
@@ -117,7 +118,7 @@ export async function checkItemsInvoice(
 export function itemsInvoiceColumns(
   tx: Transaction,
   backend: Pick<FiscalBackend, "recipientNameMaxLength">,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   billId: string,
   choice: ItemsInvoiceChoice,
   context: InvoiceChoiceDeliveryContext,

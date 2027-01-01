@@ -40,6 +40,7 @@ import {
   enqueueBillCardSlipDrawer,
   enqueueBillPaymentDrawer,
   printerLookup,
+  type PrinterLookup,
 } from "./receipt-print.js";
 import {
   isDeviceConfig,
@@ -68,7 +69,6 @@ import { assertStillSignedIn } from "./till-session.js";
 import { checkPayingActor, type ActingConfig } from "./acting-person.js";
 import { refuseChangedSinceLastClose } from "./bill-reopen-actions.js";
 import { openNamedDrawer } from "./booking-drawer.js";
-import { namedDrawer } from "./tender-refund-completion.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
 import { requireNothingToPay, requireSeenRevision } from "./close-bill-access.js";
 import { readClosingCorrection } from "./refund-receipt-way.js";
@@ -773,7 +773,7 @@ export async function beginBillPayment(
     await checkPayingOffPrintedBill(tx, workingOrderId, payable, funds, allocation.applied);
   // Checked even when it covers the bill: money pending on another reader may yet be declined.
   const ownInvoice =
-    req.ownReceipt === true && isDeviceConfig(cfg)
+    req.ownReceipt === true
       ? await paymentInvoiceColumns(
           tx,
           deps.backend,
@@ -943,31 +943,30 @@ async function takeBillPaymentWithin(
   if ("replay" in begun) return resultOf(tx, deps, cfg, begun.replay, null, null);
   const { payment, reading } = begun;
   const receivedAt = new Date(payment.receivedAt!);
-  const printers = isDeviceConfig(cfg)
-    ? printerLookup(tx, cfg.origin)
-    : await namedDrawer(tx, req.drawer);
-  const outside =
-    req.otherCardMachineId === undefined
-      ? outsideCardDetails(req)
-      : await resolveOtherCardMachine(tx, req.otherCardMachineId, deps.paymentsEnabled);
-  if (!isDeviceConfig(cfg)) {
-    await openNamedDrawer(tx, payment, printers);
-  } else if (req.method === "card") {
-    await recordManualCardPayment(tx, {
-      origin: cfg.origin,
-      workingOrderId,
-      nodeId: cfg.nodeId,
-      amount: centsToDecimal(receivedBeforeTip(payment) + payment.tip),
-      settledAt: receivedAt,
-      externalRef: req.externalRef,
-      ...outside,
-      billPaymentId: payment.id,
-      requestedBy: operator.personId,
-    });
-    await enqueueBillCardSlipDrawer(tx, cfg, payment.id, operator.personId, printers);
-  } else if (payment.waiterFloatId === null) {
-    await enqueueBillPaymentDrawer(tx, cfg, payment.id, operator.personId, printers);
-  }
+  let printers: PrinterLookup;
+  if (isDeviceConfig(cfg)) {
+    printers = printerLookup(tx, cfg.origin);
+    const outside =
+      req.otherCardMachineId === undefined
+        ? outsideCardDetails(req)
+        : await resolveOtherCardMachine(tx, req.otherCardMachineId, deps.paymentsEnabled);
+    if (req.method === "card") {
+      await recordManualCardPayment(tx, {
+        origin: cfg.origin,
+        workingOrderId,
+        nodeId: cfg.nodeId,
+        amount: centsToDecimal(receivedBeforeTip(payment) + payment.tip),
+        settledAt: receivedAt,
+        externalRef: req.externalRef,
+        ...outside,
+        billPaymentId: payment.id,
+        requestedBy: operator.personId,
+      });
+      await enqueueBillCardSlipDrawer(tx, cfg, payment.id, operator.personId, printers);
+    } else if (payment.waiterFloatId === null) {
+      await enqueueBillPaymentDrawer(tx, cfg, payment.id, operator.personId, printers);
+    }
+  } else printers = await openNamedDrawer(tx, payment, req.drawer);
   await recordBillDrawerPayment(tx, cfg, payment, printers);
   const paidAt = { ...deps, clock: pinnedAt(deps.clock, reading) };
   const { invoice, figures } = await issueWhenFullyPaid(
@@ -986,7 +985,6 @@ async function takeBillPaymentWithin(
     },
   );
   // An invoice issued or settled is answered, so with none `figures` still stand.
-  if (invoice === null && isDeviceConfig(cfg))
-    await issueAdvanceIfOwed(tx, paidAt, cfg, payment, printers, figures);
+  if (invoice === null) await issueAdvanceIfOwed(tx, paidAt, cfg, payment, printers, figures);
   return resultOf(tx, deps, cfg, payment, invoice, reading.instant, figures?.meal);
 }

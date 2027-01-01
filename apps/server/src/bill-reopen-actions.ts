@@ -20,8 +20,8 @@ export async function reopenBillForStaff(
   return reopened;
 }
 
-/** Refuses a close staff ask for of the bill `billId`, for anything but what it would file; the
- * bill's party. */
+/** The checks a close on a till and on the Dashboard share, made before looking at what it would
+ * file. Returns the bill's party. */
 export async function requireClosable(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
@@ -63,7 +63,7 @@ export async function closeReopenedOnDashboard(
   personId: string,
 ): Promise<void> {
   await requireClosable(tx, deps, billId, expectedRevision, personId);
-  // The close alone would file a deposit's waiting correction when the bill then comes out even.
+  // The close alone would name another refusal first, or file a deposit's waiting correction.
   await refuseChangedSinceLastClose(tx, deps, cfg, billId);
   await closeReopenedBill(tx, deps, cfg, billId, "unchanged", { personId });
 }

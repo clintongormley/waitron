@@ -1,7 +1,7 @@
 import { TORTE } from "./testing/venue-dessert.js";
 import { commandFor } from "./testing/party-venue.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
-import { reopenBillAsTill } from "./testing/reopen-bill.js";
+import { reopenBillForStaff } from "./bill-reopen-actions.js";
 import { AppError } from "@waitron/shared";
 import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { guestBillBalance } from "./guest-table.js";
@@ -592,7 +592,7 @@ it("allows cancellation beside a dish still invoiced on a reopened bill", async 
   const { billId: source } = await move(billId, null, [main!.id, dessert!.id]);
   await takeCashContribution(venue, source, "38.00");
   await withTransaction(db, async (tx) =>
-    reopenBillAsTill(
+    reopenBillForStaff(
       tx,
       { backend, clock, admission: testTradingAdmission() },
       cfg,

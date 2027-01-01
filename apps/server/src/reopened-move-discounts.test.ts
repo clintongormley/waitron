@@ -23,7 +23,7 @@ import {
   seatWithNoAllergies,
   type PartyVenue,
 } from "./testing/party-venue.js";
-import { reopenBillAsTill } from "./testing/reopen-bill.js";
+import { reopenBillForStaff } from "./bill-reopen-actions.js";
 import {
   printSpecBill,
   serveSpecBill,
@@ -115,7 +115,7 @@ async function printAndReopen(bill: Bill) {
   else await printSpecBill(spec, bill.partyId, bill.tabId);
   const revision = await revisionOf(bill.tabId);
   await inTx(venue, (tx) =>
-    reopenBillAsTill(tx, specDeps(spec), venue.cfg, bill.tabId, revision, {
+    reopenBillForStaff(tx, specDeps(spec), venue.cfg, bill.tabId, revision, {
       personId: venue.operator.personId,
       sessionId: randomUUID(),
     }),

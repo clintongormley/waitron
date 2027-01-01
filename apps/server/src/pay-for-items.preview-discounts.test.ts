@@ -36,7 +36,7 @@ import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import { expectCorrectedRowsAddUp } from "./testing/corrected-rows.js";
-import { reopenBillAsTill } from "./testing/reopen-bill.js";
+import { reopenBillForStaff } from "./bill-reopen-actions.js";
 import { COMP_BILL_REASON, cancelLine, reasonIdOf } from "./testing/cancel-line.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { mockRowIdOrder } from "./testing/descending-ids.js";
@@ -1109,7 +1109,7 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
       .from(workingOrders)
       .where(eq(workingOrders.id, bill.tabId));
     await inTx(venue, (tx) =>
-      reopenBillAsTill(tx, specDeps(spec), venue.cfg, bill.tabId, revision, {
+      reopenBillForStaff(tx, specDeps(spec), venue.cfg, bill.tabId, revision, {
         personId: venue.operator.personId,
         sessionId: randomUUID(),
       }),

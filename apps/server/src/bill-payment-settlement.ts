@@ -138,7 +138,7 @@ export async function latestHeldAcceptance(
 export async function issueAdvanceIfOwed(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   payment: PaymentRow,
   printers: PrinterLookup,
   figures: BillFigures | undefined,

@@ -4,14 +4,15 @@ import {
   drawerEntries,
   drawerOpens,
   readVenueClock,
-  sales,
   type Transaction,
 } from "@waitron/db";
 import { enqueuePrintJob } from "@waitron/printing";
 import { businessDayAt, decimalToCents, type Decimal } from "@waitron/shared";
 import type { PaymentRow } from "./bill-payment-rows.js";
 import { DRAWER_KICK, resolveDrawerAssignment, type PrinterLookup } from "./receipt-print.js";
+import { ownSaleOf } from "./bill-reopen-close.js";
 import { paymentStaffId } from "./request-config.js";
+import { namedDrawer } from "./tender-refund-completion.js";
 
 async function alreadyCounted(tx: Transaction, printerId: string, receivedOn: string) {
   const [last] = await tx
@@ -60,25 +61,24 @@ export async function recordBookingCash(
   await openDrawer(tx, { printerId, personId, saleId, jobId: saleId });
 }
 
-/** Opens the drawer the Dashboard's cash `payment` of a reopened bill goes in, recorded against the
- * bill's receipt. The job takes the payment's id, because a bill may take several. */
+/** Opens the drawer `named` for the Dashboard's cash `payment` of a reopened bill, recorded against
+ * the bill's receipt, and answers its lookup. The job takes the payment's id, because a bill may take
+ * several. */
 export async function openNamedDrawer(
   tx: Transaction,
   payment: PaymentRow,
-  printers: PrinterLookup,
-): Promise<void> {
+  named: string | undefined,
+): Promise<PrinterLookup> {
+  const printers = await namedDrawer(tx, named);
   const drawer = await resolveDrawerAssignment(printers);
-  if (drawer === undefined) return;
-  const [receipt] = await tx
-    .select({ id: sales.id })
-    .from(sales)
-    .where(eq(sales.workingOrderId, payment.workingOrderId));
+  if (drawer === undefined) return printers;
   await openDrawer(tx, {
     printerId: drawer.id,
     personId: paymentStaffId(payment),
-    saleId: receipt!.id,
+    saleId: await ownSaleOf(tx, payment.workingOrderId),
     jobId: payment.id,
   });
+  return printers;
 }
 
 async function openDrawer(

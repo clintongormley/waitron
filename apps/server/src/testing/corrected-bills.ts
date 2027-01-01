@@ -34,7 +34,7 @@ import { placeGroups } from "./group-submit-fixture.js";
 import { LIGHTHOUSE } from "./moved-deferred-invoice.js";
 import { setOrderInvoiceChoice } from "./order-writer-fixture.js";
 import { inTx, seatWithNoAllergies, type PartyVenue } from "./party-venue.js";
-import { reopenBillAsTill } from "./reopen-bill.js";
+import { reopenBillForStaff } from "../bill-reopen-actions.js";
 import { sessionCookieForTest } from "./session-device.js";
 import {
   addSpecDish,
@@ -303,7 +303,7 @@ export function correctedBills(current: () => CorrectedBillVenue) {
     reopen(bill: Bill) {
       const { venue } = current();
       return inTx(venue, async (tx) =>
-        reopenBillAsTill(
+        reopenBillForStaff(
           tx,
           deps(),
           venue.cfg,

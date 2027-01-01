@@ -58,8 +58,16 @@ useVenueDb({
   },
 });
 
-const { advances, onAdvance, receipts, settled, partyOf, printedUnpaid, reopeningOf } =
-  dayCloseReopenedSteps(() => box);
+const {
+  advances,
+  dishMovedBetweenPaidBills,
+  onAdvance,
+  receipts,
+  settled,
+  partyOf,
+  printedUnpaid,
+  reopeningOf,
+} = dayCloseReopenedSteps(() => box);
 
 interface Dashboard {
   clock?: TrustedClock;
@@ -480,6 +488,18 @@ describe("Close bill on the Dashboard", () => {
     });
   });
 
+  it("refuses as changed a bill whose discount no longer fits, and one holding another reopened bill's dish", async () => {
+    const { id: discounted } = await reopenedBill();
+    onAdvance.ok(await settled.billDiscount(discounted, "15.00"));
+    await onAdvance.cancel(discounted, "House paella");
+    const { to } = await dishMovedBetweenPaidBills();
+    for (const id of [discounted, to])
+      await expectStillReopened(id, () => close(id), {
+        status: 409,
+        json: { code: "bill.changed_since_last_close", params: { workingOrderId: id } },
+      });
+  });
+
   it("checks a bill with a discount for changes without touching the discount", async () => {
     const { venue } = box;
     const id = await advances.seated("House paella", ["Snack", "2"]);
@@ -561,30 +581,6 @@ describe("Close bill on the Dashboard", () => {
     await expectStillReopened(id, () => press(id, "close-reopened", {}), {
       status: 400,
       json: { code: "management.request_invalid", params: { field: "expectedRevision" } },
-    });
-  });
-
-  it("refuses while the box waits for its time, may not trade, or has a full disk", async () => {
-    const { id } = await reopenedBill();
-    const clock = vi
-      .spyOn(box.venue.backend, "refuseUntilRecordable")
-      .mockRejectedValue(new AppError("clock.unconfirmed", {}));
-    try {
-      await expectStillReopened(id, () => close(id), {
-        status: 409,
-        json: { code: "clock.unconfirmed" },
-      });
-    } finally {
-      clock.mockRestore();
-    }
-    const noTrading = dashboard({ admission: new TradingAdmission() });
-    await expectStillReopened(id, () => close(id, { app: noTrading }), {
-      status: 409,
-      json: { code: "venue.time_zone_not_ready" },
-    });
-    await expectStillReopened(id, () => close(id, { app: dashboard({ disk: fullDisk().disk }) }), {
-      status: 507,
-      json: { code: "storage.disk_full" },
     });
   });
 });
@@ -710,31 +706,6 @@ describe("Pay with Tip on the Dashboard", () => {
     await expectStillReopened(id, () => useTip(id, "2.00"), {
       status: 409,
       json: { code: "draft.taken_over" },
-    });
-  });
-
-  it("refuses while the box waits for its time, may not trade, or has a full disk", async () => {
-    const { id } = await reopenedOwing();
-    const clock = vi
-      .spyOn(box.venue.backend, "refuseUntilRecordable")
-      .mockRejectedValue(new AppError("clock.unconfirmed", {}));
-    try {
-      await expectStillReopened(id, () => useTip(id, "2.00"), {
-        status: 409,
-        json: { code: "clock.unconfirmed" },
-      });
-    } finally {
-      clock.mockRestore();
-    }
-    const noTrading = dashboard({ admission: new TradingAdmission() });
-    await expectStillReopened(id, () => useTip(id, "2.00", { app: noTrading }), {
-      status: 409,
-      json: { code: "venue.time_zone_not_ready" },
-    });
-    const full = dashboard({ disk: fullDisk().disk });
-    await expectStillReopened(id, () => useTip(id, "2.00", { app: full }), {
-      status: 507,
-      json: { code: "storage.disk_full" },
     });
   });
 });
@@ -1078,13 +1049,8 @@ describe("Pay with Cash on the Dashboard", () => {
     });
   });
 
-  it("refuses while a waiter is editing the bill, and while the disk is full", async () => {
+  it("refuses while a waiter is editing the bill", async () => {
     const { id } = await reopenedOwing();
-    const full = dashboard({ disk: fullDisk().disk });
-    await expectStillReopened(id, () => payCash(id, "2.00", {}, { app: full }), {
-      status: 507,
-      json: { code: "storage.disk_full" },
-    });
     await receipts.draft(partyOf(id), id, box.offerFor("Snack"));
     await expectStillReopened(id, () => payCash(id, "2.00"), {
       status: 409,
@@ -1150,6 +1116,38 @@ const WAITING_REFUNDS = {
     return bill;
   },
 };
+
+it.each([
+  ["Close bill", reopenedBill, close],
+  ["Tip", reopenedOwing, (id: string, how?: Press) => useTip(id, "2.00", how)],
+  ["Cash", reopenedOwing, (id: string, how?: Press) => payCash(id, "2.00", {}, how)],
+] as const)(
+  "refuses %s while the box waits for its time, may not trade, or has a full disk",
+  async (_, arrange, act) => {
+    const { id } = await arrange();
+    const clock = vi
+      .spyOn(box.venue.backend, "refuseUntilRecordable")
+      .mockRejectedValue(new AppError("clock.unconfirmed", {}));
+    try {
+      await expectStillReopened(id, () => act(id), {
+        status: 409,
+        json: { code: "clock.unconfirmed" },
+      });
+    } finally {
+      clock.mockRestore();
+    }
+    const noTrading = dashboard({ admission: new TradingAdmission() });
+    await expectStillReopened(id, () => act(id, { app: noTrading }), {
+      status: 409,
+      json: { code: "venue.time_zone_not_ready" },
+    });
+    const full = dashboard({ disk: fullDisk().disk });
+    await expectStillReopened(id, () => act(id, { app: full }), {
+      status: 507,
+      json: { code: "storage.disk_full" },
+    });
+  },
+);
 
 it.each([
   ["cash", "payments", (id: string) => cashRequest(id, "1.00")],

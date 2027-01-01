@@ -1,10 +1,11 @@
 import { checkBeforeRefund } from "./counted-refunds.js";
 import { terminalNotice } from "./terminal-refund-notice.js";
 import { readRefundDrawers } from "./drawer-close-reminders.js";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { and, eq, or } from "drizzle-orm";
 import { advancePlacesOf, paymentDrawers, refundDrawers } from "./refund-drawers.js";
-import { billPayments, refunds, tenders, withTransaction } from "@waitron/db";
+import type { PersonAuthority } from "@waitron/identity";
+import { billPayments, refunds, tenders, withTransaction, type Transaction } from "@waitron/db";
 import {
   createErrorBoundary,
   readJsonBody,
@@ -16,6 +17,7 @@ import {
   checkBillActor,
   requireDashboardRefundBill,
   requireDashboardPermission,
+  type ActingPerson,
 } from "./acting-person.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { fileAfterRefund } from "./invoice-correction-alerts.js";
@@ -116,42 +118,40 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
 
   const money = deps.money;
   if (!money) return;
-  app.post("/management-api/orders/:id/reopen", (c) =>
+  const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
+  const context = { ...money, db: deps.db, backend: deps.backend, log };
+  const reopenOrClose = (
+    c: Context,
+    act: (
+      tx: Transaction,
+      billId: string,
+      expectedRevision: number,
+      operator: ActingPerson & { dashboard: PersonAuthority },
+    ) => Promise<unknown>,
+  ) =>
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
-      const id = requireBillParam(c.req.param("id").toLowerCase());
+      const id = requireBillParam(c.req.param("id")!.toLowerCase());
       const body = asObject(await readRawJsonBody<unknown>(c));
       const expectedRevision = requireRevision(body.expectedRevision, "expectedRevision");
       if (await diskFullBeforePayment(money)) refuseForDiskStop(log, id);
-      const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
       await withTransaction(deps.db, async (tx) => {
         const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
         const dashboard = (await checkBillActor(tx, cfg, { personId, sessionId }))!;
         requireDashboardPermission(dashboard, "payment.take");
-        const operator = { personId, sessionId, dashboard };
-        const fiscal = { ...money, backend: deps.backend };
-        await reopenBillForStaff(tx, fiscal, cfg, id, expectedRevision, operator);
+        await act(tx, id, expectedRevision, { personId, sessionId, dashboard });
       });
       return c.body(null, 204);
-    }),
+    });
+  app.post("/management-api/orders/:id/reopen", (c) =>
+    reopenOrClose(c, (tx, id, revision, operator) =>
+      reopenBillForStaff(tx, context, cfg, id, revision, operator),
+    ),
   );
   app.post("/management-api/orders/:id/close-reopened", (c) =>
-    run(c, log, async () => {
-      const sessionId = requireManagementSession(c);
-      const id = requireBillParam(c.req.param("id").toLowerCase());
-      const body = asObject(await readRawJsonBody<unknown>(c));
-      const expectedRevision = requireRevision(body.expectedRevision, "expectedRevision");
-      if (await diskFullBeforePayment(money)) refuseForDiskStop(log, id);
-      const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
-      await withTransaction(deps.db, async (tx) => {
-        const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
-        const dashboard = (await checkBillActor(tx, cfg, { personId, sessionId }))!;
-        requireDashboardPermission(dashboard, "payment.take");
-        const fiscal = { ...money, db: deps.db, backend: deps.backend, log };
-        await closeReopenedOnDashboard(tx, fiscal, cfg, id, expectedRevision, personId);
-      });
-      return c.body(null, 204);
-    }),
+    reopenOrClose(c, (tx, id, revision, { personId }) =>
+      closeReopenedOnDashboard(tx, context, cfg, id, revision, personId),
+    ),
   );
   app.post("/management-api/orders/:id/use-tip", (c) =>
     run(c, log, async () => {
@@ -167,15 +167,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const personId = await withTransaction(deps.db, (tx) =>
         visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
       );
-      return c.json(
-        await takeTipPayment(
-          { ...money, db: deps.db, backend: deps.backend, log },
-          { ...deps.tradingContext, origin: jobOrigin("dashboard") },
-          id,
-          tip,
-          { personId, sessionId },
-        ),
-      );
+      return c.json(await takeTipPayment(context, cfg, id, tip, { personId, sessionId }));
     }),
   );
   app.post("/management-api/orders/:id/payments", (c) =>
@@ -200,15 +192,7 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const personId = await withTransaction(deps.db, (tx) =>
         visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
       );
-      return c.json(
-        await takeBillPayment(
-          { ...money, db: deps.db, backend: deps.backend, log },
-          { ...deps.tradingContext, origin: jobOrigin("dashboard") },
-          id,
-          cash,
-          { personId, sessionId },
-        ),
-      );
+      return c.json(await takeBillPayment(context, cfg, id, cash, { personId, sessionId }));
     }),
   );
   app.post("/management-api/orders/:id/payments/:paymentId/refunds", (c) =>
@@ -225,16 +209,11 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const personId = await withTransaction(deps.db, (tx) =>
         visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
       );
-      const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
       return c.json(
-        await refundPayment(
-          { ...money, db: deps.db, backend: deps.backend, cfg, log },
-          cfg,
-          id,
-          c.req.param("paymentId"),
-          refund,
-          { personId, sessionId },
-        ),
+        await refundPayment({ ...context, cfg }, cfg, id, c.req.param("paymentId"), refund, {
+          personId,
+          sessionId,
+        }),
       );
     }),
   );
@@ -244,7 +223,6 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       const sessionId = requireManagementSession(c);
       const id = requireBillParam(c.req.param("id").toLowerCase());
       const refundId = requireUuidParam(c.req.param("refundId"), "BillRefundId").toLowerCase();
-      const cfg = { ...deps.tradingContext, origin: jobOrigin("dashboard") };
       const { tender, correctionId } = await withTransaction(deps.db, async (tx) => {
         const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
         const authority = await checkBillActor(tx, cfg, { personId, sessionId });
@@ -275,15 +253,15 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
         const tender = match.tenderId !== null;
         return { tender, correctionId: tender ? await correctionOfLeg(tx, refundId) : undefined };
       });
-      const context = { ...money, db: deps.db, backend: deps.backend, cfg, log };
+      const refunding = { ...context, cfg };
       const release =
         correctionId === undefined ? undefined : holdCorrectionFiling(deps.db, correctionId);
       try {
         const refund = tender
-          ? await resumeTenderRefund(context, refundId, "manager")
-          : (await resumeBillCardRefund(context, refundId, "manager")).refund;
+          ? await resumeTenderRefund(refunding, refundId, "manager")
+          : (await resumeBillCardRefund(refunding, refundId, "manager")).refund;
         if (refund.state === "completed" && correctionId !== undefined)
-          await fileAfterRefund(context, cfg, correctionId, refundId);
+          await fileAfterRefund(refunding, cfg, correctionId, refundId);
         return c.json({ outcome: refund.state });
       } finally {
         release?.();
@@ -302,17 +280,14 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       await withTransaction(deps.db, (tx) =>
         visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
       );
-      await checkBeforeRefund(
-        { ...money, db: deps.db, backend: deps.backend, cfg: deps.tradingContext, log },
-        id,
-      );
+      await checkBeforeRefund({ ...context, cfg: deps.tradingContext }, id);
       return c.json(
         await withTransaction(deps.db, async (tx) => {
           const personId = await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
           return keepOverpaidAsTip(
             tx,
-            { ...money, db: deps.db, backend: deps.backend, log },
-            { ...deps.tradingContext, origin: jobOrigin("dashboard") },
+            context,
+            cfg,
             id,
             submissionId,
             { overpaid: decimal(overpaid) },
