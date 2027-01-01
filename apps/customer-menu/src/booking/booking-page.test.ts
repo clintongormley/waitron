@@ -1818,12 +1818,15 @@ it("reads the cancellation after a lost reply", async () => {
   await expect.poll(() => root.textContent).toContain("Booking cancelled");
 });
 it("stops offering a refused cancellation", async () => {
-  const { root } = fromLink(own, "#cancel", () =>
-    Response.json({ error: { code: "booking.not_cancellable" } }, { status: 409 }),
-  );
+  const booking = { ...own };
+  const { root, requests } = fromLink(booking, "#cancel", () => {
+    Object.assign(booking, { canCancel: false, changeUntil: null });
+    return Response.json({ error: { code: "booking.not_cancellable" } }, { status: 409 });
+  });
   await expect.poll(() => root.textContent).toContain("Cancel this booking?");
   press(root, "Yes, cancel booking");
   await expect.poll(() => root.textContent).toContain("no longer be cancelled");
+  expect(requests.at(-1)?.url).toBe("/_book/api/booking");
   expect(root.textContent).not.toContain("cancel booking");
   expect(root.textContent).not.toContain("Cancel booking");
   expect(root.querySelector('[href^="tel:"]')).toBeTruthy();
@@ -1980,4 +1983,32 @@ it("checks the area after losing the reply to an area-only change", async () => 
   press(root, "Save change");
   await expect.poll(() => root.textContent).toContain("Request unsuccessful");
   expect(root.textContent).not.toContain("Your booking has changed");
+});
+it("shows a staff cancellation when a change is refused", async () => {
+  const b = { ...own, status: "booked" };
+  const { root } = fromLink(b, "#change", () => {
+    Object.assign(b, { status: "cancelled", canCancel: false, changeUntil: null });
+    return Response.json({ error: { code: "booking.not_changeable" } }, { status: 409 });
+  });
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "20:30");
+  press(root, "Save change");
+  await expect.poll(() => root.querySelector("h2")?.textContent.trim()).toBe("Booking cancelled");
+});
+it("names the booked department when the only address belongs to another", async () => {
+  const { root } = fromLink({ ...own, department: "Garden Room", changeUntil: null });
+  await expect.poll(() => root.textContent).toContain("Laura");
+  expect(root.textContent).toContain("Garden Room");
+});
+it("names Anywhere when the booked area is no longer offered", async () => {
+  const { root } = fromLink(
+    own,
+    "#change",
+    undefined,
+    { ...place, zones: [place.zones[0]!] },
+    () => [{ ...time, zoneIds: ["room"] }],
+  );
+  await expect.poll(() => root.textContent).toContain("Dinner");
+  press(root, "21:00");
+  expect(root.querySelector("footer")?.textContent).toContain("Anywhere");
 });

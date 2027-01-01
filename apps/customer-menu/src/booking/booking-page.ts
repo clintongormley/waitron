@@ -561,7 +561,8 @@ export function bookingPage(main: HTMLElement, front: MenuFront, address: string
                               <wt-foot-button-bar
                                 ><span slot="message">
                                   ${own ? t.newTime : nothing} ${date(selected.date)}
-                                  ${selected.time} · ${guests}${area ? " · " + area.name : ""}</span
+                                  ${selected.time} ·
+                                  ${guests}${area ? " · " + area.name : own?.b.zone ? " · " + t.anywhere : ""}</span
                                 >
                                 ${reason ? formMessage(reason, "message") : nothing}
                                 ${

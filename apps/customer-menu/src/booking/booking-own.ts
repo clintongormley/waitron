@@ -129,6 +129,11 @@ export function bookingOwn(main: HTMLElement, front: MenuFront, key: string) {
         }
       }
     }
+    const refused = result === "booking.not_changeable" || result === "booking.not_cancellable";
+    if (refused) {
+      booking = undefined;
+      result = await request("").catch(() => "bookingOffline");
+    }
     stop?.();
     stage = undefined;
     pending = false;
@@ -137,21 +142,15 @@ export function bookingOwn(main: HTMLElement, front: MenuFront, key: string) {
       uncertain = false;
       booking = result;
       if (action) asking = false;
-      changed = change && booking.status === "booked";
+      changed = change && !refused && booking.status === "booked";
+      if (refused && !change && (booking.status === "booked" || booking.status === "requested"))
+        error = t["booking.not_cancellable"]!;
     } else if (result === "expired") {
       expired = true;
       booking = undefined;
       error = t["pay.pass.invalid"]!;
-    } else if (booking && result === "booking.not_changeable") {
-      booking = { ...booking, changeUntil: null };
-    } else if (change) return result;
-    else {
-      if (booking && result === "booking.not_cancellable") {
-        asking = false;
-        booking = { ...booking, canCancel: false, changeUntil: null };
-      }
-      error = t[result] ?? t.checkFailed!;
-    }
+    } else if (change && !refused) return result;
+    else error = t[result] ?? t.checkFailed!;
     if (startChange && booking?.changeUntil && booking.status === "booked") {
       startChange = false;
       edit(booking);
@@ -180,7 +179,7 @@ export function bookingOwn(main: HTMLElement, front: MenuFront, key: string) {
     return html`<h2 tabindex="-1">
         ${refused || (cancelled ? (b.status === "withdrawn" ? t.requestWithdrawn : t.bookingCancelled) : changed ? t.bookingChanged : t.yourBooking)}
       </h2>
-      ${(front.bookingDepartments?.length ?? 0) > 1 ? row(t.bookWhere, b.department) : nothing}
+      ${front.bookingDepartments?.length === 1 && front.bookingDepartments[0]!.name === b.department ? nothing : row(t.bookWhere, b.department)}
       ${rows()}
       ${
         b.status === "cancelled"
