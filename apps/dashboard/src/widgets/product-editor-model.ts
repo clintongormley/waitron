@@ -24,6 +24,7 @@ export type EditorVariant = ProductVariantInput;
  * `takeawayVatRateWas` is the takeaway rate the server last said is in force, sent back so it can
  * refuse a change made over a rate that moved meanwhile; nobody edits it. */
 export type ProductEditorDraft = ProductEditorBody & {
+  reviewedNames?: import("@waitron/menu").TranslationBatch;
   id?: string;
   courseId: string | null;
   inherited?: InheritedValues | null;

@@ -7,6 +7,7 @@ import type { ContentLanguages } from "@waitron/shared";
 import type {
   TranslationBatch,
   TranslationItem,
+  TranslationItemPage,
 } from "@waitron/menu/src/content-translation-types.js";
 import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
 import { t } from "../i18n/t.js";
@@ -22,15 +23,31 @@ export interface FormTranslationValue {
   reviewedNames?: TranslationBatch;
 }
 
-export function newProductTranslations(
+export function readProductTranslations(
+  api: import("../api/client.js").DashboardApi | undefined,
+  languages: string[],
+  value: { id?: string; inherited?: unknown },
+) {
+  if (!value.id || !api || languages.length < 2) return;
+  return api
+    .getContentTranslationTargets({
+      languages,
+      targets: [{ kind: value.inherited ? "variant" : "product", id: value.id }],
+    })
+    .catch(() => undefined);
+}
+
+export function productTranslations(
   parent: object,
   languages: string[],
   value: FormTranslationValue & { name: string },
+  page: TranslationItemPage | undefined,
+  parentDescriptions: Texts | null | undefined,
   done: (value: FormTranslationValue) => void,
   cancel: () => void,
 ) {
   const product = { kind: "product", id: "", name: value.name, owners: null } as const;
-  const item: TranslationItem = {
+  const item: TranslationItem = page?.rows[0] ?? {
     ...product,
     cells: languages.map((language) => ({
       ...product,
@@ -50,7 +67,9 @@ export function newProductTranslations(
   };
   return html`<dashboard-form-translations
     .draftParent=${parent}
-    .config=${{ languages, defaultLanguage: languages[0] }}
+    .config=${page?.config ?? { languages, defaultLanguage: languages[0] }}
+    .offers=${page?.offers ?? []}
+    .parentDescriptions=${parentDescriptions}
     .item=${item}
     .value=${value}
     .done=${done}

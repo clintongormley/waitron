@@ -1,5 +1,5 @@
 import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
-import { newProductTranslations } from "./form-translations.js";
+import { productTranslations, readProductTranslations } from "./form-translations.js";
 import {
   comparableDeclarations,
   declarationWarning,
@@ -438,6 +438,7 @@ export class ProductEditor extends LitElement {
   ) => string | null;
   @property({ attribute: false }) variantId: string | null = null;
   readonly #variantSelection = new ProductVariantSelection(this);
+  @state() private translationPage?: import("@waitron/menu").TranslationItemPage | null;
   @state() private translationsOpen = false;
   @state() private variantOpen = false;
   @state() private variantIndex: number | null = null;
@@ -507,7 +508,13 @@ export class ProductEditor extends LitElement {
             ...emptyDraft(this.defaultTakeawayVatRate),
             categoryId: this.newCategoryId,
           };
-      this.generation++;
+      const generation = ++this.generation;
+      const pending = this.open && readProductTranslations(this.api, this.locales, this.draft);
+      this.translationPage = pending ? null : undefined;
+      if (pending)
+        void pending.then((page) => {
+          if (generation === this.generation) this.translationPage = page;
+        });
       this.#vatSchedule.reset(this.value);
       this.translationsOpen = false;
       this.imageOpen = false;
@@ -577,7 +584,6 @@ export class ProductEditor extends LitElement {
     this.#focusField = null;
     void this.focusField(name);
   }
-  /** Wait for a folded section to show its field before focusing it. */
   async focusField(name: string): Promise<void> {
     await this.updateComplete;
     if (name === "product-color") {
@@ -610,7 +616,6 @@ export class ProductEditor extends LitElement {
     field.focus();
   }
 
-  /** The photo control has no input of its own; its button is where a refused photo puts focus. */
   private async focusImage(): Promise<void> {
     const appearance = this.shadowRoot?.querySelector("dashboard-product-appearance");
     await appearance?.focusImage();
@@ -688,16 +693,8 @@ export class ProductEditor extends LitElement {
     const refresh = this.declarations?.error;
     return { errors, fieldKeys, rows, bottom: refresh ? [message, refresh] : message };
   }
-  /**
-   * The reported problems that belong to a variant ROW, against the variant OBJECT rather than its
-   * position: a reorder rewrites the array without revalidating, so a problem held against an index
-   * would move onto whichever variant landed there and leave the offending one unmarked.
-   *
-   * Editing or toggling a variant replaces its object and so drops its mark, which is right: that
-   * verdict was about the value the row no longer holds.
-   */
+  /** Key by object so a reorder keeps each problem with its variant. */
   #variantProblems = new Map<EditorVariant, string>();
-  /** The refusal keys held against a variant row; a key naming no variant stays a form message. */
   #variantRefusalKeys: ReadonlySet<string> = new Set();
   private recordVariantProblems(): void {
     const problems = new Map<EditorVariant, string>();
@@ -712,7 +709,6 @@ export class ProductEditor extends LitElement {
     this.#variantProblems = problems;
     this.#variantRefusalKeys = keys;
   }
-  /** The form's own checks run on the variants as they now stand, so they follow a reorder. */
   private variantRows(local: Record<string, string>): Record<number, string> {
     const rows: Record<number, string> = {};
     this.draft.variants.forEach((variant, index) => {
@@ -727,7 +723,6 @@ export class ProductEditor extends LitElement {
   private get language() {
     return this.locales[0] ?? "en";
   }
-  /** The parent's values, on a variant's own page; null on a product of its own. */
   private get inherited() {
     return this.value?.inherited ?? null;
   }
@@ -829,7 +824,6 @@ export class ProductEditor extends LitElement {
       new CustomEvent("wt-create-related", { detail: { kind }, bubbles: true, composed: true }),
     );
   }
-  /** A nested create returns through the composing screen, without reseeding the product. */
   selectRelated(kind: ProductChildKind, id: string): void {
     if (kind === "unit") {
       this.change("unitId", id);
@@ -925,6 +919,8 @@ export class ProductEditor extends LitElement {
     value.name = value.name.trim();
     value.kitchenName = value.kitchenName?.trim() || null;
     value.customerName = translations(value.customerName ?? {});
+    for (const edit of value.reviewedNames?.edits ?? [])
+      edit.text = value.customerName?.[edit.language] ?? null;
     value.description = translations(value.description ?? {});
     return value;
   }
@@ -1294,7 +1290,7 @@ export class ProductEditor extends LitElement {
         undefined,
         { textarea: { readValue: () => this.draft.description ?? {} } },
       )}
-      ${!this.draft.id && this.locales.length > 1 ? html`<wt-button variant="secondary" ?disabled=${this.suspended} @click=${() => (this.translationsOpen = true)}>${t("content_languages.edit_translations")}</wt-button>` : nothing}
+      ${this.locales.length > 1 ? html`<wt-button variant="secondary" ?disabled=${this.suspended || this.translationPage === null} @click=${() => (this.translationsOpen = true)}>${t("content_languages.edit_translations")}</wt-button>` : nothing}
     </fieldset>`;
   }
 
@@ -1353,7 +1349,6 @@ export class ProductEditor extends LitElement {
     </fieldset>`;
   }
 
-  /** A variant is ordered as its product is, so it has no ordering of its own. */
   private orderingSummary(): SummaryField[] {
     if (this.inherited || this.draft.ordering === "public") return [];
     return [
@@ -1361,7 +1356,6 @@ export class ProductEditor extends LitElement {
     ];
   }
 
-  /** One row per Details group with something set, each cut after two lines. */
   private detailsSummaryRows(): { fields: SummaryField[]; lines: number }[] {
     return [
       this.kitchenSummary(),
@@ -1449,7 +1443,6 @@ export class ProductEditor extends LitElement {
     ></wt-segmented-control>`;
   }
 
-  /** The unit dropdown and Add unit, drawn only while the chooser is open. */
   private renderUnit() {
     const each = t("editor.unit_chooser_each");
     return html`<wt-combobox
@@ -1963,11 +1956,14 @@ export class ProductEditor extends LitElement {
       ${this.inherited === null ? this.renderUnitChooser() : nothing}
       ${
         this.open && this.translationsOpen
-          ? newProductTranslations(
+          ? productTranslations(
               this,
               this.locales,
               this.draft,
+              this.translationPage ?? undefined,
+              this.inherited?.description,
               (value) => {
+                if (value.reviewedNames) this.change("reviewedNames", value.reviewedNames);
                 this.change("customerName", value.customerName);
                 this.change("description", value.description);
                 this.translationsOpen = false;

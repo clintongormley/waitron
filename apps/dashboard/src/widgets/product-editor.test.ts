@@ -1309,6 +1309,67 @@ it("the takeaway VAT appears in Details' line, not in the price card", async () 
   expect(section(el, "price").textContent).not.toContain(t("editor.takeaway_vat"));
 });
 
+it.each(["product", "variant"] as const)(
+  "sends a waiting name only with the saved %s's own Save",
+  async (kind) => {
+    const value = kind === "product" ? saved : glass;
+    const target = { kind, id: value.id };
+    const language = kind === "product" ? "es" : "en";
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => (release = resolve));
+    const el = await mountWithPhoto({
+      value: { ...value, customerName: null },
+      locales: ["en", "es"],
+      api: {
+        imageLibraryRequest: async () => ({ images: [], total: 0, unusedTotal: 0 }),
+        getContentTranslationTargets: async ({
+          targets: [ref],
+          languages,
+        }: {
+          targets: (typeof target)[];
+          languages: string[];
+        }) => {
+          await pending;
+          const cells = languages.map((language) => ({
+            ...ref,
+            field: "name",
+            language,
+            expected: "saved",
+            eligible: true,
+            text: null,
+            inheritedText: null,
+          }));
+          const cell = cells.find((c) => c.language === language)!;
+          return {
+            rows: [{ ...ref, name: value.name, cells }],
+            offers: [{ ...cell, id: "offer", itemId: ref!.id, cell, text: "Suggested coffee" }],
+            config: { defaultLanguage: "en", languages },
+          };
+        },
+      } as never,
+    });
+    const submit = vi.fn();
+    el.addEventListener("wt-submit", submit);
+    await openSection(el, "details");
+    const edit = page.getByRole("button", { name: t("content_languages.edit_translations") });
+    expect(edit.element().matches(":disabled, [aria-disabled=true], [disabled]")).toBe(true);
+    release();
+    await edit.click({ timeout: 2000 });
+    await page
+      .getByRole("button", { name: t("action.done"), exact: true })
+      .click({ timeout: 2000 });
+    await el.updateComplete;
+    expect(submit).not.toHaveBeenCalled();
+    if (kind === "variant") await input(el, "customer-name-en", "Edited coffee");
+    const text = kind === "variant" ? "Edited coffee" : "Suggested coffee";
+    save(el);
+    expect(submit.mock.calls[0]![0].detail.body).toMatchObject({
+      customerName: { [language]: text },
+      reviewedNames: { edits: [{ ...target, language, field: "name", expected: "saved", text }] },
+    });
+  },
+);
+
 it("stages translations of a new product from Details until the product is saved", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
