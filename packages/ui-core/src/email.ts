@@ -455,7 +455,7 @@ export function bookingSummary(
     BookingEmail["facts"],
     "businessDay" | "arrival" | "until" | "changeUntil" | "holdMinutes"
   >,
-  sameDay = formatWeekdayDate,
+  sameDay: (day: string, locale: string) => string = formatWeekdayDate,
 ) {
   const language = matchLocale(
     [{ range: locale, weight: 1, index: 0 }],
