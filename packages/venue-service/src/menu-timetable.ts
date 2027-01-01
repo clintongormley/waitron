@@ -56,6 +56,7 @@ import {
   readDayPlan,
   resolveZoneClosedDays,
   resolveDepartmentDays,
+  resolveDepartmentsDays,
   type DayPlan,
 } from "./day-resolver.js";
 import {
@@ -905,19 +906,22 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
   );
   const zones = await readZoneClosedTimes(tx, cutover, seasonList);
   const zoneOrder = new Map(zones.map(({ id }, index) => [id, index]));
-  const plan =
-    moment === null ? undefined : await readDayPlan(tx, [moment.businessDay], seasonList);
-  const runningPeriods = new Map<
-    string,
-    { runningPeriodId: string | null; runningPeriodEndsAt?: string }
-  >();
-  if (plan !== undefined) {
-    for (const { id } of departmentRows) {
-      const { periodId, keepOpen } = await resolveDepartmentService(tx, id, at, { clock, plan });
-      runningPeriods.set(id, {
-        runningPeriodId: periodId,
-        ...(keepOpen?.running ? { runningPeriodEndsAt: keepOpen.endsAt } : {}),
-      });
+  const runningPeriods = new Map<string, ServiceRange>();
+  if (moment !== null) {
+    const dates = [moment.businessDay];
+    const plan = await readDayPlan(tx, dates, seasonList);
+    const days = await resolveDepartmentsDays(
+      tx,
+      departmentRows.map(({ id }) => id),
+      dates,
+      clock,
+      plan,
+    );
+    const context = serviceDayContext(clock, moment.businessDay);
+    for (const [id, byDate] of days) {
+      const runs = serviceRuns(byDate.get(moment.businessDay)!.ranges);
+      const running = rangeInForce(runs, moment.minute, cutover, context);
+      if (running !== null) runningPeriods.set(id, running);
     }
   }
   const ids = (await collectionDepartments(tx)).map((c) => c.departmentId);
@@ -932,12 +936,14 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
     seasons: seasonList,
     currentSeasonId,
     departments: departmentRows.map((department) => {
+      const running = runningPeriods.get(department.id);
       const stored = seasonWeeks.get(department.id);
       const weeks = seasonWeekList(seasonList, stored);
       const shape = (week: ServiceRange[][]) => week.map((slots, weekday) => ({ weekday, slots }));
       return {
         ...department,
-        ...(runningPeriods.get(department.id) ?? { runningPeriodId: null }),
+        runningPeriodId: running?.periodId ?? null,
+        ...(running && { runningPeriodEndsAt: running.endsAt }),
         zones: zones
           .filter((zone) => zone.departmentId === department.id)
           .map(({ id, name, seasonWeeks }) => ({ id, name, seasonWeeks })),

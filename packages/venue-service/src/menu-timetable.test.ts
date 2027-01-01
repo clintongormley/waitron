@@ -2421,6 +2421,19 @@ describe("statements", () => {
     expect(statements.filter((text) => text.includes('from "menu_releases"'))).toHaveLength(1);
   });
 
+  it("reads Opening hours without extra queries per department", async () => {
+    const v = await timed();
+    const reads = (count: number) =>
+      statementsOf(async (tx) => {
+        const model = await readOpeningHoursModel(tx, AT);
+        expect(model.departments).toHaveLength(count);
+      });
+    const both = await reads(2);
+    await db.run(sql`update departments set active = false where id = ${v.deli}`);
+    expect(both).toHaveLength((await reads(1)).length);
+    expect(both.filter((text) => text.includes('from "menu_periods"'))).toHaveLength(1);
+  });
+
   it("moves a zone to its new department without accessing retired zone menu tables", async () => {
     const v = await timed();
     const before = await scoped((tx) => readOpeningHoursModel(tx, AT));
