@@ -24,6 +24,7 @@ import {
   cancelBillOnTill,
   cancelBillRequest,
   closeWithoutPayingPath,
+  leaveUnpaidOnTill,
 } from "./testing/cancel-bill.js";
 import {
   cashPayment,
@@ -228,13 +229,8 @@ async function payForItemsPreview(billId: string) {
   );
 }
 
-async function leftUnpaid(billId: string) {
-  const { partyId } = await partyOf(billId);
-  return send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/unpaid-departure`, {
-    billId,
-    expectedPartyRevision: partyRevision(partyId),
-    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, billId))],
-    reason: "Guests left without paying",
+function leftUnpaid(billId: string) {
+  return leaveUnpaidOnTill(venue, billId, {
     override: { personId: venue.adminId, pin: "1234" },
   });
 }

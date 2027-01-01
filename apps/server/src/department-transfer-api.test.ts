@@ -10,7 +10,8 @@ import { closeReopenedBill } from "./bill-reopen-close.js";
 import { readBillEditState } from "./bill-editing.js";
 import { moveSettledBillToCounter } from "./move-bill.js";
 import { TORTE } from "./testing/venue-dessert.js";
-import { cancelBillOnTill } from "./testing/cancel-bill.js";
+import { cancelBillOnTill, leaveUnpaidOnTill } from "./testing/cancel-bill.js";
+import { markServedAtTable } from "./testing/serve-line.js";
 import { reopenBill } from "./bill-reopen.js";
 import { holderOf } from "./parties.js";
 import { paySavedBillInCash, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
@@ -2330,7 +2331,7 @@ describe("department transfer tab lifecycle", () => {
       f.tab = await counterOrder(v, "Water");
       const table = await v.table(randomUUID(), f.az);
       const rootTable = absorbed ? await v.table(randomUUID(), f.az) : table;
-      const party = await withTransaction(suite.db, async (tx) => {
+      await withTransaction(suite.db, async (tx) => {
         const party = await openParty(tx, {
           tableId: table,
           guestCount: null,
@@ -2367,22 +2368,20 @@ describe("department transfer tab lifecycle", () => {
             .where(eq(parties.id, party.partyId));
           // As combineParties does when it closes a party into another.
           await VENUE_SERVICE.rescopeBillNumbers(tx, [f.tab], root.partyId);
-          return root.partyId;
         }
-        return party.partyId;
       });
+      markServedAtTable(suite, f.tab);
       const id = await pendingPartyFixture(f);
       const before = await suite.db.select().from(sales).where(eq(sales.workingOrderId, f.tab));
       await setBuiltInRoleForTest(suite.db, personId, "supervisor");
       try {
-        const departure = await post(f.source.cookie, `/api/parties/${party}/unpaid-departure`, {
-          billId: f.tab,
-          expectedPartyRevision: 0,
-          reason: "Guests left without paying",
-        });
+        const departure = await leaveUnpaidOnTill(
+          { app, cookie: f.source.cookie, db: suite.db },
+          f.tab,
+        );
         expect(departure).toMatchObject({
           status: 200,
-          body: { state: "closed", departures: [{ workingOrderId: f.tab, amount: "2.00" }] },
+          json: { state: "closed", departures: [{ workingOrderId: f.tab, amount: "2.00" }] },
         });
       } finally {
         await setBuiltInRoleForTest(suite.db, personId, "staff");

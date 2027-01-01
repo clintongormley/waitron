@@ -3,6 +3,7 @@ import {
   cancelBillOnTill,
   cancelBillRequest,
   closeWithoutPayingPath,
+  leaveUnpaidOnTill,
 } from "./testing/cancel-bill.js";
 import { cancelItemHttp, cancelItemRequest } from "./testing/cancel-line.js";
 import { expectClosedByButton, pressClose } from "./testing/exactly-paid-fixture.js";
@@ -34,6 +35,7 @@ import {
   tabWith,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { serve } from "./testing/split-after-print-fixture.js";
 import { mountTillApi } from "./till-api.js";
 import { systemClock } from "./till-backend.js";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
@@ -45,7 +47,6 @@ let counterZone: string;
 let counterOffer: (name: string) => string;
 
 const ADMIN_PIN = "1234";
-const REASON = "Left without paying";
 
 // Every case reads NOW, the latest record's time, and builds each clock from it. A case records
 // before its request only at NOW, and a control records a minute inside NOW, so NOW never moves.
@@ -139,13 +140,6 @@ function partyStateOf(partyId: string): string {
     sql`select state from parties where id = ${partyId}`,
   );
   return row!.state;
-}
-
-function revisionOfParty(partyId: string): number {
-  const [row] = venue.db.all<{ revision: number }>(
-    sql`select revision from parties where id = ${partyId}`,
-  );
-  return row!.revision;
 }
 
 async function freshDraft(now: number) {
@@ -353,28 +347,32 @@ describe("a held-order save", () => {
 });
 
 describe("an unpaid departure", () => {
-  function depart(app: Hono, partyId: string, billId: string, pin = ADMIN_PIN) {
-    return send(app, venue.cookie, "POST", `/api/parties/${partyId}/unpaid-departure`, {
-      billId,
-      expectedPartyRevision: revisionOfParty(partyId),
-      reason: REASON,
+  function depart(app: Hono, billId: string, pin = ADMIN_PIN) {
+    return leaveUnpaidOnTill({ app, cookie: venue.cookie, db: venue.db }, billId, {
       override: { personId: venue.adminId, pin },
     });
+  }
+
+  async function servedWine(now: number) {
+    const party = await seatedWith(venueAt(now), "Red wine bottle");
+    expect((await serve(venueAt(now), party, party.tabId)).status).toBe(200);
+    return party;
   }
 
   /** A party whose one owing bill was invoiced when it was placed at the counter. */
   async function withFiledInvoice(now: number) {
     const party = await seatedWith(venueAt(now));
     const placedId = await placedCounterBillMovedTo(venueAt(now), counterZone, party, true);
+    expect((await serve(venueAt(now), party, placedId)).status).toBe(200);
     expect(fiscalRecordCount(venue, placedId)).toBe(1);
     return { party, placedId };
   }
 
   it("records the departure of an open bill a minute inside the last record", async () => {
     const now = nowMs();
-    const party = await seatedWith(venueAt(now), "Red wine bottle");
+    const party = await servedWine(now);
 
-    const answer = await depart(at(now - INSIDE), party.partyId, party.tabId);
+    const answer = await depart(at(now - INSIDE), party.tabId);
 
     expect(answer.status).toBe(200);
     expect(fiscalRecordCount(venue, party.tabId)).toBe(1);
@@ -386,7 +384,7 @@ describe("an unpaid departure", () => {
     const { party, placedId } = await withFiledInvoice(now);
     const records = allRecords();
 
-    const answer = await depart(at(now - INSIDE), party.partyId, placedId);
+    const answer = await depart(at(now - INSIDE), placedId);
 
     expect(answer.status).toBe(200);
     expect(allRecords()).toBe(records);
@@ -396,7 +394,7 @@ describe("an unpaid departure", () => {
 
   it("counts a wrong override PIN before refusing for the clock", async () => {
     const now = nowMs();
-    const party = await seatedWith(venueAt(now), "Red wine bottle");
+    const party = await servedWine(now);
     const behind = now - 10 * MINUTE;
     const app = new Hono();
     mountTillApi(
@@ -416,13 +414,13 @@ describe("an unpaid departure", () => {
     );
 
     for (let i = 0; i < 4; i += 1) {
-      const wrong = await depart(app, party.partyId, party.tabId, "0000");
+      const wrong = await depart(app, party.tabId, "0000");
       expect({ status: wrong.status, code: wrong.json.code }).toEqual({
         status: 401,
         code: "pin.invalid",
       });
     }
-    const throttled = await depart(app, party.partyId, party.tabId);
+    const throttled = await depart(app, party.tabId);
 
     expect({ status: throttled.status, code: throttled.json.code }).toEqual({
       status: 429,

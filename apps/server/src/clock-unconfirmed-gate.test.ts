@@ -690,22 +690,6 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
       grows: ["lookups"],
     };
   },
-  "an unpaid departure": async () => {
-    const { partyId, tabId } = await seatedWith(venue, "Red wine bottle");
-    const [party] = venue.db.all<{ revision: number }>(
-      sql`select revision from parties where id = ${partyId}`,
-    );
-    const body = {
-      billId: tabId,
-      expectedPartyRevision: party!.revision,
-      reason: "Left without paying",
-      override: OVERRIDE(),
-    };
-    return {
-      send: (app) => as(app, "POST", `/api/parties/${partyId}/unpaid-departure`, body),
-      grows: ["departures", "records"],
-    };
-  },
   "a close without paying that takes a dish off a receipt": async () => {
     const party = await seatedWith(venue, "Red wine bottle", "Seafood rice");
     await serve(venue, party, party.tabId, "Seafood rice");

@@ -43,11 +43,13 @@ import {
   cancelBillOnTill,
   cancelBillRequest,
   closeWithoutPayingPath,
+  leaveUnpaidOnTill,
   pressCancelOnTill,
 } from "./testing/cancel-bill.js";
 import { mountTillApi } from "./till-api.js";
 import { billShare, takeReaderBillPayment } from "./testing/bill-payment-fixture.js";
 import { openTillSession } from "./testing/session-device.js";
+import { serve } from "./testing/split-after-print-fixture.js";
 import { markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
 import * as fixture from "./testing/cancel-invoice-venue.js";
@@ -479,16 +481,10 @@ describe("cancelling a placed order whose invoice was issued", () => {
 
   it("refuses a bill its party left without paying, writing nothing and leaving the departure and the debt as they were", async () => {
     const party = await seatedWith(venue, "Small beer");
-    const departed = await send(
-      venue.app,
-      supervisorCookie,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedPartyRevision: party.revision,
-        reason: "Left without paying",
-      },
+    expect((await serve(venue, party, party.tabId)).status).toBe(200);
+    const departed = await leaveUnpaidOnTill(
+      { app: venue.app, cookie: supervisorCookie, db: venue.db },
+      party.tabId,
     );
     expect(departed.status).toBe(200);
     expect(await statusOf(venue, party.tabId)).toBe("placed");
@@ -1318,16 +1314,10 @@ describe("a party's bills name the invoice and its correctives (GET /api/parties
   /** A party's main bill, placed with its invoice issued by the party leaving without paying. */
   async function invoicedPartyBill() {
     const party = await seatedWith(venue, "Small beer");
-    const departed = await send(
-      venue.app,
-      supervisorCookie,
-      "POST",
-      `/api/parties/${party.partyId}/unpaid-departure`,
-      {
-        billId: party.tabId,
-        expectedPartyRevision: party.revision,
-        reason: "Left without paying",
-      },
+    expect((await serve(venue, party, party.tabId)).status).toBe(200);
+    const departed = await leaveUnpaidOnTill(
+      { app: venue.app, cookie: supervisorCookie, db: venue.db },
+      party.tabId,
     );
     expect(departed.status).toBe(200);
     return party;

@@ -17,7 +17,6 @@ import { correctiveRecipientsOf } from "@waitron/fiscal-verifactu/test/invoice-r
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
-import { readBillEditState } from "./bill-editing.js";
 import { readPartyBills } from "./parties.js";
 import {
   inTx,
@@ -27,6 +26,7 @@ import {
   send,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { leaveUnpaidOnTill } from "./testing/cancel-bill.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
 import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
@@ -99,18 +99,10 @@ async function printedBill(): Promise<{ party: Party; saleId: string }> {
 }
 
 async function leftUnpaid(party: Party): Promise<void> {
-  const left = await send(
-    venue.app,
-    adminCookie,
-    "POST",
-    `/api/parties/${party.partyId}/unpaid-departure`,
-    {
-      billId: party.tabId,
-      expectedPartyRevision: await partyRevisionOf(venue, party.tabId),
-      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, party.tabId))],
-      reason: "Left without paying",
-      override: { personId: venue.adminId, pin: "1234" },
-    },
+  const left = await leaveUnpaidOnTill(
+    { app: venue.app, cookie: adminCookie, db: venue.db },
+    party.tabId,
+    { override: { personId: venue.adminId, pin: "1234" } },
   );
   expect(left.status, JSON.stringify(left.json)).toBe(200);
 }
