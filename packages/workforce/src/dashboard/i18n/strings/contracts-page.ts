@@ -92,16 +92,16 @@ const words = {
   },
   extra: {
     en: "Extra hour",
-    es: "Hora adicional",
-    "ca-ES": "Hora addicional",
-    "gl-ES": "Hora adicional",
+    es: "Hora de más",
+    "ca-ES": "Hora de més",
+    "gl-ES": "Hora de máis",
     "eu-ES": "Ordu gehigarria",
   },
   extraIfPaid: {
     en: "Extra hour, if paid",
-    es: "Hora adicional, si se paga",
-    "ca-ES": "Hora addicional, si es paga",
-    "gl-ES": "Hora adicional, se se paga",
+    es: "Hora de más, si se paga",
+    "ca-ES": "Hora de més, si es paga",
+    "gl-ES": "Hora de máis, se se paga",
     "eu-ES": "Ordu gehigarria, ordainduz gero",
   },
   extraRange: {

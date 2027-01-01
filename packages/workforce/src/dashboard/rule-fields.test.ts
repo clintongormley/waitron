@@ -24,6 +24,7 @@ const start = {
 it("keeps a zero limit distinct from off and sends only the rules on the form", () => {
   const draft = fields.ruleDraft({ ...start, maxDayMinutes: null }, start);
   expect(fields.ruleFigures(draft)).toEqual({
+    ...NEUTRAL_WORK_RULES.profileStart,
     maxDayMinutes: null,
     maxWeekMinutes: 2400,
     maxExtraWeekMinutes: 0,

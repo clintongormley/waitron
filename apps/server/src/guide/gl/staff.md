@@ -81,6 +81,10 @@ Compara os valores iniciais do perfil co teu convenio. Se alguén pasa de 30 a 4
 
 Se alguén xa traballaba aquí cando empezaches a usar Waitron, abre **Antes de Waitron** no seu contrato. Escolle desde que día queres contar as horas. Se ves os campos de horas traballadas e vacacións gozadas, conta só as horas e os días desde o inicio dese ano ata o día anterior á data escollida. Se nesa data lle debías tempo libre, indica as horas e os minutos e, en **Para librar ata o**, o último día en que pode librar.
 
+En **Xornada completa, ao ano**, indica cantas horas de máis se compensan primeiro con descanso, como porcentaxe da xornada anual. Ao lado ves cantas horas son. **Devólvense en** fixa o prazo. A mesma porcentaxe e o mesmo prazo valen para as horas que alguén teña que recuperar. Se desactivas o descanso ou escolles pagar as horas, aínda podes fixar o **Máximo por recuperar** e **Recupéranse en**.
+
+Para as horas que superen ese límite, escolle como compensalas en **Horas de máis**. **Gózanse en** fixa o prazo para gozar dese descanso. **Máximo de horas extra pagadas** é un límite á parte. En **Xornada parcial, ao ano**, fixa o límite como porcentaxe das horas do contrato. Para cambiar o descanso dunha soa persoa, escolle **Regras propias → Engade unha regra** no seu contrato.
+
 No perfil de regras, activa **Os festivos descontan días de vacacións** se queres que os festivos que caen nas vacacións conten como días de vacacións. Podes cambialo para unha persoa en **Regras propias**.
 
 En **Descansos e días libres**, escolle **2 días seguidos** se non abondan dous días libres separados. Se pos 6 en **Máximo de días seguidos**, o cadro de quendas avísate do sétimo día, aínda que caia na semana seguinte.
@@ -95,7 +99,7 @@ Pon 5 en **Máximo de horas seguidas**. Se asignas a alguén á barra de 12:00 a
 
 En **Noites e festivos**, fixa o **Horario nocturno** e activa **Avisar das quendas de noite**. Cun horario nocturno de 22:00 a 06:00, unha quenda de 15:00 a 23:15 indica 1 h 15 min de noite.
 
-Se o convenio fixa as horas anuais a xornada completa, escribe esa cifra. Se deixas o campo en branco, Waitron calcúlaas a partir dos días de vacacións. Se dás 90 minutos libres por cada hora adicional, escolle **Líbranse** e escribe **1,5**. En **Noites e festivos**, activa cada plus que pagues e indica a súa porcentaxe.
+Se o convenio fixa as horas anuais a xornada completa, escribe esa cifra. Se deixas o campo en branco, Waitron calcúlaas a partir dos días de vacacións. Se dás 90 minutos libres por cada hora de máis, escolle **Líbranse** e escribe **1,5**. En **Noites e festivos**, activa cada plus que pagues e indica a súa porcentaxe.
 
 Se asignas unha quenda fóra das datas do contrato, o aviso indica cando comeza ou remata o contrato, mesmo sen perfil de regras.
 

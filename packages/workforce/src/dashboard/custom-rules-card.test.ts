@@ -1,3 +1,6 @@
+import { contractsText } from "./i18n/strings/contracts.js";
+import { setLocale } from "@waitron/dashboard-kit";
+import { getCountryPack } from "@waitron/country-packs";
 import { page } from "vitest/browser";
 import { it, expect, onTestFinished } from "vitest";
 import { customRules } from "./custom-rules-card.js";
@@ -370,9 +373,11 @@ it("adds time off without a Check switch and removes the extra hours override", 
     root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("[name=backMinutesPerHour]")!
       .value,
   ).toBe("1");
+  change(root.querySelector("[name=months]")!, "6");
+  await el.updateComplete;
   await press("[data-rule-done]");
-  expect(root.textContent).toContain("Extra hours: Time off · 1 h");
-  await press('[aria-label="Remove: Extra hours: Time off · 1 h"]');
+  expect(root.textContent).toContain("Extra hours: Time off · 1 h · 6 months");
+  await press('[aria-label="Remove: Extra hours: Time off · 1 h · 6 months"]');
   await press("[data-add-rule]");
   await ready();
   expect(
@@ -510,4 +515,143 @@ it("keeps following the profile when Done leaves the holiday switch unchanged", 
   await press("[data-rule-done]");
   expect(button.disabled).toBe(true);
   expect(root.textContent).not.toContain("Public holidays use up holiday days: No");
+});
+
+it("can explicitly give one person the allowance and set a separate paid limit", async () => {
+  const { press, root, save, ready, apply, request, el } = await show();
+  for (const key of ["allowanceEnabled", "maxPaidYearMinutes"]) {
+    await press("[data-add-rule]");
+    await ready();
+    const select =
+      root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("wt-combobox[name=rule]")!;
+    expect(select.options.map((o) => o.value)).toContain(key);
+    change(select, key);
+    await el.updateComplete;
+    const toggle = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=" + key + "]",
+    )!;
+    if (!toggle.checked) toggle.shadowRoot!.querySelector("input")!.click();
+    await el.updateComplete;
+    if (key === "maxPaidYearMinutes") {
+      change(root.querySelector("wt-number-stepper[name=maxPaidYearMinutes]")!, "35.5");
+      await el.updateComplete;
+    }
+    await press("[data-rule-done]");
+  }
+  await save();
+  await ready();
+  await apply();
+  expect(request).toHaveBeenCalledWith("/management-api/contracts/ana", "PUT", {
+    revision: 1,
+    contracts: [
+      {
+        ...original,
+        terms: [
+          first,
+          {
+            ...first,
+            id: null,
+            startsOn: "2026-01-10",
+            differences: { minRestMinutes: 600, allowanceEnabled: true, maxPaidYearMinutes: 2130 },
+          },
+        ],
+      },
+    ],
+  });
+});
+
+it.each([
+  { fullTime: true, expected: true },
+  { fullTime: false, expected: false },
+  { fullTime: true, expected: false, paid: true },
+  { fullTime: true, expected: false, disabled: true },
+  { fullTime: true, expected: false, empty: true },
+  { fullTime: true, expected: true, neutral: true },
+])(
+  "keeps the inherited allowance on Done for %j",
+  async ({ fullTime, expected, paid, disabled, empty, neutral }) => {
+    const figures = {
+      ...getCountryPack("ES")!.work!.profileStart,
+      allowanceEnabled: disabled ? false : neutral || !fullTime ? true : null,
+      ...(empty && { yearToleranceBasisPoints: null }),
+    };
+    const { root, press, ready, el } = await show(
+      [
+        {
+          ...original,
+          terms: [
+            {
+              ...first,
+              fullTime,
+              differences: paid
+                ? { extraHours: { ...figures.extraHours, kind: "paid" } }
+                : first.differences,
+            },
+          ],
+        },
+      ],
+      "light",
+      undefined,
+      [],
+      false,
+      {
+        countryCode: neutral ? "" : "ES",
+        profiles: [
+          {
+            id: "floor",
+            name: "Floor",
+            versions: [{ id: "start", startsOn: "0001-01-01", figures }],
+          },
+        ],
+      },
+    );
+    await press("[data-add-rule]");
+    await ready();
+    change(root.querySelector("[name=rule]")!, "allowanceEnabled");
+    await el.updateComplete;
+    const toggle = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=allowanceEnabled]",
+    )!;
+    expect(toggle.checked).toBe(expected);
+    expect(toggle.closest("wt-modal")!.querySelector("dd")!.textContent).toContain(
+      expected ? "Yes" : "No",
+    );
+    await press("[data-rule-done]");
+    expect(root.querySelectorAll("[data-remove-rule]")).toHaveLength(1);
+  },
+);
+
+it("names the part-time year separately using the pack's term", async () => {
+  const { root, press, ready } = await show();
+  setLocale("es");
+  await press("[data-add-rule]");
+  await ready();
+  const options = root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=rule]")!.options;
+  const label = options.find((o) => o.value === "maxAdditionalYearBasisPoints")!.label;
+  const part = getCountryPack("ES")!.additionalYearLabel!.es;
+  expect(label).toContain(part);
+  expect(label).not.toBe(part);
+});
+
+it("names the part-time year in contract Changes and the planned change", async () => {
+  const terms = [first, planned].map((row, i) => ({
+    ...row,
+    differences: { maxAdditionalYearBasisPoints: i ? 2500 : 3000 },
+  }));
+  const { root, el, type, save } = await show([{ ...original, terms }]);
+  setLocale("es");
+  await type("hours", "20");
+  const label = getCountryPack("ES")!.additionalYearLabel!.es;
+  expect(root.querySelector("wt-menu-row")!.description).toContain(label);
+  await save();
+  await el.updateComplete;
+  expect(root.querySelectorAll("wt-modal")[1]!.textContent).toContain(label);
+});
+
+it("identifies part time outside the card even without a country term", async () => {
+  await show();
+  setLocale("es");
+  expect(customRules({ maxAdditionalYearBasisPoints: 2500 })[0]!.text).toContain(
+    contractsText("partYear"),
+  );
 });

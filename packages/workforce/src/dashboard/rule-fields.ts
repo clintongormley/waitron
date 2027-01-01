@@ -7,6 +7,7 @@ import {
 } from "@waitron/shared";
 import { getCountryPack } from "@waitron/country-packs";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
+import { profileYearLimits } from "../hours-year.js";
 import { hoursInYear } from "../work-cost.js";
 import { html, nothing } from "lit";
 import type { CountryPack, DaysOffPattern, RuleFigures } from "@waitron/country";
@@ -19,6 +20,10 @@ import { contractsText as t } from "./i18n/strings/contracts.js";
 
 const patterns: DaysOffPattern[] = ["two_together", "day_and_half", "two_days", "day_and_half_day"];
 const labels = {
+  maxPaidYearMinutes: "paidYear",
+  makeUpMonths: "givenWithin",
+  yearToleranceBasisPoints: "yearPercent",
+  maxAdditionalYearBasisPoints: "additionalYear",
   maxDayMinutes: "dayLimit",
   maxWeekMinutes: "week",
   maxExtraWeekMinutes: "extraLimit",
@@ -40,6 +45,7 @@ const mostHours: Partial<Record<NumberKey, number>> = {
 type NumericField = { on: boolean; value: string };
 type CostRules = Pick<
   RuleFigures,
+  | "allowanceEnabled"
   | "night"
   | "holidayExtraBasisPoints"
   | "fullTimeYearMinutes"
@@ -49,6 +55,7 @@ type CostRules = Pick<
 >;
 
 function costRules({
+  allowanceEnabled,
   night,
   holidayExtraBasisPoints,
   fullTimeYearMinutes,
@@ -57,6 +64,7 @@ function costRules({
   extraHours,
 }: CostRules): CostRules {
   return {
+    allowanceEnabled,
     night,
     holidayExtraBasisPoints,
     fullTimeYearMinutes,
@@ -72,6 +80,7 @@ export type RuleDraft = Record<NumberKey, NumericField> &
     holidayExtraBasisPointsInput?: string | undefined;
     yearInput?: string | undefined;
     daysInput?: string | undefined;
+    monthsInput?: string | undefined;
     backHours?: string | undefined;
     allowed: boolean;
     daysOff: { on: boolean; value: DaysOffPattern | null };
@@ -89,9 +98,11 @@ export function ruleDraft(figures: RuleFigures, start: RuleFigures): RuleDraft {
         amount === null
           ? ""
           : String(
-              key === "maxDaysInRow" || key === "noticeDays"
+              key === "maxDaysInRow" || key === "noticeDays" || key === "makeUpMonths"
                 ? amount
-                : Number((amount / 60).toFixed(2)),
+                : percentage(key)
+                  ? amount / 100
+                  : Number((amount / 60).toFixed(2)),
             ),
     };
   }
@@ -103,9 +114,26 @@ export function ruleDraft(figures: RuleFigures, start: RuleFigures): RuleDraft {
   };
 }
 
+function percentage(key?: NumberKey | "daysOff") {
+  return key === "yearToleranceBasisPoints" || key === "maxAdditionalYearBasisPoints";
+}
+function monthsValue(value: string) {
+  const count = Number(value);
+  return /^\d+$/.test(value) && Number.isSafeInteger(count) ? count : undefined;
+}
+function extraMonths(draft: RuleDraft) {
+  return draft.extraHours.kind === "paid" || draft.monthsInput === undefined
+    ? draft.extraHours.months
+    : monthsValue(draft.monthsInput);
+}
 function numberValue({ on, value }: NumericField, key?: NumberKey) {
   if (!on) return null;
   const hours = Number(parseDecimalInput(value) ?? NaN);
+  if (key === "makeUpMonths") return monthsValue(value);
+  if (percentage(key)) {
+    const points = Math.round(hours * 100);
+    return /^\d+(?:[.,]\d{1,2})?$/.test(value) && Number.isSafeInteger(points) ? points : undefined;
+  }
   if (key === "noticeDays") return validNoticeDays(hours) ? hours : undefined;
   if (key === "maxDaysInRow")
     return Number.isInteger(hours) && hours >= 1 && hours <= 14 ? hours : undefined;
@@ -125,8 +153,10 @@ function invalidBackHours(draft: RuleDraft) {
   return backMinutes(draft) < 60;
 }
 
-export function extraSummary({ kind, backMinutesPerHour }: RuleFigures["extraHours"]) {
-  return kind === "paid" ? t(kind) : t(kind) + " · " + formatDayLength(backMinutesPerHour);
+export function extraSummary({ kind, backMinutesPerHour, months }: RuleFigures["extraHours"]) {
+  return kind === "paid"
+    ? t(kind)
+    : [t(kind), formatDayLength(backMinutesPerHour), months + " " + monthUnit(months)].join(" · ");
 }
 
 export function extraFields(
@@ -137,6 +167,7 @@ export function extraFields(
 ) {
   const { extraHours } = draft;
   const key = "backMinutesPerHour";
+  const months = draft.monthsInput ?? String(extraHours.months);
   const value = draft.backHours ?? String(Number((extraHours.backMinutesPerHour / 60).toFixed(2)));
   return html`<div class="rule">
       ${custom ? nothing : html`<span>${t("extraHours")}</span>`}
@@ -158,29 +189,55 @@ export function extraFields(
       extraHours.kind === "paid"
         ? nothing
         : html`<div class="rule">
-            ${custom ? nothing : html`<span>${t("backHours")}</span>`}
-            <wt-number-stepper
-              required
-              ?hide-label=${!custom}
-              name=${key}
-              label=${t("backHours")}
-              unit="h"
-              .min=${1}
-              .step=${0.5}
-              .decimalLocale=${currentLocale()}
-              .value=${value}
-              .decreaseLabel=${(name: string) => t("decrease").replace("{label}", name)}
-              .increaseLabel=${(name: string) => t("increase").replace("{label}", name)}
-              .error=${invalidBackHours(draft) && (value ? feedback.checksNumber(key) : feedback.attempted) ? (value ? t("atLeastOne") : EMPTY_REQUIRED) : ""}
-              @focusout=${() => feedback.leaveNumber(key)}
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                feedback.editNumber(key);
-                edit({ ...draft, backHours: event.detail.value });
-              }}
-            ></wt-number-stepper>
-          </div>`
+              ${custom ? nothing : html`<span>${t("backHours")}</span>`}
+              <wt-number-stepper
+                required
+                ?hide-label=${!custom}
+                name=${key}
+                label=${t("backHours")}
+                unit="h"
+                .min=${1}
+                .step=${0.5}
+                .decimalLocale=${currentLocale()}
+                .value=${value}
+                .decreaseLabel=${(name: string) => t("decrease").replace("{label}", name)}
+                .increaseLabel=${(name: string) => t("increase").replace("{label}", name)}
+                .error=${invalidBackHours(draft) && (value ? feedback.checksNumber(key) : feedback.attempted) ? (value ? t("atLeastOne") : EMPTY_REQUIRED) : ""}
+                @focusout=${() => feedback.leaveNumber(key)}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  event.stopPropagation();
+                  feedback.editNumber(key);
+                  edit({ ...draft, backHours: event.detail.value });
+                }}
+              ></wt-number-stepper>
+            </div>
+            <div class="rule">
+              ${custom ? nothing : html`<span>${t("takenWithin")}</span>`}
+              <wt-number-stepper
+                required
+                ?hide-label=${!custom}
+                name="months"
+                label=${t("takenWithin")}
+                .value=${months}
+                .min=${0}
+                .decimalLocale=${currentLocale()}
+                unit=${monthUnit(Number(months))}
+                .decreaseLabel=${(name: string) => t("decrease").replace("{label}", name)}
+                .increaseLabel=${(name: string) => t("increase").replace("{label}", name)}
+                .error=${extraMonths(draft) === undefined && (months ? feedback.checksNumber("months") : feedback.attempted) ? (months ? t("wholeMonths") : EMPTY_REQUIRED) : ""}
+                @focusout=${() => feedback.leaveNumber("months")}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  event.stopPropagation();
+                  feedback.editNumber("months");
+                  edit({ ...draft, monthsInput: event.detail.value });
+                }}
+              ></wt-number-stepper>
+            </div>`
     }`;
+}
+
+export function monthUnit(n: number) {
+  return t(n === 1 ? "oneMonth" : "manyMonths");
 }
 
 export function annualField(
@@ -276,6 +333,8 @@ export function ruleFigures(draft: RuleDraft) {
   if (Number.isNaN(draft.holidayDays) || Number.isNaN(draft.fullTimeYearMinutes)) return undefined;
   if (draft.daysOff.on && !draft.daysOff.value) return undefined;
   if (invalidBackHours(draft) || nightErrors(draft.night).length) return undefined;
+  const months = extraMonths(draft);
+  if (months === undefined) return undefined;
   const split: RuleFigures["split"] = {
     allowed: draft.allowed,
     minPartMinutes: null,
@@ -286,7 +345,7 @@ export function ruleFigures(draft: RuleDraft) {
   const figures: Partial<RuleFigures> & { split: RuleFigures["split"] } = {
     split,
     ...costRules(draft),
-    extraHours: { ...draft.extraHours, backMinutesPerHour: backMinutes(draft) },
+    extraHours: { ...draft.extraHours, months, backMinutesPerHour: backMinutes(draft) },
     daysOff: draft.daysOff.on ? draft.daysOff.value : null,
   };
   for (const key of Object.keys(labels) as NumberKey[]) {
@@ -304,6 +363,7 @@ export function invalidFields(draft: RuleDraft) {
     (key) => (draft.allowed || !isSplitLimit(key)) && numberValue(draft[key], key) === undefined,
   );
   if (draft.daysOff.on && !draft.daysOff.value) invalid.push("daysOff");
+  if (extraMonths(draft) === undefined) invalid.push("months");
   if (invalidBackHours(draft)) invalid.push("backMinutesPerHour");
   if (Number.isNaN(draft.holidayDays)) invalid.push("holidayDays");
   if (Number.isNaN(draft.fullTimeYearMinutes)) invalid.push("fullTimeYearMinutes");
@@ -348,16 +408,32 @@ export function ruleField(
   feedback?: FormFeedback,
   switchLabel?: string,
   fieldLabel?: string,
+  labelOverride?: string,
 ) {
   const field = draft[key];
-  const label = t(key === "daysOff" ? key : labels[key]);
+  if (key === "yearToleranceBasisPoints" || key === "maxAdditionalYearBasisPoints")
+    return percentField(key, draft, edit, feedback!, switchLabel);
+  const label =
+    labelOverride ??
+    t(
+      key === "maxExtraWeekMinutes" && !switchLabel
+        ? "weeklyExtra"
+        : key === "daysOff"
+          ? key
+          : labels[key],
+    );
   const stretch = key === "maxStretchMinutes";
   const notice = key === "noticeDays";
   const days = notice || key === "maxDaysInRow";
   const most = key === "daysOff" ? undefined : mostHours[key];
-  const refusal = most
-    ? contractText("range").replace("{max}", String(most))
-    : t(notice ? "noticeRange" : days ? "dayRange" : stretch ? "stretchRange" : "positiveHours");
+  const refusal =
+    key === "makeUpMonths"
+      ? t("wholeMonths")
+      : most
+        ? contractText("range").replace("{max}", String(most))
+        : t(
+            notice ? "noticeRange" : days ? "dayRange" : stretch ? "stretchRange" : "positiveHours",
+          );
   const change = (patch: { on: boolean } | { value: string }) =>
     edit({ ...draft, [key]: { ...field, ...patch } });
   return html`<div class="rule">
@@ -395,10 +471,10 @@ export function ruleField(
               ?hide-label=${!switchLabel}
               name=${key}
               label=${fieldLabel ?? label}
-              unit=${days ? dayUnit(Number(field.value)) : "h"}
+              unit=${key === "makeUpMonths" ? monthUnit(Number(field.value)) : days ? dayUnit(Number(field.value)) : "h"}
               .min=${days ? 1 : stretch ? 0.5 : 0}
               .max=${notice ? 60 : days ? 14 : stretch ? 24 : (most ?? null)}
-              .step=${days ? 1 : 0.5}
+              .step=${days || key === "makeUpMonths" ? 1 : 0.5}
               .decimalLocale=${currentLocale()}
               .value=${field.value}
               .decreaseLabel=${(name: string) => t("decrease").replace("{label}", name)}
@@ -553,6 +629,9 @@ export function splitFields(
 // A change of date carries edits onto the rules already in force there.
 export function carryEdits(base: RuleDraft, edited: RuleDraft, target: RuleDraft) {
   const result = { ...target };
+  if (base.allowanceEnabled !== edited.allowanceEnabled)
+    result.allowanceEnabled = edited.allowanceEnabled;
+  if (extraMonths(base) !== extraMonths(edited)) result.monthsInput = edited.monthsInput;
   if (base.publicHolidaysUseLeave !== edited.publicHolidaysUseLeave)
     result.publicHolidaysUseLeave = edited.publicHolidaysUseLeave;
   if (base.holidayDays !== edited.holidayDays) {
@@ -738,4 +817,112 @@ export function holidaySwitch(draft: RuleDraft, edit: (next: RuleDraft) => void)
       }}
     ></wt-switch>
   </div>`;
+}
+
+export function draftAllowance(draft: RuleDraft, code?: string) {
+  const country = getCountryPack(code ?? "")?.work ?? NEUTRAL_WORK_RULES;
+  const figures = {
+    ...country.profileStart,
+    ...costRules(draft),
+    yearToleranceBasisPoints:
+      numberValue(draft.yearToleranceBasisPoints, "yearToleranceBasisPoints") ?? null,
+  };
+  const limits = profileYearLimits(
+    { fullTime: true, minutesPerWeek: country.fullTimeWeekMinutes, figures },
+    country,
+  );
+  return {
+    ...limits,
+    on:
+      limits.canEnable &&
+      (draft.allowanceEnabled ?? limits.byDefault) &&
+      draft.yearToleranceBasisPoints.on,
+  };
+}
+export function percentField(
+  key: "yearToleranceBasisPoints" | "maxAdditionalYearBasisPoints",
+  draft: RuleDraft,
+  edit: (draft: RuleDraft) => void,
+  feedback: FormFeedback,
+  custom?: string,
+  allowance?: ReturnType<typeof draftAllowance>,
+  countryCode?: string,
+) {
+  const first = key === "yearToleranceBasisPoints";
+  const field = draft[key];
+  const local = !first && !custom && getCountryPack(countryCode ?? "")?.additionalYearLabel;
+  const label = local ? pickLocale(local) : t(first && !custom ? "firstBack" : labels[key]);
+  const hours = (allowance?.shortfallMinutes ?? 0) / 60;
+  const on = allowance?.on ?? field.on;
+  const short = allowance && !on;
+  const change = (patch: Partial<NumericField>) =>
+    edit({
+      ...draft,
+      ...(short && allowance.byDefault && { allowanceEnabled: false }),
+      [key]: { ...field, ...patch },
+    });
+  const toggle = html`<wt-switch
+    name=${key}
+    label=${custom ?? label}
+    .checked=${on}
+    @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+      event.stopPropagation();
+      const checked = event.detail.checked;
+      if (first && !custom)
+        edit({
+          ...draft,
+          allowanceEnabled: checked ? (allowance?.byDefault ? null : true) : false,
+          yearToleranceBasisPoints: checked ? { ...field, on: true } : field,
+        });
+      else change({ on: checked });
+    }}
+  ></wt-switch>`;
+  const input = html`<div class="share">
+    ${allowance && on ? html`<span>${t("upToYear")}</span>` : nothing}
+    <wt-price-input
+      ?required=${!short}
+      ?hide-label=${!custom}
+      name=${key}
+      label=${short ? t("makeUpLimit") : custom ? t("percentage") : label}
+      fixed-unit
+      unit="%"
+      .value=${field.on ? field.value : ""}
+      .decimalLocale=${currentLocale()}
+      .error=${numberValue(field, key) === undefined && (field.value ? feedback.checksNumber(key) : feedback.attempted) ? (field.value ? t("premiumRange") : EMPTY_REQUIRED) : ""}
+      @focusout=${() => feedback.leaveNumber(key)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => {
+        event.stopPropagation();
+        feedback.editNumber(key);
+        change({ value: event.detail.value, on: !short || !!event.detail.value });
+      }}
+    ></wt-price-input>
+    ${custom ? nothing : !first ? html`<span>${t("contractShare")}</span>` : hours ? html`<span>${hours} h</span>` : nothing}
+  </div>`;
+  return html`
+    ${allowance && !allowance.canEnable ? nothing : html`<div class="rule">${toggle}${on ? input : nothing}</div>`}
+    ${short ? html`<div class="rule"><span>${t("makeUpLimit")}</span>${input}</div>` : nothing}
+  `;
+}
+
+export const yearlyLabels = {
+  allowanceEnabled: "allowance",
+  yearToleranceBasisPoints: "yearPercent",
+  maxAdditionalYearBasisPoints: "additionalYear",
+  makeUpMonths: "annualMonths",
+  maxPaidYearMinutes: "annualPaid",
+} as const;
+export function additionalLabel(code?: string) {
+  const local = getCountryPack(code ?? "")?.additionalYearLabel;
+  return local
+    ? t("annualPart").replace("{limit}", pickLocale(local))
+    : t("partYear") + " · " + t("additionalYear");
+}
+export function yearlyText(key: keyof typeof yearlyLabels, values: Partial<RuleFigures>) {
+  if (key === "allowanceEnabled")
+    return t(values[key] == null ? "automatic" : values[key] ? "yes" : "no");
+  if (key === "yearToleranceBasisPoints" || key === "maxAdditionalYearBasisPoints")
+    return values[key] == null ? t("off") : formatPercent(values[key] / 100, currentLocale());
+  if (key === "makeUpMonths")
+    return values[key] == null ? t("off") : values[key] + " " + monthUnit(values[key]);
+  return values[key] == null ? t("off") : formatDayLength(values[key], currentLocale());
 }

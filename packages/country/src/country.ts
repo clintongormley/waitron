@@ -225,7 +225,7 @@ export interface CountryDemoIdentity {
   readonly dataSet?: string;
 }
 
-type HolidayPayText = {
+type WorkRuleText = {
   en: string;
   es: string;
   "ca-ES": string;
@@ -235,7 +235,8 @@ type HolidayPayText = {
 };
 
 export interface CountryPack {
-  readonly holidayPayWarning?: { note: HolidayPayText; summary: HolidayPayText };
+  readonly additionalYearLabel?: WorkRuleText;
+  readonly holidayPayWarning?: { note: WorkRuleText; summary: WorkRuleText };
   readonly work?: CountryWorkRules;
   readonly countryCode: string;
   readonly defaultLocale: string;

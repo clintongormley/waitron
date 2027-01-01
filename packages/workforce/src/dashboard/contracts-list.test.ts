@@ -1,3 +1,4 @@
+import { getCountryPack } from "@waitron/country-packs";
 import { contractsList } from "./contracts-list.js";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -8,7 +9,7 @@ import { first, original, planned } from "../../test/contract-window.js";
 
 import type { PersonLimit } from "../person-limits.js";
 
-async function list(width = 1280, limits: PersonLimit[] = [], allowed = false) {
+async function list(width = 1280, limits: PersonLimit[] = [], allowed = false, locale = "en") {
   sessionStorage.removeItem("waitron.contracts.table");
   const previous = currentLocale();
   const host = document.createElement("div");
@@ -17,7 +18,7 @@ async function list(width = 1280, limits: PersonLimit[] = [], allowed = false) {
     sessionStorage.removeItem("waitron.contracts.table");
     setLocale(previous);
   });
-  setLocale("en");
+  setLocale(locale);
   await page.viewport(width, 800);
   document.body.append(host);
   applyTokens(host);
@@ -32,6 +33,7 @@ async function list(width = 1280, limits: PersonLimit[] = [], allowed = false) {
   };
   const next = { ...planned, profileId: "kitchen", pay: yearly };
   const data = {
+    countryCode: "ES",
     ...(allowed && { socialSecurityBasisPoints: 0 }),
     today: "2026-01-10",
     profiles: [
@@ -72,6 +74,7 @@ async function list(width = 1280, limits: PersonLimit[] = [], allowed = false) {
             terms: [
               {
                 ...first,
+                differences: { maxAdditionalYearBasisPoints: 2500 },
                 pay: { ...yearly, unit: "hour" as const, amountCents: 1200, toCheck: false },
               },
               next,
@@ -228,4 +231,9 @@ it("keeps the current wage but flags later terms, excluding ended contracts", as
   expect(row("cal")?.textContent).toContain("€22,400.00 a year");
   expect(row("dee")?.textContent).toContain("Ended 20 Dec");
   expect(row("dee")?.textContent).not.toContain("Hours changed, check the pay");
+});
+
+it("names the first personal limit with the country term", async () => {
+  const { row } = await list(1280, [], false, "es");
+  expect(row("eve")?.textContent).toContain(getCountryPack("ES")!.additionalYearLabel!.es);
 });

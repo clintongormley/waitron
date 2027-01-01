@@ -119,6 +119,10 @@ Check the profile’s starting figures against your agreement. If someone goes f
 
 If someone worked here before you started using Waitron, open **Before Waitron** in their contract. Choose the day you want to count from. If you see fields for hours worked and holidays taken, enter just the hours and days from the start of that year up to the day before the date you chose. If you owed the person time off on that date, enter the hours and minutes and set **To be taken by** to the last day they can take it.
 
+In **Full time, in a year**, set how many extra hours you first give back as time off, as a percentage of the full-time year. You’ll see the hours beside it. **Given back within** sets the deadline. The same percentage and deadline apply to hours someone still has to make up. If you switch off time off or choose **Paid**, you can still set **Most to make up** and **Made up within**.
+
+For hours beyond that allowance, choose how to compensate them under **Extra hours**. **To be taken within** sets the deadline for taking that time off. **Most paid extra hours** is a separate limit. In **Part time, in a year**, set the limit as a percentage of the person’s contracted hours. To change the allowance for one person, open **Custom rules** in their contract and choose **Add rule**.
+
 In the rule profile, switch on **Public holidays use up holiday days** if public holidays during leave count against the holiday allowance. You can change this for one person in **Custom rules**.
 
 In **Rest and days off**, choose **2 days together** if two separate days off won’t do. Set **Most days in a row** to 6 and the rota warns you about a seventh day, even if it falls in the next week.

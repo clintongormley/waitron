@@ -104,6 +104,7 @@ export async function readContracts(tx: Transaction, withPay = false) {
   const limits = await readLimits(tx, personIds);
   return {
     today: await venueToday(tx),
+    countryCode: (await readWorkDefaults(tx)).countryCode,
     ...(withPay && { socialSecurityBasisPoints: await readSocialSecurity(tx) }),
     people: people.map((row) => ({
       ...row,
@@ -207,7 +208,7 @@ function claim<T extends { id: string }>(
 const byId = <T extends { id: string }>(rows: readonly T[]) =>
   new Map(rows.map((row) => [row.id, row]));
 
-const personalRules = new Set<string>([...SHOWN_RULES, "allowanceEnabled"]);
+const personalRules = new Set<string>(SHOWN_RULES);
 const pick = (differences: RuleDifferences, personal: boolean): RuleDifferences =>
   Object.fromEntries(
     Object.entries(differences).filter(([key]) => personalRules.has(key) === personal),

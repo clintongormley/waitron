@@ -1,3 +1,4 @@
+import { getCountryPack } from "@waitron/country-packs";
 import { registerCodeMessages, setLocale } from "@waitron/dashboard-kit";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { host } from "@waitron/ui/src/test-helpers.js";
@@ -34,6 +35,7 @@ it("starts from the venue figures and adds only the shown rules, keeping zero se
   expect(request).toHaveBeenCalledWith("/management-api/rule-profiles", "POST", {
     name: "Floor",
     figures: {
+      ...NEUTRAL_WORK_RULES.profileStart,
       maxDayMinutes: null,
       maxWeekMinutes: 2400,
       maxExtraWeekMinutes: 0,
@@ -121,6 +123,7 @@ it("can retry the same name after a server refusal", async () => {
 });
 
 const limits = {
+  ...NEUTRAL_WORK_RULES.profileStart,
   maxDayMinutes: 540,
   maxWeekMinutes: 2100,
   maxExtraWeekMinutes: 0,
@@ -168,6 +171,20 @@ it("shows the old and new stretch on the date it changed, with the original week
   expect(rows[0]!.description).toContain("Most hours in one stretch: 6 h → 7 h");
   expect(rows[0]!.description.split("\n")).toHaveLength(3);
   expect(rows[1]!.description).toContain("35 h a week · 12 h rest");
+});
+
+it("names a changed part-time yearly limit with the country’s term", async () => {
+  const versions = kitchen.versions.map((row, i) => ({
+    ...row,
+    figures: { ...row.figures, maxAdditionalYearBasisPoints: i ? 2500 : 3000 },
+  }));
+  const { root, el } = await show("light", undefined, { ...kitchen, versions });
+  setLocale("es");
+  el.countryCode = "ES";
+  await el.updateComplete;
+  expect(root.querySelector("wt-menu-row")!.description).toContain(
+    getCountryPack("ES")!.additionalYearLabel!.es,
+  );
 });
 
 it("renames without asking for a date or replacing any dated rules", async () => {
@@ -1043,4 +1060,293 @@ it.each([
     "POST",
     { figures: { fullTimeYearMinutes: 109290 } },
   ]);
+});
+
+it("shows both annual cards and recalculates the full-time allowance in whole hours", async () => {
+  const figures = { ...getCountryPack("ES")!.work!.profileStart, maxWeekMinutes: null };
+  const { root, el, type } = await show("light", undefined, {
+    ...kitchen,
+    versions: [{ ...first, figures }],
+  });
+  el.countryCode = "ES";
+  await el.updateComplete;
+  expect([...root.querySelectorAll(".rule-heading")].map((h) => h.textContent).slice(0, 4)).toEqual(
+    ["Hours", "Extra hours", "Full time, in a year", "Part time, in a year"],
+  );
+  const value = (key: string) =>
+    root.querySelector<HTMLInputElement>(
+      "wt-number-stepper[name=" + key + "],wt-price-input[name=" + key + "]",
+    )?.value;
+  expect(value("maxWeekMinutes")).toBeUndefined();
+  expect(value("maxExtraWeekMinutes")).toBe("0");
+  expect(value("yearToleranceBasisPoints")).toBe("10");
+  expect(value("makeUpMonths")).toBe("12");
+  expect(root.querySelector("wt-switch[name=makeUpMonths]")?.getAttribute("label")).toBe(
+    "Given back within",
+  );
+  expect(value("months")).toBe("4");
+  expect(value("maxPaidYearMinutes")).toBe("80");
+  expect(value("maxAdditionalYearBasisPoints")).toBe("30");
+  expect(root.textContent).toContain("Full time: only after the 182 h a year below");
+  await type("fullTimeYearMinutes", "1799");
+  expect(root.textContent).toContain("179 h a year");
+  await type("yearToleranceBasisPoints", "12.5");
+  expect(root.textContent).toContain("224 h a year");
+  root.querySelector("[name=extraHours]")!.shadowRoot!.querySelector("button")!.click();
+  await el.updateComplete;
+  expect(root.textContent).not.toContain("224 h a year");
+  expect(value("months")).toBeUndefined();
+  const allowance = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+    "wt-switch[name=yearToleranceBasisPoints]",
+  )!;
+  expect(allowance).toBeNull();
+  expect(value("yearToleranceBasisPoints")).toBe("12.5");
+  expect(root.textContent).toContain("Most to make up");
+  expect(root.querySelector("wt-switch[name=makeUpMonths]")?.getAttribute("label")).toBe(
+    "Made up within",
+  );
+  expect(root.textContent).toContain("224 h");
+  await type("yearToleranceBasisPoints", "5");
+  expect(root.textContent).toContain("89 h");
+  expect(value("maxPaidYearMinutes")).toBe("80");
+});
+
+it.each([true, null])(
+  "saves a shortfall percentage without a pack with time off set to %s",
+  async (allowanceEnabled) => {
+    const { root, el, type, save, request } = await show();
+    await type("name", "Floor");
+    root.querySelector("[name=extraHours]")!.shadowRoot!.querySelectorAll("button")[1]!.click();
+    await el.updateComplete;
+    const toggle = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=yearToleranceBasisPoints]",
+    );
+    expect(toggle?.checked).toBe(false);
+    if (allowanceEnabled) toggle!.shadowRoot!.querySelector("input")!.click();
+    await el.updateComplete;
+    await type("yearToleranceBasisPoints", "10");
+    await save();
+    expect(request.mock.calls[0]).toMatchObject([
+      "/management-api/rule-profiles",
+      "POST",
+      {
+        figures: { allowanceEnabled, yearToleranceBasisPoints: 1000 },
+      },
+    ]);
+  },
+);
+
+it("keeps the shortfall field in place while entering a percentage", async () => {
+  const figures = { ...getCountryPack("ES")!.work!.profileStart, yearToleranceBasisPoints: null };
+  const { el, root, type } = await show("light", undefined, {
+    ...kitchen,
+    versions: [{ ...first, figures }],
+  });
+  el.countryCode = "ES";
+  await el.updateComplete;
+  const input = root.querySelector("wt-price-input[name=yearToleranceBasisPoints]")!;
+  await type("yearToleranceBasisPoints", "1");
+  expect(input.isConnected).toBe(true);
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=yearToleranceBasisPoints]",
+    )?.checked,
+  ).toBe(false);
+});
+
+it("starts without yearly limits outside a pack and saves independent limits including zero", async () => {
+  const { root, el, type, save, request } = await show();
+  await type("name", "Floor");
+  for (const key of ["maxPaidYearMinutes", "makeUpMonths", "maxAdditionalYearBasisPoints"]) {
+    const toggle = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=" + key + "]",
+    );
+    expect(toggle?.checked).toBe(false);
+    toggle!.shadowRoot!.querySelector("input")!.click();
+    await el.updateComplete;
+  }
+  await type("maxPaidYearMinutes", "0");
+  await type("maxAdditionalYearBasisPoints", "22.75");
+  await type("makeUpMonths", "2.5");
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  await type("makeUpMonths", "3");
+  await save();
+  expect(request).toHaveBeenCalledWith(
+    "/management-api/rule-profiles",
+    "POST",
+    expect.objectContaining({
+      figures: expect.objectContaining({
+        maxPaidYearMinutes: 0,
+        maxAdditionalYearBasisPoints: 2275,
+        makeUpMonths: 3,
+        allowanceEnabled: null,
+        yearToleranceBasisPoints: null,
+      }),
+    }),
+  );
+});
+
+it("shows the planned yearly limits before replacing them and carries only edited figures", async () => {
+  const figures = getCountryPack("ES")!.work!.profileStart;
+  const planned = {
+    ...figures,
+    maxPaidYearMinutes: 3600,
+    maxAdditionalYearBasisPoints: 1500,
+    makeUpMonths: 8,
+    yearToleranceBasisPoints: 550,
+    extraHours: { ...figures.extraHours, months: 7 },
+    holidayDays: 38,
+  };
+  const versions = [
+    { ...first, figures },
+    { ...next, figures: planned },
+  ];
+  const { root, el, request, type, save } = await show("light", undefined, {
+    ...kitchen,
+    versions,
+  });
+  el.countryCode = "ES";
+  await type("months", "2.5");
+  await save();
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>("wt-number-stepper[name=months]")
+      ?.error,
+  ).toBeTruthy();
+  expect(request).not.toHaveBeenCalled();
+  await type("months", "3");
+  const toggle = root
+    .querySelector("wt-switch[name=yearToleranceBasisPoints]")!
+    .shadowRoot!.querySelector("input")!;
+  toggle.click();
+  await el.updateComplete;
+  toggle.click();
+  await el.updateComplete;
+  await type("yearToleranceBasisPoints", "8.25");
+  await type("maxPaidYearMinutes", "72");
+  await type("makeUpMonths", "6");
+  await type("maxAdditionalYearBasisPoints", "19");
+  await save();
+  const question = root.querySelectorAll("wt-modal")[1]!;
+  expect(question.textContent).toContain("Most paid extra hours in a year: 60 h");
+  expect(question.textContent).toContain("15%");
+  expect(question.textContent).toContain("5.5%");
+  expect(question.textContent).toContain("8 months");
+  expect(question.textContent).toContain("Time off · 1 h · 7 months");
+  await type("applies", "2027-02-01");
+  await applyDate(root);
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles/k",
+    "PUT",
+    {
+      versions: [
+        ...versions,
+        {
+          startsOn: "2027-02-01",
+          figures: {
+            ...planned,
+            maxPaidYearMinutes: 4320,
+            yearToleranceBasisPoints: 825,
+            makeUpMonths: 6,
+            maxAdditionalYearBasisPoints: 1900,
+            extraHours: { ...planned.extraHours, months: 3 },
+          },
+        },
+      ],
+    },
+  ]);
+});
+
+it("turns off time back without losing the percentage for hours short", async () => {
+  const figures = getCountryPack("ES")!.work!.profileStart;
+  const { el, root, save, request } = await show("light", undefined, {
+    ...kitchen,
+    versions: [{ ...first, figures }],
+  });
+  el.countryCode = "ES";
+  await el.updateComplete;
+  root
+    .querySelector("wt-switch[name=yearToleranceBasisPoints]")!
+    .shadowRoot!.querySelector("input")!
+    .click();
+  await el.updateComplete;
+  expect(root.textContent).not.toContain("182 h a year");
+  expect(root.textContent).toContain("Most to make up");
+  expect(root.querySelector("wt-switch[name=makeUpMonths]")?.getAttribute("label")).toBe(
+    "Made up within",
+  );
+  expect(root.querySelector("wt-price-input[name=yearToleranceBasisPoints]")).toBeTruthy();
+  await save();
+  await applyDate(root);
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles/k",
+    "PUT",
+    {
+      versions: [
+        { ...first, figures },
+        { figures: { ...figures, allowanceEnabled: false, yearToleranceBasisPoints: 1000 } },
+      ],
+    },
+  ]);
+});
+
+it.each(["paid", "off"])("requires a cleared percentage when switching to %s", async (hide) => {
+  const figures = getCountryPack("ES")!.work!.profileStart;
+  const { el, root, type, save, request } = await show("light", undefined, {
+    ...kitchen,
+    versions: [{ ...first, figures }],
+  });
+  el.countryCode = "ES";
+  await el.updateComplete;
+  await type("yearToleranceBasisPoints", "8");
+  await type("yearToleranceBasisPoints", "");
+  const selector =
+    hide === "paid" ? "[name=extraHours]" : "wt-switch[name=yearToleranceBasisPoints]";
+  root
+    .querySelector(selector)!
+    .shadowRoot!.querySelector<HTMLElement>(hide === "paid" ? "button" : "input")!
+    .click();
+  await el.updateComplete;
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+      "wt-price-input[name=yearToleranceBasisPoints]",
+    )!.error,
+  ).toBe(EMPTY_REQUIRED);
+  await type("yearToleranceBasisPoints", "8");
+  await save();
+  expect(root.querySelectorAll("wt-modal")).toHaveLength(2);
+  await applyDate(root);
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles/k",
+    "PUT",
+    {
+      versions: [
+        { ...first, figures },
+        {
+          figures: {
+            yearToleranceBasisPoints: 800,
+            allowanceEnabled: hide === "paid" ? null : false,
+          },
+        },
+      ],
+    },
+  ]);
+});
+
+it("uses the pack’s part-time term only for a venue with that pack", async () => {
+  const { el, root } = await show();
+  setLocale("es");
+  el.countryCode = "ES";
+  await el.updateComplete;
+  const label = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=maxAdditionalYearBasisPoints]",
+    )!.label;
+  const spanish = label();
+  expect(spanish).toBe(getCountryPack("ES")!.additionalYearLabel?.es);
+  el.countryCode = "";
+  await el.updateComplete;
+  expect(label()).not.toBe(spanish);
 });

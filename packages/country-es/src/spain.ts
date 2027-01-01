@@ -360,6 +360,13 @@ function completeSpanishPostalAddress(address: string): boolean {
 
 export const SPAIN: CountryPack = {
   work: SPAIN_WORK_RULES,
+  additionalYearLabel: {
+    en: "Most extra hours",
+    es: "Máximo de horas complementarias",
+    "ca-ES": "Màxim d’hores complementàries",
+    "gl-ES": "Máximo de horas complementarias",
+    "eu-ES": "Gehieneko ordu osagarriak",
+  },
   holidayPayWarning: {
     note: {
       en: "The law asks for {minimum} more, or another day off.",

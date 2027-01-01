@@ -45,7 +45,7 @@ export interface Profile {
   versions: Version[];
   uses: { personId: string; from: string; before: string | null }[];
 }
-function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft) {
+function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft, countryCode?: string) {
   const limit = (v: number | null, key: "week" | "rest", unit: "perWeek" | "resting") =>
     v === null ? t(key) + ": " + t("off") : duration(v, unit);
   const a = edits && fields.ruleFigures(edits),
@@ -56,7 +56,16 @@ function summary({ figures }: Version, edits?: RuleDraft, base?: RuleDraft) {
     a &&
       b &&
       fields.extraSummary(a.extraHours!) !== fields.extraSummary(b.extraHours!) &&
-      t("extraHoursLabel") + ": " + fields.extraSummary(figures.extraHours),
+      t("extraTitle") + ": " + fields.extraSummary(figures.extraHours),
+    ...(Object.keys(fields.yearlyLabels) as (keyof typeof fields.yearlyLabels)[]).map(
+      (key) =>
+        a?.[key] !== b?.[key] &&
+        (key === "maxAdditionalYearBasisPoints"
+          ? fields.additionalLabel(countryCode)
+          : t(fields.yearlyLabels[key])) +
+          ": " +
+          fields.yearlyText(key, figures),
+    ),
     a?.holidayExtraBasisPoints !== b?.holidayExtraBasisPoints &&
       t("holidayPay") + ": " + fields.premiumText(figures.holidayExtraBasisPoints),
     a?.publicHolidaysUseLeave !== b?.publicHolidaysUseLeave &&
@@ -123,6 +132,24 @@ export class RuleProfileWindow extends LitElement {
         align-items: center;
         padding-block: var(--wt-space-3);
         border-block-end: 1px solid var(--wt-color-border);
+      }
+      .fields small {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      .share {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        font-size: var(--wt-font-size-sm);
+        color: var(--wt-color-text-muted);
+      }
+      .share wt-price-input {
+        flex: 1;
+        min-width: 0;
+      }
+      .share span {
+        flex-shrink: 0;
       }
       .rule:has(wt-segmented-control) {
         grid-template-columns: minmax(0, 1fr);
@@ -386,19 +413,26 @@ export class RuleProfileWindow extends LitElement {
     return fields.ruleDraft(inForce(this.draft.versions, this.openedDay)!.figures, this.start);
   }
   private cards(rules: RuleDraft, edit: (rules: RuleDraft) => void, feedback: FormFeedback) {
-    const field = (key: Parameters<typeof fields.ruleField>[0]) =>
-      fields.ruleField(key, rules, edit, feedback);
-    const card = (title: string, ...keys: Parameters<typeof fields.ruleField>[0][]) =>
+    const field = (key: Parameters<typeof fields.ruleField>[0], label?: string) =>
+      fields.ruleField(key, rules, edit, feedback, undefined, undefined, label);
+    const allowance = fields.draftAllowance(rules, this.countryCode);
+    const hours = allowance.allowanceMinutes / 60;
+    const card = (title: string, body: unknown, subtitle?: string) =>
       html`<wt-card raised
         ><div class="fields">
-          <h3 class="rule-heading">${title}</h3>
           <div>
-            ${keys.map((key) => html`${field(key)}${key === "daysOff" ? html`${fields.annualField("holidayDays", rules, edit, feedback, this.countryCode)}${fields.holidaySwitch(rules, edit)}` : nothing}`)}
-            ${keys.includes("maxExtraWeekMinutes") ? html`${fields.annualField("fullTimeYearMinutes", rules, edit, feedback, this.countryCode)}${fields.extraFields(rules, edit, feedback)}` : nothing}
+            <h3 class="rule-heading">${title}</h3>
+            ${subtitle ? html`<small class="night-label">${subtitle}</small>` : nothing}
           </div>
+          <div>${body}</div>
         </div></wt-card
       >`;
-    return html`${card(t("hours"), "maxDayMinutes", "maxWeekMinutes", "maxExtraWeekMinutes")}${card(t("restTitle"), "minRestMinutes", "daysOff", "maxDaysInRow", "maxStretchMinutes")}${fields.splitCard(rules, edit, feedback)}
+    return html`${card(t("hours"), html`${field("maxDayMinutes")}${field("maxWeekMinutes")}${fields.annualField("fullTimeYearMinutes", rules, edit, feedback, this.countryCode)}`)}
+      ${card(t("extraTitle"), html`${field("maxExtraWeekMinutes")}${fields.extraFields(rules, edit, feedback)}`, hours ? t("afterYear").replace("{h}", String(hours)) : undefined)}
+      ${card(t("fullYear"), html`${fields.percentField("yearToleranceBasisPoints", rules, edit, feedback, undefined, allowance)}${field("makeUpMonths", allowance.on ? undefined : t("madeWithin"))}${field("maxPaidYearMinutes")}`)}
+      ${card(t("partYear"), fields.percentField("maxAdditionalYearBasisPoints", rules, edit, feedback, undefined, undefined, this.countryCode))}
+      ${card(t("restTitle"), html`${field("minRestMinutes")}${field("daysOff")}${fields.annualField("holidayDays", rules, edit, feedback, this.countryCode)}${fields.holidaySwitch(rules, edit)}${field("maxDaysInRow")}${field("maxStretchMinutes")}`)}
+      ${fields.splitCard(rules, edit, feedback)}
       <wt-disclosure card heading=${t("nightTitle")}>
         ${fields.premiumSummary(rules, this.countryCode)}
         <div class="night-label">${t("night")}</div>
@@ -491,9 +525,11 @@ export class RuleProfileWindow extends LitElement {
     const edit = (rules: RuleDraft) => this.edit({ rules });
     const history = (row: Version) => {
       const previous = versions[versions.indexOf(row) - 1];
-      return (previous && changedRules(previous.figures, row.figures)) || summary(row);
+      return (
+        (previous && changedRules(previous.figures, row.figures, this.countryCode)) || summary(row)
+      );
     };
-    const describe = (row: Version) => summary(row, rules, this.currentRules());
+    const describe = (row: Version) => summary(row, rules, this.currentRules(), this.countryCode);
     const { day, opened, openedDay } = this;
     return html`<wt-modal
         open

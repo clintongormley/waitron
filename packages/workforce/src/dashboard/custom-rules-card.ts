@@ -16,6 +16,9 @@ import { currentLocale } from "@waitron/dashboard-kit";
 import type { RuleFigures } from "@waitron/country";
 import { NOT_SWITCHABLE } from "../shown-rules.js";
 import {
+  additionalLabel,
+  yearlyText,
+  yearlyLabels,
   noticeSummary,
   annualField,
   holidaySwitch,
@@ -31,6 +34,8 @@ import { pageText as page } from "./i18n/strings/contracts-page.js";
 import { contractText } from "./i18n/strings/contract-window.js";
 import { hoursText } from "../hours-ui/strings.js";
 
+import { profileAllowance } from "../hours-year.js";
+import { getCountryPack } from "@waitron/country-packs";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { formatDayLength, keepTimesTogether } from "@waitron/shared";
 import type { RuleDifferences } from "../work-rules.js";
@@ -56,14 +61,23 @@ const labels = {
   night: "night",
   noticeDays: "noticeTitle",
   holidayExtraBasisPoints: "holidayPay",
-  extraHours: "extraHoursLabel",
+  extraHours: "extraTitle",
   fullTimeYearMinutes: "yearHours",
   holidayDays: "holidays",
   publicHolidaysUseLeave: "publicHolidaysUseLeave",
+  ...yearlyLabels,
 } as const;
 type Key = keyof typeof labels;
 const keys = (Object.keys(labels) as Key[]).filter((key) => SHOWN_RULES.includes(key));
 function figure(key: Key, values: RuleDifferences) {
+  if (
+    key === "allowanceEnabled" ||
+    key === "yearToleranceBasisPoints" ||
+    key === "maxAdditionalYearBasisPoints" ||
+    key === "makeUpMonths" ||
+    key === "maxPaidYearMinutes"
+  )
+    return yearlyText(key, values);
   if (key === "noticeDays") return noticeSummary(values.noticeDays);
   if (key === "split") {
     const start = NEUTRAL_WORK_RULES.profileStart;
@@ -91,12 +105,12 @@ export function visibleLimits<T extends LimitValues>(limits: readonly T[], today
   return limits.filter((limit) => !isExpired(limit, today)).sort(compareLimits);
 }
 
-export function changedRules(before: RuleDifferences, after: RuleDifferences) {
+export function changedRules(before: RuleDifferences, after: RuleDifferences, code?: string) {
   return keys
     .flatMap((key) => {
       const old = figure(key, before);
       const value = figure(key, after);
-      return old === value ? [] : [t(labels[key]) + ": " + old + " → " + value];
+      return old === value ? [] : [ruleName(key, code) + ": " + old + " → " + value];
     })
     .join("\n");
 }
@@ -104,7 +118,7 @@ export function changedRules(before: RuleDifferences, after: RuleDifferences) {
 export function contractChange(
   row: Terms,
   contracts: ContractData["contracts"],
-  profiles: ContractData["profiles"],
+  { profiles, countryCode }: ContractData,
   summary: string,
   hidePay: boolean,
 ) {
@@ -115,15 +129,18 @@ export function contractChange(
     const base = profile && inForce(profile.versions, row.startsOn)?.figures;
     return { ...(base ?? NEUTRAL_WORK_RULES.profileStart), ...term.differences };
   };
-  const changes = previous && changedRules(rules(previous), rules(row));
+  const changes = previous && changedRules(rules(previous), rules(row), countryCode);
   const check = !hidePay && row.pay?.toCheck && page("checkPay");
   return [summary, changes, check].filter(Boolean).join("\n");
 }
 
-export function customRules(values: RuleDifferences) {
+function ruleName(key: Key, code?: string) {
+  return key === "maxAdditionalYearBasisPoints" ? additionalLabel(code) : t(labels[key]);
+}
+export function customRules(values: RuleDifferences, code?: string) {
   return keys
     .filter((key) => values[key] !== undefined)
-    .map((key) => ({ key, text: t(labels[key]) + ": " + figure(key, values) }));
+    .map((key) => ({ key, text: ruleName(key, code) + ": " + figure(key, values) }));
 }
 export function editedRules(
   base: RuleDifferences,
@@ -168,7 +185,11 @@ export interface RuleEdit {
 }
 
 export function customRulesCard(
-  profile: string,
+  {
+    name: profile,
+    full,
+    countryCode,
+  }: { name: string; full: string; countryCode?: string | undefined },
   figures: RuleFigures,
   values: RuleDifferences,
   change: (rules: RuleDifferences) => Promise<boolean>,
@@ -181,9 +202,18 @@ export function customRulesCard(
   },
 ) {
   const limits = personal ? visibleLimits(personal.limits, personal.today) : [];
-  const rows = profile ? customRules(values) : [];
+  const rows = profile ? customRules(values, countryCode) : [];
   const choices = profile ? keys.filter((key) => values[key] === undefined) : [];
-  const effective = { ...figures, ...values };
+  const country = getCountryPack(countryCode ?? "")?.work ?? NEUTRAL_WORK_RULES;
+  const inherited = {
+    ...figures,
+    allowanceEnabled: profileAllowance(
+      full === "full",
+      { ...figures, ...values, allowanceEnabled: figures.allowanceEnabled },
+      country,
+    ).enabled,
+  };
+  const effective = { ...inherited, ...values };
   const start = () =>
     add({
       dayCutover: personal ? personal.dayCutover : null,
@@ -197,6 +227,7 @@ export function customRulesCard(
           }
         : {}),
       profile,
+      countryCode,
       figures: effective,
       choices,
       draft: ruleDraft(effective, effective),
@@ -231,8 +262,8 @@ export function customRulesCard(
                 ({ key, text }) =>
                   html`<div class="difference">
                     <div>
-                      <strong>${t(labels[key])}: ${shownFigure(key, values)}</strong
-                      ><small>${profile}: ${shownFigure(key, figures)}</small>
+                      <strong>${ruleName(key, countryCode)}: ${shownFigure(key, values)}</strong
+                      ><small>${profile}: ${shownFigure(key, inherited)}</small>
                     </div>
                     <wt-button
                       variant="secondary"
@@ -323,13 +354,21 @@ export function ruleWindow(
           state.today,
         )
       : undefined;
-  const value = profileKey ? ruleFigures(draft)?.[profileKey] : limit?.value;
+  const value =
+    profileKey === "allowanceEnabled"
+      ? draft.allowanceEnabled === true
+      : profileKey
+        ? ruleFigures(draft)?.[profileKey]
+        : limit?.value;
   const finish = (event: Event) => {
     if (weekly?.busy || weekly?.action.unchanged) return;
     if (weekly && limit?.value) return weekly.save(limit.value);
     if (value !== undefined) {
       if (limit?.value) state.addLimit!(limit.value);
-      else if (key !== "publicHolidaysUseLeave" || value !== state.figures.publicHolidaysUseLeave)
+      else if (
+        (key !== "publicHolidaysUseLeave" && key !== "allowanceEnabled") ||
+        value !== figures[key]
+      )
         state.done({ [key]: value });
       update();
     } else {
@@ -355,7 +394,7 @@ export function ruleWindow(
         search="auto"
         label=${page("rule")}
         .value=${key}
-        .options=${[...(state.limit ? LIMIT_KINDS.map((value) => ({ value, label: limitKindText(value) })) : []), ...choices.map((value) => ({ value, label: t(labels[value]) }))]}
+        .options=${[...(state.limit ? LIMIT_KINDS.map((value) => ({ value, label: limitKindText(value) })) : []), ...choices.map((value) => ({ value, label: ruleName(value, state.countryCode) }))]}
         @wt-change=${(event: CustomEvent<{ value: Key | LimitKind }>) => {
           event.stopPropagation();
           const key = event.detail.value;
@@ -371,7 +410,42 @@ export function ruleWindow(
       ></wt-combobox>
       ${
         profileKey
-          ? html`${profileKey === "publicHolidaysUseLeave" ? holidaySwitch(draft, edit) : profileKey === "holidayDays" || profileKey === "fullTimeYearMinutes" ? annualField(profileKey, draft, edit, feedback, state.countryCode, true) : profileKey === "extraHours" ? extraFields(draft, edit, feedback, true) : profileKey === "holidayExtraBasisPoints" ? premiumField(profileKey, draft, edit, feedback, state.countryCode, true) : profileKey === "night" ? nightFields(draft, edit, feedback) : profileKey === "split" ? splitFields(draft, edit, feedback) : ruleField(profileKey, draft, edit, feedback, NOT_SWITCHABLE.includes(profileKey) ? undefined : page("check"), page(key === "minRestMinutes" || key === "noticeDays" ? "minimum" : "maximum"))}
+          ? html`${
+              profileKey === "allowanceEnabled"
+                ? html`<wt-switch
+                    name="allowanceEnabled"
+                    label=${t("allowance")}
+                    .checked=${draft.allowanceEnabled === true}
+                    @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
+                      event.stopPropagation();
+                      edit({ ...draft, allowanceEnabled: event.detail.checked });
+                    }}
+                  ></wt-switch>`
+                : profileKey === "publicHolidaysUseLeave"
+                  ? holidaySwitch(draft, edit)
+                  : profileKey === "holidayDays" || profileKey === "fullTimeYearMinutes"
+                    ? annualField(profileKey, draft, edit, feedback, state.countryCode, true)
+                    : profileKey === "extraHours"
+                      ? extraFields(draft, edit, feedback, true)
+                      : profileKey === "holidayExtraBasisPoints"
+                        ? premiumField(profileKey, draft, edit, feedback, state.countryCode, true)
+                        : profileKey === "night"
+                          ? nightFields(draft, edit, feedback)
+                          : profileKey === "split"
+                            ? splitFields(draft, edit, feedback)
+                            : ruleField(
+                                profileKey,
+                                draft,
+                                edit,
+                                feedback,
+                                NOT_SWITCHABLE.includes(profileKey) ? undefined : page("check"),
+                                page(
+                                  key === "minRestMinutes" || key === "noticeDays"
+                                    ? "minimum"
+                                    : "maximum",
+                                ),
+                              )
+            }
             ${settingsRows([{ label: profile, value: figure(profileKey, figures), dataTest: "profile" }])}`
           : limitFields(state.limit!, feedback.attempted ? limit!.errors : {}, (limit) =>
               update({ ...state, limit }),
