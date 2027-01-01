@@ -137,7 +137,7 @@ test("a Print the browser blocks says so in an alert under the key, and is not r
   const line = alert.closest(".form-message[role=alert]")!;
   expect(line.querySelectorAll("[data-danger-icon]")).toHaveLength(1);
   expect(line.previousElementSibling?.className).toBe("master-key");
-  expect(line.nextElementSibling?.className).toBe("actions");
+  expect(line.nextElementSibling?.className).toBe("button-row");
   expect(part(el, "copy-failed")).toBeNull();
 });
 
@@ -174,7 +174,7 @@ test("a Copy the browser refuses says so in an alert under the key, never Copied
   const line = alert.closest(".form-message[role=alert]")!;
   expect(line.querySelectorAll("[data-danger-icon]")).toHaveLength(1);
   expect(line.previousElementSibling?.className).toBe("master-key");
-  expect(line.nextElementSibling?.className).toBe("actions");
+  expect(line.nextElementSibling?.className).toBe("button-row");
   expect(part(el, "copied")).toBeNull();
   expect(used).toEqual([]);
 });
@@ -340,11 +340,12 @@ test("paints the box, the key and what it says from tokens", async () => {
   expect(key.fontFamily).toBe("monospace");
   expect(key.fontSize).toBe("23px");
   expect(key.display).toBe("block");
-  const actions = getComputedStyle(el.shadowRoot!.querySelector(".actions")!);
+  const actions = getComputedStyle(el.shadowRoot!.querySelector(".button-row")!);
   expect(actions.columnGap).toBe("7px");
   expect(actions.marginTop).toBe("13px");
   await userEvent.click(part(el, "copy")!);
   await vi.waitFor(() => expect(part(el, "copied")).not.toBeNull());
+  expect(part(el, "copy")!.getBoundingClientRect().right).toBe(el.getBoundingClientRect().right);
   expect(getComputedStyle(part(el, "copied")!).color).toBe("rgb(13, 14, 15)");
   await userEvent.click(part(el, "copy")!);
   await vi.waitFor(() => expect(part(el, "copy-failed")).not.toBeNull());
