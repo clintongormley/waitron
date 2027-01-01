@@ -127,16 +127,20 @@ describe("the page Close opens on a reopened bill", () => {
   });
 
   it.each([
-    ["new", { fullInvoice: false, files: "new" as const, emailedTo: EVA }, "email"],
-    ["new, to print", { fullInvoice: false, files: "new" as const }, "print"],
-    ["corrected", { fullInvoice: true, emailedTo: EVA }, "print"],
-  ])("starts a full invoice on the way saved for it: %s", async (_, correctionDue, way) => {
-    const { el } = await open({ offer: offerOf({ correctionDue }), invoice: acme(false) });
-    expect(ways(el)).toEqual([["Print invoice", "Email invoice"], way]);
-    expect(lineRoot(el)!.querySelector("[data-receipt-instead]")).toBeNull();
-    expect(lineRoot(el)!.querySelector("[data-pay-invoice-delivery]")).toBeNull();
-    expect(root(el).querySelector(".receipt-heading")).toBeNull();
-  });
+    ["new", { fullInvoice: false, files: "new" as const, emailedTo: EVA }, "email", "Invoice"],
+    ["new, to print", { fullInvoice: false, files: "new" as const }, "print", "Invoice"],
+    ["corrected", { fullInvoice: true, emailedTo: EVA }, "print", "Invoice correction"],
+  ])(
+    "starts a full invoice on the way saved for it: %s",
+    async (_, correctionDue, way, heading) => {
+      const { el } = await open({ offer: offerOf({ correctionDue }), invoice: acme(false) });
+      expect(ways(el)).toEqual([["Print invoice", "Email invoice"], way]);
+      expect(root(el).querySelector("wt-segmented-control")!.label).toBe(heading);
+      expect(lineRoot(el)!.querySelector("[data-receipt-instead]")).toBeNull();
+      expect(lineRoot(el)!.querySelector("[data-pay-invoice-delivery]")).toBeNull();
+      expect(root(el).querySelector(".receipt-heading")).toBeNull();
+    },
+  );
 
   it("names a full invoice's customer with no Change and no Receipt instead where it is read only", async () => {
     const { el } = await open({ invoice: acme(true), readOnly: true });
@@ -190,11 +194,15 @@ describe("the page Close opens on a reopened bill", () => {
     expect(vi.mocked(step.send).mock.calls).toEqual([[""], [EVA]]);
   });
 
-  it("says the receipt can go no way, and still closes", async () => {
-    const offer = offerOf({ mayPrint: false, emailAvailable: false });
+  it.each([
+    ["receipt", { fullInvoice: false }],
+    ["invoice", { fullInvoice: false, files: "new" as const }],
+    ["invoice", { fullInvoice: true, files: "new" as const }],
+  ])("says the %s can go no way, and still closes (%o)", async (document, correctionDue) => {
+    const offer = offerOf({ mayPrint: false, emailAvailable: false, correctionDue });
     const { el, step } = await open({ offer, invoiceOffered: false });
     expect(text(root(el).querySelector(".receipt-unavailable"))).toBe(
-      "The receipt cannot be printed or emailed.",
+      `The ${document} cannot be printed or emailed.`,
     );
     expect(lineRoot(el)).toBeUndefined();
     close(el).click();
