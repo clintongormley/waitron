@@ -256,19 +256,28 @@ export async function processAttendanceDay(
     const intervals = intervalsFor(entries);
     const notWorking = notWorkingFor(personId);
     const ownFacts = facts.filter((f) => f.personId === personId && !notWorking.notWorkingFact(f));
+    const asked = await tx
+      .select({
+        attendanceDayId: attendanceQuestions.attendanceDayId,
+        shiftKey: attendanceQuestions.shiftKey,
+        automaticEntryId: attendanceQuestions.automaticEntryId,
+        resolvedByEntryId: attendanceQuestions.resolvedByEntryId,
+      })
+      .from(attendanceQuestions)
+      .where(eq(attendanceQuestions.personId, personId));
     const answered = new Set(
-      (
-        await tx
-          .select({ id: attendanceQuestions.automaticEntryId })
-          .from(attendanceQuestions)
-          .where(
-            and(
-              eq(attendanceQuestions.personId, personId),
-              sql`${attendanceQuestions.resolvedByEntryId} is not null`,
-            ),
-          )
-      ).map((q) => q.id),
+      asked.filter((q) => q.resolvedByEntryId !== null).map((q) => q.automaticEntryId),
     );
+    const askedOnOtherDays = new Set(
+      asked.filter((q) => q.attendanceDayId !== work.id).map((q) => q.shiftKey),
+    );
+    const unansweredAutomaticOut = (e: TimeEntryRecord) =>
+      e.entryKind === "out" && e.extension?.authorKind === "automatic" && !answered.has(e.entryId);
+    // A clock-in another day asks about covers no shift of this day until somebody has clocked it
+    // out or answered the clock-out Waitron wrote.
+    const belongsToOtherDay = ({ start, next }: Interval) =>
+      askedOnOtherDays.has(`in:${start.entryId}`) &&
+      (next?.entryKind !== "out" || unansweredAutomaticOut(next));
     const covered = new Set<AttendanceFact>();
     const askable = (f: AttendanceFact) => !covered.has(f) && !notWorking.answeredFact(f);
     const ownPlans = planned.filter((p) => p.personId === personId);
@@ -277,6 +286,7 @@ export async function processAttendanceDay(
       const match = intervals.find(
         (i) =>
           ![...matches.values()].includes(i) &&
+          !belongsToOtherDay(i) &&
           instant(i.effectiveStart.eventAt) < instant(p.endsAt) &&
           instant(i.effectiveEnd?.eventAt ?? p.endsAt) > instant(p.startsAt),
       );
@@ -292,10 +302,7 @@ export async function processAttendanceDay(
         deferred.push({ id: plan.id, at: new Date(plan.endsAt).toISOString() });
         continue;
       }
-      const automatic =
-        next?.entryKind === "out" &&
-        next.extension?.authorKind === "automatic" &&
-        !answered.has(next.entryId);
+      const automatic = next !== undefined && unansweredAutomaticOut(next);
       const dayLimit = new Date(
         Math.max(
           instant(plan && instant(plan.endsAt) > instant(endAt) ? overnightEnd : endAt),
@@ -312,7 +319,9 @@ export async function processAttendanceDay(
         laterPlan && instant(laterPlan.startsAt) < instant(clockLimit)
           ? laterPlan.startsAt
           : clockLimit;
-      const outsideDay = !plan && (start.eventAt < startAt || start.eventAt >= endAt);
+      const outsideDay =
+        belongsToOtherDay(interval) ||
+        (!plan && (start.eventAt < startAt || start.eventAt >= endAt));
       const intervalFacts = ownFacts.filter(
         (f) =>
           instant(f.at) >= instant(start.eventAt) &&
@@ -427,6 +436,7 @@ export async function processAttendanceDay(
               and(
                 eq(attendanceQuestions.personId, personId),
                 eq(attendanceQuestions.shiftKey, `in:${match.start.entryId}`),
+                eq(attendanceQuestions.attendanceDayId, work.id),
               ),
             );
           if (clockQuestion)

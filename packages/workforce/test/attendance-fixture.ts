@@ -142,6 +142,29 @@ export function attendanceFixture() {
     await run((tx) => backend.clockIn(tx, event(at)));
     return (await entries()).at(-1)!.id;
   };
+  /** The clock refuses a second clock-in while one is open, so this writes the record directly. */
+  const clockInAgain = (at: string) =>
+    run((tx) =>
+      api.appendToChain(
+        tx,
+        { nodeId },
+        {
+          personId,
+          entryKind: "in",
+          eventAt: new Date(at).toISOString(),
+          eventOffsetMinutes: 0,
+          recordedByPersonId: personId,
+          origin: event(at).origin,
+          extension: {
+            authorKind: "worker",
+            direction: null,
+            missingEntryKind: null,
+            respondsToEntryId: null,
+            payPeriodClosureId: null,
+          },
+        },
+      ),
+    );
   return {
     suite,
     backend,
@@ -158,6 +181,7 @@ export function attendanceFixture() {
     questions,
     state,
     open,
+    clockInAgain,
     notWorking,
     answerNotWorking,
     day,
