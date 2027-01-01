@@ -4685,12 +4685,17 @@ beside. A name trigger inserts one marker row with an empty language, holding th
 - A new column of names needs its own update trigger, a kind in `TRANSLATION_SOURCE_KINDS`, and a
   delete trigger if its rows are really deleted.
 - `kind` is one per table: a variant is stored as `product`, a menu or set menu as `section`.
-- The rule skips a name that is not valid JSON and a key that is not a language code, so it refuses no
-  save.
+- The rule skips a name that is not valid JSON and a key that is not a language code. Every form saves
+  names as a map of language to text, and the rule refuses none of those. JSON nested about 1,000
+  levels deep, which no form accepts, does fail.
 - Saving a menu deletes its `section_members` and adds them again under the same ids, so that delete
-  keeps rows instead of removing them. `pruneSuggestions` removes those of folders that are gone.
-- Code that changes the venue's main language calls `clearOldMainLanguageSources`.
-- Go live carries the table to the live venue; a configuration file does not.
+  keeps rows instead of removing them. `onStructureChanged`, which every writer that takes a
+  member out of a menu's list calls after its writes, removes the rows of folders that are gone.
+- Code that changes the venue's main language calls `clearOldMainLanguageSources`, which removes the
+  rows of the language that was the main one. So switching to another language and back forgets the
+  rows of both.
+- Go live carries the table to the live venue. A configuration file does not, and importing one leaves
+  the table empty.
 
 ## From go-live, a rebuild drops and recreates every trigger whose body reads the table
 
@@ -8085,8 +8090,9 @@ deleted before the export, which the practice box's own till has to live with to
 The same-box copier (`apps/server/src/go-live-copy.ts`) copies a practice venue into the live one on
 the same box. It brings the tables and settings a file brings, and what each module adds in
 `boxTransfer`: sign-ins, paired tills, sealed logins, the rota from today on, who recorded each
-contract term, rule profile version, Before Waitron row and personal limit, and the save count of each
-person's contracts and limits. A settings field only this copy brings is listed as `box` in
+contract term, rule profile version, Before Waitron row and personal limit, the save count of each
+person's contracts and limits, and the old names kept beside translations (`translation_sources`).
+A settings field only this copy brings is listed as `box` in
 `scripts/transferred-fields.ts`.
 
 - A file made from a box holding people's sign-ins, paired devices and every kind of saved login

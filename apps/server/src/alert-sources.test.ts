@@ -2306,7 +2306,7 @@ describe("contentSuggestionsAlertSource", () => {
   });
 });
 
-it("counts only offered names and drops it when none remain", async () => {
+it("counts only offered names and drops the notice when none remain", async () => {
   await seedWaiting(await seedSuggestionJob(), 3);
   expect(await readNotice()).toMatchObject([{ params: { count: 3 } }]);
   await suite.db.update(products).set({ active: false }).where(eq(products.id, "p0"));

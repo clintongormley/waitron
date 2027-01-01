@@ -471,8 +471,6 @@ export {
   SUGGESTION_FAILURES,
   SUGGESTION_JOB_STATES,
   SUGGESTION_REFUSALS,
-  TRANSLATION_SOURCE_FIELDS,
-  TRANSLATION_SOURCE_KINDS,
 } from "./schema/menu/suggestions.js";
 export type {
   SuggestionJobRow,

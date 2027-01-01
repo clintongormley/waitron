@@ -148,8 +148,10 @@ export const contentSuggestions = table(
 );
 
 /**
- * Written only by the `*_translation_sources_*` triggers in `packages/db/triggers/core.sql`: a row
- * holds the names one translation was last right beside. No row means nothing has changed.
+ * The `*_translation_sources_*` triggers in `packages/db/triggers/core.sql` make the rows, and
+ * `packages/menu/src/content-translation-sources.ts` settles them. A row holds the names one
+ * translation was last right beside. No row means the translation is up to date, and a row whose
+ * item is gone matches nothing.
  */
 export const translationSources = table(
   "translation_sources",

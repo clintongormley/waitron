@@ -358,7 +358,7 @@ it("refuses a second run while one is active with content.suggestion_job_running
   expect(await jobRows()).toHaveLength(1);
 });
 
-it("lists all suggestions with the run, the service and Cloud's origin, without acknowledging a finished run", async () => {
+it("lists all suggestions with the run, the service and Cloud's origin", async () => {
   const f = await connected();
   try {
     const id = await bread();

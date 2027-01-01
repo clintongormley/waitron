@@ -459,9 +459,9 @@ character set in SQL as well, so tabs and nonbreaking spaces remain missing text
 uses that same whitespace rule when collecting and storing name suggestions.
 
 `listTranslationGapReport` returns the full per-language gap lists, with staff names and parent
-identities. `listTranslationGapCounts` returns only `{language, count}` rows, including zero counts,
-in one database read. A row adds `outOfDate` when that language has items whose translation is out of
-date. Both use the same gap query and count an item at most once per language.
+identities. `listTranslationGapCounts` returns one `{language, count}` row per language, zero counts
+included, in one database read. A row adds `outOfDate` when that language has items whose translation
+is out of date. Both use the same gap query and count an item at most once per language.
 `listContentTranslationGaps` retains its menu-specific identifiers and a variant's product id
 for its internal callers, with the same discovery rules.
 
