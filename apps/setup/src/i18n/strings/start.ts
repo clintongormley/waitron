@@ -3,14 +3,17 @@
 export const startEn = {
   "admin.password.held_hint": "Leave blank to keep your password.",
   "admin.pin.held_hint": "Leave blank to keep your PIN.",
-  "admin.cloud_expired": "The box no longer holds your administrator credentials.",
+  "admin.cloud_expired":
+    "This box no longer has the administrator details you entered. Enter them again.",
   "cloud_sign_in.heading": "Connect to Waitron Cloud",
   "cloud_sign_in.copy": "Sign in or create an account to connect this box when you save the venue.",
   "cloud_sign_in.box": "Box",
   "cloud_sign_in.sign_in": "Sign in to Waitron Cloud",
   "cloud_sign_in.skip": "Skip",
-  "cloud_sign_in.error": "Cloud sign-in didn’t finish.",
-  "cloud_sign_in.expired": "Your Waitron Cloud sign-in has expired.",
+  "cloud_sign_in.error":
+    "Signing in to Waitron Cloud didn't finish. Press Sign in to Waitron Cloud to try again, or Skip to continue without it.",
+  "cloud_sign_in.expired":
+    "Your Waitron Cloud sign-in has expired. Press Sign in to Waitron Cloud to sign in again.",
 
   "emergency.heading": "Start the venue in the cloud",
   "emergency.authenticator":
@@ -204,15 +207,18 @@ export const startEn = {
 export const startEs: Record<keyof typeof startEn, string> = {
   "admin.password.held_hint": "Déjala en blanco para conservar tu contraseña.",
   "admin.pin.held_hint": "Déjalo en blanco para conservar tu PIN.",
-  "admin.cloud_expired": "El servidor ya no conserva tus credenciales de administrador.",
+  "admin.cloud_expired":
+    "Este servidor ya no tiene los datos de administrador que introdujiste. Vuelve a introducirlos.",
   "cloud_sign_in.heading": "Conecta con Waitron Cloud",
   "cloud_sign_in.copy":
     "Inicia sesión o crea una cuenta para conectar este servidor cuando guardes el local.",
   "cloud_sign_in.box": "Servidor",
   "cloud_sign_in.sign_in": "Iniciar sesión en Waitron Cloud",
   "cloud_sign_in.skip": "Omitir",
-  "cloud_sign_in.error": "No se ha completado el inicio de sesión en Cloud.",
-  "cloud_sign_in.expired": "El inicio de sesión en Waitron Cloud ha caducado.",
+  "cloud_sign_in.error":
+    "El inicio de sesión en Waitron Cloud no ha terminado. Pulsa «Iniciar sesión en Waitron Cloud» para volver a intentarlo u «Omitir» para continuar sin él.",
+  "cloud_sign_in.expired":
+    "Tu inicio de sesión en Waitron Cloud ha caducado. Pulsa «Iniciar sesión en Waitron Cloud» para volver a entrar.",
 
   "emergency.heading": "Iniciar el local en la nube",
   "emergency.authenticator":
@@ -412,15 +418,18 @@ export const startEs: Record<keyof typeof startEn, string> = {
 export const startCa: Record<keyof typeof startEn, string> = {
   "admin.password.held_hint": "Si deixes el camp en blanc, conservaràs la contrasenya.",
   "admin.pin.held_hint": "Si deixes el camp en blanc, conservaràs el PIN.",
-  "admin.cloud_expired": "El servidor ja no conserva les credencials d’administració.",
+  "admin.cloud_expired":
+    "Aquest servidor ja no té les dades d’administració que has introduït. Torna-les a introduir.",
   "cloud_sign_in.heading": "Connecta’t a Waitron Cloud",
   "cloud_sign_in.copy":
     "Inicia sessió o crea un compte per connectar el servidor quan guardis el local.",
   "cloud_sign_in.box": "Servidor",
   "cloud_sign_in.sign_in": "Inicia sessió a Waitron Cloud",
   "cloud_sign_in.skip": "Omet",
-  "cloud_sign_in.error": "No s’ha completat l’inici de sessió al Cloud.",
-  "cloud_sign_in.expired": "L’inici de sessió a Waitron Cloud ha caducat.",
+  "cloud_sign_in.error":
+    "No s’ha completat l’inici de sessió a Waitron Cloud. Prem «Inicia sessió a Waitron Cloud» per tornar-ho a provar o «Omet» per continuar sense iniciar sessió.",
+  "cloud_sign_in.expired":
+    "La sessió a Waitron Cloud ha caducat. Prem «Inicia sessió a Waitron Cloud» per tornar-hi a entrar.",
 
   "emergency.heading": "Inicia el local al núvol",
   "emergency.authenticator":
@@ -633,7 +642,8 @@ export const startValencia = {
   "emergency.session_failed": "Esta pàgina no ha pogut comprovar si ja has iniciat la sessió.",
   "cloud_sign_in.copy":
     "Inicia sessió o crea un compte per connectar el servidor quan guardes el local.",
-  "admin.cloud_expired": "El servidor ja no conserva les credencials d’administració.",
+  "admin.cloud_expired":
+    "Aquest servidor ja no té les dades d’administració que has introduït. Torna-les a introduir.",
   "emergency.authenticator":
     "Necessites una aplicació d’autenticació configurada a Waitron abans de l’avaria del servidor. Ací no la pots configurar.",
   "emergency.no_passkeys": "Ací no pots fer servir claus d’accés.",

@@ -3,15 +3,18 @@ import type { startEn } from "./start.js";
 export const startEu: Record<keyof typeof startEn, string> = {
   "admin.password.held_hint": "Utzi hutsik pasahitzari eusteko.",
   "admin.pin.held_hint": "Utzi hutsik PINari eusteko.",
-  "admin.cloud_expired": "Waitron zerbitzariak jada ez dauzka zure administratzaile-kredentzialak.",
+  "admin.cloud_expired":
+    "Zerbitzari honek jada ez ditu sartu dituzun administratzaile-datuak. Sartu berriro.",
   "cloud_sign_in.heading": "Konektatu Waitron Cloud zerbitzura",
   "cloud_sign_in.copy":
     "Hasi saioa edo sortu kontu bat lokala gordetzean Waitron zerbitzari hau konektatzeko.",
   "cloud_sign_in.box": "Waitron zerbitzaria",
   "cloud_sign_in.sign_in": "Hasi saioa Waitron Cloud zerbitzuan",
   "cloud_sign_in.skip": "Saltatu",
-  "cloud_sign_in.error": "Ez da amaitu Cloud zerbitzuan saioa hasteko prozesua.",
-  "cloud_sign_in.expired": "Waitron Cloud zerbitzuko saioa iraungi da.",
+  "cloud_sign_in.error":
+    "Ez da amaitu Waitron Cloud zerbitzuan saioa hasteko prozesua. Sakatu «Hasi saioa Waitron Cloud zerbitzuan» berriro saiatzeko, edo «Saltatu» saioa hasi gabe jarraitzeko.",
+  "cloud_sign_in.expired":
+    "Waitron Cloud zerbitzuko saioa iraungi da. Sakatu «Hasi saioa Waitron Cloud zerbitzuan» berriro sartzeko.",
   "emergency.heading": "Abiarazi lokala hodeian",
   "emergency.authenticator":
     "Waitron zerbitzariak huts egin aurretik Waitronen konfiguratutako autentifikazio-aplikazio bat behar duzu. Hemen ezin duzu konfiguratu.",

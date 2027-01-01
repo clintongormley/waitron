@@ -85,7 +85,7 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.hint.registered_province": "Provincia ou rexión",
   "venue.error.registered_postal_code": "Introduce un código postal válido.",
   "venue.error.registered_same_refused":
-    "O enderezo do local non se aceptou como domicilio fiscal do negocio.",
+    "Este servidor non aceptou o enderezo do local como domicilio fiscal do negocio. Introduce o domicilio fiscal por separado.",
   "venue.error.city_comma": "Escribe a cidade sen comas.",
   "venue.label.venue_name": "Nome do local",
   "venue.label.invoice_locales": "Idioma predeterminado do recibo",
@@ -136,7 +136,8 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.help.name": "O nome que usas para este local. Podes manter o nome proposto ou cambialo.",
   "venue.hint.address_line1": "Rúa e número",
   "venue.hint.address_line2": "Piso, porta ou outro detalle",
-  "venue.address_lookup.unavailable": "Non se puido completar ese enderezo.",
+  "venue.address_lookup.unavailable":
+    "Non se puido completar este enderezo automaticamente. Escríbeo á man.",
   "venue.address_lookup.other_country": "Ese enderezo non está en {country}.",
   "venue.hint.postal_code": "Serve para propoñer a provincia",
   "venue.hint.city": "Poboa ou cidade",

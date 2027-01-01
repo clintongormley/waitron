@@ -65,7 +65,8 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.territory_country_mismatch": "O país debe coincidir co territorio fiscal.",
   "shell.venue_error.invalid_locales": "Escolle o idioma predeterminado do recibo.",
   "shell.venue_error.regime_not_implemented": "Ese territorio fiscal aínda non está dispoñible.",
-  "shell.venue_error.other": "Rexeitáronse os datos do local. ({code})",
+  "shell.venue_error.other":
+    "Este servidor non aceptou estes datos do local ({code}). Revísaos e volve tentalo.",
   "shell.review.request_invalid":
     "Este servidor non aceptou estes datos. Revísaos e volve intentalo.",
   "shell.review.request_invalid_field":

@@ -3918,8 +3918,8 @@ describe("restore and configuration outcomes", () => {
         el,
         "venue",
         "next",
-        "The venue details were rejected. (provisioning.mystery)",
-        "Se han rechazado los datos del local. (provisioning.mystery)",
+        "This box didn't accept these venue details (provisioning.mystery). Check them, then try again.",
+        "Este servidor no ha aceptado estos datos del local (provisioning.mystery). Revísalos y vuelve a intentarlo.",
       );
     });
   });

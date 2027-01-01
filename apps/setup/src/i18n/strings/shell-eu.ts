@@ -67,7 +67,8 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
     "Herrialdeak bat etorri behar du zerga-lurraldearekin.",
   "shell.venue_error.invalid_locales": "Aukeratu tiketen hizkuntza lehenetsia.",
   "shell.venue_error.regime_not_implemented": "Zerga-lurralde hori ez da oraindik onartzen.",
-  "shell.venue_error.other": "Lokalaren datuak baztertu dira. ({code})",
+  "shell.venue_error.other":
+    "Zerbitzari honek ez ditu onartu lokalaren datu hauek ({code}). Egiaztatu datuak eta saiatu berriro.",
   "shell.review.request_invalid":
     "Zerbitzari honek ez ditu datu hauek onartu. Egiaztatu eta saiatu berriro.",
   "shell.review.request_invalid_field":

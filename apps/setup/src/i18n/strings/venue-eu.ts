@@ -84,7 +84,8 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "venue.label.registered_province": "Probintzia (aukerakoa)",
   "venue.hint.registered_province": "Probintzia edo eskualdea",
   "venue.error.registered_postal_code": "Idatzi baliozko posta-kode bat.",
-  "venue.error.registered_same_refused": "Lokalaren helbidea ez da zerga-helbide gisa onartu.",
+  "venue.error.registered_same_refused":
+    "Zerbitzari honek ez du lokalaren helbidea onartu negozioaren zerga-helbide gisa. Idatzi zerga-helbidea bereiz.",
   "venue.error.city_comma": "Idatzi hiria komarik gabe.",
   "venue.label.venue_name": "Lokalaren izena",
   "venue.label.invoice_locales": "Tiketen hizkuntza lehenetsia",
@@ -136,7 +137,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
     "Lokal honetarako erabiltzen duzun izena. Proposatutako izena mantendu edo aldatu dezakezu.",
   "venue.hint.address_line1": "Kalea eta eraikinaren zenbakia",
   "venue.hint.address_line2": "Solairua, atea edo beste xehetasun bat",
-  "venue.address_lookup.unavailable": "Ezin izan da helbide hori bete.",
+  "venue.address_lookup.unavailable": "Ezin izan da helbide hau automatikoki bete. Idatzi eskuz.",
   "venue.address_lookup.other_country": "Helbide hori ez dago herrialde honetan: {country}.",
   "venue.hint.postal_code": "Probintzia proposatzeko erabiltzen da",
   "venue.hint.city": "Herria edo hiria",
