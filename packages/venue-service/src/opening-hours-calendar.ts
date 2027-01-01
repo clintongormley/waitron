@@ -9,7 +9,7 @@ import {
 } from "./day-resolver.js";
 import type { HolidayCoverage, SpecialDaysModel } from "./holiday-types.js";
 import { holidayReadsAt, readHolidayYear, type HolidayReads } from "./holidays.js";
-import { isReadableZone, venueLocalMoment } from "./hours-clock.js";
+import { venueLocalMoment, wallClock } from "./hours-clock.js";
 import { addDays, rangeDates, weekdayOf } from "./hours-rules.js";
 import type { CalendarTone, HolidayFact, LocalDate } from "./hours-types.js";
 import { calendarDays, type SpecialDayClosing } from "./hours.js";
@@ -159,9 +159,6 @@ export interface CalendarMonthPlan {
   }[];
 }
 
-const wallClock = (stored: BusinessDayClock): BusinessDayClock =>
-  isReadableZone(stored.timeZone) ? stored : { ...stored, timeZone: "UTC" };
-
 /** `month` is a `YYYY-MM` the caller has checked. */
 export async function readCalendarMonthPlan(
   tx: Transaction,
@@ -206,16 +203,12 @@ export async function readCalendarMonthPlan(
   };
 }
 
-/** `month` is a `YYYY-MM` the caller has checked. */
-export async function readOpeningHoursMonth(
+async function readDepartmentsByDate(
   tx: Transaction,
-  month: string,
-  at: Date,
-): Promise<OpeningHoursMonth> {
-  const frame = await readCalendarMonthPlan(tx, month, at);
-  const { plan, wallClock: clock } = frame;
-  const dates = frame.days.map(({ date }) => date);
-  const status = await readBusinessDayScheduleStatus(tx, frame.clock, at);
+  dates: readonly LocalDate[],
+  clock: BusinessDayClock,
+  plan: DayPlan,
+) {
   const departments = await readActiveDepartments(tx);
   const zones = await readServiceZones(tx);
   const hours = await resolveDepartmentsDays(
@@ -232,6 +225,27 @@ export async function readOpeningHoursMonth(
     clock,
     plan,
   );
+  return (date: LocalDate) =>
+    departments.map(({ id }) => ({
+      departmentId: id,
+      ranges: hours.get(id)!.get(date)!.ranges,
+      zones: zones
+        .filter(({ departmentId }) => departmentId === id)
+        .map((zone) => ({ zoneId: zone.id, closed: closures.get(zone.id)!.get(date)! })),
+    }));
+}
+
+/** `month` is a `YYYY-MM` the caller has checked. */
+export async function readOpeningHoursMonth(
+  tx: Transaction,
+  month: string,
+  at: Date,
+): Promise<OpeningHoursMonth> {
+  const frame = await readCalendarMonthPlan(tx, month, at);
+  const { plan, wallClock: clock } = frame;
+  const dates = frame.days.map(({ date }) => date);
+  const status = await readBusinessDayScheduleStatus(tx, frame.clock, at);
+  const departmentsOn = await readDepartmentsByDate(tx, dates, clock, plan);
   const specialOn = (day: CalendarMonthPlan["days"][number]) => {
     const storedDate = frame.plan.special.get(day.date)?.storedDate;
     return day.specialDay && storedDate && storedDate !== day.date
@@ -250,13 +264,7 @@ export async function readOpeningHoursMonth(
       ...day,
       specialDay: specialOn(day),
       holidays: factsOn.get(day.date) ?? [],
-      departments: departments.map(({ id }) => ({
-        departmentId: id,
-        ranges: hours.get(id)!.get(day.date)!.ranges,
-        zones: zones
-          .filter(({ departmentId }) => departmentId === id)
-          .map((zone) => ({ zoneId: zone.id, closed: closures.get(zone.id)!.get(day.date)! })),
-      })),
+      departments: departmentsOn(day.date),
     })),
   };
 }
@@ -288,34 +296,13 @@ export async function readSeasonDays(
     seasonIdOn: new Map(days.map((day) => [day, seasonOn(seasons, day)?.id ?? null])),
     special: new Map(days.map((day) => [day, null])),
   };
-  const departments = await readActiveDepartments(tx);
-  const zones = await readServiceZones(tx);
-  const hours = await resolveDepartmentsDays(
-    tx,
-    departments.map(({ id }) => id),
-    days,
-    clock,
-    plan,
-  );
-  const closures = await resolveZoneClosedDays(
-    tx,
-    zones.map(({ id }) => id),
-    days,
-    clock,
-    plan,
-  );
+  const departmentsOn = await readDepartmentsByDate(tx, days, clock, plan);
   return {
     days: days.map((date) => ({
       date,
       seasonId: plan.seasonIdOn.get(date)!,
       dayCutover: serviceDayWallContext(clock, date).dayCutover,
-      departments: departments.map(({ id }) => ({
-        departmentId: id,
-        ranges: hours.get(id)!.get(date)!.ranges,
-        zones: zones
-          .filter(({ departmentId }) => departmentId === id)
-          .map((zone) => ({ zoneId: zone.id, closed: closures.get(zone.id)!.get(date)! })),
-      })),
+      departments: departmentsOn(date),
     })),
   };
 }

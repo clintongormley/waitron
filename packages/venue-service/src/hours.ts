@@ -4,7 +4,7 @@ import type { BusinessDayClock } from "@waitron/shared";
 import { type CalendarDay, type HolidayFact, type LocalDate } from "./hours-types.js";
 import type { Season } from "./season-rules.js";
 import { readDayPlan, resolveDepartmentsDays } from "./day-resolver.js";
-import { isReadableZone } from "./hours-clock.js";
+import { wallClock } from "./hours-clock.js";
 import "./errors.js";
 
 export interface SpecialDayClosing {
@@ -28,9 +28,7 @@ export async function calendarDays(
   activeDepartmentCount: number;
 }> {
   stored ??= await readVenueClock(tx);
-  // A business day's cutover never reads the zone (`cutoverAt`, @waitron/shared
-  // business-day-clock.ts), so a venue whose zone cannot be read still has its days drawn.
-  const clock = isReadableZone(stored.timeZone) ? stored : { ...stored, timeZone: "UTC" };
+  const clock = wallClock(stored);
   const plan = await readDayPlan(tx, dates, seasons);
   const active = await tx
     .select({ id: departments.id, name: departments.name })
