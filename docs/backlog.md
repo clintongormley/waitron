@@ -677,6 +677,10 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   The owner, 2026-11-09: require a Cloud login for now; supporting a venue without one "shouldn't be
   forgotten". Low priority.
 
+- **Make it a full invoice, and Change customer, in View details on the Dashboard** (left by A2313;
+  owner, 2026-12-23: "Yes, after the refunds (Recommended)"). PR 5 and PR 6 of the
+  [plan](superpowers/plans/2026-12-23-o-a2313-dashboard-corrections.md); both are on the till today.
+
 Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 - **Form implementation leftovers:** Eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
