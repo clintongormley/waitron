@@ -17,17 +17,29 @@ export function monthsInYear(year: number, from: string, before: string | null) 
   return (before === null ? 12 : offset(before)) - offset(from);
 }
 
+export function profileAllowance(
+  fullTime: boolean,
+  { allowanceEnabled, extraHours, yearToleranceBasisPoints }: CountryWorkRules["noProfile"],
+  country: CountryWorkRules,
+) {
+  const scope = country.allowanceDefault;
+  const byDefault =
+    (fullTime ? scope.fullTime : scope.partTime) && (extraHours.kind !== "paid" || scope.paid);
+  const canEnable = byDefault || (fullTime && extraHours.kind !== "paid");
+  return {
+    byDefault,
+    canEnable,
+    enabled: canEnable && yearToleranceBasisPoints !== null && (allowanceEnabled ?? byDefault),
+  };
+}
+
 export function hasAllowance(rules: RulesOn, country: CountryWorkRules) {
-  const { allowanceEnabled, extraHours, yearToleranceBasisPoints } =
-    rules.figures ?? country.noProfile;
-  const inScope = allowanceInScope(rules.fullTime, extraHours.kind, country);
-  const profileCanEnable = rules.fullTime && extraHours.kind !== "paid";
+  const figures = rules.figures ?? country.noProfile;
   return (
-    yearToleranceBasisPoints !== null &&
-    allowanceEnabled !== false &&
-    (inScope ||
-      (allowanceEnabled === true &&
-        (profileCanEnable || rules.source("allowanceEnabled").kind === "person")))
+    profileAllowance(rules.fullTime, figures, country).enabled ||
+    (figures.yearToleranceBasisPoints !== null &&
+      figures.allowanceEnabled === true &&
+      rules.source("allowanceEnabled").kind === "person")
   );
 }
 
@@ -41,18 +53,8 @@ export function yearLimits(
 }
 
 export function profileYearLimits(rules: PayRules, country: CountryWorkRules) {
-  const { allowanceEnabled, extraHours } = rules.figures ?? country.noProfile;
-  const inScope = allowanceInScope(rules.fullTime, extraHours.kind, country);
-  return { inScope, ...limits(rules, country, inScope && allowanceEnabled !== false, 12, 12) };
-}
-
-export function allowanceInScope(
-  fullTime: boolean,
-  kind: CountryWorkRules["profileStart"]["extraHours"]["kind"],
-  country: CountryWorkRules,
-) {
-  const scope = country.allowanceDefault;
-  return (fullTime ? scope.fullTime : scope.partTime) && (kind !== "paid" || scope.paid);
+  const allowance = profileAllowance(rules.fullTime, rules.figures ?? country.noProfile, country);
+  return { ...allowance, ...limits(rules, country, allowance.enabled, 12, 12) };
 }
 
 function limits(

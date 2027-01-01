@@ -34,7 +34,7 @@ import { pageText as page } from "./i18n/strings/contracts-page.js";
 import { contractText } from "./i18n/strings/contract-window.js";
 import { hoursText } from "../hours-ui/strings.js";
 
-import { allowanceInScope } from "../hours-year.js";
+import { profileAllowance } from "../hours-year.js";
 import { getCountryPack } from "@waitron/country-packs";
 import { NEUTRAL_WORK_RULES } from "@waitron/country";
 import { formatDayLength, keepTimesTogether } from "@waitron/shared";
@@ -207,9 +207,11 @@ export function customRulesCard(
   const country = getCountryPack(countryCode ?? "")?.work ?? NEUTRAL_WORK_RULES;
   const inherited = {
     ...figures,
-    allowanceEnabled:
-      figures.allowanceEnabled !== false &&
-      allowanceInScope(full === "full", (values.extraHours ?? figures.extraHours).kind, country),
+    allowanceEnabled: profileAllowance(
+      full === "full",
+      { ...figures, ...values, allowanceEnabled: figures.allowanceEnabled },
+      country,
+    ).enabled,
   };
   const effective = { ...inherited, ...values };
   const start = () =>

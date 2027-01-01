@@ -80,7 +80,6 @@ export type RuleDraft = Record<NumberKey, NumericField> &
     holidayExtraBasisPointsInput?: string | undefined;
     yearInput?: string | undefined;
     daysInput?: string | undefined;
-    lastPercentage?: NumericField | undefined;
     monthsInput?: string | undefined;
     backHours?: string | undefined;
     allowed: boolean;
@@ -834,14 +833,11 @@ export function profileAllowance(draft: RuleDraft, code?: string) {
   );
   return {
     ...limits,
-    on: limits.inScope && draft.allowanceEnabled !== false && draft.yearToleranceBasisPoints.on,
+    on:
+      limits.canEnable &&
+      (draft.allowanceEnabled ?? limits.byDefault) &&
+      draft.yearToleranceBasisPoints.on,
   };
-}
-export function settledPercentage(draft: RuleDraft) {
-  const field = draft.yearToleranceBasisPoints;
-  return numberValue(field, "yearToleranceBasisPoints") === undefined
-    ? (draft.lastPercentage ?? { on: false, value: "" })
-    : field;
 }
 export function percentField(
   key: "yearToleranceBasisPoints" | "maxAdditionalYearBasisPoints",
@@ -859,16 +855,12 @@ export function percentField(
   const hours = (allowance?.shortfallMinutes ?? 0) / 60;
   const on = allowance?.on ?? field.on;
   const short = allowance && !on;
-  const change = (patch: Partial<NumericField>) => {
-    const next = { ...field, ...patch };
-    if (first && !custom && numberValue(next, key) === undefined) {
-      edit({
-        ...draft,
-        lastPercentage: numberValue(field, key) === undefined ? draft.lastPercentage : field,
-        yearToleranceBasisPoints: next,
-      });
-    } else edit({ ...draft, [key]: next });
-  };
+  const change = (patch: Partial<NumericField>) =>
+    edit({
+      ...draft,
+      ...(short && allowance.canEnable && { allowanceEnabled: false }),
+      [key]: { ...field, ...patch },
+    });
   const toggle = html`<wt-switch
     name=${key}
     label=${custom ?? label}
@@ -879,8 +871,8 @@ export function percentField(
       if (first && !custom)
         edit({
           ...draft,
-          allowanceEnabled: checked ? null : false,
-          yearToleranceBasisPoints: checked ? { ...field, on: true } : settledPercentage(draft),
+          allowanceEnabled: checked ? (allowance?.byDefault ? null : true) : false,
+          yearToleranceBasisPoints: checked ? { ...field, on: true } : field,
         });
       else change({ on: checked });
     }}
@@ -907,7 +899,7 @@ export function percentField(
     ${custom ? nothing : !first ? html`<span>${t("contractShare")}</span>` : hours ? html`<span>${hours} h</span>` : nothing}
   </div>`;
   return html`
-    ${allowance && !allowance.inScope ? nothing : html`<div class="rule">${toggle}${on ? input : nothing}</div>`}
+    ${allowance && !allowance.canEnable ? nothing : html`<div class="rule">${toggle}${on ? input : nothing}</div>`}
     ${short ? html`<div class="rule"><span>${t("makeUpLimit")}</span>${input}</div>` : nothing}
   `;
 }
@@ -921,7 +913,9 @@ export const yearlyLabels = {
 } as const;
 export function additionalLabel(code?: string) {
   const local = getCountryPack(code ?? "")?.additionalYearLabel;
-  return t("annualPart").replace("{limit}", local ? pickLocale(local) : t("additionalYear"));
+  return local
+    ? t("annualPart").replace("{limit}", pickLocale(local))
+    : t("partYear") + " · " + t("additionalYear");
 }
 export function yearlyText(key: keyof typeof yearlyLabels, values: Partial<RuleFigures>) {
   if (key === "allowanceEnabled")

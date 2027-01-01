@@ -1,3 +1,4 @@
+import { contractsText } from "./i18n/strings/contracts.js";
 import { setLocale } from "@waitron/dashboard-kit";
 import { getCountryPack } from "@waitron/country-packs";
 import { page } from "vitest/browser";
@@ -559,20 +560,42 @@ it("can explicitly give one person the allowance and set a separate paid limit",
   });
 });
 
-it.each([true, false])(
-  "keeps the inherited allowance on Done for fullTime=%s",
-  async (fullTime) => {
+it.each([
+  { fullTime: true, expected: true },
+  { fullTime: false, expected: false },
+  { fullTime: true, expected: false, paid: true },
+  { fullTime: true, expected: false, disabled: true },
+  { fullTime: true, expected: false, empty: true },
+  { fullTime: true, expected: true, neutral: true },
+])(
+  "keeps the inherited allowance on Done for %j",
+  async ({ fullTime, expected, paid, disabled, empty, neutral }) => {
     const figures = {
       ...getCountryPack("ES")!.work!.profileStart,
-      allowanceEnabled: fullTime ? null : true,
+      allowanceEnabled: disabled ? false : neutral || !fullTime ? true : null,
+      ...(empty && { yearToleranceBasisPoints: null }),
     };
     const { root, press, ready, el } = await show(
-      [{ ...original, terms: [{ ...first, fullTime }] }],
+      [
+        {
+          ...original,
+          terms: [
+            {
+              ...first,
+              fullTime,
+              differences: paid
+                ? { extraHours: { ...figures.extraHours, kind: "paid" } }
+                : first.differences,
+            },
+          ],
+        },
+      ],
       "light",
       undefined,
       [],
       false,
       {
+        countryCode: neutral ? "" : "ES",
         profiles: [
           {
             id: "floor",
@@ -589,9 +612,9 @@ it.each([true, false])(
     const toggle = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
       "wt-switch[name=allowanceEnabled]",
     )!;
-    expect(toggle.checked).toBe(fullTime);
+    expect(toggle.checked).toBe(expected);
     expect(toggle.closest("wt-modal")!.querySelector("dd")!.textContent).toContain(
-      fullTime ? "Yes" : "No",
+      expected ? "Yes" : "No",
     );
     await press("[data-rule-done]");
     expect(root.querySelectorAll("[data-remove-rule]")).toHaveLength(1);
@@ -608,4 +631,27 @@ it("names the part-time year separately using the pack's term", async () => {
   const part = getCountryPack("ES")!.additionalYearLabel!.es;
   expect(label).toContain(part);
   expect(label).not.toBe(part);
+});
+
+it("names the part-time year in contract Changes and the planned change", async () => {
+  const terms = [first, planned].map((row, i) => ({
+    ...row,
+    differences: { maxAdditionalYearBasisPoints: i ? 2500 : 3000 },
+  }));
+  const { root, el, type, save } = await show([{ ...original, terms }]);
+  setLocale("es");
+  await type("hours", "20");
+  const label = getCountryPack("ES")!.additionalYearLabel!.es;
+  expect(root.querySelector("wt-menu-row")!.description).toContain(label);
+  await save();
+  await el.updateComplete;
+  expect(root.querySelectorAll("wt-modal")[1]!.textContent).toContain(label);
+});
+
+it("identifies part time outside the card even without a country term", async () => {
+  await show();
+  setLocale("es");
+  expect(customRules({ maxAdditionalYearBasisPoints: 2500 })[0]!.text).toContain(
+    contractsText("partYear"),
+  );
 });

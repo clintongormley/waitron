@@ -1111,6 +1111,46 @@ it("shows both annual cards and recalculates the full-time allowance in whole ho
   expect(value("maxPaidYearMinutes")).toBe("80");
 });
 
+it("lets a full-time profile opt in to time off without a country pack", async () => {
+  const { root, el, type, save, request } = await show();
+  await type("name", "Floor");
+  root.querySelector("[name=extraHours]")!.shadowRoot!.querySelectorAll("button")[1]!.click();
+  await el.updateComplete;
+  const toggle = root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+    "wt-switch[name=yearToleranceBasisPoints]",
+  );
+  expect(toggle?.checked).toBe(false);
+  toggle!.shadowRoot!.querySelector("input")!.click();
+  await el.updateComplete;
+  await type("yearToleranceBasisPoints", "10");
+  await save();
+  expect(request.mock.calls[0]).toMatchObject([
+    "/management-api/rule-profiles",
+    "POST",
+    {
+      figures: { allowanceEnabled: true, yearToleranceBasisPoints: 1000 },
+    },
+  ]);
+});
+
+it("keeps the shortfall field in place while entering a percentage", async () => {
+  const figures = { ...getCountryPack("ES")!.work!.profileStart, yearToleranceBasisPoints: null };
+  const { el, root, type } = await show("light", undefined, {
+    ...kitchen,
+    versions: [{ ...first, figures }],
+  });
+  el.countryCode = "ES";
+  await el.updateComplete;
+  const input = root.querySelector("wt-price-input[name=yearToleranceBasisPoints]")!;
+  await type("yearToleranceBasisPoints", "1");
+  expect(input.isConnected).toBe(true);
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-switch"]>(
+      "wt-switch[name=yearToleranceBasisPoints]",
+    )?.checked,
+  ).toBe(false);
+});
+
 it("starts without yearly limits outside a pack and saves independent limits including zero", async () => {
   const { root, el, type, save, request } = await show();
   await type("name", "Floor");
@@ -1247,7 +1287,7 @@ it("turns off time back without losing the percentage for hours short", async ()
   ]);
 });
 
-it.each(["paid", "off"])("keeps the last valid percentage when switching to %s", async (hide) => {
+it.each(["paid", "off"])("requires a cleared percentage when switching to %s", async (hide) => {
   const figures = getCountryPack("ES")!.work!.profileStart;
   const { el, root, type, save, request } = await show("light", undefined, {
     ...kitchen,
@@ -1264,6 +1304,14 @@ it.each(["paid", "off"])("keeps the last valid percentage when switching to %s",
     .shadowRoot!.querySelector<HTMLElement>(hide === "paid" ? "button" : "input")!
     .click();
   await el.updateComplete;
+  await save();
+  expect(request).not.toHaveBeenCalled();
+  expect(
+    root.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+      "wt-price-input[name=yearToleranceBasisPoints]",
+    )!.error,
+  ).toBe(EMPTY_REQUIRED);
+  await type("yearToleranceBasisPoints", "8");
   await save();
   expect(root.querySelectorAll("wt-modal")).toHaveLength(2);
   await applyDate(root);
