@@ -86,8 +86,7 @@ export const printJobs = table(
     lastError: label("last_error"),
     nextAttemptAt: tsString("next_attempt_at"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
-    // The claim lease anchor, stamped on each claim and by the functions `claimed_by` names. A
-    // `printing` document whose lease has expired, or whose `claimed_at` is NULL, is re-claimed.
+    // Expiry counts from the last claim or renewal.
     // Drawer claims are not recovered: an uncertain pulse must not repeat.
     claimedAt: tsString("claimed_at"),
     // An invoice receipt retains its hashed token so a late report can still be authenticated.

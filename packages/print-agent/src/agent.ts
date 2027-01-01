@@ -37,9 +37,7 @@ const JOIN_RETRY_INTERVAL_MS = 30_000;
  * of 30 a minute (`ENROL_RATE_MAX`, `apps/server/src/enrol-rate-limit.ts`), which every spare's
  * asks share on the main box. The first ask after a start, new settings or a halt goes at once. */
 export const SELF_ENROL_RETRY_INTERVAL_MS = 30_000;
-/** A third of the server's 60 s claim lease (`INVOICE_DELIVERY_LEASE_MS`,
- * `apps/server/src/invoice-delivery.ts`), so one renewal that does not get through leaves the claim
- * alive. */
+/** Leave room for a missed renewal within both PRINT_JOB_LEASE_MS and INVOICE_DELIVERY_LEASE_MS. */
 export const PAGE_RENEW_INTERVAL_MS = 20_000;
 /** How long a finished job waits for a renewal still out before reporting: above the client's
  * 3 s bound on one request (`DEFAULT_TIMEOUT_MS`). */

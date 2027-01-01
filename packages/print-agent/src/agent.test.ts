@@ -4089,6 +4089,27 @@ describe("createAgent — A4 page jobs", () => {
     },
   );
 
+  it("waits up to five seconds for a pending ticket renewal before reporting", async () => {
+    const writing = deferred();
+    const { host, renewals, others } = pageHost(undefined, {
+      transport: { send: () => writing.promise },
+    });
+    const c = client({ renewJob: renewer([], 0) });
+    vi.mocked(c.pullJobs).mockResolvedValueOnce(pull([receipt("kitchen")]));
+    const sending = createAgent({ host, client: c }).runOnce();
+    await settle();
+    renewals[0]!.resolve();
+    await settle();
+    expect(c.renewJob).toHaveBeenCalledTimes(1);
+    writing.resolve();
+    await settle();
+    expect(c.report).not.toHaveBeenCalled();
+    expect(others.map(({ ms }) => ms)).toEqual([5_000]);
+    others[0]!.wait.resolve();
+    await sending;
+    expect(c.report).toHaveBeenCalledExactlyOnceWith(A, "a1.s", "kitchen", { status: "done" });
+  });
+
   it("retries the result for two minutes from the last successful ticket renewal", async () => {
     let clock = 0;
     const writing = deferred();
