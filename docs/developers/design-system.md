@@ -3664,6 +3664,16 @@ actions) is in [DESIGN.md](../../DESIGN.md) → Typography, Layout and Component
   its label ([Hierarchy](../../DESIGN.md#hierarchy)); on wide screens the label column is
   `--wt-settings-label-width` wide.
 
+### Standalone button rows
+
+Add `buttonRowStyles` from `@waitron/ui` to your Lit styles. For plain HTML, include
+`BUTTON_ROW_STYLE` from `@waitron/ui-core/button-row-style` in the page styles.
+
+Give the wrapper the class `button-row`. Put only the visible actions inside it as direct
+children. A single button stays at the start. With two or more, the last takes the far edge,
+even when it wraps. Put Back, Cancel or Stop first, then any Delete, then the main action.
+Keep messages outside the row so the last child is a button.
+
 ### One action per row or card — matching what it actually opens
 
 Which action a card or a row gets, and where it stands, is in

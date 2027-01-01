@@ -15064,6 +15064,22 @@ describe("Still to do on live Overview", () => {
     tasks(el)!.querySelector<HTMLElement>('[data-test="pack"]')!.click();
   }
 
+  it("keyboard dismissal and Undo focus the task action each time", async () => {
+    const { el } = await enter(["cards", "email"]);
+    const root = tasks(el)!;
+    const dismiss = root.querySelector<HTMLElement>("[data-test=dismiss]")!;
+    dismiss.focus();
+    await userEvent.keyboard("{Enter}");
+    await flush(el);
+    expect(root.activeElement).toBe(root.querySelector("[data-test=email]"));
+    root.querySelector<HTMLElement>("button[slot=action]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await flush(el);
+    expect(root.activeElement).toBe(root.querySelector("[data-test=cards]"));
+    await userEvent.tab({ shift: true });
+    expect(root.activeElement).toBe(root.querySelector("[data-test=dismiss]"));
+  });
+
   it("dismisses the last Stripe line for the restaurant and brings it back with Undo", async () => {
     const { api, el } = await enter(["stripe"]);
     const root = tasks(el)!;
