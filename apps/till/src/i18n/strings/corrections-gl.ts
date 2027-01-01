@@ -149,6 +149,7 @@ export const galicianCorrections = {
     "Non se puido confirmar un pagamento desta conta. Pode que se cobrase.",
   "deferred_close.ticket_unread":
     "Pechouse a conta con pagamento aprazado. Non se puido cargar o tícket.",
+  "deferred_close.unanswered": "O servidor non respondeu.",
   "finish_table.free_kept": "De balde: non se devolve diñeiro",
   "finish_table.already_refunded": "Xa se devolveron {amount}",
   "finish_table.held": "Segue en espera · retírao da conta",
@@ -349,6 +350,7 @@ export const galicianCorrections = {
   "invoice.delivery_email": "Correo electrónico",
   "invoice.delivery_email_address": "Último enderezo de correo: {address}",
   "invoice.delivery_error": "Non se puido enviar a factura.",
+  "invoice.delivery_failed": "Non se entregou.",
   "invoice.delivery_held": "Á espera na impresora de oficina ({reason}).",
   "invoice.delivery_late_check": "Pode que a factura xa se entregase.",
   "invoice.delivery_late_success": "Un intento de entrega completouse finalmente.",
@@ -363,6 +365,7 @@ export const galicianCorrections = {
   "invoice.delivery_saved_receipt": "Opción gardada: impresora de tíckets",
   "invoice.delivery_sending": "Estase a enviar a factura.",
   "invoice.delivery_sent_a4": "Impresa en A4.",
+  "invoice.delivery_sent_email": "Enviada por correo electrónico.",
   "invoice.delivery_unknown": "Pode que non se entregase.",
   "invoice.delivery_unknown_held": "Pode que aínda se imprima.",
   "invoice.delivery_waiting_office": "Á espera da impresora de oficina.",
@@ -408,6 +411,7 @@ export const galicianCorrections = {
   "invoice.print_auto_retry": "Non se puido imprimir. Queda pendente outro intento automático.",
   "invoice.print_completed": "Rematou a impresión.",
   "invoice.print_done": "Rematou a impresión. Entrega o orixinal ao cliente.",
+  "invoice.print_failed": "Non se puido imprimir.",
   "invoice.print_failed_check": "Non se puido imprimir, pero pode que a factura xa se entregase.",
   "invoice.print_failed_deleted":
     "Eliminouse a impresora. Waitron non volverá tentar imprimir nela o orixinal.",

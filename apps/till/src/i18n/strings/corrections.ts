@@ -34,6 +34,7 @@ export const catalanCorrections = {
     "No s’ha pogut confirmar un pagament de {bill}. Pot ser que s’hagi fet.",
   "deferred_close.payment_unconfirmed":
     "No s’ha pogut confirmar un pagament d’aquest compte. Pot ser que s’hagi fet.",
+  "deferred_close.unanswered": "El servidor no ha respost.",
   "deferred_close.ticket_unread":
     "S’ha tancat el compte amb pagament ajornat. No s’ha pogut carregar el tiquet.",
   "deferred_close.already_closed": "Aquest compte ja està tancat amb pagament ajornat.",
@@ -329,6 +330,7 @@ export const catalanCorrections = {
   "invoice.print_original": "Imprimeix l’original",
   "invoice.check_print": "Comprova la impressió",
   "invoice.print_done": "S’ha acabat d’imprimir. Lliura l’original al client.",
+  "invoice.print_failed": "No s’ha pogut imprimir.",
   "invoice.print_failed_deleted":
     "S’ha suprimit la impressora. Waitron no tornarà a provar d’imprimir-hi l’original.",
   "invoice.print_failed_deleted_choose":
@@ -360,7 +362,9 @@ export const catalanCorrections = {
   "invoice.delivery_waiting_office": "En espera de la impressora d’oficina.",
   "invoice.delivery_sending": "S’està enviant la factura.",
   "invoice.delivery_sent_a4": "Impresa en A4.",
+  "invoice.delivery_sent_email": "Enviada per correu electrònic.",
   "invoice.delivery_email_address": "Última adreça de correu: {address}",
+  "invoice.delivery_failed": "No s’ha lliurat.",
   "invoice.delivery_unknown": "Pot ser que no s’hagi lliurat.",
   "invoice.delivery_unknown_held": "Pot ser que encara s’imprimeixi.",
   "invoice.delivery_late_success": "Finalment s’ha completat un intent de lliurament.",

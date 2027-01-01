@@ -313,8 +313,6 @@ export const galicianRecovery = {
     "Comproba de novo ou pídelle a unha persoa responsable que finalice o pagamento no panel.",
   "bill_pay.manager_finalises":
     "Pídelle a unha persoa responsable que finalice o pagamento no panel.",
-  "bill_pay.charged_not_recorded":
-    "Fíxose o cobramento con tarxeta, pero non se rexistrou o pagamento.",
   "sale.unconfirmed": "O servidor non respondeu. Pode que a venda se completase.",
   "server.waiting_sales": "Agora mesmo ningún servidor acepta vendas.",
   "server.checking_backup":
@@ -493,7 +491,6 @@ export const basqueRecovery = {
   "bill_pay.recheck_or_manager":
     "Egiaztatu berriro edo eskatu arduradun bati ordainketa kontrol-panelean amaitzeko.",
   "bill_pay.manager_finalises": "Eskatu arduradun bati ordainketa kontrol-panelean amaitzeko.",
-  "bill_pay.charged_not_recorded": "Txartelean kobratu da, baina ordainketa ez da erregistratu.",
   "sale.unconfirmed": "Waitron zerbitzariak ez du erantzun. Baliteke salmenta burutu izana.",
   "server.waiting_sales": "Une honetan ez dago salmentak onartzen dituen Waitron zerbitzaririk.",
   "server.checking_backup":

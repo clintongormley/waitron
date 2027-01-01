@@ -470,8 +470,7 @@ export class TenderPayCard {
       : host.cardOutcome?.outcome === "timeout" && host.cardOutcome.pending
         ? t("card.payment_unconfirmed")
         : host.cardOutcome?.outcome === "timeout" ||
-            host.cardOutcome?.outcome === "network_unavailable" ||
-            reason === "reader_unavailable"
+            host.cardOutcome?.outcome === "network_unavailable"
           ? t("card.no_answer")
           : t(cardDeclineKey(reason ?? "") ?? "card.declined");
     return html`
