@@ -83,7 +83,27 @@ const states = [
   "review",
   "uncertain",
   "batch-review",
+  "out-of-date",
+  "out-of-date-fix",
 ] as const;
+const outOfDateRow = (): TranslationItem => {
+  const saved = {
+    ...cell("one", "es"),
+    kind: "unit" as const,
+    text: "Large wooden tary",
+    effectiveText: "Large wooden tary",
+    was: "Small wooden tray with two handles",
+  };
+  return {
+    ...row(),
+    kind: "unit",
+    cells: [
+      { ...cell("one", "en"), kind: "unit" },
+      saved,
+      { ...saved, field: "abbreviation", text: "lg", effectiveText: "lg", was: "sm" },
+    ],
+  };
+};
 describe.each(["light", "dark"] as const)("translation dialog accessibility (%s)", (theme) => {
   it.each(
     [390, 1280].flatMap((width) =>
@@ -96,25 +116,29 @@ describe.each(["light", "dark"] as const)("translation dialog accessibility (%s)
     cleanupWidgets();
     const api = {
       getContentTranslationReferences: async () =>
-        state === "empty" ? [] : [{ kind: "product", id: "one" }],
+        state === "empty"
+          ? []
+          : [{ kind: state.startsWith("out-of-date") ? "unit" : "product", id: "one" }],
       getContentTranslationTargets: vi.fn(
         state === "loading"
           ? () => new Promise<TranslationItemPage>(() => {})
           : async () =>
               result(
-                state === "empty"
-                  ? []
-                  : [
-                      {
-                        ...row(),
-                        cells: row().cells.map((value) => ({
-                          ...value,
-                          ...(state === "unavailable"
-                            ? { eligible: false, unavailableReason: "inactive" as const }
-                            : {}),
-                        })),
-                      },
-                    ],
+                state.startsWith("out-of-date")
+                  ? [outOfDateRow()]
+                  : state === "empty"
+                    ? []
+                    : [
+                        {
+                          ...row(),
+                          cells: row().cells.map((value) => ({
+                            ...value,
+                            ...(state === "unavailable"
+                              ? { eligible: false, unavailableReason: "inactive" as const }
+                              : {}),
+                          })),
+                        },
+                      ],
               ),
       ),
       getContentTranslationCells: vi.fn(async (refs: readonly TranslationCellRef[]) => ({
@@ -137,7 +161,22 @@ describe.each(["light", "dark"] as const)("translation dialog accessibility (%s)
                 },
               },
       ),
-      getContentSuggestions: vi.fn(async () => suggestions()),
+      getContentSuggestions: vi.fn(async () =>
+        suggestions(
+          state === "out-of-date-fix"
+            ? [
+                note({
+                  kind: "unit",
+                  itemId: "one",
+                  language: "es",
+                  fix: { field: "es", wrong: "Large wooden tary", right: "Large wooden tray" },
+                  cell: { kind: "unit", id: "one", language: "es", field: "name" },
+                  expected: "baseline-one-es",
+                }),
+              ]
+            : [],
+        ),
+      ),
     };
     const { el, host } = await mountWidget<ContentTranslationsDialog>(
       "dashboard-content-translations-dialog",
@@ -230,6 +269,14 @@ describe.each(["light", "dark"] as const)("translation dialog accessibility (%s)
         expect(action.getBoundingClientRect().left).toBeGreaterThanOrEqual(bodyBounds.left);
         expect(action.getBoundingClientRect().right).toBeLessThanOrEqual(bodyBounds.right);
       }
+    }
+    if (state.startsWith("out-of-date")) {
+      expect(view.shadowRoot!.textContent!.includes("Large wooden tary")).toBe(
+        state === "out-of-date-fix",
+      );
+      expect(button(el, "save").textContent!.trim()).toBe(
+        t(state === "out-of-date" ? "translations.keep_as_is" : "action.save"),
+      );
     }
     if (state === "uncertain") {
       const review = button(el, "review-batch");

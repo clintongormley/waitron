@@ -217,6 +217,9 @@ export class ContentTranslationWindow extends LitElement {
         color: var(--wt-color-warning);
         overflow-wrap: anywhere;
       }
+      wt-input::part(help-text) {
+        color: var(--wt-color-warning);
+      }
       .image-file {
         color: var(--wt-color-text-muted);
         overflow-wrap: anywhere;
@@ -498,6 +501,9 @@ export class ContentTranslationWindow extends LitElement {
                             const active = origin !== null;
                             const undo = this.drafts.canUndoSuggestion(cell);
                             const was = undo && this.drafts.baseline(cell)?.text;
+                            const mainChanged = cell.was
+                              ? `${fill(cell.field === "name" ? "translations.main_name_changed" : "translations.main_abbreviation_changed", { language: mainName })} ${fill("suggestions.was", { name: cell.was })}`
+                              : "";
                             const unnamedImage =
                               cell.kind === "image" && cell.effectiveDefaultText === null;
                             const fieldName =
@@ -549,6 +555,7 @@ export class ContentTranslationWindow extends LitElement {
                                   placeholder=${inherited ? "" : placeholder}
                                   .suggestion=${undo && (origin === "suggested" || origin === "fix") ? t("suggestions.suggested") : ""}
                                   .inherited=${inherited}
+                                  help-text=${mainChanged}
                                   .value=${this.rejected.get(key) ?? this.drafts.value(cell)}
                                   .error=${fault || (this.rejected.has(key) ? t("translations.input_unavailable") : "")}
                                   ?disabled=${this.disabled || !cell.eligible || (overflow && !active)}

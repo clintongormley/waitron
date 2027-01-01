@@ -350,6 +350,11 @@ export class ContentTranslationsDialog extends LitElement {
       savableAtOpen: this.#count() > 0 || this.uncertain !== null,
     });
   }
+  #keep(): Batch | null {
+    if (this.uncertain || this.#count()) return null;
+    const batch = this.reader?.drafts.keepSubmission();
+    return batch?.edits.length ? batch : null;
+  }
   #faults(): Refusal[] {
     return [
       ...this.refused,
@@ -360,15 +365,26 @@ export class ContentTranslationsDialog extends LitElement {
       })),
     ];
   }
+  async #next(reader: TranslationPages): Promise<void> {
+    this.dispatchEvent(new CustomEvent("translation-reviewed"));
+    this.attempted = false;
+    await this.#advance(
+      reader,
+      this.#show === "everything" && reader.index + 1 === reader.review.total
+        ? reader.index
+        : reader.index + 1,
+    );
+  }
   async #save(): Promise<void> {
     const reader = this.reader;
+    const keep = this.#keep();
     if (
       !reader ||
       this.busy ||
       this.loading ||
       this.reading ||
       this.batchReview.length > 0 ||
-      this.#state().unchanged ||
+      (!keep && this.#state().unchanged) ||
       this.#window()?.hasRejectedEdits
     )
       return;
@@ -378,7 +394,7 @@ export class ContentTranslationsDialog extends LitElement {
       await this.#reveal(invalid.cell);
       return;
     }
-    const submitted = this.uncertain ?? reader.drafts.submission();
+    const submitted = keep ?? this.uncertain ?? reader.drafts.submission();
     if (!submitted.edits.length) return;
     const generation = this.#generation;
     this.busy = true;
@@ -397,14 +413,7 @@ export class ContentTranslationsDialog extends LitElement {
         return;
       }
       if (!leaving) {
-        this.dispatchEvent(new CustomEvent("translation-reviewed"));
-        this.attempted = false;
-        await this.#advance(
-          reader,
-          this.#show === "everything" && reader.index + 1 === reader.review.total
-            ? reader.index
-            : reader.index + 1,
-        );
+        await this.#next(reader);
         return;
       }
       this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
@@ -416,10 +425,18 @@ export class ContentTranslationsDialog extends LitElement {
       if (generation !== this.#generation || !this.open || !this.isConnected) return;
       const params = (error as { params?: Record<string, unknown> } | null)?.params ?? {};
       const code = (error as { code?: unknown } | null)?.code;
-      this.uncertain =
-        typeof code !== "string" || code.startsWith("connection.") || code === "server.internal"
-          ? submitted
-          : null;
+      const unconfirmed =
+        typeof code !== "string" || code.startsWith("connection.") || code === "server.internal";
+      if (keep && unconfirmed) {
+        await this.#read(() => reader.refresh());
+        if (generation !== this.#generation || !this.open || !this.isConnected || reader.readError)
+          return;
+        if (reader.drafts.keepSubmission().edits.length)
+          this.actionError = t("translations.uncertain");
+        else await this.#next(reader);
+        return;
+      }
+      this.uncertain = unconfirmed ? submitted : null;
       const message = this.uncertain
         ? t("translations.uncertain")
         : codeMessage(typeof params.causeCode === "string" ? params.causeCode : codeOf(error));
@@ -564,7 +581,8 @@ export class ContentTranslationsDialog extends LitElement {
     const reader = this.reader,
       draft = reader?.drafts;
     const config = reader?.page?.config ?? this.config;
-    const action = this.#state();
+    const keep = this.#keep() !== null;
+    const action = keep ? { variant: "secondary" as const, unchanged: false } : this.#state();
     const faults = this.#faults();
     const locked = this.busy || this.uncertain !== null;
     const review = reader?.review;
@@ -695,8 +713,10 @@ export class ContentTranslationsDialog extends LitElement {
                 variant=${action.variant}
                 ?loading=${this.busy}
                 ?disabled=${action.unchanged || this.loading || this.reading || this.batchReview.length > 0 || Boolean(this.#window()?.hasRejectedEdits) || (!this.uncertain && this.attempted && faults.some((fault) => !this.refused.includes(fault)))}
-                @click=${() => void this.#save()}
-                >${t(this.uncertain ? "translations.retry_batch" : last ? "action.save" : "translations.save_next")}</wt-button
+                @click=${(event: MouseEvent) => {
+                  if (!keep || event.detail <= 1) void this.#save();
+                }}
+                >${t(keep ? "translations.keep_as_is" : this.uncertain ? "translations.retry_batch" : last ? "action.save" : "translations.save_next")}</wt-button
               >`
         }
       </wt-form-actions>
