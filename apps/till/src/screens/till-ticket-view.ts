@@ -14,7 +14,7 @@ import {
   isCorrectiveFullInvoice,
   deliveryWords,
   invoicePrintDestination,
-  invoicePrinted,
+  invoiceDelivered,
   originalEmailEnded,
   receiptEmailUnknown,
   receiptUndelivered,
@@ -581,7 +581,6 @@ export class TillTicketView extends LitElement {
 
   get #mayHaveArrived(): boolean {
     return (
-      !invoicePrinted(this) &&
       this.deliveries?.originalCompleted === false &&
       this.deliveries.history.some((attempt) => attempt.lateSuccess)
     );
@@ -744,7 +743,7 @@ export class TillTicketView extends LitElement {
       : nothing;
     const receiptBusy = this.originalReceiptBusy || this.deliveryBusy;
     const delivered =
-      invoicePrinted(this) ||
+      invoiceDelivered(this) ||
       (notQueued && this.deliveries?.originalCompleted === true) ||
       failedButDelivered;
     const uncertain =
