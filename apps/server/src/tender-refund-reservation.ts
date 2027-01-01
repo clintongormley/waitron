@@ -294,13 +294,13 @@ export async function reserveTenderRefund(
   if (partPayment && !backedOutExcess) await refusePlainRefundOfAdvance(tx, saleId, { tenderId });
   const plain = returnsPayment && !partPayment;
   // A return omits the dishes. Zero correctable money then says nothing about what was owed.
-  if (plain && fiscal.backend.hasReturnedInvoices) {
+  if (plain) {
     const [line] = await tx
       .select({ id: saleLines.id })
       .from(saleLines)
       .where(eq(saleLines.saleId, saleId))
       .limit(1);
-    if (!line && (await fiscal.backend.hasReturnedInvoices(tx, brandSaleId(saleId))))
+    if (!line && tx.get(sql`select 1 from returned_rows where row_id = ${saleId}`))
       throw new AppError("sale.correction_not_admitted", { reason: "missing_lines" });
   }
 
