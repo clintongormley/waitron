@@ -5,6 +5,7 @@ import type { CustomerBookings } from "@waitron/module";
 import { advanceStatus, bookingsWhere, updateBooking } from "./bookings.js";
 import { withPayments, withSeatDays } from "./booking-list.js";
 import { HOLDS_TABLES } from "./holds-tables.js";
+import { queueBookingEmail } from "./online/guest-mail.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
@@ -61,6 +62,7 @@ export const BOOKINGS_CUSTOMERS: CustomerBookings = {
     await updateBooking(...args);
   },
   async cancel(tx, id, core) {
+    await queueBookingEmail(tx, id, "booking_cancelled", { now: new Date() });
     await advanceStatus(tx, id, ["booked"], "cancelled");
     const links = await tx
       .select({ saleId: bookingAdvances.advanceSaleId })

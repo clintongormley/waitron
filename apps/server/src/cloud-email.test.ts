@@ -1,3 +1,4 @@
+import { bookingMailKinds } from "@waitron/db";
 import { decimal } from "@waitron/shared";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -72,6 +73,12 @@ it("shares the signed paid failure read across callers for one minute", async ()
         failedAt: new Date(began - 180_000).toISOString(),
         reason: "hard_bounce",
       },
+      ...bookingMailKinds.map((kind) => ({
+        messageId: randomUUID(),
+        class: kind,
+        failedAt: new Date(began - 240_000).toISOString(),
+        reason: "hard_bounce",
+      })),
     ];
     f.patch({
       emailRelay: {
@@ -615,6 +622,77 @@ it.each([sendCloudEmail, sendCloudMailRetry])(
         { class: "collection_ready", facts: { orderNumber: 42 } },
         { class: "invoice", facts: { invoiceNumber: "F/1" }, attachment: { filename: "F-1.pdf" } },
         { class: "invoice", facts: { orderUrl } },
+      ]);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it.each([sendCloudEmail, sendCloudMailRetry])(
+  "sends a booking's email only once Cloud says it takes them, on %s",
+  async (send) => {
+    const id = randomUUID();
+    const expiresAt = new Date(Date.now() + 3600000).toISOString();
+    const f = await installationFixture(undefined, {
+      email: async (_v, _saved, _req, res) => {
+        res.end(
+          JSON.stringify({
+            version: 1,
+            messageId: id,
+            state: "accepted",
+            statusRevision: 1,
+            expiresAt,
+          }),
+        );
+      },
+    });
+    try {
+      const submits = () => f.requests.filter((request) => request[2] === "email-submit");
+      await f.client.refresh();
+      const saved = JSON.parse(
+        await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"),
+      ) as SavedCloudState;
+      const booking = {
+        displayName: "Casa Delgado",
+        locale: "es",
+        timeZone: "Europe/Madrid",
+        expiresAt,
+        recipient: "guest@example.org",
+        facts: {
+          businessDay: "2027-01-12",
+          arrival: "2027-01-12T20:00:00.000Z",
+          until: "2027-01-12T22:00:00.000Z",
+          party: 4,
+          holdMinutes: 15,
+          guestName: "Laura Vega",
+          area: "Terrace",
+          venueAddress: "Calle Mayor 1, 28013 Madrid",
+          venuePhone: "+34 910 000 000",
+          message: "Sorry & thanks",
+        },
+      };
+      const declined = { ...booking, class: "booking_declined" as const };
+      const paid = { ...grant(), paid: true, collectionMail: true };
+      const before = f.requests.length;
+      for (const kind of bookingMailKinds)
+        for (const refusing of [paid, { ...paid, bookingMail: true, paid: false }])
+          expect(await send(saved, refusing, randomUUID(), { ...booking, class: kind })).toEqual(
+            send === sendCloudEmail
+              ? { status: "rejected", failureCode: "mail.relay_refused", serverRefused: true }
+              : { status: "refused" },
+          );
+      expect(f.requests).toHaveLength(before);
+      await send(saved, { ...paid, bookingMail: true }, id, declined);
+      expect(submits().map((request) => JSON.parse(String(request[7])))).toEqual([
+        {
+          version: 2,
+          messageId: id,
+          grantId: paid.id,
+          grantRevision: 1,
+          ...declined,
+          ...(send === sendCloudMailRetry && { typedRetry: true }),
+        },
       ]);
     } finally {
       await f.close();

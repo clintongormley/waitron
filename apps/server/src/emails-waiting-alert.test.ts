@@ -79,6 +79,7 @@ describe("emailsWaitingAlertSource", () => {
         attendance,
         { ...attendance, kind: "invoice", deliveryRule: "invoice" },
         { ...attendance, kind: "box_alert" },
+        { ...attendance, kind: "booking_reminder" },
       ],
       now: () => now,
       isPrimary: () => true,
@@ -161,6 +162,16 @@ describe("emailsWaitingAlertSource", () => {
     expect(await readAt(361)).toMatchObject(since(300));
     await sendAt(375);
     expect(beingSent).toMatchObject([[], [], [], [], [], since(300)]);
+  });
+
+  it("counts a retried booking reminder from its retry, not from the booking", async () => {
+    answer = () => LOGIN_REFUSED;
+    await queue("reminder", { kind: "booking_reminder", nextAttemptAt: at(300) });
+    await sendAt(300);
+    expect(suite.db.query.outgoingMail.findFirst().sync()).toMatchObject({ attempts: 1 });
+    expect(await readAt(301)).toEqual([]);
+    routes = [];
+    expect(await readAt(315 + 61)).toMatchObject(since(315));
   });
 
   it("keeps counting when an email with no way to go is then refused", async () => {

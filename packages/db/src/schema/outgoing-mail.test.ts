@@ -79,6 +79,18 @@ describe("outgoing mail database protections", () => {
     insert({ kind: "collection_ready", person_id: null });
     expect(suite.db.get(sql`select kind from outgoing_mail`)).toEqual({ kind: "collection_ready" });
   });
+  it.each([
+    "booking_confirmed",
+    "booking_changed",
+    "booking_requested",
+    "booking_declined",
+    "booking_missed",
+    "booking_cancelled",
+    "booking_reminder",
+  ])("accepts %s for a guest without a staff account", (kind) => {
+    insert({ kind, person_id: null });
+    expect(suite.db.get(sql`select kind from outgoing_mail`)).toEqual({ kind });
+  });
   it("accepts an account security notice", () => {
     insert({ kind: "security_change" });
     expect(suite.db.get<{ kind: string }>(sql`select kind from outgoing_mail`)?.kind).toBe(

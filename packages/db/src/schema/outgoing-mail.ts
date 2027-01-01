@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { sql, type AnyColumn } from "drizzle-orm";
 import { check, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 import {
   bigCount,
@@ -15,6 +15,16 @@ import {
 } from "./columns.js";
 import { persons } from "./identity/persons.js";
 
+/** To a booking's guest, who has no `persons` row; `subjectId` is the booking. */
+export const bookingMailKinds = [
+  "booking_confirmed",
+  "booking_changed",
+  "booking_requested",
+  "booking_declined",
+  "booking_missed",
+  "booking_cancelled",
+  "booking_reminder",
+] as const;
 export const outgoingMailKinds = [
   "invoice",
   "collection_ready",
@@ -27,6 +37,7 @@ export const outgoingMailKinds = [
   "security_change",
   "daily_report",
   "monthly_hours_reminder",
+  ...bookingMailKinds,
 ] as const;
 export const outgoingMailStatuses = [
   "pending",
@@ -55,9 +66,21 @@ export const outgoingMailFailureCodes = [
   "mail.address_refused",
   "mail.relay_allowance_exhausted",
 ] as const;
+export type BookingMailKind = (typeof bookingMailKinds)[number];
 export type OutgoingMailKind = (typeof outgoingMailKinds)[number];
 export type OutgoingMailStatus = (typeof outgoingMailStatuses)[number];
 export type OutgoingMailFailureCode = (typeof outgoingMailFailureCodes)[number];
+
+/**
+ * The kinds as literals: SQLite uses `outgoing_mail_booking_idx` only for a read repeating the
+ * index's own condition, which bound values do not.
+ */
+export const isBookingMail = (kind: AnyColumn) =>
+  sql`${kind} in (${sql.join(
+    bookingMailKinds.map((name) => sql`${name}`),
+    sql`, `,
+  )})`.inlineParams();
+
 export const outgoingMail = table(
   "outgoing_mail",
   {
@@ -86,6 +109,10 @@ export const outgoingMail = table(
     uniqueIndex("outgoing_mail_seq_uq").on(t.seq),
     index("outgoing_mail_claim_token_idx").on(t.claimToken),
     index("outgoing_mail_due_idx").on(t.status, t.nextAttemptAt, t.queuedAt, t.seq),
+    index("outgoing_mail_unfinished_idx")
+      .on(t.subjectId)
+      .where(sql`${t.finishedAt} is null`),
+    index("outgoing_mail_booking_idx").on(t.subjectId).where(isBookingMail(t.kind)),
     check("outgoing_mail_kind_ck", enumCheck(t.kind)),
     check("outgoing_mail_status_ck", enumCheck(t.status)),
     check("outgoing_mail_failure_ck", enumCheck(t.failureCode)),
@@ -102,7 +129,10 @@ export const outgoingMail = table(
     ),
     check(
       "outgoing_mail_person_ck",
-      sql`${t.personId} is not null or ${t.kind} in ('invoice', 'collection_ready')`,
+      sql`${t.personId} is not null or ${t.kind} in (${sql.join(
+        ["invoice", "collection_ready", ...bookingMailKinds].map((kind) => sql`${kind}`),
+        sql`, `,
+      )})`.inlineParams(),
     ),
   ],
 );

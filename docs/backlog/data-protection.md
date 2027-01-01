@@ -199,7 +199,8 @@ by the answers):
   the privacy specialist's list as
   [Q63](../compliance/asesor-questions.md#q63-an-invoice-with-someone-elses-name-on-a-customers-tax-number-added-2026-11-24).
 - **S9** — erase a booking guest's details on request, including the booking's email, language and
-  allergens. Waits for the privacy specialist (A664 G3).
+  allergens, and the address and staff message kept with each of its emails (`outgoing_mail`, found
+  by `subject_id`). Waits for the privacy specialist (A664 G3).
 - **S11** — clear a former employee's email a year after she leaves, keeping her name. Adds a
   migration; waits for the labour and privacy specialists (A664 G2, G3).
 - **Receipts and invoices** — a privacy line waits for the specialist's answer to Q59 (design

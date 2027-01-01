@@ -14,7 +14,8 @@ const ONE_EMAIL_FAILURES: readonly (string | null)[] = [
 
 /** When the email should first have gone. */
 function firstDue(mail: OutgoingMail): string {
-  if (mail.attempts === 0) return mail.nextAttemptAt;
+  // A reminder is queued with its booking, however far ahead, and its retries end within the hour.
+  if (mail.attempts === 0 || mail.kind === "booking_reminder") return mail.nextAttemptAt;
   if (mail.kind !== "attendance_question") return mail.queuedAt;
   // Reopening a question plans its email anew, and moves the last time with it.
   return new Date(Date.parse(mail.notAfter) - MAIL_LIFETIME_MS.attendance_question).toISOString();

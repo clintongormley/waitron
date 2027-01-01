@@ -5,7 +5,8 @@ import type { DailyReportFacts } from "./daily-report-mail.js";
 import type { InvoiceEmailPrivacy } from "./invoice-email.js";
 import type { FiscalCertificateReminder } from "@waitron/fiscal";
 import type { BuiltInRoleKey } from "@waitron/identity";
-import type { SECURITY_CHANGE_EMAIL_WORDS } from "@waitron/ui-core/email";
+import { bookingMailKinds, type BookingMailKind } from "@waitron/db";
+import type { BookingEmail, SECURITY_CHANGE_EMAIL_WORDS } from "@waitron/ui-core/email";
 import type { OnRefusal } from "./cloud-translation.js";
 import type { CloudInstallationCredentials, SavedCloudState } from "./cloud-client-types.js";
 import { machinePayload, readCloudInstallationView } from "./cloud-installation.js";
@@ -22,6 +23,7 @@ export interface CloudEmailGrant {
   enabled: boolean;
   paid?: boolean;
   collectionMail?: boolean;
+  bookingMail?: boolean;
   signInCode?: boolean;
   invoiceBranding?: boolean;
   dailyReportStuckOrders?: boolean;
@@ -231,6 +233,7 @@ const paidMailClasses = [
   "attendance_question",
   "monthly_hours_reminder",
   "box_alert",
+  ...bookingMailKinds,
 ] as const;
 const paidMailFailureReasons = ["hard_bounce", "complaint", "provider_suppressed"] as const;
 
@@ -411,9 +414,20 @@ export function isPaidCloudBoxAlert(code: unknown): code is PaidBoxAlertFacts["c
   return PAID_BOX_ALERT_CODES.some((candidate) => candidate === code);
 }
 
+export function isPaidCloudMail(kind: string, alertCode: unknown): boolean {
+  return kind === "box_alert"
+    ? isPaidCloudBoxAlert(alertCode)
+    : paidMailClasses.some((paid) => paid === kind);
+}
+
+function isBookingMail(kind: string): kind is BookingMailKind {
+  return bookingMailKinds.some((candidate) => candidate === kind);
+}
+
 export type CloudStaffNotice = CloudEmailDetails &
   (
     | { class: "collection_ready"; facts: { orderNumber: number } }
+    | { class: BookingMailKind; facts: BookingEmail["facts"] }
     | { class: "email_changed"; facts: EditorFacts }
     | { class: "daily_report"; facts: DailyReportFacts }
     | {
@@ -486,20 +500,6 @@ const REFUSALS: Record<number, readonly string[]> = {
   429: ["rate_limited"],
   503: ["relay_unavailable"],
 };
-function requiresPaidGrant(message: CloudEmail): boolean {
-  switch (message.class) {
-    case "invoice":
-    case "collection_ready":
-    case "daily_report":
-    case "attendance_question":
-    case "monthly_hours_reminder":
-      return true;
-    case "box_alert":
-      return isPaidCloudBoxAlert(message.facts.code);
-    default:
-      return false;
-  }
-}
 
 function contentProof(bytes: Buffer | string) {
   return {
@@ -626,7 +626,10 @@ async function sendCloudMail(
   typedRetry: boolean,
   signal?: AbortSignal,
 ): Promise<SendOutcome> {
-  const paid = requiresPaidGrant(message);
+  const paid = isPaidCloudMail(
+    message.class,
+    message.class === "box_alert" ? message.facts.code : undefined,
+  );
   if (
     !state.view?.registration ||
     state.lifecycle?.revoked ||
@@ -635,6 +638,7 @@ async function sendCloudMail(
       message.purpose === "sign_in" &&
       (!grant.enabled || grant.signInCode !== true)) ||
     (paid && (!grant.enabled || grant.paid !== true)) ||
+    (isBookingMail(message.class) && grant.bookingMail !== true) ||
     (typedRetry && !paid)
   )
     return { status: "refused" };

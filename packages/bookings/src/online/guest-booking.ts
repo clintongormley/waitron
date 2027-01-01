@@ -13,6 +13,7 @@ import {
 } from "../bookings.js";
 import { arrangeAfterClosure } from "../routes.js";
 import { venueWallClockAt } from "../wall-clock.js";
+import { queueBookingEmail } from "./guest-mail.js";
 
 const CLOSED_BY_GUEST = { booked: "cancelled", requested: "withdrawn" } as const;
 
@@ -97,6 +98,7 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
     if (booking.status === "cancelled" || booking.status === "withdrawn") return { freed: false };
     const to = guestCancelsTo(booking, now);
     if (!to) return "not_cancellable";
+    if (to === "cancelled") await queueBookingEmail(tx, id, "booking_cancelled", { now });
     await advanceStatus(tx, id, [booking.status], to);
     return { freed: booking.tables.some((table) => table.id !== null) };
   },
@@ -134,6 +136,8 @@ export const BOOKINGS_GUEST_SAVES: BookingGuestSaves = {
         now,
       );
       if (!(await getBooking(tx, saved.id))!.tables.length) throw noTable;
+      const mail = offered.asks === null ? "booking_confirmed" : "booking_requested";
+      await queueBookingEmail(tx, saved.id, mail, { now });
       return saved;
     });
   },

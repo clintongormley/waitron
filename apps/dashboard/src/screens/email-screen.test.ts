@@ -765,6 +765,13 @@ it.each([
 it.each([
   ["invoice", "Invoice"],
   ["collection_ready", "Order ready"],
+  ["booking_confirmed", "Booking confirmed"],
+  ["booking_changed", "Booking changed"],
+  ["booking_requested", "Booking request received"],
+  ["booking_declined", "Booking declined"],
+  ["booking_missed", "Booking not confirmed"],
+  ["booking_cancelled", "Booking cancelled"],
+  ["booking_reminder", "Booking reminder"],
 ] as const)("names a %s failure with no address", async (kind, label) => {
   const client = api({ mode: "unconfigured", count: 0, messages: [] });
   vi.mocked(client.getEmailFailures).mockResolvedValue({
