@@ -745,8 +745,9 @@ it("keeps the typed time until Reload when another manager publishes", async () 
   root.querySelector<HTMLElement>("[data-test=save]")!.click();
   await expect.poll(() => root.querySelector("[data-reload]")).toBeTruthy();
   expect(root.querySelector("wt-form-actions")!.error).toBe(
-    "Not saved. Someone changed this shift while you were editing. Your changes are kept until you reload.",
+    "This week is already published. Your changes are kept until you reload.",
   );
+  expect(root.activeElement).toBe(root.querySelector("[data-test=save]"));
   expect(start().value).toBe("08:00");
   root.querySelector<HTMLElement>("[data-reload]")!.click();
   await expect.poll(() => location.pathname).toBe(url);

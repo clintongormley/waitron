@@ -81,7 +81,7 @@ export class ShiftEditDialog extends LitElement {
   }
   readonly #feedback = new FormFeedback(this);
   @state() private reloading = false;
-  @state() private conflict?: "save" | "delete" | "gone";
+  @state() private conflict?: "save" | "delete" | "gone" | "published";
   @state() private refusal?: { code: string; field?: string };
   @state() private confirmation?: "delete" | "save";
   @state() private deleteError = "";
@@ -215,25 +215,26 @@ export class ShiftEditDialog extends LitElement {
     if (!this.conflict) return "";
     if (this.conflict === "gone") return t("staffing.rota.shift_unavailable");
     const refused = t(
-      this.conflict === "delete" ? "staffing.shift.delete_changed" : "staffing.shift.changed",
+      this.conflict === "published"
+        ? "staffing.rota.already_published"
+        : this.conflict === "delete"
+          ? "staffing.shift.delete_changed"
+          : "staffing.shift.changed",
     );
     return !this.hasEdits ? refused : `${refused} ${t("staffing.shift.changes_kept")}`;
   }
   private async offersReload(code: string, action: "save" | "delete"): Promise<boolean> {
-    if (
-      code !== "shift.changed" &&
-      code !== "shift.not_found" &&
-      !(this.shiftId && code === "roster.not_draft")
-    )
-      return false;
+    if (code === "shift.not_found") this.conflict = "gone";
+    else if (this.shiftId && code === "roster.not_draft") this.conflict = "published";
+    else if (code === "shift.changed") this.conflict = action;
+    else return false;
     const identity = this.identity;
-    this.conflict = code === "shift.not_found" ? "gone" : action;
     this.confirmation = undefined;
     this.busy = false;
     await this.updateComplete;
     if (this.open && identity === this.identity)
       this.shadowRoot!.querySelector<HTMLElement>(
-        this.conflict === "save" ? "[data-test=save]" : "[data-reload]",
+        action === "save" && this.conflict !== "gone" ? "[data-test=save]" : "[data-reload]",
       )?.focus();
     return true;
   }
