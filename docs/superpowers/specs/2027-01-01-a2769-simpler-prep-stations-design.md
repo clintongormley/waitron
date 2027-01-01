@@ -108,6 +108,8 @@ files:
 - apps/till/src/screens/counter-order-check.ts
 - apps/till/src/screens/till-counter-*.ts
 - apps/till/src/widgets/dead-ends-*.ts
+- packages/db/src/english-only-till-widgets-keeps.ts
+- scripts/english-only.test.ts
 - apps/server/src/till-menu-routes.ts
 - apps/server/src/course-retention.test.ts
 - apps/server/src/till-api*.ts

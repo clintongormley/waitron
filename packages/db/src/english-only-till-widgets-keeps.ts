@@ -12,10 +12,6 @@ export const TILL_WIDGETS_KEEPS = {
       "the till's own Spanish cancel-and-reopen wording: its refusals, confirmation, heading and done messages",
     findings: 25,
   },
-  "apps/till/src/widgets/dead-ends-section.test.ts": {
-    reason: "the till's own Spanish sentence for a disabled station",
-    findings: 1,
-  },
   "apps/till/src/widgets/find-bill-dialog.test.ts": {
     reason: "the till's own Spanish refusal for the simplified-invoice limit",
     findings: 3,
