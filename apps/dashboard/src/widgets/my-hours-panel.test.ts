@@ -1808,7 +1808,7 @@ it("opens only my own totals and tips for the selected month and returns to it o
             },
             yearWorkedMinutes: 480,
             runs: [],
-            tips: 10120,
+            ...(url.endsWith("&tips=1") ? { tips: 10120 } : {}),
           };
         if (url.includes("kind=month"))
           return hoursView({
@@ -1857,7 +1857,7 @@ it("opens only my own totals and tips for the selected month and returns to it o
     expect(card).not.toContain(hoursText("en-GB", "hours.excluded_shifts"));
     expect(card).not.toContain(hoursText("en-GB", "hours.without_hours"));
     expect(modal.querySelector("wt-card [slot=header]")?.textContent).toBe("January 2026");
-    await expect.poll(totals).toEqual([route, route, route, route]);
+    await expect.poll(totals).toEqual([route, route, route, route + "&tips=1"]);
     offline = true;
     liveData!.invalidate([{ type: "working_order_lines" }]);
     await expect.poll(totals).toHaveLength(5);
@@ -1868,7 +1868,7 @@ it("opens only my own totals and tips for the selected month and returns to it o
     offline = false;
     await retry.click();
     await expect.element(retry).not.toBeInTheDocument();
-    await expect.poll(totals).toHaveLength(6);
+    await expect.poll(() => totals().slice(3)).toEqual(Array(3).fill(route + "&tips=1"));
     expect(location.pathname).toBe("/my-hours/totals/2026-01");
     history.back();
     await expect.poll(() => location.pathname).toBe("/my-hours");

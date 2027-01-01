@@ -11,7 +11,8 @@ import {
   setBuiltInRoleForTest,
 } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
+import * as shares from "./tip-shares.js";
 import { eq, sql } from "drizzle-orm";
 import {
   departments,
@@ -959,9 +960,19 @@ it("returns the selected month's payroll and public holiday columns", async () =
 });
 
 it("My hours reads the signed-in worker alone and refuses a person selector", async () => {
-  const route = own + "totals?month=2026-01";
+  const balance = own + "totals?month=2026-01";
+  using daily = vi.spyOn(shares, "readDailyTips");
+  const figures = await (await ask(balance)).json();
+  expect(daily).not.toHaveBeenCalled();
+  expect(figures).not.toHaveProperty("tips");
+  expect(figures).toMatchObject({ personId: venue.personId, month: { workedMinutes: 480 } });
+  for (const suffix of ["&tips=0", "&tips=1&tips=1", "&personId=" + owner]) {
+    expect((await ask(balance + suffix)).status).toBe(400);
+  }
+  const route = balance + "&tips=1";
   const response = await ask(route);
   expect(response.status).toBe(200);
+  expect(daily).toHaveBeenCalledOnce();
   const body = await response.text();
   expect(JSON.parse(body)).toMatchObject({
     today: "2026-10-31",
@@ -1054,13 +1065,13 @@ it("shows only the worker's share in the selected month and leaves internal payr
       at: day + "T12:00:00Z",
     },
   );
-  const january = await (await ask(own + "totals?month=2026-01")).json();
+  const january = await (await ask(own + "totals?month=2026-01&tips=1")).json();
   expect(january).toMatchObject({ tips: 300, runs: [{ owed: { totalMinutes: 0 } }] });
   expect(january).not.toHaveProperty("runs.0.payroll");
   expect(january).not.toHaveProperty("runs.0.owed.paid");
   expect(january).not.toHaveProperty("runs.0.owed.extraByMonth");
   expect(january).not.toHaveProperty("runs.0.owed.givenByPayroll");
-  expect(await (await ask(own + "totals?month=2026-02")).json()).toMatchObject({ tips: 0 });
+  expect(await (await ask(own + "totals?month=2026-02&tips=1")).json()).toMatchObject({ tips: 0 });
 });
 
 it("keeps the whole month's work but only the new contract's balance after a gap", async () => {

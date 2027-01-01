@@ -42,6 +42,12 @@ function canCorrectYear(h: RunHolidays, year: number) {
   return year >= h.year - 1 || h.unknown === year || h.earlier.some((row) => row.year === year);
 }
 
+export function takeTipsFlag(query: URLSearchParams) {
+  const tips = query.getAll("tips").length === 1 && query.get("tips") === "1";
+  if (tips) query.delete("tips");
+  return tips;
+}
+
 export async function readPersonTotals(
   tx: Transaction,
   personId: string,
@@ -50,7 +56,7 @@ export async function readPersonTotals(
   clock: Awaited<ReturnType<typeof readVenueClock>>,
   policy: Awaited<ReturnType<typeof readPaidBreakPolicy>>,
   authority: PersonAuthority | null,
-  includeTips = true,
+  includeTips: boolean,
 ): Promise<PersonHoursTotals> {
   const businessDay = requirePeriod(month + "-01", "month");
   const [person] = await tx
@@ -205,6 +211,7 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             throw new AppError("authorization.not_permitted", { permission: "workforce.correct" });
           const personId = own ? viewer : requireUuidParam(c.req.param("personId")!, "personId");
           const query = new URL(c.req.url).searchParams;
+          const includeTips = !own || takeTipsFlag(query);
           const month = query.get("month");
           if (query.size !== 1 || !month)
             throw new AppError("management.request_invalid", { field: "query" });
@@ -216,6 +223,7 @@ export function mountPersonTotals(app: Hono, deps: ManagementAttendanceApiDeps, 
             await readVenueClock(tx),
             await readPaidBreakPolicy(tx),
             own ? null : authority,
+            includeTips,
           );
         }),
       );

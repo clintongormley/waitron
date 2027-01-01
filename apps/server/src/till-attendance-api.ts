@@ -1,5 +1,5 @@
 import { ownBalanceMonth } from "@waitron/workforce/attendance-contract";
-import { readPersonTotals } from "./hours-totals-api-person.js";
+import { readPersonTotals, takeTipsFlag } from "./hours-totals-api-person.js";
 import { readPaidBreakPolicy } from "@waitron/workforce";
 import "./errors.js";
 import type { Context, Hono } from "hono";
@@ -116,8 +116,7 @@ export function mountTillAttendanceApi(app: Hono, deps: TillAttendanceApiDeps, l
         allowVisit: true,
       });
       const query = new URL(c.req.url).searchParams;
-      const tips = query.getAll("tips").length === 1 && query.get("tips") === "1";
-      if (tips) query.delete("tips");
+      const tips = takeTipsFlag(query);
       const scope = parseHoursQuery(query, "own");
       return c.json(
         await withTransaction(deps.db, async (tx) => {
