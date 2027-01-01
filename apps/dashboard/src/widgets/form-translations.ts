@@ -458,6 +458,9 @@ export class FormTranslations extends LitElement {
     >
       <dashboard-content-translation-window
         fieldsOnly
+        @keydown=${(event: KeyboardEvent) => {
+          if (event.key === "Enter") event.stopPropagation();
+        }}
         .rows=${[this.item]}
         .languages=${this.config.languages}
         .drafts=${this.#drafts}

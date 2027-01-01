@@ -185,6 +185,23 @@ it("refuses a blank name beside the name and sends nothing", async () => {
   expect(updateMenuDetails).not.toHaveBeenCalled();
 });
 
+it("keeps a price change unsaved when Enter is pressed inside Edit translations", async () => {
+  const { root, updateMenuDetails } = await mount();
+  change(root, "setPrice", "15.50");
+  await vi.waitFor(() => expect(save(root).disabled).toBe(false));
+  await page.getByRole("button", { name: "Edit translations" }).click();
+  const fields = root
+    .querySelector("dashboard-form-translations")!
+    .shadowRoot!.querySelector("dashboard-content-translation-window")!.shadowRoot!;
+  await userEvent.fill(
+    fields.querySelectorAll("wt-input")[1]!.shadowRoot!.querySelector("input")!,
+    "Set lunch",
+  );
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("button", { name: "Done", exact: true })).toBeVisible();
+  expect(updateMenuDetails).not.toHaveBeenCalled();
+});
+
 it("saves a customer-facing name typed for one language", async () => {
   const { root, updateMenuDetails } = await mount();
   await page.getByRole("button", { name: "Edit translations" }).click();
