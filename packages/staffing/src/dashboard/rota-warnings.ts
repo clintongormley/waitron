@@ -38,6 +38,14 @@ export function breachText(
   if (breach.kind === "exceeds_weekly_max") {
     const over = formatDayLength(breach.plannedMinutes - breach.maxMinutes);
     if (short) return tf("staffing.breach.over", { over });
+    if (breach.allowance) {
+      const { minutes, limitMinutes, source } = breach.allowance;
+      return tf("staffing.breach.allowance", {
+        extraMinutes: formatDayLength(minutes),
+        maxMinutes: formatDayLength(limitMinutes),
+        source: source.kind === "profile" ? source.name : t("staffing.breach.custom"),
+      });
+    }
     if (breach.source.kind === "contract") {
       const extra = breach.extraMinutes ?? 0;
       return tf(extra ? "staffing.breach.contract_extra" : "staffing.breach.contract", {

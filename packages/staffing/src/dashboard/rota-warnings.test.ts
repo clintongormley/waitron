@@ -76,6 +76,27 @@ it("warns at exactly a full month for a part-time shift in the picker", () => {
   );
 });
 
+it("explains the yearly allowance behind the weekly warning", () => {
+  const { week, slot } = preview("2026-12-05", "09:00", "15:00");
+  week.shifts = week.days.slice(0, 5).map(({ businessDay }) => ({
+    ...rotaWeek().shifts[0]!,
+    shiftId: businessDay,
+    businessDay,
+    startsAt: `${businessDay}T08:00:00Z`,
+    endsAt: `${businessDay}T16:00:00Z`,
+  }));
+  const rules = {
+    ...workRules({ maxExtraWeekMinutes: 0, yearToleranceBasisPoints: 1000 }),
+    weekAllowanceMinutes: { [week.week]: { ana: 0 } },
+    yearExtra: { ana: { includePlan: true, usedMinutes: 182 * 60, limitMinutes: 182 * 60 } },
+  };
+  const warnings = candidateWarnings(week, slot, "ana", rules);
+  expect(warnings.map((warning) => rotaBreachText(week, warning))).toEqual([
+    "188 h extra to give back this year. Bar: up to 182 h.",
+  ]);
+  expect(rotaBreachText(week, warnings[0]!, true)).toBe("6 h over the limit");
+});
+
 it("previews only the minutes beyond the yearly allowance left for this week", () => {
   const { week, slot } = preview("2026-12-04", "09:00", "14:00");
   const rules = {

@@ -138,6 +138,8 @@ const en = {
   "staffing.rota.extra_hours": "{extra} extra",
   "staffing.breach.contract": "{over} over. Contract: {contract}.",
   "staffing.breach.contract_extra": "{over} over. Contract: {contract}, and up to {extra} extra.",
+  "staffing.breach.allowance":
+    "{extraMinutes} extra to give back this year. {source}: up to {maxMinutes}.",
   "staffing.breach.paid_year": "{extraMinutes} paid this year. {source}: up to {maxMinutes}.",
   "staffing.breach.part_time_year": "{extraMinutes} extra this year. {source}: up to {maxMinutes}.",
   "staffing.breach.custom": "Custom rule",
@@ -550,6 +552,8 @@ const es: Record<keyof typeof en, string> = {
   "staffing.breach.contract": "{over} de más. Contrato: {contract}.",
   "staffing.breach.contract_extra":
     "{over} de más. Contrato: {contract} y hasta {extra} adicionales.",
+  "staffing.breach.allowance":
+    "{extraMinutes} extra que devolver este año. {source}: hasta {maxMinutes}.",
   "staffing.breach.paid_year": "{extraMinutes} pagadas este año. {source}: hasta {maxMinutes}.",
   "staffing.breach.part_time_year":
     "{extraMinutes} complementarias este año. {source}: hasta {maxMinutes}.",
@@ -969,6 +973,8 @@ const eu: Record<keyof typeof en, string> = {
   "staffing.breach.contract": "{over} soberan. Kontratua: {contract}.",
   "staffing.breach.contract_extra":
     "{over} soberan. Kontratua: {contract} eta gehienez {extra} gehiago.",
+  "staffing.breach.allowance":
+    "{extraMinutes} estra aurten itzultzeko. {source}: gehienez {maxMinutes}.",
   "staffing.breach.paid_year": "{extraMinutes} ordainduta aurten. {source}: gehienez {maxMinutes}.",
   "staffing.breach.part_time_year":
     "{extraMinutes} osagarri aurten. {source}: gehienez {maxMinutes}.",
@@ -1381,6 +1387,8 @@ const gl: Record<keyof typeof en, string> = {
   "staffing.rota.extra_hours": "{extra} extra",
   "staffing.breach.contract": "{over} de máis. Contrato: {contract}.",
   "staffing.breach.contract_extra": "{over} de máis. Contrato: {contract} e ata {extra} extra.",
+  "staffing.breach.allowance":
+    "{extraMinutes} extra que devolver este ano. {source}: ata {maxMinutes}.",
   "staffing.breach.paid_year": "{extraMinutes} pagadas este ano. {source}: ata {maxMinutes}.",
   "staffing.breach.part_time_year":
     "{extraMinutes} complementarias este ano. {source}: ata {maxMinutes}.",
@@ -1793,6 +1801,8 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.rota.extra_hours": "{extra} extra",
   "staffing.breach.contract": "{over} de més. Contracte: {contract}.",
   "staffing.breach.contract_extra": "{over} de més. Contracte: {contract} i fins a {extra} extra.",
+  "staffing.breach.allowance":
+    "{extraMinutes} extra per tornar enguany. {source}: fins a {maxMinutes}.",
   "staffing.breach.paid_year": "{extraMinutes} pagades enguany. {source}: fins a {maxMinutes}.",
   "staffing.breach.part_time_year":
     "{extraMinutes} complementàries enguany. {source}: fins a {maxMinutes}.",

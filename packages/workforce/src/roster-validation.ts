@@ -57,6 +57,7 @@ export interface ExceedsDailyMaxBreach extends DayBreach {
 
 /** `weekStart` is the week's Monday. */
 export interface ExceedsWeeklyMaxBreach {
+  allowance?: { minutes: number; limitMinutes: number; source: RuleSource };
   extraMinutes?: number;
   kind: "exceeds_weekly_max";
   personId: string;
@@ -250,19 +251,32 @@ function weekLimit(
   personId: string,
   weekStart: string,
   asked: number | null,
-): Pick<ExceedsWeeklyMaxBreach, "maxMinutes" | "source" | "extraMinutes"> | null {
+  plannedMinutes: number,
+): Pick<ExceedsWeeklyMaxBreach, "maxMinutes" | "source" | "extraMinutes" | "allowance"> | null {
   const contract = weekContract(data, personId, weekStart);
   if (!contract) return null;
   const { rules, extra } = contract;
   const profile = rules.figures?.maxWeekMinutes ?? null;
   if (extra !== null && asked !== null && rules.minutesPerWeek > 0) {
-    const allowed = extra + (data.weekAllowanceMinutes?.[weekStart]?.[personId] ?? 0);
+    const left = data.weekAllowanceMinutes?.[weekStart]?.[personId];
+    const allowed = extra + (left ?? 0);
     const maxMinutes = asked + allowed;
     if (profile === null || maxMinutes <= profile) {
+      const year = data.yearExtra?.[personId];
       return {
         maxMinutes,
         source: { kind: "contract" },
         ...(allowed ? { extraMinutes: allowed } : {}),
+        ...(left !== undefined &&
+          rules.fullTime &&
+          year?.includePlan &&
+          year.limitMinutes !== null && {
+            allowance: {
+              minutes: year.usedMinutes + plannedMinutes - asked,
+              limitMinutes: year.limitMinutes,
+              source: rules.source("yearToleranceBasisPoints"),
+            },
+          }),
       };
     }
   }
@@ -282,10 +296,11 @@ function checkWeek(days: readonly Workday[], data: WorkRulesData): RosterBreach[
       end: addDay(weekStart, DAYS_PER_WEEK),
     });
     const asked = contractedWeekMinutes(parts);
-    const limit = weekLimit(data, personId, weekStart, asked);
+    const limit = weekLimit(data, personId, weekStart, asked, plannedMinutes);
     const breaches: RosterBreach[] = [];
-    if (limit !== null && plannedMinutes > limit.maxMinutes)
+    if (limit !== null && plannedMinutes > limit.maxMinutes) {
       breaches.push({ kind: "exceeds_weekly_max", personId, weekStart, plannedMinutes, ...limit });
+    }
     const paid = data.paidYear?.[personId];
     const year = paid ?? data.partTimeYear?.[personId];
     if (year?.weekStart === weekStart && asked !== null && plannedMinutes > asked) {
