@@ -191,6 +191,10 @@ Receipts moved on 2026-11-24 are in [conventions-ui](docs/developers/conventions
 The rest of this section is in `.claude/rules/ui.md`, `.claude/rules/hardware.md` and
 `.claude/rules/data.md`; what stays here applies across areas.
 
+- **Build from plain, reusable actions, even when that takes an extra step; add a shortcut only for what proves frequent.
+  Special code for a rare case means the design is wrong: remove the path that causes it**, unless money or a tax record stays
+  wrong with no way for staff to fix it (owner, 2027-01-01). Nothing guards it. [Receipt](docs/developers/conventions-data.md#rare-cases-get-no-special-code).
+
 ### Screens, forms and the dashboard — [conventions-ui.md](docs/developers/conventions-ui.md#root-detail-moved-on-2026-10-26)
 
 - **A refusal says what failed, in the person's terms, and never what to do instead; the screen

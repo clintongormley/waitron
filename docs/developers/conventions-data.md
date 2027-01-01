@@ -8673,3 +8673,20 @@ status is written in `sent-order-open.ts` only inside `withSentOrderOpen` and
 `withPlacedOrderOpenForDiscounts`, and that each is called only from the product files it lists; a
 call through another name (an alias, a re-export, a function held in a variable), a call through a
 namespace import, or the function passed without being called is missed.
+
+## Rare cases get no special code
+
+The owner, 1 January 2027: "The way we want to build this is using simple primitives that we can
+reuse. And sometimes it'll require more steps than we think is necessary, but those are improvements
+we can make later on when we find things that happen frequently. But in the meantime, simple building
+blocks. When you start finding rare edge cases that you start building special code for, that's a sign
+that you're doing something wrong." And the same day: "Reuse, reuse, reuse."
+
+What it cost: #7700 and #7943 let staff take a payment on a closed bill that a later card refund had
+left owing. Screens that show, count or finish a bill then needed their own case for "closed and
+owing". Four more pieces of work followed (#8130, #8146, A2744 and A2745) before the owner stopped it
+on 1 January 2027 and chose an action that already existed: staff press Reopen bill and take the money
+as on any open bill.
+
+The exception, for money or a tax record left wrong with no way for staff to put it right, is the
+watcher's reading of the rule, not the owner's words.
