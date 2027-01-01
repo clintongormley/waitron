@@ -53,8 +53,8 @@ els filtres**. Si una categoria buida nova desapareix mentres filtres a Arbre, t
 **Filtres**.
 
 Si algú elimina una foto o una llista mentre edites, lleva-la del producte o tria’n una altra
-abans de guardar. Si algú elimina una variant, tria **Elimina** en eixa fila i guarda el producte
-per a conservar la resta dels canvis.
+abans de guardar. Si elimina una variant, tria també **Elimina** en la seua fila i guarda. Els
+altres canvis es conserven.
 
 ## Com es cobra l’IVA {#vat}
 

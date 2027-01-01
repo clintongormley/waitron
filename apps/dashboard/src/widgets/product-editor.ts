@@ -251,6 +251,9 @@ export class ProductEditor extends LitElement {
       :host {
         display: block;
       }
+      tr[aria-invalid="true"] td:first-child {
+        border-inline-start: 2px solid var(--wt-color-danger);
+      }
       .form,
       .group {
         display: flex;
@@ -1712,9 +1715,9 @@ export class ProductEditor extends LitElement {
     const href = modifierListPath(ref.kind, ref.id);
     const edit = `edit-modifier-${key}`;
     const error = this.error(`modifier-${key}`);
-    return html`<tr data-test="attached-modifier" data-modifier=${key}>
+    return html`<tr aria-invalid=${!!error} data-test="attached-modifier" data-modifier=${key}>
       <td>${this.#reorder.handle(key, name)}</td>
-      <td data-test="modifier-name" name=${`modifier-${key}`} tabindex="-1">
+      <td data-test="modifier-name">
         ${rowActivate({
           label: `${t("action.edit")}: ${name}${SUMMARY_SEPARATOR}${kind}`,
           href,
@@ -1728,6 +1731,7 @@ export class ProductEditor extends LitElement {
       <td data-test="modifier-kind">${kind}</td>
       <td>
         <wt-row-actions
+          name=${`modifier-${key}`}
           label=${`${t("editor.modifier_actions")}: ${name}${SUMMARY_SEPARATOR}${kind}`}
           >${
             this.suspended

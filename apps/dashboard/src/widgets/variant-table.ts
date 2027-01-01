@@ -159,6 +159,15 @@ export class VariantTable extends LitElement {
       tr.invalid td:first-child {
         border-inline-start: 2px solid var(--wt-color-danger);
       }
+      /* Let the message use the space beneath the price without sizing the name column. */
+      @container (width > 30rem) {
+        .row-message {
+          contain: inline-size;
+        }
+        .row-message .error {
+          inline-size: 50cqw;
+        }
+      }
       .muted {
         color: var(--wt-color-text-muted);
       }
@@ -372,7 +381,7 @@ export class VariantTable extends LitElement {
                 ><span class="visually-hidden">${t("product.price")}</span> ${price}</span
               >`
         }
-        ${error && error !== EMPTY_REQUIRED ? html`<p class="error" data-test=${`error-${index}`}>${error}</p>` : nothing}
+        ${error && error !== EMPTY_REQUIRED ? html`<div class="row-message"><p class="error" data-test=${`error-${index}`}>${error}</p></div>` : nothing}
       </td>
       <td>${price}</td>
       <td>

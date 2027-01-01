@@ -58,8 +58,8 @@ búsqueda y filtros**. Si una categoría vacía nueva desaparece al filtrar en �
 todo** en **Filtros**.
 
 Si alguien elimina una foto o una lista mientras editas, quítala del producto o elige otra antes
-de guardar. Si alguien elimina una variante, elige **Eliminar** en esa fila y guarda el producto
-para conservar los demás cambios.
+de guardar. Si elimina una variante, elige también **Eliminar** en su fila y guarda. Tus demás
+cambios se conservan.
 
 ## Cómo se cobra el IVA {#vat}
 
