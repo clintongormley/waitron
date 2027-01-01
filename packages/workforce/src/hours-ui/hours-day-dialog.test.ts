@@ -1199,3 +1199,26 @@ it("names the manager and withdrawn times without showing the reason", async () 
     "Marta withdrew a change to 10:00–19:00.",
   );
 });
+
+it("shows the proposed times once while waiting for you without counting them as worked", async () => {
+  const view = hoursDay();
+  view.record.entries = [];
+  view.record.sessions = [];
+  view.items = [
+    dayRequest({
+      direction: "manager_proposal",
+      status: "waiting-worker",
+      reason: "Late finish",
+      changes: [
+        { target: { missingKind: "in" }, at: "2026-10-14T08:00:00Z", offsetMinutes: 120 },
+        { target: { missingKind: "out" }, at: "2026-10-14T17:00:00Z", offsetMinutes: 120 },
+      ],
+    }),
+  ];
+  const { el } = await mount({ view, dashboard: true });
+  const text = el.shadowRoot!.textContent!;
+  expect(text).toContain("Waiting for you");
+  expect(text).toContain("Late finish");
+  expect(text).toContain("0 min");
+  expect(text.match(/10:00–19:00/g)).toEqual(["10:00–19:00"]);
+});
