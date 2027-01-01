@@ -2191,7 +2191,7 @@ describe("A773 pass release: races", () => {
     expect((await printed(f.venue)).grill!.at(-1)).toContain("REPRINT");
   });
 
-  it("leaves the dish at its printed table when an extra table splits off after Undo", async () => {
+  it("keeps the dish on HOLD at the remaining table after Undo and a split", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
     const v = await setupSplitExtrasVenue();
     const { partyId, zoneId } = v.party;
@@ -2212,7 +2212,12 @@ describe("A773 pass release: races", () => {
     await withTransaction(db, (tx) =>
       splitTable(tx, v.cfg, partyId, v.party.tableId, null, leaving),
     );
-    expect(await printed(v)).toEqual(before);
+    const moved = `*** MOVED ***\n${"Order 1 · Grill".padEnd(37)}13:05\nFrom: Split extras, Extra · To: Extra\nHOLD\nGROUP 1\nBURG × 1\n`;
+    expect(await printed(v)).toEqual({
+      ...before,
+      grill: [...before.grill!, moved],
+      pass: [...before.pass!, moved],
+    });
   });
 
   it("rolls the whole Fire back when its ticket cannot be queued, and the same Fire then prints once", async () => {

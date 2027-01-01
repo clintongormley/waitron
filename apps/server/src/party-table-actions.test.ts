@@ -1163,7 +1163,7 @@ describe("MOVED notices for a paid bill moved to the combined party", () => {
     expect(await paidBill(anna.tabId)).toEqual(paid);
   });
 
-  it("tells the kitchen nothing of the paid bill when the party that took the guests splits off a table it joined", async () => {
+  it("names the remaining table for a paid bill with food still to come", async () => {
     const [m4, m7, m9] = await tables("PaymentS", 4, 7, 9);
     const anna = await seat(v, m4);
     const lewis = await seat(v, m7);
@@ -1178,7 +1178,10 @@ describe("MOVED notices for a paid bill moved to the combined party", () => {
     const splitting = await cmd(lewis.partyId);
     await act((tx) => splitTable(tx, v.cfg, lewis.partyId, m9, null, splitting));
 
-    expect(noticesOn([anna.tabId])).toEqual(earlier);
+    expect(noticesOn([anna.tabId])).toEqual([
+      ...earlier,
+      { working_order_id: anna.tabId, kind: "moved", line_name: "BURG", moved_to: "PaymentS 7" },
+    ]);
     expect(await paidBill(anna.tabId)).toEqual(paid);
   });
 
@@ -1698,7 +1701,7 @@ describe("MOVED notices after a table action", () => {
     expect(noticesOn([lewis.tabId])).toEqual(lewisNotices);
   });
 
-  it("tells the kitchen of the split bill's dishes at the split table, and nothing of the dishes that stayed", async () => {
+  it("names both destinations when a whole bill leaves", async () => {
     const [m4, m5] = await tables("NoticeS", 4, 5);
     const anna = await seat(v, m4);
     await joinFree(anna.partyId, m5);
@@ -1712,6 +1715,7 @@ describe("MOVED notices after a table action", () => {
     expect(noticesOn([anna.tabId, b2])).toEqual([
       ...earlier,
       { working_order_id: b2, kind: "moved", line_name: "BURG", moved_to: "NoticeS 5" },
+      { working_order_id: anna.tabId, kind: "moved", line_name: "PAELLA", moved_to: "NoticeS 4" },
     ]);
   });
 

@@ -141,6 +141,9 @@ Boards 08–10.
   still waiting, and fires it separately. (Today a bill holding held dishes cannot leave its party;
   the block is the table-wide held group, [2026-09-28-table-actions-design.md](https://github.com/clintongormley/waitron/blob/f2e5e9fb5976f4c5f63cf1143b9befa22fe2cd12/docs/superpowers/specs/2026-09-28-table-actions-design.md)
   around line 380.) The kitchen gets a MOVED notice for the dishes that changed table only.
+  **2027-01-01.** [A2769 §5](2027-01-01-a2769-simpler-prep-stations-design.md#5-kitchen-tickets-and-the-pass)
+  supersedes the split rule. Bills that stay also get MOVED notices for dishes still to serve
+  and a slip per bill at each station that prints them.
   _(2026-11-04: that "Today" describes the time before A803 slice 4b, which lifted the block for a move to a table; only the counter still refuses.)_
 - Guest counts for both tables are set in the same window.
 - The four awkward cases (owner, 2026-10-18, "Yes"):

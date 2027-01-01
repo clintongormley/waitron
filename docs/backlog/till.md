@@ -1355,7 +1355,10 @@ handles belong to A672. (2026-10-16: A672 built those corner handles.) The curre
   ([plan](https://github.com/clintongormley/waitron/blob/ebd0cc11d3bb50e77f2ace2b2ed8cb764b65375f/docs/superpowers/plans/2026-10-14-a650-moved-slips-design.md)). 2026-11-04, A803 4c: Split a
   table no longer tells bills that stay, by spec §3.7, except where a name on their paper has gone:
   a staying dish is told only when no name its paper printed is still one of its places (the owner's
-  answer to the 4c plan's Question 3, choice B). A1771 PR 6 applies Back to every member of
+  answer to the 4c plan's Question 3, choice B).
+  **2027-01-01.** [A2769 §5](../superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md#5-kitchen-tickets-and-the-pass)
+  supersedes the split rule. Bills that stay also get MOVED notices for dishes still to serve
+  and a slip per bill at each station that prints them. A1771 PR 6 applies Back to every member of
   the current group. The examples above describe the earlier single-member Back. Returning Bar and
   Long table now restores the saved group name. The kitchen slip names both Long table and Bar
   when it previously knew the order as García birthday.

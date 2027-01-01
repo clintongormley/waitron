@@ -1227,7 +1227,7 @@ describe("A803 split: what the kitchen is told", () => {
     ]);
   });
 
-  it("a staying dish whose paper's every name has gone is told, from that name to what it now reads", async () => {
+  it("names the remaining table when a named pair splits", async () => {
     const { v, grill, stay, leave, partyId, tabId } = await twoTables(51, 52);
     await group(v, "Terrace", [stay, leave]);
     await order(v, tabId, "Burger");
@@ -1446,7 +1446,7 @@ describe("A803 split: what the kitchen is told", () => {
       ]);
     });
 
-    it("a table that left in the same millisecond a floor pass wrote its slip is not on that slip's paper", async () => {
+    it("updates the destination after a move and a split at the same clock reading", async () => {
       const { v, grill, first, partyId, tabId } = await oneTable(209);
       await orderForParty(v, partyId, ["Burger"], tabId);
       const second = await v.table("Table 210");
@@ -1570,7 +1570,7 @@ describe("A803 split: what the kitchen is told", () => {
       ]);
     });
 
-    it("a table that had left before the dish was sent and came back after is not on its ticket", async () => {
+    it("names a table that rejoined after the order", async () => {
       const { v, grill, first, partyId, tabId } = await oneTable(235);
       const second = await v.table("Table 236");
       const long = "2026-01-01T12:00:00.000Z";
@@ -1780,7 +1780,7 @@ describe("A803 split: what the kitchen is told", () => {
         await nextMillisecond();
       }
 
-      it("the only table on the ticket leaves, and a table that joined after the send stays: told", async () => {
+      it("keeps both remaining tables when the original table leaves", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(510);
         await orderForParty(v, from, ["Burger"], tabId);
         await lastTicketReads(grill, "Table 510");
@@ -1810,7 +1810,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("an accepted extra slip: the table that joined after the send leaves, though the ticket's table stays", async () => {
+      it("updates the destination when the last table to join leaves", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(513);
         await orderForParty(v, from, ["Burger"], tabId);
         await lastTicketReads(grill, "Table 513");
@@ -1841,7 +1841,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("an accepted extra slip: the ticket named both tables and the earlier leaves, though the later stays", async () => {
+      it("names the later table when the earlier one leaves", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(520);
         await join(v, from, await v.table("Table 521"));
         await orderForParty(v, from, ["Burger"], tabId);
@@ -1871,7 +1871,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("an accepted extra slip: the ticket named both tables and the later leaves, though the earlier stays", async () => {
+      it("names the earlier table when the later one leaves", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(523);
         const later = await v.table("Table 524");
         await join(v, from, later);
@@ -1902,7 +1902,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("a table let go before the send comes back through another party, the ticket's table leaves: told", async () => {
+      it("lists a table that rejoined through another party", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(550);
         const letGo = await v.table("Table 551");
         await join(v, from, letGo);
@@ -1942,7 +1942,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("its first table left before the send, the ticket's table leaves: told, not read from the other party's tables", async () => {
+      it("names the receiving table after the other two have left", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(560);
         const ticketed = await v.table("Table 561");
         await join(v, from, ticketed);
@@ -1990,7 +1990,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("its first table left after the send and before the combine, the ticket's other table leaves: told", async () => {
+      it("updates the destination on both sides of a merge", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(570);
         const ticketed = await v.table("Table 571");
         await join(v, from, ticketed);
@@ -2019,7 +2019,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("a slip is the paper and no third party is needed: its table leaves after the party that split off takes it back", async () => {
+      it("updates the destination after a split and a reunion", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(811);
         await orderForParty(v, from, ["Burger"], tabId);
         const kept = await v.table("Table 812");
@@ -2045,7 +2045,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("no split before the send: guests moved to the ticket's table, new guests at the old one take it, it leaves", async () => {
+      it("updates the destination after guests move and another party joins", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(851);
         const ticketed = await v.table("Table 852");
         const moving = await commandFor(v, from);
@@ -2071,7 +2071,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("no third party: the party that split off takes the ticket's table back, and it leaves", async () => {
+      it("updates the destination when a returning table leaves again", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(611);
         const ticketed = await v.table("Table 610");
         await join(v, from, ticketed);
@@ -2097,7 +2097,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("a table let go before the send, rejoined by the party's own join, then combined: the ticket's table leaves: told", async () => {
+      it("lists a table that rejoined before the parties combined", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(621);
         const ticketed = await v.table("Table 620");
         await join(v, from, ticketed);
@@ -2130,7 +2130,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("a table let go before the send, joined back free by the party it was combined into: the ticket's table leaves: told", async () => {
+      it("lists a free table added after the parties combined", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(631);
         const ticketed = await v.table("Table 630");
         await join(v, from, ticketed);
@@ -2199,7 +2199,7 @@ describe("A803 split: what the kitchen is told", () => {
         ]);
       });
 
-      it("a listed table leaves and the group it sat in keeps its name: told, its ticket naming the table alone", async () => {
+      it("lists the remaining tables in brackets when the group keeps its name", async () => {
         const { v, grill, first, partyId: from, tabId } = await oneTable(540);
         await orderForParty(v, from, ["Burger"], tabId);
         await lastTicketReads(grill, "Table 540");
