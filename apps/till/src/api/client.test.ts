@@ -305,38 +305,6 @@ describe("TillApi", () => {
     });
   });
 
-  it("confirms customer handover through an authenticated POST and returns the recorded staff stamp", async () => {
-    const status = {
-      status: "done",
-      jobId: "job-1",
-      canRetry: false,
-      handover: { personId: "staff-1", confirmedAt: "2026-10-05T13:00:00.000Z" },
-    };
-    const fetchStub = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(status)));
-    const api = new TillApi("", fetchStub);
-    expect(await api.confirmReceiptHandover("order-1")).toEqual(status);
-    expect(fetchStub).toHaveBeenCalledWith("/api/sales/order-1/receipt/handover", {
-      signal: expect.any(AbortSignal),
-      method: "POST",
-      credentials: "include",
-      headers: { "content-type": "application/json" },
-      body: "{}",
-    });
-    expect(await api.getReceiptPrintStatus("order-1")).toEqual(status);
-  });
-
-  it.each([
-    [409, "receipt.not_printed"],
-    [401, "session.expired"],
-  ])("preserves a handover refusal (%s)", async (status, code) => {
-    const fetchStub = vi
-      .fn()
-      .mockResolvedValue(jsonResponse({ error: { code, params: {} } }, status));
-    await expect(
-      new TillApi("", fetchStub).confirmReceiptHandover("order-1"),
-    ).rejects.toMatchObject({ code, status });
-  });
-
   it.each([
     [undefined, "/api/parties/v1/lines/l-1/cancellation"],
     [

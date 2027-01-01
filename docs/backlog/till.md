@@ -733,7 +733,7 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   device enrolment design).** Authenticate the enrolled device and match it to the PIN session. Keep management order reprints and invoice delivery
   available through their management session without a device cookie. Request-device proof is
   passive; session resolution owns whether the request records activity. The watcher approved
-  extending proof to the fourteen session-only writes on 2026-11-07 at 06:11: receipt handover,
+  extending proof to the fourteen session-only writes on 2026-11-07 at 06:11: receipt handover (removed by A2764),
   table clearing, service-day choices, device preferences, box-clock confirmation, staff schedule
   writes, locale and simulator cancellation. Their selling-action exceptions remain; reads,
   public bootstrap and logout retain their existing admission.
