@@ -157,7 +157,8 @@ export interface RotaWeek {
     areas: { area: AreaRef; match: import("./slots.js").AreaDayMatch }[];
     notInSlot: { shiftId: string; outsideWeek: boolean }[];
   }[];
-  shifts: import("./slots.js").PlacedShift[];
+  /** `revision` goes back with a save or a delete, which is refused once the shift has changed. */
+  shifts: (import("./slots.js").PlacedShift & { revision: string })[];
   openSwaps: { swapId: string; fromShiftId: string; toShiftId: string | null }[];
   people: {
     personId: string;

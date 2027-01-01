@@ -450,6 +450,19 @@ const editor = (screen: RotaScreen) =>
     "rota-shift-dialog",
   );
 
+async function expectHeadingFocused(screen: RotaScreen) {
+  const focused = () => {
+    const modal = editor(screen)!.shadowRoot!.querySelector("wt-modal")!;
+    return (
+      editor(screen)!.shadowRoot!.activeElement === modal &&
+      modal.shadowRoot!.activeElement?.localName === "h2"
+    );
+  };
+  await expect.poll(focused).toBe(true);
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(focused()).toBe(true);
+}
+
 it.each([
   ["everyone", "everyone"],
   ["department%3Arestaurant", "station%3Akitchen"],
@@ -503,6 +516,166 @@ it.each([
     await expect.poll(notice).toBeNull();
   },
 );
+
+it.each([
+  ["changed", "shift.changed", null],
+  ["gone", "shift.changed", "This shift is no longer available."],
+  ["gone", "shift.not_found", "This shift is no longer available."],
+  ["published", "shift.changed", "This week is already published."],
+] as const)(
+  "Reload after a refused save shows the shift as it is now: %s, %s",
+  async (now, code, notice) => {
+    let later = false;
+    const { screen, request } = await mount(
+      shiftWeek + "station%3Akitchen/shift/filled",
+      managers,
+      (date) => {
+        const read = rotaWeek(date);
+        if (!later) return read;
+        if (now === "changed")
+          Object.assign(read.shifts[0]!, {
+            personId: "marc",
+            area: { kind: "department", id: "restaurant" },
+            revision: "filled-changed",
+          });
+        if (now === "gone") {
+          read.shifts = read.shifts.filter((s) => s.shiftId !== "filled");
+          read.days[1]!.areas[0]!.match.slots[0]!.status = { kind: "unfilled" };
+        }
+        if (now === "published") read.version!.status = "published";
+        return read;
+      },
+    );
+    await expect.poll(() => editor(screen)?.open).toBe(true);
+    const root = () => editor(screen)!.shadowRoot!;
+    const input = (name: string) =>
+      root().querySelector<HTMLElement & { value: string }>(`[name=${name}]`)!;
+    input("startsAt").dispatchEvent(new CustomEvent("wt-change", { detail: { value: "08:00" } }));
+    await editor(screen)!.updateComplete;
+    later = true;
+    const answer = request.getMockImplementation()!;
+    request.mockImplementation(async (path) => {
+      if (path.includes("/rota/shifts/")) throw { code };
+      return answer(path);
+    });
+    root().querySelector<HTMLElement>("[data-test=save]")!.click();
+    await expect.poll(() => root().querySelector("[data-reload]")).toBeTruthy();
+    root().querySelector<HTMLElement>("[data-reload]")!.focus();
+    root().querySelector<HTMLElement>("[data-reload]")!.click();
+    if (notice === null) {
+      await expect.poll(() => root().querySelector("[data-reload]")).toBeNull();
+      await expect
+        .poll(() => location.pathname)
+        .toBe(shiftWeek + "department%3Arestaurant/shift/filled");
+      expect(editor(screen)!.open).toBe(true);
+      expect([input("personId").value, input("startsAt").value]).toEqual(["marc", "09:00"]);
+      await expectHeadingFocused(screen);
+    } else {
+      await expect.poll(() => screen.shadowRoot!.querySelector("wt-banner")?.message).toBe(notice);
+      await expect.poll(() => location.pathname).toBe(shiftWeek + "station%3Akitchen");
+      expect(editor(screen)!.open).toBe(false);
+      expect(screen.blocksNavigation()).toBe(false);
+      await expect.poll(() => screen.shadowRoot!.activeElement?.localName).toBe("h1");
+    }
+  },
+);
+
+it.each([
+  ["changed again", null],
+  ["gone", "This shift is no longer available."],
+  ["published", "This week is already published."],
+] as const)(
+  "keeps a live update that arrives while Reload is still reading: %s",
+  async (update, notice) => {
+    const live = new LiveData();
+    onTestFinished(() => live.clear());
+    let updated = false;
+    const { screen, request } = await mount(
+      shiftWeek + "station%3Akitchen/shift/filled",
+      managers,
+      (date) => {
+        const read = rotaWeek(date);
+        if (!updated) return read;
+        if (update === "changed again")
+          Object.assign(read.shifts[0]!, { personId: "joan", revision: "filled-again" });
+        if (update === "gone") {
+          read.shifts = read.shifts.filter((s) => s.shiftId !== "filled");
+          read.days[1]!.areas[0]!.match.slots[0]!.status = { kind: "unfilled" };
+        }
+        if (update === "published") read.version!.status = "published";
+        return read;
+      },
+      "en",
+      undefined,
+      undefined,
+      undefined,
+      live,
+    );
+    await expect.poll(() => editor(screen)?.open).toBe(true);
+    const root = () => editor(screen)!.shadowRoot!;
+    const input = (name: string) =>
+      root().querySelector<HTMLElement & { value: string }>(`[name=${name}]`)!;
+    input("startsAt").dispatchEvent(new CustomEvent("wt-change", { detail: { value: "08:00" } }));
+    await editor(screen)!.updateComplete;
+    let answerReload!: (read: ReturnType<typeof rotaWeek>) => void;
+    const answer = request.getMockImplementation()!;
+    request.mockImplementation((async (
+      path: string,
+      _method: string,
+      _body: unknown,
+      options?: { passive: true },
+    ) => {
+      if (path.includes("/rota/shifts/")) throw { code: "shift.changed" };
+      if (path.includes("/staffing/rota?") && !options?.passive)
+        return new Promise((resolve) => (answerReload = resolve));
+      return answer(path);
+    }) as typeof answer);
+    root().querySelector<HTMLElement>("[data-test=save]")!.click();
+    await expect.poll(() => root().querySelector("[data-reload]")).toBeTruthy();
+    root().querySelector<HTMLElement>("[data-reload]")!.click();
+    await expect.poll(() => answerReload).toBeTruthy();
+
+    const opened = editor(screen)!.week;
+    updated = true;
+    live.invalidate([{ type: "roster_versions" }]);
+    await expect.poll(() => editor(screen)!.week !== opened).toBe(true);
+    const newer = editor(screen)!.week;
+    const older = rotaWeek();
+    Object.assign(older.shifts[0]!, { personId: "marc", revision: "filled-changed" });
+    answerReload(older);
+
+    if (notice === null) {
+      await expect.poll(() => root().querySelector("[data-reload]")).toBeNull();
+      expect(editor(screen)!.open).toBe(true);
+      expect([input("personId").value, input("startsAt").value]).toEqual(["joan", "09:00"]);
+      await expectHeadingFocused(screen);
+    } else {
+      await expect.poll(() => screen.shadowRoot!.querySelector("wt-banner")?.message).toBe(notice);
+      await expect.poll(() => location.pathname).toBe(shiftWeek + "station%3Akitchen");
+      expect(editor(screen)!.open).toBe(false);
+    }
+    await week(screen)!.updateComplete;
+    const grid = week(screen)!.shadowRoot!.querySelector<
+      HTMLElement & { week: ReturnType<typeof rotaWeek> }
+    >("rota-day, rota-by-role")!;
+    expect(grid.week === newer).toBe(true);
+    expect(screen.blocksNavigation()).toBe(false);
+  },
+);
+
+it("leaves the focus where it is outside the Rota when a linked shift is gone", async () => {
+  const field = document.createElement("input");
+  document.body.append(field);
+  onTestFinished(() => field.remove());
+  field.focus();
+  const { screen } = await mount(shiftWeek + "station%3Akitchen/shift/gone");
+  await expect
+    .poll(() => screen.shadowRoot!.querySelector("wt-banner")?.message)
+    .toBe("This shift is no longer available.");
+  await expect.poll(() => location.pathname).toBe(shiftWeek + "station%3Akitchen");
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(document.activeElement).toBe(field);
+});
 
 it("a refresh cannot reopen a closing shift while Back is pending", async () => {
   const { screen, request } = await mount(shiftWeek + "everyone/by/person");

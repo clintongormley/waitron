@@ -183,6 +183,7 @@ export interface MyShift extends ShiftWork {
   endsOffsetMinutes: number;
   description: string | null;
   rosterVersionId: string;
+  plannedMinutes: number;
 }
 
 export interface MySwap {

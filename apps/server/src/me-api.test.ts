@@ -9,6 +9,7 @@ import {
   CORE_MIGRATIONS,
   personRoles,
   roles,
+  readVenueClock,
   withTransaction,
   writeNodeMembership,
   withFoldedPersonChanges,
@@ -32,6 +33,8 @@ import {
   shifts,
   rosterVersions,
   type ShiftSwapStatus,
+  readManagerHours,
+  setBreakRule,
 } from "@waitron/workforce";
 import { AppError, SUPPORTED_LOCALES } from "@waitron/shared";
 import { IDLE_TIMEOUT_MS } from "@waitron/identity";
@@ -615,6 +618,44 @@ describe("mountMeApi — locales (public)", () => {
 });
 
 describe("mountMeApi — shifts", () => {
+  it("counts the walk's December without unpaid breaks, as the manager's page does", async () => {
+    const [person] = await seedPersons(suite.db, { displayName: "December", role: "staff" });
+    const personId = person!.id;
+    for (let day = 1; day <= 21; day++) {
+      const date = `2026-12-${String(day).padStart(2, "0")}`;
+      await insertShift(
+        personId,
+        `${date}T09:00:00Z`,
+        `${date}T${day === 21 ? "09:39" : "17:15"}:00Z`,
+      );
+    }
+    await withTransaction(suite.db, (tx) =>
+      setBreakRule(tx, { minutes: 15, overMinutes: 360, counts: false }),
+    );
+    const res = await send(
+      mountApp(),
+      "GET",
+      "/management-api/me/schedule/shifts?from=2026-12-01&to=2027-01-01",
+      {
+        cookie: await cookieFor(personId),
+      },
+    );
+    expect(res.status).toBe(200);
+    const rows = (await res.json()) as { plannedMinutes: number }[];
+    expect(rows.map((row) => row.plannedMinutes)).toEqual([...Array<number>(20).fill(480), 39]);
+    const { people } = await withTransaction(suite.db, async (tx) =>
+      readManagerHours(tx, {
+        selection: { kind: "month", date: "2026-12-01" },
+        clock: await readVenueClock(tx),
+        now: new Date("2027-01-02T12:00:00Z"),
+      }),
+    );
+    const { days } = people.find((row) => row.personId === personId)!.hours;
+    const sum = (minutes: number[]) => minutes.reduce((total, n) => total + n, 0);
+    expect(sum(rows.map((row) => row.plannedMinutes))).toBe(160 * 60 + 39);
+    expect(sum(days.map((day) => day.comparison?.plannedMinutes ?? 0))).toBe(160 * 60 + 39);
+  });
+
   it("returns a module's description for an owned shift and null for an undescribed one", async () => {
     const described = await insertShift(me, "2026-10-05T09:00:00Z", "2026-10-05T17:00:00Z");
     const fallback = await insertShift(me, "2026-10-06T09:00:00Z", "2026-10-06T17:00:00Z");

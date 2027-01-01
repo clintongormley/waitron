@@ -113,6 +113,30 @@ describe("ClockingController", () => {
     expect(f.snapshot().state?.personId).toBe("luis");
   });
 
+  it("a refresh after a save drops the read under way and starts another, but never during a write", async () => {
+    const f = fixture();
+    await f.controller.start("ana");
+    const old = deferred<TillClockState>();
+    f.api.getClockState
+      .mockReturnValueOnce(old.promise)
+      .mockResolvedValueOnce(clock("out", "after-save"));
+    const poll = f.controller.refresh();
+    await f.controller.refreshAfterSave();
+    expect((f.api.getClockState.mock.calls[1]![0].signal as AbortSignal).aborted).toBe(true);
+    expect(f.snapshot()).toMatchObject({ reading: false, state: { lastEntryId: "after-save" } });
+    old.resolve(clock("out", "before-save"));
+    await poll;
+    expect(f.snapshot().state?.lastEntryId).toBe("after-save");
+    const write = deferred<TillClockState>();
+    f.api.clockIn.mockReturnValue(write.promise);
+    const clockingIn = f.controller.act("in");
+    await f.controller.refreshAfterSave();
+    expect(f.api.getClockState).toHaveBeenCalledTimes(3);
+    write.resolve(clock("working", "in"));
+    await clockingIn;
+    expect(f.snapshot().state?.lastEntryId).toBe("in");
+  });
+
   it("an old read cannot overwrite a write", async () => {
     const f = fixture();
     await f.controller.start("ana");

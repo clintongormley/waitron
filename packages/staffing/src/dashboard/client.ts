@@ -178,6 +178,14 @@ export class StaffingApi extends LeaveApi {
       .then((rows) => new Map(rows.map((row) => [row.personId, row])))
       .catch(() => undefined);
   }
+  readRota(week: string, options?: { passive: true }): Promise<RotaWeek> {
+    return this.request(
+      `/management-api/staffing/rota?week=${encodeURIComponent(week)}`,
+      "GET",
+      undefined,
+      options,
+    );
+  }
   watchRota(
     queries: QueryController,
     week: string,
@@ -188,13 +196,7 @@ export class StaffingApi extends LeaveApi {
       {
         key: `staffing:rota:${week}`,
         dependencies: QUERY_DEPENDENCIES.rota.map((type) => ({ type })),
-        read: () =>
-          this.request<RotaWeek>(
-            `/management-api/staffing/rota?week=${encodeURIComponent(week)}`,
-            "GET",
-            undefined,
-            { passive: true },
-          ),
+        read: () => this.readRota(week, { passive: true }),
       },
       apply,
     );
@@ -258,16 +260,16 @@ export class StaffingApi extends LeaveApi {
   addRotaShift(input: RotaShiftInput): Promise<{ shiftId: string }> {
     return this.request("/management-api/staffing/rota/shifts", "POST", input);
   }
-  updateRotaShift(shiftId: string, patch: RotaShiftPatch): Promise<void> {
+  updateRotaShift(shiftId: string, revision: string, patch: RotaShiftPatch): Promise<void> {
     return this.request(
       `/management-api/staffing/rota/shifts/${encodeURIComponent(shiftId)}`,
       "PATCH",
-      patch,
+      { ...patch, revision },
     );
   }
-  removeRotaShift(shiftId: string): Promise<void> {
+  removeRotaShift(shiftId: string, revision: string): Promise<void> {
     return this.request(
-      `/management-api/staffing/rota/shifts/${encodeURIComponent(shiftId)}`,
+      `/management-api/staffing/rota/shifts/${encodeURIComponent(shiftId)}?revision=${encodeURIComponent(revision)}`,
       "DELETE",
     );
   }

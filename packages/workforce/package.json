@@ -32,6 +32,7 @@
     "./dashboard/rota-add-rule": "./src/dashboard/rota-add-rule.ts",
     "./dashboard/limit-text": "./src/dashboard/limit-text.ts",
     "./test/hours-fixtures.js": "./test/hours-fixtures.ts",
+    "./dashboard/contracts-text": "./src/dashboard/i18n/strings/contracts.ts",
     "./dashboard/contracts-address": "./src/dashboard/contracts-address.ts",
     "./dashboard": "./src/dashboard/index.ts",
     "./roster-validation": "./src/roster-validation.ts",

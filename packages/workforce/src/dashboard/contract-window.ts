@@ -5,9 +5,8 @@ export type { ContractData } from "./contract-query.js";
 import type { LimitDraft } from "./limit-fields.js";
 import { payCard, payCardStyles } from "./contract-pay-card.js";
 import {
-  normalizedRate,
   rateError,
-  normalizedWage,
+  normalizedPay,
   termsForSave,
   wageFields,
   editedPay,
@@ -77,6 +76,7 @@ import { contractsText as shared } from "./i18n/strings/contracts.js";
 
 type Fields = ReturnType<typeof wageFields> & {
   clearedWage?: boolean;
+  typedWage?: boolean;
   changedUnit?: boolean;
   keepPay?: true;
   full: string;
@@ -186,9 +186,8 @@ function normalized(d: Draft) {
     ...d,
     fields: {
       ...d.fields,
-      extra: normalizedWage(d.fields.extra, true),
-      wage: normalizedWage(d.fields.wage),
-      rate: normalizedRate(d.fields.rate),
+      ...normalizedPay(d.fields),
+      typedWage: undefined,
       hours:
         parseDecimalInput(d.fields.hours) === null
           ? d.fields.hours
@@ -365,11 +364,9 @@ export class ContractWindow extends LitElement {
     const before = fields(displayed(active, this.loaded.today));
     const input = this.draft.fields;
     return (
-      normalizedWage(input.extra, true) !== normalizedWage(before.extra, true) ||
+      draftText(normalizedPay(input)) !== draftText(normalizedPay(before)) ||
       input.unit !== before.unit ||
-      normalizedWage(input.wage) !== normalizedWage(before.wage) ||
       input.payments !== before.payments ||
-      normalizedRate(input.rate) !== normalizedRate(before.rate) ||
       draftText(values(input)) !== draftText(values(before))
     );
   }
@@ -485,6 +482,8 @@ export class ContractWindow extends LitElement {
       if (!contracts) {
         const data = await this.request<ContractData>(url, "GET");
         if (this.isConnected) this.load(data);
+        await this.updateComplete;
+        this.shadowRoot!.querySelector("wt-modal")!.focusHeading();
         return;
       }
       const detail = await this.request<{ revision: number }>(url, "PUT", {
@@ -670,8 +669,9 @@ export class ContractWindow extends LitElement {
       e.stopPropagation();
       if (["hours", "extra", "wage", "payments", "rate"].includes(key)) feedback.editNumber(key);
       const fields = { ...input, [key]: e.detail.value };
+      fields.typedWage ||= key === "wage";
       if (key === "unit") {
-        fields.wage = "";
+        if (!fields.typedWage) fields.wage = "";
         fields.payments = wageFields(shown?.pay).payments;
         fields.changedUnit = !!shown?.pay || e.detail.value !== "hour" || undefined;
       }

@@ -36,6 +36,7 @@ async function mount(existing = true, swaps = false) {
     addRotaShift: vi.fn(async () => ({ shiftId: "new" })),
     updateRotaShift: vi.fn(async () => undefined),
     removeRotaShift: vi.fn(async () => undefined),
+    readRota: vi.fn(async () => rotaWeek()),
   };
   el.api = api as unknown as StaffingApi;
   document.body.append(el);
@@ -143,7 +144,7 @@ it("assigns an unlinked shift through a patch and closes after writing", async (
   await change("staffRoleId", "sous");
   button("save").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
-  expect(api.updateRotaShift).toHaveBeenCalledWith("unlinked", {
+  expect(api.updateRotaShift).toHaveBeenCalledWith("unlinked", "unlinked-opened", {
     personId: "ana",
     area: { kind: "station", id: "kitchen" },
     staffRoleId: "sous",
@@ -232,7 +233,7 @@ it("asks before deletion and before changing an open swap's person or time", asy
   expect(deleteSummary()).toEqual(["Deleting this shift withdraws its open swaps."]);
   deletePart("delete-confirm").click();
   await vi.waitFor(() => expect(el.open).toBe(false));
-  expect(api.removeRotaShift).toHaveBeenCalledWith("filled");
+  expect(api.removeRotaShift).toHaveBeenCalledWith("filled", "filled-opened");
 });
 
 it("asks in the shared delete dialog with the question as heading, the irreversible line, Cancel and Delete", async () => {
@@ -438,6 +439,7 @@ it("keeps the current hidden role's name and allows time edits without assigning
   await vi.waitFor(() => expect(api.updateRotaShift).toHaveBeenCalled());
   expect(api.updateRotaShift).toHaveBeenCalledWith(
     "filled",
+    "filled-opened",
     expect.objectContaining({ endsAt: "18:00" }),
   );
 });
@@ -543,6 +545,7 @@ it("keeps a shift's own times and notes and can clear cleanup independently", as
   await vi.waitFor(() => expect(el.open).toBe(false));
   expect(api.updateRotaShift).toHaveBeenCalledWith(
     "filled",
+    "filled-opened",
     expect.objectContaining({
       setupMinutes: 30,
       setupNote: "Open",
@@ -565,4 +568,286 @@ it("marks both lengths when setup and cleanup exceed the shift", async () => {
   await change("setupMinutes", "240");
   expect(field("cleanupMinutes").error).toBe("");
   expect(button("save").disabled).toBe(false);
+});
+
+const footer = () => el.shadowRoot!.querySelector("wt-form-actions")!;
+const reload = () =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-reload]");
+const deepFocus = () => {
+  let at = document.activeElement;
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  return at;
+};
+const headingFocused = () =>
+  deepFocus() === el.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector("h2");
+const CHANGED =
+  "Not saved. Someone changed this shift while you were editing. Your changes are kept until you reload.";
+/** The week after another manager gave the shift to Marc. */
+function givenToMarc() {
+  const week = rotaWeek();
+  Object.assign(week.shifts[0]!, { personId: "marc", revision: "filled-changed" });
+  return week;
+}
+const refuse = (_: string, revision: string) =>
+  revision === "filled-opened" ? Promise.reject({ code: "shift.changed" }) : Promise.resolve();
+
+it.each([false, true])(
+  "keeps what was typed when somebody else changed the shift, until Reload (week refreshed underneath: %s)",
+  async (refreshed) => {
+    const api = await mount();
+    api.updateRotaShift.mockImplementation(refuse as never);
+    api.readRota.mockImplementation(async () => givenToMarc());
+    const reloaded = vi.fn();
+    el.addEventListener("shift-reload", (e) => reloaded((e as CustomEvent<RotaWeek>).detail));
+    expect(reload()).toBeNull();
+    await change("startsAt", "08:00");
+    if (refreshed) {
+      el.week = givenToMarc();
+      await el.updateComplete;
+    }
+    button("save").click();
+    await expect.poll(() => footer().error).toBe(CHANGED);
+    expect(api.updateRotaShift).toHaveBeenLastCalledWith(
+      "filled",
+      "filled-opened",
+      expect.objectContaining({ personId: "ana", startsAt: "08:00" }),
+    );
+    expect(el.open).toBe(true);
+    expect([field("personId").value, field("startsAt").value]).toEqual(["ana", "08:00"]);
+    expect([reload()!.slot, reload()!.textContent!.trim()]).toEqual(["cancel", "Reload"]);
+    button("save").click();
+    await expect.poll(() => api.updateRotaShift.mock.calls.length).toBe(2);
+    await expect.poll(() => reload()?.disabled).toBe(false);
+    expect(footer().error).toBe(CHANGED);
+
+    reload()!.click();
+    await expect.poll(() => reload()).toBeNull();
+    expect(api.readRota).toHaveBeenCalledExactlyOnceWith("2026-11-30");
+    expect(reloaded).toHaveBeenCalledExactlyOnceWith(givenToMarc());
+    expect([field("personId").value, field("startsAt").value]).toEqual(["marc", "09:00"]);
+    expect(footer().error).toBe("");
+    expect(button("save").disabled).toBe(true);
+
+    await change("startsAt", "08:00");
+    button("save").click();
+    await expect.poll(() => el.open).toBe(false);
+    expect(api.updateRotaShift).toHaveBeenLastCalledWith(
+      "filled",
+      "filled-changed",
+      expect.objectContaining({ personId: "marc", startsAt: "08:00" }),
+    );
+  },
+);
+
+it("keeps a week refreshed while Reload is reading instead of Reload's older answer", async () => {
+  const api = await mount();
+  api.updateRotaShift.mockImplementation(refuse as never);
+  let answer!: (week: RotaWeek) => void;
+  api.readRota.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+  let reloaded: RotaWeek | undefined;
+  el.addEventListener("shift-reload", (e) => (reloaded = (e as CustomEvent<RotaWeek>).detail));
+  await change("startsAt", "08:00");
+  button("save").click();
+  await expect.poll(reload).toBeTruthy();
+  reload()!.click();
+  const newer = rotaWeek();
+  Object.assign(newer.shifts[0]!, { personId: "joan", revision: "filled-again" });
+  el.week = newer;
+  await el.updateComplete;
+  answer(givenToMarc());
+  await expect.poll(reload).toBeNull();
+  expect([field("personId").value, field("startsAt").value]).toEqual(["joan", "09:00"]);
+  expect(reloaded === newer).toBe(true);
+  await change("setupMinutes", "30");
+  button("save").click();
+  await expect.poll(() => api.updateRotaShift.mock.calls.length).toBe(2);
+  expect(api.updateRotaShift).toHaveBeenLastCalledWith(
+    "filled",
+    "filled-again",
+    expect.objectContaining({ personId: "joan" }),
+  );
+});
+
+it("closes a refused delete's question and offers Reload in the shift window", async () => {
+  const api = await mount();
+  api.removeRotaShift.mockImplementation(refuse as never);
+  api.readRota.mockImplementation(async () => givenToMarc());
+  await change("startsAt", "08:00");
+  await askDelete();
+  deletePart("delete-confirm").click();
+  await expect.poll(deleteDialog).toBeNull();
+  expect(el.open).toBe(true);
+  expect(footer().error).toBe(CHANGED.replace("Not saved.", "Not deleted."));
+  expect(field("startsAt").value).toBe("08:00");
+  reload()!.click();
+  await expect.poll(() => reload()).toBeNull();
+  await askDelete();
+  deletePart("delete-confirm").click();
+  await expect.poll(() => el.open).toBe(false);
+  expect(api.removeRotaShift.mock.calls).toEqual([
+    ["filled", "filled-opened"],
+    ["filled", "filled-changed"],
+  ]);
+});
+
+it("moves the focus from Reload to the window's heading", async () => {
+  const api = await mount();
+  api.updateRotaShift.mockImplementation(refuse as never);
+  api.readRota.mockImplementation(async () => givenToMarc());
+  await change("startsAt", "08:00");
+  button("save").click();
+  await expect.poll(() => reload()?.disabled).toBe(false);
+  await userEvent.click(reload()!);
+  await expect.poll(reload).toBeNull();
+  await expect.poll(headingFocused).toBe(true);
+  expect(reload()).toBeNull();
+  await change("startsAt", "08:00");
+  expect(button("save").disabled).toBe(false);
+});
+
+it("puts the focus on Reload after a refused delete", async () => {
+  const api = await mount();
+  api.removeRotaShift.mockImplementation(refuse as never);
+  await askDelete();
+  await userEvent.click(deletePart("delete-confirm"));
+  await expect.poll(deleteDialog).toBeNull();
+  await expect.poll(() => el.shadowRoot!.activeElement === reload()).toBe(true);
+  expect(deepFocus()?.localName).toBe("button");
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => api.readRota.mock.calls.length).toBe(1);
+});
+
+it("has Cancel, Delete and Reload at the left and Save alone at the right", async () => {
+  const api = await mount();
+  api.removeRotaShift.mockImplementation(refuse as never);
+  await askDelete();
+  deletePart("delete-confirm").click();
+  await expect.poll(reload).toBeTruthy();
+  expect([...footer().children].map((b) => [b.slot, b.textContent!.trim()])).toEqual([
+    ["cancel", "Cancel"],
+    ["cancel", "Delete"],
+    ["cancel", "Reload"],
+    ["", "Save"],
+  ]);
+});
+
+it.each(Object.entries(STAFFING_STRINGS))(
+  "says what was refused, and that changes are kept only while something is typed: %s",
+  async (locale, words) => {
+    const notDeleted = words["staffing.shift.delete_changed"];
+    const notSaved = words["staffing.shift.changed"];
+    const kept = words["staffing.shift.changes_kept"];
+    expect(new Set([notDeleted, notSaved, kept]).size).toBe(3);
+    setLocale(locale);
+    const api = await mount();
+    api.removeRotaShift.mockImplementation(refuse as never);
+    api.updateRotaShift.mockImplementation(refuse as never);
+    await askDelete();
+    deletePart("delete-confirm").click();
+    await expect.poll(() => footer().error).toBe(notDeleted);
+    await change("startsAt", "08:00");
+    expect(footer().error).toBe(`${notDeleted} ${kept}`);
+    button("save").click();
+    await expect.poll(() => footer().error).toBe(`${notSaved} ${kept}`);
+    await change("startsAt", "09:00");
+    expect(footer().error).toBe(notSaved);
+  },
+);
+
+it.each([
+  ["save", "shift.not_found", "This shift is no longer available."],
+  ["save after the overlap question", "shift.not_found", "This shift is no longer available."],
+  ["delete", "shift.not_found", "This shift is no longer available."],
+] as const)("offers Reload with the focus on it: %s refused with %s", async (act, code, said) => {
+  const api = await mount();
+  const refused = async () => Promise.reject({ code });
+  api.updateRotaShift.mockImplementation(refused);
+  api.removeRotaShift.mockImplementation(refused);
+  if (act === "save after the overlap question") {
+    await change("personId", "joan");
+    await userEvent.click(button("save"));
+    await userEvent.click(button("confirm"));
+  } else if (act === "save") {
+    await change("startsAt", "08:00");
+    await userEvent.click(button("save"));
+  } else {
+    await askDelete();
+    await userEvent.click(deletePart("delete-confirm"));
+  }
+  await expect.poll(() => footer().error).toBe(said);
+  expect(deleteDialog()).toBeNull();
+  await expect.poll(() => el.shadowRoot!.activeElement === reload()).toBe(true);
+  await new Promise((done) => requestAnimationFrame(done));
+  expect(el.shadowRoot!.activeElement === reload()).toBe(true);
+  expect(reload()!.disabled).toBe(false);
+});
+
+it("keeps the typed time when Enter is pressed again after a refused save", async () => {
+  const api = await mount();
+  api.updateRotaShift.mockImplementation(refuse as never);
+  api.readRota.mockImplementation(async () => givenToMarc());
+  const input = field("startsAt").shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "08:00");
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => reload()?.disabled).toBe(false);
+  await expect.poll(() => el.shadowRoot!.activeElement === button("save")).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => api.updateRotaShift.mock.calls.length).toBe(2);
+  expect(field("startsAt").value).toBe("08:00");
+  expect(api.readRota).not.toHaveBeenCalled();
+});
+
+it("returns to Save when a confirmed clash is refused because the shift changed", async () => {
+  const api = await mount();
+  api.updateRotaShift.mockImplementation(refuse as never);
+  await change("personId", "joan");
+  await userEvent.click(button("save"));
+  await userEvent.click(button("confirm"));
+  await expect.poll(() => footer().error).toBe(CHANGED);
+  await expect.poll(() => el.shadowRoot!.activeElement === button("save")).toBe(true);
+  await new Promise((done) => requestAnimationFrame(done));
+  expect(el.shadowRoot!.activeElement === button("save")).toBe(true);
+});
+
+it("keeps what was typed and Reload when the week cannot be read again", async () => {
+  const api = await mount();
+  api.updateRotaShift.mockImplementation(refuse as never);
+  let fail!: (error: unknown) => void;
+  api.readRota.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+  await change("startsAt", "08:00");
+  button("save").click();
+  await expect.poll(reload).toBeTruthy();
+  reload()!.click();
+  await expect.poll(() => reload()!.loading).toBe(true);
+  expect(button("save").disabled).toBe(true);
+  fail({ code: "connection.failed" });
+  await expect.poll(() => footer().error).toBe(codeMessage("connection.failed"));
+  expect(reload()!.loading).toBe(false);
+  expect(field("startsAt").value).toBe("08:00");
+});
+
+it("saves twice in a row and deletes, each time from the shift as the window reopened it", async () => {
+  const api = await mount();
+  const reopen = async (revision: string) => {
+    await expect.poll(() => el.open).toBe(false);
+    const week = rotaWeek();
+    week.shifts[0]!.revision = revision;
+    el.week = week;
+    el.open = true;
+    await el.updateComplete;
+  };
+  await change("startsAt", "08:00");
+  button("save").click();
+  await reopen("second");
+  await change("startsAt", "07:00");
+  button("save").click();
+  await reopen("third");
+  await askDelete();
+  deletePart("delete-confirm").click();
+  await expect.poll(() => el.open).toBe(false);
+  expect((api.updateRotaShift.mock.calls as unknown[][]).map((call) => call[1])).toEqual([
+    "filled-opened",
+    "second",
+  ]);
+  expect(api.removeRotaShift).toHaveBeenCalledExactlyOnceWith("filled", "third");
 });

@@ -43,6 +43,7 @@ export interface MyShift extends ShiftWork {
   endsOffsetMinutes: number;
   description: string | null;
   rosterVersionId: string;
+  plannedMinutes: number;
 }
 /**
  * One swap I'm party to (`GET /api/schedule/swaps`). `direction` says which side I'm on:

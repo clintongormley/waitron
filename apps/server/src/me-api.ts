@@ -9,7 +9,7 @@ import {
   acceptSwap,
   createAbsence,
   listAbsencesForPerson,
-  listShiftsForPerson,
+  listOwnShifts,
   listSwapsForPerson,
   requestSwap,
   absenceKind,
@@ -462,7 +462,7 @@ export function mountMeApi(app: Hono, deps: MeApiDeps, log: Logger): void {
       const to = requirePeriod(c.req.query("to"), "to");
       const rows = await asStaff(async (tx) => {
         const { personId } = await resolveManagementSession(tx, sessionId);
-        const shifts = await listShiftsForPerson(tx, { personId, from, to });
+        const shifts = await listOwnShifts(tx, { personId, from, to });
         const descriptions = await deps.describeShifts?.(
           tx,
           shifts.map((shift) => shift.id),

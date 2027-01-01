@@ -768,6 +768,7 @@ describe("till clocking integration", () => {
         endsOffsetMinutes: 60,
         description: "Previous shift",
         rosterVersionId: "published",
+        plannedMinutes: 2,
       },
     ]);
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

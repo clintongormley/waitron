@@ -28,7 +28,13 @@ import {
   staffRoleAreas,
 } from "./paint.js";
 import { parseArea } from "./paint-rules.js";
-import { mondayOf, readRotaRows, serviceMinuteClock } from "./rota-data.js";
+import {
+  mondayOf,
+  readRotaRows,
+  rotaShift,
+  serviceMinuteClock,
+  shiftRevision,
+} from "./rota-data.js";
 import {
   areaKey,
   blockSpan,
@@ -215,7 +221,7 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
           })),
       };
     }),
-    shifts: placed,
+    shifts: placed.map((s) => ({ ...s, revision: shiftRevision(s) })),
     openSwaps: placed.length
       ? await tx
           .select({
@@ -345,19 +351,22 @@ export async function addRotaShift(tx: Transaction, input: RotaShiftInput): Prom
     .where(eq(shifts.id, shiftId));
   return shiftId;
 }
-async function writableShift(tx: Transaction, shiftId: string) {
+async function writableShift(tx: Transaction, shiftId: string, revision: string) {
   const [row] = await tx.select().from(shifts).where(eq(shifts.id, shiftId));
   if (!row) throw new AppError("shift.not_found", { shiftId });
   const v = await backend.getRosterVersion(tx, { versionId: row.rosterVersionId });
   if (v.status !== "draft") throw new AppError("roster.not_draft", { rosterVersionId: v.id });
+  if (shiftRevision(rotaShift({ ...row, shiftId })) !== revision)
+    throw new AppError("shift.changed", {});
   return row;
 }
 export async function updateRotaShift(
   tx: Transaction,
   shiftId: string,
+  revision: string,
   patch: RotaShiftPatch,
 ): Promise<void> {
-  const row = await writableShift(tx, shiftId);
+  const row = await writableShift(tx, shiftId, revision);
   if (Object.keys(patch).length === 0) return;
   if (patch.area !== undefined || patch.staffRoleId !== undefined) {
     const area =
@@ -408,8 +417,12 @@ export async function updateRotaShift(
     });
   }
 }
-export async function removeRotaShift(tx: Transaction, shiftId: string): Promise<void> {
-  await writableShift(tx, shiftId);
+export async function removeRotaShift(
+  tx: Transaction,
+  shiftId: string,
+  revision: string,
+): Promise<void> {
+  await writableShift(tx, shiftId, revision);
   await backend.removeShift(tx, { shiftId });
 }
 

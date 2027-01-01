@@ -6,7 +6,7 @@ import {
   acceptSwap,
   createAbsence,
   listAbsencesForPerson,
-  listShiftsForPerson,
+  listOwnShifts,
   listSwapsForPerson,
   requestSwap,
   absenceKind,
@@ -84,7 +84,7 @@ export function mountScheduleApi(root: Hono, deps: ScheduleApiDeps, log: Logger)
       const to = requirePeriod(c.req.query("to"), "to");
       const rows = await deps.db.withWriteLock(async () => {
         const tx = deps.db;
-        const shifts = await listShiftsForPerson(tx, { personId, from, to });
+        const shifts = await listOwnShifts(tx, { personId, from, to });
         const descriptions = await deps.describeShifts?.(
           tx,
           shifts.map((shift) => shift.id),

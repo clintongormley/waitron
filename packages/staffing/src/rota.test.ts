@@ -37,6 +37,7 @@ import * as staffing from "./index.js";
 import { deleteStaffRole } from "./staff-roles.js";
 import { saveSeasonStaffing } from "./paint.js";
 import { readStaffingMonth } from "./month.js";
+import { rotaShift, shiftRevision } from "./rota-data.js";
 import type { AreaRef } from "./slots.js";
 import type { RotaWeek } from "./staffing-types.js";
 
@@ -54,7 +55,7 @@ type ShiftInput = import("./slots.js").ShiftWork & {
   startsAt: string;
   endsAt: string;
 };
-const api = staffing as unknown as {
+const server = staffing as unknown as {
   changeRotaWeek(
     t: Transaction,
     week: string,
@@ -64,9 +65,23 @@ const api = staffing as unknown as {
   updateRotaShift(
     t: Transaction,
     id: string,
+    revision: string,
     patch: Partial<Omit<ShiftInput, "week" | "businessDay">>,
   ): Promise<void>;
-  removeRotaShift(t: Transaction, id: string): Promise<void>;
+  removeRotaShift(t: Transaction, id: string, revision: string): Promise<void>;
+};
+type Patch = Parameters<typeof server.updateRotaShift>[3];
+async function currentRevision(t: Transaction, shiftId: string) {
+  const [row] = await t.select().from(shifts).where(eq(shifts.id, shiftId));
+  return shiftRevision(rotaShift({ ...row!, shiftId }));
+}
+/** Every edit and removal here is made from the shift as it stands. */
+const api = {
+  ...server,
+  updateRotaShift: async (t: Transaction, id: string, patch: Patch) =>
+    server.updateRotaShift(t, id, await currentRevision(t, id), patch),
+  removeRotaShift: async (t: Transaction, id: string) =>
+    server.removeRotaShift(t, id, await currentRevision(t, id)),
 };
 async function venue() {
   const v = await seedVenueWithStaff(suite.db);
@@ -722,6 +737,35 @@ describe("the rota writes", () => {
     const v = await venue();
     await expect(add(v, patch)).rejects.toMatchObject({ code: "staffing.invalid" });
     expect((await read()).version).toBeNull();
+  });
+});
+
+describe("a shift's revision", () => {
+  it("is the same on every read, and changes with each thing the shift window edits", async () => {
+    const v = await venue();
+    const id = await add(v);
+    const revision = async () => (await read()).shifts.find((s) => s.shiftId === id)!.revision;
+    const [cook] = await tx((t) => t.insert(staffRoles).values({ name: "Cook" }).returning());
+    const seen = [await revision()];
+    expect(seen[0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(await revision()).toBe(seen[0]);
+    for (const change of [
+      { personId: v.marc },
+      { departmentId: null, stationId: v.stationId },
+      { staffRoleId: cook!.id },
+      { startsAt: "2026-12-07T00:15:00Z" },
+      { startsOffsetMinutes: 120 },
+      { endsAt: "2026-12-07T01:45:00Z" },
+      { endsOffsetMinutes: 120 },
+      { setupMinutes: 15 },
+      { cleanupMinutes: 15 },
+      { setupNote: "Chairs" },
+      { cleanupNote: "Chairs" },
+    ]) {
+      await tx((t) => t.update(shifts).set(change).where(eq(shifts.id, id)));
+      seen.push(await revision());
+    }
+    expect(new Set(seen).size).toBe(seen.length);
   });
 });
 
