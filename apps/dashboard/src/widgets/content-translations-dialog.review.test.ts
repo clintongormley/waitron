@@ -3,7 +3,6 @@ import type { ContentTranslationWindow } from "./content-translations-window.js"
 import { openTranslationReview } from "./content-translations-review.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { LiveData } from "@waitron/dashboard-kit";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import type {
@@ -61,21 +60,10 @@ const suggestions = (): ContentSuggestionRead => ({
   configuration: "configuration-one",
   run: null,
   suggestions: [],
-  next: "product:next",
+  next: null,
   service: "on",
   cloudOrigin: null,
 });
-const cursor = (id: string, query?: TranslationQuery) =>
-  JSON.stringify({
-    configuration: "configuration-one",
-    filter: {
-      languages: query?.languages ?? ["en", "es", "fr"],
-      missing: query && "missing" in query ? query.missing : { mode: "language", language: "es" },
-      kind: null,
-      search: "",
-    },
-    last: { kind: "product", id },
-  });
 function deferred<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -91,9 +79,9 @@ async function mount(
   settings = config,
   language = "es",
   theme?: "light" | "dark",
-  languageView = false,
 ) {
   const api = {
+    getContentTranslationReferences: async () => [{ kind: "product", id: "001" }],
     getContentTranslationTargets: vi.fn(async () => result()),
     getContentTranslationCells: vi.fn(async (refs: readonly TranslationCellRef[]) => ({
       config,
@@ -112,7 +100,13 @@ async function mount(
   };
   const mounted = await mountWidget<ContentTranslationsDialog>(
     "dashboard-content-translations-dialog",
-    { open: true, language, config: settings, api: api as unknown as DashboardApi, languageView },
+    {
+      open: true,
+      language,
+      config: settings,
+      api: api as unknown as DashboardApi,
+      reviewNames: true,
+    },
     theme,
   );
   const { el } = mounted;
@@ -136,16 +130,6 @@ async function edit(el: ContentTranslationsDialog, value: string, id = "001", la
   await el.updateComplete;
   await windowFor(el).updateComplete;
 }
-async function select(el: ContentTranslationsDialog, name: string, value: string) {
-  el.shadowRoot!.querySelector(`[name=${name}]`)!.dispatchEvent(
-    new CustomEvent("wt-change", {
-      detail: { value },
-      bubbles: true,
-      composed: true,
-    }),
-  );
-  await el.updateComplete;
-}
 afterEach(() => {
   cleanupWidgets();
   setLocale("es-ES");
@@ -167,10 +151,19 @@ async function choose(el: ContentTranslationsDialog, choice: string, language = 
   await el.updateComplete;
   await windowFor(el).updateComplete;
 }
-async function refresh(el: ContentTranslationsDialog) {
-  button(el, "review").click();
-  await vi.waitFor(() => expect(button(el, "review").disabled).toBe(false));
-  await el.updateComplete;
+async function expectComplete(el: ContentTranslationsDialog) {
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-test=complete]")).toBeTruthy());
+  expect(el.open).toBe(true);
+}
+async function saveAgainstChange(
+  el: ContentTranslationsDialog,
+  api: Awaited<ReturnType<typeof mount>>["api"],
+) {
+  api.saveContentTranslations.mockRejectedValueOnce({ code: "content.translation_stale" });
+  button(el, "save").click();
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-review]")).toBeTruthy());
+  expect(api.saveContentTranslations).toHaveBeenCalledOnce();
+  api.saveContentTranslations.mockClear();
 }
 
 describe("field-specific multilingual review", () => {
@@ -190,7 +183,7 @@ describe("field-specific multilingual review", () => {
     await edit(el, "Mi borrador");
     await edit(el, "Mon brouillon", "001", "fr");
     current = { ...cell("001", "es", "Ahora"), expected: "latest-es" };
-    await refresh(el);
+    await saveAgainstChange(el, api);
     await vi.waitFor(() => expect(review(el)?.textContent).toContain("Antes"));
     expect(review(el)!.textContent).toContain("Ahora");
     expect(review(el)!.textContent).toContain("Mi borrador");
@@ -200,7 +193,7 @@ describe("field-specific multilingual review", () => {
     expect(api.saveContentTranslations).not.toHaveBeenCalled();
     await choose(el, "keep");
     button(el, "save").click();
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await expectComplete(el);
     expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
       edits: [
         {
@@ -237,13 +230,13 @@ describe("field-specific multilingual review", () => {
       await edit(el, "Mi borrador");
       await edit(el, "Mon brouillon", "001", "fr");
       current = { ...cell("001", "es", "Ahora"), expected: "latest-es" };
-      await refresh(el);
+      await saveAgainstChange(el, api);
       await vi.waitFor(() => expect(review(el)).toBeTruthy());
       await choose(el, choice);
       expect(input(el)!.value).toBe("Ahora");
       expect(input(el, "001", "fr")!.value).toBe("Mon brouillon");
       button(el, "save").click();
-      await vi.waitFor(() => expect(el.open).toBe(false));
+      await expectComplete(el);
       expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
         edits: [
           {
@@ -259,11 +252,9 @@ describe("field-specific multilingual review", () => {
     },
   );
   it("Keep retains an intentional clear and sends null with the reviewed token", async () => {
-    const liveData = new LiveData();
     let current = cell("001", "es", "Antes");
     const { el, api } = await mount(
       {
-        liveData,
         getContentTranslationTargets: vi.fn(async () =>
           result([{ ...row("001"), cells: [current] }]),
         ),
@@ -276,20 +267,15 @@ describe("field-specific multilingual review", () => {
       },
       config,
       "es",
-      undefined,
-      true,
     );
     await edit(el, "");
     current = { ...cell("001", "es", "Ahora"), expected: "latest-clear" };
-    expect(button(el, "review")).toBeNull();
-    liveData.invalidate([{ type: "products" }]);
-    await vi.waitFor(() => expect(button(el, "review")).not.toBeNull());
-    await refresh(el);
+    await saveAgainstChange(el, api);
     await vi.waitFor(() => expect(review(el)).toBeTruthy());
     await choose(el, "keep");
     expect(input(el)!.value).toBe("");
     button(el, "save").click();
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await expectComplete(el);
     expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
       edits: [
         {
@@ -323,7 +309,7 @@ describe("field-specific multilingual review", () => {
     if (cause === "unavailable")
       current = { ...current, eligible: false, unavailableReason: "missing" };
     if (cause === "disabled") settings = { defaultLanguage: "en", languages: ["en", "fr"] };
-    await refresh(el);
+    await saveAgainstChange(el, api);
     await vi.waitFor(() => expect(review(el)).toBeTruthy());
     expect(
       review(el)!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-choice=keep]")!.disabled,
@@ -339,15 +325,12 @@ describe("field-specific multilingual review", () => {
 });
 
 describe("revealing the exact invalid cell", () => {
-  it("reveals a hidden oversized field and focuses its native input before refusing the save", async () => {
+  it("flags an oversized field and focuses its native input before refusing the save", async () => {
     const items = vi.fn(async (query: TranslationQuery) =>
       result("search" in query && query.search ? [] : [row("001")]),
     );
     const { el, api } = await mount({ getContentTranslationTargets: items });
     await edit(el, "é".repeat(2049));
-    button(el, "review").focus();
-    await select(el, "search", "not present");
-    await vi.waitFor(() => expect(input(el)).toBeNull());
     button(el, "save").click();
     await vi.waitFor(() => expect(input(el)?.error).toBe(t("translations.name_bytes")));
     await vi.waitFor(() => expect(input(el)!.shadowRoot!.activeElement?.tagName).toBe("INPUT"));
@@ -365,7 +348,7 @@ describe("revealing the exact invalid cell", () => {
     expect(input(el)!.error).toBe("");
     expect(button(el, "save").disabled).toBe(false);
   });
-  it("a four-part refusal reveals a hidden language and keeps its message retryable", async () => {
+  it("a four-part refusal marks the refused language and keeps its message retryable", async () => {
     const settings = {
       defaultLanguage: "en",
       languages: ["en", "es", "fr", "de", "it", "pt", "ja", "ko"],
@@ -401,44 +384,17 @@ describe("revealing the exact invalid cell", () => {
       },
       settings,
       "fr",
-      undefined,
-      true,
     );
-    const showEveryLanguage = () =>
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-switch"]>(
-        "[name=show-every-language]",
-      )!;
-    const setWide = (checked: boolean) =>
-      showEveryLanguage().dispatchEvent(new CustomEvent("wt-change", { detail: { checked } }));
-    setWide(true);
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[name=jump]")).not.toBeNull());
-    await select(el, "jump", "es");
     await edit(el, "Mi borrador");
-    setWide(false);
-    await vi.waitFor(() => {
-      expect(input(el, "001", "fr")).not.toBeNull();
-      expect(input(el)).toBeNull();
-    });
-    expect(button(el, "save").disabled).toBe(true);
-    setWide(true);
-    await vi.waitFor(() => expect(input(el)?.value).toBe("Mi borrador"));
-    await select(el, "jump", "ko");
-    await vi.waitFor(() => expect(input(el)).toBeNull());
-    await select(el, "search", "not present");
-    await vi.waitFor(() => expect(windowFor(el).rows).toHaveLength(0));
     button(el, "save").click();
     await vi.waitFor(() => expect(input(el)?.error).toBe(codeMessage("product.invalid")));
     await vi.waitFor(() => expect(input(el)!.shadowRoot!.activeElement?.tagName).toBe("INPUT"));
     expect(input(el)!.value).toBe("Mi borrador");
-    expect(showEveryLanguage().checked).toBe(true);
     expect(button(el, "save").disabled).toBe(false);
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=jump]")!.value,
-    ).toBe("es");
     await edit(el, "Corregida");
     expect(input(el)!.error).toBe("");
     button(el, "save").click();
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await expectComplete(el);
     expect(save).toHaveBeenCalledTimes(2);
   });
 });
@@ -452,6 +408,7 @@ it("a moved option label cannot Keep its old owner's draft", async () => {
     expected: JSON.stringify(owner),
   });
   const { el, api } = await mount({
+    getContentTranslationReferences: async () => [{ kind: "option_label", id: "001" }],
     getContentTranslationTargets: vi.fn(async () =>
       result([{ ...row("001"), kind: "option_label", owners: owner, cells: [current()] }]),
     ),
@@ -469,14 +426,14 @@ it("a moved option label cannot Keep its old owner's draft", async () => {
   await field().updateComplete;
   await userEvent.fill(field().shadowRoot!.querySelector("input")!, "Personal label");
   owner = { kind: "option_label", listId: "replacement-list" };
-  await refresh(el);
+  await saveAgainstChange(el, api);
   const panel = () => el.shadowRoot!.querySelector<HTMLElement>("[data-review]")!;
   await vi.waitFor(() => expect(panel()?.textContent).toContain("Personal label"));
   const keep = panel().querySelector<HTMLElementTagNameMap["wt-button"]>("[data-choice=keep]")!;
   expect(keep.disabled).toBe(true);
   keep.dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true }));
   button(el, "save").click();
-  await vi.waitFor(() => expect(button(el, "review").disabled).toBe(false));
+  await vi.waitFor(() => expect(button(el, "save").disabled).toBe(true));
   expect(api.saveContentTranslations).not.toHaveBeenCalled();
   expect(field().value).toBe("Personal label");
   expect(panel()).not.toBeNull();
@@ -508,6 +465,7 @@ it("routes an abbreviation refusal to that unit field without marking its name",
     })
     .mockImplementationOnce(() => saved.promise);
   const { el } = await mount({
+    getContentTranslationReferences: async () => [{ kind: "unit", id: "kg" }],
     getContentTranslationTargets: vi.fn(async () =>
       result([
         { kind: "unit", id: "kg", name: "Kilogram", owners: { kind: "unit" }, cells: fields },
@@ -572,75 +530,7 @@ it("routes an abbreviation refusal to that unit field without marking its name",
     ],
   });
   await save.mock.results[1]!.value;
-  await vi.waitFor(() => expect(el.open).toBe(false));
-});
-it("reveals the second staged page when its 51st field is refused", async () => {
-  const rows = Array.from({ length: 51 }, (_, n) => row(String(n).padStart(3, "0")));
-  const items = vi.fn(async (query: TranslationQuery) => {
-    if ("targets" in query)
-      return result(query.targets.map((ref) => rows.find((row) => row.id === ref.id)!));
-    return query.after ? result(rows.slice(50)) : result(rows.slice(0, 50), cursor("049", query));
-  });
-  const { el, api } = await mount({
-    getContentTranslationTargets: items,
-    saveContentTranslations: vi.fn().mockRejectedValue({
-      code: "content.translation_refused",
-      params: {
-        kind: "product",
-        id: "050",
-        language: "es",
-        field: "name",
-        causeCode: "product.invalid",
-      },
-    }),
-  });
-  for (const field of windowFor(el).shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-input"]>(
-    "wt-input[lang=es]",
-  ))
-    field.dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: "Personal first page" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
-  await el.updateComplete;
-  button(el, "next").click();
-  await vi.waitFor(() => expect(input(el, "050")).toBeTruthy());
-  await edit(el, "Personal last page", "050");
-  button(el, "review").focus();
-  button(el, "previous").click();
-  await vi.waitFor(() => expect(input(el, "050")).toBeNull());
-  button(el, "save").click();
-  await vi.waitFor(() => expect(input(el, "050")?.error).toBe(codeMessage("product.invalid")));
-  await vi.waitFor(() =>
-    expect(input(el, "050")!.shadowRoot!.activeElement?.tagName).toBe("INPUT"),
-  );
-  expect(api.saveContentTranslations).toHaveBeenCalledOnce();
-  expect(items).toHaveBeenLastCalledWith({
-    languages: ["en", "es", "fr"],
-    targets: [{ kind: "product", id: "050" }],
-  });
-  expect(windowFor(el).rows).toHaveLength(1);
-  expect(el.shadowRoot!.querySelector("[data-test=edited-count]")!.textContent).toContain("51");
-  expect(el.shadowRoot!.querySelector("[data-test=hidden-count]")!.textContent).toContain("50");
-});
-
-it("keeps the edited count and its filter together in the phone editor", async () => {
-  await page.viewport(390, 844);
-  setLocale("en-GB");
-  const { el } = await mount({}, config, "es", "light", true);
-  await edit(el, "Soup");
-  const count = el.shadowRoot!.querySelector("[data-test=edited-count]")!;
-  const show = button(el, "show-edited");
-  await show.updateComplete;
-  const countBounds = count.getBoundingClientRect();
-  const showBounds = show.getBoundingClientRect();
-  expect(countBounds.right).toBeLessThan(showBounds.left);
-  expect(countBounds.top + countBounds.height / 2).toBeCloseTo(
-    showBounds.top + showBounds.height / 2,
-    -1,
-  );
+  await expectComplete(el);
 });
 
 for (const locale of ["en-GB", "es-ES"] as const) {
@@ -654,7 +544,7 @@ for (const locale of ["en-GB", "es-ES"] as const) {
         const latest = `Current${"y".repeat(200)}`;
         const personal = `Draft${"z".repeat(200)}`;
         let current = cell("001", "es", old);
-        const { el, host } = await mount(
+        const { el, host, api } = await mount(
           {
             getContentTranslationTargets: vi.fn(async () =>
               result([{ ...row("001"), cells: [current] }]),
@@ -672,7 +562,7 @@ for (const locale of ["en-GB", "es-ES"] as const) {
         );
         await edit(el, personal);
         current = { ...cell("001", "es", latest), expected: "visual-current" };
-        await refresh(el);
+        await saveAgainstChange(el, api);
         await vi.waitFor(() => expect(review(el)?.textContent).toContain(personal));
         expect(window.innerWidth).toBe(width);
         const panel = review(el)!;
@@ -736,7 +626,7 @@ describe("explicit review of an uncertain batch", () => {
     expect(button(el, "save").disabled).toBe(false);
     expect(input(el)?.disabled).toBe(false);
     button(el, "save").click();
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await expectComplete(el);
     expect(save).toHaveBeenCalledTimes(2);
     expect(save.mock.calls[1]![0]).toEqual({
       edits: [
@@ -776,7 +666,7 @@ describe("explicit review of an uncertain batch", () => {
     expect(input(el)?.disabled).toBe(true);
     expect(el.shadowRoot!.querySelector("[data-test=read-error]")).toBeTruthy();
     button(el, "save").click();
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await expectComplete(el);
     expect(save.mock.calls[1]![0]).toBe(submitted);
   });
 });
@@ -845,7 +735,7 @@ it.each(["committed", "owner", "disabled", "removed"])(
     expect(input(el, "001", "fr")?.value).toBe("");
     expect(button(el, "save").disabled).toBe(false);
     button(el, "save").click();
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await expectComplete(el);
     expect(api.saveContentTranslations).toHaveBeenCalledTimes(2);
     expect(save.mock.calls[1]![0]).toEqual({
       edits: [
@@ -930,7 +820,7 @@ it("names a full disk at the bottom of the form and holds no uncertain batch", a
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).not.toContain(
     t("translations.uncertain"),
   );
-  expect(button(el, "save").textContent).toContain(t("translations.save"));
+  expect(button(el, "save").textContent).toContain(t("translations.save_next"));
   expect(input(el)?.disabled).toBe(false);
 });
 
