@@ -654,3 +654,33 @@ it("stages an unchanged variant name for its parent on Save", async () => {
   await click(el, "variant-save");
   expect(submit.mock.calls[0]![0].detail.value.reviewedNames).toEqual({ edits: [edit] });
 });
+
+it("sends the draft variant with its parent and stages the translated name", async () => {
+  const suggestDraftNames = vi.fn().mockResolvedValue({ names: { en: "Small plate" } });
+  const el = await mountForm({
+    productName: "Soup",
+    api: {
+      ...stubApi(),
+      getContentSuggestions: vi.fn().mockResolvedValue({ service: "on" }),
+      suggestDraftNames,
+    },
+  });
+  await change(el, "name", "Small");
+  await change(el, "customerName-es", "Small bowl");
+  await page.getByRole("button", { name: t("content_languages.edit_translations") }).click();
+  await page
+    .getByRole("button", { name: t("suggestions.translate"), exact: true })
+    .click({ timeout: 2000 });
+  expect(suggestDraftNames).toHaveBeenCalledWith(
+    {
+      kind: "variant",
+      parent: "Soup",
+      category: null,
+      staffName: "Small",
+      names: { es: "Small bowl", en: "" },
+    },
+    expect.any(AbortSignal),
+  );
+  await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+  expect(el.shadowRoot!.textContent).toContain("Small plate");
+});

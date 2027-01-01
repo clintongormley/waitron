@@ -8446,3 +8446,33 @@ it("keeps only the chosen out-of-date name on the product's Save", async () => {
     { ...target, language: "fr", text: "Old cup", expected: "fr" },
   ]);
 });
+
+it("sends the draft staff name and category from the product editor", async () => {
+  const suggestDraftNames = vi.fn().mockResolvedValue({ names: { fr: "House blend" } });
+  const el = await mountWithPhoto({
+    value: { ...product, categoryId: "snacks", customerName: { en: "Coffee" } },
+    categories,
+    locales: ["en", "fr"],
+    api: {
+      imageLibraryRequest: vi.fn().mockResolvedValue({ images: [], total: 0, unusedTotal: 0 }),
+      getContentSuggestions: async () => ({ service: "on" }),
+      suggestDraftNames,
+    } as never,
+  });
+  await input(el, "name", "New coffee");
+  await translationFields(el);
+  await page
+    .getByRole("button", { name: t("suggestions.translate"), exact: true })
+    .click({ timeout: 2000 });
+  expect(suggestDraftNames).toHaveBeenCalledWith(
+    {
+      kind: "product",
+      staffName: "New coffee",
+      category: "Appetisers",
+      names: { en: "Coffee", fr: "" },
+    },
+    expect.any(AbortSignal),
+  );
+  await page.getByRole("button", { name: t("action.done"), exact: true }).click();
+  expect(section(el, "details").textContent).toContain("House blend");
+});

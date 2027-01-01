@@ -22,7 +22,6 @@ import {
   translatedField,
   translationAction,
   translationsChanged,
-  translationData,
   translationActionStyles,
   type TranslationRead,
 } from "./form-translations.js";
@@ -68,6 +67,7 @@ export class VariantForm extends LitElement {
   /** The product's price, which a blank price sells at. */
   @property() basePrice = "";
   /** The product's photo, which a variant with no photo of its own shows. */
+  @property({ attribute: false }) category?: string;
   @property({ attribute: false }) inheritedImage: string | null = null;
   @property({ attribute: false }) api?: ImageUploader &
     Parameters<typeof readProductTranslations>[0];
@@ -407,8 +407,8 @@ export class VariantForm extends LitElement {
             "variant",
             this.locales,
             this.#currentValue(),
-            translationData(this.page),
-            undefined,
+            this.page,
+            { name: this.productName },
             (value) => {
               this.reviewedNames = value.reviewedNames;
               this.customerName = { ...value.customerName };

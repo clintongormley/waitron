@@ -116,6 +116,9 @@ idioma. Para rellenar solo los campos vacíos, deja los interruptores desactivad
 **Aceptar**. Activa el que corresponda si también quieres sustituir traducciones o corregir
 nombres en el idioma principal.
 
+Para un solo producto o variante, elige **Editar traducciones** en el formulario y luego **Traducir**.
+Puedes seguir escribiendo mientras esperas. Pulsa **Listo** para volver al formulario.
+
 Elige **Revisar** para ver un elemento cada vez. En **Idiomas**, elige qué traducciones quieres
 ver junto al idioma principal. Puedes editar una sugerencia en morado o pulsar su flecha para
 recuperar el nombre anterior. **Guardar y siguiente** guarda las sugerencias visibles y lo que

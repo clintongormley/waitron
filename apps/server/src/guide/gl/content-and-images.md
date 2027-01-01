@@ -113,6 +113,9 @@ na parte superior de Traducións para pedir suxestións para os nomes que faltan
 campos baleiros, deixa os interruptores desactivados e preme **Acepta**. Activa o que
 corresponda se tamén queres substituír traducións ou corrixir nomes no idioma principal.
 
+Para un só produto ou variante, escolle **Edita as traducións** no formulario e logo **Traduce**.
+Podes seguir escribindo mentres agardas. Preme **Feito** para volver ao formulario.
+
 Escolle **Revisa** para ver un elemento de cada vez. En **Idiomas**, escolle que traducións
 queres ver xunto ao idioma principal. Edita a suxestión en morado ou preme a frecha para
 recuperar o nome anterior. **Garda e seguinte** garda as suxestións visibles e o que escribiches.

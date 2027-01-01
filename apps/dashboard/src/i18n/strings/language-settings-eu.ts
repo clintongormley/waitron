@@ -203,6 +203,7 @@ export const basqueLanguageSettings = {
   "suggestions.placeholder":
     "Izen honek ez du azaltzen elementua zer den. Horregatik ez dago iradokizunik.",
   "suggestions.capacity": "Betetako iradokizunak: {shown}. Gorde itzazu gainerakoak ikusteko.",
+  "suggestions.translate": "Itzuli",
   "suggestions.translate_all": "Itzuli dena",
   "suggestions.review_suggestions": "Berrikusi",
   "suggestions.accept_all": "Onartu denak",

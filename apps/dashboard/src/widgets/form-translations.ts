@@ -8,7 +8,6 @@ import type {
   TranslationBatch,
   TranslationRef,
   TranslationItem,
-  TranslationItemPage,
 } from "@waitron/menu/src/content-translation-types.js";
 import type { ContentSuggestionView } from "@waitron/menu/src/content-suggestion-types.js";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
@@ -16,6 +15,7 @@ import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { keepName, TranslationDrafts } from "./content-translations-model.js";
+import type { TranslationWindowChange } from "./content-translations-window.js";
 import "./content-translations-window.js";
 import { detailRow, detailListStyles } from "@waitron/ui/src/detail-list.js";
 import "./inherited-mark.js";
@@ -37,10 +37,14 @@ export interface FormTranslationValue {
   reviewedNames?: TranslationBatch;
 }
 
+export type TranslationApi = Partial<
+  Pick<
+    import("../api/client.js").DashboardApi,
+    "getContentTranslationTargets" | "getContentSuggestions" | "suggestDraftNames"
+  >
+>;
 export function readProductTranslations(
-  api:
-    | Partial<Pick<import("../api/client.js").DashboardApi, "getContentTranslationTargets">>
-    | undefined,
+  api: TranslationApi | undefined,
   languages: string[],
   value: { id?: string; inherited?: unknown },
   kind: TranslationRef["kind"] = value.inherited ? "variant" : "product",
@@ -235,16 +239,21 @@ export function translationAction(
 }
 
 export function productTranslations(
-  parent: object,
+  parent: {
+    api?: TranslationApi;
+    categories?: { id: string; name: string }[];
+    category?: string | null;
+  },
   kind: TranslationRef["kind"],
   languages: string[],
-  value: FormTranslationValue & { name: string },
-  page: TranslationItemPage | undefined,
-  parentDescriptions: Texts | null | undefined,
+  value: FormTranslationValue & { name: string; categoryId?: string | null },
+  read: TranslationRead,
+  inherited: { name: string; description?: Texts | null; categoryId?: string | null } | null | undefined,
   done: (value: FormTranslationValue) => void,
   cancel: () => void,
   inheritedNames?: Texts,
 ) {
+  const page = translationData(read);
   const product = { kind, id: "", name: value.name, owners: null } as const;
   const saved = page?.rows[0];
   const item: TranslationItem = saved
@@ -286,7 +295,10 @@ export function productTranslations(
     .draftParent=${parent}
     .config=${page?.config ?? { languages, defaultLanguage: languages[0] }}
     .offers=${currentOffers(page, value)}
-    .parentDescriptions=${parentDescriptions}
+    .api=${parent.api}
+    .category=${parent.category ?? parent.categories?.find((row) => row.id === (inherited ? inherited.categoryId : value.categoryId))?.name ?? null}
+    .parentName=${inherited?.name}
+    .parentDescriptions=${inherited?.description}
     .item=${item}
     .value=${value}
     .done=${done}
@@ -294,7 +306,6 @@ export function productTranslations(
   ></dashboard-form-translations>`;
 }
 
-export type TranslationApi = Parameters<typeof readProductTranslations>[0];
 
 export class NameTranslations {
   read?: TranslationRead;
@@ -309,7 +320,7 @@ export class NameTranslations {
     private inheritedNames?: Texts,
   ) {}
 
-  async load(api: TranslationApi, languages: string[], id?: string) {
+  async load(api: TranslationApi | undefined, languages: string[], id?: string) {
     const pending = readProductTranslations(api, languages, { id }, this.kind);
     if (!pending) return;
     this.read = null;
@@ -404,6 +415,14 @@ export class FormTranslations extends LitElement {
   @property({ attribute: false }) done!: (value: FormTranslationValue) => void;
   @property({ attribute: false }) cancel!: () => void;
 
+  @property({ attribute: false }) api?: TranslationApi;
+  @property({ attribute: false }) category?: string | null;
+  @property({ attribute: false }) parentName?: string;
+  #paid = false;
+  #request?: AbortController;
+  #pending?: Set<string>;
+  #error = "";
+
   #drafts!: TranslationDrafts;
   #descriptions!: Texts;
   #scope?: DraftScope<FormTranslationValue>;
@@ -415,6 +434,14 @@ export class FormTranslations extends LitElement {
     super.connectedCallback();
     this.#media.addEventListener("change", this.#refresh);
     this.#reset();
+    void this.api?.getContentSuggestions?.().then(
+      ({ service }) => {
+        this.#paid = service === "on";
+        this.requestUpdate();
+      },
+      () => {},
+    );
+
     const { scope, coordinator } = draftScopeFor(this, {
       id: this,
       parent: this.draftParent,
@@ -431,6 +458,7 @@ export class FormTranslations extends LitElement {
 
   override disconnectedCallback() {
     this.#media.removeEventListener("change", this.#refresh);
+    this.#request?.abort();
     this.#scope?.dispose();
     super.disconnectedCallback();
   }
@@ -473,6 +501,50 @@ export class FormTranslations extends LitElement {
     this.requestUpdate();
   }
 
+  #names() {
+    return Object.fromEntries(
+      this.item.cells.flatMap((cell) => {
+        const text = this.#drafts.value(cell).trim();
+        return cell.eligible && (text || !cell.inheritedText) ? [[cell.language, text]] : [];
+      }),
+    );
+  }
+
+  async #translate() {
+    const { kind, id, name, parent } = this.item;
+    if (!this.api?.suggestDraftNames || this.#request || (kind !== "product" && kind !== "variant"))
+      return;
+    const names = this.#names();
+    const request = (this.#request = new AbortController());
+    this.#pending = new Set(Object.keys(names).filter((language) => !names[language]));
+    this.#error = "";
+    this.requestUpdate();
+    try {
+      const reply = await this.api.suggestDraftNames(
+        {
+          kind,
+          ...(id ? { id } : {}),
+          staffName: name.trim(),
+          names,
+          category: this.category === undefined ? (parent?.name ?? null) : this.category,
+          ...(kind === "variant" ? { parent: this.parentName } : {}),
+        },
+        request.signal,
+      );
+      if (request.signal.aborted) return;
+      for (const cell of this.item.cells) {
+        const text = reply.names[cell.language];
+        if (this.#pending?.has(cell.language) && text) this.#drafts.suggestBlank(cell, text);
+      }
+    } catch {
+      if (!request.signal.aborted) this.#error = t("suggestions.load_error");
+    } finally {
+      this.#pending = undefined;
+      this.#request = undefined;
+      this.#change();
+    }
+  }
+
   override firstUpdated() {
     this.requestUpdate();
   }
@@ -491,6 +563,7 @@ export class FormTranslations extends LitElement {
       .beforeClose=${this.#beforeClose}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
+        this.#request?.abort();
         this.cancel();
       }}
     >
@@ -506,13 +579,21 @@ export class FormTranslations extends LitElement {
         .actions=${this.shadowRoot?.querySelector("wt-form-actions")}
         .descriptions=${this.value.description === undefined ? undefined : this.#descriptions}
         .parentDescriptions=${this.parentDescriptions}
-        @translation-change=${this.#change}
+        .translating=${this.#pending}
+        @translation-change=${(event: CustomEvent<TranslationWindowChange>) => {
+          if (this.#pending) {
+            this.#pending = new Set(this.#pending);
+            this.#pending.delete(event.detail.cell.language);
+          }
+          this.#change();
+        }}
         @description-change=${(event: CustomEvent<Texts>) => {
           this.#descriptions = event.detail;
           this.#change();
         }}
       ></dashboard-content-translation-window>
-      <wt-form-actions slot="footer">
+      <wt-form-actions slot="footer" .error=${this.#error}>
+        ${this.#paid && this.item.name.trim() && Object.values(this.#names()).includes("") ? html`<wt-button slot="secondary" variant=${action.unchanged ? "primary" : "secondary"} ?disabled=${!!this.#request} @click=${this.#translate}>${t("suggestions.translate")}</wt-button>` : nothing}
         <wt-button
           slot="cancel"
           variant="secondary"
@@ -524,6 +605,7 @@ export class FormTranslations extends LitElement {
           ?disabled=${action.unchanged}
           @click=${() => {
             this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
+            this.#request?.abort();
             this.done(this.#result());
           }}
           >${t("action.done")}</wt-button

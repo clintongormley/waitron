@@ -4,7 +4,6 @@ import {
   readProductTranslations,
   translationAction,
   translationsChanged,
-  translationData,
   translationActionStyles,
   translatedField,
   type TranslationRead,
@@ -1957,8 +1956,8 @@ export class ProductEditor extends LitElement {
               this.inherited ? "variant" : "product",
               this.locales,
               this.draft,
-              translationData(this.translationPage),
-              this.inherited?.description,
+              this.translationPage,
+              this.inherited,
               (value) => {
                 this.translationsStaged = true;
                 this.change("reviewedNames", value.reviewedNames);
@@ -1980,6 +1979,7 @@ export class ProductEditor extends LitElement {
         unitLabel=${this.unitShortLabel}
         basePrice=${this.draft.unitPrice ?? ""}
         .inheritedImage=${this.draft.image}
+        .category=${this.#categoryNodes.get(this.draft.categoryId ?? "")?.name}
         .productName=${this.draft.name}
         .api=${this.api}
         @wt-submit=${this.submitVariant}

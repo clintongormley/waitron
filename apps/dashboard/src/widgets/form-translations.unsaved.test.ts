@@ -1,3 +1,4 @@
+import { deferred } from "../testing/department-receipt-editor-fixture.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { TranslationItem } from "@waitron/menu/src/content-translation-types.js";
@@ -12,7 +13,7 @@ afterEach(() => {
   setLocale(initial);
 });
 
-async function open(saved = true) {
+async function open(saved = true, api = {}) {
   setLocale("en");
   const config = { defaultLanguage: "en", languages: ["en", "fr"] };
   const id = saved ? "cup" : "";
@@ -46,6 +47,7 @@ async function open(saved = true) {
   const cancel = vi.fn();
   const { el } = await mountWidget<FormTranslations>("dashboard-form-translations", {
     config,
+    api,
     item,
     value,
     done,
@@ -157,4 +159,135 @@ it("undo returns only the dismissal of the waiting offer and no link back into t
     },
   });
   expect(page.getByRole("dialog", { name: "Staff cup" }).query()).toBeNull();
+});
+
+const translate = () => page.getByRole("button", { name: "Translate", exact: true });
+async function paid(saved = false) {
+  const reply = deferred<{ names: Record<string, string> }>();
+  const suggestDraftNames = vi.fn<(draft: unknown, signal: AbortSignal) => typeof reply.promise>(
+    () => reply.promise,
+  );
+  const form = await open(saved, {
+    getContentSuggestions: async () => ({ service: "on" }),
+    suggestDraftNames,
+  });
+  const input = form.fields.querySelectorAll("wt-input")[1]!;
+  return { ...form, input, reply, suggestDraftNames };
+}
+
+it("asks only on Translate and lets staff undo a private name before Done", async () => {
+  const { fields, button, input, reply, suggestDraftNames } = await paid();
+  await expect.element(translate()).toBeVisible();
+  expect(suggestDraftNames).not.toHaveBeenCalled();
+  await translate().click();
+  expect(suggestDraftNames).toHaveBeenCalledWith(
+    {
+      kind: "product",
+      staffName: "Staff cup",
+      category: "Drinks",
+      names: { en: "Draft cup", fr: "" },
+    },
+    expect.any(AbortSignal),
+  );
+  expect(fields.querySelectorAll("wt-spinner")).toHaveLength(1);
+  reply.resolve({ names: { fr: "Cup suggestion" } });
+  await vi.waitFor(() => expect(input.value).toBe("Cup suggestion"));
+  expect(input.suggestion).toBeTruthy();
+  expect(fields.querySelector("wt-spinner")).toBeNull();
+  await expect.element(button).toBeEnabled();
+  expect(translate().query()).toBeNull();
+  await userEvent.click(
+    fields.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!,
+  );
+  expect(input.value).toBe("");
+  await expect.element(button).toBeDisabled();
+});
+
+it("keeps a saved offer dismissal after undoing its private replacement", async () => {
+  const { fields, input, button, reply, done } = await paid(true);
+  const undo = () =>
+    userEvent.click(fields.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!);
+  expect(translate().query()).toBeNull();
+  await undo();
+  await translate().click();
+  reply.resolve({ names: { fr: "Another" } });
+  await vi.waitFor(() => expect(input.value).toBe("Another"));
+  await undo();
+  await button.click();
+  expect(done.mock.calls[0]![0].reviewedNames.edits).toEqual([
+    {
+      kind: "product",
+      id: "cup",
+      field: "name",
+      language: "fr",
+      text: null,
+      expected: "fr",
+      suggestionId: "offer",
+    },
+  ]);
+});
+
+it("leaves a name alone if staff typed and cleared it during the request", async () => {
+  const { fields, input, reply } = await paid();
+  await translate().click();
+  const native = input.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(native, "Mine");
+  await userEvent.clear(native);
+  reply.resolve({ names: { fr: "Too late" } });
+  await reply.promise;
+  await expect.element(translate()).toBeEnabled();
+  expect(fields.querySelector("wt-spinner")).toBeNull();
+  expect(input.value).toBe("");
+});
+
+it("aborts on Done and keeps the edit made while waiting", async () => {
+  const { button, area, reply, suggestDraftNames, done, input } = await paid();
+  await translate().click();
+  await userEvent.fill(area, "Handwritten");
+  await button.click();
+  expect(suggestDraftNames.mock.calls[0]![1].aborted).toBe(true);
+  reply.resolve({ names: { fr: "Late" } });
+  await reply.promise;
+  expect(input.value).toBe("");
+  expect(done).toHaveBeenCalledWith({
+    customerName: { en: "Draft cup" },
+    description: { en: "Hot", fr: "Handwritten" },
+  });
+});
+
+it("shows a failed request above the buttons and still accepts a typed name", async () => {
+  const { input, button, reply, done } = await paid();
+  await translate().click();
+  reply.reject(new Error("offline"));
+  await expect
+    .element(page.getByText("Translation suggestions could not be loaded."))
+    .toBeVisible();
+  await userEvent.fill(input.shadowRoot!.querySelector("input")!, "Mine");
+  await button.click();
+  expect(done.mock.calls[0]![0].customerName.fr).toBe("Mine");
+});
+
+it("keeps a free venue on manual entry even with blank names", async () => {
+  const { button, fields, done } = await open(false, {
+    getContentSuggestions: async () => ({ service: "off" }),
+    suggestDraftNames: vi.fn(),
+  });
+  const input = fields.querySelectorAll("wt-input")[1]!;
+  await userEvent.fill(input.shadowRoot!.querySelector("input")!, "Typed");
+  await userEvent.clear(input.shadowRoot!.querySelector("input")!);
+  expect(translate().query()).toBeNull();
+  await userEvent.fill(input.shadowRoot!.querySelector("input")!, "Typed");
+  await button.click();
+  expect(done.mock.calls[0]![0].customerName.fr).toBe("Typed");
+});
+
+it("cancels the request when the window closes without Done", async () => {
+  const { cancel, reply, suggestDraftNames, done } = await paid();
+  await translate().click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await vi.waitFor(() => expect(cancel).toHaveBeenCalledOnce());
+  expect(suggestDraftNames.mock.calls[0]![1].aborted).toBe(true);
+  reply.resolve({ names: { fr: "Late" } });
+  await reply.promise;
+  expect(done).not.toHaveBeenCalled();
 });

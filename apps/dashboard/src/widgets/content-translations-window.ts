@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-spinner.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
 import { photoHref, reasonHref } from "@waitron/dashboard-modules";
 import { courseAddress } from "../screens/courses-address.js";
@@ -234,6 +235,7 @@ export class ContentTranslationWindow extends LitElement {
   @property({ attribute: false }) rows: readonly TranslationItem[] = [];
   @property({ attribute: false }) languages: readonly string[] = [];
   @property({ attribute: false }) actions?: HTMLElementTagNameMap["wt-form-actions"] | null;
+  @property({ attribute: false }) translating?: ReadonlySet<string>;
   @property() anchor = "";
   @property({ reflect: true }) main = "";
   @property({ reflect: true }) width: "phone" | "desktop" = "desktop";
@@ -572,6 +574,7 @@ export class ContentTranslationWindow extends LitElement {
                                   @focusout=${() => this.#blur()}
                                   @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(cell, event)}
                                 >
+                                  ${this.translating?.has(language) ? html`<wt-spinner slot="end"></wt-spinner>` : nothing}
                                   ${
                                     undo
                                       ? html`<wt-icon-button

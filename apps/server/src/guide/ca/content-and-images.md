@@ -111,6 +111,9 @@ Tria **Accepta-ho tot** per veure quants noms pots completar en cada idioma. Per
 només els camps buits, deixa els interruptors desactivats i prem **Accepta**. Activa el que
 correspongui si també vols substituir traduccions o corregir noms en l’idioma principal.
 
+Per a un sol producte o variant, tria **Edita les traduccions** al formulari i després **Tradueix**.
+Pots continuar escrivint mentre esperes. Prem **Fet** per tornar al formulari.
+
 Tria **Revisa** per veure un element cada vegada. A **Idiomes**, tria quines traduccions vols
 veure al costat de l’idioma principal. Edita el suggeriment de color morat o prem la fletxa per
 recuperar el nom anterior. **Desa i següent** desa els suggeriments visibles i el que hagis escrit.

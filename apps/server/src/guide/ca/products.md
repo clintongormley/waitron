@@ -174,6 +174,10 @@ desa primer la variant. Prem **Desa** al producte per conservar els canvis.
 Si un nom marcat com a **Sense actualitzar** encara és correcte, tria **Deixa-ho com està** al costat del nom.
 Desa el producte per treure l’avís d’aquest idioma.
 
+Si tens activat Tradueix-ho tot a Waitron Cloud, prem **Tradueix** per omplir els noms en blanc,
+fins i tot abans de desar un producte o una variant nova. Pots desfer cada suggeriment per
+separat. Escriu les descripcions a mà.
+
 ## Dona una categoria principal al producte {#category}
 
 El camp **Categoria** mostra la ruta completa, per exemple **Begudes › Begudes alcohòliques › Còctels**.

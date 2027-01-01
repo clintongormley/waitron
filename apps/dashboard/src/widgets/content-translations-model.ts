@@ -83,13 +83,26 @@ export class TranslationDrafts {
   get reviewing(): boolean {
     return this.#reviewing;
   }
+  suggestBlank(cell: TranslationCellRef, text: string) {
+    if (!this.value(cell).trim() && this.edit(cell, text)) {
+      const draft = this.#drafts.get(translationCellKey(cell));
+      if (draft) draft.origin = "suggested";
+    }
+  }
   canUndoSuggestion(cell: TranslationCellRef): boolean {
     const draft = this.#drafts.get(translationCellKey(cell));
-    return this.#reviewing && !!draft?.suggestionId && draft.origin !== "undone";
+    return (
+      this.#reviewing &&
+      (draft?.origin === "suggested" || (!!draft?.suggestionId && draft.origin !== "undone"))
+    );
   }
   undoSuggestion(cell: TranslationCellRef): void {
     const key = translationCellKey(cell);
     const draft = this.#drafts.get(key);
+    if (draft?.origin === "suggested" && !draft.suggestionId) {
+      this.edit(cell, "");
+      return;
+    }
     if (!draft?.suggestionId) return;
     this.#inputs.delete(key);
     draft.value = draft.base.text ?? "";

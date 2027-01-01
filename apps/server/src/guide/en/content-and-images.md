@@ -108,6 +108,9 @@ Choose **Accept all** to see how many names you can fill in each language. Leave
 switches off to fill only blanks, then choose **Accept**. Turn on a switch if you also want
 to replace existing translations or correct names in your main language.
 
+For one product or variant, choose **Edit translations** in its form, then **Translate**.
+You can keep typing while you wait. Choose **Done** to return to the form.
+
 Choose **Review** to check one item at a time. Use **Languages** to choose which translations
 to see alongside your main language. Edit a purple suggestion or use its arrow to restore the
 previous name. **Save and next** saves the suggestions shown and anything you typed. **Skip** leaves its

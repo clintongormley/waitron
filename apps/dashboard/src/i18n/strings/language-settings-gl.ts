@@ -196,6 +196,7 @@ export const galicianLanguageSettings = {
   "suggestions.placeholder":
     "Este nome non explica que é o elemento, polo que non hai ningunha suxestión.",
   "suggestions.capacity": "Hai {shown} suxestións cubertas. Gárdaas para ver as demais.",
+  "suggestions.translate": "Traduce",
   "suggestions.translate_all": "Traduce todo",
   "suggestions.review_suggestions": "Revisa",
   "suggestions.accept_all": "Acepta todo",

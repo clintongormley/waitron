@@ -172,6 +172,10 @@ os cambios.
 Se un nome marcado como **Sen actualizar** segue a ser correcto, escolle **Déixao como está** ao seu carón.
 Garda o produto para quitar o aviso dese idioma.
 
+Se tes activada a opción Traduce todo en Waitron Cloud, preme **Traduce** para cubrir os nomes en
+branco, mesmo antes de gardar un produto ou unha variante nova. Podes desfacer cada suxestión por
+separado. Escribe as descricións á man.
+
 ## Asígnalle unha categoría principal {#category}
 
 En **Categoría** verás o camiño completo, por exemplo **Bebidas › Bebidas alcohólicas › Cócteles**.
