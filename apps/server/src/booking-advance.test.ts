@@ -734,8 +734,6 @@ describe("where booking money went", () => {
         { ...actor, recordedAt: "2026-12-06T00:30:00.000Z" },
         {
           firstCountId: counted.first.id,
-          counted: recounted.recount!.counted,
-          expected: recounted.recount!.expected,
           confirmSequence: recounted.confirmSequence,
           amountLeft: decimal("100.00"),
         },
@@ -777,8 +775,6 @@ describe("where booking money went", () => {
         { ...actor, recordedAt: "2026-12-06T00:30:00.000Z" },
         {
           firstCountId: next.first.id,
-          counted: next.first.counted,
-          expected: next.first.expected,
           confirmSequence: next.confirmSequence + 1,
           amountLeft: decimal("200.00"),
         },

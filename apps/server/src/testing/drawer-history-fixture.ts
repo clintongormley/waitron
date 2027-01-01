@@ -19,8 +19,6 @@ export async function seedFinishedDrawer(
   });
   return finishDrawerClose(tx, actor, {
     firstCountId: count.first.id,
-    counted: count.first.counted,
-    expected: count.first.expected,
     confirmSequence: count.confirmSequence,
     amountLeft: decimal("0.00"),
   });

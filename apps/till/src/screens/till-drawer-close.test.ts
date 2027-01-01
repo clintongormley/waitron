@@ -238,8 +238,6 @@ it("accepts zero counted and zero left and shows the saved close figures", async
   expect(action(el, "finish")?.textContent?.trim()).toBe("Finish and print the slip");
   await press(el, "finish");
   expect(requests.finishDrawerClose).toHaveBeenCalledExactlyOnceWith("first", {
-    counted: "0.00",
-    expected: "0.00",
     confirmSequence: 8,
     amountLeft: "0.00",
   });
@@ -314,8 +312,6 @@ it("saves the count before showing the difference, allows a recount and saves th
   expect(words(el)).toContain("€39.00");
   await press(el, "finish");
   expect(requests.finishDrawerClose).toHaveBeenCalledWith("first", {
-    counted: "45.00",
-    expected: "40.00",
     confirmSequence: 9,
     amountLeft: "6.00",
   });
@@ -640,8 +636,6 @@ it("keeps the typed amount and updates For the bank when cash moves before Finis
   );
   await press(el, "finish");
   expect(requests.finishDrawerClose).toHaveBeenLastCalledWith("first", {
-    counted: "42.00",
-    expected: "40.00",
     amountLeft: "6.00",
     confirmSequence: 9,
   });
@@ -818,8 +812,6 @@ it("types the amount left on the till keypad, replacing the last close's amount,
   expect(words(el)).toContain("€39.50");
   await press(el, "finish");
   expect(requests.finishDrawerClose).toHaveBeenCalledExactlyOnceWith("first", {
-    counted: "42.00",
-    expected: "40.00",
     confirmSequence: 8,
     amountLeft: "2.50",
   });
@@ -852,8 +844,6 @@ it("finishes on a page Enter once the amount left was typed on the keypad", asyn
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() =>
     expect(requests.finishDrawerClose).toHaveBeenCalledExactlyOnceWith("first", {
-      counted: "42.00",
-      expected: "40.00",
       confirmSequence: 8,
       amountLeft: "4.00",
     }),

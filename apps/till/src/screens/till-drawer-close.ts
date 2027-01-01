@@ -408,10 +408,7 @@ export class TillDrawerClose extends LitElement {
           fromKeyboard,
         );
       } else {
-        const { counted, expected } = snapshot.recount ?? snapshot.first;
         this.finished = await this.api.finishDrawerClose(snapshot.first.id, {
-          counted,
-          expected,
           amountLeft: amount,
           confirmSequence: snapshot.confirmSequence,
         });

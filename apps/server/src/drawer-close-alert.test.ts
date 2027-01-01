@@ -153,8 +153,6 @@ it("uses the next business day start with no hours and clears the reminder on Fi
       { ...actor, recordedAt: "2026-11-22T05:01:00.000Z" },
       {
         firstCountId: counted.first.id,
-        counted: counted.first.counted,
-        expected: counted.first.expected,
         confirmSequence: counted.confirmSequence,
         amountLeft: decimal("5.00"),
       },

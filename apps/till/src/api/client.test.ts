@@ -8936,21 +8936,12 @@ describe("TillApi: closing the cash drawer and stopping a reader payment", () =>
     await expect(api.readDrawerClose()).resolves.toEqual({ state: "x" });
     await api.saveDrawerCount({ printerId: "bar", counted: "42.00", startSequence: 7 });
     await api.saveDrawerCount({ printerId: "bar", counted: "45.00", startSequence: 8 });
-    await api.finishDrawerClose("first", {
-      counted: "45.00",
-      expected: "40.00",
-      amountLeft: "6.00",
-      confirmSequence: 9,
-    });
+    await api.finishDrawerClose("first", { amountLeft: "6.00", confirmSequence: 9 });
     expect(sent(fetchStub)).toEqual([
       ["/api/drawer/close", "GET", undefined],
       ["/api/drawer/close/count", "POST", { printerId: "bar", counted: "42.00", startSequence: 7 }],
       ["/api/drawer/close/count", "POST", { printerId: "bar", counted: "45.00", startSequence: 8 }],
-      [
-        "/api/drawer/close/first/finish",
-        "POST",
-        { counted: "45.00", expected: "40.00", amountLeft: "6.00", confirmSequence: 9 },
-      ],
+      ["/api/drawer/close/first/finish", "POST", { amountLeft: "6.00", confirmSequence: 9 }],
     ]);
   });
 

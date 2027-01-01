@@ -283,12 +283,6 @@ export function mountDrawerApi(app: Hono, deps: TillApiDeps, log: Logger, run: R
         actor,
         {
           firstCountId: firstCountId(c),
-          counted: amount(body.counted, "counted"),
-          expected:
-            typeof body.expected === "string" &&
-            /^-?(?:0|[1-9]\d*)(?:\.\d{1,2})?$/.test(body.expected)
-              ? decimal(body.expected)
-              : invalidField("expected"),
           amountLeft: amount(body.amountLeft, "amountLeft"),
           confirmSequence: sequence(body.confirmSequence, "confirmSequence"),
         },

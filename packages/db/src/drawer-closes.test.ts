@@ -68,16 +68,10 @@ function count(counted: string, startSequence = 0, actor = first) {
   );
 }
 
-function finish(
-  snapshot: Awaited<ReturnType<typeof count>>,
-  amountLeft: string,
-  confirmSequence: number,
-) {
+function finish(firstCountId: string, amountLeft: string, confirmSequence: number) {
   return withTransaction(fx.db, (tx) =>
     closes.finishDrawerClose(tx, second, {
-      firstCountId: snapshot.first.id,
-      counted: snapshot.first.counted,
-      expected: snapshot.first.expected,
+      firstCountId,
       amountLeft: decimal(amountLeft),
       confirmSequence,
     }),
@@ -219,9 +213,7 @@ it("refuses to link a finish to a different drawer, a non-count entry or an unkn
   const own = await count("100.00", 1);
   expect(own).toMatchObject({ state: "counted" });
   for (const id of [foreign.first.id, movement.id, randomUUID()]) {
-    await expect(
-      finish({ ...own, first: { ...own.first, id } }, "95.00", own.confirmSequence),
-    ).rejects.toMatchObject({
+    await expect(finish(id, "95.00", own.confirmSequence)).rejects.toMatchObject({
       code: "drawer.close_not_found",
     });
   }
@@ -259,7 +251,7 @@ it("refreshes a stale withdrawal, keeps the count difference, and starts the nex
       refundId,
     }),
   );
-  await expect(finish(saved, "20.00", saved.confirmSequence)).rejects.toMatchObject({
+  await expect(finish(id, "20.00", saved.confirmSequence)).rejects.toMatchObject({
     code: "drawer.close_changed",
   });
   const live = await current();
@@ -268,7 +260,7 @@ it("refreshes a stale withdrawal, keeps the count difference, and starts the nex
     first: { difference: "10.00" },
     confirmSequence: 4,
   });
-  const done = await finish(saved, "20.00", 4);
+  const done = await finish(id, "20.00", 4);
   expect(done).toMatchObject({
     state: "finished",
     bankWithdrawal: "105.00",
@@ -280,9 +272,9 @@ it("refreshes a stale withdrawal, keeps the count difference, and starts the nex
   expect(await current()).toEqual({ state: "new", openingCash: "20.00", startSequence: 5 });
   await expect(count("100.00", 1)).rejects.toMatchObject({ code: "drawer.close_changed" });
   await move(700);
-  expect(await finish(saved, "20.00", 4)).toEqual(done);
-  await expect(finish(saved, "20.00", 5)).rejects.toMatchObject({ code: "drawer.close_changed" });
-  await expect(finish(saved, "30.00", 4)).rejects.toMatchObject({ code: "drawer.close_changed" });
+  expect(await finish(id, "20.00", 4)).toEqual(done);
+  await expect(finish(id, "20.00", 5)).rejects.toMatchObject({ code: "drawer.close_changed" });
+  await expect(finish(id, "30.00", 4)).rejects.toMatchObject({ code: "drawer.close_changed" });
   const next = await count("27.00", 6);
   expect(next).toMatchObject({ first: { expected: "27.00", difference: "0.00" } });
   const rows = await fx.db.select().from(drawerEntries).where(eq(drawerEntries.kind, "finish"));
@@ -300,12 +292,12 @@ it("keeps a drawer eligible to close while it holds cash or has a pending count"
   expect(await needsClose()).toBe(false);
   const zero = await count("0.00");
   expect(await needsClose()).toBe(true);
-  await finish(zero, "0.00", zero.confirmSequence);
+  await finish(zero.first.id, "0.00", zero.confirmSequence);
   expect(await needsClose()).toBe(false);
   await move(500);
   expect(await needsClose()).toBe(true);
   const saved = await count("5.00", 3);
-  await finish(saved, "5.00", saved.confirmSequence);
+  await finish(saved.first.id, "5.00", saved.confirmSequence);
   expect(await needsClose()).toBe(true);
 });
 
@@ -318,8 +310,6 @@ it("keeps the count open when saving the new close's slip fails", async () => {
         second,
         {
           firstCountId: pending.first.id,
-          counted: pending.first.counted,
-          expected: pending.first.expected,
           amountLeft: decimal("0.00"),
           confirmSequence: pending.confirmSequence,
         },
@@ -336,14 +326,14 @@ it("refuses to leave more money than remains after cash goes out", async () => {
   const saved = await count("10.00");
   expect(saved).toMatchObject({ available: "10.00" });
   for (const amountLeft of ["-0.01", "10.01"]) {
-    await expect(finish(saved, amountLeft, saved.confirmSequence)).rejects.toMatchObject({
+    await expect(finish(saved.first.id, amountLeft, saved.confirmSequence)).rejects.toMatchObject({
       code: "drawer.close_invalid_amount",
       params: { field: "amountLeft" },
     });
   }
   await move(-1200);
   expect(await current()).toMatchObject({ available: "-2.00" });
-  await expect(finish(saved, "0.00", 2)).rejects.toMatchObject({
+  await expect(finish(saved.first.id, "0.00", 2)).rejects.toMatchObject({
     code: "drawer.close_invalid_amount",
     params: { field: "amountLeft" },
   });
@@ -364,15 +354,15 @@ it("keeps card payments out of the cash figures while including them in the clos
     available: "10.00",
     confirmSequence: 3,
   });
-  const done = await finish(counted, "10.00", counted.confirmSequence);
+  const done = await finish(counted.first.id, "10.00", counted.confirmSequence);
   expect(done).toMatchObject({
     bankWithdrawal: "0.00",
     amountLeft: "10.00",
     throughSequence: 4,
   });
   await move(500);
-  expect(await finish(counted, "10.00", counted.confirmSequence)).toEqual(done);
-  await expect(finish(counted, "10.00", 4)).rejects.toMatchObject({
+  expect(await finish(counted.first.id, "10.00", counted.confirmSequence)).toEqual(done);
+  await expect(finish(counted.first.id, "10.00", 4)).rejects.toMatchObject({
     code: "drawer.close_changed",
   });
 });
@@ -380,7 +370,7 @@ it("keeps card payments out of the cash figures while including them in the clos
 it("requires confirmation again when another till recounts without moving cash", async () => {
   const saved = await count("10.00");
   await count("9.00", saved.confirmSequence, second);
-  await expect(finish(saved, "0.00", saved.confirmSequence)).rejects.toMatchObject({
+  await expect(finish(saved.first.id, "0.00", saved.confirmSequence)).rejects.toMatchObject({
     code: "drawer.close_changed",
   });
 });

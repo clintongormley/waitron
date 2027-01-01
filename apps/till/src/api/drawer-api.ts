@@ -81,7 +81,7 @@ export class DrawerApi extends WaiterFloatApi {
   }
   finishDrawerClose(
     firstCountId: string,
-    body: { counted: string; expected: string; amountLeft: string; confirmSequence: number },
+    body: { amountLeft: string; confirmSequence: number },
   ): Promise<FinishedDrawerClose> {
     return this.#request(`/api/drawer/close/${firstCountId}/finish`, "POST", body);
   }

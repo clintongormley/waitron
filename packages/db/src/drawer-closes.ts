@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, lt, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
 import {
   AppError,
   addDecimal,
@@ -193,19 +193,10 @@ export async function saveDrawerCount(tx: Transaction, actor: DrawerActor, input
 export async function finishDrawerClose(
   tx: Transaction,
   actor: DrawerActor,
-  input: {
-    firstCountId: string;
-    amountLeft: Decimal;
-    confirmSequence: number;
-    counted: Decimal;
-    expected: Decimal;
-  },
+  input: { firstCountId: string; amountLeft: Decimal; confirmSequence: number },
   onFinished?: (close: ReturnType<typeof savedFinish>) => Promise<void>,
 ) {
   const drawer = await readDrawer(tx, actor.printerId);
-  const matches = (count: { counted: Decimal; expected: Decimal }) =>
-    compareDecimal(count.counted, input.counted) === 0 &&
-    compareDecimal(count.expected, input.expected) === 0;
   if (drawer.first?.id !== input.firstCountId) {
     const [finished] = await tx
       .select()
@@ -219,21 +210,6 @@ export async function finishDrawerClose(
       );
     if (finished === undefined) throw new AppError("drawer.close_not_found", {});
     const saved = savedFinish(finished);
-    const [lastCount] = await tx
-      .select()
-      .from(drawerEntries)
-      .where(
-        and(
-          eq(drawerEntries.printerId, actor.printerId),
-          or(
-            eq(drawerEntries.id, input.firstCountId),
-            eq(drawerEntries.firstCountId, input.firstCountId),
-          ),
-          inArray(drawerEntries.kind, ["count", "recount"]),
-        ),
-      )
-      .orderBy(desc(drawerEntries.sequence))
-      .limit(1);
     const [confirmed] = await tx
       .select({ sequence: drawerEntries.sequence })
       .from(drawerEntries)
@@ -247,7 +223,6 @@ export async function finishDrawerClose(
       .orderBy(desc(drawerEntries.sequence))
       .limit(1);
     if (
-      !matches(savedCount(lastCount!)) ||
       confirmed?.sequence !== input.confirmSequence ||
       compareDecimal(saved.amountLeft, input.amountLeft) !== 0
     )
@@ -255,10 +230,7 @@ export async function finishDrawerClose(
     return saved;
   }
   const pending = await pendingClose(tx, drawer, drawer.first);
-  if (
-    input.confirmSequence !== pending.confirmSequence ||
-    !matches(pending.recount ?? pending.first)
-  )
+  if (input.confirmSequence !== pending.confirmSequence)
     throw new AppError("drawer.close_changed", {});
   const bank = subtractDecimal(pending.available, input.amountLeft);
   if (compareDecimal(input.amountLeft, zero) < 0 || compareDecimal(bank, zero) < 0) {
