@@ -37,17 +37,9 @@ Keep saved periods and snapshots intact. The
 
 ## Contracts and hours: what was left out
 
-- Warn when a person exceeds the annual hours in their agreement. [A2738](#a2738-the-year-on-the-rota)
-  covers the separate warning for paid extra hours, with a starting limit of 80 hours a year.
+- Warn when a person exceeds the annual hours in their agreement.
 - Apply the social security contribution ceiling when estimating labour costs and let the employer’s
   contribution percentage change from a chosen date.
-
-## A2738. The year on the Rota
-
-Include planned shifts in the part-time monthly warning. Show the weekly and yearly limits,
-paid extra hours and both deadlines in the window behind a person’s hours. Show "On leave" on the
-Rota and use the new words for broken rules and wishes. Labour questions L10 and L11 do not hold it up.
-Approved design: [the rota planner and the year](../superpowers/specs/2026-12-31-rota-planner-design.md#the-year).
 
 ## A588. The rota planner
 

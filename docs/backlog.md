@@ -744,12 +744,8 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 - **Pay-period cadence changes need a rule after closure.**
   [Detail](backlog/workforce.md#pay-period-changes-after-closure).
 
-- **A2738. Weekly and yearly warnings on the Rota
-  (owner, 2026-12-31).** Free. Include the hours window and the rule profile’s limits.
-  [Detail](backlog/workforce.md#a2738-the-year-on-the-rota)
-
 - **A588. The rota planner, a paid Waitron Cloud feature (owner, 2026-10-22; design approved
-  2026-12-31).** After A2738.
+  2026-12-31).**
   [Detail](backlog/workforce.md#a588-the-rota-planner)
 
 ### Purchasing, recipes, stock and reports
