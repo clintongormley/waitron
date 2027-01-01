@@ -2038,7 +2038,6 @@ export const STAFFING_STRINGS = {
   "eu-ES": eu,
 };
 
-/** Only the codes the staff roles page can meet; the rest are the app's. */
 export const STAFFING_CODE_MESSAGES: Record<
   string,
   { en: string; es: string } & RegionalStaffText
