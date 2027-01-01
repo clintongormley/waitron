@@ -1466,8 +1466,6 @@ const topics: {
       "accountant.purchaseColumns.12",
       "copiedBills.columns.4",
       "deferred.total",
-      "oldBox.hoursColumns.7",
-      "oldBox.paymentColumns.14",
     ],
   },
   {
