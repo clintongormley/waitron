@@ -1290,16 +1290,15 @@ describe("till-app: giving back a bill payment", () => {
 
   it("Back from a refund acknowledgment returns to the share form", async () => {
     const refund = refundOf({ appliedAmount: "20.00" });
+    const balance = balanceOf({
+      received: "30.00",
+      outstanding: "90.00",
+      payments: [{ ...cashPaid, refunds: [refund] }],
+    });
     const el = await askRefund(
       {
-        refundBillPayment: vi.fn().mockResolvedValue({
-          refund,
-          balance: balanceOf({
-            received: "30.00",
-            outstanding: "90.00",
-            payments: [{ ...cashPaid, refunds: [refund] }],
-          }),
-        }),
+        refundBillPayment: vi.fn().mockResolvedValue({ refund, balance }),
+        changeGuestSplit: vi.fn().mockResolvedValue(balance),
         getTenderRefundAcknowledgment: vi.fn().mockResolvedValue(acknowledgmentOf(refund)),
       },
       cashPaid,
