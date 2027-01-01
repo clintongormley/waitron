@@ -304,6 +304,9 @@ it.each(["cash_in", "cash_out"])(
     let waiting = true;
     const app = venue.appWith({ backend: gateSeatOnStartClock(venue.backend, () => waiting) });
     const entry = { submissionId: randomUUID(), kind };
+    const setActive = (active: boolean) =>
+      inTx(venue, (tx) => tx.update(printers).set({ active }).where(eq(printers.id, printerId)));
+    if (kind === "cash_out") await setActive(false);
     expect(await postEntry(entry, app)).toMatchObject({
       status: 409,
       json: { code: "clock.unconfirmed" },
@@ -312,6 +315,7 @@ it.each(["cash_in", "cash_out"])(
     expect(await store.db.select().from(drawerOpens)).toEqual([]);
     expect(await store.db.select().from(printJobs)).toEqual([]);
 
+    if (kind === "cash_out") await setActive(true);
     waiting = false;
     const saved = await postEntry(entry, app);
     expect(saved).toEqual({ status: 200, json: { id: entry.submissionId, printerId } });

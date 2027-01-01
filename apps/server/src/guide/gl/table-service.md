@@ -115,12 +115,12 @@ defecto. Sen el, alguén que o teña debe introducir o seu PIN.
 
 ## Rexistrar entrada ou saída de efectivo {#drawer-cash-entry}
 
-Para rexistrar unha entrada ou saída de efectivo, [agarda a que se confirme a hora do servidor](box-status.md#clock-waiting).
-
 Para repoñer cambio ou retirar efectivo, abre **Máis → Efectivo → Entrada ou saída de efectivo**
 nun punto de venda asignado ao caixón. Escolle **Entrada** ou **Saída**, indica o importe e o motivo do
 movemento e preme **Engade** ou **Retira** co importe. Waitron rexistra o movemento e abre o caixón.
 Se segue pechado, ábreo coa chave.
+
+Se o servidor [agarda pola confirmación da hora](box-status.md#clock-waiting), non podes rexistrar entradas nin saídas de efectivo ata que se confirme.
 
 ## Retirar e liquidar un fondo de cambio {#waiter-float}
 

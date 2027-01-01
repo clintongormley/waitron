@@ -106,12 +106,12 @@ who has it enters their PIN.
 
 ## Record cash in or out {#drawer-cash-entry}
 
-To record cash in or out, you need to [wait for the box’s time to be confirmed](box-status.md#clock-waiting).
-
 When you top up change or take cash out, open **More → Cash → Cash in or out** on a till
 assigned to the drawer. Choose **Cash in** or **Cash out**, enter the amount and why you're moving
 it, then press **Add** or **Take out** with the amount. Waitron records the movement and opens the
 drawer. If it stays shut, use the key.
+
+While the box is [waiting for its time to be confirmed](box-status.md#clock-waiting), you can’t record cash in or out.
 
 ## Take and settle a float {#waiter-float}
 
