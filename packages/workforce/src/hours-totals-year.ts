@@ -1,7 +1,7 @@
 import { addDay } from "@waitron/shared";
 import { countDays, contractParts, earliest, latest } from "./contract-hours.js";
 import type { ContractPart, LeaveDay } from "./contract-hours.js";
-import type { OwedMonth } from "./hours-owed.js";
+import type { MonthlyExtras, OwedMonth } from "./hours-owed.js";
 import type { CountedRun, Person, RunMonth, Venue } from "./hours-totals.js";
 import { earlierPart, holidayYear, monthsInYear, sum, yearHours } from "./hours-year.js";
 import type { RunTotals } from "./hours-totals-types.js";
@@ -152,7 +152,7 @@ export function runYear(
   input: {
     /** The month on screen. */
     asked: string;
-    extraWorked: ReadonlyMap<string, number>;
+    extraWorked: MonthlyExtras;
     allowanceMonths: number;
     /** From the month counting starts to the month under way. */
     counted: readonly OwedMonth[];

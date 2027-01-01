@@ -276,21 +276,22 @@ export class RotaYear extends LitElement {
     const date = (day: string) => formatDateRange(day, day, currentLocale());
     const holidays = ({
       holidays: { used, total, carried, unknown, countFrom },
-    }: Person): Figure =>
-      unknown && countFrom
-        ? {
-            value: "—",
-            detailAlign: "start",
-            detail: hoursText(currentLocale(), "hours.holiday_unknown", {
+    }: Person): Figure => {
+      const detail =
+        unknown && countFrom
+          ? hoursText(currentLocale(), "hours.holiday_unknown", {
               year: String(unknown),
               date: date(countFrom),
-            }),
-          }
-        : {
-            value: tf("staffing.year.days", {
-              days: format(used) + " / " + format(total) + (carried ? " + " + format(carried) : ""),
-            }),
-          };
+            })
+          : undefined;
+      if (unknown === Number(this.year)) return { value: "—", tone: "muted", detail };
+      return {
+        detail,
+        value: tf("staffing.year.days", {
+          days: format(used) + " / " + format(total) + (carried ? " + " + format(carried) : ""),
+        }),
+      };
+    };
     const hours = (minutes: number) => format(Math.round(minutes / 60));
     const used = (minutes: number, limit: number | null) =>
       hours(minutes) + (limit === null ? "" : " / " + hours(limit)) + " h";

@@ -25,7 +25,13 @@ import type { ContractHours } from "./contract-hours.js";
 import { closedPayrollTotals, combineChanges, payrollAdjustments } from "./hours-totals-payroll.js";
 import { hoursDifferences } from "./hours-differences.js";
 import { difference, hoursOwed, payrollMonth, totalHours } from "./hours-owed.js";
-import type { GivenMonth, HoursOwed, HoursOwedInput, OwedMonth } from "./hours-owed.js";
+import type {
+  GivenMonth,
+  HoursOwed,
+  HoursOwedInput,
+  MonthlyExtras,
+  OwedMonth,
+} from "./hours-owed.js";
 import {
   dayInRun,
   holidayCalculation,
@@ -438,7 +444,7 @@ function runTotals(
   person: Person,
   run: CountedRun,
   asked: string,
-): { totals: RunTotals; month: RunMonth; counted: RunMonth[]; extraWorked: Map<string, number> } {
+): { totals: RunTotals; month: RunMonth; counted: RunMonth[]; extraWorked: MonthlyExtras } {
   const { data, country, today } = venue;
   const { contracts, startsOn, ending, countFrom, before } = run;
   const rulesAt = (day: string) =>
@@ -481,7 +487,7 @@ function runTotals(
   const last = monthOf(earliest(today, ending ?? today));
   const counted = months.filter(({ month }) => monthOf(countFrom) <= month && month <= last);
 
-  const extraWorked = new Map<string, number>();
+  const extraWorked: MonthlyExtras = new Map();
   const input: HoursOwedInput = {
     today,
     ending,
@@ -516,6 +522,15 @@ function runTotals(
     ),
   };
   const owed = hoursOwed(input, extraWorked);
+  // Open months count only hours already worked. Payroll has yet to settle them.
+  let short = sum(owed.makeUp, (entry) => entry.minutes);
+  for (const { month, parts } of counted) {
+    if (extraWorked.has(month)) continue;
+    const worked = sum(parts, (part) => difference({ ...part, rotaMinutes: 0 }));
+    const over = Math.max(0, worked - short);
+    short = Math.max(0, short - worked);
+    extraWorked.set(month, { over, counted: over });
+  }
   return {
     extraWorked,
     counted,
@@ -710,7 +725,7 @@ export async function readSeasonContracts(
     let extraMinutes = 0;
     const partTime = new Map<string, number>();
     let paidOnly = true;
-    const balance = { totalMinutes: 0, owed: [] as HoursOwed["owed"][number][] };
+    const current: { balance?: Pick<HoursOwed, "totalMinutes" | "owed"> } = {};
     const contracts = runs.flatMap((run) => {
       const { contracts } = run;
       const annual = yearParts({ ...data, contracts }, personId, {
@@ -744,16 +759,12 @@ export async function readSeasonContracts(
         if (!month.startsWith(year + "-")) continue;
         const minutes = sum(parts, (part) => (part.fullTime ? 0 : part.workedMinutes));
         if (minutes) partTime.set(month, (partTime.get(month) ?? 0) + minutes);
-        const workedOver = Math.max(
-          0,
-          sum(parts, (part) => difference({ ...part, rotaMinutes: 0 })),
-        );
-        extraMinutes += extraWorked.get(month) ?? workedOver;
-        ordinaryMinutes -= workedOver;
+        const extras = extraWorked.get(month)!;
+        extraMinutes += extras.counted;
+        ordinaryMinutes -= extras.over;
       }
       if (run.startsOn <= venue.today && (!run.ending || run.ending >= venue.today)) {
-        balance.totalMinutes = owed.totalMinutes;
-        balance.owed.push(...owed.owed);
+        current.balance = { totalMinutes: owed.totalMinutes, owed: owed.owed };
       }
       const eligible = annual.filter(({ rules }) => rules.fullTime && hasAllowance(rules, country));
       const last = eligible.at(-1);
@@ -802,7 +813,7 @@ export async function readSeasonContracts(
           fullTimeMonths: fullTimeMonths(country, partTime),
           ordinaryMinutes,
           extraMinutes,
-          balance: paidOnly && !balance.totalMinutes ? null : balance,
+          balance: paidOnly && !current.balance?.totalMinutes ? null : (current.balance ?? null),
           contractMinutes: Math.round(contractMinutes),
           limitMinutes: limitMinutes === null ? null : Math.round(limitMinutes),
         },

@@ -4,7 +4,7 @@ import type { CountryWorkRules } from "@waitron/country";
 import { calendarDays, countDays, earliest, unroundedMinutes } from "./contract-hours.js";
 import type { ContractPart, LeaveDay } from "./contract-hours.js";
 import { difference, lastDay } from "./hours-owed.js";
-import type { MonthPart, OwedMonth } from "./hours-owed.js";
+import type { MonthPart, MonthlyExtras, OwedMonth } from "./hours-owed.js";
 
 /** A partial month contributes the fraction of its calendar days under contract. */
 export function monthsInYear(year: number, from: string, before: string | null) {
@@ -178,7 +178,7 @@ export function earlierPart(input: {
 
 export function yearHours(input: {
   contractMonths: number;
-  extraWorked?: ReadonlyMap<string, number>;
+  extraWorked?: MonthlyExtras;
   allowanceMonths?: number;
   year: number;
   /** The month on screen, "2026-12". */
@@ -232,7 +232,7 @@ export function yearHours(input: {
       if (month > until) return 0;
       const eligible = parts.filter((part) => part.allowanceMinutes !== 0);
       if (!eligible.length) return 0;
-      return input.extraWorked?.get(month) ?? sum(eligible, difference);
+      return input.extraWorked?.get(month)?.counted ?? Math.max(0, sum(eligible, difference));
     });
 
   const holidayDays = Math.max(0, holidays.left);

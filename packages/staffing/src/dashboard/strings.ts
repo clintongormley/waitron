@@ -1742,7 +1742,7 @@ const ca: Record<keyof typeof en, string> = {
   "staffing.year.by": "{time} fins al {date}",
   "staffing.year.full_month":
     "Jornada parcial, però {time} el mes de {month}. La jornada completa és de {full}.",
-  "staffing.year.late": "{time} de festa s'havien de fer fins al {date}",
+  "staffing.year.late": "{time} de festa s’havien de fer fins al {date}",
   "staffing.year.days": "{days} dies",
   "staffing.year.required": "Necessàries",
   "staffing.year.contracted": "Contractades",

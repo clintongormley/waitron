@@ -838,17 +838,26 @@ describe("the year", () => {
     expect(people.find((p) => p.personId === part.personId)?.extraMinutes).toBe(300);
     expect(people.find((p) => p.personId === full.personId)?.extraMinutes).toBe(0);
   });
-  it("uses extra hours to clear a shortfall before counting the Rota year limit", async () => {
-    const { personId } = await counted({
-      from: "2026-01-01",
-      figures: { yearToleranceBasisPoints: 100 },
-    });
-    await work(personId, "2026-01-01", "143:49");
-    await work(personId, "2026-02-01", "186:40");
-    await close("2026-01", "2026-02");
-    expect((await rotaYear("2026-03-05")).extraMinutes).toBe(400);
-    expect((await totals(personId, "2026-02", at("2026-03-05"))).runs[0]!.year.past).toBe(false);
-  });
+  it.each([
+    ["186:40", 400, false],
+    ["205", 1500, true],
+  ] as const)(
+    "clears the shortfall before the Rota year limit at %s",
+    async (worked, extraMinutes, past) => {
+      const { personId } = await counted({
+        from: "2026-01-01",
+        figures: { yearToleranceBasisPoints: 100 },
+      });
+      await work(personId, "2026-01-01", "143:49");
+      await work(personId, "2026-02-01", worked);
+      await close("2026-01");
+      const expected = { ordinaryMinutes: mins("323:49"), extraMinutes };
+      expect.soft(await rotaYear("2026-03-05")).toMatchObject(expected);
+      await close("2026-02");
+      expect.soft(await rotaYear("2026-03-05")).toMatchObject(expected);
+      expect((await totals(personId, "2026-02", at("2026-03-05"))).runs[0]!.year.past).toBe(past);
+    },
+  );
 
   async function rotaYear(day: string) {
     const { people } = await run((tx) => api.readSeasonContracts(tx, 2026, at(day), []));
@@ -905,6 +914,7 @@ describe("the year", () => {
     const { runs } = await totals(personId, "2026-06", at("2026-07-05"));
     expect(runs.map((r) => r.owed.totalMinutes)).toEqual([-1200, 1200]);
     expect((await rotaYear("2026-07-05")).balance?.totalMinutes).toBe(-1200);
+    expect((await rotaYear("2026-05-05")).balance).toBeNull();
   });
   async function yearOf(personId: string, month = "2026-12") {
     const { year } = (await totals(personId, month, at("2026-12-28"))).runs[0]!;

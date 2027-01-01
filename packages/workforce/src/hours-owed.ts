@@ -18,6 +18,8 @@ export interface MonthPart {
   rotaMinutes: number;
   contractMinutes: number;
 }
+export type MonthlyExtras = Map<string, { over: number; counted: number }>;
+
 export interface OwedMonth {
   /** "2026-12" */
   month: string;
@@ -144,7 +146,7 @@ interface MakeUpEntry {
 /** Both lists are kept oldest first, and never both have entries. */
 interface Books {
   overdueByYear: Map<number, number>;
-  extraWorked: Map<string, number>;
+  extraWorked: MonthlyExtras;
   allowanceUsed: Map<string, number>;
   originalQuestion: Map<string, number>;
   owed: OwedEntry[];
@@ -251,6 +253,8 @@ function lapse(books: Books, day: string, ending: string | null = null): void {
 
 function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string | null): void {
   record(books, { kind: "month", month }, () => {
+    const extras = { over: 0, counted: 0 };
+    books.extraWorked.set(month, extras);
     for (const stretch of stretchesOf(parts)) {
       // Hours over in one part and short in the next cancel out; the last day's terms apply.
       const { employmentId, fullTime, rules, allowanceMinutes = 0 } = stretch.at(-1)!;
@@ -266,7 +270,8 @@ function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string |
       const used = books.allowanceUsed.get(allowanceYear) ?? 0;
       const within = Math.min(over, Math.max(0, allowanceMinutes - used));
       const counted = fullTime && extraHours.kind === "paid" ? within : over;
-      books.extraWorked.set(month, (books.extraWorked.get(month) ?? 0) + counted);
+      extras.over += over;
+      extras.counted += counted;
       books.allowanceUsed.set(allowanceYear, used + within);
       add(books.owed, {
         employmentId,
@@ -362,7 +367,7 @@ function addToPayroll(
         books.allowanceUsed.set(year, books.allowanceUsed.get(year)! - used);
       }
       if (entry.allowanceYear !== undefined || entry.excessYear !== undefined)
-        books.extraWorked.set(entry.month, books.extraWorked.get(entry.month)! - used);
+        books.extraWorked.get(entry.month)!.counted -= used;
       entry.workedMinutes -= used;
       entry.minutes = remaining;
       entry.waiting = false;
@@ -418,7 +423,7 @@ function settlesAt({ month, closedAt }: OwedMonth, { today, ending }: HoursOwedI
 }
 
 /** Settled months and people's choices, in the order they happened. */
-function settledBooks(input: HoursOwedInput, extraWorked: Map<string, number>) {
+function settledBooks(input: HoursOwedInput, extraWorked: MonthlyExtras) {
   const { before, months, payroll, kept, corrections, ending } = input;
   const books: Books = {
     overdueByYear: new Map(),
@@ -512,7 +517,7 @@ export function payrollMonth(input: {
 
 export function hoursOwed(
   input: HoursOwedInput,
-  extraWorked = new Map<string, number>(),
+  extraWorked: MonthlyExtras = new Map(),
 ): HoursOwed {
   const { today, ending } = input;
   const books = settledBooks(input, extraWorked);

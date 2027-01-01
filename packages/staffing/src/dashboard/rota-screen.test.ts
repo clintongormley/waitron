@@ -1508,6 +1508,7 @@ it("keeps each person's booked and carried holidays in past years on desktop and
           total: 30,
           carried: 0,
           ...(name === "Kim" && { unknown: 2026, countFrom: "2026-11-01" }),
+          ...(name === "Pat" && { used: 5, unknown: 2025, countFrom: "2025-11-01" }),
         },
       })),
     ],
@@ -1519,6 +1520,8 @@ it("keeps each person's booked and carried holidays in past years on desktop and
   expect.soft(table()!.textContent).toContain("Person");
   expect.soft(table()!.textContent).toContain("Since 1");
   expect.soft(table()!.textContent).toContain("Days left of 2026 not known");
+  expect.soft(table()!.textContent).toContain("Days left of 2025 not known");
+  expect.soft(table()!.textContent).toContain("5 / 30 days");
   expect(table()!.textContent).toContain("10 / 24 days");
   const owed = Array.from(table()!.querySelectorAll("td")).find((cell) =>
     cell.textContent.includes("44 h"),
@@ -1595,6 +1598,10 @@ it("keeps each person's booked and carried holidays in past years on desktop and
   expect
     .soft(Number(getComputedStyle(over.querySelectorAll("dd")[1]!).fontWeight))
     .toBeGreaterThan(400);
+  const kim = cards()[3]!.shadowRoot!;
+  expect.soft(getComputedStyle(kim.querySelectorAll("dd")[3]!).color).toBe("rgb(80, 85, 90)");
+  expect.soft(kim.querySelectorAll("dt small")).toHaveLength(2);
+  expect.soft(cards()[5]!.shadowRoot!.textContent).toContain("5 / 30 days");
   expect(cards()[3]!.scrollWidth).toBeLessThanOrEqual(cards()[3]!.clientWidth);
   expect(cards()[3]!.shadowRoot!.querySelectorAll("dd")[2]!.textContent).toBe("0 h");
   expect(cards()[2]!.shadowRoot!.textContent).toContain("27 h to make up");

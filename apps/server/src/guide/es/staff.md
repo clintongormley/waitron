@@ -416,7 +416,7 @@ Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas perso
 
 Para ver dónde te faltan horas, elige **Año**. Compara las horas **Necesarias** y **Contratadas** de cada rol y temporada. La temporada actual cuenta desde hoy. Las horas contratadas ya descuentan las vacaciones, incluso las que aún no tienen fecha. Usa las flechas para ver el año que viene y **Hoy** para volver.
 
-Antes de asignar más turnos, consulta **El año de cada persona**. Las horas de más se muestran en ámbar al alcanzar el 90 % del límite y en rojo al superarlo. Si debes descanso, verás el plazo que vence primero. Se muestra en ámbar cuando quedan cuatro semanas y en rojo cuando ha vencido. Si alguien con jornada parcial alcanza las horas de una jornada completa en un mes, revisa el mes que aparece en rojo.
+Antes de asignar más turnos, consulta **El año de cada persona**. Las horas de más se muestran en ámbar al alcanzar el 90 % del límite y en rojo al superarlo. Si debes descanso, verás el plazo que vence primero. Se muestra en ámbar cuando quedan cuatro semanas y en rojo cuando ha vencido. Si alguien a tiempo parcial alcanza las horas de una jornada completa en un mes, revisa el mes que aparece en rojo.
 
 Selecciona el [número de avisos](staff.md#rota-warnings) para ver qué debes revisar de cada persona.
 

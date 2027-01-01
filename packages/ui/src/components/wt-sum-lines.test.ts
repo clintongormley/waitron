@@ -174,10 +174,15 @@ test("keeps a coloured note across both columns below the highlighted value", as
       },
     ],
   });
+  el.style.setProperty("--wt-space-2", "8px");
   el.style.setProperty("--wt-color-warning", "rgb(170, 80, 10)");
   el.style.setProperty("--wt-color-danger", "rgb(150, 30, 20)");
   const note = list(el).querySelector("small")!;
   expect.soft(getComputedStyle(list(el).querySelector("dd")!).color).toBe("rgb(170, 80, 10)");
   expect.soft(getComputedStyle(note).color).toBe("rgb(150, 30, 20)");
+  expect(note.getBoundingClientRect().top).toBeCloseTo(
+    list(el).querySelector("dd")!.getBoundingClientRect().bottom,
+    0,
+  );
   expect(note.clientWidth).toBe(list(el).clientWidth);
 });

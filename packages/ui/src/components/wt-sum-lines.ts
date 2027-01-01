@@ -87,6 +87,9 @@ export class WtSumLines extends LitElement {
         text-wrap: wrap;
         overflow-wrap: anywhere;
       }
+      dd.end {
+        margin-block-start: calc(-1 * var(--wt-space-2));
+      }
       dd.start {
         text-align: start;
       }
