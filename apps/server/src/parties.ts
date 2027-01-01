@@ -16,6 +16,7 @@ import {
   partyFamilies,
   partyTables,
   parties,
+  standingDeparture,
   unpaidDepartures,
   workingOrderLines,
   workingOrders,
@@ -42,7 +43,6 @@ import { bookingFloorFor } from "./booking-floor-layout.js";
 import { floorPlanSetsFor } from "./floor-plan-sets.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readOrderDinings, type DiningChoice } from "./order-dining.js";
-import { standingDepartureOf } from "./unpaid-departure-standing.js";
 import { createOpenOrder, openTab } from "./working-order-open.js";
 import { outstandingOf, overpaidBy } from "./bill-payment-money.js";
 import { readBillBalance } from "./bill-balance.js";
@@ -825,7 +825,7 @@ async function readFamilyBills(
       lines: sql<number>`count(${workingOrderLines.id})`,
     })
     .from(workingOrders)
-    .leftJoin(unpaidDepartures, standingDepartureOf(workingOrders.id))
+    .leftJoin(unpaidDepartures, standingDeparture(unpaidDepartures, workingOrders.id))
     .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
     .where(inArray(workingOrders.partyId, members))
     .groupBy(workingOrders.id)

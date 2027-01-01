@@ -8,6 +8,7 @@ import {
   nowIso,
   orderGroups,
   reopeningsByPerson,
+  standingDeparture,
   ticketItems,
   unpaidDepartures,
   workingOrderLines,
@@ -52,7 +53,6 @@ import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { ordersWithUnfiredDish } from "./working-order-serving.js";
 import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
-import { standingDepartureOf } from "./unpaid-departure-standing.js";
 import "./errors.js";
 import { leaveSettledUnpaid } from "./settled-departure.js";
 import { settledBillOwing } from "./settled-bill-payable.js";
@@ -419,7 +419,9 @@ async function departedAt(
   const [departure] = await tx
     .select({ at: unpaidDepartures.recordedAt })
     .from(unpaidDepartures)
-    .where(and(standingDepartureOf(billId), eq(unpaidDepartures.recordedBy, personId)));
+    .where(
+      and(standingDeparture(unpaidDepartures, billId), eq(unpaidDepartures.recordedBy, personId)),
+    );
   return departure?.at;
 }
 

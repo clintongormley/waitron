@@ -1,6 +1,12 @@
 import { eq, sql } from "drizzle-orm";
 import { lineGross } from "@waitron/adjustments";
-import { unpaidDepartures, workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
+import {
+  standingDeparture,
+  unpaidDepartures,
+  workingOrderLines,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, centsToDecimal, stringToThousandths, sumDecimals } from "@waitron/shared";
 import { familyAt, familyOf, type Row } from "./adjustment-rows.js";
 import type { DishComingOff } from "./close-without-paying.js";
@@ -8,7 +14,6 @@ import { isUnansweredCopy } from "./copied-bill-mark.js";
 import type { DishKitchenItem } from "./dish-kitchen.js";
 import type { UnservedBillDish } from "./meal-end.js";
 import type { FamilyBill } from "./parties.js";
-import { standingDepartureOf } from "./unpaid-departure-standing.js";
 import type { DishTakenOff } from "./unserved-dishes-off.js";
 import "./errors.js";
 
@@ -29,7 +34,7 @@ export async function readCounterBill(tx: Transaction, billId: string): Promise<
       lines: sql<number>`count(${workingOrderLines.id})`,
     })
     .from(workingOrders)
-    .leftJoin(unpaidDepartures, standingDepartureOf(workingOrders.id))
+    .leftJoin(unpaidDepartures, standingDeparture(unpaidDepartures, workingOrders.id))
     .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
     .where(eq(workingOrders.id, billId))
     .groupBy(workingOrders.id);

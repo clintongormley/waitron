@@ -251,7 +251,7 @@ export async function listTablesWithState(
       join working_orders wo
         on wo.party_id = f.id and wo.status <> 'abandoned'
         and not exists (select 1 from unpaid_departures ud
-          where ud.working_order_id = wo.id and ${standingDeparture(sql`ud`)})
+          where ${standingDeparture(sql`ud`, sql`wo.id`)})
       left join working_order_lines wol
         on wol.working_order_id = wo.id
       left join ticket_items ti

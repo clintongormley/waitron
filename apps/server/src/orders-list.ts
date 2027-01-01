@@ -224,7 +224,7 @@ function rowsSql(filter: OrderListFilter, off?: PendingOff): SQL {
   left join invoice_series sr on sr.id = s.series_id
   left join sale_settlements ss on ss.sale_id = s.id
   left join sale_voids sv on sv.sale_id = s.id
-  left join unpaid_departures ud on ud.working_order_id = wo.id and ${standingDeparture(sql`ud`)}
+  left join unpaid_departures ud on ${standingDeparture(sql`ud`, sql`wo.id`)}
   left join deferred_closures tc on tc.working_order_id = wo.id
   where ${filter.includeEmptyBills === true ? sql`1` : LISTED_BILL}${billScope(filter)}${amongIds(filter, sql`wo.id`)}
   union all

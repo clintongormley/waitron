@@ -167,7 +167,7 @@ function findBillsRelation(
     left join collection_schedule cs on cs.order_id = wo.id
     left join sales s on s.working_order_id = wo.id
     left join invoice_series sr on sr.id = s.series_id
-    left join unpaid_departures ud on ud.working_order_id = wo.id and ${standingDeparture(sql`ud`)}
+    left join unpaid_departures ud on ${standingDeparture(sql`ud`, sql`wo.id`)}
     left join parties p on p.id = wo.party_id
     where (${inZones?.(sql`wo.id`) ?? sql`1`}) and (${eligible})
       and (wo.source <> ${"customer"} or s.id is not null or ${fromTable} ${includeCopies ? sql`or ${copiedCollection(sql`wo.id`)}` : sql.empty()})

@@ -132,8 +132,7 @@ export function endKitchenPaperBefore(tx: Transaction, dayStart: Date) {
       and created_at < ${dayStart.toISOString()}
       and coalesce((
         select min((w.status in ('settled', 'abandoned') or exists (
-          select 1 from unpaid_departures d where d.working_order_id = w.id
-            and ${standingDeparture(sql`d`)}
+          select 1 from unpaid_departures d where ${standingDeparture(sql`d`, sql`w.id`)}
         )) and coalesce(w.trusted_opened_at, print_jobs.created_at) < ${dayStart.toISOString()})
         from working_orders w where w.id in (
           select working_order_id from kitchen_print_jobs

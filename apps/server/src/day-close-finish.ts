@@ -91,7 +91,7 @@ export async function dueUnpaid(
         eq(workingOrders.beforeRestore, false),
         lt(workingOrders.trustedOpenedAt, rule.dayStartedAt.toISOString()),
         sql`not exists (select 1 from unpaid_departures ud
-          where ud.working_order_id = ${workingOrders.id} and ${standingDeparture(sql`ud`)})`,
+          where ${standingDeparture(sql`ud`, workingOrders.id)})`,
         thisInstallation(nodeId),
         notForLaterDay(rule),
         billId === undefined ? undefined : eq(workingOrders.id, billId),
@@ -195,7 +195,7 @@ export function dueTables(tx: Transaction, rule: CloseOfDayRule, partyId?: strin
     ${partyId === undefined ? sql`` : sql`and p.id = ${partyId}`}
     and exists (select 1 from working_orders w where w.party_id = p.id)
     and not exists (select 1 from working_orders w
-      left join unpaid_departures u on u.working_order_id = w.id and ${standingDeparture(sql`u`)}
+      left join unpaid_departures u on ${standingDeparture(sql`u`, sql`w.id`)}
       where w.party_id = p.id
       and (w.trusted_opened_at is null or w.trusted_opened_at >= ${rule.dayStartedAt.toISOString()}
         or (w.status in ('open', 'placed') and (w.before_restore = 1 or (u.id is null

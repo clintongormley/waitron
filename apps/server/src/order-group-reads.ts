@@ -514,8 +514,7 @@ export function onShownBill(): SQL {
   return and(
     ne(workingOrders.status, "abandoned"),
     sql`not exists (select 1 from ${unpaidDepartures}
-      where ${unpaidDepartures.workingOrderId} = ${workingOrders.id}
-        and ${standingDeparture(unpaidDepartures)})`,
+      where ${standingDeparture(unpaidDepartures, workingOrders.id)})`,
   )!;
 }
 /**

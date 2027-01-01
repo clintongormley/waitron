@@ -4,12 +4,12 @@ import {
   billReopenings,
   parties,
   sales,
+  standingDeparture,
   unpaidDepartures,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
 import { AppError, saleId as brandSaleId, type SaleId, type TableSignal } from "@waitron/shared";
-import { standingDepartureOf } from "./unpaid-departure-standing.js";
 import "./errors.js";
 
 /**
@@ -54,7 +54,7 @@ export async function leftUnpaidPartyClosed(
     .select({ partyState: parties.state })
     .from(unpaidDepartures)
     .innerJoin(parties, eq(parties.id, partyId))
-    .where(standingDepartureOf(workingOrderId));
+    .where(standingDeparture(unpaidDepartures, workingOrderId));
   return departure !== undefined && departure.partyState !== "open";
 }
 
@@ -63,7 +63,7 @@ export async function isLeftUnpaid(tx: Transaction, billId: string): Promise<boo
   const [departure] = await tx
     .select({ id: unpaidDepartures.id })
     .from(unpaidDepartures)
-    .where(standingDepartureOf(billId));
+    .where(standingDeparture(unpaidDepartures, billId));
   return departure !== undefined;
 }
 

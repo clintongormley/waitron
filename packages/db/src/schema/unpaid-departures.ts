@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import { check, foreignKey, unique } from "drizzle-orm/sqlite-core";
+import { check, foreignKey, unique, type SQLiteColumn } from "drizzle-orm/sqlite-core";
 import { count, id, label, money, newId, nowIso, table, tsString } from "./columns.js";
 import { devices } from "./devices.js";
 import { persons } from "./identity/persons.js";
@@ -70,12 +70,16 @@ export const unpaidDepartures = table(
 
 /** How many times a person has reopened the bill. The box's own reopening corrects a bill that stays
  * left unpaid, so it is not counted. */
-export const reopeningsByPerson = (billId: SQL | string): SQL<number> =>
+export const reopeningsByPerson = (billId: SQL | SQLiteColumn | string): SQL<number> =>
   sql`(select count(*) from bill_reopenings br
     where br.working_order_id = ${billId} and br.reopened_by_close = 0)`;
 
-/** Whether the row of `departure`, the table or its alias in raw SQL, still leaves its bill unpaid:
- * no person has reopened the bill since. At most one row of a bill does. Counted, never compared by
- * time: a clock can step back. */
-export const standingDeparture = (departure: typeof unpaidDepartures | SQL): SQL =>
-  sql`${departure}.reopenings = ${reopeningsByPerson(sql`${departure}.working_order_id`)}`;
+/** Whether the row of `departure`, the table or its alias in raw SQL, still leaves the bill `billId`
+ * unpaid: it is that bill's, and no person has reopened the bill since. At most one row of a bill
+ * does. Counted, never compared by time: a clock can step back. */
+export const standingDeparture = (
+  departure: typeof unpaidDepartures | SQL,
+  billId: SQL | SQLiteColumn | string,
+): SQL =>
+  sql`(${departure}.working_order_id = ${billId}
+    and ${departure}.reopenings = ${reopeningsByPerson(billId)})`;

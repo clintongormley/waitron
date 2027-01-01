@@ -898,7 +898,7 @@ async function readDeparture(tx: Transaction, billId: string): Promise<OrderDepa
       amount: unpaidDepartures.amount,
     })
     .from(unpaidDepartures)
-    .where(and(eq(unpaidDepartures.workingOrderId, billId), standingDeparture(unpaidDepartures)));
+    .where(standingDeparture(unpaidDepartures, billId));
   if (departure === undefined) return null;
   const names = await tx
     .select({ id: persons.id, name: persons.displayName })

@@ -240,13 +240,7 @@ export async function readFamilyBills(
       lines: sql<number>`count(${workingOrderLines.id})`,
     })
     .from(workingOrders)
-    .leftJoin(
-      unpaidDepartures,
-      and(
-        eq(unpaidDepartures.workingOrderId, workingOrders.id),
-        standingDeparture(unpaidDepartures),
-      ),
-    )
+    .leftJoin(unpaidDepartures, standingDeparture(unpaidDepartures, workingOrders.id))
     .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
     .where(inArray(workingOrders.partyId, [...family]))
     .groupBy(workingOrders.id);

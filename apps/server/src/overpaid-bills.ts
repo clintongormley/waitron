@@ -223,7 +223,7 @@ export async function openStuckBills(tx: Transaction, ids: readonly string[]) {
         coalesce(r.reopened_at, w.trusted_opened_at) as openedAt
       from working_orders w
       left join bill_reopenings r on r.working_order_id = w.id and r.closed_at is null
-      left join unpaid_departures u on u.working_order_id = w.id and ${standingDeparture(sql`u`)}
+      left join unpaid_departures u on ${standingDeparture(sql`u`, sql`w.id`)}
       where u.id is null and w.status in ('open', 'placed') and w.id in ${[...ids]}`,
   );
   return rows.filter(({ id }) => !issued.has(id));

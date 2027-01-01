@@ -266,7 +266,7 @@ describe("current service reads with collected history", () => {
       [
         [
           "CORRELATED SCALAR SUBQUERY",
-          "SEARCH unpaid_departures USING COVERING INDEX unpaid_departures_working_order_key (working_order_id=?)",
+          "SEARCH unpaid_departures USING COVERING INDEX unpaid_departures_working_order_key (working_order_id=? AND reopenings=?)",
           "CORRELATED SCALAR SUBQUERY",
           "SEARCH br USING INDEX bill_reopenings_working_order_idx (working_order_id=?)",
         ],

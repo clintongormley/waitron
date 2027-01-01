@@ -595,8 +595,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       select ${workingOrders.id} from ${workingOrders}
       where ${workingOrders.status} = ${"placed"} and ${atCounter}
         and not exists (select 1 from ${unpaidDepartures}
-          where ${unpaidDepartures.workingOrderId} = ${workingOrders.id}
-            and ${standingDeparture(unpaidDepartures)})
+          where ${standingDeparture(unpaidDepartures, workingOrders.id)})
       union all
       select ${workingOrders.id} from ${workingOrders} indexed by working_orders_uncollected_idx
       where ${workingOrders.collectedAt} is null and ${workingOrders.status} <> 'abandoned'

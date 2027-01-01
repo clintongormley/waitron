@@ -1,5 +1,5 @@
 import { seedPerson } from "../testing/seed.js";
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import type { Transaction } from "../client.js";
 import { checkFailed, refusalOn, triggerRaised } from "../constraint-target.js";
@@ -309,16 +309,10 @@ describe("unpaid_departures", () => {
         const built = await tx
           .select({ reopenings: unpaidDepartures.reopenings })
           .from(unpaidDepartures)
-          .where(
-            and(
-              eq(unpaidDepartures.workingOrderId, bill.billId),
-              standingDeparture(unpaidDepartures),
-            ),
-          );
+          .where(standingDeparture(unpaidDepartures, bill.billId));
         const raw = tx.all<{ reopenings: number }>(
           sql`select ud.reopenings from working_orders wo
-            join unpaid_departures ud on ud.working_order_id = wo.id
-              and ${standingDeparture(sql`ud`)}
+            join unpaid_departures ud on ${standingDeparture(sql`ud`, sql`wo.id`)}
             where wo.id = ${bill.billId}`,
         );
         expect(raw).toEqual(built);

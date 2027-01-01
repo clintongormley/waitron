@@ -9,6 +9,7 @@ import {
   orderGroups,
   parties,
   partyTableLabels,
+  standingDeparture,
   unpaidDepartures,
   workingOrderLines,
   workingOrders,
@@ -25,7 +26,6 @@ import { readSentWork, type SentWork } from "./kitchen-ticket-paper.js";
 import { keepDraftPlaces } from "./draft-split-target.js";
 import { refuseTakenOff } from "./floor-today-table.js";
 
-import { standingDepartureOf } from "./unpaid-departure-standing.js";
 import { priceTabRound, insertTabRound } from "./working-order-open.js";
 import {
   readEditableOrder,
@@ -507,7 +507,7 @@ async function moveBillOnce(
             tx
               .select({ id: unpaidDepartures.id })
               .from(unpaidDepartures)
-              .where(standingDepartureOf(billId)),
+              .where(standingDeparture(unpaidDepartures, billId)),
           ),
         ),
       );

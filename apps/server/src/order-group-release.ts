@@ -3,6 +3,7 @@ import {
   type Transaction,
   workingOrderLines,
   workingOrders,
+  standingDeparture,
   unpaidDepartures,
   orderGroups,
 } from "@waitron/db";
@@ -36,7 +37,6 @@ import {
 } from "./party-allergy.js";
 import { refuseEarlierDaysDish } from "./reopened-party-guard.js";
 import type { CustomerRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
-import { standingDepartureOf } from "./unpaid-departure-standing.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { routingOnce } from "./working-order-kitchen-fire.js";
 import { fireOrderLines } from "./working-order-kitchen-service.js";
@@ -142,7 +142,7 @@ export async function fireHeldLine(
         .from(workingOrderLines)
         .innerJoin(workingOrders, eq(workingOrders.id, workingOrderLines.workingOrderId))
         .innerJoin(orderGroups, eq(orderGroups.id, workingOrderLines.groupId))
-        .leftJoin(unpaidDepartures, standingDepartureOf(workingOrders.id))
+        .leftJoin(unpaidDepartures, standingDeparture(unpaidDepartures, workingOrders.id))
         .where(
           and(
             inArray(workingOrderLines.id, lineIds),
