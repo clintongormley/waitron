@@ -150,7 +150,11 @@ export function translatedField(
                       const root = (event.currentTarget as HTMLElement).getRootNode() as ShadowRoot;
                       keep({ edits: [...(reviewed?.edits ?? []), keepName(saved)] });
                       queueMicrotask(() =>
-                        root.querySelector<HTMLElement>(".translation-action wt-button")?.focus(),
+                        root
+                          .querySelector<HTMLElement>(
+                            ".translation-action:not(.translation-warning) wt-button",
+                          )
+                          ?.focus(),
                       );
                     }}
                     >${t("translations.keep_as_is")}</wt-button

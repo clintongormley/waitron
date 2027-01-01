@@ -8436,6 +8436,8 @@ it.each([false, true])("keeps the chosen names on Save, also keeping Spanish: %s
   expect(saveButton(el).disabled).toBe(true);
   await page.getByRole("button", { name: /Keep as it is.*French/ }).click({ timeout: 2000 });
   expect(details.querySelectorAll(".translation-warning")).toHaveLength(1);
+  const edit = page.getByRole("button", { name: "Edit translations" }).element();
+  expect((edit.getRootNode() as ShadowRoot).activeElement).toBe(edit);
   expect(details.textContent).toContain("Not saved yet");
   expect(submit).not.toHaveBeenCalled();
   expect(saveButton(el).disabled).toBe(false);

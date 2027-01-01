@@ -252,7 +252,7 @@ it("aborts on Done and keeps the edit made while waiting", async () => {
   await translate().click();
   await userEvent.fill(area, "Handwritten");
   await button.click();
-  expect(suggestDraftNames.mock.calls[0]![1].aborted).toBe(true);
+  await vi.waitFor(() => expect(suggestDraftNames.mock.calls[0]![1].aborted).toBe(true));
   reply.resolve({ names: { fr: "Late" } });
   await reply.promise;
   expect(input.value).toBe("");
