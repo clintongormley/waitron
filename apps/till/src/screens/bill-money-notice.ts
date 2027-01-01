@@ -127,6 +127,8 @@ interface BillOrderTotals {
   /** A sent Counter order shows its figures here but keeps refund actions inside Pay. */
   sentBalance?: BillBalance | null;
   balance: BillBalance | null;
+  /** Total and Still to pay show on a bill that owes, also with nothing paid on it. */
+  showsOwed?: boolean;
   /** Null while the box has not priced the draft. Undefined uses the saved total. */
   draftTotal?: string | null;
   refundOutcome?: string;
@@ -265,7 +267,8 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
         >
       </div>`
     : nothing;
-  if (!paid && !pending) return hasPayments ? html`${outcome}${history}` : outcome;
+  const owed = notice.showsOwed && compareDecimal(decimal(balance.outstanding), decimal("0")) > 0;
+  if (!paid && !pending && !owed) return hasPayments ? html`${outcome}${history}` : outcome;
   const { draftTotal } = notice;
   const total = draftTotal === undefined ? balance.total : draftTotal;
   const outstanding =

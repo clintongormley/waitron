@@ -179,7 +179,9 @@ export async function readOpenPage(
         )
       : undefined;
   const groups = groupBy(bills, (b) =>
-    b.departedAt || b.offTable ? b.workingOrderId : (b.partyId ?? b.workingOrderId),
+    b.departedAt || b.offTable || b.collectionStatus === "left_without_paying"
+      ? b.workingOrderId
+      : (b.partyId ?? b.workingOrderId),
   );
   const listed = [...groups].flatMap(([key, group]) => {
     if (query.staffId && !group.some((b) => b.staff.some((s) => s.id === query.staffId))) return [];

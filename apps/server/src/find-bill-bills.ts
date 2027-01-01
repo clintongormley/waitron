@@ -194,7 +194,8 @@ async function findBillsRelation(
       case when wo.status = 'placed' and s.id is not null
         and not exists(select 1 from sale_voids v where v.sale_id = s.id)
         and not exists(select 1 from sale_settlements ss where ss.sale_id = s.id)
-        then case when ud.id is null then 'waiting_for_payment' else 'left_without_paying' end
+        then case when ud.id is not null or (${onceLeft} and coalesce(p.state, 'closed') = 'closed')
+          then 'left_without_paying' else 'waiting_for_payment' end
         else null end as collection_candidate
     from working_orders wo
     left join reopened_money pay on pay.id = wo.id

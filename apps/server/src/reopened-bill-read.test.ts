@@ -19,6 +19,7 @@ import {
   send,
   statusOf,
   strandedPending,
+  takeContribution,
   type Answer,
 } from "./testing/bill-venue.js";
 import {
@@ -821,7 +822,11 @@ it("says a Counter order was once left unpaid, and keeps its name, also once reo
   expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
   await reopen(id);
   ok(await closeUnchanged(id));
-  expect(await row()).toMatchObject({ collectionStatus: "waiting_for_payment", ...left });
+  expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
+  expect((await openRowOf(id))?.bill).toMatchObject({ collectionStatus: "left_without_paying" });
+
+  await payInCash(venue, id, "18.00");
+  expect((await openRowOf(id))?.bill?.collectionStatus ?? null).toBeNull();
 });
 
 it.each([
@@ -846,7 +851,54 @@ describe("a finished table's reopened bill in the lists", () => {
     ok(await reopenInPlace(venue, bill.tabId));
     expect(await row()).toMatchObject({ offTable: { paidAt: null }, ...left });
     ok(await closeUnchanged(bill.tabId));
-    expect(await row()).toMatchObject({ collectionStatus: "waiting_for_payment", ...left });
+    expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
+  });
+
+  const listedBills = async (path: string) =>
+    (
+      ok(await get(path)) as unknown as {
+        rows: { workingOrderId?: string; bill?: Record<string, unknown> }[];
+      }
+    ).rows.map((row): Record<string, unknown> => row.bill ?? row);
+  const statusIn = async (path: string, billId: string) =>
+    (await listedBills(path)).find((row) => row.workingOrderId === billId)?.collectionStatus;
+
+  it("says each bill of a finished table was left without paying again, and keeps the table's own state while it is open", async () => {
+    const bill = await seatedWith(venue, TORTE);
+    const beside = await seatedWith(venue, TORTE);
+    venue.db.run(sql`update working_orders set party_id = ${bill.partyId}, bill_number = 2
+      where id = ${beside.tabId}`);
+    const leave = async (billId: string) => ok(await steps.leaveUnpaid(bill.partyId, billId));
+    const reopenAndClose = async (billId: string) => {
+      await reopen(billId);
+      ok(await closeUnchanged(billId));
+    };
+    await leave(bill.tabId);
+    await reopenAndClose(bill.tabId);
+    const listed = (billId: string) => statusIn("/api/transactions?type=open", billId);
+    expect(ok(await get(`/api/bills/${bill.tabId}`)).collectionStatus).toBe("waiting_for_payment");
+
+    await leave(bill.tabId);
+    await leave(beside.tabId);
+    for (const { tabId } of [bill, beside]) await reopenAndClose(tabId);
+    for (const { tabId } of [bill, beside]) expect(await listed(tabId)).toBe("left_without_paying");
+  });
+
+  it("says a part-paid bill was left without paying again, in Open and To pay, until it is paid", async () => {
+    const bill = await seatedWith(venue, TORTE);
+    await takeContribution(venue, bill.tabId, "5.00");
+    ok(await steps.leaveUnpaid(bill.partyId, bill.tabId));
+    const lists = ["/api/transactions?type=open", "/api/transactions?type=open&status=to-pay"];
+    const seen = () => Promise.all(lists.map((path) => statusIn(path, bill.tabId)));
+    const before = await seen();
+    expect(before).toEqual(["left_without_paying", "left_without_paying"]);
+    await reopen(bill.tabId);
+    ok(await closeUnchanged(bill.tabId));
+    expect(await seen()).toEqual(before);
+
+    await payInCash(venue, bill.tabId, "13.00");
+    expect(await statusOf(venue, bill.tabId)).toBe("settled");
+    expect(await seen()).toEqual([undefined, undefined]);
   });
 
   it("keeps its table and the time it was paid in Bills, alone in its row", async () => {

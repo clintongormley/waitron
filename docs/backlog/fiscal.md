@@ -1499,10 +1499,11 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   the receipt is from before a restore, a takeover by the spare or a change of producer, as the old box may have
   cancelled or credited it already.
 - A bill left unpaid, then reopened and closed still owing, is off the unpaid list until the next night leaves it again
-  (A2529). Until then its row in **Bills** does not say that it was left: it says "Nothing needed", or "Preparing" for
-  a Counter order (`find-bill-open-row.ts`). **Reopen bill** and
-  **Pay** are still in its window while nothing has been paid on it. With a part payment, a table's bill opens straight at **Pay**,
-  without **Reopen bill** (read, not run).
+  (A2529). In **Bills** it has a row of its own that says "Left without paying", also with a part payment, once its
+  table has finished or when it has no table; while its table is open, the table's own state shows. A Counter order is
+  also back on the Counter's waiting list until that night (read, not run). While such a bill is open again and none of
+  its dishes was marked served, **Bills** does not list it, as leaving it unpaid cancelled every dish (run; the same
+  on `main` before this change).
   A **paid** bill that a refund left owing is never left unpaid by the night that frees its table
   (A2759). Reopened and closed unchanged on a freed table, it is under **Paid** in **Bills**, not among the unpaid, and
   **Reopen bill** still takes the money (run).

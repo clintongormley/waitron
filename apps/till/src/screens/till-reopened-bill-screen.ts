@@ -437,6 +437,7 @@ export class TillReopenedBillScreen extends LitElement {
             ${this.#follow.render()} ${this.#dishes(bill, discount, takeOff)}
             ${billOrderTotals({
               balance: bill.balance,
+              showsOwed: true,
               takesPayment: !!this.keep && !this.moneyMoves,
               busy: this.busy,
               keeping: this.keeping,
