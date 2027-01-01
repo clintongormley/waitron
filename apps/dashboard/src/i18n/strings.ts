@@ -3359,10 +3359,12 @@ export const en = {
     "Scheduled backups are off because their saved settings could not be used",
   "backup.fault.timed_out.reason": "The storage did not answer in time.",
   "backup.fault.key_refused.reason": "The storage refused the access key.",
-  "backup.fault.disk_low.first": "Backup not made",
-  "backup.fault.disk_low.reason": "It needs {needed} free and the disk has {available}.",
-  "backup.fault.run_stopped.first": "The last backup stopped before reaching any destination",
-  "backup.fault.run_stopped.reason": "No new copy was saved. {cause}",
+  "backup.fault.disk_low.first": "The last backup wasn't saved because this box's disk is too full",
+  "backup.fault.disk_low.reason":
+    "This backup needed {needed} of free disk space, but only {available} was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time.",
+  "backup.fault.run_stopped.first": "The last backup failed before it was saved",
+  "backup.fault.run_stopped.reason":
+    "This backup wasn't saved to any destination. Existing backups aren't affected. {cause}",
   "backup.fault.stream_starting.first": "The live backup is starting",
   "backup.fault.stream_starting_spare.first": "The copy to the spare box is starting",
   "backup.fault.stream_stopped.first": "The live backup is stopped",
@@ -9106,11 +9108,13 @@ export const es: Record<StringKey, string> = {
     "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados",
   "backup.fault.timed_out.reason": "El almacenamiento no ha respondido a tiempo.",
   "backup.fault.key_refused.reason": "El almacenamiento ha rechazado la clave de acceso.",
-  "backup.fault.disk_low.first": "Copia no hecha",
-  "backup.fault.disk_low.reason": "Necesita {needed} libres y el disco tiene {available}.",
-  "backup.fault.run_stopped.first":
-    "La última copia de seguridad se detuvo antes de llegar a ningún destino",
-  "backup.fault.run_stopped.reason": "No se ha guardado ninguna copia nueva. {cause}",
+  "backup.fault.disk_low.first":
+    "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno",
+  "backup.fault.disk_low.reason":
+    "Esta copia necesitaba {needed} libres en el disco, pero solo había {available}. Libera espacio en el disco de este servidor. Las copias se reanudarán automáticamente a la próxima hora programada.",
+  "backup.fault.run_stopped.first": "La última copia de seguridad ha fallado antes de guardarse",
+  "backup.fault.run_stopped.reason":
+    "Esta copia no se ha guardado en ningún destino. Las copias que ya tienes no se ven afectadas. {cause}",
   "backup.fault.stream_starting.first": "La copia en directo se está iniciando",
   "backup.fault.stream_starting_spare.first":
     "La copia en el servidor de reserva se está iniciando",

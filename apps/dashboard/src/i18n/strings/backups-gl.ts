@@ -153,11 +153,13 @@ export const galicianBackups = {
     "As copias de seguridade programadas están desactivadas porque non se puideron usar os axustes gardados",
   "backup.fault.timed_out.reason": "O almacenamento non respondeu a tempo.",
   "backup.fault.key_refused.reason": "O almacenamento rexeitou a chave de acceso.",
-  "backup.fault.disk_low.first": "Non se fixo a copia de seguridade",
-  "backup.fault.disk_low.reason": "Precisa {needed} de espazo libre e no disco quedan {available}.",
-  "backup.fault.run_stopped.first":
-    "A última copia de seguridade detívose antes de chegar a ningún destino",
-  "backup.fault.run_stopped.reason": "Non se gardou ningunha copia nova. {cause}",
+  "backup.fault.disk_low.first":
+    "A última copia de seguridade non se gardou porque o disco deste servidor está demasiado cheo",
+  "backup.fault.disk_low.reason":
+    "Esta copia precisaba {needed} libres no disco, pero só había {available}. Libera espazo no disco deste servidor. As copias retomaranse automaticamente á seguinte hora programada.",
+  "backup.fault.run_stopped.first": "A última copia de seguridade fallou antes de gardarse",
+  "backup.fault.run_stopped.reason":
+    "Esta copia non se gardou en ningún destino. As copias que xa tes non se ven afectadas. {cause}",
   "backup.fault.stream_starting.first": "Estase a iniciar a copia en directo",
   "backup.fault.stream_starting_spare.first": "Estase a iniciar a copia no servidor de reserva",
   "backup.fault.stream_stopped.first": "A copia en directo está detida",

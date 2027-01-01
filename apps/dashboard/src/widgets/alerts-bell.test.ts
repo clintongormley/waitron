@@ -751,8 +751,8 @@ describe("backup refused for lack of room", () => {
       const message = q(el, "[data-test=alert-item]")!.textContent!;
       expect(message).toContain(
         locale === "en"
-          ? "Backup not made: it needs 6.3 GB free and the disk has 1.9 GB."
-          : "Copia no hecha: necesita 6,3 GB libres y el disco tiene 1,9 GB.",
+          ? "The last backup wasn't saved because this box's disk is too full. This backup needed 6.3 GB of free disk space, but only 1.9 GB was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time."
+          : "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno. Esta copia necesitaba 6,3 GB libres en el disco, pero solo había 1,9 GB. Libera espacio en el disco de este servidor. Las copias se reanudarán automáticamente a la próxima hora programada.",
       );
       const navigate = vi.fn();
       el.addEventListener("wt-alert-go-to", navigate);

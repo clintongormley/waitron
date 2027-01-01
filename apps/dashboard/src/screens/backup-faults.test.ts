@@ -88,19 +88,25 @@ describe("each block's first line and its button", () => {
     ],
     ["not-checked", "backups", "danger", `Backups to ${OFF_BOX} could not be checked`, "run_now"],
     ["new-storage", "backups", "warning", `No backup to ${OFF_BOX} yet`, "run_now"],
-    ["disk-low", "backups", "danger", "Backup not made", "open_box_status"],
+    [
+      "disk-low",
+      "backups",
+      "danger",
+      "The last backup wasn't saved because this box's disk is too full",
+      "open_box_status",
+    ],
     [
       "a backup stopped for another reason",
       "backups",
       "danger",
-      "The last backup stopped before reaching any destination",
+      "The last backup failed before it was saved",
       "run_now",
     ],
     [
       "a backup stopped with the box's own files missing",
       "backups",
       "danger",
-      "The last backup stopped before reaching any destination",
+      "The last backup failed before it was saved",
       null,
     ],
     ["continuous-stopped", "copy", "danger", "The live backup is stopped", "restart_copy"],
@@ -788,7 +794,8 @@ describe("the scheduled backup's row", () => {
     expect(front(STATES["disk-low"]).scheduled).toMatchObject({
       time: BEFORE,
       badge: "failed",
-      reason: "It needs 3.4 GB free and the disk has 1.2 GB.",
+      reason:
+        "This backup needed 3.4 GB of free disk space, but only 1.2 GB was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time.",
       places: [],
     });
   });
@@ -891,6 +898,23 @@ describe("the recovery pack's row", () => {
     expect(packButton).toBeNull();
   });
 });
+
+it.each([...LANGUAGES, "eu-ES"])(
+  "matches the full backup failure in the bell and on the page in %s",
+  (locale) => {
+    setLocale(locale);
+    for (const params of [
+      STATES["disk-low"].alerts[0]!.params,
+      { errorCode: "recovery.state_incomplete" },
+      { errorCode: "unknown" },
+    ]) {
+      const found = front({ alerts: [alert("backup.run_stopped", params)] });
+      expect(alertMessage("backup.run_stopped", params, locale)).toBe(
+        [found.line + ".", found.scheduled?.reason].join(" "),
+      );
+    }
+  },
+);
 
 describe("in all five languages", () => {
   // The languages, if any, whose words are the page's own and not the bell's.

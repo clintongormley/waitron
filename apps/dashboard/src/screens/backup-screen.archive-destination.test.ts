@@ -238,9 +238,14 @@ describe("each place's row", () => {
 
   const NOWHERE = { ...TWO, backupStatus: { configured: true as const, destinations: [] } };
   const TRIES_AGAIN =
-    "No new copy was saved. Waitron tries again at the next scheduled backup. If this message stays, this is a fault in Waitron or this box.";
+    "This backup wasn't saved to any destination. Existing backups aren't affected. Backups will restart automatically at the next scheduled time.";
   it.each<[string, string, Partial<BackupStatusView>, string[]]>([
-    ["a full disk", "backup.staging_space_low", {}, ["Failed", "Backup not made."]],
+    [
+      "a full disk",
+      "backup.staging_space_low",
+      {},
+      ["Failed", "The last backup wasn't saved because this box's disk is too full."],
+    ],
     ["another stop", "unknown", {}, ["Failed", TRIES_AGAIN]],
     ["changed settings, which is no fault", "backup.settings_changed", {}, []],
     ["a full disk, with no place set up", "backup.staging_space_low", NOWHERE, []],

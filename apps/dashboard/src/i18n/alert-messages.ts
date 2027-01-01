@@ -365,27 +365,29 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES": "Ha fallat l’última còpia de seguretat {destination:backup_destination}.",
   },
   "backup.run_stopped": {
-    en: "The last backup stopped before reaching any destination, so no new copy was saved. Sales continue. {errorCode:backup_stop}",
-    es: "La última copia de seguridad se detuvo antes de llegar a ningún destino, así que no se ha guardado ninguna copia nueva. Las ventas continúan. {errorCode:backup_stop}",
+    en: "The last backup failed before it was saved. This backup wasn't saved to any destination. Existing backups aren't affected. {errorCode:backup_stop}",
+    es: "La última copia de seguridad ha fallado antes de guardarse. Esta copia no se ha guardado en ningún destino. Las copias que ya tienes no se ven afectadas. {errorCode:backup_stop}",
     "eu-ES":
-      "Azken segurtasun-kopia helmuga batera iritsi baino lehen gelditu da. Ez da kopia berririk gorde. Salmentek aurrera jarraitzen dute. {errorCode:backup_stop}",
+      "Azken segurtasun-kopiak huts egin du gorde aurretik. Kopia hau ez da inongo helmugatan gorde. Lehendik dauden kopiei ez die eragin. {errorCode:backup_stop}",
     "gl-ES":
-      "A última copia de seguridade detívose antes de chegar a ningún destino. Non se gardou ningunha copia nova. As vendas continúan. {errorCode:backup_stop}",
+      "A última copia de seguridade fallou antes de gardarse. Esta copia non se gardou en ningún destino. As copias que xa tes non se ven afectadas. {errorCode:backup_stop}",
     "ca-ES":
-      "L’última còpia de seguretat es va aturar abans d’arribar a cap destinació. No s’ha desat cap còpia nova. Les vendes continuen. {errorCode:backup_stop}",
+      "L’última còpia de seguretat ha fallat abans de desar-se. Aquesta còpia no s’ha desat en cap destinació. Les còpies que ja tens no es veuen afectades. {errorCode:backup_stop}",
     "ca-ES-valencia":
-      "L’última còpia de seguretat es va parar abans d’arribar a cap destinació. No s’ha guardat cap còpia nova. Les vendes continuen. {errorCode:backup_stop}",
+      "L’última còpia de seguretat ha fallat abans de guardar-se. Esta còpia no s’ha guardat en cap destinació. Les còpies que ja tens no es veuen afectades. {errorCode:backup_stop}",
     variants: {
       spaceLow: {
         mode: "replace",
-        en: "Backup not made: it needs {neededBytes:bytes} free and the disk has {availableBytes:bytes}.",
-        es: "Copia no hecha: necesita {neededBytes:bytes} libres y el disco tiene {availableBytes:bytes}.",
+        en: "The last backup wasn't saved because this box's disk is too full. This backup needed {neededBytes:bytes} of free disk space, but only {availableBytes:bytes} was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time.",
+        es: "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno. Esta copia necesitaba {neededBytes:bytes} libres en el disco, pero solo había {availableBytes:bytes}. Libera espacio en el disco de este servidor. Las copias se reanudarán automáticamente a la próxima hora programada.",
         "eu-ES":
-          "Ez da segurtasun-kopiarik egin. {neededBytes:bytes} behar dira libre eta diskoan {availableBytes:bytes} daude libre.",
+          "Azken segurtasun-kopia ez da gorde zerbitzari honen diskoa beteegia dagoelako. Kopia honek {neededBytes:bytes} behar zituen libre diskoan, baina {availableBytes:bytes} baino ez zeuden libre. Askatu lekua zerbitzari honen diskoan. Segurtasun-kopiak automatikoki berrabiaraziko dira programatutako hurrengo orduan.",
         "gl-ES":
-          "Non se fixo a copia de seguridade. Precisa {neededBytes:bytes} de espazo libre e no disco quedan {availableBytes:bytes}.",
+          "A última copia de seguridade non se gardou porque o disco deste servidor está demasiado cheo. Esta copia precisaba {neededBytes:bytes} libres no disco, pero só había {availableBytes:bytes}. Libera espazo no disco deste servidor. As copias retomaranse automaticamente á seguinte hora programada.",
         "ca-ES":
-          "Còpia no feta: calen {neededBytes:bytes} lliures i el disc en té {availableBytes:bytes}.",
+          "L’última còpia de seguretat no s’ha desat perquè el disc d’aquest servidor és massa ple. A la còpia li calien {neededBytes:bytes} lliures al disc, però només n’hi havia {availableBytes:bytes}. Allibera espai al disc d’aquest servidor. Les còpies es reprendran automàticament a la pròxima hora programada.",
+        "ca-ES-valencia":
+          "L’última còpia de seguretat no s’ha guardat perquè el disc d’este servidor està massa ple. A la còpia li calien {neededBytes:bytes} lliures al disc, però només n’hi havia {availableBytes:bytes}. Allibera espai al disc d’este servidor. Les còpies es reprendran automàticament a la pròxima hora programada.",
       },
     },
   },
@@ -3089,29 +3091,22 @@ export const ALERT_WORDS: Readonly<
   backup_stop: {
     words: {
       "recovery.state_incomplete": {
-        en: "Some of the box's own files that every backup must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.",
-        es: "Faltan algunos archivos propios del servidor que toda copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.",
+        en: "Files that every backup must include are missing from this box.",
+        es: "Faltan en este servidor archivos que toda copia debe incluir.",
         "eu-ES":
-          "Segurtasun-kopia guztietan sartu beharreko Waitron zerbitzariaren fitxategi batzuk falta dira. Akatsa Waitronen edo zerbitzariaren diskoan dago, edo beste programa batek ezabatu ditu.",
-        "gl-ES":
-          "Faltan ficheiros do servidor que deben incluírse en todas as copias de seguridade. É un fallo de Waitron ou do disco deste servidor, ou ben os eliminou outro programa.",
-        "ca-ES":
-          "Falten fitxers del servidor que tota còpia ha d’incloure. És una fallada de Waitron o del disc d’aquest servidor, o bé els ha eliminat un altre programa.",
-        "ca-ES-valencia":
-          "Falten fitxers del servidor que tota còpia ha d’incloure. És una fallada de Waitron o del disc d’este servidor, o bé els ha eliminat un altre programa.",
+          "Segurtasun-kopia guztietan sartu beharreko fitxategiak falta dira zerbitzari honetan.",
+        "gl-ES": "Faltan neste servidor ficheiros que toda copia debe incluír.",
+        "ca-ES": "Falten fitxers del servidor que tota còpia ha d’incloure.",
+        "ca-ES-valencia": "Falten fitxers del servidor que tota còpia ha d’incloure.",
       },
     },
     otherwise: {
-      en: "Waitron tries again at the next scheduled backup. If this message stays, this is a fault in Waitron or this box.",
-      es: "Waitron lo vuelve a intentar en la próxima copia programada. Si el mensaje sigue, es un fallo de Waitron o de este servidor.",
-      "eu-ES":
-        "Waitron hurrengo segurtasun-kopia programatuan saiatuko da berriro. Mezuak hor jarraitzen badu, akatsa Waitronen edo Waitron zerbitzari honetan dago.",
-      "gl-ES":
-        "Waitron volve tentalo na próxima copia programada. Se o aviso continúa, é un fallo de Waitron ou deste servidor.",
-      "ca-ES":
-        "Waitron ho torna a provar amb la pròxima còpia programada. Si el missatge continua apareixent, és una fallada de Waitron o d’aquest servidor.",
-      "ca-ES-valencia":
-        "Waitron ho torna a provar amb la pròxima còpia programada. Si el missatge continua apareixent, és una fallada de Waitron o d’este servidor.",
+      en: "Backups will restart automatically at the next scheduled time.",
+      es: "Las copias se reanudarán automáticamente a la próxima hora programada.",
+      "eu-ES": "Segurtasun-kopiak automatikoki berrabiaraziko dira programatutako hurrengo orduan.",
+      "gl-ES": "As copias retomaranse automaticamente á seguinte hora programada.",
+      "ca-ES": "Les còpies es reprendran automàticament a la pròxima hora programada.",
+      "ca-ES-valencia": "Les còpies es reprendran automàticament a la pròxima hora programada.",
     },
   },
   sealed_state: {

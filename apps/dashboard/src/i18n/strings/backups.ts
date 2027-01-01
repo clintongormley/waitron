@@ -132,11 +132,13 @@ export const catalanBackups = {
     "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats",
   "backup.fault.timed_out.reason": "L’emmagatzematge no ha respost a temps.",
   "backup.fault.key_refused.reason": "L’emmagatzematge ha rebutjat la clau d’accés.",
-  "backup.fault.disk_low.first": "Còpia no feta",
-  "backup.fault.disk_low.reason": "Calen {needed} lliures i el disc en té {available}.",
-  "backup.fault.run_stopped.first":
-    "L’última còpia de seguretat es va aturar abans d’arribar a cap destinació",
-  "backup.fault.run_stopped.reason": "No s’ha desat cap còpia nova. {cause}",
+  "backup.fault.disk_low.first":
+    "L’última còpia de seguretat no s’ha desat perquè el disc d’aquest servidor és massa ple",
+  "backup.fault.disk_low.reason":
+    "A la còpia li calien {needed} lliures al disc, però només n’hi havia {available}. Allibera espai al disc d’aquest servidor. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.run_stopped.first": "L’última còpia de seguretat ha fallat abans de desar-se",
+  "backup.fault.run_stopped.reason":
+    "Aquesta còpia no s’ha desat en cap destinació. Les còpies que ja tens no es veuen afectades. {cause}",
   "backup.fault.stream_starting.first": "La còpia en directe s’està iniciant",
   "backup.fault.stream_starting_spare.first": "La còpia al servidor de reserva s’està iniciant",
   "backup.fault.stream_stopped.first": "La còpia en directe està aturada",
@@ -395,9 +397,13 @@ export const valencianBackups = {
   "backup.fault.cloud_disconnected.first": "Este servidor ja no està connectat a Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats",
-  "backup.fault.run_stopped.first":
-    "L’última còpia de seguretat es va parar abans d’arribar a cap destinació",
-  "backup.fault.run_stopped.reason": "No s’ha guardat cap còpia nova. {cause}",
+  "backup.fault.disk_low.first":
+    "L’última còpia de seguretat no s’ha guardat perquè el disc d’este servidor està massa ple",
+  "backup.fault.disk_low.reason":
+    "A la còpia li calien {needed} lliures al disc, però només n’hi havia {available}. Allibera espai al disc d’este servidor. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.run_stopped.first": "L’última còpia de seguretat ha fallat abans de guardar-se",
+  "backup.fault.run_stopped.reason":
+    "Esta còpia no s’ha guardat en cap destinació. Les còpies que ja tens no es veuen afectades. {cause}",
   "backup.fault.stream_stopped.first": "La còpia en directe està parada",
   "backup.fault.stream_refused.reason":
     "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat.",

@@ -158,11 +158,13 @@ export const basqueBackups = {
     "Programatutako kopiak desaktibatuta daude ezin izan direlako gordetako ezarpenak erabili",
   "backup.fault.timed_out.reason": "Biltegiak ez du garaiz erantzun.",
   "backup.fault.key_refused.reason": "Biltegiak sarbide-gakoa ukatu du.",
-  "backup.fault.disk_low.first": "Ez da segurtasun-kopiarik egin",
-  "backup.fault.disk_low.reason": "{needed} behar dira libre eta diskoan {available} daude libre.",
-  "backup.fault.run_stopped.first":
-    "Azken segurtasun-kopia gelditu egin da ezein helmugatara iritsi aurretik",
-  "backup.fault.run_stopped.reason": "Ez da kopia berririk gorde. {cause}",
+  "backup.fault.disk_low.first":
+    "Azken segurtasun-kopia ez da gorde zerbitzari honen diskoa beteegia dagoelako",
+  "backup.fault.disk_low.reason":
+    "Kopia honek {needed} behar zituen libre diskoan, baina {available} baino ez zeuden libre. Askatu lekua zerbitzari honen diskoan. Segurtasun-kopiak automatikoki berrabiaraziko dira programatutako hurrengo orduan.",
+  "backup.fault.run_stopped.first": "Azken segurtasun-kopiak huts egin du gorde aurretik",
+  "backup.fault.run_stopped.reason":
+    "Kopia hau ez da inongo helmugatan gorde. Lehendik dauden kopiei ez die eragin. {cause}",
   "backup.fault.stream_starting.first": "Zuzeneko kopia abiarazten ari da",
   "backup.fault.stream_starting_spare.first":
     "Ordezko Waitron zerbitzarirako kopia abiarazten ari da",

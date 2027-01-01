@@ -1247,14 +1247,14 @@ describe("a backup destination named in words", () => {
 
 describe("a backup that stopped before reaching any destination", () => {
   const LEAD_EN =
-    "The last backup stopped before reaching any destination, so no new copy was saved. Sales continue.";
+    "The last backup failed before it was saved. This backup wasn't saved to any destination. Existing backups aren't affected.";
   const LEAD_ES =
-    "La última copia de seguridad se detuvo antes de llegar a ningún destino, así que no se ha guardado ninguna copia nueva. Las ventas continúan.";
+    "La última copia de seguridad ha fallado antes de guardarse. Esta copia no se ha guardado en ningún destino. Las copias que ya tienes no se ven afectadas.";
 
   it("explains the backup shortfall in the bell when the sizes round alike", () => {
     const params = { spaceLow: true, neededBytes: 1_020_000_000, availableBytes: 1_000_000_000 };
     expect(alertMessage("backup.run_stopped", params, "es-ES")).toBe(
-      "Copia no hecha. Hay menos espacio libre del que necesita la copia (alrededor de 1 GB).",
+      "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno. Hay menos espacio libre del que necesita la copia (alrededor de 1 GB).",
     );
   });
 
@@ -1266,10 +1266,10 @@ describe("a backup that stopped before reaching any destination", () => {
       availableBytes: 1_900_000_000,
     };
     expect(alertMessage("backup.run_stopped", params, "en")).toBe(
-      "Backup not made: it needs 6.3 GB free and the disk has 1.9 GB.",
+      "The last backup wasn't saved because this box's disk is too full. This backup needed 6.3 GB of free disk space, but only 1.9 GB was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time.",
     );
     expect(alertMessage("backup.run_stopped", params, "es")).toBe(
-      "Copia no hecha: necesita 6,3 GB libres y el disco tiene 1,9 GB.",
+      "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno. Esta copia necesitaba 6,3 GB libres en el disco, pero solo había 1,9 GB. Libera espacio en el disco de este servidor. Las copias se reanudarán automáticamente a la próxima hora programada.",
     );
   });
 
@@ -1282,30 +1282,30 @@ describe("a backup that stopped before reaching any destination", () => {
   it("draws a dash for each size a space refusal does not carry", () => {
     const params = { errorCode: "backup.staging_space_low", spaceLow: true };
     expect(alertMessage("backup.run_stopped", params, "en")).toBe(
-      "Backup not made: it needs — free and the disk has —.",
+      "The last backup wasn't saved because this box's disk is too full. This backup needed — of free disk space, but only — was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time.",
     );
     expect(alertMessage("backup.run_stopped", params, "es")).toBe(
-      "Copia no hecha: necesita — libres y el disco tiene —.",
+      "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno. Esta copia necesitaba — libres en el disco, pero solo había —. Libera espacio en el disco de este servidor. Las copias se reanudarán automáticamente a la próxima hora programada.",
     );
   });
 
-  it("says files every backup must include are missing, and that this is a fault", () => {
+  it("says files every backup must include are missing, without guessing why", () => {
     const params = { errorCode: "recovery.state_incomplete" };
     expect(alertMessage("backup.run_stopped", params, "en")).toBe(
-      `${LEAD_EN} Some of the box's own files that every backup must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.`,
+      `${LEAD_EN} Files that every backup must include are missing from this box.`,
     );
     expect(alertMessage("backup.run_stopped", params, "es")).toBe(
-      `${LEAD_ES} Faltan algunos archivos propios del servidor que toda copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.`,
+      `${LEAD_ES} Faltan en este servidor archivos que toda copia debe incluir.`,
     );
   });
 
-  it("says any other cause is retried at the next backup and is otherwise a fault, never showing the raw code", () => {
+  it("says any other cause is retried at the next backup, never showing the raw code", () => {
     const params = { errorCode: "unknown" };
     expect(alertMessage("backup.run_stopped", params, "en")).toBe(
-      `${LEAD_EN} Waitron tries again at the next scheduled backup. If this message stays, this is a fault in Waitron or this box.`,
+      `${LEAD_EN} Backups will restart automatically at the next scheduled time.`,
     );
     expect(alertMessage("backup.run_stopped", params, "es")).toBe(
-      `${LEAD_ES} Waitron lo vuelve a intentar en la próxima copia programada. Si el mensaje sigue, es un fallo de Waitron o de este servidor.`,
+      `${LEAD_ES} Las copias se reanudarán automáticamente a la próxima hora programada.`,
     );
   });
 });
@@ -1918,7 +1918,11 @@ describe("regional backup and box alerts", () => {
         },
         locale,
       ),
-    ).toBe("Còpia no feta: calen 2,5 GB lliures i el disc en té 500 MB.");
+    ).toBe(
+      locale === "ca-ES"
+        ? "L’última còpia de seguretat no s’ha desat perquè el disc d’aquest servidor és massa ple. A la còpia li calien 2,5 GB lliures al disc, però només n’hi havia 500 MB. Allibera espai al disc d’aquest servidor. Les còpies es reprendran automàticament a la pròxima hora programada."
+        : "L’última còpia de seguretat no s’ha guardat perquè el disc d’este servidor està massa ple. A la còpia li calien 2,5 GB lliures al disc, però només n’hi havia 500 MB. Allibera espai al disc d’este servidor. Les còpies es reprendran automàticament a la pròxima hora programada.",
+    );
   });
 
   it.each(["ca-ES", "ca-ES-valencia"] as const)("names missing recovery files in %s", (locale) => {
@@ -1928,7 +1932,7 @@ describe("regional backup and box alerts", () => {
   });
 
   it.each([
-    ["backup.run_stopped", {}, /No s’ha guardat cap còpia nova/],
+    ["backup.run_stopped", {}, /Esta còpia no s’ha guardat en cap destinació/],
     ["backup.disabled", {}, /No es guarda cap còpia de les teues dades/],
     ["backup.disabled", { toSpare: true }, /No es guarda cap còpia al dia de les teues dades/],
     ["backup.sealed_state_failed", {}, /que guarda amb les teues dades.*no s’han guardat mai/],
