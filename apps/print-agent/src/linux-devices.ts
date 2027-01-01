@@ -48,12 +48,6 @@ export const BLUETOOTH_RECHECK_MS = 30_000;
 /** How often the process asks `checkBluetooth()`; the check itself decides whether to list. */
 export const BLUETOOTH_CHECK_TICK_MS = 5_000;
 const LIST_TIMEOUT_MS = 3_000;
-/** A Bluetooth job is resolved against a paired listing started this recently rather than a new
- * one, so a pull's jobs do not each wait on BlueZ. A printer unpaired outside this agent within that
- * time still resolves as attached. */
-export const PAIRED_REUSE_MS = 10_000;
-
-type LocalDevice = VisibleDevice & { devicePath: string };
 
 export type LinuxDevices = Pick<
   Host,
@@ -94,8 +88,6 @@ export function createLinuxDevices(
   let listedAt = -Infinity;
   let listing: Promise<BluetoothDevice[]> | undefined;
   let listingForgets = 0;
-  let recentPaired:
-    { startedAt: number; forgetsBefore: number; devices: BluetoothDevice[] } | undefined;
   let forgets = 0;
   let lastScanFailure: string | undefined;
 
@@ -108,16 +100,12 @@ export function createLinuxDevices(
   };
 
   const listPaired = async (): Promise<BluetoothDevice[]> => {
-    const startedAt = steadyNow();
-    const forgetsBefore = forgets;
-    listedAt = startedAt;
+    listedAt = steadyNow();
     try {
       const paired = await bluetooth.paired();
       record({ available: true });
-      recentPaired = { startedAt, forgetsBefore, devices: paired };
       return paired;
     } catch (error) {
-      recentPaired = undefined;
       record(classifyBluetoothFailure(error));
       throw error;
     }
@@ -138,29 +126,15 @@ export function createLinuxDevices(
 
   const usb = (): Promise<UsbPrinter[]> => readUsbPrinters(sysfsRoot, devRoot);
 
-  const toLocal = (paired: BluetoothDevice[]): LocalDevice[] =>
+  const visibleBluetooth = (paired: BluetoothDevice[]): VisibleDevice[] =>
     paired
       .filter((d) => isBluetoothAddress(d.mac))
       .map((d) => ({
         transport: "bluetooth",
         localKey: d.mac,
         ...(d.name !== undefined ? { model: d.name } : {}),
-        devicePath: d.mac,
       }));
-  // A listing that started before a forget finished may still hold the forgotten printer, and one
-  // that started before a pairing may lack the new one, so a job the recent listing cannot serve
-  // runs a listing of its own rather than joining one already running.
-  const pairedFor = async (mac: string | null): Promise<LocalDevice[]> => {
-    const recent = recentPaired;
-    const reusable =
-      recent !== undefined &&
-      recent.forgetsBefore === forgets &&
-      steadyNow() - recent.startedAt < PAIRED_REUSE_MS &&
-      recent.devices.some((d) => d.mac === mac);
-    return toLocal(reusable ? recent.devices : await listPaired());
-  };
-
-  const dropPath = (d: LocalDevice): VisibleDevice => ({
+  const dropPath = (d: UsbPrinter): VisibleDevice => ({
     transport: d.transport,
     localKey: d.localKey,
     ...(d.make !== undefined ? { make: d.make } : {}),
@@ -184,7 +158,7 @@ export function createLinuxDevices(
           : sharedListing().catch(() => []);
       const usbDevices = (await usb()).map(dropPath);
       const paired = await listing;
-      const btDevices = toLocal(paired).map(dropPath);
+      const btDevices = visibleBluetooth(paired);
       return [...usbDevices, ...btDevices];
     },
 
@@ -267,12 +241,13 @@ export function createLinuxDevices(
           devicePath: null,
         };
       }
-      // Only the matching transport's list is consulted, so a USB job never reaches the radio.
-      const local: LocalDevice[] = await (job.transport === "bluetooth"
-        ? pairedFor(job.localKey)
-        : usb());
-      const match = local.find((d) => d.localKey === job.localKey);
-      if (match === undefined) {
+      const devicePath =
+        job.transport === "bluetooth"
+          ? job.localKey !== null && isBluetoothAddress(job.localKey)
+            ? job.localKey
+            : undefined
+          : (await usb()).find((d) => d.localKey === job.localKey)?.devicePath;
+      if (devicePath === undefined) {
         throw new PrintSendError(
           "print_job.could_not_connect",
           new Error(`device ${job.localKey} not attached`),
@@ -283,7 +258,7 @@ export function createLinuxDevices(
         transport: job.transport,
         host: null,
         port: null,
-        devicePath: match.devicePath,
+        devicePath,
       };
     },
   };
