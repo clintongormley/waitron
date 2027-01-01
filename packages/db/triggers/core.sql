@@ -2036,11 +2036,7 @@ BEGIN
       WHERE json_extract(new.made_from, '$[1]."' || was.key || '"') IS NOT was.value
     ))
   ON CONFLICT (kind, item_id, field, language) DO UPDATE
-    SET made_from = json_patch(excluded.made_from, translation_sources.made_from)
-    WHERE EXISTS (
-      SELECT 1 FROM json_each(excluded.made_from)
-      WHERE json_type(translation_sources.made_from, '$."' || key || '"') IS NULL
-    );
+    SET made_from = json_patch(excluded.made_from, translation_sources.made_from);
 END;
 --> statement-breakpoint
 -- A map that is not valid JSON is skipped, so no name's save is refused here.
