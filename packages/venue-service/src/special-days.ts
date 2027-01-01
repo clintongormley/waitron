@@ -597,11 +597,8 @@ async function assertDatesFree(
     }
 }
 
-async function requireSpecialDay(tx: Transaction, id: string) {
-  const [row] = await tx.select().from(specialDays).where(eq(specialDays.id, id));
-  if (row === undefined) throw new AppError("special_day.not_found", { specialDayId: id });
-  return row;
-}
+const missingSpecialDay = (specialDayId: string) =>
+  new AppError("special_day.not_found", { specialDayId });
 
 const storedDate = (row: {
   date: LocalDate;
@@ -633,7 +630,7 @@ export async function readSpecialDay(
   pressed?: LocalDate,
 ): Promise<SpecialDayDetail> {
   const day = await specialDayOccurrences(tx, id, pressed);
-  if (!day) throw new AppError("special_day.not_found", { specialDayId: id });
+  if (!day) throw missingSpecialDay(id);
   const detail: SpecialDayDetail = {
     id,
     name: day.name,
@@ -842,7 +839,11 @@ export async function deleteSpecialDay(
   expectedClockRevision: number,
 ): Promise<void> {
   await writeHours(tx, { at, changeKind: "time", expectedClockRevision }, async () => {
-    await requireSpecialDay(tx, id);
+    const [day] = await tx
+      .select({ id: specialDays.id })
+      .from(specialDays)
+      .where(eq(specialDays.id, id));
+    if (!day) throw missingSpecialDay(id);
     await tx.delete(specialDays).where(eq(specialDays.id, id));
   });
 }
