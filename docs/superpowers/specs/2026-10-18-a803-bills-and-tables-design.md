@@ -143,9 +143,10 @@ Boards 08–10.
   around line 380.) The kitchen gets a MOVED notice for the dishes that changed table only.
   _(2026-11-04: that "Today" describes the time before A803 slice 4b, which lifted the block for a move to a table; only the counter still refuses.)_
   **2027-01-01.** [A2769 §5](2027-01-01-a2769-simpler-prep-stations-design.md#5-kitchen-tickets-and-the-pass)
-  proposes using the ordinary move rule for splits. In the split-table trial, each staying bill
-  generated a slip at each station printing its dishes and each affected dish generated a notice.
-  The owner’s decision on that volume is pending.
+  replaces the earlier split rule. The owner asked “show me the slips,i want to understand” and,
+  after seeing both versions, chose “The simple rule (Recommended)” (watcher, 17:18).
+  Each station printing MOVED slips gets one per staying bill with dishes still to serve there.
+  Each affected dish gets its own screen notice with its own **Got it**, even with printing off.
 - Guest counts for both tables are set in the same window.
 - The four awkward cases (owner, 2026-10-18, "Yes"):
   1. **A part-paid bill** can go whole, payments and all. Its paid portions cannot be picked off on
