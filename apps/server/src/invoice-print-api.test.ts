@@ -1,3 +1,4 @@
+import { runAgentOnce } from "@waitron/printing/src/testing/run-agent-once.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { readSettings, VENUE_SETTINGS } from "@waitron/db";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -28,7 +29,6 @@ import {
   claimPrintJobs,
   resendPrintJob,
   reportPrintJob,
-  runAgentOnce,
   MAX_DELIVERY_ATTEMPTS,
   PRINTER_DELETED,
 } from "@waitron/printing";

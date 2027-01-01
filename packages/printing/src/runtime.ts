@@ -1,12 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import { claimRows, nowIso, standingDeparture, type Transaction } from "@waitron/db";
-import {
-  isPrintSendFailureCode,
-  printSendFailureCode,
-  type PrintTransport,
-  type PrinterTarget,
-  type Transport,
-} from "@waitron/print-agent";
+import { isPrintSendFailureCode, type PrintTransport } from "@waitron/print-agent";
 
 /** Jobs handled per demo delivery pass. */
 export const PULL_BATCH_LIMIT = 50;
@@ -21,26 +15,6 @@ export const PRINT_RETRY_MAX_WAIT_MS = Math.max(...PRINT_RETRY_WAITS_MS);
 export const PRINT_JOB_LEASE_MS = 60_000;
 
 export const DRAWER_QUEUE_WAIT_MS = 30_000;
-
-export interface AgentRuntimeDeps {
-  tx: Transaction;
-  /** Not an eligibility filter: it is stamped into `claimed_by`, and only the claimer may report. */
-  agentId: string;
-  /** The device keys (USB serials, Bluetooth MACs) the agent reports it can deliver a job to now
-   * (its `visible` list). A usb/bluetooth printer is eligible only when its `local_key` is one of
-   * these. */
-  visibleKeys: string[];
-  transport: Transport;
-}
-
-export interface AgentRunResult {
-  /** Jobs claimed this batch. */
-  claimed: number;
-  /** Of those, delivered (marked `done`). */
-  delivered: number;
-  /** Of those, failed (marked `failed`, attempts bumped). */
-  failed: number;
-}
 
 /** A `type`, not an `interface`, so it satisfies `claimRows`'s `Record<string, unknown>` constraint. */
 export type ClaimedJob = {
@@ -310,40 +284,4 @@ export async function reportPrintJob(
       and not exists (select 1 from invoice_deliveries d where d.print_job_id = print_jobs.id)
     returning print_jobs.id`);
   return { updated: result.rows.length > 0 };
-}
-
-export async function runAgentOnce(deps: AgentRuntimeDeps): Promise<AgentRunResult> {
-  const { tx, agentId, visibleKeys, transport } = deps;
-
-  const claimed = await claimPrintJobs(tx, agentId, { visibleKeys });
-
-  let delivered = 0;
-  let failed = 0;
-  for (const job of claimed) {
-    const target: PrinterTarget = {
-      id: job.printer_id,
-      transport: job.transport,
-      host: job.host,
-      port: job.port,
-      devicePath: job.local_key,
-    };
-    // Only the send is inside the `try`: a refused `done` report is not a delivery failure, so it
-    // must not use up an attempt or record a printer error.
-    try {
-      // `ClaimedJob.payload` is typed `Buffer`, but this raw read delivers a plain `Uint8Array`
-      // (measured 2026-09-22).
-      await transport.send(target, new Uint8Array(job.payload));
-    } catch (error) {
-      await reportPrintJob(tx, {
-        agentId,
-        jobId: job.id,
-        outcome: { status: "failed", error: printSendFailureCode(error) },
-      });
-      failed += 1;
-      continue;
-    }
-    await reportPrintJob(tx, { agentId, jobId: job.id, outcome: { status: "done" } });
-    delivered += 1;
-  }
-  return { claimed: claimed.length, delivered, failed };
 }
