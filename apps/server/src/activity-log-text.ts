@@ -16,6 +16,28 @@ export function activityText(
 ) {
   const words = activityWords[locale];
   switch (entry.kind) {
+    case "person.email_changed":
+      return {
+        group: "staff",
+        sentence: words.emailChanged(entry.subjectPersonName ?? words.staffMember),
+      };
+    case "job_role.created":
+    case "job_role.hidden":
+    case "job_role.deleted":
+      return { group: "staff", sentence: words[entry.kind](entry.data.name) };
+    case "job_role.renamed":
+      return { group: "staff", sentence: words.staffRenamed(entry.data.from, entry.data.to) };
+    case "job_role.member_added":
+    case "job_role.member_removed":
+      return {
+        group: "staff",
+        sentence: words[entry.kind](entry.subjectPersonName ?? words.staffMember, entry.data.name),
+      };
+    case "roster.week_copied":
+      return {
+        group: "staff",
+        sentence: words.copied(entry.data.shifts, formatAbsoluteDate(entry.data.week, locale)),
+      };
     case "party.allergy_answered": {
       const { answer, guestCount, customer } = entry.data;
       const number = names?.orders.get(entry.subjectId);

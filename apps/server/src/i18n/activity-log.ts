@@ -1,7 +1,34 @@
 import type { SupportedLocale } from "@waitron/shared";
 
+const catalanStaff = {
+  staffMember: "una persona",
+  emailChanged: (who: string) => `Correu de ${who} canviat`,
+  "job_role.created": (role: string) => `Rol de personal ${role} creat`,
+  "job_role.hidden": (role: string) => `Rol de personal ${role} ocultat`,
+  "job_role.deleted": (role: string) => `Rol de personal ${role} eliminat`,
+  staffRenamed: (from: string, to: string) => `Rol de personal ${from} reanomenat: ${to}`,
+  "job_role.member_added": (who: string, role: string) =>
+    `Rol de personal ${role} assignat a ${who}`,
+  "job_role.member_removed": (who: string, role: string) =>
+    `Rol de personal ${role} retirat a ${who}`,
+  copied: (count: number, date: string) =>
+    `${count} ${count === 1 ? "torn copiat" : "torns copiats"} a la setmana del ${date}`,
+};
+
 export const activityWords = {
   "en-GB": {
+    staffMember: "a staff member",
+    emailChanged: (who: string) => `Changed ${who}'s email`,
+    "job_role.created": (role: string) => `Created the staff role ${role}`,
+    "job_role.hidden": (role: string) => `Hid the staff role ${role}`,
+    "job_role.deleted": (role: string) => `Deleted the staff role ${role}`,
+    staffRenamed: (from: string, to: string) => `Renamed the staff role ${from} to ${to}`,
+    "job_role.member_added": (who: string, role: string) =>
+      `Added ${who} to the staff role ${role}`,
+    "job_role.member_removed": (who: string, role: string) =>
+      `Removed ${who} from the staff role ${role}`,
+    copied: (count: number, date: string) =>
+      `Copied ${count} ${count === 1 ? "shift" : "shifts"} to the week of ${date}`,
     guest: "Guest",
     phone: "On their own phone",
     order: "order",
@@ -75,6 +102,17 @@ export const activityWords = {
     download: "Downloaded a backup",
   },
   "es-ES": {
+    staffMember: "una persona",
+    emailChanged: (who: string) => `Correo de ${who} cambiado`,
+    "job_role.created": (role: string) => `Rol de personal ${role} creado`,
+    "job_role.hidden": (role: string) => `Rol de personal ${role} ocultado`,
+    "job_role.deleted": (role: string) => `Rol de personal ${role} eliminado`,
+    staffRenamed: (from: string, to: string) => `Rol de personal ${from} renombrado: ${to}`,
+    "job_role.member_added": (who: string, role: string) => `Rol de personal ${role} dado a ${who}`,
+    "job_role.member_removed": (who: string, role: string) =>
+      `Rol de personal ${role} quitado a ${who}`,
+    copied: (count: number, date: string) =>
+      `${count} ${count === 1 ? "turno copiado" : "turnos copiados"} a la semana del ${date}`,
     guest: "Cliente",
     phone: "Desde su móvil",
     order: "pedido",
@@ -148,6 +186,7 @@ export const activityWords = {
     download: "Copia de seguridad descargada",
   },
   "ca-ES": {
+    ...catalanStaff,
     guest: "Client",
     phone: "Des del seu mòbil",
     order: "comanda",
@@ -222,6 +261,7 @@ export const activityWords = {
     download: "Còpia de seguretat baixada",
   },
   "ca-ES-valencia": {
+    ...catalanStaff,
     guest: "Client",
     phone: "Des del seu mòbil",
     order: "comanda",
@@ -296,6 +336,18 @@ export const activityWords = {
     download: "Còpia de seguretat baixada",
   },
   "gl-ES": {
+    staffMember: "unha persoa",
+    emailChanged: (who: string) => `Correo de ${who} cambiado`,
+    "job_role.created": (role: string) => `Rol de persoal ${role} creado`,
+    "job_role.hidden": (role: string) => `Rol de persoal ${role} agochado`,
+    "job_role.deleted": (role: string) => `Rol de persoal ${role} eliminado`,
+    staffRenamed: (from: string, to: string) => `Rol de persoal ${from} renomeado: ${to}`,
+    "job_role.member_added": (who: string, role: string) =>
+      `Rol de persoal ${role} asignado a ${who}`,
+    "job_role.member_removed": (who: string, role: string) =>
+      `Rol de persoal ${role} retirado a ${who}`,
+    copied: (count: number, date: string) =>
+      `${count} ${count === 1 ? "quenda copiada" : "quendas copiadas"} á semana do ${date}`,
     guest: "Cliente",
     phone: "Desde o seu móbil",
     order: "pedido",

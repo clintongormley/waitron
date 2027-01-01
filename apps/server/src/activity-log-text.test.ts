@@ -197,3 +197,41 @@ it("does not credit a station actor twice even when they approved another change
     sentence: "Reopened the station",
   });
 });
+
+it("names the affected staff member, the recorded role and the destination week", () => {
+  const role = { subjectKind: "job_role", data: { name: "Sommelier" } } as const;
+  const person = { subjectKind: "person", subjectPersonName: "Luis Gil" } as const;
+  const data = { staffRoleId: "wine", name: "Sommelier" };
+  const week = { subjectKind: "roster_version", kind: "roster.week_copied" } as const;
+  for (const [event, sentence] of [
+    [{ ...person, kind: "person.email_changed", data: {} }, "Changed Luis Gil's email"],
+    [{ ...role, kind: "job_role.created" }, "Created the staff role Sommelier"],
+    [{ ...role, kind: "job_role.hidden" }, "Hid the staff role Sommelier"],
+    [{ ...role, kind: "job_role.deleted" }, "Deleted the staff role Sommelier"],
+    [
+      { ...role, kind: "job_role.renamed", data: { from: "Bar", to: "Wine" } },
+      "Renamed the staff role Bar to Wine",
+    ],
+    [
+      { ...person, kind: "job_role.member_added", data },
+      "Added Luis Gil to the staff role Sommelier",
+    ],
+    [
+      { ...person, kind: "job_role.member_removed", data },
+      "Removed Luis Gil from the staff role Sommelier",
+    ],
+    [
+      { ...week, data: { week: "2027-01-04", shifts: 1 } },
+      "Copied 1 shift to the week of 4 Jan 2027",
+    ],
+    [
+      { ...week, data: { week: "2027-01-04", shifts: 24 } },
+      "Copied 24 shifts to the week of 4 Jan 2027",
+    ],
+  ] as const) {
+    expect(activityText({ ...entry, ...event }, "en-GB", "America/New_York")).toEqual({
+      group: "staff",
+      sentence,
+    });
+  }
+});
