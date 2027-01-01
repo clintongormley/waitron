@@ -1786,11 +1786,13 @@ it("opens only my own totals and tips for the selected month and returns to it o
   history.replaceState(null, "", "/my-hours");
   try {
     let offline = false;
+    const held = deferred<void>();
     const { el, paths, liveData } = await mount({
       handlesTotals: true,
       live: true,
       fetch: async (url) => {
         if (url.endsWith("/inbox")) return inbox();
+        if (url.endsWith("&tips=1")) await held.promise;
         if (offline && url.includes("/totals?")) throw new Error("offline");
         if (url.includes("/totals?"))
           return {
@@ -1846,10 +1848,13 @@ it("opens only my own totals and tips for the selected month and returns to it o
     await open.click();
     const dialog = panel.getByRole("dialog", { name: "My totals" });
     await expect.element(dialog).toBeVisible();
-    await expect.element(panel.getByText("€101.20")).toBeVisible();
     const modal = view
       .querySelector("dashboard-hours-balance")!
       .shadowRoot!.querySelector("wt-modal")!;
+    await expect.poll(() => modal.querySelector("wt-placeholder")).toBeTruthy();
+    expect(modal.querySelector("wt-card")).toBeNull();
+    held.resolve();
+    await expect.element(panel.getByText("€101.20")).toBeVisible();
     expect(modal.querySelector("wt-card")!.querySelector("wt-sum-lines")).toBeNull();
     const card = modal.querySelector("wt-card")!.textContent;
     expect(card).toContain("8 h");

@@ -67,7 +67,12 @@ export class HoursBalance extends LitElement {
     () => undefined,
   );
 
-  #loading = new FirstListRead(this, () => !this.data && !this.#queries.failing("person"));
+  #loading = new FirstListRead(
+    this,
+    () =>
+      (!this.data || (this.#visible && this.data.tips === undefined)) &&
+      !this.#queries.failing("person"),
+  );
 
   constructor() {
     super();
@@ -121,7 +126,7 @@ export class HoursBalance extends LitElement {
         this.requestUpdate();
       },
       visible
-        ? data
+        ? data?.tips !== undefined
           ? html`${failure}${totalsContent(data, locale, t("hours.total_difference"), true)}`
           : (failure ?? this.#loading.render())
         : nothing,
