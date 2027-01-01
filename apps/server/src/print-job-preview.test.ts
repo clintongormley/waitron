@@ -46,7 +46,6 @@ describe("print job preview", () => {
         { kind: "feed", lines: 5 },
         { kind: "cut" },
       ],
-      qrData: [],
       omittedGraphics: false,
       truncated: false,
       unsupported: false,
@@ -58,26 +57,6 @@ describe("print job preview", () => {
       text: "Receipt\n",
       unsupported: false,
       truncated: false,
-    });
-  });
-
-  it("extracts QR content when the stored symbol is printed", () => {
-    const data = "https://example.test/receipt?id=1&total=12.50";
-    expect(
-      previewPrintJob(esc(WIDE).init().line("Receipt").qr(data).line("Thank you").bytes()),
-    ).toEqual({
-      widthDots: 512,
-      columns: 42,
-      text: "Receipt\nThank you\n",
-      blocks: [
-        band("Receipt"),
-        expect.objectContaining({ kind: "image", qrData: data }),
-        band("Thank you"),
-      ],
-      qrData: [data],
-      omittedGraphics: false,
-      truncated: false,
-      unsupported: false,
     });
   });
 
@@ -104,7 +83,6 @@ describe("print job preview", () => {
     [0x1b, 0x61],
     [0x1b, 0x70, 0],
     [0x1d, 0x4c, 0],
-    [0x1d, 0x28, 0x6b, 255, 255, 0x31, 0x50, 0x30, 65],
     [0x1d, 0x76, 0x30, 0, 255, 255, 255, 255, 65],
   ])("stops at incomplete commands and reports a partial preview: %j", (...bytes) => {
     const result = previewPrintJob(Uint8Array.from([65, ...bytes]));
@@ -129,53 +107,25 @@ describe("print job preview", () => {
     expect(result.truncated).toBe(true);
   });
 
-  it("bounds QR output as well as ordinary text", () => {
-    const result = previewPrintJob(
-      esc().qr("a".repeat(50_000)).qr("b".repeat(50_000)).qr("c".repeat(50_000)).bytes(),
-    );
-    expect(result.qrData).toEqual(["a".repeat(50_000), "b".repeat(50_000)]);
-    expect(result.truncated).toBe(true);
-  });
-
   it("handles a drawer-only job without inventing printable content", () => {
     expect(previewPrintJob(esc().init().kick().bytes()).text).toBe("");
   });
 
-  it("does not show QR data that was stored but never printed", () => {
-    const payload = esc().qr("not printed").bytes();
-    expect(previewPrintJob(payload.subarray(0, payload.length - 8)).qrData).toEqual([]);
-  });
-
   it.each([
     [0x1d, 0x56, 65],
-    [0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x41, 0x32, 0],
-    [0x1d, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x31, 0],
-    [0x1d, 0x28, 0x6b, 4, 0, 0x31, 0x41, 0x32, 1],
-    [0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x43, 0],
-    [0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x43, 17],
-    [0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x2f],
-    [0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x45, 0x34],
     [0x1d, 0x76, 0x31, 0, 0, 0, 0, 0],
     [0x1d, 0x76, 0x30, 1, 0, 0, 0, 0],
     [0x1d, 0x28, 0x6a, 3, 0, 0x31, 0x43, 6],
-    [0x1d, 0x28, 0x6b, 3, 0, 0x32, 0x43, 6],
-    [0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x46, 6],
-    [0x1d, 0x28, 0x6b, 2, 0, 0x31, 0x43],
-    [0x1d, 0x28, 0x6b, 4, 0, 0x31, 0x51, 0x30, 65],
-    [0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x50, 0x31],
   ])("rejects unsupported command variants: %j", (...bytes) => {
     const result = previewPrintJob(Uint8Array.from(bytes));
     expect(result.unsupported).toBe(true);
     expect(result.text).toBe("");
-    expect(result.qrData).toEqual([]);
   });
 
-  it("caps the number of QR symbols even when their data is empty", () => {
-    const builder = esc();
-    for (let i = 0; i < 130; i++) builder.qr("");
-    const result = previewPrintJob(builder.bytes());
-    expect(result.qrData).toHaveLength(128);
-    expect(result.truncated).toBe(true);
+  it("stops at a whole QR command as unsupported", () => {
+    const store = [0x1d, 0x28, 0x6b, 4, 0, 0x31, 0x50, 0x30, 65];
+    const result = previewPrintJob(Uint8Array.from([66, ...store, 67]));
+    expect(result).toMatchObject({ text: "B", unsupported: true, truncated: false });
   });
 });
 
@@ -194,21 +144,6 @@ it("shows the receipt after a partial cut", () => {
   expect(result.blocks).toEqual([band("42"), { kind: "cut" }, band("Total"), { kind: "cut" }]);
 });
 
-it("renders native QR finder pixels with the requested dot size and quiet zone", () => {
-  const result = previewPrintJob(esc().qr("A", { moduleSize: 2, ecLevel: "H" }).bytes());
-  const block = result.blocks[0];
-  expect(block?.kind).toBe("image");
-  if (block?.kind !== "image") throw new Error("Missing QR bitmap");
-  expect([block.width, block.height]).toEqual([58, 58]);
-  const bytes = Buffer.from(block.data, "base64");
-  const pixel = (x: number, y: number) => (bytes[y * 8 + (x >> 3)]! & (0x80 >> (x % 8))) !== 0;
-  expect(pixel(0, 0)).toBe(false);
-  expect(pixel(8, 8)).toBe(true);
-  expect(pixel(9, 9)).toBe(true);
-  expect(pixel(10, 10)).toBe(false);
-  expect(pixel(12, 12)).toBe(true);
-});
-
 it("bounds bitmap dimensions and block count", () => {
   const wide = Uint8Array.from([0x1d, 0x76, 0x30, 0, 1, 1, 1, 0, ...new Uint8Array(257)]);
   const raster = previewPrintJob(wide);
@@ -220,28 +155,6 @@ it("bounds bitmap dimensions and block count", () => {
   );
   expect(result.blocks.length).toBeLessThanOrEqual(2048);
   expect(result.truncated).toBe(true);
-});
-
-it("omits oversized QR graphics while retaining their content and following text", () => {
-  const data = "A".repeat(2000);
-  const result = previewPrintJob(esc(WIDE).qr(data, { moduleSize: 16 }).line("After").bytes());
-  expect(result.omittedGraphics).toBe(true);
-  expect(result.qrData).toEqual([data]);
-  expect(result.blocks).toEqual([band("After")]);
-});
-
-it("bounds cumulative decoded QR bitmap memory", () => {
-  const builder = esc();
-  for (let i = 0; i < 60; i++) builder.qr("A".repeat(100), { moduleSize: 16 });
-  const result = previewPrintJob(builder.bytes());
-  const images = result.blocks.filter((block) => block.kind === "image");
-  const bytes = images.reduce(
-    (total, block) => total + Buffer.from(block.data, "base64").length,
-    0,
-  );
-  expect(bytes).toBeLessThanOrEqual(4_194_304);
-  expect(images.length).toBeGreaterThan(0);
-  expect(result.omittedGraphics).toBe(true);
 });
 
 it("bounds feed space and ignores a zero-line feed", () => {
@@ -378,7 +291,6 @@ describe("text", () => {
 
 it.each([
   ["a cut", [0x1d, 0x56]],
-  ["a QR command header", [0x1d, 0x28, 0x6b]],
   ["a raster image header", [0x1d, 0x76, 0x30]],
 ])("stops at %s cut off by the end of the payload", (_command, bytes) => {
   const result = previewPrintJob(Uint8Array.from([65, ...bytes]));
@@ -404,10 +316,10 @@ describe("once the block limit is reached", () => {
     ],
   ])("stops at %s, reading nothing after it", (_command, finish) => {
     const payload = finish(fullOfCuts());
-    const qrAfter = esc().qr("after the limit").bytes();
-    const result = previewPrintJob(Uint8Array.from([...payload, ...qrAfter]));
+    const lineAfter = esc(WIDE).line("after the limit").bytes();
+    const result = previewPrintJob(Uint8Array.from([...payload, ...lineAfter]));
     expect(result.blocks).toHaveLength(2048);
     expect(result.truncated).toBe(true);
-    expect(result.qrData).toEqual([]);
+    expect(result.text).toBe("");
   });
 });

@@ -134,7 +134,6 @@ export const galicianPrinters = {
   "printers.reprint_destination_unavailable": "Esa impresora non está dispoñible.",
   "printers.preview_paper": "Papel do tícket",
   "printers.preview_cut": "Corte do papel",
-  "printers.preview_qr_data": "Contido do código QR",
   "printers.preview_image": "Imaxe impresa",
   "printers.preview_graphics_omitted": "Non se puideron amosar algunhas imaxes.",
   "printers.preview_incomplete": "Non se puido amosar parte do contido na vista previa.",

@@ -213,7 +213,6 @@ export const catalanPrinters = {
   "printers.reprint_destination_unavailable": "La impressora no està disponible.",
   "printers.preview_paper": "Paper de tiquets",
   "printers.preview_cut": "Tall del paper",
-  "printers.preview_qr_data": "Contingut del codi QR",
   "printers.preview_image": "Imatge impresa",
   "printers.preview_graphics_omitted": "No s’han pogut mostrar algunes imatges.",
   "printers.preview_incomplete": "No s’ha pogut mostrar part del contingut.",

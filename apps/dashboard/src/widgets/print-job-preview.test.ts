@@ -15,10 +15,9 @@ const preview: PrintJobPreview = {
   widthDots: 512,
   columns: 42,
   text: "Coffee <img src=x onerror=alert(1)>\nTotal 12.50\n",
-  qrData: ["javascript:alert(1)"],
   blocks: [
     { kind: "text", text: "Coffee <img src=x onerror=alert(1)>\nTotal 12.50\n" },
-    { kind: "image", width: 8, height: 2, data: "gAE=", qrData: "javascript:alert(1)" },
+    { kind: "image", width: 8, height: 2, data: "gAE=" },
     { kind: "feed", lines: 5 },
     { kind: "cut" },
   ],
@@ -243,13 +242,12 @@ describe("print job preview", () => {
     await expectNoA11yViolations(host);
   });
 
-  it("shows receipt text and QR content safely alongside a visual paper preview", async () => {
+  it("shows receipt text safely alongside a visual paper preview", async () => {
     const { el, host } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
       open: true,
       preview,
     });
     expect(el.shadowRoot!.querySelector("pre")?.textContent).toBe(preview.text);
-    expect(el.shadowRoot!.textContent).toContain(preview.qrData[0]);
     expect(el.shadowRoot!.querySelector("a,script")).toBeNull();
     expect(el.shadowRoot!.textContent).not.toContain("Approximate paper layout");
     const modal = el.shadowRoot!.querySelector<WtModal>("wt-modal")!;
@@ -300,7 +298,7 @@ describe("print job preview", () => {
   it("explains a drawer-only job with no printable text", async () => {
     const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
       open: true,
-      preview: { ...preview, text: "", qrData: [], blocks: [] },
+      preview: { ...preview, text: "", blocks: [] },
     });
     expect(
       el
@@ -477,7 +475,6 @@ it("sizes the paper's text area to the job's columns and images in proportion to
       ...preview,
       widthDots: 360,
       columns: 30,
-      qrData: [],
       blocks: [
         { kind: "text", text: "x".repeat(30) },
         { kind: "text", text: "y".repeat(31) },
@@ -522,7 +519,6 @@ it.each([
         ...preview,
         widthDots,
         columns,
-        qrData: [],
         blocks: [band(widthDots), band(widthDots / 2), band(576)],
       },
     });
@@ -543,15 +539,12 @@ it("draws consecutive images of one width as one picture, its alternative their 
     open: true,
     preview: {
       ...preview,
-      text: "Total 12.50\n\nFin\nAfter\nCentred\n",
-      qrData: ["x"],
+      text: "Total 12.50\n\nFin\nCentred\n",
       blocks: [
         { kind: "image", width: 8, height: 2, data: "gAE=", text: "Total 12.50" },
         { kind: "image", width: 8, height: 2, data: "gAE=", text: "" },
         { kind: "image", width: 8, height: 2, data: "gAE=" },
         { kind: "image", width: 8, height: 1, data: "/w==", text: "Fin" },
-        { kind: "image", width: 8, height: 2, data: "gAE=", qrData: "x" },
-        { kind: "image", width: 8, height: 2, data: "gAE=", text: "After" },
         { kind: "image", width: 8, height: 2, data: "gAE=", text: "Centred", align: "center" },
         { kind: "image", width: 16, height: 1, data: "AAA=" },
       ],
@@ -560,8 +553,6 @@ it("draws consecutive images of one width as one picture, its alternative their 
   const images = [...el.shadowRoot!.querySelectorAll("img")];
   expect(images.map((img) => img.getAttribute("alt"))).toEqual([
     "Total 12.50\n\nFin",
-    `${t("printers.preview_qr_data")}: x`,
-    "After",
     "Centred",
     t("printers.preview_image"),
   ]);
@@ -596,7 +587,6 @@ it("splits a long run of bands into pictures no taller than the bound, keeping t
     preview: {
       ...preview,
       widthDots: 576,
-      qrData: [],
       blocks: Array.from({ length: bands }, (_, index) => ({
         kind: "image" as const,
         width: 576,

@@ -605,7 +605,6 @@ describe("DashboardApi routes", () => {
         columns: 42,
         text: "Bar Pepe\n",
         blocks: [{ kind: "text", text: "Bar Pepe\n" }],
-        qrData: [],
         omittedGraphics: false,
         truncated: false,
         unsupported: false,

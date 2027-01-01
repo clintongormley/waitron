@@ -31,7 +31,7 @@ const FIXED: ReadonlyMap<number, { name: string; length: number }> = new Map([
 /**
  * The commands of an ESC/POS payload in order, stepping over the data of `GS v 0` images and
  * `GS ( k` blocks, whose bytes can hold any sequence — a drawer pulse among them. Knows the commands
- * printing's builder sends, plus `ESC t`, `FS .` and the real-time drawer pulse `DLE DC4 1 m t`; any
+ * printing's builder sends, plus `GS ( k`, `ESC t`, `FS .` and the real-time drawer pulse `DLE DC4 1 m t`; any
  * other command, or one cut short by the end of the payload, throws a RangeError rather than guessing
  * where the next command starts. Kept apart from the preview's parser on purpose: a test oracle that
  * shared the production parser would share its bugs.

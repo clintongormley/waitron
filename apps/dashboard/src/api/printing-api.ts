@@ -275,7 +275,6 @@ export type PrintPreviewBlock =
       data: string;
       /** What a band drawn from a line of text reads as; absent for any other image. */
       text?: string;
-      qrData?: string;
       align?: "center" | "right";
     };
 
@@ -286,7 +285,6 @@ export interface PrintJobPreview {
   columns: number;
   text: string;
   blocks: PrintPreviewBlock[];
-  qrData: string[];
   omittedGraphics: boolean;
   truncated: boolean;
   unsupported: boolean;

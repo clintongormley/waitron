@@ -34,7 +34,6 @@ export function preview(text = "Sample"): ReceiptPreview {
       columns: 42,
       text,
       blocks: [{ kind: "text", text }],
-      qrData: [],
       omittedGraphics: false,
       truncated: false,
       unsupported: false,

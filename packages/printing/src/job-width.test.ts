@@ -11,7 +11,6 @@ function ticket(setting: EscSetting, widthDots: number): Uint8Array {
     .printArea(widthDots)
     .align("center")
     .line("Table 4")
-    .qr("https://example.test/q")
     .bitmap({ widthDots: 16, heightDots: 1, bits: Uint8Array.of(0x1b, 0x40) })
     .kick()
     .feedAndCut()

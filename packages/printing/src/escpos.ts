@@ -24,20 +24,6 @@ const GS = 0x1d;
  */
 export const FEED_BEFORE_CUT = 5;
 
-/** `qr()` stores its data as Latin-1; it is data for the printer's QR engine, not printed text. */
-const QR_DATA_ENCODING = "latin1";
-
-/**
- * QR error-correction level → the `GS ( k` Function 169 parameter byte. Source:
- * https://download4.epson.biz/sec_pubs/pos/reference_en/escpos/gs_lparen_lk_fn169.html
- */
-const QR_EC_LEVEL: Readonly<Record<"L" | "M" | "Q" | "H", number>> = {
-  L: 0x30,
-  M: 0x31,
-  Q: 0x32,
-  H: 0x33,
-};
-
 const QR_DEFAULT_MODULE_SIZE = 6;
 
 /** The printer setting a job's text is drawn to. */
@@ -184,42 +170,6 @@ export class EscBuilder {
   }
 
   /**
-   * Native QR through the printer's own `GS ( k` engine (cn = 0x31 selects QR). The five functions
-   * must be sent in this order: model, module size, EC level, store data, print. `text` is always
-   * stored as Latin-1. The receipt's fiscal QR does not use
-   * this: it is a `qrRaster` image sized by `chooseQrDots`.
-   */
-  qr(text: string, opts: { ecLevel?: "L" | "M" | "Q" | "H"; moduleSize?: number } = {}): this {
-    const { ecLevel = "M", moduleSize = QR_DEFAULT_MODULE_SIZE } = opts;
-    // Function 167 accepts 1-16 dots; `& 0xff` below would otherwise mask a bad value into a byte.
-    if (!Number.isInteger(moduleSize) || moduleSize < 1 || moduleSize > 16) {
-      throw new RangeError(
-        `qr moduleSize must be an integer in [1, 16] (ESC/POS GS ( k Fn167), got ${moduleSize}`,
-      );
-    }
-    // Function 180's length counts cn, fn and m as well as the data, in a 16-bit pL/pH field.
-    const data = Buffer.from(text, QR_DATA_ENCODING);
-    const storeLen = data.length + 3;
-    if (storeLen > 0xffff) {
-      throw new RangeError(
-        `qr store-data length (data bytes + 3 = ${storeLen}) exceeds the 16-bit pL/pH field maximum of ${0xffff}`,
-      );
-    }
-    // Fn 165 — select model: cn=0x31, fn=0x41, n1=0x32 (model 2), n2=0x00; length field pL=0x04.
-    this.parts.push(GS, 0x28, 0x6b, 0x04, 0x00, 0x31, 0x41, 0x32, 0x00);
-    // Fn 167 — set module size: cn=0x31, fn=0x43, n=moduleSize dots (1-16); length pL=0x03.
-    this.parts.push(GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x43, moduleSize & 0xff);
-    // Fn 169 — select EC level: cn=0x31, fn=0x45, n per QR_EC_LEVEL; length pL=0x03.
-    this.parts.push(GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x45, QR_EC_LEVEL[ecLevel]);
-    // Fn 180 — store data: cn=0x31, fn=0x50, m=0x30; pL/pH = storeLen, low byte first.
-    this.parts.push(GS, 0x28, 0x6b, storeLen & 0xff, (storeLen >> 8) & 0xff, 0x31, 0x50, 0x30);
-    for (const b of data) this.parts.push(b);
-    // Fn 181 — print symbol: cn=0x31, fn=0x51, m=0x30; length pL=0x03.
-    this.parts.push(GS, 0x28, 0x6b, 0x03, 0x00, 0x31, 0x51, 0x30);
-    return this;
-  }
-
-  /**
    * Packs an already-computed square module matrix (`true` = dark) into a `GS v 0` raster image; the
    * caller does the QR encoding.
    */
@@ -251,7 +201,7 @@ export class EscBuilder {
     return Uint8Array.from(this.parts);
   }
 
-  /** The `GS v 0` pictures sent so far: each `line`, `rule`, `raster`, `bitmap` and `qrRaster` is one; a native `qr()` code is not. */
+  /** The `GS v 0` pictures sent so far: each `line`, `rule`, `raster`, `bitmap` and `qrRaster` is one. */
   get pictures(): number {
     return this.drawn;
   }

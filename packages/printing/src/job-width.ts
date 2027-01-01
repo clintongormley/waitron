@@ -15,8 +15,8 @@ const FIXED: ReadonlyMap<number, number> = new Map([
 ]);
 
 /**
- * The print area a printout was laid out for, walking command by command so image and `GS ( k`
- * data is stepped over: its width, read from its own `GS W`, and a copy whose every `GS L` centres
+ * The print area a printout was laid out for, walking command by command so image data
+ * is stepped over: its width, read from its own `GS W`, and a copy whose every `GS L` centres
  * it on a wider printer. Null for anything `EscBuilder` does not send, a command cut short by the
  * end, or unless every `GS W` names one width.
  */
@@ -33,8 +33,6 @@ export function readPrintArea(
     if (command === ((GS << 8) | 0x76) && at(offset + 2) === 0x30) {
       length =
         8 + (at(offset + 4) | (at(offset + 5) << 8)) * (at(offset + 6) | (at(offset + 7) << 8));
-    } else if (command === ((GS << 8) | 0x28) && at(offset + 2) === 0x6b) {
-      length = 5 + (at(offset + 3) | (at(offset + 4) << 8));
     }
     if (length === undefined || offset + length > payload.length) return null;
     if (command === GS_L) margins.push(offset);

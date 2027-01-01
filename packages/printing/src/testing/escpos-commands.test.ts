@@ -39,10 +39,9 @@ describe("escPosCommands", () => {
   });
 
   it("does not report a drawer pulse that is only bytes inside stored QR data", () => {
-    const qr = esc()
-      .qr(String.fromCharCode(...DRAWER_PULSE))
-      .bytes();
-    expect(names(qr)).toEqual(["GS ( k", "GS ( k", "GS ( k", "GS ( k", "GS ( k"]);
+    const store = [0x1d, 0x28, 0x6b, 8, 0, 0x31, 0x50, 0x30, ...DRAWER_PULSE];
+    const print = [0x1d, 0x28, 0x6b, 3, 0, 0x31, 0x51, 0x30];
+    expect(names(Uint8Array.from([...store, ...print]))).toEqual(["GS ( k", "GS ( k"]);
   });
 
   it("reports text-mode commands and text, so a job can be checked for them", () => {
