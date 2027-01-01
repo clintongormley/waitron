@@ -27,6 +27,7 @@ import {
   type PersonHoursTotals,
   type RunHolidays,
   readHoursTotals,
+  readHoursHistory,
   readPaidBreakPolicy,
   resolvePayPeriod,
 } from "@waitron/workforce";
@@ -78,7 +79,9 @@ export async function readPersonTotals(
         )
         .orderBy(absences.startsOn)
     : undefined;
-  const [totals] = await readHoursTotals(tx, {
+  const next = canAdd ? await readNextMonthlyPayPeriod(tx) : null;
+  const months = await readHoursHistory(tx, {
+    paidYearMonth: next?.start.slice(0, 7) ?? month,
     month,
     personIds: [personId],
     bookings,
@@ -88,6 +91,7 @@ export async function readPersonTotals(
     now,
     policy,
   });
+  const [totals] = months.totals(month);
   const { end } = resolvePayPeriod({ frequency: "monthly", anchorDate: null }, businessDay);
   const visible = totals!.runs.filter(
     (run) =>
@@ -140,6 +144,9 @@ export async function readPersonTotals(
     startsOn: run.startsOn,
     ending: run.ending,
     countFrom: run.countFrom,
+    payrollFullTime: run.payrollFullTime,
+    paidYear: run.paidYear,
+    payrollChanges: run.payrollChanges,
     payrollHolidayDays: run.payrollHolidayDays,
     year: run.year,
     holidays: run.holidays,
@@ -161,14 +168,11 @@ export async function readPersonTotals(
     today,
     runs,
   };
-  if (canAdd) {
-    const next = await readNextMonthlyPayPeriod(tx);
-    if (next) {
-      result.payroll = {
-        month: next.start.slice(0, 7),
-        payableDuringContract: (await readCountryWork(tx)).leave.payableDuringContract,
-      };
-    }
+  if (next) {
+    result.payroll = {
+      month: next.start.slice(0, 7),
+      payableDuringContract: (await readCountryWork(tx)).leave.payableDuringContract,
+    };
   }
   if (!includeTips) return result;
   if (
@@ -176,6 +180,9 @@ export async function readPersonTotals(
     (!holds(authority, "report.view") || !holds(authority, "report.export"))
   )
     return result;
+  const saved = months.saved.get(month);
+  if (saved)
+    return { ...result, tips: saved.people.find((p) => p.personId === personId)?.tips ?? 0 };
   const daily = await readDailyTips(tx, { ...clock, businessDay }, policy, addDay(end, -1));
   const tips = tipTotals(daily)
     .filter((row) => row.personId === personId)

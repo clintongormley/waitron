@@ -721,10 +721,6 @@ _Formerly A10; part of A9._ Detail: [backlog/workforce.md](backlog/workforce.md)
 
 - **[A2677. Hours](superpowers/plans/2026-12-30-a2677-hours.md).** Link Cloud reminders to the closing month once the relay accepts the month link.
 
-- **A2754. Show hours owed and holidays left in My hours on the till.** Reuse the Dashboard’s
-  card and totals window for the signed-in person. Keep pay, costs and manager actions out.
-  [Design](superpowers/specs/2026-12-30-contracts-and-rota-rules-design.md)
-
 - **Contracts and hours: what was left out.** Annual warnings and employer contributions.
   [Detail](backlog/workforce.md#contracts-and-hours-what-was-left-out)
 
