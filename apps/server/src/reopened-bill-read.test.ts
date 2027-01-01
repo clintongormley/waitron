@@ -31,6 +31,8 @@ import {
   type OrderVenue,
 } from "./testing/order-venue.js";
 import { insertDeparture } from "./unpaid-departure.js";
+import { issueOrderInvoice } from "./testing/issue-order.js";
+import { placeOrder } from "./testing/order-writer-fixture.js";
 import { cookieOfPersonHolding } from "./testing/cancel-invoice-venue.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { priceSetMenuDish, setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
@@ -792,8 +794,18 @@ it("keeps a reopened Counter order in Bills and out of both parked lists", async
   expect(ok(await get(`/api/bills/${counter}`))).toMatchObject({ offTable: { paidAt } });
 });
 
-it("says a Counter order was once left unpaid, also once reopened and closed still owing", async () => {
-  const id = await placedIssuedBill(venue, TORTE);
+it("says a Counter order was once left unpaid, and keeps its name, also once reopened and closed still owing", async () => {
+  const id = await parked(venue, TORTE);
+  // An order moved here from a table keeps that table's name.
+  venue.db.run(sql`update working_orders set label = 'Terrace 3' where id = ${id}`);
+  const trading = {
+    db: venue.db,
+    backend: venue.backend,
+    clock: venue.clock,
+    admission: testTradingAdmission(),
+  };
+  await placeOrder(trading, venue.cfg, id, venue.operatorId);
+  await issueOrderInvoice(trading, venue.cfg, id, venue.operatorId);
   await inTx(venue, (tx) =>
     insertDeparture(tx, id, brandSaleId(saleOf(id)), decimal("18.00"), {
       partyId: null,
@@ -805,7 +817,7 @@ it("says a Counter order was once left unpaid, also once reopened and closed sti
     }),
   );
   const row = async () => ok(await get(`/api/bills/${id}`));
-  const left = { partyId: null, onceLeftUnpaid: true };
+  const left = { label: "Terrace 3", partyId: null, onceLeftUnpaid: true };
   expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
   await reopen(id);
   ok(await closeUnchanged(id));
@@ -828,7 +840,8 @@ describe("a finished table's reopened bill in the lists", () => {
   it("keeps its table's name in Bills once left unpaid, reopened and closed still owing", async () => {
     const bill = await departed(venue, TORTE);
     const row = async () => ok(await get(`/api/bills/${bill.tabId}`));
-    const left = { tables: [nameOf(bill.tableId)], onceLeftUnpaid: true };
+    const name = nameOf(bill.tableId);
+    const left = { label: name, tables: [name], onceLeftUnpaid: true };
     expect(await row()).toMatchObject({ collectionStatus: "left_without_paying", ...left });
     ok(await reopenInPlace(venue, bill.tabId));
     expect(await row()).toMatchObject({ offTable: { paidAt: null }, ...left });

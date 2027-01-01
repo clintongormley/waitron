@@ -870,6 +870,24 @@ describe("Reopen bill on a receipt opened from Bills", () => {
   });
 
   it.each([
+    ["another till reopened it first", refused("bill.reopened")],
+    ["the answer was lost", new TypeError("Failed to fetch")],
+  ])("opens that bill at a table still open when %s, beside another bill", async (_, answer) => {
+    box.atTable = true;
+    const { el } = await openReceipt({
+      getPartyBills: vi.fn(async () => [tabBill, row]),
+      getTablesState: vi.fn(async () => [seated(), table7]),
+      reopenBill: vi.fn(async () => {
+        box.reopened = true;
+        throw answer;
+      }),
+    });
+    await pressReopen(el);
+    await expect.poll(() => tableOrder(el)?.orderId).toBe(ID);
+    expect(own(el)).toBeNull();
+  });
+
+  it.each([
     ["the box would refuse it", {}],
     ["the box does not say", { getBillReopening: vi.fn().mockRejectedValue(new TypeError()) }],
   ])("is not there when %s", async (_, over) => {

@@ -120,7 +120,7 @@ export class ReopenedBillNavigation {
         const operator = app.bill.operatorSession;
         const current = () => operator === app.bill.operatorSession && app.app.isConnected;
         this.#toBills();
-        void app.opening().openParty(at.partyId, current);
+        void app.opening().openParty(at.partyId, current, billId);
       },
     });
     this.session = opened;

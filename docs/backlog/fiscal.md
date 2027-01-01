@@ -1500,7 +1500,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   cancelled or credited it already.
 - A bill left unpaid, then reopened and closed still owing, is off the unpaid list until the next night leaves it again
   (A2529). Until then its row in **Bills** does not say that it was left: it says "Nothing needed", or "Preparing" for
-  a Counter order, whose name is missing too (`find-bill-open-row.ts`, `find-bill-bills.ts`). **Reopen bill** and
+  a Counter order (`find-bill-open-row.ts`). **Reopen bill** and
   **Pay** are still in its window while nothing has been paid on it. With a part payment, a table's bill opens straight at **Pay**,
   without **Reopen bill** (read, not run).
   A **paid** bill that a refund left owing is never left unpaid by the night that frees its table

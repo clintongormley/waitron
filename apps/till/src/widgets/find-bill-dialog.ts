@@ -22,6 +22,7 @@ import { baseStyles, focusFirstInvalid, formMessageStyles, type WtDialog } from 
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import "@waitron/ui/src/components/wt-spinner.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { Tender } from "../api/payments-api.js";
 import { clockUnusableText, currentLocale, overLimitText, t } from "../i18n/t.js";
@@ -119,6 +120,9 @@ export class TillFindBillDialog extends LitElement {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-1);
+      }
+      [data-reopen-bill] wt-spinner {
+        margin-inline: calc((var(--wt-menu-row-icon-size) - var(--wt-font-size-sm)) / 2);
       }
       .actions {
         display: flex;
@@ -498,10 +502,15 @@ export class TillFindBillDialog extends LitElement {
                       size="row"
                       check-position="none"
                       .label=${t("split.action")}
-                      .disabled=${this.busy || this.paymentSending || this.unconfirmed || this.cardUnanswered}
+                      .busy=${this.reopen.busy}
+                      .disabled=${(this.busy && !this.reopen.busy) || this.paymentSending || this.unconfirmed || this.cardUnanswered}
                       @click=${() => this.#reopen()}
-                      ><wt-icon slot="leading" name="menu-undo"></wt-icon
-                    ></wt-choice-tile>`
+                      >${
+                        this.reopen.busy
+                          ? html`<wt-spinner slot="leading" size="sm" decorative></wt-spinner>`
+                          : html`<wt-icon slot="leading" name="menu-undo"></wt-icon>`
+                      }</wt-choice-tile
+                    >`
               }
               ${
                 !cancels

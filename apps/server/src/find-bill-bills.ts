@@ -148,6 +148,7 @@ async function findBillsRelation(
     from bill_reopenings rb where rb.working_order_id = wo.id and rb.corrective_sale_id is not null),0)`;
   const liveTotal = liveTotalSql(off, sql`wo.id`);
   const reopened = sql`exists(select 1 from bill_reopenings r where r.working_order_id = wo.id and r.closed_at is null)`;
+  const onceLeft = sql`exists(select 1 from unpaid_departures ever where ever.working_order_id = wo.id)`;
   // A received payment leaves a bill its guests left in collection.
   const outOfCollection = sql`exists(select 1 from bill_payments bp where bp.working_order_id = f.id
           and (bp.state = 'pending'
@@ -157,7 +158,7 @@ async function findBillsRelation(
     from json_each(${await reopenedMoney(tx, off, inZones, workingOrderId)})
   ), facts as (
     select wo.id, (wo.reopened_from is not null or ${reopened}) as reopened, wo.collected_at, cs.cancelled_at as collection_cancelled_at, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.bill_requested_at,
-      case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
+      case when ${onceLeft} then coalesce(wo.bill_name, wo.label) else wo.bill_name end as bill_name, ${onceLeft} as once_left_unpaid,
       wo.delivery_table_id,
       case when ud.id is not null or p.state = 'closed' then
         coalesce(p.table_names, ${recordedTableNamesSql(sql`wo.party_id`)}) end as departed_tables,
@@ -540,7 +541,7 @@ export async function readFindBill(
     }
   >(
     sql`${await findBillsRelation(tx, await readPendingOff(tx, { bills: [workingOrderId] }), inZones, workingOrderId)} select ${selection}, r.bill_number,
-       exists(select 1 from unpaid_departures ever where ever.working_order_id = r.id) as once_left_unpaid,
+       r.once_left_unpaid,
       exists(select 1 from bill_payments bp where bp.working_order_id = r.id
         and bp.state = 'pending' and bp.method = 'card'
         and (bp.reader_choice is not null or bp.applied >= r.owing_cents)) as pending_reader,

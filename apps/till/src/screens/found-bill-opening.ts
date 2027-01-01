@@ -19,6 +19,7 @@ import type { FullInvoiceOpen } from "./till-receipt-full-invoice.js";
 import { cardMessage, type RecordedCard, type FoundBillError } from "../state/found-bill-pay.js";
 import type { FindBillCloseDetail } from "../widgets/find-bill-dialog.js";
 import { printAgainToggled } from "../print-again-history.js";
+import { isReopenedBillKind } from "../navigation.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { moneyPlus } from "../state/bill-payment.js";
@@ -118,8 +119,8 @@ export class FoundBillOpening {
     });
   }
 
-  openParty(partyId: string, current: () => boolean) {
-    return bills.openParty(this.host, partyId, current);
+  openParty(partyId: string, current: () => boolean, billId?: string) {
+    return bills.openParty(this.host, partyId, current, billId);
   }
 
   openPaidReceipt(detail: Parameters<typeof collection.openPaidReceipt>[2]) {
@@ -507,7 +508,8 @@ export class FoundBillOpening {
   }
 
   findBillBody(...sources: bills.BillSources): TemplateResult | typeof nothing {
-    if (this.host.drill?.kind !== "find-bill" && this.host.historicalReceipt === null)
+    const kind = this.host.drill?.kind;
+    if (kind !== "find-bill" && !isReopenedBillKind(kind) && this.host.historicalReceipt === null)
       return nothing;
     const snapshot = bills.billSnapshot(this.host, sources);
     return html`<till-find-bill-screen

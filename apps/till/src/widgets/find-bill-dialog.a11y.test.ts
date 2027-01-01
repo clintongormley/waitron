@@ -69,8 +69,8 @@ describe.each(["light", "dark"] as const)("Find a bill's Reopen bill a11y (%s th
       await el.updateComplete;
       const tile =
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>("[data-reopen-bill]");
-      const greyed = stage === "card-unanswered" || stage === "reopening";
-      if (tile?.disabled !== greyed) throw new Error("the scan must include the Reopen bill tile");
+      if (tile?.disabled !== (stage === "card-unanswered") || tile.busy !== el.busy)
+        throw new Error("the scan must include the Reopen bill tile");
       const actions = el.shadowRoot!.querySelector("wt-form-actions");
       if (stage === "refusal" && actions?.error !== "Not reopened.")
         throw new Error("the scan must include the refusal's red line");

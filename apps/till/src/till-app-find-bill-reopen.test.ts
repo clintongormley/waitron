@@ -17,6 +17,7 @@ import {
   tableOrder,
   till,
 } from "../test/party-app-fixture.js";
+import { openPage } from "../test/find-bill-fixtures.js";
 import type { PartyBill } from "./api/floor-api.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillApp } from "./till-app.js";
@@ -24,6 +25,7 @@ import {
   ID,
   back,
   billRowOf,
+  bills,
   billsShown,
   box,
   boxApi,
@@ -90,7 +92,11 @@ const reopens = async () => {
 };
 
 /** The window Bills opens on the bill its guests left unpaid. */
-async function openLeft(over: Record<string, unknown> = {}, permissions?: string[]) {
+async function openLeft(
+  over: Record<string, unknown> = {},
+  permissions?: string[],
+  inBills?: (el: TillApp) => Promise<void>,
+) {
   const getTill = vi.fn().mockResolvedValue({
     ...till,
     capabilities: [...till.capabilities, "take-orders", "take-cash"],
@@ -98,6 +104,7 @@ async function openLeft(over: Record<string, unknown> = {}, permissions?: string
   const api = boxApi({ getTill, reopenBill: vi.fn(reopens), splitAfterPrint: vi.fn(), ...over });
   const { el } = await mountApp(api);
   await openBills(el, permissions);
+  await inBills?.(el);
   billRowOf(el)!.click();
   await expect.poll(() => windowOf(el)?.shadowRoot!.querySelector(".body")).toBeTruthy();
   return { el, api };
@@ -134,6 +141,50 @@ describe("Reopen bill in Bills, on a bill its guests left unpaid", () => {
     await expect.poll(() => billsShown(el)).toBe(true);
     expect(own(el)).toBeNull();
     expect(windowOf(el)).toBeNull();
+  });
+
+  it("shows Bills as it was left, its search and place in the list kept, on Back from the bill's own screen", async () => {
+    const before = Array.from({ length: 40 }, (_, n) => leftRow({ workingOrderId: `other-${n}` }));
+    let closed = false;
+    const { el } = await openLeft(
+      {
+        // The box lists a finished table's bill by its table once it is no longer left unpaid.
+        listTransactions: vi.fn(async () => {
+          const list = openPage([...before, box.listed]);
+          if (closed) list.rows.at(-1)!.transactionId = "bill:v1";
+          return list;
+        }),
+        closeReopenedBill: vi.fn(async () => {
+          closed = true;
+          box.reopened = false;
+          return { ...row, status: "settled", reopened: false };
+        }),
+      },
+      undefined,
+      async (el) => {
+        el.parentElement!.style.blockSize = "100%";
+        const search = bills(el)!.shadowRoot!.querySelector('wt-input[name="search"]')!;
+        search.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "table 12" } }));
+        await expect.poll(() => billRowOf(el)?.matches(":enabled")).toBe(true);
+      },
+    );
+    await pressTile(el);
+    await expect.poll(() => own(el) && inOwn(el, "[data-title-reopened]")).toBeTruthy();
+    back(el);
+
+    await expect.poll(() => billsShown(el) && billRowOf(el)?.dataset.transaction).toBe("bill:v1");
+    await flush(el, 8);
+    const shown = bills(el)!.shadowRoot!;
+    expect(shown.querySelector<HTMLInputElement>('wt-input[name="search"]')!.value).toBe(
+      "table 12",
+    );
+    const list = shown
+      .querySelector("wt-full-screen-panel")!
+      .shadowRoot!.querySelector(".body")!
+      .getBoundingClientRect();
+    const place = billRowOf(el)!.getBoundingClientRect();
+    expect(place.top).toBeGreaterThanOrEqual(list.top);
+    expect(place.bottom).toBeLessThanOrEqual(list.bottom);
   });
 
   it("opens a Counter order on its own screen", async () => {
@@ -331,8 +382,12 @@ describe("Reopen bill in Bills, on a bill its guests left unpaid", () => {
   it("holds the window while the box answers, and leaves the till alone after a sign-out", async () => {
     const { call, answer } = held();
     const { el } = await openLeft({ reopenBill: call });
+    tile(el)!.focus();
     await pressTile(el);
-    expect(tile(el)!.disabled).toBe(true);
+    expect([tile(el)!.disabled, tile(el)!.busy]).toEqual([false, true]);
+    expect(tile(el)!.label).toBe("Reopen bill");
+    expect(tile(el)!.querySelector("wt-spinner")).not.toBeNull();
+    expect(windowOf(el)!.shadowRoot!.activeElement).toBe(tile(el));
     const pay =
       windowOf(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-pay]")!;
     expect([pay.disabled, pay.loading]).toEqual([true, false]);
