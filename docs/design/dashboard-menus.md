@@ -245,7 +245,7 @@ there; the list at the top of its Patterns says which file holds which. Who deci
     Table offers only that department's tables, and changing the department sets Table back to
     Waitron chooses. A department with only counter tables is not listed, unless the booking has it.
     With one department it is not drawn. When a zone moves to another department, its coming
-    bookings with a table there take the new department, also a guest up to 30 minutes late.
+    bookings with a table there take the new department, also a late guest's, until the booking's stay ends.
   - **Seat's list of tables (built):** the list has only the tables of the booking's department. A
     table with a party says "In use" («Ocupada») in small grey text under its name. It is greyed and
     cannot be chosen, and the list starts on the first free table. With none of them free, no list
