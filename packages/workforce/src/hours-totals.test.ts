@@ -949,7 +949,8 @@ describe("the year", () => {
       }),
     );
     expect(rules.yearExtra?.[personId]).toEqual({
-      includePlan: false,
+      weekStart: "2026-02-09",
+      months: [],
       usedMinutes: mins("16"),
       limitMinutes: mins("18"),
       paid: { minutes: mins("12"), limitMinutes: mins("80") },

@@ -9,18 +9,6 @@ import {
 import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/workforce/hours-time";
 import type { RotaWeek } from "../staffing-types.js";
 import { tf } from "./strings.js";
-export function yearMinutes(
-  { includePlan, usedMinutes }: { includePlan: boolean; usedMinutes: number },
-  {
-    plannedMinutes,
-    contractedMinutes,
-  }: { plannedMinutes: number; contractedMinutes: number | null },
-) {
-  const extra =
-    includePlan && contractedMinutes ? Math.max(0, plannedMinutes - contractedMinutes) : 0;
-  return usedMinutes + extra;
-}
-
 export function yearHours(minutes: number, limit: number | null) {
   const { format } = numberFormat(currentLocale(), {});
   const hours = (value: number) => format(Math.round(value / 60));

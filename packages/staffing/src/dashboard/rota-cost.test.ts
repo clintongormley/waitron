@@ -181,8 +181,9 @@ it.each([true, false])(
       ...workRules({}, { ana: 1800 }),
       yearExtra: {
         ana: {
-          includePlan: true,
-          usedMinutes: 178 * 60,
+          weekStart: grid.week.week,
+          months: [],
+          usedMinutes: 188 * 60,
           limitMinutes: 182 * 60,
           paid: { minutes: 74 * 60, limitMinutes: 80 * 60 },
         },
@@ -250,7 +251,9 @@ it.each([true, false])(
           owed: [...grid.timeOff!.get("ana")!.owed, { minutes: 360, by: "2027-03-31" }],
         },
       },
-      yearExtra: { ana: { includePlan: false, usedMinutes: 16 * 60, limitMinutes: 18 * 60 } },
+      yearExtra: {
+        ana: { weekStart: grid.week.week, months: [], usedMinutes: 16 * 60, limitMinutes: 18 * 60 },
+      },
     };
     await grid.updateComplete;
     await content.updateComplete;
@@ -509,7 +512,14 @@ it.each([
     );
     grid.rules = {
       ...workRules({ maxExtraWeekMinutes: 360 }, { ana: 1800 }),
-      yearExtra: { ana: { includePlan: true, usedMinutes: used * 60, limitMinutes: limit * 60 } },
+      yearExtra: {
+        ana: {
+          weekStart: grid.week.week,
+          months: [],
+          usedMinutes: used * 60,
+          limitMinutes: limit * 60,
+        },
+      },
       partTimeYear: {
         ana: {
           weekStart: grid.week.week,

@@ -1473,6 +1473,73 @@ describe("roster warnings while planning", () => {
     }
   }
 
+  it("counts a busy and a quiet week together whichever March week is open", async () => {
+    await seedRules({
+      maxExtraWeekMinutes: 0,
+      fullTimeYearMinutes: 1800 * 60,
+      yearToleranceBasisPoints: 20,
+      maxPaidYearMinutes: 60,
+      extraHours: { kind: "paid", months: 4, backMinutesPerHour: 60 },
+    });
+    await suite.db.update(employmentTerms).set({ differences: { allowanceEnabled: true } });
+    await busy("2026-03-02", "draft");
+    for (const first of [9, 23]) {
+      const id = await version(first === 9 ? "2026-03-09" : "2026-03-23", "draft");
+      for (let day = first; day < first + 5; day++) {
+        const date = "2026-03-" + String(day).padStart(2, "0");
+        await planned(date + "T08:00:00Z", date + "T13:00:00Z", id);
+        const end = first === 23 ? "17" : day === first ? "15" : "16";
+        await planned(date + "T14:00:00Z", date + "T" + end + ":00:00Z", id);
+      }
+    }
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-03-01T12:00:00Z"));
+      const session = await withTransaction(suite.db, (tx) =>
+        startManagementSession(tx, { method: "password", personId }),
+      );
+      for (const day of ["02", "09", "23"]) {
+        const response = await read("2026-03-" + day, `${MANAGEMENT_COOKIE}=${session.token}`);
+        expect(response.status).toBe(200);
+        const { rules, breaches } = (await response.json()) as Body;
+        expect.soft(rules.yearExtra?.[personId]?.usedMinutes, day).toBe(0);
+        expect.soft(breaches, day).toEqual([]);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["2026-02-09", "2026-02-23"])(
+    "does not charge February's plan again for %s",
+    async (week) => {
+      await seedRules({
+        maxExtraWeekMinutes: 0,
+        fullTimeYearMinutes: 1800 * 60,
+        yearToleranceBasisPoints: 20,
+        maxPaidYearMinutes: 60,
+        extraHours: { kind: "paid", months: 4, backMinutesPerHour: 60 },
+      });
+      await suite.db.update(employmentTerms).set({ differences: { allowanceEnabled: true } });
+      await busy(week, "published");
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime(new Date("2026-03-05T12:00:00Z"));
+        const session = await withTransaction(suite.db, (tx) =>
+          startManagementSession(tx, { method: "password", personId }),
+        );
+        const response = await read(week, `${MANAGEMENT_COOKIE}=${session.token}`);
+        expect(response.status).toBe(200);
+        expect(await response.json()).toMatchObject({
+          rules: { yearExtra: { [personId]: { usedMinutes: 0 } } },
+          breaches: [],
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it.each([
     ["2026-03-30", "2026-04-01", 34],
     ["2026-04-06", "2026-04-06", 720],

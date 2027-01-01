@@ -231,6 +231,7 @@ async function readRotaUntil(tx: Transaction, today: string): Promise<string | n
 
 type PlanningShift = RotaShift & { personId: string; id: string };
 export interface RosterPlan {
+  selected?: readonly import("./roster-validation.js").PlannedShift[];
   data: WorkRulesData;
   shifts: readonly PlanningShift[];
 }

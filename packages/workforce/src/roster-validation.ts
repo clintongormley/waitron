@@ -252,6 +252,8 @@ function weekLimit(
   weekStart: string,
   asked: number | null,
   plannedMinutes: number,
+  contribution: number,
+  total: number,
 ): Pick<ExceedsWeeklyMaxBreach, "maxMinutes" | "source" | "extraMinutes" | "allowance"> | null {
   const contract = weekContract(data, personId, weekStart);
   if (!contract) return null;
@@ -259,7 +261,9 @@ function weekLimit(
   const profile = rules.figures?.maxWeekMinutes ?? null;
   if (extra !== null && asked !== null && rules.minutesPerWeek > 0) {
     const left = data.weekAllowanceMinutes?.[weekStart]?.[personId];
-    const allowed = extra + (left ?? 0);
+    const weeklyExtra = Math.max(0, plannedMinutes - asked);
+    const allowed =
+      extra + (left === undefined ? 0 : Math.max(0, weeklyExtra - contribution + left));
     const maxMinutes = asked + allowed;
     if (profile === null || maxMinutes <= profile) {
       const year = data.yearExtra?.[personId];
@@ -269,10 +273,10 @@ function weekLimit(
         ...(allowed ? { extraMinutes: allowed } : {}),
         ...(left !== undefined &&
           rules.fullTime &&
-          year?.includePlan &&
+          year?.weekStart === weekStart &&
           year.limitMinutes !== null && {
             allowance: {
-              minutes: year.usedMinutes + plannedMinutes - asked,
+              minutes: total,
               limitMinutes: year.limitMinutes,
               source: rules.source("yearToleranceBasisPoints"),
             },
@@ -296,7 +300,27 @@ function checkWeek(days: readonly Workday[], data: WorkRulesData): RosterBreach[
       end: addDay(weekStart, DAYS_PER_WEEK),
     });
     const asked = contractedWeekMinutes(parts);
-    const limit = weekLimit(data, personId, weekStart, asked, plannedMinutes);
+    const projection = data.yearExtra?.[personId];
+    let contribution = Math.max(0, plannedMinutes - (asked ?? 0));
+    let total = 0;
+    if (projection?.weekStart === weekStart) {
+      contribution = 0;
+      total = projection.usedMinutes;
+      for (const row of projection.months) {
+        const minutes = days.reduce(
+          (sum, day) =>
+            weekStartOf(day.businessDay) === weekStart && day.businessDay.startsWith(row.month)
+              ? sum + day.plannedMinutes
+              : sum,
+          0,
+        );
+        if (!minutes) continue;
+        const over = Math.max(0, row.balance + minutes - row.planned);
+        contribution += over - row.before;
+        total += over - (row.planned ? Math.max(0, row.balance) : row.before);
+      }
+    }
+    const limit = weekLimit(data, personId, weekStart, asked, plannedMinutes, contribution, total);
     const breaches: RosterBreach[] = [];
     if (limit !== null && plannedMinutes > limit.maxMinutes) {
       breaches.push({ kind: "exceeds_weekly_max", personId, weekStart, plannedMinutes, ...limit });
@@ -305,9 +329,9 @@ function checkWeek(days: readonly Workday[], data: WorkRulesData): RosterBreach[
     const year = paid ?? data.partTimeYear?.[personId];
     if (year?.weekStart === weekStart && asked !== null && plannedMinutes > asked) {
       const covered = paid ? (data.weekAllowanceMinutes?.[weekStart]?.[personId] ?? 0) : 0;
-      const extraMinutes = year.usedMinutes + plannedMinutes - asked - covered;
+      const extraMinutes = year.usedMinutes + contribution - covered;
       const { maxMinutes, source } = year;
-      if (plannedMinutes > asked + covered && extraMinutes > maxMinutes)
+      if (contribution > covered && extraMinutes > maxMinutes)
         breaches.push({
           kind: paid ? "paid_year" : "part_time_year",
           personId,

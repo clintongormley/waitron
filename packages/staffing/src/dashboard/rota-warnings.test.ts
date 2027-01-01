@@ -88,7 +88,14 @@ it("explains the yearly allowance behind the weekly warning", () => {
   const rules = {
     ...workRules({ maxExtraWeekMinutes: 0, yearToleranceBasisPoints: 1000 }),
     weekAllowanceMinutes: { [week.week]: { ana: 0 } },
-    yearExtra: { ana: { includePlan: true, usedMinutes: 182 * 60, limitMinutes: 182 * 60 } },
+    yearExtra: {
+      ana: {
+        weekStart: week.week,
+        months: [{ month: "2026-12", before: 0, balance: 0, planned: 1920 }],
+        usedMinutes: 182 * 60,
+        limitMinutes: 182 * 60,
+      },
+    },
   };
   const warnings = candidateWarnings(week, slot, "ana", rules);
   expect(warnings.map((warning) => rotaBreachText(week, warning))).toEqual([

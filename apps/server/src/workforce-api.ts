@@ -186,6 +186,7 @@ async function readRosterBreaches(
   );
   const rules = await readWeekRules(tx, week, personIds, now, {
     data,
+    selected: shifts.filter((s) => weekStartOf(s.businessDay) === week),
     shifts: [...byWeek.values()].flat().map(({ shiftId: id, ...shift }) => ({ ...shift, id })),
   });
   return {

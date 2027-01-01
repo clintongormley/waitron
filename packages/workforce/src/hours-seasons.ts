@@ -4,6 +4,7 @@ import { addDay } from "@waitron/shared";
 import {
   calendarDays,
   contractedWeekMinutes,
+  plannedMinutes,
   contractHours,
   contractParts,
   earliest,
@@ -28,7 +29,7 @@ import {
   sum,
   yearLimits,
 } from "./hours-year.js";
-import { rulesOn, type RulesOn } from "./work-rules.js";
+import { rulesOn, type RulesOn, type WorkRulesData } from "./work-rules.js";
 import { weekStartOf } from "./roster-validation.js";
 import { readPaidBreakPolicy } from "./pay-periods.js";
 import { hoursInYear } from "./work-cost.js";
@@ -184,6 +185,8 @@ export async function readWeekRules(
     planning,
   );
   const { data, country, closedAt } = venue;
+  const selectedShifts = planning.selected ?? [];
+  const lengths = plannedMinutes(selectedShifts, data.breakRule);
   const left: Record<string, number> = {};
   for (const person of persons) {
     const { personId, worked, rota } = person;
@@ -255,27 +258,34 @@ export async function readWeekRules(
       }
       used += extra.counted;
     }
-    // A blank week has no plan yet and cannot offset a busy week.
-    const planned = new Map<string, { minutes: number; weeks: Set<string> }>();
+    const openMonths: NonNullable<WorkRulesData["yearExtra"]>[string]["months"] = [];
+    const planned = new Map<string, Map<string, number>>();
     for (const { date, minutes } of [...worked, ...rota]) {
       const key = monthOf(date);
-      const monday = weekStartOf(date);
       if (
-        monday === week ||
         !date.startsWith(year + "-") ||
         finished(key) ||
         date < run.countFrom ||
         (run.ending && date > run.ending)
       )
         continue;
-      const entry = planned.get(key) ?? { minutes: 0, weeks: new Set<string>() };
-      entry.minutes += minutes;
-      entry.weeks.add(monday);
-      planned.set(key, entry);
+      const monday = weekStartOf(date);
+      const weeks = planned.get(key) ?? new Map<string, number>();
+      weeks.set(monday, (weeks.get(monday) ?? 0) + minutes);
+      planned.set(key, weeks);
     }
-    for (const [key, { minutes, weeks }] of planned) {
+    // Even an empty week needs its contract for the picker's first shift.
+    for (const key of new Set([monthOf(week), monthOf(addDay(week, 6))])) {
+      if (key.startsWith(year + "-") && !finished(key) && !planned.has(key))
+        planned.set(key, new Map());
+    }
+    let change = 0;
+    for (const [key, weeks] of planned) {
       const { start, end } = periodOf(key);
-      const covered = [...weeks].sort().flatMap((monday) =>
+      const selected = week < end && addDay(week, 7) > start;
+      const mondays = new Set(weeks.keys());
+      if (selected) mondays.add(week);
+      const covered = [...mondays].sort().flatMap((monday) =>
         contractParts(terms, personId, {
           start: latest(start, monday, run.countFrom),
           end: earliest(end, addDay(monday, 7)),
@@ -291,7 +301,25 @@ export async function readWeekRules(
         leave: person.leave,
         publicHolidays: venue.publicHolidays,
       });
-      const over = Math.max(0, minutes - asked.minutes);
+      const minutes = sum([...weeks.values()], (value) => value);
+      const balance = minutes - asked.minutes;
+      let over = Math.max(0, balance);
+      if (selected) {
+        const own = weeks.get(week) ?? 0;
+        const contract = sum(asked.parts, (line) =>
+          weekStartOf(line.part.from) === week ? line.minutes : 0,
+        );
+        const before = Math.max(0, balance - own + contract);
+        // A blank week cannot offset a busy week until it has a shift.
+        if (weeks.has(week)) change += over - before;
+        const saved = sum(selectedShifts, (shift) =>
+          shift.personId === personId && monthOf(shift.businessDay) === key
+            ? lengths.get(shift.shiftId)!
+            : 0,
+        );
+        openMonths.push({ month: key, before, balance, planned: saved });
+        over = before;
+      }
       if (payable) projectedPaid += over;
       else used += over;
     }
@@ -307,8 +335,9 @@ export async function readWeekRules(
     }
     const limit = checkPartTime ? annualContract(eligible, country, year).limit : null;
     (data.yearExtra ??= {})[personId] = {
-      includePlan: !finished(monthOf(addDay(week, 6))),
-      usedMinutes: used + projectedPaid,
+      weekStart: week,
+      months: openMonths,
+      usedMinutes: used + projectedPaid + change,
       limitMinutes: allowance ? allowanceMinutes : limit === null ? null : Math.round(limit),
       ...(payroll?.minutes && {
         paid: { minutes: payroll.minutes, limitMinutes: payroll.limitMinutes },

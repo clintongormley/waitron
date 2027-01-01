@@ -1,5 +1,5 @@
 import type { WorkRulesData } from "@waitron/workforce/work-rules";
-import { yearHours, yearMinutes, yearTone } from "./rota-format.js";
+import { yearHours, yearTone } from "./rota-format.js";
 import { weeklyBalance, type Balance } from "./rota-time-off.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -98,7 +98,7 @@ export class RotaCost extends LitElement {
   private year() {
     if (!this.yearExtra || !this.person) return nothing;
     const { limitMinutes, paid } = this.yearExtra;
-    const minutes = yearMinutes(this.yearExtra, this.person);
+    const minutes = this.yearExtra.usedMinutes;
     if (!minutes && !paid) return nothing;
     const label = t("staffing.cost.year");
     const lines: SumLine[] = [];

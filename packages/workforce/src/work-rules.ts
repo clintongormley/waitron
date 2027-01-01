@@ -19,7 +19,8 @@ export interface WorkRulesData {
   yearExtra?: Record<
     string,
     {
-      includePlan: boolean;
+      weekStart: string;
+      months: { month: string; before: number; balance: number; planned: number }[];
       usedMinutes: number;
       limitMinutes: number | null;
       paid?: { minutes: number; limitMinutes: number };

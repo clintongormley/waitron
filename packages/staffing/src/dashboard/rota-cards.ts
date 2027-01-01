@@ -11,7 +11,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { areaKey, type Slot, type SlotStatus } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import { clockAt } from "@waitron/venue-service/service-range";
-import { shiftTime, yearHours, yearTone, yearMinutes } from "./rota-format.js";
+import { shiftTime, yearHours, yearTone } from "./rota-format.js";
 import {
   breachText,
   rotaBreachText,
@@ -152,7 +152,7 @@ function partTimeWarning(
   const limit = rules?.partTimeYear?.[personId];
   const year = rules?.yearExtra?.[personId];
   if (!limit || !year) return nothing;
-  const extraMinutes = yearMinutes(year, person);
+  const extraMinutes = year.usedMinutes;
   const tone = yearTone(extraMinutes, limit.maxMinutes);
   if (!tone) return nothing;
   const text =
