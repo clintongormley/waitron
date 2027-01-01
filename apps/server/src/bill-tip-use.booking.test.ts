@@ -23,6 +23,7 @@ import { readBillBalance } from "./bill-balance.js";
 import { raiseExcessRefunds } from "./bill-refund-alerts.js";
 import { payWithTip } from "./bill-tip-use.js";
 import { excessRefunds } from "./closed-bill-money.js";
+import { openCorrectionOf } from "./invoice-correction-legs.js";
 import { listAccountantExport, renderAccountantWorkbook } from "./accountant-export.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
@@ -549,6 +550,39 @@ describe.each(kinds)("a tip kept from a %s, on one box", (each) => {
     expect(await look()).toMatchObject({ tips: how === "tip" ? "0.00" : "5.00", agency: "15.00" });
     // €5.00 of food at 10% and €10.00 of wine at 21%.
     expect(filedVat(box)).toEqual({ "10.00": [454, 46], "21.00": [826, 174] });
+  });
+});
+
+describe("a tip added when paying by card for a separate receipt", () => {
+  /** A €5.00 dish and a €10.00 wine: €10.00 and a €3.00 tip by card, then €`cash` in cash. */
+  async function tipped(cash: string) {
+    const box = await provisionOldBox(main.db);
+    const { advances, ok } = on(box);
+    const billId = await advances.seatedTakeaway("Small plate", "Wine");
+    const tip = { tip: "3.00", addedTip: "3.00" };
+    ok(await advances.cash(billId, "10.00", { ...READER, ...tip, ownReceipt: true }));
+    ok(await advances.cash(billId, cash));
+    return { box, billId, receipt: (await advances.advancesOf(billId))[0]! };
+  }
+
+  it("leaves that receipt printed again showing only its own payment", async () => {
+    const { box, billId, receipt } = await tipped("2.00");
+    await payTip(box, billId, "3.00");
+    expect((await on(box).advances.readTicket(receipt)).payments).toMatchObject([
+      { method: "card", amount: "13.00", tip: "3.00", refunds: [] },
+    ]);
+  });
+
+  it("is used on a reopened bill while that receipt is being corrected", async () => {
+    const { box, billId, receipt } = await tipped("5.00");
+    await on(box).reopen(billId);
+    await on(box).onAdvance.cancel(billId, "Wine");
+    await post(box, `/api/working-orders/${billId}/overpaid/keep-as-tip`, { overpaid: "10.00" });
+    await add(box, billId, "Soup bowl");
+    expect(await inTx(box.venue, (tx) => openCorrectionOf(tx, receipt))).toBeDefined();
+    // €5.00 was kept on the card, so €8.00 takes its €3.00 tip as well.
+    await payTip(box, billId, "8.00");
+    expect(await balance(box, billId)).toMatchObject({ outstanding: "1.00", tips: "5.00" });
   });
 });
 

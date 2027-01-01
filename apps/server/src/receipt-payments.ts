@@ -12,6 +12,7 @@ import {
   sales,
   standingDocumentId,
   tenders,
+  tipUsedSql,
   type Transaction,
 } from "@waitron/db";
 import type { BillTenderLine } from "@waitron/orders-sales/receipt-sale-types.js";
@@ -249,8 +250,9 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
     .concat(ownTips);
 }
 
-/** The completed refunds of the sales `ids`' tenders that are {@link outsideCorrection}, oldest first.
- * A correction's refund is listed only where a caller passes it as `settledRefunds`. */
+/** The completed refunds of the sales `ids`' tenders that are {@link outsideCorrection}, oldest first,
+ * without the used tips of separate receipts. A correction's refund is listed only where a caller
+ * passes it as `settledRefunds`. */
 async function uncorrectedTenderRefunds(
   tx: Transaction,
   ids: readonly SaleId[],
@@ -272,14 +274,15 @@ async function uncorrectedTenderRefunds(
         // The unary `+`, as in `keptCentsSql`.
         sql`+${refundRows.state} = 'completed'`,
         outsideCorrection(tx),
+        // A separate receipt prints what its guest paid, whatever the tip has paid for since.
+        sql`not (${tipUsedSql(sql`${refundRows}`)} and ${refundRows.saleId} in (select advance_sale_id from ${billAdvances}))`,
       ),
     )
     .orderBy(refundRows.completedAt, sql`${refundRows}.rowid`);
 }
 
 /** The refunds {@link readBillTenderLines} takes for a receipt of the sales `ids` printed again:
- * each completed refund of a tender that is {@link outsideCorrection}, then each `settledRefunds`
- * refund. */
+ * each refund {@link uncorrectedTenderRefunds} answers, then each `settledRefunds` refund. */
 export async function refundsListedAgain(
   tx: Transaction,
   ids: readonly SaleId[],

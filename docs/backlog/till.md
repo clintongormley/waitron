@@ -439,16 +439,16 @@ cuts the work into pull requests. Every point below is the owner's unless marked
 - **Using the tip to pay a bill (A2604, 29 December 2026).**
   - Staff choose **Tip** in **Pay** and can reduce the suggested amount. A last payment closes
     the bill. Using the tip moves no money.
-  - On an open bill the till can offer Tip even before a refund or reopening. A deposit's own tip is
-    never offered; what Keep as tip took from a booking's payment is, also after another box gave that
+  - On an open bill the till can offer Tip even before a refund or reopening. The tip of a payment
+    with a receipt of its own, a booking's included, is offered also after another box gave that
     payment back, since using it pays no money out. There is no undo.
   - It is neither offered nor taken while a card payment or refund is under way, while a
-    correction of the bill's own receipt is open (a deposit's correction does not stop it), or on a
-    copied bill staff have not answered for.
+    correction of the bill's own receipt is open (the correction of a payment's own receipt does not
+    stop it, even for the tip on that receipt), or on a copied bill staff have not answered for.
   - A tip that was paid in cash shows a line "cash 0.00, tips −€2.00" on the day it is used.
-  - Paid offers no payment slip for a tip. The guest’s receipt lists a tip from a booking
-    payment by its receipt number (“Tip from advance payment A/1”) and keeps a card tip in the
-    original card amount (watcher, 31 December 2026, 14:29).
+  - Paid offers no payment slip for a tip. The guest’s receipt lists a tip from a payment with
+    its own receipt by that receipt’s number (“Tip from advance payment A/1”) and keeps any other card
+    tip in the original card amount (watcher, 31 December 2026, 14:29).
   - The day report looks back one payment, oldest first, so it counts tips from booking payments as cash and
     a €1 card tip used, kept again and then used or returned can leave +€1 in card tips and −€1 in
     cash tips, with €1 missing from cash given back for cards if returned in cash (watcher, 2026-12-31).
