@@ -944,7 +944,7 @@ export function createAgent(opts: AgentOptions): Agent {
       serverUrl: config.serverUrl,
       current,
       verificationCode: undefined,
-      ...(anyFailed ? {} : { lastError: undefined }),
+      ...(anyFailed || busyPrinterIds.length ? {} : { lastError: undefined }),
     });
     return true;
   }

@@ -4034,6 +4034,7 @@ describe("createAgent — A4 page jobs", () => {
       held.waits[0]!.resolve(pull());
       await vi.waitFor(() => expect(held.waits).toHaveLength(2));
       expect(held.pull.mock.calls[3]![2].busyPrinterIds).toEqual(["p-receipt"]);
+      expect(host.statuses.at(-1)?.lastError).toBe("bar offline");
     } finally {
       agent.stop();
       held.finish();
