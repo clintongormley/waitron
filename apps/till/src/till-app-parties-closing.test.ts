@@ -130,7 +130,7 @@ describe("till-app: reopening a printed bill for Pay's Split equally", () => {
       splitAfterPrint: vi.fn(async () => {
         await refuse();
         bills = [tabBill, cancelled, reopened];
-        return { billId: "wo-split", correctiveNumber: "R/3" };
+        return { billId: "wo-split" };
       }),
       splitBehindTheScenes: () => {
         bills = [tabBill, cancelled, reopened];

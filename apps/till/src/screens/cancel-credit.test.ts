@@ -111,7 +111,7 @@ describe("CancelCredit opening", () => {
 
 describe("CancelCredit sending", () => {
   it("sends one reopen however often Continue is pressed while the box has not answered", async () => {
-    const answer = deferred<{ billId: string; correctiveNumber: string }>();
+    const answer = deferred<{ billId: string }>();
     const splitAfterPrint = vi.fn(() => answer.promise);
     const { host, credit, fire, continuePayment } = setUp({
       splitAfterPrint,
@@ -123,7 +123,7 @@ describe("CancelCredit sending", () => {
 
     expect(splitAfterPrint).toHaveBeenCalledTimes(1);
     expect(host.cancelCrediting?.busy).toBe(true);
-    answer.resolve({ billId: "w2", correctiveNumber: "R-1" });
+    answer.resolve({ billId: "w2" });
     await vi.waitFor(() => expect(continuePayment).toHaveBeenCalledExactlyOnceWith("w2", share));
   });
 
@@ -257,7 +257,6 @@ describe("CancelCredit paying after a reopen", () => {
   ) {
     const splitAfterPrint = vi.fn(async () => ({
       billId: "w2",
-      correctiveNumber: "R-1",
       ...(invoice === undefined ? {} : { invoice }),
     }));
     const set = setUp({ splitAfterPrint } as Partial<TillApi>);
@@ -403,7 +402,7 @@ describe("CancelCredit marking dishes served", () => {
   });
 
   it("sends the reopen again once the dishes are marked served", async () => {
-    const splitAfterPrint = vi.fn(async () => ({ billId: "w2", correctiveNumber: "R-1" }));
+    const splitAfterPrint = vi.fn(async () => ({ billId: "w2" }));
     const markServed = vi.fn(async () => ({ revision: 4 }));
     const { credit, fire, continuePayment } = setUp({
       splitAfterPrint,

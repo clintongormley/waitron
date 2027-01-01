@@ -287,11 +287,10 @@ export interface OrderLinePatch {
   kitchenAgreed?: true;
 }
 
-/** A printed bill reopened: the new bill, the corrective filed, and the new bill's receipt when its
- * payments covered it exactly, so it was issued and the bill settled. */
+/** A printed bill reopened: the new bill, and its receipt when its payments covered it exactly, so
+ * it was issued and the bill settled. */
 export interface ReopenAnswer {
   billId: string;
-  correctiveNumber: string;
   invoice?: TillSaleResult;
 }
 
