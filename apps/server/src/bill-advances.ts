@@ -1,5 +1,10 @@
 import { hasInvoice } from "./sent-order-open.js";
-import { deductedHereSql, spentOnReopeningSql, takenOffSql } from "./closed-bill-money.js";
+import {
+  deductedHereSql,
+  returnedByCardSql,
+  spentOnReopeningSql,
+  takenOffSql,
+} from "./closed-bill-money.js";
 import { waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { deliverCustomerReceipt, type CustomerPaymentConfig } from "./bill-payment-customer.js";
@@ -268,7 +273,7 @@ export interface AdvancePaymentMoney {
   tipGivenBack: number;
   /** Refunded cents still included in `left` outside an invoice correction. */
   givenBack: number;
-  /** What late card refunds gave back that no filed correction takes off, less what the old box took
+  /** What the card company gave back that no filed correction takes off, less what the old box took
    * back with no refund coming back for it. */
   lateRefund?: number;
   /** The applied cents of its completed refunds that no filed correction takes off. */
@@ -345,7 +350,7 @@ export async function readBillAdvances(
     tx,
     advances.map((advance) => advance.saleId),
   );
-  const late = sql`${refunds.lateRefundOf} is not null`;
+  const late = returnedByCardSql(sql`refunds`);
   const credited = takenOffSql(sql`refunds`, sql`invoice_corrections`);
   const refundsBack = await tx
     .select({

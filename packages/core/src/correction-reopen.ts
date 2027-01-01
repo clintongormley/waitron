@@ -81,14 +81,16 @@ async function dishKeys(
 
 /**
  * Authorizes filing the correction `advanceCorrectionId` of an advance on the approval of the
- * refunds that gave its money back, the last one's by row order; the correction's own approver is
- * not asked, and late completion needs no session. Refuses `sale.correction_approval_invalid`
- * { invoiceCorrectionId, reason } unless the correction exists (`not_found`), is open (`not_open`),
- * and (`no_advance_refund`) every refund of it that has not failed is completed and of the
- * advance's payment `billPaymentId`, and they add up, to the cent, to −`total`, whatever the
- * correction first asked for. A late card refund counts only while it is confirmed and matches the
- * failed refund it completes; with one, −`total` is at most what the receipt still holds, and the
- * one that opened the correction counts for that much when more than that arrived.
+ * refunds that gave its money back, the last one's by row order; late completion needs no session.
+ * The correction's own approver is not asked, but stands for a refund found at the card provider
+ * (`payment_check`), which names nobody: who that approver is, is not checked. Refuses
+ * `sale.correction_approval_invalid` { invoiceCorrectionId, reason } unless the correction exists
+ * (`not_found`), is open (`not_open`), and (`no_advance_refund`) every refund of it that has not
+ * failed is completed and of the advance's payment `billPaymentId`, and they add up, to the cent,
+ * to −`total`, whatever the correction first asked for. A late card refund, or one found at the
+ * card provider, counts only while it is confirmed, and a late one only while it matches the failed
+ * refund it completes; with either, −`total` is at most what the receipt still holds, and the one
+ * that opened the correction counts for that much when more than that arrived.
  * The caller must check the bill state and mark the correction filed in this transaction.
  */
 export async function authorizeAdvanceRefund(
@@ -113,9 +115,12 @@ export async function authorizeAdvanceRefund(
     .select({
       id: refunds.id,
       submissionId: refunds.submissionId,
-      authorizedBy: refunds.authorizedBy,
+      authorizedBy: sql<
+        string | null
+      >`iif(${refunds.source} = 'payment_check', ${request.authorizedBy}, ${refunds.authorizedBy})`,
       amount: refunds.appliedAmount,
       lateRefundOf: refunds.lateRefundOf,
+      source: refunds.source,
       sale: refunds.saleId,
       method: refunds.method,
       providerStatus: refunds.providerStatus,
@@ -151,19 +156,22 @@ export async function authorizeAdvanceRefund(
     )
     .orderBy(sql`${billKeptTips}.rowid`);
   let back = [...standing, ...kept].reduce((sum, part) => sum + part.amount, 0);
-  const arrived = standing.filter((r) => r.lateRefundOf);
+  const arrived = standing.filter((r) => r.lateRefundOf || r.source === "payment_check");
   const holds = arrived.length > 0 ? await standsAtCents(tx, target) : Infinity;
   for (const late of arrived) {
-    const original = tx.select().from(refunds).where(eq(refunds.id, late.lateRefundOf!)).get();
+    const original = late.lateRefundOf
+      ? tx.select().from(refunds).where(eq(refunds.id, late.lateRefundOf)).get()
+      : undefined;
     const opened = late.submissionId === request.submissionId;
     const asked = opened ? request.gross : late.amount;
     if (
-      original?.appliedAmount !== late.amount ||
-      original.authorizedBy !== late.authorizedBy ||
-      standing.some(({ id }) => id === original.id) ||
+      (late.lateRefundOf !== null &&
+        (original?.appliedAmount !== late.amount ||
+          original.authorizedBy !== late.authorizedBy ||
+          standing.some(({ id }) => id === original.id))) ||
       late.method !== "card" ||
       late.providerStatus !== "completed" ||
-      !(late.ref ?? original.providerRefundRef) ||
+      !(late.ref ?? original?.providerRefundRef) ||
       late.sale !== request.originalSaleId ||
       asked !== Math.min(late.amount, holds) ||
       (opened && request.authorizedBy !== late.authorizedBy)

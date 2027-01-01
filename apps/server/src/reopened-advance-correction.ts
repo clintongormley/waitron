@@ -42,7 +42,7 @@ export async function chosenDelivery(
 export async function openReopenedAdvanceCorrection(
   tx: Transaction,
   deps: InvoiceCorrectionDeps,
-  cfg: ActingConfig,
+  cfg: SaleOriginConfig,
   saleId: SaleId,
   ask: {
     submissionId: string;
