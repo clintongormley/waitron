@@ -100,7 +100,7 @@ In the wide **Devices** table, check **Invoice printer** to see the choice set o
 **· Letter** after the printer's name gives an office printer's page size.
 
 If a Bluetooth printer still appears in Waitron but lost its pairing, put it in pairing mode.
-Open **Add a printer** and choose **Pair** beside it, or use **Pair again** if its details offer it.
+Open **Add a printer** and choose **Pair** beside it.
 
 If **Delete** warns that the drawer has a balance or a pending count, follow the instructions under
 **Close first**. On the named till, choose **Close the drawer** and leave zero cash. If no till is listed,
@@ -209,8 +209,7 @@ only on their own printer.
 
 You can reprint a refund receipt for seven days.
 
-You can move a printout waiting on a disabled printer, or on a USB or Bluetooth printer that no
-print agent sees.
+You can move a printout waiting on a USB or Bluetooth printer that no print agent sees.
 The queue cancels the printout on the first printer when you move it. Choose **Older print jobs**
 to find a job past the latest 100.
 

@@ -158,9 +158,6 @@ export const basquePrinters = {
     "Inprimaki hau bezain zabalak edo zabalagoak diren inprimagailuak bakarrik agertzen dira.",
   "printers.reprint_own_only":
     "Inprimaki hau jatorrizko inprimagailuan bakarrik inprima daiteke berriro.",
-  "printers.reprint_original_off": "{printer} desgaituta dago.",
-  "printers.reprint_none":
-    "Beste inprimagailu aktibo batek ere ezin du hau inprimatu. {printer} desgaituta dago.",
   "printers.reprint_none_elsewhere": "Beste inprimagailu aktibo batek ere ezin du hau inprimatu.",
   "printers.reprint_stuck":
     "{printer} inprimagailuak oraindik ez du hau inprimatu. Beste batean berriro inprimatuz gero, jatorrizko lana bertan behera geratuko da.",
@@ -303,7 +300,6 @@ export const basquePrinters = {
   "equipment_profiles.reader_unavailable":
     "Profil honetan txartel bidezko ordainketak desaktibatuta daude",
   "equipment_profiles.save": "Gorde profilak",
-  "printers.add_again_hint": "Inprimagailu hau desgaituta dago Waitronen.",
   "printers.add_help":
     "Waitronek inprimatze-agenteek aurkitutako inprimagailuak erakusten ditu. Zurea ez dago zerrendan? Egiaztatu piztuta dagoela. Sareko inprimagailua bada, idatzi helbidea «Gehitu sareko helbidearen bidez» atalean.",
   "printers.added": "{name} gehitu da.",
@@ -424,7 +420,6 @@ export const basquePrinters = {
   "printers.list_last_print_failed": "Azken inprimatzeak huts egin du · {time}",
   "printers.list_last_printed": "Azken bidalketa",
   "printers.list_no_agent_sees": "Inprimatze-agente batek ere ez du ikusten",
-  "printers.list_off": "Desaktibatuta",
   "printers.list_output_full": "Irteerako erretilua beteta",
   "printers.list_paper_jam": "Papera trabatuta",
   "printers.list_paper_out": "Paperik gabe",
@@ -461,14 +456,6 @@ export const basquePrinters = {
   "printers.page_printer_unsupported_raster":
     "Waitronek bidali ezin duen irudi-formatua behar duen bulegoko inprimagailua",
   "printers.page_printer_use_agent": "Erabili agente hau",
-  "printers.pair_again": "Parekatu berriro",
-  "printers.pair_again_dialog": "Parekatu berriro…",
-  "printers.pair_again_done": "{printer} berriro parekatuta eta aktibo dago.",
-  "printers.pair_again_look": "Bilatu berriro",
-  "printers.pair_again_looking":
-    "Jarri {printer} parekatzeko moduan, inprimatze-agentetik gertu. Bilatzen…",
-  "printers.pair_again_missing": "Ez da {printer} aurkitu.",
-  "printers.pair_again_switching_on": "{printer} dagoeneko parekatuta dago. Gaitzen…",
   "printers.pending_jobs": "Zain dauden lanak",
   "printers.pickup_both": "Tiketak eta ordainagiriak",
   "printers.pickup_none": "Bat ere ez",
@@ -501,7 +488,6 @@ export const basquePrinters = {
   "printers.purpose_kitchen": "Sukaldeko tiketak",
   "printers.purpose_network": "Sarea",
   "printers.purpose_office_kind": "Bulegoko inprimagailua (A4)",
-  "printers.purpose_portable": "eramangarria",
   "printers.purpose_receipts": "Tiketak eta ordainagiriak",
   "printers.purpose_setup": "Konfiguratu {device}",
   "printers.purpose_still_looking": "Oraindik bilatzen…",
@@ -535,6 +521,5 @@ export const basquePrinters = {
   "printers.venue_invoice": "Fakturen inprimagailua",
   "printers.venue_receipt": "Tiket-inprimagailua",
   "printers.venue_stale": "Ezarpen hauek beste nonbait aldatu dira.",
-  "printers.venue_switched_off": "Inprimagailu hau desaktibatuta dago.",
   "printers.view": "Ikusi",
 } satisfies Partial<Record<StringKey, string>>;

@@ -40,7 +40,6 @@ export const catalanPrinters = {
   "printers.list_prints_nothing_phone": "Encara no imprimeix res",
   "printers.list_unreachable": "Sense connexió",
   "printers.list_failed": "No s’ha pogut imprimir",
-  "printers.list_off": "Desactivada",
   "printers.list_unused": "Encara no s’ha fet servir",
   "printers.list_working": "Funciona",
   "printers.list_paper_out": "Sense paper",
@@ -85,7 +84,6 @@ export const catalanPrinters = {
   "printers.list_shown_first": "Apareixen primer.",
   "printers.list_shown_first_one": "Apareix primer.",
   "printers.list_show_attention": "Mostra només aquestes",
-  "printers.add_again_hint": "Aquesta impressora està desactivada a Waitron.",
   "printers.use_receipt": "Tiquets",
   "printers.use_payment_slip": "Comprovants de pagament",
   "printers.use_cash_drawer": "Calaix de caixa",
@@ -176,7 +174,6 @@ export const catalanPrinters = {
   "printers.purpose_office_kind": "Impressora d’oficina (A4)",
   "printers.purpose_network": "Xarxa",
   "printers.discovery_pairs_with": "s’aparella amb {name}",
-  "printers.purpose_portable": "portàtil",
   "printers.purpose_still_looking": "Encara cercant…",
   "printers.purpose_receipts": "Tiquets i comprovants de pagament",
   "printers.purpose_kitchen": "Comandes de cuina",
@@ -235,7 +232,6 @@ export const catalanPrinters = {
   "printers.venue_receipt": "Impressora de tiquets",
   "printers.venue_invoice": "Impressora de factures",
   "printers.venue_stale": "Aquests paràmetres han canviat en un altre lloc.",
-  "printers.venue_switched_off": "Aquesta impressora està desactivada.",
   "printers.prints_venue_receipts": "Tiquets del tauler",
   "printers.prints_venue_invoices": "Factures del tauler",
   "printers.prints_booking_payments": "Pagaments de reserves",
@@ -420,22 +416,11 @@ export const catalanPrinters = {
     "La impressora Bluetooth ha d’estar en mode d’aparellament abans d’afegir-la.",
   "printers.bluetooth_pair": "Aparella i afegeix",
   "printers.bluetooth_pair_only": "Aparella",
-  "printers.pair_again": "Torna a aparellar",
-  "printers.pair_again_dialog": "Torna a aparellar…",
-  "printers.pair_again_looking":
-    "Posa {printer} en mode d’aparellament a prop del seu agent d’impressió. Cercant…",
-  "printers.pair_again_missing": "No s’ha trobat {printer}.",
-  "printers.pair_again_look": "Torna a cercar",
-  "printers.pair_again_done": "{printer} s’ha tornat a aparellar i està activa.",
-  "printers.pair_again_switching_on": "{printer} ja està aparellada. Activant-la…",
   "printers.reprint_printer": "Imprimeix a",
   "printers.reprint_wide_enough":
     "Només es mostren impressores amb prou amplada per a aquest document.",
   "printers.reprint_own_only":
     "Aquest document només es pot tornar a imprimir a la seva impressora.",
-  "printers.reprint_original_off": "{printer} està desactivada.",
-  "printers.reprint_none":
-    "Cap altra impressora activa pot imprimir aquest document. {printer} està desactivada.",
   "printers.reprint_none_elsewhere": "Cap altra impressora activa pot imprimir aquest document.",
   "printers.reprint_stuck":
     "A {printer} encara hi ha una impressió pendent. Si tornes a imprimir aquest document en una altra impressora, la impressió pendent es cancel·larà.",
@@ -531,7 +516,6 @@ export const catalanPrinters = {
 
 export const valencianPrinters = {
   "printers.venue_stale": "Estos paràmetres han canviat en un altre lloc.",
-  "printers.venue_switched_off": "Esta impressora està desactivada.",
   "printers.agent_unavailable": "Este agent d’impressió ja no està disponible.",
   "printers.link_unavailable": "Esta impressora ja no està disponible.",
   "printers.printout_missing": "Esta impressió no està en esta pàgina.",
@@ -560,7 +544,6 @@ export const valencianPrinters = {
     "L’agent no ha pogut accedir al servici del sistema que usa el Bluetooth.",
   "printers.open": "Obri",
   "printers.view": "Mostra",
-  "printers.add_again_hint": "Esta impressora està desactivada a Waitron.",
   "printers.used_by_nothing":
     "Encara no hi ha cap perfil de dispositiu ni cap estació de preparació que use esta impressora.",
   "printers.job_collection_ticket": "Tiquet d’arreplega",
@@ -660,9 +643,6 @@ export const valencianPrinters = {
   "printers.test_page_hold_output_full": "safata d’eixida plena",
   "printers.test_page_hold_stopped": "parada",
   "printers.bluetooth_pair": "Aparella i afig",
-  "printers.pair_again_looking":
-    "Posa {printer} en mode d’aparellament prop del seu agent d’impressió. Buscant…",
-  "printers.pair_again_look": "Torna a buscar",
   "printers.reprint_printer": "Imprimix en",
   "printers.move_stuck_it": "Imprimix en…",
   "printers.move_stuck_all": "Imprimix {count} en…",
@@ -672,8 +652,6 @@ export const valencianPrinters = {
     "Només es mostren impressores amb prou amplària per a este document.",
   "printers.reprint_own_only":
     "Este document només es pot tornar a imprimir en la seua impressora.",
-  "printers.reprint_none":
-    "Cap altra impressora activa pot imprimir este document. {printer} està desactivada.",
   "printers.reprint_none_elsewhere": "Cap altra impressora activa pot imprimir este document.",
   "printers.reprint_stuck":
     "En {printer} encara hi ha una impressió pendent. Si tornes a imprimir este document en una altra impressora, la impressió pendent es cancel·larà.",

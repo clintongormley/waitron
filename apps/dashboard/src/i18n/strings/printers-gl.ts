@@ -8,7 +8,6 @@ export const galicianPrinters = {
   "printers.actions": "Accións",
   "printers.row_actions": "Accións de {name}",
   "printers.pending_jobs": "Traballos pendentes",
-  "printers.add_again_hint": "Esta impresora está desactivada en Waitron.",
   "printers.use_receipt": "Tíckets",
   "printers.use_payment_slip": "Xustificantes de pagamento",
   "printers.use_cash_drawer": "Caixón",
@@ -97,7 +96,6 @@ export const galicianPrinters = {
   "printers.purpose_office_kind": "Impresora de oficina (A4)",
   "printers.purpose_network": "Rede",
   "printers.discovery_pairs_with": "emparéllase con {name}",
-  "printers.purpose_portable": "portátil",
   "printers.purpose_still_looking": "Aínda buscando…",
   "printers.purpose_receipts": "Tíckets e xustificantes de pagamento",
   "printers.purpose_kitchen": "Tíckets de cociña",
@@ -154,7 +152,6 @@ export const galicianPrinters = {
   "printers.venue_receipt": "Impresora de tíckets",
   "printers.venue_invoice": "Impresora de facturas",
   "printers.venue_stale": "Esta configuración cambiou noutro lugar.",
-  "printers.venue_switched_off": "Esta impresora está desactivada.",
   "printers.prints_venue_receipts": "Tíckets do panel",
   "printers.prints_venue_invoices": "Facturas do panel",
   "printers.prints_booking_payments": "Pagamentos de reservas",
@@ -193,7 +190,6 @@ export const galicianPrinters = {
   "printers.list_prints_nothing_phone": "Aínda non imprime nada",
   "printers.list_unreachable": "Sen conexión",
   "printers.list_failed": "Fallou a impresión",
-  "printers.list_off": "Desactivada",
   "printers.list_unused": "Aínda sen usar",
   "printers.list_working": "Funciona",
   "printers.list_paper_out": "Sen papel",
@@ -301,9 +297,6 @@ export const galicianPrinters = {
   "printers.reprint_wide_enough": "Só aparecen impresoras nas que cabe a largura deste documento.",
   "printers.reprint_own_only":
     "Este documento só se pode volver imprimir na súa impresora orixinal.",
-  "printers.reprint_original_off": "{printer} está desactivada.",
-  "printers.reprint_none":
-    "Ningunha outra impresora activa pode imprimir este documento. {printer} está desactivada.",
   "printers.reprint_none_elsewhere":
     "Ningunha outra impresora activa pode imprimir este documento.",
   "printers.reprint_stuck":
@@ -482,14 +475,6 @@ export const galicianPrinters = {
     "Para engadir unha impresora Bluetooth, debe estar en modo de emparellamento.",
   "printers.bluetooth_pair": "Emparella e engade",
   "printers.bluetooth_pair_only": "Emparella",
-  "printers.pair_again": "Volve emparellar",
-  "printers.pair_again_dialog": "Volve emparellar…",
-  "printers.pair_again_looking":
-    "Pon {printer} en modo de emparellamento preto do seu axente de impresión. Estase a buscar…",
-  "printers.pair_again_missing": "Non se atopou {printer}.",
-  "printers.pair_again_look": "Volve buscar",
-  "printers.pair_again_done": "{printer} volve estar emparellada e activa.",
-  "printers.pair_again_switching_on": "{printer} xa está emparellada. Estase a activar…",
   "printers.bluetooth_show_all": "Amosa todos os dispositivos",
   "printers.bluetooth_hide_others": "Oculta os demais dispositivos",
   "printers.bluetooth_pair_title": "Emparella un dispositivo Bluetooth",

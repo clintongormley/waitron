@@ -59,7 +59,7 @@ export const DASHBOARD_KEEPS = {
   },
   "apps/dashboard/src/screens/printers-screen.tables.test.ts": {
     reason: DASHBOARD_WORDING,
-    findings: 7,
+    findings: 5,
   },
   "apps/dashboard/src/screens/printers-screen.test.ts": { reason: DASHBOARD_WORDING, findings: 5 },
   "apps/dashboard/src/screens/staff-screen.test.ts": {

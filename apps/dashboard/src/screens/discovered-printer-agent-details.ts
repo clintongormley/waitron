@@ -44,14 +44,13 @@ export function printerAddress(host: string, port?: number | null, distinguish =
 
 export function printerConnection(
   device: DiscoveredPrinter,
-  { office = false, distinguish = false, portable = false } = {},
+  { office = false, distinguish = false } = {},
 ): string {
   const { host, transport, localKey, agentName } = device;
   if (transport === "bluetooth") {
     return [
       transportName(transport),
       agentName && fill("printers.discovery_pairs_with", { name: agentName }),
-      portable && t("printers.purpose_portable"),
     ]
       .filter(Boolean)
       .join(" · ");

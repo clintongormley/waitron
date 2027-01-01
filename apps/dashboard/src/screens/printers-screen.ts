@@ -864,7 +864,7 @@ export class PrintersScreen extends LitElement {
       proceed() {},
     })) === "proceeded";
   @state() private commands: Record<string, TrackedCommand> = {};
-  /** Command key to answerBy for each pairing that succeeded while Add a printer or Pair again is open. */
+  /** Command key to answerBy for each pairing that succeeded while Add a printer is open. */
   @state() private pairedDevices: Record<string, number> = {};
   @state() private bluetoothDeleteWarnings: Record<
     string,

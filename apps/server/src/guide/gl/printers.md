@@ -114,8 +114,7 @@ Na táboa ampla de **Dispositivos**, consulta **Impresora de facturas** para ver
 do dispositivo. **· A4** ou **· Carta** tras o nome indica o tamaño da páxina dunha impresora de oficina.
 
 Se unha impresora Bluetooth segue en Waitron pero perdeu o emparellamento, pona en modo
-de emparellamento. Abre **Engade unha impresora** e escolle **Emparella** ao seu carón
-ou usa **Volve emparellar** se aparece nos detalles.
+de emparellamento. Abre **Engade unha impresora** e escolle **Emparella** ao seu carón.
 
 Se **Elimina** avisa de que o caixón ten saldo ou un reconto pendente, segue as instrucións
 de **Pecha primeiro o caixón**. No punto de venda indicado, escolle **Pecha o caixón**
@@ -235,8 +234,7 @@ ofrecer menos impresoras. Os demais documentos só se reimprimen na súa propia 
 
 Podes volver imprimir un xustificante de devolución durante sete días.
 
-Podes mover un documento que agarda nunha impresora desactivada, ou nunha impresora USB
-ou Bluetooth que ningún axente detecta.
+Podes mover un documento que agarda nunha impresora USB ou Bluetooth que ningún axente detecta.
 Ao movelo, a cola cancela a impresión na primeira impresora. Escolle **Traballos máis antigos**
 para buscar un traballo anterior aos últimos 100.
 

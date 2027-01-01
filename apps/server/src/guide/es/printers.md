@@ -108,8 +108,7 @@ dispositivo. **· A4** o **· Carta** tras el nombre indica el tamaño de págin
 oficina.
 
 Si una impresora Bluetooth sigue en Waitron pero ha perdido el emparejamiento, ponla en modo de
-emparejamiento. Abre **Añadir impresora** y elige **Emparejar** junto a ella, o usa **Emparejar de
-nuevo** si aparece en sus detalles.
+emparejamiento. Abre **Añadir impresora** y elige **Emparejar** junto a ella.
 
 Si **Eliminar** avisa de que el cajón tiene saldo o un recuento pendiente, sigue las instrucciones
 de **Cerrar primero**. Elige **Cerrar el cajón** en la caja indicada y deja el cajón vacío. Si no
@@ -226,8 +225,7 @@ en su impresora original.
 
 Puedes reimprimir un justificante de devolución durante siete días.
 
-Puedes trasladar una impresión en espera en una impresora deshabilitada, o en una impresora USB o
-Bluetooth que ningún agente ve.
+Puedes trasladar una impresión en espera en una impresora USB o Bluetooth que ningún agente ve.
 Al trasladarla, la cola cancela la impresión en la primera impresora. Elige **Trabajos de
 impresión anteriores** para encontrar un trabajo anterior a los últimos 100.
 

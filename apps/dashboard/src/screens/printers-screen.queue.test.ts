@@ -1215,19 +1215,17 @@ describe("the open Reprint dialog follows the job's live row", () => {
     expect(q(el, "dashboard-print-job-reprint-dialog")).toBeNull();
   });
 
-  it("keeps the Reprint dialog open on a printout left stuck on its switched-off printer", async () => {
+  it("keeps the Reprint dialog open on a printout left stuck on a deleted printer", async () => {
     const ownOnly = { ...row, reprintRule: "own" as const, reprintPrinterIds: [] };
     const { el, api, liveData } = await openOn([ownOnly]);
-    vi.mocked(api.listPrinters).mockResolvedValue(
-      active.map((printer) => (printer.id === "p1" ? { ...printer, active: false } : printer)),
-    );
+    vi.mocked(api.listPrinters).mockResolvedValue(active.filter(({ id }) => id !== "p1"));
     liveData.invalidate([{ type: "printers", id: "p1" }]);
     await vi.waitFor(() => expect(api.listPrinters).toHaveBeenCalledTimes(2));
     await deliver(el, api, liveData, [{ ...ownOnly, canResend: false, stuck: true }]);
     const dialog = q(el, "dashboard-print-job-reprint-dialog");
     expect(
       dialog?.shadowRoot?.querySelector("[data-test=reprint-nowhere]")?.textContent?.trim(),
-    ).toBe(fill("printers.reprint_original_off", { printer: row.printerName }));
+    ).toBe(t("printers.reprint_none_elsewhere"));
   });
 
   it("keeps a dialog whose send is still awaiting its answer open when the row stops offering Reprint", async () => {

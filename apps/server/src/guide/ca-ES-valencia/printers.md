@@ -121,7 +121,7 @@ de la impressora d’oficina.
 
 Si la impressora Bluetooth encara ix a Waitron però ha perdut l’aparellament,
 posa-la en mode d’aparellament. Obri **Afig una impressora** i tria **Aparella**
-al costat del nom o **Torna a aparellar** si ix als detalls.
+al costat del nom.
 
 Si **Elimina** avisa que el calaix té saldo o un recompte pendent, seguix els passos
 de **Tanca’l abans**. A la caixa indicada, tria **Tanca el calaix** i deixa-hi zero
@@ -247,8 +247,8 @@ es poden tornar a imprimir a la impressora original.
 
 Durant set dies pots tornar a imprimir un tiquet de devolució.
 
-Pots traslladar un treball pendent si la impressora està desactivada, o si és
-USB o Bluetooth i no la detecta cap agent. Quan el trasllades, la cua en cancel·la la impressió a la primera
+Pots traslladar un treball pendent si la impressora és USB o Bluetooth i no la
+detecta cap agent. Quan el trasllades, la cua en cancel·la la impressió a la primera
 impressora. Per buscar més enllà dels últims 100 treballs, tria **Treballs d’impressió més antics**.
 
 Si la cua indica que les dades del document han caducat, obri **Comandes** per
