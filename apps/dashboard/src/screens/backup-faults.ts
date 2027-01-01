@@ -173,7 +173,7 @@ const STREAM_FAULTS: Readonly<
 > = {
   "backup.stream_stopped": ({ reason, numberedKeyRequired, toCloud }, spare, canRetry) =>
     numberedKeyRequired === true
-      ? copy("stopped", first("stream_new_key"), null, "open_keys")
+      ? copy("stopped", first("stream_new_key"), why("stream_new_key"), "open_keys")
       : copy(
           "stopped",
           first(`stream_stopped${spare}`),
@@ -263,7 +263,11 @@ export function continuousDetail(
         ? behind
         : undefined);
   const fault = alert && STREAM_FAULTS[alert.code]?.(alert.params, spare, canRetryStream(status));
-  if (fault && alert?.code === "backup.stream_bucket_unusable" && alert.params.toCloud)
+  if (
+    fault &&
+    (failure?.params.numberedKeyRequired ||
+      (alert?.code === "backup.stream_bucket_unusable" && alert.params.toCloud))
+  )
     fault.reason = fault.line + ". " + fault.reason;
   return { failure, fault, starting: continuousRow(stream, fault).word === "starting" };
 }

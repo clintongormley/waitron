@@ -191,7 +191,9 @@ export const galicianBackups = {
   "backup.fault.stream_stopped_spare.reason":
     "Os cambios novos non chegan ao servidor de reserva.{cause}",
   "backup.fault.stream_new_key.first":
-    "A copia en directo precisa unha nova chave de copia de seguridade",
+    "As copias en directo detivéronse porque a chave das copias deste servidor é dun tipo antigo",
+  "backup.fault.stream_new_key.reason":
+    "Podes seguir vendendo. Cambia a chave das copias en «Chaves e comprobación» para retomar as copias en directo. Se aínda non tes unha chave mestra, crea unha primeiro.",
   "backup.fault.stream_refused.first": "Este servidor detivo a súa copia en directo",
   "backup.fault.stream_refused_spare.first":
     "Este servidor deixou de copiar no servidor de reserva",

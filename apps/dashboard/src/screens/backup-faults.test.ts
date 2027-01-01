@@ -143,7 +143,7 @@ describe("each block's first line and its button", () => {
       "copy needs a new backup key",
       "copy",
       "danger",
-      "The live backup needs a new backup key",
+      "Live backups have stopped because this box's backup key is an old type",
       "open_keys",
     ],
     [
@@ -563,7 +563,7 @@ describe("which fault the first line names", () => {
 
   it("names the missing key in the copy's block only when the copy stopped for it", () => {
     const KEY = "This box holds no backup key";
-    const NEW_KEY = "The live backup needs a new backup key";
+    const NEW_KEY = "Live backups have stopped because this box's backup key is an old type";
     const lines = (given: Given) => {
       const found = front({ ...NO_KEY, ...given });
       return [found.copy && line(found.copy), line(found)];
@@ -996,6 +996,18 @@ it.each([...LANGUAGES, "eu-ES"])(
       expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
       expect(bell.includes(t("nav.box_status", locale))).toBe(reason === "pointer_changed");
     }
+  },
+);
+
+it.each([...LANGUAGES, "eu-ES"])(
+  "explains the old key on Backups and in the alert in %s",
+  (locale) => {
+    setLocale(locale);
+    const found = front(STATES["copy needs a new backup key"]);
+    expect(found.continuous?.reason).toContain(t("backup.page.keys", locale));
+    expect(alertMessage("backup.stream_stopped", { numberedKeyRequired: true }, locale)).toBe(
+      `${found.copy?.line}. ${found.continuous?.reason}`,
+    );
   },
 );
 

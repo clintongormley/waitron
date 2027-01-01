@@ -893,9 +893,15 @@ it("points the disk warning at the Box status page, in three sentences, in both 
 });
 
 it.each([
-  ["en-GB", "The live backup needs a new backup key."],
-  ["es-ES", "La copia en directo necesita una nueva clave de las copias."],
-])("explains why a copy stopped for a missing backup key in %s", (locale, message) => {
+  [
+    "en-GB",
+    "Live backups have stopped because this box's backup key is an old type. You can keep selling. Change the backup key in Keys and backup check to restart live backups. If you don't have a master key yet, make one first.",
+  ],
+  [
+    "es-ES",
+    "Las copias en directo se han detenido porque la clave de las copias de este servidor es de un tipo antiguo. Puedes seguir vendiendo. Cambia la clave de las copias en Claves y comprobación para reanudar las copias en directo. Si aún no tienes clave maestra, crea una primero.",
+  ],
+])("explains why a copy stopped for an old backup key in %s", (locale, message) => {
   expect(alertMessage("backup.stream_stopped", { numberedKeyRequired: true }, locale)).toBe(
     message,
   );

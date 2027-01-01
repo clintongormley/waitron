@@ -744,11 +744,16 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       numberedKeyRequired: {
         mode: "replace",
-        en: "The live backup needs a new backup key.",
-        es: "La copia en directo necesita una nueva clave de las copias.",
-        "eu-ES": "Zuzeneko kopiak segurtasun-kopietarako gako berri bat behar du.",
-        "gl-ES": "A copia en directo precisa unha nova chave de copia de seguridade.",
-        "ca-ES": "La còpia en directe necessita una clau nova de les còpies.",
+        en: "Live backups have stopped because this box's backup key is an old type. You can keep selling. Change the backup key in Keys and backup check to restart live backups. If you don't have a master key yet, make one first.",
+        es: "Las copias en directo se han detenido porque la clave de las copias de este servidor es de un tipo antiguo. Puedes seguir vendiendo. Cambia la clave de las copias en Claves y comprobación para reanudar las copias en directo. Si aún no tienes clave maestra, crea una primero.",
+        "ca-ES":
+          "Les còpies en directe s’han aturat perquè la clau de les còpies d’aquest servidor és d’un tipus antic. Pots continuar venent. Canvia la clau de les còpies a «Claus i comprovació» per reprendre les còpies en directe. Si encara no tens cap clau mestra, crea’n una primer.",
+        "gl-ES":
+          "As copias en directo detivéronse porque a chave das copias deste servidor é dun tipo antigo. Podes seguir vendendo. Cambia a chave das copias en «Chaves e comprobación» para retomar as copias en directo. Se aínda non tes unha chave mestra, crea unha primeiro.",
+        "eu-ES":
+          "Zuzeneko kopiak gelditu egin dira zerbitzari honen segurtasun-kopien gakoa mota zaharrekoa delako. Saltzen jarrai dezakezu. Aldatu segurtasun-kopien gakoa «Gakoak eta kopia egiaztatzea» atalean zuzeneko kopiak berrabiarazteko. Oraindik gako nagusirik ez baduzu, sortu bat lehenik.",
+        "ca-ES-valencia":
+          "Les còpies en directe s’han parat perquè la clau de les còpies d’este servidor és d’un tipus antic. Pots continuar venent. Canvia la clau de les còpies en «Claus i comprovació» per a reprendre les còpies en directe. Si encara no tens cap clau mestra, crea’n una primer.",
       },
       toCloud: {
         mode: "replace",

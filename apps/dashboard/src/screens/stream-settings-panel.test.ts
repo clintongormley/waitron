@@ -1466,7 +1466,9 @@ describe("stream-settings-panel: Start the copy again", () => {
         }),
       ),
     );
-    expect(text(el, "[data-test=stream-state]")).toBe("The live backup needs a new backup key.");
+    expect(text(el, "[data-test=stream-state]")).toBe(
+      "Live backups have stopped because this box's backup key is an old type. You can keep selling. Change the backup key in Keys and backup check to restart live backups. If you don't have a master key yet, make one first.",
+    );
     expect(q(el, "[data-test=restart]")).toBeNull();
   });
 

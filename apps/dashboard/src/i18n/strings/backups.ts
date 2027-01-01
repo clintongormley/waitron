@@ -167,7 +167,10 @@ export const catalanBackups = {
   "backup.fault.stream_stopped.reason": "Els canvis nous no hi arriben.{cause}",
   "backup.fault.stream_stopped_spare.first": "La còpia al servidor de reserva no funciona",
   "backup.fault.stream_stopped_spare.reason": "Els canvis nous no hi arriben.{cause}",
-  "backup.fault.stream_new_key.first": "La còpia en directe necessita una clau nova de les còpies",
+  "backup.fault.stream_new_key.first":
+    "Les còpies en directe s’han aturat perquè la clau de les còpies d’aquest servidor és d’un tipus antic",
+  "backup.fault.stream_new_key.reason":
+    "Pots continuar venent. Canvia la clau de les còpies a «Claus i comprovació» per reprendre les còpies en directe. Si encara no tens cap clau mestra, crea’n una primer.",
   "backup.fault.stream_refused.first": "Aquest servidor ha aturat la còpia en directe",
   "backup.fault.stream_refused_spare.first":
     "Aquest servidor ha deixat de copiar al servidor de reserva",
@@ -355,6 +358,10 @@ export const catalanBackups = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianBackups = {
+  "backup.fault.stream_new_key.first":
+    "Les còpies en directe s’han parat perquè la clau de les còpies d’este servidor és d’un tipus antic",
+  "backup.fault.stream_new_key.reason":
+    "Pots continuar venent. Canvia la clau de les còpies en «Claus i comprovació» per a reprendre les còpies en directe. Si encara no tens cap clau mestra, crea’n una primer.",
   "backup.fault.stream_paused_cloud.reason":
     "Les còpies en directe en Waitron Cloud s’han posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que este servidor estiga en línia. Les còpies en directe es reprendran automàticament.",
   "backup.fault.stream_paused.reason":

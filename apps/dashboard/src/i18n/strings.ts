@@ -3393,7 +3393,10 @@ export const en = {
   "backup.fault.stream_stopped.reason": "New changes are not reaching it.{cause}",
   "backup.fault.stream_stopped_spare.first": "The copy to the spare box is not running",
   "backup.fault.stream_stopped_spare.reason": "New changes are not reaching the spare box.{cause}",
-  "backup.fault.stream_new_key.first": "The live backup needs a new backup key",
+  "backup.fault.stream_new_key.first":
+    "Live backups have stopped because this box's backup key is an old type",
+  "backup.fault.stream_new_key.reason":
+    "You can keep selling. Change the backup key in Keys and backup check to restart live backups. If you don't have a master key yet, make one first.",
   "backup.fault.stream_refused.first": "This box has stopped its live backup",
   "backup.fault.stream_refused_spare.first": "This box has stopped copying to the spare box",
   "backup.fault.stream_settings.first": "The live backup has not started",
@@ -9163,7 +9166,10 @@ export const es: Record<StringKey, string> = {
   "backup.fault.stream_stopped_spare.first": "La copia en el servidor de reserva no está en marcha",
   "backup.fault.stream_stopped_spare.reason":
     "Los cambios nuevos no llegan al servidor de reserva.{cause}",
-  "backup.fault.stream_new_key.first": "La copia en directo necesita una nueva clave de las copias",
+  "backup.fault.stream_new_key.first":
+    "Las copias en directo se han detenido porque la clave de las copias de este servidor es de un tipo antiguo",
+  "backup.fault.stream_new_key.reason":
+    "Puedes seguir vendiendo. Cambia la clave de las copias en Claves y comprobación para reanudar las copias en directo. Si aún no tienes clave maestra, crea una primero.",
   "backup.fault.stream_refused.first": "Este servidor ha detenido su copia en directo",
   "backup.fault.stream_refused_spare.first":
     "Este servidor ha dejado de copiar en el servidor de reserva",

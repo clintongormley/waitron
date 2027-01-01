@@ -197,7 +197,10 @@ export const basqueBackups = {
   "backup.fault.stream_stopped_spare.first": "Ordezko Waitron zerbitzarirako kopia ez dago abian",
   "backup.fault.stream_stopped_spare.reason":
     "Aldaketa berriak ez dira ordezko Waitron zerbitzarira iristen.{cause}",
-  "backup.fault.stream_new_key.first": "Zuzeneko kopiak segurtasun-kopien gako berri bat behar du",
+  "backup.fault.stream_new_key.first":
+    "Zuzeneko kopiak gelditu egin dira zerbitzari honen segurtasun-kopien gakoa mota zaharrekoa delako",
+  "backup.fault.stream_new_key.reason":
+    "Saltzen jarrai dezakezu. Aldatu segurtasun-kopien gakoa «Gakoak eta kopia egiaztatzea» atalean zuzeneko kopiak berrabiarazteko. Oraindik gako nagusirik ez baduzu, sortu bat lehenik.",
   "backup.fault.stream_refused.first": "Zerbitzari honek zuzeneko kopia gelditu du",
   "backup.fault.stream_refused_spare.first":
     "Zerbitzari honek ordezko zerbitzarian kopiatzeari utzi dio",
