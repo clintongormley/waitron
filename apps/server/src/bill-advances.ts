@@ -1,5 +1,5 @@
 import { hasInvoice } from "./sent-order-open.js";
-import { deductedHereSql, spentOnReopeningSql } from "./closed-bill-money.js";
+import { deductedHereSql, spentOnReopeningSql, takenOffSql } from "./closed-bill-money.js";
 import { waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { deliverCustomerReceipt, type CustomerPaymentConfig } from "./bill-payment-customer.js";
@@ -346,7 +346,7 @@ export async function readBillAdvances(
     advances.map((advance) => advance.saleId),
   );
   const late = sql`${refunds.lateRefundOf} is not null`;
-  const credited = sql`case when ${late} then ${invoiceCorrections.gross} else ${refunds.appliedAmount} end`;
+  const credited = takenOffSql(sql`refunds`, sql`invoice_corrections`);
   const refundsBack = await tx
     .select({
       saleId: refunds.saleId,

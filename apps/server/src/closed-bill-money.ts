@@ -164,7 +164,7 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
       where kr.sale_id = ${sale} and +kr.state = 'completed'
         and not exists(select 1 from invoice_correction_refunds kl where kl.tender_refund_id = kr.id))
     - (select coalesce(sum(ar.applied_amount - case when ar.late_refund_of is not null
-        and ad.state='filed' then ad.gross else 0 end), 0) from bill_payments ab
+        and ad.state='filed' then ${takenOffSql(sql`ar`, sql`ad`)} else 0 end), 0) from bill_payments ab
       join bill_advances aa on aa.bill_payment_id = ab.id
       join refunds ar on ar.sale_id = aa.advance_sale_id
       left join invoice_correction_refunds al on al.tender_refund_id = ar.id
@@ -185,6 +185,11 @@ export function keptCentsSql(sale: SQL, bill: SQL, advancesOf = bill, counted = 
       and not exists(select 1 from tenders kn where kn.bill_payment_id = kp.id)
       and not exists(select 1 from bill_advances ka where ka.bill_payment_id = kp.id)))`;
 }
+
+/** What the completed refund `r` takes off its deposit through its correction `c`, in cents: a late
+ * refund that opened its own correction can have given back more than was left to take off. */
+export const takenOffSql = (r: SQL, c: SQL) =>
+  sql<number>`iif(${r}.late_refund_of is not null and ${c}.submission_id = ${r}.submission_id, ${c}.gross, ${r}.applied_amount)`;
 
 /** A payment taken after settlement has no receipt tender. Only its correction links the refund to a sale. */
 export function refundSaleSql(refund: SQL) {
@@ -304,11 +309,15 @@ function overBillSql(sale: SQL, less: SQL): SQL {
             and ${closedReopening(sql`dc`, sql`db`)}))), 0))`;
 }
 
-/** What the advance `av` has given back toward its own corrections not filed, in cents. */
-const unfiledBackSql = sql`coalesce((select sum(ur.applied_amount) from invoice_corrections uc
+/** What the advance `av` has given back toward its own corrections not filed, or late with none yet, in
+ * cents. */
+const unfiledBackSql = sql`(coalesce((select sum(ur.applied_amount) from invoice_corrections uc
             join invoice_correction_refunds ul on ul.invoice_correction_id = uc.id
             join refunds ur on ur.id = ul.tender_refund_id
-            where uc.original_sale_id = av.id and uc.state <> 'filed' and +ur.state = 'completed'), 0)`;
+            where uc.original_sale_id = av.id and uc.state <> 'filed' and +ur.state = 'completed'), 0)
+          + coalesce((select sum(wr.applied_amount) from refunds wr where wr.sale_id = av.id
+            and wr.late_refund_of is not null and +wr.state = 'completed' and not exists
+            (select 1 from invoice_correction_refunds wl where wl.tender_refund_id = wr.id)), 0))`;
 
 /** The money each of the settled bill `bill`'s advances holds over it ({@link overBillSql}), added up. */
 export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {

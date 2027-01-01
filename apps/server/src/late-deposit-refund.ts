@@ -3,13 +3,24 @@ import { advanceOwnGroups } from "./advance-own-groups.js";
 import { raiseRefundFound } from "./bill-refund-alerts.js";
 import { fileAfterRefund } from "./invoice-correction-alerts.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import { sql } from "drizzle-orm";
-import { correctivesOf, refunds, withTransaction, type Transaction } from "@waitron/db";
-import { AppError, centsToDecimal, saleId, compareDecimal } from "@waitron/shared";
+import { and, eq, sql } from "drizzle-orm";
+import {
+  billAdvances,
+  billPayments,
+  correctivesOf,
+  refunds,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
+import { AppError, centsToDecimal, decimalToCents, saleId } from "@waitron/shared";
+import type { ActingConfig } from "./acting-person.js";
+import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
+import type { TradingContext } from "./trading-context.js";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { billOfAdvance } from "./bill-advances.js";
 import {
   linkRefundToCorrection,
+  readCorrectionMoney,
   readCorrectionRow,
   openCorrectionOf,
 } from "./invoice-correction-legs.js";
@@ -29,7 +40,7 @@ export class LateRefundInsertFailed extends Error {
   }
 }
 
-// A refund belongs to one correction. The discarded correction keeps the staff decision.
+// A refund belongs to one correction. The one staff recorded it in keeps their decision.
 export async function storeLateDepositRefund(
   tx: Transaction,
   row: typeof refunds.$inferSelect,
@@ -37,22 +48,18 @@ export async function storeLateDepositRefund(
   completedAt: string,
 ) {
   const { saleId: sale, requestedBy } = row;
-  const ended = await correctionOfLeg(tx, row.id);
-  if (!ended || !sale || !requestedBy || !row.authorizedBy) return;
-  const discarded = await readCorrectionRow(tx, ended);
-  if (discarded.state !== "discarded") return;
+  const correctionId = await correctionOfLeg(tx, row.id);
+  if (!correctionId || !sale || !requestedBy || !row.authorizedBy) return;
+  const correction = await readCorrectionRow(tx, correctionId);
   const advance = await billOfAdvance(tx, sale);
-  const bill = advance?.workingOrderId;
+  if (!advance) return;
+  const bill = advance.workingOrderId;
+  const reopened = await isReopenedIn(tx, null, bill);
+  if ((correction.state === "open" || correction.state === "closed") && !reopened) return;
   const authorizedBy =
-    advance?.method === "booking_advance" && !(await isReopenedIn(tx, null, advance.workingOrderId))
-      ? (discarded.authorizedBy ?? row.authorizedBy)
+    advance.method === "booking_advance" && !reopened
+      ? (correction.authorizedBy ?? row.authorizedBy)
       : row.authorizedBy;
-  if (
-    !bill ||
-    ((await advancesTakenOff(tx, [sale])).has(sale) && !(await isReopenedIn(tx, null, bill)))
-  )
-    return;
-  if ((await advanceOwnGroups(tx, [sale])).get(sale)!.gross === "0.00") return;
   // Both boxes can hear of the same return after a switch.
   const id = partSubmissionId(`late:${row.id}`, 1);
   return tx
@@ -110,48 +117,81 @@ async function fileCorrection(deps: TenderRefundDeps, row: typeof refunds.$infer
   const cfg = storedActingConfig(deps.cfg, row);
   const id = await withTransaction(deps.db, async (tx) => {
     await requireEconomicWrite(tx, deps.cfg, deps.admission);
-    if (await correctionOfLeg(tx, row.id)) return;
-    if (await openCorrectionOf(tx, row.saleId!)) return;
-    if ((await advancesTakenOff(tx, [row.saleId!])).has(row.saleId!)) {
-      const advance = await billOfAdvance(tx, row.saleId!);
-      if (!advance || !(await isReopenedIn(tx, null, advance.workingOrderId))) return;
-    }
-    const { submissionId, reason } = row;
-    const authorizedBy = row.authorizedBy!;
-    const personId = row.requestedBy!;
-    const left = (await advanceOwnGroups(tx, [row.saleId!])).get(row.saleId!)!.gross;
-    if (left === "0.00") return;
-    const back = centsToDecimal(row.appliedAmount);
-    const gross = compareDecimal(left, back) < 0 ? left : back;
-    const now = deps.clock.now().instant;
-    try {
-      const { correction } = await openReopenedAdvanceCorrection(
-        tx,
-        deps,
-        cfg,
-        saleId(row.saleId!),
-        { submissionId, gross, reason, kept: true },
-        {
-          personId,
-          authorization: {
-            authorizedBy,
-            permission: "sale.refund",
-            viaOverride: authorizedBy !== personId,
-          },
-        },
-      );
-      await linkRefundToCorrection(tx, {
-        invoiceCorrectionId: correction.id,
-        tenderRefundId: row.id,
-        requestId: submissionId,
-        createdAt: now.toISOString(),
-      });
-      return correction.id;
-    } catch (error) {
-      if (!(error instanceof AppError)) throw error;
-      const bill = await billOfAdvance(tx, row.saleId!);
-      await raiseRefundFound(tx, row, bill!.workingOrderId, now);
-    }
+    return correctLate(tx, deps, cfg, row);
   });
   if (id) await fileAfterRefund(deps, cfg, id, row.id);
+}
+
+/** Puts the late refund `row` toward its deposit's correction where it fits, without filing it, and
+ * answers that correction's id. On a closed bill only the alert comes: Close corrects it once the
+ * bill is reopened. */
+async function correctLate(
+  tx: Transaction,
+  deps: InvoiceCorrectionDeps,
+  cfg: ActingConfig,
+  row: typeof refunds.$inferSelect,
+): Promise<string | undefined> {
+  const sale = row.saleId!;
+  const advance = await billOfAdvance(tx, sale);
+  if (!advance || (await correctionOfLeg(tx, row.id))) return;
+  const bill = advance.workingOrderId;
+  const now = deps.clock.now().instant;
+  const reopened = await isReopenedIn(tx, null, bill);
+  if (!reopened && (await advancesTakenOff(tx, [sale])).has(sale)) {
+    await raiseRefundFound(tx, row, bill, now);
+    return;
+  }
+  const open = await openCorrectionOf(tx, sale);
+  if (open && !reopened) return;
+  const standing = decimalToCents((await advanceOwnGroups(tx, [sale])).get(sale)!.gross);
+  const left = standing - (open ? (await readCorrectionMoney(tx, open)).completed : 0);
+  const cents = Math.min(row.appliedAmount, left);
+  // Another refund's correction takes this one whole or not at all.
+  if (cents <= 0 || (open && cents < row.appliedAmount)) return;
+  const { submissionId, reason } = row;
+  const authorizedBy = row.authorizedBy!;
+  const personId = row.requestedBy!;
+  try {
+    const { correction } = await openReopenedAdvanceCorrection(
+      tx,
+      deps,
+      cfg,
+      saleId(sale),
+      { submissionId, gross: centsToDecimal(cents), reason, kept: true },
+      {
+        personId,
+        authorization: {
+          authorizedBy,
+          permission: "sale.refund",
+          viaOverride: authorizedBy !== personId,
+        },
+      },
+    );
+    await linkRefundToCorrection(tx, {
+      invoiceCorrectionId: correction.id,
+      tenderRefundId: row.id,
+      requestId: submissionId,
+      createdAt: now.toISOString(),
+    });
+    return correction.id;
+  } catch (error) {
+    if (!(error instanceof AppError)) throw error;
+    await raiseRefundFound(tx, row, bill, now);
+  }
+}
+
+/** {@link correctLate} for every late refund still waiting on a deposit of `billId`. */
+export async function correctWaitingLate(
+  tx: Transaction,
+  deps: InvoiceCorrectionDeps,
+  cfg: TradingContext,
+  billId: string,
+): Promise<void> {
+  const late = await tx
+    .select({ row: refunds })
+    .from(refunds)
+    .innerJoin(billAdvances, eq(billAdvances.advanceSaleId, refunds.saleId))
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .where(and(eq(billPayments.workingOrderId, billId), waitingLate));
+  for (const { row } of late) await correctLate(tx, deps, storedActingConfig(cfg, row), row);
 }

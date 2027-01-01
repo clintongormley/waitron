@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, notExists, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, notExists, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   receivedBeforeTip,
@@ -130,12 +130,17 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): 
   };
 }
 
+/** An ordinary refund, which no correction names. A late refund is never one: a receipt copy keeps the
+ * payment whole until a correction takes the money off. */
 const outsideCorrection = (tx: Transaction) =>
-  notExists(
-    tx
-      .select({ id: invoiceCorrectionRefunds.tenderRefundId })
-      .from(invoiceCorrectionRefunds)
-      .where(eq(invoiceCorrectionRefunds.tenderRefundId, refundRows.id)),
+  and(
+    isNull(refundRows.lateRefundOf),
+    notExists(
+      tx
+        .select({ id: invoiceCorrectionRefunds.tenderRefundId })
+        .from(invoiceCorrectionRefunds)
+        .where(eq(invoiceCorrectionRefunds.tenderRefundId, refundRows.id)),
+    ),
   );
 
 /** The lines of `held`, and of the bill's other payments where a tip was used, that hold money. A
