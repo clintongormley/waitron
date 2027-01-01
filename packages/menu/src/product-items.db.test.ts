@@ -131,6 +131,15 @@ describe("moveProductItems", () => {
     const missing = crypto.randomUUID();
     for (const bad of [missing, variant]) {
       await expect(
+        app((tx) =>
+          projectProductItems(tx, {
+            kind: "move",
+            selection: { productIds: [cola, bad], categoryIds: [] },
+            to: f,
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "product.not_found", params: { productId: bad } });
+      await expect(
         app((tx) => moveProductItems(tx, { productIds: [cola, bad], categoryIds: [] }, f)),
       ).rejects.toMatchObject({ code: "product.not_found", params: { productId: bad } });
     }

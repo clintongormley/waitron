@@ -21,7 +21,7 @@ import {
   type Transaction,
   mediaBlobs,
   mediaImages,
-  readActivityForSubject,
+  activityLog,
 } from "@waitron/db";
 import {
   writeContentLanguages,
@@ -247,7 +247,9 @@ describe("metadata and references", () => {
       ];
       expect(await listImageUsages(tx, image.id)).toEqual(uses);
       expect(await deleteImage(tx, image.id)).toEqual({ deleted: false, uses });
-      expect(await readActivityForSubject(tx, { kind: "media_image", id: image.id })).toEqual([]);
+      expect(
+        await tx.select().from(activityLog).where(eq(activityLog.subjectId, image.id)),
+      ).toEqual([]);
       expect((await readImage(tx, image.id)).usageCount).toBe(1);
       await tx.execute(sql`update products set image = null`);
       expect(await deleteImage(tx, image.id)).toEqual({ deleted: true, uses: [] });

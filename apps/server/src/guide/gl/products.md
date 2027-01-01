@@ -323,8 +323,7 @@ Cada fila amosa a foto, o nome propio, o prezo de venda, a dispoñibilidade e o 
 Se non ten foto, verás a do produto ou, se tampouco a ten, o mesmo cadrado que na súa fila.
 Preme na foto ou no cadrado para abrir a páxina da variante pola foto. Se o IVE para levar
 difire do do produto, veralo baixo o prezo da variante. Escolle **Elimina** no menú da fila dun
-produto ou variante para retiralo definitivamente de Produtos. As vendas anteriores quedan rexistradas.
-Se outra persoa xa eliminou o produto ou a variante, a xanela péchase ao confirmar.
+produto ou variante e confirma para retiralo definitivamente de Produtos. As vendas anteriores quedan rexistradas.
 
 As variantes aparecen en todas as cartas do produto, mesmo as que engadas máis tarde.
 Ao engadir a primeira variante pérdese o prezo que cada carta fixara para o produto, porque agora

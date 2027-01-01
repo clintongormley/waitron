@@ -10,6 +10,7 @@ import {
   listProducts,
 } from "./operations.js";
 import { readProductEditor, saveProductEditor, type ProductEditorInput } from "./product-editor.js";
+import { deleteProducts } from "./delete.js";
 import { createUnit } from "./units.js";
 import { seedVenueWithSeries, useMenuDb } from "../test/fixtures.js";
 
@@ -99,7 +100,7 @@ describe("Active and Available", () => {
   });
 
   it("an Inactive product keeps its availability and leaves listMenuOffers and listAvailableProducts", async () => {
-    await save({ active: false, available: true });
+    await run((tx) => deleteProducts(tx, [productId]));
 
     expect(await reads()).toEqual({
       editor: { active: false, available: true },
@@ -111,14 +112,14 @@ describe("Active and Available", () => {
 
   it("making an Unavailable product Inactive leaves it Unavailable", async () => {
     await save({ active: true, available: false });
-    await save({ active: false, available: false });
+    await run((tx) => deleteProducts(tx, [productId]));
 
     expect((await reads()).editor).toEqual({ active: false, available: false });
   });
 
   it("an archived product refuses becoming Active and Available again or returning to a menu", async () => {
     await save({ active: true, available: false });
-    await save({ active: false, available: false });
+    await run((tx) => deleteProducts(tx, [productId]));
     await expect(save({ active: true, available: true })).rejects.toMatchObject({
       code: "product.deleted",
       params: { productId },

@@ -324,9 +324,8 @@ La fila de cada variant mostra la foto, el nom propi, el preu al qual es ven, la
 menú de la fila. Una variant sense foto pròpia mostra la del producte o, si cap dels dos no en té, el mateix
 quadrat que la fila del producte. Tria la foto o el quadrat per obrir la pàgina pròpia de la variant a la foto.
 Si l’IVA per a emportar d’una variant és diferent del del producte, la llista ho indica
-sota el preu de la variant. Tria **Elimina** al menú de la fila d’un producte o d’una variant per llevar-lo definitivament de
+sota el preu de la variant. Tria **Elimina** al menú de la fila d’un producte o d’una variant i confirma per llevar-lo definitivament de
 Productes. Les vendes passades es conserven.
-Si algú altre ja ha eliminat el producte o la variant, la finestra es tanca quan confirmes.
 
 Una variant seguix el seu producte a totes les cartes on és el producte, també una variant que afiges més tard.
 Una carta posa preu a un producte amb variants només a través de les variants, així que afegir la primera

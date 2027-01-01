@@ -345,9 +345,8 @@ lista; arrástralas en el editor para cambiarlo. La fila de cada variante muestr
 nombre, el precio al que se vende, su disponibilidad y su menú de fila. Una variante sin foto propia
 muestra la de su producto o, si ninguno tiene, el mismo cuadrado que la fila de su producto. Elige la
 foto o el cuadrado para abrir la página propia de la variante en su foto. Si el IVA para llevar de una variante es distinto del de su producto, la lista lo indica bajo el precio de
-la variante. Elige **Eliminar** en el menú de un producto o una variante para quitarlo de
+la variante. Elige **Eliminar** en el menú de un producto o una variante y confirma para quitarlo de
 Productos de forma permanente. Sus ventas pasadas se conservan.
-Si otra persona ya lo ha eliminado, la ventana se cierra al confirmar.
 
 Una variante sigue a su producto en todas las cartas en las que está el producto, también una variante
 que añadas más tarde. Una carta pone precio a un producto con variantes solo a través de sus variantes,

@@ -470,7 +470,8 @@ Content-Type: application/json
 }
 ```
 
-The successful response is `204 No Content`. Only `folders/delete` accepts a variant ID.
+The successful response is `204 No Content`. `folders/delete` accepts a variant ID.
+`folders/move` refuses one with `product.not_found` (400).
 In `folders/move` and `folders/delete`, a missing
 product or variant ID is `product.not_found` (400) and a missing category is `category.not_found`
 (400); a category move into itself or its descendants

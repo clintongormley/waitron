@@ -2757,6 +2757,7 @@ describe("mountMenuApi — products", () => {
       expect(await removed.json()).toMatchObject({ active: true, categoryId: null });
       expect(await storedCategory()).toBeNull();
       await deleteThroughFolders(app, variantId);
+      await deleteThroughFolders(app, variantId);
       await plantCategory();
       expect(await storedCategory()).toBe(ownCategoryId);
       const restored = await put(true);
