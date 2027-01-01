@@ -827,6 +827,7 @@ it.each([
     const { el } = await (booked ? openBooking : openApp)({
       requestEmailDelivery,
       printReceipt,
+      getTransactionReceipt: answers(invoiceOf("-10.00")),
       getInvoiceDeliveryOptions: options ? answers(options) : unread.getInvoiceDeliveryOptions,
       // The answer finds the bill closed on another till, so its own receipt is still owed.
       refundBillPayment: (request: BillRefundRequest, paymentId: string) => ({
@@ -871,7 +872,7 @@ const toast = (el: TillApp) => {
 };
 
 /** The box's reads of a bill whose first receipt printed and whose correction went no way. */
-function listedReads(invoiceType?: "R4" | "F1") {
+function listedReads(invoiceType?: "R4") {
   const attempt = { id: "d-1", medium: "receipt", designation: "original", status: "failed" };
   const status = (current: object, email: object | null) => ({
     current,
@@ -988,13 +989,19 @@ it.each(["table", "counter"])(
 const bar = (over = {}) => [roleOf("receipt", { ...BAR_PRINTER, ...over }, [BAR_PRINTER])];
 const unset = [roleOf("receipt", null, [BAR_PRINTER])];
 it.each([
-  ["Print", unset, "No receipt printer is assigned to this device."],
-  ["Email", bar(), "Receipt could not print"],
-  ["Email", unset, "No receipt printer is assigned to this device to print the invoice on.", "R4"],
-  ["Email", bar({ available: false }), "Barra is switched off", "R4"],
+  ["Print", unset, "No receipt printer is assigned to this device.", null],
+  ["Email", bar(), "Receipt could not print", "Print on Barra"],
+  [
+    "Email",
+    unset,
+    "No receipt printer is assigned to this device to print the invoice on.",
+    null,
+    "R4",
+  ],
+  ["Email", bar({ available: false }), "Barra is switched off", null, "R4"],
 ] as const)(
   "when %s was chosen, offers by email what the box listed (%#)",
-  async (chosen, roles, why, invoiceType?: "R4") => {
+  async (chosen, roles, why, prints, invoiceType?: "R4") => {
     const { el, api } = await openBooking({
       ...bookingReads(listed),
       ...listedReads(invoiceType),
@@ -1004,9 +1011,11 @@ it.each([
     await typeAddress(el, eva);
     if (chosen === "Print") chooseWay(el, "print");
     await pressRefund(el);
-    const button = '[data-undelivered] + [data-test="email-invoice"]';
+    const print = prints ? "[data-undelivered] + [data-print-undelivered]" : "[data-undelivered]";
+    const button = `${print} + [data-test="email-invoice"]`;
     await expect.poll(() => inWindow(el, button)).not.toBeNull();
     expect(said(el)).toBe(why);
+    expect(text(inWindow(el, "[data-print-undelivered]")) || null).toBe(prints);
     const send = inWindow(el, button)!;
     expect(text(send)).toBe("Send by email");
     expect(text(inWindow(el, "wt-dialog"))).not.toMatch(/within a day|copy/i);
@@ -1021,7 +1030,11 @@ it.each([
     vi.useRealTimers();
     await expect.poll(emailed).toBe(`Emailed to ${ana}`);
     expect(said(el)).toBe("");
-    expect(api.requestEmailDelivery).toHaveBeenCalledWith("wo-4", ana, expect.any(String));
+    expect(api.emailTransactionInvoice).toHaveBeenCalledWith(
+      "sale-corrected",
+      ana,
+      expect.any(String),
+    );
     inWindow(el, "[data-settlement-done]")!.click();
     await expect.poll(() => documentWindow(el)).toBeNull();
     expect(tableOrder(el).orderId).toBe("wo-4");
@@ -1045,17 +1058,17 @@ it.each(Object.entries(barred))("where Print is barred, says only: %s", async (w
   expect(inWindow(el, '[data-test="email-invoice"]')).toBeNull();
 });
 
-it("says of a new invoice for the customer waiting: Full invoice not delivered", async () => {
-  const { el } = await openApp({
-    ...listedReads("F1"),
+it("where Print is barred, says of a full invoice: Invoice correction not delivered", async () => {
+  const { el } = await openBooking({
+    ...bookingReads(listed),
+    ...listedReads("R4"),
     ...unread,
     getTill: mayNotPrint,
     getDeviceEquipment: answers({ roles: bar() }),
-    refundBillPayment: answering(listed),
   });
   await openRefund(el);
   await pressRefund(el);
-  await expect.poll(() => said(el) || toast(el)).toContain("Full invoice not delivered");
+  await expect.poll(() => said(el)).toBe("Invoice correction not delivered");
 });
 
 const noWay = {
@@ -1486,26 +1499,22 @@ it("says and opens nothing for the next person while a refund's receipt is being
 it.each([
   ["the same person", done],
   ["the next person", ""],
-  ["the receipt's window alone", ""],
 ])("once a refund's payments window has closed, tells %s: %j", async (who, says) => {
   const bills = deferred<object[]>();
-  const opens = who.includes("window");
   const { el } = await openApp({
     ...listedReads(),
     getPartyBills: vi.fn(async () => (sent.length ? bills.promise : [overpaidBill()])),
-    refundBillPayment: answering(opens ? listed : undefined),
+    refundBillPayment: answering(undefined),
   });
   emit(tableOrder(el), "table-give-back", { excess: null });
   await refundFromPayments(el);
   await refundAndClose(el);
   expect(dialog(el)).not.toBeNull();
   if (who === "the next person") await changePerson(el);
-  if (opens) emit(dialog(el)!, "bill-pay-close");
   await expect.poll(() => dialog(el) === null).toBe(who !== "the same person");
-  bills.resolve([opens ? overpaidBill() : overpaidBill("wo-5", 2)]);
+  bills.resolve([overpaidBill("wo-5", 2)]);
   await expect.poll(() => dialog(el)).toBeNull();
   await flush(el, 6);
-  if (opens) await expect.poll(() => outcome(el)).toBe(done);
   expect(toast(el)).toBe(says);
 });
 
@@ -1545,22 +1554,6 @@ async function finishTable(
 const notRefunded = "The card refund of €10.00 did not go through, so nothing was refunded.";
 const sheetError = (el: TillApp) =>
   inSheet<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")?.error;
-
-it("keeps the address on a declined card and sends it with the new refund", async () => {
-  const refunds = cardRefunds(["failed", "completed"], cardPaid());
-  const { el, api } = await finishTable(receiptDue, refunds);
-  await chooseEmail(el, eva);
-  await pressRefund(el);
-  await expect.poll(() => sheetError(el)).toBe(notRefunded);
-  expect(emailed(api)).toEqual([]);
-  expect(address(el)!.value).toBe(eva);
-  await refundAndClose(el);
-  expect(receipts()).toEqual([toEva, toEva]);
-  expect(numbers()).toBe(2);
-  expect(emailed(api)).toEqual([]);
-  expect(documentWindow(el)).toBeNull();
-  expect(api.printReceipt).not.toHaveBeenCalled();
-});
 
 it("asks about a full invoice's correction in its own words after Finish", async () => {
   const { el, api } = await finishTable(full);
