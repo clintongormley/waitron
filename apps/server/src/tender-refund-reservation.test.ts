@@ -499,8 +499,9 @@ describe("settled-tender reservation inside the caller's transaction", () => {
   it.each([
     { appliedAmount: "10.01" },
     { appliedAmount: "5.00", tipAmount: "1.00" },
-    { appliedAmount: "10.00", tipAmount: "0.50" },
-  ])("enforces applied and whole-tip ceilings %j", async (patch) => {
+    { appliedAmount: "9.99", tipAmount: "0.01" },
+    { appliedAmount: "10.00", tipAmount: "1.01" },
+  ])("enforces applied and tip ceilings %j", async (patch) => {
     const target = await paid();
     await expect(reserve(target.saleId, request(target.tenderId, patch))).rejects.toMatchObject({
       code: "tender.refund_exceeds_payment",
@@ -509,14 +510,17 @@ describe("settled-tender reservation inside the caller's transaction", () => {
     expect(await rows()).toEqual([]);
   });
 
-  it("permits the full applied remainder with its whole tip", async () => {
+  it.each([
+    ["part of", "0.50", 50],
+    ["the whole of", "1.00", 100],
+  ])("permits the full applied remainder with %s its tip", async (_, tip, tipAmount) => {
     const target = await paid();
     await prior(target);
     const result = await reserve(
       target.saleId,
-      request(target.tenderId, { appliedAmount: "7.00", tipAmount: "1.00" }),
+      request(target.tenderId, { appliedAmount: "7.00", tipAmount: tip }),
     );
-    expect(result.refund).toMatchObject({ appliedAmount: 700, tipAmount: 100 });
+    expect(result.refund).toMatchObject({ appliedAmount: 700, tipAmount });
   });
   it("permits returning a tip after all applied money was returned", async () => {
     const target = await paid();

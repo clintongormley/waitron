@@ -897,8 +897,8 @@ declare module "@waitron/shared" {
     /** The booking's payment `advanceSaleId` is not one Pay lists today, or a bill has already
      * taken it off, or nothing is left of it. */
     "advance.not_waiting": { advanceSaleId: string };
-    /** A refund of the advance `saleId` after the invoice `finalSaleId` took it off, unless it can
-     * correct both (`refuseUncorrectableAdvance`), or it gives back no more than the advance holds over
+    /** A refund of the advance `saleId`, other than of its tip alone, after the invoice `finalSaleId`
+     * took it off, unless it can correct both (`refuseUncorrectableAdvance`), or it gives back no more than the advance holds over
      * its closed bill (`advanceExcessesOnce`). `invoiceNumber` is `finalSaleId`'s own number, or
      * that of the full invoice it was since made; its own payments still hold `finalMoneyLeft`.
      * While its bill is not fully paid, that is what has been paid on it so far, and `reopenBill`
@@ -1015,7 +1015,8 @@ declare module "@waitron/shared" {
     /** A dish sent or added on a bill from an earlier trading day, or more of one or of its extras on a reopened one. */
     "bill.reopened_away": { workingOrderId: string };
     "bill.collection_cancelled": { workingOrderId: string };
-    /** Corrections took the bill's receipt or full invoice, and its payments on account, to zero. */
+    /** Corrections took the bill's receipt or full invoice, and its payments on account, to zero, and
+     * it holds no tip or was cancelled. */
     "bill.closed_at_zero": { workingOrderId: string };
     /** An `unchanged` close: the bill differs from the bill as last closed. */
     "bill.changed_since_last_close": { workingOrderId: string };
@@ -1070,8 +1071,9 @@ declare module "@waitron/shared" {
     };
     /**
      * A refund asked for more than the bill payment can still give back. `applied` and `tip` are
-     * what it can: a refund may take up to `applied`, and the tip comes back only with the whole of
-     * what is left of the payment.
+     * what this refund can: up to `applied`, and any part of `tip` with all of `applied`. While
+     * some of `applied` stays, the tip comes back alone only once the payment is on a filed receipt,
+     * or as a tip kept from an overpayment.
      */
     "bill.refund_exceeds_payment": { paymentId: string; applied: string; tip: string };
     "tender.refund_exceeds_payment": { tenderId: string; applied: string; tip: string };
@@ -1093,8 +1095,8 @@ declare module "@waitron/shared" {
     "tender.refund_outcome_unconfirmed": { refundId: string };
     "tender.attestation_contradicted": { refundId: string; evidence: "never_sent" };
     /** A bill refund of a payment that paid for its own ticket, an advance (`saleId`, numbered
-     * `invoiceNumber`): a payment on account is not refunded this way, except for an overpaid
-     * refund of what it holds over the bill. Once an invoice took
+     * `invoiceNumber`): a payment on account is not refunded this way, except for its tip
+     * alone, or an overpaid refund of what it holds over the bill. Once an invoice took
      * it off, `advance.taken_off_final_invoice` instead. */
     "bill.refund_of_advance": { paymentId: string; saleId: string; invoiceNumber: string };
     /**

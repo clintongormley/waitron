@@ -70,12 +70,14 @@ export function reopensInPlace(bill: PartyBill): boolean {
   return isPaid(bill) || (bill.status === "placed" && bill.leftUnpaid !== true);
 }
 
-/** Its receipt was corrected to zero, which the box never reopens unless a payment on account still
- * stands; false while the payments that would say so are unread. */
+/** For a bill not cancelled: its receipt was corrected to zero and no payment on account or tip is
+ * known to stand, so the box will not reopen it. Until the payments are read, true only for a bill
+ * with no payment or a total of 0.00. */
 export function correctedToZero(bill: PartyBill, balance: BillBalance | null): boolean {
   const zero = (amount = "0") => isZeroDecimal(decimal(amount));
   if (!bill.correctives?.length || bill.amountDue === undefined || !zero(bill.amountDue))
     return false;
+  if (balance !== null && !zero(balance.tips)) return false;
   if (zero(bill.total) || !bill.hasPayments) return true;
   return balance !== null && !balance.payments.some((paid) => paid.hasTicket && !zero(paid.left));
 }

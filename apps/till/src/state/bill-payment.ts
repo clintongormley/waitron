@@ -404,6 +404,13 @@ export function refundableOf(payment: BillPaymentView): { applied: string; tip: 
   return leftOf(payment);
 }
 
+/** {@link refundableOf} on a reopened bill not overpaid: only the tip, when the bill's receipt took
+ * the payment's own receipt off. */
+export function refundableOnReopened(payment: BillPaymentView): ReturnType<typeof leftOf> {
+  const left = refundableOf(payment);
+  return payment.takenOffBy ? { ...left, applied: "0.00" } : left;
+}
+
 /** The window gives back only an issued bill's excess; a cancelled one waiting for its money gives
  * each payment back whole, its tip included. */
 export function issuedRefund(balance: BillBalance | null): boolean {
@@ -415,16 +422,17 @@ export function issuedRefund(balance: BillBalance | null): boolean {
 }
 
 /** All that is left of a payment to refund, its tip included. */
-export function allLeft(payment: BillPaymentView): string {
-  const left = refundableOf(payment);
+export function allLeft(payment: BillPaymentView, of = refundableOf): string {
+  const left = of(payment);
   return moneyPlus(left.applied, left.tip);
 }
 
-/** The most Refund offers of a payment: all that is left of it, and on an overpaid bill never more
- * than the excess the box says it can give back. */
+/** The most Refund offers of a payment: on an overpaid bill, no more than the excess the box says it
+ * can give back; on any other open bill, {@link refundableOnReopened}; otherwise all that is left. */
 export function mostToRefund(payment: BillPaymentView, balance: BillBalance): string {
-  const whole = allLeft(payment);
   const excess = overpaidOf(balance);
+  if (excess === null && balance.status === "open") return allLeft(payment, refundableOnReopened);
+  const whole = allLeft(payment);
   if (excess === null || balance.cancelled) return whole;
   const tip = decimal(issuedRefund(balance) ? refundableOf(payment).tip : "0.00");
   return [whole, payment.refundableWithoutOwing ?? whole]

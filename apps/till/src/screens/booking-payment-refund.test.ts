@@ -578,7 +578,7 @@ describe("in the payments of an unpaid bill", () => {
   });
 
   it.each(["open", "placed"] as const)("Pay and phone refund (%s)", async (state) => {
-    const { el } = await openPayments("10.00", {
+    const { el, refund } = await openPayments("10.00", {
       status: state,
       total: "24.00",
       received: "30.00",
@@ -595,6 +595,7 @@ describe("in the payments of an unpaid bill", () => {
         cardPaymentOf({ id: "phone", entry: "online", applied: "20.00" }),
       ],
     });
+    expect(refund).not.toBeNull();
     const root = tableOrder(el).shadowRoot!;
     expect(text(root.querySelector("[data-bill-received]"))).toContain("€30.00");
     expect(text(root.querySelector("[data-bill-totals]"))).not.toContain("Still to pay");

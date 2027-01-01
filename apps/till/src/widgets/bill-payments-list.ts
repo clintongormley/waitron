@@ -14,7 +14,13 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import { formMessage } from "@waitron/ui";
 import { captureText } from "./page-toasts.js";
 import { html, nothing, type TemplateResult } from "lit";
-import { compareDecimal, decimal, formatAbsoluteDate, formatMoney } from "@waitron/shared";
+import {
+  compareDecimal,
+  decimal,
+  formatAbsoluteDate,
+  formatMoney,
+  isZeroDecimal,
+} from "@waitron/shared";
 import { clockTime, currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import { PAYMENT_METHODS, paymentHistory as drawHistory } from "@waitron/ui";
 import { paymentNoteText } from "@waitron/ui/src/booking-payment-line.js";
@@ -540,8 +546,9 @@ export function paymentHistory(
     host
       ? {
           onlineStatus,
-          payment: (payment, number, summary) =>
-            paymentRow(
+          payment: (payment, number, summary) => {
+            const most = mostToRefund(payment, balance);
+            return paymentRow(
               payment.submissionId === host.checkedElsewhere
                 ? { ...host, checkPending: undefined }
                 : host,
@@ -552,9 +559,11 @@ export function paymentHistory(
               undefined,
               undefined,
               summary,
-              bookingReceiptRefuses(payment, balance),
-              mostToRefund(payment, balance),
-            ),
+              bookingReceiptRefuses(payment, balance) ||
+                (payment.takenOffBy !== undefined && isZeroDecimal(decimal(most))),
+              most,
+            );
+          },
           refund: (payment, refund, summary) =>
             html`<li data-payment-refunded=${payment.id} data-refund-id=${refund.id}>
               ${summary} ${waitingForSumUp(refund) ? actions?.(refund) : nothing}

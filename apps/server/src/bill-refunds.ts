@@ -449,7 +449,8 @@ export async function refundPayment(
             : 0;
         if (
           advanceSaleId !== null &&
-          !req.keptTip &&
+          // No filed total holds a tip, so giving it back alone corrects nothing.
+          applied > 0 &&
           advanceCorrectionId === undefined &&
           !guestAdvance &&
           !reopenedAdvance &&

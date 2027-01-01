@@ -3022,6 +3022,7 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     const takenOff = withAdvance({ invoiceNumber: "A/45", status: "placed" });
     takenOff.getBillBalance = vi.fn().mockResolvedValue(
       balanceOf({
+        status: "placed",
         received: "30.00",
         outstanding: "90.00",
         payments: [

@@ -5,7 +5,12 @@ import { banner, emit, flush, saleResult, till } from "../test/party-app-fixture
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
 import type { PendingDiscountView } from "@waitron/shared";
-import type { BillPaymentView, BillRefundResult, BillRefundView } from "./api/payments-api.js";
+import type {
+  BillBalance,
+  BillPaymentView,
+  BillRefundResult,
+  BillRefundView,
+} from "./api/payments-api.js";
 import type { TillApp } from "./till-app.js";
 import {
   CLOSE,
@@ -34,6 +39,9 @@ import {
   wine,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
+import { refundReceiptOf } from "./screens/refund-outcome.js";
+import { mostToRefund } from "./state/bill-payment.js";
+import type { BillPaying } from "./state/table-pay-quote.js";
 import { menuGone, sheet as checkSheet } from "./till-app-discounts.test-helpers.js";
 import { discountSheet, tapDiscountKind } from "./widgets/test-helpers.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
@@ -381,7 +389,7 @@ describe("Refund on a finished table's reopened bill", () => {
     [
       "with nothing changed",
       "",
-      "Bill closed. €20.00 overpaid. Nothing changed.",
+      "Bill closed. €20.00 overpaid.",
       () => {
         box.unchanged = true;
       },
@@ -1291,5 +1299,107 @@ describe("the customer of a finished table's reopened bill", () => {
     expect(own(el)!.scrollWidth).toBeLessThanOrEqual(320);
     for (const button of closePage(el)!.shadowRoot!.querySelectorAll("[data-close-bill]"))
       expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(640);
+  });
+});
+
+describe("a guest's own receipt with a tip, taken off the bill's receipt", () => {
+  const paid: BillPaymentView = {
+    ...paidCard([]),
+    applied: "20.00",
+    tip: "27.00",
+    hasTicket: true,
+    saleId: "own-sale",
+    takenOffBy: { saleId: "sale-1203", invoiceNumber: "A/45" },
+    left: "20.00",
+    tipLeft: "27.00",
+  };
+
+  it.each([
+    ["the tip alone", null, "27.00"],
+    ["24.00 of the tip alone", "24.00", "24.00"],
+  ])("gives back %s from View payments on the reopened bill", async (_, typed, tipAmount) => {
+    box.balance = { outstanding: "0.00", overpaid: "0.00", payments: [paid] };
+    const refundBillPayment = vi.fn(() => new Promise<BillRefundResult>(() => {}));
+    const listAdjustmentReasons = vi
+      .fn()
+      .mockResolvedValue([{ ...complaint, kind: "void", actions: ["cancel"] }]);
+    const { el } = await openFromBills({ refundBillPayment, listAdjustmentReasons });
+    press(el, "[data-view-payments]");
+    const row = () =>
+      el
+        .shadowRoot!.querySelector("till-bill-pay-dialog")
+        ?.shadowRoot!.querySelector<HTMLElement>('[data-payment-refund="pay-1"]');
+    await expect.poll(() => row()?.ariaLabel).toBe("Refund payment 1, €27.00");
+
+    row()!.click();
+    await expect.poll(() => window(el)?.reasons).toHaveLength(1);
+    expect(receipt(el)).toBeNull();
+    emit(inWindow(el, "wt-combobox[name=reason]")!, "wt-change", { value: "r-complaint" });
+    await flush(el);
+    if (typed) {
+      emit(inWindow(el, 'wt-price-input[name="amount"]')!, "wt-change", { value: typed });
+      await flush(el);
+    }
+    await sendRefund(el);
+    await expect.poll(() => refundBillPayment).toHaveBeenCalledOnce();
+    expect(refundBillPayment.mock.lastCall as unknown[]).toMatchObject([
+      ID,
+      "pay-1",
+      { appliedAmount: "0.00", tipAmount },
+      {},
+    ]);
+  });
+
+  const reopenedWith = async (own: Partial<BillPaymentView>, money: Partial<BillBalance> = {}) => {
+    const other = { ...paidCard([]), id: "pay-2", applied: "10.00" };
+    const payments = [{ ...paid, ...own }, other];
+    box.balance = { outstanding: "0.00", overpaid: "0.00", ...money, payments };
+    const { el } = await openFromBills();
+    press(el, "[data-view-payments]");
+    const buttons = () => [
+      ...(el
+        .shadowRoot!.querySelector("till-bill-pay-dialog")
+        ?.shadowRoot!.querySelectorAll<HTMLElement>("[data-payment-refund]") ?? []),
+    ];
+    await expect.poll(() => buttons().length).toBeGreaterThan(0);
+    return { el, buttons, offered: () => buttons().map((button) => button.ariaLabel) };
+  };
+
+  it.each<[string, Partial<BillPaymentView>]>([
+    ["once its tip has gone back", { tipLeft: "0.00" }],
+    ["when it had no tip", { tip: "0.00", tipLeft: "0.00" }],
+    [
+      "when it has its own full invoice and no tip",
+      { tip: "0.00", tipLeft: "0.00", fullInvoiceSaleId: "own-invoice" },
+    ],
+  ])("offers no Refund beside it %s, and still one beside the other payment", async (_, own) => {
+    const { offered } = await reopenedWith(own);
+    expect(offered()).toEqual(["Refund payment 2, €10.00"]);
+  });
+
+  it("offers what an overpaid reopened bill can give back of it, in the ordinary window", async () => {
+    const { el, buttons, offered } = await reopenedWith(
+      { tip: "0.00", tipLeft: "0.00", refundableWithoutOwing: "5.00" },
+      { total: "25.00", outstanding: "-5.00", overpaid: "5.00" },
+    );
+    expect(offered()).toEqual(["Refund payment 1, €5.00", "Refund payment 2, €5.00"]);
+    buttons()[0]!.click();
+    await expect.poll(() => window(el)?.payment?.id).toBe("pay-1");
+    expect(receipt(el)).toBeNull();
+  });
+
+  it("still opens the guest's own receipt for the whole payment on a printed bill not yet paid", () => {
+    const placed = { status: "placed", overpaid: "0.00" } as const;
+    const printed = { ...balance, ...placed, payments: [paid] };
+    expect(mostToRefund(paid, printed)).toBe("47.00");
+    const open = { balance: printed, printed: true } as unknown as BillPaying;
+    expect(refundReceiptOf(open, paid)).toBe("own-sale");
+  });
+
+  it("still opens the guest's own receipt for the tip left on an open bill never printed", () => {
+    const tipLeft = { ...paid, takenOffBy: undefined, left: "0.00", tipLeft: "3.00" };
+    const unprinted = { ...balance, status: "open", overpaid: "0.00", payments: [tipLeft] };
+    const open = { balance: unprinted, printed: false } as unknown as BillPaying;
+    expect(refundReceiptOf(open, tipLeft)).toBe("own-sale");
   });
 });

@@ -704,8 +704,8 @@ por devolver.
 Na xanela de pagamento da conta, escolle **Devolve** a carón do pagamento. A xanela **Devolve un
 pagamento** pregúntache canto queres devolver e por que. O campo **Importe que se devolve** xa
 mostra o importe completo.
-Se xa se devolveu parte do pagamento, a xanela mostra cada devolución coa data e a hora. Para devolver menos, introduce o importe co teclado. A propina só se
-devolve co pagamento enteiro. Escolle o **Motivo** na lista. Se o motivo precisa unha
+Se xa se devolveu parte do pagamento, a xanela mostra cada devolución coa data e a hora. Para devolver menos, introduce o importe co teclado. Se devolves
+menos, a propina é o último que se devolve. Escolle o **Motivo** na lista. Se o motivo precisa unha
 nota, como no caso de **Outro**, pedirache que a escribas. A nota queda rexistrada como motivo.
 
 Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os cartos á tarxeta, escóllea.
@@ -717,6 +717,7 @@ quen teña ese permiso.
 Se o pagamento ten un tícket ou unha factura de seu, **Devolve** a carón do pagamento abre
 [Devolver diñeiro desde un tícket](table-service.md#give-money-back) nese documento mentres a
 conta non teña factura ou unha vez que a factura da conta desconte ese pagamento.
+Se reabriches a conta e o seu tícket ou a súa factura segue en vigor, **Devolve** a carón dun pagamento así só devolve a súa propina, enteira ou en parte. Se non queda propina, non hai **Devolve**.
 Se a conta xa se pagou enteira e agora suma menos do que se pagou, **Devolve** devolve dese pagamento o que se pagou de máis.
 
 Se aparece **Orixe do efectivo**, escolle o caixón do que sacarás os cartos. Ábrese unha vez e o
@@ -1735,9 +1736,11 @@ a continuación, o pagamento descontado co seu número, data e importe.
 
 Cobra con **Cobra** como de costume, dunha vez ou por partes.
 
-Para unha mesa que xa rematou ou un pedido de mostrador xa cobrado, busca a conta en
-[**Contas**](table-service.md#find-a-bill). Abre o seu tícket e escolle **Reabre a conta**. Precisas os mesmos
-permisos. Nos pedidos para recoller, **Reabre a conta** aparece despois da entrega.
+Para unha mesa que xa rematou ou un pedido de mostrador xa cobrado, abre
+[**Contas**](table-service.md#find-a-bill). Se a conta está pagada, toca **Abertas** e escolle **Pagadas**.
+Abre o tícket e escolle **Reabre a conta**. Precisas os mesmos permisos. Mentres a conta dun pedido de
+mostrador está reaberta, o pedido non aparece na lista do mostrador: pecha a conta antes de
+entregalo. Nos pedidos para recoller, **Reabre a conta** aparece despois da entrega.
 
 - Para descontar cartos, toca un prato e escolle **Aplica un desconto…**, ou escolle **⋮** → **Desconto na conta**.
   Toca o **×** a carón dun desconto para retiralo. Se queda algo por cobrar, escolle **Cobra**.
@@ -1764,8 +1767,8 @@ Para continuar máis tarde, abre **Contas** → **Abertas** e toca a conta marca
 En **Contas**, **Tícket corrixido por imprimir** ou **Factura corrixida por imprimir** ao lado da conta significa que
 só falta pechala.
 
-Cando pechas a conta con **Pecha**, ábrese o seu tícket. Unha liña enriba di onde vai o tícket ou a
-factura corrixidos, ou que non cambiou nada. Se o documento non se puido enviar, o punto de venda indícao.
+Cando pechas a conta con **Pecha**, ábrese o seu tícket. Unha liña enriba di que a conta está
+pechada e, se hai un tícket ou unha factura corrixidos, onde vai o documento. Se o documento non se puido enviar, o punto de venda indícao.
 
 ## Cando Reabre a conta anula o tícket {#reopen-cancels}
 
@@ -2794,7 +2797,7 @@ Se marchan sen pedir nada, escolle **Pecha a mesa** para devolver o pagamento ou
 **Devolve parte do pagamento.** Se a empresa pagou máis do que chegou á mesa, podes devolver a
 diferenza en efectivo, ou escoller **Fóra de Waitron** se a envías ti, por exemplo por transferencia
 bancaria. O seu tícket ou a súa factura rectifícase automaticamente. Mentres a conta
-non estea pagada, escolle **Devolve** a carón do pagamento en **Cobra**: ábrese o tícket ou a
+non estea pagada nin reaberta, escolle **Devolve** a carón do pagamento en **Cobra**: ábrese o tícket ou a
 factura do pagamento ([Devolver diñeiro desde un tícket](table-service.md#give-money-back)). Se a
 conta xa está pagada, usa **Pecha a mesa** para quitar os pratos que non chegaron ([Rematar unha
 mesa pagada con pratos por servir](table-service.md#finish-paid-table)) e devolve o que se pagou de

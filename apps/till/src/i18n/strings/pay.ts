@@ -299,7 +299,6 @@ export const catalanPay = {
   "close_paid.no_changes": "Tanca sense canvis",
   "close_paid.not_reopened": "No s’ha reobert.",
   "close_paid.payment_waiting": "Un cobrament amb targeta encara no té resposta.",
-  "close_paid.nothing_changed": "No ha canviat res.",
   "close_paid.receipt_printing": "El tiquet corregit s’està imprimint.",
   "close_paid.receipt_emailing": "El tiquet corregit s’està enviant per correu a {email}.",
   "close_paid.invoice_printing": "La factura corregida s’està imprimint.",

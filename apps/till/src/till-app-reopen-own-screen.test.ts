@@ -1067,7 +1067,7 @@ it("stops reading its bill once the till leaves the page", async () => {
 describe("the line above the receipt after this till closed the bill", () => {
   const correction = { saleId: "sale-r", fullInvoice: false };
   it.each<[string, Partial<NonNullable<ZeroCloseResult["correction"]>> | null, string]>([
-    ["unchanged", null, "Bill closed. Nothing changed."],
+    ["unchanged", null, "Bill closed."],
     ["printed", { way: "printed" }, "Bill closed. The corrected receipt is printing."],
     [
       "emailed",

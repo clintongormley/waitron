@@ -415,6 +415,14 @@ describe("a bill with no receipt cancelled while its guests' money is held", () 
   });
 });
 
+it("keeps a cancelled bill waiting for the part of its tip not yet given back", async () => {
+  const { bill, ids, saleId } = await waiting({ amount: "5.00", tip: "1.00", method: "manual" });
+  await giveBack(bill, ids[0]!, { applied: "5.00", tip: "0.40", manualConfirmed: true });
+  await expectWaiting(bill, saleId);
+  await giveBack(bill, ids[0]!, { tip: "0.60", manualConfirmed: true });
+  await expectEnded(bill, saleId);
+});
+
 describe("a cancelled bill waiting for its refunds takes nothing new", () => {
   const cancelled = (bill: Bill) => ({
     code: "bill.nothing_outstanding",
@@ -428,8 +436,11 @@ describe("a cancelled bill waiting for its refunds takes nothing new", () => {
       .where(eq(workingOrderLines.workingOrderId, billId))
       .orderBy(workingOrderLines.lineNo);
 
-  it("printed cancellation refuses reopen", async () => {
-    const { bill, saleId } = await waiting({ amount: "5.00" });
+  it.each<[string, Pay]>([
+    ["no tip", { amount: "5.00" }],
+    ["a tip", { amount: "5.00", tip: "1.00", method: "manual" }],
+  ])("printed cancellation refuses reopen while it holds %s", async (_, payment) => {
+    const { bill, saleId } = await waiting(payment);
     expect(await reopenInPlace(venue, bill.tabId)).toMatchObject({
       status: 409,
       json: { code: "bill.closed_at_zero" },

@@ -21,6 +21,8 @@ import { AppError, isZeroDecimal, saleId as brandSaleId } from "@waitron/shared"
 import { isByDayClose, type ByDayClose } from "./by-day-close.js";
 import { approverOf } from "./approver-pin.js";
 import { readBillAdvances } from "./bill-advances.js";
+import { readBillBalance } from "./bill-balance.js";
+import { isCancelled } from "./cancelled-bill.js";
 import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { bumpPartyRevision } from "./parties.js";
@@ -145,7 +147,7 @@ export async function refuseUnreopenable(
   const bill = read ?? (await refuseUnlessClosed(tx, billId));
   await refuseUnansweredCopiedBill(tx, [billId]);
   await refuseSplitMoney(tx, billId);
-  await refuseClosedAtZero(tx, billId, bill.sale);
+  await refuseClosedAtZero(tx, billId, bill.sale, { mayHoldTip: true });
   // A correction opens only on a settled sale (`checkCorrectionOpenable`), never on the full invoice
   // or replacement of the bill's own. Filed while reopened, it would postdate `reopenedVersionId`.
   await refuseWhileCorrectionOpen(tx, bill.sale.id);
@@ -247,16 +249,23 @@ async function refuseUnlessClosed(tx: Transaction, billId: string): Promise<Clos
   return { ...rest, status, sale };
 }
 
+/** Refuses a bill corrected to 0.00, unless `mayHoldTip` and it still holds a tip. A cancelled
+ * bill's tip does not count: its own refund gives it back. */
 export async function refuseClosedAtZero(
   tx: Transaction,
   billId: string,
   sale: Pick<ClosedBill["sale"], "id" | "total">,
+  { mayHoldTip = false } = {},
 ): Promise<void> {
   const corrections = await earlierCorrectionTotalsOf(tx, brandSaleId(sale.id));
   if (corrections.length === 0) return;
   if (corrections.reduce((sum, { total }) => sum + total, sale.total) !== 0) return;
   // A payment on account is charged on its own receipt, which the bill's takes off.
   const onAccount = (await readBillAdvances(tx, [billId])).credits.get(billId) ?? [];
-  if (onAccount.every(({ gross }) => isZeroDecimal(gross)))
-    throw new AppError("bill.closed_at_zero", { workingOrderId: billId });
+  if (!onAccount.every(({ gross }) => isZeroDecimal(gross))) return;
+  if (mayHoldTip && !(await isCancelled(tx, billId))) {
+    const { tips } = await readBillBalance(tx, billId, { now: null });
+    if (!isZeroDecimal(tips)) return;
+  }
+  throw new AppError("bill.closed_at_zero", { workingOrderId: billId });
 }

@@ -40,8 +40,9 @@ function documentWords({ way, fullInvoice, recipient }: Omit<ClosingCorrection, 
 /** After `closed`, where the corrected document goes, unless by email to an address the box keeps
  * from this till. */
 function closedWords(correction?: ClosingCorrection, closed = t("close_paid.closed")): string {
-  if (correction?.way === "emailed" && correction.recipient === undefined) return closed;
-  return `${closed} ${correction ? documentWords(correction) : t("close_paid.nothing_changed")}`;
+  if (!correction) return closed;
+  if (correction.way === "emailed" && correction.recipient === undefined) return closed;
+  return `${closed} ${documentWords(correction)}`;
 }
 
 /** What a refund gave back; `why` says what stopped its document. */

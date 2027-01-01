@@ -664,7 +664,7 @@ disponible para devolver.
 En la ventana de pagos de la cuenta, elige **Devolver** junto al pago. La ventana **Devolver un
 pago** te pide cuánto se devuelve y por qué. El campo **Importe a devolver** ya muestra el importe completo.
 Si ya se ha devuelto parte del pago, la ventana muestra cada devolución con su fecha y hora.
-Para devolver menos, escribe el importe en el teclado numérico. La propina solo se devuelve con el pago entero.
+Para devolver menos, escribe el importe en el teclado numérico. Si devuelves menos, la propina es lo último que se devuelve.
 Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la escribas, y la nota queda registrada como motivo.
 
 Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a la tarjeta, elígela.
@@ -676,6 +676,7 @@ efectivo** o el PIN de alguien que tenga ese permiso.
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
 junto a un pago que tiene su propio ticket o factura abre [Devolución desde un ticket](table-service.md#give-money-back)
 en ese ticket o factura.
+Si has reabierto la cuenta y su ticket o factura sigue en vigor, **Devolver** junto a un pago así solo devuelve su propina, entera o en parte. Si no queda propina, no hay **Devolver**.
 Si la cuenta ya se pagó entera y ahora suma menos de lo que se pagó, **Devolver** devuelve de ese pago lo pagado de más.
 
 Si aparece **Origen del efectivo**, elige el cajón del que sacarás el dinero. Se abre una vez y el
@@ -1680,9 +1681,11 @@ ese pago con su número, su fecha y su importe.
 
 Cobra con **Cobrar** como siempre, de una vez o por partes.
 
-Para una mesa que ya ha terminado o un pedido de mostrador ya cobrado, busca la cuenta en
-[**Cuentas**](table-service.md#find-a-bill). Abre su ticket y elige **Reabrir cuenta**. Necesitas los mismos
-permisos. En los pedidos para recoger, **Reabrir cuenta** aparece después de la entrega.
+Para una mesa que ya ha terminado o un pedido de mostrador ya cobrado, abre
+[**Cuentas**](table-service.md#find-a-bill). Si la cuenta está pagada, pulsa **Abiertas** y elige **Pagadas**.
+Abre el ticket y elige **Reabrir cuenta**. Necesitas los mismos permisos. Mientras la cuenta de un
+pedido de mostrador está reabierta, el pedido no aparece en la lista del mostrador: cierra la cuenta
+antes de entregarlo. En los pedidos para recoger, **Reabrir cuenta** aparece después de la entrega.
 
 - Para descontar dinero, toca un plato y elige **Descuento…**, o elige **⋮** → **Descuento en la cuenta**.
   Toca la **×** junto a un descuento para quitarlo. Si queda algo por cobrar, elige **Cobrar**.
@@ -1710,8 +1713,8 @@ Para continuar más tarde, abre **Cuentas** → **Abiertas** y toca la cuenta ma
 En **Cuentas**, **Ticket corregido por imprimir** o **Factura corregida por imprimir** junto a la cuenta significa que
 solo falta cerrarla.
 
-Cuando cierras la cuenta con **Cerrar**, se abre su ticket. Una línea encima dice adónde va el
-ticket o la factura corregidos, o que no ha cambiado nada. Si el documento no se ha podido enviar, el punto de
+Cuando cierras la cuenta con **Cerrar**, se abre su ticket. Una línea encima dice que la cuenta está
+cerrada y, si hay un ticket o una factura corregidos, adónde va el documento. Si el documento no se ha podido enviar, el punto de
 venta lo indica.
 
 ## Cuándo Reabrir cuenta anula el ticket {#reopen-cancels}
@@ -2717,7 +2720,7 @@ Si se van sin pedir, elige **Cerrar mesa** para devolver el pago o dejarlo de pr
 **Devolver parte del pago.** Cuando la empresa pagó más de lo que llegó a la mesa, puedes devolver
 la diferencia en efectivo, o elegir **Fuera de Waitron** si la envías tú, por ejemplo por
 transferencia bancaria. Su ticket o factura se rectifica automáticamente. Mientras la cuenta no
-esté pagada, elige **Devolver** junto al pago en **Cobrar**: se abre el ticket o la factura propios
+esté pagada ni reabierta, elige **Devolver** junto al pago en **Cobrar**: se abre el ticket o la factura propios
 del pago ([Devolución desde un ticket](table-service.md#give-money-back)). Si la cuenta ya está
 pagada, usa **Cerrar mesa** para quitar los platos que no llegaron ([Cerrar una mesa pagada con
 platos aún por llegar](table-service.md#finish-paid-table)) y devuelve lo pagado de más. En efectivo, el

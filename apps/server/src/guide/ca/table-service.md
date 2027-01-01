@@ -632,7 +632,7 @@ retornar.
 A la finestra de pagament del compte, tria **Fes una devolució** al costat del pagament. La finestra **Retorna un pagament**
 et demana quant vols tornar i per què. El camp **Import per retornar** ja mostra l’import complet.
 Si ja s’ha retornat part del pagament, la finestra mostra cada devolució amb la data i l’hora. Per
-retornar menys, introdueix l’import al teclat numèric. La propina només es pot retornar amb el pagament sencer. Tria
+retornar menys, introdueix l’import al teclat numèric. Si en retornes menys, la propina és l’última part que es retorna. Tria
 el **Motiu** de la llista. Si el motiu necessita una nota, com ara **Altres**, te la demana
 i la registra com a motiu.
 
@@ -645,6 +645,7 @@ d’algú que tingui aquest permís.
 Mentre el compte no té cap factura, o quan la factura ja ha descomptat el pagament, **Fes una devolució** al costat d’un
 pagament amb tiquet o factura propis obre [Retorna diners des d’un tiquet](table-service.md#give-money-back)
 en aquell tiquet o factura.
+Si has reobert el compte i el seu tiquet o la seva factura continua vigent, **Fes una devolució** al costat d’un pagament així només en retorna la propina, sencera o en part. Si no queda propina, no hi ha **Fes una devolució**.
 Si el compte ja s’havia pagat sencer i ara suma menys del que s’ha pagat, **Fes una devolució** retorna d’aquell pagament l’import de més.
 
 Si apareix **Origen de l’efectiu**, tria el calaix d’on trauràs els diners. S’obre una vegada i
@@ -1625,9 +1626,11 @@ amb el número, la data i l’import.
 
 Cobra amb **Cobra** com sempre, tot de cop o per parts.
 
-Per a una taula que ja ha acabat o una comanda de taulell ja cobrada, busca el compte a
-[**Comptes**](table-service.md#find-a-bill). Obre’n el tiquet i tria **Reobre el compte**. Et calen els
-mateixos permisos. En les comandes per recollir, l’opció apareix després del lliurament.
+Per a una taula que ja ha acabat o una comanda de taulell ja cobrada, obre
+[**Comptes**](table-service.md#find-a-bill). Si el compte està pagat, toca **Oberts** i tria **Pagats**. Obre
+el tiquet i tria **Reobre el compte**. Et calen els mateixos permisos. Mentre el compte d’una comanda
+de taulell està reobert, la comanda no surt a la llista del taulell: tanca el compte abans de
+lliurar-la. En les comandes per recollir, **Reobre el compte** apareix després del lliurament.
 
 - Per descomptar diners, toca un plat i tria **Aplica un descompte…**, o tria **⋮** → **Aplica un descompte al compte**.
   Toca la **×** al costat d’un descompte per treure’l. Si queda res per cobrar, tria **Cobra**.
@@ -1654,8 +1657,8 @@ Per continuar més tard, obre **Comptes** → **Oberts** i toca el compte marcat
 A **Comptes**, **Tiquet corregit per imprimir** o **Factura corregida per imprimir** al costat del compte vol dir que
 només falta tancar-lo.
 
-Quan tanques el compte amb **Tanca**, se n’obre el tiquet. Una línia a sobre diu on va el
-tiquet o la factura corregits, o que no ha canviat res. Si el document no s’ha pogut enviar, el punt de venda ho
+Quan tanques el compte amb **Tanca**, se n’obre el tiquet. Una línia a sobre diu que el compte està
+tancat i, si hi ha un tiquet o una factura corregits, on va el document. Si el document no s’ha pogut enviar, el punt de venda ho
 indica.
 
 ## Quan Reobre el compte anul·la el tiquet {#reopen-cancels}
@@ -2608,7 +2611,7 @@ Si se’n van sense demanar res, tria **Tanca la taula** per retornar el pagamen
 **Retorna una part del pagament.** Quan l’empresa ha pagat més del que ha arribat a la taula, pots
 retornar la diferència en efectiu, o triar **Fora de Waitron** si l’envies tu, per exemple per
 transferència bancària. El seu tiquet o la seva factura es rectifica automàticament.
-Mentre el compte no estigui pagat, tria **Fes una devolució** al costat del pagament a **Cobra**:
+Mentre el compte no estigui pagat ni reobert, tria **Fes una devolució** al costat del pagament a **Cobra**:
 s’obre el tiquet o la factura propis del pagament ([Retorna diners des d’un
 tiquet](table-service.md#give-money-back)). Si el compte ja està pagat, fes servir **Tanca la
 taula** per treure els plats que no han arribat ([Tanca una taula pagada amb plats

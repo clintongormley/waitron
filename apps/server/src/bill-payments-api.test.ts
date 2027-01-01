@@ -4972,16 +4972,16 @@ describe("a bill refund (design §6)", () => {
       appliedAmount: "5.00",
       tipAmount: "2.00",
     });
-    const partOfTip = await refund(billId, paymentId, {
+    const overTip = await refund(billId, paymentId, {
       appliedAmount: "10.00",
-      tipAmount: "1.00",
+      tipAmount: "2.01",
     });
     expect(overApplied.status).toBe(422);
     expect(overApplied.json).toMatchObject(exceeds({ applied: "10.00", tip: "2.00" }));
     expect(tipWithPart.status).toBe(422);
     expect(tipWithPart.json).toMatchObject(exceeds({ applied: "10.00", tip: "2.00" }));
-    expect(partOfTip.status).toBe(422);
-    expect(partOfTip.json).toMatchObject(exceeds({ applied: "10.00", tip: "2.00" }));
+    expect(overTip.status).toBe(422);
+    expect(overTip.json).toMatchObject(exceeds({ applied: "10.00", tip: "2.00" }));
     expect(await refundRows(paymentId)).toEqual([]);
 
     expect(
@@ -4990,7 +4990,16 @@ describe("a bill refund (design §6)", () => {
     const overRest = await refund(billId, paymentId, { appliedAmount: "6.01", tipAmount: "0.00" });
     expect(overRest.status).toBe(422);
     expect(overRest.json).toMatchObject(exceeds({ applied: "6.00", tip: "2.00" }));
-    const rest = await refund(billId, paymentId, { appliedAmount: "6.00", tipAmount: "2.00" });
+    const partOfTip = await refund(billId, paymentId, { appliedAmount: "6.00", tipAmount: "1.50" });
+    expect(partOfTip.status).toBe(200);
+    expect(partOfTip.json).toMatchObject({ balance: { received: "0.00", tips: "0.50" } });
+    const overTipLeft = await refund(billId, paymentId, {
+      appliedAmount: "0.00",
+      tipAmount: "0.51",
+    });
+    expect(overTipLeft.status).toBe(422);
+    expect(overTipLeft.json).toMatchObject(exceeds({ applied: "0.00", tip: "0.50" }));
+    const rest = await refund(billId, paymentId, { appliedAmount: "0.00", tipAmount: "0.50" });
 
     expect(rest.status).toBe(200);
     expect(rest.json).toMatchObject({ balance: { received: "0.00", tips: "0.00" } });

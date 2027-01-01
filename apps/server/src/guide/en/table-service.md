@@ -636,9 +636,9 @@ available to refund.
 In the bill's payment window, choose **Refund** beside the payment. The **Refund a payment**
 window asks how much to refund and why. The **Amount to refund** already holds the full amount.
 If part of the payment has already been refunded, the window shows each refund with its time. To
-refund less, type the amount on the keypad. A tip is refunded only with the whole payment. Choose
-the **Reason** from the list. A reason that needs a note, such as **Other**, asks you to type one,
-and the note is recorded as the reason.
+refund less, type the amount on the keypad. If you refund less than the full amount, the tip is the
+last part to go back. Choose the **Reason** from the list. A reason that needs a note, such as
+**Other**, asks you to type one, and the note is recorded as the reason.
 
 When available, **Cash** is already selected. Choose the card to refund the card instead.
 Choose **Outside Waitron** if you send the money yourself, for example by bank transfer. The button
@@ -649,6 +649,7 @@ has it.
 While the bill has no invoice, or once its invoice has taken that payment off, **Refund** beside a
 payment that has a receipt or invoice of its own opens [Refund from a receipt](table-service.md#give-money-back)
 on that receipt or invoice instead.
+If you have reopened the bill and its receipt or invoice still stands, **Refund** beside such a payment gives back only its tip, in full or in part. With no tip left, there is no **Refund**.
 If the bill was already paid in full and now comes to less than was paid, **Refund** gives back the extra from that payment instead.
 
 When you see **Cash from**, choose the drawer you’ll take the money from. It opens once and its
@@ -1621,9 +1622,11 @@ taken off by its number, date and amount.
 
 Take payment with **Pay** as usual, in one go or in parts.
 
-For a finished table or a paid Counter order, find the bill in [**Bills**](table-service.md#find-a-bill).
-Open its receipt and choose **Reopen bill**. You need the same permissions. For a collection order,
-**Reopen bill** is available after handover.
+For a finished table or a paid Counter order, open [**Bills**](table-service.md#find-a-bill). For a paid
+bill, tap **Open** and choose **Paid**. Open the receipt and choose **Reopen bill**. You need the same
+permissions. While a Counter order's bill is reopened, the order is not in the Counter's list: close
+the bill before you hand the order over. For a collection order, **Reopen bill** is available after
+handover.
 
 - To take money off, tap a dish and choose **Discount…**, or choose **⋮** → **Discount the bill**.
   Tap **×** beside a discount to remove it. If the guests now owe more, choose **Pay**.
@@ -1650,8 +1653,8 @@ open **Bills** → **Open** and tap the bill marked **Reopened**.
 In **Bills**, **Corrected receipt to print** or **Corrected invoice to print** beside the bill means it only needs
 closing.
 
-When you close the bill with **Close**, its receipt opens. A line above it says where the
-corrected receipt or invoice is going, or that nothing changed. If the document could not be sent, the till says
+When you close the bill with **Close**, its receipt opens. A line above it says the bill is closed
+and, if there is a corrected receipt or invoice, where it is going. If the document could not be sent, the till says
 so.
 
 ## When Reopen bill cancels the receipt {#reopen-cancels}
@@ -2599,7 +2602,7 @@ If the guests leave without ordering, choose **Finish table** to refund the paym
 **Refund part of the payment.** When the company paid for more than came to the table, you can
 refund the difference in cash, or choose **Outside Waitron** when you send it back yourself, for example
 by bank transfer. Its receipt or invoice is corrected automatically. Until the bill is
-paid, choose **Refund** beside the payment in **Pay**: it opens the payment's own receipt or invoice
+paid or reopened, choose **Refund** beside the payment in **Pay**: it opens the payment's own receipt or invoice
 ([Refund from a receipt](table-service.md#give-money-back)). Once the bill is paid, use **Finish
 table** to take off the dishes that never came ([Finish a paid table with food still to
 come](table-service.md#finish-paid-table)), and refund the extra. In cash, money the guests paid
