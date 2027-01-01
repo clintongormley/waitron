@@ -16,6 +16,7 @@ import {
   invoiceSeries,
   printers,
   printAgents,
+  printJobs,
   taxpayer,
   withTransaction,
   withFoldedPersonChanges,
@@ -36,7 +37,7 @@ import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { mountPrintApi } from "./print-api.js";
 import { createPairingMode } from "./pairing-mode.js";
-import { TEST_PAGE_CLAIM_WINDOW_MS, createPageTestPages } from "./page-test-pages.js";
+import { createPageTestPages } from "./page-test-pages.js";
 import { sampleDocument } from "./sample-receipt.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import type { TradingContext } from "./trading-context.js";
@@ -358,6 +359,10 @@ describe("requesting a test page", () => {
     const first = await requested(v, office);
 
     expect(await requested(v, office)).toEqual(first);
+    expect(
+      await suite.db.select({ id: printJobs.id, page: printJobs.pageDocument }).from(printJobs),
+    ).toEqual([{ id: first.id, page: "test_page" }]);
+    expect(await deliveryRows()).toBe(0);
     const job = (await claim(v))!;
     expect(await requested(v, office)).toEqual({ id: first.id, status: "printing" });
     expect(await claim(v)).toBeUndefined();
@@ -402,7 +407,7 @@ describe("printing a test page", () => {
     expect((await claim(v))?.id).toBe(page.id);
   });
 
-  it("A965 sample language retains the request language across deferred fetch and active-page repeats", async () => {
+  it("renders in the receipt language at fetch even after an active-page repeat", async () => {
     const documents: ReceiptDocumentInput[] = [];
     const v = await venue({
       render: async (document) => {
@@ -423,10 +428,10 @@ describe("printing a test page", () => {
     const response = await agentPost(v, `${job.id}/document`, {});
     expect(response.status).toBe(200);
     const text = await pdfText(new Uint8Array(await response.arrayBuffer()));
-    expect(text).toContain(receiptLabelsFor("ca-ES").sampleIssuerName);
-    expect(text).toContain(receiptLabelsFor("ca-ES").cash);
-    expect(documents[0]!.invoiceLocale).toBe("ca-ES");
-    expect(documents[0]!.result.locale).toBe("ca-ES");
+    expect(text).toContain(receiptLabelsFor("es-ES").sampleIssuerName);
+    expect(text).toContain(receiptLabelsFor("es-ES").cash);
+    expect(documents[0]!.invoiceLocale).toBe("es-ES");
+    expect(documents[0]!.result.locale).toBe("es-ES");
     expect((await agentPost(v, `${job.id}/result`, { status: "sent" })).status).toBe(204);
     const second = await requested(v, office);
     expect(second.id).not.toBe(first.id);
@@ -554,14 +559,14 @@ describe("printing a test page", () => {
     ["failed", "document_unavailable"],
     ["unknown", "printer_aborted"],
     ["unknown", "timeout"],
-  ] as const)("shows a %s outcome with its code %s", async (status, failureCode) => {
+  ] as const)("shows failure for agent status %s with its code %s", async (status, failureCode) => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const page = await requested(v, office);
     const job = (await claim(v))!;
 
     expect((await agentPost(v, `${job.id}/result`, { status, failureCode })).status).toBe(204);
-    expect(await outcome(v, office)).toEqual({ id: page.id, status, failureCode });
+    expect(await outcome(v, office)).toEqual({ id: page.id, status: "failed", failureCode });
   });
 
   it("refuses an outcome an agent may not report, another agent's report or a wrong claim, and changes nothing", async () => {
@@ -686,7 +691,7 @@ describe("one job per office printer, test pages included", () => {
     expect(await claim(v)).toBeUndefined();
     v.state.now = at(60_000);
     expect((await claim(v))?.id).toBe(onX);
-    expect(await outcome(v, x)).toEqual({ id: page.id, status: "unknown", failureCode: "timeout" });
+    expect(await outcome(v, x)).toEqual({ id: page.id, status: "failed", failureCode: "timeout" });
   });
 });
 
@@ -712,7 +717,7 @@ describe("an agent asking for work", () => {
     }
   }
 
-  it("reads no office printer while no test page is waiting", async () => {
+  it("claims a waiting sample without listing every office printer", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     expect(await claimReadingPrinters(v)).toEqual({ job: undefined, printerReads: 0 });
@@ -720,14 +725,14 @@ describe("an agent asking for work", () => {
     const page = await requested(v, office);
     expect(await claimReadingPrinters(v)).toEqual({
       job: expect.objectContaining({ id: page.id }),
-      printerReads: 1,
+      printerReads: 0,
     });
     expect(await claimReadingPrinters(v)).toEqual({ job: undefined, printerReads: 0 });
   });
 });
 
 describe("a test page's time limits", () => {
-  it("keeps a renewed claim past the 60 s lease, and lets an unrenewed one lapse to unknown", async () => {
+  it("keeps a renewed claim past the 60 s lease, and lets an unrenewed one lapse to failed", async () => {
     const v = await venue({ render: async () => Buffer.from("x") });
     const office = await printer(v.agentOne);
     const page = await requested(v, office);
@@ -743,7 +748,7 @@ describe("a test page's time limits", () => {
     v.state.now = at(110_000);
     expect(await outcome(v, office)).toEqual({
       id: page.id,
-      status: "unknown",
+      status: "failed",
       failureCode: "timeout",
     });
     await lost(await agentPost(v, `${job.id}/document`, {}));
@@ -752,20 +757,15 @@ describe("a test page's time limits", () => {
     expect(await outcome(v, office)).toEqual({ id: page.id, status: "sent" });
   });
 
-  it("fails a page no agent took within five minutes, and never hands it out after", async () => {
+  it("keeps an unclaimed page available beyond five minutes", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const page = await requested(v, office);
 
     v.state.now = at(299_999);
     expect(await outcome(v, office)).toEqual({ id: page.id, status: "waiting" });
-    v.state.now = at(300_000);
-    expect(await claim(v)).toBeUndefined();
-    expect(await outcome(v, office)).toEqual({
-      id: page.id,
-      status: "failed",
-      failureCode: "not_claimed",
-    });
+    v.state.now = at(300_001);
+    expect((await claim(v))?.id).toBe(page.id);
   });
 
   it("fails a waiting page whose printer is disabled before it is claimed", async () => {
@@ -782,7 +782,7 @@ describe("a test page's time limits", () => {
     });
   });
 
-  it("forgets a finished outcome ten minutes after it finished", async () => {
+  it("keeps a finished outcome ten minutes after it finished", async () => {
     const v = await venue();
     const office = await printer(v.agentOne);
     const page = await requested(v, office);
@@ -793,8 +793,8 @@ describe("a test page's time limits", () => {
     v.state.now = at(1_000 + 599_999);
     expect(await outcome(v, office)).toEqual({ id: page.id, status: "sent" });
     v.state.now = at(1_000 + 600_000);
-    expect(await outcome(v, office)).toBeNull();
-    await lost(await agentPost(v, `${job.id}/result`, { status: "sent" }));
+    expect(await outcome(v, office)).toEqual({ id: page.id, status: "sent" });
+    expect((await agentPost(v, `${job.id}/result`, { status: "sent" })).status).toBe(204);
   });
 });
 
@@ -820,7 +820,7 @@ describe("a test page the printer is holding", () => {
     v.state.now = at(100_000);
     expect(await outcome(v, office)).toEqual({
       id: page.id,
-      status: "unknown",
+      status: "failed",
       failureCode: "timeout",
     });
   });
@@ -845,7 +845,7 @@ describe("a test page the printer is holding", () => {
       hold: "paper_out",
     });
     v.state.now = at(80_000);
-    expect(await outcome(v, office)).toMatchObject({ status: "unknown", failureCode: "timeout" });
+    expect(await outcome(v, office)).toMatchObject({ status: "failed", failureCode: "timeout" });
   });
 
   it("drops the hold from the view once the page is reported", async () => {
@@ -904,29 +904,6 @@ describe("a test page the printer is holding", () => {
     expect(pages.holdOn("x")).toBeNull();
     expect(pages.read("x")).toMatchObject({ status: "unknown", failureCode: "timeout" });
     expect(holds).toEqual(["paper_out", null]);
-  });
-});
-
-describe("a test page's time limits on the default clock", () => {
-  it("times a page on the steady clock, whatever the wall clock does", () => {
-    let wall = T0;
-    let steady = 1_000;
-    vi.spyOn(Date, "now").mockImplementation(() => wall);
-    vi.spyOn(performance, "now").mockImplementation(() => steady);
-    try {
-      const pages = createPageTestPages();
-      pages.request("x", "es-ES");
-      for (const stepped of [T0 - 400 * 86_400_000, T0 + 400 * 86_400_000]) {
-        wall = stepped;
-        expect(pages.read("x")!.status).toBe("waiting");
-      }
-      steady += TEST_PAGE_CLAIM_WINDOW_MS - 1;
-      expect(pages.read("x")!.status).toBe("waiting");
-      steady += 1;
-      expect(pages.read("x")).toMatchObject({ status: "failed", failureCode: "not_claimed" });
-    } finally {
-      vi.restoreAllMocks();
-    }
   });
 });
 

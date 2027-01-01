@@ -60,19 +60,26 @@ export async function claimInvoicePagePrint(
   ).map(({ id }) => id);
   const skipped = [...busyPrinterIds, ...(ctx.exceptPrinterIds ?? [])];
   const queued = queuedA4Print();
-  const disabled = tx
-    .select({ id: printJobs.id })
+  const disabled = await tx
+    .select({ printJobId: printJobs.id })
     .from(printJobs)
     .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
     .where(and(queued, eq(printers.active, false)));
-  const ended = await tx
-    .update(invoiceDeliveries)
-    .set({ status: "failed", failureCode: "printer_disabled" })
-    .where(
-      and(eq(invoiceDeliveries.status, "queued"), inArray(invoiceDeliveries.printJobId, disabled)),
-    )
-    .returning({ printJobId: invoiceDeliveries.printJobId });
-  await endA4PrintJobs(tx, ended, "printer_disabled");
+  if (disabled.length > 0) {
+    await tx
+      .update(invoiceDeliveries)
+      .set({ status: "failed", failureCode: "printer_disabled" })
+      .where(
+        and(
+          eq(invoiceDeliveries.status, "queued"),
+          inArray(
+            invoiceDeliveries.printJobId,
+            disabled.map((job) => job.printJobId),
+          ),
+        ),
+      );
+    await endA4PrintJobs(tx, disabled, "printer_disabled");
+  }
   const [next] = await tx
     .select({ jobId: printJobs.id, delivery: invoiceDeliveries, printer: pagePrinterColumns })
     .from(printJobs)
