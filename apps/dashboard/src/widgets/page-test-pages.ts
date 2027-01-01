@@ -14,7 +14,7 @@ const TEST_PAGE_REASON: Record<NonNullable<PageTestPage["failureCode"]>, StringK
   printer_disabled: "printers.test_page_reason_disabled",
   restart: "printers.job_result_restart",
   printer_aborted: "printers.test_page_reason_aborted",
-  timeout: "printers.test_page_reason_timeout",
+  timeout: "printers.job_result_timeout",
 };
 
 export function pageFailureReason(code: string): string | undefined {

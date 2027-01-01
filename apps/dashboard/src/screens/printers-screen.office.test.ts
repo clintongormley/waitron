@@ -2702,6 +2702,7 @@ describe("one table for every printer", () => {
       const row = rowOf(el, "pp2");
       const note = q(el, "[data-test=page-printer-test-page-pp2]")!;
       expect(row.contains(note)).toBe(true);
+      expect(getComputedStyle(note).paddingInlineStart).toBe("0px");
       if (width === 390) expect(note.closest('[part="phone-row-detail"]')).not.toBeNull();
     },
   );

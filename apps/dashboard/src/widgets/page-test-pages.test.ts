@@ -169,7 +169,7 @@ it("prints a test page on an active row, then follows its outcome with passive r
 it("shows the waiting and printing states on the row while the page is out", async () => {
   const { el, api } = await mount({ testPagePollMs: 60_000 } as Partial<TestPagesHost>);
   await click(el, "[data-test=print-test-page-pp2]");
-  expect(testPageNote(el)).toBe(t("printers.test_page_waiting"));
+  expect(testPageNote(el)).toBe("Test page waiting");
   expect(q(el, "[data-test=page-printer-test-page-pp2]")!.getAttribute("role")).toBe("status");
   api.printPagePrinterTestPage.mockResolvedValueOnce({ id: "tp2", status: "printing" });
   await click(el, "[data-test=print-test-page-pp1]");
@@ -215,7 +215,7 @@ it.each([
   ["document_unavailable", "printers.test_page_reason_document"],
   ["printer_disabled", "printers.test_page_reason_disabled"],
   ["printer_aborted", "printers.test_page_reason_aborted"],
-  ["timeout", "printers.test_page_reason_timeout"],
+  ["timeout", "printers.job_result_timeout"],
   ["restart", "printers.job_result_restart"],
 ] as const)(
   "shows a failed page (%s) on its row with the reason, and offers the button again",

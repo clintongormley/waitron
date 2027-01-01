@@ -284,7 +284,7 @@ function queueJobDetails(job: PrintJobRow, phone = false) {
       : nothing
   }${
     (!failedSend || (phone && job.attempts === 0)) && error !== undefined
-      ? html`<p part="job-reason" data-test=${`job-error-${job.id}`}>${error}</p>`
+      ? html`<p part="job-reason job-send-details" data-test=${`job-error-${job.id}`}>${error}</p>`
       : nothing
   }${
     waiting === undefined
