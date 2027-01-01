@@ -336,6 +336,10 @@ export class TillDrawerClose extends LitElement {
           }
         }
         if (current()) this.snapshot = snapshot;
+      } else if (previous && !this.recounting && previous.recount?.id === snapshot.recount?.id) {
+        this.snapshot = snapshot;
+        if (previous.confirmSequence !== snapshot.confirmSequence)
+          this.error = t("drawer_close.stale_recount");
       } else {
         this.#showCount(snapshot);
       }

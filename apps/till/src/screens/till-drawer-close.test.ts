@@ -610,6 +610,32 @@ it("takes the keyboard from the keypad to cash left after Enter saves the count"
   expect(left.value).toBe("7");
 });
 
+it("keeps the typed amount and updates For the bank when cash moves before Finish", async () => {
+  setLocale("en-GB");
+  const requests = api();
+  requests.readDrawerClose.mockResolvedValueOnce(pending).mockResolvedValueOnce({
+    ...pending,
+    available: "45.00",
+    confirmSequence: 9,
+  });
+  requests.finishDrawerClose.mockRejectedValueOnce({ code: "drawer.close_changed" });
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() => expect(action(el, "finish")).toBeTruthy());
+  await fill(el, "amountLeft", "6");
+  expect(words(el)).toMatch(/For the bank\s*€36\.00/);
+  await press(el, "finish");
+  await vi.waitFor(() => expect(words(el)).toMatch(/For the bank\s*€39\.00/));
+  expect(footerError(el)).toBe("Cash moved after the count.");
+  await press(el, "finish");
+  expect(requests.finishDrawerClose).toHaveBeenLastCalledWith("first", {
+    amountLeft: "6.00",
+    confirmSequence: 9,
+  });
+});
+
 it.each(["drawer.close_changed", "drawer.recount_unavailable", "drawer.close_not_found"])(
   "reloads the same count and explains the refusal when finishing fails with %s",
   async (code) => {

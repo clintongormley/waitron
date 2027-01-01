@@ -502,6 +502,7 @@ it.each([
       "drawer_entries",
       "printers",
       "devices",
+      "device_profiles",
       "persons",
       "settings.business_day",
       "settings.venue",

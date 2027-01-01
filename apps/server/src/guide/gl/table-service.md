@@ -158,6 +158,9 @@ apagada, **Remata o peche**. Podes volver imprimir o xustificante desde
 [Vendas](sales.md#drawer-close-history). Cando vexas **Caixón pechado**, volve a **Mesas** ou
 escolle **Ficha a saída** para rematar a quenda.
 
+Se hai movementos de efectivo antes de rematar, Waitron conserva o importe que escribiches.
+Comproba o novo importe **Para o banco** antes de volver rematar o peche.
+
 ## Cobrar con outro datáfono {#outside-card}
 
 En **Cobra**, tanto nas mesas coma no Mostrador, escolle **Outro datáfono** ou, se o dispositivo

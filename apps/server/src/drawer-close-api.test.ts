@@ -27,6 +27,7 @@ import {
   send,
   tabWith,
   takeCashContribution,
+  takeContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { printedLines } from "./testing/decode-ticket.js";
@@ -367,6 +368,13 @@ it.each([true, false])(
         amountLeft: "2.00",
       });
 
+    if (active) {
+      await inTx(venue, (tx) =>
+        setPersonLocale(tx, { personId: venue.operatorId, locale: "en-GB" }),
+      );
+      const order = await tabWith(venue, "Croquettes");
+      await takeContribution(venue, order, "4.00", { method: "card" });
+    }
     const done = await finish();
     expect(done).toMatchObject({
       status: 200,
@@ -381,6 +389,9 @@ it.each([true, false])(
     if (active) {
       expect(jobs[0]).toMatchObject({ printerId, kind: "document", printoutKind: "drawer_close" });
       expect(jobs[0]!.payload).toBeInstanceOf(Uint8Array);
+      expect(
+        printedLines(jobs[0]!.payload!).map((line) => line.trim().replace(/ +/g, " ")),
+      ).toContain("Card payments taken, before refunds €4.00");
       expect(Buffer.from(jobs[0]!.payload!).includes(Buffer.from([27, 112]))).toBe(false);
     }
   },

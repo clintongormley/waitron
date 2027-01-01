@@ -152,6 +152,9 @@ cierre** si la impresora está apagada. Puedes reimprimir el justificante en
 [Ventas](sales.md#drawer-close-history). Cuando veas **Cajón cerrado**, vuelve a **Mesas** o elige
 **Fichar salida** para terminar tu turno.
 
+Si se mueve efectivo antes de finalizar, Waitron conserva el importe que has escrito. Comprueba
+el nuevo importe **Para el banco** antes de volver a finalizar.
+
 ## Usar otro datáfono {#outside-card}
 
 En **Cobrar** de una mesa o del mostrador, elige **Otro datáfono**, o **Tarjeta** si el

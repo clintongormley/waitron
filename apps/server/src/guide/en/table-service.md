@@ -145,6 +145,9 @@ taking the rest out. Choose **Finish and print the slip**, or **Finish close** i
 reprint a slip from [Sales](sales.md#drawer-close-history). When you see **Drawer closed**, go back
 to **Tables** or choose **Clock out** to finish your shift.
 
+If cash moves before you finish, Waitron keeps the amount you typed. Check the new amount
+**For the bank** before you finish again.
+
 ## Use another card machine {#outside-card}
 
 In Table or Counter **Pay**, choose **Other card machine**, or **Card** on a device with no

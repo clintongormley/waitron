@@ -145,6 +145,9 @@ retirar la resta. Tria **Acaba i imprimeix el justificant** o **Acaba el tancame
 reimprimir un justificant des de [Vendes](sales.md#drawer-close-history). Quan vegis **Calaix tancat**, torna a
 **Taules** o tria **Sortida** per acabar el torn.
 
+Si hi ha moviments d’efectiu abans d’acabar, Waitron conserva l’import que has escrit. Comprova
+el nou import **Per al banc** abans de tornar a acabar el tancament.
+
 ## Fes servir un altre terminal de pagament {#outside-card}
 
 A **Cobra** de Taules o del Taulell, tria **Un altre datàfon**, o **Targeta** si el dispositiu no té

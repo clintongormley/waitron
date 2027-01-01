@@ -519,8 +519,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 
 - **A2780. A simpler cash drawer and waiter's float, and six faults (owner, 2027-01-01).** Count again until Finish, for both. Settle a float at any till, or for somebody who left
-  it open. Stop the drawer history holding up the tills, and a card payment stopping a close. Eight parts, in the
-  [design](superpowers/specs/2027-01-01-a2780-simpler-drawer-and-floats-design.md). Settling for somebody else waits for a drawing the owner approves.
+  it open. See the [design](superpowers/specs/2027-01-01-a2780-simpler-drawer-and-floats-design.md)
+  for the remaining changes to counts, reminders and shared controls.
 
 - **A2796. Simpler devices, profiles and hardware choices, and eight faults (owner, 2027-01-01).** Waiter can be changed on a new venue, with
   **Every department**. A default belt printer reaches the phone. A save sends only what changed, and saves all of it or nothing. Parts 2 to 9 are left, in the
