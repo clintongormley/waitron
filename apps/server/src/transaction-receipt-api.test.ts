@@ -599,7 +599,20 @@ it.each([
     expect(answer.current.emailFailure).toBe(emailFailure);
   },
 );
-it("prints an orderless full invoice on its invoice printer named in upper case", async () => {
+async function lapsePrintClaim(saleId: string) {
+  await inTx(venue, async (tx) => {
+    await tx
+      .update(printJobs)
+      .set({ status: "printing", claimedAt: new Date(Date.now() - 61_000).toISOString() })
+      .where(eq(printJobs.saleId, saleId));
+    await tx
+      .update(invoiceDeliveries)
+      .set({ status: "sending" })
+      .where(eq(invoiceDeliveries.saleId, saleId));
+  });
+}
+
+async function queuedReceiptOriginal() {
   const sale = await projectionInvoice({
     counterpartyTaxId: "B00000000",
     counterpartyLegalName: "Stored recipient",
@@ -616,11 +629,21 @@ it("prints an orderless full invoice on its invoice printer named in upper case"
     printerId: venue.printerId.toUpperCase(),
   });
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  return sale;
+}
+it("prints an orderless full invoice on its invoice printer named in upper case", async () => {
+  const sale = await queuedReceiptOriginal();
   expect((await jobs()).prints.at(-1)).toMatchObject({
     saleId: sale.id,
     printerId: venue.printerId,
     kind: "document",
   });
+});
+it("ends a lapsed receipt claim when reading a single sale and offers Retry", async () => {
+  const sale = await queuedReceiptOriginal();
+  await lapsePrintClaim(sale.id);
+  const result = await send(venue.app, venue.cookie, "GET", `/api/sales/${sale.id}/receipt`);
+  expect(result.json).toMatchObject({ status: "failed", canRetry: true });
 });
 it("keeps the original Invoice destination through status and retry", async () => {
   const sale = await projectionInvoice({
@@ -743,7 +766,7 @@ it("keeps the original Invoice destination through status and retry", async () =
   expect((await jobs()).drawers).toEqual([]);
   expect(await snapshot()).toEqual(before);
 });
-it("sends an orderless A4 original to its receipt destination instead", async () => {
+async function queuedOfficeOriginal() {
   const sale = await projectionInvoice({
     counterpartyTaxId: "B00000000",
     counterpartyLegalName: "Stored recipient",
@@ -773,6 +796,26 @@ it("sends an orderless A4 original to its receipt destination instead", async ()
   });
   expect(original.status, JSON.stringify(original.json)).toBe(200);
   expect(original.json).toMatchObject({ medium: "a4", designation: "original" });
+  return { sale, original, officeId, profileId, before };
+}
+it("refuses the withdrawn office printer for a single sale after a lapsed claim", async () => {
+  const { sale, officeId, profileId } = await queuedOfficeOriginal();
+  await inTx(venue, async (tx) => {
+    await tx
+      .update(deviceProfiles)
+      .set({ printerLists: sql`json_remove(${deviceProfiles.printerLists}, '$.invoice')` })
+      .where(eq(deviceProfiles.id, profileId));
+  });
+  await lapsePrintClaim(sale.id);
+  const reply = await send(venue.app, venue.cookie, "POST", `/api/sales/${sale.id}/deliveries`, {
+    medium: "print",
+    printerId: officeId,
+    requestKey: randomUUID(),
+  });
+  expect(reply).toMatchObject({ status: 409, json: { code: "invoice_delivery.printer_invalid" } });
+});
+it("sends an orderless A4 original to its receipt destination instead", async () => {
+  const { sale, original, before } = await queuedOfficeOriginal();
   const switched = await send(
     venue.app,
     venue.cookie,

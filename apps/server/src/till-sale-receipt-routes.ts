@@ -242,11 +242,6 @@ export function mountTillSaleReceiptRoutes(
     return state;
   }
 
-  /**
-   * The delivery status Find a bill shows. Recipient addresses are shown only when
-   * `canDeliverInvoice`, and email is offered only to a device {@link assertMayEmailDocument}
-   * passes, as in `GET /api/sales/:id/deliveries`.
-   */
   async function deliveryStatus(
     tx: Transaction,
     session: { deviceId: string; device: DeviceBinding },
@@ -555,8 +550,6 @@ export function mountTillSaleReceiptRoutes(
     }),
   );
 
-  // Document actions use the working-order id and never enqueue drawer commands.
-  // A filed but unpaid invoice renders without a payment block.
   app.post("/api/sales/:id/receipt", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);

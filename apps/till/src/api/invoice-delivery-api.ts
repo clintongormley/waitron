@@ -136,7 +136,7 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
     super(request);
     this.#request = request;
   }
-  /** A bill uses this till's printer. A single sale can use another offered printer for this copy. */
+  /** A bill ignores printerId and uses this till's printer. A single sale can use another offered printer for this copy. */
   async reprint(id: string, language?: string, printerId?: string): Promise<void> {
     await this.#request(`${salePath(id)}/reprint`, "POST", {
       ...(language === undefined ? {} : { language }),

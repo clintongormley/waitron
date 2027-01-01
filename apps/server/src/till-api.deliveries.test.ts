@@ -20,6 +20,7 @@ import {
   invoiceSeries,
   printAgents,
   printJobs,
+  receiptReprints,
   printers,
   taxpayer,
   withTransaction,
@@ -1186,6 +1187,9 @@ describe("a receipt printer as the till's invoice printer", () => {
     expect(copy).toMatchObject({ printerId: counter, kind: "document", receiptCopy: true });
     expect(decodeTicket(copy!.payload)).toContain("DUPLICADO");
     expect(opensDrawer(copy!.payload)).toBe(false);
+    expect(
+      await suite.db.select().from(receiptReprints).where(eq(receiptReprints.saleId, saleId)),
+    ).toEqual([]);
     expect((await deliveryRows(saleId)).map((row) => row.printJobId)).toEqual([copy!.id]);
   });
 
