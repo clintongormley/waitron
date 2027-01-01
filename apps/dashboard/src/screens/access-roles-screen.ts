@@ -3,6 +3,7 @@ import {
   MediaQueryController,
   rowActionTail,
   baseStyles,
+  buttonRowStyles,
   pageTitleStyles,
   draftScopeFor,
   saveActionState,
@@ -81,6 +82,7 @@ export class AccessRolesScreen extends LitElement {
     switchHintStyles,
     ListRefusalActions.styles,
     baseStyles,
+    buttonRowStyles,
     pageTitleStyles,
     titleRowStyles,
     dashboardReadNoticeStyles,
@@ -89,13 +91,6 @@ export class AccessRolesScreen extends LitElement {
       :host {
         display: block;
         min-width: 0;
-      }
-      .actions,
-      .toolbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-3);
       }
       .toolbar {
         margin-block: var(--wt-space-4);
@@ -750,7 +745,7 @@ export class AccessRolesScreen extends LitElement {
     return html`<div class="editor" data-test="editor">
       <h1 tabindex="-1">${role ? accessRoleName(role, this.roles) : t("access_roles.add")}</h1>
       ${this.loadError ? html`<div class="load-error" data-test="editor-load-error">${dashboardReadNotice(this.readError, () => this.#retry(), t("access_roles.load_error"))}</div>` : nothing}
-      <div class="toolbar">
+      <div class="toolbar button-row">
         <wt-button
           variant="secondary"
           data-test="back"
@@ -760,14 +755,14 @@ export class AccessRolesScreen extends LitElement {
         >
         ${
           role
-            ? html`<wt-button
+            ? html`${!role.builtInKey ? html`<wt-button variant="danger" data-test="delete" ?disabled=${this.busy || !canChange || this.#scope?.isDirty()} @click=${() => this.#ask("delete")}>${t("access_roles.delete")}</wt-button>` : nothing}
+                <wt-button
                   variant="secondary"
                   data-test="copy"
                   ?disabled=${this.busy || !canChange || this.#scope?.isDirty()}
                   @click=${() => this.#ask("copy")}
                   >${t("access_roles.copy")}</wt-button
-                >
-                ${!role.builtInKey ? html`<wt-button variant="danger" data-test="delete" ?disabled=${this.busy || !canChange || this.#scope?.isDirty()} @click=${() => this.#ask("delete")}>${t("access_roles.delete")}</wt-button>` : nothing}`
+                >`
             : nothing
         }
       </div>
@@ -905,7 +900,7 @@ export class AccessRolesScreen extends LitElement {
         ? this.#renderEditor()
         : html` <div class="heading">
               <h1 tabindex="-1">${t("access_roles.title")}</h1>
-              <div class="actions">
+              <div class="actions button-row">
                 <wt-button
                   data-test="create"
                   variant="primary"
