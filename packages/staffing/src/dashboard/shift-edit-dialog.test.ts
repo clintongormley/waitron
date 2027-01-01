@@ -632,6 +632,35 @@ it.each([false, true])(
   },
 );
 
+it("keeps a week refreshed while Reload is reading instead of Reload's older answer", async () => {
+  const api = await mount();
+  api.updateRotaShift.mockImplementation(refuse as never);
+  let answer!: (week: RotaWeek) => void;
+  api.readRota.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+  let reloaded: RotaWeek | undefined;
+  el.addEventListener("shift-reload", (e) => (reloaded = (e as CustomEvent<RotaWeek>).detail));
+  await change("startsAt", "08:00");
+  button("save").click();
+  await expect.poll(reload).toBeTruthy();
+  reload()!.click();
+  const newer = rotaWeek();
+  Object.assign(newer.shifts[0]!, { personId: "joan", revision: "filled-again" });
+  el.week = newer;
+  await el.updateComplete;
+  answer(givenToMarc());
+  await expect.poll(reload).toBeNull();
+  expect([field("personId").value, field("startsAt").value]).toEqual(["joan", "09:00"]);
+  expect(reloaded === newer).toBe(true);
+  await change("setupMinutes", "30");
+  button("save").click();
+  await expect.poll(() => api.updateRotaShift.mock.calls.length).toBe(2);
+  expect(api.updateRotaShift).toHaveBeenLastCalledWith(
+    "filled",
+    "filled-again",
+    expect.objectContaining({ personId: "joan" }),
+  );
+});
+
 it("closes a refused delete's question and offers Reload in the shift window", async () => {
   const api = await mount();
   api.removeRotaShift.mockImplementation(refuse as never);

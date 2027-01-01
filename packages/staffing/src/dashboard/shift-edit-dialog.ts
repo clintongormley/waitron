@@ -104,6 +104,7 @@ export class ShiftEditDialog extends LitElement {
       this.scope?.dispose();
       this.scope = undefined;
       this.identity = undefined;
+      this.busy = this.reloading = false;
       return;
     }
     const subject = `${this.week.week}:${this.shiftId ?? `${this.businessDay}:${this.personId}:${this.area}:${this.staffRoleId}`}`;
@@ -352,15 +353,16 @@ export class ShiftEditDialog extends LitElement {
   }
   private async reload() {
     const identity = this.identity;
+    const before = this.week;
     this.busy = this.reloading = true;
     this.refusal = undefined;
     try {
-      const week = await this.api.readRota(this.week.week);
+      const week = await this.api.readRota(before.week);
       if (identity !== this.identity) return;
-      this.week = week;
+      if (this.week === before) this.week = week;
       this.load();
       this.scope?.commit(this.baseline);
-      this.dispatchEvent(new CustomEvent("shift-reload", { detail: week }));
+      this.dispatchEvent(new CustomEvent("shift-reload", { detail: this.week }));
     } catch (error) {
       if (identity === this.identity) this.refusal = { code: codeOf(error) };
     } finally {
