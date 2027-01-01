@@ -97,3 +97,40 @@ it("keeps the reason beside the warning, and never says a returned refund was no
     note: "Broken",
   });
 });
+
+it("distinguishes a staff record from a provider confirmation and keeps the original note", () => {
+  const recorded = { ...sent, recordedBy: "Pat", recordedAt: "2026-10-01T10:02:00Z" };
+  expect(refundOutcome({ ...recorded, state: "completed" }, "en-GB", zone).note).toBe(
+    "Recorded by Pat\u00a0·\u00a012:02",
+  );
+  expect(refundOutcome({ ...sent, state: "completed" }, "en-GB", zone).note).toBe(
+    "Confirmed by SumUp",
+  );
+  expect(refundOutcome({ ...recorded, state: "completed" }, "en-GB", zone, "Returned")).toEqual({
+    at: sent.createdAt,
+    note: "Recorded by Pat\u00a0·\u00a012:02\nReturned",
+  });
+  expect(refundOutcome({ ...recorded, state: "failed" }, "en-GB", zone, "Declined")).toEqual({
+    at: sent.createdAt,
+    message: "Not refunded, recorded by Pat\u00a0·\u00a012:02",
+    note: "Declined",
+  });
+  expect(refundOutcome({ ...sent, state: "completed" }, "en-GB", zone, "Returned")).toEqual({
+    at: sent.createdAt,
+    note: "Confirmed by SumUp\nReturned",
+  });
+});
+
+it("only names SumUp in the history once the refund has gone to it", () => {
+  expect(refundOutcome(sent, "en-GB", zone)).toEqual({ message: "Waiting for SumUp", note: "" });
+  expect(refundOutcome({ ...sent, sentAt: undefined }, "en-GB", zone)).toEqual({ note: "" });
+  expect(refundOutcome({ ...sent, provider: "stripe" }, "en-GB", zone)).toEqual({ note: "" });
+});
+
+it("stops warning of a late refund exactly seven days after sending it", () => {
+  const counted = { ...sent, countedBy: "Jo", countedAt: "2026-10-01T10:03:00Z" };
+  vi.setSystemTime(new Date("2026-10-08T09:59:59Z"));
+  expect(refundOutcome(counted, "en-GB", zone).note).toBe("It may still go through.");
+  vi.setSystemTime(new Date("2026-10-08T10:00:00Z"));
+  expect(refundOutcome(counted, "en-GB", zone).note).toBe("");
+});
