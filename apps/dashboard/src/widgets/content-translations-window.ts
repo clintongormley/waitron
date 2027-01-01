@@ -162,6 +162,9 @@ export class ContentTranslationWindow extends LitElement {
         align-items: center;
         gap: var(--wt-space-3);
       }
+      .fields.review {
+        align-items: start;
+      }
       :host([width="phone"]) .fields {
         grid-template-columns: minmax(0, 1fr);
       }
@@ -414,7 +417,7 @@ export class ContentTranslationWindow extends LitElement {
           ${this.drafts.reviewing && row.parent ? html`<div class="image-file">${row.parent.name}</div>` : nothing}
           ${this.drafts.staffFix ? html`<div class="staff-note">${fill("suggestions.fix_internal", { wrong: this.drafts.staffFix.wrong, right: this.drafts.staffFix.right })}</div>` : nothing}
           <div
-            class="fields"
+            class=${this.drafts.reviewing ? "fields review" : "fields"}
             style=${`--translation-columns: ${this.drafts.reviewing ? 2 : languages.length}`}
           >
             ${repeat(

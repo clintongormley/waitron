@@ -1009,31 +1009,28 @@ it("reviews one of 150 items across suggestion pages and saves only the shown la
 it("keeps Undo when typing over a correction and restores the saved name before saving", async () => {
   setLocale("en-GB");
   const saved = cell("one", "en", "Cakee");
-  const drafts = new TranslationDrafts(
-    config,
-    [saved],
-    [
-      {
-        id: "fix",
-        kind: "product",
-        itemId: saved.id,
-        language: "en",
-        item: { name: "Staff cake" },
-        text: null,
-        placeholder: false,
-        offered: true,
-        stale: false,
-        cell: saved,
-        expected: saved.expected,
-        fix: { field: "en", wrong: "Cakee", right: "Cake" },
-      },
-    ],
-  );
+  const cells = [saved, cell("one", "es")];
+  const drafts = new TranslationDrafts(config, cells, [
+    {
+      id: "fix",
+      kind: "product",
+      itemId: saved.id,
+      language: "en",
+      item: { name: "Staff cake" },
+      text: null,
+      placeholder: false,
+      offered: true,
+      stale: false,
+      cell: saved,
+      expected: saved.expected,
+      fix: { field: "en", wrong: "Cakee", right: "Cake" },
+    },
+  ]);
   const { el } = await mountWidget<ContentTranslationWindow>(
     "dashboard-content-translation-window",
     {
-      rows: [{ ...row("one"), cells: [saved] }],
-      languages: ["en"],
+      rows: [{ ...row("one"), cells }],
+      languages: ["en", "es"],
       anchor: "en",
       drafts,
     },
@@ -1043,6 +1040,10 @@ it("keeps Undo when typing over a correction and restores the saved name before 
   expect(field.value).toBe("Cake");
   expect(field.suggestion).toBe("Suggested");
   expect(root.textContent).toContain("Was: Cakee");
+  await document.fonts.ready;
+  expect(root.querySelector('wt-input[lang="es"]')!.getBoundingClientRect().top).toBe(
+    field.getBoundingClientRect().top,
+  );
   await userEvent.fill(field.shadowRoot!.querySelector("input")!, "Chocolate cake");
   expect(field.suggestion).toBe("");
   expect(drafts.hasTyping).toBe(true);
