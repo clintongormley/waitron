@@ -72,7 +72,7 @@ it("a moved dish shows under its new bill on every kitchen read", async () => {
   await inTx(v, async (tx) => {
     const queue = await listStationQueue(tx, station.id);
     expect(queue.map((group) => group.orderId).sort()).toEqual([party.tabId, newBill].sort());
-    const pass = await readPassRows(tx, sql`1 = 1`, Date.now());
+    const pass = await readPassRows(tx, sql`1 = 1`);
     expect(Object.fromEntries(pass.map((row) => [row.lineId, row.orderId]))).toEqual({
       [lines[0]!.id]: party.tabId,
       [lines[1]!.id]: newBill,

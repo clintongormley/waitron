@@ -1,3 +1,4 @@
+import { passBand } from "./testing/pass-board-probe.js";
 import { seedActivityActor } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -147,10 +148,10 @@ describe("A773 pass board: reads", () => {
         queuedAt: AT,
         group,
         thresholds: { warmAfterMinutes: 5, overdueAfterMinutes: 10, forgottenAfterMinutes: 15 },
-        band: "fresh",
       };
       const [card, ...others] = cards(await readScopedPassBoard(tx, EVERY));
       expect(others).toEqual([]);
+      expect(card!.items.map((dish) => passBand(dish, Date.now()))).toEqual(["fresh", "fresh"]);
       expect(card).toEqual({
         key: `group:${placed.groupId}`,
         target: { kind: "group", partyId: venue.party.partyId, groupId: placed.groupId },
@@ -216,26 +217,22 @@ describe("A773 pass board: reads", () => {
     });
   });
 
-  it("ages a card's dishes against one reading of the clock", async () => {
+  it("returns times that put both dishes over the threshold at ten minutes", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date(AT) });
     const venue = await setupSplitExtrasVenue();
     await withTransaction(db, async (tx) => {
       const placed = await burgerAndWater(tx, venue);
       const tenMinutes = Date.parse(AT) + 10 * 60_000;
-      const now = vi
-        .spyOn(Date, "now")
-        .mockReturnValueOnce(tenMinutes - 1)
-        .mockReturnValue(tenMinutes);
-      try {
-        const [card] = cards(await readScopedPassBoard(tx, EVERY));
-        const bands = new Map(card!.items.map((dish) => [dish.id, dish.band]));
-        // Ten minutes is Overdue, so a second reading of the clock would tip either dish over.
+      const [card] = cards(await readScopedPassBoard(tx, EVERY));
+      for (const [now, expected] of [
+        [tenMinutes - 1, "warm"],
+        [tenMinutes, "overdue"],
+      ] as const) {
+        const bands = new Map(card!.items.map((dish) => [dish.id, passBand(dish, now)]));
         expect([bands.get(placed.burgerItem), bands.get(placed.waterItem)]).toEqual([
-          "warm",
-          "warm",
+          expected,
+          expected,
         ]);
-      } finally {
-        now.mockRestore();
       }
     });
   });
@@ -259,11 +256,7 @@ describe("A773 pass board: reads", () => {
           groups: [{ lines: [dish(venue, "burger")], release: "hold" }],
         })
       ).groups[0]!;
-      const rows = await readPassRows(
-        tx,
-        sql`${workingOrderLines.groupId} = ${later.id}`,
-        Date.now(),
-      );
+      const rows = await readPassRows(tx, sql`${workingOrderLines.groupId} = ${later.id}`);
       expect(rows.map((row) => row.group?.id)).toEqual([later.id]);
       expect(rows[0]!.group!.createdAt).not.toBe(AT);
       const [stored] = await tx
@@ -319,7 +312,7 @@ describe("A773 pass board: reads", () => {
         .where(eq(orderGroups.id, later.id));
       expect(kind!.requestKind).not.toBe("new_order");
 
-      const rows = await readPassRows(tx, onOrder(venue.party.tabId), Date.now());
+      const rows = await readPassRows(tx, onOrder(venue.party.tabId));
       const byItem = new Map(rows.map((row) => [row.item.id, row]));
       expect(byItem.get(laterItem)).toMatchObject({
         partyId: venue.party.partyId,
@@ -344,7 +337,7 @@ describe("A773 pass board: reads", () => {
         .select({ createdAt: orderGroups.createdAt, requestKind: orderGroups.requestKind })
         .from(orderGroups)
         .where(eq(orderGroups.id, placed.groupId));
-      const rows = await readPassRows(tx, onOrder(venue.party.tabId), Date.now());
+      const rows = await readPassRows(tx, onOrder(venue.party.tabId));
       expect(rows.map((row) => row.lineId)).toEqual([placed.burgerLine, placed.waterLine]);
       expect(rows[0]).toMatchObject({
         item: { id: placed.burgerItem, name: "BURG", firedAt: null },
@@ -389,7 +382,7 @@ describe("A773 pass board: reads", () => {
       });
       const chipsLine = await lineIdOf(tx, venue.party.tabId, "Chips");
       const secondBurger = second.groups[0]!.lineIds.find((id) => id !== chipsLine)!;
-      const extras = (await readPassRows(tx, onOrder(venue.party.tabId), Date.now())).filter(
+      const extras = (await readPassRows(tx, onOrder(venue.party.tabId))).filter(
         (row) => row.group?.id === second.groups[0]!.id,
       );
       expect(extras.map((row) => [row.lineId, row.extra])).toEqual([

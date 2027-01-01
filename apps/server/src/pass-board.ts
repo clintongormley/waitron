@@ -112,7 +112,7 @@ async function readCardRows(
   nowMs: number,
   known?: { waits: ReadonlySet<string>; zones: ReadonlyMap<string, string | null> },
 ): Promise<PassRow[]> {
-  const read = await readPassRows(tx, cards, nowMs, {
+  const read = await readPassRows(tx, cards, {
     withShortNames: known !== undefined,
   });
   if (read.length === 0) return [];

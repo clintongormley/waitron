@@ -1,3 +1,4 @@
+import { passBand } from "./testing/pass-board-probe.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -82,7 +83,7 @@ const bandAt = async (when: Date, itemId: string) => {
     .flatMap((card) => card.items)
     .find((candidate) => candidate.id === itemId);
   expect(item).toBeDefined();
-  return item!.band;
+  return passBand(item!, when.getTime());
 };
 
 /** Grill waits; a burger held at 12:00, its group fired at 12:30. */
@@ -271,7 +272,7 @@ describe("A773 pass board: dimming", () => {
     expect(items(calm)).toHaveLength(2);
     for (const item of items(calm))
       expect(item).toMatchObject({ visible: true, informational: false });
-    expect(atStation(calm, grill).band).toBe("forgotten");
+    expect(passBand(atStation(calm, grill), Date.now())).toBe("forgotten");
     expect(atStation(calm, fryer).visible).toBe(true);
     expect(calm.overview).toHaveLength(2);
     for (const fact of calm.overview) expect(fact.informational).toBe(false);

@@ -15,9 +15,7 @@ import {
   type ProductAllergens,
   type DietProfile,
   type StationThresholds,
-  type TimingBand,
   thousandthsToDecimal,
-  classifyBand,
   partyTablesName,
 } from "@waitron/shared";
 import { type SQL, sql, eq, and } from "drizzle-orm";
@@ -30,7 +28,6 @@ import {
   kitchenItemColumns,
   readKitchenItems,
   optional,
-  minutesSince,
 } from "./working-order-station-queue.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
 import type { StaffUnit } from "./staff-unit-names.js";
@@ -61,7 +58,6 @@ export interface ExpoItem {
   /** This item's OWN station's order-timing thresholds — per item, not per order, because one order's
    *  items can span several stations each with different thresholds. */
   thresholds: StationThresholds;
-  band: TimingBand;
 }
 /** The stored facts the closed-station test reads, beside the row. */
 export type PassRowRead = Omit<PassRow, "zoneId" | "stationWaitsNow" | "stationClosed"> & {
@@ -75,7 +71,6 @@ export type PassRowRead = Omit<PassRow, "zoneId" | "stationWaitsNow" | "stationC
 export async function readPassRows(
   tx: Transaction,
   scope: SQL,
-  nowMs: number,
   { withShortNames = false }: { withShortNames?: boolean } = {},
 ): Promise<PassRowRead[]> {
   const rows = await tx
@@ -128,17 +123,12 @@ export async function readPassRows(
   return rows.map((row) => {
     const place = places.get(row.orderId)!;
     const { item: details, group, thresholds, course } = dish(row);
-    const ageFrom =
-      row.firedAt === null && row.requestedAt !== null ? row.requestedAt : row.queuedAt;
     const item: ExpoItem = {
       ...details,
       qty: thousandthsToDecimal(row.quantity),
       stationName: row.stationName,
       ...optional("group", group),
       thresholds,
-      // Rounded to the whole minute first, as in `listStationQueue`. A Requested dish's
-      // `queued_at` is still its insert, so it is aged from the request.
-      band: classifyBand(nowMs - minutesSince(ageFrom, nowMs) * 60_000, nowMs, thresholds),
     };
     return {
       item,

@@ -802,7 +802,7 @@ describe("A773 pass screen: a refusal line after a press low in a long column", 
     await pageAt(390, 844);
     const overdue = passCard({
       key: "bill:late",
-      items: [passItem({ id: "late-item", queuedAt: minutesAgo(12), band: "fresh" })],
+      items: [passItem({ id: "late-item", queuedAt: minutesAgo(12) })],
     });
     const el = await mount({
       api,

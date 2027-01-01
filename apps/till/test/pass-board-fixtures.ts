@@ -19,7 +19,6 @@ export function passItem(overrides: Partial<PassCardItem> = {}): PassCardItem {
     firedAt: minutesAgo(1),
     queuedAt: minutesAgo(1),
     thresholds: { warmAfterMinutes: 5, overdueAfterMinutes: 10, forgottenAfterMinutes: 15 },
-    band: "fresh",
     lineId: "line-1",
     orderId: "order-1",
     stationId: "st-grill",

@@ -24,7 +24,7 @@ import {
 import { routeProductTo } from "./testing/zone-offers.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { readScopedPassBoard } from "./pass-board.js";
-import { boardItems, EVERY } from "./testing/pass-board-probe.js";
+import { passBand, queueBands, boardItems, EVERY } from "./testing/pass-board-probe.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -92,12 +92,14 @@ describe("each station's own minutes across consumers", () => {
         ] as const) {
           const [queue] = await listStationQueue(tx, stationId);
           expect.soft(queue!.thresholds).toEqual(thresholds);
-          expect.soft(queue!.items[0]!.band).toBe(band);
+          expect.soft(queue!.items[0]).not.toHaveProperty("band");
+          expect.soft(queueBands(queue!)[0]).toBe(band);
           const passItems = boardItems(await readScopedPassBoard(tx, EVERY)).filter(
             (item) => item.orderId === billId,
           );
-          expect.soft(passItems.map((item) => item.band)).toEqual([band]);
+          expect.soft(passItems.map((item) => passBand(item, Date.now()))).toEqual([band]);
           expect.soft(passItems[0]!.thresholds).toEqual(thresholds);
+          expect.soft(passItems[0]).not.toHaveProperty("band");
           const signals = await readBillSignals(tx, [billId], now);
           expect
             .soft(signals.get(billId))
@@ -168,10 +170,10 @@ describe("each station's own minutes across consumers", () => {
     );
     const reads = async () => {
       const readers = await inTx(v, async (tx) => ({
-        queue: (await listStationQueue(tx, station!.id))[0]!.items[0]!.band,
+        queue: queueBands((await listStationQueue(tx, station!.id))[0]!)[0],
         pass: boardItems(await readScopedPassBoard(tx, EVERY))
           .filter((item) => item.orderId === tabId)
-          .map((item) => item.band),
+          .map((item) => passBand(item, Date.now())),
         signals: (await readBillSignals(tx, [tabId], now)).get(tabId),
         overdue: (await computeOverdueOrders(tx)).map((row) => ({
           id: row.orderId,
@@ -233,10 +235,10 @@ describe("each station's own minutes across consumers", () => {
         .where(eq(kitchenStations.isDefault, true));
       const [card] = await listStationQueue(tx, kitchen!.id);
       expect(card!.queuedAt > heldAt).toBe(true);
-      expect(card!.items.map((item) => item.band)).toEqual(["fresh"]);
-      expect(boardItems(await readScopedPassBoard(tx, EVERY)).map((item) => item.band)).toEqual([
-        "fresh",
-      ]);
+      expect(queueBands(card!)).toEqual(["fresh"]);
+      expect(
+        boardItems(await readScopedPassBoard(tx, EVERY)).map((item) => passBand(item, Date.now())),
+      ).toEqual(["fresh"]);
       expect(await computeOverdueOrders(tx)).toEqual([]);
     });
   });

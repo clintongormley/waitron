@@ -1,3 +1,4 @@
+import { queueBands } from "./testing/pass-board-probe.js";
 import { cancelBillOnTill, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
 import { seedDeviceProfiles, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
@@ -1969,7 +1970,6 @@ describe("place → station queue → per-line advance → collect, over HTTP", 
         course: { id: string; name: string; displayOrder: number } | null;
         firedAt: string | null;
         queuedAt: string;
-        band: string;
       }[];
     }[];
     const queuedWater = {
@@ -1997,12 +1997,12 @@ describe("place → station queue → per-line advance → collect, over HTTP", 
       optionSnapshots: [],
       // Just fired — nowhere near the default station's 5-minute warm threshold.
       queuedAt: expect.any(String),
-      band: "fresh",
       // This dish's own allergens are unreviewed, so the profile is empty and flagged pending.
       asServed: { allergens: {}, pending: true },
       // No override, so the diet reads "unknown": an unreviewed plate asserts no positive claim.
       asServedDiet: { vegan: "unknown", vegetarian: "unknown", contains: [] },
     };
+    expect(queueBands(groups1[0]!)).toEqual(["fresh", "fresh"]);
     expect(groups1).toEqual([
       {
         bumpMode: "line",

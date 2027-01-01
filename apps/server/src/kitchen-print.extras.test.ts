@@ -388,7 +388,7 @@ describe("dish extras on kitchen tickets", () => {
       ]);
       return {
         queue: (await listStationQueue(tx, station.id)).flatMap((group) => group.items),
-        pass: await readPassRows(tx, sql`${workingOrders.id} = ${orderId}`, Date.now()),
+        pass: await readPassRows(tx, sql`${workingOrders.id} = ${orderId}`),
       };
     });
 
@@ -446,7 +446,7 @@ describe("dish extras on kitchen tickets", () => {
       ]);
       return {
         queue: (await listStationQueue(tx, station.id)).flatMap((group) => group.items),
-        pass: (await readPassRows(tx, sql`${workingOrders.id} = ${orderId}`, Date.now())).filter(
+        pass: (await readPassRows(tx, sql`${workingOrders.id} = ${orderId}`)).filter(
           (row) => row.stationId === station.id,
         ),
       };
@@ -882,7 +882,7 @@ describe("dish extras on kitchen tickets", () => {
         printerId,
         jobs: await printJobsFor(tx),
         queue: (await listStationQueue(tx, station.id)).flatMap((group) => group.items),
-        pass: await readPassRows(tx, sql`${workingOrders.id} = ${orderId}`, Date.now()),
+        pass: await readPassRows(tx, sql`${workingOrders.id} = ${orderId}`),
       };
     });
 

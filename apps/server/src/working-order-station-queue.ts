@@ -21,7 +21,6 @@ import {
   type KitchenAllergyBlock,
   type OptionSnapshot,
   type DietProfile,
-  type TimingBand,
   type Dining,
   type StationThresholds,
   type BumpMode,
@@ -31,7 +30,6 @@ import {
   QUANTITY_SCALE,
   kitchenPresentationName,
   expandDietaryDeclarations,
-  classifyBand,
 } from "@waitron/shared";
 import { inArray, eq, type SQL, and, isNotNull, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
@@ -67,13 +65,6 @@ interface UnservedLine {
  */
 export function parseUnservedLines(value: string): UnservedLine[] {
   return JSON.parse(value) as UnservedLine[];
-}
-/**
- * Whole minutes from a stored ISO stamp to `nowMs`, floored. Callers read the clock ONCE per query,
- * so every row of one board is aged against one instant.
- */
-export function minutesSince(stamp: string, nowMs: number): number {
-  return Math.floor((nowMs - Date.parse(stamp)) / 60_000);
 }
 /** The LIVE course row an item's snapshotted `course_id` names. Not filtered by `active`, so a course
  *  deleted after the item was fired still names its header. */
@@ -167,8 +158,6 @@ export interface StationQueueItem {
   /** Snapshotted at fire, so a later draft edit never changes what the kitchen already sees. */
   note: string | null;
   queuedAt: string;
-  /** The age band at fetch time; the client re-ticks it locally afterwards. */
-  band: TimingBand;
 }
 /** One item of the order at another station, shown in this station's card. */
 export interface ElsewhereItem {
@@ -726,8 +715,6 @@ export async function listStationQueues(
       requestedAt: row.requestedAt,
       readyAt: row.readyAt,
       passControlled: row.passControlled,
-      // Rounded to the whole minute first: what the bands were tuned against.
-      band: classifyBand(nowMs - minutesSince(row.queuedAt, nowMs) * 60_000, nowMs, thresholds),
     });
   }
   for (const [stationId, groups] of groupsAt) queues.set(stationId, [...groups.values()]);

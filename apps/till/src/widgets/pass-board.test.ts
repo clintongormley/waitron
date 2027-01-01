@@ -658,7 +658,6 @@ describe("A773 pass board widget", () => {
           passItem({
             id: `${key}-item`,
             queuedAt: minutesAgo(minutes),
-            band: "fresh",
             ...overrides,
           }),
         ],
@@ -694,7 +693,6 @@ describe("A773 pass board widget", () => {
           state: "ready",
           readyAt: minutesAgo(1),
           queuedAt: minutesAgo(20),
-          band: "fresh",
         }),
       ],
     });
@@ -1064,7 +1062,7 @@ describe("A773 pass board widget", () => {
   it("puts the screen's lead in its header row before the overdue count and Columns, and its status under that row", async () => {
     const overdue = passCard({
       key: "late",
-      items: [passItem({ id: "late-item", queuedAt: minutesAgo(12), band: "fresh" })],
+      items: [passItem({ id: "late-item", queuedAt: minutesAgo(12) })],
     });
     const el = await mountBoard({ board: passBoard({ inProgress: [overdue] }) });
     const lead = document.createElement("h1");

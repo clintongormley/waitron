@@ -1,3 +1,4 @@
+import { classifyBand, type StationThresholds } from "@waitron/shared";
 import type { PassScope } from "../pass-board.js";
 import type { PassBoard, PassCard, PassCardItem } from "../pass-card.js";
 
@@ -29,4 +30,17 @@ export function cardOf(board: PassBoard, predicate: (card: PassCard) => boolean)
   const found = boardCards(board).filter(predicate);
   if (found.length !== 1) throw new Error(`expected one matching card, found ${found.length}`);
   return found[0]!;
+}
+
+export function passBand(item: PassCardItem, now: number) {
+  const since = item.phase === "requested" ? item.requestedAt! : item.queuedAt;
+  return classifyBand(Date.parse(since), now, item.thresholds);
+}
+
+export function queueBands(group: {
+  items: { queuedAt: string }[];
+  thresholds: StationThresholds;
+}) {
+  const now = Date.now();
+  return group.items.map((item) => classifyBand(Date.parse(item.queuedAt), now, group.thresholds));
 }

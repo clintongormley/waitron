@@ -6,7 +6,6 @@ import type {
   OptionSnapshot,
   DietProfile,
   StationThresholds,
-  TimingBand,
   Dining,
   ChangesAfterSending,
   HardwareUnit,
@@ -365,9 +364,6 @@ export interface ExpoItem {
   queuedAt: string;
   /** This item's OWN station's order-timing thresholds (see {@link queuedAt}). */
   thresholds: StationThresholds;
-  /** This item's age band on the server's clock at fetch time. The pass board does not read it:
-   *  `passItemBand` derives the band on the till's own clock. */
-  band: TimingBand;
 }
 
 export type KitchenPhase = "held" | "requested" | "waiting" | "preparing" | "ready";
