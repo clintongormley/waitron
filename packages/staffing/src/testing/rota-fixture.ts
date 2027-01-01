@@ -6,6 +6,14 @@ import type { RotaWeek } from "../staffing-types.js";
 import type { Slot } from "../slots.js";
 
 export const rotaArea = { kind: "station" as const, id: "kitchen" };
+export function booked(
+  personId: string,
+  startsOn: string,
+  endsOn = startsOn,
+): RotaWeek["absences"][number] {
+  return { personId, startsOn, endsOn, id: personId + startsOn, kind: "holiday" };
+}
+
 export function rotaWeek(week = "2026-11-30"): RotaWeek {
   const day = (n: number) =>
     new Date(Date.parse(`${week}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
@@ -130,7 +138,7 @@ export function rotaWeek(week = "2026-11-30"): RotaWeek {
       },
     ],
     openSwaps: [],
-    absences: [{ personId: "laia", startsOn: day(4), endsOn: day(4) }],
+    absences: [booked("laia", day(4))],
     areas: [
       { area: rotaArea, name: "Kitchen", active: true },
       { area: { kind: "department", id: "restaurant" }, name: "Restaurant", active: true },

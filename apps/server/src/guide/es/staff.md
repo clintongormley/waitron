@@ -611,6 +611,8 @@ Si alguien vuelve antes de lo previsto, elige **Cambiar…** junto a las vacacio
 
 Si el saldo es incorrecto, elige **Corregir…**, escribe el nuevo total e indica el motivo. Para pasar de 9 horas a 12, escribe 12. Si el contrato sigue en vigor, indica hasta qué fecha se pueden librar las 3 horas de más. Para las vacaciones, escribe los días pendientes de cada año que quieras corregir. La persona ve el motivo en **Mis horas**.
 
+En **Turnos**, elige **Persona** y abre el menú junto al nombre en una semana que incluya la ausencia. Elige **Cambiar baja…** para adelantar el último día o cancelar toda la baja. En el mismo menú puedes cambiar las vacaciones, un permiso o un permiso sin sueldo, incluso si ya has publicado la semana.
+
 ## Descargar para nóminas {#payroll-download}
 
 Para enviar el mes a tu gestoría, elige **Descargar para nóminas (XLSX)** en **Totales**. Hasta que se cierre el mes, el botón dice **Descargar para nóminas, hasta hoy (XLSX)**.

@@ -1,3 +1,4 @@
+export { LeaveApi } from "./leave-api.js";
 import "./change-leave.js";
 export { contractQuery, contractTitle, contractUnavailable } from "./contract-query.js";
 import "./contracts-screen.js";

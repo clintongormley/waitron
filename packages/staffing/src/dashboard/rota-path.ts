@@ -9,6 +9,7 @@ export const rotaFields = {
   area: "area",
   by: "by",
   shift: "shift",
+  leave: "leave",
   painter: "painter",
   date: "date",
   season: "season",

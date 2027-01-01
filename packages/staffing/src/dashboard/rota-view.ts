@@ -263,6 +263,9 @@ export class RotaView extends LitElement {
   @property({ attribute: false }) open!: (view: string, params: Record<string, string>) => void;
   @state() private timeOff?: import("./rota-time-off.js").TimeOff;
   @state() private read?: RotaWeek;
+  get loadedWeek() {
+    return this.read;
+  }
   @state() private loadError?: ReturnType<typeof readFailure>;
   @state() private firstRead: FirstReadView = "quiet";
   #stopFirstRead?: () => void;
@@ -513,6 +516,7 @@ export class RotaView extends LitElement {
         }
         this.#awaitingCopyRead = false;
         this.read = read;
+        this.dispatchEvent(new CustomEvent("week-read"));
         if (this.canWrite)
           void this.api.timeOff(week).then((balances) => {
             if (this.read === read && this.canWrite && week === this.week) this.timeOff = balances;

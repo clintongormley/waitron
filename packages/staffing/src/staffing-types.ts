@@ -167,7 +167,13 @@ export interface RotaWeek {
     contractOutsideWeek?: true;
     plannedMinutes: number;
   }[];
-  absences: { personId: string; startsOn: string; endsOn: string }[];
+  absences: {
+    id: string;
+    kind: import("@waitron/workforce").AbsenceKind;
+    personId: string;
+    startsOn: string;
+    endsOn: string;
+  }[];
   areas: { area: AreaRef; name: string; active: boolean }[];
   staffRoles: StaffRole[];
 }

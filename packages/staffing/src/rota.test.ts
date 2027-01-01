@@ -457,12 +457,14 @@ describe("the rota week", () => {
     });
   });
   it("lists approved absences touching the week, excludes pending leave, and prefers a draft beside a published week", async () => {
+    const bookingId = randomUUID();
     const v = await venue();
     const published = await tx((t) => backend.createRosterVersion(t, { period: "2026-11-30" }));
     await tx(async (t) => {
       await backend.publishRoster(t, { versionId: published });
       await t.insert(absences).values([
         {
+          id: bookingId,
           personId: v.ana,
           kind: "holiday",
           startsOn: "2026-11-29",
@@ -475,7 +477,15 @@ describe("the rota week", () => {
     const draft = await tx((t) => backend.createRosterVersion(t, { period: "2026-11-30" }));
     const r = await read();
     expect(r.version).toEqual({ id: draft, status: "draft", changedSincePublished: true });
-    expect(r.absences).toEqual([{ personId: v.ana, startsOn: "2026-11-29", endsOn: "2026-11-30" }]);
+    expect(r.absences).toEqual([
+      {
+        id: bookingId,
+        kind: "holiday",
+        personId: v.ana,
+        startsOn: "2026-11-29",
+        endsOn: "2026-11-30",
+      },
+    ]);
   });
   it("names each day's season and special day, and the seasons the week touches", async () => {
     const v = await venue();

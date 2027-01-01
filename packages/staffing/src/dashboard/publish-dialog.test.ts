@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { applyTokens } from "@waitron/ui";
-import { rotaWeek } from "../testing/rota-fixture.js";
+import { booked, rotaWeek } from "../testing/rota-fixture.js";
 import { PublishDialog } from "./publish-dialog.js";
 let el: PublishDialog;
 afterEach(() => el?.remove());
@@ -56,7 +56,7 @@ it("lists gaps, partial and extra cover, then warnings and finally missing contr
     personId: "ibra",
     area: week.areas[1]!.area,
   });
-  week.absences.push({ personId: "ana", startsOn: shift.businessDay, endsOn: shift.businessDay });
+  week.absences.push(booked("ana", shift.businessDay));
   week.people[1]!.contractedMinutes = 0;
   week.people.push({ ...week.people[4]!, personId: "off", name: "Off duty" });
   el.week = week;

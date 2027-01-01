@@ -1,9 +1,17 @@
+import { pageToast, pageToastStyles, syncPageToast } from "@waitron/ui/src/page-toast.js";
 import { rememberChoice, rotaChoice } from "./rota-choice.js";
 import { staffingLink } from "./staffing-link.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
-import { codeMessage, type DashboardCalendarPainter } from "@waitron/dashboard-kit";
+import { keyed } from "lit/directives/keyed.js";
+import { hoursText, bookingDates } from "@waitron/workforce/hours-strings";
+import {
+  currentLocale,
+  t as translate,
+  codeMessage,
+  type DashboardCalendarPainter,
+} from "@waitron/dashboard-kit";
 import {
   DialogEntryHistory,
   ListRefusalActions,
@@ -37,6 +45,7 @@ export class RotaScreen extends LitElement {
     ListRefusalActions.styles,
     baseStyles,
     pageTitleStyles,
+    pageToastStyles,
     css`
       :host {
         display: block;
@@ -73,6 +82,7 @@ export class RotaScreen extends LitElement {
   @property({ attribute: false }) editHistory = new DialogEntryHistory(this.url, "shift");
 
   blocksNavigation() {
+    if (this.renderRoot.querySelector("wt-change-leave")?.submitting) return true;
     return this.renderRoot.querySelector<RotaView>("staffing-rota")?.blocksNavigation() ?? false;
   }
 
@@ -121,7 +131,91 @@ export class RotaScreen extends LitElement {
     if (this.url.read("shift") === id) await this.closeShift();
   };
 
+  private readonly leaveHistory = new DialogEntryHistory(this.url, "leave");
+  @state() private leave?: { id: string; booking?: Awaited<ReturnType<StaffingApi["readLeave"]>> };
+  @state() private saved = "";
+
+  private async closeLeave(id: string) {
+    await this.leaveHistory.close(id);
+    this.requestUpdate();
+  }
+
+  private async syncLeave() {
+    const id = this.view === "week" && !this.url.read("shift") ? this.url.read("leave") : null;
+    if (!id || !this.canWeek) {
+      const person = this.leave?.booking?.personId;
+      this.leave = undefined;
+      if (person) void this.restorePerson(person);
+      return;
+    }
+    if (this.leave?.id === id) return;
+    const week = this.renderRoot.querySelector<RotaView>("staffing-rota")?.loadedWeek;
+    if (week?.week !== this.shownWeek) return;
+    this.leave = { id };
+    this.refusal = "";
+    const absence = week.absences.find((a) => a.id === id);
+    const person = week.people.find((p) => p.personId === absence?.personId);
+    if (absence && person) {
+      this.leave = { id, booking: { ...absence, displayName: person.name } };
+    } else {
+      this.refusal = codeMessage("absence.not_found");
+      await this.closeLeave(id);
+    }
+  }
+
+  private async restorePerson(person: string) {
+    await this.updateComplete;
+    const grid = this.renderRoot
+      .querySelector("staffing-rota")
+      ?.shadowRoot?.querySelector("rota-day,rota-by-person");
+    const trigger = grid?.shadowRoot
+      ?.querySelector(`[data-person="${CSS.escape(person)}"] wt-row-actions`)
+      ?.shadowRoot?.querySelector<HTMLElement>('[part="trigger"]');
+    (trigger ?? this.renderRoot.querySelector("h1"))?.focus();
+  }
+
+  private leaveEditor() {
+    if (!this.leave?.booking || !this.canWeek) return nothing;
+    const { id, booking } = this.leave;
+    const locale = currentLocale();
+    type Edit = Parameters<StaffingApi["changeLeave"]>[1];
+    return keyed(
+      id,
+      html`<wt-change-leave
+        .booking=${booking}
+        .locale=${locale}
+        .cardYear=${Number(this.todayDate.slice(0, 4))}
+        .todayLabel=${translate("hours.holidays_today")}
+        .read=${(day?: string | null) => this.api.readLeave(id, day)}
+        .save=${(edit: Edit) => this.api.changeLeave(id, edit)}
+        @wt-close=${() => this.closeLeave(id)}
+        @saved=${({ detail }: CustomEvent<Edit>) => {
+          this.saved =
+            booking.kind === "holiday"
+              ? hoursText(
+                  locale,
+                  detail.lastDay ? "hours.leave_changed" : "hours.leave_cancelled",
+                  {
+                    name: booking.displayName,
+                    dates: bookingDates(detail.startsOn, detail.lastDay ?? detail.endsOn, locale),
+                  },
+                )
+              : hoursText(locale, "hours.pay_saved");
+          void this.closeLeave(id);
+        }}
+      ></wt-change-leave>`,
+    );
+  }
+
   override updated() {
+    const toast = this.renderRoot.querySelector("wt-toast");
+    if (toast && this.saved) {
+      const foot = this.renderRoot
+        .querySelector("staffing-rota")
+        ?.shadowRoot?.querySelector<HTMLElement>(".foot");
+      toast.style.marginBottom = `${foot?.offsetHeight ?? 0}px`;
+    }
+    syncPageToast(toast);
     if (!this.url.read("shift")) {
       this.refusing = undefined;
       return;
@@ -140,6 +234,7 @@ export class RotaScreen extends LitElement {
   }
 
   override willUpdate(changed: Map<string, unknown>): void {
+    void this.syncLeave();
     const previous = changed.get("permissions") as readonly string[] | undefined;
     const readAccessChanged =
       changed.has("permissions") && (previous?.includes("venue.view") ?? false) !== this.canMonth;
@@ -371,6 +466,8 @@ export class RotaScreen extends LitElement {
             : nothing
         }
       </header>
+      ${this.leaveEditor()}
+      ${pageToast(!!this.saved, this.saved, () => (this.saved = ""), t("staffing.role.close_notice"))}
       ${
         view === "week" && this.canWeek && week
           ? html`<staffing-rota
@@ -381,6 +478,16 @@ export class RotaScreen extends LitElement {
               .refuseShift=${this.refuseShift}
               .moveShiftLink=${(area: string) => {
                 void this.url.write({ area }, true);
+                this.requestUpdate();
+              }}
+              @week-read=${() => this.requestUpdate()}
+              @open-leave=${async ({ detail }: CustomEvent<string>) => {
+                this.saved = "";
+                await this.leaveHistory.writeStep(
+                  detail,
+                  { view: "week", week, area: this.choice.area, by: "person", month: null },
+                  { start: true },
+                );
                 this.requestUpdate();
               }}
               .openShift=${this.openShift}

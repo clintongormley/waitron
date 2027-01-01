@@ -11,6 +11,9 @@ import type { RotaByPerson } from "./rota-by-person.js";
 import type { RotaDay } from "./rota-day.js";
 import { rotaWeekTitle } from "./rota-date-title.js";
 import "./rota-popup.js";
+import { leftToBrowser } from "@waitron/ui";
+import { rotaPath } from "./rota-path.js";
+import { bookingDates, hoursText } from "@waitron/workforce/hours-strings";
 import { money } from "./rota-cost.js";
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -71,6 +74,8 @@ export function personCost(person: Person, grid: RotaByPerson) {
 }
 
 export function personMenu(person: Person, grid: Grid, align: "start" | "end" = "end") {
+  const leaves = grid.week.absences.filter((item) => item.personId === person.personId);
+  const area = grid.show.kind === "area" ? grid.show.key : "everyone";
   return html`<wt-row-actions
     align=${align}
     label=${tf("staffing.rota.person_actions", { name: person.name })}
@@ -97,6 +102,25 @@ export function personMenu(person: Person, grid: Grid, align: "start" | "end" = 
     >
       <wt-icon name="menu-add" size="lg"></wt-icon>${t("staffing.rota.add_rule")}
     </button>
+    ${leaves.map(({ id, kind, startsOn, endsOn }) => {
+      const title = hoursText(
+        currentLocale(),
+        kind === "holiday" ? "hours.leave_title" : `hours.change_${kind}_title`,
+      );
+      const dates = leaves.length > 1 ? ", " + bookingDates(startsOn, endsOn, currentLocale()) : "";
+      return html`<a
+        data-own-click
+        @click=${(event: MouseEvent) => {
+          if (leftToBrowser(event)) return;
+          event.preventDefault();
+          grid.dispatchEvent(
+            new CustomEvent("open-leave", { bubbles: true, composed: true, detail: id }),
+          );
+        }}
+        href=${rotaPath("week", { area, week: grid.week.week, by: "person", leave: id })}
+        ><wt-icon name="menu-edit" size="lg"></wt-icon>${title}${dates}…</a
+      >`;
+    })}
   </wt-row-actions>`;
 }
 

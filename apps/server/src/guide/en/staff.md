@@ -583,6 +583,8 @@ If someone comes back early, choose **Change…** beside the booked holiday. Set
 
 If the balance is wrong, choose **Correct…**, enter the new total and give a reason. To change 9 hours to 12, enter 12. If the contract is still active, set a date for the person to take the extra 3 hours off. For holidays, enter the days left for each year you want to change. The person sees your reason in **My hours**.
 
+In **Rota**, choose **Person** and open the menu beside the person’s name in a week that includes the leave. Choose **Change sick leave…** to bring the last day forward or cancel all the sick leave. The same menu lets you change a holiday, leave or unpaid leave, even in a published week.
+
 ## Download for payroll {#payroll-download}
 
 To send the month to your payroll office, choose **Download for payroll (XLSX)** in **Totals**. Until the month closes, the button says **Download for payroll so far (XLSX)**.

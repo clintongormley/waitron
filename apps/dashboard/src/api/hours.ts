@@ -1,5 +1,5 @@
-import type { DashboardRequest, LiveData, ResourceQuery } from "@waitron/dashboard-kit";
-import { ATTENDANCE_QUERY_DEPENDENCIES } from "@waitron/dashboard-modules";
+import type { ResourceQuery } from "@waitron/dashboard-kit";
+import { LeaveApi, ATTENDANCE_QUERY_DEPENDENCIES } from "@waitron/dashboard-modules";
 import type {
   AttendanceInbox,
   HoursSelection,
@@ -8,27 +8,6 @@ import type {
   ManagerHours,
   PersonHours,
 } from "@waitron/dashboard-modules";
-import type { AbsenceKind } from "./staff-api.js";
-
-type LeaveDates = { startsOn: string; endsOn: string };
-
-type ApprovedLeave = LeaveDates & {
-  personId: string;
-  displayName: string;
-  kind: AbsenceKind;
-  preview?: {
-    year: number;
-    from: string;
-    through: string;
-    days: number;
-    before: number | null;
-    after: number | null;
-  }[];
-};
-
-function leavePath(absenceId: string) {
-  return `/management-api/absences/${encodeURIComponent(absenceId)}/change`;
-}
 
 export type MonthCloseSettings = { graceDays: number; holidayCoverageComplete: boolean };
 
@@ -54,11 +33,7 @@ export type BalanceEdit = Pick<PayrollAddition, "employmentId" | "seen"> & {
   }[];
 };
 
-export class HoursApi {
-  constructor(
-    private readonly request: DashboardRequest,
-    readonly liveData?: LiveData,
-  ) {}
+export class HoursApi extends LeaveApi {
   ownInbox(): Promise<AttendanceInbox> {
     return this.request("/management-api/me/attendance/inbox", "GET", undefined, { passive: true });
   }
@@ -156,22 +131,6 @@ export class HoursApi {
         { passive: true },
       ),
     );
-  }
-  readLeave(absenceId: string, lastDay?: string | null): Promise<ApprovedLeave> {
-    const query =
-      lastDay === undefined
-        ? ""
-        : lastDay === null
-          ? "?cancel=true"
-          : "?lastDay=" + encodeURIComponent(lastDay);
-    return this.request(leavePath(absenceId) + query, "GET");
-  }
-  async changeLeave(
-    absenceId: string,
-    edit: LeaveDates & { changeId: string; lastDay: string | null },
-  ): Promise<void> {
-    await this.request(leavePath(absenceId), "POST", edit);
-    this.liveData?.invalidate([{ type: "absences" }]);
   }
   async addToPayroll(personId: string, addition: PayrollAddition): Promise<void> {
     await this.request(

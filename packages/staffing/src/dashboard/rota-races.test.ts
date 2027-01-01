@@ -6,7 +6,7 @@ import { LiveData, setLocale } from "@waitron/dashboard-kit";
 import type { RosterBreach } from "@waitron/workforce/roster-validation";
 import type { WorkRulesData } from "@waitron/workforce/work-rules";
 import type { RotaWeek } from "../staffing-types.js";
-import { rotaWeek, workRules } from "../testing/rota-fixture.js";
+import { booked, rotaWeek, workRules } from "../testing/rota-fixture.js";
 import { StaffingApi } from "./client.js";
 import { RotaView } from "./rota-view.js";
 const A = "2026-11-30",
@@ -658,8 +658,8 @@ it("marks a phone day with a leave clash even when every place is filled", async
   const week = rotaWeek(A);
   const day = week.days[2]!.businessDay;
   const previous = week.shifts.find((s) => s.shiftId === "unlinked")!.businessDay;
-  week.absences.push({ personId: "ana", startsOn: previous, endsOn: previous });
-  week.absences.push({ personId: "marc", startsOn: day, endsOn: day });
+  week.absences.push(booked("ana", previous));
+  week.absences.push(booked("marc", day));
   const { el } = await mount({ read: async () => week });
   el.parentElement!.style.width = "390px";
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-test=strip]")).toBeTruthy());
@@ -670,11 +670,7 @@ it("marks a phone day with a leave clash even when every place is filled", async
 it("marks both overlapping shifts and lists conflicts and staffing gaps even without rules", async () => {
   const week = rotaWeek(A);
   week.shifts[1]!.personId = "ana";
-  week.absences.push({
-    personId: "marc",
-    startsOn: week.days[2]!.businessDay,
-    endsOn: week.days[2]!.businessDay,
-  });
+  week.absences.push(booked("marc", week.days[2]!.businessDay));
   const { el } = await mount({ read: async () => week });
   await ready(el);
   const grid = el.shadowRoot!.querySelector("rota-by-role")!.shadowRoot!;
@@ -771,7 +767,7 @@ it("closes Publish without publishing when a refresh clears the last warning", a
   const { el, live, actions } = await mount({
     read: async () => ({
       ...week,
-      absences: leave ? [{ personId: "ana", startsOn: A, endsOn: B }] : [],
+      absences: leave ? [booked("ana", A, B)] : [],
     }),
   });
   await ready(el);
@@ -838,7 +834,7 @@ it("keeps the warning list during a refresh and forgets it when the last warning
   const { el, live } = await mount({
     read: async (w) => ({
       ...rotaWeek(w),
-      absences: leave ? [{ personId: "ana", startsOn: A, endsOn: B }] : [],
+      absences: leave ? [booked("ana", A, B)] : [],
     }),
     warnings: vi
       .fn()
@@ -877,7 +873,7 @@ it("does not open the next week's warnings when leaving an open list", async () 
   const { el } = await mount({
     read: async (w) => ({
       ...rotaWeek(w),
-      absences: [{ personId: "ana", startsOn: A, endsOn: "2026-12-13" }],
+      absences: [booked("ana", A, "2026-12-13")],
     }),
   });
   await ready(el);

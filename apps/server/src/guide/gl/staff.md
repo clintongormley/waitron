@@ -392,6 +392,8 @@ Se alguén volve antes do previsto, escolle **Cambiar…** a carón das vacació
 
 Se o saldo é incorrecto, escolle **Corrixe…**, escribe o novo total e indica o motivo. Para pasar de 9 horas a 12, escribe 12. Se o contrato segue en vigor, indica ata cando se poden librar as 3 horas de máis. Para as vacacións, escribe os días pendentes de cada ano que queiras corrixir. A persoa ve o motivo en **As miñas horas**.
 
+En **Cadro de quendas**, escolle **Persoa** e abre o menú a carón do nome nunha semana que inclúa a ausencia. Escolle **Cambiar baixa…** para adiantar o último día ou cancelar toda a baixa. No mesmo menú podes cambiar as vacacións, un permiso ou un permiso sen soldo, mesmo se xa publicaches a semana.
+
 ## Descarga para nóminas {#payroll-download}
 
 Para enviar o mes á asesoría, escolle **Descarga para nóminas (XLSX)** en **Totais**. Ata que peche o mes, o botón di **Descarga para nóminas, ata hoxe (XLSX)**.

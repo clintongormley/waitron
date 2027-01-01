@@ -592,6 +592,8 @@ Si algú torna abans del previst, tria **Canvia…** al costat de les vacances r
 
 Si el saldo és incorrecte, tria **Corregeix…**, escriu el nou total i indica el motiu. Per passar de 9 hores a 12, escriu 12. Si el contracte continua vigent, indica fins quan es poden gaudir les 3 hores de més. Per a les vacances, escriu els dies pendents de cada any que vulguis corregir. La persona veu el motiu a **Les meves hores**.
 
+A **Quadrant**, tria **Persona** i obre el menú al costat del nom en una setmana que inclogui l’absència. Tria **Canvia la baixa…** per avançar l’últim dia o cancel·lar tota la baixa. Al mateix menú pots canviar les vacances, un permís o un permís sense sou, encara que ja hagis publicat la setmana.
+
 ## Descàrrega per a nòmines {#payroll-download}
 
 Per enviar el mes a la gestoria, tria **Descarrega per a nòmines (XLSX)** a **Totals**. Fins que es tanqui el mes, el botó diu **Descarrega per a nòmines, fins avui (XLSX)**.

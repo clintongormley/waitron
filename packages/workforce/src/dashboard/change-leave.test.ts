@@ -192,7 +192,9 @@ it("submits a single day only after confirmation, without a second Save", async 
 });
 
 type Editor = HTMLElementTagNameMap["wt-change-leave"];
-async function openEditor(actions: Pick<Editor, "read"> & Partial<Pick<Editor, "save">>) {
+async function openEditor(
+  actions: Pick<Editor, "read"> & Partial<Pick<Editor, "save" | "booking">>,
+) {
   const parent = await mount("<div></div>");
   const editor = document.createElement("wt-change-leave");
   Object.assign(editor, {
@@ -232,8 +234,10 @@ it("keeps a refused edit until Reload and closes if the booking has since gone",
   await expect.poll(() => footer.error).toContain("Someone changed these dates");
   expect(input.value).toBe("2027-08-08");
   expect(save.disabled).toBe(false);
+  footer.querySelector<HTMLElement>("[data-reload]")!.focus();
   footer.querySelector<HTMLElement>("[data-reload]")!.click();
   await expect.poll(() => input.value).toBe("2027-08-09");
+  expect(root.querySelector("wt-modal")!.shadowRoot!.activeElement?.localName).toBe("h2");
   expect(save.disabled).toBe(true);
   expect(footer.error).toBe("");
   expect(root.querySelector("wt-sum-lines")).toBeNull();
@@ -380,4 +384,47 @@ it("keeps a visible gap above January in the cancellation question", async () =>
     x.getBoundingClientRect(),
   );
   expect(b!.top - a!.bottom).toBeGreaterThan(0);
+});
+
+it.each([
+  ["sick_leave", "sick leave"],
+  ["leave", "leave"],
+  ["unpaid", "unpaid leave"],
+] as const)("releases calendar days for %s without holiday balances", async (kind, label) => {
+  const { root, input } = await openEditor({
+    booking: { ...dates, kind, displayName: "Ana Vega" },
+    read: async () => dates,
+  });
+  expect(root.querySelector("wt-modal")?.heading).toBe("Change " + label);
+  input.value = "2027-08-09";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  const releasedLine = (scope: ParentNode) => {
+    const sum = scope.querySelector("wt-sum-lines");
+    return [sum?.lines.map(({ label, value }) => [label.replace(/\s/g, " "), value]), sum?.total];
+  };
+  await expect
+    .poll(() => releasedLine(root))
+    .toEqual([[["No longer on leave: 10 Aug 2027", "1 day"]], ""]);
+  root.querySelector<HTMLElement>("[variant=danger]")!.click();
+  await expect.poll(() => root.querySelectorAll("wt-modal").length).toBe(2);
+  const question = root.querySelectorAll("wt-modal")[1]!;
+  expect(question.heading).toBe("Cancel Ana's " + label + "?");
+  expect(releasedLine(question)).toEqual([
+    [["No longer on leave: 1 – 10 Aug 2027", "10 days"]],
+    "",
+  ]);
+});
+
+it("names the leave dates when a sick leave read fails", async () => {
+  const { root, input } = await openEditor({
+    booking: { ...dates, kind: "sick_leave", displayName: "Ana" },
+    read: async () => {
+      throw new Error();
+    },
+  });
+  input.value = "2027-08-09";
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+  await expect
+    .poll(() => root.querySelector('[role="alert"]')?.textContent?.trim())
+    .toBe("The leave dates could not be loaded.");
 });

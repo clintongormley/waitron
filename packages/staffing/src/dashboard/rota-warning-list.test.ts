@@ -2,7 +2,7 @@ import { warningList } from "./rota-warning-list.js";
 import { chosenShow } from "./rota-model.js";
 import { render } from "lit";
 import { expect, it } from "vitest";
-import { barProfile, rotaWeek } from "../testing/rota-fixture.js";
+import { booked, barProfile, rotaWeek } from "../testing/rota-fixture.js";
 import { publishIssues } from "./publish-dialog.js";
 
 it("lists each name once in alphabetical order with rule warnings before a single entry for a double booking", () => {
@@ -64,7 +64,7 @@ it("counts the whole week for people shown in the selected area, including clash
     { ...shift, shiftId: "second" },
     { ...shift, shiftId: "third", personId: "ibra" },
   );
-  week.absences.push({ personId: "ibra", startsOn: shift.businessDay, endsOn: shift.businessDay });
+  week.absences.push(booked("ibra", shift.businessDay));
   const host = document.createElement("div");
   const kitchen = warningList(week, [], chosenShow(week, undefined));
   expect(kitchen.count).toBe(1);
@@ -96,7 +96,7 @@ it("dates split shifts in the list even when the person can no longer be assigne
     ]),
     host,
   );
-  week.absences.push({ personId: "ana", startsOn: "2026-12-01", endsOn: "2026-12-01" });
+  week.absences.push(booked("ana", "2026-12-01"));
   expect(warningList(week, [], chosenShow(week, undefined)).count).toBe(0);
   const group = host.querySelector(".person-warnings")!;
   expect.soft(group.querySelector("strong")!.textContent).toBe("Ana");

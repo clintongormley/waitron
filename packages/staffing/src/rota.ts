@@ -126,7 +126,13 @@ export async function readRotaWeek(tx: Transaction, week: string): Promise<RotaW
   const minutes = plannedMinutes(placed, rules.breakRule);
   const period = { start: week, end: addDays(week, 7) };
   const leave = await tx
-    .select({ personId: absences.personId, startsOn: absences.startsOn, endsOn: absences.endsOn })
+    .select({
+      id: absences.id,
+      kind: absences.kind,
+      personId: absences.personId,
+      startsOn: absences.startsOn,
+      endsOn: absences.endsOn,
+    })
     .from(absences)
     .where(
       and(
