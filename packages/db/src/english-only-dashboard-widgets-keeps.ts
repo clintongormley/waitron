@@ -144,6 +144,5 @@ export const DASHBOARD_WIDGET_KEEPS = {
     findings: 2,
   },
   "apps/dashboard/src/widgets/theme-text.test.ts": { reason: DASHBOARD_WORDING, findings: 1 },
-  "apps/dashboard/src/widgets/unit-form.test.ts": { reason: DASHBOARD_WORDING, findings: 1 },
   "apps/dashboard/src/widgets/variant-form.test.ts": { reason: DASHBOARD_WORDING, findings: 3 },
 };
