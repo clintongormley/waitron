@@ -9,7 +9,7 @@ import { and, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-or
 import { AppError, steadyNow } from "@waitron/shared";
 import {
   receiptRollColumns,
-  invoiceDeliveries,
+  isA4Printer,
   printAgents,
   printJobs,
   isReceiptPrinter,
@@ -283,19 +283,21 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
             Number.isFinite(at) && at > Date.now() ? at - Date.now() : 2_000,
           );
         }
-        const [delivery] = await deps.db
-          .select({ id: invoiceDeliveries.id })
-          .from(invoiceDeliveries)
+        const [page] = await deps.db
+          .select({ id: printJobs.id })
+          .from(printJobs)
+          .innerJoin(printers, and(isA4Printer(), eq(printers.id, printJobs.printerId)))
           .where(
             and(
-              eq(invoiceDeliveries.medium, "a4"),
-              inArray(invoiceDeliveries.status, ["queued", "sending"]),
+              eq(printers.agentId, agentId),
+              eq(printJobs.kind, "a4"),
+              inArray(printJobs.status, ["queued", "printing"]),
             ),
           )
           .limit(1);
         // Pending pages and discovery retain their two-second maintenance cadence on this same hold.
         if (
-          delivery ||
+          page ||
           testPages.anyWaiting() ||
           testPages.printingOn().length > 0 ||
           bluetoothCommands.current(agentId).length > 0 ||
