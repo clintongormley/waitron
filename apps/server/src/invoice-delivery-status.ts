@@ -68,7 +68,7 @@ export interface InvoiceDeliveryAttempt {
   printerHold: A4HoldCode | null;
   printerName?: string;
   invoiceRecipientEmail?: string;
-  /** The agent confirmed printing after a newer attempt had started. */
+  /** The agent confirmed printing when a newer attempt already existed. */
   lateSuccess: boolean;
 }
 
