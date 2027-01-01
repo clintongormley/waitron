@@ -3655,17 +3655,7 @@ describe("dashboard-app", () => {
       const api = stubApi({
         listStaff: vi.fn().mockResolvedValue([]),
         getMe: vi.fn().mockResolvedValue(venueViewer(permissions)),
-        listHandoverIntervals: vi
-          .fn()
-          .mockResolvedValue({ intervals: [], timeZone: "Europe/Madrid" }),
         listCopiedBills: vi.fn().mockResolvedValue({ rows: [], timeZone: "Europe/Madrid" }),
-        listReturnedInvoices: vi.fn().mockResolvedValue({
-          rows: [],
-          total: 0,
-          page: 0,
-          pageSize: 50,
-          timeZone: "Europe/Madrid",
-        }),
       });
       const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
       await flush(el);

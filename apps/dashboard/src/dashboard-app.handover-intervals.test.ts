@@ -14,8 +14,14 @@ it.each([true, false, "bell", "already open"] as const)(
   "gates navigation and the direct address by report.view (%s)",
   async (allowed) => {
     history.replaceState(null, "", allowed === "bell" ? "/overview" : "/handover-intervals");
-    const list = vi.fn().mockResolvedValue({ intervals: [], timeZone: "Europe/Madrid" });
     let available = allowed !== "already open";
+    const list = vi.fn(async () => ({
+      rows: [],
+      differences: !available
+        ? []
+        : [{ invoice: "A/1", sourceName: "Old", destinationName: "New", oldBox: [], newBox: [] }],
+      timeZone: "Europe/Madrid",
+    }));
     const api = {
       liveData: new LiveData(),
       getMe: async () => ({
@@ -38,21 +44,7 @@ it.each([true, false, "bell", "already open"] as const)(
       listAlerts: async () => ({ visible: typeof allowed === "string", alerts: [] }),
       getDiskStop: async () => ({ stopped: false, deleted: null }),
       getSalesOverview: () => new Promise(() => {}),
-      listHandoverIntervals: list,
-      listCopiedBills: async () => ({
-        rows: [],
-        differences: !available
-          ? []
-          : [{ invoice: "A/1", sourceName: "Old", destinationName: "New", oldBox: [], newBox: [] }],
-        timeZone: "Europe/Madrid",
-      }),
-      listReturnedInvoices: async () => ({
-        rows: [],
-        total: 0,
-        page: 0,
-        pageSize: 50,
-        timeZone: "Europe/Madrid",
-      }),
+      listCopiedBills: list,
     } as unknown as DashboardApi;
     const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
     await vi.waitFor(() => expect(el.shadowRoot?.querySelector(".shell")).not.toBeNull());
@@ -91,7 +83,10 @@ it.each([true, false, "bell", "already open"] as const)(
       );
       expect(el.shadowRoot!.querySelector('[data-test="nav-handover-intervals"]')).not.toBeNull();
       expect(location.pathname).toBe("/handover-intervals");
-      await vi.waitFor(() => expect(list).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(list).toHaveBeenCalled());
+      const screen = el.shadowRoot!.querySelector("dashboard-handover-intervals-screen")!;
+      expect(screen.shadowRoot!.querySelectorAll("wt-data-table")).toHaveLength(0);
+      expect(screen.shadowRoot!.querySelectorAll("h2")).toHaveLength(0);
     } else {
       await vi.waitFor(() => expect(location.pathname).toBe("/overview"));
       expect(el.shadowRoot!.querySelector('[data-test="nav-handover-intervals"]')).toBeNull();

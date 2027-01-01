@@ -1785,10 +1785,6 @@ describe("dashboard-sales-screen after the server comes back", () => {
       .mockRejectedValueOnce(down)
       .mockResolvedValue({ closes: [], timeZone: "UTC" });
     api.getDrawerCloses = getDrawerCloses;
-    api.getHandoverWarning = vi
-      .fn()
-      .mockRejectedValueOnce(down)
-      .mockResolvedValue({ hasEmergencyHandover: false, hasReturnedInvoices: false });
     vi.mocked(api.getSalesOverview).mockRejectedValueOnce(down);
     vi.mocked(api.getDailyClose).mockRejectedValueOnce(down);
     vi.mocked(api.getCategorySales).mockRejectedValueOnce(down);
@@ -1798,11 +1794,6 @@ describe("dashboard-sales-screen after the server comes back", () => {
     const root = el.shadowRoot!;
     expect(root.querySelectorAll(failedRead)).toHaveLength(1);
     const drawer = root.querySelector("dashboard-drawer-close-history")!.shadowRoot!;
-    const warning = root.querySelector("dashboard-handover-report-warning")!.shadowRoot!;
-    expect(root.querySelector(failedRead)?.textContent).toContain(
-      "Takings from another box may be missing.",
-    );
-    expect(warning.querySelector(failedRead)).toBeNull();
     expect(drawer.querySelector(failedRead)).toBeNull();
     expect(drawer.textContent).not.toContain(t("sales.drawer_empty"));
     root.querySelector<WtButton>("[data-first-read-retry]")!.focus();
@@ -1810,7 +1801,6 @@ describe("dashboard-sales-screen after the server comes back", () => {
     await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("h1")));
     expect(drawer.textContent).toContain(t("sales.drawer_empty"));
     expect(getDrawerCloses).toHaveBeenCalledTimes(2);
-    expect(api.getHandoverWarning).toHaveBeenCalledTimes(2);
     await vi.waitFor(() => expect(root.querySelector("[data-test=tender-table]")).not.toBeNull());
     expect(root.querySelector(failedRead)).toBeNull();
     expect(root.querySelector("[data-test=categories-empty]")).not.toBeNull();
@@ -2364,29 +2354,10 @@ describe("dashboard-sales-screen accountant workbook", () => {
   });
 });
 
-it("places handover status before the sales and cash-up reports without loading full inventory", async () => {
-  const fullRead = vi.fn().mockRejectedValue(new Error("A report must not load inventory receipt"));
-  const returnedRead = vi
-    .fn()
-    .mockResolvedValue({ rows: [], total: 0, page: 0, pageSize: 50, timeZone: "Europe/Madrid" });
-  const api = Object.assign(stubApi(), {
-    getHandoverWarning: vi
-      .fn()
-      .mockResolvedValue({ hasEmergencyHandover: true, hasReturnedInvoices: true }),
-    listHandoverIntervals: fullRead,
-    listReturnedInvoices: returnedRead,
-  });
-  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
-  const notice = el.shadowRoot!.querySelector<HTMLElement & { api: DashboardApi }>(
-    "dashboard-handover-report-warning",
+it("shows the day's totals with no notice of another box's records", async () => {
+  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api: stubApi() });
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-test=tender-table]")).not.toBeNull(),
   );
-  expect(notice).not.toBeNull();
-  expect(notice!.api).toBe(api);
-  await vi.waitFor(() => expect(notice!.shadowRoot!.querySelector("a")).not.toBeNull());
-  await setDate(el, "from", "2026-08-01");
-  await setDate(el, "to", "2026-08-29");
-  await flush(el);
-  expect(api.getHandoverWarning).toHaveBeenCalledTimes(1);
-  expect(fullRead).not.toHaveBeenCalled();
-  expect(returnedRead).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.querySelector("dashboard-handover-report-warning")).toBeNull();
 });

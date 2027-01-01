@@ -8,62 +8,6 @@ import type { A4PrintJobPreview } from "./printing-api.js";
 import type { OrderRowDto, OrderStatus } from "./orders-api.js";
 import { DevicesApi } from "./devices-api.js";
 
-export interface HandoverInterval {
-  operationId: string;
-  inventoryReceived: boolean;
-  sourceName: string;
-  destinationName: string;
-  lastChangeAtMs: number | null;
-  declaredAtMs: number;
-  activatedAt: string;
-  reason: string;
-}
-
-export interface ReturnedInvoiceRecord {
-  recordId: string;
-  saleId: string;
-  sourceNodeId: string;
-  sourceName: string;
-  generationId: string;
-  installation: string;
-  sequence: number;
-  invoiceNumber: string;
-  issueDate: string;
-  kind: string;
-  category: "invoice" | "simplified" | "replacement" | "correction" | "cancellation";
-  /** Set on a correction the till's Bills lists as a cancellation. */
-  cancellation?: true;
-  /** Set on a corrective by replacement that is not a receipt's credit's. */
-  replacesOriginal?: true;
-  /** Set on a receipt's credit, made when the receipt became a full invoice, and on its replacement. */
-  receiptCredit?: true;
-  correctsRecordId: string | null;
-  taxable: string | null;
-  gross: string | null;
-  tax: string | null;
-  receivedAt: string;
-}
-
-export interface ReturnedInvoicesQuery {
-  search: string;
-  page: number;
-  sortKey: "" | "receivedAt";
-  sortDirection: "ascending" | "descending";
-}
-
-export interface ReturnedInvoices {
-  rows: ReturnedInvoiceRecord[];
-  total: number;
-  page: number;
-  pageSize: number;
-  timeZone: string;
-}
-
-export interface HandoverIntervals {
-  intervals: HandoverInterval[];
-  timeZone: string;
-}
-
 export interface CopiedBillRow {
   billId: string;
   openedAt: string;
@@ -647,31 +591,6 @@ export class ReportingApi extends DevicesApi {
       "GET",
       undefined,
       { as: "file" },
-    );
-  }
-  getHandoverWarning(): Promise<{ hasEmergencyHandover: boolean; hasReturnedInvoices: boolean }> {
-    return this.#request<{ hasEmergencyHandover: boolean; hasReturnedInvoices: boolean }>(
-      "/management-api/reports/handover-warning",
-      "GET",
-      undefined,
-      { passive: true },
-    );
-  }
-  listReturnedInvoices(query: ReturnedInvoicesQuery): Promise<ReturnedInvoices> {
-    const params = new URLSearchParams({ ...query, page: String(query.page) });
-    return this.#request<ReturnedInvoices>(
-      `/management-api/reports/returned-invoices?${params}`,
-      "GET",
-      undefined,
-      { passive: true },
-    );
-  }
-  listHandoverIntervals(): Promise<HandoverIntervals> {
-    return this.#request<HandoverIntervals>(
-      "/management-api/reports/handover-intervals",
-      "GET",
-      undefined,
-      { passive: true },
     );
   }
   listCopiedBills(): Promise<CopiedBills> {

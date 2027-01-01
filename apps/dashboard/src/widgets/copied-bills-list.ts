@@ -1,10 +1,16 @@
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
-import { centsToDecimal, formatMoney, formatRecentMinute } from "@waitron/shared";
+import {
+  centsToDecimal,
+  formatMoney,
+  formatRecentMinute,
+  subscribeLocalDay,
+} from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
+import { formatVenueZone } from "@waitron/dashboard-kit";
 import {
   baseStyles,
+  ChangeObserver,
   formMessage,
   formMessageStyles,
   saveFile,
@@ -24,6 +30,11 @@ const money = (value: string) => formatMoney(value, currentLocale());
 
 @customElement("dashboard-copied-bills-list")
 export class CopiedBillsList extends LitElement {
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
+
   static override styles = [
     baseStyles,
     formMessageStyles,
@@ -72,7 +83,6 @@ export class CopiedBillsList extends LitElement {
   ];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canExport = false;
-  @property({ attribute: false }) onConnectionFailure?: (failed: boolean) => void;
   @state() private differences: PaymentDifference[] = [];
   @state() private rows: CopiedBillRow[] = [];
   @state() private timeZone = "";
@@ -81,14 +91,13 @@ export class CopiedBillsList extends LitElement {
   @state() private downloading = false;
   @state() private downloadError: string | null = null;
 
-  @property({ type: Boolean }) listsAboveLoading = false;
   #focusPending = false;
   focusDifferences() {
     this.#focusPending = true;
     if (!this.loading) void this.#load();
   }
   protected override updated() {
-    if (!this.#focusPending || this.loading || this.listsAboveLoading) return;
+    if (!this.#focusPending || this.loading) return;
     this.#focusPending = false;
     const heading = this.renderRoot.querySelector<HTMLElement>(".differences");
     if (!heading) return;
@@ -103,31 +112,18 @@ export class CopiedBillsList extends LitElement {
   }
   async #load(keepFailure = false): Promise<void> {
     this.loading = true;
-    if (!keepFailure) this.#setError(null);
+    if (!keepFailure) this.error = null;
     try {
       const result = await this.api.listCopiedBills();
       this.rows = result.rows;
       this.differences = result.differences ?? [];
       this.timeZone = result.timeZone;
-      this.#setError(null);
+      this.error = null;
     } catch (error) {
-      this.#setError({ error });
+      this.error = { error };
     } finally {
       this.loading = false;
     }
-  }
-  #setError(error: { error: unknown } | null): void {
-    this.error = error;
-    this.onConnectionFailure?.(this.#unreachable());
-  }
-  #unreachable(): boolean {
-    return isUnreachableReadError(this.error?.error);
-  }
-  get hasRows(): boolean {
-    return this.rows.length > 0 || this.differences.length > 0;
-  }
-  retryConnectionRead(): Promise<void> | undefined {
-    if (this.#unreachable()) return this.#load();
   }
   async #download(): Promise<void> {
     if (divertToPhone()) return;
@@ -286,7 +282,6 @@ export class CopiedBillsList extends LitElement {
       ></wt-data-table>`;
   }
   override render() {
-    const shownByPage = this.onConnectionFailure !== undefined && this.#unreachable();
     return html`<h2>${t("copied_bills.title")}</h2>
       <p>${t("copied_bills.intro")}</p>
       <p>
@@ -307,28 +302,25 @@ export class CopiedBillsList extends LitElement {
             : nothing
         }
       </div>
-      ${
-        shownByPage && this.rows.length === 0 && !this.loading
-          ? nothing
-          : html`<wt-data-table
-              aria-label=${t("copied_bills.title")}
-              viewKey="waitron.copied-bills.table"
-              .rows=${this.rows}
-              .columns=${this.#columns()}
-              .rowKey=${(row: CopiedBillRow) => row.billId}
-              .loading=${this.loading && this.rows.length === 0}
-              .loadingMessage=${t("copied_bills.loading")}
-              .emptyMessage=${t("copied_bills.empty")}
-              .readError=${
-                this.error === null || shownByPage
-                  ? undefined
-                  : {
-                      ...dashboardReadError(this.error.error, t("copied_bills.load_failed")),
-                      retry: () => this.#load(true),
-                    }
+      <wt-data-table
+        aria-label=${t("copied_bills.title")}
+        viewKey="waitron.copied-bills.table"
+        .rows=${this.rows}
+        .columns=${this.#columns()}
+        .rowKey=${(row: CopiedBillRow) => row.billId}
+        .loading=${this.loading && this.rows.length === 0}
+        .loadingMessage=${t("copied_bills.loading")}
+        .emptyMessage=${t("copied_bills.empty")}
+        .readError=${
+          this.error === null
+            ? undefined
+            : {
+                ...dashboardReadError(this.error.error, t("copied_bills.load_failed")),
+                retry: () => this.#load(true),
               }
-            ></wt-data-table>`
-      }${this.#comparison()}`;
+        }
+      ></wt-data-table
+      >${this.#comparison()}`;
   }
 }
 declare global {
