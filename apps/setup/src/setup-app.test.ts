@@ -392,7 +392,7 @@ async function bottomOf(host: HTMLElement): Promise<string> {
 async function expectAdoptIncompleteWithReset(el: SetupApp): Promise<void> {
   expect(el.shadowRoot!.querySelector("[data-test=screen-connect]")).toBeNull();
   expect((await screenText(el, "provisioning", "[data-error]"))?.replace(/\s+/g, " ")).toBe(
-    "A previous attempt to join this box to a restaurant stopped partway and left it partly set up. It cannot be finished.",
+    "An earlier attempt to join this box to a venue stopped partway and can't be finished. Press Reset this box, then join again.",
   );
   const host = await screenHost(el, "provisioning");
   expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
@@ -1402,7 +1402,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(first?.checked).toBe(true);
     expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe(
-      "The Waitron Cloud sign-in that approved this request no longer authorises it.",
+      "The Waitron Cloud sign-in that approved this request is no longer valid, so this backup can't be chosen. Press Open Waitron Cloud and approve this request again, then press Check approval.",
     );
     expect(root.querySelector("setup-recovery-copy")).toBe(copy);
     expect(cloud.readConfirmation().masterKey).toBe(REVIEWED_CREDENTIALS.nodeRecoverySecret);
@@ -1410,7 +1410,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(root.querySelector("setup-recovery-copy")).toBeNull();
     expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe(
-      "The copy choice is out of date.",
+      "The list of backups changed after this page loaded it. Choose a backup again.",
     );
     const [refreshed] = root.querySelectorAll<HTMLInputElement>('input[type="radio"]');
     expect(refreshed?.checked).toBe(false);
@@ -1434,7 +1434,7 @@ describe("setup-app", () => {
     expect(root.querySelector("fieldset")?.disabled).toBe(true);
     expect(pickEarlier?.checked).toBe(true);
     expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe(
-      "The copy choice is fixed for this recovery request.",
+      "This recovery request can only restore the backup that was chosen first.",
     );
   });
 
@@ -1535,7 +1535,9 @@ describe("setup-app", () => {
     await flush(el);
     cloudRecoveryAction(el, "start");
     await flush(el);
-    expect(await bottomOf(await screenHost(el, "cloud-restore"))).toContain("unavailable");
+    expect(await bottomOf(await screenHost(el, "cloud-restore"))).toContain(
+      "couldn't complete this request to Waitron Cloud",
+    );
     cloudRecoveryAction(el, "start");
     await flush(el);
     expect(startCloudRecovery).toHaveBeenCalledTimes(2);
@@ -1779,7 +1781,7 @@ describe("setup-app", () => {
       const box = (await screenHost(el, "done")).shadowRoot!.querySelector("wt-master-key-box")!;
       await box.updateComplete;
       const inBox = (sel: string) => box.shadowRoot!.querySelector(sel)?.textContent?.trim();
-      expect(inBox("[data-test=master-key-name]")).toBe("Master key · made on 23 Nov 2026");
+      expect(inBox("[data-test=master-key-name]")).toBe("Master key · generated on 23 Nov 2026");
       expect(inBox("[data-test=master-key]")).toBe("88DP 74BA YPVB RRM5 XFV2 WPQY B5M5");
       expect(inBox("[data-test=download]")).toBe("Download");
     },
@@ -2434,7 +2436,11 @@ describe("setup-app", () => {
   });
 
   it.each([
-    ["mirror.bundle_fetch_failed", 502, "copy from the main box that checks out"],
+    [
+      "mirror.bundle_fetch_failed",
+      502,
+      "copy of the venue's data from the main box that passed its checks",
+    ],
     ["setup.not_ready", 503, "isn't ready"],
     ["server.internal", 500, "Request unsuccessful, please try again."],
     ["some.unexpected_code", 400, "Request unsuccessful, please try again."],
@@ -2453,7 +2459,7 @@ describe("setup-app", () => {
   it.each([
     [
       "en-GB",
-      "This box already holds saved keys for other services, and joining would make them unreadable for good. Nothing was changed.",
+      "This box hasn't joined, because it holds saved keys for other services that could never be read again after joining. Nothing was changed.",
     ],
     ["es-ES", setupEs["shell.adopt.vault_not_empty"]],
   ] as const)(
@@ -2477,7 +2483,7 @@ describe("setup-app", () => {
   it.each([
     [
       "en-GB",
-      "This box's own settings give a WAITRON_CREDENTIALS_KEY setting a value that is not the primary box's, so after joining it could not open its saved keys. Nothing was changed.",
+      "This box hasn't joined, because its WAITRON_CREDENTIALS_KEY setting is different from the main box's. Give it the main box's value, restart this box, then join again.",
     ],
     ["es-ES", setupEs["shell.adopt.vault_key_differs"]],
   ] as const)(
@@ -2503,38 +2509,38 @@ describe("setup-app", () => {
       "server.config_missing",
       { variable: "WAITRON_MANAGEMENT_RP_ID" },
       "en-GB",
-      "This box's own settings leave out WAITRON_MANAGEMENT_RP_ID, which it needs to start after joining this primary box. Nothing was changed.",
+      "This box hasn't joined, because its settings don't include WAITRON_MANAGEMENT_RP_ID, which it needs as a spare of this main box. Add that setting, restart this box, then join again.",
     ],
     [
       "server.config_missing",
       { variable: "WAITRON_MANAGEMENT_RP_ID" },
       "es-ES",
-      "La configuración propia de este servidor no incluye WAITRON_MANAGEMENT_RP_ID, que necesita para arrancar después de unirse a este servidor principal. No se ha cambiado nada.",
+      "Este servidor no se ha unido, porque sus ajustes no incluyen WAITRON_MANAGEMENT_RP_ID, que necesita como reserva de este servidor principal. Añade ese ajuste, reinicia este servidor y vuelve a unirlo.",
     ],
     [
       "server.config_invalid",
       { variable: "WAITRON_MANAGEMENT_ORIGIN", reason: "not_an_origin" },
       "en-GB",
-      "This box's own WAITRON_MANAGEMENT_ORIGIN setting has a value it could not start with after joining this primary box. Nothing was changed.",
+      "This box hasn't joined, because it couldn't restart with the current value of its WAITRON_MANAGEMENT_ORIGIN setting. Correct that setting, restart this box, then join again.",
     ],
     [
       "server.config_invalid",
       { variable: "WAITRON_MANAGEMENT_ORIGIN", reason: "not_an_origin" },
       "es-ES",
-      "El ajuste WAITRON_MANAGEMENT_ORIGIN de este servidor tiene un valor con el que no podría arrancar después de unirse a este servidor principal. No se ha cambiado nada.",
+      "Este servidor no se ha unido, porque no podría volver a arrancar con el valor actual de su ajuste WAITRON_MANAGEMENT_ORIGIN. Corrige ese ajuste, reinicia este servidor y vuelve a unirlo.",
     ],
     [
       "server.unreleased_build",
       {},
       "en-GB",
-      "This copy of Waitron is not a released version, so it cannot run for real sales, and this primary box is for real sales. Nothing was changed.",
+      "This box hasn't joined, because it runs an unreleased version of Waitron and the main box takes real sales. Install a released version of Waitron on this box, then join again.",
     ],
     ["server.unreleased_build", {}, "es-ES", setupEs["shell.adopt.unreleased_build"]],
     [
       "mirror.environment_mismatch",
       { expected: "preproduction", actual: "production" },
       "en-GB",
-      "This box's WAITRON_ENV setting names a different mode from the primary box's: one is for real sales, the other for testing. Nothing was changed.",
+      "This box hasn't joined, because one of the two boxes is set up for real sales and the other for testing. Change this box's WAITRON_ENV setting to match the main box, restart this box, then join again.",
     ],
     [
       "mirror.environment_mismatch",
@@ -3098,13 +3104,16 @@ describe("resetting a join that stopped partway", () => {
     await openReset(el);
     await submitReset(el);
     expect((await screenText(el, "reset", "[data-test=outcome]"))?.replace(/\s+/g, " ")).toBe(
-      "The box is resetting and will restart. Wait a minute, then reload this page to start setup again. If joining again says the previous join stopped partway, the reset did not run: press Reset this box again.",
+      "This box is resetting and will restart. Wait a minute, then press Reload to start setup again. If this box still says that an earlier join stopped partway, the reset didn't run: press Reset this box again.",
     );
     expect(await screenText(el, "reset", "[data-test=reload]")).toBe("Reload");
   });
 
   it.each([
-    ["setup.reset_unavailable", "There is no half-finished join to reset on this box."],
+    [
+      "setup.reset_unavailable",
+      "This box has no unfinished join, so nothing was reset. Press Reload to see where this box is now.",
+    ],
     [
       "setup.already_provisioning",
       "This box is busy with another setup step, so this request wasn't carried out. Wait for that step to finish, then reload this page.",
@@ -3920,7 +3929,7 @@ describe("restore and configuration outcomes", () => {
         el,
         "restore-bucket",
         "review",
-        "The copy could not be downloaded from the backup location.",
+        "This box couldn't get this backup from the backup location. Check that this box is connected to the internet, then try again.",
         setupEs["shell.bucket.restore_failed"],
       );
     });
@@ -4527,7 +4536,11 @@ describe("restore from my bucket", () => {
     "setup.request_invalid": "prefix",
   };
   it.each([
-    ["restore.stream_pointer_missing", undefined, "No copy was found at this location."],
+    [
+      "restore.stream_pointer_missing",
+      undefined,
+      "No backup was found in this backup location. Check the location's details, then try again.",
+    ],
     ["restore.manifest_invalid", undefined, shellEn["shell.restore.manifest_invalid"]],
     ["box_host.unavailable", undefined, shellEn["shell.disk_master_key.unavailable"]],
     [
@@ -4535,55 +4548,75 @@ describe("restore from my bucket", () => {
       { reason: "key_or_access" },
       shellEn["shell.bucket.key_or_access"],
     ],
-    ["restore.stream_pointer_unverified", undefined, "The copy’s signature could not be verified."],
+    [
+      "restore.stream_pointer_unverified",
+      undefined,
+      "This box couldn't verify this backup's signature, so nothing was restored. Choose another backup.",
+    ],
     [
       "restore.stream_pointer_unverified",
       { reason: "signature" },
-      "The copy’s signature could not be verified.",
+      "This box couldn't verify this backup's signature, so nothing was restored. Choose another backup.",
     ],
     [
       "backup.stream_pointer_invalid",
       { reason: "shape" },
-      "The backup location's record of its newest copy is damaged, so it cannot be rebuilt from. Nothing was changed.",
+      "The file that identifies the newest backup in this backup location is damaged, so nothing was restored. Choose another backup.",
     ],
     [
       "restore.stream_integrity_failed",
       undefined,
-      "The downloaded copy did not pass its checks. Nothing on this box was changed.",
+      "This backup didn't pass its checks after downloading, so nothing was restored. Try again, or choose another backup.",
     ],
     [
       "restore.stream_state_missing",
       { nodeId: "n1" },
-      "The copy in the backup location does not hold the old box's locked settings, so it cannot be rebuilt from.",
+      "This backup doesn't include the old box's encrypted settings, so it can't be restored. Choose another backup.",
     ],
     [
       "restore.identity_unknown",
       { nodeId: "n1" },
-      "The copy in the backup location does not say which business it belongs to, so it cannot be restored. Nothing on this box was changed.",
+      "This backup doesn't say which business it belongs to, so nothing was restored. Choose another backup.",
     ],
-    ["recovery.passphrase_invalid", undefined, "The live backup could not be opened."],
-    ["backup.artifact_invalid", { reason: "magic" }, "The live backup could not be opened."],
-    ["backup.archive_invalid", { reason: "magic" }, "The live backup could not be opened."],
-    ["backup.archive_key_invalid", { input: "backup_key" }, "The live backup could not be opened."],
+    [
+      "recovery.passphrase_invalid",
+      undefined,
+      "This live backup couldn't be opened: it's damaged, or this isn't its master key. Check the master key, then try again.",
+    ],
+    [
+      "backup.artifact_invalid",
+      { reason: "magic" },
+      "This live backup couldn't be opened: it's damaged, or this isn't its master key. Check the master key, then try again.",
+    ],
+    [
+      "backup.archive_invalid",
+      { reason: "magic" },
+      "This live backup couldn't be opened: it's damaged, or this isn't its master key. Check the master key, then try again.",
+    ],
+    [
+      "backup.archive_key_invalid",
+      { input: "backup_key" },
+      "This live backup couldn't be opened: it's damaged, or this isn't its master key. Check the master key, then try again.",
+    ],
     [
       "backup.stream_restore_failed",
       { exitCode: 1, diskFull: false },
-      "The copy could not be downloaded from the backup location.",
+      "This box couldn't get this backup from the backup location. Check that this box is connected to the internet, then try again.",
     ],
     [
       "backup.stream_request_failed",
       { operation: "get", key: "k", status: 403, name: "AccessDenied" },
-      "The backup location did not answer or refused access.",
+      "This box didn't get a usable reply from the backup location. Check the location's details and keys, and that this box is connected to the internet, then try again.",
     ],
     [
       "provisioning.database_ahead",
       undefined,
-      "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it.",
+      "This version of Waitron can't restore this backup from your backup location. Install the latest version of Waitron on this box and try again, or choose another backup.",
     ],
     [
       "restore.schema_too_new",
       { module: "core", backup: 9, target: 8 },
-      "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it.",
+      "This version of Waitron can't restore this backup from your backup location. Install the latest version of Waitron on this box and try again, or choose another backup.",
     ],
     [
       "setup.already_provisioning",
@@ -4603,17 +4636,17 @@ describe("restore from my bucket", () => {
     [
       "setup.request_invalid",
       { field: "prefix" },
-      "The backup location details are incomplete or invalid.",
+      "This box didn't accept these backup location details. Check every field, then try again.",
     ],
     [
       "restore.hook_failed",
       { module: "fiscal", code: "x.y" },
-      "The copy could not be restored. (restore.hook_failed) If an earlier restore choice is still saved, it will run when the box starts.",
+      "This backup wasn't restored (restore.hook_failed). If an earlier restore is still saved on this box, it will run the next time the box starts.",
     ],
     [
       "restore.administrator_password_missing",
       {},
-      "This backup has no active administrator with a password.",
+      "This backup has no active administrator with a password, so nobody could sign in after restoring it. Choose another backup.",
     ],
   ])("explains %s (%o) and stays on the bucket screen", async (code, params, message) => {
     const screen = await refusedWith({ code, params, status: 400 });
@@ -4675,17 +4708,24 @@ describe("restore from my bucket", () => {
 
   it("explains a refused Main answer above Review and clears it on a new press", async () => {
     const screen = await oldBoxAnswerRefused();
-    expect(await bottomOf(screen)).toBe("Your answer about the old box was not accepted.");
+    expect(await bottomOf(screen)).toBe(
+      "This box didn't accept your answer about the old box, so nothing was restored. Answer that question again.",
+    );
     expect(screen.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
     screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await screen.updateComplete;
-    expect(await bottomOf(screen)).not.toBe("Your answer about the old box was not accepted.");
+    expect(await bottomOf(screen)).not.toBe(
+      "This box didn't accept your answer about the old box, so nothing was restored. Answer that question again.",
+    );
   });
 
   it.each([
-    ["oldBoxGone", "Your answer about the old box was not accepted."],
+    [
+      "oldBoxGone",
+      "This box didn't accept your answer about the old box, so nothing was restored. Answer that question again.",
+    ],
     // The location page shows no field for the tax number it sends.
-    ["venueConfirmed", "The box rejected the details."],
+    ["venueConfirmed", "This box didn't accept these details. Check them, then try again."],
   ])(
     "explains the refused %s answer above Review backup when no tick box is there for it",
     async (field, message) => {
@@ -4702,7 +4742,9 @@ describe("restore from my bucket", () => {
 
   it("says the server rejected the details, naming no field, when its request check names none", async () => {
     const screen = await refusedWith({ code: "setup.request_invalid", params: {}, status: 400 });
-    expect(await bottomOf(screen)).toBe("The box rejected the details.");
+    expect(await bottomOf(screen)).toBe(
+      "This box didn't accept these details. Check them, then try again.",
+    );
     expect(screen.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
     await expectBucketSharedFieldsUnmarked(screen);
   });
@@ -4725,14 +4767,14 @@ describe("restore from my bucket", () => {
   it("reports a failed restore and the earlier choice when nothing answered", async () => {
     const screen = await refusedWith(new TypeError("Failed to fetch"));
     expect(screen.errorMessage).toBe(
-      "The copy could not be restored. If an earlier restore choice is still saved, it will run when the box starts.",
+      "This box didn't confirm that it restored this backup. Try again. If an earlier restore is still saved on this box, it will run the next time the box starts.",
     );
   });
 
   it("does not stay on the provisioning screen when the rejection carries nothing", async () => {
     const screen = await refusedWith(undefined);
     expect(screen.errorMessage).toBe(
-      "The copy could not be restored. If an earlier restore choice is still saved, it will run when the box starts.",
+      "This box didn't confirm that it restored this backup. Try again. If an earlier restore is still saved on this box, it will run the next time the box starts.",
     );
   });
 
@@ -5017,14 +5059,29 @@ describe("restoring a backup file whose old server may still be running", () => 
   );
 
   it.each([
-    ["recovery.passphrase_invalid", {}, "file", "The backup file was not accepted."],
-    ["restore.drive_file_unreadable", {}, "file", "The backup file could not be read."],
-    ["setup.request_invalid", { field: "file" }, "file", "The backup file was not accepted."],
+    [
+      "recovery.passphrase_invalid",
+      {},
+      "file",
+      "This box didn't accept this backup file. Choose the file again, or choose another one.",
+    ],
+    [
+      "restore.drive_file_unreadable",
+      {},
+      "file",
+      "This box couldn't read this backup file. Check that the USB drive is still plugged into the box, then choose the file again.",
+    ],
+    [
+      "setup.request_invalid",
+      { field: "file" },
+      "file",
+      "This box didn't accept this backup file. Choose the file again, or choose another one.",
+    ],
     [
       "setup.request_invalid",
       { field: "masterKey" },
       "masterKey",
-      "The master key was not accepted.",
+      "This box didn't accept this master key. Check it, then try again.",
     ],
     [
       "promotion.break_glass_invalid",
@@ -5064,7 +5121,9 @@ describe("restoring a backup file whose old server may still be running", () => 
     await flush(el);
     const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
     expect(screen.invalidField).toBeUndefined();
-    expect(await bottomOf(screen)).toBe("The backup file changed after you reviewed it.");
+    expect(await bottomOf(screen)).toBe(
+      "This backup file isn't the one you reviewed, or it changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.",
+    );
   });
 
   it("shows a refused authorisation that names no key under the one master-key field when that key was the authorisation", async () => {
@@ -5079,7 +5138,9 @@ describe("restoring a backup file whose old server may still be running", () => 
     await flush(el);
     const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
     expect(screen.invalidField).toBe("masterKey");
-    expect(messageUnder(screen, "master-key")).toBe("The master key was not accepted.");
+    expect(messageUnder(screen, "master-key")).toBe(
+      "This box didn't accept this master key. Check it, then try again.",
+    );
   });
 
   it("sends a refusal naming the copy's current master key, with no key number, to a second key field, leaving the file's key field clear", async () => {
@@ -5163,12 +5224,15 @@ describe("restoring a backup file whose old server may still be running", () => 
     const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
     expect(screen.invalidField).toBeUndefined();
     expect(await bottomOf(screen)).toBe(
-      "This backup file was made by a different version of Waitron. This box's version cannot restore it.",
+      "This version of Waitron can't restore this backup file. Install the latest version of Waitron on this box and try again, or choose another backup.",
     );
   });
 
   it.each([
-    ["en-GB", "This backup has no active administrator with a password."],
+    [
+      "en-GB",
+      "This backup has no active administrator with a password, so nobody could sign in after restoring it. Choose another backup.",
+    ],
     ["es-ES", t("shell.restore.administrator_password_missing", "es-ES")],
   ])("explains a backup with no administrator password in %s", async (locale, message) => {
     try {
@@ -5487,7 +5551,9 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
         const reopened = (await cloudScreen(el)).shadowRoot!;
         expect(reopened.querySelector<HTMLInputElement>("input:checked")?.value).toBe(day.id);
         if (action === "leave")
-          expect(reopened.textContent).toContain("This copy could not be checked.");
+          expect(reopened.textContent).toContain(
+            "This copy didn't pass its checks, so this box can't use it. Try again, or use a backup file instead.",
+          );
       } else if (action === "fixed") {
         await vi.advanceTimersByTimeAsync(5000);
         expect(root.querySelector("fieldset")?.disabled).toBe(true);
@@ -5495,7 +5561,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
         await flush(el);
         goto(el, "cloud-restore");
         await flush(el);
-        expect(await refusal()).toContain("choice is fixed");
+        expect(await refusal()).toContain("can only restore the backup that was chosen first");
       } else if (action === "failure") {
         cloudRecoveryPoints.mockResolvedValueOnce(passed);
         await vi.advanceTimersByTimeAsync(5000);
@@ -5504,7 +5570,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       } else if (action === "restore") {
         cloudRecoveryAction(el, "restore", other.id, false);
         await flush(el);
-        expect(await refusal()).toContain("Cloud recovery is unavailable");
+        expect(await refusal()).toContain("couldn't be restored from Waitron Cloud");
       } else if (action === "stale") {
         cloudRecoveryStatus.mockResolvedValueOnce({ ...base, selectionNotice: "stale" });
         cloudRecoveryAction(el, "status");
@@ -5512,14 +5578,18 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
         expect(root.querySelector("input:checked")).toBeNull();
       } else if (action === "lost") {
         await vi.advanceTimersByTimeAsync(5000);
-        expect(root.textContent).toContain("This copy could not be checked.");
+        expect(root.textContent).toContain(
+          "This copy didn't pass its checks, so this box can't use it. Try again, or use a backup file instead.",
+        );
       } else if (action === "change") {
         cloudRecoveryPoints.mockResolvedValueOnce(list("checking"));
         cloudRecoveryAction(el, "status");
         await flush(el);
         expect(rows()[1]?.checked).toBe(true);
         await vi.advanceTimersByTimeAsync(5000);
-        expect(root.textContent).toContain("This copy could not be checked.");
+        expect(root.textContent).toContain(
+          "This copy didn't pass its checks, so this box can't use it. Try again, or use a backup file instead.",
+        );
         expect(rows()[1]?.checked).toBe(true);
       } else {
         expect(selectCloudRecoveryPoint).toHaveBeenCalledTimes(2);
@@ -5566,7 +5636,8 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
   );
 
   it("shows a second Cloud refusal after the first was pressed away by an incomplete Review", async () => {
-    const unavailable = "Cloud recovery is unavailable.";
+    const unavailable =
+      "This box couldn't complete this request to Waitron Cloud. Check that this box is connected to the internet, then try again.";
     const el = await approvedCloudApp({
       cloudRecoveryStatus: vi
         .fn()
@@ -5887,15 +5958,15 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
         liveUnknown: false,
       });
       expect(screen.errorMessage).toBe(
-        "Cloud recovery is unavailable. If an earlier restore choice is still saved, it will run when the box starts.",
+        "This backup couldn't be restored from Waitron Cloud. Try again. If an earlier restore is still saved on this box, it will run the next time the box starts.",
       );
     },
   );
 
   const cloudOtherVersion =
-    "The backup was made by a different version of Waitron. This box's version cannot restore it.";
+    "This version of Waitron can't restore this backup from Waitron Cloud. Install the latest version of Waitron on this box and try again, or choose another backup.";
   const cloudUnopenable =
-    "This backup could not be opened. It is damaged, or the backup encryption key Waitron Cloud holds for it does not open it.";
+    "This backup couldn't be opened: it's damaged, or the key that Waitron Cloud holds for it is the wrong one. Choose another backup.";
   it.each([
     ["restore.schema_too_new", 409, cloudOtherVersion],
     ["provisioning.database_ahead", 409, cloudOtherVersion],
@@ -5903,11 +5974,15 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     ["backup.artifact_invalid", 422, cloudUnopenable],
     ["backup.archive_invalid", 422, cloudUnopenable],
     ["backup.archive_key_invalid", 422, cloudUnopenable],
-    ["restore.environment_mismatch", 409, "This backup is from a venue in a different mode."],
+    [
+      "restore.environment_mismatch",
+      409,
+      "This backup and this box don't match: one is for real sales and the other for testing. Choose a backup that matches this box.",
+    ],
     [
       "restore.administrator_password_missing",
       400,
-      "This backup has no active administrator with a password.",
+      "This backup has no active administrator with a password, so nobody could sign in after restoring it. Choose another backup.",
     ],
   ])(
     "says why a Cloud restore refused with %s cannot work by trying again",
@@ -5941,7 +6016,8 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     },
   );
 
-  const unavailable = "Cloud recovery is unavailable.";
+  const unavailable =
+    "This box couldn't complete this request to Waitron Cloud. Check that this box is connected to the internet, then try again.";
 
   it("explains the refused snapshot above Review backup when the server names the point", async () => {
     const el = await approvedCloudApp({
@@ -5954,7 +6030,9 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     cloudRecoveryAction(el, "restore", pointId, false);
     await flush(el);
     const screen = await cloudScreen(el);
-    expect(await bottomOf(screen)).toBe("The approved backup was not accepted.");
+    expect(await bottomOf(screen)).toBe(
+      "This box didn't accept the backup that was approved. Press Check approval, then choose a backup again.",
+    );
     expect(screen.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
     expect(screen.shadowRoot!.querySelector("p.error[id$='-error']")).toBeNull();
     expect(screen.shadowRoot!.textContent).not.toContain(unavailable);
@@ -5981,7 +6059,8 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     cloudRecoveryAction(el, "restore", pointId, true);
     await flush(el);
     let screen = await cloudScreen(el);
-    const sentence = "Your answer about the old box was not accepted.";
+    const sentence =
+      "This box didn't accept your answer about the old box, so nothing was restored. Answer that question again.";
     expect(await bottomOf(screen)).toBe(sentence);
     screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await flush(el);
@@ -6010,7 +6089,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     cloudRecoveryAction(el, "restore", pointId, true);
     await flush(el);
     expect(await bottomOf(await cloudScreen(el))).toBe(
-      "Your answer about the old box was not accepted.",
+      "This box didn't accept your answer about the old box, so nothing was restored. Answer that question again.",
     );
     cloudRecoveryAction(el, "restore", pointId, true);
     await flush(el);
@@ -6044,7 +6123,9 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       cloudRecoveryAction(el, "restore", pointId, false);
       await flush(el);
       const screen = await cloudScreen(el);
-      expect(await bottomOf(screen)).toBe("The box rejected the details.");
+      expect(await bottomOf(screen)).toBe(
+        "This box didn't accept these details. Check them, then try again.",
+      );
       expect(screen.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
       expect(screen.shadowRoot!.querySelector("p.error[id$='-error']")).toBeNull();
     },
@@ -6056,7 +6137,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     it.each([
       [{ field: "pointId" }, setupEs["cloud_restore.check.point"]],
       [{ field: "oldBoxGone" }, setupEs["cloud_restore.check.old_box"]],
-      [{}, "El servidor ha rechazado los datos."],
+      [{}, "Este servidor no ha aceptado estos datos. Revísalos y vuelve a intentarlo."],
     ])("says above Restore what the request check refused (%o)", async (params, sentence) => {
       const el = await approvedCloudApp({
         restoreFromCloud: vi
@@ -6142,7 +6223,7 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     cloudRecoveryAction(el, "restore", pointId, false);
     await flush(el);
     expect(await bottomOf(await screenHost(el, "cloud-restore"))).toBe(
-      "Cloud recovery is unavailable. If an earlier restore choice is still saved, it will run when the box starts.",
+      "This backup couldn't be restored from Waitron Cloud. Try again. If an earlier restore is still saved on this box, it will run the next time the box starts.",
     );
     goto(el, "restore");
     await flush(el);

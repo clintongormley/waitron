@@ -91,12 +91,15 @@ describe.each(["light", "dark"] as const)(
             venueConfirmed: null,
           },
           answered: { liveSince: LAST_WRITE, liveUnknown: false },
-          errorMessage: "Your answer about the old box was not accepted.",
+          errorMessage:
+            "This box didn't accept your answer about the old box, so nothing was restored. Answer that question again.",
           invalidField: "oldBoxGone",
         },
         theme,
       );
-      expect(await bottomOf(el)).toBe("Your answer about the old box was not accepted.");
+      expect(await bottomOf(el)).toBe(
+        "This box didn't accept your answer about the old box, so nothing was restored. Answer that question again.",
+      );
       await expectNoA11yViolations(host);
     });
 
@@ -128,11 +131,11 @@ describe.each(["light", "dark"] as const)(
         "setup-restore-bucket-screen",
         {
           errorMessage:
-            "The copy could not be downloaded from the backup location. Check this box's internet connection and that the backup location still exists, then try again.",
+            "This box couldn't get this backup from the backup location. Check that this box is connected to the internet, then try again.",
         },
         theme,
       );
-      expect(await bottomOf(el)).toContain("could not be downloaded");
+      expect(await bottomOf(el)).toContain("couldn't get this backup from the backup location");
       await expectNoA11yViolations(host);
     });
   },

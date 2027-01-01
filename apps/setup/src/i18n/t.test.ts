@@ -64,13 +64,13 @@ it("fills each named placeholder, in the active locale", () => {
 
 it("inserts a value holding a replacement pattern as written", () => {
   expect(format("shell.bucket.refused_code", { code: "$&x" })).toBe(
-    "The copy could not be restored. ($&x) If an earlier restore choice is still saved, it will run when the box starts.",
+    "This backup wasn't restored ($&x). If an earlier restore is still saved on this box, it will run the next time the box starts.",
   );
 });
 
 it("leaves a placeholder it was given no value for as written", () => {
   expect(format("shell.bucket.refused_code", {})).toBe(
-    "The copy could not be restored. ({code}) If an earlier restore choice is still saved, it will run when the box starts.",
+    "This backup wasn't restored ({code}). If an earlier restore is still saved on this box, it will run the next time the box starts.",
   );
 });
 

@@ -23,7 +23,8 @@ import "./restore-screen.js";
 afterEach(cleanupWidgets);
 
 const KEY = REVIEWED_CREDENTIALS.nodeRecoverySecret;
-const CHANGED = "The backup file changed after you reviewed it.";
+const CHANGED =
+  "This backup file isn't the one you reviewed, or it changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.";
 const upload = (id: string): UploadedBackup => ({ id, name: `${id}.enc`, size: 5 });
 
 async function mount(

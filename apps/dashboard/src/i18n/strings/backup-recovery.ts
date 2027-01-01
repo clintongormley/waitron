@@ -16,7 +16,7 @@ export const catalanBackupRecovery = {
   "todo.tills_title": "Caixes",
   "todo.pack":
     "No s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
-  "todo.pack_action": "Descarrega un paquet de recuperació nou",
+  "todo.pack_action": "Genera el paquet de recuperació",
   "todo.tills": "Encara no s’ha afegit cap caixa.",
   "todo.tills_action": "Afegeix una caixa",
   "todo.cards": "Encara no es pot fer servir cap lector de targetes.",

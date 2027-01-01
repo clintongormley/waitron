@@ -308,7 +308,7 @@ const WRONG_KEY = "Wrong master key. The expected key is dated 2026-11-02 · QZJ
 it.each([
   ["archive", {}, KEY_MISSING],
   ["bucket", {}, KEY_MISSING],
-  ["cloud", {}, "The master key was not accepted."],
+  ["cloud", {}, "This box didn't accept this master key. Check it, then try again."],
   ["archive", { keyName: "2026-11-02 · QZJV" }, WRONG_KEY],
   ["bucket", { keyName: "2026-11-02 · QZJV" }, WRONG_KEY],
   ["cloud", { keyName: "2026-11-02 · QZJV" }, WRONG_KEY],

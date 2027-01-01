@@ -99,78 +99,95 @@ export const shellEn = {
     "The box didn't reply, so this page can't tell whether this step finished. Check that the box is switched on and connected to the network, then try again.",
 
   "shell.adopt.vault_not_empty":
-    "This box already holds saved keys for other services, and joining would make them unreadable for good. Nothing was changed.",
+    "This box hasn't joined, because it holds saved keys for other services that could never be read again after joining. Nothing was changed.",
   "shell.adopt.vault_key_differs":
-    "This box's own settings give a WAITRON_CREDENTIALS_KEY setting a value that is not the primary box's, so after joining it could not open its saved keys. Nothing was changed.",
+    "This box hasn't joined, because its WAITRON_CREDENTIALS_KEY setting is different from the main box's. Give it the main box's value, restart this box, then join again.",
   "shell.adopt.setting_missing":
-    "This box's own settings leave out {variable}, which it needs to start after joining this primary box. Nothing was changed.",
+    "This box hasn't joined, because its settings don't include {variable}, which it needs as a spare of this main box. Add that setting, restart this box, then join again.",
   "shell.adopt.setting_unusable":
-    "This box's own {variable} setting has a value it could not start with after joining this primary box. Nothing was changed.",
+    "This box hasn't joined, because it couldn't restart with the current value of its {variable} setting. Correct that setting, restart this box, then join again.",
   "shell.adopt.unreleased_build":
-    "This copy of Waitron is not a released version, so it cannot run for real sales, and this primary box is for real sales. Nothing was changed.",
+    "This box hasn't joined, because it runs an unreleased version of Waitron and the main box takes real sales. Install a released version of Waitron on this box, then join again.",
   "shell.adopt.environment_mismatch":
-    "This box's WAITRON_ENV setting names a different mode from the primary box's: one is for real sales, the other for testing. Nothing was changed.",
+    "This box hasn't joined, because one of the two boxes is set up for real sales and the other for testing. Change this box's WAITRON_ENV setting to match the main box, restart this box, then join again.",
   "shell.adopt.incomplete":
-    "A previous attempt to join this box to a restaurant stopped partway and left it partly set up. It cannot be finished.",
+    "An earlier attempt to join this box to a venue stopped partway and can't be finished. Press Reset this box, then join again.",
 
   "shell.reset.resetting":
-    "The box is resetting and will restart. Wait a minute, then reload this page to start setup again. If joining again says the previous join stopped partway, the reset did not run: press Reset this box again.",
-  "shell.reset.unavailable": "There is no half-finished join to reset on this box.",
+    "This box is resetting and will restart. Wait a minute, then press Reload to start setup again. If this box still says that an earlier join stopped partway, the reset didn't run: press Reset this box again.",
+  "shell.reset.unavailable":
+    "This box has no unfinished join, so nothing was reset. Press Reload to see where this box is now.",
 
-  "shell.restore.connection_interrupted": "The connection to the box dropped before it finished.",
+  "shell.restore.connection_interrupted":
+    "The connection to the box was lost before this step finished. Check that the box is switched on and connected to the network, then try again.",
   "shell.restore.space":
     "The box does not have enough free space to restore this backup, or could not measure its free space.",
   "shell.restore.archive_resource_limit":
-    "The box cannot copy or open this backup within its size and free-space limits, or could not measure its free space.",
-  "shell.restore.copy_changed": "The backup file changed after you reviewed it.",
+    "This backup is too large for this box to open, or this box couldn't measure its free space. Try again, or choose another backup.",
+  "shell.restore.copy_changed":
+    "This backup file isn't the one you reviewed, or it changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.",
   "shell.restore.successor_unconfirmed":
-    "The replacement box is not confirmed as switched off for good.",
-  "shell.restore.drive_file_unreadable": "The backup file could not be read.",
+    "Nothing was restored, because another box may have replaced this one. Confirm that the replacement box is switched off for good, then try again.",
+  "shell.restore.drive_file_unreadable":
+    "This box couldn't read this backup file. Check that the USB drive is still plugged into the box, then choose the file again.",
   "shell.restore.administrator_password_missing":
-    "This backup has no active administrator with a password.",
-  "shell.restore.manifest_invalid": "The backup manifest is damaged or incomplete.",
-  "shell.restore.manifest_unsupported": "This backup uses an unsupported format.",
+    "This backup has no active administrator with a password, so nobody could sign in after restoring it. Choose another backup.",
+  "shell.restore.manifest_invalid":
+    "This backup's list of contents is damaged or incomplete, so this backup can't be restored. Choose another backup.",
+  "shell.restore.manifest_unsupported":
+    "This backup uses a format that this version of Waitron can't restore. Choose another backup.",
   "shell.restore.other_version":
-    "This backup file was made by a different version of Waitron. This box's version cannot restore it.",
+    "This version of Waitron can't restore this backup file. Install the latest version of Waitron on this box and try again, or choose another backup.",
 
   "shell.bucket.no_answer":
-    "The copy could not be restored. If an earlier restore choice is still saved, it will run when the box starts.",
+    "This box didn't confirm that it restored this backup. Try again. If an earlier restore is still saved on this box, it will run the next time the box starts.",
   "shell.bucket.refused_code":
-    "The copy could not be restored. ({code}) If an earlier restore choice is still saved, it will run when the box starts.",
-  "shell.bucket.unopenable": "The live backup could not be opened.",
+    "This backup wasn't restored ({code}). If an earlier restore is still saved on this box, it will run the next time the box starts.",
+  "shell.bucket.unopenable":
+    "This live backup couldn't be opened: it's damaged, or this isn't its master key. Check the master key, then try again.",
   "shell.bucket.other_version":
-    "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it.",
-  "shell.remote.copy_changed": "The backup changed after you reviewed it.",
-  "shell.bucket.key_or_access": "The backup location refused this copy.",
-  "shell.bucket.pointer_missing": "No copy was found at this location.",
-  "shell.bucket.pointer_unverified": "The copy’s signature could not be verified.",
+    "This version of Waitron can't restore this backup from your backup location. Install the latest version of Waitron on this box and try again, or choose another backup.",
+  "shell.remote.copy_changed":
+    "This backup changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.",
+  "shell.bucket.key_or_access":
+    "This box couldn't download this backup from this backup location. Check the access keys and the master key, and that this box is connected to the internet, then try again.",
+  "shell.bucket.pointer_missing":
+    "No backup was found in this backup location. Check the location's details, then try again.",
+  "shell.bucket.pointer_unverified":
+    "This box couldn't verify this backup's signature, so nothing was restored. Choose another backup.",
   "shell.bucket.venue_unconfirmed":
-    "The copy in the backup location names no business tax id, so it cannot be confirmed or restored.",
+    "This backup doesn't include the business's tax ID, so this box can't confirm whose it is or restore it. Choose another backup.",
   "shell.bucket.pointer_invalid":
-    "The backup location's record of its newest copy is damaged, so it cannot be rebuilt from. Nothing was changed.",
+    "The file that identifies the newest backup in this backup location is damaged, so nothing was restored. Choose another backup.",
   "shell.bucket.integrity_failed":
-    "The downloaded copy did not pass its checks. Nothing on this box was changed.",
+    "This backup didn't pass its checks after downloading, so nothing was restored. Try again, or choose another backup.",
   "shell.bucket.state_missing":
-    "The copy in the backup location does not hold the old box's locked settings, so it cannot be rebuilt from.",
+    "This backup doesn't include the old box's encrypted settings, so it can't be restored. Choose another backup.",
   "shell.bucket.identity_unknown":
-    "The copy in the backup location does not say which business it belongs to, so it cannot be restored. Nothing on this box was changed.",
-  "shell.bucket.restore_failed": "The copy could not be downloaded from the backup location.",
-  "shell.bucket.request_failed": "The backup location did not answer or refused access.",
+    "This backup doesn't say which business it belongs to, so nothing was restored. Choose another backup.",
+  "shell.bucket.restore_failed":
+    "This box couldn't get this backup from the backup location. Check that this box is connected to the internet, then try again.",
+  "shell.bucket.request_failed":
+    "This box didn't get a usable reply from the backup location. Check the location's details and keys, and that this box is connected to the internet, then try again.",
   "shell.bucket.disk_full":
     "This box's disk filled while the copy was downloading. Nothing on this box was changed.",
   "shell.bucket.already_provisioning":
     "This box is busy with another setup step, so this request wasn't carried out. Wait for that step to finish, then try again.",
-  "shell.bucket.request_invalid": "The box rejected the details.",
+  "shell.bucket.request_invalid":
+    "This box didn't accept these details. Check them, then try again.",
 
   "shell.cloud.other_version":
-    "The backup was made by a different version of Waitron. This box's version cannot restore it.",
+    "This version of Waitron can't restore this backup from Waitron Cloud. Install the latest version of Waitron on this box and try again, or choose another backup.",
   "shell.cloud.unopenable":
-    "This backup could not be opened. It is damaged, or the backup encryption key Waitron Cloud holds for it does not open it.",
-  "shell.cloud.environment_mismatch": "This backup is from a venue in a different mode.",
-  "shell.cloud.unavailable": "Cloud recovery is unavailable.",
+    "This backup couldn't be opened: it's damaged, or the key that Waitron Cloud holds for it is the wrong one. Choose another backup.",
+  "shell.cloud.environment_mismatch":
+    "This backup and this box don't match: one is for real sales and the other for testing. Choose a backup that matches this box.",
+  "shell.cloud.unavailable":
+    "This box couldn't complete this request to Waitron Cloud. Check that this box is connected to the internet, then try again.",
   "shell.cloud.restore_unavailable":
-    "Cloud recovery is unavailable. If an earlier restore choice is still saved, it will run when the box starts.",
-  "shell.cloud.request_invalid": "The box rejected the details.",
+    "This backup couldn't be restored from Waitron Cloud. Try again. If an earlier restore is still saved on this box, it will run the next time the box starts.",
+  "shell.cloud.request_invalid":
+    "This box didn't accept these details. Check them, then try again.",
 
   "shell.configuration.outdated":
     "This configuration export uses an older format that this box can't import. Update Waitron on the original box, then download a new configuration export.",
@@ -320,82 +337,95 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "El servidor no ha respondido, así que esta página no puede saber si este paso ha terminado. Comprueba que el servidor esté encendido y conectado a la red, y vuelve a intentarlo.",
 
   "shell.adopt.vault_not_empty":
-    "Este servidor ya guarda claves de otros servicios y, al unirlo, dejarían de poder leerse para siempre. No se ha cambiado nada.",
+    "Este servidor no se ha unido, porque guarda claves de otros servicios que no se podrían volver a leer después de unirlo. No se ha cambiado nada.",
   "shell.adopt.vault_key_differs":
-    "La configuración propia de este servidor da a un ajuste WAITRON_CREDENTIALS_KEY un valor que no es el del servidor principal, así que, tras unirse, no podría abrir sus claves guardadas. No se ha cambiado nada.",
+    "Este servidor no se ha unido, porque su ajuste WAITRON_CREDENTIALS_KEY es distinto del que tiene el servidor principal. Ponle el valor del servidor principal, reinicia este servidor y vuelve a unirlo.",
   "shell.adopt.setting_missing":
-    "La configuración propia de este servidor no incluye {variable}, que necesita para arrancar después de unirse a este servidor principal. No se ha cambiado nada.",
+    "Este servidor no se ha unido, porque sus ajustes no incluyen {variable}, que necesita como reserva de este servidor principal. Añade ese ajuste, reinicia este servidor y vuelve a unirlo.",
   "shell.adopt.setting_unusable":
-    "El ajuste {variable} de este servidor tiene un valor con el que no podría arrancar después de unirse a este servidor principal. No se ha cambiado nada.",
+    "Este servidor no se ha unido, porque no podría volver a arrancar con el valor actual de su ajuste {variable}. Corrige ese ajuste, reinicia este servidor y vuelve a unirlo.",
   "shell.adopt.unreleased_build":
-    "Esta copia de Waitron no es una versión publicada, así que no puede funcionar para ventas reales, y este servidor principal es para ventas reales. No se ha cambiado nada.",
+    "Este servidor no se ha unido, porque usa una versión de Waitron sin publicar y el servidor principal registra ventas reales. Instala una versión publicada de Waitron en este servidor y vuelve a unirlo.",
   "shell.adopt.environment_mismatch":
-    "El ajuste WAITRON_ENV de este servidor indica un modo distinto del del servidor principal: uno es para ventas reales y el otro para pruebas. No se ha cambiado nada.",
+    "Este servidor no se ha unido, porque uno de los dos servidores está preparado para ventas reales y el otro para pruebas. Cambia el ajuste WAITRON_ENV de este servidor para que coincida con el principal, reinicia este servidor y vuelve a unirlo.",
   "shell.adopt.incomplete":
-    "Un intento anterior de unir este servidor a un restaurante se detuvo y lo dejó configurado a medias. No se puede terminar.",
+    "Un intento anterior de unir este servidor a un local se detuvo a medias y no se puede terminar. Pulsa «Restablecer este servidor» y vuelve a unirlo.",
 
   "shell.reset.resetting":
-    "El servidor se está restableciendo y se reiniciará. Espera un minuto y recarga esta página para volver a empezar la configuración. Si al unirlo de nuevo se indica que la unión anterior se detuvo a medias, el restablecimiento no se ha hecho: vuelve a pulsar Restablecer este servidor.",
-  "shell.reset.unavailable": "No hay ninguna unión a medias que restablecer en este servidor.",
+    "Este servidor se está restableciendo y se reiniciará. Espera un minuto y pulsa «Recargar» para volver a empezar la configuración. Si este servidor sigue diciendo que una unión anterior se detuvo a medias, el restablecimiento no se ha hecho: vuelve a pulsar «Restablecer este servidor».",
+  "shell.reset.unavailable":
+    "Este servidor no tiene ninguna unión a medias, así que no se ha restablecido nada. Pulsa «Recargar» para ver en qué punto está.",
 
   "shell.restore.connection_interrupted":
-    "Se ha perdido la conexión con el servidor antes de terminar.",
+    "Se ha perdido la conexión con el servidor antes de que terminara este paso. Comprueba que el servidor esté encendido y conectado a la red, y vuelve a intentarlo.",
   "shell.restore.space":
     "El servidor no tiene espacio libre suficiente para restaurar esta copia, o no ha podido medir el espacio libre.",
   "shell.restore.archive_resource_limit":
-    "El servidor no puede copiar o abrir este archivo de copia dentro de sus límites de tamaño y espacio libre, o no ha podido medir el espacio libre.",
-  "shell.restore.copy_changed": "El archivo de copia ha cambiado después de revisarlo.",
+    "Esta copia de seguridad es demasiado grande para que este servidor la abra, o este servidor no ha podido medir su espacio libre. Vuelve a intentarlo o elige otra copia.",
+  "shell.restore.copy_changed":
+    "Este archivo de copia de seguridad no es el que revisaste o ha cambiado después, así que no se ha restaurado nada. Vuelve a comprobar los datos de esta copia antes de restaurarla.",
   "shell.restore.successor_unconfirmed":
-    "No se ha confirmado que el servidor de sustitución esté apagado para siempre.",
-  "shell.restore.drive_file_unreadable": "No se ha podido leer el archivo de copia.",
+    "No se ha restaurado nada, porque puede que otro servidor haya sustituido a este. Confirma que el servidor de sustitución está apagado para siempre y vuelve a intentarlo.",
+  "shell.restore.drive_file_unreadable":
+    "Este servidor no ha podido leer este archivo de copia de seguridad. Comprueba que la memoria USB siga conectada al servidor y vuelve a elegir el archivo.",
   "shell.restore.administrator_password_missing":
-    "Esta copia no tiene ningún administrador activo con contraseña.",
-  "shell.restore.manifest_invalid": "El manifiesto de la copia está dañado o incompleto.",
-  "shell.restore.manifest_unsupported": "Esta copia usa un formato no compatible.",
+    "Esta copia de seguridad no tiene ningún administrador activo con contraseña, así que nadie podría entrar después de restaurarla. Elige otra copia.",
+  "shell.restore.manifest_invalid":
+    "La lista de contenidos de esta copia de seguridad está dañada o incompleta, así que esta copia no se puede restaurar. Elige otra copia.",
+  "shell.restore.manifest_unsupported":
+    "Esta copia de seguridad usa un formato que esta versión de Waitron no puede restaurar. Elige otra copia.",
   "shell.restore.other_version":
-    "Este archivo de copia de seguridad se hizo con otra versión de Waitron. La versión de este servidor no puede restaurarlo.",
+    "Esta versión de Waitron no puede restaurar este archivo de copia de seguridad. Instala la última versión de Waitron en este servidor y vuelve a intentarlo, o elige otra copia.",
 
   "shell.bucket.no_answer":
-    "No se ha podido restaurar la copia. Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor.",
+    "Este servidor no ha confirmado que haya restaurado esta copia. Vuelve a intentarlo. Si sigue guardada una restauración anterior en este servidor, se ejecutará la próxima vez que arranque.",
   "shell.bucket.refused_code":
-    "No se ha podido restaurar la copia. ({code}) Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor.",
-  "shell.bucket.unopenable": "No se ha podido abrir la copia en directo.",
+    "Esta copia no se ha restaurado ({code}). Si sigue guardada una restauración anterior en este servidor, se ejecutará la próxima vez que arranque.",
+  "shell.bucket.unopenable":
+    "Esta copia en directo no se ha podido abrir: está dañada o esta no es su clave maestra. Comprueba la clave maestra y vuelve a intentarlo.",
   "shell.bucket.other_version":
-    "La copia de la ubicación de la copia de seguridad se hizo con otra versión de Waitron. La versión de este servidor no puede restaurarla.",
-  "shell.remote.copy_changed": "La copia ha cambiado después de revisarla.",
+    "Esta versión de Waitron no puede restaurar esta copia de tu ubicación de copias de seguridad. Instala la última versión de Waitron en este servidor y vuelve a intentarlo, o elige otra copia.",
+  "shell.remote.copy_changed":
+    "Esta copia de seguridad ha cambiado después de que la revisaras, así que no se ha restaurado nada. Vuelve a comprobar los datos de esta copia antes de restaurarla.",
   "shell.bucket.key_or_access":
-    "La ubicación de la copia de seguridad rechazó el acceso a esta copia.",
-  "shell.bucket.pointer_missing": "No se ha encontrado ninguna copia en esta ubicación.",
-  "shell.bucket.pointer_unverified": "No se ha podido verificar la firma de la copia.",
+    "Este servidor no ha podido descargar esta copia de esta ubicación de la copia de seguridad. Comprueba las claves de acceso y la clave maestra, y que este servidor esté conectado a internet, y vuelve a intentarlo.",
+  "shell.bucket.pointer_missing":
+    "No se ha encontrado ninguna copia en esta ubicación de la copia de seguridad. Comprueba los datos de la ubicación y vuelve a intentarlo.",
+  "shell.bucket.pointer_unverified":
+    "Este servidor no ha podido verificar la firma de esta copia, así que no se ha restaurado nada. Elige otra copia.",
   "shell.bucket.venue_unconfirmed":
-    "La copia de la ubicación de la copia de seguridad no indica ningún NIF del negocio, así que no se puede confirmar ni restaurar.",
+    "Esta copia no incluye el NIF del negocio, así que este servidor no puede confirmar de quién es ni restaurarla. Elige otra copia.",
   "shell.bucket.pointer_invalid":
-    "El registro de la copia más reciente de la ubicación de la copia de seguridad está dañado, así que no se puede reconstruir a partir de él. No se ha cambiado nada.",
+    "El archivo que identifica la copia más reciente de esta ubicación de la copia de seguridad está dañado, así que no se ha restaurado nada. Elige otra copia.",
   "shell.bucket.integrity_failed":
-    "La copia descargada no ha superado las comprobaciones. No se ha cambiado nada en este servidor.",
+    "Esta copia no ha superado las comprobaciones después de descargarse, así que no se ha restaurado nada. Vuelve a intentarlo o elige otra copia.",
   "shell.bucket.state_missing":
-    "La copia de la ubicación de la copia de seguridad no guarda los ajustes cifrados del servidor anterior, así que no se puede reconstruir a partir de ella.",
+    "Esta copia no incluye los ajustes cifrados del servidor anterior, así que no se puede restaurar. Elige otra copia.",
   "shell.bucket.identity_unknown":
-    "La copia de la ubicación de la copia de seguridad no indica a qué negocio pertenece, así que no se puede restaurar. No se ha cambiado nada en este servidor.",
+    "Esta copia no indica a qué negocio pertenece, así que no se ha restaurado nada. Elige otra copia.",
   "shell.bucket.restore_failed":
-    "No se ha podido descargar la copia de la ubicación de la copia de seguridad.",
+    "Este servidor no ha podido obtener esta copia de la ubicación de la copia de seguridad. Comprueba que este servidor esté conectado a internet y vuelve a intentarlo.",
   "shell.bucket.request_failed":
-    "La ubicación de la copia de seguridad no ha respondido o ha rechazado el acceso.",
+    "Este servidor no ha recibido una respuesta válida de la ubicación de la copia de seguridad. Comprueba los datos y las claves de la ubicación, y que este servidor esté conectado a internet, y vuelve a intentarlo.",
   "shell.bucket.disk_full":
     "El disco de este servidor se ha llenado mientras se descargaba la copia. No se ha cambiado nada en este servidor.",
   "shell.bucket.already_provisioning":
     "Este servidor está ocupado con otro paso de la configuración, así que esta petición no se ha llevado a cabo. Espera a que termine ese paso y vuelve a intentarlo.",
-  "shell.bucket.request_invalid": "El servidor ha rechazado los datos.",
+  "shell.bucket.request_invalid":
+    "Este servidor no ha aceptado estos datos. Revísalos y vuelve a intentarlo.",
 
   "shell.cloud.other_version":
-    "La copia se hizo con otra versión de Waitron. La versión de este servidor no puede restaurarla.",
+    "Esta versión de Waitron no puede restaurar esta copia de Waitron Cloud. Instala la última versión de Waitron en este servidor y vuelve a intentarlo, o elige otra copia.",
   "shell.cloud.unopenable":
-    "No se ha podido abrir esta copia. Está dañada, o la clave de cifrado de copias que Waitron Cloud guarda para ella no la abre.",
-  "shell.cloud.environment_mismatch": "Esta copia es de un local en otro modo.",
-  "shell.cloud.unavailable": "La recuperación desde Cloud no está disponible.",
+    "Esta copia no se ha podido abrir: está dañada o la clave que Waitron Cloud guarda para ella no es la correcta. Elige otra copia.",
+  "shell.cloud.environment_mismatch":
+    "Esta copia y este servidor no coinciden: uno es para ventas reales y el otro para pruebas. Elige una copia que coincida con este servidor.",
+  "shell.cloud.unavailable":
+    "Este servidor no ha podido completar esta petición a Waitron Cloud. Comprueba que este servidor esté conectado a internet y vuelve a intentarlo.",
   "shell.cloud.restore_unavailable":
-    "La recuperación desde Cloud no está disponible. Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor.",
-  "shell.cloud.request_invalid": "El servidor ha rechazado los datos.",
+    "Esta copia no se ha podido restaurar desde Waitron Cloud. Vuelve a intentarlo. Si sigue guardada una restauración anterior en este servidor, se ejecutará la próxima vez que arranque.",
+  "shell.cloud.request_invalid":
+    "Este servidor no ha aceptado estos datos. Revísalos y vuelve a intentarlo.",
 
   "shell.configuration.outdated":
     "Esta exportación de configuración usa un formato anterior que este servidor no puede importar. Actualiza Waitron en el servidor original y descarga una nueva exportación de configuración.",
@@ -546,80 +576,95 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "El servidor no ha respost i la pàgina no pot saber si el pas ha acabat. Comprova que el servidor està encès i connectat a la xarxa i torna-ho a provar.",
 
   "shell.adopt.vault_not_empty":
-    "El servidor nou ja conserva claus per a altres serveis. Si l’uneixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi.",
+    "Aquest servidor no s’ha incorporat perquè té claus desades d’altres serveis que ja no es podrien tornar a llegir després de la incorporació. No s’ha canviat res.",
   "shell.adopt.vault_key_differs":
-    "Els dos servidors tenen un valor diferent per al paràmetre WAITRON_CREDENTIALS_KEY. Després de la unió, el servidor nou no podria obrir les claus que conserva. No s’ha fet cap canvi.",
+    "Aquest servidor no s’ha incorporat perquè el valor de WAITRON_CREDENTIALS_KEY no coincideix amb el del servidor principal. Posa-hi el mateix valor que al servidor principal, reinicia aquest servidor i torna a iniciar la incorporació.",
   "shell.adopt.setting_missing":
-    "Falta el paràmetre {variable} al servidor nou, que el necessita per arrencar després d’unir-se al principal. No s’ha fet cap canvi.",
+    "Aquest servidor no s’ha incorporat perquè falta el paràmetre {variable}, necessari per fer de servidor de reserva d’aquest servidor principal. Afegeix el paràmetre, reinicia aquest servidor i torna a iniciar la incorporació.",
   "shell.adopt.setting_unusable":
-    "Amb el valor de {variable}, el servidor nou no podria arrencar després d’unir-se al principal. No s’ha fet cap canvi.",
+    "Aquest servidor no s’ha incorporat perquè no s’ha pogut reiniciar amb el valor actual de {variable}. Corregeix aquest valor, reinicia el servidor i torna a iniciar la incorporació.",
   "shell.adopt.unreleased_build":
-    "La versió instal·lada de Waitron encara no s’ha publicat i no pot gestionar vendes reals. El servidor principal sí que està destinat a vendes reals. No s’ha fet cap canvi.",
+    "Aquest servidor no s’ha incorporat perquè utilitza una versió no publicada de Waitron i el servidor principal registra vendes reals. Instal·la una versió publicada de Waitron en aquest servidor i torna a iniciar la incorporació.",
   "shell.adopt.environment_mismatch":
-    "El paràmetre WAITRON_ENV té un valor diferent en cada servidor. Un mode és per a vendes reals i l’altre, per a proves. No s’ha fet cap canvi.",
+    "Aquest servidor no s’ha incorporat perquè un servidor està configurat per a vendes reals i l’altre per a proves. Posa a WAITRON_ENV el mateix valor que al servidor principal, reinicia aquest servidor i torna a iniciar la incorporació.",
   "shell.adopt.incomplete":
-    "Un intent anterior d’unir aquest servidor a un restaurant es va aturar a mig fer i el va deixar mig configurat. No es pot completar.",
+    "Un intent anterior d’incorporar aquest servidor a un local s’ha aturat a mig fer i no es pot completar. Prem «Restableix aquest servidor» i torna a iniciar la incorporació.",
 
   "shell.reset.resetting":
-    "El servidor s’està restablint i es reiniciarà. Espera un minut i torna a carregar la pàgina per començar la configuració. Si quan proves d’unir-lo et diu que l’intent anterior es va aturar a mig fer, el restabliment no s’ha fet. Torna a prémer Restableix aquest servidor.",
-  "shell.reset.unavailable": "No hi ha cap unió a mig fer per restablir en el servidor.",
+    "Aquest servidor s’està restablint i es reiniciarà. Espera un minut i prem «Torna a carregar» per començar de nou la configuració. Si encara indica que una incorporació s’ha aturat a mig fer, el servidor no s’ha restablert. Torna a prémer «Restableix aquest servidor».",
+  "shell.reset.unavailable":
+    "Aquest servidor no té cap incorporació pendent i no s’ha restablert res. Prem «Torna a carregar» per veure l’estat actual del servidor.",
 
-  "shell.restore.connection_interrupted": "S’ha perdut la connexió amb el servidor abans d’acabar.",
+  "shell.restore.connection_interrupted":
+    "S’ha perdut la connexió amb el servidor abans d’acabar aquest pas. Comprova que el servidor estigui encès i connectat a la xarxa i torna-ho a provar.",
   "shell.restore.space":
     "El servidor no té prou espai lliure per restaurar la còpia, o no ha pogut mesurar l'espai lliure.",
   "shell.restore.archive_resource_limit":
-    "El servidor no pot copiar o obrir la còpia dins els límits de mida i espai lliure, o no ha pogut mesurar l’espai lliure.",
-  "shell.restore.copy_changed": "El fitxer de còpia de seguretat ha canviat després de revisar-lo.",
+    "La còpia de seguretat és massa gran perquè aquest servidor la pugui obrir o el servidor no ha pogut mesurar l’espai lliure. Torna-ho a provar o tria una altra còpia.",
+  "shell.restore.copy_changed":
+    "Aquest fitxer de còpia de seguretat no és el que has revisat o ha canviat després de la revisió. No s’ha restaurat res. Torna a comprovar les dades de la còpia abans de restaurar-la.",
   "shell.restore.successor_unconfirmed":
-    "No s’ha confirmat que el servidor de substitució estigui apagat definitivament.",
-  "shell.restore.drive_file_unreadable": "No s’ha pogut llegir el fitxer de còpia de seguretat.",
+    "No s’ha restaurat res perquè un altre servidor podria haver substituït aquest. Confirma que el servidor que l’ha substituït estigui apagat definitivament i torna-ho a provar.",
+  "shell.restore.drive_file_unreadable":
+    "Aquest servidor no ha pogut llegir el fitxer de còpia de seguretat. Comprova que la unitat USB continuï connectada al servidor i torna a triar el fitxer.",
   "shell.restore.administrator_password_missing":
-    "La còpia no té cap compte d’administració actiu amb contrasenya.",
-  "shell.restore.manifest_invalid": "El manifest de la còpia de seguretat està malmès o incomplet.",
-  "shell.restore.manifest_unsupported": "La còpia de seguretat té un format no admès.",
+    "Aquesta còpia de seguretat no té cap administrador actiu amb contrasenya i ningú no podria iniciar sessió després de restaurar-la. Tria una altra còpia.",
+  "shell.restore.manifest_invalid":
+    "La llista del contingut d’aquesta còpia de seguretat està malmesa o incompleta i no es pot restaurar la còpia. Tria’n una altra.",
+  "shell.restore.manifest_unsupported":
+    "Aquesta versió de Waitron no pot restaurar còpies de seguretat en aquest format. Tria una altra còpia.",
   "shell.restore.other_version":
-    "El fitxer prové d’una altra versió de Waitron i la versió instal·lada al servidor no el pot restaurar.",
+    "Aquesta versió de Waitron no pot restaurar aquest fitxer de còpia de seguretat. Instal·la l’última versió de Waitron en aquest servidor o tria una altra còpia.",
 
   "shell.bucket.no_answer":
-    "No s’ha pogut restaurar la còpia. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
+    "Aquest servidor no ha confirmat que hagi restaurat aquesta còpia de seguretat. Torna-ho a provar. Si encara hi ha una restauració anterior desada al servidor, s’executarà la pròxima vegada que s’iniciï.",
   "shell.bucket.refused_code":
-    "No s’ha pogut restaurar la còpia. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
-  "shell.bucket.unopenable": "No s’ha pogut obrir la còpia en directe.",
+    "No s’ha restaurat aquesta còpia de seguretat ({code}). Si encara hi ha una restauració anterior desada al servidor, s’executarà la pròxima vegada que s’iniciï.",
+  "shell.bucket.unopenable":
+    "No s’ha pogut obrir la còpia en directe perquè està malmesa o la clau mestra no és la correcta. Comprova la clau mestra i torna-ho a provar.",
   "shell.bucket.other_version":
-    "La còpia de la ubicació de la còpia de seguretat prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar.",
-  "shell.remote.copy_changed": "La còpia ha canviat després de revisar-la.",
-  "shell.bucket.key_or_access": "La ubicació de la còpia de seguretat ha rebutjat la còpia.",
-  "shell.bucket.pointer_missing": "No s’ha trobat cap còpia en aquesta ubicació.",
-  "shell.bucket.pointer_unverified": "No s’ha pogut verificar la signatura de la còpia.",
+    "Aquesta versió de Waitron no pot restaurar la còpia de seguretat d’aquesta ubicació. Instal·la l’última versió de Waitron en aquest servidor o tria una altra còpia.",
+  "shell.remote.copy_changed":
+    "Aquesta còpia de seguretat ha canviat després de la revisió i no s’ha restaurat res. Torna a comprovar les dades de la còpia abans de restaurar-la.",
+  "shell.bucket.key_or_access":
+    "Aquest servidor no ha pogut descarregar la còpia de seguretat d’aquesta ubicació. Comprova les claus d’accés i la clau mestra, assegura’t que el servidor estigui connectat a internet i torna-ho a provar.",
+  "shell.bucket.pointer_missing":
+    "No s’ha trobat cap còpia de seguretat en aquesta ubicació. Comprova les dades de la ubicació i torna-ho a provar.",
+  "shell.bucket.pointer_unverified":
+    "Aquest servidor no ha pogut verificar la signatura de la còpia de seguretat i no s’ha restaurat res. Tria una altra còpia.",
   "shell.bucket.venue_unconfirmed":
-    "La còpia de la ubicació de la còpia de seguretat no indica cap identificador fiscal de l’empresa. No es pot confirmar ni restaurar.",
+    "Aquesta còpia de seguretat no inclou el NIF de l’empresa. El servidor no pot confirmar de qui és ni restaurar-la. Tria una altra còpia.",
   "shell.bucket.pointer_invalid":
-    "El registre de la còpia més recent de la ubicació de la còpia de seguretat està malmès i no permet reconstruir-la. No s’ha fet cap canvi.",
+    "El fitxer que identifica la còpia de seguretat més recent d’aquesta ubicació està malmès i no s’ha restaurat res. Tria una altra còpia.",
   "shell.bucket.integrity_failed":
-    "La còpia descarregada no ha superat les comprovacions. No s’ha fet cap canvi al servidor.",
+    "Aquesta còpia de seguretat no ha superat les comprovacions després de la descàrrega i no s’ha restaurat res. Torna-ho a provar o tria una altra còpia.",
   "shell.bucket.state_missing":
-    "La còpia de la ubicació de la còpia de seguretat no conté la configuració bloquejada del servidor antic. No es pot fer servir per reconstruir el servidor.",
+    "Aquesta còpia de seguretat no inclou la configuració xifrada del servidor anterior i no es pot restaurar. Tria una altra còpia.",
   "shell.bucket.identity_unknown":
-    "La còpia de la ubicació de la còpia de seguretat no indica a quina empresa pertany i no es pot restaurar. No s’ha fet cap canvi al servidor.",
+    "Aquesta còpia de seguretat no indica a quina empresa pertany i no s’ha restaurat res. Tria una altra còpia.",
   "shell.bucket.restore_failed":
-    "No s’ha pogut descarregar la còpia de la ubicació de la còpia de seguretat.",
+    "Aquest servidor no ha pogut obtenir la còpia de seguretat de la ubicació indicada. Comprova que el servidor estigui connectat a internet i torna-ho a provar.",
   "shell.bucket.request_failed":
-    "La ubicació de la còpia de seguretat no ha respost o ha denegat l’accés.",
+    "Aquest servidor no ha rebut cap resposta vàlida de la ubicació de la còpia de seguretat. Comprova les dades i les claus de la ubicació, assegura’t que el servidor estigui connectat a internet i torna-ho a provar.",
   "shell.bucket.disk_full":
     "El disc del servidor s’ha omplert durant la descàrrega de la còpia. No s’ha fet cap canvi al servidor.",
   "shell.bucket.already_provisioning":
     "El servidor està ocupat amb un altre pas de configuració i no ha atès la petició. Espera que acabi i torna-ho a provar.",
-  "shell.bucket.request_invalid": "El servidor ha rebutjat les dades.",
+  "shell.bucket.request_invalid":
+    "Aquest servidor no ha acceptat aquestes dades. Comprova-les i torna-ho a provar.",
 
   "shell.cloud.other_version":
-    "La còpia prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar.",
+    "Aquesta versió de Waitron no pot restaurar aquesta còpia de seguretat de Waitron Cloud. Instal·la l’última versió de Waitron en aquest servidor o tria una altra còpia.",
   "shell.cloud.unopenable":
-    "No s’ha pogut obrir la còpia. Està malmesa o no es pot obrir amb la clau de xifratge que Waitron Cloud en conserva.",
-  "shell.cloud.environment_mismatch": "Aquesta còpia és d’un local en un altre mode.",
-  "shell.cloud.unavailable": "La recuperació des de Cloud no està disponible.",
+    "No s’ha pogut obrir aquesta còpia de seguretat perquè està malmesa o la clau que en conserva Waitron Cloud és incorrecta. Tria una altra còpia.",
+  "shell.cloud.environment_mismatch":
+    "La còpia de seguretat i aquest servidor no són compatibles perquè un dels dos és per a vendes reals i l’altre per a proves. Tria una còpia compatible amb aquest servidor.",
+  "shell.cloud.unavailable":
+    "Aquest servidor no ha pogut completar la sol·licitud a Waitron Cloud. Comprova que el servidor estigui connectat a internet i torna-ho a provar.",
   "shell.cloud.restore_unavailable":
-    "La recuperació des de Cloud no està disponible. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
-  "shell.cloud.request_invalid": "El servidor ha rebutjat les dades.",
+    "No s’ha pogut restaurar aquesta còpia de seguretat des de Waitron Cloud. Torna-ho a provar. Si encara hi ha una restauració anterior desada al servidor, s’executarà la pròxima vegada que s’iniciï.",
+  "shell.cloud.request_invalid":
+    "Aquest servidor no ha acceptat aquestes dades. Comprova-les i torna-ho a provar.",
 
   "shell.configuration.outdated":
     "Aquesta exportació de configuració fa servir un format antic que aquest servidor no pot importar. Actualitza Waitron al servidor original i descarrega una nova exportació de configuració.",
@@ -737,8 +782,6 @@ export const shellValencia = {
     "No s’ha importat esta exportació de configuració perquè l’adreça electrònica de privadesa és massa llarga. Escurça-la al servidor original i descarrega una nova exportació de configuració.",
   "shell.restore.space":
     "El servidor no té prou espai lliure per a restaurar la còpia, o no ha pogut mesurar l'espai lliure.",
-  "shell.restore.successor_unconfirmed":
-    "No s’ha confirmat que el servidor de substitució estiga apagat definitivament.",
   "shell.problem_report.scope":
     "Guarda només l’activitat d’este navegador en un fitxer que et quedes tu. No es guarda res al servidor ni s’envia enlloc.",
   "shell.problem_report.warning":
@@ -767,18 +810,85 @@ export const shellValencia = {
   "shell.provision.throwaway_refused":
     "El servidor està preparat per a vendes reals i no hi ha disponibles les opcions Demostració i Prepara el teu restaurant. Torna a carregar la pàgina i tria una altra opció.",
   "shell.adopt.vault_not_empty":
-    "El servidor nou ja conserva claus per a altres serveis. Si l’unixes, les claus deixaran de ser llegibles de manera definitiva. No s’ha fet cap canvi.",
+    "Este servidor no s’ha incorporat perquè té claus guardades d’altres serveis que ja no es podrien tornar a llegir després de la incorporació. No s’ha canviat res.",
+  "shell.adopt.vault_key_differs":
+    "Este servidor no s’ha incorporat perquè el valor de WAITRON_CREDENTIALS_KEY no coincidix amb el del servidor principal. Posa-hi el mateix valor que al servidor principal, reinicia este servidor i torna a iniciar la incorporació.",
   "shell.adopt.setting_missing":
-    "Falta el paràmetre {variable} al servidor nou, que el necessita per a arrencar després d’unir-se al principal. No s’ha fet cap canvi.",
+    "Este servidor no s’ha incorporat perquè falta el paràmetre {variable}, necessari per a fer de servidor de reserva d’este servidor principal. Afig el paràmetre, reinicia este servidor i torna a iniciar la incorporació.",
+  "shell.adopt.setting_unusable":
+    "Este servidor no s’ha incorporat perquè no s’ha pogut reiniciar amb el valor actual de {variable}. Corregix este valor, reinicia el servidor i torna a iniciar la incorporació.",
+  "shell.adopt.unreleased_build":
+    "Este servidor no s’ha incorporat perquè utilitza una versió no publicada de Waitron i el servidor principal registra vendes reals. Instal·la una versió publicada de Waitron en este servidor i torna a iniciar la incorporació.",
+  "shell.adopt.environment_mismatch":
+    "Este servidor no s’ha incorporat perquè un servidor està configurat per a vendes reals i l’altre per a proves. Posa a WAITRON_ENV el mateix valor que al servidor principal, reinicia este servidor i torna a iniciar la incorporació.",
   "shell.adopt.incomplete":
-    "Un intent anterior d’unir este servidor a un restaurant es va parar a mitjan procés i el va deixar mig configurat. No es pot completar.",
+    "Un intent anterior d’incorporar este servidor a un local s’ha aturat a mig fer i no es pot completar. Prem «Restablix este servidor» i torna a iniciar la incorporació.",
   "shell.reset.resetting":
-    "El servidor s’està restablint i es reiniciarà. Espera un minut i torna a carregar la pàgina per a començar la configuració. Si el nou intent d’unir el servidor indica que l’anterior es va parar a mitjan procés, el restabliment no s’ha fet. Torna a prémer Restablix este servidor.",
-  "shell.reset.unavailable": "No hi ha cap unió a mig fer per a restablir en el servidor.",
+    "Este servidor s’està restablint i es reiniciarà. Espera un minut i prem «Torna a carregar» per a començar de nou la configuració. Si encara indica que una incorporació s’ha aturat a mig fer, el servidor no s’ha restablit. Torna a prémer «Restablix este servidor».",
+  "shell.reset.unavailable":
+    "Este servidor no té cap incorporació pendent i no s’ha restablit res. Prem «Torna a carregar» per a vore l’estat actual del servidor.",
+  "shell.restore.connection_interrupted":
+    "S’ha perdut la connexió amb el servidor abans d’acabar este pas. Comprova que el servidor estiga encés i connectat a la xarxa i torna-ho a provar.",
+  "shell.restore.archive_resource_limit":
+    "La còpia de seguretat és massa gran perquè este servidor la puga obrir o el servidor no ha pogut mesurar l’espai lliure. Torna-ho a provar o tria una altra còpia.",
+  "shell.restore.copy_changed":
+    "Este fitxer de còpia de seguretat no és el que has revisat o ha canviat després de la revisió. No s’ha restaurat res. Torna a comprovar les dades de la còpia abans de restaurar-la.",
+  "shell.restore.successor_unconfirmed":
+    "No s’ha restaurat res perquè un altre servidor podria haver substituït este. Confirma que el servidor que l’ha substituït estiga apagat definitivament i torna-ho a provar.",
+  "shell.restore.drive_file_unreadable":
+    "Este servidor no ha pogut llegir el fitxer de còpia de seguretat. Comprova que la unitat USB continue connectada al servidor i torna a triar el fitxer.",
+  "shell.restore.administrator_password_missing":
+    "Esta còpia de seguretat no té cap administrador actiu amb contrasenya i ningú no podria iniciar sessió després de restaurar-la. Tria una altra còpia.",
+  "shell.restore.manifest_invalid":
+    "La llista del contingut d’esta còpia de seguretat està danyada o incompleta i no es pot restaurar la còpia. Tria’n una altra.",
+  "shell.restore.manifest_unsupported":
+    "Esta versió de Waitron no pot restaurar còpies de seguretat en este format. Tria una altra còpia.",
+  "shell.restore.other_version":
+    "Esta versió de Waitron no pot restaurar este fitxer de còpia de seguretat. Instal·la l’última versió de Waitron en este servidor o tria una altra còpia.",
+  "shell.bucket.no_answer":
+    "Este servidor no ha confirmat que haja restaurat esta còpia de seguretat. Torna-ho a provar. Si encara hi ha una restauració anterior guardada al servidor, s’executarà la pròxima vegada que s’inicie.",
+  "shell.bucket.refused_code":
+    "No s’ha restaurat esta còpia de seguretat ({code}). Si encara hi ha una restauració anterior guardada al servidor, s’executarà la pròxima vegada que s’inicie.",
+  "shell.bucket.unopenable":
+    "No s’ha pogut obrir la còpia en directe perquè està danyada o la clau mestra no és la correcta. Comprova la clau mestra i torna-ho a provar.",
+  "shell.bucket.other_version":
+    "Esta versió de Waitron no pot restaurar la còpia de seguretat d’esta ubicació. Instal·la l’última versió de Waitron en este servidor o tria una altra còpia.",
+  "shell.remote.copy_changed":
+    "Esta còpia de seguretat ha canviat després de la revisió i no s’ha restaurat res. Torna a comprovar les dades de la còpia abans de restaurar-la.",
+  "shell.bucket.key_or_access":
+    "Este servidor no ha pogut descarregar la còpia de seguretat d’esta ubicació. Comprova les claus d’accés i la clau mestra, assegura’t que el servidor estiga connectat a internet i torna-ho a provar.",
+  "shell.bucket.pointer_missing":
+    "No s’ha trobat cap còpia de seguretat en esta ubicació. Comprova les dades de la ubicació i torna-ho a provar.",
+  "shell.bucket.pointer_unverified":
+    "Este servidor no ha pogut verificar la signatura de la còpia de seguretat i no s’ha restaurat res. Tria una altra còpia.",
+  "shell.bucket.venue_unconfirmed":
+    "Esta còpia de seguretat no inclou el NIF de l’empresa. El servidor no pot confirmar de qui és ni restaurar-la. Tria una altra còpia.",
+  "shell.bucket.pointer_invalid":
+    "El fitxer que identifica la còpia de seguretat més recent d’esta ubicació està danyat i no s’ha restaurat res. Tria una altra còpia.",
+  "shell.bucket.integrity_failed":
+    "Esta còpia de seguretat no ha superat les comprovacions després de la descàrrega i no s’ha restaurat res. Torna-ho a provar o tria una altra còpia.",
   "shell.bucket.state_missing":
-    "La còpia de la ubicació de la còpia de seguretat no conté la configuració bloquejada del servidor antic. No es pot fer servir per a reconstruir el servidor.",
-  "shell.cloud.environment_mismatch": "Esta còpia és d’un local en un altre mode.",
-  "shell.bucket.pointer_missing": "No s’ha trobat cap còpia en esta ubicació.",
+    "Esta còpia de seguretat no inclou la configuració xifrada del servidor anterior i no es pot restaurar. Tria una altra còpia.",
+  "shell.bucket.identity_unknown":
+    "Esta còpia de seguretat no indica a quina empresa pertany i no s’ha restaurat res. Tria una altra còpia.",
+  "shell.bucket.restore_failed":
+    "Este servidor no ha pogut obtindre la còpia de seguretat de la ubicació indicada. Comprova que el servidor estiga connectat a internet i torna-ho a provar.",
+  "shell.bucket.request_failed":
+    "Este servidor no ha rebut cap resposta vàlida de la ubicació de la còpia de seguretat. Comprova les dades i les claus de la ubicació, assegura’t que el servidor estiga connectat a internet i torna-ho a provar.",
+  "shell.bucket.request_invalid":
+    "Este servidor no ha acceptat estes dades. Comprova-les i torna-ho a provar.",
+  "shell.cloud.other_version":
+    "Esta versió de Waitron no pot restaurar esta còpia de seguretat de Waitron Cloud. Instal·la l’última versió de Waitron en este servidor o tria una altra còpia.",
+  "shell.cloud.unopenable":
+    "No s’ha pogut obrir esta còpia de seguretat perquè està danyada o la clau que en conserva Waitron Cloud és incorrecta. Tria una altra còpia.",
+  "shell.cloud.environment_mismatch":
+    "La còpia de seguretat i este servidor no són compatibles perquè un dels dos és per a vendes reals i l’altre per a proves. Tria una còpia compatible amb este servidor.",
+  "shell.cloud.unavailable":
+    "Este servidor no ha pogut completar la sol·licitud a Waitron Cloud. Comprova que el servidor estiga connectat a internet i torna-ho a provar.",
+  "shell.cloud.restore_unavailable":
+    "No s’ha pogut restaurar esta còpia de seguretat des de Waitron Cloud. Torna-ho a provar. Si encara hi ha una restauració anterior guardada al servidor, s’executarà la pròxima vegada que s’inicie.",
+  "shell.cloud.request_invalid":
+    "Este servidor no ha acceptat estes dades. Comprova-les i torna-ho a provar.",
   "shell.review.request_invalid":
     "Este servidor no ha acceptat estes dades. Revisa-les i torna-ho a provar.",
   "shell.review.request_invalid_field":

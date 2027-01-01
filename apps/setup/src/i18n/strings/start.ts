@@ -28,28 +28,37 @@ export const startEn = {
   "emergency.use_authenticator": "Use an authenticator code",
   "emergency.sign_in": "Sign in",
   "emergency.invalid": "The email, password or code is incorrect.",
-  "emergency.permission": "Your role does not allow you to start the venue on another machine.",
-  "emergency.expired": "Your sign-in has expired. Nothing was started.",
-  "emergency.throttled": "Too many sign-in attempts.",
+  "emergency.permission":
+    "Your account isn't allowed to start the venue on another machine. Sign in with another account.",
+  "emergency.expired":
+    "Your sign-in has expired, and the venue hasn't been started. Sign in again.",
+  "emergency.throttled": "Too many sign-in attempts. Wait one minute, then try again.",
   "emergency.copy_failed": "This copy could not be loaded.",
-  "emergency.session_failed": "This page could not check whether you are signed in.",
+  "emergency.session_failed":
+    "This page couldn't check whether you're already signed in. Try again, or sign in below.",
   "emergency.waiting": "Still waiting for Waitron Cloud…",
   "emergency.unavailable": "Request unsuccessful, please try again.",
   "emergency.account": "Sign in to the owner’s Cloud account",
   "emergency.not_started":
-    "The venue has not been started here. Declaration and activation are not available yet.",
+    "The venue hasn't been started in Waitron Cloud. Starting it from this page isn't available yet.",
   "emergency.actor": "Signed in as {name}.",
   "emergency.stops": "This copy stops by",
   "emergency.sign_out": "Sign out",
   "emergency.source_contact": "Cloud last heard from the old box at",
   "emergency.source_contact_unknown": "Cloud does not know when it last heard from the old box.",
-  "emergency.status_unavailable": "Cloud status is unavailable.",
-  "emergency.status_source_recent": "Cloud reported recent contact with the old box.",
-  "emergency.status_setting_off": "Emergency start is switched off.",
-  "emergency.status_level_inactive": "Emergency start needs an active Connected plan.",
-  "emergency.status_no_payment_method": "Emergency start needs a payment method.",
+  "emergency.status_unavailable":
+    "This page couldn't check whether Waitron Cloud can start this venue. Try again.",
+  "emergency.status_source_recent":
+    "Waitron Cloud heard from the old box recently, so it can't start this venue yet. Check whether the old box is still working.",
+  "emergency.status_setting_off":
+    "Emergency start is switched off for this venue, so Waitron Cloud can't start it.",
+  "emergency.status_level_inactive":
+    "Waitron Cloud can't start this venue, because emergency start needs an active Connected plan.",
+  "emergency.status_no_payment_method":
+    "Waitron Cloud can't start this venue, because emergency start needs a payment method in the owner's Cloud account.",
   "emergency.status_not_provisioned": "Cloud cannot start this venue yet.",
-  "emergency.status_state_not_ready": "Cloud could not check whether emergency start is available.",
+  "emergency.status_state_not_ready":
+    "Waitron Cloud couldn't check whether emergency start is available for this venue. Press Check again.",
   "emergency.check_status": "Check again",
 
   "connection.heading": "Is this page secure?",
@@ -84,9 +93,9 @@ export const startEn = {
   "connect.no": "No",
   "connect.try_again": "Try again",
   "connect.finish.bundle_fetch_failed":
-    "This box could not get a copy from the main box that checks out, so nothing was installed.",
+    "This box couldn't get a copy of the venue's data from the main box that passed its checks, so nothing was installed. Ensure that both boxes are online and can talk to each other, then press Try again.",
   "connect.confirm.bundle_fetch_failed":
-    "This box got no usable answer from the main box to its Join.",
+    "This box didn't get a usable reply from the main box after you pressed Join. Ensure that both boxes are online and can talk to each other, then press Join again.",
   "connect.waiting.open_link": "Open the Servers page on the main box",
   "connect.waiting.open_after": " and choose Check beside this box's request.",
   "connect.waiting.lead": "Does the main box show this code?",
@@ -95,52 +104,63 @@ export const startEn = {
   "connect.approved": "The main box added this box.",
   "connect.approved.finishing": "This box is finishing joining…",
   "connect.elsewhere":
-    "A join was started from another page or device. This page cannot show its code.",
+    "This box started joining from another page or device, so this page can't show the join code. Continue there, or press Start again to begin here.",
   "connect.replaced":
-    "This page's join was ended from another page or device, so its code no longer counts.",
-  "connect.ended.dismissed": "On the main box, this request was dismissed or answered No.",
+    "This page no longer has this join. It may have been ended or replaced from another page or device, or this box may have restarted. Press Start again to get a new join code.",
+  "connect.ended.dismissed":
+    "This join was refused on the main box: someone dismissed the request or pressed No. Press Start again to ask again.",
   "connect.ended.cancelled":
-    "This request was cancelled, so its code no longer counts and nothing was sent.",
+    "This join was cancelled, so this join code no longer works and no data was sent. Press Start again to get a new one.",
   "connect.ended.stopped":
-    "The main box stopped partway through approving this box, so nothing was installed.",
-  "connect.ended.membership_full": "The main box's list of boxes is full.",
+    "The main box couldn't finish adding this box, so nothing was installed. On the main box's Servers page, choose Remove from venue if this box appears there, then press Start again here.",
+  "connect.ended.membership_full":
+    "The main box's list of boxes is full, so this box couldn't join. On the main box's Servers page, choose Clear from list for a box that was removed, then press Start again here.",
   "connect.ended.unknown":
-    "The main box ended this request, so its code no longer counts and nothing was sent.",
-  "connect.ended.code_taken": "The join code is already in use.",
-  "connect.ended.invalid": "The main box could not read this box's request.",
-  "connect.failed": "This join stopped, so its code no longer counts and nothing was sent.",
+    "The main box ended this join, so this join code no longer works and no data was sent. Press Start again to get a new one.",
+  "connect.ended.code_taken":
+    "Another box is already using this join code. Press Start again to get a new one.",
+  "connect.ended.invalid":
+    "The main box didn't accept a message from this box, so the main box ended this join. Press Start again to begin a new one.",
+  "connect.failed":
+    "This join stopped, so this join code no longer works and no data was sent. Press Start again to get a new one.",
   "connect.failed.not_found":
-    "The main box no longer has this request: it ran out of time or the main box restarted.",
+    "The main box no longer has this box's request, because it expired or ended, or the main box restarted. Press Start again to send a new one.",
   "connect.failed.copy_invalid":
-    "The main box approved this box, but the copy it sent did not check out, so nothing was installed.",
-  "connect.refusal.join_invalid": "The main box could not read this box's request.",
+    "The main box approved this box, but this box couldn't use the main box's reply, so nothing was installed. Press Start again to try again.",
+  "connect.refusal.join_invalid":
+    "This join couldn't continue, because one box didn't accept a message from the other box. Try again.",
   "connect.refusal.join_not_found":
-    "The main box no longer has this request: it ran out of time or the main box restarted.",
+    "The main box no longer has this box's request, because it expired or ended, or the main box restarted. Start the join again.",
   "connect.refusal.join_address_mismatch":
-    "The main box received this box's request from a network address this box does not have, so something on the network may be passing it on.",
-  "connect.refusal.join_code_taken": "The join code is already in use.",
+    "The main box received this box's request from a network address that isn't this box's, so another device may be passing on its traffic. Connect both boxes directly to the venue's network, then try again.",
+  "connect.refusal.join_code_taken":
+    "Another box is already using this join code. Try again to get a new one.",
   "connect.refusal.join_full_address":
-    "The main box has had too many requests from this box's address in the last minute.",
+    "The main box has had too many requests from this box in the last minute. Wait a minute, then try again.",
   "connect.refusal.join_full_network":
-    "The main box has had too many requests to join from the network in the last minute.",
-  "connect.refusal.join_full_listed": "The main box already has {max} other boxes asking to join.",
+    "The main box has had too many requests to join from this network in the last minute. Wait a minute, then try again.",
+  "connect.refusal.join_full_listed":
+    "{max} other boxes are already asking to join the main box, which is the limit. Answer or dismiss them on the main box's Servers page, then try again.",
   "connect.refusal.join_full_recent":
-    "The main box has had {max} requests to join in the last {minutes} minutes, counting ones ended by No or Start again, which its Servers page no longer lists. The limit clears by {retryAt}.",
+    "The main box has had {max} requests to join in the last {minutes} minutes, which is the limit. That includes requests that have already ended. Try again after {retryAt}.",
   "connect.refusal.join_waiting":
-    "This box is already waiting to join, or is still ending its last request.",
+    "This box is already asking to join, or is still ending its last request. Press Start again to end it and begin a new one.",
   "connect.refusal.join_approving":
-    "The main box is already adding this box, so the request cannot be ended from here.",
-  "connect.refusal.join_in_use": "This box's join is open on another page or device right now.",
+    "The main box has already started adding this box, so this join can't be cancelled here now. Wait for this page to show the result. If this box then appears on the main box's Servers page, choose Remove from venue there.",
+  "connect.refusal.join_in_use":
+    "This box is already joining from another page or device. Continue there, or press Start again to begin here.",
   "connect.refusal.join_handle_invalid":
-    "This join was started on another page or device, so this page cannot finish it.",
-  "connect.refusal.unreachable": "This box got no usable answer from the main box at that address.",
+    "This page no longer has this join, so this page can't finish it. If you continued on another page or device, finish there. Otherwise, start the join again.",
+  "connect.refusal.unreachable":
+    "This box didn't get a usable reply from the main box at this address. Check the address, and ensure that both boxes are online and can talk to each other, then try again.",
   "connect.refusal.clocks_apart":
-    "The two boxes' clocks are more than 10 minutes apart (the main box reads {primaryAt}, this box {standbyAt}).",
+    "This box couldn't join, because its clock and the main box's are 10 minutes or more apart (the main box reads {primaryAt}, this box {standbyAt}). Correct the clock that is wrong, then try again.",
   "connect.refusal.name_taken":
-    "This box picked a name another box of the venue already uses. Nothing was changed.",
+    "This box chose a name that another box in this venue already uses, so nothing was changed. Start the join again: this box will choose another name.",
   "connect.refusal.insecure":
-    "This page is not using a secure connection, so this box will not join from it.",
-  "connect.refusal.adopt_incomplete": "An earlier join of this box stopped partway.",
+    "This page isn't using a secure connection, so this box can't join from it. Open this page at an address that starts with https://, then try again.",
+  "connect.refusal.adopt_incomplete":
+    "An earlier join of this box stopped partway, so this box can't join until it's reset. Reload this page to reset it.",
   "connect.refusal.generic": "Request unsuccessful, please try again.",
 
   "mode.heading": "Set up this box",
@@ -192,7 +212,8 @@ export const startEn = {
   "successor.unknown": "If there is a replacement box, it is switched off for good.",
   "successor.gone": "The replacement box{id} is switched off for good.",
   "old_box.wrote_at": "A box of this restaurant was still running on {time}.",
-  "old_box.still_running": "The other box is still running.",
+  "old_box.still_running":
+    "The other box may still be running, because the time of its last activity has changed since this page last checked. Ensure that the other box is switched off before you restore this box as the main box.",
   "old_box.consequence": "If two boxes sell, it cannot be undone.",
 
   // The message's 120 is `NOMBRE_RAZON_MAX` (`packages/fiscal-verifactu/src/venue-fields.ts`).
@@ -233,29 +254,37 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "emergency.use_authenticator": "Usar un código del autenticador",
   "emergency.sign_in": "Iniciar sesión",
   "emergency.invalid": "El correo, la contraseña o el código son incorrectos.",
-  "emergency.permission": "Tu rol no permite iniciar el local en otro servidor.",
-  "emergency.expired": "Tu sesión ha caducado. No se ha iniciado nada.",
-  "emergency.throttled": "Demasiados intentos de acceso.",
+  "emergency.permission":
+    "Tu cuenta no tiene permiso para iniciar el local en otra máquina. Entra con otra cuenta.",
+  "emergency.expired":
+    "Tu sesión ha caducado y el local no se ha iniciado. Vuelve a iniciar sesión.",
+  "emergency.throttled": "Demasiados intentos de acceso. Espera un minuto y vuelve a intentarlo.",
   "emergency.copy_failed": "No se pudo cargar esta copia.",
-  "emergency.session_failed": "Esta página no pudo comprobar si ya has iniciado sesión.",
+  "emergency.session_failed":
+    "Esta página no ha podido comprobar si ya has iniciado sesión. Vuelve a intentarlo o inicia sesión abajo.",
   "emergency.waiting": "Esperando a Waitron Cloud…",
   "emergency.unavailable": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "emergency.account": "Entrar en la cuenta del propietario en Cloud",
   "emergency.not_started":
-    "El local no se ha iniciado aquí. La declaración y la activación aún no están disponibles.",
+    "El local no se ha iniciado en Waitron Cloud. Todavía no se puede iniciar desde esta página.",
   "emergency.actor": "Sesión iniciada como {name}.",
   "emergency.stops": "Esta copia se detiene como máximo el",
   "emergency.sign_out": "Cerrar sesión",
   "emergency.source_contact": "Último contacto de Cloud con el servidor anterior:",
   "emergency.source_contact_unknown": "Se desconoce el último contacto con el servidor anterior.",
-  "emergency.status_unavailable": "No se pudo consultar el estado en Cloud.",
-  "emergency.status_source_recent": "Cloud detectó contacto reciente con el servidor anterior.",
-  "emergency.status_setting_off": "El arranque de emergencia está desactivado.",
-  "emergency.status_level_inactive": "El arranque de emergencia necesita un plan Conectado activo.",
-  "emergency.status_no_payment_method": "El arranque de emergencia necesita un método de pago.",
+  "emergency.status_unavailable":
+    "Esta página no ha podido comprobar si Waitron Cloud puede iniciar este local. Vuelve a intentarlo.",
+  "emergency.status_source_recent":
+    "Waitron Cloud ha recibido noticias del servidor anterior hace poco, así que todavía no puede iniciar este local. Comprueba si el servidor anterior sigue funcionando.",
+  "emergency.status_setting_off":
+    "El arranque de emergencia está desactivado para este local, así que Waitron Cloud no puede iniciarlo.",
+  "emergency.status_level_inactive":
+    "Waitron Cloud no puede iniciar este local, porque el arranque de emergencia necesita un plan Conectado activo.",
+  "emergency.status_no_payment_method":
+    "Waitron Cloud no puede iniciar este local, porque el arranque de emergencia necesita un método de pago en la cuenta del propietario en Cloud.",
   "emergency.status_not_provisioned": "Cloud aún no puede iniciar este local.",
   "emergency.status_state_not_ready":
-    "Cloud no pudo comprobar si el arranque de emergencia está disponible.",
+    "Waitron Cloud no ha podido comprobar si el arranque de emergencia está disponible para este local. Pulsa «Volver a comprobar».",
   "emergency.check_status": "Volver a comprobar",
 
   "connection.heading": "¿Es segura esta página?",
@@ -291,9 +320,9 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "connect.no": "No",
   "connect.try_again": "Volver a intentar",
   "connect.finish.bundle_fetch_failed":
-    "Este servidor no ha podido obtener del servidor principal una copia que supere la comprobación, así que no se ha instalado nada.",
+    "Este servidor no ha podido obtener del servidor principal una copia de los datos del local que superara las comprobaciones, así que no se ha instalado nada. Asegúrate de que los dos servidores estén conectados y puedan comunicarse, y pulsa «Volver a intentar».",
   "connect.confirm.bundle_fetch_failed":
-    "Este servidor no ha recibido una respuesta útil del servidor principal a su Unirse.",
+    "Este servidor no ha recibido una respuesta válida del servidor principal después de pulsar «Unirse». Asegúrate de que los dos servidores estén conectados y puedan comunicarse, y vuelve a pulsar «Unirse».",
   "connect.waiting.open_link": "Abre la página Servidores del servidor principal",
   "connect.waiting.open_after": " y elige Comprobar junto a la solicitud de este servidor.",
   "connect.waiting.lead": "¿El servidor principal muestra este código?",
@@ -302,57 +331,63 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "connect.approved": "El servidor principal ha añadido este servidor.",
   "connect.approved.finishing": "Este servidor está terminando de unirse…",
   "connect.elsewhere":
-    "Se empezó una unión desde otra página o dispositivo. Esta página no puede mostrar su código.",
+    "Este servidor empezó a unirse desde otra página o dispositivo, así que esta página no puede mostrar el código de unión. Continúa allí o pulsa «Empezar de nuevo» para hacerlo aquí.",
   "connect.replaced":
-    "La unión de esta página se terminó desde otra página o dispositivo, así que su código ya no vale.",
+    "Esta página ya no tiene esta unión. Puede que se haya terminado o sustituido desde otra página o dispositivo, o que este servidor se haya reiniciado. Pulsa «Empezar de nuevo» para obtener otro código de unión.",
   "connect.ended.dismissed":
-    "En el servidor principal se descartó esta solicitud o se respondió No.",
+    "Esta unión se ha rechazado en el servidor principal: alguien descartó la solicitud o pulsó «No». Pulsa «Empezar de nuevo» para volver a pedirlo.",
   "connect.ended.cancelled":
-    "Esta solicitud se canceló, así que su código ya no vale y no se ha enviado nada.",
+    "Esta unión se ha cancelado, así que este código de unión ya no sirve y no se ha enviado ningún dato. Pulsa «Empezar de nuevo» para obtener otro.",
   "connect.ended.stopped":
-    "El servidor principal se detuvo a medias al aprobar este servidor, así que no se ha instalado nada.",
-  "connect.ended.membership_full": "La lista de servidores del servidor principal está llena.",
+    "El servidor principal no ha podido terminar de añadir este servidor, así que no se ha instalado nada. En la página Servidores del servidor principal, elige «Retirar del local» si aparece este servidor y pulsa aquí «Empezar de nuevo».",
+  "connect.ended.membership_full":
+    "La lista de servidores del servidor principal está llena, así que este servidor no ha podido unirse. En la página Servidores del servidor principal, elige «Quitar de la lista» en un servidor retirado y pulsa aquí «Empezar de nuevo».",
   "connect.ended.unknown":
-    "El servidor principal terminó esta solicitud, así que su código ya no vale y no se ha enviado nada.",
-  "connect.ended.code_taken": "El código de unión ya está en uso.",
-  "connect.ended.invalid": "El servidor principal no ha podido leer la solicitud de este servidor.",
-  "connect.failed": "Esta unión se detuvo, así que su código ya no vale y no se ha enviado nada.",
+    "El servidor principal ha terminado esta unión, así que este código de unión ya no sirve y no se ha enviado ningún dato. Pulsa «Empezar de nuevo» para obtener otro.",
+  "connect.ended.code_taken":
+    "Otro servidor ya está usando este código de unión. Pulsa «Empezar de nuevo» para obtener otro.",
+  "connect.ended.invalid":
+    "El servidor principal no ha aceptado un mensaje de este servidor, así que ha terminado esta unión. Pulsa «Empezar de nuevo» para empezar otra.",
+  "connect.failed":
+    "Esta unión se ha detenido, así que este código de unión ya no sirve y no se ha enviado ningún dato. Pulsa «Empezar de nuevo» para obtener otro.",
   "connect.failed.not_found":
-    "El servidor principal ya no tiene esta solicitud: se agotó el tiempo o se reinició.",
+    "El servidor principal ya no tiene la solicitud de este servidor, porque caducó o terminó, o porque el servidor principal se reinició. Pulsa «Empezar de nuevo» para enviar otra.",
   "connect.failed.copy_invalid":
-    "El servidor principal aprobó este servidor, pero la copia que envió no ha superado la comprobación, así que no se ha instalado nada.",
+    "El servidor principal aprobó este servidor, pero este servidor no ha podido usar la respuesta del principal, así que no se ha instalado nada. Pulsa «Empezar de nuevo» para volver a intentarlo.",
   "connect.refusal.join_invalid":
-    "El servidor principal no ha podido leer la solicitud de este servidor.",
+    "Esta unión no ha podido continuar, porque uno de los servidores no ha aceptado un mensaje del otro. Vuelve a intentarlo.",
   "connect.refusal.join_not_found":
-    "El servidor principal ya no tiene esta solicitud: se agotó el tiempo o se reinició.",
+    "El servidor principal ya no tiene la solicitud de este servidor, porque caducó o terminó, o porque el servidor principal se reinició. Empieza la unión de nuevo.",
   "connect.refusal.join_address_mismatch":
-    "El servidor principal recibió la solicitud de este servidor desde una dirección de red que este servidor no tiene, así que algo en la red podría estar reenviándola.",
-  "connect.refusal.join_code_taken": "El código de unión ya está en uso.",
+    "El servidor principal ha recibido la solicitud de este servidor desde una dirección de red que no es la suya, así que puede que otro dispositivo esté reenviando su tráfico. Conecta los dos servidores directamente a la red del local y vuelve a intentarlo.",
+  "connect.refusal.join_code_taken":
+    "Otro servidor ya está usando este código de unión. Vuelve a intentarlo para obtener otro.",
   "connect.refusal.join_full_address":
-    "El servidor principal ha recibido demasiadas solicitudes desde la dirección de este servidor en el último minuto.",
+    "El servidor principal ha recibido demasiadas solicitudes de este servidor en el último minuto. Espera un minuto y vuelve a intentarlo.",
   "connect.refusal.join_full_network":
-    "El servidor principal ha recibido demasiadas solicitudes para unirse desde la red en el último minuto.",
+    "El servidor principal ha recibido demasiadas solicitudes de unión desde esta red en el último minuto. Espera un minuto y vuelve a intentarlo.",
   "connect.refusal.join_full_listed":
-    "Ya hay otros {max} servidores pidiendo unirse al servidor principal.",
+    "Ya hay otros {max} servidores pidiendo unirse al servidor principal, que es el límite. Respóndelos o descártalos en la página Servidores del servidor principal y vuelve a intentarlo.",
   "connect.refusal.join_full_recent":
-    "El servidor principal ha recibido {max} solicitudes para unirse en los últimos {minutes} minutos, contando las terminadas con No o Empezar de nuevo, que su página Servidores ya no muestra. El límite se libera a más tardar el {retryAt}.",
+    "El servidor principal ha recibido {max} solicitudes de unión en los últimos {minutes} minutos, que es el límite. Incluye las solicitudes que ya han terminado. Vuelve a intentarlo después del {retryAt}.",
   "connect.refusal.join_waiting":
-    "Este servidor ya está esperando para unirse, o todavía está terminando su última solicitud.",
+    "Este servidor ya está pidiendo unirse o todavía está terminando su última solicitud. Pulsa «Empezar de nuevo» para terminarla y empezar otra.",
   "connect.refusal.join_approving":
-    "El servidor principal ya está añadiendo este servidor, así que la solicitud no se puede terminar desde aquí.",
+    "El servidor principal ya ha empezado a añadir este servidor, así que ahora no se puede cancelar esta unión desde aquí. Espera a que esta página muestre el resultado. Si después este servidor aparece en la página Servidores del servidor principal, elige allí «Retirar del local».",
   "connect.refusal.join_in_use":
-    "La unión de este servidor está abierta ahora en otra página o dispositivo.",
+    "Este servidor ya se está uniendo desde otra página o dispositivo. Continúa allí o pulsa «Empezar de nuevo» para hacerlo aquí.",
   "connect.refusal.join_handle_invalid":
-    "Esta unión se empezó en otra página o dispositivo, así que esta página no puede terminarla.",
+    "Esta página ya no tiene esta unión, así que no puede terminarla. Si continuaste en otra página o dispositivo, termínala allí. Si no, empieza la unión de nuevo.",
   "connect.refusal.unreachable":
-    "Este servidor no ha recibido una respuesta útil del servidor principal en esa dirección.",
+    "Este servidor no ha recibido una respuesta válida del servidor principal en esta dirección. Comprueba la dirección, asegúrate de que los dos servidores estén conectados y puedan comunicarse, y vuelve a intentarlo.",
   "connect.refusal.clocks_apart":
-    "Los relojes de los dos servidores tienen más de 10 minutos de diferencia (el principal marca {primaryAt}, este servidor {standbyAt}).",
+    "Este servidor no ha podido unirse, porque su reloj y el del servidor principal tienen 10 minutos o más de diferencia (el principal marca {primaryAt}, este servidor {standbyAt}). Corrige el reloj que esté mal y vuelve a intentarlo.",
   "connect.refusal.name_taken":
-    "Este servidor eligió un nombre que ya usa otro servidor del local. No se ha cambiado nada.",
+    "Este servidor ha elegido un nombre que ya usa otro servidor de este local, así que no se ha cambiado nada. Empieza la unión de nuevo: este servidor elegirá otro nombre.",
   "connect.refusal.insecure":
-    "Esta página no usa una conexión segura, así que este servidor no se unirá desde ella.",
-  "connect.refusal.adopt_incomplete": "Una unión anterior de este servidor se detuvo a medias.",
+    "Esta página no usa una conexión segura, así que este servidor no puede unirse desde ella. Abre esta página en una dirección que empiece por https:// y vuelve a intentarlo.",
+  "connect.refusal.adopt_incomplete":
+    "Una unión anterior de este servidor se detuvo a medias, así que este servidor no puede unirse hasta que se restablezca. Recarga esta página para restablecerlo.",
   "connect.refusal.generic": "No se pudo completar la solicitud. Inténtalo de nuevo.",
 
   "mode.heading": "Configura este servidor",
@@ -404,7 +439,8 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "successor.unknown": "Si hay un servidor de sustitución, está apagado para siempre.",
   "successor.gone": "El servidor de sustitución{id} está apagado para siempre.",
   "old_box.wrote_at": "Un servidor de este restaurante seguía en marcha el {time}.",
-  "old_box.still_running": "El otro servidor sigue en marcha.",
+  "old_box.still_running":
+    "Puede que el otro servidor siga en marcha, porque la hora de su última actividad ha cambiado desde la última comprobación de esta página. Asegúrate de que el otro servidor esté apagado antes de restaurar este como servidor principal.",
   "old_box.consequence": "Si dos servidores venden a la vez, no se puede deshacer.",
 
   "server_fields.legal_name":
@@ -444,31 +480,38 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "emergency.use_authenticator": "Fes servir un codi de l’autenticador",
   "emergency.sign_in": "Inicia sessió",
   "emergency.invalid": "El correu electrònic, la contrasenya o el codi són incorrectes.",
-  "emergency.permission": "El teu rol no et permet iniciar el local en un altre servidor.",
-  "emergency.expired": "La sessió ha caducat. No s’ha iniciat res.",
-  "emergency.throttled": "Hi ha hagut massa intents d’inici de sessió.",
+  "emergency.permission":
+    "El teu compte no té permís per iniciar el local en una altra màquina. Inicia sessió amb un altre compte.",
+  "emergency.expired": "La sessió ha caducat i el local no s’ha iniciat. Torna a iniciar sessió.",
+  "emergency.throttled":
+    "Hi ha hagut massa intents d’iniciar sessió. Espera un minut i torna-ho a provar.",
   "emergency.copy_failed": "No s’ha pogut carregar aquesta còpia.",
-  "emergency.session_failed": "Aquesta pàgina no ha pogut comprovar si ja has iniciat la sessió.",
+  "emergency.session_failed":
+    "Aquesta pàgina no ha pogut comprovar si ja has iniciat sessió. Torna-ho a provar o inicia sessió a continuació.",
   "emergency.waiting": "Esperant Waitron Cloud…",
   "emergency.unavailable": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "emergency.account": "Inicia sessió al compte del propietari al Cloud",
   "emergency.not_started":
-    "El local encara no s’ha iniciat aquí. La declaració i l’activació no estan disponibles de moment.",
+    "El local no s’ha iniciat a Waitron Cloud. Encara no es pot iniciar des d’aquesta pàgina.",
   "emergency.actor": "Sessió iniciada com a {name}.",
   "emergency.stops": "Data i hora límit de funcionament de la còpia:",
   "emergency.sign_out": "Tanca la sessió",
   "emergency.source_contact": "Últim contacte del Cloud amb el servidor anterior:",
   "emergency.source_contact_unknown":
     "El Cloud no sap quan va ser l’últim contacte amb el servidor anterior.",
-  "emergency.status_unavailable": "No s’ha pogut consultar l’estat al Cloud.",
+  "emergency.status_unavailable":
+    "Aquesta pàgina no ha pogut comprovar si Waitron Cloud pot iniciar aquest local. Torna-ho a provar.",
   "emergency.status_source_recent":
-    "El Cloud ha detectat un contacte recent amb el servidor anterior.",
-  "emergency.status_setting_off": "L’arrencada d’emergència està desactivada.",
-  "emergency.status_level_inactive": "L’arrencada d’emergència necessita un pla Connectat actiu.",
-  "emergency.status_no_payment_method": "L’arrencada d’emergència necessita un mètode de pagament.",
+    "Waitron Cloud ha rebut una comunicació del servidor anterior fa poc i encara no pot iniciar aquest local. Comprova si el servidor anterior continua funcionant.",
+  "emergency.status_setting_off":
+    "L’arrencada d’emergència està desactivada per a aquest local i Waitron Cloud no el pot iniciar.",
+  "emergency.status_level_inactive":
+    "Waitron Cloud no pot iniciar aquest local perquè l’arrencada d’emergència necessita un pla Connectat actiu.",
+  "emergency.status_no_payment_method":
+    "Waitron Cloud no pot iniciar aquest local perquè l’arrencada d’emergència necessita un mètode de pagament al compte de Cloud del propietari.",
   "emergency.status_not_provisioned": "El Cloud encara no pot iniciar el local.",
   "emergency.status_state_not_ready":
-    "El Cloud no ha pogut comprovar si l’arrencada d’emergència està disponible.",
+    "Waitron Cloud no ha pogut comprovar si l’arrencada d’emergència està disponible per a aquest local. Prem «Torna-ho a comprovar».",
   "emergency.check_status": "Torna-ho a comprovar",
 
   "connection.heading": "És segura aquesta pàgina?",
@@ -504,9 +547,9 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "connect.no": "No",
   "connect.try_again": "Torna-ho a provar",
   "connect.finish.bundle_fetch_failed":
-    "El servidor de reserva no ha pogut obtenir una còpia vàlida del servidor principal. No s’ha instal·lat res.",
+    "Aquest servidor no ha pogut obtenir del servidor principal una còpia de les dades del local que superés les comprovacions. No s’ha instal·lat res. Comprova que tots dos servidors estiguin connectats i es puguin comunicar i prem «Torna-ho a provar».",
   "connect.confirm.bundle_fetch_failed":
-    "El servidor de reserva no ha rebut una resposta vàlida del servidor principal a la sol·licitud d’incorporació.",
+    "Aquest servidor no ha rebut cap resposta vàlida del servidor principal després de prémer «Uneix-te». Comprova que tots dos servidors estiguin connectats i es puguin comunicar i torna a prémer «Uneix-te».",
   "connect.waiting.open_link": "Obre la pàgina Servidors del servidor principal",
   "connect.waiting.open_after":
     " i tria Comprova al costat de la sol·licitud del servidor de reserva.",
@@ -516,60 +559,63 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "connect.approved": "El servidor principal ha afegit el servidor de reserva.",
   "connect.approved.finishing": "El servidor de reserva s’està acabant d’incorporar…",
   "connect.elsewhere":
-    "La incorporació s’ha iniciat des d’una altra pàgina o dispositiu. El codi només es pot mostrar a la pàgina d’origen.",
+    "La incorporació d’aquest servidor ha començat en una altra pàgina o dispositiu i aquesta pàgina no pot mostrar el codi. Continua allà o prem «Torna a començar» per començar aquí.",
   "connect.replaced":
-    "La incorporació s’ha tancat des d’una altra pàgina o dispositiu. El codi ja no és vàlid.",
+    "Aquesta pàgina ja no té la sol·licitud d’incorporació. Pot ser que s’hagi acabat o substituït des d’una altra pàgina o dispositiu, o que aquest servidor s’hagi reiniciat. Prem «Torna a començar» per obtenir un codi nou.",
   "connect.ended.dismissed":
-    "Al servidor principal s’ha descartat la sol·licitud o s’ha respost No.",
+    "El servidor principal ha rebutjat la incorporació perquè algú ha descartat la sol·licitud o ha premut «No». Prem «Torna a començar» per tornar a sol·licitar-la.",
   "connect.ended.cancelled":
-    "S’ha cancel·lat la sol·licitud. El codi ja no és vàlid i no s’ha enviat res.",
+    "S’ha cancel·lat la incorporació. El codi ja no és vàlid i no s’ha enviat cap dada. Prem «Torna a començar» per obtenir un codi nou.",
   "connect.ended.stopped":
-    "El servidor principal s’ha aturat mentre aprovava el servidor de reserva. No s’ha instal·lat res.",
-  "connect.ended.membership_full": "La llista de servidors del servidor principal és plena.",
+    "El servidor principal no ha pogut acabar d’afegir aquest servidor i no s’ha instal·lat res. Si aquest servidor apareix a la pàgina Servidors del servidor principal, tria «Treu del local». Després prem «Torna a començar» aquí.",
+  "connect.ended.membership_full":
+    "Aquest servidor no s’ha pogut incorporar perquè la llista del servidor principal és plena. A la pàgina Servidors del servidor principal, tria «Treu de la llista» en un servidor retirat. Després prem «Torna a començar» aquí.",
   "connect.ended.unknown":
-    "El servidor principal ha tancat la sol·licitud. El codi ja no és vàlid i no s’ha enviat res.",
-  "connect.ended.code_taken": "El codi d’incorporació ja es fa servir.",
+    "El servidor principal ha donat per acabada la incorporació. El codi ja no és vàlid i no s’ha enviat cap dada. Prem «Torna a començar» per obtenir un codi nou.",
+  "connect.ended.code_taken":
+    "Un altre servidor ja fa servir aquest codi d’incorporació. Prem «Torna a començar» per obtenir-ne un de nou.",
   "connect.ended.invalid":
-    "El servidor principal no ha pogut llegir la sol·licitud del servidor de reserva.",
+    "El servidor principal no ha acceptat un missatge d’aquest servidor i ha donat per acabada la incorporació. Prem «Torna a començar» per iniciar-ne una de nova.",
   "connect.failed":
-    "La incorporació s’ha interromput. El codi ja no és vàlid i no s’ha enviat res.",
+    "La incorporació s’ha aturat. El codi ja no és vàlid i no s’ha enviat cap dada. Prem «Torna a començar» per obtenir un codi nou.",
   "connect.failed.not_found":
-    "El servidor principal ja no té la sol·licitud. El termini s’ha esgotat o el servidor principal s’ha reiniciat.",
+    "El servidor principal ja no té la sol·licitud d’aquest servidor perquè ha caducat, s’ha acabat o el servidor principal s’ha reiniciat. Prem «Torna a començar» per enviar-ne una de nova.",
   "connect.failed.copy_invalid":
-    "El servidor principal ha aprovat el servidor de reserva, però la còpia que ha enviat no ha superat les comprovacions. No s’ha instal·lat res.",
+    "El servidor principal ha aprovat la incorporació, però aquest servidor no ha pogut utilitzar la resposta i no s’ha instal·lat res. Prem «Torna a començar» per tornar-ho a provar.",
   "connect.refusal.join_invalid":
-    "El servidor principal no ha pogut llegir la sol·licitud del servidor de reserva.",
+    "La incorporació no ha pogut continuar perquè un dels servidors no ha acceptat un missatge de l’altre. Torna-ho a provar.",
   "connect.refusal.join_not_found":
-    "El servidor principal ja no té la sol·licitud. El termini s’ha esgotat o el servidor principal s’ha reiniciat.",
+    "El servidor principal ja no té la sol·licitud d’aquest servidor perquè ha caducat, s’ha acabat o el servidor principal s’ha reiniciat. Torna a iniciar la incorporació.",
   "connect.refusal.join_address_mismatch":
-    "El servidor principal ha rebut la sol·licitud des d’una adreça de xarxa que no pertany al servidor de reserva. La xarxa pot estar reenviant la sol·licitud.",
-  "connect.refusal.join_code_taken": "El codi d’incorporació ja es fa servir.",
+    "El servidor principal ha rebut la sol·licitud des d’una adreça de xarxa que no és la d’aquest servidor. Pot ser que un altre dispositiu en reenviï el trànsit. Connecta tots dos servidors directament a la xarxa del local i torna-ho a provar.",
+  "connect.refusal.join_code_taken":
+    "Un altre servidor ja fa servir aquest codi d’incorporació. Torna-ho a provar per obtenir-ne un de nou.",
   "connect.refusal.join_full_address":
-    "El servidor principal ha rebut massa sol·licituds des de l’adreça del servidor de reserva en l’últim minut.",
+    "El servidor principal ha rebut massa sol·licituds d’aquest servidor durant l’últim minut. Espera un minut i torna-ho a provar.",
   "connect.refusal.join_full_network":
-    "El servidor principal ha rebut massa sol·licituds d’incorporació des de la xarxa en l’últim minut.",
+    "El servidor principal ha rebut massa sol·licituds d’incorporació d’aquesta xarxa durant l’últim minut. Espera un minut i torna-ho a provar.",
   "connect.refusal.join_full_listed":
-    "Ja hi ha {max} servidors més que han demanat incorporar-se al servidor principal.",
+    "Ja hi ha {max} servidors més que demanen incorporar-se al servidor principal i s’ha arribat al límit. Respon a les sol·licituds o descarta-les a la pàgina Servidors del servidor principal i torna-ho a provar.",
   "connect.refusal.join_full_recent":
-    "El servidor principal ha rebut {max} sol·licituds d’incorporació en els últims {minutes} minuts. S’hi compten les que s’han tancat amb No o Torna a començar, que ja no apareixen a la pàgina Servidors. El límit s’allibera com a molt tard el {retryAt}.",
+    "El servidor principal ha rebut {max} sol·licituds d’incorporació en els últims {minutes} minuts i ha arribat al límit. També compten les sol·licituds que ja han acabat. Torna-ho a provar a partir de {retryAt}.",
   "connect.refusal.join_waiting":
-    "El servidor de reserva ja està esperant la incorporació o encara està tancant l’última sol·licitud.",
+    "Aquest servidor ja ha sol·licitat la incorporació o encara està tancant l’última sol·licitud. Prem «Torna a començar» per acabar-la i iniciar-ne una de nova.",
   "connect.refusal.join_approving":
-    "El servidor principal ja està afegint el servidor de reserva. La sol·licitud no es pot tancar des de la pàgina d’incorporació.",
+    "El servidor principal ja ha començat a afegir aquest servidor i ara no es pot cancel·lar la incorporació des d’aquí. Espera que aquesta pàgina mostri el resultat. Si aquest servidor apareix a la pàgina Servidors del servidor principal, tria «Treu del local» allà.",
   "connect.refusal.join_in_use":
-    "La incorporació del servidor de reserva està oberta en una altra pàgina o dispositiu.",
+    "Aquest servidor ja s’està incorporant des d’una altra pàgina o dispositiu. Continua allà o prem «Torna a començar» per començar aquí.",
   "connect.refusal.join_handle_invalid":
-    "La incorporació s’ha iniciat en una altra pàgina o dispositiu. Aquesta pàgina no la pot acabar.",
+    "Aquesta pàgina ja no té la sol·licitud i no pot acabar la incorporació. Si has continuat en una altra pàgina o dispositiu, acaba-la allà. Si no, torna a iniciar la incorporació.",
   "connect.refusal.unreachable":
-    "El servidor de reserva no ha rebut cap resposta vàlida del servidor principal a l’adreça indicada.",
+    "Aquest servidor no ha rebut cap resposta vàlida del servidor principal en aquesta adreça. Comprova l’adreça i assegura’t que tots dos servidors estiguin connectats i es puguin comunicar. Torna-ho a provar.",
   "connect.refusal.clocks_apart":
-    "Hi ha més de 10 minuts de diferència entre els rellotges dels dos servidors. El principal marca {primaryAt} i el de reserva marca {standbyAt}.",
+    "Aquest servidor no s’ha pogut incorporar perquè els rellotges dels dos servidors difereixen en 10 minuts o més (el servidor principal marca {primaryAt} i aquest, {standbyAt}). Corregeix el rellotge que va malament i torna-ho a provar.",
   "connect.refusal.name_taken":
-    "El servidor de reserva ha triat un nom que ja fa servir un altre servidor del local. No s’ha canviat res.",
+    "Aquest servidor ha triat un nom que ja fa servir un altre servidor del local i no s’ha canviat res. Torna a iniciar la incorporació i aquest servidor triarà un altre nom.",
   "connect.refusal.insecure":
-    "Sense una connexió segura, el servidor de reserva no es pot incorporar.",
+    "Aquesta pàgina no fa servir una connexió segura i el servidor no es pot incorporar des d’aquí. Obre aquesta pàgina en una adreça que comenci per https:// i torna-ho a provar.",
   "connect.refusal.adopt_incomplete":
-    "Un intent anterior d’incorporar el servidor de reserva es va interrompre.",
+    "Una incorporació anterior s’ha aturat a mig fer. Cal restablir aquest servidor abans de poder-lo incorporar. Torna a carregar aquesta pàgina per restablir-lo.",
   "connect.refusal.generic": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
 
   "mode.heading": "Configura aquest servidor",
@@ -623,7 +669,8 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "successor.unknown": "Si hi ha un servidor de substitució, està apagat definitivament.",
   "successor.gone": "El servidor de substitució{id} està apagat definitivament.",
   "old_box.wrote_at": "Un servidor d’aquest restaurant encara funcionava el {time}.",
-  "old_box.still_running": "L’altre servidor continua en marxa.",
+  "old_box.still_running":
+    "Pot ser que l’altre servidor encara funcioni perquè l’hora de l’última activitat ha canviat des de l’última comprovació d’aquesta pàgina. Assegura’t que l’altre servidor estigui apagat abans de restaurar aquest servidor com a principal.",
   "old_box.consequence": "Si dos servidors registren vendes alhora, no es pot desfer.",
 
   "server_fields.legal_name":
@@ -643,7 +690,8 @@ export const startValencia = {
     "Este servidor s’unix al principal com a servidor de reserva. Guarda una còpia al dia de les dades del restaurant i pot prendre el relleu si el principal falla.",
   "successor.heading": "Pot ser que un altre servidor haja pres el relleu",
   "emergency.copy_failed": "No s’ha pogut carregar esta còpia.",
-  "emergency.session_failed": "Esta pàgina no ha pogut comprovar si ja has iniciat la sessió.",
+  "emergency.session_failed":
+    "Esta pàgina no ha pogut comprovar si ja has iniciat sessió. Torna-ho a provar o inicia sessió a continuació.",
   "cloud_sign_in.copy":
     "Inicia sessió o crea un compte per connectar el servidor quan guardes el local.",
   "admin.cloud_expired":
@@ -653,7 +701,7 @@ export const startValencia = {
   "emergency.no_passkeys": "Ací no pots fer servir claus d’accés.",
   "emergency.email_invalid": "Introduïx una adreça electrònica vàlida.",
   "emergency.not_started":
-    "El local encara no s’ha iniciat ací. La declaració i l’activació no estan disponibles de moment.",
+    "El local no s’ha iniciat a Waitron Cloud. Encara no es pot iniciar des d’esta pàgina.",
   "connection.heading": "És segura esta pàgina?",
   "connection.install_before_continuing":
     ", instal·la el certificat d’este servidor abans de continuar.",
@@ -662,42 +710,10 @@ export const startValencia = {
   "role.mirror.heading": "Afig un servidor de reserva",
   "role.bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
   "old_box.wrote_at": "Un servidor d’este restaurant encara funcionava el {time}.",
-  "old_box.still_running": "L’altre servidor continua en marxa.",
   "connect.heading": "Unix-te al servidor principal",
   "connect.join": "Unix-te",
-  "connect.finish.bundle_fetch_failed":
-    "El servidor de reserva no ha pogut obtindre una còpia vàlida del servidor principal. No s’ha instal·lat res.",
-  "connect.confirm.bundle_fetch_failed":
-    "El servidor de reserva no ha rebut una resposta vàlida del servidor principal a la sol·licitud d’incorporació.",
   "connect.waiting.lead": "El servidor principal mostra este codi?",
   "connect.waiting.confirmed": "Ara tria Afig com a servidor de reserva al servidor principal.",
-  "connect.elsewhere":
-    "La incorporació s’ha iniciat des d’una altra pàgina o dispositiu. El codi només es pot mostrar a la pàgina d’origen.",
-  "connect.ended.stopped":
-    "El servidor principal s’ha parat mentre aprovava el servidor de reserva. No s’ha instal·lat res.",
-  "connect.failed.copy_invalid":
-    "El servidor principal ha aprovat el servidor de reserva, però la còpia que ha enviat no ha superat les comprovacions. No s’ha instal·lat res.",
-  "connect.refusal.join_invalid":
-    "El servidor principal no ha pogut llegir la sol·licitud del servidor de reserva.",
-  "connect.refusal.join_not_found":
-    "El servidor principal ja no té la sol·licitud. El termini s’ha esgotat o el servidor principal s’ha reiniciat.",
-  "connect.refusal.join_address_mismatch":
-    "El servidor principal ha rebut la sol·licitud des d’una adreça de xarxa que no pertany al servidor de reserva. La xarxa pot estar reenviant la sol·licitud.",
-  "connect.refusal.join_code_taken": "El codi d’incorporació ja es fa servir.",
-  "connect.refusal.join_full_address":
-    "El servidor principal ha rebut massa sol·licituds des de l’adreça del servidor de reserva en l’últim minut.",
-  "connect.refusal.join_full_network":
-    "El servidor principal ha rebut massa sol·licituds d’incorporació des de la xarxa en l’últim minut.",
-  "connect.refusal.join_full_listed":
-    "Ja hi ha {max} servidors més que han demanat incorporar-se al servidor principal.",
-  "connect.refusal.join_full_recent":
-    "El servidor principal ha rebut {max} sol·licituds d’incorporació en els últims {minutes} minuts. S’hi compten les que s’han tancat amb No o Torna a començar, que ja no apareixen a la pàgina Servidors. El límit s’allibera com a molt tard el {retryAt}.",
-  "connect.refusal.unreachable":
-    "El servidor de reserva no ha rebut cap resposta vàlida del servidor principal a l’adreça indicada.",
-  "connect.refusal.clocks_apart":
-    "Hi ha més de 10 minuts de diferència entre els rellotges dels dos servidors. El principal marca {primaryAt} i el de reserva marca {standbyAt}.",
-  "connect.refusal.name_taken":
-    "El servidor de reserva ha triat un nom que ja fa servir un altre servidor del local. No s’ha canviat res.",
   "mode.heading": "Configura este servidor",
   "mode.other_box":
     "En esta xarxa ja hi ha un altre servidor Waitron amb un restaurant en funcionament.",
@@ -707,4 +723,76 @@ export const startValencia = {
   "server_fields.taxpayer_domicile": "Introduïx el domicili fiscal complet del negoci.",
   "server_fields.day_cutover":
     "L’hora indicada no és vàlida. Introduïx una hora entre les 00:00 i les 23:59, per exemple 04:00.",
+  "emergency.permission":
+    "El teu compte no té permís per a iniciar el local en una altra màquina. Inicia sessió amb un altre compte.",
+  "emergency.status_unavailable":
+    "Esta pàgina no ha pogut comprovar si Waitron Cloud pot iniciar este local. Torna-ho a provar.",
+  "emergency.status_source_recent":
+    "Waitron Cloud ha rebut una comunicació del servidor anterior fa poc i encara no pot iniciar este local. Comprova si el servidor anterior continua funcionant.",
+  "emergency.status_setting_off":
+    "L’arrencada d’emergència està desactivada per a este local i Waitron Cloud no el pot iniciar.",
+  "emergency.status_level_inactive":
+    "Waitron Cloud no pot iniciar este local perquè l’arrencada d’emergència necessita un pla Connectat actiu.",
+  "emergency.status_no_payment_method":
+    "Waitron Cloud no pot iniciar este local perquè l’arrencada d’emergència necessita un mètode de pagament al compte de Cloud del propietari.",
+  "emergency.status_state_not_ready":
+    "Waitron Cloud no ha pogut comprovar si l’arrencada d’emergència està disponible per a este local. Prem «Torna-ho a comprovar».",
+  "connect.finish.bundle_fetch_failed":
+    "Este servidor no ha pogut obtindre del servidor principal una còpia de les dades del local que superara les comprovacions. No s’ha instal·lat res. Comprova que tots dos servidors estiguen connectats i es puguen comunicar i prem «Torna-ho a provar».",
+  "connect.confirm.bundle_fetch_failed":
+    "Este servidor no ha rebut cap resposta vàlida del servidor principal després de prémer «Unix-te». Comprova que tots dos servidors estiguen connectats i es puguen comunicar i torna a prémer «Unix-te».",
+  "connect.elsewhere":
+    "La incorporació d’este servidor ha començat en una altra pàgina o dispositiu i esta pàgina no pot mostrar el codi. Continua allí o prem «Torna a començar» per a començar ací.",
+  "connect.replaced":
+    "Esta pàgina ja no té la sol·licitud d’incorporació. Pot ser que s’haja acabat o substituït des d’una altra pàgina o dispositiu, o que este servidor s’haja reiniciat. Prem «Torna a començar» per a obtindre un codi nou.",
+  "connect.ended.dismissed":
+    "El servidor principal ha rebutjat la incorporació perquè algú ha descartat la sol·licitud o ha premut «No». Prem «Torna a començar» per a tornar a sol·licitar-la.",
+  "connect.ended.cancelled":
+    "S’ha cancel·lat la incorporació. El codi ja no és vàlid i no s’ha enviat cap dada. Prem «Torna a començar» per a obtindre un codi nou.",
+  "connect.ended.stopped":
+    "El servidor principal no ha pogut acabar d’afegir este servidor i no s’ha instal·lat res. Si este servidor apareix a la pàgina Servidors del servidor principal, tria «Trau del local». Després prem «Torna a començar» ací.",
+  "connect.ended.membership_full":
+    "Este servidor no s’ha pogut incorporar perquè la llista del servidor principal està plena. A la pàgina Servidors del servidor principal, tria «Trau de la llista» en un servidor retirat. Després prem «Torna a començar» ací.",
+  "connect.ended.unknown":
+    "El servidor principal ha donat per acabada la incorporació. El codi ja no és vàlid i no s’ha enviat cap dada. Prem «Torna a començar» per a obtindre un codi nou.",
+  "connect.ended.code_taken":
+    "Un altre servidor ja fa servir este codi d’incorporació. Prem «Torna a començar» per a obtindre-ne un de nou.",
+  "connect.ended.invalid":
+    "El servidor principal no ha acceptat un missatge d’este servidor i ha donat per acabada la incorporació. Prem «Torna a començar» per a iniciar-ne una de nova.",
+  "connect.failed":
+    "La incorporació s’ha aturat. El codi ja no és vàlid i no s’ha enviat cap dada. Prem «Torna a començar» per a obtindre un codi nou.",
+  "connect.failed.not_found":
+    "El servidor principal ja no té la sol·licitud d’este servidor perquè ha caducat, s’ha acabat o el servidor principal s’ha reiniciat. Prem «Torna a començar» per a enviar-ne una de nova.",
+  "connect.failed.copy_invalid":
+    "El servidor principal ha aprovat la incorporació, però este servidor no ha pogut utilitzar la resposta i no s’ha instal·lat res. Prem «Torna a començar» per a tornar-ho a provar.",
+  "connect.refusal.join_not_found":
+    "El servidor principal ja no té la sol·licitud d’este servidor perquè ha caducat, s’ha acabat o el servidor principal s’ha reiniciat. Torna a iniciar la incorporació.",
+  "connect.refusal.join_address_mismatch":
+    "El servidor principal ha rebut la sol·licitud des d’una adreça de xarxa que no és la d’este servidor. Pot ser que un altre dispositiu en reenvie el trànsit. Connecta tots dos servidors directament a la xarxa del local i torna-ho a provar.",
+  "connect.refusal.join_code_taken":
+    "Un altre servidor ja fa servir este codi d’incorporació. Torna-ho a provar per a obtindre-ne un de nou.",
+  "connect.refusal.join_full_address":
+    "El servidor principal ha rebut massa sol·licituds d’este servidor durant l’últim minut. Espera un minut i torna-ho a provar.",
+  "connect.refusal.join_full_network":
+    "El servidor principal ha rebut massa sol·licituds d’incorporació d’esta xarxa durant l’últim minut. Espera un minut i torna-ho a provar.",
+  "connect.refusal.join_waiting":
+    "Este servidor ja ha sol·licitat la incorporació o encara està tancant l’última sol·licitud. Prem «Torna a començar» per acabar-la i iniciar-ne una de nova.",
+  "connect.refusal.join_approving":
+    "El servidor principal ja ha començat a afegir este servidor i ara no es pot cancel·lar la incorporació des d’ací. Espera que esta pàgina mostre el resultat. Si este servidor apareix a la pàgina Servidors del servidor principal, tria «Trau del local» allí.",
+  "connect.refusal.join_in_use":
+    "Este servidor ja s’està incorporant des d’una altra pàgina o dispositiu. Continua allí o prem «Torna a començar» per a començar ací.",
+  "connect.refusal.join_handle_invalid":
+    "Esta pàgina ja no té la sol·licitud i no pot acabar la incorporació. Si has continuat en una altra pàgina o dispositiu, acaba-la allí. Si no, torna a iniciar la incorporació.",
+  "connect.refusal.unreachable":
+    "Este servidor no ha rebut cap resposta vàlida del servidor principal en esta adreça. Comprova l’adreça i assegura’t que tots dos servidors estiguen connectats i es puguen comunicar. Torna-ho a provar.",
+  "connect.refusal.clocks_apart":
+    "Este servidor no s’ha pogut incorporar perquè els rellotges dels dos servidors diferixen en 10 minuts o més (el servidor principal marca {primaryAt} i este, {standbyAt}). Corregix el rellotge que va malament i torna-ho a provar.",
+  "connect.refusal.name_taken":
+    "Este servidor ha triat un nom que ja fa servir un altre servidor del local i no s’ha canviat res. Torna a iniciar la incorporació i este servidor triarà un altre nom.",
+  "connect.refusal.insecure":
+    "Esta pàgina no fa servir una connexió segura i el servidor no es pot incorporar des d’ací. Obri esta pàgina en una adreça que comence per https:// i torna-ho a provar.",
+  "connect.refusal.adopt_incomplete":
+    "Una incorporació anterior s’ha aturat a mig fer. Cal restablir este servidor abans de poder-lo incorporar. Torna a carregar esta pàgina per a restablir-lo.",
+  "old_box.still_running":
+    "Pot ser que l’altre servidor encara funcione perquè l’hora de l’última activitat ha canviat des de l’última comprovació d’esta pàgina. Assegura’t que l’altre servidor estiga apagat abans de restaurar este servidor com a principal.",
 } satisfies Partial<typeof startCa>;

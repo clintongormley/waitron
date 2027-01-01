@@ -47,7 +47,8 @@ export const initialOwnerStrings = {
     addSpare: "Add this box as a spare",
     beMain: "Set up this box as the main Waitron server",
     continues: "This page will continue when the box is ready.",
-    boxMissing: "This page cannot find the box.",
+    boxMissing:
+      "This page can't find the box. Check that the box is switched on and connected to the network, then try again.",
     heading: "First setup",
     recoverBackup: "Recover from backup",
     waiting: "Reserving this setup for this page…",
@@ -161,7 +162,8 @@ export const initialOwnerStrings = {
     addSpare: "Añadir este servidor como reserva",
     beMain: "Configurar este como servidor Waitron principal",
     continues: "Esta página continuará cuando el servidor esté listo.",
-    boxMissing: "Esta página no encuentra el servidor.",
+    boxMissing:
+      "Esta página no encuentra el servidor. Comprueba que el servidor esté encendido y conectado a la red, y vuelve a intentarlo.",
     heading: "Primera configuración",
     recoverBackup: "Recuperar desde una copia de seguridad",
     waiting: "Reservando esta configuración para esta página…",
@@ -283,7 +285,8 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   addSpare: "Afegeix aquest servidor com a reserva",
   beMain: "Configura aquest com a servidor Waitron principal",
   continues: "Aquesta pàgina continuarà quan el servidor estigui a punt.",
-  boxMissing: "Aquesta pàgina no troba el servidor.",
+  boxMissing:
+    "Aquesta pàgina no troba el servidor. Comprova que el servidor estigui encès i connectat a la xarxa i torna-ho a provar.",
   heading: "Primera configuració",
   recoverBackup: "Recupera una còpia de seguretat",
   waiting: "S’està reservant aquesta configuració per a aquesta pàgina…",
@@ -399,7 +402,8 @@ export const initialOwnerValencia = {
   addSpare: "Afig este servidor com a reserva",
   beMain: "Configura este com a servidor Waitron principal",
   continues: "Esta pàgina continuarà quan el servidor estiga a punt.",
-  boxMissing: "Esta pàgina no troba el servidor.",
+  boxMissing:
+    "Esta pàgina no troba el servidor. Comprova que el servidor estiga encés i connectat a la xarxa i torna-ho a provar.",
   waiting: "S’està reservant esta configuració per a esta pàgina…",
   reachedFiscalStarted: "L’activació va començar, però no consta que acabara",
   setupRecordDamaged:
@@ -486,7 +490,8 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   addSpare: "Engadir este servidor como reserva",
   beMain: "Configurar este como servidor Waitron principal",
   continues: "Esta páxina continuará cando o servidor estea listo.",
-  boxMissing: "Esta páxina non atopa o servidor.",
+  boxMissing:
+    "Esta páxina non atopa o servidor. Comproba que o servidor estea acendido e conectado á rede e téntao de novo.",
   heading: "Primeira configuración",
   recoverBackup: "Recupera unha copia de seguridade",
   waiting: "Reservando esta configuración para esta páxina…",
@@ -612,7 +617,8 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   addSpare: "Gehitu zerbitzari hau ordezko gisa",
   beMain: "Konfiguratu hau Waitron zerbitzari nagusi gisa",
   continues: "Zerbitzaria prest dagoenean, orri honek aurrera egingo du.",
-  boxMissing: "Orri honek ezin du Waitron zerbitzaria aurkitu.",
+  boxMissing:
+    "Orri honek ezin du Waitron zerbitzaria aurkitu. Egiaztatu zerbitzaria piztuta eta sarera konektatuta dagoela eta saiatu berriro.",
   heading: "Hasierako konfigurazioa",
   recoverBackup: "Leheneratu segurtasun-kopiatik",
   waiting: "Konfigurazio hau orri honetarako gordetzen…",

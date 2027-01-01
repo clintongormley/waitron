@@ -62,7 +62,11 @@ it.each(["light", "dark"] as const)(
         status: 409,
       }),
     );
-    await vi.waitFor(() => expect(el.reviewRefusal).toBe("The backup file could not be read."));
+    await vi.waitFor(() =>
+      expect(el.reviewRefusal).toBe(
+        "This box couldn't read this backup file. Check that the USB drive is still plugged into the box, then choose the file again.",
+      ),
+    );
     await expectNoA11yViolations(host);
   },
 );

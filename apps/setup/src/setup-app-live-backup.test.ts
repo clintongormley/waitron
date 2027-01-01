@@ -32,7 +32,7 @@ afterEach(() => {
 const { bucket: BUCKET, masterKey: KEY } = REVIEWED_BUCKET;
 const SECRET = BUCKET.secretAccessKey;
 const WRITTEN = "2026-12-12T20:14:00.000Z";
-const NEWER = "The live backup was updated after this file was made.";
+const NEWER = "The live backup has been updated since this backup file was generated.";
 const LIVE_REFUSAL = { code: "restore.stream_source_live", params: { lastChangeAt: WRITTEN } };
 const FIELDS = Object.keys(BUCKET) as (keyof typeof BUCKET)[];
 
@@ -582,12 +582,14 @@ it.each(["file", "live", "live recheck", "expired"] as const)(
     const question = () =>
       kind === "live recheck" ? locationScreen(app) : checkOn(locationScreen(app));
     await expect.poll(() => inside(question(), "main")).not.toBeNull();
-    expect(await redLine(question()!)).toBe("The other box is still running.");
+    expect(await redLine(question()!)).toBe(
+      "The other box may still be running, because the time of its last activity has changed since this page last checked. Ensure that the other box is switched off before you restore this box as the main box.",
+    );
     await userEvent.click(inside(question(), "main")!);
     await expect.poll(() => checkOn(locationScreen(app))).not.toBeNull();
     returned = checkOn(locationScreen(app))!;
     expect(await redLine(returned)).toBe(
-      kind === "file" ? "The live backup is newer than this backup." : "",
+      kind === "file" ? "The live backup is newer than the backup you chose." : "",
     );
     expect(ticks(returned)).toEqual([true, true]);
     if (kind === "file") {
@@ -648,5 +650,7 @@ it("shows refused saved storage details without marking a hidden field", async (
   await expect.poll(() => locationScreen(app) !== before).toBe(true);
   const page = await refusedLocation(app);
   expect(inside(page, "region")).toBeNull();
-  expect(await redLine(page)).toBe("The backup location details are incomplete or invalid.");
+  expect(await redLine(page)).toBe(
+    "This box didn't accept these backup location details. Check every field, then try again.",
+  );
 });

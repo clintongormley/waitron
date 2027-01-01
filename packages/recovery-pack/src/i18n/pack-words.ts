@@ -56,11 +56,11 @@ export const PACK_WARNING = {
 } satisfies Record<PackCoverLocale | "eu-ES", string>;
 
 export const PACK_KEY_LABEL = {
-  en: "Master key · made on {date}",
-  es: "Clave maestra · creada el {date}",
-  "ca-ES": "Clau mestra · creada el {date}",
-  "ca-ES-valencia": "Clau mestra · creada el {date}",
-  "gl-ES": "Chave mestra · creada o {date}",
+  en: "Master key · generated on {date}",
+  es: "Clave maestra · generada el {date}",
+  "ca-ES": "Clau mestra · generada el {date}",
+  "ca-ES-valencia": "Clau mestra · generada el {date}",
+  "gl-ES": "Chave mestra · xerada o {date}",
   "eu-ES": "Gako nagusia · {date}n sortua",
 } satisfies Record<PackCoverLocale | "eu-ES", string>;
 

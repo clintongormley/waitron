@@ -6,7 +6,7 @@ Usa **Copias de seguridad** en el panel para elegir dónde guardas las copias y 
 
 Si ves un código en la pantalla del servidor, escanéalo con un teléfono conectado a la misma red. Inicia sesión en el teléfono. Escanear el código no crea ningún paquete ni una clave maestra nueva.
 
-Si nadie guardó el paquete de recuperación, inicia sesión como administrador en el panel del restaurante real. En **Resumen**, en **Falta por hacer**, elige **Descargar un nuevo paquete de recuperación**. Guarda también el paquete anterior si lo tienes. Lo necesitas para abrir las copias de seguridad anteriores.
+Si nadie guardó el paquete de recuperación, inicia sesión como administrador en el panel del restaurante real. En **Resumen**, en **Falta por hacer**, elige **Generar paquete de recuperación**. Guarda también el paquete anterior si lo tienes. Lo necesitas para abrir las copias de seguridad anteriores.
 
 En **Copias de seguridad**, abre **Paquete de recuperación** y elige **Imprimir**. Escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y vuelve a identificarte si se te pide. Usa **Descargar PDF** o **Abrir para imprimir** e imprime el paquete dos veces. Guarda cada uno bajo llave en un lugar distinto, fuera del servidor: si pierdes el servidor y uno de los paquetes, el otro sigue abriendo tus copias.
 

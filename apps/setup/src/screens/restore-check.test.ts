@@ -113,7 +113,7 @@ it("shows whose backup it is, when it was made and what will be missing", async 
   expect(facts).toContain("Casa Delgado S.L. (B12345674)");
   expect(facts).toContain(localTime(CREATED, "absolute")!);
   expect(facts).toContain(
-    `Sales and changes made after ${localTime(CREATED, "absolute")} are not in this backup.`,
+    `Sales and changes after ${localTime(CREATED, "absolute")} aren't in this backup.`,
   );
   expect(facts).toContain("The tax agency may not have those sales either.");
   expect(q(el, "wt-disclosure")!.getAttribute("heading")).toBe("More about this backup");
@@ -210,12 +210,12 @@ it("a backup the box cannot use offers only another backup", async () => {
   const { el } = await mount({ preview: preview({ fiscalSelection: undefined }) });
   expect(text(q(el, "h1"))).toBe("This box cannot restore this backup");
   expect(text(q(el, "[data-test=cannot-reason]"))).toBe(
-    "It cannot use the backup's invoicing settings.",
+    "This box can't use the invoicing settings in this backup. Choose another backup.",
   );
   expect(q(el, "[data-test=cannot-reason] svg")).not.toBeNull();
   const facts = text(q(el, "dl.details"));
   expect(facts).toContain("Casa Delgado S.L. (B12345674)");
-  expect(facts).not.toContain("not in this backup");
+  expect(facts).not.toContain("aren't in this backup");
   expect(q(el, ".loss")).toBeNull();
   expect(q(el, "input[type=checkbox]")).toBeNull();
   expect(buttons(el)).toEqual(["Choose another backup"]);
@@ -256,7 +256,9 @@ it("a Cloud backup the box cannot use goes back to the list of copies", async ()
 it("a backup with no master key of its own is one the box cannot restore", async () => {
   const { el } = await mount({ preview: preview({ nodeRecoveryKeyName: undefined }) });
   expect(text(q(el, "h1"))).toBe("This box cannot restore this backup");
-  expect(text(q(el, "[data-test=cannot-reason]"))).toBe("This backup holds no master key.");
+  expect(text(q(el, "[data-test=cannot-reason]"))).toBe(
+    "This backup doesn't include a master key, so it can't be restored. Choose another backup.",
+  );
 });
 
 it("Back leaves the check page", async () => {
@@ -774,7 +776,11 @@ it.each([undefined, "2026-09-23T11:59:55.000Z"])(
     const time = () => q(el, "[data-test=old-box-reason] time");
     await vi.waitFor(() => expect(time()?.getAttribute("datetime")).toBe(lastChangeAt));
     expect(text(time())).toBe(localTime(lastChangeAt, "absolute"));
-    expect(await bottomOf(el)).toBe(liveSince ? "The other box is still running." : "");
+    expect(await bottomOf(el)).toBe(
+      liveSince
+        ? "The other box may still be running, because the time of its last activity has changed since this page last checked. Ensure that the other box is switched off before you restore this box as the main box."
+        : "",
+    );
     expect(q(el, "[data-test=main]")).not.toBeNull();
     expect(q(el, "[data-test=restore]")).toBeNull();
     expect(prepare).not.toHaveBeenCalled();
@@ -973,7 +979,7 @@ it("Cancel goes back with the ticks kept and nothing sent", async () => {
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(h1));
   expect(text(el.shadowRoot)).toContain("Keep this page open.");
   expect(text(q(el, "dl.details"))).toContain("Casa Delgado S.L. (B12345674)");
-  expect(text(q(el, "dl.details"))).not.toContain("not in this backup");
+  expect(text(q(el, "dl.details"))).not.toContain("aren't in this backup");
   expect(q(el, ".loss")).toBeNull();
   expect(buttons(el)).toEqual(["Cancel"]);
 
@@ -1393,7 +1399,8 @@ it("a replacement the box found unconfirmed at the send takes the cursor to its 
   const { el } = await mount({
     kept: true,
     successorRefused: true,
-    errorMessage: "The replacement box is not confirmed as switched off for good.",
+    errorMessage:
+      "Nothing was restored, because another box may have replaced this one. Confirm that the replacement box is switched off for good, then try again.",
     preview: preview({ successorNodeId: SUCCESSOR }),
   });
   const heading = q(el, "[data-test=successor-heading]");
@@ -1417,7 +1424,8 @@ it("a replacement the box found unconfirmed at the send takes the cursor to its 
 it("a page that came back for another reason, with a replacement to confirm, opens on its title", async () => {
   const { el } = await mount({
     kept: true,
-    errorMessage: "The box could not make the new invoice numbers.",
+    errorMessage:
+      "This box couldn't generate the new invoice numbering, so nothing was restored. Try again.",
     preview: preview({ successorNodeId: SUCCESSOR }),
   });
   await new Promise((resolve) => setTimeout(resolve, 50));

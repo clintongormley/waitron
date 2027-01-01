@@ -124,8 +124,14 @@ describe("Cloud restore screen", () => {
     const month = { ...point, id: "month", capturedAt: "2026-08-01T10:00:00Z" };
     for (const [status, words] of [
       ["checking", "Checking the copy"],
-      ["failed", "This copy could not be checked."],
-      ["damaged", "This backup could not be opened."],
+      [
+        "failed",
+        "This copy didn't pass its checks, so this box can't use it. Try again, or use a backup file instead.",
+      ],
+      [
+        "damaged",
+        "This backup couldn't be opened: it's damaged, or the key that Waitron Cloud holds for it is the wrong one. Choose another backup.",
+      ],
     ] as const) {
       const { el } = await mountApproved();
       const root = el.shadowRoot!;
@@ -290,7 +296,9 @@ describe("Cloud restore screen", () => {
     }
     await reviewed(el);
     await chooseMain();
-    expect(await bottomOf(checkOf(el)!)).toBe("The live backup is newer than this backup.");
+    expect(await bottomOf(checkOf(el)!)).toBe(
+      "The live backup is newer than the backup you chose.",
+    );
     expect(checkOf(el)!.shadowRoot!.querySelector("time.whole")?.getAttribute("datetime")).toBe(
       newer.capturedAt,
     );
@@ -390,7 +398,9 @@ describe("Cloud restore screen", () => {
     await vi.waitFor(() => expect(review(el)?.loading).toBe(true));
     refuse(LIVE);
     await vi.waitFor(async () =>
-      expect(await bottomOf(el)).toBe("The old box may still be working."),
+      expect(await bottomOf(el)).toBe(
+        "The old box was active recently, so it may still be working. Keep the old box switched off and wait 11 minutes after the last upload before reviewing this backup again.",
+      ),
     );
     expect(el.shadowRoot!.activeElement).toBe(review(el));
   });
@@ -499,7 +509,7 @@ describe("Cloud restore screen", () => {
       view: { ...approvedView(), point: undefined, points: [] },
     });
     expect(el.shadowRoot!.textContent).toContain(
-      "Waitron Cloud has no checked copy of this venue yet.",
+      "Waitron Cloud has no checked backup of this venue yet. Press Back to restore from a backup file or from your backup location instead.",
     );
     expect(q(el, "[data-test=check]")).not.toBeNull();
     expect(q(el, "setup-recovery-copy")).toBeNull();
@@ -551,7 +561,8 @@ describe("Cloud restore screen", () => {
           },
         }),
       });
-      const refused = "The backup file was not accepted.";
+      const refused =
+        "This box couldn't open this backup file. Check the master key, or choose another file.";
       if (after === "a refused Review backup") {
         previewCloudRestore.mockRejectedValueOnce({ code: "backup.archive_invalid" });
         review(el)!.click();
@@ -680,7 +691,8 @@ describe("Cloud restore screen", () => {
   });
 
   it("shows a server error through a new approval, which clears the mark under the key", async () => {
-    const refusal = "Cloud recovery is unavailable. Try again.";
+    const refusal =
+      "This box couldn't complete this request to Waitron Cloud. Check that this box is connected to the internet, then try again.";
     const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
       errorMessage: refusal,
     });
@@ -705,14 +717,22 @@ describe("Cloud restore screen", () => {
   });
   it("shows a refusal of starting recovery in the bottom row and leaves Start working", async () => {
     const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
-      errorMessage: "Cloud recovery is unavailable. Try again.",
+      errorMessage:
+        "This box couldn't complete this request to Waitron Cloud. Check that this box is connected to the internet, then try again.",
     });
-    expect(await bottomOf(el)).toBe("Cloud recovery is unavailable. Try again.");
+    expect(await bottomOf(el)).toBe(
+      "This box couldn't complete this request to Waitron Cloud. Check that this box is connected to the internet, then try again.",
+    );
     expect(q(el, "[data-test=start]")!.hasAttribute("disabled")).toBe(false);
   });
   it("shows the snapshot refusal above Review backup, marking no field, and drops it when approval is checked again", async () => {
-    const { el } = await mountApproved({ errorMessage: "The approved backup was not accepted." });
-    expect(await bottomOf(el)).toBe("The approved backup was not accepted.");
+    const { el } = await mountApproved({
+      errorMessage:
+        "This box didn't accept the backup that was approved. Press Check approval, then choose a backup again.",
+    });
+    expect(await bottomOf(el)).toBe(
+      "This box didn't accept the backup that was approved. Press Check approval, then choose a backup again.",
+    );
     expect(await keyLine(el)).toBe("");
     expect(review(el)!.disabled).toBe(false);
     q(el, "[data-test=check]")!.click();
@@ -731,7 +751,7 @@ describe("Cloud restore screen", () => {
     },
   );
   it("shows a refused master key under its field, focused, until the key is edited", async () => {
-    const line = "The master key was not accepted.";
+    const line = "This box didn't accept this master key. Check it, then try again.";
     const { el } = await mountApproved();
     Object.assign(el, { errorMessage: line, invalidField: "masterKey", refusal: {} });
     await el.updateComplete;
@@ -752,7 +772,8 @@ describe("Cloud restore screen", () => {
     expect(keyField(el).error).toBe(line);
   });
   it("says once what the send and the Review after it were both refused for", async () => {
-    const line = "The connection to the box dropped before it finished.";
+    const line =
+      "The connection to the box was lost before this step finished. Check that the box is switched on and connected to the network, then try again.";
     const { el, previewCloudRestore } = await mountApproved();
     const confirmation = { ...el.readConfirmation(), masterKey: KEY, sourceId: "copy" };
     previewCloudRestore.mockRejectedValue({ code: "restore.connection_interrupted" });
@@ -773,7 +794,10 @@ describe("Cloud restore screen", () => {
       "restore.stream_disk_full",
       "The box does not have enough free space to restore this backup, or could not measure its free space.",
     ],
-    ["restore.stream_source_live", "The old box may still be working."],
+    [
+      "restore.stream_source_live",
+      "The old box was active recently, so it may still be working. Keep the old box switched off and wait 11 minutes after the last upload before reviewing this backup again.",
+    ],
   ])("says why Cloud could not review the copy for %s", async (code, message) => {
     const { el, previewCloudRestore } = await mountApproved();
     previewCloudRestore.mockRejectedValueOnce({ code });
@@ -786,7 +810,7 @@ describe("Cloud restore screen", () => {
     review(el)!.click();
     await vi.waitFor(async () =>
       expect(await bottomOf(el)).toBe(
-        "The backup was made by a different version of Waitron. This box's version cannot restore it.",
+        "This version of Waitron can't restore this backup from Waitron Cloud. Install the latest version of Waitron on this box and try again, or choose another backup.",
       ),
     );
     previewCloudRestore.mockRejectedValueOnce({
@@ -797,7 +821,11 @@ describe("Cloud restore screen", () => {
     await vi.waitFor(() => expect(keyField(el).error).toBe("Wrong master key."));
     previewCloudRestore.mockRejectedValueOnce({ code: "promotion.break_glass_invalid" });
     review(el)!.click();
-    await vi.waitFor(() => expect(keyField(el).error).toBe("The master key was not accepted."));
+    await vi.waitFor(() =>
+      expect(keyField(el).error).toBe(
+        "This box didn't accept this master key. Check it, then try again.",
+      ),
+    );
     expect(await bottomOf(el)).toBe("");
     expect(checkOf(el)).toBeNull();
   });
@@ -969,7 +997,7 @@ describe("Cloud's check page", () => {
         expect(keyField(el).error).toBe(
           params !== undefined && "keyName" in params
             ? masterKeyFieldWords().wrongKey("2026-11-02 · QZJV")
-            : "The master key was not accepted.",
+            : "This box didn't accept this master key. Check it, then try again.",
         ),
       );
       expect(checkOf(el)).toBeNull();
@@ -983,7 +1011,8 @@ describe("Cloud's check page", () => {
     prepareRecovery.mockRejectedValueOnce({ code: "restore.copy_changed" });
     await confirmCheckPage(el);
     await pageBefore(el);
-    const line = "The backup changed after you reviewed it.";
+    const line =
+      "This backup changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.";
     await vi.waitFor(async () => expect(await bottomOf(el)).toBe(line));
     expect(timesShown(el, line)).toBe(1);
     expect(previewCloudRestore).toHaveBeenCalledOnce();

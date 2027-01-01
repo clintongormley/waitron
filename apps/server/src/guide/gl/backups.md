@@ -6,7 +6,7 @@ Abre **Copias de seguridade** no panel para escoller onde gardar as copias e pre
 
 Se ves un código na pantalla do servidor, escanéao cun teléfono conectado á mesma rede. Inicia sesión no teléfono. Escanear o código non crea ningún paquete nin unha chave mestra nova.
 
-Se ninguén gardou o paquete de recuperación, inicia sesión como administrador no panel do restaurante real. En **Resumo**, en **Pendente de facer**, escolle **Descarga un novo paquete de recuperación**. Garda tamén o paquete anterior se o tes. Necesítalo para abrir as copias de seguridade anteriores.
+Se ninguén gardou o paquete de recuperación, inicia sesión como administrador no panel do restaurante real. En **Resumo**, en **Pendente de facer**, escolle **Xera o paquete de recuperación**. Garda tamén o paquete anterior se o tes. Necesítalo para abrir as copias de seguridade anteriores.
 
 En **Copias de seguridade**, abre **Paquete de recuperación** e escolle **Imprime**. Escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e volve identificarte se se che pide. Usa **Descarga o PDF** ou **Abre para imprimir** e imprime o paquete dúas veces. Garda cada un baixo chave nun lugar distinto, fóra do servidor: se perdes o servidor e un dos paquetes, o outro segue abrindo as túas copias.
 

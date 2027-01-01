@@ -185,13 +185,17 @@ it("a filing backup that holds no master key opens the cannot-restore page with 
   const inPage = (selector: string) =>
     check(el)!.shadowRoot!.querySelector<HTMLElement>(selector)?.textContent?.trim();
   expect(inPage("h1")).toBe("This box cannot restore this backup");
-  expect(inPage("[data-test=cannot-reason]")).toBe("This backup holds no master key.");
+  expect(inPage("[data-test=cannot-reason]")).toBe(
+    "This backup doesn't include a master key, so it can't be restored. Choose another backup.",
+  );
   expect(inPage("[data-test=another]")).toBe("Choose another backup");
   expect(inPage("[data-test=restore]")).toBeUndefined();
   expect(el.shadowRoot!.querySelector("[data-test=master-key]")).toBeNull();
   setLocale("es-ES");
   await check(el)!.updateComplete;
-  expect(inPage("[data-test=cannot-reason]")).toBe("Esta copia no contiene ninguna clave maestra.");
+  expect(inPage("[data-test=cannot-reason]")).toBe(
+    "Esta copia de seguridad no incluye ninguna clave maestra, así que no se puede restaurar. Elige otra copia.",
+  );
   check(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=another]")!.click();
   expect(another).toHaveBeenCalledOnce();
 });
@@ -270,7 +274,7 @@ it("shows a master key refusal under its field alone and allows another attempt"
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { error: string }>("[data-test=master-key]")!
         .error,
-    ).toBe("The master key was not accepted."),
+    ).toBe("This box didn't accept this master key. Check it, then try again."),
   );
   expect(await reviewLine(el)).toBe("1 field is not valid.");
   review(el);
@@ -291,8 +295,12 @@ it.each([
     el.shadowRoot!.querySelector<HTMLElement & { error: string }>(`[data-test=${name}]`)!;
   const [refused, other, line] =
     code === "recovery.passphrase_invalid"
-      ? ["file", "master-key", "The backup file was not accepted."]
-      : ["master-key", "file", "The master key was not accepted."];
+      ? [
+          "file",
+          "master-key",
+          "This box couldn't open this backup file. Check the master key, or choose another file.",
+        ]
+      : ["master-key", "file", "This box didn't accept this master key. Check it, then try again."];
   await vi.waitFor(() => expect(field(refused).error).toBe(line));
   expect(field(other).error).toBe("");
 });

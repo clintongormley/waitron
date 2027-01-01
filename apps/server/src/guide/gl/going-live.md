@@ -46,7 +46,7 @@ Cando a páxina di que o teu restaurante xa está En servizo, todas as vendas so
 
 Escolle de seguida **Seguinte: paquete de recuperación** e descarga, imprime ou copia o paquete. Necesítalo para abrir as túas copias de seguridade, así que gárdao nun lugar seguro, lonxe do servidor. Garda tamén o que tiñas en Preparación, porque abre as túas copias anteriores. Despois escolle **Vai ao Panel**.
 
-Se saíches sen gardalo, abre **Resumo** e, en **Pendente de facer**, escolle **Descarga un novo paquete de recuperación**. A mesma lista amosa que máis falta, como conectar Stripe.
+Se saíches sen gardalo, abre **Resumo** e, en **Pendente de facer**, escolle **Xera o paquete de recuperación**. A mesma lista amosa que máis falta, como conectar Stripe.
 
 ## Se falla {#if-it-fails}
 

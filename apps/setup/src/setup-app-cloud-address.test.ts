@@ -595,7 +595,11 @@ it("explains a definite Cloud email refusal and leaves the mail-server fields av
 
 it.each([
   [true, "Waitron Cloud sends your emails.", false],
-  [false, "Waitron Cloud email is unavailable. Open System → Email", true],
+  [
+    false,
+    "Waitron Cloud isn't sending this venue's emails. Set up your own mail server to send them. Open System → Email",
+    true,
+  ],
 ])("says on the last page whether Cloud sends (%s)", async (cloudEmail, words, link) => {
   const { screen, mayContinue, button } = await openCloudEmailStep(undefined, { cloudEmail });
   await expect.poll(mayContinue).toBe(true);

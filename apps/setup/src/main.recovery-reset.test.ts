@@ -40,7 +40,9 @@ it("boots the recovery control, allows retry after a lost reply and keeps waitin
       .element(page.getByRole("heading", { name: "The box is restarting" }))
       .toBeVisible();
     expect(host.querySelector("[role=status] .spinner")).not.toBeNull();
-    expect(host.textContent).not.toContain("Restarting is taking longer than expected.");
+    expect(host.textContent).not.toContain(
+      "Restarting is taking longer than expected. Keep this page open: it continues automatically when the box is ready.",
+    );
     expect(host.querySelector("a")).toBeNull();
     // The visibility assertion can advance the clock after the first setup poll.
     await vi.advanceTimersByTimeAsync(59_999 - (performance.now() - started));
@@ -50,7 +52,9 @@ it("boots the recovery control, allows retry after a lost reply and keeps waitin
     post.mockImplementation(async () => Response.json({ failures: 3 }));
     await vi.advanceTimersByTimeAsync(1);
     expect(open).toHaveBeenCalledOnce();
-    expect(host.textContent).toContain("Restarting is taking longer than expected.");
+    expect(host.textContent).toContain(
+      "Restarting is taking longer than expected. Keep this page open: it continues automatically when the box is ready.",
+    );
     expect(host.querySelector("a")).toBeNull();
   } finally {
     main.remove();

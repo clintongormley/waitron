@@ -439,7 +439,11 @@ it.each(["firstSetupStatus", "getStatus"] as const)(
     await vi.waitFor(() => expect(shown(el)).toContain("The box is restarting"));
     await vi.advanceTimersByTimeAsync(61_000);
     vi.useRealTimers();
-    await expect.poll(() => shown(el)).toContain("This page cannot find the box.");
+    await expect
+      .poll(() => shown(el))
+      .toContain(
+        "This page can't find the box. Check that the box is switched on and connected to the network, then try again.",
+      );
     expect(sessionStorage.getItem(destination)).toBe("role");
     read.mockRestore();
     await click(el, "retry-recovery");
@@ -825,7 +829,9 @@ it.each(["setup", "health", "recovery"])(
     clock.mockReturnValue(now + 65000);
     await expect
       .poll(() => shown(el), { timeout: 4000 })
-      .toContain("Restarting is taking longer than expected.");
+      .toContain(
+        "Restarting is taking longer than expected. Keep this page open: it continues automatically when the box is ready.",
+      );
     expect(page.assign).not.toHaveBeenCalled();
     if (destination === "setup") {
       await expect.poll(() => q(el, "restore-settings"), { timeout: 4000 }).not.toBeNull();

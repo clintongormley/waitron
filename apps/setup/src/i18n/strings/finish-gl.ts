@@ -41,11 +41,13 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "reset.reload": "Volve cargar",
   "done.heading": "Configuración completada",
   "done.cloud_email_on": "Waitron Cloud envía os teus correos.",
-  "done.cloud_email_off": "O correo de Waitron Cloud non está dispoñible.",
+  "done.cloud_email_off":
+    "Waitron Cloud non está a enviar os correos deste local. Configura o teu propio servidor de correo para envialos.",
   "done.cloud_email_link": "Abre Sistema → Correo electrónico",
   "done.cloud_connected.connecting": "Conectando con Waitron Cloud…",
   "done.cloud_connected.yes": "Conectado a Waitron Cloud.",
-  "done.cloud_connected.no": "Non se puido conectar con Waitron Cloud.",
+  "done.cloud_connected.no":
+    "Este servidor non puido conectar con Waitron Cloud. Esta páxina volverá comprobalo automaticamente.",
   "done.heading_rebuilt": "Reconstruído desde a túa copia de seguridade",
   "done.heading_restored": "Restaurado desde a túa copia de seguridade",
   "done.restored_open":
@@ -66,8 +68,9 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.needs_attention":
     "O servidor volve estar dispoñible, pero aínda non pode cobrar. Esta páxina segue comprobándoo e amosará Panel e Punto de venda cando sexa posible.",
   "done.ready": "O servidor está listo. Ábreo desde aquí:",
-  "done.start_failed": "O servidor non arrancou.",
-  "done.clock_needed": "O servidor necesita que volvas confirmar a súa hora.",
+  "done.start_failed":
+    "O servidor non arrancou. Abre «Servidor» abaixo para ver por que e que podes facer.",
+  "done.clock_needed": "O servidor está a agardar a que alguén confirme a súa hora para continuar.",
   "done.waiting_for_clock":
     "O servidor necesita que volvas confirmar a súa hora. Comproba que as dúas horas de abaixo son correctas e preme Confirma a hora. Se a hora do servidor está mal, preme Este dispositivo para poñela coa hora deste dispositivo.",
   "done.clock_confirmed": "Hora confirmada. Esta páxina avísache cando o servidor estea listo.",
@@ -75,11 +78,14 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.clock.device_time": "Hora deste dispositivo:",
   "done.clock.confirm": "Confirma a hora",
   "done.clock.this_device": "Este dispositivo",
-  "done.clock.on_box": "Esta pantalla está no propio servidor, polo que a súa hora non conta.",
-  "done.clock.set_refused": "O servidor non puido poñerse en hora con este dispositivo.",
-  "done.clock.key_refused": "O servidor non aceptou a chave mestra que garda esta páxina.",
+  "done.clock.on_box":
+    "Esta páxina está aberta no propio servidor, polo que non pode comprobar a hora do servidor. Abre esta páxina nun teléfono, nunha tableta ou noutro ordenador.",
+  "done.clock.set_refused":
+    "O servidor non puido axustar a hora coa deste dispositivo. Comproba as dúas horas e téntao de novo.",
+  "done.clock.key_refused":
+    "O servidor non aceptou a chave mestra gardada nesta páxina, polo que non podes confirmar a hora aquí. Abre o enderezo do servidor nunha lapela nova e confirma a hora alí.",
   "done.clock.unanswered":
-    "Non se puideron obter as dúas horas do servidor. «Confirma a hora» e «Este dispositivo» seguen desactivados. A páxina volverá comprobalo automaticamente.",
+    "Esta páxina non puido obter as dúas horas do servidor, polo que aínda non podes confirmar a hora do servidor. Esta páxina volverá comprobalo automaticamente.",
   "done.link.till": "Punto de venda",
   "done.link.dashboard": "Panel",
   "done.link.server": "Servidor",
@@ -92,12 +98,14 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.devices.print_agent":
     "Un axente de impresión neste servidor volve conectarse automaticamente. Se está noutro ordenador e se lle deu un enderezo IP, cambia o enderezo do servidor na páxina do axente, no porto 9110 dese ordenador.",
   "done.pack.replace":
-    "Usa o contrasinal de {email} para crear unha chave mestra e un paquete de recuperación novos.",
-  "done.pack.make": "Crea o paquete de recuperación",
+    "Introduce o contrasinal de {email} para xerar unha chave mestra nova e un paquete de recuperación novo.",
+  "done.pack.make": "Xera o paquete de recuperación",
   "done.pack.invalid": "Contrasinal incorrecto.",
-  "done.pack.sign_out_failed": "Non se puido pechar a sesión.",
-  "done.pack.expired": "A túa sesión caducou.",
-  "done.pack.permission": "Non tes permiso para crear un paquete de recuperación.",
+  "done.pack.sign_out_failed":
+    "Non se puido pechar a sesión e pode que siga aberta neste navegador. Preme «Pecha sesión» para volver tentalo.",
+  "done.pack.expired":
+    "A túa sesión caducou, polo que non se xerou o paquete de recuperación. Volve introducir o contrasinal.",
+  "done.pack.permission": "Esta conta non ten permiso para xerar un paquete de recuperación.",
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead": SETUP_PACK_LEAD["gl-ES"],
   "done.pack.warning": PACK_WARNING["gl-ES"],
@@ -107,8 +115,10 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.pack.print": "Imprime",
   "done.pack.copy": "Copia",
   "done.pack.copied": "Copiada.",
-  "done.pack.copy_failed": "Non se puido copiar.",
-  "done.pack.print_failed": "O navegador bloqueou a impresión.",
+  "done.pack.copy_failed":
+    "Non se copiou esta chave mestra. Selecciona a chave mestra nesta páxina e cópiaa ti.",
+  "done.pack.print_failed":
+    "O navegador bloqueou a impresión deste paquete de recuperación. Preme «Descarga» e despois imprime o ficheiro.",
   "done.pack.continue": "Continúa",
   "done.joining.heading": "Este servidor estase a incorporar",
   "done.joined.heading": "Este servidor xa se incorporou",
@@ -120,7 +130,7 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.joining.copy_ready":
     "Incorporación en curso. A copia está completa e este servidor estase a reiniciar.",
   "done.joining.copy_older":
-    "Este servidor ten unha versión de Waitron máis antiga que a do servidor principal.",
+    "Este servidor ten unha versión de Waitron máis antiga que a do servidor principal, polo que non se pode incorporar. Instala neste servidor a versión do servidor principal e volve incorporalo.",
   "done.joining.older_heading": "Este servidor non se pode incorporar",
   "done.joining.older_guide": "Como instalar Waitron",
   "done.joining.ended_heading": "O servidor principal retirou este servidor",

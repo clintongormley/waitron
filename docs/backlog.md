@@ -324,7 +324,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   Stays in the backlog, in no lane, until Cloud's sign-up and trial pages and a real box-to-Cloud connection exist (owner, 2026-11-09).
   [Detail](backlog/setup.md#a1186-the-setup-tour-offers-waitron-clouds-level-2-trial-owner-2026-10-29).
 
-- **A1089: setup and backup recovery must distinguish waiting from missing capability.** Distinguish unavailable Cloud recovery and incompatible or refused retained artifacts from temporary work; offer a supported source, image or recovery choice and any required sign-in there.
+- **A1089: setup and backup recovery must distinguish waiting from missing capability.** When Cloud recovery is unavailable or a backup is incompatible, offer a supported source, image or recovery choice and any required sign-in on the page. The message about an incompatible backup names the latest version and another backup. The controls still need to distinguish a temporary wait from an unavailable option.
   [Audit](backlog/self-service-refusals.md#setup-readiness).
 
 - **A1089: setup state refusals need a usable resume or recovery route.** Read A1042's S7l change first. A1159 lists the database refusals.

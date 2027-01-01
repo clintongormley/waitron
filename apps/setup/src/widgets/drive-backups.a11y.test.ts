@@ -139,7 +139,8 @@ describe.each(["light", "dark"] as const)("the drive backup list at phone width 
     const { el, host } = await mountSettled(
       {
         list: fakeDriveList(...FILES),
-        notice: "The backup file changed after you reviewed it.",
+        notice:
+          "This backup file isn't the one you reviewed, or it changed after you reviewed it, so nothing was restored. Check this backup's details again before you restore it.",
         required: true,
       },
       theme,

@@ -74,7 +74,7 @@ describe("setup's Recovery pack step", () => {
       await expect.poll(() => getComputedStyle(warningText).fontWeight).toBe("400");
       expect(getComputedStyle(warningText.closest("wt-banner")!).borderRadius).toBe("8px");
       expect(text(el, "[data-test=pack-warning]")).toBe("This recovery pack is shown only once.");
-      expect(text(el, "[data-test=master-key-name]")).toBe("Master key · made on 23 Nov 2026");
+      expect(text(el, "[data-test=master-key-name]")).toBe("Master key · generated on 23 Nov 2026");
       expect(text(el, "[data-test=master-key]")).toBe(KEY);
       expect(text(el, "[data-test=download]")).toBe("Download");
       expect(text(el, "[data-test=print]")).toBe("Print");
@@ -156,7 +156,9 @@ describe("setup's Recovery pack step", () => {
     const el = await mountStep();
     await userEvent.click(q(el, "[data-test=print]")!);
     await vi.waitFor(() =>
-      expect(text(el, "[data-test=print-failed]")).toBe("Your browser blocked printing."),
+      expect(text(el, "[data-test=print-failed]")).toBe(
+        "Your browser blocked printing this recovery pack. Press Download, then print the file.",
+      ),
     );
     expect(q(el, "[data-test=print-failed]")!.closest(".form-message")!.getAttribute("role")).toBe(
       "alert",
@@ -171,7 +173,9 @@ describe("setup's Recovery pack step", () => {
     await userEvent.click(q(el, "[data-test=print]")!);
     await vi.waitFor(() => expect(q(el, "[data-test=print-failed]")).not.toBeNull());
     expect(text(el, "[data-test=print-failed]")).toBe(finishEs["done.pack.print_failed"]);
-    expect(finishEs["done.pack.print_failed"]).not.toBe("Your browser blocked printing.");
+    expect(finishEs["done.pack.print_failed"]).not.toBe(
+      "Your browser blocked printing this recovery pack. Press Download, then print the file.",
+    );
   });
 
   it("Copy puts the key on the clipboard exactly as printed", async () => {
@@ -187,7 +191,11 @@ describe("setup's Recovery pack step", () => {
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     const el = await mountStep();
     await userEvent.click(q(el, "[data-test=copy]")!);
-    await vi.waitFor(() => expect(text(el, "[data-test=copy-failed]")).toBe("Copy did not work."));
+    await vi.waitFor(() =>
+      expect(text(el, "[data-test=copy-failed]")).toBe(
+        "This master key wasn't copied. Select the master key on this page, then copy it yourself.",
+      ),
+    );
     expect(
       q(el, "[data-test=copy-failed]")!.closest(".form-message")!.previousElementSibling?.className,
     ).toBe("master-key");
@@ -216,7 +224,9 @@ describe("setup's Recovery pack step", () => {
     const el = await mountStep();
     await userEvent.click(q(el, "[data-test=copy]")!);
     await vi.waitFor(() => expect(q(el, "[data-test=copy-failed]")).not.toBeNull());
-    expect(text(el, "[data-test=copy-failed]")).toBe("No se ha podido copiar.");
+    expect(text(el, "[data-test=copy-failed]")).toBe(
+      "Esta clave maestra no se ha copiado. Selecciona la clave maestra en esta página y cópiala tú.",
+    );
   });
 
   it("Download saves the pack PDF and Print opens it in a new tab", async () => {
@@ -259,7 +269,7 @@ describe("setup's Recovery pack step", () => {
     expect(text(el, "h1")).toBe(finishEs["done.pack.heading"]);
     expect(text(el, "[data-test=pack-lead]")).toBe(finishEs["done.pack.lead"]);
     expect(text(el, "[data-test=pack-warning]")).toBe(finishEs["done.pack.warning"]);
-    expect(text(el, "[data-test=master-key-name]")).toBe("Clave maestra · creada el 23 nov 2026");
+    expect(text(el, "[data-test=master-key-name]")).toBe("Clave maestra · generada el 23 nov 2026");
     expect(text(el, "[data-test=download]")).toBe("Descargar");
     expect(text(el, "[data-test=print]")).toBe("Imprimir");
     expect(text(el, "[data-test=copy]")).toBe("Copiar");
@@ -313,7 +323,9 @@ it("asks again after a refusal and hands over the confirmed replacement on Setup
   expect(text(el, "[data-test=master-key-name]")).toContain("23 Nov 2026");
   expect(q(el, "[data-test=download]")).toBeTruthy();
   await expect.poll(() => keyAtLogout).toBe(KEY);
-  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("Sign-out failed.");
+  expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(
+    "Signing out failed, so this browser may still be signed in. Press Sign out to try again.",
+  );
   q(el, "[data-test=sign-out]")!.click();
   await el.updateComplete;
   expect(q(el, "[data-test=sign-out]")).toHaveProperty("loading", true);
@@ -367,10 +379,16 @@ it("marks the required password and clears the error when typing", async () => {
 });
 
 it.each([
-  ["password.throttled", "Too many sign-in attempts."],
+  ["password.throttled", "Too many sign-in attempts. Wait one minute, then try again."],
   ["storage.disk_full", "The box's disk is full."],
-  ["management_session.expired", "Your sign-in has expired."],
-  ["authorization.not_permitted", "You do not have permission to make a recovery pack."],
+  [
+    "management_session.expired",
+    "Your sign-in has expired, so the recovery pack wasn't generated. Enter your password again.",
+  ],
+  [
+    "authorization.not_permitted",
+    "This account doesn't have permission to generate a recovery pack.",
+  ],
 ])("explains %s on the password step", async (code, message) => {
   const { el, field } = await replacementStep();
   vi.mocked(replacementPack).mockRejectedValueOnce({ code });

@@ -233,7 +233,7 @@ it.each([
   await press(el, "make-pack");
   expect(api.makeRecoveryPack).not.toHaveBeenCalled();
   expect(words(el)).toBe(
-    "Recovery pack The recovery pack hasn't been downloaded, printed or copied. You need the recovery pack to open your backups on another box. If you have an earlier recovery pack, keep it: it opens your earlier backups. Download a new recovery pack",
+    "Recovery pack The recovery pack hasn't been downloaded, printed or copied. You need the recovery pack to open your backups on another box. If you have an earlier recovery pack, keep it: it opens your earlier backups. Generate recovery pack",
   );
   await press(el, "make-pack");
   await expect.poll(() => refusal(el)).toBe("Request unsuccessful, please try again.");

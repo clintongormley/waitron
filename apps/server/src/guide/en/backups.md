@@ -6,7 +6,7 @@ Use **Backups** in the dashboard to choose where you keep copies and to prepare 
 
 If you see a code on the box’s screen, scan it with a phone on the same network. Sign in on your phone. Scanning the code creates neither a pack nor a new master key.
 
-If nobody saved the recovery pack, sign in to the live Dashboard as an administrator. On **Overview**, under **Still to do**, choose **Download a new recovery pack**. Keep any earlier pack too. You need it to open your earlier backups.
+If nobody saved the recovery pack, sign in to the live Dashboard as an administrator. On **Overview**, under **Still to do**, choose **Generate recovery pack**. Keep any earlier pack too. You need it to open your earlier backups.
 
 In **Backups**, open **Recovery pack** and choose **Print**. Type your master key, then choose **Print the recovery pack** and sign in again if asked. Use **Download PDF** or **Open to print**, and print the pack twice. Keep each one locked away in a different place, off the box: if the box and one pack are lost, the other still opens your backups.
 

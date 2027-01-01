@@ -1564,7 +1564,7 @@ The failed-start and interrupted setup pages also link to **Technical details** 
 **Back** returns to setup in the chosen language. The separate **Report a problem** dialog
 saves browser activity. The box’s own setup screen still shows the code to scan.
 **Try again** and a completed **Move** answer with a page titled
-"The box is restarting" with a spinner, and after a minute "Restarting is taking longer than expected."
+"The box is restarting" with a spinner, and after a minute "Restarting is taking longer than expected. Keep this page open: it continues automatically when the box is ready."
 Until the program stops, `/` shows that page too. `POST /recovery-api/retry` answers `{"ok":true}` to a
 request that does not accept `text/html`, such as `curl`'s. Choose **Technical details** at the bottom to see the error code,
 failure time, free space, trigger names and up to 200 log lines, newest first. On another device

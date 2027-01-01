@@ -1705,7 +1705,9 @@ it("an automatic start the box refuses for want of the passkey opens no prompt; 
   const again = q(el, "[data-test=retry-activation]");
   expect(again).not.toBeNull();
   // The sentence says what failed and names no button.
-  expect(actions(el)).toBe("Your passkey sign-in needs checking again.");
+  expect(actions(el)).toBe(
+    "Your passkey needs checking again before this box can continue. Use your passkey again, or use your password.",
+  );
   expect(actions(el)).not.toContain(again.textContent!.trim());
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(again));
   expect(get).toHaveBeenCalledTimes(1);
@@ -1724,7 +1726,7 @@ it("an automatic start the box refuses for want of the passkey opens no prompt; 
 
 it("the Spanish sentence asking for the passkey again says what failed and names no button", () => {
   expect(handoverEs["handover.emergency.passkey_again"]).toBe(
-    "Hay que volver a comprobar tu llave de acceso.",
+    "Hay que volver a comprobar tu llave de acceso antes de que este servidor pueda continuar. Úsala otra vez o usa tu contraseña.",
   );
   expect(handoverEs["handover.emergency.passkey_again"]).not.toContain(
     handoverEs["handover.try_again"],
@@ -1850,7 +1852,7 @@ it("stops activation when the post-restart comparison finds a changed copy", asy
   await startVenue(el);
   await vi.waitFor(() =>
     expect(actions(el)).toBe(
-      "This copy could not be verified against the saved switch. Either box may hold data the other box does not have.",
+      "This box couldn't confirm that its copy matches the switch that was recorded, so this box hasn't taken over. Either box may hold data that the other box doesn't have.",
     ),
   );
   expect(q(el, "[data-test=retry-activation]")).toBeNull();
@@ -1948,7 +1950,11 @@ it("shows a fresh copy and asks for confirmation again when it changed before de
   await authenticate(el);
   await declarationFields(el);
   q(el, "[data-test=emergency-declare]").click();
-  await vi.waitFor(() => expect(actions(el)).toBe("The copy changed while you were reading."));
+  await vi.waitFor(() =>
+    expect(actions(el)).toBe(
+      "This copy changed while you were reading its details, so nothing was switched. Check the new details, then continue.",
+    ),
+  );
   expect(heading(el)).toBe(t("handover.emergency.preparing_heading"));
   expect(q(el, "[data-test=emergency-copy]").textContent).toContain("17 Oct 01:00 GMT+13");
   await proceed(el);
@@ -2166,18 +2172,30 @@ it("while the spare catches up the page waits and says so, then offers the copy 
 });
 
 it.each([
-  ["handover.copy_predates_destination", "The main box's latest copy does not admit this spare."],
-  ["handover.chain_broken", "The main box's latest copy failed its checks on this spare."],
+  [
+    "handover.copy_predates_destination",
+    "The main box's latest copy doesn't list this box as a spare, so this box can't use it. Use the copy already on this spare box, or a backup file.",
+  ],
+  [
+    "handover.chain_broken",
+    "The main box's latest copy didn't pass its checks on this spare box, so this box can't use it. Use the copy already on this spare box, or a backup file.",
+  ],
   [
     "provisioning.database_ahead",
-    "The main box's latest copy needs newer software than this spare runs.",
+    "The main box's latest copy needs a newer version of Waitron than this spare box has. Use the copy already on this spare box, or a backup file.",
   ],
   [
     "restore.schema_too_new",
-    "The main box's latest copy needs newer software than this spare runs.",
+    "The main box's latest copy needs a newer version of Waitron than this spare box has. Use the copy already on this spare box, or a backup file.",
   ],
-  ["handover.copy_damaged", "The main box's latest copy failed its checks on this spare."],
-  ["handover.copy_check_failed", "The main box's latest copy failed its checks on this spare."],
+  [
+    "handover.copy_damaged",
+    "The main box's latest copy didn't pass its checks on this spare box, so this box can't use it. Use the copy already on this spare box, or a backup file.",
+  ],
+  [
+    "handover.copy_check_failed",
+    "The main box's latest copy didn't pass its checks on this spare box, so this box can't use it. Use the copy already on this spare box, or a backup file.",
+  ],
   ["storage.disk_full", "This box's disk is full."],
 ] as const)(
   "a refused take (%s) names its cause and, once the box answers again, offers the copy this spare holds",
@@ -3410,7 +3428,9 @@ async function clockCheckNeedingPress() {
   const again = q<HTMLElement & { disabled: boolean }>(entry, "[data-test=compare]");
   await vi.waitFor(() => expect(again.disabled).toBe(false));
   // The sentence says what failed and names no button.
-  expect(actions(el)).toBe("Your passkey sign-in needs checking again.");
+  expect(actions(el)).toBe(
+    "Your passkey needs checking again before this box can continue. Use your passkey again, or use your password.",
+  );
   expect(actions(el)).not.toContain(again.textContent!.trim());
   return { el, entry, get, posts, again };
 }
@@ -4320,12 +4340,15 @@ it("a passkey take the held copy refused, then sent to the held copy, keeps the 
 });
 
 it.each([
-  ["en-GB", "This operation needs an encrypted connection from this box's own page."],
+  [
+    "en-GB",
+    "This page isn't using a secure connection, so this box can't be switched from it. Open this box's own page at an address that starts with https://, then try again.",
+  ],
   ["es-ES", handoverEs["handover.emergency.connection"]],
 ] as const)("only previews on a connection refusal in %s", async (locale, words) => {
   setLocale(locale);
   const { el, posts } = await mount({ refusal: "node.operation_page_required" });
-  if (locale === "es-ES") expect(words).not.toContain("This operation");
+  if (locale === "es-ES") expect(words).not.toContain("This page isn't using a secure connection");
   await passwordSignIn(el, signIn.email, signIn.password);
   await vi.waitFor(() => expect(actions(el)).toBe(words));
   expect(posts.map(({ path }) => path.split("/").at(-1))).toEqual(["preview"]);
@@ -5010,7 +5033,10 @@ it("on the switch, the clock step's own button reads Try again", async () => {
 });
 
 it.each([
-  ["en-GB", "The old main box answered."],
+  [
+    "en-GB",
+    "The old main box is still answering, so this box can't take over yet. Switch off the old main box, then try again.",
+  ],
   ["es-ES", handoverEs["handover.emergency.source_answered"]],
 ] as const)(
   "after Switch, Setup reports that the old main box answered and offers Try again (%s)",
@@ -5034,7 +5060,10 @@ it.each([
 );
 
 it.each([
-  ["en-GB", "The old main box answered."],
+  [
+    "en-GB",
+    "The old main box is still answering, so this box can't take over yet. Switch off the old main box, then try again.",
+  ],
   ["es-ES", handoverEs["handover.emergency.source_answered"]],
 ] as const)(
   "on a reopened switch, Setup reports that the old main box answered and offers sign-in (%s)",

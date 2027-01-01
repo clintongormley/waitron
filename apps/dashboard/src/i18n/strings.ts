@@ -2289,7 +2289,7 @@ export const en = {
   "todo.title": "Still to do",
   "todo.tills_title": "Tills",
   "todo.pack": "It has not been downloaded, printed or copied. You need it to open your backups.",
-  "todo.pack_action": "Download a new recovery pack",
+  "todo.pack_action": "Generate recovery pack",
   "todo.tills": "No till has been added yet.",
   "todo.tills_action": "Add a till",
   "todo.cards": "No card reader can be used yet.",
@@ -8030,7 +8030,7 @@ export const es: Record<StringKey, string> = {
   "todo.tills_title": "Cajas",
   "todo.pack":
     "No se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
-  "todo.pack_action": "Descargar un nuevo paquete de recuperación",
+  "todo.pack_action": "Generar paquete de recuperación",
   "todo.tills": "Todavía no se ha añadido ninguna caja.",
   "todo.tills_action": "Añadir una caja",
   "todo.cards": "Todavía no se puede usar ningún lector de tarjetas.",

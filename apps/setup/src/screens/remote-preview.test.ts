@@ -133,7 +133,11 @@ it.each(["bucket", "cloud"])("refuses a %s copy that holds no master key", async
     }),
   );
   click(el);
-  await vi.waitFor(() => expect(shown(el)).toContain("This backup holds no master key."));
+  await vi.waitFor(() =>
+    expect(shown(el)).toContain(
+      "This backup doesn't include a master key, so it can't be restored. Choose another backup.",
+    ),
+  );
   expect(child(el).shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
   expect(checkPage(el)!.shadowRoot!.querySelector("[data-test=restore]")).toBeNull();
   expect(checkPage(el)!.shadowRoot!.querySelector("input[type=checkbox]")).toBeNull();
@@ -219,12 +223,14 @@ it("explains when review needs an exact folder and reviews a selected copy", asy
     el.shadowRoot!.querySelector("[data-test=prefix]")?.shadowRoot?.querySelector("[data-error]")
       ?.textContent;
   await vi.waitFor(() =>
-    expect(folderRefusal()).toBe("The box could not identify the backup without its exact folder."),
+    expect(folderRefusal()).toBe(
+      "This box couldn't tell which backup to use in this backup location. Enter the backup's exact folder.",
+    ),
   );
   setLocale("es-ES");
   await vi.waitFor(() =>
     expect(folderRefusal()).toBe(
-      "El servidor no pudo identificar la copia de seguridad sin su carpeta exacta.",
+      "Este servidor no ha podido saber qué copia usar en esta ubicación de la copia de seguridad. Introduce la carpeta exacta de la copia.",
     ),
   );
   setLocale("en-GB");
@@ -267,7 +273,7 @@ it.each([
     "setup.request_invalid",
     { field: "bucket" },
     "bucket",
-    "The backup location details are incomplete or invalid.",
+    "This box didn't accept these backup location details. Check every field, then try again.",
   ],
 ] as const)("puts %s beneath the bucket field it names", async (code, params, field, message) => {
   const { el } = await mount("bucket", async () =>

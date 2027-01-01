@@ -53,7 +53,7 @@ export const galicianBackupRecovery = {
   "todo.tills_title": "Caixas",
   "todo.pack":
     "Non se descargou, imprimiu nin copiou. Necesítalo para abrir as copias de seguridade.",
-  "todo.pack_action": "Descarga un novo paquete de recuperación",
+  "todo.pack_action": "Xera o paquete de recuperación",
   "todo.tills": "Aínda non se engadiu ningunha caixa.",
   "todo.tills_action": "Engade unha caixa",
   "todo.cards": "Aínda non se pode usar ningún lector de tarxetas.",

@@ -46,7 +46,7 @@ Cuando la página dice que tu restaurante ya está En vivo, todas las ventas son
 
 Elige enseguida **Siguiente: paquete de recuperación** y descarga, imprime o copia el paquete. Lo necesitas para abrir tus copias de seguridad, así que guárdalo en un lugar seguro, lejos del servidor. Guarda también el que tenías en Preparación, porque abre tus copias anteriores. Después elige **Ir al Panel**.
 
-Si saliste sin guardarlo, abre **Resumen** y, en **Falta por hacer**, elige **Descargar un nuevo paquete de recuperación**. La misma lista muestra qué más falta, como conectar Stripe.
+Si saliste sin guardarlo, abre **Resumen** y, en **Falta por hacer**, elige **Generar paquete de recuperación**. La misma lista muestra qué más falta, como conectar Stripe.
 
 ## Si falla {#if-it-fails}
 

@@ -218,22 +218,22 @@ describe("setup-connect-screen: refusals whose details are missing or unreadable
     [{ code: "mirror.join_full", params: { limit: "listed", max: "4" } }, GENERIC],
     [
       { code: "mirror.join_full", params: { limit: "listed", max: 4 } },
-      "The main box already has 4 other boxes asking to join.",
+      "4 other boxes are already asking to join the main box, which is the limit. Answer or dismiss them on the main box's Servers page, then try again.",
     ],
     [
       { code: "mirror.join_full", params: { limit: "address" } },
-      "The main box has had too many requests from this box's address in the last minute.",
+      "The main box has had too many requests from this box in the last minute. Wait a minute, then try again.",
     ],
     [
       {
         code: "mirror.join_full",
         params: { limit: "recent", retryAt: "soon", max: 7, minutes: 20 },
       },
-      "The main box has had 7 requests to join in the last 20 minutes, counting ones ended by No or Start again, which its Servers page no longer lists. The limit clears by soon.",
+      "The main box has had 7 requests to join in the last 20 minutes, which is the limit. That includes requests that have already ended. Try again after soon.",
     ],
     [
       { code: "mirror.clocks_apart", params: { primaryAt: "noon", standbyAt: "half past" } },
-      "The two boxes' clocks are more than 10 minutes apart (the main box reads noon, this box half past).",
+      "This box couldn't join, because its clock and the main box's are 10 minutes or more apart (the main box reads noon, this box half past). Correct the clock that is wrong, then try again.",
     ],
     [{ code: 409 }, GENERIC],
   ])("%o", async (refusal, words) => {
@@ -302,7 +302,7 @@ describe("setup-connect-screen: waiting", () => {
     for (const state of [WAITING, APPROVED]) {
       const { el } = await mount(stubApi(state));
       expect(el.shadowRoot!.textContent).not.toMatch(/482/);
-      expect(text(el, "[data-test=state]")).toMatch(/^A join was started from another page/);
+      expect(text(el, "[data-test=state]")).toMatch(/^This box started joining from another page/);
       cleanupWidgets();
     }
   });
@@ -315,7 +315,7 @@ describe("setup-connect-screen: waiting", () => {
       });
       expect(api.joinState).toHaveBeenCalledWith(undefined);
       expect(el.shadowRoot!.textContent).not.toMatch(/482/);
-      expect(text(el, "[data-test=state]")).toMatch(/^A join was started from another page/);
+      expect(text(el, "[data-test=state]")).toMatch(/^This box started joining from another page/);
     },
   );
 
@@ -396,7 +396,7 @@ describe("setup-connect-screen: Start again", () => {
     const { el } = await mount(api, { handle: "h1" });
 
     expect(text(el, "[data-test=state]").replace(/\s+/g, " ")).toBe(
-      "The main box's list of boxes is full. Open the Servers page on the main box",
+      "The main box's list of boxes is full, so this box couldn't join. On the main box's Servers page, choose Clear from list for a box that was removed, then press Start again here. Open the Servers page on the main box",
     );
     expect(q(el, "[data-test=state] a[data-test=servers-page]")?.getAttribute("href")).toBe(
       `${MAIN}/servers`,
@@ -421,10 +421,10 @@ describe("setup-connect-screen: Start again", () => {
     await press(el, "start-again");
     await vi.waitFor(async () =>
       expect(await bottomOf(el)).toBe(
-        "This box's join is open on another page or device right now.",
+        "This box is already joining from another page or device. Continue there, or press Start again to begin here.",
       ),
     );
-    expect(text(el, "[data-test=state]")).toMatch(/^A join was started from another page/);
+    expect(text(el, "[data-test=state]")).toMatch(/^This box started joining from another page/);
   });
 });
 
@@ -464,7 +464,7 @@ describe("setup-connect-screen: Spanish join refusals", () => {
     [
       "mirror.join_full",
       { limit: "recent", retryAt: "soon", max: 7, minutes: 20 },
-      "contando las terminadas con No o Empezar de nuevo,",
+      "Incluye las solicitudes que ya han terminado.",
     ],
     ["mirror.join_in_use", undefined, es["connect.refusal.join_in_use"]],
   ] as const)("shows the Spanish refusal for %s", async (code, params, words) => {
@@ -515,7 +515,7 @@ describe("setup-connect-screen: No", () => {
       await press(el, "no");
       await vi.waitFor(() =>
         expect(text(el, "[data-test=state]")).toBe(
-          "This page's join was ended from another page or device, so its code no longer counts.",
+          "This page no longer has this join. It may have been ended or replaced from another page or device, or this box may have restarted. Press Start again to get a new join code.",
         ),
       );
       expect(await bottomOf(el)).toBe("");
@@ -534,7 +534,10 @@ describe("setup-connect-screen: No", () => {
   });
 
   it.each([
-    ["en-GB", "The main box is already adding this box, so the request cannot be ended from here."],
+    [
+      "en-GB",
+      "The main box has already started adding this box, so this join can't be cancelled here now. Wait for this page to show the result. If this box then appears on the main box's Servers page, choose Remove from venue there.",
+    ],
     ["es-ES", es["connect.refusal.join_approving"]],
   ])(
     "says so in %s when the main box is already adding this box, keeps the code and goes on reading",
@@ -595,7 +598,7 @@ describe("setup-connect-screen: Join on the code", () => {
     await press(el, "yes");
     await vi.waitFor(async () =>
       expect(await bottomOf(el)).toBe(
-        "This box got no usable answer from the main box to its Join.",
+        "This box didn't get a usable reply from the main box after you pressed Join. Ensure that both boxes are online and can talk to each other, then press Join again.",
       ),
     );
     setLocale("es-ES");
@@ -621,7 +624,7 @@ describe("setup-connect-screen: Join on the code", () => {
       await press(el, "yes");
       await vi.waitFor(() =>
         expect(text(el, "[data-test=state]")).toBe(
-          "This page's join was ended from another page or device, so its code no longer counts.",
+          "This page no longer has this join. It may have been ended or replaced from another page or device, or this box may have restarted. Press Start again to get a new join code.",
         ),
       );
       expect(await bottomOf(el)).toBe("");
@@ -638,7 +641,9 @@ describe("setup-connect-screen: Join on the code", () => {
     const { el } = await mount(api, { handle: "h1" });
     api.joinState.mockResolvedValue({ state: "ended", reason: "dismissed" });
     await press(el, "yes");
-    await vi.waitFor(() => expect(text(el, "[data-test=state]")).toMatch(/answered No/));
+    await vi.waitFor(() =>
+      expect(text(el, "[data-test=state]")).toMatch(/dismissed the request or pressed No/),
+    );
     expect(await bottomOf(el)).toBe("");
   });
 });
@@ -719,9 +724,12 @@ describe("setup-connect-screen: added by the main box", () => {
     el.refusal = { code: "mirror.bundle_fetch_failed" };
     await el.updateComplete;
     api.joinState.mockResolvedValue({ state: "ended", reason: "stopped" });
-    await vi.waitFor(() => expect(text(el, "[data-test=state]")).toMatch(/stopped partway/), {
-      timeout: 5_000,
-    });
+    await vi.waitFor(
+      () => expect(text(el, "[data-test=state]")).toMatch(/couldn't finish adding this box/),
+      {
+        timeout: 5_000,
+      },
+    );
     api.startJoin.mockResolvedValue({ ...STARTED, handle: "h2" });
     await press(el, "start-again");
     await vi.waitFor(() => expect(q(el, "[data-test=code]")).not.toBeNull());
@@ -736,7 +744,9 @@ describe("setup-connect-screen: added by the main box", () => {
     api.joinState.mockResolvedValue({ state: "ended", reason: "dismissed" });
     el.errorMessage = "The server rejected the details.";
     el.refusal = { code: "setup.request_invalid", params: { field: "join" } };
-    await vi.waitFor(() => expect(text(el, "[data-test=state]")).toMatch(/answered No/));
+    await vi.waitFor(() =>
+      expect(text(el, "[data-test=state]")).toMatch(/dismissed the request or pressed No/),
+    );
     expect(await bottomOf(el)).toBe("");
     expect(q(el, "[data-test=finish]")).toBeNull();
   });
@@ -752,7 +762,7 @@ describe("setup-connect-screen: added by the main box", () => {
   it.each([
     [
       { code: "mirror.join_handle_invalid" },
-      "This join was started on another page or device, so this page cannot finish it.",
+      "This page no longer has this join, so this page can't finish it. If you continued on another page or device, finish there. Otherwise, start the join again.",
     ],
     [{ code: "mirror.vault_not_empty" }, "The shell's words."],
   ])("shows a refusal of Finish joining in the bottom message (%o)", async (refusal, words) => {
@@ -767,7 +777,7 @@ describe("setup-connect-screen: added by the main box", () => {
     el.refusal = { code: "mirror.bundle_fetch_failed" };
     await vi.waitFor(async () =>
       expect(await bottomOf(el)).toBe(
-        "This box could not get a copy from the main box that checks out, so nothing was installed.",
+        "This box couldn't get a copy of the venue's data from the main box that passed its checks, so nothing was installed. Ensure that both boxes are online and can talk to each other, then press Try again.",
       ),
     );
     expect(q(el, "[data-test=start-again]")).not.toBeNull();
@@ -782,49 +792,55 @@ describe("setup-connect-screen: the words of every state", () => {
   it.each<[JoinState, string]>([
     [
       { state: "elsewhere" },
-      "A join was started from another page or device. This page cannot show its code.",
+      "This box started joining from another page or device, so this page can't show the join code. Continue there, or press Start again to begin here.",
     ],
     [
       { state: "replaced" },
-      `This page's join was ended from another page or device, so its code no longer counts.`,
+      `This page no longer has this join. It may have been ended or replaced from another page or device, or this box may have restarted. Press Start again to get a new join code.`,
     ],
     [
       { state: "ended", reason: "dismissed" },
-      "On the main box, this request was dismissed or answered No.",
+      "This join was refused on the main box: someone dismissed the request or pressed No. Press Start again to ask again.",
     ],
     [
       { state: "ended", reason: "replaced" },
-      `This page's join was ended from another page or device, so its code no longer counts.`,
+      `This page no longer has this join. It may have been ended or replaced from another page or device, or this box may have restarted. Press Start again to get a new join code.`,
     ],
     [
       { state: "ended", reason: "cancelled" },
-      `This request was cancelled, so its code no longer counts and nothing was sent.`,
+      `This join was cancelled, so this join code no longer works and no data was sent. Press Start again to get a new one.`,
     ],
-    [{ state: "ended", reason: "code_taken" }, "The join code is already in use."],
-    [{ state: "ended", reason: "invalid" }, "The main box could not read this box's request."],
+    [
+      { state: "ended", reason: "code_taken" },
+      "Another box is already using this join code. Press Start again to get a new one.",
+    ],
+    [
+      { state: "ended", reason: "invalid" },
+      "The main box didn't accept a message from this box, so the main box ended this join. Press Start again to begin a new one.",
+    ],
     [
       { state: "ended", reason: "stopped" },
-      "The main box stopped partway through approving this box, so nothing was installed.",
+      "The main box couldn't finish adding this box, so nothing was installed. On the main box's Servers page, choose Remove from venue if this box appears there, then press Start again here.",
     ],
     [
       { state: "ended", reason: "unknown" },
-      `The main box ended this request, so its code no longer counts and nothing was sent.`,
+      `The main box ended this join, so this join code no longer works and no data was sent. Press Start again to get a new one.`,
     ],
     [
       { state: "failed", error: "mirror.join_invalid" },
-      "The main box approved this box, but the copy it sent did not check out, so nothing was installed.",
+      "The main box approved this box, but this box couldn't use the main box's reply, so nothing was installed. Press Start again to try again.",
     ],
     [
       { state: "failed", error: "mirror.join_not_found" },
-      "The main box no longer has this request: it ran out of time or the main box restarted.",
+      "The main box no longer has this box's request, because it expired or ended, or the main box restarted. Press Start again to send a new one.",
     ],
     [
       { state: "failed", error: "mirror.join_code_taken" },
-      `This join stopped, so its code no longer counts and nothing was sent.`,
+      `This join stopped, so this join code no longer works and no data was sent. Press Start again to get a new one.`,
     ],
     [
       { state: "failed", error: "server.internal" },
-      `This join stopped, so its code no longer counts and nothing was sent.`,
+      `This join stopped, so this join code no longer works and no data was sent. Press Start again to get a new one.`,
     ],
   ])("%o", async (state, words) => {
     const { el } = await mount(stubApi(state), { handle: "h1" });
@@ -846,29 +862,37 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
   it.each<[{ code: string; params?: Record<string, unknown> }, string, string[]]>([
     [
       { code: "mirror.join_address_mismatch" },
-      "The main box received this box's request from a network address this box does not have, so something on the network may be passing it on.",
+      "The main box received this box's request from a network address that isn't this box's, so another device may be passing on its traffic. Connect both boxes directly to the venue's network, then try again.",
       JOIN_ONLY,
     ],
-    [{ code: "mirror.join_invalid" }, "The main box could not read this box's request.", JOIN_ONLY],
+    [
+      { code: "mirror.join_invalid" },
+      "This join couldn't continue, because one box didn't accept a message from the other box. Try again.",
+      JOIN_ONLY,
+    ],
     [
       { code: "mirror.standby_invalid" },
-      "The main box could not read this box's request.",
+      "This join couldn't continue, because one box didn't accept a message from the other box. Try again.",
       JOIN_ONLY,
     ],
-    [{ code: "mirror.join_code_taken" }, "The join code is already in use.", JOIN_ONLY],
+    [
+      { code: "mirror.join_code_taken" },
+      "Another box is already using this join code. Try again to get a new one.",
+      JOIN_ONLY,
+    ],
     [
       { code: "mirror.join_not_found" },
-      "The main box no longer has this request: it ran out of time or the main box restarted.",
+      "The main box no longer has this box's request, because it expired or ended, or the main box restarted. Start the join again.",
       JOIN_ONLY,
     ],
     [
       { code: "mirror.join_full", params: { limit: "address", retryAt: RETRY_AT } },
-      "The main box has had too many requests from this box's address in the last minute.",
+      "The main box has had too many requests from this box in the last minute. Wait a minute, then try again.",
       JOIN_ONLY,
     ],
     [
       { code: "mirror.join_full", params: { limit: "network", retryAt: RETRY_AT } },
-      "The main box has had too many requests to join from the network in the last minute.",
+      "The main box has had too many requests to join from this network in the last minute. Wait a minute, then try again.",
       JOIN_ONLY,
     ],
     [
@@ -876,7 +900,7 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
         code: "mirror.join_full",
         params: { limit: "listed", retryAt: RETRY_AT, max: 4, minutes: 20 },
       },
-      "The main box already has 4 other boxes asking to join.",
+      "4 other boxes are already asking to join the main box, which is the limit. Answer or dismiss them on the main box's Servers page, then try again.",
       JOIN_ONLY,
     ],
     [
@@ -884,37 +908,37 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
         code: "mirror.join_full",
         params: { limit: "recent", retryAt: RETRY_AT, max: 7, minutes: 20 },
       },
-      `The main box has had 7 requests to join in the last 20 minutes, counting ones ended by No or Start again, which its Servers page no longer lists. The limit clears by 21 Nov 2026 10:15.`,
+      `The main box has had 7 requests to join in the last 20 minutes, which is the limit. That includes requests that have already ended. Try again after 21 Nov 2026 10:15.`,
       JOIN_ONLY,
     ],
     [
       { code: "mirror.join_waiting" },
-      "This box is already waiting to join, or is still ending its last request.",
+      "This box is already asking to join, or is still ending its last request. Press Start again to end it and begin a new one.",
       START_AGAIN_TOO,
     ],
     [
       { code: "mirror.join_in_use" },
-      "This box's join is open on another page or device right now.",
+      "This box is already joining from another page or device. Continue there, or press Start again to begin here.",
       START_AGAIN_TOO,
     ],
     [
       { code: "mirror.bundle_fetch_failed" },
-      "This box got no usable answer from the main box at that address.",
+      "This box didn't get a usable reply from the main box at this address. Check the address, and ensure that both boxes are online and can talk to each other, then try again.",
       JOIN_ONLY,
     ],
     [
       { code: "mirror.clocks_apart", params: { primaryAt: PRIMARY_AT, standbyAt: STANDBY_AT } },
-      `The two boxes' clocks are more than 10 minutes apart (the main box reads 21 Nov 2026 10:00, this box 21 Nov 2026 10:30).`,
+      `This box couldn't join, because its clock and the main box's are 10 minutes or more apart (the main box reads 21 Nov 2026 10:00, this box 21 Nov 2026 10:30). Correct the clock that is wrong, then try again.`,
       JOIN_ONLY,
     ],
     [
       { code: "mirror.standby_name_taken" },
-      "This box picked a name another box of the venue already uses. Nothing was changed.",
+      "This box chose a name that another box in this venue already uses, so nothing was changed. Start the join again: this box will choose another name.",
       JOIN_ONLY,
     ],
     [
       { code: "setup.connection_insecure" },
-      "This page is not using a secure connection, so this box will not join from it.",
+      "This page isn't using a secure connection, so this box can't join from it. Open this page at an address that starts with https://, then try again.",
       JOIN_ONLY,
     ],
     [
@@ -932,7 +956,11 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
       "This box isn't ready for this step yet. Wait a minute, then try again.",
       JOIN_ONLY,
     ],
-    [{ code: "setup.adopt_incomplete" }, "An earlier join of this box stopped partway.", JOIN_ONLY],
+    [
+      { code: "setup.adopt_incomplete" },
+      "An earlier join of this box stopped partway, so this box can't join until it's reset. Reload this page to reset it.",
+      JOIN_ONLY,
+    ],
     [{ code: "server.internal" }, "Request unsuccessful, please try again.", JOIN_ONLY],
   ])("%o", async (refusal, words, drawn) => {
     vi.setSystemTime(new Date(PRIMARY_AT));
@@ -972,7 +1000,7 @@ describe("setup-connect-screen: the words of every refusal of Join", () => {
     await type(el, MAIN);
     await press(el, "join");
     await vi.waitFor(async () =>
-      expect(await bottomOf(el)).toMatch(/^This box is already waiting/),
+      expect(await bottomOf(el)).toMatch(/^This box is already asking to join/),
     );
     setLocale("es-ES");
     await el.updateComplete;
@@ -1124,7 +1152,7 @@ describe("setup-connect-screen: an answer that arrives after the screen moved on
       await cancel.promise.catch(() => {});
       await el.updateComplete;
       expect(seen).toEqual([]);
-      expect(text(el, "[data-test=state]")).toMatch(/^A join was started from another page/);
+      expect(text(el, "[data-test=state]")).toMatch(/^This box started joining from another page/);
       expect(await bottomOf(el)).toBe("");
     },
   );
