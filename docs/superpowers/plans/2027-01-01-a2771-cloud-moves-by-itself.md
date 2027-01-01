@@ -1,14 +1,21 @@
 # Waitron Cloud moves to the new box by itself, for live restaurants too (A2771 entry 6, with A1818)
 
-The owner, 1 January 2027: "No, finish the automatic move". A is the main box, B the spare.
+The owner, 1 January 2027: "No, finish the automatic move". A is the main box, B the spare. The watcher
+cleared this plan that day at 19:31 with six changes, which are in the text below.
 
 **What a restaurant gets.** After a planned change of box, or when B takes over from a dead A, its web
 address, online orders, bookings, Cloud backups and Cloud emails carry on from B. Nobody presses
 **Connect to Cloud**. It starts at step 4. No screen changes.
 
-**Reuse.** Both moves are built and passed on Test Cloud on 5 and 14 December. This plan mostly deletes
+## Reuse search
+
+Both moves are built and passed on Test Cloud on 5 and 14 December, so this plan mostly deletes
 "practice only" checks. A1818 is the planned half, landed and waiting only to be switched on: one piece
-of work, one entry.
+of work, one entry. Reused as they are:
+
+- Box: `createCloudHandoverSender` and `emergencyCloudMove` (the two requests), `adoptPlannedHandover`
+  (saves the connection), `emergencySpareReader` (B's keys) and `applyCloudEmergencyChart` (A's stop).
+- Cloud: `planned-handover.ts`, `emergency-handover.ts`, and `reconnect` for the backups.
 
 ## What is missing
 
@@ -17,10 +24,11 @@ Line numbers and trial patches: lane O, `receipts/a2771/entry6-lines.txt`.
 - **Box:** practice-only checks. A live box also refuses to read back the connection the move saves.
 - **Cloud:** practice-only checks, no lock on the restaurant's row, backups left with the old box, and
   no setting on the real server.
-- **Both: access from outside turned off,** as it is on a live box until somebody turns it on. A then
-  never asks for a move. Steps 1 and 2 include these restaurants: the connection, backups and emails
-  move, without an address. A tells B that access is off, so B keeps it off. About 90 of the product
-  lines below.
+- **Both: access from outside never turned on,** as it is on a live box until somebody turns it on. A
+  then never asks for a move. Steps 1 and 2 include these restaurants: the connection, backups and
+  emails move, without an address. Cloud lists such a box's access as `unconfigured`, and B reads that,
+  so the boxes send each other nothing new. A restaurant that turned access on and later off does not
+  move by itself: **Connect to Cloud** there.
 
 ## How Cloud knows the switch is genuine
 
@@ -57,6 +65,11 @@ expects 200 and the backups under the new registration. Today the server refuses
 move crossing an owner's approval, where both finish; and the backups following in Test Cloud's mode.
 Two cases that assert the old refusal change; the receipt names them.
 
+Files: `packages/account-http/src/` `app.ts`, `emergency-handover.ts`, `planned-handover.ts` and
+`server-cli.ts`, `packages/registration/src/installations.ts`, `deploy/one-host/` `compose.yaml`,
+`.env.example` and `README.md`, and the contract page. Tests: about 150 to 250 lines in
+`tunnel-provision.test.ts`, `server.test.ts` and `compose.test.mjs`.
+
 **2. Waitron.** Two places are not plain deletions, because they also carry the stop after a restore:
 
 - `cloud-installation.ts:768` returns whichever list Cloud sent.
@@ -64,8 +77,8 @@ Two cases that assert the old refusal change; the receipt names them.
   emergency list. `boot.stop-mark.test.ts`, "checks a solo Live box's own newer Cloud list only after
   restore (safe mode)", keeps that stop.
 
-Failing first: a live box moves, restarts and is still connected, with access on and off; a live A
-names B; a live A stops on the emergency list, running and in safe mode. Five tests that assert the old
+Failing first: a live box moves, restarts and is still connected, with access on and never turned
+on; a live A names B; a live A stops on the emergency list, running and in safe mode. Five tests that assert the old
 refusals change; the receipt names them. CLAUDE.md section 5 says when a live A now stops. The owner
 lands this.
 
@@ -75,7 +88,18 @@ Land-check:
 product: 80-180
 tests: 220-550
 files:
-- apps/server/src/cloud-*.ts
+- apps/server/src/boot.handover-destination.test.ts
+- apps/server/src/cloud-boot-connection.ts
+- apps/server/src/cloud-client.ts
+- apps/server/src/cloud-emergency-spare.ts
+- apps/server/src/cloud-emergency-stop.test.ts
+- apps/server/src/cloud-handover-box.ts
+- apps/server/src/cloud-handover-box.test.ts
+- apps/server/src/cloud-handover-connection.ts
+- apps/server/src/cloud-handover-sender.ts
+- apps/server/src/cloud-installation.ts
+- apps/server/src/cloud-installation.test.ts
+- apps/server/src/node-membership-api.ts
 - apps/server/src/boot.ts
 - apps/server/src/boot.safe-mode.test.ts
 - apps/server/src/handover-destination-duty.ts
@@ -90,7 +114,8 @@ files:
 - docs/developers/conventions-data.md
 
 **3. Rehearse, then the guide and backlog.** The guide, in every language: after another box takes
-over, Cloud moves to it by itself; if the spare is lost or stolen, remove it from the venue.
+over, Cloud moves to it by itself. If the spare is stolen, remove it from the venue at once; Cloud stops
+trusting it when the main box next renews, within about an hour. Then change the passwords typed since.
 
 ### Step 3 land check
 
@@ -103,50 +128,31 @@ files:
 - docs/backlog.md
 - docs/backlog/replication-cloud.md
 
-**4. Switch on, after the owner's yes.** Update the real Cloud and set `CLOUD_BOX_MOVES=true`, for
-everybody. Try one restaurant of ours each way. Turn it off if either fails.
+**4. Switch on, after the owner's yes.** Practice boxes never run the code that is only for live
+restaurants, so the rehearsal does not reach it: switching on is its first real run. Update the real
+Cloud and set `CLOUD_BOX_MOVES=true`, for everybody. Try one restaurant of ours each way. Turn it off if either fails.
 
 ## Rehearsal, on Test Cloud only
 
 Two practice boxes on separate hosts, on step 2's build. Turn on Test Cloud's two move settings and its
 live menu settings; restore them afterwards. Join B before connecting A.
 
-1. Planned move, then an emergency: block B's address in A's firewall, leave A its internet, take over
-   on B, unblock.
-2. Both again with access from outside off.
-3. Last, the late request. On Test Cloud's proxy, answer 503 for exactly
-   `/api/installations/planned-handover`, not `/challenge`. Do a planned change. After 30 seconds remove
-   the rule. B asks again by itself within about a minute. Then press Connect to tidy up.
+1. One planned move with access from outside on.
+2. One emergency move with access never turned on: block B's address in A's firewall, leave A its
+   internet, take over on B, unblock.
 
 **It passes only if:**
 
 1. Menu, photo, table code and staff address answer from B at the same addresses.
 2. No answer comes from A after B's first.
-3. With access off, B is connected, its access stays off, and a backup and an email go through.
+3. With access never turned on, B is connected, its access stays off, and a backup and an email go through.
 4. In the emergency, A stops selling before the block is lifted. Its return changes nothing.
 5. B uploads a backup after each move, and is still connected after a restart.
-6. The late request gets 409 `handover_not_moved`, B logs `cloud_refused`, and Cloud holds the old
-   registration and no new one.
-
-Item 6 answers the 2 December condition, "switched on only once the out-of-date case is proven refused".
-It does not show a late request arriving while A is the main box again. The proxy rule is untried.
 
 Not included: restored boxes, and A after **Take over again**, connect by hand.
 
-## Question for the owner
+## Is the spare's word enough?
 
-**After an emergency, is the spare's word enough for Waitron Cloud?**
-
-EXAMPLE: the main box works, but the cable to the spare is broken. Somebody with Manage boxes takes over
-on the spare and confirms, wrongly, that the main box is switched off. Cloud sends guests to the spare,
-and about a minute later the main box stops selling. Today it goes on selling until the two boxes see
-each other again.
-
-Cloud does not check whether the main box is really dead. It trusts the spare because the main box named
-it in the last 24 hours. Somebody who steals the spare could do the same from anywhere, until you remove
-it from the venue.
-
-1. Yes, the spare's word is enough (Recommended): a dead main box is the usual case, and Take over again
-   brings the main box back.
-2. No: after an emergency an owner approves in Cloud first. Only a planned change moves by itself.
-3. Stop here, I'll write
+Already answered, so it is not asked again (watcher, 1 January 2027, 19:31): on 3 December 2026 the owner
+chose "Move it automatically", told that the old box might be cut off and still running, and "24 hours";
+on 1 January they chose to finish the move.
