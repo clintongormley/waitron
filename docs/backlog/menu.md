@@ -54,6 +54,8 @@ notifications" while running `src/widgets/folder-made-at.test.ts` and
 
 _2026-11-14, A1308 mn1: that browser suite now lives at `src/widgets/product-browser.test.ts`._
 
+_2027-01-01, A2769 §1 removes `folder-made-at.test.ts` with the category star._
+
 A349's Preview, price-table and navigation suites also logged the message.
 That comparison does not establish which observer causes it or its effect on the rendered screen.
 A487a also saw it in `src/components/wt-tabs` runs. Which test logs it was not looked for.
@@ -325,6 +327,8 @@ layout at 768 px. Smaller changes can still leave enough room for the wide layou
   Course column and a Course filter join the list, and "Default course" is "Course". (2026-11-15: a
   read refused because the person may not see routing shows no line.)
   (2026-11-24: the approved [Products list design](../superpowers/specs/2026-11-24-products-list-redesign-design.md) supersedes the initial column choices and replaces Availability with an Available switch.)
+  (2027-01-01: [A2769 §1](../superpowers/specs/2027-01-01-a2769-simpler-prep-stations-design.md)
+  replaces the decision to keep the red asterisk and the notice when routes fail to load. Both go.)
 
 - **Optional customer text and unit staff identity (A682, owner, 2026-10-17).** Every customer
   translation is optional, including the default. Units have a required staff name and abbreviation;

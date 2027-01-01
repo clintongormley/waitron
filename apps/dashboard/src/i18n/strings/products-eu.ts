@@ -99,9 +99,6 @@ export const basqueProducts = {
   "folders.product_count_one": "produktu bat",
   "folders.matching_products": "{total} produktutik {matching}",
   "folders.matching_products_one": "produktu 1etik {matching}",
-  "folders.no_active_station": "Ez du sukaldeko partida aktiborik esleituta",
-  "folders.routing_unavailable":
-    "Ezin izan da egiaztatu zer sukaldeko partida dagokion kategoria bakoitzari. Partidarik gabeko kategoriak markatu gabe ageri dira.",
   "folders.preview_error": "Ezin izan da helmugen aurrebista kargatu.",
   "folders.summary_loading": "Zeri eragiten dion egiaztatzen…",
   "folders.summary_changed": "Kategoria hauek aldatu egin dira leihoa irekita zegoen bitartean.",

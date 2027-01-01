@@ -877,9 +877,6 @@ export const en = {
   "folders.product_count_one": "1 product",
   "folders.matching_products": "{matching} of {total} products",
   "folders.matching_products_one": "{matching} of 1 product",
-  "folders.no_active_station": "No active station assigned",
-  "folders.routing_unavailable":
-    "Station routing unavailable: categories with no station are not marked.",
   "folders.preview_error": "The routing preview could not be loaded.",
   "folders.summary_loading": "Checking what this affects…",
   "folders.summary_changed": "These categories changed while this window was open.",
@@ -6536,9 +6533,6 @@ export const es: Record<StringKey, string> = {
   "folders.product_count_one": "1 producto",
   "folders.matching_products": "{matching} de {total} productos",
   "folders.matching_products_one": "{matching} de 1 producto",
-  "folders.no_active_station": "Ninguna estación activa asignada",
-  "folders.routing_unavailable":
-    "Envío a la estación no disponible: las categorías sin estación no se marcan.",
   "folders.preview_error": "No se ha podido cargar la vista previa de los destinos.",
   "folders.summary_loading": "Comprobando a qué afecta…",
   "folders.summary_changed": "Estas categorías cambiaron mientras la ventana estaba abierta.",

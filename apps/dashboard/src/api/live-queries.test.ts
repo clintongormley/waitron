@@ -566,29 +566,6 @@ it("refreshes course settings and product counts when either changes", () => {
   expect(query.dependencies).toEqual([{ type: "kitchen_courses" }, { type: "products" }]);
 });
 
-it("reads the categories' routing again when a routing cell's period lines change", () => {
-  const query = dashboardQuery(new DashboardApi("", vi.fn()), "getFolderRouting", []);
-  expect(query.dependencies).toContainEqual({ type: "routing_cell_periods" });
-});
-
-it("reads the categories' routing again when a zone's department changes", () => {
-  const query = dashboardQuery(new DashboardApi("", vi.fn()), "getFolderRouting", []);
-  expect(query.dependencies).toContainEqual({ type: "floor_zones" });
-});
-
-it("keeps plain category routing independent of periods, department labels and opening hours", () => {
-  const query = dashboardQuery(new DashboardApi("", vi.fn()), "getFolderRouting", []);
-  for (const type of [
-    "menu_periods",
-    "departments",
-    "seasons",
-    "opening_hours",
-    "special_days",
-    "special_day_dates",
-  ])
-    expect(query.dependencies).not.toContainEqual({ type });
-});
-
 it("subscribes no read to the retired watcher tables, and has no watcher list", () => {
   const named = Object.values(QUERY_DEPENDENCIES).flat();
   for (const table of ["watchers", "watcher_stations", "watcher_zones", "watcher_printers"]) {
@@ -910,7 +887,6 @@ it.each([
   ["getSalesOverview", false],
   ["getSalesPeriod", false],
   ["getCategorySales", false],
-  ["getFolderRouting", false],
   ["getCourseDeleteImpact", false],
   ["getContentTranslationGaps", false],
 ] as const)("%s subscribes to takeaway rates: %s", (name, rated) => {
@@ -980,48 +956,6 @@ it.each([
     observed.unsubscribe();
   }
 });
-
-it.each(["getFolderRouting"] as const)(
-  "%s ignores retired station sources and applies current station changes",
-  async (name) => {
-    let station = "bar";
-    const value = () => ({
-      stationTimes: [],
-      todayEnds: null,
-      clockReadable: true,
-      zones: [],
-      categories: [],
-      products: [],
-      cells: [],
-      defaultStationId: station,
-      stations: [{ id: station, name: station, active: true }],
-      canMakeDefault: true,
-    });
-    const fetchImpl = vi.fn(async () => Response.json(value()));
-    const api = new DashboardApi("", fetchImpl);
-    const observed = api.liveData.observe(dashboardQuery(api, name, []), () => {});
-    try {
-      await vi.waitFor(() => expect(observed.snapshot.value).toEqual(value()));
-      station = "kitchen";
-      for (const type of [
-        "hours_week_cells",
-        "hours_week_periods",
-        "special_date_hours",
-        "special_date_hours_periods",
-        "station_fallbacks",
-      ]) {
-        api.liveData.invalidate([{ type }]);
-        await new Promise<void>((resolve) => queueMicrotask(resolve));
-        expect(fetchImpl).toHaveBeenCalledTimes(1);
-      }
-      api.liveData.invalidate([{ type: "kitchen_stations" }]);
-      await vi.waitFor(() => expect(observed.snapshot.value).toEqual(value()));
-      expect(fetchImpl).toHaveBeenCalledTimes(2);
-    } finally {
-      observed.unsubscribe();
-    }
-  },
-);
 
 it("scopes department receipt subscriptions by department and refreshes passively", async () => {
   const fetchImpl = vi.fn<(path: string, init: RequestInit) => Promise<Response>>(

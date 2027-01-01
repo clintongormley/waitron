@@ -3294,7 +3294,7 @@ describe("a routing cell's period choices on the routes", () => {
   });
 
   it.each(["false", "true", "other"])(
-    "routing periods=%s selects only the explicit plain read",
+    "routing includes periods even with periods=%s",
     async (periods) => {
       const fx = await lunchFixture();
       await send(fx.app, "PUT", `${base}/cell`, fx.managerCookie, {
@@ -3305,14 +3305,12 @@ describe("a routing cell's period choices on the routes", () => {
       const response = await send(fx.app, "GET", `${base}?periods=${periods}`, fx.managerCookie);
       expect(response.status).toBe(200);
       const model = await response.json();
-      expect(model.periods).toHaveLength(periods === "false" ? 0 : 1);
+      expect(model.periods).toHaveLength(1);
       expect(model.cells).toEqual([
         {
           ...address(fx),
           target: at(fx.stationId),
-          ...(periods === "false"
-            ? {}
-            : { periods: [{ periodId: fx.lunch, target: at(fx.downstairs) }] }),
+          periods: [{ periodId: fx.lunch, target: at(fx.downstairs) }],
         },
       ]);
     },

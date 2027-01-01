@@ -10,7 +10,6 @@ import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { ContentLanguages } from "@waitron/shared";
-import type { RoutingModel } from "@waitron/venue-service/routing";
 import {
   baseStyles,
   navigationGuardFor,
@@ -103,9 +102,7 @@ export class ProductsScreen extends LitElement {
   @state() private initialLoadError: { error: unknown } | null = null;
   @state() private productsReadError: { error: unknown } | null = null;
   @state() private categoriesReadError: { error: unknown } | null = null;
-  @state() private retrying: "table" | "with-routing" | null = null;
-  @state() private routing: RoutingModel | null = null;
-  @state() private routingError: { error: unknown } | null = null;
+  @state() private retrying = false;
   @state() private courses: Course[] = [];
   @state() private deleting = false;
   private get busy(): boolean {
@@ -155,14 +152,6 @@ export class ProductsScreen extends LitElement {
     () => {
       if (this.productsLoaded) void this.#openLinkedEditor();
       else this.#resumeInitialLoad();
-    },
-  );
-  readonly #routingQueries = new DashboardQueries(
-    this,
-    () => this.api,
-    (error) => {
-      this.routing = null;
-      this.routingError = codeOf(error) === "authorization.not_permitted" ? null : { error };
     },
   );
   // A re-read that fails after the step's first load keeps the menus it already shows.
@@ -359,7 +348,6 @@ export class ProductsScreen extends LitElement {
       await Promise.all([
         ...this.#watchChoices("all"),
         this.#watchCategories(),
-        this.#watchRouting(),
         this.#watchProducts(),
       ]);
       this.productsLoaded = true;
@@ -409,24 +397,15 @@ export class ProductsScreen extends LitElement {
     });
   }
 
-  #watchRouting(): Promise<void> {
-    return this.#routingQueries
-      .watch("getFolderRouting", [], (value) => {
-        this.routing = value;
-        this.routingError = null;
-      })
-      .catch(() => undefined);
-  }
-
   #tableReadError(): { error: unknown } | null {
     if (this.#productsQueries.failing("listProducts")) return this.productsReadError;
     if (this.#categoriesQueries.failing("listCategories")) return this.categoriesReadError;
     return this.productsLoaded ? null : this.initialLoadError;
   }
 
-  async #retryTable(retryRouting: boolean, table: boolean, related: boolean): Promise<void> {
+  async #retryTable(table: boolean, related: boolean): Promise<void> {
     if (this.retrying) return;
-    this.retrying = retryRouting ? "with-routing" : "table";
+    this.retrying = true;
     try {
       if (!this.productsLoaded) {
         if (this.#queries.failing("getContentLanguages"))
@@ -438,14 +417,13 @@ export class ProductsScreen extends LitElement {
         await Promise.allSettled([
           table && this.#productsQueries.failing("listProducts") && this.#reloadProducts(),
           table && this.#categoriesQueries.failing("listCategories") && this.#watchCategories(),
-          retryRouting && this.#watchRouting(),
           ...(related ? this.#watchChoices("failed") : []),
           related && this.failedEdit?.retry(),
           related && this.failedChoice && this.#refreshChoice(this.failedChoice.kind),
         ]);
       }
     } finally {
-      this.retrying = null;
+      this.retrying = false;
     }
   }
 
@@ -712,11 +690,9 @@ export class ProductsScreen extends LitElement {
       composedContains(this, focus.host) &&
       !this.#editor.open &&
       focus.host.hasAttribute("data-first-read-retry") &&
-      (focus.host.closest('[data-test="routing-unavailable"]')
-        ? this.routingError === null
-        : focus.host.getRootNode() === this.renderRoot && this.productsLoaded
-          ? !this.#relatedFailure()
-          : this.#tableReadError() === null);
+      (focus.host.getRootNode() === this.renderRoot && this.productsLoaded
+        ? !this.#relatedFailure()
+        : this.#tableReadError() === null);
     super.update(changed);
     if (leavingRetry) this.renderRoot.querySelector("h1")?.focus();
   }
@@ -727,31 +703,19 @@ export class ProductsScreen extends LitElement {
     const related = this.#relatedFailure();
     const tableOffline = readError && isUnreachableReadError(readError.error);
     const relatedOffline = related && isUnreachableReadError(related.error);
-    const routingOffline = this.routingError && isUnreachableReadError(this.routingError.error);
-    const retryTogether = routingOffline && (tableOffline || relatedOffline);
-    const retry = () =>
-      this.#retryTable(
-        !!(tableOffline && routingOffline),
-        true,
-        !!(tableOffline && relatedOffline),
-      );
+    const retry = () => this.#retryTable(true, !!(tableOffline && relatedOffline));
     const relatedNotice =
       related && !(tableOffline && relatedOffline)
         ? dashboardReadNotice(
             related.error,
-            () => this.#retryTable(!!(relatedOffline && routingOffline), false, true),
+            () => this.#retryTable(false, true),
             related.subject,
-            this.retrying !== null,
+            this.retrying,
           )
         : nothing;
     const editorWarning =
       readError && (!relatedOffline || tableOffline)
-        ? dashboardReadNotice(
-            readError.error,
-            retry,
-            t("products.load_error"),
-            this.retrying !== null,
-          )
+        ? dashboardReadNotice(readError.error, retry, t("products.load_error"), this.retrying)
         : relatedNotice;
     const locales = this.contentLanguages?.languages ?? [];
     const readyToAdd = this.productsLoaded && this.menuSettings !== null;
@@ -764,12 +728,7 @@ export class ProductsScreen extends LitElement {
       </div>
       ${
         tableHidden && readError !== null
-          ? dashboardReadNotice(
-              readError.error,
-              retry,
-              t("products.load_error"),
-              this.retrying !== null,
-            )
+          ? dashboardReadNotice(readError.error, retry, t("products.load_error"), this.retrying)
           : nothing
       }
       ${tableHidden ? nothing : this.#unpublishedMenus()}
@@ -805,9 +764,6 @@ export class ProductsScreen extends LitElement {
           void this.#reloadProducts();
         }}
         .courses=${this.courses}
-        .routing=${this.routing}
-        .routingError=${retryTogether || this.retrying === "with-routing" ? null : this.routingError}
-        .retryRouting=${() => this.#watchRouting()}
         .categories=${this.categories}
         .extraLists=${this.extraLists}
         .optionLists=${this.optionLists}

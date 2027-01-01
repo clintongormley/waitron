@@ -271,7 +271,6 @@ for (const succeeds of [true, false]) {
         }
         return [];
       },
-      getFolderRouting: async () => null,
       createProductEditor: vi.fn(async () => {
         if (!succeeds) throw { code: "product.invalid", params: { field: "name" } };
         written = true;

@@ -416,7 +416,6 @@
             "reassignProductsUnit",
             "setProductAvailability",
             "listProducts",
-            "getFolderRouting",
             "getProductEditor",
             "getProductExtraUsage",
             "createProductEditor",

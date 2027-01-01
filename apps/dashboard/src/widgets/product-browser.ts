@@ -11,7 +11,6 @@ import {
   formMessageStyles,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
-import type { RoutingModel } from "@waitron/venue-service/routing";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
@@ -51,7 +50,6 @@ import {
   type ProductList,
   type ProductsView,
 } from "./product-list.js";
-import { folderMadeAt, isRouted, type FolderMadeAt } from "./folder-made-at.js";
 import { categoryTree } from "./classification-fields.js";
 import "./category-color-form.js";
 import { menuColourUsers } from "./menu-colour-choices.js";
@@ -60,7 +58,6 @@ import { ProductMovePreview } from "./product-move-preview.js";
 import {
   clearProductSearch,
   hiddenProductSave,
-  productRoutingFeedback,
   availabilityRefusalText,
   productBatchNotice,
 } from "./product-list-action-feedback.js";
@@ -121,8 +118,6 @@ export class ProductBrowser extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) products: Product[] = [];
   @property({ attribute: false }) courses: Course[] = [];
-  @property({ attribute: false }) routing: RoutingModel | null = null;
-  @property({ attribute: false }) routingError: { error: unknown } | null = null;
   @property({ attribute: false }) categories: CategorySummary[] = [];
   @property({ attribute: false }) extraLists: ExtraList[] = [];
   @property({ attribute: false }) optionLists: ModifierListChoice[] = [];
@@ -131,7 +126,6 @@ export class ProductBrowser extends LitElement {
   @property({ type: Boolean }) tableHidden = false;
   @property({ type: Boolean }) tableLoading = false;
   @property({ attribute: false }) tableReadError?: ProductList["readError"];
-  @property({ attribute: false }) retryRouting?: () => Promise<void>;
   @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   @property({ attribute: false }) takeawayVat = false;
   @property({ attribute: false }) vatRates: string[] = [];
@@ -237,7 +231,6 @@ export class ProductBrowser extends LitElement {
   @state() private view = rememberedProductsView();
   @state() private phone = false;
   #revealed: string | null = null;
-  #folderMadeAt: ReadonlyMap<string, FolderMadeAt> = new Map();
 
   #drop(keys: string[], folderId: string | null): void {
     if (
@@ -306,7 +299,6 @@ export class ProductBrowser extends LitElement {
         "operationSelection",
         "categories",
         "products",
-        "routing",
         "operationBusy",
       ].some((key) => changed.has(key)) &&
       !this.operationBusy
@@ -319,8 +311,6 @@ export class ProductBrowser extends LitElement {
     )
       this.#syncDeleteImpact();
     if (changed.has("nameDraft")) this.nameColor = undefined;
-    if (changed.has("routing") || changed.has("categories"))
-      this.#folderMadeAt = this.routing ? folderMadeAt(this.routing, this.categories) : new Map();
   }
 
   readonly #listRefusals = new ListRefusalActions(this, "dashboard-product-list", () => {
@@ -921,9 +911,6 @@ export class ProductBrowser extends LitElement {
     </wt-delete-dialog>`;
   }
 
-  #unroutedFolderIds(): string[] {
-    return [...this.#folderMadeAt].filter(([, made]) => !isRouted(made)).map(([id]) => id);
-  }
   #emit(name: string, detail: unknown): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
@@ -1087,7 +1074,6 @@ export class ProductBrowser extends LitElement {
         .products=${this.products}
         .search=${this.search}
         .courses=${this.courses}
-        .unroutedFolderIds=${this.#unroutedFolderIds()}
         .extraLists=${this.extraLists}
         .optionLists=${this.optionLists}
         @rename-folder=${(event: CustomEvent<{ folderId: string }>) => {
@@ -1166,11 +1152,6 @@ export class ProductBrowser extends LitElement {
           remove: () => void this.#openDelete(),
           done: () => void this.#leaveSelection(),
         })}
-        ${
-          this.routingError && this.categories.length
-            ? productRoutingFeedback(this.routingError.error, this.retryRouting)
-            : nothing
-        }
         ${
           this.hiddenSave === null
             ? clearProductSearch(this.#clearProductSearch, "no-matches-action")

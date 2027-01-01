@@ -232,9 +232,7 @@ try {
     managementRoutes.push(
       ...stations.map((station) => `/management-api/stations/${station.id}/printers`),
     );
-    const folderRoutingPath = "/management-api/venue-service/routing?periods=false";
     const routes = [
-      { path: folderRoutingPath, headers: managerHeaders },
       ...managementRoutes.map((path) => ({ path, headers: managerHeaders })),
       ...[
         `/api/menu-state?zoneId=${zone!.id}`,
@@ -312,7 +310,6 @@ try {
     const readerRoutes: Record<string, string[]> = {
       "dashboard:listOrdersPage": [managementRoutes[0]!],
       "dashboard:getOrder": [managementRoutes[1]!],
-      "dashboard:getFolderRouting": [folderRoutingPath, ...companions],
       "dashboard:getProfileScopeChoices": [managementRoutes[3]!],
       "dashboard:listProfileKitchenScreens": [managementRoutes[4]!],
       "dashboard:listDevices": [managementRoutes[5]!],

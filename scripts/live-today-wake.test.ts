@@ -27,7 +27,6 @@ const baseOnlyReaders = [
   "venue-service:menu-period-usage", // The deletion preview names saved zones.
   "dashboard:listOrdersPage", // Order rows show saved table and zone names.
   "dashboard:getOrder", // Order detail resolves table names.
-  "dashboard:getFolderRouting", // Folder routes include zones.
   "dashboard:getProfileScopeChoices", // Profiles offer department zones.
   "dashboard:listProfileKitchenScreens", // Kitchen screen scopes name zones.
   "dashboard:listDevices", // Device access follows its zone scope.

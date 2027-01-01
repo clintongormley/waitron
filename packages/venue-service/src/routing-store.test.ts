@@ -3214,7 +3214,7 @@ describe("saving a cell's period choices", () => {
       expect(await read()).not.toContain(f.mojito);
     }));
 
-  it("reads plain folder routing without period products while full reads keep warnings", async () =>
+  it("includes period products and the cell’s period choices in routing", async () =>
     scoped(async (tx) => {
       const f = await choicesFixture(tx);
       await setRoutingCell(tx, everyZone(f), station(f.upstairs), [
@@ -3223,17 +3223,7 @@ describe("saving a cell's period choices", () => {
       const readPeriods = vi.spyOn(periodReads, "readRoutingPeriods");
       const full = await routingModel(tx, at);
       expect(readPeriods).toHaveBeenCalledOnce();
-      readPeriods.mockClear();
-      const plain = await routingModel(tx, at, { periods: false });
-      expect(readPeriods).not.toHaveBeenCalled();
       readPeriods.mockRestore();
-      expect(plain.periods).toEqual([]);
-      expect(plain.cells).toEqual(
-        full.cells.map(({ row, zoneId, target }) => ({ row, zoneId, target })),
-      );
-      expect(plain.categories).toEqual(full.categories);
-      expect(plain.products).toEqual(full.products);
-      expect(plain.stationTimes).toEqual(full.stationTimes);
       expect(full.periods.find((period) => period.id === f.lunch)?.productIds).toContain(f.mojito);
       expect(
         full.cells.find(

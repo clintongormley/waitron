@@ -92,13 +92,8 @@ export const productListLayoutStyles = css`
     border: 1px solid var(--wt-color-text-muted);
     border-radius: var(--wt-radius-sm);
   }
-  wt-data-table::part(count),
-  wt-data-table::part(unrouted-folder) {
+  wt-data-table::part(count) {
     margin-inline-start: var(--wt-space-2);
-  }
-  wt-data-table::part(unrouted-folder) {
-    color: var(--wt-color-danger);
-    font-weight: var(--wt-font-weight-bold);
   }
   wt-data-table::part(context) {
     color: var(--wt-color-text-muted);

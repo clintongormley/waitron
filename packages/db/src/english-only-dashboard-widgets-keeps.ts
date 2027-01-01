@@ -117,7 +117,7 @@ export const DASHBOARD_WIDGET_KEEPS = {
     reason: DASHBOARD_WORDING,
     findings: 3,
   },
-  "apps/dashboard/src/widgets/product-browser.test.ts": { reason: DASHBOARD_WORDING, findings: 38 },
+  "apps/dashboard/src/widgets/product-browser.test.ts": { reason: DASHBOARD_WORDING, findings: 37 },
   "apps/dashboard/src/widgets/product-editor.test.ts": { reason: DASHBOARD_WORDING, findings: 41 },
   "apps/dashboard/src/widgets/product-list.test.ts": { reason: DASHBOARD_WORDING, findings: 6 },
   "apps/dashboard/src/widgets/purchase-form.test.ts": { reason: DASHBOARD_WORDING, findings: 3 },

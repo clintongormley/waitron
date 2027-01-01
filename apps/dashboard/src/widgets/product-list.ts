@@ -200,7 +200,6 @@ export class ProductList extends LitElement {
   @property({ attribute: false }) defaultColor: CalendarColour | null = null;
   /** Whether the venue's region charges a separate class taken away. */
   @property({ attribute: false }) takeawayVat = false;
-  @property({ attribute: false }) unroutedFolderIds: string[] = [];
   @property({ attribute: false }) extraLists: ModifierListChoice[] = [];
   @property({ attribute: false }) optionLists: ModifierListChoice[] = [];
   @property() search = "";
@@ -938,16 +937,14 @@ export class ProductList extends LitElement {
       ...this.#categoryDisclosure(folder?.id ?? null, filterMatches),
       description: name,
     };
-    const routing = folder ? this.#unroutedMark(folder.id) : nothing;
     if (folder && this.#renaming(folder.id)) {
       const after = html`<span part="name-after"
-        ><span part="count">${disclosure.label}${disclosure.detail ?? nothing}</span
-        >${routing}</span
+        ><span part="count">${disclosure.label}${disclosure.detail ?? nothing}</span></span
       >`;
       return { title: this.#phoneNameBox(folder.parentId, after) };
     }
     return {
-      title: html`<strong>${name}</strong>${routing}`,
+      title: html`<strong>${name}</strong>`,
       end: html`<span part="phone-tree-media">${this.#colorSquare(folder)}</span>`,
       detail: searchRoot ? this.#searchPath(row) : nothing,
       disclosure,
@@ -1268,19 +1265,6 @@ export class ProductList extends LitElement {
   #columnLocale = "";
   #courseOrder = new Map<string, number>();
 
-  #unroutedMark(id: string) {
-    return this.unroutedFolderIds.includes(id)
-      ? html`<span
-          part="unrouted-folder"
-          data-test="unrouted-folder"
-          role="img"
-          aria-label=${t("folders.no_active_station")}
-          title=${t("folders.no_active_station")}
-          >*</span
-        >`
-      : nothing;
-  }
-
   #courseName(courseId: string): string {
     const index = this.#courseOrder.get(courseId);
     return index === undefined ? t("editor.missing_choice") : this.courses[index]!.name;
@@ -1350,8 +1334,8 @@ export class ProductList extends LitElement {
         const { folder } = row;
         if (column.key === "name") {
           const after = html`<span part="count" data-test=${`count-${folder.id}`}
-              >${this.#contents(folder.id, filterMatches)}</span
-            >${this.#unroutedMark(folder.id)}`;
+            >${this.#contents(folder.id, filterMatches)}</span
+          >`;
           return html`<span part=${this.#renaming(folder.id) ? "folder-cell naming" : "folder-cell"}
             >${
               this.#renaming(folder.id)
