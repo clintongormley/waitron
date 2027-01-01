@@ -2235,6 +2235,12 @@ describe("refunds without a corrective", () => {
     ]);
   });
 
+  it("splits a refund whose base lands on half a cent as an invoice does", () => {
+    expect(
+      refundVatShares(decimal("10.53"), [{ rate: "4.00", base: "10.13", tax: "0.40" }]),
+    ).toEqual([{ rate: "4.00", base: "10.13", tax: "0.40" }]);
+  });
+
   it("shares a refund of a table's ticket only over the rates it sold at, not over the part payment it took off", async () => {
     const advance = await seedRefundableSale(suite.db, venue, {
       method: "cash",

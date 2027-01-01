@@ -37,6 +37,7 @@ import { SQL_VARIABLE_LIMIT } from "@waitron/store";
 import { readRefundCoverage, refundSaleSql } from "./closed-bill-money.js";
 import { advancesTakenOff, type TakenOffBy } from "./advance-taken-off.js";
 import { formatInvoiceNumber, restate, storedFigures } from "@waitron/core";
+import { splitGross } from "@waitron/menu";
 import { listPurchaseInvoices } from "@waitron/purchasing";
 import { addDays } from "@waitron/venue-service";
 import { setImmediate as nextTurn } from "node:timers/promises";
@@ -47,8 +48,6 @@ import {
   compareDecimal,
   decimal,
   decimalToCents,
-  divideDecimal,
-  multiplyDecimal,
   negateDecimal,
   subtractDecimal,
   sumDecimals,
@@ -143,8 +142,8 @@ export interface AccountantExport {
  * in whole cents: each rate takes its proportional share rounded down, and the cents left over go
  * one at a time to the rates with the largest remainders, ties to the earlier rate in the
  * breakdown, so no share is negative and the shares sum to `amount`. A rate whose gross is at or
- * below zero is left out. Within a rate the VAT is share × rate / (100 + rate), rounded to the
- * cent, and the base is the share less that VAT. A ticket with no rate above zero gives none.
+ * below zero is left out. Within a rate {@link splitGross} divides the share: the base is rounded
+ * to the cent and the VAT is the rest. A ticket with no rate above zero gives none.
  */
 export function refundVatShares(
   amount: Decimal,
@@ -172,9 +171,7 @@ export function refundVatShares(
   for (const { index } of byRemainder.slice(0, Number(leftover))) shares[index]!.cents += 1n;
   return sold.map(({ vat }, index) => {
     const share = centsToDecimal(Number(shares[index]!.cents));
-    const rate = decimal(vat.rate);
-    const tax = divideDecimal(multiplyDecimal(share, rate), addDecimal(decimal("100"), rate), 2);
-    return { rate: vat.rate, base: subtractDecimal(share, tax), tax };
+    return { rate: vat.rate, ...splitGross(share, decimal(vat.rate)) };
   });
 }
 
