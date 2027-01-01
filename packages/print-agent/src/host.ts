@@ -188,7 +188,8 @@ export interface Host {
    * raw port unmarked. Scan and typed-address workers classify their own results. */
   markPagePrinters?(devices: DiscoveredDevice[]): Promise<DiscoveredDevice[]>;
   /** Resolve a claimed job for sending. Linux looks up a USB device path and uses a valid
-   * Bluetooth address directly, even if the printer was unpaired after the claim. */
+   * Bluetooth address directly, even if the printer was unpaired after the claim.
+   * Throws when it cannot resolve the printer, so the loop marks the job failed. */
   resolve(job: WireJob): Promise<PrinterTarget>;
   /** Attempts to pair a Bluetooth printer by MAC, returning its `localKey` on success. The PIN is
    * the operator's, handed over only if the printer asks for one; it never goes into a log line, an

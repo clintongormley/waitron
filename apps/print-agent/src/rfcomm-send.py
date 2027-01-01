@@ -1,4 +1,4 @@
-"""Sends standard input to a paired Bluetooth printer's serial port over RFCOMM.
+"""Sends standard input to a Bluetooth printer's serial port over RFCOMM.
 
 Usage: rfcomm-send.py ADDRESS CHANNEL TIMEOUT_SECONDS
 
