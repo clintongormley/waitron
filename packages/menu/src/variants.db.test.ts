@@ -217,6 +217,7 @@ describe("setProductVariants stores each variant as a product under its parent",
     await app((tx) => savePrices(tx, f, [{ variantId: large!.id, price: "8.00" }]));
     const saved = await app((tx) => saveProductEditor(tx, f.parentId, older, "en"));
     expect.soft(saved.variants).toEqual([small, large, medium]);
+    expect((await storedVariants(f.parentId)).map((row) => row.variant_order)).toEqual([0, 1, 2]);
     expect(await pricesOf(f)).toEqual([
       { variantId: small!.id, price: null },
       { variantId: large!.id, price: "8.00" },

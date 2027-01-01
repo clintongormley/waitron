@@ -195,7 +195,9 @@ describe("a product's first variant", () => {
     await addGlassInEditor(f.wine);
     await app(async (tx) => {
       const value = await readProductEditor(tx, f.wine);
-      await saveProductEditor(tx, f.wine, { ...value, variants: [] }, "en");
+      const variants = value.variants.map((v) => ({ ...v, active: false }));
+      const saved = await saveProductEditor(tx, f.wine, { ...value, variants }, "en");
+      expect(saved.variants).toMatchObject([{ active: false }]);
     });
     expect(await stored(f.lunch, f.wine)).toBeNull();
   });

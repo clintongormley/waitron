@@ -2235,6 +2235,11 @@ describe("mountMenuApi — products", () => {
       expect.objectContaining({ id: saved.variants[0]!.id, unitPrice: "4.10", menuPrice: "4.10" }),
       expect.objectContaining({ id: saved.variants[1]!.id, unitPrice: "2.00", menuPrice: null }),
     ]);
+    const older = await send(app, "PUT", `/management-api/products/${saved.id}/editor`, {
+      body: { ...value, variants: [] },
+    });
+    expect(older.status).toBe(200);
+    expect(await older.json()).toMatchObject({ variants: saved.variants });
     await withTransaction(suite.db, (tx) => writeMenuVariantPrices(tx, offerId, []));
     const updated = await send(app, "PUT", `/management-api/products/${saved.id}/editor`, {
       body: {
