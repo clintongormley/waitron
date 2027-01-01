@@ -1143,7 +1143,10 @@ export function contentSuggestionsAlertSource(context: TranslationContext): Aler
       const { waiting: count } = await countOfferedSuggestions(
         tx,
         await readTranslationSettings(tx, context),
-        reviewableTranslationKinds(context, (permission) => held?.has(permission) ?? false),
+        reviewableTranslationKinds(
+          context,
+          (permission) => permission === "menu.manage" || !!held?.has(permission),
+        ),
       );
       if (count === 0) return [];
       const params = { count, failed: run.failed };

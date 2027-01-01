@@ -284,6 +284,42 @@ it("reports the language of an image name that is too long in a mixed-language s
   });
 });
 
+it("reads course and reason targets and cells with form access alone, keeping menu reads and writes gated", async () => {
+  await suite.db.insert(kitchenCourses).values({ id: "first", name: "First course" });
+  await suite.db.insert(adjustmentReasons).values({
+    id: "broken",
+    name: "Broken",
+    names: { es: "Broken" },
+    kind: "void",
+    actions: ["cancel"],
+    position: 0,
+  });
+  const targets = [
+    { kind: "course", id: "first" },
+    { kind: "adjustment_reason", id: "broken" },
+  ] as const;
+  const draft = await batch([...targets]);
+  await app((tx) => removeBuiltInPermissionForTest(tx, "manager", "menu.manage"));
+  for (const { kind, id } of targets) {
+    const query = "?language=en&target=" + kind + ":" + id;
+    const result = await page(query);
+    expect(result.rows).toMatchObject([{ kind, id }]);
+    expect(result.kinds).not.toContain("product");
+    const cells = new URLSearchParams({ cell: JSON.stringify([kind, id, "en", "name"]) });
+    const response = await send("GET", undefined, managerCookie, path + "/cells?" + cells);
+    expect(await response.json()).toMatchObject({ cells: [{ kind, id }] });
+    cells.append("cell", JSON.stringify(["product", "other", "en", "name"]));
+    for (const suffix of [query + "&target=product:other", "/cells?" + cells])
+      await error(
+        await send("GET", undefined, managerCookie, path + suffix),
+        403,
+        "authorization.not_permitted",
+      );
+  }
+  await error(await send("GET"), 403, "authorization.not_permitted");
+  await error(await send("PUT", draft), 403, "authorization.not_permitted");
+});
+
 it("saves only the reason's translations and refuses a mixed batch after adjustment access is removed", async () => {
   const { product } = await fixture();
   await suite.db.insert(adjustmentReasons).values({

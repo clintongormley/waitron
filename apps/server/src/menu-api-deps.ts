@@ -41,10 +41,11 @@ export function translationContextFor(
   };
 }
 
-function permissionFor(context: TranslationContext, kind: unknown): string | undefined {
+export function permissionFor(context: TranslationContext, kind: unknown): string {
   return kind === "course"
     ? "venue.configure"
-    : context.contributions?.find((contribution) => contribution.kind === kind)?.permission;
+    : (context.contributions?.find((contribution) => contribution.kind === kind)?.permission ??
+        "menu.manage");
 }
 
 export function translationKindsFor(authority: PersonAuthority, context: TranslationContext) {
@@ -58,10 +59,7 @@ export function reviewableTranslationKinds(
   return [
     ...MENU_TRANSLATION_KINDS,
     ...(context.contributions ?? []).map(({ kind }) => kind),
-  ].filter((kind) => {
-    const permission = permissionFor(context, kind);
-    return permission === undefined || has(permission);
-  });
+  ].filter((kind) => has(permissionFor(context, kind)));
 }
 
 export function requireTranslationPermission(
@@ -71,7 +69,7 @@ export function requireTranslationPermission(
 ): void {
   for (const kind of kinds) {
     const permission = permissionFor(context, kind);
-    if (permission && !holds(authority, permission))
+    if (!holds(authority, permission))
       throw new AppError("authorization.not_permitted", { permission });
   }
 }
