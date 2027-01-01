@@ -176,8 +176,10 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "anexo",
   "review.cert_not_attached": "non anexo",
   "review.back": "Volve",
-  "review.aeat_unreachable": "O servidor non puido conectar coa AEAT.",
-  "review.aeat_unreadable": "Non se puido ler a resposta da AEAT.",
+  "review.aeat_unreachable":
+    "Este servidor non puido confirmar se a AEAT aceptou a factura de proba. Pode que a AEAT non estea dispoñible ou que este servidor non teña conexión a internet. Comproba a conexión a internet deste servidor e volve premer «Configura este servidor».",
+  "review.aeat_unreadable":
+    "A AEAT respondeu, pero a resposta que aparece nesta páxina non confirma se aceptou a factura de proba. Preme «Configura este servidor» para volver intentalo.",
   "review.aeat_reply": "Resposta da AEAT",
   "review.provision": "Configura este servidor",
   "cert.heading": "Certificado da AEAT",

@@ -137,7 +137,11 @@ it.each<[FiscalReadinessResult, string, string]>([
     "AEAT did not accept this certificate.",
     "",
   ],
-  [{ status: "uncertain" }, "The box could not reach AEAT.", ""],
+  [
+    { status: "uncertain" },
+    "This box couldn't confirm whether AEAT accepted the test invoice. AEAT may be unavailable, or this box may not be connected to the internet. Check this box's internet connection, then press Provision this box again.",
+    "",
+  ],
 ])("shows the reason for %j without a reply preview", async (fiscalResult, reason, detail) => {
   const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
     draft: fullDraft(),
@@ -167,7 +171,9 @@ it("shows the unreadable reply literally above the refusal until retry", async (
       reply: { status: 503, receivedAt: "2026-12-20T14:15:16Z", body },
     },
   });
-  expect(actionRefusal(el)?.textContent?.trim()).toBe("AEAT's answer could not be read.");
+  expect(actionRefusal(el)?.textContent?.trim()).toBe(
+    "AEAT replied, but the reply shown on this page doesn't confirm whether AEAT accepted the test invoice. Press Provision this box to try again.",
+  );
   const preview = page.getByRole("region", { name: "AEAT's reply" });
   await expect.element(preview).toBeVisible();
   expect(preview.element().textContent?.split("\n")[0]).toMatch(/^HTTP 503.*15:15:16$/);

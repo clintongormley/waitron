@@ -392,7 +392,7 @@ it("explains why the password needs a secure connection and links to it", async 
   await el.updateComplete;
   expect(q(el, 'a[href="/setup/connection"]')).toBeTruthy();
   expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe(
-    "Setup needs a secure connection to show your master key.",
+    "This page isn't using a secure connection, so the box can't show your master key here. Set up the secure connection, then try again.",
   );
 });
 

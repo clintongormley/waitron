@@ -53,10 +53,11 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.theme.device": "Gailuaren arabera",
   "shell.about.title": "Waitroni buruz",
   "shell.about.close": "Itxi",
-  "shell.connection.setup_unavailable": "Ezin da konfigurazioa helbide honetan egin.",
+  "shell.connection.setup_unavailable":
+    "Ezin da konfigurazioa helbide honetan egin. Baliteke Waitron zerbitzari hau dagoeneko konfiguratuta egotea edo helbidea beste webgune batekoa izatea. Egiaztatu helbidea eta kargatu berriro orria.",
   "shell.connection.server_problem": "Eragiketak huts egin du, saiatu berriro.",
   "shell.connection.provision_secure":
-    "Konexio segurua behar da konfigurazioan zure gako nagusia erakusteko.",
+    "Orri honek ez du konexio segururik erabiltzen. Horregatik, Waitron zerbitzariak ezin dizu hemen gako nagusia erakutsi. Konfiguratu konexio segurua eta saiatu berriro.",
   "shell.not_ready": "Waitron zerbitzaria ez dago oraindik prest.",
   "shell.operation_conflict":
     "Waitron zerbitzarian gordetako konfigurazioa ez dator bat eskaera honekin. Ez da eragiketa egin.",
@@ -69,9 +70,11 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.other": "Lokalaren datuak baztertu dira. ({code})",
   "shell.review.request_invalid": "Waitron zerbitzariak ez ditu datuak onartu.",
   "shell.review.request_invalid_field":
-    "Waitron zerbitzariak ez ditu datuak onartu ({field} eremua).",
-  "shell.review.email_invalid": "Administratzailearen helbide elektronikoak ez du balio.",
-  "shell.fiscal_test.required": "Ezin izan da produkzioa aktibatu zerga-proba onarturik gabe.",
+    "Waitron zerbitzari honek ez du datuetako bat onartu ({field}). Sakatu «Editatu» zuzentzeko eta, ondoren, sakatu berriro «Konfiguratu Waitron zerbitzari hau».",
+  "shell.review.email_invalid":
+    "Waitron zerbitzari honek ez du operadorearen helbide elektronikoa onartu. Sakatu «Editatu» zuzentzeko eta, ondoren, sakatu berriro «Konfiguratu Waitron zerbitzari hau».",
+  "shell.fiscal_test.required":
+    "Waitron zerbitzari honek oraindik ezin ditu benetako salmentak erregistratu, ezin izan baitu baieztatu AEATk konfigurazio honetarako probako faktura bat onartu duenik. Kargatu berriro orria nola jarraitu ikusteko.",
   "shell.provision.usb_demo_refused":
     "Erakustaldia ez dago erabilgarri Waitron zerbitzari honetan.",
   "shell.provision.throwaway_refused":

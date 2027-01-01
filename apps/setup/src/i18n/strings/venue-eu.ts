@@ -176,8 +176,10 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "erantsita",
   "review.cert_not_attached": "erantsi gabe",
   "review.back": "Atzera",
-  "review.aeat_unreachable": "Waitron zerbitzaria ezin izan da AEATrekin harremanetan jarri.",
-  "review.aeat_unreadable": "Ezin izan da AEATren erantzuna irakurri.",
+  "review.aeat_unreachable":
+    "Waitron zerbitzari honek ezin izan du baieztatu AEATk probako faktura onartu duen ala ez. Baliteke AEAT erabilgarri ez egotea edo zerbitzari honek Interneteko konexiorik ez izatea. Egiaztatu zerbitzari honen Interneteko konexioa eta sakatu berriro «Konfiguratu Waitron zerbitzari hau».",
+  "review.aeat_unreadable":
+    "AEATk erantzun du, baina orri honetan ageri den erantzunak ez du argitzen probako faktura onartu duen ala ez. Sakatu «Konfiguratu Waitron zerbitzari hau» berriro saiatzeko.",
   "review.aeat_reply": "AEATren erantzuna",
   "review.provision": "Konfiguratu Waitron zerbitzari hau",
   "cert.heading": "AEATren ziurtagiria",

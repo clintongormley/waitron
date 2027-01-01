@@ -51,9 +51,11 @@ export const shellEn = {
   "shell.about.title": "About Waitron",
   "shell.about.close": "Close",
 
-  "shell.connection.setup_unavailable": "Setup is unavailable at this address.",
+  "shell.connection.setup_unavailable":
+    "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
   "shell.connection.server_problem": "Request unsuccessful, please try again.",
-  "shell.connection.provision_secure": "Setup needs a secure connection to show your master key.",
+  "shell.connection.provision_secure":
+    "This page isn't using a secure connection, so the box can't show your master key here. Set up the secure connection, then try again.",
 
   "shell.not_ready": "The box isn't ready yet.",
   "shell.operation_conflict":
@@ -67,11 +69,13 @@ export const shellEn = {
   "shell.venue_error.other": "The venue details were rejected. ({code})",
 
   "shell.review.request_invalid": "The box rejected the details.",
-  "shell.review.request_invalid_field": "The box rejected the details (field: {field}).",
-  "shell.review.email_invalid": "The admin email address is invalid.",
+  "shell.review.request_invalid_field":
+    "This box didn't accept one of these details ({field}). Correct it with Edit, then press Provision this box again.",
+  "shell.review.email_invalid":
+    "This box didn't accept the operator's email address. Correct it with Edit, then press Provision this box again.",
 
   "shell.fiscal_test.required":
-    "Production could not be activated without an accepted fiscal test.",
+    "This box can't take real sales yet, because it couldn't confirm that the tax agency (AEAT) accepted a test invoice for this setup. Reload this page to see how to continue.",
 
   "shell.provision.usb_demo_refused": "Demo is unavailable on this box.",
   "shell.provision.throwaway_refused":
@@ -248,10 +252,11 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.about.title": "Acerca de Waitron",
   "shell.about.close": "Cerrar",
 
-  "shell.connection.setup_unavailable": "La configuración no está disponible en esta dirección.",
+  "shell.connection.setup_unavailable":
+    "La configuración no está disponible en esta dirección. Puede que este servidor ya esté configurado o que la dirección sea de otro sitio web. Comprueba la dirección y recarga esta página.",
   "shell.connection.server_problem": "No se pudo completar la solicitud. Inténtalo de nuevo.",
   "shell.connection.provision_secure":
-    "La configuración necesita una conexión segura para mostrarte la clave maestra.",
+    "Esta página no usa una conexión segura, así que el servidor no puede mostrarte aquí la clave maestra. Configura la conexión segura y vuelve a intentarlo.",
 
   "shell.not_ready": "El servidor aún no está listo.",
   "shell.operation_conflict":
@@ -266,11 +271,13 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.other": "Se han rechazado los datos del local. ({code})",
 
   "shell.review.request_invalid": "El servidor ha rechazado los datos.",
-  "shell.review.request_invalid_field": "El servidor ha rechazado los datos (campo: {field}).",
-  "shell.review.email_invalid": "El correo del administrador no es válido.",
+  "shell.review.request_invalid_field":
+    "Este servidor no ha aceptado uno de estos datos ({field}). Corrígelo con «Editar» y vuelve a pulsar «Configurar este servidor».",
+  "shell.review.email_invalid":
+    "Este servidor no ha aceptado el correo del operador. Corrígelo con «Editar» y vuelve a pulsar «Configurar este servidor».",
 
   "shell.fiscal_test.required":
-    "No se ha podido activar el entorno de producción sin una prueba fiscal aceptada.",
+    "Este servidor todavía no puede registrar ventas reales, porque no ha podido confirmar que la AEAT haya aceptado una factura de prueba para esta configuración. Recarga esta página para ver cómo continuar.",
 
   "shell.provision.usb_demo_refused": "Demostración no está disponible en este servidor.",
   "shell.provision.throwaway_refused":
@@ -456,10 +463,11 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.about.title": "Quant a Waitron",
   "shell.about.close": "Tanca",
 
-  "shell.connection.setup_unavailable": "La configuració no està disponible en aquesta adreça.",
+  "shell.connection.setup_unavailable":
+    "La configuració no està disponible en aquesta adreça. Pot ser que aquest servidor ja estigui configurat o que l’adreça sigui d’un altre lloc web. Comprova l’adreça i torna a carregar la pàgina.",
   "shell.connection.server_problem": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "shell.connection.provision_secure":
-    "La configuració necessita una connexió segura per mostrar-te la clau mestra.",
+    "Aquesta pàgina no fa servir una connexió segura i per això el servidor no et pot mostrar aquí la clau mestra. Configura la connexió segura i torna-ho a provar.",
 
   "shell.not_ready": "El servidor encara no està a punt.",
   "shell.operation_conflict":
@@ -475,11 +483,13 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.other": "S’han rebutjat les dades del local. ({code})",
 
   "shell.review.request_invalid": "El servidor ha rebutjat les dades.",
-  "shell.review.request_invalid_field": "El servidor ha rebutjat les dades (camp: {field}).",
-  "shell.review.email_invalid": "L’adreça electrònica d’administració no és vàlida.",
+  "shell.review.request_invalid_field":
+    "Aquest servidor no ha acceptat una de les dades ({field}). Corregeix-la amb «Edita» i torna a prémer «Activa aquest servidor».",
+  "shell.review.email_invalid":
+    "Aquest servidor no ha acceptat el correu de l’operador. Corregeix-lo amb «Edita» i torna a prémer «Activa aquest servidor».",
 
   "shell.fiscal_test.required":
-    "No s’ha pogut activar l’entorn de producció sense una prova fiscal acceptada.",
+    "Aquest servidor encara no pot registrar vendes reals perquè no ha pogut confirmar que l’AEAT hagi acceptat una factura de prova per a aquesta configuració. Torna a carregar la pàgina per veure com continuar.",
 
   "shell.provision.usb_demo_refused": "La demostració no està disponible al servidor.",
   "shell.provision.throwaway_refused":
@@ -626,10 +636,11 @@ export const shellValencia = {
   "shell.first_setup.disk_full":
     "El disc del servidor és ple i Waitron no pot guardar res. En arrencar, el servidor pot eliminar registres antics i informes d’errors. Si després el disc continua ple, Waitron no pot alliberar més espai tot sol. Reinstal·lar Waitron esborra les dades del servidor, incloses les vendes. Després, només es poden restaurar les dades guardades en una còpia de seguretat.",
   "shell.reload_open_till": "Torna a carregar per a obrir Punt de venda",
-  "shell.connection.setup_unavailable": "La configuració no està disponible en esta adreça.",
+  "shell.connection.setup_unavailable":
+    "La configuració no està disponible en esta adreça. Pot ser que este servidor ja estiga configurat o que l’adreça siga d’un altre lloc web. Comprova l’adreça i torna a carregar la pàgina.",
   "shell.connection.server_problem": "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "shell.connection.provision_secure":
-    "La configuració necessita una connexió segura per a mostrar-te la clau mestra.",
+    "Esta pàgina no usa una connexió segura i per això el servidor no et pot mostrar ací la clau mestra. Configura la connexió segura i torna-ho a provar.",
   "shell.operation_conflict":
     "Les dades de configuració que conserva el servidor no coincidixen amb les de la sol·licitud. El servidor no ha fet l’operació.",
   "shell.provision.usb_demo_refused": "La demostració no està disponible al servidor.",
@@ -648,4 +659,10 @@ export const shellValencia = {
     "La còpia de la ubicació de la còpia de seguretat no conté la configuració bloquejada del servidor antic. No es pot fer servir per a reconstruir el servidor.",
   "shell.cloud.environment_mismatch": "Esta còpia és d’un local en un altre mode.",
   "shell.bucket.pointer_missing": "No s’ha trobat cap còpia en esta ubicació.",
+  "shell.review.request_invalid_field":
+    "Este servidor no ha acceptat una de les dades ({field}). Corregix-la amb «Edita» i torna a prémer «Activa este servidor».",
+  "shell.review.email_invalid":
+    "Este servidor no ha acceptat el correu de l’operador. Corregix-lo amb «Edita» i torna a prémer «Activa este servidor».",
+  "shell.fiscal_test.required":
+    "Este servidor encara no pot registrar vendes reals perquè no ha pogut confirmar que l’AEAT haja acceptat una factura de prova per a esta configuració. Torna a carregar la pàgina per veure com continuar.",
 } satisfies Partial<typeof shellCa>;

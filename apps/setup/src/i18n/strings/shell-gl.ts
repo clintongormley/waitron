@@ -52,10 +52,11 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.theme.device": "Segundo o dispositivo",
   "shell.about.title": "Sobre Waitron",
   "shell.about.close": "Pecha",
-  "shell.connection.setup_unavailable": "A configuración non está dispoñible neste enderezo.",
+  "shell.connection.setup_unavailable":
+    "A configuración non está dispoñible neste enderezo. Pode que este servidor xa estea configurado ou que o enderezo sexa doutro sitio web. Comproba o enderezo e volve cargar a páxina.",
   "shell.connection.server_problem": "Non se puido completar a solicitude. Téntao de novo.",
   "shell.connection.provision_secure":
-    "A configuración precisa dunha conexión segura para amosarche a chave mestra.",
+    "Esta páxina non usa unha conexión segura, polo que o servidor non pode amosarche aquí a chave mestra. Configura a conexión segura e volve intentalo.",
   "shell.not_ready": "O servidor aínda non está listo.",
   "shell.operation_conflict":
     "Este servidor ten gardado un traballo de configuración que non coincide con esta solicitude, polo que non a realizou.",
@@ -66,10 +67,12 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.venue_error.regime_not_implemented": "Ese territorio fiscal aínda non está dispoñible.",
   "shell.venue_error.other": "Rexeitáronse os datos do local. ({code})",
   "shell.review.request_invalid": "O servidor rexeitou os datos.",
-  "shell.review.request_invalid_field": "O servidor rexeitou os datos (campo: {field}).",
-  "shell.review.email_invalid": "O correo electrónico do administrador non é válido.",
+  "shell.review.request_invalid_field":
+    "Este servidor non aceptou un destes datos ({field}). Corríxeo con «Edita» e volve premer «Configura este servidor».",
+  "shell.review.email_invalid":
+    "Este servidor non aceptou o correo do operador. Corríxeo con «Edita» e volve premer «Configura este servidor».",
   "shell.fiscal_test.required":
-    "Non se puido activar o contorno de produción sen unha proba fiscal aceptada.",
+    "Este servidor aínda non pode rexistrar vendas reais porque non puido confirmar que a AEAT aceptase unha factura de proba para esta configuración. Volve cargar a páxina para ver como continuar.",
   "shell.provision.usb_demo_refused": "A demostración non está dispoñible neste servidor.",
   "shell.provision.throwaway_refused":
     "Este servidor está marcado para produción, polo que non ofrece Demostración nin Prepara o teu restaurante.",

@@ -588,7 +588,9 @@ describe("setup-app", () => {
     await flush(el);
     const host = await screenHost(el, "connection");
     const body = host.shadowRoot!.textContent! + actionRefusal(host)!.textContent!;
-    expect(actionRefusal(host)?.textContent).toBe("Setup is unavailable at this address.");
+    expect(actionRefusal(host)?.textContent).toBe(
+      "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
+    );
     expect(body).not.toContain("Can't reach the box.");
     expect(body).not.toContain("power");
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
@@ -607,7 +609,9 @@ describe("setup-app", () => {
     expect(host.shadowRoot!.querySelector("[data-first-read-failed]")?.textContent).toContain(
       "Can't reach the box.",
     );
-    expect(body).not.toContain("Setup is unavailable at this address.");
+    expect(body).not.toContain(
+      "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
+    );
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
   });
 
@@ -625,7 +629,9 @@ describe("setup-app", () => {
     );
     await flush(el);
     const host = await screenHost(el, "connection");
-    expect(actionRefusal(host)!.textContent).toContain("Setup is unavailable at this address.");
+    expect(actionRefusal(host)!.textContent).toContain(
+      "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
+    );
     expect(host.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
 
     // A check that has not answered yet: the previous outcome no longer applies, and the new one is
@@ -635,7 +641,9 @@ describe("setup-app", () => {
     await flush(el);
 
     const during = await screenHost(el, "connection");
-    expect(during.shadowRoot!.textContent).not.toContain("Setup is unavailable at this address.");
+    expect(during.shadowRoot!.textContent).not.toContain(
+      "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
+    );
     expect(actionRefusal(during)).toBeNull();
     expect(during.shadowRoot!.querySelector("[data-test=continue]")).not.toBeNull();
   });
@@ -650,7 +658,9 @@ describe("setup-app", () => {
     await flush(el);
     const host = await screenHost(el, "connection");
     const body = host.shadowRoot!.textContent!;
-    expect(body).not.toContain("Setup is unavailable at this address.");
+    expect(body).not.toContain(
+      "Setup isn't available at this address. This box may already be set up, or this address may belong to another site. Check the address, then reload this page.",
+    );
     expect(body).toContain("This page could not check the setup status.");
     expect(body).not.toContain("Can't reach the box.");
   });
@@ -1734,7 +1744,7 @@ describe("setup-app", () => {
     expect(el.shadowRoot!.querySelector("[data-test=screen-provisioning]")).toBeNull();
     const connection = await screenHost(el, "connection");
     expect(actionRefusal(connection)?.textContent).toBe(
-      "Setup needs a secure connection to show your master key.",
+      "This page isn't using a secure connection, so the box can't show your master key here. Set up the secure connection, then try again.",
     );
     expect(connection.shadowRoot!.querySelector("[data-test=trust-help]")).not.toBeNull();
   });
@@ -1939,7 +1949,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
     expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
-      "The box rejected the details (field: mode).",
+      "This box didn't accept one of these details (mode). Correct it with Edit, then press Provision this box again.",
     );
   });
 
@@ -1979,7 +1989,7 @@ describe("setup-app", () => {
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-review]")).not.toBeNull();
     expect(actionRefusal(await screenHost(el, "review"))?.textContent).toBe(
-      "The admin email address is invalid.",
+      "This box didn't accept the operator's email address. Correct it with Edit, then press Provision this box again.",
     );
     const reason = actionRefusal(await screenHost(el, "review"))!;
     expect(reason.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
@@ -3736,7 +3746,7 @@ describe("provision refusals that need a fiscal test", () => {
     await flush(el);
     const review = await screenHost(el, "review");
     expect(actionRefusal(review)?.textContent).toBe(
-      "Production could not be activated without an accepted fiscal test.",
+      "This box can't take real sales yet, because it couldn't confirm that the tax agency (AEAT) accepted a test invoice for this setup. Reload this page to see how to continue.",
     );
     expect(review.shadowRoot!.querySelector("[data-test=provision]")).not.toBeNull();
     goto(el, "venue");

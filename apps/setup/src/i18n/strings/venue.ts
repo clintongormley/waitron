@@ -181,8 +181,10 @@ export const venueEn = {
   "review.cert_attached": "attached",
   "review.cert_not_attached": "not attached",
   "review.back": "Back",
-  "review.aeat_unreachable": "The box could not reach AEAT.",
-  "review.aeat_unreadable": "AEAT's answer could not be read.",
+  "review.aeat_unreachable":
+    "This box couldn't confirm whether AEAT accepted the test invoice. AEAT may be unavailable, or this box may not be connected to the internet. Check this box's internet connection, then press Provision this box again.",
+  "review.aeat_unreadable":
+    "AEAT replied, but the reply shown on this page doesn't confirm whether AEAT accepted the test invoice. Press Provision this box to try again.",
   "review.aeat_reply": "AEAT's reply",
   "review.provision": "Provision this box",
 
@@ -436,8 +438,10 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "adjunto",
   "review.cert_not_attached": "no adjunto",
   "review.back": "Volver",
-  "review.aeat_unreachable": "El servidor no pudo conectar con la AEAT.",
-  "review.aeat_unreadable": "No se pudo leer la respuesta de la AEAT.",
+  "review.aeat_unreachable":
+    "Este servidor no ha podido confirmar si la AEAT ha aceptado la factura de prueba. Puede que la AEAT no esté disponible o que este servidor no tenga conexión a internet. Comprueba la conexión a internet de este servidor y vuelve a pulsar «Configurar este servidor».",
+  "review.aeat_unreadable":
+    "La AEAT ha respondido, pero la respuesta que aparece en esta página no confirma si ha aceptado la factura de prueba. Pulsa «Configurar este servidor» para volver a intentarlo.",
   "review.aeat_reply": "Respuesta de la AEAT",
   "review.provision": "Configurar este servidor",
 
@@ -693,8 +697,10 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "adjunt",
   "review.cert_not_attached": "sense adjuntar",
   "review.back": "Enrere",
-  "review.aeat_unreachable": "El servidor no ha pogut connectar amb l’AEAT.",
-  "review.aeat_unreadable": "No s’ha pogut llegir la resposta de l’AEAT.",
+  "review.aeat_unreachable":
+    "Aquest servidor no ha pogut confirmar si l’AEAT ha acceptat la factura de prova. Pot ser que l’AEAT no estigui disponible o que aquest servidor no tingui connexió a internet. Comprova la connexió a internet d’aquest servidor i torna a prémer «Activa aquest servidor».",
+  "review.aeat_unreadable":
+    "L’AEAT ha respost, però la resposta que es mostra en aquesta pàgina no confirma si ha acceptat la factura de prova. Prem «Activa aquest servidor» per tornar-ho a provar.",
   "review.aeat_reply": "Resposta de l’AEAT",
   "review.provision": "Activa aquest servidor",
 
@@ -803,4 +809,8 @@ export const venueValencia = {
     "Obri els «Paràmetres» de Firefox i busca «Certificats». Al gestor de certificats, obri la pestanya «Els vostres certificats».",
   "cert_help.firefox.step2":
     "Selecciona el certificat de signatura i tria «Fes-ne còpia de seguretat…». Tria una carpeta i un nom de fitxer que acabe en .p12.",
+  "review.aeat_unreachable":
+    "Este servidor no ha pogut confirmar si l’AEAT ha acceptat la factura de prova. Pot ser que l’AEAT no estiga disponible o que este servidor no tinga connexió a internet. Comprova la connexió a internet d’este servidor i torna a prémer «Activa este servidor».",
+  "review.aeat_unreadable":
+    "L’AEAT ha respost, però la resposta que es mostra en esta pàgina no confirma si ha acceptat la factura de prova. Prem «Activa este servidor» per tornar-ho a provar.",
 } satisfies Partial<typeof venueCa>;
