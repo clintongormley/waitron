@@ -1,5 +1,7 @@
 # A1832 · The signed emergency Cloud move and the old box’s return
 
+> 2027-01-01 (A2771): live venues are included, and backups move too. See [the current plan](2027-01-01-a2771-cloud-moves-by-itself.md).
+
 On Test Cloud, Lane J can verify a nominated spare’s request to move the venue’s links. When Cloud returns the promoted box’s signed membership chart, the old main saves it and stops serving locally. The owner chose “Move it automatically” and “24 hours” (`desk/done/20261203-1632-j-d685.md` and `20261203-1656-j-d685-window.md`). The watcher’s 3 December 19:32 decision covers a main still contacting Cloud. The 19:38 decision names one signed renewal. Reuse A1818, landed in #5126.
 
 ## 1. Publish the shared format · about 150 product and 135 test lines

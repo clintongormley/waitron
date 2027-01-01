@@ -5,7 +5,8 @@ cleared this plan that day at 19:31 with six changes, which are in the text belo
 
 **What a restaurant gets.** After a planned change of box, or when B takes over from a dead A, its web
 address, online orders, bookings, Cloud backups and Cloud emails carry on from B. Nobody presses
-**Connect to Cloud**. It starts at step 4. No screen changes.
+**Connect to Cloud**. **Dashboard outside the restaurant** is off on B until somebody turns it on there.
+It starts at step 4. No screen changes.
 
 ## Reuse search
 
@@ -28,7 +29,7 @@ Line numbers and trial patches: lane O, `receipts/a2771/entry6-lines.txt`.
   then never asks for a move. Steps 1 and 2 include these restaurants: the connection, backups and
   emails move, without an address. Cloud lists such a box's access as `unconfigured`, and B reads that,
   so the boxes send each other nothing new. A restaurant that turned access on and later off does not
-  move by itself: **Connect to Cloud** there.
+  move by itself once A has renewed: **Connect to Cloud** there.
 
 ## How Cloud knows the switch is genuine
 
@@ -102,16 +103,22 @@ files:
 - apps/server/src/node-membership-api.ts
 - apps/server/src/boot.ts
 - apps/server/src/boot.safe-mode.test.ts
-- apps/server/src/handover-destination-duty.ts
 - apps/server/src/handover-fetch.test.ts
-- apps/server/src/handover-two-boxes.test.ts
-- apps/server/src/peer-status-api.ts
+- apps/server/src/node-membership-api.test.ts
+- apps/server/src/cloud-installation.replaced.test.ts
 - apps/server/src/peer-status-api.test.ts
 - apps/server/src/spare-follow.test.ts
 - CLAUDE.md
 - deploy/tunnel/README.md
 - docs/developers/cloud-connection.md
 - docs/developers/conventions-data.md
+- docs/backlog.md
+- docs/backlog/replication-cloud.md
+- docs/superpowers/plans/2026-12-02-a1818-planned-cloud-handover.md
+- docs/superpowers/plans/2026-12-04-a1832-emergency-cloud-address.md
+- docs/superpowers/plans/2026-12-04-a1847-emergency-cloud-sender.md
+- docs/superpowers/plans/2026-12-04-a1866-late-cloud-pairing.md
+- docs/superpowers/plans/2027-01-01-a2771-cloud-moves-by-itself.md
 
 **3. Rehearse, then the guide and backlog.** The guide, in every language: after another box takes
 over, Cloud moves to it by itself. If the spare is stolen, remove it from the venue at once; Cloud stops
@@ -131,6 +138,7 @@ files:
 **4. Switch on, after the owner's yes.** Practice boxes never run the code that is only for live
 restaurants, so the rehearsal does not reach it: switching on is its first real run. Update the real
 Cloud and set `CLOUD_BOX_MOVES=true`, for everybody. Try one restaurant of ours each way. Turn it off if either fails.
+`docs/backlog/replication-cloud.md` then says that Cloud also ends the time both boxes sell.
 
 ## Rehearsal, on Test Cloud only
 
@@ -143,16 +151,19 @@ live menu settings; restore them afterwards. Join B before connecting A.
 
 **It passes only if:**
 
-1. Menu, photo, table code and staff address answer from B at the same addresses.
+1. Menu, photo and table code answer from B at the same addresses. The staff address opens the
+   Dashboard after **Dashboard outside the restaurant** is turned on at B.
 2. No answer comes from A after B's first.
 3. With access never turned on, B is connected, its access stays off, and a backup and an email go through.
 4. In the emergency, A stops selling before the block is lifted. Its return changes nothing.
 5. B uploads a backup after each move, and is still connected after a restart.
 
-Not included: restored boxes, and A after **Take over again**, connect by hand.
+Not included: restored boxes, and A after **Take over again**, connect by hand. Also not rehearsed
+(watcher, 1 January 2027, 19:31): a late confirmation after the old box returns.
 
 ## Is the spare's word enough?
 
-Already answered, so it is not asked again (watcher, 1 January 2027, 19:31): on 3 December 2026 the owner
-chose "Move it automatically", told that the old box might be cut off and still running, and "24 hours";
-on 1 January they chose to finish the move.
+Not asked again (watcher, 1 January 2027, 19:31). On 3 December 2026 the owner chose "Move it
+automatically", told that the old box might be cut off and still running, and "24 hours". The owner was
+not told that Cloud takes the spare's word without checking; the watcher settled that on 3 December at
+19:32. On 1 January the owner chose to finish the move.

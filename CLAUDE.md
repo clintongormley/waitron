@@ -418,7 +418,8 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   and new filing when Cloud's revoked reply carries a membership list signed with this box's own key
   and numbered higher than the one it holds; an equal number does not stop it. A Live main box with a
   spare also stops, in safe mode too, when that reply carries a list numbered higher than its own and
-  signed by the box its own list holds as its spare.
+  signed by the box its own list holds as its spare
+  ([detail](docs/developers/conventions-data.md#a-main-box-stops-on-its-spares-list-from-cloud)).
   [Replacement check](docs/developers/conventions-data.md#a-solo-box-stays-stopped-when-it-verifies-a-replacement).
   Detail:
   [conventions-data.md](docs/developers/conventions-data.md).

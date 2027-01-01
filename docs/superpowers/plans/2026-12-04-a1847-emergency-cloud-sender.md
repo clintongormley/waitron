@@ -1,5 +1,7 @@
 # A1847 · Move the Cloud address after emergency takeover
 
+> 2027-01-01 (A2771): live venues are included, and backups move too. See [the current plan](2027-01-01-a2771-cloud-moves-by-itself.md).
+
 With Test Cloud’s emergency switch on, main box A names its completed spare B. After B takes over locally, it sends Cloud the signed membership record so the guest menu and staff addresses follow it. Reuse Contract 0.2.96, the old-box receiver in #5164 and the planned sender in #5126. Lane J owns the paired gateway check. [A1832](2026-12-04-a1832-emergency-cloud-address.md) · [A1818](2026-12-02-a1818-planned-cloud-handover.md#pr-3b--waitron-sender) · [Cloud #1592 contract](https://github.com/waitron-io/waitron-cloud/blob/a4dc312f5ca46ba3f423b997cefab483019e9ccf/docs/waitron-integration-contract.md#emergency-handover-on-test-cloud)
 
 ## Get the completed spare’s keys · about 120 product and 95 test lines
