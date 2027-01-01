@@ -161,7 +161,10 @@ describe("Refund names the receipt's action in English", () => {
   it("leaves no English string saying money goes back", () => {
     const old =
       /give (money |the money |the extra |the rest )?back|money back|given back|goes back|back to the card|^back to$|(money|payment|tip|total)( was| is)? returned|^returned at$|returns? (the |this )?(money|payment|tip)/i;
-    expect(Object.entries(en).filter(([, text]) => old.test(text))).toEqual([]);
+    // `hours.year_back` gives back time, not money.
+    expect(
+      Object.entries(en).filter(([key, text]) => key !== "hours.year_back" && old.test(text)),
+    ).toEqual([]);
     const codes: [string, string, string][] = [];
     pairs(CODE_TABLES, "codes", codes);
     expect(codes.filter(([, english]) => old.test(english))).toEqual([]);
