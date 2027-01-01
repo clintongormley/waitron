@@ -152,6 +152,7 @@ export function runYear(
   input: {
     /** The month on screen. */
     asked: string;
+    extraWorked: ReadonlyMap<string, number>;
     allowanceMonths: number;
     /** From the month counting starts to the month under way. */
     counted: readonly OwedMonth[];
@@ -215,6 +216,7 @@ export function runYear(
   return {
     holidayCorrectionDays,
     year: yearHours({
+      extraWorked: input.extraWorked,
       allowanceMonths: input.allowanceMonths,
       contractMonths: monthsInYear(year, run.startsOn, run.ending && addDay(run.ending, 1)),
       year,

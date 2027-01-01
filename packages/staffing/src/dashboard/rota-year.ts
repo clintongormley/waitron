@@ -1,3 +1,4 @@
+import { hoursText } from "@waitron/workforce/hours-strings";
 import { contractsHref } from "@waitron/workforce/dashboard/contracts-address";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -48,9 +49,15 @@ export class RotaYear extends LitElement {
       :host {
         display: block;
       }
-      .read-kept-content > h2 {
+      .read-kept-content h2 {
         font-size: var(--wt-font-size-lg);
         margin: var(--wt-space-3) 0 var(--wt-space-2);
+      }
+      .read-kept-content > :is(wt-data-table, h2.people) {
+        margin-top: var(--wt-space-6);
+      }
+      h2[slot] {
+        margin: 0;
       }
       :host > .first-read-notice {
         margin-block: var(--wt-space-3);
@@ -96,6 +103,15 @@ export class RotaYear extends LitElement {
       }
       h3 small {
         display: inline;
+      }
+      wt-data-table::part(figure) {
+        white-space: nowrap;
+      }
+      wt-data-table::part(highlight) {
+        font-weight: var(--wt-font-weight-medium);
+      }
+      wt-data-table::part(note) {
+        font-size: var(--wt-font-size-sm);
       }
       wt-data-table::part(year-muted) {
         color: var(--wt-color-text-muted);
@@ -250,16 +266,31 @@ export class RotaYear extends LitElement {
       </div>
       ${this.read ? keptRead(notice, html`${this.table(this.read)}${this.people(this.read)}`) : error ? notice : this.stage === "quiet" ? nothing : html`<div class="first-content-read">${listReadShapes()}${firstReadNotice(this.stage, readStateCopy(locale))}</div>`}`;
   }
-  private people({ people, today }: StaffingYear) {
-    if (!people.length) return nothing;
+  private people({ people: rows, today }: StaffingYear) {
+    if (!rows.length) return nothing;
+    const people = [...rows].sort((a, b) => a.name.localeCompare(b.name, currentLocale()));
     type Person = StaffingYear["people"][number];
     const title = t("staffing.year.people");
     const label = t("staffing.year.holidays");
     const { format } = numberFormat(currentLocale(), {});
-    const holidays = ({ holidays: { used, total, carried } }: Person) =>
-      tf("staffing.year.days", {
-        days: format(used) + " / " + format(total) + (carried ? " + " + format(carried) : ""),
-      });
+    const date = (day: string) => formatDateRange(day, day, currentLocale());
+    const holidays = ({
+      holidays: { used, total, carried, unknown, countFrom },
+    }: Person): Figure =>
+      unknown && countFrom
+        ? {
+            value: "—",
+            detailAlign: "start",
+            detail: hoursText(currentLocale(), "hours.holiday_unknown", {
+              year: String(unknown),
+              date: date(countFrom),
+            }),
+          }
+        : {
+            value: tf("staffing.year.days", {
+              days: format(used) + " / " + format(total) + (carried ? " + " + format(carried) : ""),
+            }),
+          };
     const hours = (minutes: number) => format(Math.round(minutes / 60));
     const used = (minutes: number, limit: number | null) =>
       hours(minutes) + (limit === null ? "" : " / " + hours(limit)) + " h";
@@ -278,7 +309,7 @@ export class RotaYear extends LitElement {
         detailTone: late ? "danger" : first.by <= addDay(today, 28) ? "warning" : undefined,
         detail: tf(late ? "staffing.year.late" : "staffing.year.by", {
           time: first.time,
-          date: first.date,
+          date: first.by.startsWith(this.year) ? first.date : date(first.by),
         }),
       };
     };
@@ -300,7 +331,12 @@ export class RotaYear extends LitElement {
       {
         key: "worked",
         label: t("staffing.year.worked"),
-        line: (p) => ({ value: used(p.ordinaryMinutes, p.contractMinutes) }),
+        line: (p) => ({
+          value: used(p.ordinaryMinutes, p.contractMinutes),
+          detail: p.since
+            ? hoursText(currentLocale(), "hours.year_since", { date: date(p.since) })
+            : undefined,
+        }),
       },
       {
         key: "extra",
@@ -321,7 +357,7 @@ export class RotaYear extends LitElement {
         }),
       },
       { key: "owed", label: t("staffing.off.title"), line: timeOff },
-      { key: "holidays", label, line: (p) => ({ value: holidays(p) }) },
+      { key: "holidays", label, line: holidays },
     ];
     const columns: DataTableColumn<Person>[] = [
       {
@@ -330,7 +366,7 @@ export class RotaYear extends LitElement {
         cell: (p) => {
           const warning = monthWarning(p.fullTimeMonths);
           return warning
-            ? html`${p.name}<br /><small part="year-danger">${warning}</small>`
+            ? html`${p.name}<br /><small part="note year-danger">${warning}</small>`
             : p.name;
         },
       },
@@ -341,43 +377,47 @@ export class RotaYear extends LitElement {
         choosable: "shown",
         cell: (p) => {
           const { value, detail, tone, detailTone } = line(p);
-          return html`<span part=${tone ? "year-" + tone : nothing}>${value}</span
-            >${detail ? html`<br /><small part=${detailTone ? "year-" + detailTone : nothing}>${detail}</small>` : nothing}`;
+          return html`<span
+              part=${tone ? "figure year-" + tone + (tone === "muted" ? "" : " highlight") : "figure"}
+              >${value}</span
+            >${detail ? html`<br /><small part=${"note year-" + (detailTone ?? "muted")}>${detail}</small>` : nothing}`;
         },
       })),
     ];
-    return html`<h2>${title}</h2>
-      ${
-        this.phone
-          ? people.map(
-              (p) =>
-                html`<div class="sheet">
-                  <h3>${p.name}</h3>
-                  <wt-sum-lines
-                    .label=${p.name}
-                    .lines=${figures.map(({ label, line }) => ({ label, ...line(p) }))}
-                  ></wt-sum-lines>
-                </div>`,
-            )
-          : html`<wt-data-table
-              aria-label=${title}
-              viewKey="waitron.staffing.year"
-              customiseColumnsLabel=${tableText("table.customise_columns")}
-              customiseLabel=${tableText("table.customise")}
-              restoreColumnsLabel=${tableText("table.restore_columns")}
-              doneLabel=${tableText("table.done")}
-              moveColumnLabel=${tableText("table.move_column")}
-              showColumnLabel=${tableText("table.show_column")}
-              hideColumnLabel=${tableText("table.hide_column")}
-              alwaysShownColumnLabel=${tableText("table.column_always_shown")}
-              lastShownColumnLabel=${tableText("table.column_last_shown")}
-              columnPositionLabel=${tableText("table.column_position")}
-              noMatchesMessage=${tableNoMatches()}
-              .columns=${columns}
-              .rows=${people}
-              .rowKey=${(p: Person) => p.personId}
-            ></wt-data-table>`
-      }`;
+    return html`${this.phone ? html`<h2 class="people">${title}</h2>` : nothing}
+    ${
+      this.phone
+        ? people.map(
+            (p) =>
+              html`<div class="sheet">
+                <h3>${p.name}</h3>
+                <wt-sum-lines
+                  .label=${p.name}
+                  .lines=${figures.map(({ label, line }) => ({ label, ...line(p) }))}
+                ></wt-sum-lines>
+              </div>`,
+          )
+        : html`<wt-data-table
+            aria-label=${title}
+            wrap-to-fit
+            viewKey="waitron.staffing.year"
+            customiseColumnsLabel=${tableText("table.customise_columns")}
+            customiseLabel=${tableText("table.customise")}
+            restoreColumnsLabel=${tableText("table.restore_columns")}
+            doneLabel=${tableText("table.done")}
+            moveColumnLabel=${tableText("table.move_column")}
+            showColumnLabel=${tableText("table.show_column")}
+            hideColumnLabel=${tableText("table.hide_column")}
+            alwaysShownColumnLabel=${tableText("table.column_always_shown")}
+            lastShownColumnLabel=${tableText("table.column_last_shown")}
+            columnPositionLabel=${tableText("table.column_position")}
+            noMatchesMessage=${tableNoMatches()}
+            .columns=${columns}
+            .rows=${people}
+            .rowKey=${(p: Person) => p.personId}
+            ><h2 slot="toolbar-start">${title}</h2></wt-data-table
+          >`
+    }`;
   }
   private table({ seasons, roles, hasContracts, people }: StaffingYear) {
     if (!seasons.length && people.length) return nothing;

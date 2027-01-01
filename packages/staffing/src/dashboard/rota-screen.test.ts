@@ -1491,18 +1491,24 @@ it("keeps each person's booked and carried holidays in past years on desktop and
         { name: "Jo", totalMinutes: -1620, extraMinutes: 0, by: null },
         { name: "Lee", totalMinutes: 180, extraMinutes: 540, by: "2026-12-15" },
         { name: "Pat", totalMinutes: 120, extraMinutes: 660, by: "2027-01-13" },
-        { name: "Jan", totalMinutes: 0, extraMinutes: 601, by: null },
+        { name: "Álvaro", totalMinutes: 0, extraMinutes: 601, by: null },
       ].map(({ name, totalMinutes, extraMinutes, by }) => ({
         personId: name,
+        ...(name === "Kim" && { since: "2026-11-01" }),
         name,
         fullTimeMonths:
-          name === "Jan" ? [{ month: "2026-08", minutes: 10630, fullTimeMinutes: 10629 }] : [],
-        ordinaryMinutes: name === "Jan" ? 10029 : 600,
+          name === "Álvaro" ? [{ month: "2026-08", minutes: 10630, fullTimeMinutes: 10629 }] : [],
+        ordinaryMinutes: name === "Álvaro" ? 10029 : 600,
         extraMinutes,
         balance: { totalMinutes, owed: by ? [{ minutes: totalMinutes, by }] : [] },
         contractMinutes: 60000,
         limitMinutes: 600,
-        holidays: { used: 0, total: 30, carried: 0 },
+        holidays: {
+          used: 0,
+          total: 30,
+          carried: 0,
+          ...(name === "Kim" && { unknown: 2026, countFrom: "2026-11-01" }),
+        },
       })),
     ],
   }));
@@ -1511,24 +1517,28 @@ it("keeps each person's booked and carried holidays in past years on desktop and
   const table = () => root.querySelector("wt-data-table")?.shadowRoot;
   await expect.poll(() => table()?.textContent ?? "").toContain("18 / 30 + 4 days");
   expect.soft(table()!.textContent).toContain("Person");
+  expect.soft(table()!.textContent).toContain("Since 1");
+  expect.soft(table()!.textContent).toContain("Days left of 2026 not known");
   expect(table()!.textContent).toContain("10 / 24 days");
   const owed = Array.from(table()!.querySelectorAll("td")).find((cell) =>
     cell.textContent.includes("44 h"),
   )!;
-  expect(owed.innerText.replaceAll("\u00a0", " ")).toContain("44 h\n18 h by 31 May");
+  expect.soft(owed.innerText.replaceAll("\u00a0", " ")).toContain("44 h\n18 h by 31 May 2027");
+  expect.soft(root.querySelector("h2[slot=toolbar-start]")?.textContent).toBe("Each person’s year");
+  screen.style.setProperty("--wt-color-text-muted", "rgb(80, 85, 90)");
+  expect.soft(getComputedStyle(owed.querySelector("small")!).color).toBe("rgb(80, 85, 90)");
   const sam = Array.from(table()!.querySelectorAll("td")).find((cell) =>
     cell.textContent.includes("Sam"),
   )!;
   expect(sam.innerText.replaceAll("\u00a0", " ")).toContain(
     "Sam\nPart time, but 180 h in July. Full time is 177 h.",
   );
-  const values = ["605 / 1,800 h", "26 / 180 h", "44 h", "18 h by 31 May", "200 / 900 h", "—"];
+  const values = ["605 / 1,800 h", "26 / 180 h", "44 h", "18 h by 31 May 2027", "200 / 900 h", "—"];
   for (const value of values)
-    expect(table()!.textContent!.replaceAll("\u00a0", " ")).toContain(value);
+    expect.soft(table()!.textContent!.replaceAll("\u00a0", " ")).toContain(value);
   expect(root.textContent).not.toContain("No seasons remain");
   screen.style.setProperty("--wt-color-danger", "rgb(165, 20, 35)");
   screen.style.setProperty("--wt-color-warning", "rgb(180, 95, 10)");
-  screen.style.setProperty("--wt-color-text-muted", "rgb(80, 85, 90)");
   const checkWarnings = (cells: Element[]) => {
     const color = (text: string) => {
       const match = cells.find((el) => el.textContent.trim().replaceAll("\u00a0", " ") === text);
@@ -1537,14 +1547,21 @@ it("keeps each person's booked and carried holidays in past years on desktop and
     };
     expect(color("Part time, but 180 h in July. Full time is 177 h.")).toBe("rgb(165, 20, 35)");
     expect(color("3 h were due by 15 Dec")).toBe("rgb(165, 20, 35)");
-    expect(color("2 h by 13 Jan")).toBe("rgb(180, 95, 10)");
+    expect.soft(color("2 h by 13 Jan 2027")).toBe("rgb(180, 95, 10)");
     expect(color("27 h to make up")).toBe("rgb(80, 85, 90)");
     expect(color("9 / 10 h")).toBe("rgb(180, 95, 10)");
     expect(color("11 / 10 h")).toBe("rgb(165, 20, 35)");
     expect(color("10 / 10 h")).toBe("rgb(165, 20, 35)");
     expect(color("Part time, but 177 h in August. Full time is 177 h.")).toBe("rgb(165, 20, 35)");
   };
+  const high = Array.from(table()!.querySelectorAll("td span")).find((el) =>
+    el.textContent.includes("11 / 10"),
+  )!;
+  expect.soft(Number(getComputedStyle(high).fontWeight)).toBeGreaterThan(400);
+  expect.soft(getComputedStyle(high).whiteSpace).toBe("nowrap");
   checkWarnings(Array.from(table()!.querySelectorAll("td span, td small")));
+  screen.style.width = "900px";
+  expect(table()!.querySelector("table")!.clientWidth).toBeLessThanOrEqual(900);
   screen.style.width = "390px";
   const cards = () => root.querySelectorAll("wt-sum-lines");
   await expect.poll(() => cards().length).toBe(7);
@@ -1553,10 +1570,19 @@ it("keeps each person's booked and carried holidays in past years on desktop and
       Array.from(card.shadowRoot!.querySelectorAll("dd:not(:has(small)), small")),
     ),
   );
+  expect(Array.from(root.querySelectorAll("h3"), (h) => h.textContent)).toEqual([
+    "Alex",
+    "Álvaro",
+    "Jo",
+    "Kim",
+    "Lee",
+    "Pat",
+    "Sam",
+  ]);
   const first = cards()[0]!.shadowRoot!;
   const deadline = first.querySelector("small")!;
   expect.soft(getComputedStyle(deadline).textAlign).toBe("end");
-  const samCard = cards()[1]!.shadowRoot!;
+  const samCard = cards()[6]!.shadowRoot!;
   expect
     .soft(samCard.querySelector("small")!.clientWidth)
     .toBe(samCard.querySelector("dl")!.clientWidth);
@@ -1569,10 +1595,11 @@ it("keeps each person's booked and carried holidays in past years on desktop and
   expect
     .soft(Number(getComputedStyle(over.querySelectorAll("dd")[1]!).fontWeight))
     .toBeGreaterThan(400);
-  expect(cards()[2]!.shadowRoot!.querySelectorAll("dd")[2]!.textContent).toBe("0 h");
-  expect(cards()[3]!.shadowRoot!.textContent).toContain("27 h to make up");
+  expect(cards()[3]!.scrollWidth).toBeLessThanOrEqual(cards()[3]!.clientWidth);
+  expect(cards()[3]!.shadowRoot!.querySelectorAll("dd")[2]!.textContent).toBe("0 h");
+  expect(cards()[2]!.shadowRoot!.textContent).toContain("27 h to make up");
   expect(cards()[0]!.shadowRoot!.textContent).toContain("18 / 30 + 4 days");
-  expect(cards()[1]!.shadowRoot!.textContent).toContain("10 / 24 days");
+  expect(cards()[6]!.shadowRoot!.textContent).toContain("10 / 24 days");
   const text = Array.from(cards(), (card) => card.shadowRoot!.textContent)
     .join(" ")
     .replaceAll("\u00a0", " ");

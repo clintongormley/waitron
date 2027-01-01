@@ -178,6 +178,7 @@ export function earlierPart(input: {
 
 export function yearHours(input: {
   contractMonths: number;
+  extraWorked?: ReadonlyMap<string, number>;
   allowanceMonths?: number;
   year: number;
   /** The month on screen, "2026-12". */
@@ -227,11 +228,12 @@ export function yearHours(input: {
 
   const eligibleMinutes =
     (beforeMinutes ?? 0) +
-    sum(months, ({ month, parts }) =>
-      month > until
-        ? 0
-        : sum(parts, (part) => (part.allowanceMinutes === 0 ? 0 : difference(part))),
-    );
+    sum(months, ({ month, parts }) => {
+      if (month > until) return 0;
+      const eligible = parts.filter((part) => part.allowanceMinutes !== 0);
+      if (!eligible.length) return 0;
+      return input.extraWorked?.get(month) ?? sum(eligible, difference);
+    });
 
   const holidayDays = Math.max(0, holidays.left);
   const minutesPerWeek = (parts.at(-1) ?? later[0])?.minutesPerWeek ?? 0;

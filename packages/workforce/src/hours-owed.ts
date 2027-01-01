@@ -144,6 +144,7 @@ interface MakeUpEntry {
 /** Both lists are kept oldest first, and never both have entries. */
 interface Books {
   overdueByYear: Map<number, number>;
+  extraWorked: Map<string, number>;
   allowanceUsed: Map<string, number>;
   originalQuestion: Map<string, number>;
   owed: OwedEntry[];
@@ -264,6 +265,8 @@ function settleMonth(books: Books, { month, parts }: OwedMonth, ending: string |
       const allowanceYear = month.slice(0, 4);
       const used = books.allowanceUsed.get(allowanceYear) ?? 0;
       const within = Math.min(over, Math.max(0, allowanceMinutes - used));
+      const counted = fullTime && extraHours.kind === "paid" ? within : over;
+      books.extraWorked.set(month, (books.extraWorked.get(month) ?? 0) + counted);
       books.allowanceUsed.set(allowanceYear, used + within);
       add(books.owed, {
         employmentId,
@@ -358,6 +361,8 @@ function addToPayroll(
         const year = entry.allowanceYear;
         books.allowanceUsed.set(year, books.allowanceUsed.get(year)! - used);
       }
+      if (entry.allowanceYear !== undefined || entry.excessYear !== undefined)
+        books.extraWorked.set(entry.month, books.extraWorked.get(entry.month)! - used);
       entry.workedMinutes -= used;
       entry.minutes = remaining;
       entry.waiting = false;
@@ -413,10 +418,11 @@ function settlesAt({ month, closedAt }: OwedMonth, { today, ending }: HoursOwedI
 }
 
 /** Settled months and people's choices, in the order they happened. */
-function settledBooks(input: HoursOwedInput) {
+function settledBooks(input: HoursOwedInput, extraWorked: Map<string, number>) {
   const { before, months, payroll, kept, corrections, ending } = input;
   const books: Books = {
     overdueByYear: new Map(),
+    extraWorked,
     allowanceUsed: new Map(),
     originalQuestion: new Map(),
     owed: [],
@@ -504,9 +510,12 @@ export function payrollMonth(input: {
   };
 }
 
-export function hoursOwed(input: HoursOwedInput): HoursOwed {
+export function hoursOwed(
+  input: HoursOwedInput,
+  extraWorked = new Map<string, number>(),
+): HoursOwed {
   const { today, ending } = input;
-  const books = settledBooks(input);
+  const books = settledBooks(input, extraWorked);
   const open = knownOpenMonth(input);
   // Copied before today's lapses: a month still open can fill hours that are past their date.
   const next = structuredClone(books);

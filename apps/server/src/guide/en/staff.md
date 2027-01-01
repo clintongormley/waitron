@@ -396,7 +396,7 @@ Open **Team** → **Rota**, or search for **Staffing**. **Week** is where you as
 
 To see where you’re short of hours, choose **Year**. Compare **Required** with **Contracted** for each role and season. Only the days from today onwards count in the current season. Contracted hours already exclude holidays, even those nobody has booked yet. Use the arrows to check next year and **Today** to come back.
 
-Before you assign more shifts, check **Each person’s year**. Extra hours turn amber at 90% of the limit and red above it. If you owe someone time off, the first date shown is the earliest deadline. It turns amber with four weeks left and red once it has passed.
+Before you assign more shifts, check **Each person’s year**. Extra hours turn amber at 90% of the limit and red above it. If you owe someone time off, the first date shown is the earliest deadline. It turns amber with four weeks left and red once it has passed. If someone on a part-time contract reaches full-time hours in a month, check the month shown in red.
 
 Select the [warning count](staff.md#rota-warnings) to see what needs attention for each person.
 

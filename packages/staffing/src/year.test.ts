@@ -513,6 +513,7 @@ it("keeps the earlier full-time allowance after switching to part time", async (
     { ...terms, startsOn, fullTime: true, minutesPerWeek: 2400 },
     { ...terms, startsOn: "2026-07-01", fullTime: false, minutesPerWeek: 1800 },
   ]);
+  await suite.db.insert(beforeWaitron).values({ employmentId: job!.id, countFrom: startsOn });
   expect((await read(2026)).people[0]).toMatchObject({
     contractMinutes: (900 + 675) * 60,
     limitMinutes: (90 + 135) * 60,
