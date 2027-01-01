@@ -23,7 +23,7 @@ interface ShiftTimes {
   times: (TimeEntryRecord & { entryKind: ClockEntryKind })[];
 }
 
-export function finishedDays(entries: readonly TimeEntryRecord[]): Map<string, ShiftTimes> {
+function finishedDays(entries: readonly TimeEntryRecord[]): Map<string, ShiftTimes> {
   const finished = new Map<string, ShiftTimes>();
   let shift: ShiftTimes | undefined;
   for (const event of effectiveClockEntries(entries).sort(compareEvents)) {

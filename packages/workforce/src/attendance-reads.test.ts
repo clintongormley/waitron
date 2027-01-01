@@ -191,7 +191,9 @@ it("holds the overnight shift and leaves the following shift available while a b
   );
   expect((await queue()).finishedDays).toMatchObject([{ personId, date: "2026-01-06" }]);
   const following = await day("2026-01-06");
-  expect(following.items).toMatchObject([{ status: "waiting-worker" }]);
+  expect((await day()).items).toMatchObject([{ status: "waiting-worker" }]);
+  expect(following.items).toEqual([]);
+  expect(following.record.entries).toHaveLength(2);
   expect(
     following.record.entries.filter((row) => row.effective).map((row) => row.entry.eventAt),
   ).toEqual(["2026-01-06T09:00:00.000Z", "2026-01-06T17:00:00.000Z"]);
@@ -203,6 +205,24 @@ it("holds the overnight shift and leaves the following shift available while a b
   );
   expect(following.record.sessions).toMatchObject([{ workDate: "2026-01-06" }]);
 });
+it("keeps a declined overnight break on the shift day", async () => {
+  const common = { nodeId, personId, offsetMinutes: 60, origin };
+  await run((tx) => backend.clockIn(tx, { ...common, at: "2026-01-05T21:00:00Z" }));
+  await run((tx) => backend.clockOut(tx, { ...common, at: "2026-01-06T04:00:00Z" }));
+  const change = await send({
+    action: "request",
+    questionId: null,
+    reason: "Late break",
+    changes: [
+      { target: { missingKind: "break_start" }, at: "2026-01-06T00:15:00Z", offsetMinutes: 60 },
+      { target: { missingKind: "break_end" }, at: "2026-01-06T00:45:00Z", offsetMinutes: 60 },
+    ],
+  });
+  await send({ action: "decline", itemId: change.commandId }, manager, manager);
+  expect((await day()).items).toMatchObject([{ status: "declined" }]);
+  expect(await day("2026-01-06")).toMatchObject({ items: [], record: { entries: [] } });
+});
+
 it("holds a finished day while a worker requests a missing second shift", async () => {
   await shift();
   expect((await queue()).finishedDays).toMatchObject([{ personId, date: "2026-01-05" }]);
@@ -842,6 +862,7 @@ it("supplies overnight break entries for Clock out on the open shift's start dat
   expect(view).toMatchObject({
     clockOutPreviewEntries: [{ entryKind: "break_start" }, { entryKind: "break_end" }],
   });
+  expect((await day("2026-01-06")).record.entries).toEqual([]);
   expect((await day("2026-01-06")).record.sessions).toEqual([]);
   expect(await day("2026-01-04")).not.toHaveProperty("clockOutPreviewEntries");
 });

@@ -1,5 +1,10 @@
-import { approvalTimes, comparisonsForPerson, requestDay } from "./attendance-comparison.js";
-import { approvalsForPerson, finishedDays } from "./day-approvals.js";
+import {
+  approvalTimes,
+  comparisonsForPerson,
+  indexedDays,
+  requestDay,
+} from "./attendance-comparison.js";
+import { approvalsForPerson } from "./day-approvals.js";
 import type { PaidBreakPolicy } from "./ruleset.js";
 import { and, eq, getTableColumns, inArray, isNull, sql } from "drizzle-orm";
 import { readVenue, type Transaction } from "@waitron/db";
@@ -205,11 +210,22 @@ export async function readAttendanceDay(
   const finished = approvalsForPerson(record.entries.map(({ entry }) => entry)).get(scope.date);
   const approval = finished?.approval;
   // Period records include events by calendar date. The day editor owns a shift on its start date.
-  const byId = new Map(entries.map((entry) => [entry.entryId, entry]));
+  const {
+    source: { byId },
+    days,
+  } = indexedDays(entries);
   const elsewhere = new Set<string>();
-  for (const [date, { times }] of finishedDays(entries)) {
+  for (const [date, times] of days) {
     if (date === scope.date) continue;
     for (const time of times) elsewhere.add(recordRoot(time, byId).entryId);
+  }
+  const corrections = projectCorrectionItems(
+    entries.filter((entry) => entry.entryKind !== "day_approval"),
+    commands,
+  );
+  for (const item of corrections) {
+    if (!item.date || item.date === scope.date) continue;
+    for (const entry of item.history) elsewhere.add(recordRoot(entry, byId).entryId);
   }
   record.entries = record.entries.filter(
     ({ entry }) =>
@@ -218,12 +234,7 @@ export async function readAttendanceDay(
   const shown = new Set(record.entries.map((e) => e.entry.entryId));
   const clockOutPreviewEntries = openShiftEntriesAfterDay(entries, scope.date, shown);
   const nextIn = nextClockInAfter(entries, shown);
-  const items = projectCorrectionItems(
-    entries.filter((entry) => entry.entryKind !== "day_approval"),
-    commands,
-  ).filter(
-    // An item's date is the day the manager's queue opens it on; a request touching only an open
-    // shift's after-midnight times touches nothing shown here.
+  const items = corrections.filter(
     (item) => item.date === scope.date || item.history.some((e) => shown.has(e.entryId)),
   );
   const managers = items.flatMap((item) =>

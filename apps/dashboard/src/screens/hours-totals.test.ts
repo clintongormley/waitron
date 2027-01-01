@@ -404,7 +404,7 @@ it("fits tips and holidays beside a closed month's full figures at desktop width
   const people = [
     {
       ...person,
-      name: "Lucía Fernández",
+      name: "Alice Henderson",
       differenceMinutes: -9829,
       contractMinutes: 9829,
       tips: 123456,
