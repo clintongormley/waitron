@@ -365,6 +365,8 @@ describe("invoiceDeliveryAlertSource", () => {
     const sale = await invoice(v);
     await attempt(v, sale.saleId, "a4", "queued");
 
+    // An alert read can start just before the transaction that queues the invoice commits.
+    expect(await alerts(new Date(START.getTime() - 25))).toEqual([]);
     expect(await alerts(new Date(START.getTime() + 119_999))).toEqual([]);
     expect(await alerts(new Date(START.getTime() + 120_000))).toEqual([
       {

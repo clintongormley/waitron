@@ -634,7 +634,7 @@ export function undeliveredInvoice(
   if (current.medium !== "a4" || current.status !== "queued") return null;
   const queuedAt = Date.parse(current.at!);
   const age = now.getTime() - queuedAt;
-  if (age >= 0 && age < A4_UNCLAIMED_AFTER_MS) return null;
+  if (Math.abs(age) < A4_UNCLAIMED_AFTER_MS) return null;
   const since = age < 0 ? now.toISOString() : current.at!;
   const printer = officePrinter();
   const hold = pagePrinterHold(printer.id, context.sendingHolds, context.testPages);
