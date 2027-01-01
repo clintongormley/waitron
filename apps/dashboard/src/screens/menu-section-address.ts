@@ -6,6 +6,7 @@ import {
 } from "@waitron/ui";
 import type { MenuStructure, MenuStructureNode } from "../api/menu-api.js";
 import type { MenuStructureDraft } from "../widgets/menu-structure-draft.js";
+import { childNavigationScopes, withoutChild } from "./child-editor-address.js";
 import { clearCustomerStyle } from "./menu-window-address.js";
 import {
   ProductVariantAddress,
@@ -28,6 +29,7 @@ const clearEditors = {
   [productField]: null,
   [variantEditor]: null,
 };
+const editorWords = Object.keys(clearEditors);
 export const clearStructureAddress = {
   section: null,
   "price-filter": null,
@@ -93,14 +95,6 @@ export function structurePath(
     (editor?.field === "image" ? `/${productField}/image` : "") +
     (editor?.variant === undefined ? "" : `/${variantEditor}/${encodePathSegment(editor.variant)}`)
   );
-}
-
-function withoutEditor(pathname: string): string {
-  const parts = pathname.split("/");
-  for (let index = parts.length - 2; index >= 2; index--) {
-    if (index % 2 === 0 && Object.hasOwn(clearEditors, parts[index]!)) parts.splice(index, 2);
-  }
-  return parts.join("/");
 }
 
 export class MenuStructureAddress {
@@ -211,7 +205,7 @@ export class MenuStructureAddress {
       return;
     }
     const next = new URL(guard.href);
-    next.pathname = withoutEditor(next.pathname);
+    next.pathname = withoutChild(next.pathname, ...editorWords);
     guard.rewrite(next);
   }
 
@@ -249,19 +243,12 @@ export class MenuStructureAddress {
       return undefined;
     const variantScopes = variantNavigationScopes(destination, root);
     if (variantScopes !== undefined) return variantScopes;
-    const current = new URL(navigationGuardFor(window)?.href ?? location.href);
-    if (
-      destination.origin !== current.origin ||
-      destination.search !== current.search ||
-      destination.hash !== current.hash ||
-      destination.pathname === current.pathname ||
-      withoutEditor(destination.pathname) !== withoutEditor(current.pathname)
-    )
-      return undefined;
-    return Array.from(
-      root.querySelectorAll<HTMLElement & { open: boolean }>(
-        '[data-test="section-form"], [data-test="include-folder-form"], dashboard-product-editor',
+    return childNavigationScopes(destination, editorWords, () =>
+      Array.from(
+        root.querySelectorAll<HTMLElement & { open: boolean }>(
+          '[data-test="section-form"], [data-test="include-folder-form"], dashboard-product-editor',
+        ),
       ),
-    ).filter((form) => form.open);
+    );
   }
 }

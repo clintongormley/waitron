@@ -162,6 +162,8 @@ Searching for `listLibraryProducts` and `listProducts` found two names for GET /
 
 Searching for `SERVER_FIELDS` and `DRAFT_ERROR_KEYS` found the same field names in product-editor.ts except for active and modifiers. Use the draft map for refusals and clearing them. Keep per-language and variant keys. Details is the only section that checks a list of fields.
 
+Searching for `withoutEditor` and `childNavigationScopes` found the same path and address checks in child-editor-address.ts. Let Menus supply all its forms and keep the variant check first.
+
 **Current design.** A2788 §7 (1 January 2027). Keep the existing Edit product window. The Products list (24 November) and allergens strip (31 December) in docs/design/dashboard-menus.md do not change. No new drawing.
 
 **Pieces used.** Keep the Open link in variant-table.ts, the dialog in product-editor-dialog.ts and the report's wt-button, formMessage, divertToPhone and saveFile. Check closing through Menus in the browser and finishing a download after the dialog clears its product.
@@ -177,6 +179,7 @@ files:
 - apps/dashboard/src/testing/menu-product-fixture.ts
 - apps/dashboard/src/widgets/set-menu-*.ts
 - apps/dashboard/src/screens/*menu*.ts
+- apps/dashboard/src/screens/child-editor-address.ts
 - apps/dashboard/src/screens/products*.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/products*.ts
