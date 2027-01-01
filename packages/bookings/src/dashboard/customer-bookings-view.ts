@@ -74,7 +74,11 @@ export function customerBookingsView(
       status === "booked" ? bookingHref(businessDay ?? bookingDate, id) : undefined,
     async open(id) {
       const mine = ++opening;
-      const booking = host.bookings().find((row) => row.id === id) ?? (await api.readBooking(id));
+      const row = host.bookings().find((each): each is Booking => each.id === id);
+      // Without these the booking window would show a guest's allergies as never asked for.
+      const partial =
+        row?.status === "booked" && [row.email, row.language, row.allergens].includes(undefined);
+      const booking = row && !partial ? row : await api.readBooking(id);
       if (mine !== opening) return;
       if (booking.status === "booked") actions.openForm(booking);
       else showFacts(booking);

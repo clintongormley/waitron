@@ -528,7 +528,7 @@ export interface CustomerBookingsView {
   /** Its address on the module's page, or undefined when that page would not open it. */
   href(booking: DashboardCustomerBooking): string | undefined;
   /** Opens the window that changes a booking still to come, or the facts of any other. Rejects
-   * with the server's refusal when it is on none of the page's rows and cannot be read. */
+   * with the server's refusal when the booking has to be read and cannot be. */
   open(id: string): Promise<void>;
   /** Closes what `open` opened, or is still reading. */
   close(): void;
