@@ -13,6 +13,7 @@ import {
   saveFile,
   EMPTY_REQUIRED,
   baseStyles,
+  buttonRowStyles,
   formMessage,
   formMessageStyles,
   ChangeObserver,
@@ -471,6 +472,7 @@ function warnings(
 export class FiscalFilingScreen extends LitElement {
   static override styles = [
     baseStyles,
+    buttonRowStyles,
     formMessageStyles,
     pageTitleStyles,
     firstReadNoticeStyles,
@@ -501,11 +503,8 @@ export class FiscalFilingScreen extends LitElement {
       [data-first-read-failed] + .actions {
         margin-top: var(--wt-space-3);
       }
-      .actions {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2) var(--wt-space-3);
+      [data-test="read-at"] + .actions {
+        margin-top: var(--wt-space-2);
       }
       .changed {
         margin-top: var(--wt-space-2);
@@ -1368,16 +1367,16 @@ export class FiscalFilingScreen extends LitElement {
     const failure = this.readError;
     const state = overview === null ? (this.loading ? "loading" : "failed") : "read";
     return html`<h1>${t("fiscal_filing.title")}</h1>
+      ${
+        overview === null
+          ? nothing
+          : html`<span class="muted" data-test="read-at">
+              ${t("fiscal_filing.read_at", { time: minute(overview.readAt) })}
+            </span>`
+      }
       ${failure ? firstReadNotice(failure.unreachable ? "unreachable" : { failed: failure.message }, readStateCopy(currentLocale()), () => this.#read(), true, this.loading) : nothing}
       ${formMessage(this.exportError)}
-      <div class="actions" data-state=${state}>
-        ${
-          overview === null
-            ? nothing
-            : html`<span class="muted" data-test="read-at"
-                >${t("fiscal_filing.read_at", { time: minute(overview.readAt) })}</span
-              >`
-        }
+      <div class="actions button-row" data-state=${state}>
         <wt-button
           variant="secondary"
           data-test="refresh"
