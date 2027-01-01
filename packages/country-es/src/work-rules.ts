@@ -17,7 +17,7 @@ export const SPAIN_WORK_RULES: CountryWorkRules = {
   profileStart: {
     ...noProfile,
     maxDayMinutes: 540,
-    maxWeekMinutes: 2400,
+    maxWeekMinutes: null,
     maxExtraWeekMinutes: 0,
     fullTimeYearMinutes: null,
     minRestMinutes: 720,

@@ -498,6 +498,21 @@ describe("validateRoster — the longest week", () => {
     },
   ];
 
+  it("uses the remaining yearly allowance before weekly extras, still respecting an explicit cap", () => {
+    const data = {
+      ...rules({ maxExtraWeekMinutes: 0 }),
+      weekAllowanceMinutes: { [MON]: { p1: 300 } },
+    };
+    expect(check(weekOf(2700), data)).toEqual([]);
+    expect(check(weekOf(2701), data)).toEqual(over(2701, 2700, CONTRACT, 300));
+    expect(check(weekOf(2460, "p2"), data)).toMatchObject([{ personId: "p2", maxMinutes: 2400 }]);
+    const capped = { ...data, ...rules({ maxExtraWeekMinutes: 0, maxWeekMinutes: 2520 }) };
+    expect(check(weekOf(2700), capped)).toEqual(over(2700, 2520, BAR));
+    const extra = { ...data, ...rules({ maxExtraWeekMinutes: 60 }) };
+    expect(check(weekOf(2760), extra)).toEqual([]);
+    expect(check(weekOf(2761), extra)).toEqual(over(2761, 2760, CONTRACT, 360));
+  });
+
   it("counts five shifts of 8 h 15 as 40 h when breaks are unpaid, and warns a minute later", () => {
     const data = rules({ maxExtraWeekMinutes: 0 }, hours(2400));
     const shifts = daysOf("p1", [MON, "2026-01-06", "2026-01-07", "2026-01-08", "2026-01-09"], 495);

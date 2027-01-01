@@ -254,7 +254,7 @@ Para ver onde che faltan horas, escolle **Ano**. Compara as horas **Necesarias**
 
 Antes de asignar máis quendas, consulta **O ano de cada persoa**. As horas de máis aparecen en ámbar ao chegar ao 90 % do límite e en vermello ao superalo. Se debes descanso, verás o prazo que vence primeiro. Aparece en ámbar cando quedan catro semanas e en vermello cando xa venceu. Se alguén con xornada parcial alcanza as horas dunha xornada completa nun mes, revisa o mes que aparece en vermello.
 
-Selecciona o [número de avisos](staff.md#rota-warnings) para ver que debes revisar de cada persoa.
+Selecciona as [cifras de regras incumpridas e preferencias sen respectar](staff.md#rota-warnings) para ver que debes revisar de cada persoa.
 
 A quenda amosa a duración do descanso en gris. Se o descanso non conta como traballo, unha quenda de 8 h 15 min con 15 min de descanso suma 8 h á semana.
 
@@ -313,7 +313,9 @@ Ao aprobar unha ausencia, tamén se retiran os cambios abertos das quendas que s
 
 ## Que significa un aviso no cadro de quendas {#rota-warnings}
 
-Selecciona o número de avisos para ver que debes revisar de cada persoa. Se o aviso é sobre as horas ou o descanso, fíxate de onde vén o límite. Verás o contrato da persoa, o nome do seu perfil de regras ou **Regra personalizada**.
+Selecciona as cifras de regras incumpridas e preferencias sen respectar para ver que debes revisar de cada persoa. Se o aviso é sobre as horas ou o descanso, fíxate de onde vén o límite. Verás o contrato da persoa, o nome do seu perfil de regras ou **Regra personalizada**.
+
+No móbil, un punto vermello indica que ese día se incumpre unha regra. Selecciona as cifras que aparecen enriba das quendas para revisar toda a semana.
 
 Se alguén remata o domingo ás 23:00 e comeza o luns ás 09:00, descansa 10 horas. Se o seu perfil esixe 12, revisa as dúas semanas antes de mover unha quenda.
 

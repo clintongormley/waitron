@@ -42,7 +42,7 @@ it("includes people without a contract and keeps their hours", async () => {
   expect(row.querySelector("wt-row-actions a")?.getAttribute("href")).toBe(
     "/contracts/person/ibra",
   );
-  expect(root.querySelector("[data-person=marc] .hours")?.textContent).toBe("39 h / 40 h");
+  expect(root.querySelector("[data-person=marc] .hours")?.textContent).toBe("39 / 40 h");
 });
 
 it("hides contract actions and missing-contract text without schedule management", async () => {

@@ -2,7 +2,8 @@ import { peopleShown, type Show } from "./rota-model.js";
 import { css, html } from "lit";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { compareNamedLabels, conjunctionList } from "@waitron/shared";
-import type { RosterBreach } from "@waitron/workforce/roster-validation";
+import { plannedMinutes } from "@waitron/workforce/contract-hours";
+import { weekStartOf, type RosterBreach } from "@waitron/workforce/roster-validation";
 import type { RotaWeek } from "../staffing-types.js";
 import { dateLabel, gridDayLabel } from "./format.js";
 import { conflicts, keepTimesTogether, otherShift } from "./rota-conflicts.js";
@@ -39,8 +40,17 @@ export function warningList(
   if (show.kind === "everyone")
     for (const shift of week.shifts)
       if (shift.inactiveName) shown.set(shift.personId, shift.inactiveName);
+  // The list combines identical limits, but each affected day needs its own dot.
+  const brokenDays = new Set<string>();
+  for (const breach of breaches)
+    if (
+      "businessDay" in breach &&
+      breachTone(breach) === "danger" &&
+      (show.kind === "everyone" || shown.has(breach.personId))
+    )
+      brokenDays.add(breach.businessDay);
   let count = 0;
-  let preferencesOnly = true;
+  let wishes = 0;
   const groups = new Map<
     string,
     {
@@ -53,7 +63,7 @@ export function warningList(
   function add(id: string, line: string, tone = "danger") {
     if (show.kind === "area" && !shown.has(id)) return;
     count++;
-    if (tone !== "warning") preferencesOnly = false;
+    if (tone === "warning") wishes++;
     let group = groups.get(id);
     if (!group) {
       group = { id, name: shown.get(id) ?? "", lines: [], preferences: [] };
@@ -89,6 +99,24 @@ export function warningList(
       add(breach.personId, words.replace(/\.$/, "") + " · " + when, breachTone(breach));
       continue;
     }
+    if (breach.kind === "exceeds_weekly_max") {
+      const shifts = week.shifts
+        .filter(
+          (s) => s.personId === breach.personId && weekStartOf(s.businessDay) === breach.weekStart,
+        )
+        .sort((a, b) => a.businessDay.localeCompare(b.businessDay));
+      const minutes = plannedMinutes(shifts, week.breakRule);
+      let left = breach.maxMinutes;
+      for (const shift of shifts) {
+        left -= minutes.get(shift.shiftId)!;
+        if (left >= 0) continue;
+        if (shown.has(breach.personId) || show.kind === "everyone")
+          brokenDays.add(shift.businessDay);
+        add(breach.personId, dateLabel(shift.businessDay) + " · " + words);
+        break;
+      }
+      if (left < 0) continue;
+    }
     const shift =
       "shiftId" in breach &&
       (breach.kind.startsWith("split_") ||
@@ -119,5 +147,5 @@ export function warningList(
       </div>
     `,
   );
-  return { count, list, shown, preferencesOnly };
+  return { count, list, shown, wishes, brokenDays };
 }

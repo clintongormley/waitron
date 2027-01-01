@@ -3,7 +3,7 @@ import { formatWeekday } from "@waitron/shared";
 import { setLocale } from "@waitron/dashboard-kit";
 import { weekStartOf } from "@waitron/workforce/roster-validation";
 import { barProfile, rotaWeek, workRules } from "../testing/rota-fixture.js";
-import { STAFFING_STRINGS } from "./strings.js";
+import { STAFFING_STRINGS, tf } from "./strings.js";
 import {
   anyoneUnderContract,
   breachText,
@@ -32,6 +32,122 @@ function preview(day: string, startsAt: string, endsAt: string) {
   };
   return { week, slot };
 }
+it("warns only past the paid yearly limit when previewing extra hours", () => {
+  const { week, slot } = preview("2026-02-20", "09:00", "14:00");
+  const rules = {
+    ...workRules({}, { ana: 180 }),
+    paidYear: {
+      ana: { weekStart: week.week, usedMinutes: 1500, maxMinutes: 1560, source: barProfile },
+    },
+  };
+  expect(candidateWarnings(week, { ...slot, endsAt: "13:00" }, "ana", rules)).toEqual([]);
+  const warnings = candidateWarnings(week, slot, "ana", rules);
+  expect(warnings).toMatchObject([{ kind: "paid_year", extraMinutes: 1620 }]);
+  expect(rotaBreachText(week, warnings[0]!)).toBe("27 h paid this year. Bar: up to 26 h.");
+});
+
+it("warns only past the part-time yearly limit when previewing extra hours", () => {
+  const { week, slot } = preview("2026-02-20", "09:00", "14:00");
+  const rules = {
+    ...workRules({}, { ana: 180 }),
+    partTimeYear: {
+      ana: { weekStart: week.week, usedMinutes: 1500, maxMinutes: 1560, source: barProfile },
+    },
+  };
+  expect(candidateWarnings(week, { ...slot, endsAt: "13:00" }, "ana", rules)).toEqual([]);
+  const warnings = candidateWarnings(week, slot, "ana", rules);
+  expect(warnings).toMatchObject([{ kind: "part_time_year", extraMinutes: 1620 }]);
+  expect(rotaBreachText(week, warnings[0]!)).toBe("27 extra hours this year. Bar: up to 26 h.");
+});
+
+it.each([
+  [1620, "27 extra hours"],
+  [1650, "27 h 30 min extra"],
+] as const)("identifies %i minutes as extra in Dashboard English", (extraMinutes, label) => {
+  setLocale("en-GB");
+  expect(
+    breachText({
+      kind: "part_time_year",
+      personId: "ana",
+      weekStart: "2026-02-16",
+      source: barProfile,
+      maxMinutes: 1560,
+      extraMinutes,
+    }),
+  ).toBe(label + " this year. Bar: up to 26 h.");
+});
+
+it.each(["es", "gl-ES", "ca-ES"])("keeps a full-time weekly limit neutral in %s", (locale) => {
+  setLocale(locale);
+  const warning = breachText({
+    kind: "exceeds_weekly_max",
+    personId: "ana",
+    weekStart: "2026-02-16",
+    source: { kind: "contract" },
+    plannedMinutes: 2820,
+    maxMinutes: 2760,
+    extraMinutes: 360,
+  });
+  expect(warning).toContain("6 h");
+  expect(warning).not.toContain(tf("staffing.rota.part_hours", { extra: "6 h" }));
+});
+
+it("warns at exactly a full month for a part-time shift in the picker", () => {
+  const { week, slot } = preview("2026-02-20", "09:00", "14:00");
+  const rules = {
+    ...workRules({}, { ana: 1800 }),
+    partTimeMonths: {
+      ana: [{ weekStart: week.week, month: "2026-02", minutes: 9300, fullTimeMinutes: 9600 }],
+    },
+  };
+  expect(candidateWarnings(week, { ...slot, endsAt: "13:59" }, "ana", rules)).toEqual([]);
+  const warnings = candidateWarnings(week, slot, "ana", rules);
+  expect(warnings).toMatchObject([{ kind: "full_time_month", minutes: 9600 }]);
+  expect(rotaBreachText(week, warnings[0]!)).toBe(
+    "Part time, but 160 h in February. Full time is 160 h.",
+  );
+});
+
+it("explains the yearly allowance behind the weekly warning", () => {
+  const { week, slot } = preview("2026-12-05", "09:00", "15:00");
+  week.shifts = week.days.slice(0, 5).map(({ businessDay }) => ({
+    ...rotaWeek().shifts[0]!,
+    shiftId: businessDay,
+    businessDay,
+    startsAt: `${businessDay}T08:00:00Z`,
+    endsAt: `${businessDay}T16:00:00Z`,
+  }));
+  const rules = {
+    ...workRules({ maxExtraWeekMinutes: 0, yearToleranceBasisPoints: 1000 }),
+    weekAllowanceMinutes: { [week.week]: { ana: 0 } },
+    yearExtra: {
+      ana: {
+        weekStart: week.week,
+        months: [{ month: "2026-12", before: 0, balance: 0, planned: 1920 }],
+        usedMinutes: 182 * 60,
+        limitMinutes: 182 * 60,
+      },
+    },
+  };
+  const warnings = candidateWarnings(week, slot, "ana", rules);
+  expect(warnings.map((warning) => rotaBreachText(week, warning))).toEqual([
+    "188 extra hours to give back this year. Bar: up to 182 h.",
+  ]);
+  expect(rotaBreachText(week, warnings[0]!, true)).toBe("6 h over the limit");
+});
+
+it("previews only the minutes beyond the yearly allowance left for this week", () => {
+  const { week, slot } = preview("2026-12-04", "09:00", "14:00");
+  const rules = {
+    ...workRules({ maxExtraWeekMinutes: 0 }, { ana: 240 }),
+    weekAllowanceMinutes: { [week.week]: { ana: 60 } },
+  };
+  expect(candidateWarnings(week, slot, "ana", rules)).toEqual([]);
+  expect(candidateWarnings(week, { ...slot, endsAt: "14:01" }, "ana", rules)).toMatchObject([
+    { kind: "exceeds_weekly_max", plannedMinutes: 301, maxMinutes: 300 },
+  ]);
+});
+
 it("omits a nonexistent candidate time but previews a real time on the same clock-change day", () => {
   const rules = workRules({ maxDayMinutes: 30 });
   const missing = preview("2026-03-28", "02:00", "04:00");

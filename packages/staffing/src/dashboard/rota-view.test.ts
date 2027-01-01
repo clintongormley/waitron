@@ -153,7 +153,7 @@ describe("the Rota by area", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-by-person")).toBeTruthy());
     const people = await everyone(el);
     const joan = people.querySelector("[data-person=joan] th")!;
-    expect(joan.textContent).toContain("41 h / 40 h");
+    expect(joan.textContent).toContain("41 / 40 h");
     for (const person of ["joan", "marc"])
       expect(getComputedStyle(people.querySelector(`[data-person=${person}] .hours`)!).color).toBe(
         tokenColour("--wt-color-text-muted"),
@@ -763,10 +763,10 @@ describe("the Rota's bar", () => {
     const el = await mount(api);
     Object.assign(el, { today });
     const count = () => normal(q(el, "[data-test=labour-count]")!.textContent!);
-    await vi.waitFor(() => expect(count()).toBe("No warnings"));
+    await vi.waitFor(() => expect(count()).toBe("No rules broken · All wishes kept"));
     today = "2026-12-01";
     Object.assign(el, { today });
-    await vi.waitFor(() => expect(count()).toBe("⚠ 1 warning"));
+    await vi.waitFor(() => expect(count()).toBe("⚠ 1 rule broken · All wishes kept"));
     q<HTMLElement>(el, "[data-test=publish-week]")!.click();
     await vi.waitFor(() =>
       expect(q(el, "rota-publish-dialog")).toMatchObject({ open: true, breaches: [late] }),
@@ -776,15 +776,18 @@ describe("the Rota's bar", () => {
     const el = await mount(withWarnings().api);
     await vi.waitFor(() => expect(q(el, "[data-test=labour-count]")).toBeTruthy());
     const labour = q(el, "[data-test=labour-count]")!;
-    const sign = labour.firstChild as Element;
+    const sign = labour.firstElementChild!;
     expect(sign.nodeType).toBe(Node.ELEMENT_NODE);
     expect(sign.textContent).toBe("⚠");
     expect(sign.getAttribute("aria-hidden")).toBe("true");
-    expect(normal(labour.textContent!)).toBe("⚠ 1 warning");
+    expect(normal(labour.textContent!)).toBe("⚠ 1 rule broken · All wishes kept");
     expect(q(el, ".visually-hidden[role=status][data-test=warning-status]")?.textContent).toBe(
-      "1 warning",
+      "1 rule broken, All wishes kept",
     );
     expect(getComputedStyle(labour).color).toBe(tokenColour("--wt-color-danger"));
+    expect(getComputedStyle(labour.lastElementChild!).color).toBe(
+      tokenColour("--wt-color-text-muted"),
+    );
   });
   it("shows only staffing counts while nobody on the week has a contract", async () => {
     await useViewport(1280, 900);
@@ -2294,6 +2297,26 @@ describe.each(["light", "dark"] as const)("the Rota's warning colours (%s)", (th
 });
 
 describe("the phone's day strip", () => {
+  it("marks broken rules red even with a staffing gap, and a gap alone amber", async () => {
+    const el = await mount(
+      withWarnings(undefined, workRules(), [
+        rest,
+        { ...rest, personId: "marc", shiftId: "outside", businessDay: "2026-12-02" },
+      ]).api,
+      "390px",
+    );
+    const dot = (day: string) => q(el, `[data-test=strip] [data-day="${day}"] .dot`);
+    expect(getComputedStyle(dot("2026-12-04")!).backgroundColor).toBe(
+      tokenColour("--wt-color-warning"),
+    );
+    expect(getComputedStyle(dot("2026-12-01")!).backgroundColor).toBe(
+      tokenColour("--wt-color-danger"),
+    );
+    expect(dot("2026-12-02")).toBeTruthy();
+    expect(getComputedStyle(dot("2026-12-02")!).backgroundColor).toBe(
+      tokenColour("--wt-color-danger"),
+    );
+  });
   it("a day's attention dot sits clear of its weekday, for every weekday in English and Spanish", async () => {
     await useViewport(390, 844);
     const el = await mount(
@@ -2714,15 +2737,15 @@ it("counts warnings for the people shown and keeps other areas' shifts and hours
   expect(
     [...root.querySelectorAll<HTMLElement>("[data-person]")].map((r) => r.dataset.person),
   ).toEqual(["ana"]);
-  expect(root.querySelector("[data-person=ana] th")!.textContent).toContain("38 h / 40 h");
+  expect(root.querySelector("[data-person=ana] th")!.textContent).toContain("38 / 40 h");
   expect(root.querySelector("[data-shift=filled]")).toBeTruthy();
   expect(root.querySelector("[data-shift=second]")).toBeTruthy();
   const button = q(el, "[data-test=labour-count]")!.closest("button")!;
-  expect(normal(button?.textContent ?? "")).toBe("⚠ 2 warnings");
+  expect(normal(button?.textContent ?? "")).toBe("⚠ 2 rules broken · All wishes kept");
   button.click();
   await el.updateComplete;
   const dialog = q<HTMLElement>(el, "wt-modal[data-test=warnings]")!;
-  expect(dialog).toMatchObject({ open: true, heading: "2 warnings" });
+  expect(dialog).toMatchObject({ open: true, heading: "2 rules broken · All wishes kept" });
   expect(dialog.querySelector("strong")?.textContent).toBe("Ana");
   expect(normal(dialog.textContent!)).toContain("9 h rest before Tue 09:00");
   expect(dialog.textContent).toContain("also working");
@@ -2748,7 +2771,9 @@ it("excludes other people's warnings from Show but keeps them for Publish", asyn
     "wt-combobox",
   );
   await vi.waitFor(() =>
-    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("No warnings"),
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe(
+      "No rules broken · All wishes kept",
+    ),
   );
   q<HTMLElement>(el, "[data-test=publish-week]")!.click();
   await vi.waitFor(() =>
@@ -2783,7 +2808,9 @@ it("gives no number for an area where nobody has a contract, though somebody els
   expect(q(el, "[data-test=labour-count]")).toBeNull();
   el.params = { area: "everyone" };
   await vi.waitFor(() =>
-    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 warning"),
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe(
+      "⚠ 1 rule broken · All wishes kept",
+    ),
   );
 });
 
@@ -2791,7 +2818,9 @@ it("gives the number of warnings when no contract has started by the week", asyn
   const client = withWarnings(undefined, workRules(undefined, {}));
   const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
   await vi.waitFor(() =>
-    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 warning"),
+    expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe(
+      "⚠ 1 rule broken · All wishes kept",
+    ),
   );
 });
 
@@ -2821,7 +2850,9 @@ it("counts a warning for an inactive employee's shift in Everyone", async () => 
     return read;
   });
   const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
-  expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe("⚠ 1 warning");
+  expect(normal(q(el, "[data-test=labour-count]")!.textContent!)).toBe(
+    "⚠ 1 rule broken · All wishes kept",
+  );
 });
 
 it("marks a conflict in another area on the phone only when Person shows that shift", async () => {
@@ -2844,6 +2875,8 @@ it("marks a conflict in another area on the phone only when Person shows that sh
   Object.assign(el, { layout: "person" });
   await el.updateComplete;
   expect(marked()).toBe(true);
+  const clash = q(el, '[data-test=strip] [data-day="2026-12-01"] .dot')!;
+  expect(getComputedStyle(clash).backgroundColor).toBe(tokenColour("--wt-color-danger"));
 });
 
 it("closes the slot picker when switching layouts in the same area", async () => {
@@ -2959,15 +2992,21 @@ describe("personal warning count", () => {
     limits: [wish],
   };
   it.each([
-    { breaches: [preference], title: "⚠ 1 warning", tone: "warning" },
-    { breaches: [preference, rest], title: "⚠ 2 warnings", tone: "danger" },
-  ])("shows $title in the $tone colour", async ({ breaches, title, tone }) => {
+    { breaches: [preference], title: "No rules broken · 1 wish not kept", tone: "text-muted" },
+    { breaches: [preference, rest], title: "⚠ 1 rule broken · 1 wish not kept", tone: "danger" },
+  ])("separates rules from wishes in $title", async ({ breaches, title, tone }) => {
     const rules = workRules();
     rules.limits = [wish];
     const el = await mount(withWarnings(undefined, rules, breaches).api);
     const count = q(el, "[data-test=labour-count]")!;
     expect(normal(count.textContent!)).toBe(title);
     expect(getComputedStyle(count).color).toBe(tokenColour(`--wt-color-${tone}`));
+    const wishes = count.lastElementChild!;
+    expect(normal(wishes.textContent!)).toBe("· 1 wish not kept");
+    expect(getComputedStyle(wishes).color).toBe(tokenColour("--wt-color-warning"));
+    expect(q(el, "[data-test=warning-status]")?.textContent).toBe(
+      title.replace("⚠ ", "").replace(" · ", ", "),
+    );
   });
 
   it("does not claim a check for a whole-day wish, a later rule or someone else's rule", async () => {
@@ -2981,13 +3020,13 @@ describe("personal warning count", () => {
     expect(q(el, "[data-test=labour-count]")).toBeNull();
   });
 
-  it("shows No warnings for a checked personal limit without a contract, only in its week", async () => {
+  it("shows the two clear counts for a checked personal limit without a contract, only in its week", async () => {
     for (const untilDate of ["2026-11-29", "2026-12-06"]) {
       const rules = workRules(null, {});
       rules.limits = [{ ...wish, kind: "cannot", weekdays: [0], untilDate }];
       const el = await mount(withWarnings(undefined, rules, []).api);
       expect(q(el, "[data-test=labour-count]")?.textContent).toBe(
-        untilDate === "2026-12-06" ? "No warnings" : undefined,
+        untilDate === "2026-12-06" ? "No rules broken · All wishes kept" : undefined,
       );
     }
   });
@@ -3012,7 +3051,9 @@ it("counts and shows a shift after the only contract ended", async () => {
   ]);
   const el = await mount(client.api, "1280px", { area: "everyone" }, "rota-by-person");
   const root = await everyone(el);
-  expect(normal(q(el, "[data-test=labour-count]")?.textContent ?? "")).toBe("⚠ 1 warning");
+  expect(normal(q(el, "[data-test=labour-count]")?.textContent ?? "")).toBe(
+    "⚠ 1 rule broken · All wishes kept",
+  );
   expect(root.querySelector("[data-shift=filled]")!.textContent).toContain(
     "Contract ended on 29\u00a0Nov 2026.",
   );
@@ -3042,11 +3083,11 @@ describe("time off on the rota", () => {
       ],
     },
   ];
-  function withBalances() {
+  function withBalances(rows = balances) {
     return new StaffingApi(async <T>(url: string) => {
       if (url.includes("/staffing/rota?")) return rotaWeek() as T;
       if (url.includes("/roster/breaches?")) return { breaches: [], rules: workRules({}, {}) } as T;
-      if (url === "/management-api/roster/time-off?week=2026-11-30") return balances as T;
+      if (url === "/management-api/roster/time-off?week=2026-11-30") return rows as T;
       throw new Error(url);
     });
   }
@@ -3065,13 +3106,30 @@ describe("time off on the rota", () => {
       )!;
       expect(getComputedStyle(due).fontWeight).toBe("400");
       expect(row("marc")).not.toContain("29\u00a0Dec");
-      expect(row("laia")).toContain("30\u00a0min off owed by 29\u00a0Nov");
+      expect(row("laia")).toContain("30\u00a0min of time off were due by 29\u00a0Nov");
       expect(row("joan")).not.toContain("make up");
       expect(el.shadowRoot!.querySelector("[data-test=labour-count]")).toBeNull();
       el.canWrite = false;
       await expect.poll(() => row("marc")).not.toContain("off owed");
     },
   );
+  it("uses the singular for an overdue hour or minute", async () => {
+    const api = withBalances([
+      {
+        personId: "laia",
+        totalMinutes: 61,
+        owed: [
+          { minutes: 60, by: "2026-11-28" },
+          { minutes: 1, by: "2026-11-29" },
+        ],
+      },
+    ]);
+    const el = await mount(api, "1280px", { area: "everyone" }, "rota-by-person");
+    const root = await everyone(el);
+    const row = () => normal(root.querySelector('[data-person="laia"]')!.textContent!);
+    await expect.poll(row).toContain("1 h of time off was due by 28 Nov");
+    expect(row()).toContain("1 min of time off was due by 29 Nov");
+  });
   it("shows the total and first deadline or hours to make up when choosing a person", async () => {
     const el = await mount(withBalances());
     area(el).shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!.click();

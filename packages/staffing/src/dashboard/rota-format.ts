@@ -1,7 +1,50 @@
-import { businessDayAt, formatDayLength, formatTimeRange } from "@waitron/shared";
+import { currentLocale } from "@waitron/dashboard-kit";
+import {
+  numberFormat,
+  formatMonthName,
+  businessDayAt,
+  formatDayLength,
+  formatTimeRange,
+} from "@waitron/shared";
 import { shortAttendanceLabel, storedAttendanceTime } from "@waitron/workforce/hours-time";
 import type { RotaWeek } from "../staffing-types.js";
 import { tf } from "./strings.js";
+export function yearHours(minutes: number, limit: number | null) {
+  const { format } = numberFormat(currentLocale(), {});
+  const hours = (value: number) => format(Math.round(value / 60));
+  return hours(minutes) + (limit === null ? "" : " / " + hours(limit)) + " h";
+}
+
+export function annualExtra(time: string) {
+  if (!currentLocale().startsWith("en")) return time;
+  if (!time.endsWith(" h")) return tf("staffing.rota.part_hours", { extra: time });
+  return time.slice(0, -2) + (time === "1 h" ? " extra hour" : " extra hours");
+}
+
+export function yearTone(minutes: number, limit: number | null) {
+  if (limit === null) return undefined;
+  if (minutes > limit) return "danger";
+  return limit > 0 && minutes >= limit * 0.9 ? "warning" : undefined;
+}
+
+export function fullMonthText({
+  month,
+  minutes,
+  fullTimeMinutes,
+}: {
+  month: string;
+  minutes: number;
+  fullTimeMinutes: number;
+}) {
+  const locale = currentLocale();
+  const { format } = numberFormat(locale, {});
+  const hours = (value: number) => format(Math.round(value / 60)) + " h";
+  return tf("staffing.year.full_month", {
+    time: hours(minutes),
+    month: formatMonthName(Number(month.slice(5)), locale),
+    full: hours(fullTimeMinutes),
+  });
+}
 export const wallTime = (instant: string, offset: number): string =>
   new Date(Date.parse(instant) + offset * 60000).toISOString().slice(11, 16);
 export function shiftTime(s: RotaWeek["shifts"][number]): string {
@@ -18,7 +61,10 @@ export function hours(
   const { plannedMinutes, contractedMinutes } = person;
   if (!contractedMinutes) return formatDayLength(plannedMinutes);
   return tf("staffing.rota.hours", {
-    planned: formatDayLength(plannedMinutes),
+    planned:
+      plannedMinutes % 60 === 0 && contractedMinutes > 0 && contractedMinutes % 60 === 0
+        ? String(plannedMinutes / 60)
+        : formatDayLength(plannedMinutes),
     contract: formatDayLength(contractedMinutes),
   });
 }

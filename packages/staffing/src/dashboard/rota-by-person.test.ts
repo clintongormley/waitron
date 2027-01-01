@@ -81,11 +81,34 @@ async function useViewport(width: number, height: number) {
   onTestFinished(() => page.viewport(...before));
 }
 describe("the Rota by person", () => {
+  it.each(["1280px", "390px"])("shows leave on an otherwise empty day at %s", async (width) => {
+    const { root } = await mount(false, width, (week) => {
+      week.absences = [
+        {
+          id: "leave-ibra",
+          kind: "leave",
+          personId: "ibra",
+          startsOn: week.week,
+          endsOn: week.week,
+        },
+      ];
+      return week;
+    });
+    const row = root.querySelector("[data-person=ibra]")!;
+    if (width === "390px") {
+      expect(row.querySelector(".person-label")!.textContent).toContain("On leave");
+    } else {
+      expect(row.querySelector('[data-day="2026-11-30"]')!.textContent).toContain("On leave");
+      expect(row.querySelector('[data-day="2026-12-01"]')!.textContent).not.toContain("On leave");
+    }
+    expect(root.querySelector("[data-person=ana]")!.textContent).not.toContain("On leave");
+  });
+
   it("lists each person with staff roles, contract hours, shifts and business-day overflow", async () => {
     const { root } = await mount();
     expect([...root.querySelectorAll("th[scope=row]")].map((e) => e.textContent)).toHaveLength(5);
     expect(root.querySelector("[data-person=ana] th")!.textContent).not.toContain("Head chef");
-    expect(root.querySelector("[data-person=joan]")!.textContent).toContain("41 h / 40 h");
+    expect(root.querySelector("[data-person=joan]")!.textContent).toContain("41 / 40 h");
     expect(root.querySelector("[data-shift=filled]")!.textContent).toContain("09:00–17:00");
     expect(root.querySelector("[data-shift=filled]")!.textContent).toContain("Kitchen · Head chef");
     expect(root.querySelector("[data-shift=unlinked]")!.textContent).toContain(
@@ -166,7 +189,7 @@ describe("the Rota by person", () => {
       "Bar: at most 9 h",
     );
     const hours = root.querySelector("[data-person=joan] th .hours")!;
-    expect(hours.textContent).toContain("41 h / 40 h · 1 h over");
+    expect(hours.textContent).toContain("41 / 40 h · 1 h over the limit");
     const warning = hours.querySelector(".danger")!;
     hours.setAttribute("style", "display:block;width:17ch;font:14px monospace");
     expect(warning.getClientRects()).toHaveLength(1);
@@ -175,6 +198,21 @@ describe("the Rota by person", () => {
       getComputedStyle(root.querySelector("[data-shift=filled] .danger")!).color,
     );
     expect(root.querySelector("[data-person=marc]")!.textContent).not.toContain("9 h rest");
+    grid.breaches = [
+      {
+        kind: "exceeds_weekly_max",
+        personId: "joan",
+        weekStart: grid.week.week,
+        plannedMinutes: 2460,
+        maxMinutes: 2400,
+        source: { kind: "contract" },
+        allowance: { minutes: 183 * 60, limitMinutes: 182 * 60, source: barProfile },
+      },
+    ];
+    await grid.updateComplete;
+    expect(root.querySelector("[data-person=joan] th")!.textContent).toContain(
+      "183 extra hours to give back this year. Bar: up to 182 h.",
+    );
   });
   it("opens prefilled new shifts and existing shifts, preserving the view in week navigation", async () => {
     const { el, root } = await mount();
@@ -385,13 +423,14 @@ it("does not mark casual staff over a zero-hour contract", async () => {
   const row = root.querySelector("[data-person=joan] th")!;
   expect(row.textContent).toContain("41 h");
   expect(row.textContent).not.toContain("/ 0 min");
+  expect(row.textContent).not.toContain("extra");
   expect(row.querySelector(".danger")).toBeNull();
 });
 it("keeps hours plain when the rules allow extra time", async () => {
   const { root } = await mount();
   const joan = root.querySelector("[data-person=joan] th")!;
   expect(joan.textContent).not.toContain("Sous chef");
-  expect(joan.textContent).toContain("41 h / 40 h");
+  expect(joan.textContent).toContain("41 / 40 h · 1 h extra");
   for (const person of ["joan", "ana", "ibra"]) {
     const hours = root.querySelector(`[data-person=${person}] .hours`)!;
     expect(getComputedStyle(hours).fontWeight).toBe("400");

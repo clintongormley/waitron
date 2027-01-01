@@ -168,7 +168,7 @@ describe("rota-day for Everyone", () => {
     expect(
       add.getBoundingClientRect().top - ana.querySelector(".hours")!.getBoundingClientRect().bottom,
     ).toBeGreaterThanOrEqual(8);
-    expect(text(ana)).toBe("Ana 38 h / 40 h this week + Add shift");
+    expect(text(ana)).toBe("Ana 38 / 40 h this week + Add shift");
     expect(text(blocks[1]!.querySelector("[data-test=person]"))).not.toContain(
       "Sous chef, Head chef",
     );
@@ -212,6 +212,9 @@ describe("rota-day for Everyone", () => {
   });
   it("keeps a person's week warnings under their name, on every day, and no one else's", async () => {
     const { el, root } = await mount(everyone, "2026-12-01");
+    expect(text(root.querySelector("[data-person=joan]"))).toContain(
+      "41 / 40 h this week · 1 h extra",
+    );
     el.breaches = [
       {
         kind: "exceeds_weekly_max",
@@ -227,9 +230,9 @@ describe("rota-day for Everyone", () => {
       el.businessDay = day;
       await el.updateComplete;
       const joan = text(root.querySelector("[data-person=joan]"));
-      expect(joan).toContain("41 h / 40 h this week · 1 h over + Add shift");
-      expect(joan.match(/1 h over/g)).toHaveLength(1);
-      expect(text(root.querySelector("[data-person=ana]"))).not.toContain("1 h over");
+      expect(joan).toContain("41 / 40 h this week · 1 h over the limit + Add shift");
+      expect(joan.match(/1 h over the limit/g)).toHaveLength(1);
+      expect(text(root.querySelector("[data-person=ana]"))).not.toContain("1 h over the limit");
     }
   });
   it("in a published week, or with no active area, a person is not a button", async () => {
@@ -239,7 +242,7 @@ describe("rota-day for Everyone", () => {
       await el.updateComplete;
       expect(root.querySelector("[data-test=person]")).toBeNull();
       expect(text(root.querySelector("[data-person=ana] [data-test=person-name]"))).toBe(
-        "Ana 38 h / 40 h this week",
+        "Ana 38 / 40 h this week",
       );
       frames.splice(0).forEach((f) => f.remove());
     }

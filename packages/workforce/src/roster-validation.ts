@@ -1,3 +1,4 @@
+import { fullTimeMonths } from "./hours-year.js";
 import { contractDates } from "./contract-dates.js";
 import { longStretches } from "./long-stretch.js";
 import { nightWarning } from "./night-minutes.js";
@@ -56,6 +57,7 @@ export interface ExceedsDailyMaxBreach extends DayBreach {
 
 /** `weekStart` is the week's Monday. */
 export interface ExceedsWeeklyMaxBreach {
+  allowance?: { minutes: number; limitMinutes: number; source: RuleSource };
   extraMinutes?: number;
   kind: "exceeds_weekly_max";
   personId: string;
@@ -97,6 +99,22 @@ interface ShortNoticeBreach extends DayBreach {
 }
 
 export type RosterBreach =
+  | {
+      kind: "part_time_year" | "paid_year";
+      personId: string;
+      weekStart: string;
+      extraMinutes: number;
+      maxMinutes: number;
+      source: RuleSource;
+    }
+  | {
+      kind: "full_time_month";
+      personId: string;
+      weekStart: string;
+      month: string;
+      minutes: number;
+      fullTimeMinutes: number;
+    }
   | ReturnType<typeof contractDates>[number]
   | ReturnType<typeof longStretches>[number]
   | ReturnType<typeof nightWarning>[number]
@@ -217,39 +235,59 @@ function checkDay(days: readonly Workday[]): ExceedsDailyMaxBreach[] {
   return breaches;
 }
 
+export function weekContract(data: WorkRulesData, personId: string, weekStart: string) {
+  let rules: RulesOn | null = null;
+  for (let day = DAYS_PER_WEEK - 1; day >= 0 && rules === null; day -= 1) {
+    rules = rulesOn(data, personId, addDay(weekStart, day));
+  }
+  if (!rules) return null;
+  const { figures } = rules;
+  return { rules, extra: figures === null ? 0 : figures.maxExtraWeekMinutes };
+}
+
 /** The most minutes `personId` may be planned for in the week, the contract's when both are equal. */
 function weekLimit(
   data: WorkRulesData,
   personId: string,
   weekStart: string,
-): Pick<ExceedsWeeklyMaxBreach, "maxMinutes" | "source" | "extraMinutes"> | null {
-  let rules: RulesOn | null = null;
-  for (let day = DAYS_PER_WEEK - 1; day >= 0 && rules === null; day -= 1) {
-    rules = rulesOn(data, personId, addDay(weekStart, day));
-  }
-  if (rules === null) return null;
-  const { figures } = rules;
-  const profile = figures?.maxWeekMinutes ?? null;
-  const extra = figures === null ? 0 : figures.maxExtraWeekMinutes;
-  const parts = contractParts(data, personId, {
-    start: weekStart,
-    end: addDay(weekStart, DAYS_PER_WEEK),
-  });
-  const asked = contractedWeekMinutes(parts);
+  asked: number | null,
+  plannedMinutes: number,
+  contribution: number,
+  total: number,
+): Pick<ExceedsWeeklyMaxBreach, "maxMinutes" | "source" | "extraMinutes" | "allowance"> | null {
+  const contract = weekContract(data, personId, weekStart);
+  if (!contract) return null;
+  const { rules, extra } = contract;
+  const profile = rules.figures?.maxWeekMinutes ?? null;
   if (extra !== null && asked !== null && rules.minutesPerWeek > 0) {
-    const maxMinutes = asked + extra;
+    const left = data.weekAllowanceMinutes?.[weekStart]?.[personId];
+    const weeklyExtra = Math.max(0, plannedMinutes - asked);
+    const allowed =
+      extra + (left === undefined ? 0 : Math.max(0, weeklyExtra - contribution + left));
+    const maxMinutes = asked + allowed;
     if (profile === null || maxMinutes <= profile) {
+      const year = data.yearExtra?.[personId];
       return {
         maxMinutes,
         source: { kind: "contract" },
-        ...(extra ? { extraMinutes: extra } : {}),
+        ...(allowed ? { extraMinutes: allowed } : {}),
+        ...(left !== undefined &&
+          rules.fullTime &&
+          year?.weekStart === weekStart &&
+          year.limitMinutes !== null && {
+            allowance: {
+              minutes: total,
+              limitMinutes: year.limitMinutes,
+              source: rules.source("yearToleranceBasisPoints"),
+            },
+          }),
       };
     }
   }
   return profile === null ? null : { maxMinutes: profile, source: rules.source("maxWeekMinutes") };
 }
 
-function checkWeek(days: readonly Workday[], data: WorkRulesData): ExceedsWeeklyMaxBreach[] {
+function checkWeek(days: readonly Workday[], data: WorkRulesData): RosterBreach[] {
   const planned = new Map<string, number>();
   for (const { businessDay, plannedMinutes, asked } of days) {
     const weekStart = weekStartOf(businessDay);
@@ -257,10 +295,53 @@ function checkWeek(days: readonly Workday[], data: WorkRulesData): ExceedsWeekly
   }
   const { personId } = days[0]!;
   return [...planned].flatMap(([weekStart, plannedMinutes]) => {
-    const limit = weekLimit(data, personId, weekStart);
-    return limit !== null && plannedMinutes > limit.maxMinutes
-      ? [{ kind: "exceeds_weekly_max", personId, weekStart, plannedMinutes, ...limit }]
-      : [];
+    const parts = contractParts(data, personId, {
+      start: weekStart,
+      end: addDay(weekStart, DAYS_PER_WEEK),
+    });
+    const asked = contractedWeekMinutes(parts);
+    const projection = data.yearExtra?.[personId];
+    let contribution = Math.max(0, plannedMinutes - (asked ?? 0));
+    let total = 0;
+    if (projection?.weekStart === weekStart) {
+      contribution = 0;
+      total = projection.usedMinutes;
+      for (const row of projection.months) {
+        const minutes = days.reduce(
+          (sum, day) =>
+            weekStartOf(day.businessDay) === weekStart && day.businessDay.startsWith(row.month)
+              ? sum + day.plannedMinutes
+              : sum,
+          0,
+        );
+        if (!minutes) continue;
+        const over = Math.max(0, row.balance + minutes - row.planned);
+        contribution += over - row.before;
+        total += over - (row.planned ? Math.max(0, row.balance) : row.before);
+      }
+    }
+    const limit = weekLimit(data, personId, weekStart, asked, plannedMinutes, contribution, total);
+    const breaches: RosterBreach[] = [];
+    if (limit !== null && plannedMinutes > limit.maxMinutes) {
+      breaches.push({ kind: "exceeds_weekly_max", personId, weekStart, plannedMinutes, ...limit });
+    }
+    const paid = data.paidYear?.[personId];
+    const year = paid ?? data.partTimeYear?.[personId];
+    if (year?.weekStart === weekStart && asked !== null && (!paid || plannedMinutes > asked)) {
+      const covered = paid ? (data.weekAllowanceMinutes?.[weekStart]?.[personId] ?? 0) : 0;
+      const extraMinutes = year.usedMinutes + contribution - covered;
+      const { maxMinutes, source } = year;
+      if ((!paid || contribution > covered) && extraMinutes > maxMinutes)
+        breaches.push({
+          kind: paid ? "paid_year" : "part_time_year",
+          personId,
+          weekStart,
+          extraMinutes,
+          maxMinutes,
+          source,
+        });
+    }
+    return breaches;
   });
 }
 
@@ -414,6 +495,27 @@ export function validateRoster(
     ...people.flatMap(checkRest),
     ...people.flatMap(checkDay),
     ...people.flatMap((days) => checkWeek(days, data)),
+    ...people.flatMap((days) => {
+      const { personId } = days[0]!;
+      const months = (data.partTimeMonths?.[personId] ?? []).flatMap((row) => {
+        const planned = days.reduce(
+          (total, day) =>
+            day.asked &&
+            day.rules?.fullTime === false &&
+            day.businessDay.startsWith(row.month) &&
+            weekStartOf(day.businessDay) === row.weekStart
+              ? total + day.plannedMinutes
+              : total,
+          0,
+        );
+        return planned ? [{ ...row, minutes: row.minutes + planned }] : [];
+      });
+      return fullTimeMonths(months).map((row) => ({
+        ...row,
+        personId,
+        kind: "full_time_month" as const,
+      }));
+    }),
     ...people.flat().flatMap(checkSplit),
     ...(today === undefined
       ? []

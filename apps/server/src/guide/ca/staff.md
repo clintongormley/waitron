@@ -407,7 +407,7 @@ Per veure on et falten hores, tria **Any**. Compara les hores **Necessàries** i
 
 Abans d’assignar més torns, consulta **L’any de cada persona**. Les hores de més es mostren en ambre en arribar al 90 % del límit i en vermell en superar-lo. Si deus descans, veuràs el termini que venç primer. Es mostra en ambre quan queden quatre setmanes i en vermell quan ja ha vençut. Si algú amb jornada parcial arriba a les hores de jornada completa en un mes, revisa el mes que apareix en vermell.
 
-Selecciona el [nombre d’avisos](staff.md#rota-warnings) per veure què has de revisar de cada persona.
+Selecciona les [xifres de regles incomplertes i preferències sense respectar](staff.md#rota-warnings) per veure què has de revisar de cada persona.
 
 El torn mostra la durada del descans en gris. Si el descans no compta com a feina, un torn de 8 h 15 min amb 15 min de descans suma 8 h a la setmana.
 
@@ -473,7 +473,9 @@ En aprovar una absència, també es retiren els canvis oberts dels torns que es 
 
 ## Què vol dir un avís al quadrant {#rota-warnings}
 
-Selecciona el nombre d’avisos per veure què has de revisar de cada persona. Si l’avís és sobre les hores o el descans, fixa’t d’on ve el límit. Hi veuràs el contracte de la persona, el nom del seu perfil de regles o **Regla personalitzada**.
+Selecciona les xifres de regles incomplertes i preferències sense respectar per veure què has de revisar de cada persona. Si l’avís és sobre les hores o el descans, fixa’t d’on ve el límit. Hi veuràs el contracte de la persona, el nom del seu perfil de regles o **Regla personalitzada**.
+
+Al mòbil, un punt vermell indica que aquell dia s’incompleix una regla. Selecciona les xifres que apareixen damunt dels torns per revisar tota la setmana.
 
 Si algú acaba diumenge a les 23:00 i comença dilluns a les 09:00, descansa 10 hores. Si el seu perfil n’exigeix 12, revisa totes dues setmanes abans de moure un torn.
 

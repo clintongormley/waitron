@@ -1,3 +1,4 @@
+import { weekContract } from "@waitron/workforce/roster-validation";
 import "@waitron/workforce/dashboard/rota-add-rule";
 import type { StaffingApi } from "./client.js";
 import { currentLocale } from "@waitron/dashboard-kit";
@@ -14,6 +15,7 @@ import "./rota-popup.js";
 import { leftToBrowser } from "@waitron/ui";
 import { rotaPath } from "./rota-path.js";
 import { bookingDates, hoursText } from "@waitron/workforce/hours-strings";
+import { weeklyExtra } from "./rota-cards.js";
 import { money } from "./rota-cost.js";
 import { css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -35,6 +37,8 @@ export async function openPersonWeek(grid: Grid, person: Person, anchor: HTMLEle
 export function personPopup(grid: Grid) {
   if (!grid.canManage) return nothing;
   const person = grid.week.people.find((p) => p.personId === grid.weeklyPerson);
+  const contract =
+    person && grid.rules && weekContract(grid.rules, person.personId, grid.week.week);
   return html`<rota-popup
     .heading=${person?.name ?? ""}
     @rota-popup-close=${() => {
@@ -44,13 +48,15 @@ export function personPopup(grid: Grid) {
     ${
       person
         ? html`<strong>${person.name}</strong>
-            <div class="cost-context">
-              ${grid.canSeePay ? t("staffing.cost.week") + " · " : nothing}${rotaWeekTitle(grid.week.week)}
-            </div>
+            <div class="cost-context">${rotaWeekTitle(grid.week.week)}</div>
             <rota-cost
               .people=${grid.week.people}
+              .today=${grid.today || grid.week.week}
               .monday=${grid.week.week}
-              .timeOff=${grid.timeOff?.get(person.personId)}
+              .yearExtra=${grid.rules?.yearExtra?.[person.personId]}
+              .timeOff=${grid.rules?.draftTimeOff?.[person.personId] ?? grid.timeOff?.get(person.personId)}
+              .contractExtra=${contract && !contract.rules.fullTime ? contract.extra : undefined}
+              .extra=${weeklyExtra(grid.breaches, person)}
               .person=${person}
               .cost=${grid.canSeePay ? grid.peopleCosts?.[person.personId] : undefined}
             ></rota-cost>

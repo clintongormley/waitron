@@ -37,17 +37,9 @@ Keep saved periods and snapshots intact. The
 
 ## Contracts and hours: what was left out
 
-- Warn when a person exceeds the annual hours in their agreement. [A2738](#a2738-the-year-on-the-rota)
-  covers the separate warning for paid extra hours, with a starting limit of 80 hours a year.
+- Warn when a person exceeds the annual hours in their agreement.
 - Apply the social security contribution ceiling when estimating labour costs and let the employer’s
   contribution percentage change from a chosen date.
-
-## A2738. The year on the Rota
-
-Include planned shifts in the part-time monthly warning. Show the weekly and yearly limits,
-paid extra hours and both deadlines in the window behind a person’s hours. Show "On leave" on the
-Rota and use the new words for broken rules and wishes. Labour questions L10 and L11 do not hold it up.
-Approved design: [the rota planner and the year](../superpowers/specs/2026-12-31-rota-planner-design.md#the-year).
 
 ## A588. The rota planner
 
@@ -175,8 +167,9 @@ when no module describes a shift. The old Team Rota screen and free-text shift/t
 retired in part 8. Reset pre-live venues for that contract change.
 
 In Person, you see weekly labour warnings under each name. In Role, weekly warnings appear in the list.
-In either view, select the warning count to see the list by person. It includes leave and double bookings.
-With no warnings, you see "No warnings" only when somebody shown has a shift and a contract that week.
+In either view, select the counts of broken rules and wishes not kept to see the list by person.
+It includes leave and double bookings. When the shifts you see have no contract or personal limit
+to check, the Rota leaves out the empty summary.
 For one area the count covers the whole week for current staff with a shift there or a role needed there.
 Warnings for former staff appear only in Everyone and Publish (A2692, 2026-12-30). A rota day's header reads
 "Closed" on a special day when the whole venue is closed. Week keeps assigned shifts and drops

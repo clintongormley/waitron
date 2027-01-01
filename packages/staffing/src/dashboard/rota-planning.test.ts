@@ -205,9 +205,9 @@ describe("planning warnings and publication", () => {
   it("draws the warning on its shift, counts it and reads changes passively", async () => {
     const { el, request, live, setBreaches } = await mount();
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=labour-count]")?.textContent).toContain(
-        "1 warning",
-      ),
+      expect(
+        el.shadowRoot!.querySelector<HTMLElement>("[data-test=labour-count]")?.innerText,
+      ).toContain("1 rule broken · All wishes kept"),
     );
     const grid = el.shadowRoot!.querySelector("rota-by-role")!;
     expect(grid.shadowRoot!.querySelector("[data-slot=filled]")!.textContent).toContain("9 h rest");
@@ -220,9 +220,9 @@ describe("planning warnings and publication", () => {
     setBreaches([]);
     live.invalidate([{ type: "shifts" }]);
     await vi.waitFor(() =>
-      expect(el.shadowRoot!.querySelector("[data-test=labour-count]")?.textContent).toContain(
-        "No warnings",
-      ),
+      expect(
+        el.shadowRoot!.querySelector<HTMLElement>("[data-test=labour-count]")?.innerText,
+      ).toContain("No rules broken · All wishes kept"),
     );
     expect(grid.shadowRoot!.querySelector("[data-slot=filled]")!.textContent).not.toContain(
       "9 h rest",
@@ -333,6 +333,15 @@ describe("planning request failures", () => {
     await vi.waitFor(() =>
       expect(el.shadowRoot!.textContent).toContain("The warnings could not be loaded."),
     );
+    el.params = { area: "everyone" };
+    await vi.waitFor(() =>
+      expect(
+        el
+          .shadowRoot!.querySelector("rota-by-person")
+          ?.shadowRoot?.querySelector("[data-person=joan] .hours")
+          ?.textContent?.trim(),
+      ).toBe("41 / 40 h"),
+    );
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=publish-week]")!
         .disabled,
@@ -388,9 +397,9 @@ describe("planning request failures", () => {
     await vi.waitFor(() =>
       expect(el.shadowRoot!.textContent).not.toContain("Can't reach the box."),
     );
-    expect(el.shadowRoot!.querySelector("[data-test=labour-count]")!.textContent).toContain(
-      "1 warning",
-    );
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=labour-count]")!.innerText,
+    ).toContain("1 rule broken · All wishes kept");
   });
 });
 
@@ -424,16 +433,16 @@ it("draws a daily warning on that person's cards on that date in the area, and t
       "10 h planned on Tue. Bar: at most 9 h.",
     ),
   );
-  expect(el.shadowRoot!.querySelector("[data-test=labour-count]")!.textContent).toContain(
-    "2 warnings",
-  );
+  expect(
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=labour-count]")!.innerText,
+  ).toContain("2 rules broken · All wishes kept");
   el.params = { area: "everyone" };
   await vi.waitFor(() =>
     expect(
       el
         .shadowRoot!.querySelector("rota-by-person")
         ?.shadowRoot?.querySelector("[data-person=joan] th")?.textContent,
-    ).toContain("1 h over"),
+    ).toContain("1 h over the limit"),
   );
 });
 
@@ -509,8 +518,8 @@ it("counts identical limits once per person without contracts", async () => {
   setBreaches([breach("ana", "filled"), breach("ana", "second"), breach("joan", "part")]);
   live.invalidate([{ type: "person_limits" }]);
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=labour-count]")?.textContent).toContain(
-      "2 warnings",
-    ),
+    expect(
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=labour-count]")?.innerText,
+    ).toContain("2 rules broken · All wishes kept"),
   );
 });

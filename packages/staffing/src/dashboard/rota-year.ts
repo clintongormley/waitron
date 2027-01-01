@@ -1,3 +1,4 @@
+import { fullMonthText, yearHours, yearTone } from "./rota-format.js";
 import { hoursText } from "@waitron/workforce/hours-strings";
 import { contractsHref } from "@waitron/workforce/dashboard/contracts-address";
 import { LitElement, css, html, nothing } from "lit";
@@ -10,13 +11,7 @@ import {
   t as tableText,
 } from "@waitron/dashboard-kit";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
-import {
-  addDay,
-  formatDateRange,
-  formatDayLength,
-  formatMonthName,
-  numberFormat,
-} from "@waitron/shared";
+import { addDay, formatDateRange, formatDayLength, numberFormat } from "@waitron/shared";
 import {
   type DataTableColumn,
   type SumLine,
@@ -35,7 +30,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { FIRST_MONTH, LAST_MONTH } from "@waitron/venue-service/dashboard/calendar-grid";
 import { PHONE_WIDTH } from "@waitron/venue-service/dashboard/painter-parts";
 import type { StaffingApi, StaffingYear } from "./client.js";
-import { deadlines } from "./rota-time-off.js";
+import { deadlines, lateTimeOff } from "./rota-time-off.js";
 import { t, tf } from "./strings.js";
 
 @customElement("staffing-year")
@@ -292,9 +287,6 @@ export class RotaYear extends LitElement {
         }),
       };
     };
-    const hours = (minutes: number) => format(Math.round(minutes / 60));
-    const used = (minutes: number, limit: number | null) =>
-      hours(minutes) + (limit === null ? "" : " / " + hours(limit)) + " h";
     type Figure = Omit<SumLine, "label">;
     const timeOff = ({ balance }: Person): Figure => {
       if (!balance) return { value: "—", tone: "muted" };
@@ -304,26 +296,18 @@ export class RotaYear extends LitElement {
       const [first] = deadlines(balance);
       if (!first) return { value: time };
       const late = first.by < today;
+      const due = first.by.startsWith(this.year) ? first.date : date(first.by);
       return {
         value: time,
         detailAlign: "end",
         detailTone: late ? "danger" : first.by <= addDay(today, 28) ? "warning" : undefined,
-        detail: tf(late ? "staffing.year.late" : "staffing.year.by", {
-          time: first.time,
-          date: first.by.startsWith(this.year) ? first.date : date(first.by),
-        }),
+        detail: late
+          ? lateTimeOff(first.minutes, first.time, due)
+          : tf("staffing.year.by", { time: first.time, date: due }),
       };
     };
     const monthWarning = (fullTimeMonths: Person["fullTimeMonths"]) =>
-      fullTimeMonths
-        .map(({ month, minutes, fullTimeMinutes }) =>
-          tf("staffing.year.full_month", {
-            time: used(minutes, null),
-            month: formatMonthName(Number(month.slice(5)), currentLocale()),
-            full: used(fullTimeMinutes, null),
-          }),
-        )
-        .join(" ");
+      fullTimeMonths.map(fullMonthText).join(" ");
     const figures: {
       key: string;
       label: string;
@@ -333,7 +317,7 @@ export class RotaYear extends LitElement {
         key: "worked",
         label: t("staffing.year.worked"),
         line: (p) => ({
-          value: used(p.ordinaryMinutes, p.contractMinutes),
+          value: yearHours(p.ordinaryMinutes, p.contractMinutes),
           detail: p.since
             ? hoursText(currentLocale(), "hours.year_since", { date: date(p.since) })
             : undefined,
@@ -346,15 +330,8 @@ export class RotaYear extends LitElement {
           detail: this.phone ? monthWarning(fullTimeMonths) : undefined,
           detailAlign: "start",
           detailTone: "danger",
-          value: used(extraMinutes, limitMinutes),
-          tone:
-            limitMinutes === null
-              ? undefined
-              : extraMinutes > limitMinutes
-                ? "danger"
-                : limitMinutes > 0 && extraMinutes >= limitMinutes * 0.9
-                  ? "warning"
-                  : undefined,
+          value: yearHours(extraMinutes, limitMinutes),
+          tone: yearTone(extraMinutes, limitMinutes),
         }),
       },
       { key: "owed", label: t("staffing.off.title"), line: timeOff },

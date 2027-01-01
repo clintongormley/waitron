@@ -1,18 +1,24 @@
 import { currentLocale } from "@waitron/dashboard-kit";
 import { shiftWorkLines } from "@waitron/workforce/hours-time";
-import { conflict, keepTimesTogether } from "./rota-conflicts.js";
+import { conflict, keepTimesTogether, onLeave } from "./rota-conflicts.js";
 import { itemEditLink } from "@waitron/ui";
 import { EVERYONE, compareRoleCards, rotaModel, type Show } from "./rota-model.js";
 import { rotaPath } from "./rota-path.js";
 import { plannedMinutes } from "@waitron/workforce/contract-hours";
-import { formatDayLength, formatTimeRange } from "@waitron/shared";
-import type { RosterBreach } from "@waitron/workforce/roster-validation";
+import { capitaliseFirst, formatDayLength, formatTimeRange } from "@waitron/shared";
+import { weekContract, type RosterBreach } from "@waitron/workforce/roster-validation";
 import { html, nothing, type TemplateResult } from "lit";
 import { areaKey, type Slot, type SlotStatus } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import { clockAt } from "@waitron/venue-service/service-range";
-import { shiftTime } from "./rota-format.js";
-import { rotaBreachText, breachTone, rulesFirst, shiftBreaches } from "./rota-warnings.js";
+import { annualExtra, shiftTime, yearHours, yearTone } from "./rota-format.js";
+import {
+  breachText,
+  rotaBreachText,
+  breachTone,
+  rulesFirst,
+  shiftBreaches,
+} from "./rota-warnings.js";
 import { t, tf } from "./strings.js";
 
 /** The element a card is drawn in and sends its events from. */
@@ -88,7 +94,10 @@ function swapNote(week: RotaWeek, shiftId: string) {
     : nothing;
 }
 function cardWarning(week: RotaWeek, breach: RosterBreach) {
-  return rotaBreachText(week, breach, true)
+  return durationWords(rotaBreachText(week, breach, true));
+}
+function durationWords(words: string) {
+  return words
     .split(/(\d+ (?:h|min)\b)/g)
     .map((part, i) => (i % 2 ? html`<span style="white-space: nowrap">${part}</span>` : part));
 }
@@ -107,19 +116,82 @@ export function dailyBreaches(breaches: RosterBreach[], personId: string, busine
       b.kind === "exceeds_daily_max" && b.personId === personId && b.businessDay === businessDay,
   );
 }
-/** A person's warnings about their week. */
+// An empty result allows extra hours. A missing result says nothing about the limit.
+export const UNCHECKED: readonly RosterBreach[] = Object.freeze([]);
+
+export function weeklyExtra(
+  breaches: readonly RosterBreach[],
+  {
+    personId,
+    plannedMinutes,
+    contractedMinutes,
+  }: Pick<RotaWeek["people"][number], "personId" | "plannedMinutes" | "contractedMinutes">,
+) {
+  if (breaches === UNCHECKED) return;
+  for (const breach of breaches) {
+    if (breach.personId === personId && breach.kind === "exceeds_weekly_max")
+      return { over: true, time: formatDayLength(breach.plannedMinutes - breach.maxMinutes) };
+  }
+  if (!contractedMinutes || plannedMinutes <= contractedMinutes) return;
+  const extra = plannedMinutes - contractedMinutes;
+  for (const breach of breaches) {
+    if (
+      breach.personId === personId &&
+      (breach.kind === "part_time_year" || breach.kind === "paid_year")
+    )
+      return {
+        over: true,
+        time: formatDayLength(Math.min(extra, breach.extraMinutes - breach.maxMinutes)),
+      };
+  }
+  return { over: false, time: formatDayLength(extra) };
+}
+
+function partTimeWarning(
+  person: RotaWeek["people"][number],
+  rules?: import("@waitron/workforce/work-rules").WorkRulesData,
+) {
+  const { personId } = person;
+  const limit = rules?.partTimeYear?.[personId];
+  const year = rules?.yearExtra?.[personId];
+  if (!limit || !year) return nothing;
+  const extraMinutes = year.usedMinutes;
+  if (yearTone(extraMinutes, limit.maxMinutes) !== "warning") return nothing;
+  const hours = yearHours(extraMinutes, limit.maxMinutes);
+  return html`<small class="warning"
+    >${tf("staffing.rota.part_near", { hours: annualExtra(hours) })}</small
+  >`;
+}
+
 export function weekHours(
   label: string | TemplateResult,
   week: RotaWeek,
   breaches: RosterBreach[],
-  personId: string,
+  person: RotaWeek["people"][number],
+  rules?: import("@waitron/workforce/work-rules").WorkRulesData,
 ) {
+  const { personId } = person;
   const weekly = breaches
     .filter((b) => b.personId === personId && "weekStart" in b)
     .sort((a, b) => Number(a.kind === "days_off") - Number(b.kind === "days_off"));
+  const result = weeklyExtra(breaches, person);
+  const partTime = rules && weekContract(rules, personId, week.week)?.rules.fullTime === false;
+  const extra =
+    result && !result.over
+      ? tf(partTime ? "staffing.rota.part_hours" : "staffing.rota.extra_hours", {
+          extra: result.time,
+        })
+      : "";
+  const limit = weekly.find((b) => b.kind === "exceeds_weekly_max");
   return html`<small class="hours"
-    >${label}${weekly.map((b) => html` · <span class="danger" style="display: inline-block">${cardWarning(week, b)}</span>`)}</small
-  >`;
+      >${label}${extra ? ` · ${extra}` : ""}${limit ? html` · <span class="danger" style="display: inline-block">${cardWarning(week, limit)}</span>` : nothing}</small
+    >${weekly.map((b) =>
+      b.kind === "exceeds_weekly_max"
+        ? b.allowance
+          ? html`<small class="danger">${durationWords(breachText(b))}</small>`
+          : nothing
+        : html`<small class="danger">${cardWarning(week, b)}</small>`,
+    )}${partTimeWarning(person, rules)}`;
 }
 function areaNotes(host: CardHost, shiftId: string) {
   const shift = shiftOf(host.week, shiftId);
@@ -286,6 +358,12 @@ export function personShiftCard(host: CardHost, shift: Shift): TemplateResult {
 }
 
 /** A person's shifts drawn on a day: those of that business day, and those in no slot there. */
+export function leaveLabel(week: RotaWeek, personId: string, businessDay: string) {
+  return onLeave(week, personId, businessDay)
+    ? html`<small>${capitaliseFirst(t("staffing.rota.leave"), currentLocale())}</small>`
+    : nothing;
+}
+
 export function personDayShifts(week: RotaWeek, personId: string, day: RotaWeek["days"][number]) {
   return week.shifts.filter(
     (s) =>

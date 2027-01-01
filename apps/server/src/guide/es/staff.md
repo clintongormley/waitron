@@ -418,7 +418,7 @@ Para ver dónde te faltan horas, elige **Año**. Compara las horas **Necesarias*
 
 Antes de asignar más turnos, consulta **El año de cada persona**. Las horas de más se muestran en ámbar al alcanzar el 90 % del límite y en rojo al superarlo. Si debes descanso, verás el plazo que vence primero. Se muestra en ámbar cuando quedan cuatro semanas y en rojo cuando ha vencido. Si alguien a tiempo parcial alcanza las horas de una jornada completa en un mes, revisa el mes que aparece en rojo.
 
-Selecciona el [número de avisos](staff.md#rota-warnings) para ver qué debes revisar de cada persona.
+Selecciona las [cifras de reglas incumplidas y preferencias sin respetar](staff.md#rota-warnings) para ver qué debes revisar de cada persona.
 
 El turno muestra la duración del descanso en gris. Si el descanso no cuenta como trabajo, un turno de 8 h 15 min con 15 min de descanso suma 8 h a la semana.
 
@@ -486,7 +486,9 @@ Al aprobar una ausencia, también se retiran los cambios abiertos de los turnos 
 
 ## Qué significa un aviso en Turnos {#rota-warnings}
 
-Selecciona el número de avisos para ver qué debes revisar de cada persona. Si el aviso se refiere a las horas o al descanso, fíjate en el origen del límite. Verás el contrato de la persona, el nombre de su perfil de reglas o **Regla personalizada**.
+Selecciona las cifras de reglas incumplidas y preferencias sin respetar para ver qué debes revisar de cada persona. Si el aviso se refiere a las horas o al descanso, fíjate en el origen del límite. Verás el contrato de la persona, el nombre de su perfil de reglas o **Regla personalizada**.
+
+En el móvil, un punto rojo indica que ese día se incumple una regla. Selecciona las cifras que aparecen encima de los turnos para revisar toda la semana.
 
 Si alguien termina el domingo a las 23:00 y empieza el lunes a las 09:00, descansa 10 horas. Si su perfil exige 12, revisa las dos semanas antes de mover un turno.
 

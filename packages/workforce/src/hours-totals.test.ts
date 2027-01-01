@@ -893,10 +893,33 @@ describe("the year", () => {
     },
   );
 
+  it("keeps the same eleven hours and twenty minutes for March before and after February closes", async () => {
+    const { personId } = await counted({
+      from: "2026-01-01",
+      figures: { yearToleranceBasisPoints: 100 },
+    });
+    await work(personId, "2026-01-01", "143:49");
+    await work(personId, "2026-02-01", "186:40");
+    await close("2026-01");
+    const week = "2026-03-09";
+    const left = () =>
+      run(async (tx) => {
+        const data = await api.readWorkRules(tx, { personIds: [personId] });
+        const rules = await api.readWeekRules(tx, week, [personId], at("2026-03-05"), {
+          data,
+          shifts: [],
+        });
+        return rules.weekAllowanceMinutes?.[week]?.[personId];
+      });
+    expect.soft(await left()).toBe(mins("11:20"));
+    await close("2026-02");
+    expect(await left()).toBe(mins("11:20"));
+  });
+
   it("frees paid allowance in both the Rota year and Hours", async () => {
     const { personId, employmentId } = await counted({
       from: "2026-01-01",
-      figures: { yearToleranceBasisPoints: 100 },
+      figures: { yearToleranceBasisPoints: 100, maxPaidYearMinutes: 4800 },
     });
     await work(personId, "2026-01-01", "177:49");
     await work(personId, "2026-02-01", "174");
@@ -919,6 +942,19 @@ describe("the year", () => {
       .soft(await rotaYear("2026-03-05"))
       .toMatchObject({ extraMinutes: mins("16"), ordinaryMinutes: mins("323:49") });
     expect(await past()).toBe(false);
+    const rules = await run(async (tx) =>
+      api.readWeekRules(tx, "2026-02-09", [personId], at("2026-03-05"), {
+        data: await api.readWorkRules(tx, { personIds: [personId] }),
+        shifts: [],
+      }),
+    );
+    expect(rules.yearExtra?.[personId]).toEqual({
+      weekStart: "2026-02-09",
+      months: [],
+      usedMinutes: mins("16"),
+      limitMinutes: mins("18"),
+      paid: { minutes: mins("12"), limitMinutes: mins("80") },
+    });
   });
 
   it("starts the Rota year with known hours and leaves unknown holidays uncounted", async () => {

@@ -1,3 +1,4 @@
+import { UNCHECKED } from "./rota-cards.js";
 import { RotaCostQuery } from "./rota-cost-query.js";
 import { placeRotaNotice } from "./rota-notice.js";
 import { staffingLink } from "./staffing-link.js";
@@ -78,10 +79,6 @@ const step = (day: string, n: number) =>
 type PopupPick = { key: string; grid: string; selector: string; fallback: string };
 type Grid = LitElement & { focusTarget(target: Target): boolean };
 
-/** Handed to the grids and the publication dialog until the warnings load: one array, so a
- *  redraw meanwhile does not hand them a changed property. */
-const NO_BREACHES: Readonly<RotaWarnings["breaches"]> = Object.freeze([]);
-
 @customElement("staffing-rota")
 export class RotaView extends LitElement {
   static override styles = [
@@ -138,10 +135,13 @@ export class RotaView extends LitElement {
         font-weight: var(--wt-font-weight-medium);
       }
       .labour {
-        color: var(--wt-color-danger);
-        font-weight: var(--wt-font-weight-medium);
+        text-align: start;
       }
-      .labour.preference {
+      .labour:has(.danger),
+      .labour .danger {
+        color: var(--wt-color-danger);
+      }
+      .labour .preference {
         color: var(--wt-color-warning);
       }
       .visually-hidden {
@@ -858,8 +858,8 @@ export class RotaView extends LitElement {
     >
       ${read.days.map(({ businessDay, notInSlot }) => {
         const { counts, closed } = rotaModel(read, show).days.get(businessDay)!;
-        const attention =
-          counts.unfilled + counts.partly + counts.over > 0 ||
+        const broken =
+          this.#summary?.brokenDays.has(businessDay) ||
           read.shifts.some((s) => {
             const loose = notInSlot.some((n) => n.shiftId === s.shiftId);
             if (!loose && s.businessDay !== businessDay) return false;
@@ -868,8 +868,10 @@ export class RotaView extends LitElement {
               : loose || show.kind === "everyone" || (s.area && areaKey(s.area) === show.key);
             return visible && conflict(read, s.personId, s);
           });
+        const attention = broken || counts.unfilled + counts.partly + counts.over > 0;
         return html`<button
           type="button"
+          ?data-broken=${broken}
           data-day=${businessDay}
           aria-current=${businessDay === this.today ? "date" : nothing}
           aria-pressed=${businessDay === this.day ? "true" : "false"}
@@ -916,7 +918,7 @@ export class RotaView extends LitElement {
   };
   #grid(read: RotaWeek, show: Show) {
     const editable = this.canWrite && read.version?.status !== "published";
-    const breaches = this.warnings?.breaches ?? NO_BREACHES;
+    const breaches = this.warnings?.breaches ?? UNCHECKED;
     if (this.narrow)
       return html`<rota-day
         .today=${this.today}
@@ -932,6 +934,7 @@ export class RotaView extends LitElement {
           };
         }}
         .breaches=${breaches}
+        .rules=${this.warnings?.rules}
         @add-week-rule=${this.pickRule}
         .timeOff=${this.timeOff}
         .canManage=${this.canWrite}
@@ -956,6 +959,7 @@ export class RotaView extends LitElement {
         .week=${read}
         .canAdd=${read.areas.length > 0}
         .breaches=${breaches}
+        .rules=${this.warnings?.rules}
         @add-week-rule=${this.pickRule}
         .timeOff=${this.timeOff}
         .canManage=${this.canWrite}
@@ -1190,7 +1194,7 @@ export class RotaView extends LitElement {
         .notice=${this.publishing ? notice : nothing}
         .waiting=${!this.#checksReady}
         .week=${read}
-        .breaches=${this.warnings?.breaches ?? NO_BREACHES}
+        .breaches=${this.warnings?.breaches ?? UNCHECKED}
         .busy=${this.busy}
         .error=${this.publishError}
         @back=${() => {
