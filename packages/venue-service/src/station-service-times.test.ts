@@ -248,8 +248,9 @@ it("offers the next station when weekly service crosses the former start of day"
       db,
       f.department,
       week("slots", [
-        { periodId: f.lunch, startsAt: "05:00", endsAt: "07:00" },
-        { periodId: f.afternoon, startsAt: "07:00", endsAt: "12:00" },
+        { periodId: f.lunch, startsAt: "04:30", endsAt: "05:00" },
+        { periodId: f.afternoon, startsAt: "05:00", endsAt: "07:00" },
+        { periodId: f.afternoon, startsAt: "09:00", endsAt: "12:00" },
       ]),
       at,
       1,
