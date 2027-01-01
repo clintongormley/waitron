@@ -691,16 +691,16 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_bucket_unusable": {
-    en: "Your backup location is refusing this box: its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy.",
-    es: "Tu ubicación de la copia de seguridad está rechazando este servidor: puede que su clave de acceso ya no funcione, o que ya no admita la comprobación que usa Waitron para evitar que dos servidores sobrescriban la copia del otro.",
+    en: "Your backup location is refusing this box. The access key may no longer be valid, or the backup location may have failed a safety check. You can keep selling, but new changes may not be saved there. This box will keep trying automatically. If this message stays, configure a new access key or backup location with Change location.",
+    es: "Tu ubicación de la copia de seguridad está rechazando este servidor. Puede que la clave de acceso ya no sea válida, o que la ubicación no haya superado una comprobación de seguridad. Puedes seguir vendiendo, pero puede que los cambios nuevos no se guarden allí. Este servidor lo seguirá intentando automáticamente. Si el mensaje sigue, configura una clave de acceso o una ubicación nueva con «Cambiar la ubicación».",
     "eu-ES":
-      "Segurtasun-kopien kokapenak Waitron zerbitzari honi sarbidea ukatzen dio. Baliteke sarbide-gakoak jada ez funtzionatzea edo kokapenak bi zerbitzarik elkarren kopiak gainidaztea eragozteko Waitronek egiten duen egiaztapena jada ez onartzea.",
+      "Zure segurtasun-kopien kokapenak sarbidea ukatzen dio Waitron zerbitzari honi. Baliteke sarbide-gakoa jada baliozkoa ez izatea edo segurtasun-kopien kokapenak segurtasun-egiaztapen bat gainditu ez izatea. Saltzen jarrai dezakezu, baina baliteke aldaketa berriak han ez gordetzea. Zerbitzari honek automatikoki jarraituko du saiatzen. Mezuak jarraitzen badu, konfiguratu sarbide-gako edo kokapen berri bat «Aldatu kokapena» erabiliz.",
     "gl-ES":
-      "A localización das copias de seguridade está a rexeitar este servidor. Pode que a súa chave de acceso xa non funcione ou que a localización xa non admita a comprobación coa que Waitron impide que dous servidores sobrescriban as súas copias.",
+      "A localización das copias de seguridade está a rexeitar este servidor. Pode que a chave de acceso xa non sexa válida ou que a localización da copia de seguridade non superase unha comprobación de seguridade. Podes seguir vendendo, pero pode que os cambios novos non se garden alí. Este servidor seguirao intentando automaticamente. Se a mensaxe persiste, configura unha nova chave de acceso ou localización con «Cambia a localización».",
     "ca-ES":
-      "La ubicació de la còpia de seguretat rebutja aquest servidor. Pot ser que la clau d’accés ja no funcioni o que la ubicació ja no admeti la comprovació amb què Waitron evita que dos servidors sobreescriguin la còpia de l’altre.",
+      "La ubicació de la còpia de seguretat rebutja aquest servidor. Pot ser que la clau d’accés ja no sigui vàlida o que la ubicació de la còpia de seguretat no hagi superat una comprovació de seguretat. Pots continuar venent, però pot ser que els canvis nous no s’hi desin. Aquest servidor ho continuarà intentant automàticament. Si el missatge persisteix, configura una clau d’accés o una ubicació nova amb «Canvia la ubicació».",
     "ca-ES-valencia":
-      "La ubicació de la còpia de seguretat rebutja este servidor. Pot ser que la clau d’accés ja no funcione o que la ubicació ja no admeta la comprovació amb què Waitron evita que dos servidors sobreescriguen la còpia de l’altre.",
+      "La ubicació de la còpia de seguretat rebutja este servidor. Pot ser que la clau d’accés ja no siga vàlida o que la ubicació de la còpia de seguretat no haja superat una comprovació de seguretat. Pots continuar venent, però pot ser que els canvis nous no s’hi guarden. Este servidor ho continuarà intentant automàticament. Si el missatge persistix, configura una clau d’accés o una ubicació nova amb «Canvia la ubicació».",
     variants: {
       toCloud: {
         mode: "replace",
@@ -2673,27 +2673,29 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_settings: {
     words: {
       folder_in_use: {
-        en: "The live backup has not started because this folder in your backup location holds a copy Waitron cannot use.",
-        es: "La copia en directo no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+        en: "The live backup has not started. The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location to start live backups.",
+        es: "La copia en directo no se ha iniciado. La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» para iniciar las copias en directo.",
         "eu-ES":
-          "Zuzeneko kopia ez da hasi. Segurtasun-kopien kokapeneko karpeta honetan Waitronek erabili ezin duen kopia bat dago.",
+          "Zuzeneko kopia ez da hasi. Segurtasun-kopien kokapeneko karpetan beste lokal baten kopia bat dago, edo Waitronen bertsio honek erabili ezin duen kopia bat. Kopia hori ez da aldatu. Konfiguratu erabili gabeko karpeta bat «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
         "gl-ES":
-          "A copia en directo non se iniciou porque este cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
+          "A copia en directo non se iniciou. O cartafol da localización da copia de seguridade contén unha copia doutro local ou unha copia que esta versión de Waitron non pode usar. Esa copia non se modificou. Configura un cartafol sen usar con «Cambia a localización» para iniciar as copias en directo.",
         "ca-ES":
-          "La còpia en directe no s’ha iniciat perquè aquesta carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
+          "La còpia en directe no s’ha iniciat. La carpeta de la ubicació de la còpia de seguretat conté una còpia d’un altre local o una còpia que aquesta versió de Waitron no pot fer servir. Aquesta còpia no s’ha modificat. Configura una carpeta sense usar amb «Canvia la ubicació» per iniciar les còpies en directe.",
         "ca-ES-valencia":
-          "La còpia en directe no s’ha iniciat perquè esta carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
+          "La còpia en directe no s’ha iniciat. La carpeta de la ubicació de la còpia de seguretat conté una còpia d’un altre local o una còpia que esta versió de Waitron no pot usar. Esta còpia no s’ha modificat. Configura una carpeta sense usar amb «Canvia la ubicació» per a iniciar les còpies en directe.",
       },
     },
     otherwise: {
-      en: "The live backup has not started because its settings could not be used safely.",
-      es: "La copia en directo no se ha iniciado porque no se han podido usar sus ajustes de forma segura.",
+      en: "The live backup has not started. This box couldn't use the saved live backup settings, so new changes aren't being saved there. You can keep selling. Enter the settings again with Change location to start live backups.",
+      es: "La copia en directo no se ha iniciado. Este servidor no ha podido usar los ajustes guardados de la copia en directo, así que los cambios nuevos no se están guardando. Puedes seguir vendiendo. Vuelve a introducir los ajustes con «Cambiar la ubicación» para iniciar las copias en directo.",
       "eu-ES":
-        "Zuzeneko kopia ez da hasi, ezin izan direlako haren ezarpenak modu seguruan erabili.",
+        "Zuzeneko kopia ez da hasi. Zerbitzari honek ezin izan ditu erabili zuzeneko kopiaren gordetako ezarpenak. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu. Sartu berriro ezarpenak «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
       "gl-ES":
-        "A copia en directo non se iniciou porque non se puideron usar con seguridade os seus axustes.",
+        "A copia en directo non se iniciou. Este servidor non puido usar os axustes gardados da copia en directo, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo. Volve introducir os axustes con «Cambia a localización» para iniciar as copias en directo.",
       "ca-ES":
-        "La còpia en directe no s’ha iniciat perquè no s’han pogut fer servir els seus ajustos amb seguretat.",
+        "La còpia en directe no s’ha iniciat. Aquest servidor no ha pogut fer servir els ajustos desats de la còpia en directe, de manera que els canvis nous no s’hi estan desant. Pots continuar venent. Torna a introduir els ajustos amb «Canvia la ubicació» per iniciar les còpies en directe.",
+      "ca-ES-valencia":
+        "La còpia en directe no s’ha iniciat. Este servidor no ha pogut usar els ajustos guardats de la còpia en directe, de manera que els canvis nous no s’hi estan guardant. Pots continuar venent. Torna a introduir els ajustos amb «Canvia la ubicació» per a iniciar les còpies en directe.",
     },
   },
   // These sentences extend the stopped-copy message only for a recognised reason.

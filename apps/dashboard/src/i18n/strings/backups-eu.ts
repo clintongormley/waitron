@@ -205,9 +205,10 @@ export const basqueBackups = {
   "backup.fault.stream_refused_spare.first":
     "Zerbitzari honek ordezko zerbitzarian kopiatzeari utzi dio",
   "backup.fault.stream_settings.first": "Zuzeneko kopia ez da hasi",
-  "backup.fault.stream_settings.reason": "Ezin izan dira ezarpenak modu seguruan erabili.",
+  "backup.fault.stream_settings.reason":
+    "Zerbitzari honek ezin izan ditu erabili zuzeneko kopiaren gordetako ezarpenak. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu. Sartu berriro ezarpenak «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
   "backup.fault.stream_settings_folder.reason":
-    "Segurtasun-kopien kokapeneko karpetan Waitronek erabili ezin duen kopia bat dago.",
+    "Segurtasun-kopien kokapeneko karpetan beste lokal baten kopia bat dago, edo Waitronen bertsio honek erabili ezin duen kopia bat. Kopia hori ez da aldatu. Konfiguratu erabili gabeko karpeta bat «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
   "backup.fault.stream_settings_spare.first": "Ordezko Waitron zerbitzarirako kopia ez da hasi",
   "backup.fault.stream_settings_cloud.reason":
     "Zerbitzari honek ezin izan ditu Waitron Cloud zerbitzutik jasotako zuzeneko kopiaren ezarpenak erabili. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu.",
@@ -222,7 +223,7 @@ export const basqueBackups = {
   "backup.fault.location_refused.first":
     "Zure segurtasun-kopien kokapenak sarbidea ukatzen dio Waitron zerbitzari honi",
   "backup.fault.location_refused.reason":
-    "Baliteke sarbide-gakoak jada ez funtzionatzea edo kokapenak jada ez onartzea bi Waitron zerbitzarik elkarren kopiak gainidatz ez ditzaten Waitronek egiten duen egiaztapena.",
+    "Baliteke sarbide-gakoa jada baliozkoa ez izatea edo segurtasun-kopien kokapenak segurtasun-egiaztapen bat gainditu ez izatea. Saltzen jarrai dezakezu, baina baliteke aldaketa berriak han ez gordetzea. Zerbitzari honek automatikoki jarraituko du saiatzen. Mezuak jarraitzen badu, konfiguratu sarbide-gako edo kokapen berri bat «Aldatu kokapena» erabiliz.",
   "backup.fault.location_refused_spare.first":
     "Ordezko zerbitzaria ez da lokal honetako datuak jasotzen ari",
   "backup.fault.location_refused_spare.reason":

@@ -198,9 +198,10 @@ export const galicianBackups = {
   "backup.fault.stream_refused_spare.first":
     "Este servidor deixou de copiar no servidor de reserva",
   "backup.fault.stream_settings.first": "A copia en directo non se iniciou",
-  "backup.fault.stream_settings.reason": "Non se puideron usar con seguridade os seus axustes.",
+  "backup.fault.stream_settings.reason":
+    "Este servidor non puido usar os axustes gardados da copia en directo, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo. Volve introducir os axustes con «Cambia a localización» para iniciar as copias en directo.",
   "backup.fault.stream_settings_folder.reason":
-    "O cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
+    "O cartafol da localización da copia de seguridade contén unha copia doutro local ou unha copia que esta versión de Waitron non pode usar. Esa copia non se modificou. Configura un cartafol sen usar con «Cambia a localización» para iniciar as copias en directo.",
   "backup.fault.stream_settings_spare.first": "A copia no servidor de reserva non se iniciou",
   "backup.fault.stream_settings_cloud.reason":
     "Este servidor non puido usar os axustes da copia en directo que recibiu de Waitron Cloud, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo.",
@@ -214,7 +215,7 @@ export const galicianBackups = {
   "backup.fault.location_refused.first":
     "A localización das copias de seguridade está a rexeitar este servidor",
   "backup.fault.location_refused.reason":
-    "Pode que a súa chave de acceso xa non funcione ou que a localización xa non admita a comprobación coa que Waitron impide que dous servidores sobrescriban as súas copias.",
+    "Pode que a chave de acceso xa non sexa válida ou que a localización da copia de seguridade non superase unha comprobación de seguridade. Podes seguir vendendo, pero pode que os cambios novos non se garden alí. Este servidor seguirao intentando automaticamente. Se a mensaxe persiste, configura unha nova chave de acceso ou localización con «Cambia a localización».",
   "backup.fault.location_refused_spare.first":
     "O servidor de reserva non está a recibir os datos deste local",
   "backup.fault.location_refused_spare.reason":

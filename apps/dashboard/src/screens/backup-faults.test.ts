@@ -1036,6 +1036,16 @@ it.each([...LANGUAGES, "eu-ES"])(
   "keeps Cloud and spare settings failures distinct from personal storage in %s",
   (locale) => {
     setLocale(locale);
+    for (const [code, params] of [
+      ["backup.stream_settings_unusable", { reason: "config_unsafe" }],
+      ["backup.stream_settings_unusable", { reason: "folder_in_use" }],
+      ["backup.stream_bucket_unusable", {}],
+    ] as const) {
+      const found = front({ alerts: [alert(code, params)] });
+      const bell = alertMessage(code, params, locale);
+      expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
+      expect(bell).toContain(t("backup.front.change_location", locale));
+    }
     const code = "backup.stream_settings_unusable";
     for (const params of [{ toCloud: true }, { toSpare: true }]) {
       const found = front({ alerts: [alert(code, params)] });
@@ -1061,7 +1071,7 @@ describe("in all five languages", () => {
     ["backup.stream_refused", { reason: "pointer_changed" }, []],
     ["backup.stream_refused", { reason: "pointer_newer_term" }, []],
     ["backup.stream_refused", { reason: "pointer_changed", toSpare: true }, []],
-    ["backup.stream_settings_unusable", { reason: "folder_in_use" }, LANGUAGES],
+    ["backup.stream_settings_unusable", { reason: "folder_in_use" }, []],
     ["backup.stream_settings_unusable", { reason: "config_unsafe" }, []],
 
     ["backup.run_stopped", STATES["disk-low"].alerts[0]!.params, []],

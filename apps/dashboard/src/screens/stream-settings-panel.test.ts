@@ -903,14 +903,19 @@ describe("stream-settings-panel: once set up", () => {
     expect(text(el, "wt-lozenge")).toBe("Failed");
     expect(text(el, "[data-test=stream-state]")).toContain(hint);
     if (reason === "pointer_changed") expect(text(el, "[data-test=stream-state]")).toBe(hint);
+    await press(el, "change");
+    expect(text(el, "[data-test=stream-state]")).toBe(hint.split(" If this box")[0]);
     expect(q(el, "[data-test=stream-lag]")).not.toBeNull();
   });
 
   it.each([
-    ["en-GB", "The folder in your backup location holds a copy Waitron cannot use."],
+    [
+      "en-GB",
+      "The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location to start live backups.",
+    ],
     [
       "es-ES",
-      "La carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+      "La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» para iniciar las copias en directo.",
     ],
   ])("explains an occupied bucket folder in %s", async (locale, message) => {
     const previous = currentLocale();
@@ -960,6 +965,8 @@ describe("stream-settings-panel: once set up", () => {
     expect(text(el, "[data-test=bucket-problem]")).toBe(
       alertMessage("backup.stream_bucket_unusable", {}),
     );
+    await press(el, "change");
+    expect(text(el, "[data-test=bucket-problem]")).toMatch(/will keep trying automatically\.$/);
   });
 
   it("shows a failed read's alert beside an earlier refusal's, and the refusal stays once reads succeed again", async () => {
@@ -1296,8 +1303,13 @@ describe("A1089 unsafe bucket settings choices", () => {
         const { el } = await mount(api);
         const message = t("backup.fault.stream_settings.reason");
         expect(text(el, "[data-test=stream-state]")).toBe(message);
-        expect(message).not.toContain(text(el, "[data-test=change]"));
+        expect(message).toContain(text(el, "[data-test=change]"));
         await press(el, "change");
+        expect(text(el, "[data-test=stream-state]")).toBe(
+          locale === "en-GB"
+            ? "This box couldn't use the saved live backup settings, so new changes aren't being saved there. You can keep selling."
+            : "Este servidor no ha podido usar los ajustes guardados de la copia en directo, así que los cambios nuevos no se están guardando. Puedes seguir vendiendo.",
+        );
         for (const action of ["test", "save", "cancel"]) {
           expect(q(el, `[data-test=${action}]`)).not.toBeNull();
           expect(message).not.toContain(text(el, `[data-test=${action}]`));

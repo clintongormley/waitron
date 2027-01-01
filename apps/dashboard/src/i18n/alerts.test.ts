@@ -1021,8 +1021,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_settings_unusable",
       "folder_in_use",
-      "The live backup has not started because this folder in your backup location holds a copy Waitron cannot use.",
-      "La copia en directo no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+      "The live backup has not started. The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location to start live backups.",
+      "La copia en directo no se ha iniciado. La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» para iniciar las copias en directo.",
     ],
     [
       "backup.stream_stopped",

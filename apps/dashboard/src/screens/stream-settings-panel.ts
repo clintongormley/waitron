@@ -644,6 +644,19 @@ export class StreamSettingsPanel extends LitElement {
     `;
   }
 
+  #visibleReason(reason: string): string {
+    if (!this.editing) return reason;
+    const hidden = [
+      t("backup.front.change_location"),
+      t("stream.restart"),
+      t("cloud.connect_again"),
+    ];
+    return reason
+      .split(/(?<=\.) /)
+      .filter((sentence) => !hidden.some((label) => sentence.includes(label)))
+      .join(" ");
+  }
+
   #renderStatus(
     s: StreamSettingsView,
     detail: ReturnType<typeof continuousDetail>,
@@ -660,7 +673,7 @@ export class StreamSettingsPanel extends LitElement {
       fault && t(fault.trouble === "failed" ? "backup.front.failed" : `stream.${fault.trouble}`);
     const warning = fault
       ? html`<div data-test="stream-state">
-          ${faultLine(html`<wt-lozenge tone="danger">${badge}</wt-lozenge>`, fault.reason ?? fault.line + ".")}
+          ${faultLine(html`<wt-lozenge tone="danger">${badge}</wt-lozenge>`, this.#visibleReason(fault.reason ?? fault.line + "."))}
         </div>`
       : nothing;
     return html`
@@ -711,7 +724,7 @@ export class StreamSettingsPanel extends LitElement {
         ${
           problem
             ? html`<div class="state" data-test="bucket-problem">
-                ${faultLine(html`<wt-lozenge tone="danger">${t("backup.front.failed")}</wt-lozenge>`, this.#bucketProblemText(problem.reason))}
+                ${faultLine(html`<wt-lozenge tone="danger">${t("backup.front.failed")}</wt-lozenge>`, this.#visibleReason(this.#bucketProblemText(problem.reason)))}
               </div>`
             : nothing
         }
