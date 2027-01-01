@@ -1,6 +1,6 @@
 import { live } from "lit/directives/live.js";
 import { html } from "lit";
-import { MENU_TRANSLATION_KINDS, type ContentLanguages } from "@waitron/shared";
+import type { ContentLanguages } from "@waitron/shared";
 import type { TranslationReferenceQuery } from "@waitron/menu/src/content-translation-types.js";
 import { t } from "../i18n/t.js";
 import { formatCount } from "./content-suggestions-bar.js";
@@ -8,7 +8,7 @@ import { formatCount } from "./content-suggestions-bar.js";
 export function translationFilters(
   config: ContentLanguages,
   { languages, show, kind, search }: TranslationReferenceQuery,
-  kinds: readonly NonNullable<TranslationReferenceQuery["kind"]>[] = MENU_TRANSLATION_KINDS,
+  kinds: readonly NonNullable<TranslationReferenceQuery["kind"]>[],
   total: number | undefined,
   disabled: boolean,
   name: (code: string) => string,

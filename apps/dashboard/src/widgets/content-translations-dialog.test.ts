@@ -137,12 +137,13 @@ async function mount(
   await settled(mounted.el);
   return { ...mounted, api };
 }
-async function itemLinks(rows: TranslationItem[]) {
+async function itemLinks(rows: TranslationItem[], kinds?: TranslationItemPage["kinds"]) {
   const api = {
     getContentTranslationReferences: async () => rows.map(({ kind, id }) => ({ kind, id })),
     getContentSuggestions: async () => suggestions(),
     getContentTranslationTargets: async ({ targets }: { targets: TranslationRef[] }) => ({
       ...result(rows.filter((row) => row.id === targets[0]!.id)),
+      kinds,
     }),
   } as unknown as DashboardApi;
   const { el } = await mountWidget<ContentTranslationsDialog>(
@@ -302,23 +303,29 @@ describe("staged translation dialog", () => {
       "STAFF one",
     );
   });
-  it("reads one opening page through the passive client and saves through the active client", async () => {
+  it("reads the list and one item through the passive client and saves through the active client", async () => {
+    const targets = [{ kind: "product", id: "one" }];
     const passive = {
+      getContentTranslationReferences: vi.fn(async () => targets),
       getContentSuggestions: vi.fn(async () => suggestions()),
       getContentTranslationTargets: vi.fn(async () => result([target()])),
     };
-    const { el, api } = await mount([], { background: passive });
+    const { el, api } = await mount([], { background: passive }, { reviewNames: true });
     expect(field(el, "one")).not.toBeNull();
     expect(api.getContentTranslationTargets).not.toHaveBeenCalled();
+    expect(passive.getContentTranslationReferences).toHaveBeenCalledExactlyOnceWith({
+      languages: ["en", "es"],
+      show: "missing",
+    });
     expect(passive.getContentTranslationTargets).toHaveBeenCalledExactlyOnceWith({
       languages: ["en", "es"],
-      missing: { mode: "language", language: "es" },
+      targets,
     });
-    expect(passive.getContentSuggestions).toHaveBeenCalledExactlyOnceWith({});
+    expect(passive.getContentSuggestions).toHaveBeenCalledExactlyOnceWith();
     expect(api.getContentSuggestions).not.toHaveBeenCalled();
     await edit(el, "one", "Croquette");
     await click(el, "save");
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
     expect(api.saveContentTranslations).toHaveBeenCalledExactlyOnceWith({
       edits: [
         {
@@ -434,7 +441,7 @@ describe("staged translation dialog", () => {
     expect(batch.edits.some((row) => row.id === "099")).toBe(false);
   });
   it("marks oversized UTF-8 names after submission and disables Save until corrected", async () => {
-    const { el, api } = await mount();
+    const { el, api } = await mount([target()], {}, { reviewNames: true });
     await edit(el, "one", "é".repeat(2049));
     await click(el, "save");
     expect(field(el, "one").error).toBe(t("translations.name_bytes"));
@@ -444,7 +451,7 @@ describe("staged translation dialog", () => {
     expect(field(el, "one").error).toBe("");
     expect(q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save]")!.disabled).toBe(false);
     await click(el, "save");
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
   });
   it("retains every editor address, context label and localized kind option", async () => {
     setLocale("es-ES");
@@ -546,28 +553,42 @@ describe("staged translation dialog", () => {
     }
     expect(asked).toEqual(["one", "variant"]);
   });
-  it("keeps Missing in and kind before search, sends each selected kind and displays the returned empty page", async () => {
-    const read = vi.fn(async (query: TranslationQuery) =>
-      result("search" in query && query.search ? [] : [target("unit", { kind: "unit" })]),
+  it("keeps Show and Kind before Search, sends each selected kind and displays empty results", async () => {
+    const read = vi.fn(
+      async ({ kind = "product", search }: { kind?: TranslationRef["kind"]; search?: string }) =>
+        search ? [] : [{ kind, id: kind === "course" ? "first" : "one" }],
     );
-    const { el } = await mount([], { getContentTranslationTargets: read });
+    const { el } = await mount(
+      [],
+      {
+        getContentTranslationReferences: read,
+        getContentTranslationTargets: async ({ targets: [ref] }: { targets: TranslationRef[] }) =>
+          result([target(ref!.id, { kind: ref!.kind })]),
+      },
+      { reviewNames: true },
+    );
     expect(
-      [...el.shadowRoot!.querySelectorAll(".filters > *")].map((field) =>
+      [...el.shadowRoot!.querySelectorAll(".review-filters > *")].map((field) =>
         field.getAttribute("name"),
       ),
-    ).toEqual(["missing", "kind", "search", "jump"]);
+    ).toEqual([null, "show", "kind", "search"]);
     const kinds = q<HTMLElementTagNameMap["wt-combobox"]>(el, '[name="kind"]')!;
     expect(kinds.multiple).toBe(false);
-    for (const kind of ["product", "unit"]) {
-      await select(el, "kind", kind);
+    for (const kind of ["product", "unit", "course"]) {
+      await chooseOption(kinds, kind);
+      await vi.waitFor(() => expect(windowFor(el)?.rows[0]?.kind).toBe(kind));
       expect(read).toHaveBeenLastCalledWith({
         languages: ["en", "es"],
-        missing: { mode: "language", language: "es" },
+        show: "missing",
         kind,
       });
     }
-    await searchFor(el, "not present");
-    expect(windowFor(el)!.rows).toEqual([]);
+    expect(windowFor(el)?.rows.map(({ id }) => id)).toEqual(["first"]);
+    q(el, "[name=search]")!.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "not present" } }),
+    );
+    await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
+    expect(windowFor(el)).toBeNull();
     expect(q(el, "[data-test=complete] .empty-read-message")!.textContent!.trim()).toBe(
       "Nada coincide con tu búsqueda ni con tus filtros.",
     );
@@ -731,18 +752,22 @@ describe("staged translation dialog", () => {
       ],
     });
   });
-  it("keeps Kind choices unavailable while the first page is pending", async () => {
+  it("keeps Kind choices unavailable until the first item loads and keeps its choices through an empty search", async () => {
     let resolvePage!: (value: TranslationItemPage) => void;
     const response = new Promise<TranslationItemPage>((resolve) => {
       resolvePage = resolve;
     });
     const api = {
+      getContentTranslationReferences: vi
+        .fn()
+        .mockResolvedValueOnce([{ kind: "product", id: "one" }])
+        .mockResolvedValue([]),
       getContentSuggestions: vi.fn(async () => suggestions()),
       getContentTranslationTargets: vi.fn(() => response),
     } as unknown as DashboardApi;
     const { el } = await mountWidget<ContentTranslationsDialog>(
       "dashboard-content-translations-dialog",
-      { api, open: true, language: "es", config },
+      { api, open: true, reviewNames: true, config },
     );
     try {
       const shapes = () => q(el, "[data-test=loading] wt-placeholder");
@@ -753,15 +778,22 @@ describe("staged translation dialog", () => {
       ).toBe(true);
       expect(filter.options.map(({ value }) => value)).toEqual([""]);
     } finally {
-      resolvePage({ ...result([target()]), kinds: ["product"] });
+      resolvePage({ ...result([target()]), kinds: ["image", "product"] });
     }
     await vi.waitFor(() =>
       expect(
         q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")?.options.map(
           ({ value }) => value,
         ),
-      ).toEqual(["", "product"]),
+      ).toEqual(["", "image", "product"]),
     );
+    q(el, "[name=search]")!.dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "not present" } }),
+    );
+    await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
+    expect(
+      q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")!.options.map(({ value }) => value),
+    ).toEqual(["", "image", "product"]);
   });
 
   it("shows the kinds offered by the server and links their rows to the owning screens", async () => {
@@ -778,13 +810,10 @@ describe("staged translation dialog", () => {
       name: "Broken plate",
       href: "/adjustment-reasons",
     });
-    const read = vi.fn(async (query: TranslationQuery) => ({
-      ...result(
-        "kind" in query && query.kind === "course" ? [course] : [course, set, image, reason],
-      ),
-      kinds: ["course", "set_menu", "image", "adjustment_reason"] as const,
-    }));
-    const { el } = await mount([], { getContentTranslationTargets: read });
+    const { el, links } = await itemLinks(
+      [course, set, image, reason],
+      ["course", "set_menu", "image", "adjustment_reason"],
+    );
     const filter = q<HTMLElementTagNameMap["wt-combobox"]>(el, "[name=kind]")!;
     expect(filter.options.slice(1)).toEqual([
       { value: "course", label: "Course" },
@@ -798,11 +827,9 @@ describe("staged translation dialog", () => {
       ["Dessert", "/images/photo/photo%20id/view/edit"],
       ["Broken plate", "/adjustment-reasons/reason/breakage"],
     ]) {
-      const link = windowFor(el)!.shadowRoot!.querySelector(`a[href="${href}"]`);
+      const link = links.find((item) => item.getAttribute("href") === href);
       expect(link?.getAttribute("aria-label")).toBe(`Open ${name}`);
     }
-    await select(el, "kind", "course");
-    expect(windowFor(el)?.rows.map(({ id }) => id)).toEqual(["first"]);
   });
 
   it.each([
@@ -926,7 +953,11 @@ describe("staged translation dialog", () => {
         },
       })
       .mockImplementation(accepted);
-    const { el } = await mount([target()], { saveContentTranslations: save });
+    const { el } = await mount(
+      [target()],
+      { saveContentTranslations: save },
+      { reviewNames: true },
+    );
     await edit(el, "one", "Croquette");
     await click(el, "save");
     await vi.waitFor(() => expect(field(el, "one").error).toBe(codeMessage("product.invalid")));
@@ -938,7 +969,7 @@ describe("staged translation dialog", () => {
     await edit(el, "one", "Good croquette");
     expect(field(el, "one").error).toBe("");
     await click(el, "save");
-    await vi.waitFor(() => expect(el.open).toBe(false));
+    await vi.waitFor(() => expect(q(el, "[data-test=complete]")).toBeTruthy());
     expect(save).toHaveBeenCalledTimes(2);
   });
   it("holds the failed-read retry while a new translation search is pending", async () => {

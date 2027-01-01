@@ -102,6 +102,7 @@ export class ContentTranslationsDialog extends LitElement {
   @state() private width: "phone" | "desktop" = "desktop";
   @state() private uncertain: Batch | null = null;
   @state() private batchReview: readonly TranslationCellRef[] = [];
+  #kinds: readonly TranslationRef["kind"][] = [];
   #showChanged = false;
   #generation = 0;
   #readSequence = 0;
@@ -169,6 +170,7 @@ export class ContentTranslationsDialog extends LitElement {
       this.batchReview = [];
       this.search = "";
       this.kind = "";
+      this.#kinds = [];
       this.staged = false;
       this.anchor = this.language;
       this.showEveryLanguage = !this.languageView;
@@ -316,6 +318,7 @@ export class ContentTranslationsDialog extends LitElement {
   }
   #snapshot(): void {
     const reader = this.reader!;
+    if (reader.page) this.#kinds = reader.page.kinds ?? MENU_TRANSLATION_KINDS;
     this.readError = reader.readError === null ? null : { error: reader.readError };
     this.#notifyDraft();
     this.requestUpdate();
@@ -744,7 +747,7 @@ export class ContentTranslationsDialog extends LitElement {
                 kind: this.kind as TranslationRef["kind"],
                 search: this.search,
               },
-              reader?.page?.kinds,
+              this.#kinds,
               review?.total,
               locked,
               (code) => this.#name(code),
