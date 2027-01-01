@@ -43,8 +43,6 @@ export const PAGE_RENEW_INTERVAL_MS = 20_000;
 /** How long a finished job waits for a renewal still out before reporting: above the client's
  * 3 s bound on one request (`DEFAULT_TIMEOUT_MS`). */
 export const PAGE_RENEW_SETTLE_MS = 5_000;
-/** Twice the 60 s lease, counted from the claim or its last renewal that got through: by then the
- * server has ended the claim as uncertain, so a report it never received is dropped. */
 export const PAGE_REPORT_GIVE_UP_MS = 120_000;
 const DOCUMENT_UNAVAILABLE: PageJobOutcome = {
   status: "failed",
@@ -62,7 +60,9 @@ interface HeldClaim {
   hold: PageHold | null;
 }
 
-type PageReport = HeldClaim & { outcome: PageJobOutcome };
+type PrintReport =
+  | { page: true; job: PageJob; outcome: PageJobOutcome; aliveAt: number }
+  | { page: false; id: string; outcome: JobOutcome; aliveAt: number };
 
 export interface AgentOptions {
   host: Host;
@@ -152,7 +152,7 @@ export function createAgent(opts: AgentOptions): Agent {
   let pageServer: { url: string; token: string } | undefined;
   let claiming = false;
   let claimAgain = false;
-  let unsentPageReports: PageReport[] = [];
+  let unsent: PrintReport[] = [];
 
   function wallDeadline(steadyDeadline: number): number {
     return host.now() + (steadyDeadline - steady());
@@ -183,6 +183,7 @@ export function createAgent(opts: AgentOptions): Agent {
   }
 
   function resetRuntimeState(): void {
+    unsent = [];
     router = undefined;
     approved = false;
     halted = false;
@@ -258,7 +259,12 @@ export function createAgent(opts: AgentOptions): Agent {
   }
 
   /** True if the SEND failed (not the report delivery). */
-  async function push(job: WireJob, token: string, current: string): Promise<boolean> {
+  async function push(
+    job: WireJob,
+    token: string,
+    current: string,
+    aliveAt: number,
+  ): Promise<boolean> {
     let outcome: JobOutcome;
     let failed = false;
     try {
@@ -278,10 +284,7 @@ export function createAgent(opts: AgentOptions): Agent {
       failed = true;
     }
     if (job.invoiceClaim !== undefined) outcome = { ...outcome, invoiceClaim: job.invoiceClaim };
-    const sent = await client.report(current, token, job.id, outcome);
-    if (!sent.ok) {
-      host.log.warn("report dropped", { job: job.id, failure: sent.failure });
-    }
+    await sendReport(current, token, { page: false, id: job.id, outcome, aliveAt });
     return failed;
   }
 
@@ -522,27 +525,27 @@ export function createAgent(opts: AgentOptions): Agent {
     }
   }
 
-  /** A report that may not have reached the server is kept, to be resent on the next pull. */
-  async function sendPageReport(url: string, token: string, report: PageReport): Promise<void> {
-    const sent = await client.reportPageJob(url, token, report.job, report.outcome);
-    if (!sent.ok && REPORT_RETRIED.has(sent.failure.kind)) {
-      if (!unsentPageReports.includes(report)) unsentPageReports = [...unsentPageReports, report];
-      host.log.warn("page job report dropped", { job: report.job.id, failure: sent.failure.kind });
-      return;
-    }
-    unsentPageReports = unsentPageReports.filter((kept) => kept !== report);
-    if (!sent.ok) {
-      host.log.warn("page job report refused", { job: report.job.id, failure: sent.failure.kind });
-    }
+  async function sendReport(url: string, token: string, item: PrintReport): Promise<void> {
+    const sent = item.page
+      ? await client.reportPageJob(url, token, item.job, item.outcome)
+      : await client.report(url, token, item.id, item.outcome);
+    if (sent.ok) return;
+    const retry = REPORT_RETRIED.has(sent.failure.kind);
+    if (retry) unsent.push(item);
+    const label = item.page ? "page job report" : "report";
+    host.log.warn(`${label} ${retry ? "dropped" : "refused"}`, {
+      job: item.page ? item.job.id : item.id,
+      failure: sent.failure.kind,
+    });
   }
 
-  async function resendPageReports(url: string, token: string): Promise<void> {
-    for (const report of unsentPageReports) {
-      if (steady() - report.aliveAt > PAGE_REPORT_GIVE_UP_MS) {
-        host.log.warn("page job report abandoned", { delivery: report.job.id });
-        unsentPageReports = unsentPageReports.filter((kept) => kept !== report);
+  async function resendReports(url: string, token: string): Promise<void> {
+    for (const item of unsent.splice(0)) {
+      if (steady() - item.aliveAt > PAGE_REPORT_GIVE_UP_MS) {
+        if (item.page) host.log.warn("page job report abandoned", { delivery: item.job.id });
+        else host.log.warn("report abandoned", { job: item.id });
       } else {
-        await sendPageReport(url, token, report);
+        await sendReport(url, token, item);
       }
     }
   }
@@ -556,7 +559,7 @@ export function createAgent(opts: AgentOptions): Agent {
   ): Promise<void> {
     try {
       const outcome = await printClaimed(url, token, held, printPage);
-      await sendPageReport(url, token, { ...held, outcome });
+      await sendReport(url, token, { page: true, job: held.job, aliveAt: held.aliveAt, outcome });
     } catch {
       try {
         host.log.error("page job failed", { job: held.job.id });
@@ -581,18 +584,14 @@ export function createAgent(opts: AgentOptions): Agent {
     claiming = true;
     const { url, token } = pageServer;
     try {
-      if (fromPull) await resendPageReports(url, token);
       do {
         claimAgain = false;
         while (!stopped) {
           const claimed = await client.claimPageJob(url, token);
           if (!claimed.ok || claimed.value === null) break;
-          void runPageJob(
-            url,
-            token,
-            { job: claimed.value, aliveAt: steady(), hold: null },
-            printPage,
-          );
+          const job = claimed.value;
+          unsent = unsent.filter((item) => !item.page || item.job.id !== job.id);
+          void runPageJob(url, token, { job, aliveAt: steady(), hold: null }, printPage);
         }
       } while (claimAgain);
     } catch {
@@ -800,6 +799,7 @@ export function createAgent(opts: AgentOptions): Agent {
       }
     }
 
+    if (unsent.length) await resendReports(current, token);
     // Taken before the paired listing starts, so every outcome this pull sends finished before its
     // paired list was read: the server clears an unpaired device before recording that list.
     const sentOutcomes = bluetoothOutcomes;
@@ -891,7 +891,11 @@ export function createAgent(opts: AgentOptions): Agent {
     pageServer = { url: current, token };
     void claimPageJobs(true);
     let anyFailed = false;
-    for (const job of pulled.value.jobs) if (await push(job, token, current)) anyFailed = true;
+    for (const job of pulled.value.jobs) {
+      // A failure from an earlier attempt could otherwise fail this new claim.
+      unsent = unsent.filter((item) => item.page || item.id !== job.id);
+      if (await push(job, token, current, receivedAt)) anyFailed = true;
+    }
     report({
       phase: "running",
       serverUrl: config.serverUrl,

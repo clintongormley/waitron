@@ -1563,7 +1563,68 @@ describe("createAgent — push and report", () => {
     expect(host.statuses.at(-1)?.lastError).toBe("printer offline");
   });
 
-  it("a report that cannot be delivered is logged and dropped (the lease reclaims)", async () => {
+  const batch = (...jobs: WireJob[]) =>
+    okR<PullReply>({ nodeId: "n1", servers: [], jobs, discoveryExpiresInMs: null });
+
+  it("retries lost ticket and invoice reports before pulling again without printing again", async () => {
+    const sink = new FakeSink();
+    const host = fakeHost({ config: CONFIG, token: "a1.s", transport: sink });
+    const c = client();
+    const invoiceClaim = { token: "claim" };
+    vi.mocked(c.pullJobs).mockResolvedValueOnce(
+      batch(job("ticket"), { ...job("invoice"), invoiceClaim }),
+    );
+    const lost = failR({ kind: "unreachable", detail: "gone" });
+    const reports = vi.mocked(c.report).mockResolvedValueOnce(lost).mockResolvedValueOnce(lost);
+    let clock = 0;
+    const agent = createAgent({ host, client: c, steady: () => clock });
+    await agent.runOnce();
+    clock = 90_000;
+    await agent.runOnce();
+    await agent.runOnce();
+    expect(reports).toHaveBeenNthCalledWith(3, A, "a1.s", "ticket", { status: "done" });
+    expect(reports).toHaveBeenNthCalledWith(4, A, "a1.s", "invoice", {
+      status: "done",
+      invoiceClaim,
+    });
+    expect(reports.mock.invocationCallOrder[3]).toBeLessThan(
+      vi.mocked(c.pullJobs).mock.invocationCallOrder[1]!,
+    );
+    expect(reports).toHaveBeenCalledTimes(4);
+    expect(sink.written).toHaveLength(2);
+  });
+
+  it("discards the previous failed report when the same ticket comes back", async () => {
+    const send = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValue(undefined);
+    const host = fakeHost({ config: CONFIG, token: "a1.s", transport: { send } });
+    const c = client();
+    const ticket = batch(job("ticket"));
+    vi.mocked(c.pullJobs).mockResolvedValueOnce(ticket).mockResolvedValueOnce(ticket);
+    const lost = failR({ kind: "unreachable", detail: "gone" });
+    const reports = vi.mocked(c.report).mockResolvedValueOnce(lost).mockResolvedValueOnce(lost);
+    const agent = createAgent({ host, client: c });
+    await agent.runOnce();
+    await agent.runOnce();
+    await agent.runOnce();
+    expect(reports.mock.calls.map((call) => call[3].status)).toEqual(["failed", "failed", "done"]);
+  });
+
+  it("stops retrying a ticket after two minutes from the pull", async () => {
+    const host = fakeHost({ config: CONFIG, token: "a1.s" });
+    const c = client();
+    vi.mocked(c.pullJobs).mockResolvedValueOnce(batch(job("ticket")));
+    vi.mocked(c.report).mockResolvedValue(failR({ kind: "rate_limited" }));
+    let clock = 0;
+    const agent = createAgent({ host, client: c, steady: () => clock });
+    await agent.runOnce();
+    clock = 120_000;
+    await agent.runOnce();
+    clock++;
+    await agent.runOnce();
+    expect(c.report).toHaveBeenCalledTimes(2);
+  });
+
+  it("a report that cannot be delivered is logged without stopping the agent", async () => {
     const host = fakeHost({ config: CONFIG, token: "a1.s" });
     const c = client({
       pullJobs: vi.fn(async () =>
@@ -4314,6 +4375,29 @@ describe("createAgent — A4 page jobs", () => {
     expect(c.reportPageJob).toHaveBeenCalledExactlyOnceWith(A, "a1.s", PAGE_JOB, {
       status: "sent",
     });
+  });
+
+  it("forgets an unsent page report when the same page gets a new claim", async () => {
+    const { host } = pageHost(async () => SENT);
+    const c = client();
+    const claims = vi.mocked(c.claimPageJob);
+    claims.mockResolvedValueOnce(okR(PAGE_JOB));
+    const reports = vi.mocked(c.reportPageJob).mockResolvedValue(failR({ kind: "rate_limited" }));
+    const agent = createAgent({ host, client: c });
+    await agent.runOnce();
+    await settle();
+    const next = { ...PAGE_JOB, token: "second" };
+    claims.mockResolvedValueOnce(okR(next));
+    await agent.runOnce();
+    await settle();
+    await agent.runOnce();
+    await settle();
+    expect(reports.mock.calls.map((call) => call[2].token)).toEqual([
+      PAGE_JOB.token,
+      PAGE_JOB.token,
+      next.token,
+      next.token,
+    ]);
   });
 
   it("gives up resending a report two leases after the claim was last known alive, claiming meanwhile", async () => {
