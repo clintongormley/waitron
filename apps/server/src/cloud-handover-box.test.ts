@@ -216,6 +216,7 @@ async function setup({
       sourceNodeId,
       nodeId,
       ...cloudKeys,
+      ...(!remoteAccess && { remoteAccess }),
       cloudPrivateKey,
     });
     if (independentlyPaired)
@@ -405,19 +406,30 @@ it.each([
   },
 );
 
+const emergencyMove = {
+  emergency: true,
+  operationScenario: "emergency",
+  activation: "emergency",
+} as const;
+
 it.each([
-  ["production", "on"],
-  ["production", "never on"],
-  ["production", "turned off"],
-  ["preproduction", "on"],
-  ["preproduction", "never on"],
+  ["planned", "production", "on"],
+  ["planned", "production", "never on"],
+  ["planned", "production", "turned off"],
+  ["planned", "preproduction", "on"],
+  ["planned", "preproduction", "never on"],
+  ["emergency", "production", "on"],
+  ["emergency", "production", "never on"],
+  ["emergency", "production", "turned off"],
+  ["emergency", "preproduction", "on"],
 ] as const)(
-  "stays connected after a planned move and a restart (%s, access from outside %s)",
-  async (environment, access) => {
+  "stays connected after a move and a restart (%s, %s, access from outside %s)",
+  async (move, environment, access) => {
     const remoteAccess = access === "on";
     const hasAddress = access !== "never on";
-    const box = await setup({ environment, remoteAccess });
-    await box.openSource(true, "https", true);
+    const planned = move === "planned";
+    const box = await setup({ ...(!planned && emergencyMove), environment, remoteAccess });
+    if (planned) await box.openSource(true, "https", true);
     const installationId = randomUUID();
     const { venueId, cloudOptions } = box;
     const placement = {
@@ -492,8 +504,7 @@ it.each([
     expect(existsSync(join(box.stateDir, "tunnel", "peer.json"))).toBe(remoteAccess);
     await box.restart();
     expect(box.requests.map(({ url }) => url.split("/installations/")[1])).toEqual([
-      "planned-handover/challenge",
-      "planned-handover",
+      ...(planned ? ["planned-handover/challenge", "planned-handover"] : ["emergency-handover"]),
       "renew",
     ]);
   },
@@ -529,12 +540,6 @@ it("waits for the membership chart post before checking whether it can send a mo
   expect(events[0]).toBe("chart post settled");
   expect(box.requests).toEqual([box.expectedChallenge]);
 });
-
-const emergencyMove = {
-  emergency: true,
-  operationScenario: "emergency",
-  activation: "emergency",
-} as const;
 
 it("reuses the committed emergency move's exact chart when Cloud intake is uncertain", async () => {
   const box = await setup(emergencyMove);
