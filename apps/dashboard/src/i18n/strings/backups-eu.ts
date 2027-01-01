@@ -249,10 +249,6 @@ export const basqueBackups = {
     "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",
   "backup.fault.pack_not_received.first":
     "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu",
-  "backup.fault.old_copies_kept.first":
-    "Ez dira kopia zaharrak ezabatzen ari zure segurtasun-kopien kokapenean",
-  "backup.fault.old_copies_kept_spare.first":
-    "Ez dira ordezko Waitron zerbitzariko kopia zaharrak ezabatzen ari",
   "backup.schedule.title": "Noiz",
   "backup.schedule.days": "Egunak",
   "backup.schedule.days_daily": "Egunero",

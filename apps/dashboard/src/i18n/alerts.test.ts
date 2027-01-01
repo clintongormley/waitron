@@ -973,26 +973,28 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     for (const text of [en, es]) expect(text).not.toMatch(/bucket|internet/i);
   });
 
-  it("explains why old copies remain and when Waitron checks again", () => {
+  it("names the affected destination and qualifies the daily retry while copying", () => {
     for (const lang of ["en", "es"] as const) {
       const bucket = alertMessage("backup.stream_retention_blocked", {}, lang);
-      expect(bucket).toContain(
-        lang === "en" ? "marker could not be found" : "no se ha encontrado su marcador",
-      );
-      expect(bucket).toContain(lang === "en" ? "old copies" : "copias antiguas");
       const spare = alertMessage("backup.stream_retention_blocked", { toSpare: true }, lang);
-      expect(spare).toContain(lang === "en" ? "spare box" : "servidor de reserva");
+      const cloud = alertMessage("backup.stream_retention_blocked", { toCloud: true }, lang);
+      expect(bucket).toContain(
+        lang === "en"
+          ? "Old live backups couldn't be deleted from the backup location"
+          : "No se han podido borrar las copias en directo antiguas de la ubicación de la copia de seguridad",
+      );
       expect(spare).toContain(
-        lang === "en" ? "marker could not be found" : "no se ha encontrado su marcador",
+        lang === "en"
+          ? "Old copies couldn't be deleted from the spare box"
+          : "No se han podido borrar las copias antiguas del servidor de reserva",
       );
       expect(spare).not.toMatch(/bucket|internet|contact support|switched on|encendido/i);
-      for (const text of [bucket, spare]) {
+      for (const text of [bucket, spare, cloud]) {
         expect(text).toContain(
           lang === "en"
-            ? "daily while the copy is running normally."
-            : "cada día mientras la copia funciona con normalidad.",
+            ? "This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status."
+            : "Esto no detiene las copias nuevas, y las copias que ya tienes están a salvo. Este servidor lo volverá a intentar cada día mientras la copia esté en marcha. Si el mensaje sigue, reinicia este servidor desde Estado del servidor.",
         );
-        expect(text).not.toMatch(/Restart the box|Reiniciar el servidor/);
       }
     }
   });

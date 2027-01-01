@@ -539,10 +539,12 @@ function otherAlert({ code, params, severity }: Told): Fault {
   // The alerts screen only leads back here.
   if (code === "backup.recovery_pack_not_received")
     return tell(`${first("pack_not_received")}. ${why("pack_not_received")}`, "make_master_key");
-  if (code === "restore.first_start_failed" || code === "backup.sealed_state_failed")
+  if (
+    code === "restore.first_start_failed" ||
+    code === "backup.sealed_state_failed" ||
+    code === "backup.stream_retention_blocked"
+  )
     return ofCopy(tell(alertMessage(code, params, currentLocale()), "open_alerts"));
-  if (code === "backup.stream_retention_blocked")
-    return ofCopy(tell(first(`old_copies_kept${spareOf(params)}`), "open_alerts"));
   return tell(withoutStop(alertMessage(code, params, currentLocale())), "open_alerts");
 }
 

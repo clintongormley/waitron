@@ -39,6 +39,19 @@ type Words = {
   readonly "ca-ES-valencia"?: string;
 };
 
+const RETRY_DELETE_EN =
+  " This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.";
+const RETRY_DELETE_ES =
+  " Esto no detiene las copias nuevas, y las copias que ya tienes están a salvo. Este servidor lo volverá a intentar cada día mientras la copia esté en marcha. Si el mensaje sigue, reinicia este servidor desde Estado del servidor.";
+const RETRY_DELETE_EU =
+  " Horrek ez ditu kopia berriak eragozten, eta lehengo kopiak seguru daude. Zerbitzari hau egunero saiatuko da berriro kopia martxan dagoen bitartean. Mezuak jarraitzen badu, berrabiarazi zerbitzari hau «Waitron zerbitzariaren egoera» ataletik.";
+const RETRY_DELETE_GL =
+  " Isto non impide facer novas copias e as que xa tes están a salvo. Este servidor volverá tentalo cada día mentres a copia funcione con normalidade. Se a mensaxe persiste, reinicia este servidor desde Estado do servidor.";
+const RETRY_DELETE_CA =
+  " Això no impedeix fer còpies noves i les que ja tens estan segures. Aquest servidor ho tornarà a provar cada dia mentre la còpia estigui en marxa. Si el missatge persisteix, reinicia aquest servidor des d’Estat del servidor.";
+const RETRY_DELETE_VA =
+  " Això no impedeix fer còpies noves i les que ja tens estan segures. Este servidor ho tornarà a provar cada dia mentre la còpia estiga en marxa. Si el missatge persistix, reinicia este servidor des d’Estat del servidor.";
+
 const COPY_NEWER_CLAIM: Words = {
   en: "The destination shows that another box may have taken over the copy. Restarting this box will not resume it.",
   es: "El destino indica que otro servidor puede haber tomado el relevo de la copia. La copia seguirá detenida aunque reinicies el servidor.",
@@ -526,36 +539,53 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_retention_blocked": {
-    en: "Your backup location is not being tidied: its marker could not be found, so old copies are being kept. Waitron tries again daily while the copy is running normally.",
-    es: "No se está limpiando la ubicación de la copia de seguridad: no se ha encontrado su marcador, así que se conservan las copias antiguas. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+    en: "Old live backups couldn't be deleted from the backup location." + RETRY_DELETE_EN,
+    es:
+      "No se han podido borrar las copias en directo antiguas de la ubicación de la copia de seguridad." +
+      RETRY_DELETE_ES,
     "eu-ES":
-      "Ez da segurtasun-kopien kokapeneko markatzailea aurkitu. Horregatik, kopia zaharrak ez dira ezabatzen. Kopiak normal funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
+      "Ezin izan dira zuzeneko kopia zaharrak ezabatu segurtasun-kopien kokapenetik." +
+      RETRY_DELETE_EU,
     "gl-ES":
-      "Consérvanse as copias antigas na localización das copias de seguridade porque non se atopou o marcador. Waitron volve tentalo cada día mentres funcione a copia en directo.",
+      "Non se puideron borrar as copias en directo antigas da localización das copias de seguridade." +
+      RETRY_DELETE_GL,
     "ca-ES":
-      "Es conserven les còpies antigues a la ubicació de la còpia de seguretat perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
+      "No s’han pogut esborrar les còpies en directe antigues de la ubicació de la còpia de seguretat." +
+      RETRY_DELETE_CA,
+    "ca-ES-valencia":
+      "No s’han pogut esborrar les còpies en directe antigues de la ubicació de la còpia de seguretat." +
+      RETRY_DELETE_VA,
     variants: {
       toCloud: {
         mode: "replace",
-        en: "Old copies in Waitron Cloud are being kept because their marker could not be found. Waitron tries again daily while the copy is running normally.",
-        es: "Se conservan las copias antiguas en Waitron Cloud porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+        en: "Old live backups couldn't be deleted from Waitron Cloud." + RETRY_DELETE_EN,
+        es:
+          "No se han podido borrar las copias en directo antiguas de Waitron Cloud." +
+          RETRY_DELETE_ES,
         "eu-ES":
-          "Waitron Cloud zerbitzuko kopia zaharrak ez dira ezabatzen, markatzailea ez delako aurkitu. Kopiak behar bezala funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
+          "Ezin izan dira zuzeneko kopia zaharrak ezabatu Waitron Cloudetik." + RETRY_DELETE_EU,
         "gl-ES":
-          "Consérvanse as copias antigas en Waitron Cloud porque non se atopou o marcador. Waitron volve tentalo cada día mentres funcione a copia en directo.",
+          "Non se puideron borrar as copias en directo antigas de Waitron Cloud." + RETRY_DELETE_GL,
         "ca-ES":
-          "Es conserven les còpies antigues a Waitron Cloud perquè no se n’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
+          "No s’han pogut esborrar les còpies en directe antigues de Waitron Cloud." +
+          RETRY_DELETE_CA,
+        "ca-ES-valencia":
+          "No s’han pogut esborrar les còpies en directe antigues de Waitron Cloud." +
+          RETRY_DELETE_VA,
       },
       toSpare: {
         mode: "replace",
-        en: "Old copies on the spare box are not being tidied because their marker could not be found. Waitron tries again daily while the copy is running normally.",
-        es: "No se están limpiando las copias antiguas del servidor de reserva porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+        en: "Old copies couldn't be deleted from the spare box." + RETRY_DELETE_EN,
+        es:
+          "No se han podido borrar las copias antiguas del servidor de reserva." + RETRY_DELETE_ES,
         "eu-ES":
-          "Ez da ordezko Waitron zerbitzariko kopien markatzailea aurkitu. Horregatik, kopia zaharrak ez dira ezabatzen. Kopiak normal funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
+          "Ezin izan dira kopia zaharrak ezabatu ordezko Waitron zerbitzaritik." + RETRY_DELETE_EU,
         "gl-ES":
-          "Consérvanse as copias antigas no servidor de reserva porque non se atopou o seu marcador. Waitron volve tentalo cada día mentres a copia funcione con normalidade.",
+          "Non se puideron borrar as copias antigas do servidor de reserva." + RETRY_DELETE_GL,
         "ca-ES":
-          "Es conserven les còpies antigues al servidor de reserva perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
+          "No s’han pogut esborrar les còpies antigues del servidor de reserva." + RETRY_DELETE_CA,
+        "ca-ES-valencia":
+          "No s’han pogut esborrar les còpies antigues del servidor de reserva." + RETRY_DELETE_VA,
       },
     },
   },

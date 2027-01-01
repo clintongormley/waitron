@@ -219,10 +219,6 @@ export const catalanBackups = {
     "El paquet de recuperació no s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
   "backup.fault.pack_not_received.first":
     "El paquet de recuperació no s’ha descarregat, imprès ni copiat",
-  "backup.fault.old_copies_kept.first":
-    "No s’esborren les còpies antigues de la ubicació de la còpia de seguretat",
-  "backup.fault.old_copies_kept_spare.first":
-    "No s’esborren les còpies antigues del servidor de reserva",
   "backup.schedule.title": "Quan",
   "backup.schedule.days": "Dies",
   "backup.schedule.days_daily": "Cada dia",

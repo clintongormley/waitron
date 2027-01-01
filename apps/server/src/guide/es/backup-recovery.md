@@ -215,10 +215,10 @@ lee y no cambia nada: **Leer de nuevo** vuelve a leer los datos y no activa las 
 cierra el panel. Tampoco repara nada; para sustituir los ajustes guardados, elige de nuevo los
 destinos y aplícalos. Conserva las claves de cifrado de copias y los archivos de copia existentes.
 
-Si la campana o **Estado del servidor** indica que no se están limpiando las copias antiguas de la
-ubicación de la copia de seguridad o del servidor de reserva, se conservan esas copias. Waitron lo intenta cada día mientras la
-copia funciona con normalidad y retira el aviso cuando encuentra el marcador. Para pedir un
-marcador nuevo antes, un encargado o administrador puede
+Si la campana o **Estado del servidor** indica que no se han podido borrar las copias antiguas de la
+ubicación de la copia de seguridad, de Waitron Cloud o del servidor de reserva, puedes seguir haciendo
+copias y las que ya tienes están a salvo. El servidor lo vuelve a intentar cada día mientras la copia
+esté en marcha. Si el aviso sigue, un encargado o administrador puede
 usar **Estado del servidor → Servidor**, **Reiniciar el servidor** cuando no estéis atendiendo. Esto inicia una
 copia completa con un marcador nuevo; las cajas dejan de vender durante el reinicio.
 

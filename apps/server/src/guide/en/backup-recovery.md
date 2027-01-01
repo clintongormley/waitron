@@ -212,10 +212,9 @@ copies if the refusal persists.
 If the live backup stops or is refused, open [Backups](backups.md#bucket-copy) for the reason and
 the available steps.
 
-If the bell or **Box status** says old copies in your backup location or on the spare box are not being
-tidied, they are being kept. Waitron retries daily while the copy is running normally and clears the
-warning when it finds the marker. To request a
-fresh marker sooner, a Manager or Admin can use **Box status → Box**, **Restart the box** when you are not
+If the bell or **Box status** says the box couldn't delete old copies from your backup location,
+Waitron Cloud or the spare box, new backups can still run. Your existing backups are safe.
+The box retries every day while copying is running. If the warning stays, a Manager or Admin can use **Box status → Box**, **Restart the box** when you are not
 serving. This starts a full copy with a fresh marker, and tills stop selling during the restart.
 
 If another box replaced this one, switch this box off so only one box serves the venue.

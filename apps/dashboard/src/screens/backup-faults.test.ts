@@ -171,14 +171,14 @@ describe("each block's first line and its button", () => {
       "old copies kept",
       "copy",
       "warning",
-      "Your backup location is not being tidied",
+      "Old live backups couldn't be deleted from the backup location. This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.",
       "open_alerts",
     ],
     [
       "old copies kept on the spare",
       "copy",
       "warning",
-      "Old copies on the spare box are not being tidied",
+      "Old copies couldn't be deleted from the spare box. This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.",
       "open_alerts",
     ],
     [

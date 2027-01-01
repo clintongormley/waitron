@@ -125,7 +125,7 @@ Se a copia en directo indica que non se puido usar a súa configuración de form
 
 Se a copia en directo se detén ou se rexeita, abre [Copias de seguridade](backups.md#bucket-copy) para ver o motivo e os pasos dispoñibles.
 
-Se a campá ou **Estado do servidor** avisa de que non se están a limpar as copias antigas da localización das copias de seguridade ou do servidor de reserva, esas copias consérvanse. Waitron volve intentalo cada día mentres a copia funcione con normalidade e retira o aviso cando atopa o marcador. Para pedir antes un marcador novo, unha persoa co rol de Responsable ou Administrador pode abrir **Estado do servidor → Servidor** e escoller **Reinicia o servidor** cando o local non estea atendendo. Isto inicia unha copia completa cun marcador novo. Os puntos de venda deixan de vender durante o reinicio.
+Se a campá ou **Estado do servidor** avisa de que non se puideron borrar as copias antigas da localización das copias de seguridade, de Waitron Cloud ou do servidor de reserva, podes seguir facendo copias e as que xa tes están a salvo. O servidor volve tentalo cada día mentres a copia estea en marcha. Se o aviso persiste, unha persoa co rol de Responsable ou Administrador pode abrir **Estado do servidor → Servidor** e escoller **Reinicia o servidor** cando o local non estea atendendo. Isto inicia unha copia completa cun marcador novo. Os puntos de venda deixan de vender durante o reinicio.
 
 Se outro servidor substituíu este, apágao para que só un servidor atenda o local.
 

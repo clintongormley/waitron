@@ -241,11 +241,11 @@ les còpies que ja tens.
 Si la còpia en directe s’atura o es rebutja, consulta el motiu i les opcions disponibles a [Còpies de
 seguretat](backups.md#bucket-copy).
 
-Si la campana o **Estat del servidor** avisa que no s’estan eliminant les còpies antigues de la ubicació de la còpia
-de seguretat o del servidor de reserva, les còpies es conserven. Mentre la còpia funciona amb normalitat, Waitron ho
-torna a provar cada dia i retira l’avís quan troba el marcador.
+Si la campana o **Estat del servidor** avisa que no s’han pogut esborrar les còpies antigues de la ubicació
+de la còpia de seguretat, de Waitron Cloud o del servidor de reserva, pots continuar fent còpies i les que ja
+tens estan segures. El servidor ho torna a provar cada dia mentre la còpia estigui en marxa.
 
-Per demanar abans un marcador nou, un encarregat o administrador pot triar **Reinicia el servidor** a **Estat del
+Si l’avís persisteix, un encarregat o administrador pot triar **Reinicia el servidor** a **Estat del
 servidor → Servidor** fora de les hores de servei. Això inicia una còpia completa amb un marcador nou. Les caixes deixen de
 vendre durant el reinici.
 

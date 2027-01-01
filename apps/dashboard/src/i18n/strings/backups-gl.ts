@@ -241,10 +241,6 @@ export const galicianBackups = {
     "O paquete de recuperación non se descargou, imprimiu nin copiou. Necesítalo para abrir as copias de seguridade.",
   "backup.fault.pack_not_received.first":
     "O paquete de recuperación non se descargou, imprimiu nin copiou",
-  "backup.fault.old_copies_kept.first":
-    "Non se eliminan as copias antigas da localización das copias de seguridade",
-  "backup.fault.old_copies_kept_spare.first":
-    "Non se eliminan as copias antigas do servidor de reserva",
   "backup.schedule.title": "Cando",
   "backup.schedule.days": "Días",
   "backup.schedule.days_daily": "Todos os días",
