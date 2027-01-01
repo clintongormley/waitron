@@ -1610,12 +1610,18 @@ a refund, a full invoice, a change of customer, **Close without paying**, or **C
   reopened and cut by 0.12, stay open every night (`sale.correction_breakdown_invalid`)._
 - _**A bill with two deposits and every dish taken off may not close by hand** (`bill.overpaid`). It happens
   when staff record a card refund of the first deposit as not refunded, give that money back in cash, and
-  the card refund then arrives. The next day close ends the bill, but files 3.00 for a meal of 0.00 (A2726, a
+  the card refund then arrives. The next day close ends the bill, but files 3.00 for a meal of 0.00. The
+  way out (run, 1 January 2027): **Reopen bill**, add a dish, take what the bill says is owed, **Reopen bill**, take the
+  dish off, give money back from the second deposit first and then the rest, and **Close**; 0.00 is then filed (A2726, a
   limit; the watcher, 31 December 2026; `apps/server/src/late-refund-mixed.test.ts`)._
 - _**Too much stays filed on a closed bill nobody reopens**, when the day close closed it while it was overpaid and
   a card refund recorded as not refunded then arrives. A 15.00 bill with a 10.00 card deposit, cut to
   5.00, keeps 10.00 filed after its 10.00 refund arrives. Alerts names the refund. **Reopen bill** and then
   **Close** files 5.00 (A2726, a limit; `apps/server/src/late-refund-mixed.test.ts`)._
+- _**After a switch of boxes, one very rare bill asks the guest for a late card refund again.** The refund arrives before
+  the switch, the old box stays in use, reopens the bill and corrects it, its records come back, and staff then
+  reopen the bill once more: a 5.00 refund shows 5.00 owed that nobody owes, and no way to clear it was found. Until that last
+  **Reopen bill** the bill and what is filed are right (A2726, a limit; run, 1 January 2027)._
 
 **A finished day's figures stay as written (A2458; owner, 26 December: "each report should be immutable once
 written").** The daily report uses the day a thing is reported, and the bill's own list shows when it happened. The

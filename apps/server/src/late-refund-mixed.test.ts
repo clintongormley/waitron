@@ -274,7 +274,7 @@ async function reopenedBill(kind: Kind) {
 type Figures = [owed: number, over: number, offer: number, filed: number];
 
 /** Each bill is reopened first. A list of steps is followed by what the bill must then say; on a
- * closed bill, whose other figures wait for Reopen, by what is filed alone. */
+ * closed bill, whose other figures can be wrong until Reopen, mostly by what is filed alone. */
 const CASES: [name: string, bill: Kind, ...steps: (string | Figures | number)[]][] = [
   ["no late refund: 3 back in cash", "snack", "off 3, cash 3, close", [0, 0, 7, 11]],
   [
@@ -353,7 +353,7 @@ const CASES: [name: string, bill: Kind, ...steps: (string | Figures | number)[]]
     "late 10 on a meal of 5",
     "plates",
     "cut 2, card 10, day close, arrive, check",
-    10,
+    [5, 0, 0, 10],
     "reopen",
     [0, 0, 0, 10],
     "close",
