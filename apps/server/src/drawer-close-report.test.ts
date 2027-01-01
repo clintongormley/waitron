@@ -148,6 +148,18 @@ const print = (id: string, printerId: string, cookie = supervisor) =>
 
 it("lists pending and finished drawer counts in the selected Sales dates, including inherited counts", async () => {
   const first = await saveCount(oldNode, drawer, "2026-11-19T18:00:00.000Z");
+  await withTransaction(store.db, (tx) =>
+    appendDrawerEntry(tx, {
+      printerId: drawer,
+      nodeId,
+      personId: alex,
+      recordedAt: "2026-11-20T18:00:00.000Z",
+      kind: "recount",
+      firstCountId: first.id,
+      amount: stringToCents("8.50"),
+      facts: { expected: "10.00", cashMovedWhileCounting: false },
+    }),
+  );
   const done = await finish(first.id);
   const pending = await saveCount(nodeId, drawer, "2026-11-20T19:00:00.000Z");
   await saveCount(otherNode, drawer, "2026-11-20T20:00:00.000Z");
