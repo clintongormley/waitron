@@ -7,7 +7,7 @@ import {
   type SuggestionJobRow,
   type Transaction,
 } from "@waitron/db";
-import type { TranslationGapKind } from "@waitron/shared";
+import { AppError, type TranslationGapKind } from "@waitron/shared";
 import { and, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { batches } from "./batches.js";
 import { TRANSLATION_GAP_KINDS as KIND_ORDER } from "@waitron/shared";
@@ -415,6 +415,83 @@ export interface SuggestionJobDraft {
   bytes: number;
 }
 
+async function suggestionEnvelope(tx: Transaction, config: TranslationSettings["config"]) {
+  const [taxpayerRow] = await tx
+    .select({ country: taxpayer.country })
+    .from(taxpayer)
+    .where(eq(taxpayer.id, 1));
+  return {
+    version: 1,
+    country: taxpayerRow!.country,
+    languages: { default: config.defaultLanguage, enabled: config.languages },
+    items: [] as SuggestionItem[],
+    houseStyle: fitHouseStyle(await readHouseStyle(tx, config.languages)),
+  };
+}
+
+export interface DraftSuggestionInput {
+  kind: "product" | "variant";
+  id?: string;
+  staffName: string;
+  category: string | null;
+  parent?: string;
+  /** Omit inherited names. An explicit blank asks for a translation. */
+  names: Record<string, string>;
+}
+
+function validDraft(value: unknown): value is DraftSuggestionInput {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const { kind, id, staffName, category, parent, names, ...extra } = value as DraftSuggestionInput;
+  const text = (field: unknown) => typeof field === "string" && fits(field);
+  return (
+    Object.keys(extra).length === 0 &&
+    ((kind === "product" && parent === undefined) || (kind === "variant" && text(parent))) &&
+    (id === undefined || (text(id) && suggestionRef({ kind, id }).length <= TEXT_LIMIT)) &&
+    text(staffName) &&
+    (category === null || text(category)) &&
+    !!names &&
+    typeof names === "object" &&
+    !Array.isArray(names) &&
+    Object.values(names).every((name) => typeof name === "string" && name.length <= TEXT_LIMIT)
+  );
+}
+
+export async function buildDraftSuggestionJob(
+  tx: Transaction,
+  context: TranslationContext,
+  draft: unknown,
+) {
+  if (!validDraft(draft)) throw new AppError("content.translation_invalid", {});
+  const { config } = await readTranslationSettings(tx, context);
+  if (config.languages.length > 20)
+    throw new AppError("content.suggestion_languages_limit", { limit: 20 });
+  const { kind, staffName, category, parent, names } = draft;
+  const missing = config.languages.filter(
+    (language) => Object.hasOwn(names, language) && blankName(names[language]),
+  );
+  if (
+    !missing.length ||
+    Object.keys(names).some((language) => !config.languages.includes(language))
+  )
+    throw new AppError("content.translation_invalid", {});
+  const existing = Object.fromEntries(Object.entries(names).filter(([, text]) => !blankName(text)));
+  const job = await suggestionEnvelope(tx, config);
+  const ref = suggestionRef({ kind, id: draft.id ?? "draft" });
+  const family = parent ? "product:parent" : ref;
+  if (parent)
+    job.items.push({
+      ref: family,
+      family,
+      kind: "product",
+      staffName: parent,
+      category,
+      existing: {},
+      missing: [],
+    });
+  job.items.push({ ref, family, kind, staffName, category, existing, missing });
+  return job;
+}
+
 /** The next job of a run: what is missing, less `exclude`, inside Cloud's item and byte limits. */
 export async function buildSuggestionJob(
   tx: Transaction,
@@ -426,18 +503,8 @@ export async function buildSuggestionJob(
   const items = await collectSuggestionItems(tx, context, exclude, gaps);
   if (items.length === 0) return null;
   const { config } = gaps.settings;
-  const [taxpayerRow] = await tx
-    .select({ country: taxpayer.country })
-    .from(taxpayer)
-    .where(eq(taxpayer.id, 1));
   const heads = await readContextHeads(tx, gaps, items);
-  const job = {
-    version: 1,
-    country: taxpayerRow!.country,
-    languages: { default: config.defaultLanguage, enabled: config.languages },
-    items: [] as SuggestionItem[],
-    houseStyle: fitHouseStyle(await readHouseStyle(tx, config.languages)),
-  };
+  const job = await suggestionEnvelope(tx, config);
   // The job holds no item only past Cloud's 20 languages (the box saves up to 200), where an item
   // and its head can pass 1 MiB; Cloud refuses such a job with 400 ("languages.enabled holds 1 to
   // 20"), shown as cloud.request_invalid.
