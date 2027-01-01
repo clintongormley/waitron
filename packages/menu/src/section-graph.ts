@@ -43,6 +43,8 @@ export interface SectionGraph {
   /** Structural members by position; Home is empty here. Use tiles for its complete view. */
   children(sectionId: string): SectionMember[];
   tiles(homeSectionId: string): SectionMember<TileRef>[];
+  /** The list or Home page whose row has this id. */
+  sectionOfRow(memberId: string): string | undefined;
   /** The lists that hold this section directly. */
   parents(sectionId: string): string[];
   role(sectionId: string): SectionRole | undefined;
@@ -102,6 +104,7 @@ export function buildSectionGraph(
       .map((row) => [row.id, row.ownerMenuId]),
   );
   const byId = new Map(sections.map((row) => [row.id, row]));
+  const sectionByRow = new Map(members.map((row) => [row.id, row.sectionId]));
   const children = new Map<string, SectionMember<MemberRef | TileRef>[]>();
   const parents = new Map<string, Set<string>>();
   const folders = new Map<string, IncludeFolder>();
@@ -133,6 +136,7 @@ export function buildSectionGraph(
             (member): member is SectionMember => member.ref.kind !== "missing",
           ),
     tiles: (homeSectionId) => (children.get(homeSectionId) ?? []).filter(isTile),
+    sectionOfRow: (memberId) => sectionByRow.get(memberId),
     parents: (sectionId) => [...(parents.get(sectionId) ?? [])],
     role: (sectionId) => byId.get(sectionId)?.role,
     ownerMenu: (sectionId) => byId.get(sectionId)?.ownerMenuId ?? null,

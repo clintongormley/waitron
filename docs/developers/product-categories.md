@@ -123,6 +123,7 @@ gives its place in the request, such as `rows.0.menuId`:
 - A row id used by two rows that would both be saved, anywhere in the request, answers
   `menu_section.membership_invalid` (400). A section sent twice answers
   `menu_section.member_cycle` (409), whatever its row ids.
+- The id of a row on another menu or on a Home page answers `menu_section.membership_invalid` (400).
 - A section, top list or Home page that another menu owns, or this menu's own Home page, answers
   `menu_section.wrong_role` (400).
 - A price sent twice for one dish or variant answers `product.invalid` (400).

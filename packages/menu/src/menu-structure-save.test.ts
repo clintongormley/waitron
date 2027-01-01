@@ -251,6 +251,8 @@ it.each([
   ["another menu's section", "menu_section.wrong_role", "rows.0.sectionId"],
   ["row id repeated in another list", "menu_section.membership_invalid", "rows.1.id"],
   ["section's row id repeated inside it", "menu_section.membership_invalid", "rows.0.id"],
+  ["another menu's dish row id", "menu_section.membership_invalid", "rows.0.rows.0.id"],
+  ["another menu's section row id", "menu_section.membership_invalid", "rows.0.id"],
 ] as const)("refuses %s at the submitted row", async (caseName, code, field) => {
   const f = await menusFixture(fx.db);
   const a = newId();
@@ -358,6 +360,17 @@ it.each([
     case "section's row id repeated inside it":
       draft.rows = [draftSection(newId(), [member(product(f.soup), a)], a)];
       break;
+    case "another menu's dish row id": {
+      const [row] = (await app((tx) => readSection(tx, f.mains))).members;
+      draft.rows = [draftSection(a, [member(product(f.soup), row!.id)])];
+      break;
+    }
+    case "another menu's section row id": {
+      const { nodes } = await app((tx) => readMenuStructure(tx, f.dinner));
+      const row = nodes.find(({ ref }) => ref.kind === "section" && ref.sectionId === f.mains)!;
+      draft.rows = [draftSection(a, [], row.memberId)];
+      break;
+    }
   }
   await app(async (tx) =>
     updateMenuItem(tx, f.lunch, await offerOf(tx, f.lunch, f.soup), { grossPrice: "5.50" }),
