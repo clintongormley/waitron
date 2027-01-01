@@ -4934,15 +4934,25 @@ it("leaves a product's default-language description unhinted when only another l
 });
 
 it("hints a variant's description in a language its parent left blank with the parent's default-language one", async () => {
-  const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
-    open: true,
-    value: { ...glass, inherited: { ...parentValues, description: { en: "Roasted in house" } } },
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(390, 900);
+  const en =
+    "Roasted in house and served beside a chocolate biscuit or a slice of the cake of the day.";
+  const el = await mountWithPhoto({
+    value: { ...glass, inherited: { ...parentValues, description: { en } } },
     locales: ["en", "es"],
-    units: [unit, litre],
-    categories,
   });
+  await openSection(el, "details");
+  const mark = section(el, "details").querySelector("dl.description dashboard-inherited-mark")!;
+  expect(mark.shadowRoot!.querySelector("wt-icon")!.getBoundingClientRect().width).toBe(12);
+  const range = document.createRange();
+  range.selectNodeContents(mark);
+  const lines = [...range.getClientRects()];
+  expect(lines.at(-1)!.top).toBeGreaterThan(lines[0]!.top);
+  expect(lines.at(-1)!.left).toBeCloseTo(lines[0]!.left, 0);
   const fields = await translationFields(el);
-  expect(descriptionFallbacks(fields)).toEqual(["Roasted in house", "Roasted in house"]);
+  expect(descriptionFallbacks(fields)).toEqual([en, en]);
 });
 
 it("hints a variant's blank language with its own default-language description, as it is typed", async () => {

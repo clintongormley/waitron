@@ -66,7 +66,9 @@ export const translationActionStyles = css`
     white-space: pre-wrap;
   }
   dl.description dashboard-inherited-mark {
-    display: flex;
+    display: block;
+    padding-inline-start: calc(var(--wt-font-size-sm) + var(--wt-space-1));
+    text-indent: calc(-1 * (var(--wt-font-size-sm) + var(--wt-space-1)));
   }
   .translation-missing {
     color: var(--wt-color-text-muted);
