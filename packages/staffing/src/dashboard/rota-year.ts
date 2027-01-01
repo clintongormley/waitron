@@ -90,6 +90,9 @@ export class RotaYear extends LitElement {
       h3 small {
         display: inline;
       }
+      wt-data-table::part(year-muted) {
+        color: var(--wt-color-text-muted);
+      }
       wt-data-table::part(year-warning) {
         color: var(--wt-color-warning);
       }
@@ -250,7 +253,8 @@ export class RotaYear extends LitElement {
     const timeOff = ({ balance }: Person): Figure => {
       if (!balance) return { value: "—" };
       const time = balance.totalMinutes ? formatDayLength(Math.abs(balance.totalMinutes)) : "0 h";
-      if (balance.totalMinutes < 0) return { value: tf("staffing.off.make_up", { time }) };
+      if (balance.totalMinutes < 0)
+        return { tone: "muted", value: tf("staffing.off.make_up", { time }) };
       const [first] = deadlines(balance);
       if (!first) return { value: time };
       const late = first.by < this.today;

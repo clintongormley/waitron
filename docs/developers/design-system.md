@@ -869,7 +869,7 @@ Done go in the foot, and the stepper goes beside the dish name and price in a ri
 wraps and a figure never does. To change the lines, assign a new array. For the Rota’s hours list,
 omit both `total-label` and `total` to leave out the total and its line.
 Use `detail` for a note below the label. Set `tone` on the figure or `detailTone` on the note to
-`warning` (amber) or `danger` (red).
+`warning` (amber) or `danger` (red). Set `tone` to `muted` for a secondary figure.
 For a row action, pass a Lit template in `action` with a link-style `wt-button` whose spoken name
 identifies the row.
 

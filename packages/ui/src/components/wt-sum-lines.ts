@@ -5,7 +5,7 @@ import { baseStyles } from "../base-styles.js";
 export interface SumLine {
   label: string;
   value: string;
-  tone?: "warning" | "danger" | undefined;
+  tone?: "muted" | "warning" | "danger" | undefined;
   detailTone?: "warning" | "danger" | undefined;
   action?: TemplateResult | undefined;
   detail?: string | undefined;
@@ -62,9 +62,12 @@ export class WtSumLines extends LitElement {
         text-wrap: nowrap;
       }
 
+      .muted,
+      small {
+        color: var(--wt-color-text-muted);
+      }
       small {
         display: block;
-        color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
 

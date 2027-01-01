@@ -1502,6 +1502,7 @@ it("keeps each person's booked and carried holidays in past years on desktop and
   expect(root.textContent).not.toContain("No seasons remain");
   screen.style.setProperty("--wt-color-danger", "rgb(165, 20, 35)");
   screen.style.setProperty("--wt-color-warning", "rgb(180, 95, 10)");
+  screen.style.setProperty("--wt-color-text-muted", "rgb(80, 85, 90)");
   const checkWarnings = (cells: Element[]) => {
     const color = (text: string) => {
       const match = cells.find((el) => el.textContent.trim().replaceAll("\u00a0", " ") === text);
@@ -1510,6 +1511,7 @@ it("keeps each person's booked and carried holidays in past years on desktop and
     };
     expect(color("3 h were due by 15 Dec")).toBe("rgb(165, 20, 35)");
     expect(color("2 h by 13 Jan")).toBe("rgb(180, 95, 10)");
+    expect(color("27 h to make up")).toBe("rgb(80, 85, 90)");
     expect(color("9 / 10 h")).toBe("rgb(180, 95, 10)");
     expect(color("11 / 10 h")).toBe("rgb(165, 20, 35)");
   };

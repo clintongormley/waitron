@@ -44,11 +44,9 @@ Keep saved periods and snapshots intact. The
 
 ## A2738. The year on the Rota
 
-Add each person's contract hours worked, extra hours, time off owed and holidays booked below
-the season comparison. Include the
-yearly allowance of extra hours given back as time off, the limits on paid and part-time extra hours,
-the two dates by which time is given back, "On leave" on the Rota, and the new words for broken rules
-and wishes. It changes what A2691 and A2696 built. Labour questions L10 and L11 do not hold it up.
+Warn when a part-timer reaches full-time hours in a month. Show the weekly and yearly limits,
+paid extra hours and both deadlines in the window behind a person’s hours. Show "On leave" on the
+Rota and use the new words for broken rules and wishes. Labour questions L10 and L11 do not hold it up.
 Approved design: [the rota planner and the year](../superpowers/specs/2026-12-31-rota-planner-design.md#the-year).
 
 ## A588. The rota planner
