@@ -32,6 +32,18 @@ function preview(day: string, startsAt: string, endsAt: string) {
   };
   return { week, slot };
 }
+it("previews only the minutes beyond the yearly allowance left for this week", () => {
+  const { week, slot } = preview("2026-12-04", "09:00", "14:00");
+  const rules = {
+    ...workRules({ maxExtraWeekMinutes: 0 }, { ana: 240 }),
+    weekAllowanceMinutes: { [week.week]: { ana: 60 } },
+  };
+  expect(candidateWarnings(week, slot, "ana", rules)).toEqual([]);
+  expect(candidateWarnings(week, { ...slot, endsAt: "14:01" }, "ana", rules)).toMatchObject([
+    { kind: "exceeds_weekly_max", plannedMinutes: 301, maxMinutes: 300 },
+  ]);
+});
+
 it("omits a nonexistent candidate time but previews a real time on the same clock-change day", () => {
   const rules = workRules({ maxDayMinutes: 30 });
   const missing = preview("2026-03-28", "02:00", "04:00");

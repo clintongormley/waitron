@@ -12,6 +12,8 @@ export type RuleSource =
   | { kind: "limit" }
   | { kind: "contract" };
 export interface WorkRulesData {
+  /** Yearly allowance left before counting the selected week, by Monday and person. */
+  weekAllowanceMinutes?: Record<string, Record<string, number>>;
   limits: PersonLimit[];
   profiles: {
     id: string;

@@ -237,12 +237,13 @@ function weekLimit(
   });
   const asked = contractedWeekMinutes(parts);
   if (extra !== null && asked !== null && rules.minutesPerWeek > 0) {
-    const maxMinutes = asked + extra;
+    const allowed = extra + (data.weekAllowanceMinutes?.[weekStart]?.[personId] ?? 0);
+    const maxMinutes = asked + allowed;
     if (profile === null || maxMinutes <= profile) {
       return {
         maxMinutes,
         source: { kind: "contract" },
-        ...(extra ? { extraMinutes: extra } : {}),
+        ...(allowed ? { extraMinutes: allowed } : {}),
       };
     }
   }
