@@ -35,7 +35,7 @@ import {
   type SpecialDayOccurrence,
 } from "./special-day-occurrences.js";
 export type { SpecialDayOccurrence } from "./special-day-occurrences.js";
-import { storedTime, wireTime } from "./operations.js";
+import { storedTime } from "./operations.js";
 import { readHolidayDates, type HolidayReads } from "./holidays.js";
 import { joinTouching } from "./season-weeks.js";
 import { inForceClock, scheduleCutovers, settledClock } from "./service-day-context.js";
@@ -200,13 +200,14 @@ export async function specialDayOccurrences(
       ? []
       : [{ specialDayId, name, dateId, holidayName, date: date!, closedAllDay: closedAllDay! }],
   );
-  if (!dates.length) return { name: first.name, occurrences: [], shownDates: undefined };
+  const day = { name: first.name, repeatsYearly: first.repeats, dates };
+  if (!dates.length) return { ...day, occurrences: [], shownDates: undefined };
   const occurrence = await occurrencesOf(
     tx,
     dates.map((d) => d.dateId),
   );
   const shownDates = first.repeats ? await editorDates(tx, dates, pressed) : undefined;
-  return { name: first.name, shownDates, occurrences: dates.map(occurrence) };
+  return { ...day, shownDates, occurrences: dates.map(occurrence) };
 }
 
 /** Each special-day date that stands on `from` or a later day, by id: its special day's name and the
@@ -631,84 +632,28 @@ export async function readSpecialDay(
   id: string,
   pressed?: LocalDate,
 ): Promise<SpecialDayDetail> {
-  const day = await requireSpecialDay(tx, id);
-  const dates = await tx
-    .select({
-      id: specialDayDates.id,
-      date: specialDayDates.date,
-      closedAllDay: specialDayDates.closedAllDay,
-      holidayName: specialDayDates.holidayName,
-    })
-    .from(specialDayDates)
-    .where(eq(specialDayDates.specialDayId, id))
-    .orderBy(asc(specialDayDates.date));
-  const dateOf = new Map(dates.map((row) => [row.id, row.date]));
+  const day = await specialDayOccurrences(tx, id, pressed);
+  if (!day) throw new AppError("special_day.not_found", { specialDayId: id });
   const detail: SpecialDayDetail = {
-    id: day.id,
+    id,
     name: day.name,
     repeatsYearly: day.repeatsYearly,
-    dates: dates.map(storedDate),
+    dates: day.dates.map(storedDate),
     paint: [],
     zonePaint: [],
   };
-  if (dates.length === 0) return detail;
-  if (day.repeatsYearly && pressed) detail.shownDates = await editorDates(tx, dates, pressed);
-  const dateIds = [...dateOf.keys()];
-  const paint = await tx
-    .select({
-      dateId: openingHours.specialDayDateId,
-      departmentId: openingHours.departmentId,
-      periodId: openingHours.periodId,
-      startsAt: openingHours.startsAt,
-      endsAt: openingHours.endsAt,
-    })
-    .from(openingHours)
-    .where(
-      and(isNotNull(openingHours.departmentId), inArray(openingHours.specialDayDateId, dateIds)),
-    )
-    .orderBy(asc(openingHours.departmentId), asc(openingHours.startsAt));
-  const zonePaint = await tx
-    .select({
-      dateId: openingHours.specialDayDateId,
-      zoneId: sql<string>`${openingHours.zoneId}`,
-      kind: sql<ZonePaint["kind"]>`${openingHours.kind}`,
-      startsAt: openingHours.startsAt,
-      endsAt: openingHours.endsAt,
-    })
-    .from(openingHours)
-    .where(and(isNotNull(openingHours.zoneId), inArray(openingHours.specialDayDateId, dateIds)))
-    .orderBy(asc(openingHours.zoneId), asc(openingHours.startsAt));
-  const group = <T>(rows: readonly { dateId: string | null; ownerId: string; range: T }[]) => {
-    const byKey = new Map<string, { ownerId: string; date: LocalDate; ranges: T[] }>();
-    for (const row of rows) {
-      const date = dateOf.get(row.dateId!)!;
-      const key = `${date}|${row.ownerId}`;
-      const entry = byKey.get(key) ?? { ownerId: row.ownerId, date, ranges: [] };
-      byKey.set(key, entry);
-      entry.ranges.push(row.range);
-    }
-    return [...byKey.values()].sort((a, b) =>
-      a.date === b.date ? (a.ownerId < b.ownerId ? -1 : 1) : a.date < b.date ? -1 : 1,
-    );
-  };
-  detail.paint = group(
-    paint.map((row) => ({
-      dateId: row.dateId,
-      ownerId: row.departmentId!,
-      range: {
-        periodId: row.periodId,
-        startsAt: wireTime(row.startsAt),
-        endsAt: wireTime(row.endsAt),
-      },
-    })),
-  ).map(({ ownerId, date, ranges }) => ({ departmentId: ownerId, date, ranges }));
-  detail.zonePaint = group(
-    zonePaint.map((row) => ({
-      dateId: row.dateId,
-      ownerId: row.zoneId,
-      range: { kind: row.kind, startsAt: wireTime(row.startsAt), endsAt: wireTime(row.endsAt) },
-    })),
-  ).map(({ ownerId, date, ranges }) => ({ zoneId: ownerId, date, ranges }));
+  if (day.shownDates) detail.shownDates = day.shownDates;
+  const ordered = <T extends { startsAt: string }>(owners: ReadonlyMap<string, T[]>) =>
+    [...owners.keys()].sort().map((id) => ({
+      id,
+      ranges: [...owners.get(id)!].sort((a, b) => a.startsAt.localeCompare(b.startsAt)),
+    }));
+  for (const { storedDate: date, paint, zonePaint } of day.occurrences) {
+    for (const { id: departmentId, ranges } of ordered(paint))
+      detail.paint.push({ departmentId, date, ranges });
+    for (const { id: zoneId, ranges } of ordered(zonePaint))
+      detail.zonePaint.push({ zoneId, date, ranges });
+  }
   return detail;
 }
 
