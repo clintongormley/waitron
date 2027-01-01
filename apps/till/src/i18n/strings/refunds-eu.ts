@@ -367,7 +367,6 @@ export const basqueRefunds = {
   "bill_refund.done_card": "Txartelera {amount} itzuli da.",
   "bill_refund.done_terminal":
     "Datafonoan egindako {amount} zenbatekoko itzulketa erregistratu da.",
-  "bill_refund.correction_emailing": "Zuzenketa helbide honetara bidaltzen ari da: {address}.",
   "bill_refund.pending":
     "{amount} zenbatekoko txartel bidezko itzulketa ordainketa-hornitzailearen zain dago. Amaitu arte ezin da kontu honetan ordainketarik edo itzulketarik egin, ezta kobratzekoa aldatu ere. Platerak bidali eta prestatzen hasteko eska daiteke oraindik.",
   "bill_refund.failed":

@@ -3301,7 +3301,7 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect(root(el).querySelector("[data-pay-payments]")).toBeNull();
   });
 
-  it("says of a refund only that it waits, failed or emailed an address staff had not seen", async () => {
+  it("says of a refund only that it waits or failed", async () => {
     const el = await mount({ balance: balanceOf({ payments: [cashPaid] }) });
     const said = async (refunded: TillBillPayDialog["refunded"]) => {
       el.refunded = refunded;
@@ -3311,9 +3311,6 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     const with20 = (key: Parameters<typeof t>[0]) => t(key).replace("{amount}", money("20.00"));
 
     const made = { state: "completed", amount: "20.00", terminal: false } as const;
-    expect(await said({ ...made, method: "cash", emailedTo: "anna@example.com" })).toBe(
-      "The correction is being emailed to anna@example.com.",
-    );
     expect(await said({ ...made, method: "cash" })).toBe("");
     expect(await said({ ...made, method: "outside_waitron" })).toBe("");
     expect(await said({ ...made, method: "card" })).toBe("");

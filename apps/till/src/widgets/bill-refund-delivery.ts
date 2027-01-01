@@ -1,17 +1,14 @@
 import { deliveryEmailError } from "./delivery-email-error.js";
-import { compareDecimal, decimal, isValidEmail, isZeroDecimal } from "@waitron/shared";
+import { compareDecimal, decimal, isValidEmail } from "@waitron/shared";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { css, html, nothing, type LitElement } from "lit";
 import { ref } from "lit/directives/ref.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import type { CorrectionDue } from "../api/invoice-delivery-api.js";
 import type { RepaidPart } from "./payment-taken.js";
-import type { BillBalance } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import type { RefundReceiptAnswer } from "../state/bill-payment.js";
-import { overpaidOf } from "../state/bill-state.js";
 import { NO_WAY, documentDue } from "../state/close-paid-bill.js";
-import { payHeldInvoice } from "../state/pay-invoice-choice.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { needsReceiptChoice, revealDeliveryAddress } from "./pay-delivery.js";
 
@@ -25,8 +22,6 @@ export interface RefundReceiptOffer {
 
 interface RefundReceiptAsk extends Pick<RefundReceiptOffer, "mayPrint" | "equipment"> {
   open: BillRefunding;
-  balance: BillBalance | null;
-  invoices: Parameters<typeof payHeldInvoice>[1];
 }
 
 export function refundReceiptOffer(
@@ -34,36 +29,21 @@ export function refundReceiptOffer(
   parts: () => RepaidPart[],
   amount: string,
 ): RefundReceiptOffer | null {
-  const { open, balance, mayPrint, equipment } = ask;
-  if (!open.deliveryOptions) return null;
-  const { emailAvailable, correctionDue } = open.deliveryOptions;
-  const { bookingCorrections } = open.deliveryOptions;
-  if (bookingCorrections) {
-    const bookings = parts().filter(({ payment }) => payment.method === "booking_advance");
-    if (bookings.length !== 1) return null;
-    const bookingId = bookings[0]!.payment.id;
-    const due = bookingCorrections[bookingId];
-    return due
-      ? {
-          mayPrint,
-          equipment,
-          extra: amount,
-          emailAvailable: due.emailAvailable,
-          correctionDue: due,
-        }
-      : null;
-  }
-  const extra = overpaidOf(balance);
-  if (extra === null) return null;
-  const document = correctionDue ?? firstReceiptOf(ask);
-  return document ? { mayPrint, equipment, extra, emailAvailable, correctionDue: document } : null;
-}
-
-/** The first receipt the bill gets once it is exactly paid. A full invoice goes its own way, and
- * the box issues nothing for a bill whose total is zero. */
-function firstReceiptOf({ open, balance, invoices }: RefundReceiptAsk): CorrectionDue | undefined {
-  if (!balance || balance.saleId !== undefined || isZeroDecimal(decimal(balance.total))) return;
-  return payHeldInvoice(open, invoices) ? undefined : { fullInvoice: false };
+  const { open, mayPrint, equipment } = ask;
+  const corrections = open.deliveryOptions?.bookingCorrections;
+  if (!corrections) return null;
+  const bookings = parts().filter(({ payment }) => payment.method === "booking_advance");
+  if (bookings.length !== 1) return null;
+  const due = corrections[bookings[0]!.payment.id];
+  return due
+    ? {
+        mayPrint,
+        equipment,
+        extra: amount,
+        emailAvailable: due.emailAvailable,
+        correctionDue: due,
+      }
+    : null;
 }
 
 const HEADING = {

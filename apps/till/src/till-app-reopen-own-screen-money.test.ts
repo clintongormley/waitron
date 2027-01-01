@@ -171,7 +171,7 @@ describe("Refund on a finished table's reopened bill", () => {
         expect(window(el)).not.toBeNull();
         expect(receipt(el)).toBeNull();
       }
-      sent.resolve(answer(refundOf(), { receipt: { way: "printed" } }));
+      sent.resolve(answer(refundOf()));
 
       await expect.poll(() => receipt(el)).not.toBeNull();
       if (order === "after") news(stream);
@@ -180,7 +180,7 @@ describe("Refund on a finished table's reopened bill", () => {
       expect(window(el)).toBeNull();
       expect(own(el)).toBeNull();
       expect(banner(el)).toBeNull();
-      expect(said(el)).toBe("Refunded €20.00 to the card. The corrected receipt is printing.");
+      expect(said(el)).toBe("Refunded €20.00 to the card.");
       emit(receipt(el)!, "back-to-find-bill");
       await expect.poll(() => billsShown(el)).toBe(true);
     },
@@ -499,37 +499,7 @@ describe("Refund on a finished table's reopened bill", () => {
     expect(line(el)).toBeNull();
   });
 
-  const invoice = { emailAvailable: true, printers: [], correctionDue: { fullInvoice: true } };
-  const emailed = { way: "emailed", recipient: "acme@example.com" } as const;
   it.each<[string, Partial<BillRefundView>, BillRefundResult["receipt"], object | null, string]>([
-    [
-      "by card, emailed",
-      {},
-      emailed,
-      {},
-      "Refunded €20.00 to the card. The corrected receipt is being emailed to acme@example.com.",
-    ],
-    [
-      "in cash, printed",
-      { method: "cash" },
-      { way: "printed" },
-      {},
-      "Refunded €20.00 in cash. The corrected receipt is printing.",
-    ],
-    [
-      "outside Waitron, printed as an invoice",
-      { method: "outside_waitron" },
-      { way: "printed" },
-      { getInvoiceDeliveryOptions: vi.fn().mockResolvedValue(invoice) },
-      "Refunded €20.00 outside Waitron. The corrected invoice is printing.",
-    ],
-    [
-      "by card, emailed as an invoice, when the ways to send it could not be read",
-      {},
-      emailed,
-      { getInvoiceDeliveryOptions: vi.fn().mockRejectedValue(new Error("down")) },
-      "Refunded €20.00 to the card. The corrected invoice is being emailed to acme@example.com.",
-    ],
     [
       "by card, without the box saying where the document went",
       {},
@@ -544,9 +514,8 @@ describe("Refund on a finished table's reopened bill", () => {
       { getFiledTicket: vi.fn().mockRejectedValue(new Error("down")) },
       "Refunded €20.00 to the card. Receipt could not print.",
     ],
-  ])("says above the receipt how it was refunded: %s", async (name, refund, went, over, words) => {
+  ])("says above the receipt how it was refunded: %s", async (_, refund, went, over, words) => {
     overpaidWithBooking();
-    if (name.includes("could not be read")) box.bill = { ...box.bill, invoiceType: "F1" };
     const { el, api } = await openFromBills({
       refundBillPayment: vi.fn(async () => {
         closedByRefund();

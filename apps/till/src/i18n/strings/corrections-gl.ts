@@ -22,7 +22,6 @@ export const galicianCorrections = {
   "bill_refund.done_cash": "Devoltos {amount} en efectivo.",
   "bill_refund.done_outside": "Devoltos {amount} fóra de Waitron.",
   "bill_refund.done_terminal": "Rexistrouse a devolución de {amount} feita no datáfono.",
-  "bill_refund.correction_emailing": "A corrección envíase por correo a {address}.",
   "bill_refund.tip_on_advance":
     "Parte do pagado de máis ten o seu propio tícket e non se pode deixar de propina.",
   "bill_refund.excess_on_advance": "O importe de máis corresponde a un pagamento a conta.",

@@ -628,10 +628,8 @@ export type ZeroCloseResult = TillSaleResult & { correction?: ClosingCorrection 
 export interface BillRefundResult {
   refund: BillRefundView;
   balance: BillBalance;
-  /** What the box did with the document this refund issued; `listed` is under Alerts, with the
-   * sale of a correction. */
-  receipt?:
-    { way: "emailed"; recipient: string } | { way: "printed" } | { way: "listed"; saleId?: string };
+  /** The correction this refund issued, when it is under Alerts as not delivered. */
+  receipt?: { way: "listed"; saleId: string };
   /** This refund had already ended, completed or failed, before this send of the same press; false
    * when this send carried on a pending one. Always true from `refundIn`, even for a pending one. */
   replayed: boolean;

@@ -301,7 +301,7 @@ export interface BillRefunding extends PayingOrder {
     balance: BillBalance;
     current: () => boolean;
     cashReturned?: string;
-    undelivered?: Extract<BillRefundResult["receipt"], { way: "listed" }>;
+    undelivered?: BillRefundResult["receipt"];
     /** Whose money made up `cashReturned`. */
     repaid?: RepaidPart[];
   };

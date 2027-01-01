@@ -7,17 +7,15 @@ import type {
   TillSaleResult,
 } from "../api/payments-api.js";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
-import { READ_LIMIT_MS } from "../api/till-request.js";
 import type { TillApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus, type RefundSubmission } from "../state/bill-payment.js";
 import { overpaidOf, refundNeed, type RefundRight } from "../state/bill-state.js";
-import { NO_WAY, UNSENT, documentDue, documentOf } from "../state/close-paid-bill.js";
+import { NO_WAY, UNSENT, documentOf } from "../state/close-paid-bill.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readPendingTicket } from "../state/items-paid.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import type { BillRefunding } from "../state/till-app-types.js";
-import { withinLimit } from "../state/write-answer.js";
 import {
   refundedText,
   refundLeftToSay,
@@ -58,15 +56,6 @@ export function billRefunding(
   };
 }
 
-const chosenAddress = ({ receipt: chosen }: BillRefunding) =>
-  typeof chosen === "object" && chosen.medium === "email" ? chosen.recipient : undefined;
-
-/** Where the box emailed the corrected receipt, unless that is the address staff saw. */
-function emailedElsewhere(open: BillRefunding, did: BillRefundResult["receipt"]) {
-  const shown = chosenAddress(open);
-  return did?.way === "emailed" && did.recipient !== shown ? did.recipient : undefined;
-}
-
 export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): string | undefined {
   const { hasTicket, takenOffBy, saleId } = payment;
   // Only a reopened bill holds too much, and its payments' own receipts refuse a refund.
@@ -82,9 +71,8 @@ export function refundReceiptRequest(
   split?: true,
 ) {
   if (!receipt || receipt === "none") return {};
-  if (deliveryOptions?.bookingCorrections)
-    return split || deliveryOptions.bookingCorrections[paymentId] ? { receipt } : {};
-  return deliveryOptions?.correctionDue ? { receipt } : {};
+  const corrections = deliveryOptions?.bookingCorrections;
+  return corrections && (split || corrections[paymentId]) ? { receipt } : {};
 }
 
 const printerFault = (equipment: DeviceEquipment | null, full: boolean) =>
@@ -93,50 +81,29 @@ const printerFault = (equipment: DeviceEquipment | null, full: boolean) =>
     full ? "document.no_receipt_printer_assigned_invoice" : "document.no_receipt_printer_assigned",
   );
 
-/** Sends what the refund leaves due and the box did not; resolves to what became of the document. */
-export async function deliverAfterRefund(
+/** Prints what the refund leaves due and the box did not. */
+export function deliverAfterRefund(
   open: BillRefunding,
   prior: BillBalance | null | undefined,
   { balance, receipt: did }: BillRefundResult,
-  app: Pick<RefundHost, "documentDelivery">,
-  { operatorSession, mayPrintReceipt }: RefundActions,
-): Promise<BillRefundResult["receipt"]> {
-  const { documentDelivery } = app;
-  const correctionDue = open.deliveryOptions?.correctionDue;
-  if (open.receipt || correctionDue || did) documentDelivery.payEmail.clear(open.billId);
+  { documentDelivery }: Pick<RefundHost, "documentDelivery">,
+  { mayPrintReceipt }: RefundActions,
+): void {
+  if (open.receipt || did) documentDelivery.payEmail.clear(open.billId);
   const settled = prior && prior.status !== "settled" && balance.status === "settled";
-  const recipient = correctionDue ? undefined : chosenAddress(open);
-  if (recipient && settled) {
-    documentDelivery.payEmail.set(open.billId, recipient, operatorSession);
-    const send = async () => documentDelivery.printOwedReceipt(open.billId);
-    return (await withinLimit(send, READ_LIMIT_MS)) ? undefined : { way: "listed" };
-  }
-  const windowSays = did?.way === "listed" && tellsUndelivered(open, mayPrintReceipt);
+  const windowSays = did && tellsUndelivered(open, mayPrintReceipt);
   if (settled) void documentDelivery.printOwedReceipt(open.billId, true, { says: !windowSays });
-  return did;
 }
 
-/** A saved refund: what it gave back, in words, and its document's kind, if the box has said. */
-export type RefundDid = BillRefundResult & { said: string; fullInvoice: boolean | undefined };
-
-export const refundDidOf = (
-  open: BillRefunding,
-  result: BillRefundResult,
-  refunded: RefundNotice,
-): RefundDid => ({
-  ...result,
-  said: refundedText({ ...refunded, emailedTo: undefined }),
-  fullInvoice: open.deliveryOptions?.correctionDue?.fullInvoice,
-});
+/** A saved refund, with what it gave back in words. */
+export type RefundDid = BillRefundResult & { said: string };
 
 export function refundNoticeOf(
   open: BillRefunding,
-  { refund, receipt }: Pick<BillRefundResult, "refund" | "receipt">,
-  prior?: BillBalance | null,
+  { refund }: Pick<BillRefundResult, "refund">,
 ): RefundNotice {
   return {
     id: refund.id,
-    emailedTo: prior?.saleId ? emailedElsewhere(open, receipt) : undefined,
     state: refund.state,
     returned: refund.returned,
     ...(refund.refusalReason === "provider_balance_unavailable"
@@ -167,10 +134,8 @@ function undeliveredText(
   mayPrint: boolean,
   equipment: DeviceEquipment | null,
 ): string {
-  const { receipt: chosen, deliveryOptions } = open;
-  const document = ticket
-    ? documentOf(ticket)
-    : documentDue(deliveryOptions?.correctionDue ?? { fullInvoice: false });
+  const { receipt: chosen } = open;
+  const document = ticket ? documentOf(ticket) : "receipt";
   const full = document !== "receipt";
   const unsent = t(UNSENT[document]);
   if (!mayPrint) {
@@ -191,14 +156,13 @@ function undeliveredText(
 export async function undeliveredDocument(
   open: BillRefunding,
   prior: BillBalance | null | undefined,
-  delivered: ReturnType<typeof deliverAfterRefund>,
+  did: BillRefundResult["receipt"],
   refunded: string,
   app: RefundHost,
   actions: RefundActions,
 ) {
   const { api, operatorSession, mayPrintReceipt: mayPrint } = actions;
-  const did = await delivered;
-  if (did?.way !== "listed" || !tellsUndelivered(open, mayPrint)) return {};
+  if (!did || !tellsUndelivered(open, mayPrint)) return {};
   const bookingSaleId = !prior?.saleId && did.saleId;
   const ticket = bookingSaleId
     ? await api.getTransactionReceipt(bookingSaleId).catch(() => null)
@@ -209,10 +173,12 @@ export async function undeliveredDocument(
   if (ticket === null || moved) return { why, moved };
   const saleId = did.saleId;
   const printer = app.equipment()?.roles.find(({ role }) => role === "receipt")?.resolved;
-  const send = () =>
-    saleId ? api.reprintTransaction(saleId, undefined, printer!.id) : api.printReceipt(open.billId);
-  const print = printer?.available &&
-    (saleId || (prior && !prior.saleId)) && { print: { on: printer.name, send } };
+  const print = printer?.available && {
+    print: {
+      on: printer.name,
+      send: () => api.reprintTransaction(saleId, undefined, printer.id),
+    },
+  };
   const show = (startsSale = false) =>
     app.showDocument(open.billId, ticket, {
       surface: open.surface,
