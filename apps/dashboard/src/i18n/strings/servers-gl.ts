@@ -86,9 +86,9 @@ export const galicianServers = {
   "servers.reset_spare_explanation":
     "Ao borrar este servidor, retírase do local. Despois poderás engadilo de novo como reserva.",
   "servers.reset_download":
-    "O servidor principal anterior pode ter datos que este non ten. Descárgaos de {address} antes de borralo e reutilizalo.",
+    "O servidor principal anterior pode ter rexistros de facturación e horas traballadas que este servidor non ten. Descárgaos de {address} antes de borralo e reutilizalo.",
   "servers.reset_download_no_address":
-    "O servidor principal anterior pode ter datos que este non ten. Descárgaos da propia páxina do servidor principal anterior antes de borralo e reutilizalo.",
+    "O servidor principal anterior pode ter rexistros de facturación e horas traballadas que este servidor non ten. Descárgaos da propia páxina do servidor principal anterior antes de borralo e reutilizalo.",
   "servers.reset_loss_warning":
     "O servidor principal anterior aínda non devolveu todos os rexistros de facturación nin todas as horas traballadas. Antes de borrarse, tentará envialos unha vez máis. As súas bases de datos quedarán apartadas no propio servidor e deixarán de usarse.",
   "servers.reset_loss_confirm":

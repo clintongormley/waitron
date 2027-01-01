@@ -275,7 +275,8 @@ const catalanDownload: RestrictedDownloadWords = {
   throttled: (minutes) =>
     `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
   failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
-  heading: "Descarrega les factures i la jornada laboral",
+  heading:
+    "Descarrega les factures i la jornada laboral que potser el nou servidor principal no té",
   action: "Descarrega",
   insecure: "No es poden descarregar les factures i la jornada laboral amb una connexió HTTP.",
   wipeUnderWay:
@@ -303,7 +304,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       throttled: (minutes) =>
         `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
       failed: "Request unsuccessful, please try again.",
-      heading: "Download invoices and working hours",
+      heading: "Download invoices and working hours the new main box may not have",
       action: "Download",
       insecure: "The invoices and working hours cannot be downloaded over HTTP.",
       wipeUnderWay:
@@ -327,7 +328,8 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       throttled: (minutes) =>
         `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
-      heading: "Descargar facturas y horas de trabajo",
+      heading:
+        "Descargar facturas y horas de trabajo que quizá no tenga el nuevo servidor principal",
       action: "Descargar",
       insecure: "No se pueden descargar las facturas y las horas de trabajo por HTTP.",
       wipeUnderWay:
@@ -351,11 +353,12 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       throttled: (minutes) =>
         `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
       failed: "Eragiketak huts egin du, saiatu berriro.",
-      heading: "Deskargatu fakturak eta lan-orduak",
+      heading:
+        "Deskargatu Waitron zerbitzari nagusi berriak agian ez dituen fakturak eta lanorduak",
       action: "Deskargatu",
-      insecure: "Ezin dira fakturak eta lan-orduak HTTP bidez deskargatu.",
+      insecure: "Ezin dira fakturak eta lanorduak HTTP bidez deskargatu.",
       wipeUnderWay:
-        "Waitron zerbitzari honetako datuak ezabatzen ari dira. Jada ezin dira fakturak eta lan-orduak deskargatu.",
+        "Waitron zerbitzari honetako datuak ezabatzen ari dira. Jada ezin dira fakturak eta lanorduak deskargatu.",
       otherPage: "Deskarga-eskaera beste orri batetik iritsi da. Ez da ezer aldatu.",
       busy: "Waitron zerbitzari hau dagoeneko fitxategia sortzen ari da.",
       signInRefused:
@@ -366,7 +369,7 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       passkeyExpired: "Sarbide-gakoaren eskaera iraungi da. Ez da ezer aldatu.",
       passkeyCancelled: "Ez da amaitu sarbide-gakoarekin saioa hastea.",
       notPermitted:
-        "Kontu honek ezin ditu Waitron zerbitzari honetako fakturak eta lan-orduak deskargatu. Ez da ezer aldatu.",
+        "Kontu honek ezin ditu Waitron zerbitzari honetako fakturak eta lanorduak deskargatu. Ez da ezer aldatu.",
     },
     "gl-ES": {
       email: "Correo electrónico",
@@ -377,7 +380,8 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         (minutes === 1 ? "dun minuto" : "de " + minutes + " minutos") +
         ". Non se cambiou nada.",
       failed: "Non se puido completar a solicitude. Téntao de novo.",
-      heading: "Descarga as facturas e as horas de traballo",
+      heading:
+        "Descarga as facturas e as horas de traballo que quizais non teña o novo servidor principal",
       action: "Descarga",
       insecure: "Non se poden descargar as facturas e as horas de traballo por HTTP.",
       wipeUnderWay:

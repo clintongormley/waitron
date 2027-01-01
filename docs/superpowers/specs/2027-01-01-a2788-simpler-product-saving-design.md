@@ -8,7 +8,7 @@ carries the thirteenth, closing a variant's page the same way everywhere (part 7
 1. A variant is deleted only when somebody presses Delete on it. **This replaces "left out of the body, is deleted"** (`docs/developers/products.md`), which no owner decision was found for.
 2. The box refuses any field it doesn't know, from one list.
 3. Requests nothing sends go, and so does the older set of diet answers.
-4. Deleted products, menus and photos are no longer written in the activity log. No Dashboard page shows those records (an old box’s data workbook can list them), and they were meant for a history page that was never built.
+4. Deleted products, menus and photos are no longer written in the activity log. No Dashboard page shows those records, and they were meant for a history page that was never built.
 5. A variant keeps both windows: **Edit** inside the product, and **Open**, its own page.
 
 Unchanged: everything about VAT rates; the unique-name rule; a product on a live or scheduled menu can't be deleted; which fields a variant takes from its product.

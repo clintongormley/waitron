@@ -1043,7 +1043,7 @@ describe("the start check on a real start", () => {
     const base = `http://127.0.0.1:${httpPort()}`;
     const home = await (await fetch(base)).text();
     expect(home).not.toContain('action="/carry-on"');
-    expect(home).toContain("Download invoices and working hours");
+    expect(home).toContain("Download invoices and working hours the new main box may not have");
     expect((await fetch(base + "/carry-on", { method: "POST" })).status).toBe(404);
     expect(await (await fetch(base + "/api/node")).json()).toMatchObject({ acceptingSales: false });
   }, 60_000);

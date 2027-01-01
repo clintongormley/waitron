@@ -269,10 +269,10 @@ confirmar, marca que has descargado sus datos o que lo aceptas.
 
 Cuando haya devuelto sus registros de facturación y horas trabajadas, **Borrar y retirar** no pide
 marcar nada. El
-diálogo dice que puede que el servidor principal anterior tenga datos que este servidor no tiene
-e indica la dirección del servidor anterior cuando su fila tiene una: ábrela y
-[descarga esos datos](servers.md#handed-over) antes de confirmar, porque una vez empezado el borrado
-ya no se pueden descargar. Una línea de **ATENCIÓN** en el diálogo indica que los registros
+diálogo dice que puede que el servidor principal anterior tenga registros de facturación y horas
+trabajadas que este servidor no tiene e indica la dirección del servidor anterior cuando su fila
+tiene una: ábrela y [descárgalos](servers.md#handed-over) antes de confirmar, porque una vez
+empezado el borrado ya no se pueden descargar. Una línea de **ATENCIÓN** en el diálogo indica que los registros
 recuperados solo están en este servidor hasta que se haga una copia de seguridad. Cuando lo
 confirmes, la fila dice **Borrado solicitado**. El servidor principal anterior se borra y sale de la
 lista la próxima vez que esté encendido y pueda conectar con este servidor, y se reinicia en la
@@ -359,7 +359,7 @@ servidor principal.
 El envío a Hacienda continúa en el principal.
 
 Antes de que el servidor principal borre este servidor, usa **Descargar facturas y
-horas de trabajo**. Introduce el correo electrónico y la contraseña de un administrador, o de una
+horas de trabajo que quizá no tenga el nuevo servidor principal**. Introduce el correo electrónico y la contraseña de un administrador, o de una
 cuenta con **Gestionar servidores**, tal como estaban la última vez que este servidor llevó el local,
 y el código del autenticador si la cuenta lo usa, y elige **Descargar**. También puedes elegir
 **Entrar con llave de acceso** y usar una llave de acceso que esa cuenta tuviera entonces; el archivo se
@@ -367,7 +367,12 @@ descarga enseguida.
 El inicio de sesión con Google no funciona aquí. La pestaña **Facturas** del archivo lista los
 registros de facturación; su primera línea dice si son solo los que el principal no tenía o todos
 los que tiene este servidor. Si al principal le pueden faltar horas trabajadas, la pestaña
-**Horas de trabajo** lista esos días.
+**Horas de trabajo** lista los días desde justo antes del primer fichaje que falta hasta el último,
+y completo cualquier mes cerrado que toquen. Puede que el principal ya tenga algunos.
+
+Si la página no ofrece la descarga, este servidor aún no ha conectado con el nuevo principal desde
+que arrancó. Mantén los dos encendidos y conectados y vuelve a cargar la página: la descarga aparece
+cuando este servidor ha conectado con el nuevo principal.
 
 Cuando alguien elige **Borrar y retirar** en el servidor principal, este servidor se borra. La página lo indica entonces, y el servidor se reinicia en breve en la primera
 página de la configuración, listo para [volver a unirse como servidor de
@@ -386,7 +391,7 @@ entonces sus bases de datos en lugar de borrarlas, incluidos los registros que n
 Si la página indica que el servidor principal no ha podido guardar algunas de las horas trabajadas
 de este servidor, sus registros de facturación ya han llegado. Descarga los datos de este servidor
 antes de que nadie elija **Borrar y retirar** en el servidor principal: la pestaña **Horas de
-trabajo** del archivo lista los días que le faltan al principal. Reiniciar este servidor no sirve. El
+trabajo** del archivo incluye las horas que le faltan al principal. Reiniciar este servidor no sirve. El
 borrado aparta entonces las bases de datos de este servidor en lugar de borrarlas.
 
 Tras un traspaso de emergencia, si los servidores discrepan sobre un pago de la misma factura y la devolución de datos puede terminar, el nuevo servidor conserva sus cifras. En **Intervalos del traspaso**, abre **Diferencias de pago** para comparar los registros o descargar la hoja de cálculo. Si el servidor anterior aún estaba devolviendo parte de ese pago, los importes aparecen en **Avisos**. Si ambos servidores pidieron abrir el cajón por la misma devolución en efectivo, verás las dos anotaciones, pero la devolución cuenta una sola vez.

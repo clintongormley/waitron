@@ -87,9 +87,9 @@ export const catalanServers = {
   "servers.reset_spare_explanation":
     "Si esborres aquest servidor, es retirarà del local. Després el podràs tornar a afegir com a servidor de reserva.",
   "servers.reset_download":
-    "El servidor principal anterior pot tenir dades que aquest servidor no té. Descarrega-les des de {address} abans d’esborrar-lo i tornar-lo a fer servir.",
+    "El servidor principal anterior pot tenir registres de facturació i hores treballades que aquest servidor no té. Descarrega’ls des de {address} abans d’esborrar-lo i tornar-lo a fer servir.",
   "servers.reset_download_no_address":
-    "El servidor principal anterior pot tenir dades que aquest servidor no té. Descarrega-les des de la pàgina del servidor principal anterior abans d’esborrar-lo i tornar-lo a fer servir.",
+    "El servidor principal anterior pot tenir registres de facturació i hores treballades que aquest servidor no té. Descarrega’ls des de la pàgina del servidor principal anterior abans d’esborrar-lo i tornar-lo a fer servir.",
   "servers.reset_loss_warning":
     "El servidor principal anterior no ha retornat tots els seus registres de facturació ni totes les hores treballades. Abans d’esborrar-se, provarà d’enviar-los un cop més. Les seves bases de dades es conservaran apartades al servidor anterior, sense que es tornin a fer servir.",
   "servers.reset_loss_confirm":
@@ -167,9 +167,9 @@ export const valencianServers = {
   "servers.reset_spare_explanation":
     "Si esborres este servidor, es retirarà del local. Després el podràs tornar a afegir com a servidor de reserva.",
   "servers.reset_download":
-    "El servidor principal anterior pot tindre dades que este servidor no té. Descarrega-les des de {address} abans d’esborrar-lo i tornar-lo a fer servir.",
+    "El servidor principal anterior pot tindre registres de facturació i hores treballades que este servidor no té. Descarrega’ls des de {address} abans d’esborrar-lo i tornar-lo a fer servir.",
   "servers.reset_download_no_address":
-    "El servidor principal anterior pot tindre dades que este servidor no té. Descarrega-les des de la pàgina del servidor principal anterior abans d’esborrar-lo i tornar-lo a fer servir.",
+    "El servidor principal anterior pot tindre registres de facturació i hores treballades que este servidor no té. Descarrega’ls des de la pàgina del servidor principal anterior abans d’esborrar-lo i tornar-lo a fer servir.",
   "servers.reset_loss_warning":
     "El servidor principal anterior no ha retornat tots els seus registres de facturació ni totes les hores treballades. Abans d’esborrar-se, provarà d’enviar-los una vegada més. Les seues bases de dades es conservaran apartades en el servidor anterior, sense que es tornen a fer servir.",
   "servers.reset_loss_confirm":

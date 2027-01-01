@@ -274,9 +274,9 @@ servir, però les conserva. Abans de confirmar, marca que has descarregat les da
 aquest resultat.
 
 Quan ja hagin tornat els registres i les hores, **Esborra i treu del local** no demana marcar
-cap casella. El diàleg t’avisa que a l’antic hi pot haver dades que falten al nou i mostra
-l’adreça si consta a la fila. Obre-la i [descarrega les dades](servers.md#handed-over) abans
-de confirmar. Quan comenci l’esborrament ja no podràs descarregar-les. Si al diàleg veus **ATENCIÓ**, els registres
+cap casella. El diàleg t’avisa que a l’antic hi pot haver registres de facturació i hores treballades
+que falten al nou i mostra l’adreça si consta a la fila. Obre-la i [descarrega’ls](servers.md#handed-over) abans
+de confirmar. Quan comenci l’esborrament ja no podràs descarregar-los. Si al diàleg veus **ATENCIÓ**, els registres
 recuperats només són al nou fins que facis una còpia de seguretat.
 
 Quan confirmis, la fila indicarà que has demanat l’esborrament. Quan l’antic estigui encès i
@@ -361,14 +361,19 @@ Deixa el servidor encès mentre retorna els registres de facturació i les hores
 principal. El principal continua enviant registres a Hisenda.
 
 Abans que el principal esborri aquest servidor, fes servir **Descarrega les factures i la
-jornada laboral**. Escriu l’adreça electrònica i la contrasenya d’un administrador o d’un compte amb **Gestiona els servidors**
+jornada laboral que potser el nou servidor principal no té**. Escriu l’adreça electrònica i la contrasenya d’un administrador o d’un compte amb **Gestiona els servidors**
 que fossin vigents quan aquest servidor gestionava el local. Afegeix el codi d’autenticació si el
 compte en fa servir i tria **Descarrega**. També pots iniciar sessió amb una clau d’accés que
 el compte ja tingués llavors. El fitxer es descarrega de seguida. Aquí no pots entrar amb Google.
 
 La pestanya de factures mostra els registres de facturació. La primera línia indica si hi són
 tots o només els que faltaven al principal. Si al principal li poden faltar hores
-treballades, la pestanya **Jornada laboral** mostra aquests dies.
+treballades, la pestanya **Jornada laboral** mostra els dies des de just abans del primer fitxatge que
+falta fins a l’últim, i sencer qualsevol mes tancat que toquin. Potser el principal ja en té alguns.
+
+Si la pàgina no ofereix la descàrrega, aquest servidor encara no ha connectat amb el nou principal des que
+s’ha engegat. Deixa tots dos encesos i connectats i torna a carregar la pàgina. La descàrrega apareix quan
+aquest servidor ha connectat amb el nou principal.
 
 Quan algú tria **Esborra i treu del local** al principal, aquest servidor s’esborra.
 La pàgina t’ho indica i aviat torna a la configuració inicial per
@@ -384,8 +389,8 @@ al principal. L’antic apartarà les bases de dades, inclosos els registres que
 
 Si la pàgina diu que el principal no ha pogut desar algunes hores treballades, els registres
 de facturació ja hi han arribat. Descarrega les dades abans que ningú triï **Esborra i treu del local**.
-La pestanya **Jornada laboral** del fitxer mostra els dies que falten al principal. Reiniciar-lo no
-ho resol. Quan s’esborri, apartarà les bases de dades.
+La pestanya **Jornada laboral** del fitxer inclou les hores que falten al principal. Reiniciar-lo no
+ho resol. Quan s’esborri, apartarà les bases de dades en lloc d’esborrar-les.
 
 Després d’un traspàs d’emergència, si els servidors discrepen sobre un pagament de la mateixa factura i el retorn pot acabar, el servidor nou conserva les seves xifres. A **Intervals del traspàs**, obre **Diferències de pagament** per comparar els registres o descarregar el full de càlcul. Si el servidor anterior encara estava retornant part d’aquest pagament, els imports apareixen a **Avisos**. Si tots dos servidors han demanat obrir el calaix per la mateixa devolució en efectiu, veuràs els dos apunts, però la devolució compta una sola vegada.
 

@@ -61,7 +61,7 @@ by name, so the gate sends this to the owner.
 
 `docs/design/box-plain-pages.md`, approved 2 December (`pB-recovery-1280.png`, `pB-recovery-390.png`). No frame
 shows this page, so the built page is the design. No new drawing: the heading becomes "Download invoices and
-working hours" in six languages and the intro goes; the Invoices tab's first line still says which ones it
+working hours the new main box may not have" in six languages and the intro goes; the Invoices tab's first line still says which ones it
 lists. Lane P reads the page and the open file before the push. The PR carries `Design rule change:` lines for
 lines 78, 82, 84 and 85.
 

@@ -8429,8 +8429,8 @@ split or a move may have changed since.
 ## A box reaches another box only over https or on this machine
 
 The queue item BOX-TO-BOX-HTTPS-ONLY (2026-11-24) asked to refuse plain http between boxes outside
-development, because returned invoice records, and then also the old box's workbook (customers' names and tax numbers),
-travelled between boxes. The lane built the rule `WAITRON_MANAGEMENT_ORIGIN` follows instead,
+development, because returned invoice records travel between boxes, as the old box's workbook
+(customers' names and tax numbers) then did. The lane built the rule `WAITRON_MANAGEMENT_ORIGIN` follows instead,
 https or plain http at a loopback host, in every environment, and the watcher cleared it. A box's own
 contact address is built from that origin (`ownContactUrl(config.managementOrigin, …)`), so no box,
 development ones included, advertises plain http at a network address. The development-only version

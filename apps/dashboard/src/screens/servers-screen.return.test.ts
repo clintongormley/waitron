@@ -325,7 +325,7 @@ describe("Wipe and remove", () => {
       "Wiping this box removes it from the venue, after which you can re-add it as a spare.",
     );
     expect(lineIn(el, "reset-download")).toBe(
-      "The old main box may hold data that this box does not have. You should download that data from https://old.venue.example before wiping and reusing it.",
+      "The old main box may hold invoice records and working hours that this box does not have. You should download them from https://old.venue.example before wiping and reusing it.",
     );
     expect(dialog(el, "reset").textContent).not.toMatch(/Machine|will be lost/);
   });
@@ -334,7 +334,7 @@ describe("Wipe and remove", () => {
     const el = await mount(stubApi(afterEmergency));
     await openAction(el, "reset");
     expect(lineIn(el, "reset-download")).toBe(
-      "The old main box may hold data that this box does not have. You should download that data from https://old.venue.example before wiping and reusing it.",
+      "The old main box may hold invoice records and working hours that this box does not have. You should download them from https://old.venue.example before wiping and reusing it.",
     );
     const link = dialog(el, "reset").querySelector<HTMLAnchorElement>(
       "[data-test=reset-download] a",
@@ -375,7 +375,7 @@ describe("Wipe and remove", () => {
     await openAction(el, "reset");
     const line = lineIn(el, "reset-download");
     expect(line).toBe(
-      "The old main box may hold data that this box does not have. You should download that data from the old main box's own page before wiping and reusing it.",
+      "The old main box may hold invoice records and working hours that this box does not have. You should download them from the old main box's own page before wiping and reusing it.",
     );
     expect(line).not.toContain("No address");
     expect(dialog(el, "reset").querySelector("[data-test=reset-download] a")).toBeNull();
@@ -394,7 +394,7 @@ describe("Wipe and remove", () => {
     );
     await openAction(el, "reset");
     expect(lineIn(el, "reset-download")).toBe(
-      "The old main box may hold data that this box does not have. You should download that data from old.venue.example:8443 before wiping and reusing it.",
+      "The old main box may hold invoice records and working hours that this box does not have. You should download them from old.venue.example:8443 before wiping and reusing it.",
     );
     expect(dialog(el, "reset").querySelector("[data-test=reset-download] a")).toBeNull();
   });
@@ -410,14 +410,14 @@ describe("Wipe and remove", () => {
     ["an emergency switch", "emergency"],
     ["no recorded handover", null],
   ] as const)(
-    "after %s, says the old box may hold data and to download it first",
+    "after %s, says the old box may hold invoices and hours, and to download them first",
     async (_, returnScenario) => {
       const el = await mount(
         stubApi(listingWith({ removable: true, canReset: true, returnScenario })),
       );
       await openAction(el, "reset");
       expect(lineIn(el, "reset-download")).toBe(
-        "The old main box may hold data that this box does not have. You should download that data from https://old.venue.example before wiping and reusing it.",
+        "The old main box may hold invoice records and working hours that this box does not have. You should download them from https://old.venue.example before wiping and reusing it.",
       );
     },
   );
@@ -559,7 +559,7 @@ describe("Wipe and remove when the return cannot complete", () => {
       "The old main box has not returned all its invoice records and working hours. Before it wipes itself it tries once more to send them; then its databases are set aside on it instead of deleted, and are no longer used.",
     );
     expect(lineIn(el, "reset-download")).toBe(
-      "The old main box may hold data that this box does not have. You should download that data from https://old.venue.example before wiping and reusing it.",
+      "The old main box may hold invoice records and working hours that this box does not have. You should download them from https://old.venue.example before wiping and reusing it.",
     );
     const lines = [...dialog(el, "reset").querySelectorAll("[data-test]")].map((node) =>
       node.getAttribute("data-test"),

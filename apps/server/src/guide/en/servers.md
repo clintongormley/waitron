@@ -248,9 +248,9 @@ instead of deleted, and are no longer used. Tick that you have downloaded its da
 accept this, before you confirm.
 
 Once its invoice records and working hours are back, **Wipe and remove** needs no tick. The dialog says the old
-main box may hold data that this box does not have and gives the old box's address when its row
-has one: open it and [download that data](servers.md#handed-over) before you confirm, because once
-the wipe starts it can no longer be downloaded. A **CAUTION** line in the dialog means the recovered
+main box may hold invoice records and working hours that this box does not have and gives the old
+box's address when its row has one: open it and [download them](servers.md#handed-over) before you
+confirm, because once the wipe starts they can no longer be downloaded. A **CAUTION** line in the dialog means the recovered
 records exist only on this box until a backup is made. Once you confirm, the row says
 **Wipe asked**. The old main box wipes itself and leaves the list the next time it is on and can
 reach this box, then restarts on setup's first page:
@@ -326,15 +326,20 @@ handover on the spare.
 Keep this box running while it returns its invoice records and working hours to the main box. Filing with the tax
 agency continues on the main box.
 
-Before the main box wipes this box, use **Download invoices and
-working hours**. Enter the
+Before the main box wipes this box, use **Download invoices and working hours the new main
+box may not have**. Enter the
 email and password of an administrator, or of an account with **Manage boxes**, as they were when
 this box last ran the venue, and the authenticator code if the account uses one, then choose
 **Download**. Or choose **Sign in with a passkey** and use a passkey that account had then; the file
 then downloads straight away. Google sign-in does not work here. The file's **Invoices** tab lists the invoice
 records; its first line says whether they are only those the main box did not have or every one this
 box holds. If the main box may lack any working
-hours, a **Working hours** tab lists those days.
+hours, a **Working hours** tab lists the days from just before the first missing entry to the last,
+and the whole of any closed month they touch. The main box may already have some of them.
+
+If the page has no download, this box has not yet reached the new main box since it started. Keep
+both boxes switched on and connected, then reload the page: the download appears once this box has
+reached the new main box.
 
 When someone chooses **Wipe and remove** on the main box, this box wipes itself. The
 page then says so, and the box restarts shortly on setup's first page, ready to [join again as a
@@ -351,7 +356,7 @@ not return.
 
 If the page says the main box could not store some of this box's working hours, its invoice
 records are back. Download this box's data before anyone chooses **Wipe and remove** on the main
-box: the file's **Working hours** tab lists the days the main box lacks. Restarting this box does
+box: the file's **Working hours** tab includes the hours the main box lacks. Restarting this box does
 not help. The wipe then sets this box's databases aside instead of deleting them.
 
 After an emergency switch, the new box keeps its figures when the two boxes disagree about a payment on the same invoice and the return can finish. Open **Payment differences** in **Handover intervals** to compare the two entries or download the spreadsheet. If the old box was still refunding part of that payment, the amounts are in **Alerts** instead. If both boxes asked to open a drawer for the same cash refund, the report shows both entries but the refund counts once.

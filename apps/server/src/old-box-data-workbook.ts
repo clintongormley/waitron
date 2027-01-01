@@ -131,9 +131,9 @@ async function wholeChains(db: Database, seats: readonly Seat[]): Promise<Unretu
 }
 
 /**
- * The venue's own working-time export of the days that hold an entry the main box lacks: every day
- * when its summary is missing or cannot be read. It starts a day earlier, for a shift that began the
- * evening before. Undefined when no entry is lacking. People clock in whichever modules are on, so
+ * The venue's own working-time export, from the day before the first entry the main box lacks, for
+ * a shift that began that evening, to the day of the last; every day when its summary is missing or
+ * cannot be read. Undefined when no entry is lacking. People clock in whichever modules are on, so
  * the exporter comes from every module.
  */
 async function hoursSheet(

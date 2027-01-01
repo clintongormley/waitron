@@ -1010,7 +1010,7 @@ describe("the restricted page after the main box asks this box to reset", () => 
 describe("the restricted page's download section", () => {
   const DOWNLOAD = {
     "en-GB": {
-      heading: "Download invoices and working hours",
+      heading: "Download invoices and working hours the new main box may not have",
       email: "Email",
       password: "Password",
       totp: "Authenticator code",
@@ -1033,7 +1033,8 @@ describe("the restricted page's download section", () => {
       failed: "Request unsuccessful, please try again.",
     },
     "es-ES": {
-      heading: "Descargar facturas y horas de trabajo",
+      heading:
+        "Descargar facturas y horas de trabajo que quizá no tenga el nuevo servidor principal",
       email: "Correo electrónico",
       password: "Contraseña",
       totp: "Código del autenticador",
