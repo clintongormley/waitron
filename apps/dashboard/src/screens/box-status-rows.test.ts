@@ -638,7 +638,7 @@ describe("boxStatusRows", () => {
     };
     const { rows } = boxStatusRows({ ...health, stream }, []);
     expect(row(rows, "bucket").line).toContain(
-      "Another box may be writing this venue's copy to Waitron Cloud.",
+      "Another box may have saved a file to this venue's live backup in Waitron Cloud. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a different backup location with Change location in Live backup.",
     );
   });
 
@@ -652,7 +652,7 @@ describe("boxStatusRows", () => {
     };
     const { rows } = boxStatusRows({ ...health, stream }, []);
     const bucket = row(rows, "bucket");
-    expect(bucket.line).toContain("copy program");
+    expect(bucket.line).toContain("This box couldn't run the live backup program.");
     expect(bucket.state).toBe("attention");
   });
 

@@ -145,7 +145,7 @@ export const basqueVenueSettings = {
   "venue_settings.tip_count": "{n} pertsona",
   "venue_settings.tip_sharing": "Nork jasotzen ditu eskupekoak",
   "venue_settings.no_clock_in": "Oraindik inork ez du sarrera erregistratu.",
-  "venue_settings.tips_label": "Eskaini eskupekoa emateko aukera salmenta-puntuko terminalean",
+  "venue_settings.tips_label": "Eskaini eskupekoa emateko aukera ordaindu aurretik",
   "venue_settings.tip_rates_label": "Iradokitako eskupekoak",
   "venue_settings.tip_rate": "Iradokitako {number}. eskupekoa",
   "venue_settings.tip_rate_invalid":

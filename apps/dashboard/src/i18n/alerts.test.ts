@@ -893,9 +893,15 @@ it("points the disk warning at the Box status page, in three sentences, in both 
 });
 
 it.each([
-  ["en-GB", "The live backup needs a new backup key."],
-  ["es-ES", "La copia en directo necesita una nueva clave de las copias."],
-])("explains why a copy stopped for a missing backup key in %s", (locale, message) => {
+  [
+    "en-GB",
+    "Live backups have stopped because this box's backup key is an old type. You can keep selling. Change the backup key in Keys and backup check to restart live backups. If you don't have a master key yet, make one first.",
+  ],
+  [
+    "es-ES",
+    "Las copias en directo se han detenido porque la clave de las copias de este servidor es de un tipo antiguo. Puedes seguir vendiendo. Cambia la clave de las copias en Claves y comprobación para reanudar las copias en directo. Si aún no tienes clave maestra, crea una primero.",
+  ],
+])("explains why a copy stopped for an old backup key in %s", (locale, message) => {
   expect(alertMessage("backup.stream_stopped", { numberedKeyRequired: true }, locale)).toBe(
     message,
   );
@@ -934,14 +940,14 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_paused",
       {},
-      "The copy to the spare box is paused: this box could not reach the spare for so long that it stopped copying to protect its disk. Sales continue.",
-      "La copia en el servidor de reserva está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
+      "The copy to the spare box is paused. Copying has been paused to prevent this box's disk from filling up. Ensure that both boxes are on and connected to the network. Copying will restart automatically.",
+      "La copia en el servidor de reserva está en pausa. La copia se ha pausado para evitar que se llene el disco de este servidor. Comprueba que los dos servidores estén encendidos y conectados a la red. La copia se reanudará automáticamente.",
     ],
     [
       "backup.stream_bucket_unusable",
       {},
-      "The spare box is not receiving the restaurant's data: this box cannot reach it, or the spare is refusing this box. Sales continue.",
-      "El servidor de reserva no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor. Las ventas continúan.",
+      "The spare box isn't receiving this venue's data. This box can't contact the spare box, or the spare box is refusing this box. You can keep selling. Ensure that both boxes are on and connected to the network; copying will restart automatically.",
+      "El servidor de reserva no está recibiendo los datos de este local. Este servidor no puede contactar con el servidor de reserva, o el servidor de reserva lo está rechazando. Puedes seguir vendiendo. Comprueba que los dos servidores estén encendidos y conectados a la red; la copia se reanudará automáticamente.",
     ],
     [
       "backup.disabled",
@@ -952,20 +958,20 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_stopped",
       { reason: "start_failed" },
-      "The copy to the spare box is not running, so new changes are not reaching the spare box. Sales continue. The box could not start the copy.",
-      "La copia en el servidor de reserva no está en marcha, así que los cambios nuevos no llegan al servidor de reserva. Las ventas continúan. El servidor no ha podido iniciar la copia.",
+      "The copy to the spare box is not running. New changes aren't being saved to the spare box. The live backup failed to start. Restart live backups with Start the copy again, in Backups.",
+      "La copia en el servidor de reserva no está en marcha. Los cambios nuevos no se están guardando en el servidor de reserva. La copia en directo no se ha podido iniciar. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_refused",
       {},
-      "The copy to the spare box was refused. No new changes from this box are reaching it.",
-      "Se ha rechazado la copia en el servidor de reserva. No le llegan cambios nuevos de este servidor.",
+      "This box has stopped copying to the spare box. No new changes from this box are reaching it.",
+      "Este servidor ha dejado de copiar en el servidor de reserva. No le llegan cambios nuevos de este servidor.",
     ],
     [
       "backup.stream_settings_unusable",
       {},
-      "The copy to the spare box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
-      "La copia en el servidor de reserva no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+      "The copy to the spare box has not started. This box couldn't use its own settings for copying to the spare box. You can keep selling, but new changes aren't being saved to the spare box. Restarting this box won't fix this.",
+      "La copia en el servidor de reserva no se ha iniciado. Este servidor no ha podido usar sus propios ajustes para copiar en el servidor de reserva. Puedes seguir vendiendo, pero los cambios nuevos no se están guardando en el servidor de reserva. Reiniciar este servidor no lo arreglará.",
     ],
   ])("words %s for the spare, never naming a bucket or the internet", (code, params, en, es) => {
     expect(alertMessage(code, { ...params, toSpare: true }, "en")).toBe(en);
@@ -973,26 +979,28 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     for (const text of [en, es]) expect(text).not.toMatch(/bucket|internet/i);
   });
 
-  it("explains why old copies remain and when Waitron checks again", () => {
+  it("names the affected destination and qualifies the daily retry while copying", () => {
     for (const lang of ["en", "es"] as const) {
       const bucket = alertMessage("backup.stream_retention_blocked", {}, lang);
-      expect(bucket).toContain(
-        lang === "en" ? "marker could not be found" : "no se ha encontrado su marcador",
-      );
-      expect(bucket).toContain(lang === "en" ? "old copies" : "copias antiguas");
       const spare = alertMessage("backup.stream_retention_blocked", { toSpare: true }, lang);
-      expect(spare).toContain(lang === "en" ? "spare box" : "servidor de reserva");
+      const cloud = alertMessage("backup.stream_retention_blocked", { toCloud: true }, lang);
+      expect(bucket).toContain(
+        lang === "en"
+          ? "Old live backups couldn't be deleted from the backup location"
+          : "No se han podido borrar las copias en directo antiguas de la ubicación de la copia de seguridad",
+      );
       expect(spare).toContain(
-        lang === "en" ? "marker could not be found" : "no se ha encontrado su marcador",
+        lang === "en"
+          ? "Old copies couldn't be deleted from the spare box"
+          : "No se han podido borrar las copias antiguas del servidor de reserva",
       );
       expect(spare).not.toMatch(/bucket|internet|contact support|switched on|encendido/i);
-      for (const text of [bucket, spare]) {
+      for (const text of [bucket, spare, cloud]) {
         expect(text).toContain(
           lang === "en"
-            ? "daily while the copy is running normally."
-            : "cada día mientras la copia funciona con normalidad.",
+            ? "This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status."
+            : "Esto no detiene las copias nuevas, y las copias que ya tienes están a salvo. Este servidor lo volverá a intentar cada día mientras la copia esté en marcha. Si el mensaje sigue, reinicia este servidor desde Estado del servidor.",
         );
-        expect(text).not.toMatch(/Restart the box|Reiniciar el servidor/);
       }
     }
   });
@@ -1001,56 +1009,56 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
     [
       "backup.stream_refused",
       "pointer_changed",
-      "“Change location” in Backups only if",
-      "«Cambiar la ubicación» en Copias de seguridad solo si",
+      "If this box still serves your venue, configure a new backup location",
+      "Si este servidor sigue atendiendo el local, configura una ubicación nueva",
     ],
     [
       "backup.stream_refused",
       "pointer_newer_term",
-      "Restarting this box will not resume it",
-      "aunque reinicies el servidor",
+      "restarting this box won't restart them",
+      "no se reanudarán aunque lo reinicies",
     ],
     [
       "backup.stream_settings_unusable",
       "folder_in_use",
-      "The live backup has not started because this folder in your backup location holds a copy Waitron cannot use.",
-      "La copia en directo no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+      "The live backup has not started. The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location in Live backup to start live backups.",
+      "La copia en directo no se ha iniciado. La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» en Copia en directo para iniciar las copias en directo.",
     ],
     [
       "backup.stream_stopped",
       "litestream_unavailable",
-      "Sales continue. The box could not run the copy program.",
-      "Las ventas continúan. El servidor no ha podido ejecutar el programa de copia.",
+      "New changes aren't being saved to your backup location. This box couldn't run the live backup program. Restart live backups with Start the copy again, in Backups.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. Este servidor no ha podido ejecutar el programa de copia en directo. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_stopped",
       "supervisor_failed",
-      "Sales continue. The copy service failed.",
-      "Las ventas continúan. Ha fallado el servicio de copia.",
+      "New changes aren't being saved to your backup location. The live backup program failed. Restart live backups with Start the copy again, in Backups.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. El programa de copia en directo ha fallado. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_stopped",
       "reseal_required",
-      "Sales continue. The box could not prepare the recovery data.",
-      "Las ventas continúan. El servidor no ha podido preparar los datos de recuperación.",
+      "New changes aren't being saved to your backup location. This box couldn't save the locked copy of its keys and settings. Live backups will restart automatically once that copy is saved.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. Este servidor no ha podido guardar la copia cifrada de sus claves y ajustes. Las copias en directo se reanudarán automáticamente cuando se guarde.",
     ],
     [
       "backup.stream_stopped",
       "no_membership",
-      "Sales continue. The box has no record linking it to this venue.",
-      "Las ventas continúan. El servidor no tiene un registro que lo vincule a este local.",
+      "New changes aren't being saved to your backup location. This box has no record linking this box to this venue.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. Este servidor no tiene ningún registro que lo vincule a este local.",
     ],
     [
       "backup.stream_stopped",
       "pointer_missing",
-      "Sales continue. The box could not find or create the copy marker.",
-      "Las ventas continúan. El servidor no ha podido encontrar ni crear el marcador de la copia.",
+      "New changes aren't being saved to your backup location. The file that marks the current copy couldn't be found or saved. Restart live backups with Start the copy again, in Backups.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. No se ha podido encontrar ni guardar el archivo que marca la copia actual. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
     ],
     [
       "backup.stream_stopped",
       "unknown_reason",
-      /^The live backup is stopped\. New changes are not reaching it\. Sales continue\.$/,
-      /^La copia en directo está detenida\. Los cambios nuevos no llegan a la ubicación de la copia de seguridad\. Las ventas continúan\.$/,
+      /^The live backup is stopped\. New changes aren't being saved to your backup location\.$/,
+      /^La copia en directo está detenida\. Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad\.$/,
     ],
   ])("explains %s with reason %s in both languages", (code, reason, en, es) => {
     expect(alertMessage(code, { reason }, "en")).toMatch(en);
@@ -1060,13 +1068,13 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
   it.each([
     [
       "en",
-      "New changes are not reaching it. Sales continue.",
-      "The box could not prepare the recovery data.",
+      "New changes aren't being saved to your backup location.",
+      "This box couldn't save the locked copy of its keys and settings. Live backups will restart automatically once that copy is saved.",
     ],
     [
       "es",
-      "Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan.",
-      "El servidor no ha podido preparar los datos de recuperación.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad.",
+      "Este servidor no ha podido guardar la copia cifrada de sus claves y ajustes. Las copias en directo se reanudarán automáticamente cuando se guarde.",
     ],
   ])("names the stopped copy’s consequences and cause in %s", (lang, consequence, cause) => {
     const message = alertMessage("backup.stream_stopped", { reason: "reseal_required" }, lang);
@@ -1076,8 +1084,8 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
   });
 
   it.each([
-    ["reseal_required", "recovery data", "datos de recuperación"],
-    ["pointer_missing", "find or create the copy marker", "encontrar ni crear el marcador"],
+    ["reseal_required", "locked copy of its keys", "copia cifrada de sus claves"],
+    ["pointer_missing", "file that marks the current copy", "archivo que marca la copia actual"],
   ])("explains %s for a stopped spare copy", (reason, en, es) => {
     for (const [lang, cause] of [
       ["en", en],
@@ -1094,13 +1102,13 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
   it.each([
     [
       "pointer_changed",
-      "Another box may be writing the copy to the spare. If this box restarts, it can take over the copy from the other box.",
-      "Puede que otro servidor esté copiando los datos al servidor de reserva. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
+      "Another box may have saved a file to the spare box. Copying from this box has been paused to avoid overwriting the other box's files. If this box still serves your venue, restart this box from Box status to restart copying.",
+      "Puede que otro servidor haya guardado un archivo en el servidor de reserva. La copia desde este servidor se ha pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, reinícialo desde Estado del servidor para reanudar la copia.",
     ],
     [
       "pointer_newer_term",
-      "Restarting this box will not resume it",
-      "aunque reinicies el servidor",
+      "Another box may have taken over from this one. Copying from this box to the spare box has been paused, and restarting this box won't restart copying.",
+      "Puede que otro servidor haya tomado el relevo de este. La copia desde este servidor al de reserva se ha pausado y no se reanudará aunque lo reinicies.",
     ],
   ])("gives the matching spare refusal reason for %s", (reason, en, es) => {
     const params = { reason, toSpare: true };
@@ -1110,10 +1118,10 @@ describe("the copy when it goes to the spare box, not the owner's bucket", () =>
 
   it("keeps the backup location wording when the copy goes to a bucket", () => {
     expect(alertMessage("backup.stream_behind", { minutes: 20 }, "en")).toBe(
-      "The live backup is 20 minutes behind: your most recent sales are not in it yet. Sales continue.",
+      "The live backup is 20 minutes behind. The latest changes on this box, including sales, may not be in the live backup yet. The live backup will catch up automatically. If the delay keeps growing, check this box's internet connection.",
     );
     for (const [code, wording] of [
-      ["backup.stream_paused", /your backup location/],
+      ["backup.stream_paused", /both this box and the backup location are online/],
       ["backup.stream_bucket_unusable", /^Your backup location/],
       ["backup.disabled", /the live backup/],
     ] as const) {
@@ -1137,7 +1145,7 @@ describe("a backup destination named in words", () => {
     },
     es: {
       overdue: "Las copias de seguridad … están atrasadas.",
-      failed: "La última copia de seguridad … falló.",
+      failed: "La última copia de seguridad … ha fallado.",
     },
     "gl-ES": {
       overdue: "As copias de seguridade … van con atraso.",
@@ -1209,7 +1217,7 @@ describe("a backup destination named in words", () => {
   it("words each reason a destination is reported, in five languages", () => {
     const REASONS: Record<Locale, { unchecked: string; noneYet: string; cloudEnded: string }> = {
       en: {
-        unchecked: "Backups … could not be checked.",
+        unchecked: "Backups … couldn't be checked.",
         noneYet: "No backup … yet.",
         cloudEnded: "This box is no longer connected to Waitron Cloud.",
       },
@@ -1247,14 +1255,14 @@ describe("a backup destination named in words", () => {
 
 describe("a backup that stopped before reaching any destination", () => {
   const LEAD_EN =
-    "The last backup stopped before reaching any destination, so no new copy was saved. Sales continue.";
+    "The last backup failed before it was saved. This backup wasn't saved to any destination. Existing backups aren't affected.";
   const LEAD_ES =
-    "La última copia de seguridad se detuvo antes de llegar a ningún destino, así que no se ha guardado ninguna copia nueva. Las ventas continúan.";
+    "La última copia de seguridad ha fallado antes de guardarse. Esta copia no se ha guardado en ningún destino. Las copias que ya tienes no se ven afectadas.";
 
   it("explains the backup shortfall in the bell when the sizes round alike", () => {
     const params = { spaceLow: true, neededBytes: 1_020_000_000, availableBytes: 1_000_000_000 };
     expect(alertMessage("backup.run_stopped", params, "es-ES")).toBe(
-      "Copia no hecha. Hay menos espacio libre del que necesita la copia (alrededor de 1 GB).",
+      "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno. Hay menos espacio libre del que necesita la copia (alrededor de 1 GB).",
     );
   });
 
@@ -1266,10 +1274,10 @@ describe("a backup that stopped before reaching any destination", () => {
       availableBytes: 1_900_000_000,
     };
     expect(alertMessage("backup.run_stopped", params, "en")).toBe(
-      "Backup not made: it needs 6.3 GB free and the disk has 1.9 GB.",
+      "The last backup wasn't saved because this box's disk is too full. This backup needed 6.3 GB of free disk space, but only 1.9 GB was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time.",
     );
     expect(alertMessage("backup.run_stopped", params, "es")).toBe(
-      "Copia no hecha: necesita 6,3 GB libres y el disco tiene 1,9 GB.",
+      "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno. Esta copia necesitaba 6,3 GB libres en el disco, pero solo había 1,9 GB. Libera espacio en el disco de este servidor. Las copias se reanudarán automáticamente a la próxima hora programada.",
     );
   });
 
@@ -1282,39 +1290,39 @@ describe("a backup that stopped before reaching any destination", () => {
   it("draws a dash for each size a space refusal does not carry", () => {
     const params = { errorCode: "backup.staging_space_low", spaceLow: true };
     expect(alertMessage("backup.run_stopped", params, "en")).toBe(
-      "Backup not made: it needs — free and the disk has —.",
+      "The last backup wasn't saved because this box's disk is too full. This backup needed — of free disk space, but only — was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time.",
     );
     expect(alertMessage("backup.run_stopped", params, "es")).toBe(
-      "Copia no hecha: necesita — libres y el disco tiene —.",
+      "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno. Esta copia necesitaba — libres en el disco, pero solo había —. Libera espacio en el disco de este servidor. Las copias se reanudarán automáticamente a la próxima hora programada.",
     );
   });
 
-  it("says files every backup must include are missing, and that this is a fault", () => {
+  it("says files every backup must include are missing, without guessing why", () => {
     const params = { errorCode: "recovery.state_incomplete" };
     expect(alertMessage("backup.run_stopped", params, "en")).toBe(
-      `${LEAD_EN} Some of the box's own files that every backup must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.`,
+      `${LEAD_EN} Files that every backup must include are missing from this box.`,
     );
     expect(alertMessage("backup.run_stopped", params, "es")).toBe(
-      `${LEAD_ES} Faltan algunos archivos propios del servidor que toda copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.`,
+      `${LEAD_ES} Faltan en este servidor archivos que toda copia debe incluir.`,
     );
   });
 
-  it("says any other cause is retried at the next backup and is otherwise a fault, never showing the raw code", () => {
+  it("says any other cause is retried at the next backup, never showing the raw code", () => {
     const params = { errorCode: "unknown" };
     expect(alertMessage("backup.run_stopped", params, "en")).toBe(
-      `${LEAD_EN} Waitron tries again at the next scheduled backup. If this message stays, this is a fault in Waitron or this box.`,
+      `${LEAD_EN} Backups will restart automatically at the next scheduled time.`,
     );
     expect(alertMessage("backup.run_stopped", params, "es")).toBe(
-      `${LEAD_ES} Waitron lo vuelve a intentar en la próxima copia programada. Si el mensaje sigue, es un fallo de Waitron o de este servidor.`,
+      `${LEAD_ES} Las copias se reanudarán automáticamente a la próxima hora programada.`,
     );
   });
 });
 
 describe("a box that could not update the locked copy of its own keys and settings", () => {
   const LEAD_EN =
-    "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your backup location might come back with out-of-date keys and settings, or without them if none were ever saved.";
+    "This box couldn't save its latest keys and settings in the live backup. A box restored from the live backup may get old keys and settings. This box will try again automatically.";
   const LEAD_ES =
-    "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu ubicación de la copia de seguridad podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar.";
+    "Este servidor no ha podido guardar sus claves y ajustes más recientes en la copia en directo. Un servidor restaurado con la copia en directo podría tener claves y ajustes antiguos. Este servidor lo volverá a intentar automáticamente.";
   const say = (errorCode: string, lang: "en" | "es") =>
     alertMessage("backup.sealed_state_failed", { errorCode }, lang);
 
@@ -1325,18 +1333,16 @@ describe("a box that could not update the locked copy of its own keys and settin
 
   it("says files the copy must include are missing, and that this is a fault", () => {
     expect(say("recovery.state_incomplete", "en")).toBe(
-      `${LEAD_EN} Sales continue. Some of the box's own files that the copy must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.`,
+      `${LEAD_EN} Some of the box's own files that the copy must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.`,
     );
     expect(say("recovery.state_incomplete", "es")).toBe(
-      `${LEAD_ES} Las ventas continúan. Faltan algunos archivos propios del servidor que la copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.`,
+      `${LEAD_ES} Faltan algunos archivos propios del servidor que la copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.`,
     );
   });
 
-  it("says each start tries again for any other cause, never showing the raw code", () => {
-    expect(say("unknown", "en")).toBe(`${LEAD_EN} Sales continue. Each start tries again.`);
-    expect(say("unknown", "es")).toBe(
-      `${LEAD_ES} Las ventas continúan. Cada arranque lo vuelve a intentar.`,
-    );
+  it("says the box retries automatically for other causes without showing the raw code", () => {
+    expect(say("unknown", "en")).toBe(LEAD_EN);
+    expect(say("unknown", "es")).toBe(LEAD_ES);
   });
 });
 
@@ -1918,7 +1924,11 @@ describe("regional backup and box alerts", () => {
         },
         locale,
       ),
-    ).toBe("Còpia no feta: calen 2,5 GB lliures i el disc en té 500 MB.");
+    ).toBe(
+      locale === "ca-ES"
+        ? "L’última còpia de seguretat no s’ha desat perquè el disc d’aquest servidor és massa ple. A la còpia li calien 2,5 GB lliures al disc, però només n’hi havia 500 MB. Allibera espai al disc d’aquest servidor. Les còpies es reprendran automàticament a la pròxima hora programada."
+        : "L’última còpia de seguretat no s’ha guardat perquè el disc d’este servidor està massa ple. A la còpia li calien 2,5 GB lliures al disc, però només n’hi havia 500 MB. Allibera espai al disc d’este servidor. Les còpies es reprendran automàticament a la pròxima hora programada.",
+    );
   });
 
   it.each(["ca-ES", "ca-ES-valencia"] as const)("names missing recovery files in %s", (locale) => {
@@ -1928,13 +1938,17 @@ describe("regional backup and box alerts", () => {
   });
 
   it.each([
-    ["backup.run_stopped", {}, /No s’ha guardat cap còpia nova/],
+    ["backup.run_stopped", {}, /Esta còpia no s’ha guardat en cap destinació/],
     ["backup.disabled", {}, /No es guarda cap còpia de les teues dades/],
     ["backup.disabled", { toSpare: true }, /No es guarda cap còpia al dia de les teues dades/],
-    ["backup.sealed_state_failed", {}, /que guarda amb les teues dades.*no s’han guardat mai/],
+    [
+      "backup.sealed_state_failed",
+      {},
+      /Este servidor no ha pogut guardar les seues claus.*automàticament/,
+    ],
     ["storage.space_low", { freeBytes: 500_000_000 }, /no es podrà guardar res/],
     ["storage.disk_full", {}, /no es pot guardar res/],
-    ["backup.stream_refused", { reason: "pointer_changed" }, /pot estar guardant la còpia/],
+    ["backup.stream_refused", { reason: "pointer_changed" }, /haja guardat un fitxer/],
   ] as const)("uses Valencian backup wording for %s with %j", (code, params, phrase) => {
     expect(alertMessage(code, params, "ca-ES-valencia")).toMatch(phrase);
   });
@@ -1970,13 +1984,17 @@ describe("regional backup and box alerts", () => {
     const params = { reason: "pointer_changed" };
     const location = alertMessage("backup.stream_refused", params, locale);
     expect(location).toContain(t("backup.front.change_location", locale));
-    expect(location).toContain(t("nav.backup", locale));
-    expect(location).toContain(
-      `Si un altre servidor ha substituït ${thisBox} servidor, apaga ${thisBox} servidor.`,
-    );
+    expect(location).toContain(`Si ${thisBox} servidor`);
     const standby = alertMessage("backup.stream_refused", { ...params, toSpare: true }, locale);
     expect(standby).toContain(
-      "Un altre servidor pot estar copiant les dades al servidor de reserva.",
+      locale === "ca-ES"
+        ? "Aquest servidor ha deixat de copiar"
+        : "Este servidor ha deixat de copiar",
+    );
+    expect(standby).toContain(
+      locale === "ca-ES"
+        ? "Pot ser que un altre servidor hagi desat un fitxer al servidor de reserva."
+        : "Pot ser que un altre servidor haja guardat un fitxer al servidor de reserva.",
     );
     expect(standby).not.toContain(t("backup.front.change_location", locale));
   });
@@ -1984,15 +2002,15 @@ describe("regional backup and box alerts", () => {
   it.each([
     [
       "ca-ES",
-      "La còpia en directe està aturada. Els canvis nous no hi arriben. Les vendes continuen.",
+      "La còpia en directe està aturada. Els canvis nous no s’estan desant a la ubicació de la còpia de seguretat.",
     ],
     [
       "ca-ES-valencia",
-      "La còpia en directe està parada. Els canvis nous no hi arriben. Les vendes continuen.",
+      "La còpia en directe està parada. Els canvis nous no s’estan guardant a la ubicació de la còpia de seguretat.",
     ],
   ] as const)("adds a stopped-copy reason only when known in %s", (locale, lead) => {
     expect(alertMessage("backup.stream_stopped", { reason: "start_failed" }, locale)).toBe(
-      `${lead} El servidor no ha pogut iniciar la còpia.`,
+      `${lead} No s’ha pogut iniciar la còpia en directe. Reprèn les còpies en directe amb «Torna a iniciar la còpia», a Còpies de seguretat.`,
     );
     expect(alertMessage("backup.stream_stopped", { reason: "unknown" }, locale)).toBe(lead);
   });
@@ -2047,11 +2065,11 @@ describe("refusals that name a way out the product already has", () => {
   it.each([
     [
       "en",
-      "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",
+      "Live backups haven't started because this box didn't finish its setup after the restore. Restart this box from Box status to try again.",
     ],
     [
       "es",
-      "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar.",
+      "Las copias en directo no se han iniciado porque este servidor no ha terminado su configuración después de la restauración. Reinicia este servidor desde Estado del servidor para volver a intentarlo.",
     ],
   ] as const)("says what a failed start after a restore affects in %s", (lang, message) => {
     expect(alertMessage("restore.first_start_failed", {}, lang)).toBe(message);
@@ -2748,7 +2766,7 @@ it("formats the archive date in a Basque backup alert", () => {
 it("names the Basque backup location control in the refusal", () => {
   const message = alertMessage("backup.stream_refused", { reason: "pointer_changed" }, "eu-ES");
   expect(message).toContain(t("backup.front.change_location", "eu-ES"));
-  expect(message).toContain(t("nav.backup", "eu-ES"));
+  expect(message).toContain("zerbitzari honek");
 });
 
 it("names the same missing tax address as the Basque till", () => {
@@ -3012,7 +3030,7 @@ it("says what the card provider refunded in Basque", () => {
 
 it("describes the spare copy separately from the live backup in Galician", () => {
   expect(alertMessage("backup.stream_retention_blocked", { toSpare: true }, "gl-ES")).toContain(
-    "mentres a copia funcione con normalidade",
+    "mentres a copia estea en marcha",
   );
 });
 

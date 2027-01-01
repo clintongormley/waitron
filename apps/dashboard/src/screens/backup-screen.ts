@@ -183,7 +183,7 @@ const isCustomField = (value: unknown): value is CustomField =>
 
 /** Only a probe reason with a sentence of its own is shown, never the param's own text. */
 const TEST_REASON_KEYS: Readonly<Record<string, Parameters<typeof t>[0]>> = {
-  timed_out: "backup.fault.timed_out.reason",
+  timed_out: "backup.archive_test.timed_out",
   read_mismatch: "backup.archive_test.read_mismatch",
   not_listed: "backup.archive_test.not_listed",
 };

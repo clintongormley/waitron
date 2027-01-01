@@ -9,11 +9,20 @@ recovery page: the regressions, measurements and pointers that paid for each rul
 
 ## Refusals say what failed; the screen shows the choices left
 
-The rule is in DESIGN.md: [Refusal line](../../DESIGN.md#refusal-line), "Words". It rules out
-“Use Cancel… and order it again” and “Check the floor plan before trying again”. The first exception
-is a state only
-a product bug can cause, which may leave the person no choice at all: establish that at its site and
-identify it as a fault in Waitron. No guard enforces this rule.
+Say what happened, why and what the person can do about it. If the box retries by itself, say
+so. Check the cause and the controls on the screen before naming a remedy. For example, when a
+configuration export fails, the person can press **Download configuration export** again.
+When a draft price differs, show both prices. Only someone who can change menus sees **Review
+and publish**. See `apps/dashboard/src/screens/backup-configuration-export.test.ts`.
+
+On 1 January 2027 (A2785) the owner replaced the December ban on naming a next step and asked
+for precise wording. The owner's words were “in general, be specific but concise, "this backup"
+rather than "it", "saved"/"updated"/"deleted", rather than "made"”. Keep the choices visible.
+Never guess what someone meant to do. The generic message for an unknown cause still applies.
+
+The first exception is a state only a product bug can cause, which may leave the person no
+choice at all. Establish that at its site and identify it as a fault in Waitron. No guard
+enforces this rule.
 
 Owner decision, 2026-12-05, after reviewing #5044's “Use Cancel… and order it again”: “I said to
 you that we should always give somebody a route they can take to solve the problem. And you've
@@ -40,13 +49,18 @@ the same reason; it is stated at both sites. The till's Payments are paused dial
 (`apps/till/src/widgets/payments-paused-dialog.ts`) shows the strip's own words, hint included, and
 points at the strip's statement.
 
-A third exception, the owner's of 2026-10-28 (A1167 slice 1): the two backup-room alerts name no
-next step. They are «Low disk space: the box deleted its oldest backup ({date}).» (or its {count}
+A third exception, the owner's of 2026-10-28 (A1167 slice 1): the two backup-room alerts originally named no
+next step. The original messages were «Low disk space: the box deleted its oldest backup ({date}).» (or its {count}
 oldest backups), with «({date} to {lastDate})» when they were taken on different days and «Backup not made: it needs {needed} free and the disk has {available}.», on the
 bell and in their emails (`backup.archives_deleted` and the `spaceLow` variant of
 `backup.run_stopped` in `apps/dashboard/src/i18n/alert-messages.ts`; `BACKUP_DELETED_EMAIL_WORDS`
 and `BACKUP_REFUSED_EMAIL_WORDS` in `apps/server/src/i18n/box-emails.ts`). The owner's reason: “the
 more you say, the less people will read”, so no tips and no rule explanations in the alerts.
+
+_2027-01-01, A2785. Only the low-space refusal in the bell changed. It tells you to free disk space and
+says when scheduled backups restart. The email still gives the two sizes without a next step
+(`apps/dashboard/src/i18n/alert-messages.ts`, `backup.run_stopped`, and
+`packages/ui-core/src/email/i18n/box-emails.ts`, `BACKUP_REFUSED_EMAIL_WORDS`)._
 
 A fourth exception, the owner's of 2026-11-10 (A405 PR 4, #2678): when a print-queue Reprint has
 nowhere to go because its printer is disabled, the dialog says only that
@@ -67,10 +81,6 @@ payment for a whole bill or selected dishes and still have no answer, the till k
 again** and says what failed. The separate wording for a device that cannot check stays.
 See `presented-pay-dialog.ts` and `bill-pay-messages.ts` in `apps/till/src/widgets/`.
 
-Since 2026-12-05 the third and fourth exceptions are the general rule: no refusal names a next
-step. The second and the fifth still stand as exceptions, because they send the person to somebody
-else.
-
 The dashboard's full-screen warning opens the manager sign-in in place when the current person
 cannot open Box status (`#diskStopScreen` in `apps/dashboard/src/dashboard-app.ts`).
 
@@ -88,7 +98,7 @@ For example, `setup.not_ready` can mean an absent Cloud recovery service
 (`apps/server/src/backup-sweep.ts:108`), yet its alert substitution says to contact support.
 _2026-11-04, A1131bc slice 4: `first-setup-backup-source.ts` is deleted; that cause of
 `setup.not_ready` is gone._
-_2026-10-28, A1167 slice 1: those staging-space words are gone; the bell now draws the owner's
+_2026-10-28, A1167 slice 1: those staging-space words are gone; the bell then drew the owner's
 «Backup not made: …» sentence with the sizes (the third exception above)._
 Those reads demonstrate why wording must follow the actual cause; they do not qualify a recovery
 procedure. Its [14:02 correction](../backlog/self-service-refusals.md#owner-correction-2026-10-25)

@@ -297,7 +297,7 @@ servicio de hora.
 
 Esta página no puede borrar otros archivos ni trasladar tus datos a un disco mayor.
 
-Si la campana dice **Copia no hecha**, abre **Estado del servidor → Servidor** y revisa **Espacio en disco**.
+Si la campana indica que no se ha guardado la última copia por falta de espacio en el disco, abre **Estado del servidor → Servidor** y revisa **Espacio en disco**.
 Pulsa **Liberar** si está disponible, o sal sin pulsarlo para no hacer la limpieza. Liberar espacio
 no inicia una copia. Si no basta, **Liberar** no puede borrar otros archivos por ti; conserva la
 base de datos, la clave de cifrado de copias y las copias guardadas.

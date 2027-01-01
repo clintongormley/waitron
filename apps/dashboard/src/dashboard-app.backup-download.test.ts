@@ -19,7 +19,7 @@ import {
 } from "./widgets/backup-download-notice.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 
-const READY = "The backup file has not been downloaded yet.";
+const READY = "The backup file is ready, but hasn't been downloaded yet.";
 const GONE = "This file is no longer on the box.";
 const ADMINISTRATOR = ["venue.view", "system.manage", "node.manage"];
 
@@ -177,6 +177,7 @@ it("starts one download when a copy of the tab, with its memory, sees the file a
   const controls = { addController() {}, requestUpdate() {}, renderRoot: document };
   const other = Object.assign(new EventTarget(), { api, startDownload, ...controls });
   const copy = new BackupDownloadNotice(
+    () => "",
     other as unknown as DashboardApp,
     (_toast, close) => close(),
     () => nothing,
@@ -353,11 +354,17 @@ it("offers a file nothing took to the administrator who pressed, on signing in, 
   expect(notice(el)).toBeNull();
 });
 
-const NO_ROOM = "The box does not have enough free space to prepare the backup file";
+const FAILED = "The backup file couldn't be generated. Existing backups aren't affected.";
 it.each([
-  ["no_room", `${NO_ROOM}: 4.4\u00a0GB needed, 1.3\u00a0GB free.`],
-  ["over_limit", "The backup is over 4\u00a0GB, the most you can download."],
-  ["unknown", "The backup file could not be prepared."],
+  [
+    "no_room",
+    "The backup file needs 4.4\u00a0GB of free disk space, but only 1.3\u00a0GB is free. Free up space on this box's disk. Press Go to Backups to try again.",
+  ],
+  [
+    "over_limit",
+    "The backup file can't be downloaded because it would be larger than 4 GB, the maximum. Existing backups aren't affected.",
+  ],
+  ["unknown", `${FAILED} Press Go to Backups to try again.`],
 ] as const)("says why the file was refused, and offers Backups: %s", async (cause, says) => {
   const figures = { neededBytes: 4_400_000_000, availableBytes: 1_300_000_000 };
   rememberPress("f1");
@@ -372,6 +379,16 @@ it.each([
   await expect.poll(() => location.pathname).toBe("/backup");
   await settle(el);
   expect(notice(el)).toBeNull();
+});
+
+it("does not name Go to Backups when the notice offers sign-in", async () => {
+  const { el, shows } = await mount(making(), ["venue.view", "node.manage"]);
+  await shows(refused("unknown"));
+  expect(notice(el)).toEqual({
+    says: FAILED,
+    tone: "error",
+    button: "Sign in as an administrator",
+  });
 });
 
 it.each(["/backup", "/alerts"])(
@@ -396,7 +413,7 @@ it.each([
   async (_name, next) => {
     const { el, shows } = await mount(making(), ADMINISTRATOR, "/backup", false);
     await shows(refused("unknown"));
-    const says = "The backup file could not be prepared.";
+    const says = FAILED;
     expect(notice(el)).toEqual({ says, tone: "error", button: undefined });
     const heading = backupFront(el)!.querySelector("h1")!;
     await expect
@@ -497,11 +514,13 @@ it.each([
   ["ca-ES", regional["ca-ES"]],
   ["ca-ES-valencia", { ...regional["ca-ES"], ...regional["ca-ES-valencia"] }],
   ["gl-ES", regional["gl-ES"]],
+  ["eu-ES", regional["eu-ES"]],
 ])("speaks %s", async (locale, words) => {
   const { el, shows } = await mount(ready());
   setLocale(locale);
   await settle(el);
   expect(notice(el)!.says).toBe(words["backup.download.notice_ready"]);
   await shows(refused("unknown"));
-  expect(notice(el)!.says).toBe(words["backup.download.notice_failed"]);
+  expect(notice(el)!.says).toContain(words["backup.download.page.unknown"]);
+  expect(notice(el)!.says).toContain(notice(el)!.button!);
 });

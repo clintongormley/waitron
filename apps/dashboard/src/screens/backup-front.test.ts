@@ -8,6 +8,8 @@ import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
   NOW,
+  REFUSED,
+  bad,
   STATES,
   alert,
   answers,
@@ -115,7 +117,7 @@ it("says backups are up to date, with each copy's time, and offers no button to 
   expect(["continuous", "scheduled", "pack"].map((name) => says(el, name))).toEqual([
     ["Last confirmed copy", "0 min ago", ""],
     ["Last backup", "Today 01:52", ""],
-    ["Recovery pack", "Made 20 Dec 2026", ""],
+    ["Recovery pack", "Generated 20 Dec 2026", ""],
   ]);
 });
 
@@ -133,7 +135,7 @@ it("shows last and next by place and links the confirmed copy's age", async () =
   });
   await vi.waitFor(() => expect(first(el)).not.toBe(""));
   expect(says(el, "scheduled")[2]).toBe(
-    "Waitron Cloud · weekly Today 01:52 Next backup Sun 27 Dec 02:50 Old backups here could not be removed.",
+    "Waitron Cloud · weekly Today 01:52 Next backup Sun 27 Dec 02:50 The old backups here couldn't be deleted.",
   );
   expect(says(el, "continuous")[1]).toBe("2 min ago");
   expect(link(row(el, "continuous")!)?.getAttribute("href")).toBe("/backup/view/continuous");
@@ -163,8 +165,10 @@ it("a spare box's row opens nothing", async () => {
   expect(time("continuous")).toBeCloseTo(time("scheduled"), 0);
 });
 
-const SLOW = "The storage did not answer in time.";
-const STOPPED = "New changes are not reaching it. The box could not start the copy.";
+const SLOW =
+  "Timed out saving this backup to the off-box storage. Ensure that both this box and the off-box storage are online and can talk to each other. Backups will restart automatically at the next scheduled time.";
+const STOPPED =
+  "New changes aren't being saved to your backup location. The live backup failed to start. Restart live backups with Start the copy again, in Backups.";
 it.each<[State, string, string, string]>([
   ["continuous-stopped", "continuous", "1 day ago", STOPPED],
   ["continuous-starting", "continuous", "Starting", ""],
@@ -176,21 +180,21 @@ it.each<[State, string, string, string]>([
     `Off-box storage Yesterday 01:52 Failed ${SLOW} On this box Today 01:52`,
   ],
   ["only-on-box", "scheduled", "", "Off-box storage Not configured On this box Today 01:52"],
-  ["never-set-up", "pack", "", "Not made yet"],
-  ["no-master-key", "pack", "Made 20 Dec 2026", "No master key"],
+  ["never-set-up", "pack", "", "Not generated yet"],
+  ["no-master-key", "pack", "Generated 20 Dec 2026", "No master key"],
   [
     "pack-old",
     "pack",
-    "Made 20 Dec 2026",
-    "Out of date It does not say where your copies are now.",
+    "Generated 20 Dec 2026",
+    "Out of date The backup locations have changed since this recovery pack was generated. This recovery pack still opens your backups, but may not list the current locations. Print an updated recovery pack.",
   ],
   [
     "pack-keep",
     "pack",
-    "Made 20 Dec 2026",
-    "Older backups open only with the packs from before 20 Dec 2026.",
+    "Generated 20 Dec 2026",
+    "Backups saved before 20 Dec 2026 only open with a recovery pack from before that date.",
   ],
-])("%s: the %s row says %s, then %s", async (state, name, value, below) => {
+])("%s: the %s row shows the value and explanation", async (state, name, value, below) => {
   const { el } = await mountState(state);
   expect(says(el, name).slice(1)).toEqual([value, below]);
 });
@@ -334,7 +338,7 @@ it("a change in one block leaves the other's first line alone", async () => {
 
 it("puts Make a new master key in the recovery pack's block, under both badges", async () => {
   const { el } = await mount({ pack: pack({ latest: null, masterKey: null }) });
-  await vi.waitFor(() => expect(says(el, "pack")[2]).toBe("Not made yet No master key"));
+  await vi.waitFor(() => expect(says(el, "pack")[2]).toBe("Not generated yet No master key"));
   const badges = [...block(el, "pack")!.querySelectorAll("wt-lozenge")];
   expect(badges.map((badge) => badge.getAttribute("tone"))).toEqual(["warning", "warning"]);
   expect(buttonsOf(block(el, "pack"))).toEqual(["Make a new master key*"]);
@@ -349,6 +353,7 @@ it("opens the keys page for a new master key where the box has one: the pack's p
   await vi.waitFor(() => expect(buttonsOf(block(el, "backups"))[0]).toBe("Make a new master key*"));
   const opened = vi.fn();
   el.addEventListener("backup-open", (event) => opened((event as CustomEvent).detail));
+  expect(words(row(el, "pack"))).toContain(t("backup.fault.pack_not_received.reason"));
   const mend = page.getByRole("link", { name: "Make a new master key", exact: true });
   await expect.element(mend).toHaveAttribute("href", "/backup/view/keys");
   await mend.click();
@@ -412,15 +417,37 @@ it("starts the copy again and shows why it was refused", async () => {
   expect(refusal(el)).toBe("");
 });
 
+it("names Change destination for a refused key on the overview", async () => {
+  const { el } = await mountState("key-refused");
+  expect(words(row(el, "scheduled"))).toContain(
+    "The off-box storage refused this box's access key, so this backup wasn't saved there. Existing backups aren't affected. Configure a new access key with Change destination.",
+  );
+});
+
+it("leaves intentionally switched-off backups without a settings warning", async () => {
+  const { el } = await mountState("scheduled-off");
+  expect(words(row(el, "scheduled"))).toBe("");
+});
+
+it("shows how to restart scheduled backups next to Turn on backups", async () => {
+  const { el } = await mountState("settings-unusable");
+  expect(words(row(el, "scheduled"))).toContain(
+    "Existing backups aren't affected. Check the settings and press Turn on backups to restart scheduled backups.",
+  );
+});
+
 it("Back up now turns to Backing up, with when it started, until the backup ends", async () => {
   const request = deferred<void>();
   const runBackupNow = vi.fn(() => request.promise);
-  const { el, api } = await mount({}, { runBackupNow });
+  const { el, api } = await mount(bad({ ...REFUSED, uploadErrorCode: null }), { runBackupNow });
   const run = () => q(el, "[data-test=run-now]") as WtButton;
   await vi.waitFor(() => expect(run()).not.toBeNull());
+  const retry = "Press Back up now to try the saved settings.";
+  expect(words(row(el, "scheduled"))).toContain(retry);
   run().click();
   await vi.waitFor(() => expect(run().loading).toBe(true));
   expect(words(run())).toBe("Backing up…");
+  expect(words(row(el, "scheduled"))).not.toContain(retry);
   run().click();
   expect(runBackupNow).toHaveBeenCalledOnce();
 
@@ -487,7 +514,7 @@ it.each<[string, Given, Partial<BackupFrontPage>, string[]]>([
   const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-disclosure wt-menu-row")];
   expect(rows.map(({ dataset }) => dataset["test"])).toEqual(expected.map((name) => `row-${name}`));
   expect(row(el, "continuous") !== null).toBe(
-    given.demo !== true && first(el) !== "The main box makes the backups",
+    given.demo !== true && first(el) !== "Backups run on the main box",
   );
 });
 
@@ -512,7 +539,7 @@ it("one failed-load panel replaces both blocks, and Try again repeats only the r
   await vi.waitFor(() => expect(panels()).toHaveLength(1));
   expect(words(q(el, "[role=alert]"))).toBe(readStateCopy("en-GB").unreachable);
   expect(first(el)).toBe("");
-  expect(says(el, "pack")[1]).toBe("Made 20 Dec 2026");
+  expect(says(el, "pack")[1]).toBe("Generated 20 Dec 2026");
   q(el, "[data-first-read-retry]")!.focus();
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() => expect(listAlerts).toHaveBeenCalledTimes(2));
@@ -614,5 +641,5 @@ it("says under a place that its old backups were not deleted", async () => {
   const status = scheduled([place("bucket", { pruneErrorCode: "unknown" }), place("primary")]);
   const { el } = await mount({ status });
   await vi.waitFor(() => expect(first(el)).toBe("Backups up to date"));
-  expect(says(el, "scheduled")[2]).toContain("Old backups here could not be removed.");
+  expect(says(el, "scheduled")[2]).toContain("The old backups here couldn't be deleted.");
 });

@@ -8,7 +8,7 @@ import type { BackupDownloadDto } from "../api/backup-api.js";
 import { backupBox, idle, making, ready, refused } from "../testing/backup-download-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { codeMessage } from "../i18n/codes.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import type { BackupDownloadButton } from "./backup-download.js";
 import "./backup-download.js";
 import { pressedHere, rememberPress } from "./backup-download-notice.js";
@@ -23,16 +23,16 @@ afterEach(() => {
 
 const GONE = { code: "backup.download_missing" };
 const PREPARING = {
-  button: "Preparing the file…",
+  button: "Generating the backup file…",
   busy: true,
-  line: "The file downloads by itself when ready, if the Dashboard is still open.",
+  line: "The backup file will download automatically when it's ready, if the Dashboard is still open.",
   end: "Cancel",
 };
 const SAVE = "Download (1.2\u00a0GB)";
 const READY = {
   button: SAVE,
-  line: "The box keeps the file until 14:26.",
-  end: "Delete the file",
+  line: "This box keeps the backup file until 14:26.",
+  end: "Delete the backup file",
 };
 
 async function mount(first: BackupDownloadDto, overrides: Partial<DashboardApi> = {}) {
@@ -111,27 +111,47 @@ it.each([
 ])("shows %s only the spinner, then lets them download or delete the file", async (_who, mine) => {
   if (mine) sessionStorage.clear();
   const { el, shows } = await mount(making(mine));
-  await says(el, { button: "Preparing the file…", busy: true });
+  await says(el, { button: "Generating the backup file…", busy: true });
   shows(ready(mine));
   await says(el, READY);
 });
 
 it.each([
-  ["no_room", "The box does not have enough free space to prepare the backup file.", "Try again"],
-  ["no_key", "The file was not prepared because this box holds no backup key.", undefined],
+  [
+    "no_room",
+    "The backup file couldn't be generated because this box doesn't have enough free disk space. Free up space on this box's disk. Press Try again.",
+    "Try again",
+  ],
+  [
+    "no_key",
+    "The backup file couldn't be generated because this box has no usable backup key. Set up the keys in Keys and backup check.",
+    undefined,
+  ],
   [
     "older_key",
-    "The file was not prepared because the box's backups still use the previous backup key.",
+    "The backup file couldn't be generated because backups on this box still use the old backup key. Update the backup key in Keys and backup check.",
     undefined,
   ],
   [
     "settings_changed",
-    "The file was not prepared because the backup settings changed.",
+    "The backup file wasn't generated because the backup settings or keys were changed. Press Try again.",
     "Try again",
   ],
-  ["box_restarted", "The box restarted before the backup file was ready.", "Try again"],
-  ["unknown", "Request unsuccessful, please try again.", "Try again"],
-  ["over_limit", "The backup is over 4\u00a0GB, the most you can download.", undefined],
+  [
+    "box_restarted",
+    "The backup file wasn't generated because this box restarted. Press Try again.",
+    "Try again",
+  ],
+  [
+    "unknown",
+    "The backup file couldn't be generated. Existing backups aren't affected. Press Try again.",
+    "Try again",
+  ],
+  [
+    "over_limit",
+    "The backup file can't be downloaded because it would be larger than 4 GB, the maximum. Existing backups aren't affected.",
+    undefined,
+  ],
 ] as const)(
   "tells only the person who pressed why the file was refused, but everybody of a key: %s",
   async (cause, error, button) => {
@@ -153,11 +173,17 @@ it("says how much room the file needs and how much is free, unless both read the
   const room = (neededBytes: number, availableBytes: number) =>
     refused("no_room", true, { neededBytes, availableBytes });
   const { el, shows } = await mount(room(4_400_000_000, 1_300_000_000));
-  const short = "The box does not have enough free space to prepare the backup file";
-  const figures = "4.4\u00a0GB needed, 1.3\u00a0GB free";
-  await says(el, { error: `${short}: ${figures}.`, button: "Try again" });
+  await says(el, {
+    error:
+      "The backup file needs 4.4\u00a0GB of free disk space, but only 1.3\u00a0GB is free. Free up space on this box's disk. Press Try again.",
+    button: "Try again",
+  });
   shows(room(4_420_000_000, 4_390_000_000));
-  await says(el, { error: `${short}.`, button: "Try again" });
+  await says(el, {
+    error:
+      "The backup file couldn't be generated because this box doesn't have enough free disk space. Free up space on this box's disk. Press Try again.",
+    button: "Try again",
+  });
 });
 
 it.each([
@@ -191,7 +217,10 @@ it.each([
     expect(said(el)).toMatchObject({ error: undefined, busy: true });
     await says(el, { error, button });
     shows({ status: "idle", cause: "no_key" });
-    await says(el, { error: "The file was not prepared because this box holds no backup key." });
+    await says(el, {
+      error:
+        "The backup file couldn't be generated because this box has no usable backup key. Set up the keys in Keys and backup check.",
+    });
   },
 );
 
@@ -327,13 +356,15 @@ it.each([
   ["deletes the file", undefined],
   ["shows no refusal for a file already gone", GONE],
 ])(
-  "asks before Delete the file, then %s and puts the keyboard on Download",
+  "asks before Delete the backup file, then %s and puts the keyboard on Download",
   async (_name, refusal) => {
     const { el, api, holds } = await mount(ready());
     await says(el, READY);
     quiet(el)!.focus();
     await userEvent.keyboard("{Enter}");
-    await expect.element(page.getByRole("dialog", { name: "Delete the file?" })).toBeVisible();
+    await expect
+      .element(page.getByRole("dialog", { name: "Delete the backup file?" }))
+      .toBeVisible();
     expect(api.deleteBackupDownload).not.toHaveBeenCalled();
     if (refusal) {
       holds(idle);
@@ -360,17 +391,16 @@ it("keeps the question open with the reason when the file could not be deleted",
   expect(question(el).open).toBe(true);
 });
 
-it.each([
-  ["es-ES", "Preparando el archivo…", "El servidor conserva el archivo hasta las 14:26."],
-  ["ca-ES", "Preparant el fitxer…", "El servidor conserva el fitxer fins a les 14:26."],
-  ["ca-ES-valencia", "Preparant el fitxer…", "El servidor conserva el fitxer fins a les 14:26."],
-  ["gl-ES", "Preparando o ficheiro…", "O servidor conserva o ficheiro ata as 14:26."],
-])("speaks %s", async (locale, button, line) => {
+it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])("speaks %s", async (locale) => {
   setLocale(locale);
+  const button = t("backup.download.preparing");
+  const line = fill("backup.download.ready", { time: "14:26" });
   const { el, shows } = await mount(making());
   await vi.waitFor(() => expect(said(el).button).toBe(button));
   shows(ready());
   await vi.waitFor(() => expect(said(el).line).toBe(line));
+  shows(refused("box_restarted"));
+  await vi.waitFor(() => expect(said(el).error).toContain(said(el).button!));
 });
 
 it("shares a phone's row in halves while both labels fit, and gives each its own line when they do not", async () => {

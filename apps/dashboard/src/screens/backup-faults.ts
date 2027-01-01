@@ -58,6 +58,7 @@ export interface ContinuousRow extends CopyRow {
   toSpare: boolean;
 }
 export interface PlaceRow extends CopyRow {
+  keyAction?: "change_destination" | "run_now";
   weekly?: boolean;
   dueAt?: string;
   id: string;
@@ -101,6 +102,7 @@ interface Fault {
   action: BackupAction | null;
   /** Said in the continuous copy's block, where there is one. */
   ofCopy?: true;
+  detail?: string;
 }
 
 const red = (line: string, action: Fault["action"]): Fault => ({ tone: "danger", line, action });
@@ -142,8 +144,8 @@ function listed(list: string, value: unknown): string {
   return alertWords({ en: slot, es: slot }, { value }, currentLocale());
 }
 
-function causeOf(code: string): string | null {
-  if (code === "backup.destination_timed_out") return why("timed_out");
+function causeOf(code: string, timeout: Named<"reason">): string | null {
+  if (code === "backup.destination_timed_out") return why(timeout);
   return hasCodeMessage(code) ? codeMessage(code) : null;
 }
 
@@ -159,8 +161,8 @@ const copy = (
   action: BackupAction | null = null,
 ): StreamFault => ({ trouble, line, reason, action });
 
-function stoppedCopyReason(reason: unknown, spare: "" | "_spare"): string {
-  return why(`stream_stopped${spare}`, { cause: listed("bucket_copy_stop", reason) });
+function stoppedCopyReason(reason: unknown, destination: "" | "_spare" | "_cloud"): string {
+  return why(`stream_stopped${destination}`, { cause: listed("bucket_copy_stop", reason) });
 }
 
 /** What each continuous-copy alert says, in the order the first line prefers them. */
@@ -172,13 +174,11 @@ const STREAM_FAULTS: Readonly<
 > = {
   "backup.stream_stopped": ({ reason, numberedKeyRequired, toCloud }, spare, canRetry) =>
     numberedKeyRequired === true
-      ? copy("stopped", first("stream_new_key"), null, "open_keys")
+      ? copy("stopped", first("stream_new_key"), why("stream_new_key"), "open_keys")
       : copy(
           "stopped",
           first(`stream_stopped${spare}`),
-          toCloud
-            ? why("location_refused_cloud") + listed("bucket_copy_stop", reason)
-            : stoppedCopyReason(reason, spare),
+          stoppedCopyReason(reason, toCloud ? "_cloud" : spare),
           canRetry ? "restart_copy" : null,
         ),
   "backup.stream_refused": ({ reason, toCloud }, spare) =>
@@ -187,14 +187,11 @@ const STREAM_FAULTS: Readonly<
       : copy(
           "failed",
           first(`stream_refused${spare}`),
-          // The bell's own words for this cause go on to say what to do.
-          !spare && reason === "pointer_changed"
-            ? why("stream_refused")
-            : listed(spare ? "standby_copy_refusal" : "bucket_copy_refusal", reason),
+          listed(spare ? "standby_copy_refusal" : "bucket_copy_refusal", reason),
         ),
   "backup.stream_settings_unusable": ({ reason, toCloud }, spare) =>
     toCloud
-      ? copy("stopped", first("stream_settings"), why("stream_settings"), "open_cloud")
+      ? copy("stopped", first("stream_settings"), why("stream_settings_cloud"), "open_cloud")
       : copy(
           "stopped",
           first(`stream_settings${spare}`),
@@ -226,12 +223,17 @@ const STREAM_FAULTS: Readonly<
     ),
 };
 
+function cloudReason(cloud: BackupDestinationStatus, demo = false) {
+  if (cloud.cloudElsewhere) return why("cloud_elsewhere") + " " + why("cloud_elsewhere_action");
+  return why("cloud_disconnected") + " " + why(demo ? "cloud_demo" : "cloud_reconnect");
+}
+
 function disconnectedCopy(stream: CopyStatus, cloud?: BackupDestinationStatus) {
   if (!stream.status.toCloud || !cloud) return undefined;
   return copy(
     "stopped",
     first("cloud_disconnected"),
-    why("location_refused_cloud"),
+    cloudReason(cloud),
     cloud.cloudElsewhere ? "open_cloud" : "connect_cloud",
   );
 }
@@ -242,7 +244,12 @@ export function continuousDetail(
   scheduled?: BackupStatusView,
 ) {
   const ended = disconnectedCopy(stream, scheduled && placesOf(scheduled).find(cloudEnded));
-  if (ended) return { failure: undefined, fault: { ...ended, reason: null }, starting: false };
+  if (ended)
+    return {
+      failure: undefined,
+      fault: { ...ended, reason: ended.line + ". " + ended.reason },
+      starting: false,
+    };
   const { status } = stream;
   const spare = spareOf(status);
   const failure = streamFailureAlert(status);
@@ -257,6 +264,12 @@ export function continuousDetail(
         ? behind
         : undefined);
   const fault = alert && STREAM_FAULTS[alert.code]?.(alert.params, spare, canRetryStream(status));
+  if (
+    fault &&
+    (failure?.params.numberedKeyRequired ||
+      (alert?.code === "backup.stream_bucket_unusable" && alert.params.toCloud))
+  )
+    fault.reason = fault.line + ". " + fault.reason;
   return { failure, fault, starting: continuousRow(stream, fault).word === "starting" };
 }
 
@@ -325,6 +338,12 @@ export function placeRows(
   });
 }
 
+// A refusal with no failed upload was met before these settings were saved.
+const placeAction = (place: BackupDestinationStatus) =>
+  place.keyRefused && place.uploadErrorCode !== null
+    ? ("change_destination" as const)
+    : ("run_now" as const);
+
 function placeRow(place: BackupDestinationStatus): PlaceRow {
   const row = {
     id: place.id,
@@ -334,19 +353,30 @@ function placeRow(place: BackupDestinationStatus): PlaceRow {
   };
   if (cloudEnded(place)) return { ...row, badge: "not_connected", reason: null };
   if (place.readErrorCode !== null)
-    return { ...row, badge: "unchecked", reason: causeOf(place.readErrorCode) };
+    return {
+      ...row,
+      badge: "unchecked",
+      reason: causeOf(
+        place.readErrorCode,
+        place.id === "primary" ? "timed_out_listing_folder" : "timed_out_listing",
+      ),
+    };
+  const keyAction = place.keyRefused ? placeAction(place) : undefined;
   const reason = place.keyRefused
     ? why("key_refused")
     : place.uploadErrorCode === null
       ? null
-      : causeOf(place.uploadErrorCode);
-  if (place.stale && !awaitingFirst(place)) return { ...row, badge: "overdue", reason };
-  return { ...row, badge: failed(place) ? "failed" : null, reason };
+      : causeOf(
+          place.uploadErrorCode,
+          place.id === "primary" ? "timed_out_saving_folder" : "timed_out_saving",
+        );
+  if (place.stale && !awaitingFirst(place)) return { ...row, keyAction, badge: "overdue", reason };
+  return { ...row, keyAction, badge: failed(place) ? "failed" : null, reason };
 }
 
 function oldBackups({ pruneErrorCode }: BackupDestinationStatus): string | null {
   if (pruneErrorCode === null) return null;
-  const cause = causeOf(pruneErrorCode);
+  const cause = causeOf(pruneErrorCode, "timed_out_deleting");
   return `${t("backup.destination.prune_failed")}.${cause === null ? "" : ` ${cause}`}`;
 }
 
@@ -478,7 +508,9 @@ const loadedNoKey = ({ loadErrorCode }: BackupStatusView) =>
   NO_KEY_CODES.includes(loadErrorCode ?? "");
 /** Why there are no scheduled backups, where the box could not load them. */
 export const whyNotLoaded = (status: BackupStatusView): string =>
-  `${loadedNoKey(status) ? noKeyLine(status) : first("settings_unusable")}.`;
+  loadedNoKey(status)
+    ? `${noKeyLine(status)}.`
+    : `${first("settings_unusable")}. ${why("settings_unusable")}`;
 
 /** What the recovery pack's block asks for. */
 export function packAction(
@@ -493,7 +525,10 @@ export function packAction(
 function keyFaults(pack: RecoveryPackStatus, noKey: string | null): Fault[] {
   return [
     ...(noKey !== null && pack.backupKey === null ? [amber(noKey, "open_keys")] : []),
-    ...when(pack.backupsUseOlderKey, amber(first("older_key"), "open_keys")),
+    ...when(pack.backupsUseOlderKey, {
+      ...amber(first("older_key"), "open_keys"),
+      detail: why("older_key"),
+    }),
     ...when(
       onOldMasterKey(pack),
       amber(withoutStop(t("recovery_pack.backup_key_old_master_key")), "open_keys"),
@@ -501,21 +536,22 @@ function keyFaults(pack: RecoveryPackStatus, noKey: string | null): Fault[] {
   ];
 }
 
-const OTHER_ALERTS: Partial<Record<string, "sealed_state" | "first_start_failed">> = {
-  "backup.sealed_state_failed": "sealed_state",
-  "restore.first_start_failed": "first_start_failed",
-};
-/** An alert no row on this page is about. Those `name` finds are the continuous copy's. */
 function otherAlert({ code, params, severity }: Told): Fault {
-  const name =
-    code === "backup.stream_retention_blocked"
-      ? (`old_copies_kept${spareOf(params)}` as const)
-      : OTHER_ALERTS[code];
   const tell = severity === "error" ? red : amber;
   // The alerts screen only leads back here.
   if (code === "backup.recovery_pack_not_received")
-    return tell(first("pack_not_received"), "make_master_key");
-  if (name) return ofCopy(tell(first(name), "open_alerts"));
+    return {
+      ...tell(first("pack_not_received"), "make_master_key"),
+      detail: why("pack_not_received"),
+    };
+  if (
+    code === "restore.first_start_failed" ||
+    code === "backup.sealed_state_failed" ||
+    code === "backup.stream_retention_blocked"
+  ) {
+    const [line, ...rest] = alertMessage(code, params, currentLocale()).split(". ");
+    return ofCopy({ ...tell(line!, "open_alerts"), detail: rest.join(". ") });
+  }
   return tell(withoutStop(alertMessage(code, params, currentLocale())), "open_alerts");
 }
 
@@ -548,7 +584,9 @@ export function boxBackupSummary(
   const fault =
     faults[0]?.line ?? (continuous.word === "starting" ? first("stream_starting") : undefined);
   const details = new Set(
-    faults.flatMap(({ line }) => {
+    faults.flatMap(({ line, action, detail }) => {
+      if (detail) return [line, detail];
+      if (action === "connect_cloud") return [line, why("cloud_disconnected")];
       const reason =
         stopped?.fault.line === line
           ? stopped.reason
@@ -612,10 +650,8 @@ function orderedFaults(
     name: Named<"first">,
   ): Fault[] => {
     return places.filter(has).map((place) => {
-      // A refusal with no failed upload was met before these settings were saved.
-      const refused = place.keyRefused === true && place.uploadErrorCode !== null;
       const line = first(name, { place: listed("backup_destination", place.id) });
-      return { tone, line, action: refused ? "change_destination" : "run_now" };
+      return { tone, line, action: placeAction(place) };
     });
   };
   const nothingYet = noContinuous && places.length > 0 && places.every(noneYet);
@@ -647,21 +683,20 @@ function orderedFaults(
   const resealing = missingKey && stopReason === "reseal_required";
   const copyNamesKey = !demo && (resealing || unnumbered);
 
+  const cloudFault = ended
+    ? red(first("cloud_not_reached"), null)
+    : red(
+        first("cloud_disconnected"),
+        demo || cloud?.cloudElsewhere ? "change_destination" : "connect_cloud",
+      );
+
   // Red comes before amber; within each, this order is each block's.
   const faults: Fault[] = [
     ...when(resealing, ofCopy(red(noKey, "open_keys"))),
     ...when(copyNamesKey && loadedNoKey(status), red(first("off"), null)),
     ...when(missingKey && !unnumbered && loadedNoKey(status), red(noKey, "open_keys")),
     ...fromStream("stopped", "failed"),
-    ...when(
-      cloud,
-      ended
-        ? red(first("cloud_not_reached"), null)
-        : red(
-            first("cloud_disconnected"),
-            demo || cloud?.cloudElsewhere ? "change_destination" : "connect_cloud",
-          ),
-    ),
+    ...when(cloud, cloudFault),
     ...when(status.loadErrorCode !== null, red(first("settings_unusable"), "turn_on")),
     ...(stopped ? [stopped.fault] : []),
     ...atPlace(overdue, "danger", "overdue"),
@@ -685,7 +720,18 @@ function orderedFaults(
       ofCopy(amber(first(`stream_starting${spareOf(stream.status)}`), null)),
     ),
   ];
-  return { faults, continuous, places, onlyOnBox, stopped, ongoing, streamFaults, paused };
+  return {
+    faults,
+    continuous,
+    places,
+    onlyOnBox,
+    stopped,
+    ongoing,
+    streamFaults,
+    paused,
+    cloud,
+    cloudFault,
+  };
 }
 
 /**
@@ -707,14 +753,8 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
       canDownload: false,
     };
 
-  const { faults, continuous, places, onlyOnBox, stopped, ongoing, paused } = orderedFaults(
-    status,
-    stream,
-    alerts.alerts,
-    demo,
-    pack,
-    answers.safeMode,
-  );
+  const { faults, continuous, places, onlyOnBox, stopped, ongoing, paused, cloud, cloudFault } =
+    orderedFaults(status, stream, alerts.alerts, demo, pack, answers.safeMode);
   const inCopy = (fault: Fault) =>
     fault.ofCopy === true && !demo && continuous.word !== "not_configured";
   const copyFault = faults.find(inCopy);
@@ -735,11 +775,24 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   const quiet: BlockSays = paused
     ? { tone: "muted", line: t("backup.title"), button: null }
     : quietBackups(places.length === 0);
+  const scheduled = scheduledRow(status, places, onlyOnBox, stopped, paused);
+  if (copyFault?.detail)
+    continuous.reason = [copyFault.detail, continuous.reason].filter(Boolean).join(" ");
+  if (backupFault?.detail) {
+    const row = backupFault.action === "make_master_key" ? packed : scheduled;
+    row.reason = [backupFault.detail, row.reason].filter(Boolean).join(" ");
+  }
+  if (status.loadErrorCode !== null && backupFault?.action === "turn_on")
+    scheduled.reason = why("settings_unusable");
+  if (cloud && backupFault === cloudFault && cloudFault.action) {
+    const row = scheduled.places.find((place) => place.id === "cloud");
+    if (row) row.reason = cloudReason(cloud, demo);
+  }
   return {
     ...says(backupFault, quiet),
     ...(demo ? {} : { copy: says(copyFault, quietCopy(stream, continuous)), continuous }),
     packButton: buttonOf(packFault),
-    scheduled: scheduledRow(status, places, onlyOnBox, stopped, paused),
+    scheduled,
     pack: packed,
     canDownload:
       !pack.backupsUseOlderKey &&

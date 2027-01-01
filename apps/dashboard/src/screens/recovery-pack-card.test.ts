@@ -518,7 +518,9 @@ describe("reading the status", () => {
     await settle(el);
     slow.resolve(STATES.none);
     await settle(el);
-    expect(line(el)).toContain("It has no Waitron Cloud QR code.");
+    expect(line(el)).toContain(
+      "This recovery pack doesn't contain the QR code for starting your venue in Waitron Cloud. Print an updated recovery pack.",
+    );
   });
 
   it("a new master_keys row refreshes the card without a reload", async () => {
@@ -1183,7 +1185,9 @@ it("the line about the copies comes when the backup settings change and goes aft
   api.getRecoveryPackStatus.mockResolvedValue(status({ latest: latest(), copiesChanged: true }));
   api.liveData.invalidate([{ type: "settings.backup" }]);
   await settle(el);
-  expect(line(el)).toBe("Out of date It does not say where your copies are now.");
+  expect(line(el)).toBe(
+    "Out of date The backup locations have changed since this recovery pack was generated. This recovery pack still opens your backups, but may not list the current locations. Print an updated recovery pack.",
+  );
   api.getRecoveryPackStatus.mockResolvedValue(STATES["pack 4"]);
   dialogOf(el).dispatchEvent(
     new CustomEvent("recovery-pack-made", {

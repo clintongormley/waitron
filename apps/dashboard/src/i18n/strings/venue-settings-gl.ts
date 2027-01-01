@@ -141,7 +141,7 @@ export const galicianVenueSettings = {
   "venue_settings.tip_count": "{n} persoas",
   "venue_settings.tip_sharing": "Quen recibe as propinas",
   "venue_settings.no_clock_in": "Aínda non fichou ninguén.",
-  "venue_settings.tips_label": "Ofrece propinas no punto de venda",
+  "venue_settings.tips_label": "Ofrece propinas antes de pagar",
   "venue_settings.tip_rates_label": "Propinas suxeridas",
   "venue_settings.tip_rate": "Propina suxerida {number}",
   "venue_settings.tip_rate_invalid":

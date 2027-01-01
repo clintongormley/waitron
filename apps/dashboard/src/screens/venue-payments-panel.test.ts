@@ -30,7 +30,9 @@ async function mount(
       savePaymentSettings,
     } as unknown as DashboardApi,
   });
-  await expect.element(page.getByRole("switch", { name: "Offer tips at the till" })).toBeVisible();
+  await expect
+    .element(page.getByRole("switch", { name: "Offer tips before paying" }))
+    .toBeVisible();
   return { el, savePaymentSettings };
 }
 
@@ -58,7 +60,9 @@ it("omits the clock-in notice once someone has clocked in", async () => {
       }),
     } as unknown as DashboardApi,
   });
-  await expect.element(page.getByRole("switch", { name: "Offer tips at the till" })).toBeVisible();
+  await expect
+    .element(page.getByRole("switch", { name: "Offer tips before paying" }))
+    .toBeVisible();
   expect(el.shadowRoot!.textContent).not.toContain("Nobody has clocked in yet.");
 });
 
@@ -141,7 +145,7 @@ it("draws the Payments box with the tips switch alone and keeps Save quiet until
   );
   expect(el.shadowRoot!.querySelectorAll("wt-switch")).toHaveLength(1);
   expect(el.shadowRoot!.querySelector("[data-test=edit]")).toBeNull();
-  const tips = page.getByText("Offer tips at the till", { exact: true });
+  const tips = page.getByText("Offer tips before paying", { exact: true });
   const save = page.getByRole("button", { name: "Save", exact: true });
   await expect.element(save).toBeDisabled();
   await tips.click();
@@ -263,11 +267,11 @@ it("saves switching tips off even when a hidden rate would be refused", async ()
     tipsEnabled: true,
   }));
   await page.getByRole("textbox", { name: "Suggested tip 1" }).fill("0");
-  await page.getByRole("switch", { name: "Offer tips at the till" }).click();
+  await page.getByRole("switch", { name: "Offer tips before paying" }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   expect(savePaymentSettings).toHaveBeenCalledExactlyOnceWith({ tipsEnabled: false, revision: 3 });
   await expect.element(page.getByRole("group", { name: "Suggested tips" })).not.toBeInTheDocument();
-  await page.getByRole("switch", { name: "Offer tips at the till" }).click();
+  await page.getByRole("switch", { name: "Offer tips before paying" }).click();
   await expect.element(page.getByRole("textbox", { name: "Suggested tip 1" })).toHaveValue("5");
 });
 
@@ -294,8 +298,8 @@ it("keeps the person's tips change after a newer save", async () => {
       revision: 5,
     }));
   await mount(savePaymentSettings, getPaymentSettings);
-  const tips = page.getByRole("switch", { name: "Offer tips at the till" });
-  await page.getByText("Offer tips at the till", { exact: true }).click();
+  const tips = page.getByRole("switch", { name: "Offer tips before paying" });
+  await page.getByText("Offer tips before paying", { exact: true }).click();
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
   await vi.waitFor(() => expect(getPaymentSettings).toHaveBeenCalledTimes(2), { timeout: 1000 });
@@ -316,7 +320,7 @@ it("keeps the person's tips change after a newer save", async () => {
 it("says what failed beside Save and keeps the draft", async () => {
   const savePaymentSettings = vi.fn().mockRejectedValue({ code: "server.unavailable" });
   await mount(savePaymentSettings);
-  const tips = page.getByRole("switch", { name: "Offer tips at the till" });
+  const tips = page.getByRole("switch", { name: "Offer tips before paying" });
   await tips.click();
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
@@ -346,7 +350,9 @@ it("shows a read failure with Retry and no switch, and Retry recovers", async ()
   const retry = root.querySelector<HTMLElement>("[data-test=read-error] [data-first-read-retry]")!;
   expect(retry.textContent!.trim()).toBe("Try again");
   retry.click();
-  await expect.element(page.getByRole("switch", { name: "Offer tips at the till" })).toBeVisible();
+  await expect
+    .element(page.getByRole("switch", { name: "Offer tips before paying" }))
+    .toBeVisible();
   expect(getPaymentSettings).toHaveBeenCalledTimes(2);
   expect(root.querySelector("[data-test=read-error]")).toBeNull();
   expect(root.querySelector("[data-test=read-error] [data-first-read-retry]")).toBeNull();
@@ -498,7 +504,7 @@ async function emptySharingList() {
     } as unknown as DashboardApi,
   });
   const save = page.getByRole("button", { name: "Save" });
-  await page.getByRole("switch", { name: "Offer tips at the till" }).click();
+  await page.getByRole("switch", { name: "Offer tips before paying" }).click();
   const third = page.getByRole("textbox", { name: "Suggested tip 3" });
   const people = el.shadowRoot!.querySelector("wt-combobox")!;
   return { el, savePaymentSettings, people, save, third };

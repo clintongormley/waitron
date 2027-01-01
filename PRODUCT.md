@@ -50,8 +50,9 @@ What future design leads with (owner, 2026-11-22):
   release for twelve consecutive months, the most recently published version also becomes available
   under the Apache License 2.0 (`LICENSE-GRANTS.md`, Grant 2). The till does not die with the
   vendor.
-- **The person in front of the screen fixes it.** There is no paid support. The rule for a refusal
-  is that it says plainly what failed and never what to do instead; the screen keeps the choices
+- **The person in front of the screen fixes it.** There is no paid support. Say what happened,
+  why and what the person can do about it, or explain what will retry automatically. Never guess.
+  Name a button only when the screen shows it. Keep the choices
   left visible, with an administrator or owner sign-in right there when more rights are needed and
   a safe way to stop before anything destructive, never sending them to "your administrator",
   "support" or "whoever installed this". The owner's few exceptions are in

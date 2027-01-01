@@ -1,4 +1,3 @@
-import { BACKUP_FAILURES } from "@waitron/shared/src/i18n/backup-failures.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanBackups = {
@@ -10,38 +9,55 @@ export const catalanBackups = {
   "backup.configuration.title": "Exportació de la configuració",
   "backup.configuration.explanation": "Les vendes no s’inclouen.",
   "backup.configuration.no_pay":
-    "El fitxer no inclou els salaris perquè no tens permís per veure’ls.",
+    "L’exportació de la configuració no inclou els salaris perquè no tens permís per veure’ls.",
   "backup.configuration.passphrase": "Contrasenya d’exportació",
   "backup.configuration.confirm": "Confirma la contrasenya",
   "backup.configuration.download": "Descarrega la configuració",
   "backup.configuration.passphrase_error": "Fes servir almenys 12 caràcters.",
   "backup.configuration.match_error": "Les contrasenyes han de coincidir.",
-  "backup.configuration.menu_changed": "L’esborrany de {menu} és diferent de la carta publicada.",
+  "backup.configuration.menu_changed":
+    "No s’ha generat l’exportació de la configuració perquè {menu} té canvis pendents que encara no s’han publicat.",
   "backup.configuration.price_changed":
-    "A {menu}, {dish} costa {draft} a l’esborrany i {live} a la carta publicada.",
-  "backup.configuration.request_error": "No s’ha pogut crear l’exportació de la configuració.",
-  "backup.configuration.too_large": "L’exportació de la configuració ocupa més de 64 MB.",
+    "No s’ha generat l’exportació de la configuració perquè {dish} costa {draft} a l’esborrany de {menu}, però {live} a la carta publicada.",
+  "backup.configuration.request_error":
+    "No s’ha pogut generar l’exportació de la configuració. No s’ha canviat res en aquest servidor. Prem «Descarrega la configuració» per tornar-ho a provar.",
+  "backup.configuration.too_large":
+    "No es pot descarregar aquesta exportació de la configuració perquè el fitxer supera els 64 MB, el màxim que pot carregar un servidor.",
   "backup.run_now": "Fes una còpia ara",
-  "backup.download.preparing": "Preparant el fitxer…",
   "backup.download.leave":
     "El fitxer es descarregarà automàticament quan estigui a punt si el tauler continua obert.",
-  "backup.download.notice_ready": "Encara no s’ha descarregat el fitxer de la còpia de seguretat.",
-  ...BACKUP_FAILURES["ca-ES"],
-  "backup.download.ready": "El servidor conserva el fitxer fins a les {time}.",
-  "backup.download.delete": "Elimina el fitxer",
-  "backup.download.delete_question": "Vols eliminar el fitxer?",
-  "backup.download.refused.no_room_figures":
-    "El servidor no té prou espai lliure per preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
-  "backup.download.refused.settings_changed":
-    "El fitxer no s’ha preparat perquè han canviat els ajustos de les còpies.",
-  "backup.download.refused.box_restarted":
-    "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estigués a punt.",
+  "backup.download.preparing": "Generant el fitxer de la còpia…",
+  "backup.download.page.leave":
+    "El fitxer de la còpia es descarregarà automàticament quan estigui a punt si el tauler continua obert.",
+  "backup.download.notice_ready":
+    "El fitxer de la còpia de seguretat està a punt, però encara no s’ha descarregat.",
+  "backup.download.ready": "Aquest servidor conserva el fitxer de la còpia fins a les {time}.",
+  "backup.download.delete": "Elimina el fitxer de la còpia",
+  "backup.download.delete_question": "Vols eliminar el fitxer de la còpia?",
+  "backup.download.page.unknown":
+    "No s’ha pogut generar el fitxer de la còpia de seguretat. Les còpies que ja tens no es veuen afectades.",
+  "backup.download.page.over_limit":
+    "No es pot descarregar el fitxer de la còpia de seguretat perquè superaria els 4 GB, el màxim. Les còpies que ja tens no es veuen afectades.",
+  "backup.download.page.no_room":
+    "No s’ha pogut generar el fitxer de la còpia perquè aquest servidor no té prou espai lliure al disc. Allibera espai al disc d’aquest servidor.",
+  "backup.download.page.no_room_figures":
+    "El fitxer de la còpia necessita {needed} lliures al disc, però només n’hi ha {free}. Allibera espai al disc d’aquest servidor.",
+  "backup.download.page.no_key":
+    "No s’ha pogut generar el fitxer de la còpia perquè aquest servidor no té cap clau de les còpies que pugui fer servir. Configura les claus a «Claus i comprovació».",
+  "backup.download.page.older_key":
+    "No s’ha pogut generar el fitxer de la còpia perquè les còpies d’aquest servidor encara fan servir la clau anterior. Actualitza la clau de les còpies a «Claus i comprovació».",
+  "backup.download.page.settings_changed":
+    "No s’ha generat el fitxer de la còpia perquè s’han canviat els ajustos o les claus de les còpies.",
+  "backup.download.page.box_restarted":
+    "No s’ha generat el fitxer de la còpia perquè aquest servidor s’ha reiniciat.",
+  "backup.download.page.retry": "Prem «{button}».",
+  "backup.download.page.go": "Prem «{button}» per tornar-ho a provar.",
   "backup.status.not_primary":
     "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.reload_failed_after_save":
-    "S’han desat els ajustos nous, però el servidor no els ha pogut carregar.",
+    "S’han desat els canvis, però aquest servidor no els ha pogut carregar. Pot ser que les còpies programades estiguin desactivades fins que es carreguin els ajustos nous.",
   "backup.reload_failed_retry":
-    "El servidor ho torna a provar el pròxim cop que s’iniciï i cada cop que s’activin, es canviïn o es desactivin les còpies programades.",
+    "Aquest servidor ho tornarà a provar quan es reiniciï o quan es tornin a desar els ajustos de les còpies programades.",
   "backup.destination.local": "En aquest servidor",
   "backup.destination.prune_failed":
     "No s’han pogut esborrar les còpies antigues d’aquesta destinació",
@@ -52,27 +68,31 @@ export const catalanBackups = {
   "backup.destination.choice_local": "Una carpeta d’aquest servidor",
   "backup.destination.remove_cloud": "Treu Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "En desar, també s’atura la còpia en directe a Waitron Cloud.",
+    "En desar aquests ajustos, també s’atura la còpia en directe a Waitron Cloud.",
   "backup.front.next_backup": "Pròxima còpia",
   "backup.destination.weekly": "setmanal",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Emmagatzematge compatible amb S3",
-  "backup.destination.secret_keep": "Deixa-la buida per no canviar-la.",
+  "backup.destination.secret_keep":
+    "Deixa el camp buit per conservar la clau d’accés secreta desada.",
   "backup.destination.secret_refused":
-    "El servidor no ha pogut conservar la clau d’accés secreta desada.",
+    "La clau d’accés secreta desada és d’un altre emmagatzematge o d’un altre ID de clau d’accés, i per això no s’han desat aquests ajustos. Introdueix la clau d’accés secreta.",
   "backup.destination.secret_characters":
     "Fes servir només lletres sense accent, xifres, espais i símbols bàsics del teclat, sense cap espai al principi ni al final. No es pot fer servir la cometa simple (').",
   "backup.destination.folder_scratch_refused":
-    "Aquesta carpeta és dins de {folder}, que el servidor buida en arrencar.",
-  "backup.destination.folder_unreadable": "El servidor no ha pogut llegir aquesta carpeta.",
+    "Aquesta carpeta és dins de {folder}, que es buida cada vegada que s’engega aquest servidor, i per això s’esborrarien les còpies desades allà. Tria una altra carpeta.",
+  "backup.destination.folder_unreadable":
+    "Aquest servidor no ha pogut llegir aquesta carpeta i per això no s’han desat aquests ajustos. Comprova la ruta i el disc.",
   "backup.destination.folder_relative":
-    "Aquesta carpeta no és una ruta completa que comenci per /.",
+    "Introdueix la ruta completa de la carpeta, començant per /.",
   "backup.destination.folder_refused":
     "La ruta de la carpeta no pot contenir tabuladors, salts de línia ni altres caràcters de control.",
+  "backup.archive_test.timed_out":
+    "La prova ha esgotat el temps després de 30 segons. Comprova que tant aquest servidor com l’emmagatzematge estiguin en línia i es puguin comunicar, i torna a desar els ajustos.",
   "backup.archive_test.read_mismatch":
-    "El fitxer de prova que s’ha llegit no és el que s’ha escrit.",
+    "S’ha desat el fitxer de prova, però l’emmagatzematge ha retornat un contingut diferent. Revisa els ajustos de l’emmagatzematge o configura’n un altre.",
   "backup.archive_test.not_listed":
-    "S’ha escrit el fitxer de prova, però l’emmagatzematge no l’ha inclòs a la llista.",
+    "S’ha desat el fitxer de prova, però l’emmagatzematge no l’ha inclòs a la llista de fitxers. Revisa els ajustos de l’emmagatzematge o configura’n un altre.",
   "backup.front.last_backup": "Última còpia",
   "backup.front.not_configured": "Sense configurar",
   "backup.front.not_yet": "Encara no",
@@ -86,11 +106,11 @@ export const catalanBackups = {
   "backup.front.running": "S’està fent la còpia…",
   "backup.front.started": "Inici: {time}",
   "backup.front.print": "Imprimeix",
-  "backup.front.pack_made": "Fet el {date}",
-  "backup.front.pack_not_made": "Encara no n’hi ha",
+  "backup.front.pack_made": "Generat el {date}",
+  "backup.front.pack_not_made": "Encara no s’ha generat",
   "backup.front.pack_out_of_date": "No està al dia",
   "backup.front.pack_keep":
-    "Les còpies més antigues només s’obren amb els paquets anteriors al {date}.",
+    "Les còpies desades abans del {date} només s’obren amb un paquet de recuperació anterior a aquesta data.",
   "backup.front.more": "Més",
   "backup.fault.up_to_date.first": "Còpies al dia",
   "backup.fault.copy_up_to_date.first": "Còpia en directe al dia",
@@ -101,81 +121,116 @@ export const catalanBackups = {
   "backup.fault.none_yet.first": "Encara no hi ha còpies",
   "backup.fault.off.first": "Còpies desactivades",
   "backup.fault.scheduled_off.first": "Còpies programades desactivades",
-  "backup.fault.not_main_box.first": "Les còpies les fa el servidor principal",
+  "backup.fault.not_main_box.first": "Les còpies es fan al servidor principal",
   "backup.fault.failed.first": "Ha fallat l’última còpia de seguretat {place}",
   "backup.fault.overdue.first": "Les còpies de seguretat {place} van amb retard",
   "backup.fault.not_checked.first": "No s’han pogut comprovar les còpies de seguretat {place}",
   "backup.fault.none_yet_place.first": "Encara no hi ha còpies de seguretat {place}",
   "backup.fault.cloud_not_reached.first": "Les còpies no arriben a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Aquest servidor ja no està connectat a Waitron Cloud",
+  "backup.fault.cloud_disconnected.reason":
+    "Els canvis i les còpies noves d'aquest servidor no s'estan desant a Waitron Cloud, però pots continuar venent.",
+  "backup.fault.cloud_reconnect.reason": "Prem «Torna a connectar» per reprendre'ls.",
+  "backup.fault.cloud_demo.reason": "Tria una altra destinació amb «Canvia la destinació».",
+  "backup.fault.cloud_elsewhere.reason":
+    "Aquest local s'ha posat en marxa en un altre servidor i per això aquest no pot desar còpies a Waitron Cloud.",
+  "backup.fault.cloud_elsewhere_action.reason":
+    "Configura una altra ubicació o destinació per a aquest servidor.",
   "backup.fault.settings_unusable.first":
-    "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats",
-  "backup.fault.timed_out.reason": "L’emmagatzematge no ha respost a temps.",
-  "backup.fault.key_refused.reason": "L’emmagatzematge ha rebutjat la clau d’accés.",
-  "backup.fault.disk_low.first": "Còpia no feta",
-  "backup.fault.disk_low.reason": "Calen {needed} lliures i el disc en té {available}.",
-  "backup.fault.run_stopped.first":
-    "L’última còpia de seguretat es va aturar abans d’arribar a cap destinació",
-  "backup.fault.run_stopped.reason": "No s’ha desat cap còpia nova. {cause}",
+    "Les còpies programades estan desactivades perquè aquest servidor no ha pogut fer servir els ajustos desats",
+  "backup.fault.settings_unusable.reason":
+    "Les còpies que ja tens no es veuen afectades. Revisa els ajustos i prem «Activa les còpies» per reprendre les còpies programades.",
+  "backup.fault.key_refused.reason":
+    "L’emmagatzematge fora del servidor ha rebutjat la clau d’accés d’aquest servidor i no s’hi ha desat aquesta còpia. Les còpies que ja tens no es veuen afectades.",
+  "backup.fault.key_retry.reason": "Prem «Fes una còpia ara» per provar els ajustos desats.",
+  "backup.fault.key_change.reason": "Configura una clau d’accés nova amb «Canvia la destinació».",
+  "backup.fault.timed_out_saving.reason":
+    "S’ha esgotat el temps per desar aquesta còpia a l’emmagatzematge fora del servidor. Comprova que tant aquest servidor com l’emmagatzematge estiguin en línia i es puguin comunicar. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.timed_out_saving_folder.reason":
+    "S’ha esgotat el temps per desar aquesta còpia a la carpeta d’aquest servidor. Comprova el disc on és la carpeta. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.timed_out_listing.reason":
+    "S’ha esgotat el temps per llegir la llista de còpies que hi ha allà i aquest servidor no sap si estan al dia. Les còpies que ja tens no es veuen afectades. Comprova que tant aquest servidor com l’emmagatzematge estiguin en línia i torna a obrir aquesta pàgina.",
+  "backup.fault.timed_out_deleting.reason":
+    "S’ha esgotat el temps per esborrar les còpies antigues. La còpia nova s’ha desat. Aquest servidor esborrarà les antigues després de la pròxima còpia.",
+  "backup.fault.timed_out_listing_folder.reason":
+    "S’ha esgotat el temps per llegir la llista de còpies d’aquesta carpeta i el servidor no sap si estan al dia. Les còpies existents no es veuen afectades. Comprova que es pugui accedir a la carpeta i torna a obrir aquesta pàgina.",
+  "backup.fault.disk_low.first":
+    "L’última còpia de seguretat no s’ha desat perquè el disc d’aquest servidor és massa ple",
+  "backup.fault.disk_low.reason":
+    "A la còpia li calien {needed} lliures al disc, però només n’hi havia {available}. Allibera espai al disc d’aquest servidor. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.run_stopped.first": "L’última còpia de seguretat ha fallat abans de desar-se",
+  "backup.fault.run_stopped.reason":
+    "Aquesta còpia no s’ha desat en cap destinació. Les còpies que ja tens no es veuen afectades. {cause}",
   "backup.fault.stream_starting.first": "La còpia en directe s’està iniciant",
   "backup.fault.stream_starting_spare.first": "La còpia al servidor de reserva s’està iniciant",
+  "backup.fault.stream_stopped_cloud.reason":
+    "Els canvis nous no s’estan desant a Waitron Cloud.{cause}",
   "backup.fault.stream_stopped.first": "La còpia en directe està aturada",
-  "backup.fault.stream_stopped.reason": "Els canvis nous no hi arriben.{cause}",
+  "backup.fault.stream_stopped.reason":
+    "Els canvis nous no s’estan desant a la ubicació de la còpia de seguretat.{cause}",
   "backup.fault.stream_stopped_spare.first": "La còpia al servidor de reserva no funciona",
-  "backup.fault.stream_stopped_spare.reason": "Els canvis nous no hi arriben.{cause}",
-  "backup.fault.stream_new_key.first": "La còpia en directe necessita una clau nova de les còpies",
-  "backup.fault.stream_refused.first": "S’ha rebutjat la còpia en directe",
-  "backup.fault.stream_refused.reason":
-    "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat.",
-  "backup.fault.stream_refused_spare.first": "S’ha rebutjat la còpia al servidor de reserva",
+  "backup.fault.stream_stopped_spare.reason":
+    "Els canvis nous no s’estan desant al servidor de reserva.{cause}",
+  "backup.fault.stream_new_key.first":
+    "Les còpies en directe s’han aturat perquè la clau de les còpies d’aquest servidor és d’un tipus antic",
+  "backup.fault.stream_new_key.reason":
+    "Pots continuar venent. Canvia la clau de les còpies a «Claus i comprovació» per reprendre les còpies en directe. Si encara no tens cap clau mestra, crea’n una primer.",
+  "backup.fault.stream_refused.first": "Aquest servidor ha aturat la còpia en directe",
+  "backup.fault.stream_refused_spare.first":
+    "Aquest servidor ha deixat de copiar al servidor de reserva",
   "backup.fault.stream_settings.first": "La còpia en directe no s’ha iniciat",
   "backup.fault.stream_settings.reason":
-    "No s’han pogut fer servir els seus ajustos amb seguretat.",
+    "Aquest servidor no ha pogut fer servir els ajustos desats de la còpia en directe, de manera que els canvis nous no s’hi estan desant. Pots continuar venent. Torna a introduir els ajustos amb «Canvia la ubicació» a Còpia en directe per iniciar les còpies en directe.",
   "backup.fault.stream_settings_folder.reason":
-    "La carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
+    "La carpeta de la ubicació de la còpia de seguretat conté una còpia d’un altre local o una còpia que aquesta versió de Waitron no pot fer servir. Aquesta còpia no s’ha modificat. Configura una carpeta sense usar amb «Canvia la ubicació» a Còpia en directe per iniciar les còpies en directe.",
   "backup.fault.stream_settings_spare.first": "La còpia al servidor de reserva no s’ha iniciat",
+  "backup.fault.stream_settings_cloud.reason":
+    "Aquest servidor no ha pogut fer servir els ajustos de la còpia en directe que ha rebut de Waitron Cloud, de manera que els canvis nous no s’hi estan desant. Pots continuar venent.",
   "backup.fault.stream_settings_spare.reason":
-    "No s’ha pogut fer servir amb seguretat la configuració d’aquest servidor. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
+    "Aquest servidor no ha pogut fer servir els seus propis ajustos per copiar al servidor de reserva. Pots continuar venent, però els canvis nous no s’estan desant al servidor de reserva. Reiniciar aquest servidor no ho solucionarà.",
   "backup.fault.location_refused_cloud.first": "Waitron Cloud està rebutjant aquest servidor",
-  "backup.fault.location_refused_cloud.reason": "Els canvis nous no arriben a Waitron Cloud.",
+  "backup.fault.location_refused_cloud.reason":
+    "Pot ser que els canvis nous no es desin a Waitron Cloud, però pots continuar venent. Aquest servidor ho continuarà intentant automàticament.",
   "backup.fault.stream_refused_cloud.reason":
-    "Pot ser que un altre servidor estigui desant la còpia d’aquest local a Waitron Cloud.",
+    "Pot ser que un altre servidor hagi desat un fitxer a la còpia en directe d’aquest local a Waitron Cloud. Les còpies en directe d’aquest servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació» a Còpia en directe.",
   "backup.fault.location_refused.first":
     "La ubicació de la còpia de seguretat rebutja aquest servidor",
   "backup.fault.location_refused.reason":
-    "Pot ser que la clau d’accés ja no funcioni o que la ubicació ja no admeti la comprovació amb què Waitron evita que dos servidors sobreescriguin la còpia de l’altre.",
+    "Pot ser que la clau d’accés ja no sigui vàlida o que la ubicació de la còpia de seguretat no hagi superat una comprovació de seguretat. Pots continuar venent, però pot ser que els canvis nous no s’hi desin. Aquest servidor ho continuarà intentant automàticament. Si el missatge persisteix, configura una clau d’accés o una ubicació nova amb «Canvia la ubicació» a Còpia en directe.",
   "backup.fault.location_refused_spare.first":
-    "El servidor de reserva no rep les dades del restaurant",
+    "El servidor de reserva no rep les dades d’aquest local",
   "backup.fault.location_refused_spare.reason":
-    "Aquest servidor no hi pot contactar o el servidor de reserva el rebutja.",
+    "Aquest servidor no pot contactar amb el servidor de reserva o el servidor de reserva el rebutja. Pots continuar venent. Comprova que tots dos servidors estiguin encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
   "backup.fault.stream_paused.first": "La còpia en directe està en pausa",
   "backup.fault.stream_paused.reason":
-    "Ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc.",
+    "Les còpies en directe s’han posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que tant aquest servidor com la ubicació de la còpia de seguretat estiguin en línia. Les còpies en directe es reprendran automàticament.",
   "backup.fault.stream_paused_cloud.reason":
-    "Ha passat tant de temps sense poder accedir a Waitron Cloud que el servidor ha deixat de copiar per protegir el disc.",
+    "Les còpies en directe a Waitron Cloud s’han posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que aquest servidor estigui en línia. Les còpies en directe es reprendran automàticament.",
   "backup.fault.stream_paused_spare.first": "La còpia al servidor de reserva està en pausa",
   "backup.fault.stream_paused_spare.reason":
-    "Ha passat tant de temps sense que aquest servidor hi pogués contactar que ha deixat de copiar per protegir el disc.",
+    "La còpia s’ha posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que tots dos servidors estiguin encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
   "backup.fault.stream_behind.first": "La còpia en directe porta {minutes} minuts de retard",
-  "backup.fault.stream_behind.reason": "Encara no inclou les vendes més recents.",
+  "backup.fault.stream_behind.reason":
+    "Pot ser que els últims canvis d’aquest servidor, incloses les vendes, encara no siguin a la còpia en directe. La còpia en directe es posarà al dia automàticament. Si el retard continua augmentant, comprova la connexió a internet d’aquest servidor.",
   "backup.fault.stream_behind_spare.first":
     "La còpia al servidor de reserva porta {seconds} segons de retard",
   "backup.fault.older_key.first":
-    "Les còpies del servidor encara fan servir la clau de les còpies anterior a l’últim canvi",
+    "Les còpies encara fan servir la clau anterior perquè aquest servidor no ha pogut carregar la nova",
   "backup.fault.no_master_key.first": "No hi ha clau mestra",
-  "backup.fault.pack_copies.reason": "No diu on són ara les teves còpies.",
-  "backup.fault.pack_cloud.reason": "No té el codi QR de Waitron Cloud.",
-  "backup.fault.pack_unreadable.reason": "El servidor no pot llegir on són ara les teves còpies.",
+  "backup.fault.pack_copies.reason":
+    "Les ubicacions de les còpies han canviat des que es va generar aquest paquet de recuperació. Aquest paquet encara obre les teves còpies, però pot ser que no indiqui les ubicacions actuals. Imprimeix un paquet de recuperació actualitzat.",
+  "backup.fault.pack_cloud.reason":
+    "Aquest paquet de recuperació no conté el codi QR per posar en marxa el local a Waitron Cloud. Imprimeix un paquet de recuperació actualitzat.",
+  "backup.fault.pack_unreadable.reason":
+    "Aquest servidor no ha pogut llegir els ajustos desats de les còpies i no pot comprovar si aquest paquet de recuperació indica les ubicacions correctes. Aquest paquet encara obre les teves còpies. Torna a desar els ajustos de les còpies per solucionar-ho.",
+  "backup.fault.older_key.reason":
+    "Les còpies es continuen desant. Reinicia aquest servidor o torna a desar els ajustos de les còpies programades per carregar la clau nova.",
+  "backup.fault.pack_not_received.reason":
+    "Necessites el paquet de recuperació per obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
+  "backup.go_live.pack_not_received":
+    "El paquet de recuperació no s’ha descarregat, imprès ni copiat. Necessites el paquet de recuperació per obrir les còpies en un altre servidor.",
   "backup.fault.pack_not_received.first":
     "El paquet de recuperació no s’ha descarregat, imprès ni copiat",
-  "backup.fault.sealed_state.first":
-    "El servidor no ha pogut actualitzar la còpia xifrada de les seves claus i ajustos que desa amb les teves dades",
-  "backup.fault.old_copies_kept.first":
-    "No s’esborren les còpies antigues de la ubicació de la còpia de seguretat",
-  "backup.fault.old_copies_kept_spare.first":
-    "No s’esborren les còpies antigues del servidor de reserva",
-  "backup.fault.first_start_failed.first":
-    "Aquest servidor no s’ha pogut acabar de configurar després de la restauració",
   "backup.schedule.title": "Quan",
   "backup.schedule.days": "Dies",
   "backup.schedule.days_daily": "Cada dia",
@@ -195,9 +250,9 @@ export const catalanBackups = {
   "backup.turn_off.button": "Desactiva",
   "backup.turn_off.confirm": "Vols desactivar les còpies programades?",
   "backup.turn_off.explain":
-    "Les còpies programades s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
+    "Les còpies programades s’aturaran. Les còpies que ja tens no s’esborraran.",
   "backup.turn_off.explain_cloud":
-    "Les còpies programades i la còpia en directe a Waitron Cloud s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
+    "Les còpies programades i les còpies en directe a Waitron Cloud s’aturaran i no es copiarà cap canvi nou. Les còpies que ja tens no s’esborraran.",
   "backup.turn_off.cancel": "Cancel·la",
   "backup.weekday.mon": "dl.",
   "backup.weekday.tue": "dt.",
@@ -307,21 +362,44 @@ export const catalanBackups = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianBackups = {
+  "backup.fault.stream_new_key.first":
+    "Les còpies en directe s’han parat perquè la clau de les còpies d’este servidor és d’un tipus antic",
+  "backup.fault.stream_new_key.reason":
+    "Pots continuar venent. Canvia la clau de les còpies en «Claus i comprovació» per a reprendre les còpies en directe. Si encara no tens cap clau mestra, crea’n una primer.",
+  "backup.fault.stream_paused_cloud.reason":
+    "Les còpies en directe en Waitron Cloud s’han posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que este servidor estiga en línia. Les còpies en directe es reprendran automàticament.",
+  "backup.fault.stream_paused.reason":
+    "Les còpies en directe s’han posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que tant este servidor com la ubicació de la còpia de seguretat estiguen en línia. Les còpies en directe es reprendran automàticament.",
+  "backup.fault.stream_behind.reason":
+    "Pot ser que els últims canvis d’este servidor, incloses les vendes, encara no estiguen en la còpia en directe. La còpia en directe es posarà al dia automàticament. Si el retard continua augmentant, comprova la connexió a internet d’este servidor.",
+  "backup.configuration.too_large":
+    "No es pot descarregar esta exportació de la configuració perquè el fitxer supera els 64 MB, el màxim que pot carregar un servidor.",
+  "backup.configuration.request_error":
+    "No s’ha pogut generar l’exportació de la configuració. No s’ha canviat res en este servidor. Prem «Descarrega la configuració» per a tornar-ho a provar.",
   "backup.configuration.no_pay":
-    "El fitxer no inclou els salaris perquè no tens permís per a vore’ls.",
+    "L’exportació de la configuració no inclou els salaris perquè no tens permís per a vore’ls.",
   "backup.download.leave":
     "El fitxer es descarregarà automàticament quan estiga a punt si el tauler continua obert.",
-  ...BACKUP_FAILURES["ca-ES-valencia"],
-  "backup.download.refused.no_room_figures":
-    "El servidor no té prou espai lliure per a preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
-  "backup.download.refused.box_restarted":
-    "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estiguera a punt.",
+  "backup.download.page.leave":
+    "El fitxer de la còpia es descarregarà automàticament quan estiga a punt si el tauler continua obert.",
+  "backup.download.ready": "Este servidor conserva el fitxer de la còpia fins a les {time}.",
+  "backup.download.page.no_room":
+    "No s’ha pogut generar el fitxer de la còpia perquè este servidor no té prou espai lliure al disc. Allibera espai al disc d’este servidor.",
+  "backup.download.page.no_room_figures":
+    "El fitxer de la còpia necessita {needed} lliures al disc, però només n’hi ha {free}. Allibera espai al disc d’este servidor.",
+  "backup.download.page.no_key":
+    "No s’ha pogut generar el fitxer de la còpia perquè este servidor no té cap clau de les còpies que puga usar. Configura les claus a «Claus i comprovació».",
+  "backup.download.page.older_key":
+    "No s’ha pogut generar el fitxer de la còpia perquè les còpies d’este servidor encara usen la clau anterior. Actualitza la clau de les còpies a «Claus i comprovació».",
+  "backup.download.page.box_restarted":
+    "No s’ha generat el fitxer de la còpia perquè este servidor s’ha reiniciat.",
+  "backup.download.page.go": "Prem «{button}» per a tornar-ho a provar.",
   "backup.status.not_primary":
     "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.reload_failed_after_save":
-    "S’han guardat els ajustos nous, però el servidor no els ha pogut carregar.",
+    "S’han guardat els canvis, però este servidor no els ha pogut carregar. Pot ser que les còpies programades estiguen desactivades fins que es carreguen els ajustos nous.",
   "backup.reload_failed_retry":
-    "El servidor ho torna a provar la pròxima vegada que s’inicie i cada vegada que s’activen, es canvien o es desactiven les còpies programades.",
+    "Este servidor ho tornarà a provar quan es reinicie o quan es tornen a guardar els ajustos de les còpies programades.",
   "backup.destination.local": "En este servidor",
   "backup.destination.prune_failed":
     "No s’han pogut esborrar les còpies antigues d’esta destinació",
@@ -329,57 +407,119 @@ export const valencianBackups = {
   "backup.destination.choice_local": "Una carpeta d’este servidor",
   "backup.destination.remove_cloud": "Trau Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "En guardar, també es para la còpia en directe a Waitron Cloud.",
-  "backup.destination.secret_keep": "Deixa-la buida per a no canviar-la.",
+    "En guardar estos ajustos, també es para la còpia en directe a Waitron Cloud.",
+  "backup.destination.secret_keep":
+    "Deixa el camp buit per a conservar la clau d’accés secreta guardada.",
   "backup.destination.secret_refused":
-    "El servidor no ha pogut conservar la clau d’accés secreta guardada.",
+    "La clau d’accés secreta guardada és d’un altre emmagatzematge o d’un altre ID de clau d’accés, i per això no s’han guardat estos ajustos. Introduïx la clau d’accés secreta.",
   "backup.destination.folder_scratch_refused":
-    "Esta carpeta està dins de {folder}, que el servidor buida en arrancar.",
-  "backup.destination.folder_unreadable": "El servidor no ha pogut llegir esta carpeta.",
-  "backup.destination.folder_relative": "Esta carpeta no és una ruta completa que comence per /.",
+    "Esta carpeta està dins de {folder}, que es buida cada vegada que arranca este servidor, i per això s’esborrarien les còpies guardades allí. Tria una altra carpeta.",
+  "backup.destination.folder_unreadable":
+    "Este servidor no ha pogut llegir esta carpeta i per això no s’han guardat estos ajustos. Comprova la ruta i el disc.",
+  "backup.destination.folder_relative":
+    "Introduïx la ruta completa de la carpeta, començant per /.",
   "backup.destination.folder_refused":
     "La ruta de la carpeta no pot contindre tabuladors, salts de línia ni altres caràcters de control.",
+  "backup.archive_test.timed_out":
+    "La prova ha esgotat el temps després de 30 segons. Comprova que tant este servidor com l’emmagatzematge estiguen en línia i es puguen comunicar, i torna a guardar els ajustos.",
+  "backup.archive_test.read_mismatch":
+    "S’ha guardat el fitxer de prova, però l’emmagatzematge ha tornat un contingut diferent. Revisa els ajustos de l’emmagatzematge o configura’n un altre.",
+  "backup.archive_test.not_listed":
+    "S’ha guardat el fitxer de prova, però l’emmagatzematge no l’ha inclòs en la llista de fitxers. Revisa els ajustos de l’emmagatzematge o configura’n un altre.",
   "backup.front.print": "Imprimix",
   "backup.fault.only_on_box.first": "Còpies només en este servidor",
   "backup.fault.cloud_disconnected.first": "Este servidor ja no està connectat a Waitron Cloud",
+  "backup.fault.cloud_disconnected.reason":
+    "Els canvis i les còpies noves d'este servidor no s'estan guardant a Waitron Cloud, però pots continuar venent.",
+  "backup.fault.cloud_reconnect.reason": "Prem «Torna a connectar» per a reprendre'ls.",
+  "backup.fault.cloud_demo.reason": "Tria una altra destinació amb «Canvia la destinació».",
+  "backup.fault.cloud_elsewhere.reason":
+    "Este local s'ha posat en marxa en un altre servidor i per això este no pot guardar còpies a Waitron Cloud.",
+  "backup.fault.cloud_elsewhere_action.reason":
+    "Configura una altra ubicació o destinació per a este servidor.",
+  "backup.fault.timed_out_saving.reason":
+    "S’ha esgotat el temps per a guardar esta còpia a l’emmagatzematge fora del servidor. Comprova que tant este servidor com l’emmagatzematge estiguen en línia i es puguen comunicar. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.timed_out_saving_folder.reason":
+    "S’ha esgotat el temps per a guardar esta còpia a la carpeta d’este servidor. Comprova el disc on està la carpeta. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.timed_out_listing.reason":
+    "S’ha esgotat el temps per a llegir la llista de còpies que hi ha allà i este servidor no sap si estan al dia. Les còpies que ja tens no es veuen afectades. Comprova que tant este servidor com l’emmagatzematge estiguen en línia i torna a obrir esta pàgina.",
+  "backup.fault.timed_out_deleting.reason":
+    "S’ha esgotat el temps per a esborrar les còpies antigues. La còpia nova s’ha guardat. Este servidor esborrarà les antigues després de la pròxima còpia.",
+  "backup.fault.timed_out_listing_folder.reason":
+    "S’ha esgotat el temps per a llegir la llista de còpies d’esta carpeta i el servidor no sap si estan al dia. Les còpies existents no es veuen afectades. Comprova que es puga accedir a la carpeta i torna a obrir esta pàgina.",
   "backup.fault.settings_unusable.first":
-    "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats",
-  "backup.fault.run_stopped.first":
-    "L’última còpia de seguretat es va parar abans d’arribar a cap destinació",
-  "backup.fault.run_stopped.reason": "No s’ha guardat cap còpia nova. {cause}",
+    "Les còpies programades estan desactivades perquè este servidor no ha pogut utilitzar els ajustos guardats",
+  "backup.fault.settings_unusable.reason":
+    "Les còpies que ja tens no es veuen afectades. Revisa els ajustos i prem «Activa les còpies» per a reprendre les còpies programades.",
+  "backup.fault.key_refused.reason":
+    "L’emmagatzematge fora del servidor ha rebutjat la clau d’accés d’este servidor i no s’hi ha guardat esta còpia. Les còpies que ja tens no es veuen afectades.",
+  "backup.fault.key_retry.reason": "Prem «Fes una còpia ara» per a provar els ajustos guardats.",
+  "backup.fault.disk_low.first":
+    "L’última còpia de seguretat no s’ha guardat perquè el disc d’este servidor està massa ple",
+  "backup.fault.disk_low.reason":
+    "A la còpia li calien {needed} lliures al disc, però només n’hi havia {available}. Allibera espai al disc d’este servidor. Les còpies es reprendran automàticament a la pròxima hora programada.",
+  "backup.fault.run_stopped.first": "L’última còpia de seguretat ha fallat abans de guardar-se",
+  "backup.fault.run_stopped.reason":
+    "Esta còpia no s’ha guardat en cap destinació. Les còpies que ja tens no es veuen afectades. {cause}",
+  "backup.fault.stream_stopped_cloud.reason":
+    "Els canvis nous no s’estan guardant a Waitron Cloud.{cause}",
+  "backup.fault.stream_stopped_spare.reason":
+    "Els canvis nous no s’estan guardant al servidor de reserva.{cause}",
+  "backup.fault.stream_stopped.reason":
+    "Els canvis nous no s’estan guardant a la ubicació de la còpia de seguretat.{cause}",
+  "backup.fault.location_refused_spare.first":
+    "El servidor de reserva no rep les dades d’este local",
   "backup.fault.stream_stopped.first": "La còpia en directe està parada",
-  "backup.fault.stream_refused.reason":
-    "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat.",
+  "backup.fault.stream_refused_spare.first":
+    "Este servidor ha deixat de copiar al servidor de reserva",
+  "backup.fault.stream_refused.first": "Este servidor ha aturat la còpia en directe",
+  "backup.fault.stream_settings.reason":
+    "Este servidor no ha pogut usar els ajustos guardats de la còpia en directe, de manera que els canvis nous no s’hi estan guardant. Pots continuar venent. Torna a introduir els ajustos amb «Canvia la ubicació» a Còpia en directe per a iniciar les còpies en directe.",
+  "backup.fault.stream_settings_folder.reason":
+    "La carpeta de la ubicació de la còpia de seguretat conté una còpia d’un altre local o una còpia que esta versió de Waitron no pot usar. Esta còpia no s’ha modificat. Configura una carpeta sense usar amb «Canvia la ubicació» a Còpia en directe per a iniciar les còpies en directe.",
+  "backup.fault.stream_settings_cloud.reason":
+    "Este servidor no ha pogut usar els ajustos de la còpia en directe que ha rebut de Waitron Cloud, de manera que els canvis nous no s’hi estan guardant. Pots continuar venent.",
   "backup.fault.stream_settings_spare.reason":
-    "No s’ha pogut fer servir amb seguretat la configuració d’este servidor. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
+    "Este servidor no ha pogut usar els seus propis ajustos per a copiar al servidor de reserva. Pots continuar venent, però els canvis nous no s’estan guardant al servidor de reserva. Reiniciar este servidor no ho solucionarà.",
   "backup.fault.location_refused_cloud.first": "Waitron Cloud està rebutjant este servidor",
-  "backup.fault.location_refused_cloud.reason": "Els canvis nous no arriben a Waitron Cloud.",
+  "backup.fault.location_refused_cloud.reason":
+    "Pot ser que els canvis nous no es guarden a Waitron Cloud, però pots continuar venent. Este servidor ho continuarà intentant automàticament.",
   "backup.fault.stream_refused_cloud.reason":
-    "Pot ser que un altre servidor estiga guardant la còpia d’este local a Waitron Cloud.",
+    "Pot ser que un altre servidor haja guardat un fitxer a la còpia en directe d’este local a Waitron Cloud. Les còpies en directe d’este servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si este servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació» a Còpia en directe.",
   "backup.fault.location_refused.first":
     "La ubicació de la còpia de seguretat rebutja este servidor",
   "backup.fault.location_refused.reason":
-    "Pot ser que la clau d’accés ja no funcione o que la ubicació ja no admeta la comprovació amb què Waitron evita que dos servidors sobreescriguen la còpia de l’altre.",
+    "Pot ser que la clau d’accés ja no siga vàlida o que la ubicació de la còpia de seguretat no haja superat una comprovació de seguretat. Pots continuar venent, però pot ser que els canvis nous no s’hi guarden. Este servidor ho continuarà intentant automàticament. Si el missatge persistix, configura una clau d’accés o una ubicació nova amb «Canvia la ubicació» a Còpia en directe.",
   "backup.fault.location_refused_spare.reason":
-    "Este servidor no hi pot contactar o el servidor de reserva el rebutja.",
+    "Este servidor no pot contactar amb el servidor de reserva o el servidor de reserva el rebutja. Pots continuar venent. Comprova que els dos servidors estiguen encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
   "backup.fault.stream_paused_spare.reason":
-    "Ha passat tant de temps sense que este servidor hi poguera contactar que ha deixat de copiar per protegir el disc.",
-  "backup.fault.pack_copies.reason": "No diu on estan ara les teues còpies.",
-  "backup.fault.pack_unreadable.reason": "El servidor no pot llegir on estan ara les teues còpies.",
+    "La còpia s’ha posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que els dos servidors estiguen encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
+  "backup.fault.pack_copies.reason":
+    "Les ubicacions de les còpies han canviat des que es va generar este paquet de recuperació. Este paquet encara obre les teues còpies, però pot ser que no indique les ubicacions actuals. Imprimix un paquet de recuperació actualitzat.",
+  "backup.fault.pack_unreadable.reason":
+    "Este servidor no ha pogut llegir els ajustos guardats de les còpies i no pot comprovar si este paquet de recuperació indica les ubicacions correctes. Este paquet encara obre les teues còpies. Torna a guardar els ajustos de les còpies per a solucionar-ho.",
+  "backup.front.pack_keep":
+    "Les còpies guardades abans del {date} només s’obren amb un paquet de recuperació anterior a esta data.",
+  "backup.fault.pack_cloud.reason":
+    "Este paquet de recuperació no conté el codi QR per a posar en marxa el local a Waitron Cloud. Imprimix un paquet de recuperació actualitzat.",
+  "backup.fault.older_key.first":
+    "Les còpies encara fan servir la clau anterior perquè este servidor no ha pogut carregar la nova",
+  "backup.fault.older_key.reason":
+    "Les còpies es continuen guardant. Reinicia este servidor o torna a guardar els ajustos de les còpies programades per a carregar la clau nova.",
+  "backup.fault.pack_not_received.reason":
+    "Necessites el paquet de recuperació per a obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
+  "backup.go_live.pack_not_received":
+    "El paquet de recuperació no s’ha descarregat, imprés ni copiat. Necessites el paquet de recuperació per a obrir les còpies en un altre servidor.",
   "backup.fault.pack_not_received.first":
     "El paquet de recuperació no s’ha descarregat, imprés ni copiat",
-  "backup.fault.sealed_state.first":
-    "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que guarda amb les teues dades",
-  "backup.fault.first_start_failed.first":
-    "Este servidor no s’ha pogut acabar de configurar després de la restauració",
   "backup.schedule.time_auto": "Després del tancament",
   "backup.schedule.invalid_time": "Introduïx una hora vàlida.",
   "backup.retention.count": "Guarda com a màxim (còpies)",
   "backup.edit.save": "Guarda els canvis",
   "backup.turn_off.explain":
-    "Les còpies programades es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
+    "Les còpies programades es pararan. Les còpies que ja tens no s’esborraran.",
   "backup.turn_off.explain_cloud":
-    "Les còpies programades i la còpia en directe a Waitron Cloud es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
+    "Les còpies programades i les còpies en directe a Waitron Cloud es pararan i no es copiarà cap canvi nou. Les còpies que ja tens no s’esborraran.",
   "stream.not_primary":
     "Només el servidor principal envia la còpia a la teua ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { BackupDestinationStatus, RecoveryPackStatus } from "../api/backup-api.js";
 import { alertMessage } from "../i18n/alerts.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import {
   BEFORE,
   CLOUD_ENDED,
@@ -31,7 +31,12 @@ import {
   type Given,
   type State,
 } from "../testing/backup-answers-fixture.js";
-import { backupFaults, type BackupFront, type BlockSays } from "./backup-faults.js";
+import {
+  backupFaults,
+  boxBackupSummary,
+  type BackupFront,
+  type BlockSays,
+} from "./backup-faults.js";
 
 const LANGUAGES = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"];
 afterEach(() => setLocale("en-GB"));
@@ -51,7 +56,7 @@ const NO_KEY = { pack: pack({ backupKey: null }) };
 
 describe("each block's first line and its button", () => {
   const GOOD = ["success", "Backups up to date", null] as const;
-  it.each<[State, Block, string, string, string | null]>([
+  it.each<[State, Block, string, string, string | null, string?]>([
     ["all-good", "backups", ...GOOD],
     ["scheduled-off", "backups", "muted", "Scheduled backups off", "turn_on"],
     ["continuous-starting", "backups", ...GOOD],
@@ -86,21 +91,27 @@ describe("each block's first line and its button", () => {
       `Backups to ${OFF_BOX} are overdue`,
       "change_destination",
     ],
-    ["not-checked", "backups", "danger", `Backups to ${OFF_BOX} could not be checked`, "run_now"],
+    ["not-checked", "backups", "danger", `Backups to ${OFF_BOX} couldn't be checked`, "run_now"],
     ["new-storage", "backups", "warning", `No backup to ${OFF_BOX} yet`, "run_now"],
-    ["disk-low", "backups", "danger", "Backup not made", "open_box_status"],
+    [
+      "disk-low",
+      "backups",
+      "danger",
+      "The last backup wasn't saved because this box's disk is too full",
+      "open_box_status",
+    ],
     [
       "a backup stopped for another reason",
       "backups",
       "danger",
-      "The last backup stopped before reaching any destination",
+      "The last backup failed before it was saved",
       "run_now",
     ],
     [
       "a backup stopped with the box's own files missing",
       "backups",
       "danger",
-      "The last backup stopped before reaching any destination",
+      "The last backup failed before it was saved",
       null,
     ],
     ["continuous-stopped", "copy", "danger", "The live backup is stopped", "restart_copy"],
@@ -127,27 +138,28 @@ describe("each block's first line and its button", () => {
       "The live backup has not started",
       "change_location",
     ],
-    ["copy refused", "copy", "danger", "The live backup was refused", null],
+    ["copy refused", "copy", "danger", "This box has stopped its live backup", null],
     [
       "copy needs a new backup key",
       "copy",
       "danger",
-      "The live backup needs a new backup key",
+      "Live backups have stopped because this box's backup key is an old type",
       "open_keys",
     ],
     [
       "settings-unusable",
       "backups",
       "danger",
-      "Scheduled backups are off because their saved settings could not be used",
+      "Scheduled backups are off because this box couldn't use the saved settings",
       "turn_on",
     ],
     [
       "alert-no-row",
       "copy",
       "danger",
-      "The box could not update the locked copy of its own keys and settings that it keeps with your data",
+      "This box couldn't save its latest keys and settings in the live backup",
       "open_alerts",
+      "A box restored from the live backup may get old keys and settings. This box will try again automatically. The box's disk is full.",
     ],
     [
       "an alert this page has no words for",
@@ -160,22 +172,25 @@ describe("each block's first line and its button", () => {
       "old copies kept",
       "copy",
       "warning",
-      "Your backup location is not being tidied",
+      "Old live backups couldn't be deleted from the backup location",
       "open_alerts",
+      "This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.",
     ],
     [
       "old copies kept on the spare",
       "copy",
       "warning",
-      "Old copies on the spare box are not being tidied",
+      "Old copies couldn't be deleted from the spare box",
       "open_alerts",
+      "This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.",
     ],
     [
       "a failed first start",
       "copy",
       "warning",
-      "This box could not finish setting itself up after the restore",
+      "Live backups haven't started because this box didn't finish its setup after the restore",
       "open_alerts",
+      "Restart this box from Box status to try again.",
     ],
     [
       "backups on the old master key",
@@ -188,8 +203,9 @@ describe("each block's first line and its button", () => {
       "new key not loaded",
       "backups",
       "warning",
-      "The box's backups still use the backup key from before the last change",
+      "Backups still use the old backup key because this box couldn't load the new one",
       "open_keys",
+      "Backups are still being saved. Restart this box, or save the scheduled backup settings again, to load the new backup key.",
     ],
     [
       "cloud-disconnected",
@@ -198,10 +214,12 @@ describe("each block's first line and its button", () => {
       "This box is no longer connected to Waitron Cloud",
       "connect_cloud",
     ],
-    ["not-main-box", "backups", "muted", "The main box makes the backups", null],
+    ["not-main-box", "backups", "muted", "Backups run on the main box", null],
   ])("%s, in its block: %s", (state, name, ...expected) => {
     const found = front(STATES[state]);
-    expect(line(block(found, name))).toEqual(expected);
+    const [tone, heading, action, reason] = expected;
+    expect(line(block(found, name))).toEqual([tone, heading, action]);
+    if (reason) expect((name === "copy" ? found.continuous : found.scheduled)?.reason).toBe(reason);
     expect(faulty(block(found, name === "copy" ? "backups" : "copy"))).toBe(false);
     expect(found.packButton?.action ?? null).toBe(state === "never-set-up" ? "print_pack" : null);
   });
@@ -245,8 +263,10 @@ describe("each block's first line and its button", () => {
     setLocale(locale);
     const code = "backup.recovery_pack_not_received";
     const found = front({ alerts: [alert(code)] });
-    const says = alertMessage(code, {}, locale).split(". ")[0];
-    expect(line(found)).toEqual(["danger", says, "make_master_key"]);
+    const says = alertMessage(code, {}, locale);
+    const heading = t("backup.fault.pack_not_received.first");
+    expect(line(found)).toEqual(["danger", heading, "make_master_key"]);
+    expect([found.line, found.pack.reason].join(". ")).toBe(says);
     expect(filled(found)).toEqual(["make_master_key"]);
   });
 
@@ -282,17 +302,25 @@ describe("each block's first line and its button", () => {
   it("offers Back up now once the settings were saved after a refused key", () => {
     const found = front(bad({ ...REFUSED, uploadErrorCode: null }));
     expect(found.button?.action).toBe("run_now");
-    expect(placeOf(found, "bucket")?.reason).toBe("The storage refused the access key.");
+    expect(placeOf(found, "bucket")?.reason).toBe(
+      "The off-box storage refused this box's access key, so this backup wasn't saved there. Existing backups aren't affected.",
+    );
   });
 
-  it.each(LANGUAGES)("names Cloud when paused in %s", (locale) => {
+  it.each([...LANGUAGES, "eu-ES"])("names Cloud when paused in %s", (locale) => {
     setLocale(locale);
     const paused = stream({
       ...running({ toCloud: true }),
       state: "paused",
       reason: "side_file_limit",
     });
-    expect(front({ stream: paused }).continuous?.reason).toContain("Waitron Cloud");
+    const reason = front({ stream: paused }).continuous?.reason;
+    expect(reason).toContain("Waitron Cloud");
+    expect(alertMessage("backup.stream_paused", { toCloud: true }, locale)).toContain(reason);
+    if (locale === "en-GB")
+      expect(reason).toBe(
+        "Live backups to Waitron Cloud have been paused to prevent this box's disk from filling up. Ensure that this box is online. Live backups will restart automatically.",
+      );
   });
 
   it.each(["es-ES", "gl-ES"])("keeps a failed Cloud start retryable in %s", (locale) => {
@@ -301,12 +329,14 @@ describe("each block's first line and its button", () => {
       stream: stream({ state: "off", reason: "start_failed", stateSince: BEFORE, toCloud: true }),
     });
     expect(failed.copy?.button?.action).toBe("restart_copy");
-    expect(failed.continuous?.reason).toContain("Waitron Cloud");
+    expect(failed.continuous?.reason).toContain("Waitron Cloud.");
   });
 
   it("gives the cause without repeating the failed start", () => {
     const alerts = [alert("backup.stream_settings_unusable", { toCloud: true })];
-    expect(front({ alerts }).continuous?.reason).toBe("Its settings could not be used safely.");
+    expect(front({ alerts }).continuous?.reason).toBe(
+      "This box couldn't use the live backup settings it received from Waitron Cloud, so new changes aren't being saved there. You can keep selling.",
+    );
   });
 
   it("opens Cloud services for a refused Cloud copy without offering personal storage repairs", () => {
@@ -329,10 +359,16 @@ describe("each block's first line and its button", () => {
       const status = scheduled([
         place("cloud", { ...CLOUD_ENDED, ...(elsewhere ? { cloudElsewhere: true } : {}) }),
       ]);
-      const found = front({
-        status,
-        stream: stream({ state: "off", reason: "start_failed", stateSince: BEFORE, toCloud: true }),
+      const live = stream({
+        state: "off",
+        reason: "start_failed",
+        stateSince: BEFORE,
+        toCloud: true,
       });
+      const found = front({ status, stream: live });
+      const summary = boxBackupSummary(status, live.status, [], false);
+      expect(summary.fault).toBe("This box is no longer connected to Waitron Cloud");
+      expect(summary.details.join(" ")).not.toContain("Connect again");
       expect(line(found)).toEqual(["danger", "Backups are not reaching Waitron Cloud", null]);
       expect(found.copy?.line).toBe("This box is no longer connected to Waitron Cloud");
       expect(found.copy?.button).toEqual(
@@ -340,10 +376,13 @@ describe("each block's first line and its button", () => {
           ? { action: "open_cloud", filled: false }
           : { action: "connect_cloud", filled: true },
       );
-      expect(found.continuous?.reason).toBe("New changes are not reaching it.");
-      expect(front({ status, stream: stream(running()) }).button?.action).toBe(
-        elsewhere ? "change_destination" : "connect_cloud",
-      );
+      const reason = elsewhere
+        ? "This venue went live on another box, so this box can't save backups to Waitron Cloud. Configure a different backup location or destination for this box."
+        : "New changes and backups from this box aren't being saved to Waitron Cloud, but you can keep selling. Use Connect again to restart them.";
+      expect(found.continuous?.reason).toBe(reason);
+      const scheduledOnly = front({ status, stream: stream(running()) });
+      expect(placeOf(scheduledOnly, "cloud")?.reason).toBe(reason);
+      expect(scheduledOnly.button?.action).toBe(elsewhere ? "change_destination" : "connect_cloud");
     },
   );
 
@@ -352,6 +391,9 @@ describe("each block's first line and its button", () => {
     expect(front({ status: scheduled(elsewhere) }).button?.action).toBe("change_destination");
     const inDemo = { status: scheduled([place("cloud", CLOUD_ENDED)]), demo: true };
     expect(front(inDemo).button?.action).toBe("change_destination");
+    expect(placeOf(front(inDemo), "cloud")?.reason).toBe(
+      "New changes and backups from this box aren't being saved to Waitron Cloud, but you can keep selling. Choose another destination with Change destination.",
+    );
   });
 
   it("backups off are grey beside a live backup, and amber with none", () => {
@@ -530,7 +572,7 @@ describe("which fault the first line names", () => {
 
   it("names the missing key in the copy's block only when the copy stopped for it", () => {
     const KEY = "This box holds no backup key";
-    const NEW_KEY = "The live backup needs a new backup key";
+    const NEW_KEY = "Live backups have stopped because this box's backup key is an old type";
     const lines = (given: Given) => {
       const found = front({ ...NO_KEY, ...given });
       return [found.copy && line(found.copy), line(found)];
@@ -586,6 +628,9 @@ describe("which fault the first line names", () => {
     const empty = front(status(["bucket", EMPTY], ["primary", LATE]));
     expect(empty.line).toBe("Backups to the folder on this box are overdue");
     const none = front(status(["bucket", FIRST], ["primary", FAILED]));
+    expect(placeOf(none, "primary")?.reason).toContain(
+      "Timed out saving this backup to the folder on this box.",
+    );
     expect(none.line).toBe(`No backup to ${OFF_BOX} yet`);
     const late = front(status(["bucket", FAILED], ["primary", LATE]));
     expect(line(late)).toEqual(["danger", empty.line, "run_now"]);
@@ -603,7 +648,9 @@ describe("which fault the first line names", () => {
       "run_now",
     ]);
     expect(found.continuous?.badge).toBeNull();
-    expect(found.continuous?.reason).toMatch(/^New changes are not reaching it\./);
+    expect(found.continuous?.reason).toMatch(
+      /^New changes aren't being saved to your backup location\./,
+    );
     expect(found.scheduled?.places.map(({ id, badge }) => [id, badge])).toEqual([
       ["bucket", "failed"],
       ["cloud", "unchecked"],
@@ -695,10 +742,19 @@ describe("what it does not say", () => {
 });
 
 describe("the scheduled backup's row", () => {
-  const STORAGE_SLOW = "The storage did not answer in time.";
+  const STORAGE_SLOW =
+    "Timed out saving this backup to the off-box storage. Ensure that both this box and the off-box storage are online and can talk to each other. Backups will restart automatically at the next scheduled time.";
   it.each<[string, Partial<BackupDestinationStatus>, object]>([
     ["failed", FAILED, { badge: "failed", reason: STORAGE_SLOW, time: BEFORE }],
-    ["refused", REFUSED, { badge: "failed", reason: "The storage refused the access key." }],
+    [
+      "refused",
+      REFUSED,
+      {
+        badge: "failed",
+        reason:
+          "The off-box storage refused this box's access key, so this backup wasn't saved there. Existing backups aren't affected.",
+      },
+    ],
     [
       "failed with no known cause",
       { uploadErrorCode: "unknown" },
@@ -707,16 +763,29 @@ describe("the scheduled backup's row", () => {
     ["overdue", LATE, { badge: "overdue", reason: null, time: BEFORE }],
     ["awaiting its first", FIRST, { badge: null, time: null, word: "not_yet" }],
     ["still empty", EMPTY, { badge: "overdue", time: null, word: "not_yet" }],
-    ["unread", UNREAD, { badge: "unchecked", reason: STORAGE_SLOW, time: null, word: null }],
+    [
+      "unread",
+      UNREAD,
+      {
+        badge: "unchecked",
+        reason:
+          "Timed out reading the list of backups there, so this box can't tell whether they are up to date. Existing backups aren't affected. Ensure that both this box and the off-box storage are online, then open this page again.",
+        time: null,
+        word: null,
+      },
+    ],
     [
       "with old backups not deleted",
       { pruneErrorCode: "backup.destination_timed_out" },
-      { badge: null, oldBackups: `Old backups here could not be removed. ${STORAGE_SLOW}` },
+      {
+        badge: null,
+        oldBackups: `The old backups here couldn't be deleted. Timed out deleting old backups. The new backup was saved. This box will delete the old backups after the next backup.`,
+      },
     ],
     [
       "with old backups not deleted for no known cause",
       { pruneErrorCode: "unknown" },
-      { oldBackups: "Old backups here could not be removed." },
+      { oldBackups: "The old backups here couldn't be deleted." },
     ],
   ])("a place %s", (_name, over, expected) => {
     expect(placeOf(front(bad(over)), "bucket")).toMatchObject(expected);
@@ -733,7 +802,7 @@ describe("the scheduled backup's row", () => {
     const ended = place("cloud", { ...CLOUD_ENDED, uploadErrorCode: "cloud.unavailable" });
     expect(placeOf(front({ status: scheduled([ended]) }), "cloud")).toMatchObject({
       badge: "not_connected",
-      reason: null,
+      reason: expect.stringContaining("Use Connect again"),
       time: BEFORE,
     });
   });
@@ -788,7 +857,8 @@ describe("the scheduled backup's row", () => {
     expect(front(STATES["disk-low"]).scheduled).toMatchObject({
       time: BEFORE,
       badge: "failed",
-      reason: "It needs 3.4 GB free and the disk has 1.2 GB.",
+      reason:
+        "This backup needed 3.4 GB of free disk space, but only 1.2 GB was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time.",
       places: [],
     });
   });
@@ -845,9 +915,11 @@ describe("the live backup's row", () => {
       says("The copy to the spare box has not started"),
     );
     expect(toSpare("backup.stream_bucket_unusable")).toEqual(
-      says("The spare box is not receiving the restaurant's data"),
+      says("The spare box isn't receiving this venue's data"),
     );
-    expect(toSpare("backup.stream_refused")).toEqual(says("The copy to the spare box was refused"));
+    expect(toSpare("backup.stream_refused")).toEqual(
+      says("This box has stopped copying to the spare box"),
+    );
     expect(toSpare("backup.stream_paused")).toEqual(says("The copy to the spare box is paused"));
     expect(toSpare("backup.stream_behind", { seconds: 90, phase: "apply" })).toEqual(
       says("The copy on the spare box is 90 seconds behind"),
@@ -856,8 +928,10 @@ describe("the live backup's row", () => {
 });
 
 describe("the recovery pack's row", () => {
-  const COPIES = "It does not say where your copies are now.";
-  const CLOUD = "It has no Waitron Cloud QR code.";
+  const COPIES =
+    "The backup locations have changed since this recovery pack was generated. This recovery pack still opens your backups, but may not list the current locations. Print an updated recovery pack.";
+  const CLOUD =
+    "This recovery pack doesn't contain the QR code for starting your venue in Waitron Cloud. Print an updated recovery pack.";
   it.each<[string, Partial<RecoveryPackStatus>, object]>([
     ["never made", { latest: null }, { madeAt: null, badge: null, reason: null }],
     [
@@ -868,7 +942,11 @@ describe("the recovery pack's row", () => {
     [
       "with places the box cannot read",
       { copiesChanged: null },
-      { badge: null, reason: "The box cannot read where your copies are now." },
+      {
+        badge: null,
+        reason:
+          "This box couldn't read the saved backup settings, so it can't check that this recovery pack lists the correct backup locations. This recovery pack still opens your backups. Save the backup settings again to fix this.",
+      },
     ],
     [
       "with an earlier key to keep",
@@ -886,23 +964,132 @@ describe("the recovery pack's row", () => {
   });
 });
 
+it.each([...LANGUAGES, "eu-ES"])(
+  "matches the full backup failure in the bell and on the page in %s",
+  (locale) => {
+    setLocale(locale);
+    for (const params of [
+      STATES["disk-low"].alerts[0]!.params,
+      { errorCode: "recovery.state_incomplete" },
+      { errorCode: "unknown" },
+    ]) {
+      const found = front({ alerts: [alert("backup.run_stopped", params)] });
+      expect(alertMessage("backup.run_stopped", params, locale)).toBe(
+        [found.line + ".", found.scheduled?.reason].join(" "),
+      );
+    }
+  },
+);
+
+it.each([...LANGUAGES, "eu-ES"])(
+  "names Change location for a disputed personal or Cloud copy in %s",
+  (locale) => {
+    setLocale(locale);
+    for (const params of [
+      { reason: "pointer_changed" },
+      { reason: "pointer_newer_term" },
+      { reason: "pointer_changed", toCloud: true },
+    ]) {
+      const found = front({ alerts: [alert("backup.stream_refused", params)] });
+      const bell = alertMessage("backup.stream_refused", params, locale);
+      expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
+      expect(bell).toContain(t("backup.front.change_location", locale));
+      expect(bell.split(". ").at(-1)).toContain(t("stream.status.state", locale));
+      expect(bell.includes("Waitron Cloud")).toBe(!!params.toCloud);
+    }
+  },
+);
+
+it.each([...LANGUAGES, "eu-ES"])(
+  "only suggests restarting for a changed spare file in %s",
+  (locale) => {
+    setLocale(locale);
+    for (const reason of ["pointer_changed", "pointer_newer_term"]) {
+      const params = { reason, toSpare: true };
+      const found = front({ alerts: [alert("backup.stream_refused", params)] });
+      const bell = alertMessage("backup.stream_refused", params, locale);
+      expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
+      expect(bell.includes(t("nav.box_status", locale))).toBe(reason === "pointer_changed");
+    }
+  },
+);
+
+it.each([...LANGUAGES, "eu-ES"])(
+  "explains the old key on Backups and in the alert in %s",
+  (locale) => {
+    setLocale(locale);
+    const found = front(STATES["copy needs a new backup key"]);
+    expect(found.continuous?.reason).toContain(t("backup.page.keys", locale));
+    expect(alertMessage("backup.stream_stopped", { numberedKeyRequired: true }, locale)).toBe(
+      `${found.copy?.line}. ${found.continuous?.reason}`,
+    );
+  },
+);
+
+it.each([...LANGUAGES, "eu-ES"])(
+  "distinguishes a refused upload from a stopped Cloud copy in %s",
+  (locale) => {
+    setLocale(locale);
+    const stoppedParams = { toCloud: true, reason: "start_failed" };
+    const stopped = front({ alerts: [alert("backup.stream_stopped", stoppedParams)] });
+    expect(stopped.continuous?.reason).toContain("Waitron Cloud");
+    expect(alertMessage("backup.stream_stopped", stoppedParams, locale)).toBe(
+      `${stopped.copy?.line}. ${stopped.continuous?.reason}`,
+    );
+    for (const params of [{ toCloud: true }, { toSpare: true }]) {
+      const code = "backup.stream_bucket_unusable";
+      const found = front({ alerts: [alert(code, params)] });
+      const bell = alertMessage(code, params, locale);
+      expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
+      expect(bell.includes("Waitron Cloud")).toBe(!!params.toCloud);
+      expect(bell).not.toContain(t("backup.front.change_location", locale));
+    }
+  },
+);
+
+it.each([...LANGUAGES, "eu-ES"])(
+  "keeps Cloud and spare settings failures distinct from personal storage in %s",
+  (locale) => {
+    setLocale(locale);
+    for (const [code, params] of [
+      ["backup.stream_settings_unusable", { reason: "config_unsafe" }],
+      ["backup.stream_settings_unusable", { reason: "folder_in_use" }],
+      ["backup.stream_bucket_unusable", {}],
+    ] as const) {
+      const found = front({ alerts: [alert(code, params)] });
+      const bell = alertMessage(code, params, locale);
+      expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
+      expect(bell).toContain(t("backup.front.change_location", locale));
+      expect(bell.split(". ").at(-1)).toContain(t("stream.status.state", locale));
+    }
+    const code = "backup.stream_settings_unusable";
+    for (const params of [{ toCloud: true }, { toSpare: true }]) {
+      const found = front({ alerts: [alert(code, params)] });
+      const bell = alertMessage(code, params, locale);
+      expect(bell).toBe(`${found.copy?.line}. ${found.continuous?.reason}`);
+      expect(bell.includes("Waitron Cloud")).toBe(!!params.toCloud);
+      expect(bell).not.toContain(t("backup.front.change_location", locale));
+    }
+  },
+);
+
 describe("in all five languages", () => {
   // The languages, if any, whose words are the page's own and not the bell's.
   it.each<[string, Record<string, unknown>, string[]]>([
     ["backup.stream_stopped", { reason: "start_failed" }, []],
-    ["backup.stream_stopped", { reason: "supervisor_failed", toSpare: true }, ["gl-ES"]],
+    ["backup.stream_stopped", { reason: "supervisor_failed", toSpare: true }, []],
     ["backup.stream_paused", {}, []],
     ["backup.stream_paused", { toSpare: true }, []],
     ["backup.stream_behind", { minutes: 22 }, []],
     ["backup.stream_behind", { seconds: 90, phase: "upload", toSpare: true }, []],
     ["backup.stream_bucket_unusable", {}, []],
-    ["backup.stream_bucket_unusable", { toSpare: true }, ["gl-ES"]],
+    ["backup.stream_bucket_unusable", { toSpare: true }, []],
     ["backup.stream_refused", { reason: "pointer_changed" }, []],
     ["backup.stream_refused", { reason: "pointer_newer_term" }, []],
     ["backup.stream_refused", { reason: "pointer_changed", toSpare: true }, []],
-    ["backup.stream_settings_unusable", { reason: "folder_in_use" }, LANGUAGES],
+    ["backup.stream_settings_unusable", { reason: "folder_in_use" }, []],
     ["backup.stream_settings_unusable", { reason: "config_unsafe" }, []],
-    ["backup.stream_settings_unusable", { toSpare: true }, ["es-ES", "ca-ES", "ca-ES-valencia"]],
+
     ["backup.run_stopped", STATES["disk-low"].alerts[0]!.params, []],
     ["backup.run_stopped", { errorCode: "recovery.state_incomplete" }, []],
   ])("says %s %o in the bell's own words", (code, params, own) => {

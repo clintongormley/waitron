@@ -4,7 +4,7 @@ import { page } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
 import type { WtInput } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { regionalDashboardCatalogues } from "../i18n/strings.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -214,6 +214,14 @@ it("shows both soup prices and opens the changed menu for review only with menu 
   setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
   q(el, "[data-test=configuration-export]")!.click();
   await vi.waitFor(async () => expect(await configurationBottom(el)).toContain("Soup"));
+  expect(await configurationBottom(el)).toBe(
+    fill("backup.configuration.price_changed", {
+      menu: "Lunch",
+      dish: "Soup",
+      draft: formatMoney("7.25", currentLocale()),
+      live: formatMoney("5.00", currentLocale()),
+    }),
+  );
   for (const price of ["7.25", "5.00"])
     expect(await configurationBottom(el)).toContain(formatMoney(price, currentLocale()));
   const actions = q(el, "[data-test=configuration-actions]")!;

@@ -15,7 +15,6 @@ import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.js";
-import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -241,9 +240,7 @@ export class GoLivePack extends LitElement {
     if (this.step === "not-known") return this.#pack.renderNotKnown(this.#used);
     if (this.step === "taken") return nothing;
     return html`<wt-banner tone="warning"
-        ><span slot="message"
-          >${alertMessage("backup.recovery_pack_not_received", {})}</span
-        ></wt-banner
+        ><span slot="message">${t("backup.go_live.pack_not_received")}</span></wt-banner
       >
       <p>${t("master_key_shown.earlier")}</p>`;
   }

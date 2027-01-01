@@ -60,7 +60,7 @@ An administrator can download a full copy of the restaurant as one file of up to
 
 In **Backups**, choose **Download** and sign in again if asked. The file downloads by itself when ready. You can use other Dashboard pages meanwhile, but keep the Dashboard open. If the download does not start, a notice offers it.
 
-The box keeps the file for one hour. During that hour, the button shows the file’s size, and pressing it downloads the same file again. To make a new one, choose **Delete the file** first.
+The box keeps the file for one hour. During that hour, the button shows the file’s size, and pressing it downloads the same file again. To make a new one, choose **Delete the backup file** first.
 
 The file holds your sales and staff data and opens only with your master key, so keep the [recovery pack](backups.md#recovery-pack) that holds that key. When somebody downloads a file, the box emails that person's name to every administrator with an email address, if it can send email.
 

@@ -489,7 +489,7 @@ it("after a failed reload whose status cannot be read, claims nothing about whic
     .toBe(t("backup_key_dialog.saved_not_loaded"));
 });
 
-it("a reload the box was still busy with gives the box's next try, never 'try again'", async () => {
+it("a busy reload explains when the box retries without asking staff to retry", async () => {
   const rotate = vi
     .fn()
     .mockResolvedValue({ ...ANSWER, reloadErrorCode: "backup.reload_in_progress" });
@@ -499,7 +499,10 @@ it("a reload the box was still busy with gives the box's next try, never 'try ag
   await expect
     .poll(() => words(el.shadowRoot!.querySelector("[data-test=done-warning]")))
     .toBe(t("backup.reload_failed_retry"));
-  expect(el.shadowRoot!.textContent).not.toContain("try again");
+  const automatic =
+    "This box will try again when it restarts, or when the scheduled backup settings are saved again.";
+  expect(words(el.shadowRoot!.querySelector("[data-test=done-warning]"))).toBe(automatic);
+  expect(el.shadowRoot!.textContent!.replace(automatic, "")).not.toMatch(/try again/i);
   expect(button(el, "change-backup-key")).toBeNull();
 });
 

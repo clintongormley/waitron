@@ -158,7 +158,7 @@ export const catalanVenueSettings = {
   "venue_settings.tip_count": "{n} persones",
   "venue_settings.tip_sharing": "Qui rep les propines",
   "venue_settings.no_clock_in": "Encara no ha fitxat ningú.",
-  "venue_settings.tips_label": "Oferir propina a la caixa",
+  "venue_settings.tips_label": "Oferir propina abans de pagar",
   "venue_settings.tip_rates_label": "Propines suggerides",
   "venue_settings.tip_rate": "Propina suggerida {number}",
   "venue_settings.tip_rate_invalid":

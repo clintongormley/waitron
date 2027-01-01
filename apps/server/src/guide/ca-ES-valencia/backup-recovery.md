@@ -229,7 +229,7 @@ secret. De la clau de xifratge només en mostra l’empremta.
 no repara res. Per substituir els ajustos guardats, torna a triar les destinacions i aplica els canvis. Conserva les
 claus de xifratge i els fitxers de les còpies.
 
-Si la còpia en directe indica que no s’han pogut fer servir els ajustos amb seguretat, obri **Còpia en directe** a
+Si la còpia en directe indica que el servidor no ha pogut usar els ajustos guardats, obri **Còpia en directe** a
 **Còpies de seguretat** i tria **Canvia la ubicació**. Corregix els camps marcats. **Prova** comprova l’accés, l’escriptura segura i el xifratge sense canviar els ajustos.
 Llig un fitxer de prova amb la clau correcta i comprova que no es puga llegir amb una clau incorrecta ni sense clau.
 Si el proveïdor permet llegir el fitxer sense la clau correcta, tria un altre proveïdor.
@@ -241,11 +241,11 @@ les còpies que ja tens.
 Si la còpia en directe es para o es rebutja, consulta el motiu i les opcions disponibles a [Còpies de
 seguretat](backups.md#bucket-copy).
 
-Si la campana o **Estat del servidor** avisa que no s’estan eliminant les còpies antigues de la ubicació de la còpia
-de seguretat o del servidor de reserva, les còpies es conserven. Mentre la còpia funciona amb normalitat, Waitron ho
-torna a provar cada dia i retira l’avís quan troba el marcador.
+Si la campana o **Estat del servidor** avisa que no s’han pogut esborrar les còpies antigues de la ubicació
+de la còpia de seguretat, de Waitron Cloud o del servidor de reserva, pots continuar fent còpies i les que ja
+tens estan segures. El servidor ho torna a provar cada dia mentre la còpia estiga en marxa.
 
-Per demanar abans un marcador nou, un encarregat o administrador pot triar **Reinicia el servidor** a **Estat del
+Si l’avís persistix, un encarregat o administrador pot triar **Reinicia el servidor** a **Estat del
 servidor → Servidor** fora de les hores de servei. Això inicia una còpia completa amb un marcador nou. Les caixes deixen de
 vendre durant el reinici.
 

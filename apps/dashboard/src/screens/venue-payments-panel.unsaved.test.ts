@@ -38,7 +38,7 @@ it("keeps an unsaved switch when the manager chooses to stay on the page", async
       }),
     } as DashboardApi,
   });
-  const tips = page.getByRole("switch", { name: "Offer tips at the till" });
+  const tips = page.getByRole("switch", { name: "Offer tips before paying" });
   await tips.click();
   const leaving = el.leave.coordinator.request({
     scopes: "all",
@@ -68,7 +68,7 @@ it("leaves without asking once the change is saved", async () => {
       }),
     } as unknown as DashboardApi,
   });
-  await page.getByRole("switch", { name: "Offer tips at the till" }).click();
+  await page.getByRole("switch", { name: "Offer tips before paying" }).click();
   const save = page.getByRole("button", { name: "Save", exact: true });
   await save.click();
   await expect.element(save).toBeDisabled();

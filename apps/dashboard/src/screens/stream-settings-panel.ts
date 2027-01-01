@@ -644,6 +644,20 @@ export class StreamSettingsPanel extends LitElement {
     `;
   }
 
+  #visibleReason(reason: string): string {
+    if (!this.editing) return reason;
+    const hidden = [
+      t("backup.fault.cloud_elsewhere_action.reason"),
+      t("backup.front.change_location"),
+      t("stream.restart"),
+      t("cloud.connect_again"),
+    ];
+    return reason
+      .split(/(?<=\.) /)
+      .filter((sentence) => !hidden.some((label) => sentence.includes(label)))
+      .join(" ");
+  }
+
   #renderStatus(
     s: StreamSettingsView,
     detail: ReturnType<typeof continuousDetail>,
@@ -658,11 +672,9 @@ export class StreamSettingsPanel extends LitElement {
         : nothing;
     const badge =
       fault && t(fault.trouble === "failed" ? "backup.front.failed" : `stream.${fault.trouble}`);
-    const cloudRefused =
-      status.toCloud && "bucketProblem" in status && status.bucketProblem && !failure;
     const warning = fault
       ? html`<div data-test="stream-state">
-          ${faultLine(html`<wt-lozenge tone="danger">${badge}</wt-lozenge>`, (cloudRefused ? null : fault.reason) ?? fault.line + ".")}
+          ${faultLine(html`<wt-lozenge tone="danger">${badge}</wt-lozenge>`, this.#visibleReason(fault.reason ?? fault.line + "."))}
         </div>`
       : nothing;
     return html`
@@ -713,7 +725,7 @@ export class StreamSettingsPanel extends LitElement {
         ${
           problem
             ? html`<div class="state" data-test="bucket-problem">
-                ${faultLine(html`<wt-lozenge tone="danger">${t("backup.front.failed")}</wt-lozenge>`, this.#bucketProblemText(problem.reason))}
+                ${faultLine(html`<wt-lozenge tone="danger">${t("backup.front.failed")}</wt-lozenge>`, this.#visibleReason(this.#bucketProblemText(problem.reason)))}
               </div>`
             : nothing
         }

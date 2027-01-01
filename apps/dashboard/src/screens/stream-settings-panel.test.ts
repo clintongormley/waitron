@@ -1,5 +1,5 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
-import { alert } from "../testing/backup-answers-fixture.js";
+import { alert, CLOUD_ENDED, place, scheduled } from "../testing/backup-answers-fixture.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -682,7 +682,9 @@ describe("stream-settings-panel: once set up", () => {
       expect(text(el, "[data-test=stream-last]")).toBe(known ? "1 h 44 min ago" : undefined);
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
       expect(text(el, "wt-lozenge")).toBe("Stopped");
-      expect(text(el, "[data-test=stream-state]")).toContain("New changes are not reaching it.");
+      expect(text(el, "[data-test=stream-state]")).toContain(
+        "New changes aren't being saved to your backup location.",
+      );
       expect(q(el, "[data-test=restart]")).not.toBeNull();
     },
   );
@@ -702,7 +704,7 @@ describe("stream-settings-panel: once set up", () => {
       ),
     );
     expect(text(el, "[data-test=stream-state]")).toContain(
-      "New changes are not reaching the spare box.",
+      "New changes aren't being saved to the spare box.",
     );
     expect(q(el, "[data-test=stream-last]")).toBeNull();
     expect(q(el, "[data-test=stream-lag]")).toBeNull();
@@ -858,7 +860,7 @@ describe("stream-settings-panel: once set up", () => {
     );
     expect(text(el, "wt-lozenge")).toBe("Paused");
     expect(text(el, "[data-test=stream-last] [slot=below]")).toBe(
-      t("backup.fault.stream_paused.reason"),
+      "Live backups have been paused to prevent this box's disk from filling up. Ensure that both this box and the backup location are online. Live backups will restart automatically.",
     );
     expect(q(el, "[data-test=stream-lag]")).not.toBeNull();
   });
@@ -872,6 +874,21 @@ describe("stream-settings-panel: once set up", () => {
     },
   );
 
+  it.each([false, true])("hides advice while editing (elsewhere %s)", async (away) => {
+    const cloud = place("cloud", away ? { ...CLOUD_ENDED, cloudElsewhere: true } : CLOUD_ENDED);
+    const advice = t(away ? "backup.fault.cloud_elsewhere_action.reason" : "cloud.connect_again");
+    const { el } = await mount(
+      stubApi({}, { ...ON, bucket: null, status: { ...STREAMING, toCloud: true } }),
+      { scheduled: scheduled([cloud]) },
+    );
+    expect(text(el, "[data-test=stream-state]")).toContain(advice);
+    await press(el, "change");
+    expect(text(el, "[data-test=stream-state]")).toContain(
+      t(away ? "backup.fault.cloud_elsewhere.reason" : "backup.fault.cloud_disconnected.reason"),
+    );
+    expect(text(el, "[data-test=stream-state]")).not.toContain(advice);
+  });
+
   it("links a refused Cloud upload to Cloud services and leaves out access key advice", async () => {
     const bucketProblem = { reason: "access_denied", since: STREAMING.stateSince };
     const { el } = await mount(
@@ -879,7 +896,9 @@ describe("stream-settings-panel: once set up", () => {
     );
     const link = q(el, 'wt-button[href="/cloud"]');
     expect(link?.textContent?.trim()).toBe("Go to Cloud services");
-    expect(text(el, "[data-test=stream-state]")).toBe("Waitron Cloud is refusing this box.");
+    expect(text(el, "[data-test=stream-state]")).toBe(
+      "Waitron Cloud is refusing this box. New changes may not be saved to Waitron Cloud, but you can keep selling. This box will keep trying automatically.",
+    );
     expect(q(el, "[data-test=bucket-problem]")).toBeNull();
     const go = vi.fn();
     el.addEventListener("wt-alert-go-to", go);
@@ -890,22 +909,30 @@ describe("stream-settings-panel: once set up", () => {
   it.each([
     [
       "pointer_changed",
-      "Another box may be writing this venue's copy to the same backup location.",
+      "Another box may have saved a file to the same backup location. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a new backup location with Change location in Live backup to restart live backups.",
     ],
-    ["pointer_newer_term", "Restarting this box will not resume it"],
+    [
+      "pointer_newer_term",
+      "Another box may have taken over this venue's live backup. Live backups on this box have been paused, and restarting this box won't restart them. If this box still serves your venue, configure a new, unused backup location or folder with Change location in Live backup.",
+    ],
   ])("gives the matching guidance after %s", async (reason, hint) => {
     const { el } = await mount(stubApi({}, withStatus({ ...STREAMING, state: "refused", reason })));
     expect(text(el, "wt-lozenge")).toBe("Failed");
     expect(text(el, "[data-test=stream-state]")).toContain(hint);
     if (reason === "pointer_changed") expect(text(el, "[data-test=stream-state]")).toBe(hint);
+    await press(el, "change");
+    expect(text(el, "[data-test=stream-state]")).toBe(hint.split(" If this box")[0]);
     expect(q(el, "[data-test=stream-lag]")).not.toBeNull();
   });
 
   it.each([
-    ["en-GB", "The folder in your backup location holds a copy Waitron cannot use."],
+    [
+      "en-GB",
+      "The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location in Live backup to start live backups.",
+    ],
     [
       "es-ES",
-      "La carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+      "La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» en Copia en directo para iniciar las copias en directo.",
     ],
   ])("explains an occupied bucket folder in %s", async (locale, message) => {
     const previous = currentLocale();
@@ -933,7 +960,7 @@ describe("stream-settings-panel: once set up", () => {
       const { el } = await mount(stubApi({}, withStatus(status)));
       expect(text(el, "[data-test=stream-state]")).toBe(
         "reason" in status
-          ? "New changes are not reaching it. The box has no record linking it to this venue."
+          ? "New changes aren't being saved to your backup location. This box has no record linking this box to this venue."
           : t("stream.state.not_running"),
       );
       expect(q(el, "[data-test=stream-lag]")).toBeNull();
@@ -955,6 +982,8 @@ describe("stream-settings-panel: once set up", () => {
     expect(text(el, "[data-test=bucket-problem]")).toBe(
       alertMessage("backup.stream_bucket_unusable", {}),
     );
+    await press(el, "change");
+    expect(text(el, "[data-test=bucket-problem]")).toMatch(/will keep trying automatically\.$/);
   });
 
   it("shows a failed read's alert beside an earlier refusal's, and the refusal stays once reads succeed again", async () => {
@@ -1291,8 +1320,13 @@ describe("A1089 unsafe bucket settings choices", () => {
         const { el } = await mount(api);
         const message = t("backup.fault.stream_settings.reason");
         expect(text(el, "[data-test=stream-state]")).toBe(message);
-        expect(message).not.toContain(text(el, "[data-test=change]"));
+        expect(message).toContain(text(el, "[data-test=change]"));
         await press(el, "change");
+        expect(text(el, "[data-test=stream-state]")).toBe(
+          locale === "en-GB"
+            ? "This box couldn't use the saved live backup settings, so new changes aren't being saved there. You can keep selling."
+            : message.split(". ").slice(0, 2).join(". ") + ".",
+        );
         for (const action of ["test", "save", "cancel"]) {
           expect(q(el, `[data-test=${action}]`)).not.toBeNull();
           expect(message).not.toContain(text(el, `[data-test=${action}]`));
@@ -1368,12 +1402,12 @@ describe("stream-settings-panel: Start the copy again", () => {
   it.each([
     [
       "en-GB",
-      "New changes are not reaching it. The box could not find or create the copy marker.",
+      "New changes aren't being saved to your backup location. The file that marks the current copy couldn't be found or saved. Restart live backups with Start the copy again, in Backups.",
       "Start the copy again",
     ],
     [
       "es-ES",
-      "Los cambios nuevos no llegan a la ubicación de la copia de seguridad. El servidor no ha podido encontrar ni crear el marcador de la copia.",
+      "Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad. No se ha podido encontrar ni guardar el archivo que marca la copia actual. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
       "Volver a iniciar la copia",
     ],
   ])("explains the missing pointer and offers recovery in %s", async (locale, message, label) => {
@@ -1400,7 +1434,12 @@ describe("stream-settings-panel: Start the copy again", () => {
     const { el } = await mount(
       stubApi({}, withStatus({ state: "off", reason: "start_failed", stateSince: "x" })),
     );
-    expect(q(el, "[data-test=restart]")).not.toBeNull();
+    expect(text(el, "[data-test=stream-state]")).toContain(t("stream.restart"));
+    await press(el, "change");
+    expect(q(el, "[data-test=restart]")).toBeNull();
+    expect(text(el, "[data-test=stream-state]")).toBe(
+      "New changes aren't being saved to your backup location. The live backup failed to start.",
+    );
   });
 
   it.each<[string, StreamStatusView]>([
@@ -1461,7 +1500,9 @@ describe("stream-settings-panel: Start the copy again", () => {
         }),
       ),
     );
-    expect(text(el, "[data-test=stream-state]")).toBe("The live backup needs a new backup key.");
+    expect(text(el, "[data-test=stream-state]")).toBe(
+      "Live backups have stopped because this box's backup key is an old type. You can keep selling. Change the backup key in Keys and backup check to restart live backups. If you don't have a master key yet, make one first.",
+    );
     expect(q(el, "[data-test=restart]")).toBeNull();
   });
 

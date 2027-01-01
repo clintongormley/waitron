@@ -153,7 +153,7 @@ for a server using its persisted self-signed leaf (`vite.config.ts`).
 | ----------------- | -------- | ------- | -------------------------------------- |
 | `WAITRON_NODE_ID` | yes      | —       | The identity of this box in the venue. |
 
-To offer tips at the till, open **Venue settings** in the dashboard and, on its **Venue** tab, turn on **Offer tips at the till** in the **Payments** box.
+To offer tips at the till and on guests’ phones, open **Venue settings** in the dashboard and, on its **Venue** tab, turn on **Offer tips before paying** in the **Payments** box.
 
 Kitchen-ticket frames and collection-number captions read the saved default content language at
 each new render: Spanish selects Spanish, every other default or missing setting selects English.

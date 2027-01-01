@@ -19,12 +19,12 @@ Tria **Totes les categories** per veure tots els mòduls opcionals.
 
 Si configures el local des de zero amb Pagaments activat, les propines estan activades.
 També a la demostració. Per a canviar-ho, obri **Ajustos del local → Local** i busca **Pagaments**.
-Ajusta **Oferir propina a la caixa** i tria **Guarda**. Amb les propines activades, introduïx
+Ajusta **Oferir propina abans de pagar** i tria **Guarda**. Amb les propines activades, introduïx
 fins a tres percentatges a **Propines suggerides**. Els inicials són 5 %, 10 % i 15 %.
 Deixa caselles buides per a oferir menys opcions, però introduïx almenys un percentatge.
 Els clients també poden triar **Un altre import**. Si desactives les propines, es conserven els percentatges guardats.
 
-Després del primer fitxatge, tria **Qui rep les propines** encara que no n’oferisques a la caixa.
+Després del primer fitxatge, tria **Qui rep les propines** encara que no n’oferisques.
 Si tens diversos departaments, obre’ls un per un. Tria **Cada cambrer, les seues** o **Es repartixen**.
 Per repartir-les, tria **Per hores** o **A parts iguals**. En tots dos casos, selecciona **Qui hi
 participa**. Mentre no canvies la llista ni el repartiment, pots corregir només la data d’inici.

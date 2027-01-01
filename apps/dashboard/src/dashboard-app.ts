@@ -871,6 +871,7 @@ export class DashboardApp extends LitElement {
     (error) => diag.record("warn", "disk_stop.load_failed", { code: codeOf(error) }),
   );
   readonly #backupNotice = new BackupDownloadNotice(
+    () => (this.screen !== "backup" && this.#canOpenScreen("backup") ? goToLabel("backup") : ""),
     this,
     (toast, close) => this.#closeToast(toast, close),
     (close) => this.#spaceStep(close),
@@ -2422,7 +2423,6 @@ export class DashboardApp extends LitElement {
       </div>`;
   }
 
-  /** A refusal's way to Backups, none when already there; a session that cannot open it is offered an administrator's sign-in. */
   #spaceStep(close: () => void): TemplateResult | typeof nothing {
     if (this.screen === "backup") return nothing;
     return this.#canOpenScreen("backup")

@@ -1114,10 +1114,10 @@ describe("dashboard-box-status-screen", () => {
     await flush(el);
     expect(backups().querySelector(".dot")).toBeNull();
     expect(q(el, "[data-test=row-clock]")!.closest("[data-test=load-error]")).toBeNull();
-    expect(text(backups())).toContain("The backup status could not be loaded.");
-    expect(
-      el.shadowRoot!.textContent!.match(/The backup status could not be loaded/g),
-    ).toHaveLength(1);
+    expect(text(backups())).toContain("The backup status couldn't be loaded.");
+    expect(el.shadowRoot!.textContent!.match(/The backup status couldn't be loaded/g)).toHaveLength(
+      1,
+    );
     expect(q(el, "[data-first-read-retry]")).not.toBeNull();
   });
 
@@ -1170,7 +1170,7 @@ describe("dashboard-box-status-screen", () => {
     api.liveData.refresh();
     await flush(el);
     expect(q(el, "[data-test=load-error]")).toBeNull();
-    expect(line()).toContain("The backup status could not be loaded.");
+    expect(line()).toContain("The backup status couldn't be loaded.");
     await userEvent.click(q(el, "[data-first-read-retry]")!);
     await expect.poll(line).toContain("Up to date");
   });
@@ -1252,7 +1252,7 @@ describe("dashboard-box-status-screen", () => {
     const words = text(q(el, "[data-test=row-bucket]"));
     expect.soft(words.match(/are overdue/g)).toHaveLength(2);
     expect.soft(words.match(/live backup is stopped/g)).toHaveLength(1);
-    expect(words).toContain("New changes are not reaching it");
+    expect(words).toContain("New changes aren't being saved to your backup location.");
     expect(qa(el, "[data-test=row-bucket] .detail").length).toBeGreaterThanOrEqual(3);
   });
 

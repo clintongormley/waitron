@@ -4,6 +4,7 @@ import {
 } from "@waitron/dashboard-modules/src/testing/fiscal-filing.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { alertMessage } from "../i18n/alerts.js";
 import { setLocale } from "../i18n/t.js";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
@@ -749,11 +750,7 @@ describe("backup refused for lack of room", () => {
         canOpen: (screen) => screen === "backup",
       });
       const message = q(el, "[data-test=alert-item]")!.textContent!;
-      expect(message).toContain(
-        locale === "en"
-          ? "Backup not made: it needs 6.3 GB free and the disk has 1.9 GB."
-          : "Copia no hecha: necesita 6,3 GB libres y el disco tiene 1,9 GB.",
-      );
+      expect(message).toContain(alertMessage("backup.run_stopped", stopped.params, locale));
       const navigate = vi.fn();
       el.addEventListener("wt-alert-go-to", navigate);
       el.open();

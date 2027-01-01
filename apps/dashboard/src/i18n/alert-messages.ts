@@ -39,18 +39,28 @@ type Words = {
   readonly "ca-ES-valencia"?: string;
 };
 
-const COPY_NEWER_CLAIM: Words = {
-  en: "The destination shows that another box may have taken over the copy. Restarting this box will not resume it.",
-  es: "El destino indica que otro servidor puede haber tomado el relevo de la copia. La copia seguirá detenida aunque reinicies el servidor.",
-  "eu-ES":
-    "Helmugaren arabera, baliteke beste Waitron zerbitzari batek kopiaren ardura hartu izana. Zerbitzari hau berrabiarazita ere, kopiak etenda jarraituko du.",
-  "gl-ES":
-    "O destino indica que outro servidor puido facerse cargo da copia. Reiniciar este servidor non retomará a copia.",
-  "ca-ES":
-    "La destinació indica que un altre servidor pot haver pres el relleu de la còpia. La còpia continuarà aturada encara que reiniciïs el servidor.",
-  "ca-ES-valencia":
-    "La destinació indica que un altre servidor pot haver pres el relleu de la còpia. La còpia continuarà parada encara que reinicies el servidor.",
+const RETRY_DELETE_EN =
+  " This doesn't stop new backups, and existing backups are safe. This box will try again every day while copying is running. If this message stays, restart this box from Box status.";
+const RETRY_DELETE_ES =
+  " Esto no detiene las copias nuevas, y las copias que ya tienes están a salvo. Este servidor lo volverá a intentar cada día mientras la copia esté en marcha. Si el mensaje sigue, reinicia este servidor desde Estado del servidor.";
+const RETRY_DELETE_EU =
+  " Horrek ez ditu kopia berriak eragozten, eta lehengo kopiak seguru daude. Zerbitzari hau egunero saiatuko da berriro kopia martxan dagoen bitartean. Mezuak jarraitzen badu, berrabiarazi zerbitzari hau «Waitron zerbitzariaren egoera» ataletik.";
+const RETRY_DELETE_GL =
+  " Isto non impide facer novas copias e as que xa tes están a salvo. Este servidor volverá tentalo cada día mentres a copia estea en marcha. Se a mensaxe persiste, reinicia este servidor desde Estado do servidor.";
+const RETRY_DELETE_CA =
+  " Això no impedeix fer còpies noves i les que ja tens estan segures. Aquest servidor ho tornarà a provar cada dia mentre la còpia estigui en marxa. Si el missatge persisteix, reinicia aquest servidor des d’Estat del servidor.";
+const RETRY_DELETE_VA =
+  " Això no impedeix fer còpies noves i les que ja tens estan segures. Este servidor ho tornarà a provar cada dia mentre la còpia estiga en marxa. Si el missatge persistix, reinicia este servidor des d’Estat del servidor.";
+
+const KEY_RETRY = {
+  en: " This box will try again automatically.",
+  es: " Este servidor lo volverá a intentar automáticamente.",
+  "eu-ES": " Zerbitzari hau automatikoki saiatuko da berriro.",
+  "gl-ES": " Este servidor volverá tentalo automaticamente.",
+  "ca-ES": " Aquest servidor ho tornarà a provar automàticament.",
+  "ca-ES-valencia": " Este servidor ho tornarà a intentar automàticament.",
 };
+
 const COPY_REFUSED: Words = {
   en: "No new changes from this box are reaching it.",
   es: "No le llegan cambios nuevos de este servidor.",
@@ -329,7 +339,7 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       unchecked: {
         mode: "replace",
-        en: "Backups {destination:backup_destination} could not be checked.",
+        en: "Backups {destination:backup_destination} couldn't be checked.",
         es: "No se han podido comprobar las copias de seguridad {destination:backup_destination}.",
         "eu-ES":
           "Ezin izan dira egiaztatu {destination:backup_destination} bidalitako segurtasun-kopiak.",
@@ -359,33 +369,35 @@ export const ALERT_MESSAGES: Readonly<
   },
   "backup.destination_failed": {
     en: "The last backup {destination:backup_destination} failed.",
-    es: "La última copia de seguridad {destination:backup_destination} falló.",
+    es: "La última copia de seguridad {destination:backup_destination} ha fallado.",
     "eu-ES": "Huts egin du azken segurtasun-kopia {destination:backup_destination} bidaltzeak.",
     "gl-ES": "Fallou a última copia de seguridade {destination:backup_destination}.",
     "ca-ES": "Ha fallat l’última còpia de seguretat {destination:backup_destination}.",
   },
   "backup.run_stopped": {
-    en: "The last backup stopped before reaching any destination, so no new copy was saved. Sales continue. {errorCode:backup_stop}",
-    es: "La última copia de seguridad se detuvo antes de llegar a ningún destino, así que no se ha guardado ninguna copia nueva. Las ventas continúan. {errorCode:backup_stop}",
+    en: "The last backup failed before it was saved. This backup wasn't saved to any destination. Existing backups aren't affected. {errorCode:backup_stop}",
+    es: "La última copia de seguridad ha fallado antes de guardarse. Esta copia no se ha guardado en ningún destino. Las copias que ya tienes no se ven afectadas. {errorCode:backup_stop}",
     "eu-ES":
-      "Azken segurtasun-kopia helmuga batera iritsi baino lehen gelditu da. Ez da kopia berririk gorde. Salmentek aurrera jarraitzen dute. {errorCode:backup_stop}",
+      "Azken segurtasun-kopiak huts egin du gorde aurretik. Kopia hau ez da inongo helmugatan gorde. Lehendik dauden kopiei ez die eragin. {errorCode:backup_stop}",
     "gl-ES":
-      "A última copia de seguridade detívose antes de chegar a ningún destino. Non se gardou ningunha copia nova. As vendas continúan. {errorCode:backup_stop}",
+      "A última copia de seguridade fallou antes de gardarse. Esta copia non se gardou en ningún destino. As copias que xa tes non se ven afectadas. {errorCode:backup_stop}",
     "ca-ES":
-      "L’última còpia de seguretat es va aturar abans d’arribar a cap destinació. No s’ha desat cap còpia nova. Les vendes continuen. {errorCode:backup_stop}",
+      "L’última còpia de seguretat ha fallat abans de desar-se. Aquesta còpia no s’ha desat en cap destinació. Les còpies que ja tens no es veuen afectades. {errorCode:backup_stop}",
     "ca-ES-valencia":
-      "L’última còpia de seguretat es va parar abans d’arribar a cap destinació. No s’ha guardat cap còpia nova. Les vendes continuen. {errorCode:backup_stop}",
+      "L’última còpia de seguretat ha fallat abans de guardar-se. Esta còpia no s’ha guardat en cap destinació. Les còpies que ja tens no es veuen afectades. {errorCode:backup_stop}",
     variants: {
       spaceLow: {
         mode: "replace",
-        en: "Backup not made: it needs {neededBytes:bytes} free and the disk has {availableBytes:bytes}.",
-        es: "Copia no hecha: necesita {neededBytes:bytes} libres y el disco tiene {availableBytes:bytes}.",
+        en: "The last backup wasn't saved because this box's disk is too full. This backup needed {neededBytes:bytes} of free disk space, but only {availableBytes:bytes} was free. Free up space on this box's disk. Backups will restart automatically at the next scheduled time.",
+        es: "La última copia de seguridad no se ha guardado porque el disco de este servidor está demasiado lleno. Esta copia necesitaba {neededBytes:bytes} libres en el disco, pero solo había {availableBytes:bytes}. Libera espacio en el disco de este servidor. Las copias se reanudarán automáticamente a la próxima hora programada.",
         "eu-ES":
-          "Ez da segurtasun-kopiarik egin. {neededBytes:bytes} behar dira libre eta diskoan {availableBytes:bytes} daude libre.",
+          "Azken segurtasun-kopia ez da gorde zerbitzari honen diskoa beteegia dagoelako. Kopia honek {neededBytes:bytes} behar zituen libre diskoan, baina {availableBytes:bytes} baino ez zeuden libre. Askatu lekua zerbitzari honen diskoan. Segurtasun-kopiak automatikoki berrabiaraziko dira programatutako hurrengo orduan.",
         "gl-ES":
-          "Non se fixo a copia de seguridade. Precisa {neededBytes:bytes} de espazo libre e no disco quedan {availableBytes:bytes}.",
+          "A última copia de seguridade non se gardou porque o disco deste servidor está demasiado cheo. Esta copia precisaba {neededBytes:bytes} libres no disco, pero só había {availableBytes:bytes}. Libera espazo no disco deste servidor. As copias retomaranse automaticamente á seguinte hora programada.",
         "ca-ES":
-          "Còpia no feta: calen {neededBytes:bytes} lliures i el disc en té {availableBytes:bytes}.",
+          "L’última còpia de seguretat no s’ha desat perquè el disc d’aquest servidor és massa ple. A la còpia li calien {neededBytes:bytes} lliures al disc, però només n’hi havia {availableBytes:bytes}. Allibera espai al disc d’aquest servidor. Les còpies es reprendran automàticament a la pròxima hora programada.",
+        "ca-ES-valencia":
+          "L’última còpia de seguretat no s’ha guardat perquè el disc d’este servidor està massa ple. A la còpia li calien {neededBytes:bytes} lliures al disc, però només n’hi havia {availableBytes:bytes}. Allibera espai al disc d’este servidor. Les còpies es reprendran automàticament a la pròxima hora programada.",
       },
     },
   },
@@ -489,26 +501,28 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.archive_settings_unusable": {
-    en: "Scheduled backups are off because their saved settings could not be used. Sales continue.",
-    es: "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Las ventas continúan.",
-    "eu-ES":
-      "Ezin izan dira gordetako ezarpenak erabili eta segurtasun-kopia programatuak desaktibatuta daude. Salmentek aurrera jarraitzen dute.",
-    "gl-ES":
-      "As copias de seguridade programadas están desactivadas porque non se puideron usar os axustes gardados. As vendas continúan.",
+    en: "Scheduled backups are off because this box couldn't use the saved settings. Existing backups aren't affected. Check the scheduled backup settings and turn backups on again.",
+    es: "Las copias programadas están desactivadas porque este servidor no ha podido usar los ajustes guardados. Las copias que ya tienes no se ven afectadas. Revisa los ajustes de las copias programadas y vuelve a activarlas.",
     "ca-ES":
-      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats. Les vendes continuen.",
+      "Les còpies programades estan desactivades perquè aquest servidor no ha pogut fer servir els ajustos desats. Les còpies que ja tens no es veuen afectades. Revisa els ajustos de les còpies programades i torna a activar-les.",
     "ca-ES-valencia":
-      "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats. Les vendes continuen.",
+      "Les còpies programades estan desactivades perquè este servidor no ha pogut utilitzar els ajustos guardats. Les còpies que ja tens no es veuen afectades. Revisa els ajustos de les còpies programades i torna a activar-les.",
+    "gl-ES":
+      "As copias de seguridade programadas están desactivadas porque este servidor non puido usar os axustes gardados. As copias que xa tes non se ven afectadas. Revisa os axustes das copias programadas e volve activalas.",
+    "eu-ES":
+      "Programatutako segurtasun-kopiak desaktibatuta daude zerbitzari honek ezin izan dituelako gordetako ezarpenak erabili. Lehendik dituzun segurtasun-kopiek ez dute aldaketarik izan. Egiaztatu programatutako kopien ezarpenak eta aktibatu berriro kopiak.",
   },
   "backup.stream_behind": {
-    en: "The live backup is {minutes} minutes behind: your most recent sales are not in it yet. Sales continue.",
-    es: "La copia en directo lleva {minutes} minutos de retraso: tus ventas más recientes aún no están en ella. Las ventas continúan.",
+    en: "The live backup is {minutes} minutes behind. The latest changes on this box, including sales, may not be in the live backup yet. The live backup will catch up automatically. If the delay keeps growing, check this box's internet connection.",
+    es: "La copia en directo lleva {minutes} minutos de retraso. Puede que los últimos cambios de este servidor, ventas incluidas, aún no estén en la copia en directo. La copia en directo se pondrá al día automáticamente. Si el retraso sigue creciendo, comprueba la conexión a internet de este servidor.",
     "eu-ES":
-      "Zuzeneko kopiak {minutes} minutuko atzerapena du. Azken salmentak oraindik ez daude bertan. Salmentek aurrera jarraitzen dute.",
+      "Zuzeneko kopiak {minutes} minutuko atzerapena du. Baliteke zerbitzari honetako azken aldaketak, salmentak barne, oraindik zuzeneko kopian ez egotea. Zuzeneko kopia automatikoki eguneratuko da. Atzerapena handitzen jarraitzen badu, egiaztatu zerbitzari honen Interneteko konexioa.",
     "gl-ES":
-      "A copia en directo leva {minutes} minutos de atraso e aínda non inclúe as vendas máis recentes. As vendas continúan.",
+      "A copia en directo leva {minutes} minutos de atraso. Pode que os últimos cambios deste servidor, incluídas as vendas, aínda non estean na copia en directo. A copia en directo poñerase ao día automaticamente. Se o atraso segue a medrar, comproba a conexión a internet deste servidor.",
     "ca-ES":
-      "La còpia en directe porta {minutes} minuts de retard: encara no inclou les vendes més recents. Les vendes continuen.",
+      "La còpia en directe porta {minutes} minuts de retard. Pot ser que els últims canvis d’aquest servidor, incloses les vendes, encara no siguin a la còpia en directe. La còpia en directe es posarà al dia automàticament. Si el retard continua augmentant, comprova la connexió a internet d’aquest servidor.",
+    "ca-ES-valencia":
+      "La còpia en directe porta {minutes} minuts de retard. Pot ser que els últims canvis d’este servidor, incloses les vendes, encara no estiguen en la còpia en directe. La còpia en directe es posarà al dia automàticament. Si el retard continua augmentant, comprova la connexió a internet d’este servidor.",
     variants: {
       toSpare: {
         mode: "replace",
@@ -524,107 +538,129 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_retention_blocked": {
-    en: "Your backup location is not being tidied: its marker could not be found, so old copies are being kept. Waitron tries again daily while the copy is running normally.",
-    es: "No se está limpiando la ubicación de la copia de seguridad: no se ha encontrado su marcador, así que se conservan las copias antiguas. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+    en: "Old live backups couldn't be deleted from the backup location." + RETRY_DELETE_EN,
+    es:
+      "No se han podido borrar las copias en directo antiguas de la ubicación de la copia de seguridad." +
+      RETRY_DELETE_ES,
     "eu-ES":
-      "Ez da segurtasun-kopien kokapeneko markatzailea aurkitu. Horregatik, kopia zaharrak ez dira ezabatzen. Kopiak normal funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
+      "Ezin izan dira zuzeneko kopia zaharrak ezabatu segurtasun-kopien kokapenetik." +
+      RETRY_DELETE_EU,
     "gl-ES":
-      "Consérvanse as copias antigas na localización das copias de seguridade porque non se atopou o marcador. Waitron volve tentalo cada día mentres funcione a copia en directo.",
+      "Non se puideron borrar as copias en directo antigas da localización das copias de seguridade." +
+      RETRY_DELETE_GL,
     "ca-ES":
-      "Es conserven les còpies antigues a la ubicació de la còpia de seguretat perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
+      "No s’han pogut esborrar les còpies en directe antigues de la ubicació de la còpia de seguretat." +
+      RETRY_DELETE_CA,
+    "ca-ES-valencia":
+      "No s’han pogut esborrar les còpies en directe antigues de la ubicació de la còpia de seguretat." +
+      RETRY_DELETE_VA,
     variants: {
       toCloud: {
         mode: "replace",
-        en: "Old copies in Waitron Cloud are being kept because their marker could not be found. Waitron tries again daily while the copy is running normally.",
-        es: "Se conservan las copias antiguas en Waitron Cloud porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+        en: "Old live backups couldn't be deleted from Waitron Cloud." + RETRY_DELETE_EN,
+        es:
+          "No se han podido borrar las copias en directo antiguas de Waitron Cloud." +
+          RETRY_DELETE_ES,
         "eu-ES":
-          "Waitron Cloud zerbitzuko kopia zaharrak ez dira ezabatzen, markatzailea ez delako aurkitu. Kopiak behar bezala funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
+          "Ezin izan dira zuzeneko kopia zaharrak ezabatu Waitron Cloudetik." + RETRY_DELETE_EU,
         "gl-ES":
-          "Consérvanse as copias antigas en Waitron Cloud porque non se atopou o marcador. Waitron volve tentalo cada día mentres funcione a copia en directo.",
+          "Non se puideron borrar as copias en directo antigas de Waitron Cloud." + RETRY_DELETE_GL,
         "ca-ES":
-          "Es conserven les còpies antigues a Waitron Cloud perquè no se n’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
+          "No s’han pogut esborrar les còpies en directe antigues de Waitron Cloud." +
+          RETRY_DELETE_CA,
+        "ca-ES-valencia":
+          "No s’han pogut esborrar les còpies en directe antigues de Waitron Cloud." +
+          RETRY_DELETE_VA,
       },
       toSpare: {
         mode: "replace",
-        en: "Old copies on the spare box are not being tidied because their marker could not be found. Waitron tries again daily while the copy is running normally.",
-        es: "No se están limpiando las copias antiguas del servidor de reserva porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+        en: "Old copies couldn't be deleted from the spare box." + RETRY_DELETE_EN,
+        es:
+          "No se han podido borrar las copias antiguas del servidor de reserva." + RETRY_DELETE_ES,
         "eu-ES":
-          "Ez da ordezko Waitron zerbitzariko kopien markatzailea aurkitu. Horregatik, kopia zaharrak ez dira ezabatzen. Kopiak normal funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
+          "Ezin izan dira kopia zaharrak ezabatu ordezko Waitron zerbitzaritik." + RETRY_DELETE_EU,
         "gl-ES":
-          "Consérvanse as copias antigas no servidor de reserva porque non se atopou o seu marcador. Waitron volve tentalo cada día mentres a copia funcione con normalidade.",
+          "Non se puideron borrar as copias antigas do servidor de reserva." + RETRY_DELETE_GL,
         "ca-ES":
-          "Es conserven les còpies antigues al servidor de reserva perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
+          "No s’han pogut esborrar les còpies antigues del servidor de reserva." + RETRY_DELETE_CA,
+        "ca-ES-valencia":
+          "No s’han pogut esborrar les còpies antigues del servidor de reserva." + RETRY_DELETE_VA,
       },
     },
   },
   "backup.stream_paused": {
-    en: "The live backup is paused: your backup location could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
-    es: "La copia en directo está en pausa: no se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
+    en: "The live backup is paused. Live backups have been paused to prevent this box's disk from filling up. Ensure that both this box and the backup location are online. Live backups will restart automatically.",
+    es: "La copia en directo está en pausa. Las copias en directo se han pausado para evitar que se llene el disco de este servidor. Comprueba que tanto este servidor como la ubicación estén en línea. Las copias en directo se reanudarán automáticamente.",
     "eu-ES":
-      "Zuzeneko kopia eten da. Waitron zerbitzariak denbora gehiegi eman du segurtasun-kopien kokapenera konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
+      "Zuzeneko kopia etenda dago. Zuzeneko kopiak eten dira zerbitzari honen diskoa bete ez dadin. Egiaztatu zerbitzari hau eta segurtasun-kopien kokapena linean daudela. Zuzeneko kopiak automatikoki berrabiaraziko dira.",
     "gl-ES":
-      "A copia en directo está en pausa. O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco. As vendas continúan.",
+      "A copia en directo está en pausa. As copias en directo puxéronse en pausa para evitar que se encha o disco deste servidor. Comproba que tanto este servidor como a localización das copias de seguridade estean en liña. As copias en directo retomaranse automaticamente.",
     "ca-ES":
-      "La còpia en directe està en pausa: ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc. Les vendes continuen.",
+      "La còpia en directe està en pausa. Les còpies en directe s’han posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que tant aquest servidor com la ubicació de la còpia de seguretat estiguin en línia. Les còpies en directe es reprendran automàticament.",
+    "ca-ES-valencia":
+      "La còpia en directe està en pausa. Les còpies en directe s’han posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que tant este servidor com la ubicació de la còpia de seguretat estiguen en línia. Les còpies en directe es reprendran automàticament.",
     variants: {
       toCloud: {
         mode: "replace",
-        en: "The live backup is paused. Waitron Cloud could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
-        es: "La copia en directo está en pausa. No se ha podido contactar con Waitron Cloud durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
+        en: "The live backup is paused. Live backups to Waitron Cloud have been paused to prevent this box's disk from filling up. Ensure that this box is online. Live backups will restart automatically.",
+        es: "La copia en directo está en pausa. Las copias en directo en Waitron Cloud se han pausado para evitar que se llene el disco de este servidor. Comprueba que este servidor esté en línea. Las copias en directo se reanudarán automáticamente.",
         "eu-ES":
-          "Zuzeneko kopia eten da. Waitron zerbitzariak denbora gehiegi eman du Waitron Cloud zerbitzura konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
+          "Zuzeneko kopia etenda dago. Waitron Cloudeko zuzeneko kopiak eten dira zerbitzari honen diskoa bete ez dadin. Egiaztatu zerbitzari hau linean dagoela. Zuzeneko kopiak automatikoki berrabiaraziko dira.",
         "gl-ES":
-          "A copia en directo está en pausa. O servidor leva tanto tempo sen poder acceder a Waitron Cloud que deixou de copiar para protexer o seu disco. As vendas continúan.",
+          "A copia en directo está en pausa. As copias en directo en Waitron Cloud puxéronse en pausa para evitar que se encha o disco deste servidor. Comproba que este servidor estea en liña. As copias en directo retomaranse automaticamente.",
         "ca-ES":
-          "La còpia en directe està en pausa. Ha passat tant de temps sense poder accedir a Waitron Cloud que el servidor ha deixat de copiar per protegir el disc. Les vendes continuen.",
+          "La còpia en directe està en pausa. Les còpies en directe a Waitron Cloud s’han posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que aquest servidor estigui en línia. Les còpies en directe es reprendran automàticament.",
+        "ca-ES-valencia":
+          "La còpia en directe està en pausa. Les còpies en directe en Waitron Cloud s’han posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que este servidor estiga en línia. Les còpies en directe es reprendran automàticament.",
       },
       toSpare: {
         mode: "replace",
-        en: "The copy to the spare box is paused: this box could not reach the spare for so long that it stopped copying to protect its disk. Sales continue.",
-        es: "La copia en el servidor de reserva está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
+        en: "The copy to the spare box is paused. Copying has been paused to prevent this box's disk from filling up. Ensure that both boxes are on and connected to the network. Copying will restart automatically.",
+        es: "La copia en el servidor de reserva está en pausa. La copia se ha pausado para evitar que se llene el disco de este servidor. Comprueba que los dos servidores estén encendidos y conectados a la red. La copia se reanudará automáticamente.",
         "eu-ES":
-          "Ordezko Waitron zerbitzarirako kopia eten da. Zerbitzari honek denbora gehiegi eman du ordezkoarekin konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
+          "Ordezko Waitron zerbitzarirako kopia etenda dago. Kopiatzea eten da zerbitzari honen diskoa bete ez dadin. Egiaztatu bi zerbitzariak piztuta eta sarera konektatuta daudela. Kopiatzea automatikoki berrabiaraziko da.",
         "gl-ES":
-          "A copia no servidor de reserva está en pausa. Este servidor leva tanto tempo sen poder contactar co de reserva que deixou de copiar para protexer o seu disco. As vendas continúan.",
+          "A copia no servidor de reserva está en pausa. A copia púxose en pausa para evitar que se encha o disco deste servidor. Comproba que os dous servidores estean acendidos e conectados á rede. A copia retomarase automaticamente.",
         "ca-ES":
-          "La còpia al servidor de reserva està en pausa: ha passat tant de temps sense que aquest servidor hi pogués contactar que ha deixat de copiar per protegir el disc. Les vendes continuen.",
+          "La còpia al servidor de reserva està en pausa. La còpia s’ha posat en pausa per evitar que s’ompli el disc d’aquest servidor. Comprova que tots dos servidors estiguin encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
         "ca-ES-valencia":
-          "La còpia al servidor de reserva està en pausa: ha passat tant de temps sense que este servidor hi poguera contactar que ha deixat de copiar per protegir el disc. Les vendes continuen.",
+          "La còpia al servidor de reserva està en pausa. La còpia s’ha posat en pausa per a evitar que s’òmpliga el disc d’este servidor. Comprova que els dos servidors estiguen encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
       },
     },
   },
   "backup.stream_refused": {
-    en: "The live backup was refused. {reason:bucket_copy_refusal} If another box replaced this one, switch this box off.",
-    es: "Se ha rechazado la copia en directo. {reason:bucket_copy_refusal} Si otro servidor sustituyó a este, apaga este servidor.",
-    "eu-ES":
-      "Zuzeneko kopia ukatu da. {reason:bucket_copy_refusal} Beste Waitron zerbitzari batek hau ordeztu badu, itzali hau.",
-    "gl-ES":
-      "Rexeitouse a copia en directo. {reason:bucket_copy_refusal} Se outro servidor substituíu este, apágao.",
-    "ca-ES":
-      "S’ha rebutjat la còpia en directe. {reason:bucket_copy_refusal} Si un altre servidor ha substituït aquest servidor, apaga aquest servidor.",
-    "ca-ES-valencia":
-      "S’ha rebutjat la còpia en directe. {reason:bucket_copy_refusal} Si un altre servidor ha substituït este servidor, apaga este servidor.",
+    en: "This box has stopped its live backup. {reason:bucket_copy_refusal}",
+    es: "Este servidor ha detenido su copia en directo. {reason:bucket_copy_refusal}",
+    "eu-ES": "Zerbitzari honek zuzeneko kopia gelditu du. {reason:bucket_copy_refusal}",
+    "gl-ES": "Este servidor detivo a súa copia en directo. {reason:bucket_copy_refusal}",
+    "ca-ES": "Aquest servidor ha aturat la còpia en directe. {reason:bucket_copy_refusal}",
+    "ca-ES-valencia": "Este servidor ha aturat la còpia en directe. {reason:bucket_copy_refusal}",
     variants: {
       toCloud: {
         mode: "replace",
-        en: "The live backup was refused. Another box may be writing this venue's copy to Waitron Cloud.",
-        es: "Se ha rechazado la copia en directo. Puede que otro servidor esté guardando la copia de este local en Waitron Cloud.",
+        en: "This box has stopped its live backup. Another box may have saved a file to this venue's live backup in Waitron Cloud. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a different backup location with Change location in Live backup.",
+        es: "Este servidor ha detenido su copia en directo. Puede que otro servidor haya guardado un archivo en la copia en directo de este local en Waitron Cloud. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura otra ubicación con «Cambiar la ubicación» en Copia en directo.",
         "eu-ES":
-          "Zuzeneko kopia ukatu da. Agian beste zerbitzari bat ari da lokal honen kopia Waitron Cloud zerbitzuan gordetzen.",
+          "Zerbitzari honek zuzeneko kopia gelditu du. Baliteke beste zerbitzari batek fitxategi bat gorde izana lokal honetako zuzeneko kopian Waitron Cloud zerbitzuan. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu beste kokapen bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz.",
         "gl-ES":
-          "Rexeitouse a copia en directo. Pode que outro servidor estea a gardar a copia deste local en Waitron Cloud.",
+          "Este servidor detivo a súa copia en directo. Pode que outro servidor gardase un ficheiro na copia en directo deste local en Waitron Cloud. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura outra localización con «Cambia a localización» en Copia en directo.",
         "ca-ES":
-          "S’ha rebutjat la còpia en directe. Pot ser que un altre servidor estigui desant la còpia d’aquest local a Waitron Cloud.",
+          "Aquest servidor ha aturat la còpia en directe. Pot ser que un altre servidor hagi desat un fitxer a la còpia en directe d’aquest local a Waitron Cloud. Les còpies en directe d’aquest servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació» a Còpia en directe.",
         "ca-ES-valencia":
-          "S’ha rebutjat la còpia en directe. Pot ser que un altre servidor estiga guardant la còpia d’este local a Waitron Cloud.",
+          "Este servidor ha aturat la còpia en directe. Pot ser que un altre servidor haja guardat un fitxer a la còpia en directe d’este local a Waitron Cloud. Les còpies en directe d’este servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si este servidor encara dona servei al local, configura una altra ubicació amb «Canvia la ubicació» a Còpia en directe.",
       },
       toSpare: {
         mode: "replace",
-        en: "The copy to the spare box was refused. {reason:standby_copy_refusal}",
-        es: "Se ha rechazado la copia en el servidor de reserva. {reason:standby_copy_refusal}",
-        "eu-ES": "Ordezko Waitron zerbitzarirako kopia ukatu da. {reason:standby_copy_refusal}",
-        "gl-ES": "Rexeitouse a copia no servidor de reserva. {reason:standby_copy_refusal}",
-        "ca-ES": "S’ha rebutjat la còpia al servidor de reserva. {reason:standby_copy_refusal}",
+        en: "This box has stopped copying to the spare box. {reason:standby_copy_refusal}",
+        es: "Este servidor ha dejado de copiar en el servidor de reserva. {reason:standby_copy_refusal}",
+        "eu-ES":
+          "Zerbitzari honek ordezko zerbitzarian kopiatzeari utzi dio. {reason:standby_copy_refusal}",
+        "gl-ES":
+          "Este servidor deixou de copiar no servidor de reserva. {reason:standby_copy_refusal}",
+        "ca-ES":
+          "Aquest servidor ha deixat de copiar al servidor de reserva. {reason:standby_copy_refusal}",
+        "ca-ES-valencia":
+          "Este servidor ha deixat de copiar al servidor de reserva. {reason:standby_copy_refusal}",
       },
     },
   },
@@ -637,141 +673,148 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toCloud: {
         mode: "replace",
-        en: "The live backup has not started because the box could not use its Waitron Cloud copy settings.",
-        es: "La copia en directo no se ha iniciado porque el servidor no ha podido usar los ajustes de la copia en Waitron Cloud.",
+        en: "The live backup has not started. This box couldn't use the live backup settings it received from Waitron Cloud, so new changes aren't being saved there. You can keep selling.",
+        es: "La copia en directo no se ha iniciado. Este servidor no ha podido usar los ajustes de la copia en directo que ha recibido de Waitron Cloud, así que los cambios nuevos no se están guardando allí. Puedes seguir vendiendo.",
         "eu-ES":
-          "Zuzeneko kopia ez da hasi, zerbitzariak ezin izan dituelako Waitron Cloud zerbitzuko kopiaren ezarpenak erabili.",
+          "Zuzeneko kopia ez da hasi. Zerbitzari honek ezin izan ditu Waitron Cloud zerbitzutik jasotako zuzeneko kopiaren ezarpenak erabili. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu.",
         "gl-ES":
-          "A copia en directo non se iniciou porque o servidor non puido usar os axustes da copia en Waitron Cloud.",
+          "A copia en directo non se iniciou. Este servidor non puido usar os axustes da copia en directo que recibiu de Waitron Cloud, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo.",
         "ca-ES":
-          "La còpia en directe no s’ha iniciat perquè el servidor no ha pogut fer servir els ajustos de la còpia a Waitron Cloud.",
+          "La còpia en directe no s’ha iniciat. Aquest servidor no ha pogut fer servir els ajustos de la còpia en directe que ha rebut de Waitron Cloud, de manera que els canvis nous no s’hi estan desant. Pots continuar venent.",
         "ca-ES-valencia":
-          "La còpia en directe no s’ha iniciat perquè el servidor no ha pogut usar els ajustos de la còpia en Waitron Cloud.",
+          "La còpia en directe no s’ha iniciat. Este servidor no ha pogut usar els ajustos de la còpia en directe que ha rebut de Waitron Cloud, de manera que els canvis nous no s’hi estan guardant. Pots continuar venent.",
       },
       toSpare: {
         mode: "replace",
-        en: "The copy to the spare box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
-        es: "La copia en el servidor de reserva no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+        en: "The copy to the spare box has not started. This box couldn't use its own settings for copying to the spare box. You can keep selling, but new changes aren't being saved to the spare box. Restarting this box won't fix this.",
+        es: "La copia en el servidor de reserva no se ha iniciado. Este servidor no ha podido usar sus propios ajustes para copiar en el servidor de reserva. Puedes seguir vendiendo, pero los cambios nuevos no se están guardando en el servidor de reserva. Reiniciar este servidor no lo arreglará.",
         "eu-ES":
-          "Ordezko Waitron zerbitzarirako kopia ez da hasi, ezin izan delako zerbitzari honen konfigurazioa modu seguruan erabili. Salmentek aurrera jarraitzen dute. Akatsa Waitronen edo zerbitzari honen instalazioan dago eta zerbitzaria berrabiarazteak ez du konpontzen.",
+          "Ordezko Waitron zerbitzarirako kopia ez da hasi. Zerbitzari honek ezin izan ditu ordezko zerbitzarian kopiatzeko bere ezarpenak erabili. Saltzen jarrai dezakezu, baina aldaketa berriak ez dira ordezko zerbitzarian gordetzen ari. Zerbitzari hau berrabiarazteak ez du arazoa konponduko.",
         "gl-ES":
-          "A copia no servidor de reserva non se iniciou porque non se puido usar con seguridade a configuración deste servidor. As vendas continúan. É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
+          "A copia no servidor de reserva non se iniciou. Este servidor non puido usar os seus propios axustes para copiar no servidor de reserva. Podes seguir vendendo, pero os cambios novos non se están a gardar no servidor de reserva. Reiniciar este servidor non resolverá o problema.",
         "ca-ES":
-          "La còpia al servidor de reserva no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix. Les vendes continuen. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
+          "La còpia al servidor de reserva no s’ha iniciat. Aquest servidor no ha pogut fer servir els seus propis ajustos per copiar al servidor de reserva. Pots continuar venent, però els canvis nous no s’estan desant al servidor de reserva. Reiniciar aquest servidor no ho solucionarà.",
         "ca-ES-valencia":
-          "La còpia al servidor de reserva no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix. Les vendes continuen. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
+          "La còpia al servidor de reserva no s’ha iniciat. Este servidor no ha pogut usar els seus propis ajustos per a copiar al servidor de reserva. Pots continuar venent, però els canvis nous no s’estan guardant al servidor de reserva. Reiniciar este servidor no ho solucionarà.",
       },
     },
   },
   "backup.stream_bucket_unusable": {
-    en: "Your backup location is refusing this box: its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy.",
-    es: "Tu ubicación de la copia de seguridad está rechazando este servidor: puede que su clave de acceso ya no funcione, o que ya no admita la comprobación que usa Waitron para evitar que dos servidores sobrescriban la copia del otro.",
+    en: "Your backup location is refusing this box. The access key may no longer be valid, or the backup location may have failed a safety check. You can keep selling, but new changes may not be saved there. This box will keep trying automatically. If this message stays, configure a new access key or backup location with Change location in Live backup.",
+    es: "Tu ubicación de la copia de seguridad está rechazando este servidor. Puede que la clave de acceso ya no sea válida, o que la ubicación no haya superado una comprobación de seguridad. Puedes seguir vendiendo, pero puede que los cambios nuevos no se guarden allí. Este servidor lo seguirá intentando automáticamente. Si el mensaje sigue, configura una clave de acceso o una ubicación nueva con «Cambiar la ubicación» en Copia en directo.",
     "eu-ES":
-      "Segurtasun-kopien kokapenak Waitron zerbitzari honi sarbidea ukatzen dio. Baliteke sarbide-gakoak jada ez funtzionatzea edo kokapenak bi zerbitzarik elkarren kopiak gainidaztea eragozteko Waitronek egiten duen egiaztapena jada ez onartzea.",
+      "Zure segurtasun-kopien kokapenak sarbidea ukatzen dio Waitron zerbitzari honi. Baliteke sarbide-gakoa jada baliozkoa ez izatea edo segurtasun-kopien kokapenak segurtasun-egiaztapen bat gainditu ez izatea. Saltzen jarrai dezakezu, baina baliteke aldaketa berriak han ez gordetzea. Zerbitzari honek automatikoki jarraituko du saiatzen. Mezuak jarraitzen badu, konfiguratu sarbide-gako edo kokapen berri bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz.",
     "gl-ES":
-      "A localización das copias de seguridade está a rexeitar este servidor. Pode que a súa chave de acceso xa non funcione ou que a localización xa non admita a comprobación coa que Waitron impide que dous servidores sobrescriban as súas copias.",
+      "A localización das copias de seguridade está a rexeitar este servidor. Pode que a chave de acceso xa non sexa válida ou que a localización da copia de seguridade non superase unha comprobación de seguridade. Podes seguir vendendo, pero pode que os cambios novos non se garden alí. Este servidor seguirao intentando automaticamente. Se a mensaxe persiste, configura unha nova chave de acceso ou localización con «Cambia a localización» en Copia en directo.",
     "ca-ES":
-      "La ubicació de la còpia de seguretat rebutja aquest servidor. Pot ser que la clau d’accés ja no funcioni o que la ubicació ja no admeti la comprovació amb què Waitron evita que dos servidors sobreescriguin la còpia de l’altre.",
+      "La ubicació de la còpia de seguretat rebutja aquest servidor. Pot ser que la clau d’accés ja no sigui vàlida o que la ubicació de la còpia de seguretat no hagi superat una comprovació de seguretat. Pots continuar venent, però pot ser que els canvis nous no s’hi desin. Aquest servidor ho continuarà intentant automàticament. Si el missatge persisteix, configura una clau d’accés o una ubicació nova amb «Canvia la ubicació» a Còpia en directe.",
     "ca-ES-valencia":
-      "La ubicació de la còpia de seguretat rebutja este servidor. Pot ser que la clau d’accés ja no funcione o que la ubicació ja no admeta la comprovació amb què Waitron evita que dos servidors sobreescriguen la còpia de l’altre.",
+      "La ubicació de la còpia de seguretat rebutja este servidor. Pot ser que la clau d’accés ja no siga vàlida o que la ubicació de la còpia de seguretat no haja superat una comprovació de seguretat. Pots continuar venent, però pot ser que els canvis nous no s’hi guarden. Este servidor ho continuarà intentant automàticament. Si el missatge persistix, configura una clau d’accés o una ubicació nova amb «Canvia la ubicació» a Còpia en directe.",
     variants: {
       toCloud: {
         mode: "replace",
-        en: "Waitron Cloud is refusing this box. New changes are not reaching it.",
-        es: "Waitron Cloud está rechazando este servidor. Los cambios nuevos no llegan a Waitron Cloud.",
+        en: "Waitron Cloud is refusing this box. New changes may not be saved to Waitron Cloud, but you can keep selling. This box will keep trying automatically.",
+        es: "Waitron Cloud está rechazando este servidor. Puede que los cambios nuevos no se guarden en Waitron Cloud, pero puedes seguir vendiendo. Este servidor lo seguirá intentando automáticamente.",
         "eu-ES":
-          "Waitron Cloud zerbitzuak ez du zerbitzari hau onartzen. Aldaketa berriak ez dira iristen.",
+          "Waitron Cloud zerbitzuak ez du zerbitzari hau onartzen. Baliteke aldaketa berriak Waitron Cloud zerbitzuan ez gordetzea, baina saltzen jarrai dezakezu. Zerbitzari honek automatikoki saiatzen jarraituko du.",
         "gl-ES":
-          "Waitron Cloud está a rexeitar este servidor. Os cambios novos non chegan a Waitron Cloud.",
+          "Waitron Cloud está a rexeitar este servidor. Pode que os cambios novos non se garden en Waitron Cloud, pero podes seguir vendendo. Este servidor seguirá tentándoo automaticamente.",
         "ca-ES":
-          "Waitron Cloud està rebutjant aquest servidor. Els canvis nous no arriben a Waitron Cloud.",
+          "Waitron Cloud està rebutjant aquest servidor. Pot ser que els canvis nous no es desin a Waitron Cloud, però pots continuar venent. Aquest servidor ho continuarà intentant automàticament.",
         "ca-ES-valencia":
-          "Waitron Cloud està rebutjant este servidor. Els canvis nous no arriben a Waitron Cloud.",
+          "Waitron Cloud està rebutjant este servidor. Pot ser que els canvis nous no es guarden a Waitron Cloud, però pots continuar venent. Este servidor ho continuarà intentant automàticament.",
       },
       toSpare: {
         mode: "replace",
-        en: "The spare box is not receiving the restaurant's data: this box cannot reach it, or the spare is refusing this box. Sales continue.",
-        es: "El servidor de reserva no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor. Las ventas continúan.",
+        en: "The spare box isn't receiving this venue's data. This box can't contact the spare box, or the spare box is refusing this box. You can keep selling. Ensure that both boxes are on and connected to the network; copying will restart automatically.",
+        es: "El servidor de reserva no está recibiendo los datos de este local. Este servidor no puede contactar con el servidor de reserva, o el servidor de reserva lo está rechazando. Puedes seguir vendiendo. Comprueba que los dos servidores estén encendidos y conectados a la red; la copia se reanudará automáticamente.",
         "eu-ES":
-          "Ordezko Waitron zerbitzariak ez ditu jatetxeko datuak jasotzen. Zerbitzari hau ezin da harekin konektatu edo ordezkoak sarbidea ukatzen dio. Salmentek aurrera jarraitzen dute.",
+          "Ordezko zerbitzaria ez da lokal honetako datuak jasotzen ari. Zerbitzari honek ezin du ordezko zerbitzariarekin konektatu edo ordezkoak ez du zerbitzari hau onartzen. Saltzen jarrai dezakezu. Egiaztatu bi zerbitzariak piztuta eta sarera konektatuta daudela. Kopiatzeari automatikoki ekingo zaio berriro.",
         "gl-ES":
-          "O servidor de reserva non recibe os datos do local porque este servidor non pode contactar con el ou porque o de reserva o rexeita. As vendas continúan.",
+          "O servidor de reserva non está a recibir os datos deste local. Este servidor non pode contactar co servidor de reserva ou o de reserva rexéitao. Podes seguir vendendo. Comproba que os dous servidores estean acendidos e conectados á rede. A copia retomarase automaticamente.",
         "ca-ES":
-          "El servidor de reserva no rep les dades del restaurant: aquest servidor no hi pot contactar o el servidor de reserva el rebutja. Les vendes continuen.",
+          "El servidor de reserva no rep les dades d’aquest local. Aquest servidor no pot contactar amb el servidor de reserva o el servidor de reserva el rebutja. Pots continuar venent. Comprova que tots dos servidors estiguin encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
         "ca-ES-valencia":
-          "El servidor de reserva no rep les dades del restaurant: este servidor no hi pot contactar o el servidor de reserva el rebutja. Les vendes continuen.",
+          "El servidor de reserva no rep les dades d’este local. Este servidor no pot contactar amb el servidor de reserva o el servidor de reserva el rebutja. Pots continuar venent. Comprova que els dos servidors estiguen encesos i connectats a la xarxa. La còpia es reprendrà automàticament.",
       },
     },
   },
   "backup.stream_stopped": {
-    en: "The live backup is stopped. New changes are not reaching it. Sales continue.{reason:bucket_copy_stop}",
-    es: "La copia en directo está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan.{reason:bucket_copy_stop}",
+    en: "The live backup is stopped. New changes aren't being saved to your backup location.{reason:bucket_copy_stop}",
+    es: "La copia en directo está detenida. Los cambios nuevos no se están guardando en la ubicación de la copia de seguridad.{reason:bucket_copy_stop}",
     "eu-ES":
-      "Zuzeneko kopia geldituta dago. Ez zaio aldaketa berririk iristen. Salmentek aurrera jarraitzen dute.{reason:bucket_copy_stop}",
+      "Zuzeneko kopia geldituta dago. Aldaketa berriak ez dira segurtasun-kopiaren kokapenean gordetzen ari.{reason:bucket_copy_stop}",
     "gl-ES":
-      "A copia en directo está detida. Os cambios novos non chegan á localización das copias de seguridade. As vendas continúan.{reason:bucket_copy_stop}",
+      "A copia en directo está detida. Os cambios novos non se están a gardar na localización da copia de seguridade.{reason:bucket_copy_stop}",
     "ca-ES":
-      "La còpia en directe està aturada. Els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
+      "La còpia en directe està aturada. Els canvis nous no s’estan desant a la ubicació de la còpia de seguretat.{reason:bucket_copy_stop}",
     "ca-ES-valencia":
-      "La còpia en directe està parada. Els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
+      "La còpia en directe està parada. Els canvis nous no s’estan guardant a la ubicació de la còpia de seguretat.{reason:bucket_copy_stop}",
     variants: {
       numberedKeyRequired: {
         mode: "replace",
-        en: "The live backup needs a new backup key.",
-        es: "La copia en directo necesita una nueva clave de las copias.",
-        "eu-ES": "Zuzeneko kopiak segurtasun-kopietarako gako berri bat behar du.",
-        "gl-ES": "A copia en directo precisa unha nova chave de copia de seguridade.",
-        "ca-ES": "La còpia en directe necessita una clau nova de les còpies.",
+        en: "Live backups have stopped because this box's backup key is an old type. You can keep selling. Change the backup key in Keys and backup check to restart live backups. If you don't have a master key yet, make one first.",
+        es: "Las copias en directo se han detenido porque la clave de las copias de este servidor es de un tipo antiguo. Puedes seguir vendiendo. Cambia la clave de las copias en Claves y comprobación para reanudar las copias en directo. Si aún no tienes clave maestra, crea una primero.",
+        "ca-ES":
+          "Les còpies en directe s’han aturat perquè la clau de les còpies d’aquest servidor és d’un tipus antic. Pots continuar venent. Canvia la clau de les còpies a «Claus i comprovació» per reprendre les còpies en directe. Si encara no tens cap clau mestra, crea’n una primer.",
+        "gl-ES":
+          "As copias en directo detivéronse porque a chave das copias deste servidor é dun tipo antigo. Podes seguir vendendo. Cambia a chave das copias en «Chaves e comprobación» para retomar as copias en directo. Se aínda non tes unha chave mestra, crea unha primeiro.",
+        "eu-ES":
+          "Zuzeneko kopiak gelditu egin dira zerbitzari honen segurtasun-kopien gakoa mota zaharrekoa delako. Saltzen jarrai dezakezu. Aldatu segurtasun-kopien gakoa «Gakoak eta kopia egiaztatzea» atalean zuzeneko kopiak berrabiarazteko. Oraindik gako nagusirik ez baduzu, sortu bat lehenik.",
+        "ca-ES-valencia":
+          "Les còpies en directe s’han parat perquè la clau de les còpies d’este servidor és d’un tipus antic. Pots continuar venent. Canvia la clau de les còpies en «Claus i comprovació» per a reprendre les còpies en directe. Si encara no tens cap clau mestra, crea’n una primer.",
       },
       toCloud: {
         mode: "replace",
-        en: "The live backup is stopped. New changes are not reaching Waitron Cloud. Sales continue.{reason:bucket_copy_stop}",
-        es: "La copia en directo está detenida. Los cambios nuevos no llegan a Waitron Cloud. Las ventas continúan.{reason:bucket_copy_stop}",
+        en: "The live backup is stopped. New changes aren't being saved to Waitron Cloud.{reason:bucket_copy_stop}",
+        es: "La copia en directo está detenida. Los cambios nuevos no se están guardando en Waitron Cloud.{reason:bucket_copy_stop}",
         "eu-ES":
-          "Zuzeneko kopia geldituta dago. Aldaketa berriak ez dira Waitron Cloud zerbitzura iristen. Salmentek aurrera jarraitzen dute.{reason:bucket_copy_stop}",
+          "Zuzeneko kopia geldituta dago. Aldaketa berriak ez dira Waitron Cloud zerbitzuan gordetzen ari.{reason:bucket_copy_stop}",
         "gl-ES":
-          "A copia en directo está detida. Os cambios novos non chegan a Waitron Cloud. As vendas continúan.{reason:bucket_copy_stop}",
+          "A copia en directo está detida. Os cambios novos non se están a gardar en Waitron Cloud.{reason:bucket_copy_stop}",
         "ca-ES":
-          "La còpia en directe està aturada. Els canvis nous no arriben a Waitron Cloud. Les vendes continuen.{reason:bucket_copy_stop}",
+          "La còpia en directe està aturada. Els canvis nous no s’estan desant a Waitron Cloud.{reason:bucket_copy_stop}",
         "ca-ES-valencia":
-          "La còpia en directe està parada. Els canvis nous no arriben a Waitron Cloud. Les vendes continuen.{reason:bucket_copy_stop}",
+          "La còpia en directe està parada. Els canvis nous no s’estan guardant a Waitron Cloud.{reason:bucket_copy_stop}",
       },
       toSpare: {
         mode: "replace",
-        en: "The copy to the spare box is not running, so new changes are not reaching the spare box. Sales continue.{reason:bucket_copy_stop}",
-        es: "La copia en el servidor de reserva no está en marcha, así que los cambios nuevos no llegan al servidor de reserva. Las ventas continúan.{reason:bucket_copy_stop}",
+        en: "The copy to the spare box is not running. New changes aren't being saved to the spare box.{reason:bucket_copy_stop}",
+        es: "La copia en el servidor de reserva no está en marcha. Los cambios nuevos no se están guardando en el servidor de reserva.{reason:bucket_copy_stop}",
         "eu-ES":
-          "Ordezko Waitron zerbitzarirako kopia ez dabil eta ordezkoari ez zaio aldaketa berririk iristen. Salmentek aurrera jarraitzen dute.{reason:bucket_copy_stop}",
+          "Ordezko Waitron zerbitzarirako kopia ez dago abian. Aldaketa berriak ez dira ordezko Waitron zerbitzarian gordetzen ari.{reason:bucket_copy_stop}",
         "gl-ES":
-          "A copia no servidor de reserva non funciona e non lle chegan cambios novos. As vendas continúan.{reason:bucket_copy_stop}",
+          "A copia no servidor de reserva non funciona. Os cambios novos non se están a gardar no servidor de reserva.{reason:bucket_copy_stop}",
         "ca-ES":
-          "La còpia al servidor de reserva no funciona i els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
+          "La còpia al servidor de reserva no funciona. Els canvis nous no s’estan desant al servidor de reserva.{reason:bucket_copy_stop}",
+        "ca-ES-valencia":
+          "La còpia al servidor de reserva no funciona. Els canvis nous no s’estan guardant al servidor de reserva.{reason:bucket_copy_stop}",
       },
     },
   },
   "backup.sealed_state_failed": {
-    en: "The box could not update the locked copy of its own keys and settings that it keeps with your data. A box rebuilt from your backup location might come back with out-of-date keys and settings, or without them if none were ever saved. {errorCode:sealed_state}",
-    es: "El servidor no ha podido actualizar la copia cifrada de sus propias claves y ajustes que guarda junto con tus datos. Un servidor reconstruido desde tu ubicación de la copia de seguridad podría volver con claves y ajustes desactualizados, o sin ellos si nunca se llegaron a guardar. {errorCode:sealed_state}",
+    en: "This box couldn't save its latest keys and settings in the live backup. A box restored from the live backup may get old keys and settings.{errorCode:sealed_state}",
+    es: "Este servidor no ha podido guardar sus claves y ajustes más recientes en la copia en directo. Un servidor restaurado con la copia en directo podría tener claves y ajustes antiguos.{errorCode:sealed_state}",
     "eu-ES":
-      "Waitron zerbitzariak ezin izan du zure datuekin batera gordetzen duen gakoen eta ezarpenen kopia babestua eguneratu. Segurtasun-kopien kokapenetik leheneratuz gero, baliteke zerbitzariak gako eta ezarpen zaharrak izatea edo, inoiz gorde ez badira, halakorik ez izatea. {errorCode:sealed_state}",
+      "Waitron zerbitzari honek ezin izan ditu azken gakoak eta ezarpenak zuzeneko kopian gorde. Zuzeneko kopiatik leheneratutako zerbitzari batek gako eta ezarpen zaharrak izan ditzake.{errorCode:sealed_state}",
     "gl-ES":
-      "O servidor non puido actualizar a copia cifrada das súas chaves e dos seus axustes que garda cos teus datos. Un servidor reconstruído desde a localización das copias de seguridade podería quedar con chaves e axustes antigos ou sen eles, se nunca se gardaron. {errorCode:sealed_state}",
+      "Este servidor non puido gardar as súas chaves e axustes máis recentes na copia en directo. Un servidor restaurado desde a copia en directo pode ter chaves e axustes antigos.{errorCode:sealed_state}",
     "ca-ES":
-      "El servidor no ha pogut actualitzar la còpia xifrada de les seves claus i ajustos que desa amb les teves dades. Un servidor reconstruït des de la ubicació de la còpia de seguretat podria tornar amb claus i ajustos desactualitzats, o sense si no s’han desat mai. {errorCode:sealed_state}",
+      "Aquest servidor no ha pogut desar les seves claus i ajustos més recents a la còpia en directe. Un servidor restaurat des de la còpia en directe podria tenir claus i ajustos antics.{errorCode:sealed_state}",
     "ca-ES-valencia":
-      "El servidor no ha pogut actualitzar la còpia xifrada de les seues claus i ajustos que guarda amb les teues dades. Un servidor reconstruït des de la ubicació de la còpia de seguretat podria tornar amb claus i ajustos desactualitzats, o sense si no s’han guardat mai. {errorCode:sealed_state}",
+      "Este servidor no ha pogut guardar les seues claus i ajustos més recents en la còpia en directe. Un servidor restaurat des de la còpia en directe podria tindre claus i ajustos antics.{errorCode:sealed_state}",
   },
   "backup.recovery_pack_not_received": {
-    en: "The recovery pack has not been downloaded, printed or copied. You need it to open your backups.",
-    es: "El paquete de recuperación no se ha descargado, impreso ni copiado. Lo necesitas para abrir tus copias de seguridad.",
+    en: "The recovery pack hasn't been downloaded, printed or copied. You need the recovery pack to open your backups on another box. Download a new recovery pack from Overview.",
+    es: "El paquete de recuperación no se ha descargado, impreso ni copiado. Necesitas el paquete de recuperación para abrir tus copias en otro servidor. Descarga un paquete de recuperación nuevo desde Resumen.",
     "eu-ES":
-      "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",
+      "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Berreskuratze-paketea behar duzu segurtasun-kopiak beste zerbitzari batean irekitzeko. Deskargatu berreskuratze-pakete berri bat Laburpena orritik.",
     "gl-ES":
-      "O paquete de recuperación non se descargou, imprimiu nin copiou. Necesítalo para abrir as copias de seguridade.",
+      "O paquete de recuperación non se descargou, imprimiu nin copiou. Necesitas o paquete de recuperación para abrir as copias noutro servidor. Descarga un paquete de recuperación novo desde Resumo.",
     "ca-ES":
-      "El paquet de recuperació no s’ha descarregat, imprès ni copiat. El necessites per obrir les còpies de seguretat.",
+      "El paquet de recuperació no s’ha descarregat, imprès ni copiat. Necessites el paquet de recuperació per obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
     "ca-ES-valencia":
-      "El paquet de recuperació no s’ha descarregat, imprés ni copiat. El necessites per a obrir les còpies de seguretat.",
+      "El paquet de recuperació no s’ha descarregat, imprés ni copiat. Necessites el paquet de recuperació per a obrir les còpies en un altre servidor. Descarrega un paquet de recuperació nou des de Visió general.",
   },
   "storage.space_low": {
     en: "The box has {freeBytes:bytes} of disk space left. Everything still works, but if it fills up nothing can be saved. See what is using it on the Box status page.",
@@ -812,16 +855,16 @@ export const ALERT_MESSAGES: Readonly<
       "Waitron comprobou os rexistros de facturación recuperados na restauración e atopou un problema.",
   },
   "restore.first_start_failed": {
-    en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",
-    es: "Este servidor no ha podido terminar de configurarse después de la restauración. Las ventas continúan, pero no copiará a la ubicación de la copia de seguridad hasta que lo consiga. Cada arranque lo vuelve a intentar.",
+    en: "Live backups haven't started because this box didn't finish its setup after the restore. Restart this box from Box status to try again.",
+    es: "Las copias en directo no se han iniciado porque este servidor no ha terminado su configuración después de la restauración. Reinicia este servidor desde Estado del servidor para volver a intentarlo.",
     "eu-ES":
-      "Waitron zerbitzariak ezin izan du konfigurazioa amaitu datuak leheneratu ondoren. Salmentek aurrera jarraitzen dute, baina konfigurazioa amaitu arte ez da kopiarik bidaliko segurtasun-kopien kokapenera. Abiatzen den bakoitzean saiatuko da berriro.",
+      "Zuzeneko kopiak ez dira hasi, Waitron zerbitzari honek ez baitu konfigurazioa amaitu datuak leheneratu ondoren. Berrabiarazi zerbitzari hau «Waitron zerbitzariaren egoera» ataletik berriro saiatzeko.",
     "gl-ES":
-      "Este servidor non puido acabar de se configurar despois da restauración. As vendas continúan, pero non se copiará nada á localización das copias de seguridade ata que remate. O servidor volve tentalo cada vez que arranca.",
+      "As copias en directo non se iniciaron porque este servidor non rematou a súa configuración despois da restauración. Reinicia este servidor desde Estado do servidor para volver tentalo.",
     "ca-ES":
-      "Aquest servidor no s’ha pogut acabar de configurar després de la restauració. Les vendes continuen, però el servidor no copiarà a la ubicació de la còpia de seguretat fins que no estigui configurat. Ho torna a provar cada cop que s’engega.",
+      "Les còpies en directe no s’han iniciat perquè aquest servidor no ha acabat de configurar-se després de la restauració. Reinicia aquest servidor des d’Estat del servidor per tornar-ho a provar.",
     "ca-ES-valencia":
-      "Este servidor no s’ha pogut acabar de configurar després de la restauració. Les vendes continuen, però el servidor no copiarà a la ubicació de la còpia de seguretat fins que no estiga configurat. Ho torna a provar cada vegada que arranca.",
+      "Les còpies en directe no s’han iniciat perquè este servidor no ha acabat de configurar-se després de la restauració. Reinicia este servidor des d’Estat del servidor per a tornar-ho a provar.",
   },
   "chain.verification_failed": {
     en: "When an invoice record was written, Waitron's check of the previous invoice record found a problem. The new record was still written, and sales and sending to the tax agency (AEAT) carry on. Keep the box running and note when this appeared.",
@@ -2572,110 +2615,166 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "Another box may be writing this venue's copy to the same backup location. Use “Change location” in Backups only if you know this box is serving the venue.",
-        es: "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad. Usa «Cambiar la ubicación» en Copias de seguridad solo si sabes que este servidor atiende al local.",
+        en: "Another box may have saved a file to the same backup location. Live backups on this box have been paused to avoid overwriting the other box's files. If this box still serves your venue, configure a new backup location with Change location in Live backup to restart live backups.",
+        es: "Puede que otro servidor haya guardado un archivo en la misma ubicación de la copia de seguridad. Las copias en directo de este servidor se han pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, configura una ubicación nueva con «Cambiar la ubicación» en Copia en directo para reanudar las copias en directo.",
         "eu-ES":
-          "Baliteke beste Waitron zerbitzari bat lokal honetako kopia segurtasun-kopien kokapen berean idazten aritzea. Erabili «Aldatu kokapena» Segurtasun-kopiak atalean soilik ziur bazaude lokalak zerbitzari hau erabiltzen duela.",
+          "Baliteke beste zerbitzari batek fitxategi bat segurtasun-kopien kokapen berean gorde izana. Zerbitzari honetako zuzeneko kopiak eten dira, beste zerbitzariaren fitxategiak ez gainidazteko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu kokapen berri bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz zuzeneko kopiak berrabiarazteko.",
         "gl-ES":
-          "Pode que outro servidor estea a gardar a copia deste local na mesma localización das copias de seguridade. Usa «Cambia a localización», en «Copias de seguridade», só se sabes que este servidor é o que atende o local.",
+          "Pode que outro servidor gardase un ficheiro na mesma localización das copias de seguridade. As copias en directo deste servidor puxéronse en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue atendendo o local, configura unha localización nova con «Cambia a localización» en Copia en directo para retomar as copias en directo.",
         "ca-ES":
-          "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació» a Còpies de seguretat només si saps que aquest servidor dona servei al local.",
+          "Pot ser que un altre servidor hagi desat un fitxer a la mateixa ubicació de la còpia de seguretat. Les còpies en directe d’aquest servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara dona servei al local, configura una ubicació nova amb «Canvia la ubicació» a Còpia en directe per reprendre les còpies en directe.",
         "ca-ES-valencia":
-          "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat. Fes servir «Canvia la ubicació» a Còpies de seguretat només si saps que este servidor dona servei al local.",
+          "Pot ser que un altre servidor haja guardat un fitxer a la mateixa ubicació de la còpia de seguretat. Les còpies en directe d’este servidor s’han posat en pausa per no sobreescriure els fitxers de l’altre. Si este servidor encara dona servei al local, configura una ubicació nova amb «Canvia la ubicació» a Còpia en directe per reprendre les còpies en directe.",
       },
-      pointer_newer_term: COPY_NEWER_CLAIM,
+      pointer_newer_term: {
+        en: "Another box may have taken over this venue's live backup. Live backups on this box have been paused, and restarting this box won't restart them. If this box still serves your venue, configure a new, unused backup location or folder with Change location in Live backup.",
+        es: "Puede que otro servidor haya tomado el relevo de la copia en directo de este local. Las copias en directo de este servidor se han pausado y no se reanudarán aunque lo reinicies. Si este servidor sigue atendiendo el local, configura una ubicación o una carpeta nueva y sin usar con «Cambiar la ubicación» en Copia en directo.",
+        "eu-ES":
+          "Baliteke beste zerbitzari batek hartu izana lokal honetako zuzeneko kopiaren ardura. Zerbitzari honetako zuzeneko kopiak eten dira, eta zerbitzaria berrabiarazita ere ez dira berrabiaraziko. Lokal honi zerbitzari honek ematen badio oraindik zerbitzua, konfiguratu erabili gabeko kokapen edo karpeta berri bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz.",
+        "gl-ES":
+          "Pode que outro servidor se fixese cargo da copia en directo deste local. As copias en directo deste servidor puxéronse en pausa e non se retomarán aínda que o reinicies. Se este servidor segue atendendo o local, configura unha localización ou un cartafol novos e sen usar con «Cambia a localización» en Copia en directo.",
+        "ca-ES":
+          "Pot ser que un altre servidor hagi pres el relleu de la còpia en directe d’aquest local. Les còpies en directe d’aquest servidor s’han posat en pausa i no es reprendran encara que el reiniciïs. Si aquest servidor encara dona servei al local, configura una ubicació o una carpeta nova i sense usar amb «Canvia la ubicació» a Còpia en directe.",
+        "ca-ES-valencia":
+          "Pot ser que un altre servidor haja pres el relleu de la còpia en directe d’este local. Les còpies en directe d’este servidor s’han posat en pausa i no es reprendran encara que el reinicies. Si este servidor encara dona servei al local, configura una ubicació o una carpeta nova i sense usar amb «Canvia la ubicació» a Còpia en directe.",
+      },
     },
-    otherwise: COPY_REFUSED,
+    otherwise: {
+      en: "No new changes from this box are reaching it. If another box replaced this one, switch this box off.",
+      es: "No le llegan cambios nuevos de este servidor. Si otro servidor sustituyó a este, apaga este servidor.",
+      "eu-ES":
+        "Ez zaio Waitron zerbitzari honetako aldaketa berririk iristen. Beste Waitron zerbitzari batek hau ordeztu badu, itzali hau.",
+      "gl-ES":
+        "Non chegan cambios novos deste servidor. Se outro servidor substituíu este, apágao.",
+      "ca-ES":
+        "No hi arriben canvis nous d’aquest servidor. Si un altre servidor ha substituït aquest servidor, apaga aquest servidor.",
+      "ca-ES-valencia":
+        "No hi arriben canvis nous d’este servidor. Si un altre servidor ha substituït este servidor, apaga este servidor.",
+    },
   },
   standby_copy_refusal: {
     words: {
       pointer_changed: {
-        en: "Another box may be writing the copy to the spare. If this box restarts, it can take over the copy from the other box.",
-        es: "Puede que otro servidor esté copiando los datos al servidor de reserva. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
+        en: "Another box may have saved a file to the spare box. Copying from this box has been paused to avoid overwriting the other box's files. If this box still serves your venue, restart this box from Box status to restart copying.",
+        es: "Puede que otro servidor haya guardado un archivo en el servidor de reserva. La copia desde este servidor se ha pausado para no sobrescribir los archivos del otro. Si este servidor sigue atendiendo el local, reinícialo desde Estado del servidor para reanudar la copia.",
         "eu-ES":
-          "Baliteke beste Waitron zerbitzari bat kopia ordezko zerbitzarian idazten aritzea. Zerbitzari hau berrabiaraziz gero, bestearen ordez har dezake kopiaren ardura.",
+          "Baliteke beste zerbitzari batek fitxategi bat gorde izana ordezko zerbitzarian. Zerbitzari honetatik kopiatzea eten da bestearen fitxategiak ez gainidazteko. Zerbitzari honek oraindik zure lokalari zerbitzua ematen badio, berrabiarazi zerbitzari hau Waitron zerbitzariaren egoera orritik kopiatzen jarraitzeko.",
         "gl-ES":
-          "Pode que outro servidor estea a copiar os datos ao servidor de reserva. Este servidor pode facerse cargo da copia do outro ao reiniciarse.",
+          "Pode que outro servidor gardase un ficheiro no servidor de reserva. A copia desde este servidor quedou en pausa para non sobrescribir os ficheiros do outro. Se este servidor segue a atender o local, reiníciao desde Estado do servidor para retomar a copia.",
         "ca-ES":
-          "Un altre servidor pot estar copiant les dades al servidor de reserva. Si aquest servidor es reinicia, pot prendre el relleu de la còpia de l’altre servidor.",
+          "Pot ser que un altre servidor hagi desat un fitxer al servidor de reserva. La còpia des d’aquest servidor s’ha posat en pausa per no sobreescriure els fitxers de l’altre. Si aquest servidor encara atén el local, reinicia’l des d’Estat del servidor per reprendre la còpia.",
         "ca-ES-valencia":
-          "Un altre servidor pot estar copiant les dades al servidor de reserva. Si este servidor es reinicia, pot prendre el relleu de la còpia de l’altre servidor.",
+          "Pot ser que un altre servidor haja guardat un fitxer al servidor de reserva. La còpia des d’este servidor s’ha posat en pausa per a no sobreescriure els fitxers de l’altre. Si este servidor encara atén el local, reinicia’l des d’Estat del servidor per a reprendre la còpia.",
       },
-      pointer_newer_term: COPY_NEWER_CLAIM,
+      pointer_newer_term: {
+        en: "Another box may have taken over from this one. Copying from this box to the spare box has been paused, and restarting this box won't restart copying.",
+        es: "Puede que otro servidor haya tomado el relevo de este. La copia desde este servidor al de reserva se ha pausado y no se reanudará aunque lo reinicies.",
+        "eu-ES":
+          "Baliteke beste zerbitzari batek honen lekua hartu izana. Zerbitzari honetatik ordezko zerbitzarira kopiatzea eten da, eta zerbitzari hau berrabiarazita ere ez da berriro hasiko.",
+        "gl-ES":
+          "Pode que outro servidor tomase o relevo deste. A copia desde este servidor ao de reserva quedou en pausa e non se retomará aínda que reinicies este servidor.",
+        "ca-ES":
+          "Pot ser que un altre servidor hagi pres el relleu d’aquest. La còpia des d’aquest servidor al de reserva s’ha posat en pausa i no es reprendrà encara que el reiniciïs.",
+        "ca-ES-valencia":
+          "Pot ser que un altre servidor haja pres el relleu d’este. La còpia des d’este servidor al de reserva s’ha posat en pausa i no es reprendrà encara que el reinicies.",
+      },
     },
     otherwise: COPY_REFUSED,
   },
   bucket_copy_settings: {
     words: {
       folder_in_use: {
-        en: "The live backup has not started because this folder in your backup location holds a copy Waitron cannot use.",
-        es: "La copia en directo no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+        en: "The live backup has not started. The folder in your backup location contains another venue's backup, or a backup that this version of Waitron can't use. That backup hasn't been changed. Configure an unused folder with Change location in Live backup to start live backups.",
+        es: "La copia en directo no se ha iniciado. La carpeta de la ubicación de la copia de seguridad contiene la copia de otro local, o una copia que esta versión de Waitron no puede usar. Esa copia no se ha modificado. Configura una carpeta sin usar con «Cambiar la ubicación» en Copia en directo para iniciar las copias en directo.",
         "eu-ES":
-          "Zuzeneko kopia ez da hasi. Segurtasun-kopien kokapeneko karpeta honetan Waitronek erabili ezin duen kopia bat dago.",
+          "Zuzeneko kopia ez da hasi. Segurtasun-kopien kokapeneko karpetan beste lokal baten kopia bat dago, edo Waitronen bertsio honek erabili ezin duen kopia bat. Kopia hori ez da aldatu. Konfiguratu erabili gabeko karpeta bat «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
         "gl-ES":
-          "A copia en directo non se iniciou porque este cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
+          "A copia en directo non se iniciou. O cartafol da localización da copia de seguridade contén unha copia doutro local ou unha copia que esta versión de Waitron non pode usar. Esa copia non se modificou. Configura un cartafol sen usar con «Cambia a localización» en Copia en directo para iniciar as copias en directo.",
         "ca-ES":
-          "La còpia en directe no s’ha iniciat perquè aquesta carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
+          "La còpia en directe no s’ha iniciat. La carpeta de la ubicació de la còpia de seguretat conté una còpia d’un altre local o una còpia que aquesta versió de Waitron no pot fer servir. Aquesta còpia no s’ha modificat. Configura una carpeta sense usar amb «Canvia la ubicació» a Còpia en directe per iniciar les còpies en directe.",
         "ca-ES-valencia":
-          "La còpia en directe no s’ha iniciat perquè esta carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
+          "La còpia en directe no s’ha iniciat. La carpeta de la ubicació de la còpia de seguretat conté una còpia d’un altre local o una còpia que esta versió de Waitron no pot usar. Esta còpia no s’ha modificat. Configura una carpeta sense usar amb «Canvia la ubicació» a Còpia en directe per a iniciar les còpies en directe.",
       },
     },
     otherwise: {
-      en: "The live backup has not started because its settings could not be used safely.",
-      es: "La copia en directo no se ha iniciado porque no se han podido usar sus ajustes de forma segura.",
+      en: "The live backup has not started. This box couldn't use the saved live backup settings, so new changes aren't being saved there. You can keep selling. Enter the settings again with Change location in Live backup to start live backups.",
+      es: "La copia en directo no se ha iniciado. Este servidor no ha podido usar los ajustes guardados de la copia en directo, así que los cambios nuevos no se están guardando. Puedes seguir vendiendo. Vuelve a introducir los ajustes con «Cambiar la ubicación» en Copia en directo para iniciar las copias en directo.",
       "eu-ES":
-        "Zuzeneko kopia ez da hasi, ezin izan direlako haren ezarpenak modu seguruan erabili.",
+        "Zuzeneko kopia ez da hasi. Zerbitzari honek ezin izan ditu erabili zuzeneko kopiaren gordetako ezarpenak. Horregatik, aldaketa berriak ez dira han gordetzen ari. Saltzen jarrai dezakezu. Sartu berriro ezarpenak «Zuzeneko kopia» ataleko «Aldatu kokapena» erabiliz zuzeneko kopiak abiarazteko.",
       "gl-ES":
-        "A copia en directo non se iniciou porque non se puideron usar con seguridade os seus axustes.",
+        "A copia en directo non se iniciou. Este servidor non puido usar os axustes gardados da copia en directo, polo que os cambios novos non se están a gardar alí. Podes seguir vendendo. Volve introducir os axustes con «Cambia a localización» en Copia en directo para iniciar as copias en directo.",
       "ca-ES":
-        "La còpia en directe no s’ha iniciat perquè no s’han pogut fer servir els seus ajustos amb seguretat.",
+        "La còpia en directe no s’ha iniciat. Aquest servidor no ha pogut fer servir els ajustos desats de la còpia en directe, de manera que els canvis nous no s’hi estan desant. Pots continuar venent. Torna a introduir els ajustos amb «Canvia la ubicació» a Còpia en directe per iniciar les còpies en directe.",
+      "ca-ES-valencia":
+        "La còpia en directe no s’ha iniciat. Este servidor no ha pogut usar els ajustos guardats de la còpia en directe, de manera que els canvis nous no s’hi estan guardant. Pots continuar venent. Torna a introduir els ajustos amb «Canvia la ubicació» a Còpia en directe per a iniciar les còpies en directe.",
     },
   },
   // These sentences extend the stopped-copy message only for a recognised reason.
   bucket_copy_stop: {
     words: {
       supervisor_failed: {
-        en: " The copy service failed.",
-        es: " Ha fallado el servicio de copia.",
-        "eu-ES": " Kopia-zerbitzuak huts egin du.",
-        "gl-ES": " Fallou o servizo de copia.",
-        "ca-ES": " Ha fallat el servei de còpia.",
+        en: " The live backup program failed. Restart live backups with Start the copy again, in Backups.",
+        es: " El programa de copia en directo ha fallado. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
+        "eu-ES":
+          " Zuzeneko kopiaren programak huts egin du. Zuzeneko kopiak berrabiarazteko, sakatu «Hasi kopia berriro» Segurtasun-kopiak atalean.",
+        "gl-ES":
+          " Fallou o programa da copia en directo. Retoma as copias en directo con «Volve iniciar a copia», en Copias de seguridade.",
+        "ca-ES":
+          " Ha fallat el programa de còpia en directe. Reprèn les còpies en directe amb «Torna a iniciar la còpia», a Còpies de seguretat.",
       },
       start_failed: {
-        en: " The box could not start the copy.",
-        es: " El servidor no ha podido iniciar la copia.",
-        "eu-ES": " Waitron zerbitzariak ezin izan du kopia hasi.",
-        "gl-ES": " O servidor non puido iniciar a copia.",
-        "ca-ES": " El servidor no ha pogut iniciar la còpia.",
+        en: " The live backup failed to start. Restart live backups with Start the copy again, in Backups.",
+        es: " La copia en directo no se ha podido iniciar. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
+        "eu-ES":
+          " Ezin izan da zuzeneko kopia hasi. Zuzeneko kopiak berrabiarazteko, sakatu «Hasi kopia berriro» Segurtasun-kopiak atalean.",
+        "gl-ES":
+          " Non se puido iniciar a copia en directo. Retoma as copias en directo con «Volve iniciar a copia», en Copias de seguridade.",
+        "ca-ES":
+          " No s’ha pogut iniciar la còpia en directe. Reprèn les còpies en directe amb «Torna a iniciar la còpia», a Còpies de seguretat.",
       },
       litestream_unavailable: {
-        en: " The box could not run the copy program.",
-        es: " El servidor no ha podido ejecutar el programa de copia.",
-        "eu-ES": " Waitron zerbitzariak ezin izan du kopiak egiteko programa abiarazi.",
-        "gl-ES": " O servidor non puido executar o programa de copia.",
-        "ca-ES": " El servidor no ha pogut executar el programa de còpia.",
+        en: " This box couldn't run the live backup program. Restart live backups with Start the copy again, in Backups.",
+        es: " Este servidor no ha podido ejecutar el programa de copia en directo. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
+        "eu-ES":
+          " Waitron zerbitzari honek ezin izan du zuzeneko kopiaren programa exekutatu. Zuzeneko kopiak berrabiarazteko, sakatu «Hasi kopia berriro» Segurtasun-kopiak atalean.",
+        "gl-ES":
+          " Este servidor non puido executar o programa da copia en directo. Retoma as copias en directo con «Volve iniciar a copia», en Copias de seguridade.",
+        "ca-ES":
+          " Aquest servidor no ha pogut executar el programa de còpia en directe. Reprèn les còpies en directe amb «Torna a iniciar la còpia», a Còpies de seguretat.",
+        "ca-ES-valencia":
+          " Este servidor no ha pogut executar el programa de còpia en directe. Reprèn les còpies en directe amb «Torna a iniciar la còpia», a Còpies de seguretat.",
       },
       reseal_required: {
-        en: " The box could not prepare the recovery data.",
-        es: " El servidor no ha podido preparar los datos de recuperación.",
-        "eu-ES": " Waitron zerbitzariak ezin izan ditu berreskuratzeko datuak prestatu.",
-        "gl-ES": " O servidor non puido preparar os datos de recuperación.",
-        "ca-ES": " El servidor no ha pogut preparar les dades de recuperació.",
+        en: " This box couldn't save the locked copy of its keys and settings. Live backups will restart automatically once that copy is saved.",
+        es: " Este servidor no ha podido guardar la copia cifrada de sus claves y ajustes. Las copias en directo se reanudarán automáticamente cuando se guarde.",
+        "eu-ES":
+          " Waitron zerbitzari honek ezin izan du gakoen eta ezarpenen kopia zifratua gorde. Kopia hori gordetzean, zuzeneko kopiak automatikoki berrabiaraziko dira.",
+        "gl-ES":
+          " Este servidor non puido gardar a copia cifrada das súas claves e axustes. As copias en directo retomaranse automaticamente cando se garde.",
+        "ca-ES":
+          " Aquest servidor no ha pogut desar la còpia xifrada de les claus i els ajustos. Les còpies en directe es reprendran automàticament quan es desi.",
+        "ca-ES-valencia":
+          " Este servidor no ha pogut guardar la còpia xifrada de les claus i els ajustos. Les còpies en directe es reprendran automàticament quan es guarde.",
       },
       no_membership: {
-        en: " The box has no record linking it to this venue.",
-        es: " El servidor no tiene un registro que lo vincule a este local.",
-        "eu-ES": " Waitron zerbitzariak ez du lokal honekin lotzen duen erregistrorik.",
-        "gl-ES": " O servidor non ten ningún rexistro que o vincule con este local.",
-        "ca-ES": " El servidor no té cap registre que el vinculi amb aquest local.",
-        "ca-ES-valencia": " El servidor no té cap registre que el vincule amb este local.",
+        en: " This box has no record linking this box to this venue.",
+        es: " Este servidor no tiene ningún registro que lo vincule a este local.",
+        "eu-ES": " Waitron zerbitzari honek ez du lokal honekin lotzen duen erregistrorik.",
+        "gl-ES": " Este servidor non ten ningún rexistro que o vincule con este local.",
+        "ca-ES": " Aquest servidor no té cap registre que el vinculi a aquest local.",
+        "ca-ES-valencia": " Este servidor no té cap registre que el vincule a este local.",
       },
       pointer_missing: {
-        en: " The box could not find or create the copy marker.",
-        es: " El servidor no ha podido encontrar ni crear el marcador de la copia.",
-        "eu-ES": " Waitron zerbitzariak ezin izan du kopiaren markatzailea aurkitu edo sortu.",
-        "gl-ES": " O servidor non puido atopar nin crear o marcador da copia.",
-        "ca-ES": " El servidor no ha pogut trobar ni crear el marcador de la còpia.",
+        en: " The file that marks the current copy couldn't be found or saved. Restart live backups with Start the copy again, in Backups.",
+        es: " No se ha podido encontrar ni guardar el archivo que marca la copia actual. Reanuda las copias en directo con «Volver a iniciar la copia», en Copias de seguridad.",
+        "eu-ES":
+          " Ezin izan da uneko kopia markatzen duen fitxategia aurkitu edo gorde. Zuzeneko kopiak berrabiarazteko, sakatu «Hasi kopia berriro» Segurtasun-kopiak atalean.",
+        "gl-ES":
+          " Non se puido atopar nin gardar o ficheiro que marca a copia actual. Retoma as copias en directo con «Volve iniciar a copia», en Copias de seguridade.",
+        "ca-ES":
+          " No s’ha pogut trobar ni desar el fitxer que marca la còpia actual. Reprèn les còpies en directe amb «Torna a iniciar la còpia», a Còpies de seguretat.",
+        "ca-ES-valencia":
+          " No s’ha pogut trobar ni guardar el fitxer que marca la còpia actual. Reprèn les còpies en directe amb «Torna a iniciar la còpia», a Còpies de seguretat.",
       },
     },
     otherwise: { en: "", es: "", "eu-ES": "", "gl-ES": "" },
@@ -3089,63 +3188,44 @@ export const ALERT_WORDS: Readonly<
   backup_stop: {
     words: {
       "recovery.state_incomplete": {
-        en: "Some of the box's own files that every backup must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.",
-        es: "Faltan algunos archivos propios del servidor que toda copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.",
+        en: "Files that every backup must include are missing from this box.",
+        es: "Faltan en este servidor archivos que toda copia debe incluir.",
         "eu-ES":
-          "Segurtasun-kopia guztietan sartu beharreko Waitron zerbitzariaren fitxategi batzuk falta dira. Akatsa Waitronen edo zerbitzariaren diskoan dago, edo beste programa batek ezabatu ditu.",
-        "gl-ES":
-          "Faltan ficheiros do servidor que deben incluírse en todas as copias de seguridade. É un fallo de Waitron ou do disco deste servidor, ou ben os eliminou outro programa.",
-        "ca-ES":
-          "Falten fitxers del servidor que tota còpia ha d’incloure. És una fallada de Waitron o del disc d’aquest servidor, o bé els ha eliminat un altre programa.",
-        "ca-ES-valencia":
-          "Falten fitxers del servidor que tota còpia ha d’incloure. És una fallada de Waitron o del disc d’este servidor, o bé els ha eliminat un altre programa.",
+          "Segurtasun-kopia guztietan sartu beharreko fitxategiak falta dira zerbitzari honetan.",
+        "gl-ES": "Faltan neste servidor ficheiros que toda copia debe incluír.",
+        "ca-ES": "Falten fitxers del servidor que tota còpia ha d’incloure.",
+        "ca-ES-valencia": "Falten fitxers del servidor que tota còpia ha d’incloure.",
       },
     },
     otherwise: {
-      en: "Waitron tries again at the next scheduled backup. If this message stays, this is a fault in Waitron or this box.",
-      es: "Waitron lo vuelve a intentar en la próxima copia programada. Si el mensaje sigue, es un fallo de Waitron o de este servidor.",
-      "eu-ES":
-        "Waitron hurrengo segurtasun-kopia programatuan saiatuko da berriro. Mezuak hor jarraitzen badu, akatsa Waitronen edo Waitron zerbitzari honetan dago.",
-      "gl-ES":
-        "Waitron volve tentalo na próxima copia programada. Se o aviso continúa, é un fallo de Waitron ou deste servidor.",
-      "ca-ES":
-        "Waitron ho torna a provar amb la pròxima còpia programada. Si el missatge continua apareixent, és una fallada de Waitron o d’aquest servidor.",
-      "ca-ES-valencia":
-        "Waitron ho torna a provar amb la pròxima còpia programada. Si el missatge continua apareixent, és una fallada de Waitron o d’este servidor.",
+      en: "Backups will restart automatically at the next scheduled time.",
+      es: "Las copias se reanudarán automáticamente a la próxima hora programada.",
+      "eu-ES": "Segurtasun-kopiak automatikoki berrabiaraziko dira programatutako hurrengo orduan.",
+      "gl-ES": "As copias retomaranse automaticamente á seguinte hora programada.",
+      "ca-ES": "Les còpies es reprendran automàticament a la pròxima hora programada.",
+      "ca-ES-valencia": "Les còpies es reprendran automàticament a la pròxima hora programada.",
     },
   },
   sealed_state: {
     words: {
       "storage.disk_full": {
-        en: "The box's disk is full.",
-        es: "El disco del servidor está lleno.",
-        "eu-ES": "Waitron zerbitzariaren diskoa beteta dago.",
-        "gl-ES": "O disco do servidor está cheo.",
-        "ca-ES": "El disc del servidor és ple.",
-        "ca-ES-valencia": "El disc del servidor està ple.",
+        en: `${KEY_RETRY.en} The box's disk is full.`,
+        es: `${KEY_RETRY.es} El disco del servidor está lleno.`,
+        "eu-ES": `${KEY_RETRY["eu-ES"]} Waitron zerbitzariaren diskoa beteta dago.`,
+        "gl-ES": `${KEY_RETRY["gl-ES"]} O disco do servidor está cheo.`,
+        "ca-ES": `${KEY_RETRY["ca-ES"]} El disc del servidor és ple.`,
+        "ca-ES-valencia": `${KEY_RETRY["ca-ES-valencia"]} El disc del servidor està ple.`,
       },
       "recovery.state_incomplete": {
-        en: "Sales continue. Some of the box's own files that the copy must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.",
-        es: "Las ventas continúan. Faltan algunos archivos propios del servidor que la copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.",
-        "eu-ES":
-          "Salmentek aurrera jarraitzen dute. Kopian sartu beharreko Waitron zerbitzariaren fitxategi batzuk falta dira. Akatsa Waitronen edo zerbitzariaren diskoan dago, edo beste programa batek ezabatu ditu.",
-        "gl-ES":
-          "As vendas continúan. Faltan ficheiros do servidor que deben incluírse na copia. É un fallo de Waitron ou do disco deste servidor, ou ben os eliminou outro programa.",
-        "ca-ES":
-          "Les vendes continuen. Falten fitxers del servidor que la còpia ha d’incloure. És una fallada de Waitron o del disc d’aquest servidor, o bé els ha eliminat un altre programa.",
-        "ca-ES-valencia":
-          "Les vendes continuen. Falten fitxers del servidor que la còpia ha d’incloure. És una fallada de Waitron o del disc d’este servidor, o bé els ha eliminat un altre programa.",
+        en: `${KEY_RETRY.en} Some of the box's own files that the copy must include are missing. This is a fault in Waitron or this box's disk, or a program other than Waitron removed them.`,
+        es: `${KEY_RETRY.es} Faltan algunos archivos propios del servidor que la copia debe incluir. Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron los ha quitado.`,
+        "eu-ES": `${KEY_RETRY["eu-ES"]} Kopian sartu beharreko Waitron zerbitzariaren fitxategi batzuk falta dira. Akatsa Waitronen edo zerbitzariaren diskoan dago, edo beste programa batek ezabatu ditu.`,
+        "gl-ES": `${KEY_RETRY["gl-ES"]} Faltan ficheiros do servidor que deben incluírse na copia. É un fallo de Waitron ou do disco deste servidor, ou ben os eliminou outro programa.`,
+        "ca-ES": `${KEY_RETRY["ca-ES"]} Falten fitxers del servidor que la còpia ha d’incloure. És una fallada de Waitron o del disc d’aquest servidor, o bé els ha eliminat un altre programa.`,
+        "ca-ES-valencia": `${KEY_RETRY["ca-ES-valencia"]} Falten fitxers del servidor que la còpia ha d’incloure. És una fallada de Waitron o del disc d’este servidor, o bé els ha eliminat un altre programa.`,
       },
     },
-    otherwise: {
-      en: "Sales continue. Each start tries again.",
-      es: "Las ventas continúan. Cada arranque lo vuelve a intentar.",
-      "eu-ES": "Salmentek aurrera jarraitzen dute. Abiatzen den bakoitzean saiatuko da berriro.",
-      "gl-ES": "As vendas continúan. O servidor volve tentalo cada vez que arranca.",
-      "ca-ES": "Les vendes continuen. El servidor ho torna a provar cada cop que s’engega.",
-      "ca-ES-valencia":
-        "Les vendes continuen. El servidor ho torna a provar cada vegada que arranca.",
-    },
+    otherwise: KEY_RETRY,
   },
   // Why the box's time service is not keeping its clock right, by the `reason` param of
   // `clock.sync_off`. `unreachable` names no install step: the person reading it has no terminal.

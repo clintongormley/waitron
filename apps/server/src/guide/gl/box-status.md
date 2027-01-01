@@ -282,7 +282,7 @@ se conservan as copias e só se aplica aos cambios que fixo o propio servidor, n
 
 Desde esta páxina non podes eliminar outros ficheiros nin mover os datos a un disco maior.
 
-Se a campá indica **Non se fixo a copia de seguridade**, abre **Estado do servidor → Servidor** e consulta
+Se a campá indica que non se gardou a última copia por falta de espazo no disco, abre **Estado do servidor → Servidor** e consulta
 **Espazo no disco**. Preme **Libera** se está dispoñible ou sae sen premelo para deixar todo como está.
 Liberar espazo non inicia unha copia. Se non abonda, **Libera** non pode eliminar outros ficheiros.
 Conserva a base de datos, a chave de cifrado e as copias gardadas.

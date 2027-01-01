@@ -20,6 +20,8 @@ import {
   type StartDownload,
 } from "../tax-office-download.js";
 import {
+  FINAL,
+  KEY,
   forgetPress,
   pressedHere,
   REFUSAL_SHOWN,
@@ -28,11 +30,6 @@ import {
 } from "./backup-download-notice.js";
 
 const MISSING = "backup.download_missing";
-/** Reasons that are the box's own, shown to everybody. */
-const KEY: readonly string[] = ["no_key", "older_key"];
-/** Refusals another press cannot end, which leave no button. */
-const FINAL: readonly string[] = ["over_limit", ...KEY];
-
 /** Download, for an administrator on the main box, sharing its row with the button it holds. The
  * box keeps one file for everybody. */
 @customElement("dashboard-backup-download")
@@ -191,7 +188,12 @@ export class BackupDownloadButton extends LitElement {
     const refused = this.#refused();
     if (this.refusal !== "" && !KEY.includes(refused?.cause ?? ""))
       return codeMessage(this.refusal);
-    return refused === null ? "" : refusedWords(refused);
+    return refused === null
+      ? ""
+      : refusedWords(
+          refused,
+          fill("backup.download.page.retry", { button: readStateCopy(currentLocale()).retry }),
+        );
   }
 
   /** One button for every step but one, so the keyboard stays on it. */
@@ -261,7 +263,11 @@ export class BackupDownloadButton extends LitElement {
       </div>`;
     const mine = file?.status === "making" && file.askedByYou;
     if (mine && (this.pending === "cancel" || pressedHere(file.id)))
-      return line(t("backup.download.leave"), t("action.cancel"), () => void this.#cancel(file.id));
+      return line(
+        t("backup.download.page.leave"),
+        t("action.cancel"),
+        () => void this.#cancel(file.id),
+      );
     if (file?.status === "ready")
       return line(
         fill("backup.download.ready", { time: clockTime(file.until) }),

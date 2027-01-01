@@ -60,7 +60,7 @@ Un administrador pot descarregar una còpia completa del restaurant en un sol fi
 
 A **Còpies de seguretat**, tria **Descarrega** i torna a iniciar la sessió si se’t demana. El fitxer es descarregarà automàticament quan estiga a punt. Mentrestant pots utilitzar altres pàgines del tauler, però deixa’l obert. Si la descàrrega no comença, un avís te l’oferix.
 
-El servidor conserva el fitxer durant una hora. En eixa hora, el botó mostra la mida del fitxer i, si el prems, torna a descarregar el mateix. Per a crear-ne un de nou, tria abans **Elimina el fitxer**.
+El servidor conserva el fitxer durant una hora. En eixa hora, el botó mostra la mida del fitxer i, si el prems, torna a descarregar el mateix. Per a crear-ne un de nou, tria abans **Elimina el fitxer de la còpia**.
 
 El fitxer conté les dades de vendes i personal i només s’obri amb la teua clau mestra. Per això, conserva el [paquet de recuperació](backups.md#recovery-pack) que la conté. Quan algú descarrega un fitxer, el servidor envia un correu amb el nom d’eixa persona a tots els administradors que tinguen adreça electrònica, si pot enviar correus.
 

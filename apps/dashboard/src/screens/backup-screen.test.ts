@@ -121,7 +121,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
     setLocale("en-GB");
     const english = keys.map((key) => t(key));
     expect(english).toEqual([
-      "The backup status could not be loaded.",
+      "The backup status couldn't be loaded.",
       "The backup location settings could not be loaded.",
       "The recovery pack could not be loaded.",
     ]);
@@ -1389,8 +1389,8 @@ describe("A1089 unreadable archive settings choices", () => {
     NO_KEY.includes(code)
       ? codeMessage(code)
       : currentLocale() === "en-GB"
-        ? "Scheduled backups are off because their saved settings could not be used."
-        : `${t("backup.fault.settings_unusable.first")}.`;
+        ? "Scheduled backups are off because this box couldn't use the saved settings. Existing backups aren't affected. Check the settings and press Turn on backups to restart scheduled backups."
+        : `${t("backup.fault.settings_unusable.first")}. ${t("backup.fault.settings_unusable.reason")}`;
   for (const locale of ["en-GB", "es-ES"] as const) {
     it(`shows a refusal and applies corrected choices (${locale})`, async () => {
       const previous = currentLocale();
@@ -1491,6 +1491,10 @@ describe("A1089 unreadable archive settings choices", () => {
         });
         expect(hasCodeMessage("unknown")).toBe(false);
         expect(line).not.toContain(codeMessage("unknown"));
+        if (locale === "en-GB")
+          expect(line).toBe(
+            "Your changes have been saved, but this box couldn't load them. Scheduled backups may be off until the new settings are loaded. This box will try again when it restarts, or when the scheduled backup settings are saved again.",
+          );
         expect(line).toBe(
           `${t("backup.reload_failed_after_save")} ${t("backup.reload_failed_retry")}`,
         );
@@ -1585,8 +1589,8 @@ describe("A1089 what the box recorded", () => {
     it(`the alert for unusable settings says why backups are off (${locale})`, () => {
       expect(alertMessage("backup.archive_settings_unusable", {}, locale)).toBe(
         locale === "en-GB"
-          ? "Scheduled backups are off because their saved settings could not be used. Sales continue."
-          : "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados. Las ventas continúan.",
+          ? "Scheduled backups are off because this box couldn't use the saved settings. Existing backups aren't affected. Check the scheduled backup settings and turn backups on again."
+          : "Las copias programadas están desactivadas porque este servidor no ha podido usar los ajustes guardados. Las copias que ya tienes no se ven afectadas. Revisa los ajustes de las copias programadas y vuelve a activarlas.",
       );
     });
   }
@@ -1897,7 +1901,9 @@ describe("the pages behind Backups", () => {
     const panel = panelOf(el);
     expect(
       panel.querySelector('[data-test="stream-state"] .fault > span')?.textContent?.trim(),
-    ).toBe("This box is no longer connected to Waitron Cloud.");
+    ).toBe(
+      "This box is no longer connected to Waitron Cloud. New changes and backups from this box aren't being saved to Waitron Cloud, but you can keep selling. Use Connect again to restart them.",
+    );
     expect(panel.querySelector('wt-button[href="/cloud"]')?.textContent?.trim()).toBe(
       "Connect again",
     );
