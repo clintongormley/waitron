@@ -47,11 +47,11 @@ files:
 - packages/shared/src/menu-document/product-types.ts
 - packages/menu/src/*.test.ts
 - apps/server/src/party-allergy.test.ts
+- apps/server/src/menu-api.test.ts
 - apps/server/src/guide/*/products.md
 - docs/developers/products.md
 - docs/backlog.md
 - docs/superpowers/specs/2027-01-01-a2788-simpler-product-saving-design.md
-
 
 - **A variant missing from a save stays as it is.** Run: one person adds a variant and prices it on a menu, another saves the product from an older window, and the variant is deleted for good
   with its menu prices. If it is on a live menu, that save is refused `product.on_live_menu` instead. In `writeProductVariants`, `left` and the loop that deletes them go. Count those variants

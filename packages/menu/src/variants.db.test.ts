@@ -230,9 +230,15 @@ describe("setProductVariants stores each variant as a product under its parent",
     const [small] = await app((tx) =>
       setProductVariants(tx, f.parentId, [wine("125 ml", null), wine("175 ml", null)], "en"),
     );
+    const older = await app((tx) => readProductEditor(tx, f.parentId));
+    const variants = [{ ...small!, name: "175 ml" }];
+    const clash = { code: "product.name_taken", params: { field: "variants.0.name" } };
     await expect(
-      app((tx) => setProductVariants(tx, f.parentId, [{ ...small!, name: "175 ml" }], "en")),
-    ).rejects.toMatchObject({ code: "product.name_taken", params: { field: "variants.0.name" } });
+      app((tx) => setProductVariants(tx, f.parentId, variants, "en")),
+    ).rejects.toMatchObject(clash);
+    await expect(
+      app((tx) => saveProductEditor(tx, f.parentId, { ...older, variants }, "en")),
+    ).rejects.toMatchObject(clash);
   });
 
   it("makes a variant marked for deletion Inactive, keeping its row and deleting its menu price", async () => {
