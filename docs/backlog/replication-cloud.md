@@ -426,6 +426,9 @@ A payment with its own receipt (a deposit or a booking's payment) has more limit
   until **Print** has closed the bill. Otherwise the same money could go back twice. When what is left of the payment is
   more than the dishes, **Print** is refused too (`bill.overpaid`): 28.00 paid, 10.00 back there, the meal now 15.00.
   **Keep as tip** then **Print** closes it.
+- If the old box had printed that bill after the last copy, its correction of the 10.00 and the one **Print** files here
+  both stand once its records are back: 15.00 paid by deposit and 15.00 in cash, 5.00 is filed for a 15.00 meal, with
+  the alert that the receipt was corrected twice. This happens whether or not more is refunded here, and did before A2547.
 - When the old box refunded part of it after the last copy, more is refused once its records are back
   (`sale.correction_history_unusable`), though Pay offers it. In the 28.00 example the bill then closes with 18.00
   filed for a 15.00 meal.
@@ -517,8 +520,9 @@ box taken over last (`newestVersionFirst`), not from the version stored last. Tw
   further customer change or refund of that invoice there is refused with
   `sale.correction_history_unusable` (run, 26 December 2026). A full invoice on which both boxes gave
   money back refuses both too, and a receipt both boxes corrected refuses a further refund, and would
-  still do so if its dishes came back. When only the old box gave money back, every further refund on
-  the main box is refused, as before A2409 (run, 26 December 2026).
+  still do so if its dishes came back. When only the old box gave money back from a
+  receipt or invoice after its last copy, a further refund of that receipt or invoice on the main box is
+  refused the same way; one it gave back before the copy leaves the rest refundable (run, 1 January 2027).
 - A box that takes charge back under its own id would still count as taken over: it could restate a
   version another box already restated, and the lists could name the wrong invoice for its own
   corrections. The same ordering could select another box’s receipt for a deposit deducted on both

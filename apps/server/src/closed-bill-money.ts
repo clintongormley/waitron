@@ -497,8 +497,9 @@ export async function closedBillMoney(
 // An outright refusal can leave no provider status and settles only the send it
 // answered. A failed refund still blocks when the provider listed the payment as returned in full.
 // A completed one leaves the rest of its payment refundable, unless it gave back a kept tip, the old box's
-// records so far show its payments differ, its correction is still open here (that box may have filed it,
-// and would count a second refund on it as filed too), or more went back than its payment holds beside its tips.
+// records so far show its payments differ, its correction is still open here (the old box may have filed
+// it, and this box would then count a second refund on it as filed too), or more went back than its
+// payment holds beside its tips.
 // Cancelled collections use canRetryCollection.
 export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   return new Set(

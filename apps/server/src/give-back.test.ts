@@ -5061,12 +5061,14 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
     await takeOver(venue);
     expect((await give(saleId, first, adminCookie, venue.appWith({}))).status).toBe(200);
     await takeOver(venue, { scenario: "emergency" });
+    const before = effects();
     const answer = await give(saleId, second, adminCookie, venue.appWith({}));
     expect(answer).toMatchObject({
       status: 200,
       json: { parts: [{ kind: "refund", state: "completed", amount: "20.00" }], rest: null },
     });
     expect(await givenOn(saleId)).toEqual([2000, 2000]);
+    expect(effects()).toEqual({ ...before, refunds: before.refunds + 1 });
   });
 
   it.each([

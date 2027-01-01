@@ -1150,7 +1150,7 @@ that would refuse the write anyway.
 `settings` is written on request paths through its one writer,
 `packages/db/src/settings.ts` (`saveSettings`). `activity_log` is written on request paths through
 `packages/db/src/activity-log.ts` (`recordActivity`, or `recordActivities` for many entries). `invoice_corrections` is written only in
-`apps/server/src/invoice-corrections.ts` and, to end a correction whose refund the old box filed too,
+`apps/server/src/invoice-corrections.ts` and, to end a correction once the old box's records are back,
 `packages/fiscal-verifactu/src/handover-return-found.ts`. `invoice_correction_refunds` is written only in
 `apps/server/src/invoice-correction-legs.ts`, where `linkRefundToCorrection` links a refund to its
 correction; `reserveTenderRefund` calls it. `bill_advances` is written only in

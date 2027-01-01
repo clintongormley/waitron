@@ -1292,7 +1292,7 @@ switch, or has no sent time. What is still wrong:
 - A set menu taken off and ordered again here before the old box's records are back closes the bill with
   nothing filed. If the old box had taken that menu off, for 14.00, the agency then holds 14.00 too little with
   no alert.
-- Two refusals stay, the same on a box that never switched, each met on one of 932 made-up bills: a close with
+- Besides those of a deposit or booking payment in [replication-cloud.md](replication-cloud.md), two refusals stay, the same on a box that never switched, each met on one of 932 made-up bills: a close with
   `sale.correction_reopening_invalid`, and a discount that no longer holds, `adjustment.no_longer_applies` (run).
 - Money given back from a payment on account of a printed, unpaid bill of this kind is filed the same way, but only where
   it would otherwise be refused (the watcher, 31 December 2026, not an owner decision). 5.00 of 15.00 on a 30.00 bill
