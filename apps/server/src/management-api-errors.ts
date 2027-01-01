@@ -90,8 +90,6 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "device_profile.admission_invalid": 400,
   "printer.not_found": 404,
   "menu.not_found": 404,
-  "product.not_found": 404,
-  "product.deleted": 409,
 };
 export const run = createErrorBoundary(STATUS, "management.failed");
 /** For a route where these codes can only name an id the request body sent, never its path
